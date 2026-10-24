@@ -83,7 +83,7 @@ Stage 6 may proceed independently, but the wider sequence is not release-complet
 - [ ] Record capture pending/failed/retry and capacity-refresh device acceptance.
 - [ ] Keep `docs/experience/STAGE5_RELIABLE_CAPTURE.md` marked in progress until its checklist is honestly closed or residuals have dated owners.
 
-No owner or due date is invented by this audit. Any residual treated as accepted-but-open must receive an explicit owner and date in the relevant upstream document.
+
 
 ## 6. Implementation sequence
 
@@ -99,3 +99,16 @@ No owner or due date is invented by this audit. Any residual treated as accepted
 Stage 6 is **not complete** until the required relationship journeys restore exact context, canonical IDs remain stable without duplicate records, source checks pass, and narrow-width/dark-mode/large-text/keyboard/reduced-motion/device acceptance is recorded.
 
 A green CI run alone is not visual acceptance. Stage 5 remains open until its own acceptance contract is satisfied. Overall Phase A–E readiness must not be claimed while Part 5 upstream residuals are silent or unowned.
+
+
+## 8. Close-out residual ownership — issue #357
+
+**Status:** Stage 6 remains open. The owner/date below tracks outstanding work; it does not represent completed acceptance.
+
+| Residual | Owner | Target date | Plan / acceptance | Tracking |
+|---|---|---|---|---|
+| Return-state implementation and automated relationship journeys (§3) | @mkuhtze-code | 2026-11-08 | Extend existing hooks, cover all required routes, assert exact originating context and stable canonical IDs/no duplicates | [Close-out #357](https://github.com/mkuhtze-code/task-manager/issues/357) |
+| Mobile visual/accessibility acceptance (§4) | @mkuhtze-code | 2026-11-08 | Record 320–360px, dark mode, enlarged text, keyboard/focus, reduced-motion and real relationship round-trip evidence | [Close-out #357](https://github.com/mkuhtze-code/task-manager/issues/357) |
+| Stage 6 exit record and source/CI checks | @mkuhtze-code | 2026-11-08 | Update this document and the canonical grammar doc only after evidence is linked; run guard, focused suites, typecheck and production build | [Close-out #357](https://github.com/mkuhtze-code/task-manager/issues/357) |
+
+Target date: 2026-11-08. If work is blocked or split, create linked issues with named owners, exact dates, and explicit acceptance criteria. Stage 7 remains on hold until the close-out issue is resolved or all remaining work is separately dated and tracked.
