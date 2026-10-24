@@ -43,3 +43,14 @@ No real-phone or high-fidelity device-lab run has been performed from this imple
 - Keyboard closed and safe area: bottom navigation remains clear of the system gesture area.
 
 **Residual:** Stage 2 is not exit-complete until the device checks above are recorded and pass.
+
+## Close-out ownership — issue #357
+
+**Status remains:** implementation candidate; device acceptance outstanding. Do not mark exit-complete from source review alone.
+
+| Residual | Owner | Target date | Plan / acceptance | Tracking |
+|---|---|---|---|---|
+| 2.1–2.5 device matrix: first paint, commitments ordering, ≤5s comprehension, 120–130% text, light/dark and safe area | @mkuhtze-code | 2026-11-08 | Record real-device or identified high-fidelity lab screenshots and comprehension note | [#357](https://github.com/mkuhtze-code/task-manager/issues/357) |
+| 2.7 integration validation | @mkuhtze-code | 2026-11-08 | Confirm unchanged capacity authority/math and attach green guard/typecheck/build evidence | [#357](https://github.com/mkuhtze-code/task-manager/issues/357) |
+
+2.6 empty-state copy is documented as “Your day is clear.”; verify on the live UI as part of the same device pass. The target date is a tracking commitment, not evidence that acceptance has passed.
