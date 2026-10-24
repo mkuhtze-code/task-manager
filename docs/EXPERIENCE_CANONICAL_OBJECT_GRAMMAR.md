@@ -91,3 +91,15 @@ Green CI is necessary but does not constitute visual or WCAG 2.2 AA acceptance.
 - Legacy `surface-system.css` row/list rules are scoped away from descendants of the replacement mobile frame, so they no longer override the canonical mobile object composition with older `!important` declarations. The legacy presentation remains in place outside that frame.
 - Existing filters, counts, search/date state, sectioning, record order, route IDs, create/delete actions and domain logic remain authoritative. This is a shared presentation and control pass, not a data-model change.
 - Acceptance still requires visual inspection on a phone across narrow widths, dark mode, text scaling, keyboard overlap and reduced motion. Source tests and green builds are not a substitute for that review.
+
+## Stage 6 close-out ownership — issue #357
+
+**Status remains:** live visual/accessibility acceptance pending. The canonical source grammar is not proof of full relationship round-trips.
+
+| Residual | Owner | Target date | Plan / acceptance | Tracking |
+|---|---|---|---|---|
+| 6.1–6.5 Return-state keys, Today→Job/Meeting, Travel detail return and no duplicate objects | @mkuhtze-code | 2026-11-08 | Extend existing surface-state hooks; test real router journeys and assert date/filter/search/scroll/open/expanded restoration plus stable canonical IDs | [#357](https://github.com/mkuhtze-code/task-manager/issues/357) |
+| 6.6–6.7 State without colour, 320–360px scan, dark mode and large text | @mkuhtze-code | 2026-11-08 | Record mobile browser/device screenshots and keyboard/focus/reduced-motion checks | [#357](https://github.com/mkuhtze-code/task-manager/issues/357) |
+| 6.8 Stage 6 exit record and source/CI checks | @mkuhtze-code | 2026-11-08 | Update the Stage 6 exit doc and this grammar acceptance record only after evidence is linked | [#357](https://github.com/mkuhtze-code/task-manager/issues/357) |
+
+This block assigns the remaining work; it does not mark Stage 6 complete. Stage 7 remains on hold until issue #357 is closed or every remaining residual has its own dated tracking issue.
