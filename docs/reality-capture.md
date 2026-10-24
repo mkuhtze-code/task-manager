@@ -141,3 +141,15 @@ Keep visual weight low. No progress rings for “completion rate”. No scores.
 4. Add offline queue + sync path.
 5. Surface one insight card.
 6. Instrument the success metrics listed in the issue.
+
+## Stage 3 close-out ownership — issue #357
+
+**Status:** Stage 3 acceptance remains open; this design spec is not proof of live-device behavior.
+
+| Residual | Owner | Target date | Plan / acceptance | Tracking |
+|---|---|---|---|---|
+| 3.1–3.4 Reachability, outcomes/default Carry, visible Today + next-day reshape, neutral language | @mkuhtze-code | 2026-11-08 | Record live mobile-web before/after evidence and confirm ≤2 taps | [#357](https://github.com/mkuhtze-code/task-manager/issues/357) |
+| 3.5–3.6 Learning confidence and insight limit | @mkuhtze-code | 2026-11-08 | Verify code/tests and record whether at most one high-confidence insight is emitted; retain as residual if not proven | [#357](https://github.com/mkuhtze-code/task-manager/issues/357) |
+| Offline behavior | @mkuhtze-code | 2026-11-08 | Verify queue acceptance and recoverable pending/failed state; coordinate with Stage 4 | [#357](https://github.com/mkuhtze-code/task-manager/issues/357) |
+
+No Stage 3 criterion is marked complete by this ownership entry. Update the acceptance checkboxes only when evidence is attached.
