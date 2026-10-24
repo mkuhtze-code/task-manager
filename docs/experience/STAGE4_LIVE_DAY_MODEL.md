@@ -53,3 +53,16 @@
 - [ ] Record device screenshots or short recording.
 
 **Exit:** Stage 4 remains open until unchecked items are completed or assigned a dated residual owner. No autonomous replanning is introduced, and no success is claimed before the relevant persistence boundary.
+
+## Close-out ownership — issue #357
+
+**Status remains:** Stage 4 is not exit-complete. Source-level fixes do not substitute for device proof.
+
+| Residual | Owner | Target date | Plan / acceptance | Tracking |
+|---|---|---|---|---|
+| 4.1–4.6 Start/stop/complete/carry/estimate/intended-time refresh and field mapping | @mkuhtze-code | 2026-11-08 | Record each accepted mutation's visible list/capacity result on device; prove Today reads the intended-time field | [#357](https://github.com/mkuhtze-code/task-manager/issues/357) |
+| 4.7 Queue/remote failure visibility and recovery | @mkuhtze-code | 2026-11-08 | Force remote failure, record pending/failed state, retry and confirm truthful persistence boundary | [#357](https://github.com/mkuhtze-code/task-manager/issues/357) |
+| 4.8 Reality Check partial-batch retry | @mkuhtze-code | 2026-11-08 | Fail a later row, confirm earlier accepted rows remain applied, then retry without duplicate writes | [#357](https://github.com/mkuhtze-code/task-manager/issues/357) |
+| 4.9–4.10 Single capacity path, guard/tests/build and acceptance record | @mkuhtze-code | 2026-11-08 | Verify `refreshDayModel` + `deriveTodayCapacity` are authoritative; attach integration-head checks and update this document | [#357](https://github.com/mkuhtze-code/task-manager/issues/357) |
+
+The target date is an explicit residual deadline, not a claim that the device matrix or CI has passed.
