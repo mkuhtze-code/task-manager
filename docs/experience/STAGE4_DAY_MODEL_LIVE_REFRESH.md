@@ -35,3 +35,15 @@ Primary task actions are assembled in `lib/today/taskActions.ts` and injected fr
 - [ ] Device evidence recorded for the actions above, including light/dark and large text.
 
 This is not a Stage 4 exit claim. CI execution, full action regression coverage, device acceptance, and offline pending/failure/retry UX remain open.
+
+## Close-out ownership — issue #357
+
+**Status remains:** implementation candidate; CI and device acceptance outstanding.
+
+| Residual | Owner | Target date | Plan / acceptance | Tracking |
+|---|---|---|---|---|
+| Live mutation/capacity/list matrix, including carry/skip parity and intended-time | @mkuhtze-code | 2026-11-08 | Run accepted action matrix on mobile web and record same-array refresh evidence | [#357](https://github.com/mkuhtze-code/task-manager/issues/357) |
+| Queue pending/failed/retry and direct-write failure behavior | @mkuhtze-code | 2026-11-08 | Force storage and remote failures; prove no false success and recoverable retry | [#357](https://github.com/mkuhtze-code/task-manager/issues/357) |
+| Integration validation and device evidence | @mkuhtze-code | 2026-11-08 | Run non-negotiables guard, relevant tests, typecheck and production build; attach device evidence | [#357](https://github.com/mkuhtze-code/task-manager/issues/357) |
+
+This ownership block does not change any unchecked acceptance item to passed.

@@ -33,3 +33,17 @@
 ## Current limitation
 
 This document records source changes and remaining verification. It is not device evidence and does not close Stage 4. Stage 4's outstanding checks remain tracked in `STAGE4_LIVE_DAY_MODEL.md`.
+
+## Close-out ownership — issue #357
+
+**Status remains:** in progress; Stage 5 is not exit-complete.
+
+| Residual | Owner | Target date | Plan / acceptance | Tracking |
+|---|---|---|---|---|
+| 5.1, 5.9 capture UI tests, typecheck, non-negotiables guard and production build | @mkuhtze-code | 2026-11-08 | Run on the integration head and attach links/logs | [#357](https://github.com/mkuhtze-code/task-manager/issues/357) |
+| 5.2–5.3 review/edit/partial failure/retry without duplicates; accepted create refresh and device capacity | @mkuhtze-code | 2026-11-08 | Exercise actual Today/Capture wiring; verify each accepted create updates the authoritative task array and capacity | [#357](https://github.com/mkuhtze-code/task-manager/issues/357) |
+| 5.4–5.5 timeRole review and booking phrase semantics | @mkuhtze-code | 2026-11-08 | Implement/test act, event, deadline, arrival, unknown and act-before-event booking cases | [#357](https://github.com/mkuhtze-code/task-manager/issues/357) |
+| 5.6 explicit Save as a Place? confirmation | @mkuhtze-code | 2026-11-08 | Prove no library write before explicit confirmation; declining preserves text context | [#357](https://github.com/mkuhtze-code/task-manager/issues/357) |
+| 5.7–5.8 draft persistence and device pending/failed/retry behavior | @mkuhtze-code | 2026-11-08 | Test direct and durable queue paths; record device result and capacity refresh | [#357](https://github.com/mkuhtze-code/task-manager/issues/357) |
+
+If 5.4–5.6 are split out, create a linked 5b issue with its own owner/date before Stage 5 can be called closed. These are tracked residuals, not completed criteria.
