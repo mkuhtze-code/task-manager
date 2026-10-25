@@ -1173,14 +1173,22 @@ if (line && addTaskWithOverrides) {
               throw new Error('Capture task executor is not connected.');
             }
 
+            const actionTitle = stripAppliedCaptureTemporalPhrase(
+              action.text,
+              line,
+              !!(currentScheduling.dueDate || currentScheduling.surfaceDate),
+            );
             const createdId = await addTaskWithOverrides({
-              text: action.text,
+              text: actionTitle || action.text,
               timeRole: currentTimeRole,
               parsedThought: currentThoughtForDock ?? undefined,
               locationText: action.locationText,
               jobId: action.jobId,
-              surfaceDate: bookingAsAct ? null : action.surfaceDate,
-              estimateMins: action.estimateMins ?? undefined,
+              surfaceDate: bookingAsAct || currentScheduling.dueDate
+                ? null
+                : (action.surfaceDate ?? currentScheduling.surfaceDate),
+              dueDate: bookingAsAct ? null : currentScheduling.dueDate,
+              estimateMins: action.estimateMins ?? estimate.estimateMins,
               originalInput: line,
               explanation: dock.overrides.explanation,
               engineRequest: dock.overrides.engineRequest,
