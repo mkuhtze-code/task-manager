@@ -54,6 +54,8 @@ export type Task = {
   // original thought even when the stored `text` is the trimmed action.
   // Null for tasks not captured through the unified thought flow.
   original_input: string | null;
+  /** Deterministic temporal intent captured with the task; null for legacy rows. */
+  time_role?: 'act' | 'event' | 'deadline' | 'arrival' | 'unknown' | null;
 };
 
 export type Subtask = {
