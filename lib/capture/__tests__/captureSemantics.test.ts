@@ -1,0 +1,40 @@
+import { describe, expect, it } from 'vitest';
+import { captureSchedulingFields, extractCaptureEstimate, extractCapturePlaceCandidate, hasStrongJobNameMatch, resolveCaptureDueDate } from '../captureSemantics';
+
+describe('Stage 5 capture semantics', () => {
+  it.each([
+    ['Prepare the weekly toolbox talk about 20 minutes.', 'Prepare the weekly toolbox talk', 20],
+    ['Write up the concrete test results about 35 minutes.', 'Write up the concrete test results', 35],
+    ['Draft the variation claim 40 minutes', 'Draft the variation claim', 40],
+  ])('extracts estimates and cleans titles', (input, expectedText, expectedMins) => {
+    expect(extractCaptureEstimate(input)).toEqual({ text: expectedText, estimateMins: expectedMins });
+  });
+
+  it('stores a deadline as due_date, not hide-until surface_date', () => {
+    expect(captureSchedulingFields({ timeRole: 'deadline', date: '2026-10-28' })).toEqual({ surfaceDate: null, dueDate: '2026-10-28' });
+  });
+
+  it('does not schedule the booked event on the booking task', () => {
+    expect(captureSchedulingFields({ timeRole: 'act', date: '2026-10-31', bookingAsAct: true })).toEqual({ surfaceDate: null, dueDate: null });
+  });
+
+  it('resolves next week to a due date without hiding the task', () => {
+    const date = resolveCaptureDueDate("Call the scaffold yard about next week's delivery", null, '2026-10-26');
+    expect(date).toBe('2026-11-02');
+    expect(captureSchedulingFields({ timeRole: 'deadline', date })).toEqual({ surfaceDate: null, dueDate: '2026-11-02' });
+  });
+
+  it.each([
+    ['Pick up the grinder from Eastside Tool Depot before lunch.', 'Eastside Tool Depot'],
+    ["Book a table for 7pm Saturday at Rosa's Kitchen.", "Rosa's Kitchen"],
+    ['Meet the client at North Gate entrance at 8am Monday.', 'North Gate entrance'],
+    ["Drop the spare keys at Mum's place on the way home.", "Mum's place"],
+  ])('recognizes a place-like span in %s', (input, expected) => {
+    expect(extractCapturePlaceCandidate(input)).toBe(expected);
+  });
+
+  it('denies weak substring job matches', () => {
+    expect(hasStrongJobNameMatch('Write up the concrete test results', 'test job')).toBe(false);
+    expect(hasStrongJobNameMatch('Prepare report for job 448', 'Job 448')).toBe(true);
+  });
+});

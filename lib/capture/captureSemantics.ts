@@ -1,0 +1,61 @@
+import type { CaptureTimeRole } from './timeRole';
+
+export type CaptureEstimate = { text: string; estimateMins?: number };
+
+/** Pull a stated effort estimate out of a capture title without guessing one. */
+export function extractCaptureEstimate(value: string): CaptureEstimate {
+  const match = value.match(/\b(?:about|around|approximately|approx\.?\s*)?\s*(\d+(?:\.\d+)?)\s*(minutes?|mins?|min\b)\b/i);
+  if (!match) return { text: value.trim() };
+  const estimateMins = Math.round(Number(match[1]));
+  if (!Number.isFinite(estimateMins) || estimateMins <= 0) return { text: value.trim() };
+  const start = match.index ?? 0;
+  const text = value.slice(0, start) + value.slice(start + match[0].length);
+  return { text: text.replace(/\s{2,}/g, ' ').replace(/\s+([,.;:])/g, '$1').trim(), estimateMins };
+}
+
+function nextWeekMonday(today: string): string {
+  const date = new Date(today + 'T00:00:00Z');
+  const day = date.getUTCDay();
+  const daysUntilNextMonday = ((8 - day) % 7) || 7;
+  date.setUTCDate(date.getUTCDate() + daysUntilNextMonday);
+  return date.toISOString().slice(0, 10);
+}
+
+function nextFriday(today: string): string {
+  const date = new Date(today + 'T00:00:00Z');
+  const day = date.getUTCDay();
+  const daysUntilFriday = (5 - day + 7) % 7 || 7;
+  date.setUTCDate(date.getUTCDate() + daysUntilFriday);
+  return date.toISOString().slice(0, 10);
+}
+
+export function resolveCaptureDueDate(text: string, parsedDate: string | null | undefined, today: string): string | null {
+  if (parsedDate) return parsedDate;
+  if (/\bnext\s+week(?:'s)?\b/i.test(text)) return nextWeekMonday(today);
+  if (/\bbefore\s+the\s+weekend\b/i.test(text)) return nextFriday(today);
+  return null;
+}
+
+export function captureSchedulingFields(args: { timeRole: CaptureTimeRole; date: string | null | undefined; bookingAsAct?: boolean }): { surfaceDate: string | null; dueDate: string | null } {
+  const date = args.date || null;
+  if (args.bookingAsAct) return { surfaceDate: null, dueDate: null };
+  if (args.timeRole === 'deadline' || args.timeRole === 'act') return { surfaceDate: null, dueDate: date };
+  if (args.timeRole === 'event' || args.timeRole === 'arrival') return { surfaceDate: date, dueDate: null };
+  return { surfaceDate: date, dueDate: null };
+}
+
+/** Conservative deterministic candidate for explicit user-named places in review. */
+export function extractCapturePlaceCandidate(value: string): string | null {
+  const match = value.match(/\b(?:from|at|to|near|by|outside|inside)\s+((?:[A-Z][\p{L}\w'’&.-]*)(?:\s+(?:[A-Z][\p{L}\w'’&.-]*|entrance|place|Depot|Kitchen|Bistro|Warehouse|Yard|Gate|Centre|Center|Shop|Road|Street|Rd|St)){0,4})/u);
+  if (!match) return null;
+  const candidate = match[1].replace(/[.,;:]+$/, '').trim();
+  if (/^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Today|Tomorrow)$/i.test(candidate)) return null;
+  return candidate.length >= 3 ? candidate : null;
+}
+/** Require every meaningful job-name token; a shared generic word is not enough. */
+export function hasStrongJobNameMatch(summary: string, jobName: string): boolean {
+  const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(/\s+/).filter(Boolean);
+  const summaryTokens = new Set(normalize(summary));
+  const jobTokens = normalize(jobName).filter((token) => !['the', 'and'].includes(token));
+  return jobTokens.length > 0 && jobTokens.every((token) => summaryTokens.has(token));
+}

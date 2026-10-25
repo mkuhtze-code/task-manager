@@ -10,7 +10,7 @@ export type ActionClause = {
 };
 
 const ACTION_VERBS =
-  /\b(call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver)\b/gi;
+  /\b(call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver)\b/gi;
 
 /**
  * Prefer sentence / discourse boundaries; only split on "and" when each side
@@ -23,7 +23,7 @@ export function extractActionClauses(text: string): ActionClause[] {
 
   // 1. Sentence / discourse split first for long-form speech
   const discourseParts = trimmed
-    .split(/(?<=[.!?])\s+|\s+—\s+|\s*,\s*wait,?[\s]+|\s+\bOh,?\s+and\b\s+|\s+\bSo\s+(?:let'?s|lets)\b\s+/i)
+    .split(/(?<=[.!?])\s+|\r?\n+|\s+—\s+|\s*,\s*wait,?[\s]+|\s+\bOh,?\s+and\b\s+|\s+\bSo\s+(?:let'?s|lets)\b\s+/i)
     .map((p) => p.trim())
     .filter(Boolean);
 

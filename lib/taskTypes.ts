@@ -15,6 +15,8 @@ export type Task = {
   due_today: boolean;
   order_index: number;
   created_at: string;
+  // Optional due date (YYYY-MM-DD). Unlike surface_date this never hides a task.
+  due_date?: string | null;
   // Date (YYYY-MM-DD) this task should first become visible. Null/past
   // means "visible now" — the existing, unchanged behavior. A future date
   // means the task is a passive reminder: fully hidden from the list,

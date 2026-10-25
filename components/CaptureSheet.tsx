@@ -18,7 +18,7 @@ JobSuggestion,
 LocationMemorySuggestion,
 } from '@/lib/taskIntelligence';
 import type { CaptureContextDecision } from '@/lib/thinking/types';
-import { fmtMins, minsToInput, fmtClock } from '@/lib/timeFormat';
+import { fmtMins, minsToInput, fmtClock, localDateStr } from '@/lib/timeFormat';
 import type { Job } from '@/lib/jobTypes';
 import { parseThought, type ThoughtParts } from '@/lib/unifiedInput/parse';
 import {
@@ -102,6 +102,29 @@ type PendingCaptureBatch = {
   proposals: ReviewedCaptureProposal[];
   completed?: boolean;
 };
+
+function proposalPlaceCandidate(proposal: Pick<CaptureProposal, 'summary' | 'entityLinks'>): string | null {
+  return proposal.entityLinks?.find((link) => link.kind === 'place')?.label
+    ?? extractCapturePlaceCandidate(proposal.summary);
+}
+
+function finishCaptureSuccess(rawText: string, args: {
+  clearDraftText: () => void;
+  setPendingCaptureBatch: (value: PendingCaptureBatch | null) => void;
+  setCollectionFeedback: (value: string | null) => void;
+  setSavePlaceOpen: (value: boolean) => void;
+  setPendingClarification: (value: null) => void;
+  clearSpeechStatus: () => void;
+  onClose: () => void;
+}) {
+  args.clearDraftText();
+  args.setPendingCaptureBatch(null);
+  args.setCollectionFeedback(null);
+  args.setSavePlaceOpen(false);
+  args.setPendingClarification(null);
+  args.clearSpeechStatus();
+  args.onClose();
+}
 
 function createBatchTaskId(): string {
   // Persist this ID with the review before commit so retry after an ambiguous
@@ -799,22 +822,29 @@ async function executeReviewedCaptureBatch() {
         .filter((part): part is string => !!part?.trim())
         .join(' ')
         .trim();
+      const estimate = extractCaptureEstimate(itemText);
+      const cleanItemText = estimate.text || proposal.summary;
       const timeRole = classifyCaptureTimeRole(itemText);
       const bookingAsAct = isBookingForEvent(itemText);
-      const parsedBase = parseThought(bookingAsAct ? proposal.summary : itemText, captureSurfaceDate || undefined);
+      const parsedBase = parseThought(cleanItemText, captureSurfaceDate || undefined);
       const parsed = bookingAsAct ? { ...parsedBase, date: null, time: null } : parsedBase;
+      const resolvedDate = resolveCaptureDueDate(itemText, proposal.temporalResolvedDate ?? parsed.date, localDateStr(new Date()));
+      const scheduling = captureSchedulingFields({ timeRole, date: resolvedDate, bookingAsAct });
       const jobLink = proposal.entityLinks?.find((link) => link.kind === 'job');
-      const placeLink = proposal.entityLinks?.find((link) => link.kind === 'place');
-      const linkedJobId = jobLink && jobs.some((job) => job.id === jobLink.entityId)
+      const linkedJob = jobLink ? jobs.find((job) => job.id === jobLink.entityId) : undefined;
+      const linkedJobId = jobLink && linkedJob && hasStrongJobNameMatch(proposal.summary, linkedJob.name)
         ? jobLink.entityId
-        : captureJobId;
+        : null;
+      const placeCandidate = proposalPlaceCandidate(proposal);
       const taskId = await addTaskWithOverrides({
-        text: parsed.intent || proposal.summary,
+        text: parsed.intent || cleanItemText,
         timeRole,
         parsedThought: parsed,
-        locationText: placeLink?.label ?? null,
+        locationText: placeCandidate,
         jobId: linkedJobId,
-        surfaceDate: bookingAsAct ? null : (proposal.temporalResolvedDate ?? parsed.date ?? captureSurfaceDate ?? null),
+        surfaceDate: scheduling.surfaceDate ?? (timeRole === 'unknown' ? captureSurfaceDate || null : null),
+        dueDate: scheduling.dueDate,
+        estimateMins: estimate.estimateMins,
         originalInput: batch.rawText,
         preserveCaptureState: true,
         idempotencyTaskId: proposal.idempotencyTaskId,
@@ -854,6 +884,18 @@ async function executeReviewedCaptureBatch() {
   );
   confirmSpeechLearning();
   clearSpeechStatus();
+
+  // Full success is the dismissal boundary. Failures keep the review open so
+  // the user can retry only failed rows; never dismiss while a selected save failed.
+  if (failedCount === 0 && createdCount === eligible.length && createdCount > 0) {
+    removePendingCaptureBatch(userId, batch.rawText);
+    completedDraftRef.current = batch.rawText;
+    finishCaptureSuccess(batch.rawText, {
+      clearDraftText, setPendingCaptureBatch, setCollectionFeedback, setSavePlaceOpen,
+      setPendingClarification, clearSpeechStatus, onClose,
+    });
+    return;
+  }
 
   // Keep the original dump and per-item outcomes visible whenever anything
   // remains unresolved. A later retry only sees pending/failed selected items;
@@ -915,7 +957,8 @@ await new Promise<void>((resolve) => setTimeout(resolve, 0));
 // would trigger its full parse/intelligence cascade before the dock completes.
 const currentText = draftTextRef.current;
 const line = currentText.trim();
-const currentThought = line ? parseThought(line) : null;
+const estimate = extractCaptureEstimate(line);
+const currentThought = estimate.text ? parseThought(estimate.text) : null;
 const draftChanged = currentText !== taskText;
 const currentResolution = currentThought
   ? resolveJobAndLocation(currentThought, jobs, entityMemory)
@@ -1058,13 +1101,15 @@ if (unresolvedCurrentResolution) {
 }
 const currentTimeRole = classifyCaptureTimeRole(line);
 const bookingAsAct = isBookingForEvent(line);
+const resolvedCurrentDate = resolveCaptureDueDate(line, currentThought?.date ?? null, localDateStr(new Date()));
+const currentScheduling = captureSchedulingFields({ timeRole: currentTimeRole, date: resolvedCurrentDate, bookingAsAct });
 const currentThoughtForDock = bookingAsAct && currentThought
   ? { ...currentThought, date: null, time: null }
   : currentThought;
 const parsedTaskText =
   currentThought?.hadFacets && currentThought.intent && currentThought.intent.length > 0
     ? currentThought.intent
-    : line;
+    : estimate.text;
 
 if (line && addTaskWithOverrides) {
   try {
@@ -1179,6 +1224,11 @@ if (line && addTaskWithOverrides) {
               [],
             );
           }
+          completedDraftRef.current = line;
+  finishCaptureSuccess(line, {
+            clearDraftText, setPendingCaptureBatch, setCollectionFeedback, setSavePlaceOpen,
+            setPendingClarification, clearSpeechStatus, onClose,
+          });
         }
         return;
       }
@@ -1211,17 +1261,21 @@ if (line && addTaskWithOverrides) {
         originalInput: line,
         locationText: captureLocation.trim() || null,
         jobId: captureJobId,
-        surfaceDate: bookingAsAct ? null : (captureSurfaceDate || null),
+        surfaceDate: currentScheduling.surfaceDate ?? (currentTimeRole === 'unknown' ? captureSurfaceDate || null : null),
+        dueDate: currentScheduling.dueDate,
+        estimateMins: estimate.estimateMins,
       });
       if (!savedId) {
         setCollectionFeedback('Could not confirm the save. Your capture is still here; retry when ready.');
         return;
       }
       completedDraftRef.current = line;
+      finishCaptureSuccess(line, {
+        clearDraftText, setPendingCaptureBatch, setCollectionFeedback, setSavePlaceOpen,
+        setPendingClarification, clearSpeechStatus, onClose,
+      });
       setEngineExplain('Saved as a flexible task. No day was assigned.');
-      setCollectionFeedback('Saved as a flexible task. No day was assigned.');
       confirmSpeechLearning();
-      clearSpeechStatus();
       return;
     }
 
@@ -1254,15 +1308,23 @@ clearSpeechStatus();
 if (addTaskWithOverrides) {
   const savedId = await addTaskWithOverrides({
     text: parsedTaskText,
+    timeRole: currentTimeRole,
     parsedThought: currentThoughtForDock ?? undefined,
     originalInput: line,
     jobId: effectiveCaptureJobId,
+    surfaceDate: currentScheduling.surfaceDate,
+    dueDate: currentScheduling.dueDate,
+    estimateMins: estimate.estimateMins,
   });
   if (!savedId) {
     setCollectionFeedback('Could not confirm the save. Your capture is still here; retry when ready.');
     return;
   }
   completedDraftRef.current = line;
+  finishCaptureSuccess(line, {
+    clearDraftText, setPendingCaptureBatch, setCollectionFeedback, setSavePlaceOpen,
+    setPendingClarification, clearSpeechStatus, onClose,
+  });
 } else {
   // Compatibility path for callers that have not adopted structured payloads.
   flushDraftText();
@@ -1404,9 +1466,9 @@ onClick={(e) => e.stopPropagation()}
                     }}
                   />
                   <span> · Role: {classifyCaptureTimeRole([proposal.summary, proposal.temporalRaw].filter(Boolean).join(' '))}</span>
-                  {proposal.entityLinks?.some((link) => link.kind === 'place' && !findSavedPlaceMatch(link.label, savedPlaces)) ? (
+                  {proposalPlaceCandidate(proposal) && !findSavedPlaceMatch(proposalPlaceCandidate(proposal)!, savedPlaces) ? (
                     <button type="button" className="btn-text" onClick={() => {
-                      const candidate = proposal.entityLinks?.find((link) => link.kind === 'place')?.label ?? '';
+                      const candidate = proposalPlaceCandidate(proposal) ?? '';
                       if (!candidate) return;
                       setCaptureLocation(candidate);
                       setManualLocationToggle(true);
