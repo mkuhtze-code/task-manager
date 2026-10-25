@@ -65,7 +65,7 @@ import { MapPinIcon } from '@/components/icons';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { shouldShowEstimateHint, markEstimateHintSeen } from '@/lib/uxFlags';
 import { classifyCaptureTimeRole, isBookingForEvent } from '@/lib/capture/timeRole';
-import { captureSchedulingFields, extractCaptureEstimate, extractCapturePlaceCandidate, hasStrongJobNameMatch, resolveCaptureDueDate } from '@/lib/capture/captureSemantics';
+import { captureSchedulingFields, extractCaptureEstimate, extractCapturePlaceCandidate, hasStrongJobNameMatch, resolveCaptureDueDate, stripAppliedCaptureTemporalPhrase } from '@/lib/capture/captureSemantics';
 import { findSavedPlaceMatch, validateSavedPlaceDraft, type SavedPlace } from '@/lib/capture/savedPlaces';
 
 /** Optional structured dock from the personal operating engine. */
@@ -837,8 +837,13 @@ async function executeReviewedCaptureBatch() {
         ? jobLink.entityId
         : null;
       const placeCandidate = proposalPlaceCandidate(proposal);
+      const cleanTitle = stripAppliedCaptureTemporalPhrase(
+        parsed.intent || cleanItemText,
+        itemText,
+        !!(scheduling.dueDate || scheduling.surfaceDate),
+      );
       const taskId = await addTaskWithOverrides({
-        text: parsed.intent || cleanItemText,
+        text: cleanTitle || parsed.intent || cleanItemText,
         timeRole,
         parsedThought: parsed,
         locationText: placeCandidate,
@@ -1107,10 +1112,15 @@ const currentScheduling = captureSchedulingFields({ timeRole: currentTimeRole, d
 const currentThoughtForDock = bookingAsAct && currentThought
   ? { ...currentThought, date: null, time: null }
   : currentThought;
-const parsedTaskText =
+const parsedTaskTextRaw =
   currentThought?.hadFacets && currentThought.intent && currentThought.intent.length > 0
     ? currentThought.intent
     : estimate.text;
+const parsedTaskText = stripAppliedCaptureTemporalPhrase(
+  parsedTaskTextRaw,
+  line,
+  !!(currentScheduling.dueDate || currentScheduling.surfaceDate),
+) || parsedTaskTextRaw;
 
 if (line && addTaskWithOverrides) {
   try {
