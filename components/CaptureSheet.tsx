@@ -70,6 +70,10 @@ import { findSavedPlaceMatch, validateSavedPlaceDraft, type SavedPlace } from '@
 /** Optional structured dock from the personal operating engine. */
 export type EngineDockOverrides = {
 text: string;
+/** Keep Capture mounted while a reviewed multi-item batch commits. */
+preserveCaptureState?: boolean;
+/** Stable task row ID for retry-safe reviewed batch creation. */
+idempotencyTaskId?: string;
 timeRole?: 'act' | 'event' | 'deadline' | 'arrival' | 'unknown';
 /** Parsed from the exact local draft at Dock time, not parent debounce state. */
 parsedThought?: ThoughtParts;
@@ -86,6 +90,8 @@ workingMemory?: WorkingMemorySnapshot;
 };
 
 type ReviewedCaptureProposal = CaptureProposal & {
+  /** Stable across sessionStorage restoration; used as the task row ID. */
+  idempotencyTaskId?: string;
   selected: boolean;
   status: 'pending' | 'created' | 'failed' | 'excluded';
   error?: string;
@@ -96,6 +102,17 @@ type PendingCaptureBatch = {
   proposals: ReviewedCaptureProposal[];
   completed?: boolean;
 };
+
+function createBatchTaskId(): string {
+  // Persist this ID with the review before commit so retry after an ambiguous
+  // network response targets the same task row rather than creating another.
+  const cryptoApi = globalThis.crypto;
+  if (cryptoApi?.randomUUID) return cryptoApi.randomUUID();
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = Math.floor(Math.random() * 16);
+    return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+  });
+}
 
 function captureBatchStorageKey(userId: string | null, rawText: string): string {
   // The key is content-derived without exposing the capture text in storage keys.
@@ -799,6 +816,8 @@ async function executeReviewedCaptureBatch() {
         jobId: linkedJobId,
         surfaceDate: bookingAsAct ? null : (proposal.temporalResolvedDate ?? parsed.date ?? captureSurfaceDate ?? null),
         originalInput: batch.rawText,
+        preserveCaptureState: true,
+        idempotencyTaskId: proposal.idempotencyTaskId,
       });
       if (!taskId) throw new Error('Save was not confirmed. This action remains available to retry.');
 
@@ -1008,6 +1027,7 @@ if (
         ['positive_action', 'commitment_signal'].includes(proposal.reason);
       return {
         ...proposal,
+        idempotencyTaskId: createBatchTaskId(),
         selected: canCreate,
         status: canCreate ? 'pending' as const : 'excluded' as const,
       };
