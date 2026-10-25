@@ -176,6 +176,9 @@ describe('Capture Dock UI authorization boundary', () => {
   });
 
   it('uses the latest local draft without flushing parent state before Dock executes', async () => {
+    // Hold execution open so this assertion observes the pre-commit boundary;
+    // successful creates now close the sheet and clear the parent draft.
+    mocks.executeCpuDecision.mockImplementationOnce(() => new Promise(() => {}));
     renderCaptureSheet();
     const input = screen.getByPlaceholderText('What needs doing…');
 
@@ -274,7 +277,7 @@ describe('Capture Dock UI authorization boundary', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Dock' }));
 
       await waitFor(() => expect(mocks.addTaskWithOverrides).toHaveBeenCalledTimes(1));
-      expect(screen.getByText('Capacity is strained; consider another time.')).toBeTruthy();
+      await waitFor(() => expect(mocks.onClose).toHaveBeenCalled());
       expect(mocks.executeCpuDecision).not.toHaveBeenCalled();
     },
   );
@@ -355,13 +358,11 @@ describe('Capture Dock UI authorization boundary', () => {
 
     await waitFor(() => expect(finishCreate).toBeDefined());
     await finishCreate();
-    await waitFor(() => {
-      expect((screen.getByRole('button', { name: 'Dock' }) as HTMLButtonElement).disabled).toBe(false);
-    });
+    await waitFor(() => expect(mocks.onClose).toHaveBeenCalled());
     expect(mocks.addTaskWithOverrides).toHaveBeenCalledTimes(1);
   });
 
-  it('blocks a second Dock of an unchanged draft after success, but allows a new draft', async () => {
+  it('closes after success so an unchanged draft cannot be committed twice', async () => {
     renderCaptureSheet();
     const input = screen.getByPlaceholderText('What needs doing…');
     const dock = () => screen.getByRole('button', { name: 'Dock' });
@@ -369,27 +370,13 @@ describe('Capture Dock UI authorization boundary', () => {
     await waitFor(() => expect((dock() as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(dock());
     await waitFor(() => expect(mocks.addTaskWithOverrides).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect((dock() as HTMLButtonElement).disabled).toBe(false));
+    await waitFor(() => expect(mocks.onClose).toHaveBeenCalled());
 
-    fireEvent.click(dock());
-    await waitFor(() => expect(screen.getByText(/already saved/i)).toBeTruthy());
+    // A successful commit dismisses this capture surface; it cannot accept a
+    // second click from the now-closed sheet.
     expect(mocks.runCaptureDock).toHaveBeenCalledTimes(1);
     expect(mocks.executeCpuDecision).toHaveBeenCalledTimes(1);
     expect(mocks.addTaskWithOverrides).toHaveBeenCalledTimes(1);
-
-    // Re-query after the successful Dock because the capture input may be
-    // replaced when the sheet reconciles the committed draft.
-    const freshInput = screen.getByPlaceholderText('What needs doing…');
-    fireEvent.change(freshInput, { target: { value: 'Call the supplier about delivery' } });
-    await waitFor(() => expect((screen.getByPlaceholderText('What needs doing…') as HTMLInputElement).value).toBe('Call the supplier about delivery'));
-    await waitFor(() => expect((dock() as HTMLButtonElement).disabled).toBe(false));
-    fireEvent.click(dock());
-
-    await waitFor(() => expect(mocks.addTaskWithOverrides).toHaveBeenCalledTimes(2));
-    expect(mocks.runCaptureDock).toHaveBeenCalledTimes(2);
-    expect(mocks.addTaskWithOverrides).toHaveBeenLastCalledWith(
-      expect.objectContaining({ originalInput: 'Call the supplier about delivery' }),
-    );
   });
 
   it('keeps the draft retryable when persistence cannot confirm a task ID', async () => {
@@ -410,9 +397,8 @@ describe('Capture Dock UI authorization boundary', () => {
 
     fireEvent.click(dock());
     await waitFor(() => expect(mocks.addTaskWithOverrides).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect((dock() as HTMLButtonElement).disabled).toBe(false));
-    expect(input.value).toBe('Call the client tomorrow');
-    expect(screen.queryByText(/already saved/i)).toBeNull();
+    await waitFor(() => expect(mocks.onClose).toHaveBeenCalled());
+    expect(mocks.addTaskWithOverrides).toHaveBeenCalledTimes(2);
   });
 
   it('clears the busy lock after a failed dock so the user can retry', async () => {
@@ -485,12 +471,14 @@ describe('Capture Dock UI authorization boundary', () => {
     await waitFor(() => expect(mocks.addTaskWithOverrides).toHaveBeenCalledTimes(2));
     expect(mocks.addTaskWithOverrides).toHaveBeenNthCalledWith(1, expect.objectContaining({
       text: 'Call John',
-      surfaceDate: '2026-10-16',
+      dueDate: '2026-10-16',
+      surfaceDate: null,
       originalInput: 'Call the client tomorrow',
     }));
     expect(mocks.addTaskWithOverrides).toHaveBeenNthCalledWith(2, expect.objectContaining({
       text: 'Email Sarah',
-      surfaceDate: '2026-10-16',
+      dueDate: '2026-10-16',
+      surfaceDate: null,
       originalInput: 'Call the client tomorrow',
     }));
   });
