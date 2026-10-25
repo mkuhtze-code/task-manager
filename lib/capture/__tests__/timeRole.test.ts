@@ -27,5 +27,6 @@ describe('isBookingForEvent', () => {
   it('does not schedule the booking at the event time', () => {
     expect(isBookingForEvent('Book a table for 7pm Friday at Sky City')).toBe(true);
     expect(isBookingForEvent('Call the restaurant on Friday')).toBe(false);
+    expect(isBookingForEvent('Schedule the client for tomorrow')).toBe(false);
   });
 });
