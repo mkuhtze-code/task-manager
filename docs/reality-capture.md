@@ -148,6 +148,10 @@ Reality Check now excludes tasks scheduled after the local current day, in addit
 
 Focused unit coverage is in `lib/__tests__/realityCapture.test.ts`. This correction does not prove the complete reshape journey, remote-failure recovery, learning behavior, or mobile-device acceptance; the Stage 3 criteria below remain open until those are evidenced.
 
+## Earlier device-session report (2026-10-26)
+
+The product owner reports that the coupled Stage 3 / Stage 4 device run passed in an earlier session. This is recorded as an **owner-reported PASS**, not independently verified evidence in this repository snapshot: the device/lab identity, exact scenario results, and screenshots/recording have not been attached here. Keep the acceptance residual open until that evidence is indexed on issue #357; do not infer the unrecorded details.
+
 ## Stage 3 close-out ownership — issue #357
 
 **Status:** Stage 3 acceptance remains open; this design spec is not proof of live-device behavior.
