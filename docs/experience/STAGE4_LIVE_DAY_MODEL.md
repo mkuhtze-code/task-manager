@@ -30,6 +30,7 @@
 - Prevented Reality Check from closing while its mutation batch is busy.
 - Added a regression assertion that failed task-detail persistence does not trigger day-model invalidation.
 - Kept the existing five-second clock for active elapsed-time projections.
+- Invalidated the shared day-model projection when the global active-task controller emits a `stopped` event, covering stop actions initiated outside Today task rows. This is source-level coverage only; live capacity/list refresh still needs device evidence.
 
 ## Residuals — Stage 4 remains open
 
