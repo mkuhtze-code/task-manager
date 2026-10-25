@@ -1384,6 +1384,20 @@ onClick={(e) => e.stopPropagation()}
                     }}
                   />
                   <span> · Role: {classifyCaptureTimeRole([proposal.summary, proposal.temporalRaw].filter(Boolean).join(' '))}</span>
+                  {proposal.entityLinks?.some((link) => link.kind === 'place' && !findSavedPlaceMatch(link.label, savedPlaces)) ? (
+                    <button type="button" className="btn-text" onClick={() => {
+                      const candidate = proposal.entityLinks?.find((link) => link.kind === 'place')?.label ?? '';
+                      if (!candidate) return;
+                      setCaptureLocation(candidate);
+                      setManualLocationToggle(true);
+                      setCaptureLocationCoords(null);
+                      setSavePlaceName(candidate);
+                      setSavePlaceKeywords('');
+                      setSavePlaceNote('');
+                      setSavePlaceMessage(null);
+                      setSavePlaceOpen(true);
+                    }}>Save as a place?</button>
+                  ) : null}
                   {proposal.temporalRaw ? <span> · Time phrase: {proposal.temporalRaw}</span> : null}
                   {proposal.temporalResolvedDate ? <span> · {proposal.temporalResolvedDate}</span> : null}
                   {proposal.status === 'created' ? <span> · Created</span> : null}
@@ -1649,6 +1663,19 @@ onClick={(e) => e.stopPropagation()}
               setManualLocationToggle(true);
               setCaptureLocationCoords(null);
             }}>Use saved place: {matchedSavedPlace.name}</button>
+          ) : null}
+          {!matchedSavedPlace && !captureLocation.trim() && thought?.locationHint?.trim() && userId ? (
+            <button type="button" className="btn-text" onClick={() => {
+              const candidate = thought.locationHint?.trim() ?? '';
+              setCaptureLocation(candidate);
+              setManualLocationToggle(true);
+              setCaptureLocationCoords(null);
+              setSavePlaceName(candidate);
+              setSavePlaceKeywords('');
+              setSavePlaceNote('');
+              setSavePlaceMessage(null);
+              setSavePlaceOpen(true);
+            }}>Save as a place?</button>
           ) : null}
 
                     {!manualLocationToggle && !captureLocation.trim() ? (
