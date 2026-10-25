@@ -45,3 +45,9 @@ create policy "Users can delete their saved places"
   using (auth.uid() = user_id);
 
 grant select, insert, update, delete on public.saved_places to authenticated;
+
+-- Preserve capture temporal intent across reloads without inventing calendar blocks.
+alter table public.tasks add column if not exists time_role text;
+alter table public.tasks drop constraint if exists tasks_time_role_check;
+alter table public.tasks add constraint tasks_time_role_check
+  check (time_role is null or time_role in ('act', 'event', 'deadline', 'arrival', 'unknown'));
