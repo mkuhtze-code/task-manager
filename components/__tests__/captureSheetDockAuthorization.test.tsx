@@ -611,7 +611,7 @@ describe('Capture Dock UI authorization boundary', () => {
 describe('Capture saved places confirmation', () => {
   it('does not write a place when the prompt is dismissed', async () => {
     const view = renderCaptureSheet();
-    view.rerenderWithProps({ manualLocationToggle: true, captureLocation: 'Church' });
+    view.rerenderWithProps({ manualLocationToggle: true, locationFieldVisible: true, captureLocation: 'Church' });
     fireEvent.click(screen.getByRole('button', { name: 'Save as a place?' }));
     fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
     expect(mocks.supabaseQuery.insert).not.toHaveBeenCalled();
@@ -619,7 +619,7 @@ describe('Capture saved places confirmation', () => {
 
   it('writes the place only after explicit Save place confirmation', async () => {
     const view = renderCaptureSheet();
-    view.rerenderWithProps({ manualLocationToggle: true, captureLocation: 'Church' });
+    view.rerenderWithProps({ manualLocationToggle: true, locationFieldVisible: true, captureLocation: 'Church' });
     fireEvent.click(screen.getByRole('button', { name: 'Save as a place?' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save place' }));
     await waitFor(() => expect(mocks.supabaseFrom).toHaveBeenCalledWith('saved_places'));
