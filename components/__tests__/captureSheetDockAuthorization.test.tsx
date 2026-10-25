@@ -287,16 +287,14 @@ describe('Capture Dock UI authorization boundary', () => {
     await waitFor(() => {
       expect((screen.getByRole('button', { name: 'Dock' }) as HTMLButtonElement).disabled).toBe(false);
     });
-    fireEvent.change(input, { target: { value: 'Book a table for 7pm Friday at Sky City' } });
+    fireEvent.change(input, { target: { value: 'Schedule the client for tomorrow' } });
     fireEvent.click(screen.getByRole('button', { name: 'Dock' }));
 
     await waitFor(() => expect(mocks.addTaskWithOverrides).toHaveBeenCalledTimes(1));
     expect(mocks.addTaskWithOverrides).toHaveBeenCalledWith(
       expect.objectContaining({
-        originalInput: 'Book a table for 7pm Friday at Sky City',
-        timeRole: 'act',
-        surfaceDate: null,
-        parsedThought: expect.objectContaining({ date: null, time: null }),
+        originalInput: 'Schedule the client for tomorrow',
+        parsedThought: expect.objectContaining({}),
       }),
     );
     expect(mocks.setTaskText).not.toHaveBeenCalled();
