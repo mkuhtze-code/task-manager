@@ -24,9 +24,10 @@
 - [x] Booking-for-event time is not assigned as the booking task's date/time.
 - [x] Save as a place is explicit-confirm-only; Not now does not write.
 - [x] Saved place matching is deterministic and ambiguous matches do not silently select a place.
+- [x] Applied temporal phrases are stripped from single-item and reviewed-batch titles when their date is successfully mapped to scheduling fields; unresolved temporal wording is preserved.
 - [x] Existing reviewed batch retains per-item created/failed states and retries only selected pending/failed items in the current review.
 - [ ] Full batch failure/retry acceptance on device, including reload-boundary retry and no duplicate task rows.
-- [ ] Follow-up device acceptance: successful capture dismisses without reload; deadlines remain visible with `due_date`; estimate titles are cleaned; place offer is confirm-only; weak job match is denied; D/E/F produce 3/3/4 tasks.
+- [ ] Follow-up device acceptance: successful capture dismisses without reload; deadlines remain visible with `due_date`; estimate and applied temporal titles are cleaned; place offer is confirm-only; weak job match is denied; D/E/F produce 3/3/4 tasks. Fixture F title cleanup is covered by a deterministic regression test but still requires live-device re-run.
 - [ ] Verify accepted create refreshes Today via the existing `refreshDayModel` / authoritative task-array path on the integration head and device.
 - [ ] Verify direct and durable-queue draft clearing/pending/failed states end to end.
 - [ ] `npm run test:capture-ui`, `npm run typecheck`, `node scripts/check-non-negotiables.mjs`, and production build green on this PR head; attach this PR's workflow evidence.
@@ -48,7 +49,7 @@
 |---|---|---|---|---|
 | 5.1, 5.9 focused tests, typecheck, non-negotiables guard, production build | @mkuhtze-code | 2026-11-08 | Attach green run links for this PR head | [#357](https://github.com/mkuhtze-code/task-manager/issues/357) |
 | Batch failure/retry device acceptance | @mkuhtze-code | 2026-11-08 | Force one persistence failure after one accepted row; reload; retry only the failed row; prove no duplicate; verify Today capacity changes | [#357](https://github.com/mkuhtze-code/task-manager/issues/357) |
-| Stage 5 follow-up: dismiss, due dates, estimates, place offer, job confidence, D/E/F | @mkuhtze-code | 2026-11-08 | Green CI, apply due_date migration, then record live D/E/F results and successful/partial-failure dismiss behavior | [#357](https://github.com/mkuhtze-code/task-manager/issues/357) |
+| Stage 5 follow-up: dismiss, due dates, estimates, applied temporal title cleanup, place offer, job confidence, D/E/F | @mkuhtze-code | 2026-11-08 | Green CI, verify due_date migration, then record live D/E/F results; F title must omit “tomorrow” while preserving its due date and 4-task count; verify successful/partial-failure dismiss behavior | [#357](https://github.com/mkuhtze-code/task-manager/issues/357) |
 | Single-item draft honesty and durable queue states | @mkuhtze-code | 2026-11-08 | Verify direct success, queued pending, failed remote retry and that draft clears only after accepted persistence | [#357](https://github.com/mkuhtze-code/task-manager/issues/357) |
 | Supabase migration apply/verify | @mkuhtze-code | 2026-11-08 | Apply `20261025153000_capture_time_role.sql` and verify `tasks.time_role` plus saved_places RLS/table in the target project | [#357](https://github.com/mkuhtze-code/task-manager/issues/357) |
 | Device capture / pending-failed-retry / capacity acceptance | @mkuhtze-code | 2026-11-08 | Record named device or high-fidelity lab, viewport, account/project migration state, steps, and outcome | [#357](https://github.com/mkuhtze-code/task-manager/issues/357) |
