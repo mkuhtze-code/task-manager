@@ -284,6 +284,9 @@ describe('Capture Dock UI authorization boundary', () => {
 
   it('passes an explicit parsed payload on ordinary fallthrough', async () => {
     mocks.runCaptureDock.mockReturnValueOnce({ kind: 'fallthrough', message: null });
+    // Keep the persistence promise pending so this test checks the payload
+    // before the successful-save dismissal clears the draft.
+    mocks.addTaskWithOverrides.mockImplementationOnce(() => new Promise(() => {}));
 
     renderCaptureSheet();
     const input = screen.getByPlaceholderText('What needs doing…');
