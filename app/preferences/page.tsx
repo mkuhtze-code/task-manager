@@ -9,6 +9,7 @@ import AppHeader from '@/components/AppHeader';
 import Link from 'next/link';
 import { useEntitlements } from '@/hooks/useEntitlements';
 import LocationAutocomplete from '@/components/LocationAutocomplete';
+import SavedPlacesPanel from '@/components/SavedPlacesPanel';
 import type { MeetingExportPreferences } from '@/lib/meetingExport';
 import { DEFAULT_MEETING_EXPORT_PREFS, normalizeMeetingExportPrefs } from '@/lib/meetingExport';
 
@@ -885,6 +886,11 @@ export default function Preferences() {
         </div>
       )
       )}
+
+        <div className="prefs-section">
+          <div className="prefs-section-label">Saved places</div>
+          <SavedPlacesPanel userId={session?.user?.id ?? null} />
+        </div>
 
         <div className="prefs-section">
           <div className="prefs-section-label">Alerts</div>
