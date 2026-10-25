@@ -536,12 +536,8 @@ kind: 'job' as const,
 aliases: j.name ? [j.name] : [],
 })) ?? [];
 
-const focus =
-  captureJobId != null
-    ? [captureJobId]
-    : jobEntities.length === 1
-      ? [jobEntities[0].id]
-      : undefined;
+// A sole available job is not evidence that an unrelated task belongs to it.
+const focus = captureJobId != null ? [captureJobId] : undefined;
 
 return {
   jobs: jobEntities,
