@@ -611,7 +611,7 @@ describe('Capture saved places confirmation', () => {
     view.rerenderWithProps({ manualLocationToggle: true, captureLocation: 'Church' });
     fireEvent.click(screen.getByRole('button', { name: 'Save as a place?' }));
     fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
-    expect(mocks.supabaseFrom).not.toHaveBeenCalledWith('saved_places');
+    expect(mocks.supabaseQuery.insert).not.toHaveBeenCalled();
   });
 
   it('writes the place only after explicit Save place confirmation', async () => {
