@@ -12,9 +12,11 @@ const mocks = vi.hoisted(() => ({
   detectCaptureCollection: vi.fn(() => null),
   detectListIntent: vi.fn(() => null),
   processCaptureSpeech: vi.fn(() => ({ outcome: 'CREATE_TASK', proposals: [], rawText: '', collection: null })),
+  supabaseFrom: vi.fn(),
+  supabaseQuery: { select: vi.fn(), eq: vi.fn(), order: vi.fn(), insert: vi.fn(), single: vi.fn() },
 }));
 
-vi.mock('@/lib/supabaseClient', () => ({ supabase: {} }));
+vi.mock('@/lib/supabaseClient', () => ({ supabase: { from: mocks.supabaseFrom } }));
 vi.mock('@/hooks/useCaptureSpeech', () => ({
   useCaptureSpeech: () => ({
     speechStatus: null,
@@ -117,6 +119,12 @@ beforeEach(() => {
   mocks.detectCaptureCollection.mockReturnValue(null);
   mocks.detectListIntent.mockReturnValue(null);
   mocks.processCaptureSpeech.mockReturnValue({ outcome: 'CREATE_TASK', proposals: [], rawText: '', collection: null });
+  mocks.supabaseQuery.select.mockImplementation(() => mocks.supabaseQuery);
+  mocks.supabaseQuery.eq.mockImplementation(() => mocks.supabaseQuery);
+  mocks.supabaseQuery.order.mockResolvedValue({ data: [], error: null });
+  mocks.supabaseQuery.insert.mockImplementation(() => mocks.supabaseQuery);
+  mocks.supabaseQuery.single.mockResolvedValue({ data: { id: 'place-1', user_id: 'user-1', name: 'Church', keywords: ['Sunday'], note: null, created_at: '2026-10-25T00:00:00Z', updated_at: '2026-10-25T00:00:00Z' }, error: null });
+  mocks.supabaseFrom.mockReturnValue(mocks.supabaseQuery);
   mocks.runCaptureDock.mockReturnValue({
     kind: 'act_create',
     message: 'Ready to create task',
@@ -595,4 +603,23 @@ describe('Capture Dock UI authorization boundary', () => {
     expect(mocks.addTaskWithOverrides).toHaveBeenNthCalledWith(3, expect.objectContaining({ text: 'Email Sarah' }));
   });
 
+});
+
+describe('Capture saved places confirmation', () => {
+  it('does not write a place when the prompt is dismissed', async () => {
+    const view = renderCaptureSheet();
+    view.rerenderWithProps({ manualLocationToggle: true, captureLocation: 'Church' });
+    fireEvent.click(screen.getByRole('button', { name: 'Save as a place?' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    expect(mocks.supabaseFrom).not.toHaveBeenCalledWith('saved_places');
+  });
+
+  it('writes the place only after explicit Save place confirmation', async () => {
+    const view = renderCaptureSheet();
+    view.rerenderWithProps({ manualLocationToggle: true, captureLocation: 'Church' });
+    fireEvent.click(screen.getByRole('button', { name: 'Save as a place?' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save place' }));
+    await waitFor(() => expect(mocks.supabaseFrom).toHaveBeenCalledWith('saved_places'));
+    expect(mocks.supabaseQuery.insert).toHaveBeenCalledWith(expect.objectContaining({ user_id: 'user-1', name: 'Church' }));
+  });
 });
