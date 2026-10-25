@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { captureSchedulingFields, extractCaptureEstimate, extractCapturePlaceCandidate, hasStrongJobNameMatch, resolveCaptureDueDate } from '../captureSemantics';
+import { captureSchedulingFields, extractCaptureEstimate, extractCapturePlaceCandidate, hasStrongJobNameMatch, resolveCaptureDueDate, stripAppliedCaptureTemporalPhrase } from '../captureSemantics';
 
 describe('Stage 5 capture semantics', () => {
   it.each([
@@ -8,6 +8,24 @@ describe('Stage 5 capture semantics', () => {
     ['Draft the variation claim 40 minutes', 'Draft the variation claim', 40],
   ])('extracts estimates and cleans titles', (input, expectedText, expectedMins) => {
     expect(extractCaptureEstimate(input)).toEqual({ text: expectedText, estimateMins: expectedMins });
+  });
+
+
+  it('removes tomorrow from a title only when the temporal date was applied', () => {
+    const input = 'Email the council officer the updated traffic plan tomorrow';
+    const dueDate = '2026-10-27';
+    const scheduling = captureSchedulingFields({ timeRole: 'deadline', date: dueDate });
+    expect(stripAppliedCaptureTemporalPhrase(input, input, !!(scheduling.dueDate || scheduling.surfaceDate)))
+      .toBe('Email the council officer the updated traffic plan');
+    expect(scheduling).toEqual({ surfaceDate: null, dueDate: dueDate });
+  });
+
+  it('preserves temporal wording when no date was successfully resolved', () => {
+    expect(stripAppliedCaptureTemporalPhrase(
+      'Email the council officer the updated traffic plan tomorrow',
+      'Email the council officer the updated traffic plan tomorrow',
+      false,
+    )).toBe('Email the council officer the updated traffic plan tomorrow');
   });
 
   it('stores a deadline as due_date, not hide-until surface_date', () => {
