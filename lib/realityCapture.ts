@@ -10,6 +10,7 @@
 
 import type { Task } from '@/lib/taskTypes';
 import type { HistoricalTask } from '@/lib/taskIntelligence';
+import { isScheduledForLater, localDateStr } from '@/lib/timeFormat';
 import {
   isReliableActualMins,
   resolveActualForLearning,
@@ -89,9 +90,14 @@ export function summarizeReshape(updates: RealityUpdate[]): ReshapeSummary {
   return { doneCount, carriedCount, skippedCount, message: parts.join(' ') };
 }
 
-/** Tasks that belong on Today's list for a Reality Check (not already done). */
-export function tasksForRealityCheck(tasks: Task[]): Task[] {
-  return tasks.filter((t) => t.status !== 'done');
+/** Tasks that belong on Today's list for a Reality Check (not already done or scheduled later). */
+export function tasksForRealityCheck(
+  tasks: Task[],
+  todayStr: string = localDateStr(new Date())
+): Task[] {
+  return tasks.filter(
+    (task) => task.status !== 'done' && !isScheduledForLater(task, todayStr)
+  );
 }
 
 /**

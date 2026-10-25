@@ -142,6 +142,12 @@ Keep visual weight low. No progress rings for “completion rate”. No scores.
 5. Surface one insight card.
 6. Instrument the success metrics listed in the issue.
 
+## Stage 3 source-level correction — Reality Check scope
+
+Reality Check now excludes tasks scheduled after the local current day, in addition to completed tasks. This keeps future-scheduled work out of the reshape batch and prevents an accepted carry/partial update from reappearing as an already-processed row if a later write in the same batch fails and the user retries. The date comparison normalizes legacy date-time values to their date portion.
+
+Focused unit coverage is in `lib/__tests__/realityCapture.test.ts`. This correction does not prove the complete reshape journey, remote-failure recovery, learning behavior, or mobile-device acceptance; the Stage 3 criteria below remain open until those are evidenced.
+
 ## Stage 3 close-out ownership — issue #357
 
 **Status:** Stage 3 acceptance remains open; this design spec is not proof of live-device behavior.
