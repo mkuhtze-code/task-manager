@@ -10,7 +10,7 @@ export type ActionClause = {
 };
 
 const ACTION_VERBS =
-  /\b(call|email|send|meet|message|text|create|schedule|order|book|invoice|quote|chase|follow\s+up|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver)\b/gi;
+  /\b(call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver)\b/gi;
 
 /**
  * Prefer sentence / discourse boundaries; only split on "and" when each side

@@ -64,6 +64,7 @@ import { logCapturePrediction } from '@/lib/thinking/evidence/predictionLog';
 import { closeCompletionLoop } from '@/lib/thinking/evidence/closeCompletionLoop';
 import { decidePersonalGravity, LOOKBACK_DAYS } from '@/lib/thinking/decisions/personalGravity';
 import { parseThought, type ThoughtParts } from '@/lib/unifiedInput/parse';
+import { normalizeOptionalDate } from '@/lib/capture/normalizeOptionalDate';
 import { oneShotGate } from '@/lib/unifiedInput/oneShot';
 import { resolveJobAndLocation, deriveAliasTerm, type JobLocationResolution, type JobLocationCandidate, type EntityAliasMemory, type EntityRelationshipMemory } from '@/lib/unifiedInput/resolve';
 import type { SurfaceEvent, Surface } from '@/lib/thinking/types';
@@ -1150,6 +1151,8 @@ export function TodayPage() {
     locationText?: string | null;
     jobId?: string | null;
     surfaceDate?: string | null;
+    preserveCaptureState?: boolean;
+    idempotencyTaskId?: string;
     estimateMins?: number;
     originalInput?: string;
     explanation?: string;
@@ -1198,12 +1201,15 @@ export function TodayPage() {
     const maxOrder = tasks.reduce((m, t) => Math.max(m, t.order_index), 0);
     // A manual reminder date (explicit) wins over the parsed one; otherwise
     // the parsed date applies. Time is the parsed 'HH:MM', if any.
-    const surfaceDate =
+    const requestedSurfaceDate =
       engineOverrides?.surfaceDate !== undefined
         ? engineOverrides.surfaceDate
         : showReminderField && captureSurfaceDate.length > 0
           ? captureSurfaceDate
           : (parsed?.date ?? null);
+    // PostgreSQL date columns reject empty strings. Normalize every capture
+    // path at the persistence boundary, including batch overrides and retries.
+    const surfaceDate = normalizeOptionalDate(requestedSurfaceDate);
     const intendedTime = parsed?.time ? parsed.time.label : null;
     // A confirmed resolution wins over a manual pick; both are explicit and
     // never co-occur for the same facet in practice.
@@ -1341,7 +1347,7 @@ export function TodayPage() {
       return engineOverrides.updateTaskId;
     }
 
-    const newTaskId = makeLocalTaskId();
+    const newTaskId = engineOverrides?.idempotencyTaskId ?? makeLocalTaskId();
     let data: Task;
     const newTask: Task = {
       id: newTaskId,
@@ -1400,6 +1406,22 @@ export function TodayPage() {
         .single();
 
       if (error) {
+        // A retry may reach an existing row if the original insert succeeded
+        // but its response was lost. Confirm the stable ID belongs to this user.
+        if (engineOverrides?.idempotencyTaskId && error.code === '23505') {
+          const { data: existing, error: lookupError } = await supabase
+            .from('tasks')
+            .select()
+            .eq('id', newTaskId)
+            .eq('user_id', userId)
+            .maybeSingle();
+          if (!lookupError && existing) {
+            data = existing as Task;
+          } else {
+            console.error('[capture] duplicate task ID could not be confirmed for this user', lookupError);
+            return null;
+          }
+        } else {
         const transient = /network|fetch|timeout|connection|offline|load failed/i.test(
           String(error.message || error)
         );
@@ -1418,6 +1440,7 @@ export function TodayPage() {
           console.error(error);
           alert(error.message);
           return null;
+        }
         }
       } else {
         data = created as Task;
@@ -1468,23 +1491,27 @@ export function TodayPage() {
       });
     }
 
-    setTasks((prev) => [...prev, data]);
+    setTasks((prev) => [...prev.filter((task) => task.id !== data.id), data]);
     refreshDayModel();
-    setTaskText('');
-    setTaskTime('');
-    setShowReminderField(false);
-    setCaptureSurfaceDate('');
-    setCaptureLocation('');
-    setCaptureLocationCoords(null);
-    setManualLocationToggle(false);
-    setCaptureJobId(null);
-    setConfirmedJobId(null);
-    setConfirmedLocation(null);
-    setDeclinedResolution(false);
-    setIntendedTime('');
-    setThought(null);
-    setLocationResolution(null);
-    setCaptureOpen(false);
+    // Each accepted batch item refreshes Today, but must not close the review
+    // or clear its state before sibling proposals have recorded their outcomes.
+    if (!engineOverrides?.preserveCaptureState) {
+      setTaskText('');
+      setTaskTime('');
+      setShowReminderField(false);
+      setCaptureSurfaceDate('');
+      setCaptureLocation('');
+      setCaptureLocationCoords(null);
+      setManualLocationToggle(false);
+      setCaptureJobId(null);
+      setConfirmedJobId(null);
+      setConfirmedLocation(null);
+      setDeclinedResolution(false);
+      setIntendedTime('');
+      setThought(null);
+      setLocationResolution(null);
+      setCaptureOpen(false);
+    }
 
     // If today is full, carry flexible work (often moves forward) to make room.
     // Anchors (due today / usually same-day) are never auto-moved.

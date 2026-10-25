@@ -8,7 +8,8 @@
 
 - `timeRole` classification is wired through single capture and multi-item review into the existing Today task-create path.
 - Temporal role is persisted on the task as `time_role`, including the local durable/offline task object and the remote insert path. The additive migration is `20261025153000_capture_time_role.sql`.
-- Multi-item review displays the role for each proposal; existing select/edit/commit and per-item failed-item retry behavior remains in place.
+- Multi-item review displays the role for each proposal; select/edit/commit and per-item failed-item retry remain in place. The batch create path keeps Capture mounted across individual inserts, refreshes the authoritative day model after each accepted task, and persists a stable task ID per proposal for retry safety.
+- The deterministic multi-clause verb inventory now includes common independent actions such as draft, write, prepare, print, buy, purchase, and measure so those clauses can be classified and reviewed rather than collapsed into a single action.
 - Booking phrases such as “Book a table for 7pm Friday at Sky City” classify as `act`; the booked event's date/time is not copied into the task's scheduling fields by the capture path.
 - Capture can offer “Save as a place?” for a user-entered place. The user must explicitly choose **Save place**; **Not now** dismisses without a library write. Name is required; keywords and note are optional. No coordinates are created.
 - Saved places load into capture and can be suggested by exact deterministic name/keyword matching only when the match is unambiguous; the person must select “Use saved place” to apply it. Existing Settings panel supports listing, rename, and delete.
@@ -22,10 +23,10 @@
 - [x] Save as a place is explicit-confirm-only; Not now does not write.
 - [x] Saved place matching is deterministic and ambiguous matches do not silently select a place.
 - [x] Existing reviewed batch retains per-item created/failed states and retries only selected pending/failed items in the current review.
-- [ ] Full batch failure/retry acceptance with real Today/Capture wiring and no duplicates on a reload boundary.
+- [ ] Full batch failure/retry acceptance on device, including reload-boundary retry and no duplicate task rows.
 - [ ] Verify accepted create refreshes Today via the existing `refreshDayModel` / authoritative task-array path on the integration head and device.
 - [ ] Verify direct and durable-queue draft clearing/pending/failed states end to end.
-- [ ] `npm run test:capture-ui`, `npm run typecheck`, `node scripts/check-non-negotiables.mjs`, and production build green on this PR head.
+- [ ] `npm run test:capture-ui`, `npm run typecheck`, `node scripts/check-non-negotiables.mjs`, and production build green on this PR head; attach this PR's workflow evidence.
 - [ ] Apply/verify the new Supabase migration in the target project.
 - [ ] Device acceptance record for capture, queue pending/failed/retry, and capacity refresh.
 
@@ -43,7 +44,7 @@
 | Residual | Owner | Target date | Acceptance / evidence | Tracking |
 |---|---|---|---|---|
 | 5.1, 5.9 focused tests, typecheck, non-negotiables guard, production build | @mkuhtze-code | 2026-11-08 | Attach green run links for this PR head | [#357](https://github.com/mkuhtze-code/task-manager/issues/357) |
-| Batch failure/retry across reload boundaries and real task-array refresh | @mkuhtze-code | 2026-11-08 | Force one persistence failure after one accepted row; retry only the failed row, prove no duplicate, verify Today capacity changes | [#357](https://github.com/mkuhtze-code/task-manager/issues/357) |
+| Batch failure/retry device acceptance | @mkuhtze-code | 2026-11-08 | Force one persistence failure after one accepted row; reload; retry only the failed row; prove no duplicate; verify Today capacity changes | [#357](https://github.com/mkuhtze-code/task-manager/issues/357) |
 | Single-item draft honesty and durable queue states | @mkuhtze-code | 2026-11-08 | Verify direct success, queued pending, failed remote retry and that draft clears only after accepted persistence | [#357](https://github.com/mkuhtze-code/task-manager/issues/357) |
 | Supabase migration apply/verify | @mkuhtze-code | 2026-11-08 | Apply `20261025153000_capture_time_role.sql` and verify `tasks.time_role` plus saved_places RLS/table in the target project | [#357](https://github.com/mkuhtze-code/task-manager/issues/357) |
 | Device capture / pending-failed-retry / capacity acceptance | @mkuhtze-code | 2026-11-08 | Record named device or high-fidelity lab, viewport, account/project migration state, steps, and outcome | [#357](https://github.com/mkuhtze-code/task-manager/issues/357) |
