@@ -287,14 +287,16 @@ describe('Capture Dock UI authorization boundary', () => {
     await waitFor(() => {
       expect((screen.getByRole('button', { name: 'Dock' }) as HTMLButtonElement).disabled).toBe(false);
     });
-    fireEvent.change(input, { target: { value: 'Schedule the client for tomorrow' } });
+    fireEvent.change(input, { target: { value: 'Book a table for 7pm Friday at Sky City' } });
     fireEvent.click(screen.getByRole('button', { name: 'Dock' }));
 
     await waitFor(() => expect(mocks.addTaskWithOverrides).toHaveBeenCalledTimes(1));
     expect(mocks.addTaskWithOverrides).toHaveBeenCalledWith(
       expect.objectContaining({
-        originalInput: 'Schedule the client for tomorrow',
-        parsedThought: expect.objectContaining({}),
+        originalInput: 'Book a table for 7pm Friday at Sky City',
+        timeRole: 'act',
+        surfaceDate: null,
+        parsedThought: expect.objectContaining({ date: null, time: null }),
       }),
     );
     expect(mocks.setTaskText).not.toHaveBeenCalled();
@@ -478,6 +480,7 @@ describe('Capture Dock UI authorization boundary', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Dock' }));
 
     expect(await screen.findByRole('group', { name: 'Review actions to create' })).toBeTruthy();
+    expect(screen.getAllByText(/Role: act/).length).toBeGreaterThan(0);
     expect(mocks.addTaskWithOverrides).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Create selected (2)' }));
