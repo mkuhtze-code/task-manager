@@ -1,1 +1,37 @@
-export type SavedPlace = {\n  id: string;\n  user_id: string;\n  name: string;\n  keywords: string[];\n  note: string | null;\n  created_at: string;\n  updated_at: string;\n};\n\nexport type SavedPlaceDraft = { name: string; keywords: string[]; note: string | null };\n\nexport function normalizePlaceTerm(value: string): string {\n  return value.normalize('NFKC').trim().toLocaleLowerCase().replace(/\\s+/g, ' ');\n}\n\nexport function validateSavedPlaceDraft(input: SavedPlaceDraft): SavedPlaceDraft {\n  const name = input.name.trim().replace(/\\s+/g, ' ');\n  if (!name) throw new Error('Enter a name for this place.');\n  const keywords = [...new Set(input.keywords.map((item) => item.trim()).filter(Boolean))];\n  return { name, keywords, note: input.note?.trim() || null };\n}\n\nfunction searchableWords(value: string): string {\n  return normalizePlaceTerm(value).replace(/[^\\p{L}\\p{N}]+/gu, ' ').trim();\n}\n\n/** Exact, deterministic matching only; ambiguous matches intentionally return null. */\nexport function findSavedPlaceMatch(text: string, places: SavedPlace[]): SavedPlace | null {\n  const source = ` ${searchableWords(text)} `;\n  if (source.trim() === '') return null;\n  const matches = places.filter((place) => [place.name, ...place.keywords].some((rawTerm) => {\n    const term = searchableWords(rawTerm);\n    return term.length > 0 && source.includes(` ${term} `);\n  }));\n  return matches.length === 1 ? matches[0] : null;\n}\n
+export type SavedPlace = {
+  id: string;
+  user_id: string;
+  name: string;
+  keywords: string[];
+  note: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type SavedPlaceDraft = { name: string; keywords: string[]; note: string | null };
+
+export function normalizePlaceTerm(value: string): string {
+  return value.normalize('NFKC').trim().toLocaleLowerCase().replace(/\s+/g, ' ');
+}
+
+export function validateSavedPlaceDraft(input: SavedPlaceDraft): SavedPlaceDraft {
+  const name = input.name.trim().replace(/\s+/g, ' ');
+  if (!name) throw new Error('Enter a name for this place.');
+  const keywords = [...new Set(input.keywords.map((item) => item.trim()).filter(Boolean))];
+  return { name, keywords, note: input.note?.trim() || null };
+}
+
+function searchableWords(value: string): string {
+  return normalizePlaceTerm(value).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
+/** Exact, deterministic matching only; ambiguous matches intentionally return null. */
+export function findSavedPlaceMatch(text: string, places: SavedPlace[]): SavedPlace | null {
+  const source = ` ${searchableWords(text)} `;
+  if (source.trim() === '') return null;
+  const matches = places.filter((place) => [place.name, ...place.keywords].some((rawTerm) => {
+    const term = searchableWords(rawTerm);
+    return term.length > 0 && source.includes(` ${term} `);
+  }));
+  return matches.length === 1 ? matches[0] : null;
+}
