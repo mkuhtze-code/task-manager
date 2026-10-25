@@ -10,7 +10,7 @@ export function extractCaptureEstimate(value: string): CaptureEstimate {
   if (!Number.isFinite(estimateMins) || estimateMins <= 0) return { text: value.trim() };
   const start = match.index ?? 0;
   const text = value.slice(0, start) + value.slice(start + match[0].length);
-  return { text: text.replace(/\s{2,}/g, ' ').replace(/\s+([,.;:])/g, '$1').trim(), estimateMins };
+  return { text: text.replace(/\s{2,}/g, ' ').replace(/\s+([,.;:])/g, '$1').replace(/[.,;:]+$/, '').trim(), estimateMins };
 }
 
 function nextWeekMonday(today: string): string {
