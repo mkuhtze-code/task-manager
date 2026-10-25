@@ -33,5 +33,5 @@ export function classifyCaptureTimeRole(text: string): CaptureTimeRole {
 
 /** True when the clock/date describes the booked thing, not the booking action. */
 export function isBookingForEvent(text: string): boolean {
-  return BOOKING_ACTION.test(text) && /\b(for|at|on)\b/i.test(text);
+  return /\b(book|reserve|reservation|make a reservation)\b/i.test(text) && /\b(for|at|on)\b/i.test(text);
 }
