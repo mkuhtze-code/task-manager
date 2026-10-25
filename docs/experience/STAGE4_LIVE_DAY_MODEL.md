@@ -55,6 +55,10 @@
 
 **Exit:** Stage 4 remains open until unchecked items are completed or assigned a dated residual owner. No autonomous replanning is introduced, and no success is claimed before the relevant persistence boundary.
 
+## Earlier device-session report (2026-10-26)
+
+The product owner reports that the coupled Stage 3 / Stage 4 device run passed in an earlier session. This is an **owner-reported PASS** only: device/lab identity, exact mutation and forced-failure/retry results, and screenshots/recording are not attached in this repository snapshot. Keep those evidence items as dated residuals until indexed on issue #357; source changes and this report alone do not make Stage 4 exit-complete.
+
 ## Close-out ownership — issue #357
 
 **Status remains:** Stage 4 is not exit-complete. Source-level fixes do not substitute for device proof.
