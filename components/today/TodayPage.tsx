@@ -1145,6 +1145,7 @@ export function TodayPage() {
 
   async function addTask(engineOverrides?: {
     text?: string;
+    timeRole?: 'act' | 'event' | 'deadline' | 'arrival' | 'unknown';
     parsedThought?: ThoughtParts;
     locationText?: string | null;
     jobId?: string | null;
@@ -1364,6 +1365,7 @@ export function TodayPage() {
       info: '',
       job_id: jobId,
       original_input: originalInput,
+      time_role: engineOverrides?.timeRole ?? null,
     };
 
     if (!isOnline()) {
@@ -1392,6 +1394,7 @@ export function TodayPage() {
           lng,
           job_id: jobId,
           original_input: originalInput,
+          time_role: engineOverrides?.timeRole ?? null,
         })
         .select()
         .single();
