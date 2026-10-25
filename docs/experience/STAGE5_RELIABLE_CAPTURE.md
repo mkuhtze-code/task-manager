@@ -1,49 +1,55 @@
 # Dokkit Stage 5 — Reliable capture
 
-**Status:** In progress; this slice closes the reviewed-item editing gap in the multi-item P0 path, not Stage 5 exit.
-**Authority:** `docs/architecture/NON_NEGOTIABLES.md`, `docs/experience/STAGE4_LIVE_DAY_MODEL.md`, `lib/engine/captureDock.ts`.
+**Status:** In progress; implementation close-out slice, not exit-complete.
+**Tracking:** [Issue #357](https://github.com/mkuhtze-code/task-manager/issues/357)
+**Authority:** `docs/architecture/NON_NEGOTIABLES.md`, this document, `docs/experience/STAGE4_LIVE_DAY_MODEL.md`, strict Stages 2–6 close-out prompt.
 
-## Implemented in this slice
+## Shipped in this PR
 
-- Multi-item capture proposals are presented for review before task writes.
-- Each proposal can be selected or excluded; completed items are not submitted again during the mounted review.
-- Per-item save failures remain visible and retryable; the original dump is retained.
-- Reviewed action text is editable before commit. The edited proposal summary is the text passed into the existing task create path.
-- A focused component test covers committing the edited proposal text.
+- `timeRole` classification is wired through single capture and multi-item review into the existing Today task-create path.
+- Temporal role is persisted on the task as `time_role`, including the local durable/offline task object and the remote insert path. The additive migration is `20261025153000_capture_time_role.sql`.
+- Multi-item review displays the role for each proposal; existing select/edit/commit and per-item failed-item retry behavior remains in place.
+- Booking phrases such as “Book a table for 7pm Friday at Sky City” classify as `act`; the booked event's date/time is not copied into the task's scheduling fields by the capture path.
+- Capture can offer “Save as a place?” for a user-entered place. The user must explicitly choose **Save place**; **Not now** dismisses without a library write. Name is required; keywords and note are optional. No coordinates are created.
+- Saved places load into capture and can be suggested by exact deterministic name/keyword matching only when the match is unambiguous; the person must select “Use saved place” to apply it. Existing Settings panel supports listing, rename, and delete.
+- Added focused regression coverage for booking-as-act, role display, confirm-only place writes, and dismiss-without-write.
 
-## Still open — do not claim Stage 5 complete
+## Acceptance checklist
 
-- [ ] Run `npm run test:capture-ui` and `npm run typecheck` against the PR head.
-- [ ] Exercise dump → review → edit → partial failure → retry with real Today/Capture wiring and verify no duplicate task.
-- [ ] Confirm every accepted create reaches the Stage 4 `refreshDayModel` through the same task-array mutation path; verify capacity on device.
-- [ ] Add explicit `timeRole` classification and review display: `act`, `event`, `deadline`, `arrival`, `unknown`. Do not silently convert booking/event times into busy task times.
-- [ ] Add “Save as a Place?” proposal with name/optional keywords and explicit confirmation before any place-library write. Declining must preserve text context only.
-- [ ] Verify single-item draft clearing only follows accepted persistence, including direct and durable-queue paths.
-- [ ] Record device acceptance for capture, pending/failed queue state, retry and capacity refresh.
-- [ ] Run the non-negotiables guard and production build after focused tests are green.
+- [x] `timeRole` visible in multi-item review.
+- [x] `timeRole` passed through CaptureSheet → Today create path and represented in the task model/persistence payload.
+- [x] Booking-for-event time is not assigned as the booking task's date/time.
+- [x] Save as a place is explicit-confirm-only; Not now does not write.
+- [x] Saved place matching is deterministic and ambiguous matches do not silently select a place.
+- [x] Existing reviewed batch retains per-item created/failed states and retries only selected pending/failed items in the current review.
+- [ ] Full batch failure/retry acceptance with real Today/Capture wiring and no duplicates on a reload boundary.
+- [ ] Verify accepted create refreshes Today via the existing `refreshDayModel` / authoritative task-array path on the integration head and device.
+- [ ] Verify direct and durable-queue draft clearing/pending/failed states end to end.
+- [ ] `npm run test:capture-ui`, `npm run typecheck`, `node scripts/check-non-negotiables.mjs`, and production build green on this PR head.
+- [ ] Apply/verify the new Supabase migration in the target project.
+- [ ] Device acceptance record for capture, queue pending/failed/retry, and capacity refresh.
 
 ## Safety contract
 
-- Interpretation is not permission; task writes require the explicit Dock/commit action.
-- Multi-item proposals are never committed before review.
-- A queued durable write may be reported as pending, not server-confirmed.
-- A failed item remains retryable; accepted items are not blindly submitted again.
-- No autonomous replanning, first-person agent voice, guilt copy, or silent calendar mutation.
+- Interpretation is not permission. Task creation requires the explicit Dock or reviewed batch commit; Saved Places writes require **Save place**.
+- Multi-item proposals are reviewed before any batch task write.
+- A locally queued task is pending until remote persistence is confirmed; a failed write is not described as saved.
+- Failed proposals remain visible and retryable; already-created proposals are not blindly resubmitted within the current review.
+- No first-person agent voice, guilt copy, scores, autonomous calendar mutation, or invented coordinates.
+- Stage 4's existing `refreshDayModel` / `deriveTodayCapacity` remains the only capacity path; this PR does not introduce parallel capacity math.
 
-## Current limitation
+## Residuals — owner/date/acceptance
 
-This document records source changes and remaining verification. It is not device evidence and does not close Stage 4. Stage 4's outstanding checks remain tracked in `STAGE4_LIVE_DAY_MODEL.md`.
-
-## Close-out ownership — issue #357
-
-**Status remains:** in progress; Stage 5 is not exit-complete.
-
-| Residual | Owner | Target date | Plan / acceptance | Tracking |
+| Residual | Owner | Target date | Acceptance / evidence | Tracking |
 |---|---|---|---|---|
-| 5.1, 5.9 capture UI tests, typecheck, non-negotiables guard and production build | @mkuhtze-code | 2026-11-08 | Run on the integration head and attach links/logs | [#357](https://github.com/mkuhtze-code/task-manager/issues/357) |
-| 5.2–5.3 review/edit/partial failure/retry without duplicates; accepted create refresh and device capacity | @mkuhtze-code | 2026-11-08 | Exercise actual Today/Capture wiring; verify each accepted create updates the authoritative task array and capacity | [#357](https://github.com/mkuhtze-code/task-manager/issues/357) |
-| 5.4–5.5 timeRole review and booking phrase semantics | @mkuhtze-code | 2026-11-08 | Implement/test act, event, deadline, arrival, unknown and act-before-event booking cases | [#357](https://github.com/mkuhtze-code/task-manager/issues/357) |
-| 5.6 explicit Save as a Place? confirmation | @mkuhtze-code | 2026-11-08 | Prove no library write before explicit confirmation; declining preserves text context | [#357](https://github.com/mkuhtze-code/task-manager/issues/357) |
-| 5.7–5.8 draft persistence and device pending/failed/retry behavior | @mkuhtze-code | 2026-11-08 | Test direct and durable queue paths; record device result and capacity refresh | [#357](https://github.com/mkuhtze-code/task-manager/issues/357) |
+| 5.1, 5.9 focused tests, typecheck, non-negotiables guard, production build | @mkuhtze-code | 2026-11-08 | Attach green run links for this PR head | [#357](https://github.com/mkuhtze-code/task-manager/issues/357) |
+| Batch failure/retry across reload boundaries and real task-array refresh | @mkuhtze-code | 2026-11-08 | Force one persistence failure after one accepted row; retry only the failed row, prove no duplicate, verify Today capacity changes | [#357](https://github.com/mkuhtze-code/task-manager/issues/357) |
+| Single-item draft honesty and durable queue states | @mkuhtze-code | 2026-11-08 | Verify direct success, queued pending, failed remote retry and that draft clears only after accepted persistence | [#357](https://github.com/mkuhtze-code/task-manager/issues/357) |
+| Supabase migration apply/verify | @mkuhtze-code | 2026-11-08 | Apply `20261025153000_capture_time_role.sql` and verify `tasks.time_role` plus saved_places RLS/table in the target project | [#357](https://github.com/mkuhtze-code/task-manager/issues/357) |
+| Device capture / pending-failed-retry / capacity acceptance | @mkuhtze-code | 2026-11-08 | Record named device or high-fidelity lab, viewport, account/project migration state, steps, and outcome | [#357](https://github.com/mkuhtze-code/task-manager/issues/357) |
 
-If 5.4–5.6 are split out, create a linked 5b issue with its own owner/date before Stage 5 can be called closed. These are tracked residuals, not completed criteria.
+**Exit rule:** Stage 5 is not exit-complete until every acceptance item is checked with evidence or each remaining item is explicitly accepted as a dated residual under the strict close-out runbook. This PR does not claim device acceptance, and it does not close Stages 2, 3, 4, or 6.
+
+## Scope exclusions
+
+No Stage 2 device screenshots, Stage 6 return-state journeys, Stage 7 CSS/visual quietness, corpus work, native Android redesign, or new capacity pipeline.

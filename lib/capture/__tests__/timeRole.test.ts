@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyCaptureTimeRole } from '../timeRole';
+import { classifyCaptureTimeRole, isBookingForEvent } from '../timeRole';
 
 describe('classifyCaptureTimeRole', () => {
   it('classifies booking as an action rather than a timed event', () => {
@@ -20,5 +20,13 @@ describe('classifyCaptureTimeRole', () => {
     expect(classifyCaptureTimeRole('Attend the client meeting at 2pm')).toBe('event');
     expect(classifyCaptureTimeRole('Friday at 7pm')).toBe('unknown');
     expect(classifyCaptureTimeRole('')).toBe('unknown');
+  });
+});
+
+describe('isBookingForEvent', () => {
+  it('does not schedule the booking at the event time', () => {
+    expect(isBookingForEvent('Book a table for 7pm Friday at Sky City')).toBe(true);
+    expect(isBookingForEvent('Call the restaurant on Friday')).toBe(false);
+    expect(isBookingForEvent('Schedule the client for tomorrow')).toBe(false);
   });
 });

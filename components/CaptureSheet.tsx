@@ -64,10 +64,13 @@ import { executeCpuDecision } from '@/lib/cpu';
 import { MapPinIcon } from '@/components/icons';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { shouldShowEstimateHint, markEstimateHintSeen } from '@/lib/uxFlags';
+import { classifyCaptureTimeRole, isBookingForEvent } from '@/lib/capture/timeRole';
+import { findSavedPlaceMatch, validateSavedPlaceDraft, type SavedPlace } from '@/lib/capture/savedPlaces';
 
 /** Optional structured dock from the personal operating engine. */
 export type EngineDockOverrides = {
 text: string;
+timeRole?: 'act' | 'event' | 'deadline' | 'arrival' | 'unknown';
 /** Parsed from the exact local draft at Dock time, not parent debounce state. */
 parsedThought?: ThoughtParts;
 locationText?: string | null;
@@ -356,6 +359,13 @@ const [showTimeField, setShowTimeField] = useState(false);
 const [moreOpen, setMoreOpen] = useState(false);
 const [estimateHintVisible, setEstimateHintVisible] = useState(false);
 const [collectionFeedback, setCollectionFeedback] = useState<string | null>(null);
+const [savedPlaces, setSavedPlaces] = useState<SavedPlace[]>([]);
+const [savePlaceName, setSavePlaceName] = useState('');
+const [savePlaceKeywords, setSavePlaceKeywords] = useState('');
+const [savePlaceNote, setSavePlaceNote] = useState('');
+const [savePlaceOpen, setSavePlaceOpen] = useState(false);
+const [savePlaceBusy, setSavePlaceBusy] = useState(false);
+const [savePlaceMessage, setSavePlaceMessage] = useState<string | null>(null);
 const [pendingCaptureBatch, setPendingCaptureBatch] = useState<PendingCaptureBatch | null>(
   () => loadPendingCaptureBatch(userId, taskText)
 );
@@ -416,6 +426,61 @@ void hydrateEngineStateRemote(supabase as never, userId).then(({ activeRequest }
 
 return () => { cancelled = true; };
 }, [userId]);
+
+useEffect(() => {
+  let cancelled = false;
+  if (!userId) { setSavedPlaces([]); return () => { cancelled = true; }; }
+  void (async () => {
+    try {
+      const { data, error: loadError } = await supabase.from('saved_places')
+        .select('id,user_id,name,keywords,note,created_at,updated_at')
+        .eq('user_id', userId).order('created_at', { ascending: false });
+      if (!cancelled && !loadError) setSavedPlaces((data ?? []) as SavedPlace[]);
+    } catch {
+      // Missing/unapplied migration must not block ordinary capture.
+    }
+  })();
+  return () => { cancelled = true; };
+}, [userId]);
+
+const matchedSavedPlace = useMemo(() => {
+  const source = `${taskText} ${captureLocation}`.trim();
+  return source ? findSavedPlaceMatch(source, savedPlaces) : null;
+}, [taskText, captureLocation, savedPlaces]);
+
+async function confirmSavePlace() {
+  if (!userId || savePlaceBusy) return;
+  let draft;
+  try {
+    draft = validateSavedPlaceDraft({ name: savePlaceName, keywords: savePlaceKeywords.split(','), note: savePlaceNote });
+  } catch (error) {
+    setSavePlaceMessage(error instanceof Error ? error.message : 'Enter a place name.');
+    return;
+  }
+  setSavePlaceBusy(true);
+  setSavePlaceMessage(null);
+  let data: SavedPlace | null = null;
+  let error: { message?: string } | null = null;
+  try {
+    const result = await supabase.from('saved_places').insert({
+      user_id: userId, name: draft.name, keywords: draft.keywords, note: draft.note,
+    }).select('id,user_id,name,keywords,note,created_at,updated_at').single();
+    data = result.data as SavedPlace | null;
+    error = result.error;
+  } catch (saveError) {
+    error = { message: saveError instanceof Error ? saveError.message : 'request failed' };
+  }
+  setSavePlaceBusy(false);
+  if (error || !data) {
+    setSavePlaceMessage(/duplicate|unique/i.test(error?.message ?? '')
+      ? 'A place with that name already exists. Choose another name or use the existing match.'
+      : 'Place could not be saved. The capture text is unchanged; retry when ready.');
+    return;
+  }
+  setSavedPlaces((current) => [data as SavedPlace, ...current]);
+  setSavePlaceOpen(false);
+  setSavePlaceMessage('Place saved.');
+}
 
 function buildSpeechContext(): SpeechUnderstandingContext {
 const jobEntities =
@@ -717,7 +782,10 @@ async function executeReviewedCaptureBatch() {
         .filter((part): part is string => !!part?.trim())
         .join(' ')
         .trim();
-      const parsed = parseThought(itemText, captureSurfaceDate || undefined);
+      const timeRole = classifyCaptureTimeRole(itemText);
+      const bookingAsAct = isBookingForEvent(itemText);
+      const parsedBase = parseThought(bookingAsAct ? proposal.summary : itemText, captureSurfaceDate || undefined);
+      const parsed = bookingAsAct ? { ...parsedBase, date: null, time: null } : parsedBase;
       const jobLink = proposal.entityLinks?.find((link) => link.kind === 'job');
       const placeLink = proposal.entityLinks?.find((link) => link.kind === 'place');
       const linkedJobId = jobLink && jobs.some((job) => job.id === jobLink.entityId)
@@ -725,10 +793,11 @@ async function executeReviewedCaptureBatch() {
         : captureJobId;
       const taskId = await addTaskWithOverrides({
         text: parsed.intent || proposal.summary,
+        timeRole,
         parsedThought: parsed,
         locationText: placeLink?.label ?? null,
         jobId: linkedJobId,
-        surfaceDate: proposal.temporalResolvedDate ?? parsed.date ?? captureSurfaceDate ?? null,
+        surfaceDate: bookingAsAct ? null : (proposal.temporalResolvedDate ?? parsed.date ?? captureSurfaceDate ?? null),
         originalInput: batch.rawText,
       });
       if (!taskId) throw new Error('Save was not confirmed. This action remains available to retry.');
@@ -967,7 +1036,11 @@ if (unresolvedCurrentResolution) {
   );
   return;
 }
-const currentThoughtForDock = currentThought;
+const currentTimeRole = classifyCaptureTimeRole(line);
+const bookingAsAct = isBookingForEvent(line);
+const currentThoughtForDock = bookingAsAct && currentThought
+  ? { ...currentThought, date: null, time: null }
+  : currentThought;
 const parsedTaskText =
   currentThought?.hadFacets && currentThought.intent && currentThought.intent.length > 0
     ? currentThought.intent
@@ -1026,10 +1099,11 @@ if (line && addTaskWithOverrides) {
 
             const createdId = await addTaskWithOverrides({
               text: action.text,
-              parsedThought: currentThought ?? undefined,
+              timeRole: currentTimeRole,
+              parsedThought: currentThoughtForDock ?? undefined,
               locationText: action.locationText,
               jobId: action.jobId,
-              surfaceDate: action.surfaceDate,
+              surfaceDate: bookingAsAct ? null : action.surfaceDate,
               estimateMins: action.estimateMins ?? undefined,
               originalInput: line,
               explanation: dock.overrides.explanation,
@@ -1049,7 +1123,8 @@ if (line && addTaskWithOverrides) {
 
             const updatedId = await addTaskWithOverrides({
               text: action.text ?? dock.overrides.text,
-              parsedThought: currentThought ?? undefined,
+              timeRole: currentTimeRole,
+              parsedThought: currentThoughtForDock ?? undefined,
               locationText: action.locationText,
               jobId: action.jobId,
               surfaceDate: action.surfaceDate,
@@ -1111,11 +1186,12 @@ if (line && addTaskWithOverrides) {
       // leave the date unset so Dokkit can learn/refine it later.
       const savedId = await addTaskWithOverrides({
         text: parsedTaskText,
-        parsedThought: currentThought ?? undefined,
+        timeRole: currentTimeRole,
+        parsedThought: currentThoughtForDock ?? undefined,
         originalInput: line,
         locationText: captureLocation.trim() || null,
         jobId: captureJobId,
-        surfaceDate: captureSurfaceDate || null,
+        surfaceDate: bookingAsAct ? null : (captureSurfaceDate || null),
       });
       if (!savedId) {
         setCollectionFeedback('Could not confirm the save. Your capture is still here; retry when ready.');
@@ -1307,6 +1383,21 @@ onClick={(e) => e.stopPropagation()}
                       }) : current);
                     }}
                   />
+                  <span> · Role: {classifyCaptureTimeRole([proposal.summary, proposal.temporalRaw].filter(Boolean).join(' '))}</span>
+                  {proposal.entityLinks?.some((link) => link.kind === 'place' && !findSavedPlaceMatch(link.label, savedPlaces)) ? (
+                    <button type="button" className="btn-text" onClick={() => {
+                      const candidate = proposal.entityLinks?.find((link) => link.kind === 'place')?.label ?? '';
+                      if (!candidate) return;
+                      setCaptureLocation(candidate);
+                      setManualLocationToggle(true);
+                      setCaptureLocationCoords(null);
+                      setSavePlaceName(candidate);
+                      setSavePlaceKeywords('');
+                      setSavePlaceNote('');
+                      setSavePlaceMessage(null);
+                      setSavePlaceOpen(true);
+                    }}>Save as a place?</button>
+                  ) : null}
                   {proposal.temporalRaw ? <span> · Time phrase: {proposal.temporalRaw}</span> : null}
                   {proposal.temporalResolvedDate ? <span> · {proposal.temporalResolvedDate}</span> : null}
                   {proposal.status === 'created' ? <span> · Created</span> : null}
@@ -1566,7 +1657,28 @@ onClick={(e) => e.stopPropagation()}
             </div>
           )}
 
-          {!manualLocationToggle && !captureLocation.trim() ? (
+{matchedSavedPlace && !captureLocation.trim() ? (
+            <button type="button" className="estimate-suggestion-chip" onClick={() => {
+              setCaptureLocation(matchedSavedPlace.name);
+              setManualLocationToggle(true);
+              setCaptureLocationCoords(null);
+            }}>Use saved place: {matchedSavedPlace.name}</button>
+          ) : null}
+          {!matchedSavedPlace && !captureLocation.trim() && thought?.locationHint?.trim() && userId ? (
+            <button type="button" className="btn-text" onClick={() => {
+              const candidate = thought.locationHint?.trim() ?? '';
+              setCaptureLocation(candidate);
+              setManualLocationToggle(true);
+              setCaptureLocationCoords(null);
+              setSavePlaceName(candidate);
+              setSavePlaceKeywords('');
+              setSavePlaceNote('');
+              setSavePlaceMessage(null);
+              setSavePlaceOpen(true);
+            }}>Save as a place?</button>
+          ) : null}
+
+                    {!manualLocationToggle && !captureLocation.trim() ? (
             <button
               type="button"
               className="reveal-reminder-link"
@@ -1643,6 +1755,42 @@ onClick={(e) => e.stopPropagation()}
               >
                 Clear place
               </button>
+
+              {matchedSavedPlace && !captureLocation.trim().toLocaleLowerCase().includes(matchedSavedPlace.name.toLocaleLowerCase()) ? (
+                <button type="button" className="estimate-suggestion-chip" onClick={() => {
+                  setCaptureLocation(matchedSavedPlace.name);
+                  setCaptureLocationCoords(null);
+                }}>
+                  Use saved place: {matchedSavedPlace.name}
+                </button>
+              ) : null}
+
+              {userId && captureLocation.trim() ? (
+                <div className="saved-place-capture">
+                  {!savePlaceOpen ? (
+                    <button type="button" className="btn-text" onClick={() => {
+                      setSavePlaceName(captureLocation.trim());
+                      setSavePlaceKeywords('');
+                      setSavePlaceNote('');
+                      setSavePlaceMessage(null);
+                      setSavePlaceOpen(true);
+                    }}>Save as a place?</button>
+                  ) : (
+                    <div role="group" aria-label="Save as a place">
+                      <p className="settings-help">Save as a place?</p>
+                      <label className="settings-label" htmlFor="capture-saved-place-name">Name</label>
+                      <input id="capture-saved-place-name" value={savePlaceName} onChange={(e) => setSavePlaceName(e.target.value)} required />
+                      <label className="settings-label" htmlFor="capture-saved-place-keywords">Keywords (optional)</label>
+                      <input id="capture-saved-place-keywords" value={savePlaceKeywords} onChange={(e) => setSavePlaceKeywords(e.target.value)} placeholder="Comma-separated" />
+                      <label className="settings-label" htmlFor="capture-saved-place-note">Note (optional)</label>
+                      <input id="capture-saved-place-note" value={savePlaceNote} onChange={(e) => setSavePlaceNote(e.target.value)} />
+                      <button type="button" disabled={savePlaceBusy} onClick={() => void confirmSavePlace()}>{savePlaceBusy ? 'Saving…' : 'Save place'}</button>
+                      <button type="button" className="btn-text" disabled={savePlaceBusy} onClick={() => { setSavePlaceOpen(false); setSavePlaceMessage(null); }}>Not now</button>
+                    </div>
+                  )}
+                  {savePlaceMessage ? <p role="status" className="settings-help">{savePlaceMessage}</p> : null}
+                </div>
+              ) : null}
             </>
           )}
 
