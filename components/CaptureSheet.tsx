@@ -528,7 +528,8 @@ jobs?.map((j) => ({
 id: j.id,
 label: j.name,
 kind: 'job' as const,
-aliases: j.name ? [j.name.split(' ')[0]].filter(Boolean) : [],
+// Do not invent first-word aliases: 'test' must not link 'test results' to 'test job'.
+aliases: j.name ? [j.name] : [],
 })) ?? [];
 
 const focus =
