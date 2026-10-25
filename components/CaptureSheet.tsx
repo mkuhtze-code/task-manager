@@ -430,12 +430,16 @@ return () => { cancelled = true; };
 useEffect(() => {
   let cancelled = false;
   if (!userId) { setSavedPlaces([]); return () => { cancelled = true; }; }
-  void supabase.from('saved_places').select('id,user_id,name,keywords,note,created_at,updated_at')
-    .eq('user_id', userId).order('created_at', { ascending: false })
-    .then(({ data, error: loadError }) => {
-      if (cancelled) return;
-      if (!loadError) setSavedPlaces((data ?? []) as SavedPlace[]);
-    });
+  void (async () => {
+    try {
+      const { data, error: loadError } = await supabase.from('saved_places')
+        .select('id,user_id,name,keywords,note,created_at,updated_at')
+        .eq('user_id', userId).order('created_at', { ascending: false });
+      if (!cancelled && !loadError) setSavedPlaces((data ?? []) as SavedPlace[]);
+    } catch {
+      // Missing/unapplied migration must not block ordinary capture.
+    }
+  })();
   return () => { cancelled = true; };
 }, [userId]);
 
@@ -1631,7 +1635,15 @@ onClick={(e) => e.stopPropagation()}
             </div>
           )}
 
-          {!manualLocationToggle && !captureLocation.trim() ? (
+{matchedSavedPlace && !captureLocation.trim() ? (
+            <button type="button" className="estimate-suggestion-chip" onClick={() => {
+              setCaptureLocation(matchedSavedPlace.name);
+              setManualLocationToggle(true);
+              setCaptureLocationCoords(null);
+            }}>Use saved place: {matchedSavedPlace.name}</button>
+          ) : null}
+
+                    {!manualLocationToggle && !captureLocation.trim() ? (
             <button
               type="button"
               className="reveal-reminder-link"
