@@ -80,6 +80,7 @@ parsedThought?: ThoughtParts;
 locationText?: string | null;
 jobId?: string | null;
 surfaceDate?: string | null;
+dueDate?: string | null;
 estimateMins?: number;
 originalInput?: string;
 explanation?: string;
@@ -109,6 +110,7 @@ function proposalPlaceCandidate(proposal: Pick<CaptureProposal, 'summary' | 'ent
 }
 
 function finishCaptureSuccess(rawText: string, args: {
+  userId: string | null;
   clearDraftText: () => void;
   setPendingCaptureBatch: (value: PendingCaptureBatch | null) => void;
   setCollectionFeedback: (value: string | null) => void;
@@ -117,6 +119,7 @@ function finishCaptureSuccess(rawText: string, args: {
   clearSpeechStatus: () => void;
   onClose: () => void;
 }) {
+  removePendingCaptureBatch(args.userId, rawText);
   args.clearDraftText();
   args.setPendingCaptureBatch(null);
   args.setCollectionFeedback(null);
@@ -892,7 +895,7 @@ async function executeReviewedCaptureBatch() {
     removePendingCaptureBatch(userId, batch.rawText);
     completedDraftRef.current = batch.rawText;
     finishCaptureSuccess(batch.rawText, {
-      clearDraftText, setPendingCaptureBatch, setCollectionFeedback, setSavePlaceOpen,
+      userId, clearDraftText, setPendingCaptureBatch, setCollectionFeedback, setSavePlaceOpen,
       setPendingClarification, clearSpeechStatus, onClose,
     });
     return;
@@ -1227,7 +1230,7 @@ if (line && addTaskWithOverrides) {
           }
           completedDraftRef.current = line;
   finishCaptureSuccess(line, {
-            clearDraftText, setPendingCaptureBatch, setCollectionFeedback, setSavePlaceOpen,
+            userId, clearDraftText, setPendingCaptureBatch, setCollectionFeedback, setSavePlaceOpen,
             setPendingClarification, clearSpeechStatus, onClose,
           });
         }
@@ -1272,7 +1275,7 @@ if (line && addTaskWithOverrides) {
       }
       completedDraftRef.current = line;
       finishCaptureSuccess(line, {
-        clearDraftText, setPendingCaptureBatch, setCollectionFeedback, setSavePlaceOpen,
+        userId, clearDraftText, setPendingCaptureBatch, setCollectionFeedback, setSavePlaceOpen,
         setPendingClarification, clearSpeechStatus, onClose,
       });
       setEngineExplain('Saved as a flexible task. No day was assigned.');
@@ -1323,7 +1326,7 @@ if (addTaskWithOverrides) {
   }
   completedDraftRef.current = line;
   finishCaptureSuccess(line, {
-    clearDraftText, setPendingCaptureBatch, setCollectionFeedback, setSavePlaceOpen,
+    userId, clearDraftText, setPendingCaptureBatch, setCollectionFeedback, setSavePlaceOpen,
     setPendingClarification, clearSpeechStatus, onClose,
   });
 } else {
