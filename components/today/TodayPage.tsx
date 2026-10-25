@@ -1151,6 +1151,7 @@ export function TodayPage() {
     locationText?: string | null;
     jobId?: string | null;
     surfaceDate?: string | null;
+    dueDate?: string | null;
     preserveCaptureState?: boolean;
     idempotencyTaskId?: string;
     estimateMins?: number;
@@ -1210,6 +1211,7 @@ export function TodayPage() {
     // PostgreSQL date columns reject empty strings. Normalize every capture
     // path at the persistence boundary, including batch overrides and retries.
     const surfaceDate = normalizeOptionalDate(requestedSurfaceDate);
+    const dueDate = normalizeOptionalDate(engineOverrides?.dueDate);
     const intendedTime = parsed?.time ? parsed.time.label : null;
     // A confirmed resolution wins over a manual pick; both are explicit and
     // never co-occur for the same facet in practice.
@@ -1361,6 +1363,7 @@ export function TodayPage() {
       order_index: maxOrder + 1,
       created_at: new Date().toISOString(),
       surface_date: surfaceDate,
+      due_date: dueDate,
       intended_time: intendedTime,
       location_text: locationText,
       lat,
@@ -1394,6 +1397,7 @@ export function TodayPage() {
           source: 'came_up',
           order_index: maxOrder + 1,
           surface_date: surfaceDate,
+          due_date: dueDate,
           intended_time: intendedTime,
           location_text: locationText,
           lat,

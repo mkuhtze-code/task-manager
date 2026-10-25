@@ -7,11 +7,11 @@
  */
 export type CaptureTimeRole = 'act' | 'event' | 'deadline' | 'arrival' | 'unknown';
 
-const BOOKING_ACTION = /\b(book|booking|reserve|reservation|make a reservation|schedule|arrange)\b/i;
+const BOOKING_ACTION = /\b(book|booking|reserve|reservation|make a reservation)\b/i;
 const ARRIVAL_ACTION = /\b(arrive|arrival|land|landing|reach|check in|check-in|drop off|pick up)\b/i;
-const DEADLINE_LANGUAGE = /\b(due|deadline|by|before|no later than|submit by|finish by)\b/i;
-const EVENT_LANGUAGE = /\b(attend|meeting|appointment|interview|class|ceremony|flight|event|starts? at|begins? at)\b/i;
-const ACTION_LANGUAGE = /\b(call|email|text|send|write|prepare|finish|complete|buy|get|make|book|reserve|pay|submit|check|review|fix|build|pick up|drop off)\b/i;
+const DEADLINE_LANGUAGE = /\b(due|deadline|by|before|no later than|submit by|finish by|next\s+week)\b/i;
+const EVENT_LANGUAGE = /\b(attend|meet|meeting|appointment|interview|class|ceremony|flight|event|starts? at|begins? at)\b/i;
+const ACTION_LANGUAGE = /\b(call|email|text|send|write|prepare|finish|complete|buy|get|make|schedule|arrange|book|reserve|pay|submit|check|review|fix|build|pick up|drop off)\b/i;
 
 /**
  * Classify the user's intended temporal relationship without treating every

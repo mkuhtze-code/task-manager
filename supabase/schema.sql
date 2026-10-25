@@ -69,6 +69,7 @@ create table if not exists tasks (
   started_at timestamptz,
   due_today boolean not null default false,
   surface_date date,
+  due_date date,
   location_text text,
   lat double precision,
   lng double precision,

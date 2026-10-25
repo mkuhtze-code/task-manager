@@ -34,3 +34,22 @@ describe('Stage 5 multi-act acceptance fixtures', () => {
     expect(result.proposals.map((proposal) => proposal.actionVerb)).toEqual(['write', 'chase', 'schedule', 'print']);
   });
 });
+
+
+  it('splits Fixture D into three proposals (duration + deadline language)', () => {
+    const result = processCaptureSpeech({ todayIso: TODAY, text: 'Prepare the weekly toolbox talk about 20 minutes.\nCall the scaffold yard about next week\'s delivery.\nWrite up the concrete test results about 35 minutes.' });
+    expect(result.outcome).toBe('CREATE_MULTIPLE_TASKS');
+    expect(result.proposals).toHaveLength(3);
+  });
+
+  it('splits Fixture E into three proposals (places + booking act)', () => {
+    const result = processCaptureSpeech({ todayIso: TODAY, text: 'Pick up the grinder from Eastside Tool Depot before lunch.\nBook a table for 7pm Saturday at Rosa\'s Kitchen.\nMeet the client at North Gate entrance at 8am Monday.' });
+    expect(result.outcome).toBe('CREATE_MULTIPLE_TASKS');
+    expect(result.proposals).toHaveLength(3);
+  });
+
+  it('splits Fixture F into four proposals (by-deadline)', () => {
+    const result = processCaptureSpeech({ todayIso: TODAY, text: 'Order replacement blades for the skill saw.\nEmail the council officer the updated traffic plan tomorrow.\nClean out the ute before the weekend.\nSubmit the timesheet by Wednesday.' });
+    expect(result.outcome).toBe('CREATE_MULTIPLE_TASKS');
+    expect(result.proposals).toHaveLength(4);
+  });
