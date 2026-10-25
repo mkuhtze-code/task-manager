@@ -183,6 +183,9 @@ export function TodayPage() {
               : t
           );
         });
+        // The global active-task controller can stop work outside TodayTaskRows.
+        // Keep the shared capacity projection in sync with that accepted mutation.
+        setDayModelRevision((revision) => revision + 1);
       }
       if (detail.type === 'completed' && detail.taskId) {
         setPostStopPrompt((prev) =>
