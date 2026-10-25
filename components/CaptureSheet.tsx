@@ -459,9 +459,17 @@ async function confirmSavePlace() {
   }
   setSavePlaceBusy(true);
   setSavePlaceMessage(null);
-  const { data, error } = await supabase.from('saved_places').insert({
-    user_id: userId, name: draft.name, keywords: draft.keywords, note: draft.note,
-  }).select('id,user_id,name,keywords,note,created_at,updated_at').single();
+  let data: SavedPlace | null = null;
+  let error: { message?: string } | null = null;
+  try {
+    const result = await supabase.from('saved_places').insert({
+      user_id: userId, name: draft.name, keywords: draft.keywords, note: draft.note,
+    }).select('id,user_id,name,keywords,note,created_at,updated_at').single();
+    data = result.data as SavedPlace | null;
+    error = result.error;
+  } catch (saveError) {
+    error = { message: saveError instanceof Error ? saveError.message : 'request failed' };
+  }
   setSavePlaceBusy(false);
   if (error || !data) {
     setSavePlaceMessage(/duplicate|unique/i.test(error?.message ?? '')
@@ -1095,7 +1103,7 @@ if (line && addTaskWithOverrides) {
               parsedThought: currentThoughtForDock ?? undefined,
               locationText: action.locationText,
               jobId: action.jobId,
-              surfaceDate: action.surfaceDate,
+              surfaceDate: bookingAsAct ? null : action.surfaceDate,
               estimateMins: action.estimateMins ?? undefined,
               originalInput: line,
               explanation: dock.overrides.explanation,
