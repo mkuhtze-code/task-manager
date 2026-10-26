@@ -374,14 +374,22 @@ export default function Preferences() {
       workEnd,
       workDays: [...workDays],
     };
+    // update() reports no error when zero rows match. First-use accounts may
+    // not have a user_settings row yet, so upsert the work-window fields and
+    // require the database to return the persisted row before claiming success.
     const { error } = await supabase
       .from('user_settings')
-      .update({
-        work_start: nextWorkHours.workStart,
-        work_end: nextWorkHours.workEnd,
-        work_days: nextWorkHours.workDays,
-      })
-      .eq('user_id', session.user.id);
+      .upsert(
+        {
+          user_id: session.user.id,
+          work_start: nextWorkHours.workStart,
+          work_end: nextWorkHours.workEnd,
+          work_days: nextWorkHours.workDays,
+        },
+        { onConflict: 'user_id' },
+      )
+      .select('user_id, work_start, work_end, work_days')
+      .single();
 
     if (error) {
       setSavedMsg('Could not save: ' + error.message);
