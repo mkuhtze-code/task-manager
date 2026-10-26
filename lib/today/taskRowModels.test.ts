@@ -35,8 +35,8 @@ function livePlan(): LiveDayPlan {
     fitsIds: ['short'],
     overflowIds: ['long'],
     byId: {
-      long: { id: 'long', durationKnown: true, fitLabel: 'Likely later', reason: 'Needs more time', inWindow: false },
-      short: { id: 'short', durationKnown: true, fitLabel: 'Fits', reason: 'Fits in the free block', inWindow: true },
+      long: { id: 'long', durationKnown: true, estimatedRemainingMins: 65, fitLabel: 'Likely later', reason: 'Needs more time', inWindow: false },
+      short: { id: 'short', durationKnown: true, estimatedRemainingMins: 20, fitLabel: 'Fits', reason: 'Fits in the free block', inWindow: true },
       unknown: { id: 'unknown', durationKnown: false, fitLabel: 'Not enough evidence', reason: 'No typed estimate', inWindow: false },
     },
   } as unknown as LiveDayPlan;
@@ -69,7 +69,9 @@ describe('deriveTodayTaskRowModels fit projection', () => {
       ['unknown', 'unknown_estimate', false],
     ]);
     expect(rows[0].fitLabel).toBe('Likely later');
+    expect(rows[0].learnedPlanMins).toBe(65);
     expect(rows[1].fitLabel).toBe('Fits');
+    expect(rows[1].learnedPlanMins).toBeNull();
     expect(tasks.map((item) => item.id)).toEqual(['long', 'short', 'unknown']);
     expect(tasks.every((item) => item.status === 'pending')).toBe(true);
   });

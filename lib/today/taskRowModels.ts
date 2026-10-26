@@ -102,6 +102,21 @@ export function deriveTodayTaskRowModels({
       suggestion && hasMeaningfulDivergence(task.estimate_mins, suggestion.suggestedMins)
         ? fmtMins(suggestion.suggestedMins)
         : null;
+    // This is the exact remaining duration used by the live-day planner,
+    // including learned estimate blending, capacity bias, and logged time.
+    // Expose it only when it meaningfully differs from the user's remaining estimate.
+    const plannerMins =
+      task.estimate_mins > 0 && typeof plannedFit?.estimatedRemainingMins === 'number'
+        ? Math.max(0, plannedFit.estimatedRemainingMins)
+        : null;
+    const enteredRemainingMins = Math.max(0, remainingForThis);
+    const planDelta = plannerMins == null ? 0 : Math.abs(plannerMins - enteredRemainingMins);
+    const planAdjustmentVisible =
+      task.status !== 'done' &&
+      plannerMins != null &&
+      planDelta >= 5 &&
+      planDelta / Math.max(enteredRemainingMins, plannerMins, 1) >= 0.15;
+    const learnedPlanMins = planAdjustmentVisible ? plannerMins : null;
     const isLocated = isRouteStop(task);
     const locatedIdx = isLocated ? locatedIndexById[task.id] : -1;
 
@@ -118,6 +133,7 @@ export function deriveTodayTaskRowModels({
       anyActive,
       subs,
       learnedHint,
+      learnedPlanMins,
       jobLabel: jobs.find((job) => job.id === task.job_id)?.name ?? null,
       expanded: isDesktop ? openTaskId === task.id : expandedId === task.id,
       isLocated,
