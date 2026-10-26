@@ -18,6 +18,7 @@ import {
 import { TaskInfo } from '@/components/TaskInfo';
 import ContextLine from '@/components/ContextLine';
 import ObjectRow from '@/components/instrument/ObjectRow';
+import { CutLineBadge } from '@/components/instrument/CutLineBadge';
 
 export function TaskCard(props: {
   task: Task;
@@ -213,7 +214,7 @@ export function TaskCard(props: {
           {dueLabel || sequentialFit === 'past' || (sequentialFit === 'unknown_estimate' && t.status !== 'done') ? (
             <div className="task-fit-cues" aria-label={[dueLabel, sequentialFit === 'past' ? 'May not fit' : sequentialFit === 'unknown_estimate' ? 'No estimate' : null].filter(Boolean).join('. ')}>
               {dueLabel ? <span className="task-fit-cue task-fit-cue--due">{dueLabel}</span> : null}
-              {sequentialFit === 'past' ? <span className="task-fit-cue">May not fit</span> : null}
+              {sequentialFit === 'past' ? <CutLineBadge /> : null}
               {sequentialFit === 'unknown_estimate' && t.status !== 'done' ? <span className="task-fit-cue">No estimate</span> : null}
             </div>
           ) : null}
