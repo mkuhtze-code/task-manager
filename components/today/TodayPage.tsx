@@ -20,6 +20,7 @@ import { deriveActiveCommitments, deriveTodayCapacity } from '@/lib/today/dayCap
 import { deriveTodayRoute } from '@/lib/today/dayRoute';
 import { useTodayRouteController } from '@/lib/today/useTodayRouteController';
 import { deriveTodayTaskRowModels } from '@/lib/today/taskRowModels';
+import type { SequentialFitEodPolicy } from '@/lib/today/sequentialFit';
 import { createTodayTaskActions } from '@/lib/today/taskActions';
 import { deriveTodayDayPresentation } from '@/lib/today/dayPresentation';
 import { ScheduledSheet } from '@/components/ScheduledSheet';
@@ -240,6 +241,7 @@ export function TodayPage() {
   const [workEnd, setWorkEnd] = useState('16:00');
   const [workDays, setWorkDays] = useState<number[]>(DEFAULT_WORK_DAYS);
   const [sortMode, setSortMode] = useState<SortMode>('capacity_first');
+  const [todayFitEodPolicy, setTodayFitEodPolicy] = useState<SequentialFitEodPolicy>('allow_start_carry');
   const [captureOpen, setCaptureOpen] = useState(false);
 
   // Desktop sidebar Dock it → open capture sheet
@@ -679,7 +681,7 @@ export function TodayPage() {
     const settingsPromise = supabase
       .from('user_settings')
       .select(
-        'work_start, work_end, work_days, timezone, sort_mode, onboarded, home_location_text, home_lat, home_lng, work_location_text, work_lat, work_lng, role, work_type, carry_style, day_shape, onboarding_answers, soft_cost_scale, same_day_protection, jobs_emphasis, travel_emphasis, meetings_emphasis'
+        'work_start, work_end, work_days, timezone, sort_mode, today_fit_eod_policy, onboarded, home_location_text, home_lat, home_lng, work_location_text, work_lat, work_lng, role, work_type, carry_style, day_shape, onboarding_answers, soft_cost_scale, same_day_protection, jobs_emphasis, travel_emphasis, meetings_emphasis'
       )
       .eq('user_id', userId)
       .maybeSingle();
@@ -810,6 +812,9 @@ export function TodayPage() {
           : DEFAULT_WORK_DAYS
       );
       setSortMode((settings.sort_mode as SortMode) || 'capacity_first');
+      setTodayFitEodPolicy(
+        settings.today_fit_eod_policy === 'strict_finish' ? 'strict_finish' : 'allow_start_carry'
+      );
       setHomeLocation(settings.home_location_text || '');
 
       if (settings.home_lat != null && settings.home_lng != null) {
@@ -2440,6 +2445,7 @@ export function TodayPage() {
     subtasksByTask,
     learnedSuggestions,
     taskCapacity,
+    eodPolicy: todayFitEodPolicy,
     remainingForTask,
     effectiveRemainingForTask,
     liveDayPlan,
