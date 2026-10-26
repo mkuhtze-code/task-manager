@@ -1,5 +1,6 @@
 import type { TodayTaskRowModel } from '@/components/today/TodayTaskRows';
-import { fmtMins } from '@/lib/timeFormat';
+import { fmtMins, localDateStr } from '@/lib/timeFormat';
+import { assignSequentialFit } from '@/lib/today/sequentialFit';
 import {
   hasMeaningfulDivergence,
   suggestEstimate,
@@ -46,16 +47,28 @@ export function deriveTodayTaskRowModels({
   openTaskId,
   expandedId,
 }: DeriveTodayTaskRowsInput): TodayTaskRowModel[] {
-  let cumulative = 0;
+  const todayStr = localDateStr(new Date());
+  const fitById = new Map(
+    assignSequentialFit(
+      ordered.filter((task) => task.status !== 'done'),
+      taskCapacity,
+      (task) => task.estimate_mins > 0 ? effectiveRemainingForTask(task) : 0
+    ).map((result) => [result.taskId, result.fit])
+  );
   const anyActive = visibleTasks.some(
     (task) => task.status === 'active' && task.estimate_mins > 0
   );
 
   return ordered.map((task, index) => {
     const remainingForThis = remainingForTask(task);
-    cumulative += effectiveRemainingForTask(task);
-    // List items (no estimate) never compete for timed capacity.
-    const overCap = task.estimate_mins > 0 && cumulative > taskCapacity;
+    // Keep the existing over-estimate signal separate from the sequential fit cut.
+    const overCap = task.estimate_mins > 0 && effectiveRemainingForTask(task) > taskCapacity;
+    const sequentialFit = fitById.get(task.id) ?? 'unknown_estimate';
+    const dueLabel = task.due_date && task.due_date < todayStr
+      ? 'Overdue'
+      : (task.due_today || task.due_date === todayStr)
+        ? 'Due today'
+        : null;
     const subs = subtasksByTask[task.id] || [];
     let liveLogged = task.logged_mins;
     if (task.status === 'active' && task.started_at) {
@@ -78,6 +91,8 @@ export function deriveTodayTaskRowModels({
       remainingForThis,
       liveLogged,
       overCap,
+      sequentialFit,
+      dueLabel,
       fitLabel: liveDayPlan.byId[task.id]?.fitLabel ?? null,
       fitReason: liveDayPlan.byId[task.id]?.reason ?? null,
       anyActive,
