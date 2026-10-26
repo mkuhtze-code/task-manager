@@ -175,6 +175,7 @@ export function planCapacitySequence(params: {
     const candidates = ordered
       .filter(
         (i) =>
+          i.durationKnown !== false &&
           !protect.has(i.id) &&
           !i.protectFromCarry &&
           (i.urgency === 'flexible' || i.fit === 'carry_safe')
