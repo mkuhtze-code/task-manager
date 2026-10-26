@@ -450,8 +450,8 @@
 .surface-date-picker-pill:focus-visible { outline: 2px solid var(--steel, #4f7ea8); outline-offset: 2px; }
 .surface-date-picker-backdrop { z-index: 2147483000; }
 .surface-date-picker-sheet {
-  width: min(620px, calc(100vw - 28px));
-  max-width: min(620px, calc(100vw - 28px));
+  width: auto;
+  max-width: none;
   max-height: min(82dvh, 760px);
   overflow-y: auto;
   padding: 18px 16px 14px;
@@ -478,5 +478,5 @@
 @media (prefers-reduced-motion: reduce) { .surface-date-picker-sheet { animation: none; } }
 
 @media (min-width: 700px) {
-  .surface-date-picker-sheet { left: 50%; right: auto; bottom: auto; top: 50%; transform: translate(-50%, -50%); border-radius: var(--radius-lg); border: 1px solid var(--border-subtle); animation: fade-in 0.2s var(--ease); }
+  .surface-date-picker-sheet { left: 50%; right: auto; bottom: auto; top: 50%; width: min(620px, calc(100vw - 28px)); max-width: min(620px, calc(100vw - 28px)); transform: translate(-50%, -50%); border-radius: var(--radius-lg); border: 1px solid var(--border-subtle); animation: fade-in 0.2s var(--ease); }
 }
