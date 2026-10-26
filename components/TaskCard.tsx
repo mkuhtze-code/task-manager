@@ -210,7 +210,7 @@ export function TaskCard(props: {
           aria-label={[t.text, expanded ? 'collapse' : 'expand', running ? 'Timer running' : null, overCap ? 'Over estimate' : null, fitLabel ? `Fit: ${fitLabel}` : null].filter(Boolean).join('. ')}
         >
           <div className="task-text" data-experience-part="title">{t.text}</div>
-          {dueLabel || sequentialFit !== 'in' ? (
+          {dueLabel || sequentialFit === 'past' || (sequentialFit === 'unknown_estimate' && t.status !== 'done') ? (
             <div className="task-fit-cues" aria-label={[dueLabel, sequentialFit === 'past' ? 'May not fit' : sequentialFit === 'unknown_estimate' ? 'No estimate' : null].filter(Boolean).join('. ')}>
               {dueLabel ? <span className="task-fit-cue task-fit-cue--due">{dueLabel}</span> : null}
               {sequentialFit === 'past' ? <span className="task-fit-cue">May not fit</span> : null}
