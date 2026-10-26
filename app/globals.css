@@ -257,6 +257,44 @@ textarea::placeholder {
   opacity: 1;
 }
 
+/* Shared clock control — every clock-time field keeps the browser's native,
+   adjustable time picker, with a clear affordance and a comfortable touch target. */
+input[type="time"] {
+  appearance: auto;
+  -webkit-appearance: auto;
+  color-scheme: light;
+  accent-color: var(--steel);
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--control-radius);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+input[type="time"]::-webkit-calendar-picker-indicator {
+  display: block;
+  opacity: 0.82;
+  cursor: pointer;
+  padding: 2px;
+  border-radius: 4px;
+}
+input[type="time"]::-webkit-calendar-picker-indicator:hover {
+  opacity: 1;
+}
+input[type="time"]:focus-visible {
+  outline: 2px solid var(--steel);
+  outline-offset: 2px;
+}
+html[data-theme="dark"] input[type="time"] {
+  color-scheme: dark;
+}
+
 /* Autofill must not paint a white field with light text in dark mode */
 input:-webkit-autofill,
 input:-webkit-autofill:hover,
@@ -652,20 +690,6 @@ select:-webkit-autofill {
   flex-wrap: wrap;
 }
 
-.settings-row input[type="time"] {
-  border: 1.5px solid var(--border-strong);
-  border-radius: var(--control-radius);
-  padding: 8px 10px;
-  font-size: var(--text-sm);
-  background: var(--bg);
-  color: var(--text-primary);
-  min-height: var(--control-height-sm);
-}
-.settings-row input[type="time"]:focus {
-  outline: none;
-  border-color: var(--border-focus);
-  box-shadow: var(--shadow-focus);
-}
 
 .btn {
   border: none;
