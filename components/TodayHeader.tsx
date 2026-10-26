@@ -205,7 +205,7 @@ export function TodayHeader(props: {
 
   if (!isDesktop) {
     return (
-      <header className={`experience-day-header${overloaded ? ' is-over' : ''}`} aria-label="Today at a glance">
+      <header className={`experience-day-header${overloaded && !selectedDateView ? ' is-over' : ''}`} aria-label="Today at a glance">
         <div className="experience-day-heading">
           <div className="experience-day-identity">
             <p className="experience-day-eyebrow">{selectedDateView ? "Selected day" : "Today"}</p>
