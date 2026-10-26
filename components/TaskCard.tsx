@@ -32,6 +32,8 @@ export function TaskCard(props: {
   anyActive: boolean;
   subs: Subtask[];
   learnedHint: string | null;
+  /** Exact remaining duration used by the live-day planner, shown only when adjusted. */
+  learnedPlanMins?: number | null;
   jobLabel?: string | null;
   expanded: boolean;
   onToggleExpand: () => void;
@@ -66,6 +68,7 @@ export function TaskCard(props: {
     anyActive,
     subs,
     learnedHint,
+    learnedPlanMins = null,
     expanded,
     onToggleExpand,
     onOpenDetails,
@@ -167,6 +170,7 @@ export function TaskCard(props: {
     dueLabel ||
     fitLabel ||
     learnedHint ||
+    learnedPlanMins != null ||
     t.intended_time
   );
 
@@ -211,6 +215,23 @@ export function TaskCard(props: {
           aria-label={[t.text, expanded ? 'collapse' : 'expand', running ? 'Timer running' : null, overCap ? 'Over estimate' : null, fitLabel ? `Fit: ${fitLabel}` : null].filter(Boolean).join('. ')}
         >
           <div className="task-text" data-experience-part="title">{t.text}</div>
+          {timed && learnedPlanMins != null ? (
+            <div
+              className="task-plan-adjustment"
+              aria-label={`Entered estimate ${fmtMins(Math.max(remainingForThis, 0))}; Dokkit plan ${fmtMins(learnedPlanMins)}`}
+              title="The plan uses this adjusted remaining duration; your entered estimate is unchanged."
+              style={{ display: 'grid', gap: 3, marginTop: 4, maxWidth: 220 }}
+            >
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 5, flexWrap: 'wrap', fontSize: 11, lineHeight: 1.3 }}>
+                <span style={{ color: 'var(--ins-muted, var(--muted, #66727a))' }}>Estimate {fmtMins(Math.max(remainingForThis, 0))}</span>
+                <span aria-hidden="true" style={{ color: 'var(--ins-muted, var(--muted, #66727a))' }}>→</span>
+                <strong style={{ color: 'var(--ins-ink, var(--ink, #1a2933))', fontWeight: 600 }}>Plan {fmtMins(learnedPlanMins)}</strong>
+              </div>
+              <div aria-hidden="true" style={{ height: 3, borderRadius: 99, overflow: 'hidden', background: 'var(--ins-line, #d9ddd9)' }}>
+                <div style={{ height: '100%', width: `${Math.min(100, Math.max(0, learnedPlanMins / Math.max(remainingForThis, learnedPlanMins, 1) * 100))}%`, borderRadius: 99, background: 'var(--ins-steel, #2451d4)' }} />
+              </div>
+            </div>
+          ) : null}
           {dueLabel || sequentialFit === 'past' || (sequentialFit === 'unknown_estimate' && t.status !== 'done') ? (
             <div className="task-fit-cues" aria-label={[dueLabel, sequentialFit === 'past' ? 'May not fit' : sequentialFit === 'unknown_estimate' ? 'No estimate' : null].filter(Boolean).join('. ')}>
               {dueLabel ? <span className="task-fit-cue task-fit-cue--due">{dueLabel}</span> : null}
