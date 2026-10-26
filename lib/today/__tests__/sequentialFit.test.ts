@@ -12,7 +12,7 @@ function task(id: string, estimate_mins: number): Task {
 }
 
 describe('assignSequentialFit', () => {
-  it('places the cut after tasks that fit in the current list order', () => {
+  it('allows starting a task while flexible time remains under the carry policy', () => {
     const result = assignSequentialFit(
       [task('a', 45), task('b', 45), task('c', 60)],
       120
@@ -21,7 +21,7 @@ describe('assignSequentialFit', () => {
     expect(result).toEqual([
       { taskId: 'a', fit: 'in' },
       { taskId: 'b', fit: 'in' },
-      { taskId: 'c', fit: 'past' },
+      { taskId: 'c', fit: 'in' },
     ]);
   });
 
