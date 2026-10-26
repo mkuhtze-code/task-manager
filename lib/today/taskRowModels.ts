@@ -47,6 +47,7 @@ export function deriveTodayTaskRowModels({
   openTaskId,
   expandedId,
 }: DeriveTodayTaskRowsInput): TodayTaskRowModel[] {
+  let cumulative = 0;
   const todayStr = localDateStr(new Date());
   const fitById = new Map(
     assignSequentialFit(
@@ -61,8 +62,9 @@ export function deriveTodayTaskRowModels({
 
   return ordered.map((task, index) => {
     const remainingForThis = remainingForTask(task);
-    // Keep the existing over-estimate signal separate from the sequential fit cut.
-    const overCap = task.estimate_mins > 0 && effectiveRemainingForTask(task) > taskCapacity;
+    cumulative += effectiveRemainingForTask(task);
+    // Preserve the existing cumulative over-cap signal; fit is a separate cue.
+    const overCap = task.estimate_mins > 0 && cumulative > taskCapacity;
     const sequentialFit = fitById.get(task.id) ?? 'unknown_estimate';
     const dueLabel = task.due_date && task.due_date < todayStr
       ? 'Overdue'
