@@ -58,14 +58,18 @@ export function sortTasks(
       });
     }
 
-    let cumulative = 0;
+    let remaining = Math.max(0, taskCapacity);
     const fits: Task[] = [];
     const overflow: Task[] = [];
     for (const t of orderedTimed) {
-      cumulative += remainingForTaskFn(t);
-      if (cumulative <= taskCapacity) {
+      const cost = Math.max(0, remainingForTaskFn(t));
+      if (cost <= remaining) {
         fits.push(t);
+        remaining -= cost;
       } else {
+        // Selection is a fit pass, not a cumulative prefix: an oversized
+        // task stays visible in overflow but does not prevent a later,
+        // lower-ranked task from using the remaining window.
         overflow.push(t);
       }
     }
