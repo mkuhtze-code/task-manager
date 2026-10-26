@@ -22,6 +22,7 @@ type JobForm = {
   name: string;
   client: string;
   locationText: string;
+  scheduledDate: string;
   coords: { lat: number; lng: number } | null;
 };
 
@@ -41,6 +42,7 @@ function useJobForm(job: Job | null): {
     name: job?.name || '',
     client: job?.client || '',
     locationText: job?.location_text || '',
+    scheduledDate: job?.scheduled_date || '',
     coords: job?.lat != null && job?.lng != null ? { lat: job.lat, lng: job.lng } : null,
   });
 
@@ -49,6 +51,7 @@ function useJobForm(job: Job | null): {
       name: job?.name || '',
       client: job?.client || '',
       locationText: job?.location_text || '',
+      scheduledDate: job?.scheduled_date || '',
       coords: job?.lat != null && job?.lng != null ? { lat: job.lat, lng: job.lng } : null,
     });
   }, [job?.id]);
@@ -64,7 +67,8 @@ export function NewJobSheet(props: {
     client: string,
     locationText: string,
     lat: number | null,
-    lng: number | null
+    lng: number | null,
+    scheduledDate: string | null
   ) => void;
 }) {
   const { saving, onClose, onCreate } = props;
@@ -84,7 +88,8 @@ export function NewJobSheet(props: {
       form.client.trim(),
       form.locationText.trim(),
       form.coords?.lat ?? null,
-      form.coords?.lng ?? null
+      form.coords?.lng ?? null,
+      form.scheduledDate || null
     );
   }
 
@@ -127,6 +132,11 @@ export function NewJobSheet(props: {
             onChange={(e) => setForm((f) => ({ ...f, client: e.target.value }))}
             placeholder="Optional"
           />
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <label htmlFor="new-job-date" className="settings-label">Scheduled date (optional)</label>
+          <input id="new-job-date" type="date" value={form.scheduledDate} onChange={(e) => setForm((f) => ({ ...f, scheduledDate: e.target.value }))} />
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -179,7 +189,8 @@ export function JobEditSheet(props: {
     client: string,
     locationText: string,
     lat: number | null,
-    lng: number | null
+    lng: number | null,
+    scheduledDate: string | null
   ) => void;
   onDelete: () => void;
 }) {
@@ -231,7 +242,8 @@ export function JobEditSheet(props: {
       form.client.trim(),
       form.locationText.trim(),
       form.coords?.lat ?? null,
-      form.coords?.lng ?? null
+      form.coords?.lng ?? null,
+      form.scheduledDate || null
     );
   }
 
@@ -289,6 +301,11 @@ export function JobEditSheet(props: {
             onBlur={commit}
             placeholder="Optional"
           />
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <label htmlFor="edit-job-date" className="settings-label">Scheduled date (optional)</label>
+          <input id="edit-job-date" type="date" value={form.scheduledDate} onChange={(e) => setForm((f) => ({ ...f, scheduledDate: e.target.value }))} onBlur={commit} />
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
