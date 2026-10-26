@@ -377,7 +377,8 @@ export default function JobsHome() {
     client: string,
     locationText: string,
     lat: number | null,
-    lng: number | null
+    lng: number | null,
+    scheduledDate: string | null
   ) {
     if (!canJobs) return;
 
@@ -398,6 +399,7 @@ export default function JobsHome() {
         location_text: locationText || null,
         lat,
         lng,
+        scheduled_date: scheduledDate,
       })
       .select('id')
       .single();
@@ -431,7 +433,7 @@ export default function JobsHome() {
 
       if (
         selectedDate &&
-        !tasks.some((task) =>
+        job.scheduled_date !== selectedDate && !tasks.some((task) =>
           task.surface_date === selectedDate ||
           (selectedDate === todayStr && task.due_today)
         )
