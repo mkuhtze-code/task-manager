@@ -456,9 +456,7 @@ export default function TravelHome() {
         />
       ) : null}
 
-      {!loading && trips.length > 0 ? (
-        <SurfaceDatePicker selectedDate={selectedDate} onChange={setSelectedDate} />
-      ) : null}
+      {!loading ? <SurfaceDatePicker selectedDate={selectedDate} onChange={setSelectedDate} /> : null}
 
       {!isDesktop ? (
         <div className="travel-mobile-controls">
