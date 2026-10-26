@@ -8190,3 +8190,9 @@ select:-webkit-autofill {
   text-underline-offset: 2px;
   cursor: pointer;
 }
+
+
+/* Past-cut tasks stay fully legible; the quieter weight and text cue carry the distinction. */
+.experience-work-stream__item.is-past-fit .task-card .task-text {
+  font-weight: 500;
+}
