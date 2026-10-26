@@ -2594,7 +2594,7 @@ export function TodayPage() {
 
 
 
-{travelTodayContext && travelRegimeLabel && (
+{!selectedDateView && travelTodayContext && travelRegimeLabel && (
         <div className="today-travel-regime ins-today-instrument__regime" role="status">
           <span>{travelRegimeLabel}</span>
           <a href={`/travel/${travelTodayContext.tripId}`} aria-label={`Open trip: ${travelTodayContext.tripName}`}>
