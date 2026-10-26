@@ -20,6 +20,9 @@ export function assignSequentialFit(
   const capacity = Math.max(0, remainingMins);
 
   return tasks.map((task) => {
+    if (!Number.isFinite(task.estimate_mins) || task.estimate_mins <= 0) {
+      return { taskId: task.id, fit: 'unknown_estimate' };
+    }
     const estimate = estimateForTask(task);
     if (!Number.isFinite(estimate) || estimate <= 0) {
       return { taskId: task.id, fit: 'unknown_estimate' };
