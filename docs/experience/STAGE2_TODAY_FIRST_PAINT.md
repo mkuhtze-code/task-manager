@@ -73,3 +73,8 @@ No real-phone or high-fidelity device-lab run has been performed from this imple
 **Interaction:** The Preferences → Today → End-of-day fit control saves the selection to the existing per-user `user_settings` row. Changing this policy only changes fit classification; it never changes task order or task state. “May not fit”, “No estimate”, “Due today”, and “Overdue” remain text cues, with due labels independent of fit. Capacity left/short copy remains derived from the existing overload signal; `deriveTodayCapacity` is not duplicated or redefined.
 
 **Validation required:** Unit tests cover both policies and default compatibility. CI must pass focused tests, non-negotiables, typecheck and production build. Human device check: overloaded day under default policy matches Phase 1, switch to strict finish and observe additional “May not fit” cues, then switch back and confirm the cut relaxes without a full reload or list reorder. Stage 2 remains open until its device matrix is recorded; this Phase 2 PR does not close #357 or authorize Stage 7.
+
+
+## Intelligent fit selection — implementation in progress
+
+Positive typed estimates participate in the timed selection pass. Items without a positive typed estimate remain explicitly unknown and are excluded from timed fit and carry arithmetic, even if the intelligence profile can suggest a duration. The shared sequence plan exposes `unknownIds` separately from `fitsIds`; this is not a task-state mutation or a saved reorder. The presentation integration and interval-aware validation must still be completed before this policy is considered shipped.

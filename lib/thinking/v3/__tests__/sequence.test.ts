@@ -85,6 +85,20 @@ describe('planCapacitySequence', () => {
     expect(plan.carryIds).not.toContain('anchor');
   });
 
+  it('keeps unknown durations out of timed fit and carry arithmetic', () => {
+    const plan = planCapacitySequence({
+      items: [
+        sequenceItemFromProfile({ id: 'known', capacityMins: 45, urgency: 'neutral', protectFromCarry: true, orderIndex: 0, durationKnown: true }),
+        sequenceItemFromProfile({ id: 'unknown', capacityMins: 90, urgency: 'neutral', protectFromCarry: true, orderIndex: 1, durationKnown: false }),
+        sequenceItemFromProfile({ id: 'short', capacityMins: 15, urgency: 'neutral', protectFromCarry: true, orderIndex: 2, durationKnown: true }),
+      ],
+      remainingWindowMins: 60,
+    });
+    expect(plan.fitsIds).toEqual(['known', 'short']);
+    expect(plan.unknownIds).toEqual(['unknown']);
+    expect(plan.totalLoadMins).toBe(60);
+  });
+
   it('returns empty carry when everything fits', () => {
     const plan = planCapacitySequence({
       items: [
