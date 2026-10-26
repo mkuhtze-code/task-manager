@@ -359,7 +359,16 @@ export function TaskCard(props: {
                 <span>
                   <strong className="mono">{fmtMins(t.estimate_mins)}</strong> estimate
                 </span>
-                {remainingForThis > 0 ? (
+                {learnedPlanMins != null ? (
+                  <>
+                    <span className="reveal-sep" aria-hidden>
+                      ·
+                    </span>
+                    <span title="Adjusted remaining duration used by the live-day planner">
+                      ~{fmtMins(learnedPlanMins)} adjusted
+                    </span>
+                  </>
+                ) : remainingForThis > 0 ? (
                   <>
                     <span className="reveal-sep" aria-hidden>
                       ·
