@@ -49,9 +49,10 @@ export function deriveTodayTaskRowModels({
 }: DeriveTodayTaskRowsInput): TodayTaskRowModel[] {
   let cumulative = 0;
   const todayStr = localDateStr(new Date());
+  const visibleTaskIds = new Set(visibleTasks.map((task) => task.id));
   const fitById = new Map(
     assignSequentialFit(
-      ordered.filter((task) => task.status !== 'done'),
+      ordered.filter((task) => task.status !== 'done' && visibleTaskIds.has(task.id)),
       taskCapacity,
       (task) => task.estimate_mins > 0 ? effectiveRemainingForTask(task) : 0
     ).map((result) => [result.taskId, result.fit] as const)
