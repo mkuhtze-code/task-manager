@@ -1,3 +1,5 @@
+import './CutLineBadge.css';
+
 type CutLineBadgeProps = {
   className?: string;
 };
