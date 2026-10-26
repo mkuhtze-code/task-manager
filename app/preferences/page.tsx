@@ -363,12 +363,39 @@ export default function Preferences() {
   }
 
   async function saveWorkHours() {
+    if (!session?.user?.id) {
+      setSavedMsg('Please sign in again before saving work hours.');
+      setTimeout(() => setSavedMsg(''), 4000);
+      return;
+    }
+
+    const nextWorkHours = {
+      workStart,
+      workEnd,
+      workDays: [...workDays],
+    };
     const { error } = await supabase
       .from('user_settings')
-      .update({ work_start: workStart, work_end: workEnd, work_days: workDays })
+      .update({
+        work_start: nextWorkHours.workStart,
+        work_end: nextWorkHours.workEnd,
+        work_days: nextWorkHours.workDays,
+      })
       .eq('user_id', session.user.id);
-    setSavedMsg(error ? 'Could not save: ' + error.message : 'Work hours saved.');
-    setTimeout(() => setSavedMsg(''), error ? 4000 : 2000);
+
+    if (error) {
+      setSavedMsg('Could not save: ' + error.message);
+      setTimeout(() => setSavedMsg(''), 4000);
+      return;
+    }
+
+    // Saving is only complete once the active app has been told to replace its
+    // cached work-window values. Today listens and recomputes capacity/routes.
+    window.dispatchEvent(new CustomEvent('dokkit:work-hours-changed', {
+      detail: nextWorkHours,
+    }));
+    setSavedMsg('Work hours saved and applied.');
+    setTimeout(() => setSavedMsg(''), 2500);
   }
 
   async function saveSortMode(mode: SortMode) {
