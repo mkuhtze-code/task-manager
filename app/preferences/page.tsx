@@ -199,6 +199,43 @@ export default function Preferences() {
     }
   }
 
+
+  // All preferences share one persistence contract. UPDATE can return no error
+  // when RLS filters out zero matching rows, so use an upsert keyed by user_id,
+  // then read back and verify the exact fields before reporting success.
+  async function persistUserSettings(patch: Record<string, any>): Promise<string | null> {
+    const userId = session?.user?.id;
+    if (!userId) return 'Please sign in again before saving preferences.';
+
+    const fields = Object.keys(patch);
+    const { data, error } = await supabase
+      .from('user_settings')
+      .upsert({ user_id: userId, ...patch }, { onConflict: 'user_id' })
+      .select(['user_id', ...fields].join(', '))
+      .single();
+
+    if (error) return error.message;
+    if (!data) return 'The database did not confirm the saved preferences.';
+
+    const stableJson = (value: unknown): string => {
+      if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`;
+      if (value && typeof value === 'object') {
+        const record = value as Record<string, unknown>;
+        return `{${Object.keys(record).sort().map((key) => `${JSON.stringify(key)}:${stableJson(record[key])}`).join(',')}}`;
+      }
+      return JSON.stringify(value) ?? String(value);
+    };
+
+    for (const [key, expected] of Object.entries(patch)) {
+      const actual = (data as unknown as Record<string, unknown>)[key];
+      const matches = typeof expected === 'number'
+        ? Number(actual) === expected
+        : stableJson(actual) === stableJson(expected);
+      if (!matches) return `Saved preferences could not be verified (${key}). Please try again.`;
+    }
+    return null;
+  }
+
   async function loadCalendarConnection() {
     const { data } = await supabase
       .from('calendar_connections')
@@ -374,25 +411,14 @@ export default function Preferences() {
       workEnd,
       workDays: [...workDays],
     };
-    // update() reports no error when zero rows match. First-use accounts may
-    // not have a user_settings row yet, so upsert the work-window fields and
-    // require the database to return the persisted row before claiming success.
-    const { error } = await supabase
-      .from('user_settings')
-      .upsert(
-        {
-          user_id: session.user.id,
-          work_start: nextWorkHours.workStart,
-          work_end: nextWorkHours.workEnd,
-          work_days: nextWorkHours.workDays,
-        },
-        { onConflict: 'user_id' },
-      )
-      .select('user_id, work_start, work_end, work_days')
-      .single();
+    const error = await persistUserSettings({
+      work_start: nextWorkHours.workStart,
+      work_end: nextWorkHours.workEnd,
+      work_days: nextWorkHours.workDays,
+    });
 
     if (error) {
-      setSavedMsg('Could not save: ' + error.message);
+      setSavedMsg('Could not save: ' + error);
       setTimeout(() => setSavedMsg(''), 4000);
       return;
     }
@@ -409,10 +435,10 @@ export default function Preferences() {
   async function saveSortMode(mode: SortMode) {
     const previous = sortMode;
     setSortMode(mode);
-    const { error } = await supabase.from('user_settings').update({ sort_mode: mode }).eq('user_id', session.user.id);
+    const error = await persistUserSettings({ sort_mode: mode });
     if (error) {
       setSortMode(previous);
-      setSortSavedMsg('Could not save: ' + error.message);
+      setSortSavedMsg('Could not save: ' + error);
       setTimeout(() => setSortSavedMsg(''), 4000);
       return;
     }
@@ -424,10 +450,7 @@ export default function Preferences() {
     const previous = todayFitEodPolicy;
     setTodayFitEodPolicy(policy);
     setTodayFitSavedMsg('Saving…');
-    const { error } = await supabase
-      .from('user_settings')
-      .update({ today_fit_eod_policy: policy })
-      .eq('user_id', session.user.id);
+    const error = await persistUserSettings({ today_fit_eod_policy: policy });
     if (error) {
       setTodayFitEodPolicy(previous);
       setTodayFitSavedMsg('Could not save this setting. Try again.');
@@ -441,10 +464,10 @@ export default function Preferences() {
   async function saveNotificationStyle(style: 'default' | 'silent') {
     const previous = notificationStyle;
     setNotificationStyle(style);
-    const { error } = await supabase.from('user_settings').update({ notification_style: style }).eq('user_id', session.user.id);
+    const error = await persistUserSettings({ notification_style: style });
     if (error) {
       setNotificationStyle(previous);
-      setNotifStatus('Could not save notification setting: ' + error.message);
+      setNotifStatus('Could not save notification setting: ' + error);
       setTimeout(() => setNotifStatus(''), 4000);
     }
   }
@@ -453,7 +476,7 @@ export default function Preferences() {
     const previous = theme;
     setTheme(next);
     applyTheme(next);
-    const { error } = await supabase.from('user_settings').update({ theme: next }).eq('user_id', session.user.id);
+    const error = await persistUserSettings({ theme: next });
     if (error) {
       setTheme(previous);
       applyTheme(previous);
@@ -463,13 +486,10 @@ export default function Preferences() {
   async function saveExportPrefs(next: MeetingExportPreferences) {
     const previous = exportPrefs;
     setExportPrefs(next);
-    const { error } = await supabase
-      .from('user_settings')
-      .update({ meeting_export_prefs: next })
-      .eq('user_id', session.user.id);
+    const error = await persistUserSettings({ meeting_export_prefs: next });
     if (error) {
       setExportPrefs(previous);
-      setExportPrefsMsg('Could not save: ' + error.message);
+      setExportPrefsMsg('Could not save: ' + error);
       setTimeout(() => setExportPrefsMsg(''), 4000);
       return;
     }
@@ -484,19 +504,16 @@ export default function Preferences() {
 
   async function saveHomeWork() {
     setPlacesSaving(true);
-    const { error } = await supabase
-      .from('user_settings')
-      .update({
-        home_location_text: homeLocation || null,
-        home_lat: homeCoords?.lat ?? null,
-        home_lng: homeCoords?.lng ?? null,
-        work_location_text: workLocation || null,
-        work_lat: workCoords?.lat ?? null,
-        work_lng: workCoords?.lng ?? null,
-      })
-      .eq('user_id', session.user.id);
+    const error = await persistUserSettings({
+      home_location_text: homeLocation || null,
+      home_lat: homeCoords?.lat ?? null,
+      home_lng: homeCoords?.lng ?? null,
+      work_location_text: workLocation || null,
+      work_lat: workCoords?.lat ?? null,
+      work_lng: workCoords?.lng ?? null,
+    });
     setPlacesSaving(false);
-    setPlacesSavedMsg(error ? 'Could not save: ' + error.message : 'Saved.');
+    setPlacesSavedMsg(error ? 'Could not save: ' + error : 'Saved.');
     setTimeout(() => setPlacesSavedMsg(''), 2000);
   }
 
