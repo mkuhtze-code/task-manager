@@ -504,7 +504,7 @@ export default function Preferences() {
       work_lng: workCoords?.lng ?? null,
     });
     setPlacesSaving(false);
-    setPlacesSavedMsg(error ? 'Could not save: ' + error.message : 'Saved.');
+    setPlacesSavedMsg(error ? 'Could not save: ' + error : 'Saved.');
     setTimeout(() => setPlacesSavedMsg(''), 2000);
   }
 
