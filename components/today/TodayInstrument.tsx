@@ -32,7 +32,7 @@ export function TodayInstrument({
       ? 'Outside work hours'
       : remainingWorkMins <= 0
         ? 'Day clear'
-        : fmtMins(minutesLeftToday) + ' left';
+        : 'About ' + fmtMins(minutesLeftToday) + ' left';
 
   return (
     <section className="ins-today-instrument" aria-label="Today instrument" data-testid="today-instrument">
