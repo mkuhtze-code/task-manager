@@ -25,7 +25,7 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
         supabase.from('tasks').select('id,text,status,surface_date,due_date,due_today,job_id, intended_time').eq('user_id', userId).or(`surface_date.eq.${date},due_date.eq.${date}`).order('order_index', { ascending: true }),
         supabase.from('meetings').select('id,text,start_time,duration_mins,source,job_id').eq('user_id', userId).gte('start_time', start).lt('start_time', end),
         supabase.from('calendar_events').select('id,title,start_at,end_at,all_day,location,status').eq('user_id', userId).neq('status','cancelled').lt('start_at', end).gt('end_at', start),
-        supabase.from('jobs').select('id,name,client,scheduled_date').eq('user_id', userId).eq('scheduled_date', date),
+        supabase.from('jobs').select('id,name,client,scheduled_date').eq('user_id', userId),
         supabase.from('trips').select('id,name,start_date,end_date').eq('user_id', userId).lte('start_date', date).gte('end_date', date),
         supabase.from('trip_days').select('id,trip_id,date').eq('date', date),
       ]);
@@ -37,11 +37,12 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
       if (cancelled) return;
       if (activitiesResult.error) { setError('Travel items could not load.'); setLoading(false); return; }
       const tripByDay = new Map(dayRows.map((d) => [d.id, d.trip_id]));
+      const datedJobIds = new Set(((tasks.data || []) as any[]).map((task) => task.job_id).filter(Boolean));
       const rows: DayItem[] = [
         ...((tasks.data || []) as any[]).map((t) => ({ id: `task-${t.id}`, title: t.text, kind: 'Task', time: t.intended_time, href: t.job_id ? `/jobs/${t.job_id}` : undefined, detail: t.status === 'done' ? 'Done' : null, done: t.status === 'done' })),
         ...((meetings.data || []) as any[]).map((m) => ({ id: `meeting-${m.id}`, title: m.text || 'Meeting', kind: 'Meeting', time: m.start_time ? new Date(m.start_time).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) : null, href: `/meetings/${m.id}` })),
         ...((events.data || []) as any[]).map((e) => ({ id: `event-${e.id}`, title: e.title || 'Calendar event', kind: 'Calendar', time: e.all_day ? 'All day' : new Date(e.start_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}), detail: e.location, href: undefined })),
-        ...((jobs.data || []) as any[]).map((j) => ({ id: `job-${j.id}`, title: j.name, kind: 'Job', detail: j.client, href: `/jobs/${j.id}` })),
+        ...((jobs.data || []) as any[]).filter((j) => j.scheduled_date === date || datedJobIds.has(j.id)).map((j) => ({ id: `job-${j.id}`, title: j.name, kind: 'Job', detail: j.client, href: `/jobs/${j.id}` })),
         ...((trips.data || []) as any[]).map((t) => ({ id: `trip-${t.id}`, title: t.name, kind: 'Travel', detail: `${t.start_date} – ${t.end_date}`, href: `/travel/${t.id}` })),
         ...((activitiesResult.data || []) as any[]).map((a) => ({ id: `activity-${a.id}`, title: a.text, kind: 'Travel stop', time: a.fixed_time || null, detail: [a.activity_type, a.location_text, a.status === 'done' ? 'Done' : null].filter(Boolean).join(' · '), href: tripByDay.has(a.trip_day_id) ? `/travel/${tripByDay.get(a.trip_day_id)}` : undefined, done: a.status === 'done' })),
       ];
