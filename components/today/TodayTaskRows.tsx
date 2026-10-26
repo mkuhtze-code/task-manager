@@ -20,6 +20,8 @@ export type TodayTaskRowModel = {
   remainingForThis: number;
   liveLogged: number;
   overCap: boolean;
+  sequentialFit: 'in' | 'past' | 'unknown_estimate';
+  dueLabel: string | null;
   fitLabel: string | null;
   fitReason: string | null;
   anyActive: boolean;
@@ -82,7 +84,7 @@ export function TodayTaskRows({
               />
             )}
             <div
-              className="experience-work-stream__item"
+              className={'experience-work-stream__item' + (row.sequentialFit === 'past' ? ' is-past-fit' : '')}
               data-work-state={task.status === 'active' ? 'active' : task.status === 'done' ? 'complete' : 'open'}
               ref={(element) => { rowElsRef.current[task.id] = element; }}
               style={dragRowStyle(index, task.id)}
@@ -92,6 +94,8 @@ export function TodayTaskRows({
                 remainingForThis={row.remainingForThis}
                 liveLogged={row.liveLogged}
                 overCap={row.overCap}
+                sequentialFit={row.sequentialFit}
+                dueLabel={row.dueLabel}
                 fitLabel={row.fitLabel}
                 fitReason={row.fitReason}
                 anyActive={row.anyActive}
