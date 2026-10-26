@@ -215,6 +215,7 @@ export function TodayHeader(props: {
             <p className="experience-day-read">{dayReadWithCommitment}</p>
           </div>
           <div className="experience-day-actions">
+            {datePickerControl}
             <button
               type="button"
               className="experience-icon-action"
