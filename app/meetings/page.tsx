@@ -433,9 +433,7 @@ export default function MeetingsHome() {
         />
       ) : null}
 
-      {!loading && meetings.length > 0 ? (
-        <SurfaceDatePicker selectedDate={selectedDate} onChange={setSelectedDate} />
-      ) : null}
+      {!loading ? <SurfaceDatePicker selectedDate={selectedDate} onChange={setSelectedDate} /> : null}
 
       {!isDesktop ? (
         <div className="meetings-mobile-controls">
