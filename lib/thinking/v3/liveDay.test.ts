@@ -179,6 +179,7 @@ describe('buildLiveDayPlan contextual fit selection', () => {
     expect(plan.byId.unknown?.durationKnown).toBe(false);
     expect(plan.byId.unknown?.inWindow).toBe(false);
     expect(plan.fitsIds).not.toContain('unknown');
+    expect(plan.overflowIds).not.toContain('unknown');
     expect(plan.plannedTaskMins).toBe(15);
     expect(plan.byId.unknown).toBeDefined();
   });
