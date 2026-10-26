@@ -253,6 +253,25 @@ export function TodayPage() {
     window.addEventListener('dokkit:today-fit-policy-changed', onFitPolicyChanged);
     return () => window.removeEventListener('dokkit:today-fit-policy-changed', onFitPolicyChanged);
   }, []);
+
+  useEffect(() => {
+    const onWorkHoursChanged = (event: Event) => {
+      const detail = (event as CustomEvent<unknown>).detail;
+      if (!detail || typeof detail !== 'object') return;
+      const next = detail as { workStart?: unknown; workEnd?: unknown; workDays?: unknown };
+      if (typeof next.workStart !== 'string' || typeof next.workEnd !== 'string') return;
+      if (!Array.isArray(next.workDays) || !next.workDays.every((day) => Number.isInteger(day))) return;
+
+      setWorkStart(next.workStart);
+      setWorkEnd(next.workEnd);
+      setWorkDays(next.workDays as number[]);
+      // Explicitly invalidate the day projection so capacity and fit cues
+      // recompute immediately from the new work window.
+      setDayModelRevision((revision) => revision + 1);
+    };
+    window.addEventListener('dokkit:work-hours-changed', onWorkHoursChanged);
+    return () => window.removeEventListener('dokkit:work-hours-changed', onWorkHoursChanged);
+  }, []);
   const [captureOpen, setCaptureOpen] = useState(false);
 
   // Desktop sidebar Dock it → open capture sheet
