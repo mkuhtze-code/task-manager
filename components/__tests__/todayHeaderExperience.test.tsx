@@ -67,6 +67,18 @@ describe('replacement mobile Today instrument', () => {
     expect(screen.queryByText('DAY TIMELINE')).toBeNull();
   });
 
+  it('uses a distinct short capacity sentence when overloaded', () => {
+    const { props } = renderMobileTodayHeader();
+    props.overloaded = true;
+    props.remainingWorkMins = 300;
+    cleanup();
+    render(<TodayHeader {...props} />);
+
+    expect(screen.getByText('About 2h short')).toBeTruthy();
+    expect(screen.getByText('Not all of this fits today.')).toBeTruthy();
+    expect(screen.queryByText('About 1h left')).toBeNull();
+  });
+
   it('retains the compact day-header collapse control', () => {
     const { container } = renderMobileTodayHeader();
     const scoped = within(container);
