@@ -223,7 +223,7 @@ export default function Preferences() {
         const record = value as Record<string, unknown>;
         return `{${Object.keys(record).sort().map((key) => `${JSON.stringify(key)}:${stableJson(record[key])}`).join(',')}}`;
       }
-      return JSON.stringify(value);
+      return JSON.stringify(value) ?? String(value);
     };
 
     for (const [key, expected] of Object.entries(patch)) {
