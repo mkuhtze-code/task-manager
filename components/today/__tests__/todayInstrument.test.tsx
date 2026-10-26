@@ -18,7 +18,7 @@ describe('TodayInstrument capacity copy', () => {
 
   it('shows remaining time when the plan fits', () => {
     render(<TodayInstrument {...base} />);
-    expect(screen.getByText('4h left')).toBeTruthy();
+    expect(screen.getByText('About 4h left')).toBeTruthy();
     expect(screen.getByText('3h planned')).toBeTruthy();
   });
 
@@ -26,6 +26,6 @@ describe('TodayInstrument capacity copy', () => {
     render(<TodayInstrument {...base} remainingWorkMins={300} overloaded />);
     expect(screen.getByText('About 1h short')).toBeTruthy();
     expect(screen.getByText('Not all of this fits today.')).toBeTruthy();
-    expect(screen.queryByText('4h left')).toBeNull();
+    expect(screen.queryByText('About 4h left')).toBeNull();
   });
 });
