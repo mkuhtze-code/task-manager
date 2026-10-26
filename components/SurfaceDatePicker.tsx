@@ -49,7 +49,7 @@ export default function SurfaceDatePicker({ selectedDate, onChange, className, l
           </div>
         </div>
       ) : null}
-      <style jsx global>{`
+      <style>{`
         .surface-date-picker-pill {
           display: inline-flex; align-items: center; justify-content: center; gap: 8px;
           min-height: 38px; max-width: 100%; padding: 8px 12px;
