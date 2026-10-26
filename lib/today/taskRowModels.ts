@@ -70,9 +70,18 @@ export function deriveTodayTaskRowModels({
   return ordered.map((task, index) => {
     const remainingForThis = remainingForTask(task);
     cumulative += capacityRemainingById.get(task.id) ?? 0;
-    // Preserve the existing cumulative over-cap signal; fit is a separate cue.
-    const overCap = task.estimate_mins > 0 && cumulative > taskCapacity;
-    const sequentialFit = fitById.get(task.id) ?? 'unknown_estimate';
+    // The live-day planner is the authoritative fit answer: it applies the
+    // contextual selection and contiguous free-window constraints together.
+    // Keep the old cut-line only as a defensive fallback if a row is absent
+    // from the planner projection (e.g. a transiently filtered task).
+    const plannedFit = liveDayPlan.byId[task.id];
+    const sequentialFit = task.estimate_mins <= 0
+      ? 'unknown_estimate'
+      : plannedFit
+        ? liveDayPlan.fitsIds.includes(task.id) ? 'in' : 'past'
+        : fitById.get(task.id) ?? 'unknown_estimate';
+    const overCap = task.estimate_mins > 0
+      && (plannedFit ? liveDayPlan.overflowIds.includes(task.id) : cumulative > taskCapacity);
     const dueLabel = task.status === 'done'
       ? null
       : task.due_date && task.due_date < todayStr
