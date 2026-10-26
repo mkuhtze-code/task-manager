@@ -105,7 +105,7 @@ describe('canonical object visual ownership', () => {
     expect(list).not.toContain('Work around the commitments that cannot move.');
     expect(list).toContain('className="experience-work-stream"');
     expect(list).toContain('open tasks');
-    expect(rows).toContain('className="experience-work-stream__item"');
+    expect(rows).toContain("className={'experience-work-stream__item'");
     expect(rows).toContain('data-work-state={task.status');
     expect(navigationCss).toContain('.experience-work-stream__item[data-work-state="active"]');
     expect(navigationCss).toContain('grid-template-columns: 32px minmax(0, 1fr) auto auto');
