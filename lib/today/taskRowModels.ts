@@ -70,11 +70,13 @@ export function deriveTodayTaskRowModels({
     // Preserve the existing cumulative over-cap signal; fit is a separate cue.
     const overCap = task.estimate_mins > 0 && cumulative > taskCapacity;
     const sequentialFit = fitById.get(task.id) ?? 'unknown_estimate';
-    const dueLabel = task.due_date && task.due_date < todayStr
-      ? 'Overdue'
-      : (task.due_today || task.due_date === todayStr)
-        ? 'Due today'
-        : null;
+    const dueLabel = task.status === 'done'
+      ? null
+      : task.due_date && task.due_date < todayStr
+        ? 'Overdue'
+        : (task.due_today || task.due_date === todayStr)
+          ? 'Due today'
+          : null;
     const subs = subtasksByTask[task.id] || [];
     let liveLogged = task.logged_mins;
     if (task.status === 'active' && task.started_at) {
