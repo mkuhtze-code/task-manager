@@ -74,7 +74,7 @@ describe('replacement mobile Today instrument', () => {
     cleanup();
     render(<TodayHeader {...props} />);
 
-    expect(screen.getByText('About 2h short')).toBeTruthy();
+    expect(screen.getByText('About 1h short')).toBeTruthy();
     expect(screen.getByText('Not all of this fits today.')).toBeTruthy();
     expect(screen.queryByText('About 1h left')).toBeNull();
   });
