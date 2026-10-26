@@ -27,6 +27,7 @@ export type TodayTaskRowModel = {
   anyActive: boolean;
   subs: ComponentProps<typeof TaskCard>['subs'];
   learnedHint: string | null;
+  learnedPlanMins: number | null;
   jobLabel: string | null;
   expanded: boolean;
   isLocated: boolean;
@@ -101,6 +102,7 @@ export function TodayTaskRows({
                 anyActive={row.anyActive}
                 subs={row.subs}
                 learnedHint={row.learnedHint}
+                learnedPlanMins={row.learnedPlanMins}
                 jobLabel={row.jobLabel}
                 expanded={row.expanded}
                 onToggleExpand={() => onToggleExpand(task.id)}
