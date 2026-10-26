@@ -50,11 +50,14 @@ export function deriveTodayTaskRowModels({
   let cumulative = 0;
   const todayStr = localDateStr(new Date());
   const visibleTaskIds = new Set(visibleTasks.map((task) => task.id));
+  const capacityRemainingById = new Map(
+    ordered.map((task) => [task.id, effectiveRemainingForTask(task)] as const)
+  );
   const fitById = new Map(
     assignSequentialFit(
       ordered.filter((task) => task.status !== 'done' && visibleTaskIds.has(task.id)),
       taskCapacity,
-      (task) => task.estimate_mins > 0 ? effectiveRemainingForTask(task) : 0
+      (task) => task.estimate_mins > 0 ? capacityRemainingById.get(task.id) ?? 0 : 0
     ).map((result) => [result.taskId, result.fit] as const)
   );
   const anyActive = visibleTasks.some(
@@ -63,7 +66,7 @@ export function deriveTodayTaskRowModels({
 
   return ordered.map((task, index) => {
     const remainingForThis = remainingForTask(task);
-    cumulative += effectiveRemainingForTask(task);
+    cumulative += capacityRemainingById.get(task.id) ?? 0;
     // Preserve the existing cumulative over-cap signal; fit is a separate cue.
     const overCap = task.estimate_mins > 0 && cumulative > taskCapacity;
     const sequentialFit = fitById.get(task.id) ?? 'unknown_estimate';
