@@ -237,10 +237,10 @@ export function TodayHeader(props: {
           <div className="experience-capacity-top">
             <div className="experience-capacity-remaining">
               <span>Flexible time left</span>
-              <strong>{usable > 0 ? `About ${fmtMins(usable)} left` : 'No flexible time left'}</strong>
+              <strong>{overloaded ? `About ${fmtMins(Math.max(overBy, remainingWorkMins - usable, 1))} short` : usable > 0 ? `About ${fmtMins(usable)} left` : 'No flexible time left'}</strong>
             </div>
             {overloaded ? (
-              <p className="experience-capacity-warning">Planned work exceeds available time by {fmtMins(overBy)}</p>
+              <p className="experience-capacity-warning">Not all of this fits today.</p>
             ) : null}
           </div>
         </div>
