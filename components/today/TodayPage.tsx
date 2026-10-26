@@ -34,6 +34,8 @@ import {
 import { RealityCheckSheet } from '@/components/RealityCheckSheet';
 import { TodayHeaderBridge } from '@/components/today/TodayHeaderState';
 import MapView from '@/components/MapView';
+import SurfaceDatePicker from '@/components/SurfaceDatePicker';
+import SelectedDayView from '@/components/today/SelectedDayView';
 import { OnboardingScreen } from '@/components/AuthScreen';
 import type { PostStopPromptState } from '@/components/PostStopPrompt';
 import { useDragReorder } from '@/hooks/useDragReorder';
@@ -215,6 +217,7 @@ export function TodayPage() {
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [scheduledSheetOpen, setScheduledSheetOpen] = useState(false);
+  const [selectedDate, setSelectedDate] = useState<string>(() => localDateStr(new Date()));
 
   const [meetings, setMeetings] = useState<Meeting[]>([]);
   const [travelStopsToday, setTravelStopsToday] = useState<
@@ -2387,8 +2390,10 @@ export function TodayPage() {
 
   let cumulative = 0;
 
-  const weekdayLabel = now.toLocaleDateString(undefined, { weekday: 'long' });
-  const dateOnlyLabel = now.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  const selectedDateValue = new Date(`${selectedDate}T12:00:00`);
+  const selectedDateView = selectedDate !== todayStr;
+  const weekdayLabel = selectedDateValue.toLocaleDateString(undefined, { weekday: 'long' });
+  const dateOnlyLabel = selectedDateValue.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
   const liveDayPlan = buildLiveDayPlan({
     now,
@@ -2567,6 +2572,8 @@ export function TodayPage() {
         hasRoute={hasRoute}
         routeDriveMins={routeDriveMins}
         onViewMap={() => setMapOpen(true)}
+        datePickerControl={<SurfaceDatePicker className="surface-date-picker-pill today-date-picker-control" label="Choose Today date" selectedDate={selectedDate} onChange={(date) => setSelectedDate(date ?? todayStr)} />}
+        selectedDateView={selectedDateView}
         userId={session.user.id}
         commitments={activeCommitments}
         onRealityCheck={() => setRealityCheckOpen(true)}
@@ -2587,7 +2594,7 @@ export function TodayPage() {
 
 
 
-{travelTodayContext && travelRegimeLabel && (
+{!selectedDateView && travelTodayContext && travelRegimeLabel && (
         <div className="today-travel-regime ins-today-instrument__regime" role="status">
           <span>{travelRegimeLabel}</span>
           <a href={`/travel/${travelTodayContext.tripId}`} aria-label={`Open trip: ${travelTodayContext.tripName}`}>
@@ -2596,6 +2603,10 @@ export function TodayPage() {
         </div>
       )}
 
+      {selectedDateView ? (
+        <SelectedDayView date={selectedDate} userId={session.user.id} />
+      ) : (
+      <>
       <TodayFixedCommitments commitments={activeCommitments} />
 
       <TodayTaskList
@@ -2676,6 +2687,9 @@ export function TodayPage() {
           setPendingRealityInvite(null);
         }}
       />
+
+      </>
+      )}
 
       {realityCheckOpen && (
         <RealityCheckSheet

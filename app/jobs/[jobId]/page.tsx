@@ -333,18 +333,18 @@ export default function JobDetailPage() {
     setLoading(false);
   }
 
-  async function saveJob(name: string, client: string, locationText: string, lat: number | null, lng: number | null) {
+  async function saveJob(name: string, client: string, locationText: string, lat: number | null, lng: number | null, scheduledDate: string | null) {
     setSaving(true);
     const { error: err } = await supabase
       .from('jobs')
-      .update({ name, client: client || null, location_text: locationText || null, lat, lng })
+      .update({ name, client: client || null, location_text: locationText || null, lat, lng, scheduled_date: scheduledDate })
       .eq('id', jobId);
     setSaving(false);
     if (err) {
       console.error(err);
       return;
     }
-    setJob((prev) => (prev ? { ...prev, name, client, location_text: locationText, lat, lng } : prev));
+    setJob((prev) => (prev ? { ...prev, name, client, location_text: locationText, lat, lng, scheduled_date: scheduledDate } : prev));
     setEditOpen(false);
   }
 

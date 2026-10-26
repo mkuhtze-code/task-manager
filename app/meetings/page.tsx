@@ -13,7 +13,7 @@ import type { Meeting } from '@/lib/meetingTypes';
 import type { Job } from '@/lib/jobTypes';
 import { fmtMeetingWindow } from '@/lib/meetingUtils';
 import { localDateStr } from '@/lib/timeFormat';
-import SurfaceDateCarousel from '@/components/SurfaceDateCarousel';
+import SurfaceDatePicker from '@/components/SurfaceDatePicker';
 import { ExperienceFilterBar } from '@/components/ExperienceFilterBar';
 import { buildMeetingsSurfaceModel } from '@/lib/meetings/meetingSurface';
 import {
@@ -433,9 +433,7 @@ export default function MeetingsHome() {
         />
       ) : null}
 
-      {!loading && meetings.length > 0 ? (
-        <SurfaceDateCarousel selectedDate={selectedDate} onChange={setSelectedDate} />
-      ) : null}
+      {!loading ? <SurfaceDatePicker selectedDate={selectedDate} onChange={setSelectedDate} /> : null}
 
       {!isDesktop ? (
         <div className="meetings-mobile-controls">

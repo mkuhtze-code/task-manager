@@ -53,6 +53,7 @@ create table if not exists jobs (
   location_text text,
   lat double precision,
   lng double precision,
+  scheduled_date date,
   created_at timestamptz not null default now()
 );
 
@@ -604,6 +605,7 @@ alter table user_settings add column if not exists work_location_text text;
 alter table user_settings add column if not exists work_lat double precision;
 alter table user_settings add column if not exists work_lng double precision;
 
+alter table jobs add column if not exists scheduled_date date;
 alter table tasks add column if not exists surface_date date;
 alter table tasks add column if not exists location_text text;
 alter table tasks add column if not exists lat double precision;

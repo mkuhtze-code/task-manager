@@ -33,7 +33,7 @@ import { useSurfaceMode } from '@/hooks/useSurfaceMode';
 import { useEntitlements } from '@/hooks/useEntitlements';
 import { useProRedirect } from '@/hooks/useProRedirect';
 import { localDateStr } from '@/lib/timeFormat';
-import SurfaceDateCarousel from '@/components/SurfaceDateCarousel';
+import SurfaceDatePicker from '@/components/SurfaceDatePicker';
 import { ExperienceFilterBar } from '@/components/ExperienceFilterBar';
 import { useSurfaceReturnState } from '@/hooks/useSurfaceReturnState';
 import { registerDesktopPrimaryAction } from '@/lib/captureOpen';
@@ -377,7 +377,8 @@ export default function JobsHome() {
     client: string,
     locationText: string,
     lat: number | null,
-    lng: number | null
+    lng: number | null,
+    scheduledDate: string | null
   ) {
     if (!canJobs) return;
 
@@ -398,6 +399,7 @@ export default function JobsHome() {
         location_text: locationText || null,
         lat,
         lng,
+        scheduled_date: scheduledDate,
       })
       .select('id')
       .single();
@@ -431,8 +433,9 @@ export default function JobsHome() {
 
       if (
         selectedDate &&
-        !tasks.some((task) =>
+        job.scheduled_date !== selectedDate && !tasks.some((task) =>
           task.surface_date === selectedDate ||
+          (task.due_date === selectedDate && (!task.surface_date || task.surface_date <= selectedDate)) ||
           (selectedDate === todayStr && task.due_today)
         )
       ) {
@@ -528,9 +531,7 @@ export default function JobsHome() {
         />
       )}
 
-      {!loading && sorted.length > 0 && (
-        <SurfaceDateCarousel selectedDate={selectedDate} onChange={setSelectedDate} />
-      )}
+      {!loading && <SurfaceDatePicker selectedDate={selectedDate} onChange={setSelectedDate} />}
 
       {error && (
         <button
