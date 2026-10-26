@@ -325,7 +325,8 @@ export function JobEditSheet(props: {
                 form.client.trim(),
                 result.formattedAddress,
                 result.lat,
-                result.lng
+                result.lng,
+                form.scheduledDate || null
               );
             }}
           />
