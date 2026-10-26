@@ -398,7 +398,8 @@ export default function Preferences() {
       setTodayFitSavedMsg('Could not save this setting. Try again.');
       return;
     }
-    setTodayFitSavedMsg('Saved. It will apply when you return to Today.');
+    window.dispatchEvent(new CustomEvent('dokkit:today-fit-policy-changed', { detail: policy }));
+    setTodayFitSavedMsg('Saved.');
     setTimeout(() => setTodayFitSavedMsg(''), 2500);
   }
 
