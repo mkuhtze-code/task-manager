@@ -36,7 +36,7 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
       const activitiesResult = dayRows.length ? await supabase.from('activities').select('id,text,activity_type,fixed_time,location_text,trip_day_id,status').eq('user_id', userId).in('trip_day_id', dayRows.map((d) => d.id)) : { data: [], error: null };
       if (cancelled) return;
       if (activitiesResult.error) { setError('Travel items could not load.'); setLoading(false); return; }
-      const tripByDay = new Map(dayRows.map((d) => [d.id, d.trip_id]));
+      const tripByDay = new Map(dayRows.map((d) => [d.id, d.trip_id] as const));
       const selectedTasks = ((tasks.data || []) as any[]).filter((task) => task.surface_date === date || (task.due_date === date && (!task.surface_date || task.surface_date <= date)));
       const datedJobIds = new Set(selectedTasks.map((task) => task.job_id).filter(Boolean));
       const rows: DayItem[] = [
@@ -47,7 +47,7 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
         ...((trips.data || []) as any[]).map((t) => ({ id: `trip-${t.id}`, title: t.name, kind: 'Travel', detail: `${t.start_date} – ${t.end_date}`, href: `/travel/${t.id}` })),
         ...((activitiesResult.data || []) as any[]).map((a) => ({ id: `activity-${a.id}`, title: a.text, kind: 'Travel stop', time: a.fixed_time || null, detail: [a.activity_type, a.location_text, a.status === 'done' ? 'Done' : null].filter(Boolean).join(' · '), href: tripByDay.has(a.trip_day_id) ? `/travel/${tripByDay.get(a.trip_day_id)}` : undefined, done: a.status === 'done' })),
       ];
-      const unique = new Map(rows.map((item) => [item.id, item]));
+      const unique = new Map(rows.map((item) => [item.id, item] as const));
       setItems([...unique.values()].sort((a,b) => (a.time || '').localeCompare(b.time || '')));
       setLoading(false);
     }
