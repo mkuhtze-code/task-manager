@@ -435,6 +435,7 @@ export default function JobsHome() {
         selectedDate &&
         job.scheduled_date !== selectedDate && !tasks.some((task) =>
           task.surface_date === selectedDate ||
+          (task.due_date === selectedDate && (!task.surface_date || task.surface_date <= selectedDate)) ||
           (selectedDate === todayStr && task.due_today)
         )
       ) {
