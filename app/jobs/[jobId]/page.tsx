@@ -344,7 +344,7 @@ export default function JobDetailPage() {
       console.error(err);
       return;
     }
-    setJob((prev) => (prev ? { ...prev, name, client, location_text: locationText, lat, lng } : prev));
+    setJob((prev) => (prev ? { ...prev, name, client, location_text: locationText, lat, lng, scheduled_date: scheduledDate } : prev));
     setEditOpen(false);
   }
 
