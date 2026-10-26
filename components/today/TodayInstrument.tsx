@@ -25,8 +25,9 @@ export function TodayInstrument({
   weekdayLabel, dateOnlyLabel, isWorkDay, minutesLeftToday, remainingWorkMins,
   overloaded, fixedLoadMins, nowPercent = 0, planWidthPercent = 0, onCapture, regimeLabel, regimeHref, regimeName, secondary,
 }: TodayInstrumentProps) {
+  const shortMins = Math.max(remainingWorkMins - minutesLeftToday, 1);
   const summary = overloaded
-    ? 'More work than time'
+    ? `About ${fmtMins(shortMins)} short`
     : !isWorkDay
       ? 'Outside work hours'
       : remainingWorkMins <= 0
@@ -42,7 +43,7 @@ export function TodayInstrument({
         </div>
         <p className="ins-today-instrument__capacity" aria-live="polite">
           <strong>{summary}</strong>
-          <span>{overloaded ? 'Work exceeds time available' : fmtMins(remainingWorkMins) + ' planned'}</span>
+          <span>{overloaded ? 'Not all of this fits today.' : fmtMins(remainingWorkMins) + ' planned'}</span>
           {typeof fixedLoadMins === 'number' ? <span>Fixed {fmtMins(fixedLoadMins)}</span> : null}
         </p>
       </div>
