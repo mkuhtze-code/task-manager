@@ -85,7 +85,7 @@ export function TodayTaskRows({
               className={'experience-work-stream__item' + (row.sequentialFit === 'past' ? ' is-past-fit' : '')}
               data-work-state={task.status === 'active' ? 'active' : task.status === 'done' ? 'complete' : 'open'}
               ref={(element) => { rowElsRef.current[task.id] = element; }}
-              style={dragRowStyle(index, task.id)}
+              style={{ ...dragRowStyle(index, task.id), opacity: row.sequentialFit === 'past' ? 0.78 : undefined }}
             >
               <TaskCard
                 task={task}
