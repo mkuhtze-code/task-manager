@@ -33,7 +33,7 @@ import { useSurfaceMode } from '@/hooks/useSurfaceMode';
 import { useEntitlements } from '@/hooks/useEntitlements';
 import { useProRedirect } from '@/hooks/useProRedirect';
 import { localDateStr } from '@/lib/timeFormat';
-import SurfaceDateCarousel from '@/components/SurfaceDateCarousel';
+import SurfaceDatePicker from '@/components/SurfaceDatePicker';
 import { ExperienceFilterBar } from '@/components/ExperienceFilterBar';
 import { useSurfaceReturnState } from '@/hooks/useSurfaceReturnState';
 import { registerDesktopPrimaryAction } from '@/lib/captureOpen';
@@ -529,7 +529,7 @@ export default function JobsHome() {
       )}
 
       {!loading && sorted.length > 0 && (
-        <SurfaceDateCarousel selectedDate={selectedDate} onChange={setSelectedDate} />
+        <SurfaceDatePicker selectedDate={selectedDate} onChange={setSelectedDate} />
       )}
 
       {error && (
