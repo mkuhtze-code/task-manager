@@ -217,11 +217,20 @@ export default function Preferences() {
     if (error) return error.message;
     if (!data) return 'The database did not confirm the saved preferences.';
 
+    const stableJson = (value: unknown): string => {
+      if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`;
+      if (value && typeof value === 'object') {
+        const record = value as Record<string, unknown>;
+        return `{${Object.keys(record).sort().map((key) => `${JSON.stringify(key)}:${stableJson(record[key])}`).join(',')}}`;
+      }
+      return JSON.stringify(value);
+    };
+
     for (const [key, expected] of Object.entries(patch)) {
       const actual = (data as Record<string, unknown>)[key];
       const matches = typeof expected === 'number'
         ? Number(actual) === expected
-        : JSON.stringify(actual) === JSON.stringify(expected);
+        : stableJson(actual) === stableJson(expected);
       if (!matches) return `Saved preferences could not be verified (${key}). Please try again.`;
     }
     return null;
