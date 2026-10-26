@@ -227,7 +227,7 @@ export default function Preferences() {
     };
 
     for (const [key, expected] of Object.entries(patch)) {
-      const actual = (data as Record<string, unknown>)[key];
+      const actual = (data as unknown as Record<string, unknown>)[key];
       const matches = typeof expected === 'number'
         ? Number(actual) === expected
         : stableJson(actual) === stableJson(expected);
@@ -438,7 +438,7 @@ export default function Preferences() {
     const error = await persistUserSettings({ sort_mode: mode });
     if (error) {
       setSortMode(previous);
-      setSortSavedMsg('Could not save: ' + error.message);
+      setSortSavedMsg('Could not save: ' + error);
       setTimeout(() => setSortSavedMsg(''), 4000);
       return;
     }
@@ -467,7 +467,7 @@ export default function Preferences() {
     const error = await persistUserSettings({ notification_style: style });
     if (error) {
       setNotificationStyle(previous);
-      setNotifStatus('Could not save notification setting: ' + error.message);
+      setNotifStatus('Could not save notification setting: ' + error);
       setTimeout(() => setNotifStatus(''), 4000);
     }
   }
@@ -489,7 +489,7 @@ export default function Preferences() {
     const error = await persistUserSettings({ meeting_export_prefs: next });
     if (error) {
       setExportPrefs(previous);
-      setExportPrefsMsg('Could not save: ' + error.message);
+      setExportPrefsMsg('Could not save: ' + error);
       setTimeout(() => setExportPrefsMsg(''), 4000);
       return;
     }
