@@ -21,6 +21,7 @@ type DeriveTodayDayPresentationInput = {
   isWorkDay: boolean;
   overloaded: boolean;
   remainingTaskMins: number;
+  plannedTaskMins?: number;
   openVisible: Task[];
   usableMins: number;
   remainingWorkMins: number;
@@ -42,6 +43,7 @@ export function deriveTodayDayPresentation({
   isWorkDay,
   overloaded,
   remainingTaskMins,
+  plannedTaskMins = remainingTaskMins,
   openVisible,
   usableMins,
   remainingWorkMins,
@@ -120,7 +122,7 @@ export function deriveTodayDayPresentation({
         clockRemainingMins: minutesLeftToday,
         usableMins,
         fixedMins,
-        plannedTaskMins: remainingTaskMins,
+        plannedTaskMins,
         travelMins: routeDriveMins,
         fitsNow,
         dayRead,

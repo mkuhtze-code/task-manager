@@ -2364,9 +2364,8 @@ export function TodayPage() {
   });
 
   const remainingTaskMins = ordered.reduce((sum, t) => sum + effectiveRemainingForTask(t), 0);
-  // Travel is allocated only from capacity left after calendar/meeting commitments.
-  // The allocated amount is counted once as required work, not as a second
-  // independent calendar subtractor.
+  // Total demand remains the overload/status authority; the visible time bar
+  // uses the placed timed subset from liveDayPlan below.
   const remainingWorkMins =
     availability.blockedMinutes +
     untimedManualMins +
@@ -2391,14 +2390,6 @@ export function TodayPage() {
   const weekdayLabel = now.toLocaleDateString(undefined, { weekday: 'long' });
   const dateOnlyLabel = now.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
-  const trackSpan = Math.max(workEndMinutes - workStartMinutes, 1);
-  const nowPercent = Math.min(Math.max((nowMinutesOfDay - workStartMinutes) / trackSpan, 0), 1);
-  const projectedFinishMinutes = nowMinutesOfDay + remainingWorkMins;
-  const projectedPercent = (projectedFinishMinutes - workStartMinutes) / trackSpan;
-  const planWidthPercent = Math.max(Math.min(projectedPercent, 1) - nowPercent, 0);
-
-
-
   const liveDayPlan = buildLiveDayPlan({
     now,
     openTasks: ordered.filter((x) => x.status !== 'done'),
@@ -2410,6 +2401,22 @@ export function TodayPage() {
     workEndMins: workEndMinutes,
     remainingWorkMins,
   });
+
+  // Only known-duration tasks that the interval packer placed contribute to
+  // the timed plan bar. Overflow and unknown estimates remain visible in the
+  // list but do not pretend to occupy a timed slot.
+  const plannedRemainingWorkMins =
+    availability.blockedMinutes +
+    untimedManualMins +
+    liveDayPlan.plannedTaskMins +
+    routeDriveMins +
+    travelBlockedMins;
+  const trackSpan = Math.max(workEndMinutes - workStartMinutes, 1);
+  const nowPercent = Math.min(Math.max((nowMinutesOfDay - workStartMinutes) / trackSpan, 0), 1);
+  const projectedFinishMinutes = nowMinutesOfDay + plannedRemainingWorkMins;
+  const projectedPercent = (projectedFinishMinutes - workStartMinutes) / trackSpan;
+  const planWidthPercent = Math.max(Math.min(projectedPercent, 1) - nowPercent, 0);
+
   const openTask = openTaskId ? tasks.find((t) => t.id === openTaskId) || null : null;
 
   let openTaskRemaining = 0;
@@ -2500,6 +2507,7 @@ export function TodayPage() {
     isWorkDay,
     overloaded,
     remainingTaskMins,
+    plannedTaskMins: liveDayPlan.plannedTaskMins,
     openVisible,
     usableMins,
     remainingWorkMins,
