@@ -497,8 +497,9 @@ export function buildLiveDayPlan(params: {
 
   // This is the placed timed load, not the sum of every task (including
   // overflow). Unknown durations remain visible but do not occupy the bar.
+  const fittingSet = new Set(fitsIds);
   const plannedTaskMins = tasks.reduce(
-    (s, t) => s + (t.durationKnown && t.inWindow ? t.estimatedRemainingMins : 0),
+    (s, t) => s + (t.durationKnown && fittingSet.has(t.id) ? t.estimatedRemainingMins : 0),
     0
   );
   const remainingWorkMins = params.remainingWorkMins ?? sequence.totalLoadMins;
