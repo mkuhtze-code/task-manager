@@ -41,7 +41,7 @@ export default function SurfaceDatePicker({ selectedDate, onChange, className, l
               <div><p className="job-detail-kicker">Date navigation</p><h2>Choose a day</h2></div>
               <SheetDismiss onDismiss={() => setOpen(false)} label="Close" autoFocus />
             </div>
-            <SurfaceDateCarousel selectedDate={selectedDate} onChange={(date) => { onChange(date); }} />
+            <SurfaceDateCarousel selectedDate={selectedDate} onChange={(date) => { onChange(date); setOpen(false); }} />
             <div className="surface-date-picker-footer">
               <button type="button" className="btn-text" onClick={() => { onChange(null); setOpen(false); }}>All dates</button>
               <button type="button" className="btn btn-steel" onClick={() => setOpen(false)}>Done</button>
