@@ -423,6 +423,7 @@ export function buildLiveDayPlan(params: {
     // when packing failed due to fragmentation.
     let presentFit = fit;
     if (
+      durationKnown &&
       !inWindow &&
       (fit === 'strong' || fit === 'possible') &&
       !profile.protectFromCarry
