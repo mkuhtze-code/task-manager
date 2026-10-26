@@ -20,7 +20,7 @@ describe('assignSequentialFit', () => {
 
     expect(result).toEqual([
       { taskId: 'a', fit: 'in' },
-      { taskId: 'b', fit: 'past' },
+      { taskId: 'b', fit: 'in' },
       { taskId: 'c', fit: 'past' },
     ]);
   });
@@ -34,7 +34,7 @@ describe('assignSequentialFit', () => {
     expect(result).toEqual([
       { taskId: 'a', fit: 'in' },
       { taskId: 'unknown', fit: 'unknown_estimate' },
-      { taskId: 'b', fit: 'past' },
+      { taskId: 'b', fit: 'in' },
       { taskId: 'c', fit: 'past' },
     ]);
   });
@@ -44,16 +44,15 @@ describe('assignSequentialFit', () => {
 
     expect(assignSequentialFit(tasks, 60)).toEqual([
       { taskId: 'a', fit: 'in' },
-      { taskId: 'b', fit: 'in' },
+      { taskId: 'b', fit: 'past' },
       { taskId: 'c', fit: 'past' },
     ]);
     expect(assignSequentialFit(tasks, 60, (item) => item.estimate_mins, 'allow_start_carry')).toEqual([
       { taskId: 'a', fit: 'in' },
-      { taskId: 'b', fit: 'in' },
+      { taskId: 'b', fit: 'past' },
       { taskId: 'c', fit: 'past' },
     ]);
   });
-
 
   it('marks a single oversized task May not fit even when some time remains', () => {
     expect(assignSequentialFit([task('oversized', 180)], 60)).toEqual([
