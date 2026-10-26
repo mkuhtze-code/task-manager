@@ -212,7 +212,7 @@ export function TodayHeader(props: {
             <h1 className="experience-day-title" aria-label={`${weekdayLabel} ${dateOnlyLabel}`}>
               {weekdayLabel}<span>{dateOnlyLabel}</span>
             </h1>
-            <p className="experience-day-read">{dayReadWithCommitment}</p>
+            <p className="experience-day-read">{selectedDateView ? "Everything assigned to this day." : dayReadWithCommitment}</p>
           </div>
           <div className="experience-day-actions">
             {datePickerControl}
@@ -357,7 +357,7 @@ export function TodayHeader(props: {
           <div className="today-banner-date">
             <span className="today-banner-overline">{selectedDateView ? "SELECTED DAY" : "YOUR DAY, IN VIEW"}</span>
             <h1 className="today-banner-title">{weekdayLabel}<span>{dateOnlyLabel}</span></h1>
-            <p className="today-banner-read">{dayReadWithCommitment}</p>
+            <p className="today-banner-read">{selectedDateView ? "Everything assigned to this day." : dayReadWithCommitment}</p>
           </div>
           <div className="today-banner-side">
             <div className="today-banner-clock">
