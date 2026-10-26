@@ -242,6 +242,17 @@ export function TodayPage() {
   const [workDays, setWorkDays] = useState<number[]>(DEFAULT_WORK_DAYS);
   const [sortMode, setSortMode] = useState<SortMode>('capacity_first');
   const [todayFitEodPolicy, setTodayFitEodPolicy] = useState<SequentialFitEodPolicy>('allow_start_carry');
+
+  useEffect(() => {
+    const onFitPolicyChanged = (event: Event) => {
+      const policy = (event as CustomEvent<unknown>).detail;
+      if (policy === 'allow_start_carry' || policy === 'strict_finish') {
+        setTodayFitEodPolicy(policy);
+      }
+    };
+    window.addEventListener('dokkit:today-fit-policy-changed', onFitPolicyChanged);
+    return () => window.removeEventListener('dokkit:today-fit-policy-changed', onFitPolicyChanged);
+  }, []);
   const [captureOpen, setCaptureOpen] = useState(false);
 
   // Desktop sidebar Dock it → open capture sheet
