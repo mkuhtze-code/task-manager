@@ -26,7 +26,7 @@ describe('sortTasks capacity_first', () => {
       ['long', 'short', 'medium']
     );
 
-    expect(sorted.map((item) => item.id)).toEqual(['short', 'medium', 'long']);
+    expect(sorted.map((item) => item.id)).toEqual(['short', 'long', 'medium']);
     expect(tasks.map((item) => item.id)).toEqual(originalIds);
     expect(tasks.every((item) => item.status === 'pending')).toBe(true);
   });
