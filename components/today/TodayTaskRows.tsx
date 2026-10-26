@@ -20,6 +20,8 @@ export type TodayTaskRowModel = {
   remainingForThis: number;
   liveLogged: number;
   overCap: boolean;
+  sequentialFit: 'in' | 'past' | 'unknown_estimate';
+  dueLabel: string | null;
   fitLabel: string | null;
   fitReason: string | null;
   anyActive: boolean;
