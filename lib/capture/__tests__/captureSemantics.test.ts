@@ -1,7 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { captureSchedulingFields, extractCaptureEstimate, extractCapturePlaceCandidate, hasStrongJobNameMatch, resolveCaptureDueDate, stripAppliedCaptureTemporalPhrase } from '../captureSemantics';
+import { captureSchedulingFields, extractCaptureEstimate, extractCapturePlaceCandidate, hasStrongJobNameMatch, resolveCaptureDueDate, stripAppliedCaptureTemporalPhrase, stripCaptureReminderLead } from '../captureSemantics';
+import { parseThought } from '@/lib/unifiedInput/parse';
 
 describe('Stage 5 capture semantics', () => {
+  it('turns a reminder instruction into one clean task with its explicit weekday date', () => {
+    const source = 'Remind me to call Ben on Friday';
+    const parsed = parseThought(stripCaptureReminderLead(source), '2026-10-27');
+
+    expect(parsed.intent).toBe('call Ben');
+    expect(parsed.date).toBe('2026-10-30');
+    expect(captureSchedulingFields({ timeRole: 'act', date: parsed.date })).toEqual({
+      surfaceDate: null,
+      dueDate: '2026-10-30',
+    });
+  });
+
   it.each([
     ['Prepare the weekly toolbox talk about 20 minutes.', 'Prepare the weekly toolbox talk', 20],
     ['Write up the concrete test results about 35 minutes.', 'Write up the concrete test results', 35],
