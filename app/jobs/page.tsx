@@ -531,9 +531,7 @@ export default function JobsHome() {
         />
       )}
 
-      {!loading && sorted.length > 0 && (
-        <SurfaceDatePicker selectedDate={selectedDate} onChange={setSelectedDate} />
-      )}
+      {!loading && <SurfaceDatePicker selectedDate={selectedDate} onChange={setSelectedDate} />}
 
       {error && (
         <button
