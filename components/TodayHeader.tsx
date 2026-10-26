@@ -216,7 +216,7 @@ export function TodayHeader(props: {
           </div>
           <div className="experience-day-actions">
             {datePickerControl}
-            <button type="button" className="experience-icon-action" aria-label="Open map" title="Open map" onClick={onViewMap}>
+            <button type="button" className="experience-icon-action" aria-label="Map" title="Map" onClick={onViewMap}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3.5 6.5 5-2 7 2 5-2v13l-5 2-7-2-5 2z"/><path d="M8.5 4.5v13M15.5 6.5v13"/></svg>
             </button>
             <button
