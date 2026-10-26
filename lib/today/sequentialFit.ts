@@ -9,16 +9,18 @@ export type SequentialFitResult = {
 };
 
 /**
- * Assign fit without changing task order. Missing/non-positive estimates are
- * explicitly unknown and do not consume the cumulative cut-line.
+ * Assign a visible fit cue without changing task order or task state.
+ * Missing/non-positive typed estimates are explicitly unknown and do not
+ * consume the cut-line.
  *
- * allow_start_carry (the default) preserves Phase 1 behaviour: a task fits if
- * there is any flexible time left to start it, even if its estimate crosses
- * the end of the window. Its full estimate is deducted, so later tasks are
- * past once the remaining window is zero or negative.
+ * allow_start_carry (the default) lets the plan carry over, but still marks
+ * the task that crosses the available-time boundary as "past" so the UI can
+ * show "May not fit" on the actual source of the overrun. Its full estimate
+ * is deducted, so later tasks remain beyond the cut-line.
  * strict_finish only includes tasks whose full positive estimate fits in the
  * remaining flexible window. A task that does not fit is marked past but does
- * not consume time, allowing a later shorter task to fit.
+ * not consume time, allowing a later shorter task to fit. These cues never
+ * block starting or completing a task.
  */
 export function assignSequentialFit(
   tasks: readonly Task[],
@@ -45,10 +47,15 @@ export function assignSequentialFit(
       return { taskId: task.id, fit: 'past' };
     }
 
-    if (remaining > 0) {
+    if (estimate <= remaining) {
       remaining -= estimate;
       return { taskId: task.id, fit: 'in' };
     }
+
+    // A task that crosses the cut-line is the first task that may not fit.
+    // Keep its full estimate in the carry calculation, but make the caution
+    // visible on this row rather than waiting for a later task.
+    remaining -= estimate;
     return { taskId: task.id, fit: 'past' };
   });
 }

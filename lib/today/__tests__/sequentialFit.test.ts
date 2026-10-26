@@ -12,7 +12,7 @@ function task(id: string, estimate_mins: number): Task {
 }
 
 describe('assignSequentialFit', () => {
-  it('allows starting a task while flexible time remains under the carry policy', () => {
+  it('marks the task that crosses the cut-line under the carry policy', () => {
     const result = assignSequentialFit(
       [task('a', 45), task('b', 45), task('c', 60)],
       120
@@ -21,7 +21,7 @@ describe('assignSequentialFit', () => {
     expect(result).toEqual([
       { taskId: 'a', fit: 'in' },
       { taskId: 'b', fit: 'in' },
-      { taskId: 'c', fit: 'in' },
+      { taskId: 'c', fit: 'past' },
     ]);
   });
 
@@ -39,18 +39,24 @@ describe('assignSequentialFit', () => {
     ]);
   });
 
-  it('preserves Phase 1 carry behavior by default and supports explicit policy comparison', () => {
+  it('marks the crossing task and carries its estimate forward by default', () => {
     const tasks = [task('a', 45), task('b', 90), task('c', 10)];
 
     expect(assignSequentialFit(tasks, 60)).toEqual([
       { taskId: 'a', fit: 'in' },
-      { taskId: 'b', fit: 'in' },
+      { taskId: 'b', fit: 'past' },
       { taskId: 'c', fit: 'past' },
     ]);
     expect(assignSequentialFit(tasks, 60, (item) => item.estimate_mins, 'allow_start_carry')).toEqual([
       { taskId: 'a', fit: 'in' },
-      { taskId: 'b', fit: 'in' },
+      { taskId: 'b', fit: 'past' },
       { taskId: 'c', fit: 'past' },
+    ]);
+  });
+
+  it('marks a single oversized task May not fit even when some time remains', () => {
+    expect(assignSequentialFit([task('oversized', 180)], 60)).toEqual([
+      { taskId: 'oversized', fit: 'past' },
     ]);
   });
 
