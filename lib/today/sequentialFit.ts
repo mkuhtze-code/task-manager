@@ -24,7 +24,7 @@ export function assignSequentialFit(
       return { taskId: task.id, fit: 'unknown_estimate' };
     }
     const estimate = estimateForTask(task);
-    if (!Number.isFinite(estimate) || estimate <= 0) {
+    if (!Number.isFinite(estimate) || estimate < 0) {
       return { taskId: task.id, fit: 'unknown_estimate' };
     }
 
