@@ -69,6 +69,8 @@ export type LiveTaskPlan = {
   fitLabel: LiveFitLabel;
   confidence: FitDecision['confidence'] | null;
   estimatedRemainingMins: number;
+  /** False when no positive typed estimate exists; inferred suggestions are not timed allocations. */
+  durationKnown: boolean;
   cumulativeStartMins: number;
   cumulativeEndMins: number;
   reason: string;
@@ -348,6 +350,7 @@ export function buildLiveDayPlan(params: {
       fit: profile.fit,
       orderIndex: t.order_index,
       text: t.text,
+      durationKnown: t.estimate_mins > 0,
     });
   });
 
@@ -382,9 +385,14 @@ export function buildLiveDayPlan(params: {
 
   const largest = largestWindowMins(windows);
 
+  const taskById = new Map(open.map((task) => [task.id, task]));
   const packItems = order.map((id) => ({
     id,
-    costMins: profiles.get(id)?.capacityMins ?? 0,
+    // Learned/default estimates may inform a suggestion, but unknown tasks do
+    // not silently become timed allocations until the user supplies an estimate.
+    costMins: (taskById.get(id)?.estimate_mins ?? 0) > 0
+      ? profiles.get(id)?.capacityMins ?? 0
+      : 0,
   }));
   const pack = packOrderedIntoWindows(packItems, windows);
   const placedById = new Map(pack.placed.map((p) => [p.id, p]));
@@ -397,10 +405,12 @@ export function buildLiveDayPlan(params: {
   for (const id of order) {
     const profile = profiles.get(id);
     if (!profile) continue;
-    const cap = Math.max(0, profile.capacityMins);
+    const task = taskById.get(id);
+    const durationKnown = (task?.estimate_mins ?? 0) > 0;
+    const cap = durationKnown ? Math.max(0, profile.capacityMins) : 0;
     const fit = (profile.fit?.fit ?? 'unknown') as FitState;
     const placement = placedById.get(id);
-    const inWindow = placement != null && !packOverflow.has(id);
+    const inWindow = durationKnown && placement != null && !packOverflow.has(id);
 
     // Pack failure mode for reasons
     let packFail: 'none' | 'no_window' | 'fragmented' = 'none';
@@ -445,6 +455,7 @@ export function buildLiveDayPlan(params: {
       fitLabel: FIT_LABEL[presentFit] ?? 'Not enough evidence',
       confidence: profile.fit?.confidence ?? null,
       estimatedRemainingMins: cap,
+      durationKnown,
       cumulativeStartMins: start,
       cumulativeEndMins: cumulative,
       reason: finalReason,
@@ -484,8 +495,10 @@ export function buildLiveDayPlan(params: {
     .filter((t) => !t.inWindow || t.fit === 'poor')
     .map((t) => t.id);
 
+  // This is the placed timed load, not the sum of every task (including
+  // overflow). Unknown durations remain visible but do not occupy the bar.
   const plannedTaskMins = tasks.reduce(
-    (s, t) => s + t.estimatedRemainingMins,
+    (s, t) => s + (t.durationKnown && t.inWindow ? t.estimatedRemainingMins : 0),
     0
   );
   const remainingWorkMins = params.remainingWorkMins ?? sequence.totalLoadMins;

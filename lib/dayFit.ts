@@ -379,6 +379,7 @@ export function sequenceOrderIdsForOpenTasks(params: {
         fit: profile.fit,
         orderIndex: t.order_index,
         text: t.text,
+        durationKnown: t.estimate_mins > 0,
       });
     });
     return planCapacitySequence({
@@ -444,6 +445,7 @@ export function planOverflowCarry(params: {
       fit: p.profile.fit,
       orderIndex: p.task.order_index,
       text: p.task.text,
+      durationKnown: p.task.estimate_mins > 0,
     })
   );
 
