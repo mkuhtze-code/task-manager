@@ -54,3 +54,12 @@ No real-phone or high-fidelity device-lab run has been performed from this imple
 | 2.7 integration validation | @mkuhtze-code | 2026-11-08 | Confirm unchanged capacity authority/math and attach green guard/typecheck/build evidence | [#357](https://github.com/mkuhtze-code/task-manager/issues/357) |
 
 2.6 empty-state copy is documented as “Your day is clear.”; verify on the live UI as part of the same device pass. The target date is a tracking commitment, not evidence that acceptance has passed.
+
+
+## Today fit cut-line — Phase 1 residual (#367)
+
+**Policy:** Flexible open tasks are assessed in their current visible order. Positive estimates contribute to the cumulative fit cut; tasks through the available task capacity are labelled as fitting, and later tasks receive the neutral text cue “May not fit”. Tasks without a positive typed estimate are labelled “No estimate” and do not move the cut. This presentation does not reorder or mutate tasks. Due-date glance labels (“Due today” / “Overdue”) remain independent of fit.
+
+**Capacity copy:** The existing Today header retains “About X left” when the day is not overloaded and uses “About X short” plus “Not all of this fits today.” when the existing overloaded state is true. `deriveTodayCapacity` remains the capacity authority; Stage 4 travel composition remains in place.
+
+**Validation:** Automated tests and device acceptance are still required. Do not mark Stage 2 exit-complete until the device matrix is recorded. Tracking: [issue #367](https://github.com/mkuhtze-code/task-manager/issues/367).
