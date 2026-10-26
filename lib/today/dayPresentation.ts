@@ -22,6 +22,7 @@ type DeriveTodayDayPresentationInput = {
   overloaded: boolean;
   remainingTaskMins: number;
   plannedTaskMins?: number;
+  liveDayFitsIds?: string[];
   openVisible: Task[];
   usableMins: number;
   remainingWorkMins: number;
@@ -44,6 +45,7 @@ export function deriveTodayDayPresentation({
   overloaded,
   remainingTaskMins,
   plannedTaskMins = remainingTaskMins,
+  liveDayFitsIds,
   openVisible,
   usableMins,
   remainingWorkMins,
@@ -55,8 +57,9 @@ export function deriveTodayDayPresentation({
   workEndMinutes,
   isDesktop,
 }: DeriveTodayDayPresentationInput) {
+  const fitIdSet = liveDayFitsIds ? new Set(liveDayFitsIds) : null;
   const fitsNow = ordered
-    .filter((task) => task.status !== 'done')
+    .filter((task) => task.status !== 'done' && (!fitIdSet || fitIdSet.has(task.id)))
     .slice(0, 3)
     .map((task) => task.text.trim())
     .filter(Boolean);

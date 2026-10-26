@@ -2508,6 +2508,7 @@ export function TodayPage() {
     overloaded,
     remainingTaskMins,
     plannedTaskMins: liveDayPlan.plannedTaskMins,
+    liveDayFitsIds: liveDayPlan.fitsIds,
     openVisible,
     usableMins,
     remainingWorkMins,
