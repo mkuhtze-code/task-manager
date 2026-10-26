@@ -4,7 +4,7 @@
  * Today banner — a focused command surface for the shape and pace of the day.
  */
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { fmtClock, fmtMins } from '@/lib/timeFormat';
 import GearMenu from '@/components/GearMenu';
 
@@ -42,6 +42,8 @@ export function TodayHeader(props: {
   hasRoute: boolean;
   routeDriveMins?: number;
   onViewMap: () => void;
+  datePickerControl?: ReactNode;
+  selectedDateView?: boolean;
   userId: string;
   commitments: Array<{
     id: string;
@@ -102,6 +104,8 @@ export function TodayHeader(props: {
     hasRoute,
     routeDriveMins = 0,
     onViewMap,
+    datePickerControl,
+    selectedDateView = false,
     userId,
     commitments,
     onRealityCheck,
@@ -204,7 +208,7 @@ export function TodayHeader(props: {
       <header className={`experience-day-header${overloaded ? ' is-over' : ''}`} aria-label="Today at a glance">
         <div className="experience-day-heading">
           <div className="experience-day-identity">
-            <p className="experience-day-eyebrow">Today</p>
+            <p className="experience-day-eyebrow">{selectedDateView ? "Selected day" : "Today"}</p>
             <h1 className="experience-day-title" aria-label={`${weekdayLabel} ${dateOnlyLabel}`}>
               {weekdayLabel}<span>{dateOnlyLabel}</span>
             </h1>
@@ -233,7 +237,7 @@ export function TodayHeader(props: {
           </div>
         </div>
 
-        <div className="experience-capacity" hidden={headerCollapsed}>
+        <div className="experience-capacity" hidden={headerCollapsed || selectedDateView}>
           <div className="experience-capacity-top">
             <div className="experience-capacity-remaining">
               <span>Flexible time left</span>
@@ -245,7 +249,7 @@ export function TodayHeader(props: {
           </div>
         </div>
 
-        <div className="experience-day-controls" hidden={headerCollapsed}>
+        <div className="experience-day-controls" hidden={headerCollapsed || selectedDateView}>
           <button
             type="button"
             className="experience-disclosure"
@@ -266,7 +270,7 @@ export function TodayHeader(props: {
           </button>
         </div>
 
-        <section id="experience-day-timeline" className="experience-day-detail" aria-label="Day timeline" hidden={!timelineOpen || headerCollapsed}>
+        <section id="experience-day-timeline" className="experience-day-detail" aria-label="Day timeline" hidden={!timelineOpen || headerCollapsed || selectedDateView}>
             <div className="experience-timeline-axis"><span>{fmtClock(workStart)}</span><span>Now</span><span>{fmtClock(workEnd)}</span></div>
             <div className="experience-timeline-track" role="img" aria-label={`Workday from ${fmtClock(workStart)} to ${fmtClock(workEnd)}; current time ${Math.round(clockPct)} percent through`}>
               <span className="experience-timeline-elapsed" style={{ width: `${clockPct}%` }} />
@@ -285,7 +289,7 @@ export function TodayHeader(props: {
             ) : <p className="experience-day-detail-empty">No fixed commitments on your timeline.</p>}
         </section>
 
-        <section id="experience-day-depth" className="experience-day-detail" aria-label="Patterns and fit" hidden={!depthOpen || headerCollapsed}>
+        <section id="experience-day-depth" className="experience-day-detail" aria-label="Patterns and fit" hidden={!depthOpen || headerCollapsed || selectedDateView}>
             {patternInsight ? (
               <div className="experience-pattern-read">
                 <p className="experience-day-eyebrow">Learned from completed work</p>
@@ -350,7 +354,7 @@ export function TodayHeader(props: {
       <section className="today-banner-core" aria-label="Today's plan">
         <div className="today-banner-hero">
           <div className="today-banner-date">
-            <span className="today-banner-overline">YOUR DAY, IN VIEW</span>
+            <span className="today-banner-overline">{selectedDateView ? "SELECTED DAY" : "YOUR DAY, IN VIEW"}</span>
             <h1 className="today-banner-title">{weekdayLabel}<span>{dateOnlyLabel}</span></h1>
             <p className="today-banner-read">{dayReadWithCommitment}</p>
           </div>
@@ -364,9 +368,11 @@ export function TodayHeader(props: {
               {isDesktop && onDockIt ? <button type="button" className="today-banner-add" onClick={onDockIt}>+ Add</button> : null}
               <button type="button" className="today-depth-toggle" aria-expanded={depthOpen} aria-controls="today-day-depth" onClick={() => setDepthOpen((v) => !v)}>{depthOpen ? "Hide day depth" : "Day depth"}</button>
               {isDesktop ? (
-                <button type="button" className="today-tools-btn" aria-label="Tools" aria-expanded={toolsOpen} onClick={() => setToolsOpen((v) => !v)}><span className="today-tools-dots" aria-hidden /></button>
+                {datePickerControl}
+              <button type="button" className="today-tools-btn" aria-label="Tools" aria-expanded={toolsOpen} onClick={() => setToolsOpen((v) => !v)}><span className="today-tools-dots" aria-hidden /></button>
               ) : (
                 <>
+                  {datePickerControl}
                   <button type="button" className="today-map-btn" aria-label="Open map" title="Open map" onClick={() => { onViewMap(); setToolsOpen(false); }}>
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3.5 6.5 5-2 7 2 5-2v13l-5 2-7-2-5 2z" /><path d="M8.5 4.5v13M15.5 6.5v13" /></svg>
                   </button>
@@ -382,7 +388,7 @@ export function TodayHeader(props: {
             </div>
           </div>
         </div>
-        <div className="today-capacity-summary" aria-label="Work capacity">
+        <div className="today-capacity-summary" aria-label="Work capacity" hidden={selectedDateView}>
           <div className="today-capacity-summary-item">
             <span>Planned work</span>
             <strong>{planned > 0 ? fmtMins(planned) : 'Not timed'}</strong>
@@ -397,7 +403,7 @@ export function TodayHeader(props: {
             </p>
           ) : null}
         </div>
-        <div className="today-timebar-wrap">
+        <div className="today-timebar-wrap" hidden={selectedDateView}>
           <div className="today-timebar-topline">
             <span className="today-timebar-title">DAY TIMELINE</span>
             <span className="today-timebar-state">{overloaded ? `Over capacity by ${fmtMins(overBy)}` : `${fmtMins(Math.max(usable, 0))} usable time`}</span>
@@ -443,7 +449,7 @@ export function TodayHeader(props: {
         </button>
       </section>
 
-      <div className="today-glance" aria-label="Day at a glance">
+      <div className="today-glance" aria-label="Day at a glance" hidden={selectedDateView}>
         <div className="today-glance-item">
           <span className="today-glance-label">Planned work</span>
           <strong className="today-glance-value">{planned > 0 ? fmtMins(planned) : 'Not timed'}</strong>
@@ -473,7 +479,7 @@ export function TodayHeader(props: {
         ) : null}
       </div>
 
-      <div id="today-day-depth" className="today-day-depth-panel" hidden={!depthOpen}>
+      <div id="today-day-depth" className="today-day-depth-panel" hidden={!depthOpen || selectedDateView}>
           <section className="today-day-shape" aria-label="Day depth">
             <div className="today-depth-heading">
               <div className="today-depth-heading-copy">
