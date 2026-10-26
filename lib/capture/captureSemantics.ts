@@ -59,3 +59,33 @@ export function hasStrongJobNameMatch(summary: string, jobName: string): boolean
   const jobTokens = normalize(jobName).filter((token) => !['the', 'and'].includes(token));
   return jobTokens.length > 0 && jobTokens.every((token) => summaryTokens.has(token));
 }
+
+
+/**
+ * Remove only a recognizable temporal phrase when its date was actually
+ * applied to scheduling fields. If no date was resolved, preserve the wording.
+ */
+export function stripAppliedCaptureTemporalPhrase(title: string, source: string, dateApplied: boolean): string {
+  if (!dateApplied) return title.trim();
+  const temporalPatterns = [
+    /\b(?:tomorrow|today|tonight|this\s+(?:morning|afternoon|evening|weekend)|next\s+week(?:'s)?|before\s+the\s+weekend)\b/ig,
+    /\bby\s+(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b/ig,
+    /\b(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b/ig,
+    /\bon\s+(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)(?:\s+(?:morning|afternoon|evening))?\b/ig,
+    /\b(?:at|for)\s+\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)(?:\s+(?:on\s+)?(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday))?\b/ig,
+    /\b(?:at\s+)?\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)\s+(?:on\s+)?(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b/ig,
+  ];
+  const consumed = temporalPatterns
+    .flatMap((pattern) => [...source.matchAll(pattern)].map((match) => match[0]))
+    .sort((a, b) => b.length - a.length);
+  let cleaned = title;
+  for (const phrase of consumed) {
+    const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    cleaned = cleaned.replace(new RegExp(escaped, 'ig'), ' ');
+  }
+  return cleaned
+    .replace(/\s+([,.;:!?])/g, '$1')
+    .replace(/[\s,.;:!?]+$/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}

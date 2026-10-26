@@ -328,8 +328,10 @@ describe('Capture Dock UI authorization boundary', () => {
     );
     expect(mocks.addTaskWithOverrides).toHaveBeenCalledWith(
       expect.objectContaining({
-        text: 'Call the client tomorrow',
+        text: 'Call the client',
         originalInput: 'Call the client tomorrow',
+        dueDate: expect.any(String),
+        surfaceDate: null,
       }),
     );
     expect(mocks.addTask).not.toHaveBeenCalled();
@@ -434,7 +436,7 @@ describe('Capture Dock UI authorization boundary', () => {
         {
           actId: 'act-john',
           kind: 'action',
-          summary: 'Call John',
+          summary: 'Call John tomorrow',
           objectText: 'John',
           temporalRaw: 'tomorrow',
           temporalResolvedDate: '2026-10-16',
@@ -448,7 +450,7 @@ describe('Capture Dock UI authorization boundary', () => {
         {
           actId: 'act-sarah',
           kind: 'action',
-          summary: 'Email Sarah',
+          summary: 'Email Sarah Friday',
           objectText: 'Sarah',
           temporalRaw: 'Friday',
           temporalResolvedDate: '2026-10-16',

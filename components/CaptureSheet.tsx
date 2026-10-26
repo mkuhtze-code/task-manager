@@ -65,7 +65,7 @@ import { MapPinIcon } from '@/components/icons';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { shouldShowEstimateHint, markEstimateHintSeen } from '@/lib/uxFlags';
 import { classifyCaptureTimeRole, isBookingForEvent } from '@/lib/capture/timeRole';
-import { captureSchedulingFields, extractCaptureEstimate, extractCapturePlaceCandidate, hasStrongJobNameMatch, resolveCaptureDueDate } from '@/lib/capture/captureSemantics';
+import { captureSchedulingFields, extractCaptureEstimate, extractCapturePlaceCandidate, hasStrongJobNameMatch, resolveCaptureDueDate, stripAppliedCaptureTemporalPhrase } from '@/lib/capture/captureSemantics';
 import { findSavedPlaceMatch, validateSavedPlaceDraft, type SavedPlace } from '@/lib/capture/savedPlaces';
 
 /** Optional structured dock from the personal operating engine. */
@@ -819,10 +819,14 @@ async function executeReviewedCaptureBatch() {
     try {
       // Resolve the date for this act, not from the entire day-dump sentence.
       // Include its temporal phrase for the existing deterministic thought parser.
-      const itemText = [proposal.summary, proposal.temporalRaw]
-        .filter((part): part is string => !!part?.trim())
-        .join(' ')
-        .trim();
+      const summary = proposal.summary.trim();
+      const temporalRaw = proposal.temporalRaw?.trim();
+      // The summary commonly already contains the temporal phrase. Append
+      // temporalRaw only when it is not already present, otherwise parsers can
+      // duplicate weekday words (for example, "Email Sarah Friday Friday").
+      const itemText = temporalRaw && !summary.toLowerCase().includes(temporalRaw.toLowerCase())
+        ? [summary, temporalRaw].join(' ')
+        : summary;
       const estimate = extractCaptureEstimate(itemText);
       const cleanItemText = estimate.text || proposal.summary;
       const timeRole = classifyCaptureTimeRole(itemText);
@@ -837,8 +841,13 @@ async function executeReviewedCaptureBatch() {
         ? jobLink.entityId
         : null;
       const placeCandidate = proposalPlaceCandidate(proposal);
+      const cleanTitle = stripAppliedCaptureTemporalPhrase(
+        parsed.intent || cleanItemText,
+        itemText,
+        !!(scheduling.dueDate || scheduling.surfaceDate),
+      );
       const taskId = await addTaskWithOverrides({
-        text: parsed.intent || cleanItemText,
+        text: cleanTitle || parsed.intent || cleanItemText,
         timeRole,
         parsedThought: parsed,
         locationText: placeCandidate,
@@ -1107,10 +1116,15 @@ const currentScheduling = captureSchedulingFields({ timeRole: currentTimeRole, d
 const currentThoughtForDock = bookingAsAct && currentThought
   ? { ...currentThought, date: null, time: null }
   : currentThought;
-const parsedTaskText =
+const parsedTaskTextRaw =
   currentThought?.hadFacets && currentThought.intent && currentThought.intent.length > 0
     ? currentThought.intent
     : estimate.text;
+const parsedTaskText = stripAppliedCaptureTemporalPhrase(
+  parsedTaskTextRaw,
+  line,
+  !!(currentScheduling.dueDate || currentScheduling.surfaceDate),
+) || parsedTaskTextRaw;
 
 if (line && addTaskWithOverrides) {
   try {
@@ -1163,14 +1177,22 @@ if (line && addTaskWithOverrides) {
               throw new Error('Capture task executor is not connected.');
             }
 
+            const actionTitle = stripAppliedCaptureTemporalPhrase(
+              action.text,
+              line,
+              !!(currentScheduling.dueDate || currentScheduling.surfaceDate),
+            );
             const createdId = await addTaskWithOverrides({
-              text: action.text,
+              text: actionTitle || action.text,
               timeRole: currentTimeRole,
               parsedThought: currentThoughtForDock ?? undefined,
               locationText: action.locationText,
               jobId: action.jobId,
-              surfaceDate: bookingAsAct ? null : action.surfaceDate,
-              estimateMins: action.estimateMins ?? undefined,
+              surfaceDate: bookingAsAct || currentScheduling.dueDate
+                ? null
+                : (action.surfaceDate ?? currentScheduling.surfaceDate),
+              dueDate: bookingAsAct ? null : currentScheduling.dueDate,
+              estimateMins: action.estimateMins ?? estimate.estimateMins,
               originalInput: line,
               explanation: dock.overrides.explanation,
               engineRequest: dock.overrides.engineRequest,
