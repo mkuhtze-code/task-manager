@@ -11,4 +11,5 @@ export type Job = {
   lat: number | null;
   lng: number | null;
   created_at: string;
+  scheduled_date?: string | null;
 };
