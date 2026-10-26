@@ -360,17 +360,19 @@ export function TodayHeader(props: {
             <p className="today-banner-read">{selectedDateView ? "Everything assigned to this day." : dayReadWithCommitment}</p>
           </div>
           <div className="today-banner-side">
-            <div className="today-banner-clock">
+            <div className="today-banner-clock" hidden={selectedDateView}>
               <span className="today-banner-clock-label">TIME REMAINING</span>
               <strong>{fmtMins(Math.max(minutesLeftToday, 0))}</strong>
               <span className="today-banner-clock-caption">{isWorkDay ? `of your ${fmtClock(workStart)}–${fmtClock(workEnd)} workday` : 'outside your usual workday'}</span>
             </div>
             <div className="today-banner-actions">
               {isDesktop && onDockIt ? <button type="button" className="today-banner-add" onClick={onDockIt}>+ Add</button> : null}
-              <button type="button" className="today-depth-toggle" aria-expanded={depthOpen} aria-controls="today-day-depth" onClick={() => setDepthOpen((v) => !v)}>{depthOpen ? "Hide day depth" : "Day depth"}</button>
+              <button type="button" className="today-depth-toggle" hidden={selectedDateView} aria-expanded={depthOpen} aria-controls="today-day-depth" onClick={() => setDepthOpen((v) => !v)}>{depthOpen ? "Hide day depth" : "Day depth"}</button>
               {isDesktop ? (
-                {datePickerControl}
-              <button type="button" className="today-tools-btn" aria-label="Tools" aria-expanded={toolsOpen} onClick={() => setToolsOpen((v) => !v)}><span className="today-tools-dots" aria-hidden /></button>
+                <>
+                  {datePickerControl}
+                  <button type="button" className="today-tools-btn" aria-label="Tools" aria-expanded={toolsOpen} onClick={() => setToolsOpen((v) => !v)}><span className="today-tools-dots" aria-hidden /></button>
+                </>
               ) : (
                 <>
                   {datePickerControl}
