@@ -423,6 +423,7 @@ export function buildLiveDayPlan(params: {
     // when packing failed due to fragmentation.
     let presentFit = fit;
     if (
+      durationKnown &&
       !inWindow &&
       (fit === 'strong' || fit === 'possible') &&
       !profile.protectFromCarry
@@ -492,7 +493,7 @@ export function buildLiveDayPlan(params: {
     .filter((t) => t.movable && !t.protected)
     .map((t) => t.id);
   const overflowIds = tasks
-    .filter((t) => !t.inWindow || t.fit === 'poor')
+    .filter((t) => t.durationKnown && (!t.inWindow || t.fit === 'poor'))
     .map((t) => t.id);
 
   // This is the placed timed load, not the sum of every task (including

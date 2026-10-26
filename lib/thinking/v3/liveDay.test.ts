@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
+import type { Task } from '@/lib/taskTypes';
 import {
+  buildLiveDayPlan,
   freeWindows,
   freeWindowsMins,
   largestWindowMins,
@@ -105,5 +107,80 @@ describe('packOrderedIntoWindows', () => {
     );
     expect(pack.placedIds).toContain('first');
     expect(pack.overflowIds).toContain('second');
+  });
+});
+
+
+function timedTask(id: string, estimate_mins: number, order_index: number): Task {
+  return {
+    id,
+    text: id,
+    status: 'pending',
+    source: 'planned',
+    estimate_mins,
+    logged_mins: 0,
+    started_at: null,
+    due_today: false,
+    due_date: null,
+    order_index,
+    created_at: '2026-01-01T00:00:00.000Z',
+    surface_date: null,
+    intended_time: null,
+    location_text: null,
+    lat: null,
+    lng: null,
+    requires_visit: null,
+    drive_mins_to_next: 0,
+    route_polyline: null,
+    info: '',
+    job_id: null,
+    original_input: null,
+  };
+}
+
+describe('buildLiveDayPlan contextual fit selection', () => {
+  it('skips a task that cannot fit a contiguous free block and selects later work that fits', () => {
+    const now = at(9);
+    const tasks = [timedTask('long', 45, 0), timedTask('short', 15, 1)];
+    const plan = buildLiveDayPlan({
+      now,
+      openTasks: tasks,
+      orderedIds: ['long', 'short'],
+      history: [],
+      remainingWindowMins: 50,
+      commitments: [{ start: at(9, 30), end: at(10, 30) }],
+      workEndMins: 10 * 60 + 50,
+      remainingWorkMins: 60,
+    });
+
+    expect(plan.pack.overflowIds).toContain('long');
+    expect(plan.fitsIds).toContain('short');
+    expect(plan.fitsIds).not.toContain('long');
+    expect(plan.plannedTaskMins).toBe(15);
+    expect(plan.byId.long?.inWindow).toBe(false);
+    expect(plan.byId.short?.inWindow).toBe(true);
+    expect(tasks.map((task) => task.id)).toEqual(['long', 'short']);
+    expect(tasks.every((task) => task.status === 'pending')).toBe(true);
+  });
+
+  it('keeps an unknown estimate outside timed placement while retaining its row', () => {
+    const now = at(9);
+    const tasks = [timedTask('known', 15, 0), timedTask('unknown', 0, 1)];
+    const plan = buildLiveDayPlan({
+      now,
+      openTasks: tasks,
+      orderedIds: ['known', 'unknown'],
+      history: [],
+      remainingWindowMins: 30,
+      workEndMins: 10 * 60,
+      remainingWorkMins: 15,
+    });
+
+    expect(plan.byId.unknown?.durationKnown).toBe(false);
+    expect(plan.byId.unknown?.inWindow).toBe(false);
+    expect(plan.fitsIds).not.toContain('unknown');
+    expect(plan.overflowIds).not.toContain('unknown');
+    expect(plan.plannedTaskMins).toBe(15);
+    expect(plan.byId.unknown).toBeDefined();
   });
 });
