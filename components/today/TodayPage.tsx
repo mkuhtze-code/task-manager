@@ -255,23 +255,66 @@ export function TodayPage() {
   }, []);
 
   useEffect(() => {
+    // Apply either the Preferences event payload or a fresh database snapshot
+    // through the same state path, so capacity/fit use one current work window.
+    const applyWorkHours = (value: {
+      work_start?: unknown;
+      work_end?: unknown;
+      work_days?: unknown;
+      workStart?: unknown;
+      workEnd?: unknown;
+      workDays?: unknown;
+    }) => {
+      const nextStart = value.workStart ?? value.work_start;
+      const nextEnd = value.workEnd ?? value.work_end;
+      const nextDays = value.workDays ?? value.work_days;
+      if (typeof nextStart !== 'string' || typeof nextEnd !== 'string') return;
+      if (!Array.isArray(nextDays) || !nextDays.every((day) => Number.isInteger(day))) return;
+
+      setWorkStart(nextStart);
+      setWorkEnd(nextEnd);
+      setWorkDays(nextDays as number[]);
+      setDayModelRevision((revision) => revision + 1);
+    };
+
     const onWorkHoursChanged = (event: Event) => {
       const detail = (event as CustomEvent<unknown>).detail;
       if (!detail || typeof detail !== 'object') return;
-      const next = detail as { workStart?: unknown; workEnd?: unknown; workDays?: unknown };
-      if (typeof next.workStart !== 'string' || typeof next.workEnd !== 'string') return;
-      if (!Array.isArray(next.workDays) || !next.workDays.every((day) => Number.isInteger(day))) return;
+      applyWorkHours(detail as Parameters<typeof applyWorkHours>[0]);
+    };
 
-      setWorkStart(next.workStart);
-      setWorkEnd(next.workEnd);
-      setWorkDays(next.workDays as number[]);
-      // Explicitly invalidate the day projection so capacity and fit cues
-      // recompute immediately from the new work window.
-      setDayModelRevision((revision) => revision + 1);
+    // Preferences may unmount Today, meaning its custom event has no listener.
+    // Re-read Supabase when Today returns to the foreground instead of trusting
+    // a stale in-memory snapshot.
+    const refreshWorkHours = async () => {
+      const userId = session?.user?.id;
+      if (!userId || document.visibilityState === 'hidden') return;
+      const { data, error } = await supabase
+        .from('user_settings')
+        .select('work_start, work_end, work_days')
+        .eq('user_id', userId)
+        .maybeSingle();
+      if (error) {
+        console.error('Could not refresh saved work hours:', error.message);
+        return;
+      }
+      if (data) applyWorkHours(data);
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') void refreshWorkHours();
     };
     window.addEventListener('dokkit:work-hours-changed', onWorkHoursChanged);
-    return () => window.removeEventListener('dokkit:work-hours-changed', onWorkHoursChanged);
-  }, []);
+    window.addEventListener('focus', refreshWorkHours);
+    window.addEventListener('pageshow', refreshWorkHours);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.removeEventListener('dokkit:work-hours-changed', onWorkHoursChanged);
+      window.removeEventListener('focus', refreshWorkHours);
+      window.removeEventListener('pageshow', refreshWorkHours);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [session?.user?.id]);
   const [captureOpen, setCaptureOpen] = useState(false);
 
   // Desktop sidebar Dock it → open capture sheet
