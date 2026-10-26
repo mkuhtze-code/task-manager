@@ -54,7 +54,7 @@ export function deriveTodayTaskRowModels({
       ordered.filter((task) => task.status !== 'done'),
       taskCapacity,
       (task) => task.estimate_mins > 0 ? effectiveRemainingForTask(task) : 0
-    ).map((result) => [result.taskId, result.fit])
+    ).map((result) => [result.taskId, result.fit] as const)
   );
   const anyActive = visibleTasks.some(
     (task) => task.status === 'active' && task.estimate_mins > 0
