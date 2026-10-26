@@ -13,7 +13,7 @@ import { useSurfaceMode } from '@/hooks/useSurfaceMode';
 import { useEntitlements } from '@/hooks/useEntitlements';
 import { useProRedirect } from '@/hooks/useProRedirect';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
-import SurfaceDateCarousel from '@/components/SurfaceDateCarousel';
+import SurfaceDatePicker from '@/components/SurfaceDatePicker';
 import { ExperienceFilterBar } from '@/components/ExperienceFilterBar';
 import TripObjectLink from '@/components/TripObjectLink';
 import DesktopTravelHeader, {
@@ -457,7 +457,7 @@ export default function TravelHome() {
       ) : null}
 
       {!loading && trips.length > 0 ? (
-        <SurfaceDateCarousel selectedDate={selectedDate} onChange={setSelectedDate} />
+        <SurfaceDatePicker selectedDate={selectedDate} onChange={setSelectedDate} />
       ) : null}
 
       {!isDesktop ? (
