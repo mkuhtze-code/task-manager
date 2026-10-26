@@ -12,6 +12,7 @@ create table if not exists user_settings (
   work_days int[] not null default '{1,2,3,4,5}',
   notification_style text not null default 'default' check (notification_style in ('default', 'silent')),
   sort_mode text not null default 'capacity_first' check (sort_mode in ('capacity_first', 'due_today_first', 'manual', 'oldest_first', 'newest_first', 'geo_aware')),
+  today_fit_eod_policy text not null default 'allow_start_carry' check (today_fit_eod_policy in ('allow_start_carry', 'strict_finish')),
   travel_sort_mode text not null default 'what_fits' check (travel_sort_mode in ('what_fits', 'close_to_accom', 'nearby_me', 'manual')),
   account_tier text not null default 'free' check (account_tier in ('trusted_tester', 'free', 'premium')),
   onboarded boolean not null default false,
@@ -592,6 +593,7 @@ create policy "own fcm web tokens" on fcm_web_tokens
 
 alter table user_settings add column if not exists timezone text;
 alter table user_settings add column if not exists sort_mode text;
+alter table user_settings add column if not exists today_fit_eod_policy text not null default 'allow_start_carry';
 alter table user_settings add column if not exists travel_sort_mode text not null default 'what_fits';
 alter table user_settings add column if not exists account_tier text not null default 'free';
 alter table user_settings add column if not exists theme text not null default 'system';
@@ -730,6 +732,19 @@ begin
     update user_settings set onboarded = true;
   end if;
 end $$;
+
+-- today_fit_eod_policy: preserve Phase 1 behaviour for existing users.
+do $
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'user_settings'::regclass and conname = 'user_settings_today_fit_eod_policy_check'
+  ) then
+    alter table user_settings
+      add constraint user_settings_today_fit_eod_policy_check
+      check (today_fit_eod_policy in ('allow_start_carry', 'strict_finish'));
+  end if;
+end $;
 
 -- sort_mode: normalize any legacy values to a supported mode, then pin
 -- the constraint to the app's six modes. Legacy values from the old

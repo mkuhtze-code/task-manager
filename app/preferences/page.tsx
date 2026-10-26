@@ -12,6 +12,7 @@ import LocationAutocomplete from '@/components/LocationAutocomplete';
 import SavedPlacesPanel from '@/components/SavedPlacesPanel';
 import type { MeetingExportPreferences } from '@/lib/meetingExport';
 import { DEFAULT_MEETING_EXPORT_PREFS, normalizeMeetingExportPrefs } from '@/lib/meetingExport';
+import type { SequentialFitEodPolicy } from '@/lib/today/sequentialFit';
 
 const DAY_OPTIONS: { label: string; value: number }[] = [
   { label: 'M', value: 1 },
@@ -88,6 +89,8 @@ export default function Preferences() {
   type SortMode = 'capacity_first' | 'due_today_first' | 'manual' | 'oldest_first' | 'newest_first' | 'geo_aware';
   const [sortMode, setSortMode] = useState<SortMode>('capacity_first');
   const [sortSavedMsg, setSortSavedMsg] = useState('');
+  const [todayFitEodPolicy, setTodayFitEodPolicy] = useState<SequentialFitEodPolicy>('allow_start_carry');
+  const [todayFitSavedMsg, setTodayFitSavedMsg] = useState('');
 
   const [calendarConnection, setCalendarConnection] = useState<{
     provider: string;
@@ -168,12 +171,15 @@ export default function Preferences() {
     const userId = session.user.id;
     const { data: settings } = await supabase
       .from('user_settings')
-      .select('work_start, work_end, work_days, notification_style, sort_mode, theme, home_location_text, home_lat, home_lng, work_location_text, work_lat, work_lng, meeting_export_prefs')
+      .select('work_start, work_end, work_days, notification_style, sort_mode, today_fit_eod_policy, theme, home_location_text, home_lat, home_lng, work_location_text, work_lat, work_lng, meeting_export_prefs')
       .eq('user_id', userId)
       .maybeSingle();
     if (settings) {
       setExportPrefs(normalizeMeetingExportPrefs(settings.meeting_export_prefs));
       setSortMode((settings.sort_mode as SortMode) || 'capacity_first');
+      setTodayFitEodPolicy(
+        settings.today_fit_eod_policy === 'strict_finish' ? 'strict_finish' : 'allow_start_carry'
+      );
       setWorkStart(settings.work_start || '08:00');
       setWorkEnd(settings.work_end || '16:00');
       setWorkDays(settings.work_days && settings.work_days.length > 0 ? settings.work_days : [1, 2, 3, 4, 5]);
@@ -377,6 +383,24 @@ export default function Preferences() {
     }
     setSortSavedMsg('Saved.');
     setTimeout(() => setSortSavedMsg(''), 1500);
+  }
+
+  async function saveTodayFitEodPolicy(policy: SequentialFitEodPolicy) {
+    const previous = todayFitEodPolicy;
+    setTodayFitEodPolicy(policy);
+    setTodayFitSavedMsg('Saving…');
+    const { error } = await supabase
+      .from('user_settings')
+      .update({ today_fit_eod_policy: policy })
+      .eq('user_id', session.user.id);
+    if (error) {
+      setTodayFitEodPolicy(previous);
+      setTodayFitSavedMsg('Could not save this setting. Try again.');
+      return;
+    }
+    window.dispatchEvent(new CustomEvent('dokkit:today-fit-policy-changed', { detail: policy }));
+    setTodayFitSavedMsg('Saved.');
+    setTimeout(() => setTodayFitSavedMsg(''), 2500);
   }
 
   async function saveNotificationStyle(style: 'default' | 'silent') {
@@ -710,6 +734,39 @@ export default function Preferences() {
           ))}
         </div>
         {sortSavedMsg && <span className="settings-saved">{sortSavedMsg}</span>}
+      </div>
+
+      <div className="settings-panel">
+        <div className="settings-panel-title">End-of-day fit</div>
+        <p className="settings-help">
+          Affects what Today marks as fitting the remaining time. This setting does not reorder tasks.
+        </p>
+        <div className="sort-option-grid">
+          {([
+            {
+              value: 'allow_start_carry',
+              label: 'Allow starting work that may carry past end of day',
+              desc: 'A task can fit if there is time to start it, even when it may finish later.',
+            },
+            {
+              value: 'strict_finish',
+              label: 'Only include work that can finish before end of day',
+              desc: 'A task fits only when its full estimate fits in the remaining flexible time.',
+            },
+          ] as { value: SequentialFitEodPolicy; label: string; desc: string }[]).map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              className={todayFitEodPolicy === opt.value ? 'sort-option-btn active' : 'sort-option-btn'}
+              aria-pressed={todayFitEodPolicy === opt.value}
+              onClick={() => void saveTodayFitEodPolicy(opt.value)}
+            >
+              <span className="sort-option-label">{opt.label}</span>
+              <span className="sort-option-desc">{opt.desc}</span>
+            </button>
+          ))}
+        </div>
+        {todayFitSavedMsg && <span className="settings-saved" role="status">{todayFitSavedMsg}</span>}
       </div>
         </div>
 

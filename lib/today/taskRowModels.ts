@@ -1,6 +1,6 @@
 import type { TodayTaskRowModel } from '@/components/today/TodayTaskRows';
 import { fmtMins, localDateStr } from '@/lib/timeFormat';
-import { assignSequentialFit } from '@/lib/today/sequentialFit';
+import { assignSequentialFit, type SequentialFitEodPolicy } from '@/lib/today/sequentialFit';
 import {
   hasMeaningfulDivergence,
   suggestEstimate,
@@ -15,6 +15,7 @@ type DeriveTodayTaskRowsInput = {
   subtasksByTask: Record<string, Subtask[]>;
   learnedSuggestions: Map<string, ReturnType<typeof suggestEstimate>>;
   taskCapacity: number;
+  eodPolicy?: SequentialFitEodPolicy;
   remainingForTask: (task: Task) => number;
   effectiveRemainingForTask: (task: Task) => number;
   liveDayPlan: LiveDayPlan;
@@ -37,6 +38,7 @@ export function deriveTodayTaskRowModels({
   subtasksByTask,
   learnedSuggestions,
   taskCapacity,
+  eodPolicy = 'allow_start_carry',
   remainingForTask,
   effectiveRemainingForTask,
   liveDayPlan,
@@ -57,7 +59,8 @@ export function deriveTodayTaskRowModels({
     assignSequentialFit(
       ordered.filter((task) => task.status !== 'done' && visibleTaskIds.has(task.id)),
       taskCapacity,
-      (task) => task.estimate_mins > 0 ? capacityRemainingById.get(task.id) ?? 0 : 0
+      (task) => task.estimate_mins > 0 ? capacityRemainingById.get(task.id) ?? 0 : 0,
+      eodPolicy
     ).map((result) => [result.taskId, result.fit] as const)
   );
   const anyActive = visibleTasks.some(

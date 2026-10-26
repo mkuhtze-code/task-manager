@@ -12,7 +12,7 @@ function task(id: string, estimate_mins: number): Task {
 }
 
 describe('assignSequentialFit', () => {
-  it('places the cut after tasks that fit in the current list order', () => {
+  it('allows starting a task while flexible time remains under the carry policy', () => {
     const result = assignSequentialFit(
       [task('a', 45), task('b', 45), task('c', 60)],
       120
@@ -21,7 +21,7 @@ describe('assignSequentialFit', () => {
     expect(result).toEqual([
       { taskId: 'a', fit: 'in' },
       { taskId: 'b', fit: 'in' },
-      { taskId: 'c', fit: 'past' },
+      { taskId: 'c', fit: 'in' },
     ]);
   });
 
@@ -36,6 +36,36 @@ describe('assignSequentialFit', () => {
       { taskId: 'unknown', fit: 'unknown_estimate' },
       { taskId: 'b', fit: 'in' },
       { taskId: 'c', fit: 'past' },
+    ]);
+  });
+
+  it('preserves Phase 1 carry behavior by default and supports explicit policy comparison', () => {
+    const tasks = [task('a', 45), task('b', 90), task('c', 10)];
+
+    expect(assignSequentialFit(tasks, 60)).toEqual([
+      { taskId: 'a', fit: 'in' },
+      { taskId: 'b', fit: 'in' },
+      { taskId: 'c', fit: 'past' },
+    ]);
+    expect(assignSequentialFit(tasks, 60, (item) => item.estimate_mins, 'allow_start_carry')).toEqual([
+      { taskId: 'a', fit: 'in' },
+      { taskId: 'b', fit: 'in' },
+      { taskId: 'c', fit: 'past' },
+    ]);
+  });
+
+  it('strict_finish skips estimates that cannot finish and can fit a later shorter task', () => {
+    const result = assignSequentialFit(
+      [task('a', 45), task('b', 90), task('c', 10)],
+      60,
+      (item) => item.estimate_mins,
+      'strict_finish'
+    );
+
+    expect(result).toEqual([
+      { taskId: 'a', fit: 'in' },
+      { taskId: 'b', fit: 'past' },
+      { taskId: 'c', fit: 'in' },
     ]);
   });
 
