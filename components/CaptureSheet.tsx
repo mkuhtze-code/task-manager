@@ -839,7 +839,7 @@ async function executeReviewedCaptureBatch() {
         : cleanItemText;
       const parsedBase = parseThought(stripCaptureReminderLead(parseSource), captureSurfaceDate || undefined);
       const parsed = bookingAsAct ? { ...parsedBase, date: null, time: null } : parsedBase;
-      const resolvedDate = resolveCaptureDueDate(itemText, proposal.temporalResolvedDate ?? parsed.date, localDateStr(new Date()));
+      const resolvedDate = resolveCaptureDueDate(itemText, parsed.date ?? proposal.temporalResolvedDate, localDateStr(new Date()));
       const scheduling = captureSchedulingFields({ timeRole, date: resolvedDate, bookingAsAct });
       const jobLink = proposal.entityLinks?.find((link) => link.kind === 'job');
       const linkedJob = jobLink ? jobs.find((job) => job.id === jobLink.entityId) : undefined;
@@ -1118,7 +1118,9 @@ if (unresolvedCurrentResolution) {
 const currentTimeRole = classifyCaptureTimeRole(line);
 const bookingAsAct = isBookingForEvent(line);
 const resolvedCurrentDate = resolveCaptureDueDate(line, currentThought?.date ?? null, localDateStr(new Date()));
-const currentScheduling = captureSchedulingFields({ timeRole: currentTimeRole, date: resolvedCurrentDate, bookingAsAct });
+// An explicitly selected day is a deliberate manual override; natural-language dates are the fallback.
+const effectiveCurrentDate = captureSurfaceDate || resolvedCurrentDate;
+const currentScheduling = captureSchedulingFields({ timeRole: currentTimeRole, date: effectiveCurrentDate, bookingAsAct });
 const currentThoughtForDock = bookingAsAct && currentThought
   ? { ...currentThought, date: null, time: null }
   : currentThought;
@@ -1183,11 +1185,19 @@ if (line && addTaskWithOverrides) {
               throw new Error('Capture task executor is not connected.');
             }
 
-            const actionTitle = stripAppliedCaptureTemporalPhrase(
-              action.text,
+            const dateWasApplied = !!(currentScheduling.dueDate || currentScheduling.surfaceDate);
+            const isReminderCapture = /^\s*remind\s+me\s+(?:to\s+)?/i.test(line);
+            const reminderTitle = stripAppliedCaptureTemporalPhrase(
+              stripCaptureReminderLead(parsedTaskText),
               line,
-              !!(currentScheduling.dueDate || currentScheduling.surfaceDate),
+              dateWasApplied,
             );
+            const normalizedReminderTitle = reminderTitle
+              ? reminderTitle.charAt(0).toLocaleUpperCase() + reminderTitle.slice(1)
+              : '';
+            const actionTitle = isReminderCapture
+              ? (normalizedReminderTitle || stripCaptureReminderLead(action.text))
+              : stripAppliedCaptureTemporalPhrase(action.text, line, dateWasApplied);
             const createdId = await addTaskWithOverrides({
               text: actionTitle || action.text,
               timeRole: currentTimeRole,
@@ -1420,6 +1430,34 @@ onClick={(e) => e.stopPropagation()}
       />
 
       <MicButton onResult={onSpeechResult} />
+    </div>
+
+    <div className="capture-mobile-day-control">
+      <label htmlFor="capture-mobile-day">
+        <span>Schedule day</span>
+        <input
+          id="capture-mobile-day"
+          type="date"
+          value={captureSurfaceDate}
+          onChange={(event) => {
+            setCaptureSurfaceDate(event.target.value);
+            setShowReminderField(!!event.target.value);
+          }}
+          aria-label="Schedule day"
+        />
+      </label>
+      {captureSurfaceDate ? (
+        <button
+          type="button"
+          className="btn-text"
+          onClick={() => {
+            setCaptureSurfaceDate('');
+            setShowReminderField(false);
+          }}
+        >
+          Clear
+        </button>
+      ) : null}
     </div>
 
     {speechStatus && speechStatus.message ? (

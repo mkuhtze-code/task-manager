@@ -464,7 +464,8 @@ describe('Capture Dock UI authorization boundary', () => {
       ],
     } as never);
 
-    renderCaptureSheet();
+    const view = renderCaptureSheet();
+    view.rerenderWithProps({ captureSurfaceDate: '2026-10-27' });
     await waitFor(() => expect((screen.getByRole('button', { name: 'Dock' }) as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(screen.getByRole('button', { name: 'Dock' }));
 
@@ -476,13 +477,13 @@ describe('Capture Dock UI authorization boundary', () => {
     await waitFor(() => expect(mocks.addTaskWithOverrides).toHaveBeenCalledTimes(2));
     expect(mocks.addTaskWithOverrides).toHaveBeenNthCalledWith(1, expect.objectContaining({
       text: 'Call John',
-      dueDate: '2026-10-16',
+      dueDate: '2026-10-28',
       surfaceDate: null,
       originalInput: 'Call the client tomorrow',
     }));
     expect(mocks.addTaskWithOverrides).toHaveBeenNthCalledWith(2, expect.objectContaining({
       text: 'Email Sarah',
-      dueDate: '2026-10-16',
+      dueDate: '2026-10-30',
       surfaceDate: null,
       originalInput: 'Call the client tomorrow',
     }));
@@ -595,6 +596,47 @@ describe('Capture Dock UI authorization boundary', () => {
     await waitFor(() => expect(mocks.addTaskWithOverrides).toHaveBeenCalledTimes(3));
     expect(mocks.addTaskWithOverrides).toHaveBeenCalledTimes(3);
     expect(mocks.addTaskWithOverrides).toHaveBeenNthCalledWith(3, expect.objectContaining({ text: 'Email Sarah' }));
+  });
+
+
+  it('saves a Friday reminder with a clean title and the Friday due date', async () => {
+    renderCaptureSheet();
+    const input = screen.getByPlaceholderText('What needs doing…') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'Remind me to call Ben on Friday' } });
+
+    mocks.executeCpuDecision.mockImplementationOnce(async (_cycle, executors) => {
+      const taskId = await executors.tasks.createTask({ text: 'Remind me to call Ben at call Ben' });
+      return { executed: true, execution: { status: 'executed', taskId } };
+    });
+
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Dock' }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole('button', { name: 'Dock' }));
+    await waitFor(() => expect(mocks.addTaskWithOverrides).toHaveBeenCalledTimes(1));
+    expect(mocks.addTaskWithOverrides).toHaveBeenCalledWith(expect.objectContaining({
+      text: 'Call Ben',
+      dueDate: '2026-10-30',
+      surfaceDate: null,
+      originalInput: 'Remind me to call Ben on Friday',
+    }));
+    expect(mocks.onClose).toHaveBeenCalled();
+  });
+
+
+  it('keeps an explicitly selected capture day on the saved task', async () => {
+    const view = renderCaptureSheet();
+    const input = screen.getByPlaceholderText('What needs doing…') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'Call Ben' } });
+    fireEvent.change(screen.getByLabelText('Schedule day'), { target: { value: '2026-10-30' } });
+    view.rerenderWithProps({ captureSurfaceDate: '2026-10-30' });
+
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Dock' }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole('button', { name: 'Dock' }));
+    await waitFor(() => expect(mocks.addTaskWithOverrides).toHaveBeenCalledTimes(1));
+    expect(mocks.addTaskWithOverrides).toHaveBeenCalledWith(expect.objectContaining({
+      dueDate: '2026-10-30',
+      surfaceDate: null,
+      originalInput: 'Call Ben',
+    }));
   });
 
 });
