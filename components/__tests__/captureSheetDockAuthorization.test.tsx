@@ -630,6 +630,9 @@ describe('Capture Dock UI authorization boundary', () => {
     // Schedule day field duplicated this scheduling path.
     fireEvent.click(screen.getByRole('button', { name: 'Time, place, job…' }));
     fireEvent.click(screen.getByRole('button', { name: '+ Day' }));
+    // The field visibility and selected date are controlled by parent props
+    // in this test, so rerender to model the parent state updates explicitly.
+    view.rerenderWithProps({ showReminderField: true });
     fireEvent.change(screen.getByLabelText('Surface date'), { target: { value: '2026-10-30' } });
     view.rerenderWithProps({ captureSurfaceDate: '2026-10-30', showReminderField: true });
 
