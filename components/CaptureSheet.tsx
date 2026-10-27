@@ -1432,34 +1432,6 @@ onClick={(e) => e.stopPropagation()}
       <MicButton onResult={onSpeechResult} />
     </div>
 
-    <div className="capture-mobile-day-control">
-      <label htmlFor="capture-mobile-day">
-        <span>Schedule day</span>
-        <input
-          id="capture-mobile-day"
-          type="date"
-          value={captureSurfaceDate}
-          onChange={(event) => {
-            setCaptureSurfaceDate(event.target.value);
-            setShowReminderField(!!event.target.value);
-          }}
-          aria-label="Schedule day"
-        />
-      </label>
-      {captureSurfaceDate ? (
-        <button
-          type="button"
-          className="btn-text"
-          onClick={() => {
-            setCaptureSurfaceDate('');
-            setShowReminderField(false);
-          }}
-        >
-          Clear
-        </button>
-      ) : null}
-    </div>
-
     {speechStatus && speechStatus.message ? (
       <div
         className={`capture-speech-status capture-speech-status-${speechStatus.tone}`}

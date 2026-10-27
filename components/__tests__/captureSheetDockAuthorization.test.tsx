@@ -626,7 +626,6 @@ describe('Capture Dock UI authorization boundary', () => {
     const view = renderCaptureSheet();
     const input = screen.getByPlaceholderText('What needs doing…') as HTMLInputElement;
     fireEvent.change(input, { target: { value: 'Call Ben' } });
-    fireEvent.change(screen.getByLabelText('Schedule day'), { target: { value: '2026-10-30' } });
     view.rerenderWithProps({ captureSurfaceDate: '2026-10-30' });
 
     await waitFor(() => expect((screen.getByRole('button', { name: 'Dock' }) as HTMLButtonElement).disabled).toBe(false));

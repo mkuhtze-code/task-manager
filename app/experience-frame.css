@@ -586,3 +586,24 @@
   }
 
 }
+
+
+/* Keep Today date filtering visible beside Map and Reality Check on narrow screens. */
+.today-date-picker-control {
+  flex: 0 1 124px;
+  min-width: 88px;
+}
+.today-date-picker-control span {
+  min-width: 0;
+}
+.experience-day-actions {
+  min-width: 0;
+}
+@media (max-width: 420px) {
+  .today-date-picker-control {
+    flex-basis: 104px;
+    min-width: 80px;
+    padding-inline: 8px;
+    gap: 5px;
+  }
+}

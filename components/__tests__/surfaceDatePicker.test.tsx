@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import SurfaceDatePicker from '@/components/SurfaceDatePicker';
 
 describe('SurfaceDatePicker', () => {
@@ -9,6 +9,19 @@ describe('SurfaceDatePicker', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Select date' }));
     expect(screen.getByRole('dialog', { name: 'Choose a date' })).toBeTruthy();
     expect(screen.getByRole('tablist', { name: 'Filter by date' })).toBeTruthy();
+  });
+
+  it('does not change the selected day when the carousel is scrolled; a tap confirms it', () => {
+    const onChange = vi.fn();
+    render(<SurfaceDatePicker selectedDate="2026-10-27" onChange={onChange} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Select date' }));
+    const strip = screen.getByRole('tablist', { name: 'Filter by date' });
+
+    fireEvent.scroll(strip);
+    expect(onChange).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('tab', { name: /Fri, Oct 30/ }));
+    expect(onChange).toHaveBeenCalledWith('2026-10-30');
   });
 
   it('dismisses on the close control and restores the trigger', () => {
