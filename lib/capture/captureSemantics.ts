@@ -2,6 +2,11 @@ import type { CaptureTimeRole } from './timeRole';
 
 export type CaptureEstimate = { text: string; estimateMins?: number };
 
+/** Remove reminder phrasing from an action label without changing the user's source text. */
+export function stripCaptureReminderLead(value: string): string {
+  return value.replace(/^\s*remind\s+me\s+(?:to\s+)?/i, '').trim();
+}
+
 /** Pull a stated effort estimate out of a capture title without guessing one. */
 export function extractCaptureEstimate(value: string): CaptureEstimate {
   const match = value.match(/\b(?:about|around|approximately|approx\.?\s*)?\s*(\d+(?:\.\d+)?)\s*(minutes?|mins?|min\b)\b/i);

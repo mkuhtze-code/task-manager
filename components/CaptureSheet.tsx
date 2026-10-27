@@ -65,7 +65,7 @@ import { MapPinIcon } from '@/components/icons';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { shouldShowEstimateHint, markEstimateHintSeen } from '@/lib/uxFlags';
 import { classifyCaptureTimeRole, isBookingForEvent } from '@/lib/capture/timeRole';
-import { captureSchedulingFields, extractCaptureEstimate, extractCapturePlaceCandidate, hasStrongJobNameMatch, resolveCaptureDueDate, stripAppliedCaptureTemporalPhrase } from '@/lib/capture/captureSemantics';
+import { captureSchedulingFields, extractCaptureEstimate, extractCapturePlaceCandidate, hasStrongJobNameMatch, resolveCaptureDueDate, stripAppliedCaptureTemporalPhrase, stripCaptureReminderLead } from '@/lib/capture/captureSemantics';
 import { findSavedPlaceMatch, validateSavedPlaceDraft, type SavedPlace } from '@/lib/capture/savedPlaces';
 
 /** Optional structured dock from the personal operating engine. */
@@ -831,7 +831,13 @@ async function executeReviewedCaptureBatch() {
       const cleanItemText = estimate.text || proposal.summary;
       const timeRole = classifyCaptureTimeRole(itemText);
       const bookingAsAct = isBookingForEvent(itemText);
-      const parsedBase = parseThought(cleanItemText, captureSurfaceDate || undefined);
+      // For a single captured act, the original utterance is authoritative:
+      // semantic proposal summaries can duplicate action wording and may omit
+      // the temporal token needed by the deterministic date parser.
+      const parseSource = batch.proposals.length === 1
+        ? extractCaptureEstimate(batch.rawText).text
+        : cleanItemText;
+      const parsedBase = parseThought(stripCaptureReminderLead(parseSource), captureSurfaceDate || undefined);
       const parsed = bookingAsAct ? { ...parsedBase, date: null, time: null } : parsedBase;
       const resolvedDate = resolveCaptureDueDate(itemText, proposal.temporalResolvedDate ?? parsed.date, localDateStr(new Date()));
       const scheduling = captureSchedulingFields({ timeRole, date: resolvedDate, bookingAsAct });
@@ -968,7 +974,7 @@ await new Promise<void>((resolve) => setTimeout(resolve, 0));
 const currentText = draftTextRef.current;
 const line = currentText.trim();
 const estimate = extractCaptureEstimate(line);
-const currentThought = estimate.text ? parseThought(estimate.text) : null;
+const currentThought = estimate.text ? parseThought(stripCaptureReminderLead(estimate.text)) : null;
 const draftChanged = currentText !== taskText;
 const currentResolution = currentThought
   ? resolveJobAndLocation(currentThought, jobs, entityMemory)
