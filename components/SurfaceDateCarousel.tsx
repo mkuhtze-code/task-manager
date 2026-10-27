@@ -22,8 +22,6 @@ export default function SurfaceDateCarousel({
   const [wheelFocusKey, setWheelFocusKey] = useState<string | null>(null);
   const [dateWindowAnchor, setDateWindowAnchor] = useState<string | null>(null);
   const carouselRef = useRef<HTMLDivElement>(null);
-  const settleTimer = useRef<number | null>(null);
-  const userGesture = useRef(false);
 
   useEffect(() => {
     setReady(true);
@@ -79,10 +77,6 @@ export default function SurfaceDateCarousel({
     centerDate(selectedDate ?? today);
   }, [centerDate, ready, selectedDate, today]);
 
-  useEffect(() => () => {
-    if (settleTimer.current !== null) window.clearTimeout(settleTimer.current);
-  }, []);
-
   const vibrate = useCallback(() => {
     try {
       if (typeof navigator !== 'undefined' && 'vibrate' in navigator) navigator.vibrate(8);
@@ -91,6 +85,8 @@ export default function SurfaceDateCarousel({
     }
   }, []);
 
+  // Scrolling only previews the nearest date. Selection is committed exclusively
+  // by chooseDate (a deliberate chip tap) or the explicit jump-to-date control.
   const handleScroll = useCallback(() => {
     const strip = carouselRef.current;
     if (!strip) return;
@@ -105,21 +101,11 @@ export default function SurfaceDateCarousel({
         closestDistance = distance;
       }
     }
-    if (!closest) return;
-    const nextKey = closest.dataset.dateKey ?? null;
-    if (nextKey) setWheelFocusKey(nextKey);
-    if (settleTimer.current !== null) window.clearTimeout(settleTimer.current);
-    settleTimer.current = window.setTimeout(() => {
-      if (userGesture.current && nextKey && nextKey !== selectedDate) {
-        onChange(nextKey === 'all' ? null : nextKey);
-        vibrate();
-      }
-      userGesture.current = false;
-    }, 130);
-  }, [onChange, selectedDate, vibrate]);
+    const nextKey = closest?.dataset.dateKey ?? null;
+    if (nextKey && nextKey !== 'all') setWheelFocusKey(nextKey);
+  }, []);
 
   const chooseDate = useCallback((key: string | null) => {
-    userGesture.current = false;
     if (key === null || key === today) setDateWindowAnchor(null);
     onChange(key);
     setWheelFocusKey(key ?? today);
@@ -172,10 +158,9 @@ export default function SurfaceDateCarousel({
         role="tablist"
         aria-label="Filter by date"
         onScroll={handleScroll}
-        onPointerDown={() => { userGesture.current = true; }}
-        onTouchStart={(event) => { userGesture.current = true; event.stopPropagation(); }}
+        onTouchStart={(event) => event.stopPropagation()}
         onTouchEnd={(event) => event.stopPropagation()}
-        onTouchCancel={(event) => { userGesture.current = false; event.stopPropagation(); }}
+        onTouchCancel={(event) => event.stopPropagation()}
       >
         <button
           type="button"

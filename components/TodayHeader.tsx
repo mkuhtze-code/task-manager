@@ -219,6 +219,16 @@ export function TodayHeader(props: {
             <button type="button" className="experience-icon-action" aria-label="Map" title="Map" onClick={onViewMap}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3.5 6.5 5-2 7 2 5-2v13l-5 2-7-2-5 2z"/><path d="M8.5 4.5v13M15.5 6.5v13"/></svg>
             </button>
+            {showRealityCheck && onRealityCheck ? (
+              <button
+                type="button"
+                className="experience-reality-check-action"
+                onClick={onRealityCheck}
+                aria-label="Reality check"
+              >
+                Reality check
+              </button>
+            ) : null}
             <button
               type="button"
               className="experience-icon-action"
@@ -324,11 +334,6 @@ export function TodayHeader(props: {
               <span>Settings</span>
               <div><GearMenu userId={userId} /></div>
             </div>
-            {showRealityCheck && onRealityCheck ? (
-              <button type="button" onClick={() => { onRealityCheck(); setToolsOpen(false); }}>
-                Reality check{realityCheckMessage ? <span>{realityCheckMessage}</span> : null}
-              </button>
-            ) : null}
             {geoAware ? (
               <div className="experience-route-tool">
                 <span>{recalculatingRoute ? 'Updating route…' : routeError || (travel > 0 ? `About ${fmtMins(travel)} driving` : hasRoute ? 'Stops ordered by place' : 'No route yet')}</span>

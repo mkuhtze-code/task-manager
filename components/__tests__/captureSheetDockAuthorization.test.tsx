@@ -626,8 +626,15 @@ describe('Capture Dock UI authorization boundary', () => {
     const view = renderCaptureSheet();
     const input = screen.getByPlaceholderText('What needs doing…') as HTMLInputElement;
     fireEvent.change(input, { target: { value: 'Call Ben' } });
-    fireEvent.change(screen.getByLabelText('Schedule day'), { target: { value: '2026-10-30' } });
-    view.rerenderWithProps({ captureSurfaceDate: '2026-10-30' });
+    // Use Capture's existing Details → Day control; the removed mobile-only
+    // Schedule day field duplicated this scheduling path.
+    fireEvent.click(screen.getByRole('button', { name: 'Time, place, job…' }));
+    fireEvent.click(screen.getByRole('button', { name: '+ Day' }));
+    // The field visibility and selected date are controlled by parent props
+    // in this test, so rerender to model the parent state updates explicitly.
+    view.rerenderWithProps({ showReminderField: true });
+    fireEvent.change(screen.getByLabelText('Surface date'), { target: { value: '2026-10-30' } });
+    view.rerenderWithProps({ captureSurfaceDate: '2026-10-30', showReminderField: true });
 
     await waitFor(() => expect((screen.getByRole('button', { name: 'Dock' }) as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(screen.getByRole('button', { name: 'Dock' }));
