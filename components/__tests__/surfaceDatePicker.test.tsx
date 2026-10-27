@@ -1,6 +1,7 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import SurfaceDatePicker from '@/components/SurfaceDatePicker';
+import SurfaceDateCarousel from '@/components/SurfaceDateCarousel';
 
 describe('SurfaceDatePicker', () => {
   it('keeps the compact trigger visible and opens the date carousel as a dialog', () => {
@@ -26,5 +27,26 @@ describe('SurfaceDatePicker', () => {
     expect(backdrop).toBeTruthy();
     fireEvent.click(backdrop!);
     expect(screen.queryByRole('dialog', { name: 'Choose a date' })).toBeNull();
+  });
+});
+
+
+describe('SurfaceDateCarousel selection', () => {
+  it('does not change the selected date when scrolling settles; a tap confirms it', async () => {
+    const onChange = vi.fn();
+    const { container } = render(
+      <SurfaceDateCarousel selectedDate="2026-10-27" onChange={onChange} />
+    );
+    await waitFor(() => expect(container.querySelector('.surface-date-carousel')).toBeTruthy());
+    const strip = container.querySelector('.surface-date-carousel')!;
+    fireEvent.scroll(strip);
+    await new Promise((resolve) => setTimeout(resolve, 160));
+    expect(onChange).not.toHaveBeenCalled();
+
+    const dateTab = screen.getAllByRole('tab').find(
+      (tab) => tab.getAttribute('data-date-key') !== 'all'
+    )!;
+    fireEvent.click(dateTab);
+    expect(onChange).toHaveBeenCalledWith(dateTab.getAttribute('data-date-key'));
   });
 });

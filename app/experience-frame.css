@@ -49,6 +49,7 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 12px;
   min-width: 0;
 }
@@ -104,8 +105,33 @@
   display: flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 2px;
-  margin: -4px -4px 0 0;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+  margin: 8px 0 0;
+}
+
+.experience-reality-check-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--experience-line);
+  border-radius: 9px;
+  background: var(--paper-raised, #fff);
+  color: var(--experience-ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.experience-reality-check-action:focus-visible {
+  outline: 2px solid var(--steel, #2451d4);
+  outline-offset: 2px;
 }
 
 .experience-icon-action {
