@@ -200,7 +200,7 @@ export function TodayInstrument({
           <p className="ins-today-instrument__field-empty">No fixed points. The day is open to shape.</p>
         ) : (
           <p className="ins-today-instrument__field-hint">
-            Follow a point to open its details. The spaces between are yours to shape.
+            Linked points open their details. The spaces between are yours to shape.
           </p>
         )}
       </section>
