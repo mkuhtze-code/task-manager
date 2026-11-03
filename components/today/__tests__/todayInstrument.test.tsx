@@ -64,6 +64,33 @@ describe('TodayInstrument capacity copy', () => {
     expect(screen.getByRole('group', { name: /2 fixed commitments/ })).toBeTruthy();
   });
 
+  it('makes commitment anchors touch-friendly and shows their occupied span', () => {
+    render(
+      <TodayInstrument
+        {...base}
+        workStart="08:00"
+        workEnd="16:00"
+        commitments={[
+          {
+            id: 'meeting-1',
+            title: 'Design review',
+            start_at: '2026-11-03T10:30:00',
+            end_at: '2026-11-03T11:15:00',
+            all_day: false,
+            href: '/meetings/meeting-1',
+            kind: 'meeting',
+          },
+        ]}
+      />
+    );
+
+    const anchor = screen.getByRole('link', { name: /Design review, 10:30 to 11:15/ });
+    expect(anchor.getAttribute('href')).toBe('/meetings/meeting-1');
+    expect(anchor.querySelector('.ins-today-instrument__commitment-hit')?.getAttribute('r')).toBe('22');
+    expect(document.querySelector('.ins-today-instrument__commitment-span')).toBeTruthy();
+    expect(document.querySelectorAll('.ins-today-instrument__hour-tick')).toHaveLength(5);
+  });
+
   it('removes the live-now marker when viewing a selected day', () => {
     const { container } = render(<TodayInstrument {...base} selectedDateView />);
     expect(container.querySelector('[data-testid="today-now-marker"]')).toBeNull();
