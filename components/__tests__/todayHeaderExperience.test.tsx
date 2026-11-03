@@ -69,7 +69,7 @@ describe('R9 segmented mobile Today composition', () => {
     expect(screen.getByRole('region', { name: 'Midday' })).toBeTruthy();
     expect(screen.getByRole('region', { name: 'Afternoon' })).toBeTruthy();
     expect(screen.getByRole('region', { name: 'Evening' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: /Project review.*Open details/i })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Project review 10a/i })).toBeTruthy();
     expect(screen.getByTestId('today-capture-primary')).toBeTruthy();
     expect(screen.queryByText('DAY TIMELINE')).toBeNull();
     expect(screen.queryByTestId('today-day-field')).toBeNull();
