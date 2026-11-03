@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TodayInstrument } from '@/components/today/TodayInstrument';
 
@@ -27,5 +27,53 @@ describe('TodayInstrument capacity copy', () => {
     expect(screen.getByText('About 1h short')).toBeTruthy();
     expect(screen.getByText('Not all of this fits today.')).toBeTruthy();
     expect(screen.queryByText('About 4h left')).toBeNull();
+  });
+
+  it('shows fixed commitments as spatial anchors and keeps date navigation available', () => {
+    render(
+      <TodayInstrument
+        {...base}
+        workStart="08:00"
+        workEnd="16:00"
+        commitments={[
+          {
+            id: 'meeting-1',
+            title: 'Design review',
+            start_at: '2026-11-03T10:30:00',
+            end_at: '2026-11-03T11:15:00',
+            all_day: false,
+            href: '/meetings/meeting-1',
+            kind: 'meeting',
+          },
+          {
+            id: 'calendar-1',
+            title: 'Public holiday',
+            start_at: '2026-11-03T00:00:00',
+            end_at: '2026-11-03T23:59:00',
+            all_day: true,
+            kind: 'calendar',
+          },
+        ]}
+        datePickerControl={<button type="button">Choose Today date</button>}
+      />
+    );
+
+    expect(screen.getByTestId('today-day-field')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Choose Today date' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Design review at 10:30/ }).getAttribute('href')).toBe('/meetings/meeting-1');
+    expect(screen.getByRole('img', { name: /2 fixed commitments/ })).toBeTruthy();
+  });
+
+  it('removes the live-now marker when viewing a selected day', () => {
+    const { container } = render(<TodayInstrument {...base} selectedDateView />);
+    expect(container.querySelector('[data-testid="today-now-marker"]')).toBeNull();
+    expect(screen.getByText('Selected day')).toBeTruthy();
+  });
+
+  it('keeps the capture action direct and tappable', () => {
+    const onCapture = vi.fn();
+    render(<TodayInstrument {...base} onCapture={onCapture} />);
+    fireEvent.click(screen.getByTestId('today-capture-primary'));
+    expect(onCapture).toHaveBeenCalledTimes(1);
   });
 });
