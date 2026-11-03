@@ -2,33 +2,57 @@ import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {describe,expect,it} from 'vitest';
 const read=(p:string)=>readFileSync(join(process.cwd(),p),'utf8');
-describe('R6 Jobs continuity pulse',()=>{
+describe('R3 Jobs and Meetings composition contract',()=>{
   const ji=read('components/jobs/JobsInstrument.tsx'),jp=read('app/jobs/page.tsx'),mi=read('components/meetings/MeetingsInstrument.tsx'),mp=read('app/meetings/page.tsx'),css=read('app/instrument-jobs-meetings.css'),chrome=read('components/AppChrome.tsx');
-  it('labels the Jobs readout by the state its existing selectors represent',()=>{
-    expect(ji).toContain("'ACTIVE TODAY'");
-    expect(ji).toContain("'OPEN JOBS'");
-    expect(ji).toContain("'NO OPEN WORK'");
-    expect(ji).toContain('jobs-pulse-value');
-    expect(ji).toContain('p.activeTodayCount');
-    expect(ji).toContain('p.openCount');
-    expect(ji).toContain('p.spotlightJobName');
+  it('gates New job and preserves Jobs pulse',()=>{
+    expect(ji).toContain('jobs-create-primary');
     expect(ji).toContain('p.canCreate ?');
+    expect(ji).toContain('activeTodayCount');
+    expect(ji).toContain('openCount');
+    expect(ji).toContain('attentionCount');
     expect(jp).toContain('<JobsInstrument');
     expect(jp).toContain('canCreate={canJobs}');
     expect(jp).toContain("registerDesktopPrimaryAction('New job'");
   });
-  it('leaves Meetings behavior and shared settings composition intact',()=>{
+  it('gates Record and preserves Meetings pulse',()=>{
     expect(mi).toContain('meetings-record-primary');
     expect(mi).toContain('p.canRecord?');
+    expect(mi).toContain('liveCount');
+    expect(mi).toContain('todayCount');
+    expect(mi).toContain('upcomingCount');
+    expect(mi).toContain('flexibleCount');
     expect(mp).toContain('<MeetingsInstrument');
     expect(mp).toContain('canRecord={canMeetings}');
-    expect(chrome).toContain('className="instrument-shell__global-tools"');
+    expect(mp).toContain("registerDesktopPrimaryAction('Record'");
   });
-  it('keeps the readout scoped, responsive, and keyboard-visible',()=>{
-    expect(css).toContain('[data-instrument-shell] .ins-jm-instrument__pulse');
-    expect(css).toContain('@media(max-width:380px)');
+  it('uses one shared settings menu in the shell',()=>{
+    expect(chrome).toContain('className="instrument-shell__global-tools"');
+    expect(jp).not.toContain('GearMenu');
+    expect(mp).not.toContain('GearMenu');
+  });
+  it('scopes chrome to Instrument shell',()=>{
+    expect(css).toContain('[data-instrument-shell] .ins-jm-instrument');
+    expect(css).toContain('var(--ins-steel)');
     expect(css).toContain(':focus-visible');
     expect(css).not.toContain('.jobs-shell');
     expect(css).not.toContain('.meetings-shell');
+  });
+  it('has no duplicate empty-state primary',()=>{
+    expect(jp.slice(jp.indexOf('No jobs yet.'),jp.indexOf('Nothing in this list.'))).not.toContain('New job');
+    expect(mp.slice(mp.indexOf('No conversations yet'),mp.indexOf('Nothing in this view'))).not.toContain('Record');
+  });
+});
+describe('R6 Jobs continuity pulse',()=>{
+  const ji=read('components/jobs/JobsInstrument.tsx'),css=read('app/instrument-jobs-meetings.css');
+  it('labels each count by the state its existing selectors represent',()=>{
+    expect(ji).toContain("'ACTIVE TODAY'");
+    expect(ji).toContain("'OPEN JOBS'");
+    expect(ji).toContain("'NO OPEN WORK'");
+    expect(ji).toContain('jobs-pulse-value');
+    expect(ji).toContain('p.spotlightJobName');
+  });
+  it('keeps the readout responsive and keyboard-visible',()=>{
+    expect(css).toContain('@media(max-width:380px)');
+    expect(css).toContain(':focus-visible');
   });
 });
