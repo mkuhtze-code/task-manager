@@ -107,6 +107,7 @@ export function TodayInstrument({
       return minute !== null && minute >= period.start && minute < period.end;
     }),
   }));
+  const allDayCommitments = orderedCommitments.filter((item) => item.all_day);
   const periodTime = (minutes: number) => fmtClock(
     `${String(Math.floor(minutes / 60) % 24).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
   );
@@ -138,10 +139,16 @@ export function TodayInstrument({
         <div className="today-day-segments__rail" aria-hidden="true">
           <span>{fmtClock(workStart)}</span>
           <i />
-          <span>NOW</span>
+          <span>WORK WINDOW</span>
           <i />
           <span>{fmtClock(workEnd)}</span>
         </div>
+        {allDayCommitments.length ? (
+          <section className="today-day-segments__all-day" aria-label="All day commitments">
+            <span>ALL DAY</span>
+            {allDayCommitments.map((item) => item.href ? <a key={item.id} href={item.href}>{item.title}</a> : <strong key={item.id}>{item.title}</strong>)}
+          </section>
+        ) : null}
         <div className="today-day-segments__grid">
           {dayPeriods.map((period, index) => (
             <section className={`today-day-segment today-day-segment--${period.id}`} key={period.id} aria-label={period.label}>
