@@ -42,7 +42,7 @@ export function TodayTaskList({
       {!isDesktop ? (
         <header className="experience-work-list-heading">
           <div className="experience-work-list-heading__identity">
-            <h2 id="experience-work-heading">Tasks</h2>
+            <h2 id="experience-work-heading">Flexible work</h2>
           </div>
           <p className="experience-work-list-heading__measure" aria-label={`${openCount} open tasks`}>
             <strong>{openCount}</strong>
