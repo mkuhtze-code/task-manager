@@ -108,6 +108,8 @@ export function TodayInstrument({
     }),
   }));
   const allDayCommitments = orderedCommitments.filter((item) => item.all_day);
+  const currentMinutes = new Date().getHours() * 60 + new Date().getMinutes();
+  const currentPeriodId = dayPeriods.find((period) => currentMinutes >= period.start && currentMinutes < period.end)?.id;
   const periodTime = (minutes: number) => fmtClock(
     `${String(Math.floor(minutes / 60) % 24).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
   );
@@ -151,7 +153,7 @@ export function TodayInstrument({
         ) : null}
         <div className="today-day-segments__grid">
           {dayPeriods.map((period, index) => (
-            <section className={`today-day-segment today-day-segment--${period.id}`} key={period.id} aria-label={period.label}>
+            <section className={`today-day-segment today-day-segment--${period.id}${!selectedDateView && currentPeriodId === period.id ? ' is-current' : ''}`} key={period.id} aria-label={period.label} data-current={!selectedDateView && currentPeriodId === period.id ? 'true' : undefined}>
               <header className="today-day-segment__header">
                 <span className="today-day-segment__index">0{index + 1}</span>
                 <div>
