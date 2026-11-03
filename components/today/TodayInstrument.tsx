@@ -99,6 +99,22 @@ export function TodayInstrument({
     if (a.all_day !== b.all_day) return a.all_day ? -1 : 1;
     return new Date(a.start_at).getTime() - new Date(b.start_at).getTime();
   });
+  const dayPeriods = [
+    { id: 'morning', label: 'Morning', start: 6 * 60, end: 12 * 60 },
+    { id: 'midday', label: 'Midday', start: 12 * 60, end: 15 * 60 },
+    { id: 'afternoon', label: 'Afternoon', start: 15 * 60, end: 18 * 60 },
+    { id: 'evening', label: 'Evening', start: 18 * 60, end: 24 * 60 },
+  ].map((period) => ({
+    ...period,
+    items: orderedCommitments.filter((item) => {
+      if (item.all_day) return period.id === 'morning';
+      const minute = localMinutes(item.start_at);
+      return minute !== null && minute >= period.start && minute < period.end;
+    }),
+  }));
+  const periodTime = (minutes: number) => fmtClock(
+    `${String(Math.floor(minutes / 60) % 24).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
+  );
   const pointAt = (position: number) => {
     const x = 10 + (position / 100) * 300;
     const y = 36 - Math.sin((position / 100) * Math.PI * 2) * 13;
@@ -209,125 +225,60 @@ export function TodayInstrument({
         </p>
       </div>
 
-      <section className="ins-today-instrument__day-field" data-testid="today-day-field" aria-label="Shape of the day">
-        <div className="ins-today-instrument__field-heading">
-          <span>{selectedDateView ? 'Fixed points' : 'The day, in view'}</span>
-          <span>{orderedCommitments.length} fixed {orderedCommitments.length === 1 ? 'point' : 'points'}</span>
+      <section className="today-day-segments" data-testid="today-day-segments" aria-label="Shape of the day">
+        <header className="today-day-segments__heading">
+          <div>
+            <p>DAY STRUCTURE</p>
+            <h2>{selectedDateView ? 'Fixed points' : 'How the day unfolds'}</h2>
+          </div>
+          <span className="today-day-segments__count">{orderedCommitments.length.toString().padStart(2, '0')} <small>fixed</small></span>
+        </header>
+        <div className="today-day-segments__rail" aria-hidden="true">
+          <span>{fmtClock(workStart)}</span>
+          <i />
+          <span>NOW</span>
+          <i />
+          <span>{fmtClock(workEnd)}</span>
         </div>
-        <div className="ins-today-instrument__field-times" aria-hidden="true">
-          <time>{fmtClock(workStart)}</time>
-          {!selectedDateView ? <span>NOW</span> : <span>DAY FLOW</span>}
-          <time>{fmtClock(workEnd)}</time>
-        </div>
-        <svg
-          className="ins-today-instrument__day-path"
-          viewBox="0 0 320 92"
-          preserveAspectRatio="none"
-          onPointerDown={onFieldPointerDown}
-          onPointerMove={onFieldPointerMove}
-          onPointerUp={onFieldPointerEnd}
-          onPointerCancel={onFieldPointerEnd}
-          role="group"
-          aria-label={`Day structure from ${fmtClock(workStart)} to ${fmtClock(workEnd)} with ${orderedCommitments.length} fixed commitments.`}
-          aria-describedby={orderedCommitments.length ? 'today-fixed-commitments-title' : undefined}
-        >
-          {hourTicks.map((tick) => (
-            <g key={tick.position} className="ins-today-instrument__hour-tick" aria-hidden="true">
-              <line x1={tick.x} x2={tick.x} y1="5" y2="78" />
-              <text x={tick.x} y="89" textAnchor={tick.position === 0 ? 'start' : tick.position === 100 ? 'end' : 'middle'}>{tick.label}</text>
-            </g>
-          ))}
-          <path className="ins-today-instrument__path-base" d="M 10 36 C 35 8, 62 8, 85 36 S 135 64, 160 36 S 235 8, 310 36" pathLength="100" />
-          {!selectedDateView ? (
-            <>
-              <path
-                className="ins-today-instrument__path-elapsed"
-                d="M 10 36 C 35 8, 62 8, 85 36 S 135 64, 160 36 S 235 8, 310 36"
-                pathLength="100"
-                strokeDasharray={`${now} 100`}
-              />
-              <path
-                className="ins-today-instrument__path-planned"
-                d="M 10 36 C 35 8, 62 8, 85 36 S 135 64, 160 36 S 235 8, 310 36"
-                pathLength="100"
-                strokeDasharray={`${planned} 100`}
-                strokeDashoffset={`-${now}`}
-              />
-            </>
-          ) : null}
-          {timedMarkers.map((marker) => (
-            <g key={marker.id} className={`ins-today-instrument__commitment is-${marker.kind === 'meeting' ? 'meeting' : 'calendar'}`}>
-              <title>{`${marker.title} · ${marker.time}–${marker.endTime}`}</title>
-              {marker.endPosition > marker.position ? (
-                <path
-                  className="ins-today-instrument__commitment-span"
-                  d={`M ${marker.x} ${marker.y} L ${marker.endX} ${marker.endY}`}
-                />
-              ) : null}
-              {marker.href ? (
-                <a href={marker.href} aria-label={`${marker.title}, ${marker.time} to ${marker.endTime}. Open details.`}>
-                  <circle className="ins-today-instrument__commitment-hit" cx={marker.x} cy={marker.y} r="26" />
-                  <circle className="ins-today-instrument__commitment-halo" cx={marker.x} cy={marker.y} r="10" />
-                  <circle className="ins-today-instrument__commitment-node" cx={marker.x} cy={marker.y} r="5.5" />
-                </a>
+        <div className="today-day-segments__grid">
+          {dayPeriods.map((period, index) => (
+            <section className={`today-day-segment today-day-segment--${period.id}`} key={period.id} aria-label={period.label}>
+              <header className="today-day-segment__header">
+                <span className="today-day-segment__index">0{index + 1}</span>
+                <div>
+                  <h3>{period.label}</h3>
+                  <p>{periodTime(period.start)}–{period.id === 'evening' ? 'late' : periodTime(period.end)}</p>
+                </div>
+                <span className="today-day-segment__amount">{period.items.length.toString().padStart(2, '0')}</span>
+              </header>
+              {period.items.length ? (
+                <ul className="today-day-segment__commitments">
+                  {period.items.map((item) => (
+                    <li key={item.id}>
+                      {item.href ? (
+                        <a href={item.href}>
+                          <span className="today-day-segment__dot" aria-hidden="true" />
+                          <span className="today-day-segment__item-title">{item.title}</span>
+                          <span className="today-day-segment__item-time">{item.all_day ? 'All day' : clockLabel(item.start_at)}</span>
+                        </a>
+                      ) : (
+                        <div>
+                          <span className="today-day-segment__dot" aria-hidden="true" />
+                          <span className="today-day-segment__item-title">{item.title}</span>
+                          <span className="today-day-segment__item-time">{item.all_day ? 'All day' : clockLabel(item.start_at)}</span>
+                        </div>
+                      )}
+                    </li>
+                  ))}
+                </ul>
               ) : (
-                <g aria-label={`${marker.title}, ${marker.time} to ${marker.endTime}`}>
-                  <circle className="ins-today-instrument__commitment-halo" cx={marker.x} cy={marker.y} r="10" />
-                  <circle className="ins-today-instrument__commitment-node" cx={marker.x} cy={marker.y} r="5.5" />
-                </g>
+                <p className="today-day-segment__empty">{index === 0 ? 'The day opens here' : 'Space to shape'}</p>
               )}
-            </g>
+            </section>
           ))}
-          {!selectedDateView ? (
-            <g className="ins-today-instrument__now" data-testid="today-now-marker">
-              <line x1={nowX} x2={nowX} y1="4" y2="78" />
-              <circle cx={nowX} cy={nowY} r="4.5" />
-            </g>
-          ) : null}
-          <g
-            className={`ins-today-instrument__time-explorer${exploredPercent === null ? '' : ' is-active'}`}
-            role="slider"
-            aria-label="Explore time along the day"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(exploreValue)}
-            aria-valuetext={exploredDescription}
-            tabIndex={0}
-            onFocus={() => {
-              setExplorerFocused(true);
-              if (exploredPercent === null) setExploredPercent(selectedDateView ? 50 : now);
-            }}
-            onBlur={() => setExplorerFocused(false)}
-            onKeyDown={onExplorerKeyDown}
-          >
-            {exploredPercent !== null || explorerFocused ? (
-              <>
-                <line x1={pointAt(exploreValue).x} x2={pointAt(exploreValue).x} y1="4" y2="78" />
-                <circle cx={pointAt(exploreValue).x} cy={pointAt(exploreValue).y} r="5" />
-              </>
-            ) : null}
-          </g>
-        </svg>
-        {exploredPercent !== null ? (
-          <p className="ins-today-instrument__explore-readout" role="status" aria-live="polite" data-testid="today-time-explore-readout">
-            <span>{exploredTime}</span>
-            <span>{activeCommitment ? activeCommitment.title : nextCommitment ? `Before ${nextCommitment.title}` : 'Between fixed points'}</span>
-            <button type="button" onClick={() => setExploredPercent(null)} aria-label="Clear explored time">×</button>
-          </p>
-        ) : (
-          <p className="ins-today-instrument__field-hint ins-today-instrument__explore-hint">
-            Touch or focus the field to explore time. Fixed points open their details.
-          </p>
-        )}
-        {orderedCommitments.length === 0 ? (
-          <p className="ins-today-instrument__field-empty">No fixed points. The day is open to shape.</p>
-        ) : (
-          <p className="ins-today-instrument__field-hint">
-            Linked points open their details. The spaces between are yours to shape.
-          </p>
-        )}
+        </div>
+        <p className="today-day-segments__note">Fixed commitments are placed by their actual time. Flexible work stays in the task field below.</p>
       </section>
-
       <div className="ins-today-instrument__primary">
         <button type="button" onClick={onCapture} className="ins-today-instrument__capture" data-testid="today-capture-primary">
           <span className="ins-today-instrument__capture-mark" aria-hidden="true">＋</span>
