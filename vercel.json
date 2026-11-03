@@ -1,8 +1,1 @@
-{
-  "crons": [
-    {
-      "path": "/app/api/check-task-timers",
-      "schedule": "* * * * *"
-    }
-  ]
-}
+{}

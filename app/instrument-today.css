@@ -1,29 +1,231 @@
-/* R2 Today orient region; isolated to Today and Instrument tokens only. */
-[data-instrument-shell] .ins-today-instrument { display:grid; gap:var(--ins-space-3); padding:var(--ins-space-4); color:var(--ins-ink); background:var(--ins-paper); border-bottom:1px solid var(--ins-line); }
-[data-instrument-shell] .ins-today-instrument__identity { display:flex; align-items:center; justify-content:space-between; gap:var(--ins-space-3); min-width:0; }
-[data-instrument-shell] .ins-today-instrument__eyebrow { margin:0 0 var(--ins-space-1); color:var(--ins-ink-soft); font-size:var(--ins-type-context); }
-[data-instrument-shell] .ins-today-instrument h1 { margin:0; color:var(--ins-ink); font-size:clamp(1.5rem,6vw,2rem); line-height:1.1; font-weight:650; }
-[data-instrument-shell] .ins-today-instrument__capacity { display:grid; gap:var(--ins-space-1); margin:0; text-align:right; min-width:0; }
-[data-instrument-shell] .ins-today-instrument__capacity strong { font:600 var(--ins-type-glance-mono)/1.2 var(--ins-font-mono); color:var(--ins-ink); }
-[data-instrument-shell] .ins-today-instrument__capacity span { color:var(--ins-ink-faint); font-size:var(--ins-type-context); }
-[data-instrument-shell] .ins-today-instrument__primary { display:flex; }
-[data-instrument-shell] .ins-today-instrument__capture { display:flex; align-items:center; justify-content:center; gap:var(--ins-space-2); width:100%; min-height:48px; padding:var(--ins-space-3) var(--ins-space-4); border:1px solid var(--ins-steel); border-radius:var(--ins-radius-md); background:var(--ins-steel); color:var(--ins-paper-elevated); font:600 var(--ins-type-body)/1.2 var(--ins-font-sans); cursor:pointer; }
-[data-instrument-shell] .ins-today-instrument__capture:focus-visible { outline:2px solid var(--ins-focus-ring); outline-offset:3px; }
-[data-instrument-shell] .ins-today-instrument__regime { display:flex; flex-wrap:wrap; align-items:baseline; gap:var(--ins-space-2); margin:0; padding-top:var(--ins-space-2); border-top:1px solid var(--ins-line); color:var(--ins-ink-soft); font-size:var(--ins-type-context); }
-[data-instrument-shell] .ins-today-instrument__regime a { color:var(--ins-ink); text-underline-offset:2px; }
-[data-instrument-shell] .ins-today-instrument__secondary { display:flex; gap:var(--ins-space-2); flex-wrap:wrap; }
-@media (min-width:720px) {
-  [data-instrument-shell] .ins-today-instrument { grid-template-columns:minmax(0,1fr) minmax(180px,240px); align-items:center; }
-  [data-instrument-shell] .ins-today-instrument__primary { grid-column:2; grid-row:1; }
-  [data-instrument-shell] .ins-today-instrument__regime, [data-instrument-shell] .ins-today-instrument__secondary { grid-column:1 / -1; }
+/* Today mobile instrument — spatial day field, shared instrument tokens only. */
+[data-instrument-shell] .ins-today-instrument {
+  display: grid;
+  gap: var(--ins-space-3);
+  padding: var(--ins-space-4);
+  color: var(--ins-ink);
+  background: var(--ins-paper);
+  border-bottom: 1px solid var(--ins-line);
 }
-
-[data-instrument-shell] .ins-today-instrument__secondary-action { min-height:44px; padding:var(--ins-space-2) var(--ins-space-3); border:1px solid var(--ins-line); border-radius:var(--ins-radius-sm); background:transparent; color:var(--ins-ink-soft); font:500 var(--ins-type-context)/1.2 var(--ins-font-sans); }
-[data-instrument-shell] .ins-today-instrument__secondary-action:focus-visible { outline:2px solid var(--ins-focus-ring); outline-offset:2px; }
-
-[data-instrument-shell] .ins-today-instrument__track { position:relative; grid-column:1 / -1; width:100%; height:6px; overflow:hidden; border-radius:999px; background:var(--ins-line); }
-[data-instrument-shell] .ins-today-instrument__track-elapsed { position:absolute; inset:0 auto 0 0; background:var(--ins-ink-faint); opacity:.45; }
-[data-instrument-shell] .ins-today-instrument__track-planned { position:absolute; top:0; bottom:0; background:var(--ins-ink-soft); opacity:.72; }
-
-[data-instrument-shell] .today-travel-regime { display:flex; align-items:baseline; gap:var(--ins-space-2); padding:var(--ins-space-2) var(--ins-space-4); border-bottom:1px solid var(--ins-line); color:var(--ins-ink-soft); font-size:var(--ins-type-context); line-height:1.4; }
-[data-instrument-shell] .today-travel-regime a { color:var(--ins-ink); text-decoration:underline; text-underline-offset:2px; }
+[data-instrument-shell] .ins-today-instrument__identity {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ins-space-3);
+  min-width: 0;
+}
+[data-instrument-shell] .ins-today-instrument__date { display: grid; justify-items: start; gap: var(--ins-space-1); min-width: 0; }
+[data-instrument-shell] .ins-today-instrument__eyebrow {
+  margin: 0;
+  color: var(--ins-ink-soft);
+  font-size: var(--ins-type-context);
+  font-weight: 650;
+  letter-spacing: .055em;
+}
+[data-instrument-shell] .ins-today-instrument h1 {
+  margin: 0;
+  color: var(--ins-ink);
+  font-size: clamp(1.5rem, 6vw, 2rem);
+  line-height: 1.1;
+  font-weight: 650;
+  letter-spacing: -.035em;
+}
+[data-instrument-shell] .ins-today-instrument__date-control { margin-top: 2px; }
+[data-instrument-shell] .ins-today-instrument__capacity {
+  display: grid;
+  gap: var(--ins-space-1);
+  margin: 0;
+  text-align: right;
+  min-width: 0;
+}
+[data-instrument-shell] .ins-today-instrument__capacity strong {
+  font: 600 var(--ins-type-glance-mono)/1.2 var(--ins-font-mono);
+  color: var(--ins-ink);
+}
+[data-instrument-shell] .ins-today-instrument__capacity span {
+  color: var(--ins-ink-faint);
+  font-size: var(--ins-type-context);
+}
+[data-instrument-shell] .ins-today-instrument__day-field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px 12px 11px;
+  border: 1px solid var(--ins-line);
+  border-radius: 18px;
+  background: var(--ins-paper-elevated);
+  box-shadow: 0 1px 0 rgba(26, 41, 51, .035);
+}
+[data-theme="dark"] [data-instrument-shell] .ins-today-instrument__day-field {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .025);
+}
+[data-instrument-shell] .ins-today-instrument__field-heading,
+[data-instrument-shell] .ins-today-instrument__field-times {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+[data-instrument-shell] .ins-today-instrument__field-heading {
+  color: var(--ins-ink-soft);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .075em;
+  text-transform: uppercase;
+}
+[data-instrument-shell] .ins-today-instrument__field-heading span:last-child {
+  color: var(--ins-ink-faint);
+  font: 500 10px/1.2 var(--ins-font-mono);
+  letter-spacing: 0;
+  text-transform: none;
+}
+[data-instrument-shell] .ins-today-instrument__field-times {
+  color: var(--ins-ink-faint);
+  font: 500 10px/1.2 var(--ins-font-mono);
+}
+[data-instrument-shell] .ins-today-instrument__field-times span {
+  color: var(--ins-steel);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .12em;
+}
+[data-instrument-shell] .ins-today-instrument__day-path {
+  display: block;
+  width: 100%;
+  height: 62px;
+  overflow: visible;
+}
+[data-instrument-shell] .ins-today-instrument__path-base,
+[data-instrument-shell] .ins-today-instrument__path-elapsed,
+[data-instrument-shell] .ins-today-instrument__path-planned {
+  fill: none;
+  stroke-linecap: round;
+}
+[data-instrument-shell] .ins-today-instrument__path-base {
+  stroke: var(--ins-line-strong);
+  stroke-width: 2.5;
+}
+[data-instrument-shell] .ins-today-instrument__path-elapsed {
+  stroke: var(--ins-ink-faint);
+  stroke-width: 3;
+  opacity: .55;
+}
+[data-instrument-shell] .ins-today-instrument__path-planned {
+  stroke: var(--ins-steel);
+  stroke-width: 4;
+  opacity: .82;
+}
+[data-instrument-shell] .ins-today-instrument__commitment-node {
+  fill: var(--ins-paper-elevated);
+  stroke: var(--ins-ink-soft);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+[data-instrument-shell] .ins-today-instrument__commitment-node.is-meeting { stroke: var(--ins-steel); }
+[data-instrument-shell] .ins-today-instrument__day-path a { cursor: pointer; }
+[data-instrument-shell] .ins-today-instrument__day-path a:focus-visible {
+  outline: none;
+}
+[data-instrument-shell] .ins-today-instrument__day-path a:focus-visible circle {
+  stroke: var(--ins-focus-ring);
+  stroke-width: 4;
+}
+[data-instrument-shell] .ins-today-instrument__now line {
+  stroke: var(--ins-steel);
+  stroke-width: 1.5;
+  stroke-dasharray: 2 3;
+  opacity: .85;
+}
+[data-instrument-shell] .ins-today-instrument__now circle { fill: var(--ins-steel); }
+[data-instrument-shell] .ins-today-instrument__field-hint,
+[data-instrument-shell] .ins-today-instrument__field-empty {
+  margin: 0;
+  color: var(--ins-ink-faint);
+  font-size: 11px;
+  line-height: 1.35;
+}
+[data-instrument-shell] .ins-today-instrument__primary { display: flex; }
+[data-instrument-shell] .ins-today-instrument__capture {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--ins-space-2);
+  width: 100%;
+  min-height: 50px;
+  padding: 7px 12px;
+  border: 1px solid var(--ins-line-strong);
+  border-radius: 15px;
+  background: var(--ins-paper-elevated);
+  color: var(--ins-ink);
+  font: 600 var(--ins-type-body)/1.2 var(--ins-font-sans);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color var(--ins-motion-standard) var(--ins-motion-ease), border-color var(--ins-motion-standard) var(--ins-motion-ease), transform var(--ins-motion-fast) var(--ins-motion-ease);
+}
+[data-instrument-shell] .ins-today-instrument__capture:active { transform: scale(.99); }
+[data-instrument-shell] .ins-today-instrument__capture:focus-visible {
+  outline: 2px solid var(--ins-focus-ring);
+  outline-offset: 3px;
+}
+[data-instrument-shell] .ins-today-instrument__capture-mark {
+  display: grid;
+  place-items: center;
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  background: var(--ins-steel);
+  color: var(--ins-paper-elevated);
+  font-size: 20px;
+  font-weight: 500;
+}
+[data-instrument-shell] .ins-today-instrument__capture-hint {
+  margin-left: auto;
+  color: var(--ins-ink-faint);
+  font-size: 11px;
+  font-weight: 500;
+}
+[data-instrument-shell] .ins-today-instrument__regime {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--ins-space-2);
+  margin: 0;
+  padding-top: var(--ins-space-2);
+  border-top: 1px solid var(--ins-line);
+  color: var(--ins-ink-soft);
+  font-size: var(--ins-type-context);
+}
+[data-instrument-shell] .ins-today-instrument__regime a { color: var(--ins-ink); text-underline-offset: 2px; }
+[data-instrument-shell] .ins-today-instrument__secondary {
+  display: flex;
+  gap: var(--ins-space-2);
+  flex-wrap: wrap;
+}
+[data-instrument-shell] .ins-today-instrument__secondary-action {
+  min-height: 44px;
+  padding: var(--ins-space-2) var(--ins-space-3);
+  border: 1px solid var(--ins-line);
+  border-radius: var(--ins-radius-sm);
+  background: transparent;
+  color: var(--ins-ink-soft);
+  font: 500 var(--ins-type-context)/1.2 var(--ins-font-sans);
+}
+[data-instrument-shell] .ins-today-instrument__secondary-action:focus-visible {
+  outline: 2px solid var(--ins-focus-ring);
+  outline-offset: 2px;
+}
+@media (min-width: 720px) {
+  [data-instrument-shell] .ins-today-instrument {
+    grid-template-columns: minmax(0, 1fr) minmax(180px, 240px);
+    align-items: center;
+  }
+  [data-instrument-shell] .ins-today-instrument__day-field,
+  [data-instrument-shell] .ins-today-instrument__regime,
+  [data-instrument-shell] .ins-today-instrument__secondary { grid-column: 1 / -1; }
+  [data-instrument-shell] .ins-today-instrument__primary { grid-column: 2; grid-row: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-instrument-shell] .ins-today-instrument__capture { transition: none; }
+}
