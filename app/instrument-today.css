@@ -827,3 +827,25 @@
 .today-redesign-page .empty-state-title { font-size:18px; font-weight:700; letter-spacing:-.04em; }
 .today-redesign-page .empty-state-sub { margin-top:5px; font-size:12px; line-height:1.4; }
 @media (max-width:360px) { .today-redesign-page .task-list { padding-inline:11px; } .today-redesign-page .task-card .task-main { padding-inline:5px; } }
+
+.today-day-segments__all-day {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-default, rgba(26,41,51,.16));
+  border-radius: 10px;
+  background: var(--surface-elevated, #faf9f4);
+}
+.today-day-segments__all-day > span {
+  color: var(--ink-soft, #58636a);
+  font: 650 9px/1.2 var(--font-mono, ui-monospace);
+  letter-spacing: .12em;
+}
+.today-day-segments__all-day a,
+.today-day-segments__all-day strong {
+  color: var(--ink, #1a2933);
+  font-size: 12px;
+  font-weight: 650;
+  text-decoration: none;
+}
