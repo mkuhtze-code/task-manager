@@ -2546,7 +2546,7 @@ export function TodayPage() {
 
   return (
     <div
-      className={`app-shell${isDesktop && openTask ? " has-desk-detail" : ""}`}
+      className={`app-shell${!isDesktop ? " today-redesign-page" : ""}${isDesktop && openTask ? " has-desk-detail" : ""}`}
       style={
         isDesktop
           ? ({ ['--desk-list-w' as string]: `${deskListWidth}px` } as React.CSSProperties)
