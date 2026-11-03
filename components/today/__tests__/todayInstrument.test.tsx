@@ -61,7 +61,7 @@ describe('TodayInstrument capacity copy', () => {
     expect(screen.getByTestId('today-day-field')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Choose Today date' })).toBeTruthy();
     expect(screen.getByRole('link', { name: /Design review at 10:30/ }).getAttribute('href')).toBe('/meetings/meeting-1');
-    expect(screen.getByRole('img', { name: /2 fixed commitments/ })).toBeTruthy();
+    expect(screen.getByRole('group', { name: /2 fixed commitments/ })).toBeTruthy();
   });
 
   it('removes the live-now marker when viewing a selected day', () => {
