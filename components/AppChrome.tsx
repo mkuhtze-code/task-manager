@@ -183,6 +183,11 @@ export default function AppChrome({
                 fixedLoadMins={headerProps.dayDepth?.fixedMins ?? null}
                 nowPercent={headerProps.nowPercent}
                 planWidthPercent={headerProps.planWidthPercent}
+                workStart={headerProps.workStart}
+                workEnd={headerProps.workEnd}
+                commitments={headerProps.commitments}
+                datePickerControl={headerProps.datePickerControl}
+                selectedDateView={headerProps.selectedDateView}
                 onCapture={headerProps.onDockIt ?? (() => {})}
                 secondary={
                   <>
