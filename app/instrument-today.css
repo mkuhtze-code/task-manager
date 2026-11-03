@@ -799,3 +799,31 @@
   .today-day-segment__commitments a,
   .today-day-segment__commitments li > div { padding-inline: 10px; }
 }
+
+
+/* R9 flexible-work field: second half of the Today composition. */
+.today-redesign-page .task-list { display:grid; gap:0; padding:8px 16px 32px; background:var(--paper,#f1efe6); }
+.today-redesign-page .experience-work-list-heading { display:flex; align-items:end; justify-content:space-between; gap:14px; padding:16px 0 12px; border-bottom:2px solid var(--ink,#1a2933); }
+.today-redesign-page .experience-work-list-heading h2 { margin:0; color:var(--ink,#1a2933); font-size:clamp(1.8rem,8vw,2.5rem); font-weight:750; line-height:.95; letter-spacing:-.065em; }
+.today-redesign-page .experience-work-list-heading__measure { display:grid; justify-items:end; gap:3px; margin:0; color:var(--ink-soft,#58636a); font:600 10px/1.2 var(--font-mono,ui-monospace); }
+.today-redesign-page .experience-work-list-heading__measure strong { color:var(--ink,#1a2933); font-size:25px; font-weight:700; line-height:.9; }
+.today-redesign-page .experience-work-stream { display:grid; gap:0; padding-top:2px; }
+.today-redesign-page .experience-work-stream__item { position:relative; min-width:0; padding:0; border-bottom:1px solid var(--border-default,rgba(26,41,51,.16)); background:transparent; }
+.today-redesign-page .experience-work-stream__item::before { position:absolute; top:12px; bottom:12px; left:0; width:3px; content:''; background:transparent; }
+.today-redesign-page .experience-work-stream__item[data-work-state="active"]::before { background:var(--steel,#2451d4); }
+.today-redesign-page .experience-work-stream__item.is-past-fit::before { background:var(--warning,#d97706); }
+.today-redesign-page .task-card { border:0 !important; border-radius:0 !important; background:transparent !important; box-shadow:none !important; }
+.today-redesign-page .task-card .task-main { min-height:70px; padding:11px 8px 11px 10px; border:0 !important; border-radius:0 !important; background:transparent !important; box-shadow:none !important; }
+.today-redesign-page .task-card .task-text { color:var(--ink,#1a2933); font-size:14px; font-weight:650; line-height:1.28; letter-spacing:-.025em; }
+.today-redesign-page .task-card .task-card-job,.today-redesign-page .task-card .task-card-context { color:var(--ink-soft,#58636a); font-size:11px; }
+.today-redesign-page .task-card .task-card-glance { color:var(--ink,#1a2933); font:600 12px/1.2 var(--font-mono,ui-monospace); }
+.today-redesign-page .task-card .task-card-chevron { color:var(--ink-faint,#7a8388); }
+.today-redesign-page .task-card.expanded { background:var(--surface-elevated,#faf9f4) !important; }
+.today-redesign-page .task-card.expanded .task-main { border-bottom:1px solid var(--border-default,rgba(26,41,51,.16)) !important; }
+.today-redesign-page .task-card .task-actions { padding:8px 12px; }
+.today-redesign-page .scheduled-link-row { margin:12px 0 0; padding:12px 0; border-top:1px solid var(--border-strong,rgba(26,41,51,.24)); }
+.today-redesign-page .scheduled-link-row .btn-text { color:var(--ink,#1a2933); font-size:12px; font-weight:650; }
+.today-redesign-page .empty-state { margin:12px 0; padding:22px 16px; border:1px solid var(--border-default,rgba(26,41,51,.16)); border-radius:12px; background:var(--surface-elevated,#faf9f4); }
+.today-redesign-page .empty-state-title { font-size:18px; font-weight:700; letter-spacing:-.04em; }
+.today-redesign-page .empty-state-sub { margin-top:5px; font-size:12px; line-height:1.4; }
+@media (max-width:360px) { .today-redesign-page .task-list { padding-inline:11px; } .today-redesign-page .task-card .task-main { padding-inline:5px; } }
