@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { fmtClock, fmtMins } from '@/lib/timeFormat';
 
 type Commitment = {
@@ -81,9 +81,6 @@ export function TodayInstrument({
   regimeName,
   secondary,
 }: TodayInstrumentProps) {
-  const [exploredPercent, setExploredPercent] = useState<number | null>(null);
-  const [explorerFocused, setExplorerFocused] = useState(false);
-  const exploringPointer = useRef(false);
   const shortMins = Math.max(remainingWorkMins - minutesLeftToday, 1);
   const summary = overloaded
     ? `About ${fmtMins(shortMins)} short`
@@ -93,8 +90,6 @@ export function TodayInstrument({
         ? 'Day clear'
         : 'About ' + fmtMins(minutesLeftToday) + ' left';
 
-  const start = clockMinutes(workStart);
-  const span = Math.max(clockMinutes(workEnd) - start, 1);
   const orderedCommitments = [...commitments].sort((a, b) => {
     if (a.all_day !== b.all_day) return a.all_day ? -1 : 1;
     return new Date(a.start_at).getTime() - new Date(b.start_at).getTime();
@@ -115,99 +110,6 @@ export function TodayInstrument({
   const periodTime = (minutes: number) => fmtClock(
     `${String(Math.floor(minutes / 60) % 24).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
   );
-  const pointAt = (position: number) => {
-    const x = 10 + (position / 100) * 300;
-    const y = 36 - Math.sin((position / 100) * Math.PI * 2) * 13;
-    return { x, y };
-  };
-  const timedMarkers = orderedCommitments
-    .filter((commitment) => !commitment.all_day)
-    .flatMap((commitment) => {
-      const minutes = localMinutes(commitment.start_at);
-      const endMinutes = localMinutes(commitment.end_at);
-      if (minutes === null || endMinutes === null) return [];
-      const position = clampPercent(((minutes - start) / span) * 100);
-      const endPosition = clampPercent(((endMinutes - start) / span) * 100);
-      const point = pointAt(position);
-      const endPoint = pointAt(Math.max(position, endPosition));
-      const time = clockLabel(commitment.start_at);
-      const endTime = clockLabel(commitment.end_at);
-      return [{ ...commitment, position, endPosition, ...point, endX: endPoint.x, endY: endPoint.y, time, endTime }];
-    });
-
-  const now = clampPercent(nowPercent * 100);
-  const planned = clampPercent(planWidthPercent * 100);
-  const { x: nowX, y: nowY } = pointAt(now);
-  const exploreValue = exploredPercent ?? (selectedDateView ? 50 : now);
-  const exploredMinutes = Math.round(start + (span * exploreValue) / 100);
-  const exploredClockMinutes = ((exploredMinutes % 1440) + 1440) % 1440;
-  const exploredTime = fmtClock(
-    `${String(Math.floor(exploredClockMinutes / 60)).padStart(2, '0')}:${String(exploredClockMinutes % 60).padStart(2, '0')}`
-  );
-  const activeCommitment = timedMarkers.find((marker) => {
-    const markerStart = localMinutes(marker.start_at);
-    const markerEnd = localMinutes(marker.end_at);
-    return markerStart !== null && markerEnd !== null && exploredMinutes >= markerStart && exploredMinutes < markerEnd;
-  });
-  const nextCommitment = timedMarkers.find((marker) => {
-    const markerStart = localMinutes(marker.start_at);
-    return markerStart !== null && markerStart > exploredMinutes;
-  });
-  const exploredDescription = activeCommitment
-    ? `${exploredTime} · ${activeCommitment.title}`
-    : nextCommitment
-      ? `${exploredTime} · Before ${nextCommitment.title}`
-      : `${exploredTime} · Between fixed points`;
-  const pointerPercent = (event: PointerEvent<SVGSVGElement>) => {
-    if (event.target instanceof Element && event.target.closest('a')) return null;
-    const bounds = event.currentTarget.getBoundingClientRect();
-    if (!bounds.width) return null;
-    const viewBoxX = ((event.clientX - bounds.left) / bounds.width) * 320;
-    return clampPercent(((viewBoxX - 10) / 300) * 100);
-  };
-  const onFieldPointerDown = (event: PointerEvent<SVGSVGElement>) => {
-    const next = pointerPercent(event);
-    if (next === null) return;
-    exploringPointer.current = true;
-    setExploredPercent(next);
-    event.currentTarget.setPointerCapture?.(event.pointerId);
-  };
-  const onFieldPointerMove = (event: PointerEvent<SVGSVGElement>) => {
-    if (!exploringPointer.current) return;
-    const next = pointerPercent(event);
-    if (next !== null) setExploredPercent(next);
-  };
-  const onFieldPointerEnd = () => {
-    exploringPointer.current = false;
-  };
-  const onExplorerKeyDown = (event: KeyboardEvent<SVGGElement>) => {
-    const step = Math.max((15 / span) * 100, 1);
-    const current = exploredPercent ?? (selectedDateView ? 50 : now);
-    let next = current;
-    if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') next -= step;
-    else if (event.key === 'ArrowRight' || event.key === 'ArrowUp') next += step;
-    else if (event.key === 'Home') next = 0;
-    else if (event.key === 'End') next = 100;
-    else if (event.key === 'Escape') {
-      setExploredPercent(null);
-      event.preventDefault();
-      return;
-    } else return;
-    event.preventDefault();
-    setExploredPercent(clampPercent(next));
-  };
-
-  const hourTicks = [0, 25, 50, 75, 100].map((position) => {
-    const totalMinutes = Math.round(start + (span * position) / 100);
-    const hour = Math.floor(totalMinutes / 60) % 24;
-    const minute = ((totalMinutes % 60) + 60) % 60;
-    return {
-      position,
-      x: 10 + (position / 100) * 300,
-      label: fmtClock(`${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`),
-    };
-  });
-
   return (
     <section className="ins-today-instrument" aria-label="Today instrument" data-testid="today-instrument">
       <div className="ins-today-instrument__identity">
