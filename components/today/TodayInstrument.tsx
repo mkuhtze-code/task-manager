@@ -96,22 +96,39 @@ export function TodayInstrument({
     if (a.all_day !== b.all_day) return a.all_day ? -1 : 1;
     return new Date(a.start_at).getTime() - new Date(b.start_at).getTime();
   });
+  const pointAt = (position: number) => {
+    const x = 10 + (position / 100) * 300;
+    const y = 36 - Math.sin((position / 100) * Math.PI * 2) * 13;
+    return { x, y };
+  };
   const timedMarkers = orderedCommitments
     .filter((commitment) => !commitment.all_day)
     .flatMap((commitment) => {
       const minutes = localMinutes(commitment.start_at);
-      if (minutes === null) return [];
+      const endMinutes = localMinutes(commitment.end_at);
+      if (minutes === null || endMinutes === null) return [];
       const position = clampPercent(((minutes - start) / span) * 100);
-      const x = 10 + (position / 100) * 300;
-      const y = 36 - Math.sin((position / 100) * Math.PI * 2) * 13;
+      const endPosition = clampPercent(((endMinutes - start) / span) * 100);
+      const point = pointAt(position);
+      const endPoint = pointAt(Math.max(position, endPosition));
       const time = clockLabel(commitment.start_at);
-      return [{ ...commitment, position, x, y, time }];
+      const endTime = clockLabel(commitment.end_at);
+      return [{ ...commitment, position, endPosition, ...point, endX: endPoint.x, endY: endPoint.y, time, endTime }];
     });
 
   const now = clampPercent(nowPercent * 100);
   const planned = clampPercent(planWidthPercent * 100);
-  const nowX = 10 + (now / 100) * 300;
-  const nowY = 36 - Math.sin((now / 100) * Math.PI * 2) * 13;
+  const { x: nowX, y: nowY } = pointAt(now);
+  const hourTicks = [0, 25, 50, 75, 100].map((position) => {
+    const totalMinutes = Math.round(start + (span * position) / 100);
+    const hour = Math.floor(totalMinutes / 60) % 24;
+    const minute = ((totalMinutes % 60) + 60) % 60;
+    return {
+      position,
+      x: 10 + (position / 100) * 300,
+      label: fmtClock(`${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`),
+    };
+  });
 
   return (
     <section className="ins-today-instrument" aria-label="Today instrument" data-testid="today-instrument">
@@ -142,12 +159,18 @@ export function TodayInstrument({
         </div>
         <svg
           className="ins-today-instrument__day-path"
-          viewBox="0 0 320 72"
+          viewBox="0 0 320 92"
           preserveAspectRatio="none"
           role="group"
           aria-label={`Day structure from ${fmtClock(workStart)} to ${fmtClock(workEnd)} with ${orderedCommitments.length} fixed commitments.`}
           aria-describedby={orderedCommitments.length ? 'today-fixed-commitments-title' : undefined}
         >
+          {hourTicks.map((tick) => (
+            <g key={tick.position} className="ins-today-instrument__hour-tick" aria-hidden="true">
+              <line x1={tick.x} x2={tick.x} y1="5" y2="78" />
+              <text x={tick.x} y="89" textAnchor={tick.position === 0 ? 'start' : tick.position === 100 ? 'end' : 'middle'}>{tick.label}</text>
+            </g>
+          ))}
           <path className="ins-today-instrument__path-base" d="M 10 36 C 35 8, 62 8, 85 36 S 135 64, 160 36 S 235 8, 310 36" pathLength="100" />
           {!selectedDateView ? (
             <>
@@ -167,32 +190,32 @@ export function TodayInstrument({
             </>
           ) : null}
           {timedMarkers.map((marker) => (
-            marker.href ? (
-              <a key={marker.id} href={marker.href} aria-label={`${marker.title} at ${marker.time}`}>
-                <title>{`${marker.title} · ${marker.time}`}</title>
-                <circle
-                  className={`ins-today-instrument__commitment-node is-${marker.kind === 'meeting' ? 'meeting' : 'calendar'}`}
-                  cx={marker.x}
-                  cy={marker.y}
-                  r="4.5"
+            <g key={marker.id} className={`ins-today-instrument__commitment is-${marker.kind === 'meeting' ? 'meeting' : 'calendar'}`}>
+              <title>{`${marker.title} · ${marker.time}–${marker.endTime}`}</title>
+              {marker.endPosition > marker.position ? (
+                <path
+                  className="ins-today-instrument__commitment-span"
+                  d={`M ${marker.x} ${marker.y} L ${marker.endX} ${marker.endY}`}
                 />
-              </a>
-            ) : (
-              <g key={marker.id}>
-                <title>{`${marker.title} · ${marker.time}`}</title>
-                <circle
-                  className={`ins-today-instrument__commitment-node is-${marker.kind === 'meeting' ? 'meeting' : 'calendar'}`}
-                  cx={marker.x}
-                  cy={marker.y}
-                  r="4.5"
-                />
-              </g>
-            )
+              ) : null}
+              {marker.href ? (
+                <a href={marker.href} aria-label={`${marker.title}, ${marker.time} to ${marker.endTime}. Open details.`}>
+                  <circle className="ins-today-instrument__commitment-hit" cx={marker.x} cy={marker.y} r="26" />
+                  <circle className="ins-today-instrument__commitment-halo" cx={marker.x} cy={marker.y} r="10" />
+                  <circle className="ins-today-instrument__commitment-node" cx={marker.x} cy={marker.y} r="5.5" />
+                </a>
+              ) : (
+                <g aria-label={`${marker.title}, ${marker.time} to ${marker.endTime}`}>
+                  <circle className="ins-today-instrument__commitment-halo" cx={marker.x} cy={marker.y} r="10" />
+                  <circle className="ins-today-instrument__commitment-node" cx={marker.x} cy={marker.y} r="5.5" />
+                </g>
+              )}
+            </g>
           ))}
           {!selectedDateView ? (
             <g className="ins-today-instrument__now" data-testid="today-now-marker">
-              <line x1={nowX} x2={nowX} y1="7" y2="65" />
-              <circle cx={nowX} cy={nowY} r="4" />
+              <line x1={nowX} x2={nowX} y1="4" y2="78" />
+              <circle cx={nowX} cy={nowY} r="4.5" />
             </g>
           ) : null}
         </svg>
