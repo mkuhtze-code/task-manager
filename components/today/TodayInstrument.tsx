@@ -98,16 +98,15 @@ export function TodayInstrument({
   });
   const timedMarkers = orderedCommitments
     .filter((commitment) => !commitment.all_day)
-    .map((commitment) => {
+    .flatMap((commitment) => {
       const minutes = localMinutes(commitment.start_at);
-      if (minutes === null) return null;
+      if (minutes === null) return [];
       const position = clampPercent(((minutes - start) / span) * 100);
       const x = 10 + (position / 100) * 300;
       const y = 36 - Math.sin((position / 100) * Math.PI * 2) * 13;
       const time = clockLabel(commitment.start_at);
-      return { ...commitment, position, x, y, time };
-    })
-    .filter((marker): marker is NonNullable<typeof marker> => marker !== null);
+      return [{ ...commitment, position, x, y, time }];
+    });
 
   const now = clampPercent(nowPercent * 100);
   const planned = clampPercent(planWidthPercent * 100);
@@ -145,7 +144,7 @@ export function TodayInstrument({
           className="ins-today-instrument__day-path"
           viewBox="0 0 320 72"
           preserveAspectRatio="none"
-          role="img"
+          role="group"
           aria-label={`Day structure from ${fmtClock(workStart)} to ${fmtClock(workEnd)} with ${orderedCommitments.length} fixed commitments.`}
           aria-describedby={orderedCommitments.length ? 'today-fixed-commitments-title' : undefined}
         >
