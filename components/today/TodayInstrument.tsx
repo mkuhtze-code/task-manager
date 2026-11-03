@@ -200,7 +200,7 @@ export function TodayInstrument({
               ) : null}
               {marker.href ? (
                 <a href={marker.href} aria-label={`${marker.title}, ${marker.time} to ${marker.endTime}. Open details.`}>
-                  <circle className="ins-today-instrument__commitment-hit" cx={marker.x} cy={marker.y} r="22" />
+                  <circle className="ins-today-instrument__commitment-hit" cx={marker.x} cy={marker.y} r="26" />
                   <circle className="ins-today-instrument__commitment-halo" cx={marker.x} cy={marker.y} r="10" />
                   <circle className="ins-today-instrument__commitment-node" cx={marker.x} cy={marker.y} r="5.5" />
                 </a>
