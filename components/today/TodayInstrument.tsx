@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { fmtClock, fmtMins } from '@/lib/timeFormat';
 
 type Commitment = {
@@ -163,7 +163,7 @@ export function TodayInstrument({
   const onFieldPointerEnd = () => {
     exploringPointer.current = false;
   };
-  const onExplorerKeyDown = (event: React.KeyboardEvent<SVGGElement>) => {
+  const onExplorerKeyDown = (event: KeyboardEvent<SVGGElement>) => {
     const step = Math.max((15 / span) * 100, 1);
     const current = exploredPercent ?? (selectedDateView ? 50 : now);
     let next = current;
