@@ -119,13 +119,16 @@ export function TodayInstrument({
   const now = clampPercent(nowPercent * 100);
   const planned = clampPercent(planWidthPercent * 100);
   const { x: nowX, y: nowY } = pointAt(now);
-  const hourTicks = [0, 25, 50, 75, 100].map((position) => ({
-    position,
-    x: 10 + (position / 100) * 300,
-    label: fmtClock(
-      `${String(Math.floor((start + (span * position) / 100) / 60).padStart(2, '0')}:${String(Math.round((start + (span * position) / 100) % 60)).padStart(2, '0')}`
-    ),
-  }));
+  const hourTicks = [0, 25, 50, 75, 100].map((position) => {
+    const totalMinutes = Math.round(start + (span * position) / 100);
+    const hour = Math.floor(totalMinutes / 60) % 24;
+    const minute = ((totalMinutes % 60) + 60) % 60;
+    return {
+      position,
+      x: 10 + (position / 100) * 300,
+      label: fmtClock(`${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`),
+    };
+  });
 
   return (
     <section className="ins-today-instrument" aria-label="Today instrument" data-testid="today-instrument">
