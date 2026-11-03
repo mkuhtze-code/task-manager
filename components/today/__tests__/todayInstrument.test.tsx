@@ -112,6 +112,8 @@ describe('TodayInstrument capacity copy', () => {
     );
 
     const explorer = screen.getByRole('slider', { name: 'Explore time along the day' });
+    fireEvent.focus(explorer);
+    expect(screen.getByTestId('today-time-explore-readout')).toBeTruthy();
     const initialValue = Number(explorer.getAttribute('aria-valuenow'));
     fireEvent.keyDown(explorer, { key: 'ArrowRight' });
 
