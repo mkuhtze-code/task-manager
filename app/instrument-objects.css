@@ -32,3 +32,56 @@
 [data-instrument-shell] .ins-object-row--bridge.task-main .check-btn { min-width:44px; min-height:44px; }
 
 [data-instrument-shell] .ins-object-row--bridge.task-main .drag-handle-btn { min-width:44px; min-height:44px; }
+
+/* R5: shared object rows gain a more deliberate, instrument-like hierarchy.
+   Keep this additive and token-driven; legacy bridge layouts retain their geometry. */
+[data-instrument-shell] .ins-object-row:not(.ins-object-row--bridge) {
+  position: relative;
+  min-height: 68px;
+  padding-block: 10px;
+  padding-inline: 12px;
+  border-bottom-color: var(--ins-line);
+  border-left: 2px solid transparent;
+  background: var(--ins-paper-elevated);
+}
+[data-instrument-shell] .ins-object-row:not(.ins-object-row--bridge):hover {
+  background: var(--ins-paper);
+}
+[data-instrument-shell] .ins-object-row:not(.ins-object-row--bridge):focus-visible {
+  outline-offset: -2px;
+}
+[data-instrument-shell] .ins-object-row:not(.ins-object-row--bridge)[data-object-state="active"],
+[data-instrument-shell] .ins-object-row:not(.ins-object-row--bridge)[data-object-state="live"],
+[data-instrument-shell] .ins-object-row:not(.ins-object-row--bridge)[data-object-state="running"] {
+  border-left-color: var(--ins-steel);
+  box-shadow: inset 0 1px 0 var(--ins-line), inset 0 -1px 0 var(--ins-line);
+}
+[data-instrument-shell] .ins-object-row:not(.ins-object-row--bridge) .ins-object-row__identity {
+  letter-spacing: -0.012em;
+}
+[data-instrument-shell] .ins-object-row:not(.ins-object-row--bridge) .ins-object-row__glance {
+  padding: 3px 7px;
+  border: 1px solid var(--ins-line);
+  border-radius: var(--ins-radius-sm);
+  background: var(--ins-paper);
+  color: var(--ins-ink);
+  font-weight: 600;
+}
+[data-instrument-shell] .ins-object-row:not(.ins-object-row--bridge) .ins-object-row__context {
+  max-width: 100%;
+}
+[data-instrument-shell] .ins-object-row:not(.ins-object-row--bridge) .ins-object-row__leading,
+[data-instrument-shell] .ins-object-row:not(.ins-object-row--bridge) .ins-object-row__trailing {
+  min-width: 44px;
+  min-height: 44px;
+}
+@media (max-width: 420px) {
+  [data-instrument-shell] .ins-object-row:not(.ins-object-row--bridge) .ins-object-row__top {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+  [data-instrument-shell] .ins-object-row:not(.ins-object-row--bridge) .ins-object-row__glance {
+    align-self: flex-start;
+  }
+}
