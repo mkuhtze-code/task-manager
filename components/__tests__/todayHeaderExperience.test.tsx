@@ -70,7 +70,7 @@ describe('R9 segmented mobile Today composition', () => {
     expect(screen.getByRole('region', { name: 'Afternoon' })).toBeTruthy();
     expect(screen.getByRole('region', { name: 'Evening' })).toBeTruthy();
     expect(screen.getByRole('link', { name: /Project review.*Open details/i })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Capture Add something to the day/i })).toBeTruthy();
+    expect(screen.getByTestId('today-capture-primary')).toBeTruthy();
     expect(screen.queryByText('DAY TIMELINE')).toBeNull();
     expect(screen.queryByTestId('today-day-field')).toBeNull();
     expect(screen.queryByText('YOUR DAY, IN VIEW')).toBeNull();
@@ -95,7 +95,7 @@ describe('R9 segmented mobile Today composition', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Map / route' }));
     expect(props.onViewMap).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole('button', { name: /Capture Add something to the day/i }));
+    fireEvent.click(screen.getByTestId('today-capture-primary'));
     expect(props.onDockIt).toHaveBeenCalledTimes(1);
   });
 
