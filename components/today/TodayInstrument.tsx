@@ -102,7 +102,7 @@ export function TodayInstrument({
   ].map((period) => ({
     ...period,
     items: orderedCommitments.filter((item) => {
-      if (item.all_day) return period.id === 'morning';
+      if (item.all_day) return false;
       const minute = localMinutes(item.start_at);
       return minute !== null && minute >= period.start && minute < period.end;
     }),
