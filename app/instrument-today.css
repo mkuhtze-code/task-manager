@@ -328,3 +328,197 @@
 @media (prefers-reduced-motion: reduce) {
   [data-instrument-shell] .ins-today-instrument__capture { transition: none; }
 }
+
+
+/* R8 — Today is composed as a day instrument: identity → capacity → spatial
+   commitments → one clear capture action → optional context. */
+[data-instrument-shell] .today-redesign-mobile {
+  min-width: 0;
+  border-bottom: 1px solid var(--ins-line);
+  background: var(--ins-paper);
+}
+[data-instrument-shell] .today-redesign-mobile .ins-today-instrument {
+  gap: 12px;
+  padding: 14px 14px 16px;
+  border-bottom: 0;
+}
+[data-instrument-shell] .today-redesign-mobile .ins-today-instrument__identity {
+  align-items: center;
+  gap: 10px;
+}
+[data-instrument-shell] .today-redesign-mobile .ins-today-instrument__date {
+  gap: 3px;
+}
+[data-instrument-shell] .today-redesign-mobile .ins-today-instrument__eyebrow {
+  font: 650 10px/1.25 var(--ins-font-mono);
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+[data-instrument-shell] .today-redesign-mobile .ins-today-instrument h1 {
+  font-size: clamp(2rem, 9vw, 2.8rem);
+  line-height: .98;
+  letter-spacing: -.055em;
+}
+[data-instrument-shell] .today-redesign-mobile .ins-today-instrument__capacity {
+  min-width: 108px;
+  max-width: 42%;
+  padding: 10px 11px;
+  border: 1px solid var(--ins-line-strong);
+  border-radius: 12px;
+  text-align: left;
+  background: var(--ins-paper-elevated);
+}
+[data-instrument-shell] .today-redesign-mobile .ins-today-instrument__capacity strong {
+  font-size: 15px;
+  letter-spacing: -.025em;
+}
+[data-instrument-shell] .today-redesign-mobile .ins-today-instrument__capacity span {
+  font-size: 10px;
+  line-height: 1.25;
+}
+[data-instrument-shell] .today-redesign-mobile .ins-today-instrument__day-field {
+  padding: 11px 12px 12px;
+  border-radius: 14px;
+  box-shadow: none;
+}
+[data-instrument-shell] .today-redesign-mobile .ins-today-instrument__field-heading {
+  font-size: 10px;
+  letter-spacing: .09em;
+}
+[data-instrument-shell] .today-redesign-mobile .ins-today-instrument__day-path {
+  height: 86px;
+  margin: 2px 0;
+}
+[data-instrument-shell] .today-redesign-mobile .ins-today-instrument__primary {
+  margin-top: 1px;
+}
+[data-instrument-shell] .today-redesign-mobile .ins-today-instrument__capture {
+  min-height: 52px;
+  padding: 8px 12px;
+  border-radius: 13px;
+  border-color: var(--ins-ink);
+  background: var(--ins-ink);
+  color: var(--ins-paper);
+}
+[data-instrument-shell] .today-redesign-mobile .ins-today-instrument__capture-mark {
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+}
+[data-instrument-shell] .today-redesign-mobile .ins-today-instrument__capture-hint {
+  color: color-mix(in srgb, var(--ins-paper) 70%, transparent);
+}
+[data-instrument-shell] .today-redesign-mobile__controls {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+  width: 100%;
+}
+[data-instrument-shell] .today-redesign-mobile__quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+[data-instrument-shell] .today-redesign-mobile__quick-actions > button {
+  min-height: 40px;
+  padding: 7px 10px;
+  border: 1px solid var(--ins-line);
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ins-ink-soft);
+  font: 550 11px/1.2 var(--ins-font-sans);
+}
+[data-instrument-shell] .today-redesign-mobile__quick-actions > button[aria-expanded="true"] {
+  border-color: var(--ins-ink-soft);
+  color: var(--ins-ink);
+}
+[data-instrument-shell] .today-redesign-mobile__quick-actions > button:focus-visible,
+[data-instrument-shell] .today-redesign-mobile__depth button:focus-visible,
+[data-instrument-shell] .today-redesign-mobile__tools button:focus-visible {
+  outline: 2px solid var(--ins-focus-ring);
+  outline-offset: 2px;
+}
+[data-instrument-shell] .today-redesign-mobile__depth,
+[data-instrument-shell] .today-redesign-mobile__tools {
+  padding: 12px;
+  border: 1px solid var(--ins-line);
+  border-radius: 12px;
+  background: var(--ins-paper-elevated);
+}
+[data-instrument-shell] .today-redesign-mobile__depth-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--ins-line);
+}
+[data-instrument-shell] .today-redesign-mobile__depth-heading strong {
+  font-size: 13px;
+  font-weight: 650;
+}
+[data-instrument-shell] .today-redesign-mobile__depth-heading span,
+[data-instrument-shell] .today-redesign-mobile__pattern > span,
+[data-instrument-shell] .today-redesign-mobile__fits > span {
+  color: var(--ins-ink-faint);
+  font: 500 10px/1.3 var(--ins-font-mono);
+}
+[data-instrument-shell] .today-redesign-mobile__pattern {
+  display: grid;
+  gap: 5px;
+  padding-top: 10px;
+}
+[data-instrument-shell] .today-redesign-mobile__pattern strong {
+  font-size: 13px;
+  line-height: 1.3;
+}
+[data-instrument-shell] .today-redesign-mobile__pattern p,
+[data-instrument-shell] .today-redesign-mobile__quiet {
+  margin: 0;
+  color: var(--ins-ink-soft);
+  font-size: 12px;
+  line-height: 1.45;
+}
+[data-instrument-shell] .today-redesign-mobile__fits {
+  padding-top: 10px;
+}
+[data-instrument-shell] .today-redesign-mobile__fits ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  color: var(--ins-ink-soft);
+  font-size: 12px;
+  line-height: 1.45;
+}
+[data-instrument-shell] .today-redesign-mobile__tools > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 40px;
+  border-bottom: 1px solid var(--ins-line);
+  color: var(--ins-ink-soft);
+  font-size: 11px;
+}
+[data-instrument-shell] .today-redesign-mobile__tools > div:last-child { border-bottom: 0; }
+[data-instrument-shell] .today-redesign-mobile__tools button {
+  min-height: 36px;
+  padding: 6px 9px;
+  border: 1px solid var(--ins-line-strong);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ins-ink);
+  font-size: 11px;
+}
+@media (min-width: 720px) {
+  [data-instrument-shell] .today-redesign-mobile .ins-today-instrument {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  [data-instrument-shell] .today-redesign-mobile .ins-today-instrument__primary { grid-column: 1; grid-row: auto; }
+}
+@media (max-width: 359px) {
+  [data-instrument-shell] .today-redesign-mobile .ins-today-instrument { padding-inline: 11px; }
+  [data-instrument-shell] .today-redesign-mobile .ins-today-instrument__capacity { min-width: 92px; padding: 8px; }
+  [data-instrument-shell] .today-redesign-mobile .ins-today-instrument h1 { font-size: 1.9rem; }
+}

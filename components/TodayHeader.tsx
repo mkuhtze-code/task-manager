@@ -7,6 +7,7 @@
 import { useState, type ReactNode } from 'react';
 import { fmtClock, fmtMins } from '@/lib/timeFormat';
 import GearMenu from '@/components/GearMenu';
+import { TodayInstrument } from '@/components/today/TodayInstrument';
 
 export type DeskDayDepth = {
   clockRemainingMins: number;
@@ -205,146 +206,84 @@ export function TodayHeader(props: {
 
   if (!isDesktop) {
     return (
-      <header className={`experience-day-header${overloaded && !selectedDateView ? ' is-over' : ''}`} aria-label="Today at a glance">
-        <div className="experience-day-heading">
-          <div className="experience-day-identity">
-            <p className="experience-day-eyebrow">{selectedDateView ? "Selected day" : "Today"}</p>
-            <h1 className="experience-day-title" aria-label={`${weekdayLabel} ${dateOnlyLabel}`}>
-              {weekdayLabel}<span>{dateOnlyLabel}</span>
-            </h1>
-            <p className="experience-day-read">{selectedDateView ? "Everything assigned to this day." : dayReadWithCommitment}</p>
-          </div>
-          <div className="experience-day-actions">
-            {datePickerControl}
-            <button type="button" className="experience-icon-action" aria-label="Map" title="Map" onClick={onViewMap}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3.5 6.5 5-2 7 2 5-2v13l-5 2-7-2-5 2z"/><path d="M8.5 4.5v13M15.5 6.5v13"/></svg>
-            </button>
-            {showRealityCheck && onRealityCheck ? (
-              <button
-                type="button"
-                className="experience-reality-check-action"
-                onClick={onRealityCheck}
-                aria-label="Reality check"
-              >
-                Reality check
-              </button>
-            ) : null}
-            <button
-              type="button"
-              className="experience-icon-action"
-              aria-label="Today tools"
-              aria-expanded={toolsOpen}
-              onClick={() => setToolsOpen((value) => !value)}
-            >
-              <span className="experience-more-dots" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="experience-icon-action"
-              aria-label={headerCollapsed ? 'Expand day details' : 'Collapse day details'}
-              aria-expanded={!headerCollapsed}
-              onClick={() => setHeaderCollapsed((value) => !value)}
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d={headerCollapsed ? 'm6 14 6-6 6 6' : 'm6 10 6 6 6-6'} /></svg>
-            </button>
-
-          </div>
-        </div>
-
-        <div className="experience-capacity" hidden={headerCollapsed || selectedDateView}>
-          <div className="experience-capacity-top">
-            <div className="experience-capacity-remaining">
-              <span>Flexible time left</span>
-              <strong>{overloaded ? `About ${fmtMins(Math.max(overBy, 1))} short` : usable > 0 ? `About ${fmtMins(usable)} left` : 'No flexible time left'}</strong>
-            </div>
-            {overloaded ? (
-              <p className="experience-capacity-warning">Not all of this fits today.</p>
-            ) : null}
-          </div>
-        </div>
-
-        <div className="experience-day-controls" hidden={headerCollapsed || selectedDateView}>
-          <button
-            type="button"
-            className="experience-disclosure"
-            aria-expanded={timelineOpen}
-            aria-controls="experience-day-timeline"
-            onClick={() => setTimelineOpen((value) => !value)}
-          >
-            <span>Timeline</span><span>{timelineOpen ? 'Hide' : 'Show'}</span>
-          </button>
-          <button
-            type="button"
-            className="experience-disclosure"
-            aria-expanded={depthOpen}
-            aria-controls="experience-day-depth"
-            onClick={() => setDepthOpen((value) => !value)}
-          >
-            <span>Patterns and fit</span><span>{depthOpen ? 'Hide' : 'Show'}</span>
-          </button>
-        </div>
-
-        <section id="experience-day-timeline" className="experience-day-detail" aria-label="Day timeline" hidden={!timelineOpen || headerCollapsed || selectedDateView}>
-            <div className="experience-timeline-axis"><span>{fmtClock(workStart)}</span><span>Now</span><span>{fmtClock(workEnd)}</span></div>
-            <div className="experience-timeline-track" role="img" aria-label={`Workday from ${fmtClock(workStart)} to ${fmtClock(workEnd)}; current time ${Math.round(clockPct)} percent through`}>
-              <span className="experience-timeline-elapsed" style={{ width: `${clockPct}%` }} />
-              <span className="experience-timeline-plan" style={{ left: `${clockPct}%`, width: `${planPct}%` }} />
-              {timeMarkers.map((marker) => (
-                <span key={marker.id} className={`experience-timeline-event ${marker.kind === 'meeting' ? 'is-meeting' : 'is-calendar'}`} style={{ left: `${marker.left}%`, width: `${marker.width}%` }} />
-              ))}
-              <span className="experience-timeline-now" style={{ left: `${clockPct}%` }} />
-            </div>
-            {timeMarkers.length > 0 ? (
-              <ul className="experience-timeline-commitments">
-                {timeMarkers.map((marker) => (
-                  <li key={marker.id}><time>{marker.time}</time><span>{marker.title}</span><strong>{commitmentWindow(marker)}</strong></li>
-                ))}
-              </ul>
-            ) : <p className="experience-day-detail-empty">No fixed commitments on your timeline.</p>}
-        </section>
-
-        <section id="experience-day-depth" className="experience-day-detail" aria-label="Patterns and fit" hidden={!depthOpen || headerCollapsed || selectedDateView}>
-            {patternInsight ? (
-              <div className="experience-pattern-read">
-                <p className="experience-day-eyebrow">Learned from completed work</p>
-                <strong>{patternInsight.deltaMins > Math.max(10, patternInsight.plannedMins * 0.15)
-                  ? `Plans are often short by ${fmtMins(patternInsight.deltaMins)}`
-                  : patternInsight.deltaMins < -Math.max(10, patternInsight.plannedMins * 0.15)
-                    ? `Plans often allow ${fmtMins(Math.abs(patternInsight.deltaMins))} extra`
-                    : 'Your plan is close to your usual pace'}</strong>
-                <p>For {patternInsight.patternLabel}, Dokkit has {patternInsight.sampleCount} measured examples. This task is planned for {fmtMins(patternInsight.plannedMins)}; the learned estimate is {fmtMins(patternInsight.learnedMins)}.</p>
+      <div className={`today-redesign-mobile${overloaded && !selectedDateView ? ' is-over' : ''}`} data-testid="today-redesign-mobile">
+        <TodayInstrument
+          weekdayLabel={weekdayLabel}
+          dateOnlyLabel={dateOnlyLabel}
+          isWorkDay={isWorkDay}
+          minutesLeftToday={Math.max(usable, 0)}
+          remainingWorkMins={remainingWorkMins}
+          overloaded={overloaded}
+          fixedLoadMins={fixed}
+          nowPercent={props.nowPercent}
+          planWidthPercent={props.planWidthPercent}
+          workStart={workStart}
+          workEnd={workEnd}
+          commitments={commitments}
+          datePickerControl={datePickerControl}
+          selectedDateView={selectedDateView}
+          onCapture={() => onDockIt?.()}
+          regimeLabel={null}
+          regimeHref={null}
+          regimeName={null}
+          secondary={
+            <div className="today-redesign-mobile__controls">
+              <div className="today-redesign-mobile__quick-actions">
+                <button type="button" onClick={onViewMap}>Map / route</button>
+                {showRealityCheck && onRealityCheck ? (
+                  <button type="button" onClick={onRealityCheck}>Reality check</button>
+                ) : null}
+                <button type="button" aria-expanded={depthOpen} onClick={() => setDepthOpen((value) => !value)}>
+                  {depthOpen ? 'Hide day context' : 'Day context'}
+                </button>
+                <button type="button" aria-expanded={toolsOpen} onClick={() => setToolsOpen((value) => !value)}>
+                  {toolsOpen ? 'Hide tools' : 'Tools'}
+                </button>
+                <GearMenu userId={userId} />
               </div>
-            ) : (
-              <p className="experience-day-detail-empty">Patterns appear here when Dokkit has enough completed work to make a reliable comparison.</p>
-            )}
-            {depth?.fitsNow.length ? (
-              <div className="experience-fit-list">
-                <p className="experience-day-eyebrow">Could fit in the time left</p>
-                <ul>{depth.fitsNow.slice(0, 3).map((item, index) => <li key={`${index}-${item}`}>{item}</li>)}</ul>
-              </div>
-            ) : null}
-        </section>
-
-        <section className="experience-day-detail experience-day-tools" aria-label="Today tools" hidden={!toolsOpen || headerCollapsed}>
-            <div className="experience-route-tool">
-              <span>Map and route</span>
-              <div><button type="button" onClick={onViewMap}>Open map</button></div>
+              {depthOpen ? (
+                <section className="today-redesign-mobile__depth" aria-label="Day context">
+                  <div className="today-redesign-mobile__depth-heading">
+                    <strong>What the day can hold</strong>
+                    <span>{fmtClock(workStart)}–{fmtClock(workEnd)}</span>
+                  </div>
+                  {patternInsight ? (
+                    <div className="today-redesign-mobile__pattern">
+                      <span>LEARNED PATTERN · {patternInsight.sampleCount} examples</span>
+                      <strong>{patternInsight.deltaMins > Math.max(10, patternInsight.plannedMins * 0.15)
+                        ? `Plan is short by ${fmtMins(patternInsight.deltaMins)}`
+                        : patternInsight.deltaMins < -Math.max(10, patternInsight.plannedMins * 0.15)
+                          ? `Plan allows ${fmtMins(Math.abs(patternInsight.deltaMins))} extra`
+                          : 'Plan matches your usual pace'}</strong>
+                      <p>{patternInsight.patternLabel}: planned {fmtMins(patternInsight.plannedMins)}, learned {fmtMins(patternInsight.learnedMins)}.</p>
+                    </div>
+                  ) : (
+                    <p className="today-redesign-mobile__quiet">Reliable repeat-work patterns appear here when enough completed examples exist.</p>
+                  )}
+                  {depth?.fitsNow.length ? (
+                    <div className="today-redesign-mobile__fits">
+                      <span>Could fit in the remaining time</span>
+                      <ul>{depth.fitsNow.slice(0, 3).map((item, index) => <li key={index}>{item}</li>)}</ul>
+                    </div>
+                  ) : null}
+                </section>
+              ) : null}
+              {toolsOpen ? (
+                <section className="today-redesign-mobile__tools" aria-label="Today tools">
+                  {geoAware ? (
+                    <div>
+                      <span>{recalculatingRoute ? 'Updating route…' : routeError || (travel > 0 ? `About ${fmtMins(travel)} driving` : hasRoute ? 'Stops ordered by place' : 'No route yet')}</span>
+                      <button type="button" onClick={onRecalcRoute} disabled={recalculatingRoute}>Refresh route</button>
+                    </div>
+                  ) : null}
+                  <div><span>Map and route</span><button type="button" onClick={onViewMap}>Open map</button></div>
+                  {showRealityCheck && onRealityCheck ? <div><span>{realityCheckMessage || 'Review how the day went'}</span><button type="button" onClick={onRealityCheck}>Review</button></div> : null}
+                </section>
+              ) : null}
             </div>
-            <div className="experience-route-tool">
-              <span>Settings</span>
-              <div><GearMenu userId={userId} /></div>
-            </div>
-            {geoAware ? (
-              <div className="experience-route-tool">
-                <span>{recalculatingRoute ? 'Updating route…' : routeError || (travel > 0 ? `About ${fmtMins(travel)} driving` : hasRoute ? 'Stops ordered by place' : 'No route yet')}</span>
-                <div>
-                  {hasRoute ? <button type="button" onClick={onViewMap}>Map</button> : null}
-                  <button type="button" onClick={onRecalcRoute} disabled={recalculatingRoute}>Refresh route</button>
-                </div>
-              </div>
-            ) : null}
-        </section>
-      </header>
+          }
+        />
+      </div>
     );
   }
 

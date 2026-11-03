@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TodayHeader } from '@/components/TodayHeader';
 
@@ -27,6 +27,7 @@ function renderMobileTodayHeader() {
     hasRoute: false,
     routeDriveMins: 0,
     onViewMap: vi.fn(),
+    onDockIt: vi.fn(),
     userId: 'user-1',
     commitments: [
       {
@@ -36,6 +37,7 @@ function renderMobileTodayHeader() {
         end_at: '2026-10-15T10:30:00',
         all_day: false,
         kind: 'meeting' as const,
+        href: '/meetings/meeting-1',
       },
     ],
     isDesktop: false,
@@ -54,64 +56,56 @@ function renderMobileTodayHeader() {
   return { ...view, props };
 }
 
-describe('replacement mobile Today instrument', () => {
-  it('prioritises the day read and time capacity without duplicate summary cards', () => {
-    renderMobileTodayHeader();
+describe('R8 composed mobile Today instrument', () => {
+  it('makes day identity, capacity, spatial fixed points, and Capture the primary composition', () => {
+    const { container } = renderMobileTodayHeader();
 
-    expect(screen.getByRole('heading', { name: /Thursday Oct 15/ })).toBeTruthy();
-    expect(screen.getByText('Flexible time left')).toBeTruthy();
+    expect(container.querySelector('[data-testid="today-redesign-mobile"]')).not.toBeNull();
+    expect(screen.getByRole('heading', { name: 'Oct 15' })).toBeTruthy();
     expect(screen.getByText('About 1h left')).toBeTruthy();
-    expect(screen.queryByText('Planned')).toBeNull();
-    expect(screen.queryByText('Fixed')).toBeNull();
-    expect(screen.queryByText('YOUR DAY, IN VIEW')).toBeNull();
+    expect(screen.getByRole('region', { name: 'Shape of the day' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Project review.*Open details/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Capture Add something to the day/i })).toBeTruthy();
     expect(screen.queryByText('DAY TIMELINE')).toBeNull();
+    expect(screen.queryByText('YOUR DAY, IN VIEW')).toBeNull();
   });
 
-  it('uses a distinct short capacity sentence when overloaded', () => {
+  it('keeps capacity fit authoritative and communicates overload without changing calculations', () => {
     const { props } = renderMobileTodayHeader();
     props.overloaded = true;
     props.remainingWorkMins = 300;
+    // Keep the fixture's capacity model consistent: 300m of planned work
+    // against 240m usable time should communicate a 60m shortfall.
+    props.dayDepth.usableMins = 240;
     cleanup();
     render(<TodayHeader {...props} />);
 
     expect(screen.getByText('About 1h short')).toBeTruthy();
     expect(screen.getByText('Not all of this fits today.')).toBeTruthy();
-    expect(screen.queryByText('About 1h left')).toBeNull();
   });
 
-  it('retains the compact day-header collapse control', () => {
-    const { container } = renderMobileTodayHeader();
-    const scoped = within(container);
-    const capacity = container.querySelector('.experience-capacity') as HTMLElement;
-    expect(capacity.hidden).toBe(false);
-    fireEvent.click(scoped.getByRole('button', { name: 'Collapse day details' }));
-    expect(capacity.hidden).toBe(true);
-
-    fireEvent.click(scoped.getByRole('button', { name: 'Expand day details' }));
-    expect(capacity.hidden).toBe(false);
-  });
-
-  it('reveals fixed commitments only when the timeline is requested', () => {
-    const { container } = renderMobileTodayHeader();
-    const scoped = within(container);
-    const timeline = container.querySelector('#experience-day-timeline') as HTMLElement;
-    expect(timeline.hidden).toBe(true);
-    fireEvent.click(scoped.getByRole('button', { name: /Timeline Show/i }));
-
-    expect(scoped.getByRole('region', { name: 'Day timeline' })).toBeTruthy();
-    expect(scoped.getByText('Project review')).toBeTruthy();
-    expect(scoped.getByText('10a')).toBeTruthy();
-  });
-
-  it('exposes learned fit on demand and keeps the map action in secondary tools', () => {
+  it('opens map and capture only through explicit user actions', () => {
     const { props } = renderMobileTodayHeader();
 
-    fireEvent.click(screen.getByRole('button', { name: /Patterns and fit Show/i }));
-    expect(screen.getByRole('region', { name: 'Patterns and fit' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Map / route' }));
+    expect(props.onViewMap).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: /Capture Add something to the day/i }));
+    expect(props.onDockIt).toHaveBeenCalledTimes(1);
+  });
+
+  it('reveals day context and route tools on demand', () => {
+    const { props } = renderMobileTodayHeader();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Day context' }));
+    expect(screen.getByRole('region', { name: 'Day context' })).toBeTruthy();
     expect(screen.getByText('Send the invoice')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Today tools' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Open map' }));
-    expect(props.onViewMap).toHaveBeenCalledTimes(1);
+    props.geoAware = true;
+    cleanup();
+    render(<TodayHeader {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Tools' }));
+    expect(screen.getByRole('region', { name: 'Today tools' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh route' }));
+    expect(props.onRecalcRoute).toHaveBeenCalledTimes(1);
   });
 });
