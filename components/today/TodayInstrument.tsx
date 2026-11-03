@@ -82,6 +82,7 @@ export function TodayInstrument({
   secondary,
 }: TodayInstrumentProps) {
   const [exploredPercent, setExploredPercent] = useState<number | null>(null);
+  const [explorerFocused, setExplorerFocused] = useState(false);
   const exploringPointer = useRef(false);
   const shortMins = Math.max(remainingWorkMins - minutesLeftToday, 1);
   const summary = overloaded
@@ -292,9 +293,14 @@ export function TodayInstrument({
             aria-valuenow={Math.round(exploreValue)}
             aria-valuetext={exploredDescription}
             tabIndex={0}
+            onFocus={() => {
+              setExplorerFocused(true);
+              if (exploredPercent === null) setExploredPercent(selectedDateView ? 50 : now);
+            }}
+            onBlur={() => setExplorerFocused(false)}
             onKeyDown={onExplorerKeyDown}
           >
-            {exploredPercent !== null ? (
+            {exploredPercent !== null || explorerFocused ? (
               <>
                 <line x1={pointAt(exploreValue).x} x2={pointAt(exploreValue).x} y1="4" y2="78" />
                 <circle cx={pointAt(exploreValue).x} cy={pointAt(exploreValue).y} r="5" />
