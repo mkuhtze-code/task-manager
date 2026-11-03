@@ -91,6 +91,39 @@ describe('TodayInstrument capacity copy', () => {
     expect(document.querySelectorAll('.ins-today-instrument__hour-tick')).toHaveLength(5);
   });
 
+  it('lets people inspect a time point without changing the day', () => {
+    render(
+      <TodayInstrument
+        {...base}
+        workStart="08:00"
+        workEnd="16:00"
+        commitments={[
+          {
+            id: 'meeting-1',
+            title: 'Design review',
+            start_at: '2026-11-03T10:30:00',
+            end_at: '2026-11-03T11:15:00',
+            all_day: false,
+            href: '/meetings/meeting-1',
+            kind: 'meeting',
+          },
+        ]}
+      />
+    );
+
+    const explorer = screen.getByRole('slider', { name: 'Explore time along the day' });
+    const initialValue = Number(explorer.getAttribute('aria-valuenow'));
+    fireEvent.keyDown(explorer, { key: 'ArrowRight' });
+
+    expect(Number(explorer.getAttribute('aria-valuenow'))).toBeGreaterThan(initialValue);
+    expect(explorer.getAttribute('aria-valuetext')).toContain('Before Design review');
+    expect(screen.getByTestId('today-time-explore-readout')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Design review, 10:30 to 11:15/ }).getAttribute('href')).toBe('/meetings/meeting-1');
+
+    fireEvent.keyDown(explorer, { key: 'Escape' });
+    expect(screen.queryByTestId('today-time-explore-readout')).toBeNull();
+  });
+
   it('removes the live-now marker when viewing a selected day', () => {
     const { container } = render(<TodayInstrument {...base} selectedDateView />);
     expect(container.querySelector('[data-testid="today-now-marker"]')).toBeNull();
