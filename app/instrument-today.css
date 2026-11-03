@@ -849,3 +849,37 @@
   font-weight: 650;
   text-decoration: none;
 }
+
+.today-day-segment.is-current {
+  border: 2px solid var(--ink, #1a2933);
+  background: var(--surface-elevated, #faf9f4);
+}
+.today-day-segment.is-current .today-day-segment__header {
+  background: var(--ink, #1a2933);
+  color: var(--paper, #f1efe6);
+}
+.today-day-segment.is-current .today-day-segment__index {
+  border-color: rgba(241,239,230,.5);
+  color: var(--paper, #f1efe6);
+}
+.today-day-segment.is-current .today-day-segment__header h3,
+.today-day-segment.is-current .today-day-segment__header p,
+.today-day-segment.is-current .today-day-segment__amount {
+  color: var(--paper, #f1efe6);
+}
+.today-day-segment.is-current .today-day-segment__header::after {
+  content: 'NOW';
+  margin-left: auto;
+  color: rgba(241,239,230,.7);
+  font: 650 9px/1 var(--font-mono, ui-monospace);
+  letter-spacing: .1em;
+}
+.today-redesign-page .today-fixed-commitments { display: none; }
+.today-redesign-page .today-travel-regime {
+  margin: 0 16px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-default, rgba(26,41,51,.16));
+  border-radius: 10px;
+  background: var(--surface-elevated, #faf9f4);
+  font-size: 11px;
+}
