@@ -95,6 +95,8 @@
   width: 100%;
   height: 78px;
   overflow: visible;
+  touch-action: pan-y;
+  cursor: crosshair;
 }
 [data-instrument-shell] .ins-today-instrument__path-base,
 [data-instrument-shell] .ins-today-instrument__path-elapsed,
@@ -175,12 +177,72 @@
   opacity: .85;
 }
 [data-instrument-shell] .ins-today-instrument__now circle { fill: var(--ins-steel); }
+[data-instrument-shell] .ins-today-instrument__time-explorer {
+  outline: none;
+  pointer-events: none;
+}
+[data-instrument-shell] .ins-today-instrument__time-explorer line {
+  stroke: var(--ins-focus-ring);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 2;
+  opacity: .95;
+}
+[data-instrument-shell] .ins-today-instrument__time-explorer circle {
+  fill: var(--ins-focus-ring);
+  stroke: var(--ins-paper-elevated);
+  stroke-width: 2;
+}
+[data-instrument-shell] .ins-today-instrument__day-path:focus-visible {
+  outline: none;
+}
+[data-instrument-shell] .ins-today-instrument__time-explorer:focus-visible line {
+  stroke-width: 2.5;
+}
 [data-instrument-shell] .ins-today-instrument__field-hint,
 [data-instrument-shell] .ins-today-instrument__field-empty {
   margin: 0;
   color: var(--ins-ink-faint);
   font-size: 11px;
   line-height: 1.35;
+}
+[data-instrument-shell] .ins-today-instrument__explore-readout {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 32px;
+  margin: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--ins-line);
+  border-radius: 10px;
+  background: var(--ins-paper);
+  color: var(--ins-ink-soft);
+  font-size: 11px;
+  line-height: 1.3;
+}
+[data-instrument-shell] .ins-today-instrument__explore-readout > span:first-child {
+  color: var(--ins-ink);
+  font: 600 11px/1.2 var(--ins-font-mono);
+  white-space: nowrap;
+}
+[data-instrument-shell] .ins-today-instrument__explore-readout > span:nth-child(2) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+[data-instrument-shell] .ins-today-instrument__explore-readout button {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  margin-left: auto;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ins-ink-faint);
+  font-size: 18px;
+  cursor: pointer;
+}
+[data-instrument-shell] .ins-today-instrument__explore-readout button:focus-visible {
+  outline: 2px solid var(--ins-focus-ring);
+  outline-offset: 1px;
 }
 [data-instrument-shell] .ins-today-instrument__primary { display: flex; }
 [data-instrument-shell] .ins-today-instrument__capture {
