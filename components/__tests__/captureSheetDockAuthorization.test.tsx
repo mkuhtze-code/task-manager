@@ -483,7 +483,7 @@ describe('Capture Dock UI authorization boundary', () => {
     }));
     expect(mocks.addTaskWithOverrides).toHaveBeenNthCalledWith(2, expect.objectContaining({
       text: 'Email Sarah',
-      dueDate: '2026-10-30',
+      dueDate: expectedFridayDate,
       surfaceDate: null,
       originalInput: 'Call the client tomorrow',
     }));
@@ -599,7 +599,16 @@ describe('Capture Dock UI authorization boundary', () => {
   });
 
 
-  it('saves a Friday reminder with a clean title and the Friday due date', async () => {
+  it('saves a Friday reminder with a clean title and the next Friday due date', async () => {
+    const today = new Date();
+    const daysUntilFriday = (5 - today.getDay() + 7) % 7 || 7;
+    const nextFriday = new Date(today.getFullYear(), today.getMonth(), today.getDate() + daysUntilFriday);
+    const expectedFridayDate = [
+      nextFriday.getFullYear(),
+      String(nextFriday.getMonth() + 1).padStart(2, '0'),
+      String(nextFriday.getDate()).padStart(2, '0'),
+    ].join('-');
+
     renderCaptureSheet();
     const input = screen.getByPlaceholderText('What needs doing…') as HTMLInputElement;
     fireEvent.change(input, { target: { value: 'Remind me to call Ben on Friday' } });
