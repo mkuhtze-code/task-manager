@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { fmtClock, fmtMins } from '@/lib/timeFormat';
 
 type Commitment = {
@@ -81,6 +81,8 @@ export function TodayInstrument({
   regimeName,
   secondary,
 }: TodayInstrumentProps) {
+  const [exploredPercent, setExploredPercent] = useState<number | null>(null);
+  const exploringPointer = useRef(false);
   const shortMins = Math.max(remainingWorkMins - minutesLeftToday, 1);
   const summary = overloaded
     ? `About ${fmtMins(shortMins)} short`
@@ -119,6 +121,65 @@ export function TodayInstrument({
   const now = clampPercent(nowPercent * 100);
   const planned = clampPercent(planWidthPercent * 100);
   const { x: nowX, y: nowY } = pointAt(now);
+  const exploreValue = exploredPercent ?? (selectedDateView ? 50 : now);
+  const exploredMinutes = Math.round(start + (span * exploreValue) / 100);
+  const exploredClockMinutes = ((exploredMinutes % 1440) + 1440) % 1440;
+  const exploredTime = fmtClock(
+    `${String(Math.floor(exploredClockMinutes / 60)).padStart(2, '0')}:${String(exploredClockMinutes % 60).padStart(2, '0')}`
+  );
+  const activeCommitment = timedMarkers.find((marker) => {
+    const markerStart = localMinutes(marker.start_at);
+    const markerEnd = localMinutes(marker.end_at);
+    return markerStart !== null && markerEnd !== null && exploredMinutes >= markerStart && exploredMinutes < markerEnd;
+  });
+  const nextCommitment = timedMarkers.find((marker) => {
+    const markerStart = localMinutes(marker.start_at);
+    return markerStart !== null && markerStart > exploredMinutes;
+  });
+  const exploredDescription = activeCommitment
+    ? `${exploredTime} · ${activeCommitment.title}`
+    : nextCommitment
+      ? `${exploredTime} · Before ${nextCommitment.title}`
+      : `${exploredTime} · Between fixed points`;
+  const pointerPercent = (event: PointerEvent<SVGSVGElement>) => {
+    if (event.target instanceof Element && event.target.closest('a')) return null;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    if (!bounds.width) return null;
+    const viewBoxX = ((event.clientX - bounds.left) / bounds.width) * 320;
+    return clampPercent(((viewBoxX - 10) / 300) * 100);
+  };
+  const onFieldPointerDown = (event: PointerEvent<SVGSVGElement>) => {
+    const next = pointerPercent(event);
+    if (next === null) return;
+    exploringPointer.current = true;
+    setExploredPercent(next);
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  };
+  const onFieldPointerMove = (event: PointerEvent<SVGSVGElement>) => {
+    if (!exploringPointer.current) return;
+    const next = pointerPercent(event);
+    if (next !== null) setExploredPercent(next);
+  };
+  const onFieldPointerEnd = () => {
+    exploringPointer.current = false;
+  };
+  const onExplorerKeyDown = (event: React.KeyboardEvent<SVGGElement>) => {
+    const step = Math.max((15 / span) * 100, 1);
+    const current = exploredPercent ?? (selectedDateView ? 50 : now);
+    let next = current;
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') next -= step;
+    else if (event.key === 'ArrowRight' || event.key === 'ArrowUp') next += step;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = 100;
+    else if (event.key === 'Escape') {
+      setExploredPercent(null);
+      event.preventDefault();
+      return;
+    } else return;
+    event.preventDefault();
+    setExploredPercent(clampPercent(next));
+  };
+
   const hourTicks = [0, 25, 50, 75, 100].map((position) => {
     const totalMinutes = Math.round(start + (span * position) / 100);
     const hour = Math.floor(totalMinutes / 60) % 24;
@@ -161,6 +222,10 @@ export function TodayInstrument({
           className="ins-today-instrument__day-path"
           viewBox="0 0 320 92"
           preserveAspectRatio="none"
+          onPointerDown={onFieldPointerDown}
+          onPointerMove={onFieldPointerMove}
+          onPointerUp={onFieldPointerEnd}
+          onPointerCancel={onFieldPointerEnd}
           role="group"
           aria-label={`Day structure from ${fmtClock(workStart)} to ${fmtClock(workEnd)} with ${orderedCommitments.length} fixed commitments.`}
           aria-describedby={orderedCommitments.length ? 'today-fixed-commitments-title' : undefined}
@@ -218,7 +283,36 @@ export function TodayInstrument({
               <circle cx={nowX} cy={nowY} r="4.5" />
             </g>
           ) : null}
+          <g
+            className={`ins-today-instrument__time-explorer${exploredPercent === null ? '' : ' is-active'}`}
+            role="slider"
+            aria-label="Explore time along the day"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(exploreValue)}
+            aria-valuetext={exploredDescription}
+            tabIndex={0}
+            onKeyDown={onExplorerKeyDown}
+          >
+            {exploredPercent !== null ? (
+              <>
+                <line x1={pointAt(exploreValue).x} x2={pointAt(exploreValue).x} y1="4" y2="78" />
+                <circle cx={pointAt(exploreValue).x} cy={pointAt(exploreValue).y} r="5" />
+              </>
+            ) : null}
+          </g>
         </svg>
+        {exploredPercent !== null ? (
+          <p className="ins-today-instrument__explore-readout" role="status" aria-live="polite" data-testid="today-time-explore-readout">
+            <span>{exploredTime}</span>
+            <span>{activeCommitment ? activeCommitment.title : nextCommitment ? `Before ${nextCommitment.title}` : 'Between fixed points'}</span>
+            <button type="button" onClick={() => setExploredPercent(null)} aria-label="Clear explored time">×</button>
+          </p>
+        ) : (
+          <p className="ins-today-instrument__field-hint ins-today-instrument__explore-hint">
+            Touch or focus the field to explore time. Fixed points open their details.
+          </p>
+        )}
         {orderedCommitments.length === 0 ? (
           <p className="ins-today-instrument__field-empty">No fixed points. The day is open to shape.</p>
         ) : (
