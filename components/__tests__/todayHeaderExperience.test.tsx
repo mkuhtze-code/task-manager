@@ -74,6 +74,9 @@ describe('R8 composed mobile Today instrument', () => {
     const { props } = renderMobileTodayHeader();
     props.overloaded = true;
     props.remainingWorkMins = 300;
+    // Keep the fixture's capacity model consistent: 300m of planned work
+    // against 240m usable time should communicate a 60m shortfall.
+    props.dayDepth.usableMins = 240;
     cleanup();
     render(<TodayHeader {...props} />);
 
