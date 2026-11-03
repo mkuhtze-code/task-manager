@@ -483,7 +483,7 @@ describe('Capture Dock UI authorization boundary', () => {
     }));
     expect(mocks.addTaskWithOverrides).toHaveBeenNthCalledWith(2, expect.objectContaining({
       text: 'Email Sarah',
-      dueDate: expectedFridayDate,
+      dueDate: '2026-10-30',
       surfaceDate: null,
       originalInput: 'Call the client tomorrow',
     }));
@@ -623,7 +623,7 @@ describe('Capture Dock UI authorization boundary', () => {
     await waitFor(() => expect(mocks.addTaskWithOverrides).toHaveBeenCalledTimes(1));
     expect(mocks.addTaskWithOverrides).toHaveBeenCalledWith(expect.objectContaining({
       text: 'Call Ben',
-      dueDate: '2026-10-30',
+      dueDate: expectedFridayDate,
       surfaceDate: null,
       originalInput: 'Remind me to call Ben on Friday',
     }));
