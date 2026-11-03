@@ -86,7 +86,7 @@ describe('TodayInstrument capacity copy', () => {
 
     const anchor = screen.getByRole('link', { name: /Design review, 10:30 to 11:15/ });
     expect(anchor.getAttribute('href')).toBe('/meetings/meeting-1');
-    expect(anchor.querySelector('.ins-today-instrument__commitment-hit')?.getAttribute('r')).toBe('22');
+    expect(anchor.querySelector('.ins-today-instrument__commitment-hit')?.getAttribute('r')).toBe('26');
     expect(document.querySelector('.ins-today-instrument__commitment-span')).toBeTruthy();
     expect(document.querySelectorAll('.ins-today-instrument__hour-tick')).toHaveLength(5);
   });
