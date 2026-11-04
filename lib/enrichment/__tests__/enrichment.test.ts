@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseEnrichedMeaning } from '../schema';
 import { shouldBoost } from '../shouldBoost';
-import { mergeEnrichmentProposal } from '../mergeProposal';
+import { applyEnrichedItemSummaries, mergeEnrichmentProposal } from '../mergeProposal';
 
 describe('capture enrichment contracts', () => {
   it('accepts a valid bounded proposal', () => {
