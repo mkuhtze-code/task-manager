@@ -1288,3 +1288,46 @@
   .today-day-object__segment,
   .today-day-object__load-track > span { transition: none; }
 }
+
+
+/* Final hierarchy pass: retain the full day while making the selected segment
+   the clear working plane. Non-selected segments remain visible and navigable. */
+.today-day-object__segments.has-focus .today-day-object__segment.is-subordinate {
+  border-color: color-mix(in srgb, var(--ins-line, #d4d8d5) 88%, transparent);
+  box-shadow: none;
+}
+.today-day-object__segments.has-focus .today-day-object__segment.is-subordinate .today-day-object__segment-head {
+  min-height: 46px !important;
+  padding-block: 7px;
+}
+.today-day-object__segments.has-focus .today-day-object__segment.is-subordinate .today-day-object__index {
+  width: 22px; height: 22px; flex-basis: 22px;
+}
+.today-day-object__segments.has-focus .today-day-object__segment.is-subordinate .today-day-object__load-track {
+  height: 5px;
+}
+.today-day-object__segments.has-focus .today-day-object__segment.is-subordinate .experience-work-stream__item {
+  opacity: .56;
+}
+.today-day-object__segments.has-focus .today-day-object__segment.is-subordinate .task-card.compact-action-mode .task-main {
+  min-height: 36px; padding-block: 3px;
+}
+.today-day-object__segment[data-segment-id="flexible"] {
+  border-top-style: dashed;
+  border-top-width: 1px;
+}
+.today-day-object__segment[data-segment-id="flexible"] .today-day-object__segment-head {
+  background: color-mix(in srgb, var(--ins-steel, #2451d4) 5%, var(--ins-paper, #f1efe6));
+}
+.today-day-object__segment[data-segment-id="flexible"].is-focused .today-day-object__segment-head {
+  background: var(--ins-ink, #1a2933);
+}
+.today-day-object__segment-head > span[aria-hidden="true"] {
+  display: grid; place-items: center; flex: 0 0 20px; width: 20px; height: 20px;
+  border: 1px solid currentColor; border-radius: 4px; font: 650 12px/1 var(--font-mono, monospace);
+  opacity: .72;
+}
+.today-day-object__segment-head:focus-visible { outline-offset: -3px; }
+@media (max-width: 390px) {
+  .today-day-object__segments.has-focus .today-day-object__segment.is-subordinate .today-day-object__segment-head { min-height: 42px !important; }
+}
