@@ -67,6 +67,10 @@ import { shouldShowEstimateHint, markEstimateHintSeen } from '@/lib/uxFlags';
 import { classifyCaptureTimeRole, isBookingForEvent } from '@/lib/capture/timeRole';
 import { captureSchedulingFields, extractCaptureEstimate, extractCapturePlaceCandidate, hasStrongJobNameMatch, resolveCaptureDueDate, stripAppliedCaptureTemporalPhrase, stripCaptureReminderLead } from '@/lib/capture/captureSemantics';
 import { findSavedPlaceMatch, validateSavedPlaceDraft, type SavedPlace } from '@/lib/capture/savedPlaces';
+import { requestCaptureEnrichment } from '@/lib/enrichment/client';
+import { shouldBoost } from '@/lib/enrichment/shouldBoost';
+import type { EnrichedMeaning } from '@/lib/enrichment/types';
+import { mergeEnrichmentProposal } from '@/lib/enrichment/mergeProposal';
 
 /** Optional structured dock from the personal operating engine. */
 export type EngineDockOverrides = {
@@ -207,7 +211,7 @@ const CaptureTextInput = memo(function CaptureTextInput(props: {
   clearCollectionFeedback: () => void;
   error: string;
   onSubmit: () => void;
-  onDraftChange: () => void;
+  onDraftChange: (next: string) => void;
 }) {
   const {
     value,
@@ -251,7 +255,7 @@ const CaptureTextInput = memo(function CaptureTextInput(props: {
   }, [controllerRef, draftRef, setTaskText]);
 
   function handleDraftChange(next: string) {
-    onDraftChange();
+    onDraftChange(next);
     draftRef.current = next;
     setDraft(next);
     if (speechStatusActive) clearSpeechStatus();
@@ -386,6 +390,11 @@ visitDurationMins = null,
 // truth for Dock/Enter while parent state receives only committed drafts.
 const draftTextRef = useRef(taskText);
 const draftControllerRef = useRef<CaptureDraftController | null>(null);
+const enrichmentTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+const enrichmentRef = useRef<{ raw: string; proposal: EnrichedMeaning } | null>(null);
+useEffect(() => () => {
+  if (enrichmentTimerRef.current) clearTimeout(enrichmentTimerRef.current);
+}, []);
 
 function flushDraftText() {
   draftControllerRef.current?.flush();
@@ -578,6 +587,31 @@ return {
 
 }
 
+function prefetchCaptureEnrichment(raw: string) {
+  if (enrichmentTimerRef.current) clearTimeout(enrichmentTimerRef.current);
+  enrichmentRef.current = null;
+  const active = loadActiveListState();
+  const activeListExists = !!active.taskId && canUseActiveList(active);
+  const signals = {
+    activeListExists,
+    listActionAmbiguous: /\b(?:add|append|put|include|another|new list|to the list)\b/i.test(raw),
+    deterministicLocationOrJobWeak: !captureLocation.trim() && !captureJobId &&
+      /\b(?:at|near|by|to)\s+[A-Z0-9]|\b(?:road|rd|street|st|avenue|ave|lane|drive)\b/i.test(raw),
+  };
+  if (!shouldBoost({ raw }, signals)) return;
+  enrichmentTimerRef.current = setTimeout(() => {
+    void requestCaptureEnrichment({
+      raw: raw.slice(0, 900),
+      activeListId: activeListExists ? active.taskId : null,
+      activeListTitle: activeListExists ? active.title : null,
+    }).then((proposal) => {
+      if (proposal && draftTextRef.current.trim() === raw.trim()) {
+        enrichmentRef.current = { raw: raw.trim(), proposal };
+      }
+    });
+  }, 220);
+}
+
 function onSpeechResult(spoken: string) {
 const uid = userId ?? 'anon';
 const collectionContext = buildCollectionContext();
@@ -589,11 +623,18 @@ const result = processSpokenText(spoken, {
 });
 
 if (!result) {
+  const combined = [draftTextRef.current.trim(), spoken].filter(Boolean).join(' ');
+  prefetchCaptureEnrichment(combined);
   setTaskText((prev) => (prev ? `${prev.trim()} ${spoken}` : spoken));
   return;
 }
 
 const next = textForCaptureField(result);
+const existing = draftTextRef.current.trim();
+const combined = !existing || next.toLowerCase().includes(existing.toLowerCase())
+  ? next
+  : `${existing} ${next}`;
+prefetchCaptureEnrichment(combined);
 
 setTaskText((prev) => {
   if (!prev.trim()) return next;
@@ -997,6 +1038,28 @@ const effectiveCaptureJobId =
   currentResolution?.state === 'known'
     ? currentResolution.candidate.jobId
     : (currentConfirmedJobId ?? captureJobId);
+const enrichment = enrichmentRef.current?.raw === line ? enrichmentRef.current.proposal : null;
+const mergedEnrichment = mergeEnrichmentProposal({
+  title: currentThought?.intent || estimate.text,
+  locationText: captureLocation.trim() || currentThought?.locationHint || null,
+  possibleJobId: effectiveCaptureJobId,
+  titleIsStrong: !!(currentThought?.intent || estimate.text),
+  locationIsStrong: !!(captureLocation.trim() || currentThought?.locationHint),
+  jobIsStrong: !!effectiveCaptureJobId,
+  listActionIsStrong: true,
+}, enrichment);
+const proposedLocation = mergedEnrichment.locationText?.trim() || null;
+const safeProposedLocation = proposedLocation && line.toLocaleLowerCase().includes(proposedLocation.toLocaleLowerCase())
+  ? proposedLocation
+  : null;
+const proposedJob = mergedEnrichment.possibleJobId
+  ? jobs.find((job) => job.id === mergedEnrichment.possibleJobId && line.toLocaleLowerCase().includes(job.name.toLocaleLowerCase()))
+  : null;
+const enrichedLocationFallback = !captureLocation.trim() && !currentThought?.locationHint && safeProposedLocation
+  ? safeProposedLocation
+  : null;
+const enrichedJobFallback = !effectiveCaptureJobId && proposedJob ? proposedJob.id : null;
+
 const speechResult = speechStatus?.result ?? null;
 
 // The capture field is authoritative at Dock time.
@@ -1202,8 +1265,8 @@ if (line && addTaskWithOverrides) {
               text: actionTitle || action.text,
               timeRole: currentTimeRole,
               parsedThought: currentThoughtForDock ?? undefined,
-              locationText: action.locationText,
-              jobId: action.jobId,
+              locationText: action.locationText ?? enrichedLocationFallback,
+              jobId: action.jobId ?? enrichedJobFallback,
               surfaceDate: bookingAsAct || currentScheduling.dueDate
                 ? null
                 : (action.surfaceDate ?? currentScheduling.surfaceDate),
@@ -1298,8 +1361,8 @@ if (line && addTaskWithOverrides) {
         timeRole: currentTimeRole,
         parsedThought: currentThoughtForDock ?? undefined,
         originalInput: line,
-        locationText: captureLocation.trim() || null,
-        jobId: captureJobId,
+        locationText: captureLocation.trim() || enrichedLocationFallback,
+        jobId: captureJobId ?? enrichedJobFallback,
         surfaceDate: currentScheduling.surfaceDate ?? (currentTimeRole === 'unknown' ? captureSurfaceDate || null : null),
         dueDate: currentScheduling.dueDate,
         estimateMins: estimate.estimateMins,
@@ -1421,7 +1484,8 @@ onClick={(e) => e.stopPropagation()}
         clearCollectionFeedback={() => setCollectionFeedback(null)}
         error={error}
         onSubmit={tryDock}
-        onDraftChange={() => {
+        onDraftChange={(next) => {
+          prefetchCaptureEnrichment(next);
           completedDraftRef.current = null;
           // Preserve any unfinished batch in session storage for the original
           // dump, but detach it from the newly edited draft.
