@@ -33,4 +33,32 @@ describe('capture enrichment contracts', () => {
     });
     expect(merged).toMatchObject({ title: 'Call Sam', locationText: 'Main Road', possibleJobId: 'job-a' });
   });
+
+  it('applies grounded provider items to deterministic review rows without changing metadata', () => {
+    const proposals = [
+      { summary: 'Check the latest figures with Sarah', blocked: false, reason: 'positive_action', temporalRaw: 'before Friday' },
+      { summary: 'Update the proposal to reflect the revised budget', blocked: false, reason: 'positive_action', temporalRaw: undefined },
+      { summary: 'Send the updated version to James for approval', blocked: false, reason: 'positive_action', temporalRaw: undefined },
+    ];
+    const result = applyEnrichedItemSummaries(proposals, [
+      'Check latest figures with Sarah',
+      'Update proposal using revised budget',
+      'Send updated version to James for approval',
+    ], 'Before Friday, check the latest figures with Sarah, update the proposal to reflect the revised budget, and send the updated version to James for approval.');
+    expect(result.map((item) => item.summary)).toEqual([
+      'Check latest figures with Sarah',
+      'Update proposal using revised budget',
+      'Send updated version to James for approval',
+    ]);
+    expect(result[0].temporalRaw).toBe('before Friday');
+  });
+
+  it('rejects provider items that are not grounded in the source or do not match action count', () => {
+    const proposals = [
+      { summary: 'Call Sarah', blocked: false, reason: 'positive_action' },
+      { summary: 'Email James', blocked: false, reason: 'positive_action' },
+    ];
+    expect(applyEnrichedItemSummaries(proposals, ['Call Sarah', 'Buy a new car'], 'Call Sarah and email James')).toBe(proposals);
+    expect(applyEnrichedItemSummaries(proposals, ['Call Sarah'], 'Call Sarah and email James')).toBe(proposals);
+  });
 });
