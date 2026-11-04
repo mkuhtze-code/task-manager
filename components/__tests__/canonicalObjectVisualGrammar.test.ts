@@ -99,7 +99,7 @@ describe('canonical object visual ownership', () => {
     const rows = readFileSync(join(process.cwd(), 'components', 'today', 'TodayTaskRows.tsx'), 'utf8');
     const navigationCss = readCss('experience-navigation.css');
 
-    expect(list).toContain('<h2 id="experience-work-heading">Flexible work</h2>');
+    expect(list).toContain('<h2 id="experience-work-heading">Work in the day</h2>');
     expect(list).not.toContain('The flexible part of your day');
     expect(list).not.toContain('Your work');
     expect(list).not.toContain('Work around the commitments that cannot move.');
