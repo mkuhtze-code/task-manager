@@ -3,6 +3,8 @@
 import type { ComponentProps } from 'react';
 import { PostStopPrompt, type PostStopPromptState } from '@/components/PostStopPrompt';
 import { TodayTaskRows } from '@/components/today/TodayTaskRows';
+import { useState } from 'react';
+import { parseDroppedEmail, type DroppedEmail } from '@/lib/capture/parseDroppedEmail';
 
 type TodayTaskListProps = {
   taskLoadError: string | null;
@@ -19,6 +21,7 @@ type TodayTaskListProps = {
   scheduledCount: number;
   onOpenScheduled: () => void;
   rowProps: ComponentProps<typeof TodayTaskRows>;
+  onEmailDrop?: (email: DroppedEmail) => void;
 };
 
 const DAY_SEGMENTS = [
@@ -50,7 +53,9 @@ export function TodayTaskList({
   scheduledCount,
   onOpenScheduled,
   rowProps,
+  onEmailDrop,
 }: TodayTaskListProps) {
+  const [emailDragActive, setEmailDragActive] = useState(false);
   const dayRows = DAY_SEGMENTS.map((segment) => ({
     ...segment,
     rows: rowProps.rows.filter((row) => {
@@ -82,7 +87,16 @@ export function TodayTaskList({
         />
       )}
 
-      <section className="experience-work-stream" aria-labelledby={isDesktop ? undefined : 'experience-work-heading'} aria-label={isDesktop ? 'Tasks for today' : undefined}>
+      <section
+        className={'experience-work-stream' + (emailDragActive ? ' is-email-drop-active' : '')}
+        aria-labelledby={isDesktop ? undefined : 'experience-work-heading'}
+        aria-label={isDesktop ? 'Tasks for today' : undefined}
+        onDragEnter={isDesktop && onEmailDrop ? (event) => { if (Array.from(event.dataTransfer.types).some((type) => ['text/plain', 'text/html', 'text/uri-list'].includes(type))) { event.preventDefault(); setEmailDragActive(true); } } : undefined}
+        onDragOver={isDesktop && onEmailDrop ? (event) => { if (Array.from(event.dataTransfer.types).some((type) => ['text/plain', 'text/html', 'text/uri-list'].includes(type))) { event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; } } : undefined}
+        onDragLeave={isDesktop && onEmailDrop ? (event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setEmailDragActive(false); } : undefined}
+        onDrop={isDesktop && onEmailDrop ? (event) => { event.preventDefault(); setEmailDragActive(false); const parsed = parseDroppedEmail(event.dataTransfer); if (parsed) onEmailDrop(parsed); } : undefined}
+      >
+      {emailDragActive ? <div className="today-email-drop-hint" role="status">Add email to Today</div> : null}
       {taskLoadError ? (
         <div className="empty-state">
           <div className="empty-state-title">Couldn't load your tasks.</div>
