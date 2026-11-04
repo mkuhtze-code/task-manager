@@ -51,6 +51,15 @@ export function TodayTaskList({
   onOpenScheduled,
   rowProps,
 }: TodayTaskListProps) {
+  const dayRows = DAY_SEGMENTS.map((segment) => ({
+    ...segment,
+    rows: rowProps.rows.filter((row) => {
+      const minute = taskMinute(row.task.intended_time);
+      return minute !== null && minute >= segment.range[0] && minute < segment.range[1];
+    }),
+  }));
+  const unplacedRows = rowProps.rows.filter((row) => taskMinute(row.task.intended_time) === null);
+
   return (
     <div className={`task-list${!isDesktop ? " today-day-work-field" : ""}`}>
       {!isDesktop ? (
