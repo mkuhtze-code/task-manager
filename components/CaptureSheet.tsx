@@ -392,6 +392,9 @@ const draftTextRef = useRef(taskText);
 const draftControllerRef = useRef<CaptureDraftController | null>(null);
 const enrichmentTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 const enrichmentRef = useRef<{ raw: string; proposal: EnrichedMeaning } | null>(null);
+useEffect(() => () => {
+  if (enrichmentTimerRef.current) clearTimeout(enrichmentTimerRef.current);
+}, []);
 
 function flushDraftText() {
   draftControllerRef.current?.flush();
