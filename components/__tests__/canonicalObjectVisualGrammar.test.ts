@@ -104,7 +104,7 @@ describe('canonical object visual ownership', () => {
     expect(list).not.toContain('Your work');
     expect(list).not.toContain('Work around the commitments that cannot move.');
     expect(list).toContain('className="experience-work-stream today-day-object__stream"');
-    expect(list).toContain('deriveDayObjectSegments(rowProps.rows, orderedCommitments, rowProps.driveFromBaseMins)');
+    expect(list).toContain('deriveDayObjectSegments(rowProps.rows, orderedCommitments, rowProps.driveFromBaseMins, liveDayPlan)');
     expect(list).toContain('renderInlineActions={renderItemActions}');
     expect(list).toContain('open item');
     expect(rows).toContain("className={'experience-work-stream__item'");

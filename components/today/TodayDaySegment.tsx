@@ -35,7 +35,7 @@ export function TodayDaySegment({
   const visualLoad = Math.pow(loadRatio, 0.72);
   const loadBand = segment.loadMins === 0 && itemCount === 0 ? 'empty' : loadRatio >= 0.72 ? 'high' : loadRatio >= 0.36 ? 'medium' : 'low';
   const currentMinute = new Date().getHours() * 60 + new Date().getMinutes();
-  const isCurrentWindow = segment.id !== 'flexible' && currentMinute >= segment.range[0] && currentMinute < segment.range[1];
+  const isCurrentWindow = segment.range[1] > segment.range[0] && currentMinute >= segment.range[0] && currentMinute < segment.range[1];
   const stateLabel = loadBand === 'high' ? 'Heavy' : loadBand === 'medium' ? 'Occupied' : loadBand === 'low' ? 'Light' : 'Open';
 
   return (
@@ -74,7 +74,7 @@ export function TodayDaySegment({
       </button>
 
       <div className="today-day-object__segment-content">
-      {segment.id === 'flexible' && itemCount > 0 ? <p className="today-day-object__flexible-note">Holding · {itemCount} {itemCount === 1 ? 'item' : 'items'}</p> : null}
+      {['carry', 'later', 'blocked', 'unplaced'].includes(segment.id) && itemCount > 0 ? <p className="today-day-object__disposition-note">{segment.label} · {itemCount} {itemCount === 1 ? 'item' : 'items'}</p> : null}
       {segment.commitments.length ? (
         <div className="today-day-object__commitments">
           {segment.commitments.map((commitment) => {
@@ -95,7 +95,7 @@ export function TodayDaySegment({
 
       {segment.rows.length ? renderRows(segment.rows) : null}
       {!segment.rows.length && !segment.commitments.length ? (
-        <p className="today-day-object__empty">{segment.id === 'flexible' ? 'Holding capacity' : 'Open capacity'}</p>
+        <p className="today-day-object__empty">Open capacity</p>
       ) : null}
       </div>
     </section>

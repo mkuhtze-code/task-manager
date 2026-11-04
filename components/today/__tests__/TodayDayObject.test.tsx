@@ -131,10 +131,10 @@ describe('Today compact item-action surface', () => {
     expect(container.querySelector('.today-day-work-field')).toBeNull();
   });
 
-  it('places untimed work inside the Flexible segment', () => {
+  it('keeps untimed work in Needs placement until the engine supplies a placement', () => {
     renderToday([], false, null);
     const task = screen.getByRole('button', { name: 'Email follow-up' });
-    expect(task.closest('[aria-label="Flexible"]')).not.toBeNull();
+    expect(task.closest('[aria-label="Needs placement"]')).not.toBeNull();
   });
 
   it('opens inline with the selected item while the full day remains present', () => {
@@ -160,25 +160,25 @@ describe('Today compact item-action surface', () => {
     expect(flexible.querySelector('.today-day-object__segment-head')).not.toBeNull();
   });
 
-  it('renders empty timed segments as open capacity and Flexible as a holding segment', () => {
+  it('renders open time capacity separately from work with no engine placement', () => {
     renderToday([], false, null);
     const overnight = screen.getByRole('region', { name: 'Overnight' });
     expect(overnight.getAttribute('data-load-band')).toBe('empty');
     expect(overnight.querySelector('.today-day-object__empty')?.textContent).toBe('Open capacity');
-    const flexible = screen.getByRole('region', { name: 'Flexible' });
-    expect(flexible.querySelector('.today-day-object__flexible-note')?.textContent).toBe('Holding · 1 item');
-    expect(flexible.getAttribute('data-load-band')).toBe('high');
+    const unplaced = screen.getByRole('region', { name: 'Needs placement' });
+    expect(unplaced.querySelector('.today-day-object__disposition-note')?.textContent).toBe('Needs placement · 1 item');
+    expect(unplaced.getAttribute('data-load-band')).toBe('high');
   });
 
-  it('keeps Flexible as a peer segment within the single day-object', () => {
+  it('keeps engine dispositions as peer segments within the single day-object', () => {
     renderToday([], false, null);
     const dayObject = document.querySelector('.today-day-object');
-    const flexible = screen.getByRole('region', { name: 'Flexible' });
-    expect(dayObject?.contains(flexible)).toBe(true);
-    expect(flexible.classList.contains('today-day-object__segment')).toBe(true);
-    expect(flexible.nextElementSibling?.classList.contains('today-day-object__segment')).toBe(false);
+    const unplaced = screen.getByRole('region', { name: 'Needs placement' });
+    expect(dayObject?.contains(unplaced)).toBe(true);
+    expect(unplaced.classList.contains('today-day-object__segment')).toBe(true);
+    expect(unplaced.nextElementSibling?.classList.contains('today-day-object__segment')).toBe(false);
     expect(Array.from(dayObject?.querySelectorAll('.today-day-object__segment') ?? []).map((segment) => segment.getAttribute('data-segment-id'))).toEqual([
-      'overnight', 'morning', 'midday', 'afternoon', 'evening', 'flexible',
+      'overnight', 'morning', 'midday', 'afternoon', 'evening', 'unplaced',
     ]);
     expect(document.querySelector('.today-day-work-field')).toBeNull();
     expect(document.querySelector('.today-task-list')).toBeNull();

@@ -167,8 +167,8 @@ export function decideTaskFit(input: FitInput): FitDecision {
     };
   }
 
-  if (input.hasIntendedTime || input.dueToday) {
-    reasons.push(input.hasIntendedTime ? 'has intended time' : 'due today');
+  if (input.hasIntendedTime) {
+    reasons.push('has intended time');
     return {
       fit: 'protect',
       confidence: 'high',
@@ -178,6 +178,9 @@ export function decideTaskFit(input: FitInput): FitDecision {
       durationLevel,
     };
   }
+  // Due today is a signal; learned same-day/carry behaviour and capacity
+  // still decide whether this work is protected or can move.
+  if (input.dueToday) reasons.push('due today');
 
   const window =
     input.calendar?.remainingWindowMins ?? input.remainingWindowMins;

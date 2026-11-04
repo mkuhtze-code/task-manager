@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { deriveDayObjectSegments, taskMinute } from '@/lib/today/dayObject';
+import type { LiveDayPlan } from '@/lib/thinking/v3/liveDay';
 
 function row(time: string | null, remainingForThis: number, id = time ?? 'flex') {
   return { task: { id, intended_time: time }, remainingForThis };
@@ -16,12 +17,38 @@ describe('Today day-object segmentation', () => {
     expect(taskMinute(null)).toBeNull();
   });
 
-  it('always ends the day with a Flexible segment, even when empty', () => {
+  it('keeps the five time segments and does not invent a Flexible catch-all', () => {
     const segments = deriveDayObjectSegments([row('08:00', 20, 'timed')]);
     expect(segments.map((segment) => segment.id)).toEqual([
-      'overnight', 'morning', 'midday', 'afternoon', 'evening', 'flexible',
+      'overnight', 'morning', 'midday', 'afternoon', 'evening',
     ]);
-    expect(segments.at(-1)?.rows).toEqual([]);
+  });
+
+  it('projects engine-approved untimed work into its real free-window segment', () => {
+    const plan = {
+      fitsIds: ['planned'],
+      byId: { planned: { projectedStartMs: new Date(2026, 10, 5, 9, 30).getTime() } },
+      sequence: { carryIds: [] },
+    } as unknown as LiveDayPlan;
+    const segments = deriveDayObjectSegments([row(null, 35, 'planned')], [], 0, plan);
+    expect(segments.find((segment) => segment.id === 'morning')?.rows.map((item) => item.task.id)).toEqual(['planned']);
+    expect(segments.some((segment) => segment.id === 'unplaced')).toBe(false);
+  });
+
+  it('keeps carry, likely-later, blocked and unplaced work distinct', () => {
+    const plan = {
+      fitsIds: [],
+      byId: { later: { fit: 'poor' }, blocked: { fit: 'blocked' }, unresolved: { fit: 'unknown' } },
+      sequence: { carryIds: ['carry'] },
+    } as unknown as LiveDayPlan;
+    const segments = deriveDayObjectSegments([
+      row(null, 45, 'carry'), row(null, 30, 'later'),
+      row(null, 20, 'blocked'), row(null, 15, 'unresolved'),
+    ], [], 0, plan);
+    expect(segments.filter((segment) => segment.rows.length).map((segment) => [segment.id, segment.rows.map((item) => item.task.id)])).toEqual([
+      ['carry', ['carry']], ['later', ['later']],
+      ['blocked', ['blocked']], ['unplaced', ['unresolved']],
+    ]);
   });
 
   it('places clock-time boundaries into the correct segment', () => {
@@ -43,7 +70,7 @@ describe('Today day-object segmentation', () => {
       ['midday', ['midday-start']],
       ['afternoon', ['afternoon-start']],
       ['evening', ['evening-start', 'evening-end']],
-      ['flexible', ['invalid', 'untimed']],
+      ['unplaced', ['invalid', 'untimed']],
     ]);
   });
 
@@ -54,7 +81,7 @@ describe('Today day-object segmentation', () => {
       row(null, 60, 'flex'),
     ]);
     expect(segments.find((segment) => segment.id === 'morning')?.loadMins).toBe(165);
-    expect(segments.find((segment) => segment.id === 'flexible')?.loadMins).toBe(60);
+    expect(segments.find((segment) => segment.id === 'unplaced')?.loadMins).toBe(60);
   });
 
   it('does not report negative or non-finite remaining estimates as load', () => {

@@ -7,6 +7,7 @@ import { TodayDayAllDayCommitments } from '@/components/today/TodayDayAllDayComm
 import { useEffect, useRef, useState } from 'react';
 import { parseDroppedEmail, type DroppedEmail } from '@/lib/capture/parseDroppedEmail';
 import { deriveDayObjectSegments, type DayObjectCommitment } from '@/lib/today/dayObject';
+import type { LiveDayPlan } from '@/lib/thinking/v3/liveDay';
 
 type TodayDayObjectProps = {
   taskLoadError: string | null;
@@ -14,6 +15,7 @@ type TodayDayObjectProps = {
   isDesktop: boolean;
   rowProps: ComponentProps<typeof TodayTaskRows>;
   commitments?: DayObjectCommitment[];
+  liveDayPlan?: LiveDayPlan;
   onEmailDrop?: (email: DroppedEmail) => void;
   onCarry: (taskId: string) => void;
   onDismissMetadata: (taskId: string, field: 'time' | 'location' | 'job') => void;
@@ -25,6 +27,7 @@ export function TodayDayObject({
   isDesktop,
   rowProps,
   commitments = [],
+  liveDayPlan,
   onEmailDrop,
   onCarry,
   onDismissMetadata,
@@ -43,7 +46,7 @@ export function TodayDayObject({
     return new Date(a.start_at).getTime() - new Date(b.start_at).getTime();
   });
   const allDayCommitments = orderedCommitments.filter((commitment) => commitment.all_day);
-  const segments = deriveDayObjectSegments(rowProps.rows, orderedCommitments, rowProps.driveFromBaseMins);
+  const segments = deriveDayObjectSegments(rowProps.rows, orderedCommitments, rowProps.driveFromBaseMins, liveDayPlan);
   const peakSegmentLoad = Math.max(1, ...segments.map((segment) => segment.loadMins));
   const selected = selectedTaskId ? rowProps.rows.find((row) => row.task.id === selectedTaskId) : null;
   const closeSelected = () => setSelectedTaskId(null);
