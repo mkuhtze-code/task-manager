@@ -73,7 +73,7 @@ export function TodayDayObject({
     onOpenDetails={(id) => setSelectedTaskId((current) => current === id ? null : id)} />;
 
   return (
-    <div className={`task-list today-day-object${!isDesktop ? ' today-day-work-field' : ''}`}>
+    <div className="today-day-object">
       <header className="today-day-object__heading">
         <div><span className="today-day-object__eyebrow">TODAY / DAY OBJECT</span><h2>Your day</h2></div>
         <p><strong>{openCount}</strong><span>{openCount === 1 ? 'open item' : 'open items'}</span></p>

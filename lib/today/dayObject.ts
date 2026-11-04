@@ -89,15 +89,13 @@ export function deriveDayObjectSegments<
     };
   });
   const flexible = rows.filter((row) => taskMinute(row.task.intended_time) === null);
-  if (flexible.length) {
-    segments.push({
-      id: 'flexible',
-      label: 'Flexible',
-      range: [0, 0],
-      rows: flexible,
-      commitments: [],
-      loadMins: plannedLoad(flexible) + travelLoad(flexible, driveFromBaseMins),
-    });
-  }
+  segments.push({
+    id: 'flexible',
+    label: 'Flexible',
+    range: [0, 0],
+    rows: flexible,
+    commitments: [],
+    loadMins: plannedLoad(flexible) + travelLoad(flexible, driveFromBaseMins),
+  });
   return segments;
 }
