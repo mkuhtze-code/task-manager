@@ -70,6 +70,7 @@ import { findSavedPlaceMatch, validateSavedPlaceDraft, type SavedPlace } from '@
 import { requestCaptureEnrichment } from '@/lib/enrichment/client';
 import { shouldBoost } from '@/lib/enrichment/shouldBoost';
 import type { EnrichedMeaning } from '@/lib/enrichment/types';
+import { mergeEnrichmentProposal } from '@/lib/enrichment/mergeProposal';
 
 /** Optional structured dock from the personal operating engine. */
 export type EngineDockOverrides = {
@@ -1003,12 +1004,21 @@ const effectiveCaptureJobId =
     ? currentResolution.candidate.jobId
     : (currentConfirmedJobId ?? captureJobId);
 const enrichment = enrichmentRef.current?.raw === line ? enrichmentRef.current.proposal : null;
-const proposedLocation = enrichment?.locationText?.trim() || null;
+const mergedEnrichment = mergeEnrichmentProposal({
+  title: currentThought?.intent || estimate.text,
+  locationText: captureLocation.trim() || currentThought?.locationHint || null,
+  possibleJobId: effectiveCaptureJobId,
+  titleIsStrong: !!(currentThought?.intent || estimate.text),
+  locationIsStrong: !!(captureLocation.trim() || currentThought?.locationHint),
+  jobIsStrong: !!effectiveCaptureJobId,
+  listActionIsStrong: true,
+}, enrichment);
+const proposedLocation = mergedEnrichment.locationText?.trim() || null;
 const safeProposedLocation = proposedLocation && line.toLocaleLowerCase().includes(proposedLocation.toLocaleLowerCase())
   ? proposedLocation
   : null;
-const proposedJob = enrichment?.possibleJobId
-  ? jobs.find((job) => job.id === enrichment.possibleJobId && line.toLocaleLowerCase().includes(job.name.toLocaleLowerCase()))
+const proposedJob = mergedEnrichment.possibleJobId
+  ? jobs.find((job) => job.id === mergedEnrichment.possibleJobId && line.toLocaleLowerCase().includes(job.name.toLocaleLowerCase()))
   : null;
 const enrichedLocationFallback = !captureLocation.trim() && !currentThought?.locationHint && safeProposedLocation
   ? safeProposedLocation
