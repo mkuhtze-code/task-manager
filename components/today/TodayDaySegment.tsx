@@ -33,7 +33,7 @@ export function TodayDaySegment({
   const itemCount = segment.rows.length + segment.commitments.length;
   const loadRatio = Math.max(0, Math.min(1, segment.loadMins / peakSegmentLoad));
   const visualLoad = Math.pow(loadRatio, 0.72);
-  const loadBand = segment.loadMins === 0 ? 'empty' : loadRatio >= 0.72 ? 'high' : loadRatio >= 0.36 ? 'medium' : 'low';
+  const loadBand = segment.loadMins === 0 && itemCount === 0 ? 'empty' : loadRatio >= 0.72 ? 'high' : loadRatio >= 0.36 ? 'medium' : 'low';
   const currentMinute = new Date().getHours() * 60 + new Date().getMinutes();
   const isCurrentWindow = segment.id !== 'flexible' && currentMinute >= segment.range[0] && currentMinute < segment.range[1];
   const stateLabel = loadBand === 'high' ? 'Heavy' : loadBand === 'medium' ? 'Occupied' : loadBand === 'low' ? 'Light' : 'Open';
