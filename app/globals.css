@@ -8220,3 +8220,25 @@ select:-webkit-autofill {
 .experience-work-stream__item.is-past-fit .task-card .task-text {
   font-weight: 500;
 }
+
+/* Desktop email drag/drop affordance on Today. */
+.experience-work-stream.is-email-drop-active {
+  outline: 2px dashed var(--accent, #2451d4);
+  outline-offset: 5px;
+  background: color-mix(in srgb, var(--accent, #2451d4) 4%, transparent);
+}
+.today-email-drop-hint {
+  position: sticky;
+  top: 8px;
+  z-index: 5;
+  width: fit-content;
+  margin: 8px auto;
+  padding: 8px 14px;
+  border: 1px solid var(--accent, #2451d4);
+  border-radius: 999px;
+  background: var(--surface, #f1efe6);
+  color: var(--text-primary, #1a2933);
+  font-size: 13px;
+  font-weight: 600;
+  pointer-events: none;
+}
