@@ -1,7 +1,6 @@
 'use client';
 
 import type { ComponentProps } from 'react';
-import { PostStopPrompt, type PostStopPromptState } from '@/components/PostStopPrompt';
 import { TodayTaskRows } from '@/components/today/TodayTaskRows';
 import { TodayDaySegment } from '@/components/today/TodayDaySegment';
 import { TodayDayAllDayCommitments } from '@/components/today/TodayDayAllDayCommitments';
@@ -9,20 +8,10 @@ import { useEffect, useRef, useState } from 'react';
 import { parseDroppedEmail, type DroppedEmail } from '@/lib/capture/parseDroppedEmail';
 import { deriveDayObjectSegments, type DayObjectCommitment } from '@/lib/today/dayObject';
 
-type TodayTaskListProps = {
+type TodayDayObjectProps = {
   taskLoadError: string | null;
   openCount: number;
   isDesktop: boolean;
-  emptyTitle: string;
-  emptySub: string;
-  showRealityCheck: boolean;
-  onRealityCheck: () => void;
-  postStopPrompt: PostStopPromptState | null;
-  postStopBusy: boolean;
-  onPostStopDone: () => void;
-  onPostStopStillGoing: () => void;
-  scheduledCount: number;
-  onOpenScheduled: () => void;
   rowProps: ComponentProps<typeof TodayTaskRows>;
   commitments?: DayObjectCommitment[];
   onEmailDrop?: (email: DroppedEmail) => void;
@@ -30,26 +19,16 @@ type TodayTaskListProps = {
   onDismissMetadata: (taskId: string, field: 'time' | 'location' | 'job') => void;
 };
 
-export function TodayTaskList({
+export function TodayDayObject({
   taskLoadError,
   openCount,
   isDesktop,
-  emptyTitle,
-  emptySub,
-  showRealityCheck,
-  onRealityCheck,
-  postStopPrompt,
-  postStopBusy,
-  onPostStopDone,
-  onPostStopStillGoing,
-  scheduledCount,
-  onOpenScheduled,
   rowProps,
   commitments = [],
   onEmailDrop,
   onCarry,
   onDismissMetadata,
-}: TodayTaskListProps) {
+}: TodayDayObjectProps) {
   const [emailDragActive, setEmailDragActive] = useState(false);
   const [focusedSegment, setFocusedSegment] = useState<string | null>(null);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
@@ -99,7 +78,6 @@ export function TodayTaskList({
         <div><span className="today-day-object__eyebrow">TODAY / DAY OBJECT</span><h2>Your day</h2></div>
         <p><strong>{openCount}</strong><span>{openCount === 1 ? 'open item' : 'open items'}</span></p>
       </header>
-      {postStopPrompt ? <PostStopPrompt prompt={postStopPrompt} busy={postStopBusy} onDone={onPostStopDone} onStillGoing={onPostStopStillGoing} /> : null}
       <section className="experience-work-stream today-day-object__stream"
         data-email-drag-active={emailDragActive ? 'true' : undefined}
         aria-label="Today day structure"
@@ -109,7 +87,6 @@ export function TodayTaskList({
         onDrop={isDesktop && onEmailDrop ? (e) => { e.preventDefault(); setEmailDragActive(false); const parsed = parseDroppedEmail(e.dataTransfer); if (parsed) onEmailDrop(parsed); } : undefined}>
         {emailDragActive ? <div className="today-email-drop-hint" role="status">Add email to Today</div> : null}
         {taskLoadError ? <div className="empty-state"><div className="empty-state-title">Couldn't load your tasks.</div><div className="empty-state-sub">{taskLoadError}</div></div> : null}
-        {!taskLoadError && rowProps.rows.length === 0 && commitments.length === 0 ? <div className="empty-state"><div className="empty-state-title">{emptyTitle}</div><div className="empty-state-sub">{emptySub}</div>{showRealityCheck ? <button type="button" className="btn-text" onClick={onRealityCheck}>Reality check</button> : null}</div> : null}
         <div className={`today-day-object__segments${focusedSegment ? ' has-focus' : ''}`}>
           <TodayDayAllDayCommitments commitments={allDayCommitments} />
           {segments.map((segment, i) => {
@@ -131,7 +108,6 @@ export function TodayTaskList({
         </div>
 
       </section>
-      {scheduledCount > 0 ? <div className="scheduled-link-row"><button className="btn-text" onClick={onOpenScheduled}>{scheduledCount} scheduled for later</button></div> : null}
     </div>
   );
 }

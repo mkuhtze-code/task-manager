@@ -5,7 +5,7 @@ import type { ComponentProps } from 'react';
 import type { Task } from '@/lib/taskTypes';
 import type { DayObjectCommitment } from '@/lib/today/dayObject';
 import { TodayTaskRows } from '@/components/today/TodayTaskRows';
-import { TodayTaskList } from '@/components/today/TodayTaskList';
+import { TodayDayObject } from '@/components/today/TodayDayObject';
 
 vi.mock('@/components/today/TodayTaskRows', () => ({
   TodayTaskRows: ({ rows, onToggleExpand, renderInlineActions }: any) => (
@@ -107,20 +107,10 @@ function renderToday(commitments: DayObjectCommitment[] = [], anyActive = false)
   } as ComponentProps<typeof TodayTaskRows>;
 
   render(
-    <TodayTaskList
+    <TodayDayObject
       taskLoadError={null}
       openCount={1}
       isDesktop={false}
-      emptyTitle="Your day is clear."
-      emptySub="Add something when it belongs here."
-      showRealityCheck
-      onRealityCheck={vi.fn()}
-      postStopPrompt={null}
-      postStopBusy={false}
-      onPostStopDone={vi.fn()}
-      onPostStopStillGoing={vi.fn()}
-      scheduledCount={0}
-      onOpenScheduled={vi.fn()}
       rowProps={rowProps}
       commitments={commitments}
       onCarry={onCarry}

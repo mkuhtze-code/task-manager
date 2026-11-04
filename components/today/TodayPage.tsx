@@ -13,9 +13,8 @@ import {
 } from '@/lib/today/travelRegime';
 import ContextLine from '@/components/ContextLine';
 import { TaskDetailSheet } from '@/components/TaskDetailSheet';
-import { TodayTaskList } from '@/components/today/TodayTaskList';
+import { TodayDayObject } from '@/components/today/TodayDayObject';
 import type { DroppedEmail } from '@/lib/capture/parseDroppedEmail';
-import { TodayStatusCards } from '@/components/today/TodayStatusCards';
 import { deriveActiveCommitments, deriveTodayCapacity } from '@/lib/today/dayCapacity';
 import { deriveTodayRoute } from '@/lib/today/dayRoute';
 import { useTodayRouteController } from '@/lib/today/useTodayRouteController';
@@ -23,7 +22,6 @@ import { deriveTodayTaskRowModels } from '@/lib/today/taskRowModels';
 import type { SequentialFitEodPolicy } from '@/lib/today/sequentialFit';
 import { createTodayTaskActions } from '@/lib/today/taskActions';
 import { deriveTodayDayPresentation } from '@/lib/today/dayPresentation';
-import { ScheduledSheet } from '@/components/ScheduledSheet';
 import { CaptureSheet } from '@/components/CaptureSheet';
 import {
   LIST_TASK_MARKER,
@@ -44,14 +42,11 @@ import { registerCaptureOpen } from '@/lib/captureOpen';
 import { useSurfaceMode } from '@/hooks/useSurfaceMode';
 import { useDesktopWorkspaceKeys } from '@/hooks/useDesktopWorkspaceKeys';
 import type { OnboardingAnswers } from '@/lib/onboardingTypes';
-import { seedStarterPack, clearStarterPack, isStarterTask } from '@/lib/starterPack';
+import { seedStarterPack } from '@/lib/starterPack';
 import {
-  todayEmptyCopy,
   orderedNavSurfaces,
-  firstSessionLine,
   dayOrderHint,
 } from '@/lib/surfaceCopy';
-import { shouldShowSetupLine, markSetupLineSeen } from '@/lib/uxFlags';
 import { persistNavOrder } from '@/components/DesktopProductNav';
 
 import {
@@ -103,10 +98,7 @@ import {
   saveDayClose,
   consumeMorningPlanMessage,
   noteOpenRealityWindow,
-  readPendingRealityInvite,
-  dismissPendingRealityInvite,
   type RealityUpdate,
-  type PendingRealityInvite,
 } from '@/lib/realityCapture';
 import {
   planOverflowCarry,
@@ -216,7 +208,6 @@ export function TodayPage() {
   const [subDraftTime, setSubDraftTime] = useState<Record<string, string>>({});
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [scheduledSheetOpen, setScheduledSheetOpen] = useState(false);
   const [selectedDate, setSelectedDate] = useState<string>(() => localDateStr(new Date()));
 
   const [meetings, setMeetings] = useState<Meeting[]>([]);
@@ -324,59 +315,6 @@ export function TodayPage() {
   useEffect(() => registerCaptureOpen(() => setCaptureOpen(true)), []);
   const recordEvent = useRecordSurfaceEvent();
   const { isDesktop } = useSurfaceMode();
-  const [deskListWidth, setDeskListWidth] = useState(320);
-  const deskSplitDragging = useRef(false);
-  const deskListWidthRef = useRef(320);
-
-  useEffect(() => {
-    deskListWidthRef.current = deskListWidth;
-  }, [deskListWidth]);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    try {
-      const raw = window.localStorage.getItem('dokkit.ux.desk_list_w');
-      if (raw) {
-        const n = Number(raw);
-        if (n >= 240 && n <= 520) {
-          setDeskListWidth(n);
-          deskListWidthRef.current = n;
-        }
-      }
-    } catch {
-      /* ignore */
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!isDesktop) return;
-    function onMove(e: PointerEvent) {
-      if (!deskSplitDragging.current) return;
-      const next = Math.min(520, Math.max(240, e.clientX));
-      deskListWidthRef.current = next;
-      setDeskListWidth(next);
-    }
-    function onUp() {
-      if (!deskSplitDragging.current) return;
-      deskSplitDragging.current = false;
-      try {
-        window.localStorage.setItem(
-          'dokkit.ux.desk_list_w',
-          String(deskListWidthRef.current)
-        );
-      } catch {
-        /* ignore */
-      }
-    }
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
-    window.addEventListener('pointercancel', onUp);
-    return () => {
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
-      window.removeEventListener('pointercancel', onUp);
-    };
-  }, [isDesktop]);
 
 
   // Must run every render (before any early return) — React #310 otherwise.
@@ -399,10 +337,6 @@ export function TodayPage() {
   const [realityCheckOpen, setRealityCheckOpen] = useState(false);
   const [realityCheckBusy, setRealityCheckBusy] = useState(false);
   const [realityCheckMessage, setRealityCheckMessage] = useState<string | null>(null);
-  /** Next-morning optional card — never auto-opens the sheet. */
-  const [pendingRealityInvite, setPendingRealityInvite] = useState<PendingRealityInvite | null>(null);
-  const [clearingStarter, setClearingStarter] = useState(false);
-  const [setupLineDismissed, setSetupLineDismissed] = useState(() => !shouldShowSetupLine());
 
 
   // ── Home & Work base pins, and the route state geo_aware sort mode
@@ -586,17 +520,6 @@ export function TodayPage() {
   // same clusters now — see suggestLocation in taskIntelligence.ts.
   const [history, setHistory] = useState<HistoricalTask[]>([]);
 
-  // Once the user has real work (or dismisses), never show the setup cue again.
-  useEffect(() => {
-    if (setupLineDismissed) return;
-    const hasRealWork =
-      history.length > 0 ||
-      tasks.some((t) => !isStarterTask(t));
-    if (hasRealWork) {
-      markSetupLineSeen();
-      setSetupLineDismissed(true);
-    }
-  }, [setupLineDismissed, history.length, tasks]);
   const {
     runtime,
     clusters,
@@ -623,12 +546,9 @@ export function TodayPage() {
 
   // Calm morning signals — never auto-open Reality Check.
   useEffect(() => {
-    if (typeof window === 'undefined') return;
     const today = localDateStr(new Date());
     const msg = consumeMorningPlanMessage(today);
     if (msg) setRealityCheckMessage(msg);
-    const invite = readPendingRealityInvite(today);
-    if (invite) setPendingRealityInvite(invite);
   }, []);
 
 
@@ -2251,7 +2171,6 @@ export function TodayPage() {
   const {
     todayStr,
     visibleTasks,
-    scheduledTasks,
     todayMeetings,
     todayDow,
     isWorkDay,
@@ -2549,11 +2468,6 @@ export function TodayPage() {
   return (
     <div
       className={`app-shell${!isDesktop ? " today-redesign-page" : ""}${isDesktop && openTask ? " has-desk-detail" : ""}`}
-      style={
-        isDesktop
-          ? ({ ['--desk-list-w' as string]: `${deskListWidth}px` } as React.CSSProperties)
-          : undefined
-      }
     >
       <TodayHeaderBridge
         overloaded={overloaded}
@@ -2611,21 +2525,11 @@ export function TodayPage() {
       <>
       
 
-      <TodayTaskList
+      <TodayDayObject
         commitments={activeCommitments}
         taskLoadError={taskLoadError}
         openCount={openVisible.length}
         isDesktop={isDesktop}
-        emptyTitle={todayEmptyCopy(userProfile).title}
-        emptySub={todayEmptyCopy(userProfile).sub}
-        showRealityCheck={showRealityCheck}
-        onRealityCheck={() => setRealityCheckOpen(true)}
-        postStopPrompt={postStopPrompt}
-        postStopBusy={postStopBusy}
-        onPostStopDone={confirmPostStopDone}
-        onPostStopStillGoing={dismissPostStopPrompt}
-        scheduledCount={scheduledTasks.length}
-        onOpenScheduled={() => setScheduledSheetOpen(true)}
         onEmailDrop={async (email: DroppedEmail) => {
           const createdId = await addTask({ text: email.title, originalInput: email.title, info: email.notes, estimateMins: 15 });
           if (createdId) refreshDayModel();
@@ -2694,40 +2598,6 @@ export function TodayPage() {
           onStop: stopTask,
           onToggleSubtaskDone: toggleSubtaskDone,
           onSaveInfo: saveTaskInfo,
-        }}
-      />
-
-      <TodayStatusCards
-        hasStarterTasks={tasks.some((t) => isStarterTask(t))}
-        clearingStarter={clearingStarter}
-        onClearStarter={async () => {
-          if (!session?.user?.id) return;
-          setClearingStarter(true);
-          try {
-            await clearStarterPack(supabase, session.user.id);
-            setTasks((prev) => prev.filter((x) => !isStarterTask(x)));
-          } finally {
-            setClearingStarter(false);
-          }
-        }}
-        setupLine={!setupLineDismissed && history.length === 0 && tasks.filter((t) => !isStarterTask(t)).length === 0
-          ? firstSessionLine(userProfile)
-          : null}
-        onDismissSetupLine={() => {
-          markSetupLineSeen();
-          setSetupLineDismissed(true);
-        }}
-        pendingRealityInvite={pendingRealityInvite && !realityCheckOpen ? pendingRealityInvite : null}
-        onReviewRealityInvite={() => {
-          if (!pendingRealityInvite) return;
-          dismissPendingRealityInvite(pendingRealityInvite.forDate);
-          setPendingRealityInvite(null);
-          setRealityCheckOpen(true);
-        }}
-        onDismissRealityInvite={() => {
-          if (!pendingRealityInvite) return;
-          dismissPendingRealityInvite(pendingRealityInvite.forDate);
-          setPendingRealityInvite(null);
         }}
       />
 
@@ -2815,19 +2685,6 @@ export function TodayPage() {
         />
       )}
 
-      {isDesktop ? (
-        <button
-          type="button"
-          className="desk-split-handle"
-          aria-label="Resize task list"
-          onPointerDown={(e) => {
-            e.preventDefault();
-            deskSplitDragging.current = true;
-            (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
-          }}
-        />
-      ) : null}
-
       {openTask && (
         <TaskDetailSheet
           presentation={isDesktop ? 'pane' : 'sheet'}
@@ -2870,14 +2727,6 @@ export function TodayPage() {
           subDraftTime={subDraftTime[openTask.id] || ''}
           setSubDraftText={(v) => setSubDraftText((prev) => ({ ...prev, [openTask.id]: v }))}
           setSubDraftTime={(v) => setSubDraftTime((prev) => ({ ...prev, [openTask.id]: v }))}
-        />
-      )}
-
-      {scheduledSheetOpen && (
-        <ScheduledSheet
-          tasks={scheduledTasks}
-          onClose={() => setScheduledSheetOpen(false)}
-          onOpenTask={(id) => setOpenTaskId(id)}
         />
       )}
 
