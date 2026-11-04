@@ -37,6 +37,7 @@ export function TodayDaySegment({
   return (
     <section
       className={`today-day-object__segment${focused ? ' is-focused' : ''}${subordinate ? ' is-subordinate' : ''}`}
+      data-segment-id={segment.id}
       data-load-mins={segment.loadMins}
       data-load-band={loadBand}
       style={{
@@ -49,6 +50,8 @@ export function TodayDaySegment({
         type="button"
         className="today-day-object__segment-head"
         aria-pressed={focused}
+        aria-expanded={focused}
+        aria-controls={`today-segment-content-${segment.id}`}
         style={{ minHeight: `${54 + Math.round(loadRatio * 18)}px` }}
         onClick={onToggleFocus}
       >
@@ -63,6 +66,7 @@ export function TodayDaySegment({
         <span aria-hidden="true">{focused ? '−' : '+'}</span>
       </button>
 
+      <div id={`today-segment-content-${segment.id}`} className="today-day-object__segment-content">
       {segment.commitments.length ? (
         <div className="today-day-object__commitments">
           {segment.commitments.map((commitment) => {
@@ -85,6 +89,7 @@ export function TodayDaySegment({
       {!segment.rows.length && !segment.commitments.length ? (
         <p className="today-day-object__empty">No planned work</p>
       ) : null}
+      </div>
     </section>
   );
 }
