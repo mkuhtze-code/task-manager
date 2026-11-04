@@ -27,11 +27,12 @@ describe('Today day-object segmentation', () => {
   it('projects engine-approved untimed work into its real free-window segment', () => {
     const plan = {
       fitsIds: ['planned'],
-      byId: { planned: { projectedStartMs: new Date(2026, 10, 5, 9, 30).getTime() } },
+      byId: { planned: { projectedStartMs: new Date(2026, 10, 5, 9, 30).getTime(), estimatedRemainingMins: 22 } },
       sequence: { carryIds: [] },
     } as unknown as LiveDayPlan;
     const segments = deriveDayObjectSegments([row(null, 35, 'planned')], [], 0, plan);
     expect(segments.find((segment) => segment.id === 'morning')?.rows.map((item) => item.task.id)).toEqual(['planned']);
+    expect(segments.find((segment) => segment.id === 'morning')?.loadMins).toBe(22);
     expect(segments.some((segment) => segment.id === 'unplaced')).toBe(false);
   });
 

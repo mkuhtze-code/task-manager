@@ -42,8 +42,12 @@ export function taskMinute(value: unknown): number | null {
   return hour * 60 + minute;
 }
 
-function plannedLoad<T extends DayObjectRow>(items: T[]): number {
-  return items.reduce((total, row) => total + (Number.isFinite(row.remainingForThis) ? Math.max(0, row.remainingForThis) : 0), 0);
+function plannedLoad<T extends DayObjectRow>(items: T[], plan?: LiveDayPlan): number {
+  return items.reduce((total, row) => {
+    const engineMins = plan?.byId[row.task.id]?.estimatedRemainingMins;
+    const minutes = typeof engineMins === 'number' ? engineMins : row.remainingForThis;
+    return total + (Number.isFinite(minutes) ? Math.max(0, minutes) : 0);
+  }, 0);
 }
 
 export function commitmentMinute(value: string): number | null {
@@ -80,10 +84,10 @@ function rowMinute<T extends DayObjectRow>(row: T, plan?: LiveDayPlan): number |
   return taskMinute(row.task.intended_time) ?? projectedMinute(row, plan);
 }
 function disposition<T extends DayObjectRow, C extends DayObjectCommitment>(
-  id: string, label: string, rows: T[], drive: number,
+  id: string, label: string, rows: T[], drive: number, plan?: LiveDayPlan,
 ): DayObjectSegment<T, C> | null {
   return rows.length ? { id, label, range: [0, 0], rows, commitments: [],
-    loadMins: plannedLoad(rows) + travelLoad(rows, drive) } : null;
+    loadMins: plannedLoad(rows, plan) + travelLoad(rows, drive) } : null;
 }
 export function deriveDayObjectSegments<
   T extends DayObjectRow,
@@ -102,7 +106,7 @@ export function deriveDayObjectSegments<
       return minute !== null && minute >= segment.range[0] && minute < segment.range[1];
     });
     return { ...segment, rows: items, commitments: fixedItems,
-      loadMins: plannedLoad(items) + travelLoad(items, driveFromBaseMins) + fixedItems.reduce((total, c) => total + commitmentDurationMins(c), 0) };
+      loadMins: plannedLoad(items, plan) + travelLoad(items, driveFromBaseMins) + fixedItems.reduce((total, c) => total + commitmentDurationMins(c), 0) };
   });
   const unplaced = rows.filter((row) => taskMinute(row.task.intended_time) === null && projectedMinute(row, plan) === null);
   const carry = unplaced.filter((row) => plan?.sequence.carryIds.includes(row.task.id) || plan?.byId[row.task.id]?.fit === 'carry_safe');
@@ -115,10 +119,10 @@ export function deriveDayObjectSegments<
   const blockedIds = new Set(blocked.map((row) => row.task.id));
   const needsPlacement = restAfterLater.filter((row) => !blockedIds.has(row.task.id));
   const extra = [
-    disposition<T, C>('carry', 'Can move', carry, driveFromBaseMins),
-    disposition<T, C>('later', 'Likely later', later, driveFromBaseMins),
-    disposition<T, C>('blocked', 'Blocked', blocked, driveFromBaseMins),
-    disposition<T, C>('unplaced', 'Needs placement', needsPlacement, driveFromBaseMins),
+    disposition<T, C>('carry', 'Can move', carry, driveFromBaseMins, plan),
+    disposition<T, C>('later', 'Likely later', later, driveFromBaseMins, plan),
+    disposition<T, C>('blocked', 'Blocked', blocked, driveFromBaseMins, plan),
+    disposition<T, C>('unplaced', 'Needs placement', needsPlacement, driveFromBaseMins, plan),
   ].filter((item): item is DayObjectSegment<T, C> => item !== null);
   return [...segments, ...extra];
 }
