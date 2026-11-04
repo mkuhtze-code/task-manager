@@ -74,7 +74,7 @@ export function TodayDaySegment({
       </button>
 
       <div className="today-day-object__segment-content">
-      {['carry', 'later', 'blocked', 'unplaced'].includes(segment.id) && itemCount > 0 ? <p className="today-day-object__disposition-note">{segment.label} · {itemCount} {itemCount === 1 ? 'item' : 'items'}</p> : null}
+      {itemCount > 0 && ['carry', 'later', 'blocked', 'unplaced'].includes(segment.id) ? <p className="today-day-object__disposition-note">{segment.id === 'carry' ? 'Selected by your work pattern' : segment.id === 'later' ? 'Not enough room in today’s remaining capacity' : segment.id === 'blocked' ? 'Fixed time or missing context' : 'No reliable time placement yet'}</p> : null}
       {segment.commitments.length ? (
         <div className="today-day-object__commitments">
           {segment.commitments.map((commitment) => {

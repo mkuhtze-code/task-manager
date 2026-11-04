@@ -166,7 +166,7 @@ describe('Today compact item-action surface', () => {
     expect(overnight.getAttribute('data-load-band')).toBe('empty');
     expect(overnight.querySelector('.today-day-object__empty')?.textContent).toBe('Open capacity');
     const unplaced = screen.getByRole('region', { name: 'Needs placement' });
-    expect(unplaced.querySelector('.today-day-object__disposition-note')?.textContent).toBe('Needs placement · 1 item');
+    expect(unplaced.querySelector('.today-day-object__disposition-note')?.textContent).toBe('No reliable time placement yet');
     expect(unplaced.getAttribute('data-load-band')).toBe('high');
   });
 
