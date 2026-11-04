@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { fmtClock, fmtMins } from '@/lib/timeFormat';
 import { commitmentDurationMins, type DayObjectCommitment, type DayObjectSegment } from '@/lib/today/dayObject';
 import type { TodayTaskRowModel } from '@/components/today/TodayTaskRows';
@@ -32,7 +32,11 @@ export function TodayDaySegment({
 }: Props) {
   const itemCount = segment.rows.length + segment.commitments.length;
   const loadRatio = Math.max(0, Math.min(1, segment.loadMins / peakSegmentLoad));
-  const loadBand = loadRatio >= 0.72 ? 'high' : loadRatio >= 0.36 ? 'medium' : segment.loadMins > 0 ? 'low' : 'open';
+  const visualLoad = Math.pow(loadRatio, 0.72);
+  const loadBand = segment.loadMins === 0 ? 'empty' : loadRatio >= 0.72 ? 'high' : loadRatio >= 0.36 ? 'medium' : 'low';
+  const currentMinute = new Date().getHours() * 60 + new Date().getMinutes();
+  const isCurrentWindow = segment.id !== 'flexible' && currentMinute >= segment.range[0] && currentMinute < segment.range[1];
+  const stateLabel = loadBand === 'high' ? 'Heavy' : loadBand === 'medium' ? 'Occupied' : loadBand === 'low' ? 'Light' : 'Open';
 
   return (
     <section
@@ -40,17 +44,21 @@ export function TodayDaySegment({
       data-segment-id={segment.id}
       data-load-mins={segment.loadMins}
       data-load-band={loadBand}
+      data-current-window={isCurrentWindow ? 'true' : undefined}
+      data-has-content={itemCount > 0 ? 'true' : 'false'}
       style={{
-        borderLeftWidth: `${2 + Math.round(loadRatio * 5)}px`,
-        backgroundColor: `color-mix(in srgb, var(--ins-steel, #2451d4) ${Math.round(loadRatio * 11)}%, var(--ins-paper, #f1efe6))`,
-      }}
+        '--day-load': visualLoad,
+        '--day-load-percent': `${Math.round(visualLoad * 100)}%`,
+        borderLeftWidth: `${2 + Math.round(visualLoad * 7)}px`,
+        backgroundColor: `color-mix(in srgb, var(--ins-steel, #2451d4) ${Math.round(visualLoad * 20)}%, var(--ins-paper, #f1efe6))`,
+      } as CSSProperties}
       aria-label={segment.label}
     >
       <button
         type="button"
         className="today-day-object__segment-head"
         aria-pressed={focused}
-        style={{ minHeight: `${54 + Math.round(loadRatio * 18)}px` }}
+        style={{ minHeight: `${52 + Math.round(visualLoad * 20)}px` }}
         onClick={onToggleFocus}
       >
         <span className="today-day-object__index">{String(index + 1).padStart(2, '0')}</span>
@@ -59,12 +67,14 @@ export function TodayDaySegment({
           <span className="today-day-object__load-track" data-load-band={loadBand} aria-hidden="true">
             <span style={{ width: `${Math.round(loadRatio * 100)}%` }} />
           </span>
+          <span className="today-day-object__load-state" aria-hidden="true">{stateLabel}</span>
           {itemCount}
         </span>
         <span aria-hidden="true">{focused ? '−' : '+'}</span>
       </button>
 
       <div className="today-day-object__segment-content">
+      {segment.id === 'flexible' && itemCount > 0 ? <p className="today-day-object__flexible-note">Holding · {itemCount} {itemCount === 1 ? 'item' : 'items'}</p> : null}
       {segment.commitments.length ? (
         <div className="today-day-object__commitments">
           {segment.commitments.map((commitment) => {
@@ -85,7 +95,7 @@ export function TodayDaySegment({
 
       {segment.rows.length ? renderRows(segment.rows) : null}
       {!segment.rows.length && !segment.commitments.length ? (
-        <p className="today-day-object__empty">No planned work</p>
+        <p className="today-day-object__empty">{segment.id === 'flexible' ? 'Holding capacity' : 'Open capacity'}</p>
       ) : null}
       </div>
     </section>
