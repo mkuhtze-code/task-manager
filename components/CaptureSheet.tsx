@@ -70,7 +70,7 @@ import { findSavedPlaceMatch, validateSavedPlaceDraft, type SavedPlace } from '@
 import { requestCaptureEnrichment } from '@/lib/enrichment/client';
 import { shouldBoost } from '@/lib/enrichment/shouldBoost';
 import type { EnrichedMeaning } from '@/lib/enrichment/types';
-import { mergeEnrichmentProposal } from '@/lib/enrichment/mergeProposal';
+import { applyEnrichedItemSummaries, mergeEnrichmentProposal } from '@/lib/enrichment/mergeProposal';
 
 /** Optional structured dock from the personal operating engine. */
 export type EngineDockOverrides = {
@@ -392,6 +392,7 @@ const draftTextRef = useRef(taskText);
 const draftControllerRef = useRef<CaptureDraftController | null>(null);
 const enrichmentTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 const enrichmentRef = useRef<{ raw: string; proposal: EnrichedMeaning } | null>(null);
+const enrichmentRequestRef = useRef<{ raw: string; promise: Promise<EnrichedMeaning | null> } | null>(null);
 useEffect(() => () => {
   if (enrichmentTimerRef.current) clearTimeout(enrichmentTimerRef.current);
 }, []);
@@ -587,29 +588,56 @@ return {
 
 }
 
-function prefetchCaptureEnrichment(raw: string) {
-  if (enrichmentTimerRef.current) clearTimeout(enrichmentTimerRef.current);
-  enrichmentRef.current = null;
+function startCaptureEnrichment(raw: string): Promise<EnrichedMeaning | null> {
+  const normalized = raw.trim();
+  if (!normalized || normalized.length > 900) return Promise.resolve(null);
+  if (enrichmentRequestRef.current?.raw === normalized) return enrichmentRequestRef.current.promise;
+
   const active = loadActiveListState();
   const activeListExists = !!active.taskId && canUseActiveList(active);
   const signals = {
     activeListExists,
-    listActionAmbiguous: /\b(?:add|append|put|include|another|new list|to the list)\b/i.test(raw),
+    listActionAmbiguous: /\b(?:add|append|put|include|another|new list|to the list)\b/i.test(normalized),
     deterministicLocationOrJobWeak: !captureLocation.trim() && !captureJobId &&
-      /\b(?:at|near|by|to)\s+[A-Z0-9]|\b(?:road|rd|street|st|avenue|ave|lane|drive)\b/i.test(raw),
+      /\b(?:at|near|by|to)\s+[A-Z0-9]|\b(?:road|rd|street|st|avenue|ave|lane|drive)\b/i.test(normalized),
   };
-  if (!shouldBoost({ raw }, signals)) return;
+  if (!shouldBoost({ raw: normalized }, signals)) return Promise.resolve(null);
+
+  const promise = requestCaptureEnrichment({
+    raw: normalized.slice(0, 900),
+    activeListId: activeListExists ? active.taskId : null,
+    activeListTitle: activeListExists ? active.title : null,
+  }).then((proposal) => {
+    if (proposal && draftTextRef.current.trim() === normalized) {
+      enrichmentRef.current = { raw: normalized, proposal };
+    }
+    return proposal;
+  });
+  enrichmentRequestRef.current = { raw: normalized, promise };
+  return promise;
+}
+
+function prefetchCaptureEnrichment(raw: string) {
+  if (enrichmentTimerRef.current) clearTimeout(enrichmentTimerRef.current);
+  enrichmentRef.current = null;
+  enrichmentRequestRef.current = null;
+  const normalized = raw.trim();
+  if (!normalized || normalized.length > 900) return;
   enrichmentTimerRef.current = setTimeout(() => {
-    void requestCaptureEnrichment({
-      raw: raw.slice(0, 900),
-      activeListId: activeListExists ? active.taskId : null,
-      activeListTitle: activeListExists ? active.title : null,
-    }).then((proposal) => {
-      if (proposal && draftTextRef.current.trim() === raw.trim()) {
-        enrichmentRef.current = { raw: raw.trim(), proposal };
-      }
-    });
+    enrichmentTimerRef.current = null;
+    void startCaptureEnrichment(normalized);
   }, 220);
+}
+
+/** Dock waits for the current draft's in-flight proposal instead of racing it. */
+async function resolveCaptureEnrichment(raw: string): Promise<EnrichedMeaning | null> {
+  const normalized = raw.trim();
+  if (enrichmentRef.current?.raw === normalized) return enrichmentRef.current.proposal;
+  if (enrichmentTimerRef.current) {
+    clearTimeout(enrichmentTimerRef.current);
+    enrichmentTimerRef.current = null;
+  }
+  return startCaptureEnrichment(normalized);
 }
 
 function onSpeechResult(spoken: string) {
@@ -1038,7 +1066,7 @@ const effectiveCaptureJobId =
   currentResolution?.state === 'known'
     ? currentResolution.candidate.jobId
     : (currentConfirmedJobId ?? captureJobId);
-const enrichment = enrichmentRef.current?.raw === line ? enrichmentRef.current.proposal : null;
+const enrichment = await resolveCaptureEnrichment(line);
 const mergedEnrichment = mergeEnrichmentProposal({
   title: currentThought?.intent || estimate.text,
   locationText: captureLocation.trim() || currentThought?.locationHint || null,
@@ -1140,10 +1168,15 @@ if (
   batchInterpretation.outcome === 'CREATE_MULTIPLE_TASKS' &&
   createableBatchItems.length > 1
 ) {
+  const reviewedInterpretationProposals = applyEnrichedItemSummaries(
+    batchInterpretation.proposals,
+    mergedEnrichment.items,
+    line,
+  );
   setPendingCaptureBatch({
     ownerUserId: userId,
     rawText: line,
-    proposals: batchInterpretation.proposals.map((proposal) => {
+    proposals: reviewedInterpretationProposals.map((proposal) => {
       const canCreate =
         !proposal.blocked &&
         ['positive_action', 'commitment_signal'].includes(proposal.reason);
