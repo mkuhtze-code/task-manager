@@ -160,6 +160,16 @@ describe('Today compact item-action surface', () => {
     expect(flexible.querySelector('.today-day-object__segment-head')).not.toBeNull();
   });
 
+  it('renders empty timed segments as open capacity and Flexible as a holding segment', () => {
+    renderToday([], false, null);
+    const overnight = screen.getByRole('region', { name: 'Overnight' });
+    expect(overnight.getAttribute('data-load-band')).toBe('empty');
+    expect(overnight.querySelector('.today-day-object__empty')?.textContent).toBe('Open capacity');
+    const flexible = screen.getByRole('region', { name: 'Flexible' });
+    expect(flexible.querySelector('.today-day-object__flexible-note')?.textContent).toBe('Holding · 1 item');
+    expect(flexible.getAttribute('data-load-band')).toBe('high');
+  });
+
   it('keeps Flexible as a peer segment within the single day-object', () => {
     renderToday([], false, null);
     const dayObject = document.querySelector('.today-day-object');
