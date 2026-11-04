@@ -167,6 +167,9 @@ describe('Today compact item-action surface', () => {
     expect(dayObject?.contains(flexible)).toBe(true);
     expect(flexible.classList.contains('today-day-object__segment')).toBe(true);
     expect(flexible.nextElementSibling?.classList.contains('today-day-object__segment')).toBe(false);
+    expect(Array.from(dayObject?.querySelectorAll('.today-day-object__segment') ?? []).map((segment) => segment.getAttribute('data-segment-id'))).toEqual([
+      'overnight', 'morning', 'midday', 'afternoon', 'evening', 'flexible',
+    ]);
     expect(document.querySelector('.today-day-work-field')).toBeNull();
     expect(document.querySelector('.today-task-list')).toBeNull();
   });
@@ -183,6 +186,9 @@ describe('Today compact item-action surface', () => {
     fireEvent.click(morningButton);
 
     expect(morningButton.getAttribute('aria-pressed')).toBe('true');
+    expect(morningButton.getAttribute('aria-expanded')).toBe('true');
+    expect(morningButton.getAttribute('aria-controls')).toBe('today-segment-content-morning');
+    expect(document.getElementById('today-segment-content-morning')).not.toBeNull();
     expect(screen.getByRole('region', { name: 'Morning' }).classList.contains('is-focused')).toBe(true);
     expect(screen.getByRole('region', { name: 'Evening' }).classList.contains('is-subordinate')).toBe(true);
     expect(screen.getByRole('region', { name: 'Evening' })).toBeTruthy();
