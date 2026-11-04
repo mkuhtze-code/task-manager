@@ -150,6 +150,30 @@ describe('Today compact item-action surface', () => {
     expect(screen.getByRole('button', { name: /Carry/ })).toBeTruthy();
   });
 
+  it('communicates segment load with a visible band and a non-thin load track', () => {
+    renderToday([], false, null);
+    const flexible = screen.getByRole('region', { name: 'Flexible' });
+    expect(flexible.getAttribute('data-load-band')).toMatch(/^(low|medium|high|open)$/);
+    const loadTrack = flexible.querySelector('.today-day-object__load-track');
+    expect(loadTrack).not.toBeNull();
+    expect(loadTrack?.querySelector('span')?.getAttribute('style')).toContain('width:');
+    expect(flexible.querySelector('.today-day-object__segment-head')).not.toBeNull();
+  });
+
+  it('keeps Flexible as a peer segment within the single day-object', () => {
+    renderToday([], false, null);
+    const dayObject = document.querySelector('.today-day-object');
+    const flexible = screen.getByRole('region', { name: 'Flexible' });
+    expect(dayObject?.contains(flexible)).toBe(true);
+    expect(flexible.classList.contains('today-day-object__segment')).toBe(true);
+    expect(flexible.nextElementSibling?.classList.contains('today-day-object__segment')).toBe(false);
+    expect(Array.from(dayObject?.querySelectorAll('.today-day-object__segment') ?? []).map((segment) => segment.getAttribute('data-segment-id'))).toEqual([
+      'overnight', 'morning', 'midday', 'afternoon', 'evening', 'flexible',
+    ]);
+    expect(document.querySelector('.today-day-work-field')).toBeNull();
+    expect(document.querySelector('.today-task-list')).toBeNull();
+  });
+
   it('keeps Start disabled when another task owns the active timer', () => {
     renderToday([], true);
     fireEvent.click(screen.getByRole('button', { name: 'Email follow-up' }));
