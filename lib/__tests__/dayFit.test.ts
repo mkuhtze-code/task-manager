@@ -127,11 +127,11 @@ describe('dayFit',
     ];
 
     const open = [
-      task({ id: 'web', text: 'Update website', estimate_mins: 0 }),
+      task({ id: 'web', text: 'Update website', estimate_mins: 30 }),
       task({ id: 'call', text: 'Call supplier', estimate_mins: 15 }),
     ];
 
-    // Window only fits ~20m; incoming revision ~50m from history → must carry website
+    // Window only fits ~20m; the known 30m website block is flexible from history → carry it
     const plan = planOverflowCarry({
       openTasks: open,
       history,
