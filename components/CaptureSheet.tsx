@@ -978,18 +978,6 @@ await new Promise<void>((resolve) => setTimeout(resolve, 0));
 // would trigger its full parse/intelligence cascade before the dock completes.
 const currentText = draftTextRef.current;
 const line = currentText.trim();
-const enrichment = enrichmentRef.current?.raw === line ? enrichmentRef.current.proposal : null;
-const proposedLocation = enrichment?.locationText?.trim() || null;
-const safeProposedLocation = proposedLocation && line.toLocaleLowerCase().includes(proposedLocation.toLocaleLowerCase())
-  ? proposedLocation
-  : null;
-const proposedJob = enrichment?.possibleJobId
-  ? jobs.find((job) => job.id === enrichment.possibleJobId && line.toLocaleLowerCase().includes(job.name.toLocaleLowerCase()))
-  : null;
-const enrichedLocationFallback = !captureLocation.trim() && !currentThought?.locationHint && safeProposedLocation
-  ? safeProposedLocation
-  : null;
-const enrichedJobFallback = !effectiveCaptureJobId && proposedJob ? proposedJob.id : null;
 const estimate = extractCaptureEstimate(line);
 const currentThought = estimate.text ? parseThought(stripCaptureReminderLead(estimate.text)) : null;
 const draftChanged = currentText !== taskText;
@@ -1014,6 +1002,19 @@ const effectiveCaptureJobId =
   currentResolution?.state === 'known'
     ? currentResolution.candidate.jobId
     : (currentConfirmedJobId ?? captureJobId);
+const enrichment = enrichmentRef.current?.raw === line ? enrichmentRef.current.proposal : null;
+const proposedLocation = enrichment?.locationText?.trim() || null;
+const safeProposedLocation = proposedLocation && line.toLocaleLowerCase().includes(proposedLocation.toLocaleLowerCase())
+  ? proposedLocation
+  : null;
+const proposedJob = enrichment?.possibleJobId
+  ? jobs.find((job) => job.id === enrichment.possibleJobId && line.toLocaleLowerCase().includes(job.name.toLocaleLowerCase()))
+  : null;
+const enrichedLocationFallback = !captureLocation.trim() && !currentThought?.locationHint && safeProposedLocation
+  ? safeProposedLocation
+  : null;
+const enrichedJobFallback = !effectiveCaptureJobId && proposedJob ? proposedJob.id : null;
+
 const speechResult = speechStatus?.result ?? null;
 
 // The capture field is authoritative at Dock time.
