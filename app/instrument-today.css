@@ -883,3 +883,54 @@
   background: var(--surface-elevated, #faf9f4);
   font-size: 11px;
 }
+
+/* R11 — focus changes hierarchy while retaining the complete day model. */
+.today-day-segment__focus {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.today-day-segment__focus:focus-visible {
+  outline: 3px solid var(--steel, #2451d4);
+  outline-offset: -3px;
+  border-radius: 12px;
+}
+.today-day-segment.is-focused {
+  border: 2px solid var(--ink, #1a2933);
+  background: var(--surface-elevated, #faf9f4);
+}
+.today-day-segment.is-focused .today-day-segment__header {
+  background: var(--ink, #1a2933);
+  color: var(--paper, #f1efe6);
+}
+.today-day-segment.is-focused .today-day-segment__header h3,
+.today-day-segment.is-focused .today-day-segment__header p,
+.today-day-segment.is-focused .today-day-segment__amount,
+.today-day-segment.is-focused .today-day-segment__index {
+  color: var(--paper, #f1efe6);
+}
+.today-day-segment.is-focused .today-day-segment__index { border-color: rgba(241,239,230,.5); }
+.today-day-segment.is-subordinate {
+  opacity: .62;
+  transform: scale(.985);
+}
+.today-day-segments__return {
+  min-height: 40px;
+  margin-top: 9px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-strong, rgba(26,41,51,.24));
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink, #1a2933);
+  font-size: 12px;
+  font-weight: 650;
+}
+.today-day-segments__grid.has-focus { gap: 9px; }
+@media (prefers-reduced-motion: no-preference) {
+  .today-day-segment { transition: opacity 160ms ease, transform 160ms ease, border-color 160ms ease; }
+}
