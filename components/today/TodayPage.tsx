@@ -14,6 +14,7 @@ import {
 import ContextLine from '@/components/ContextLine';
 import { TaskDetailSheet } from '@/components/TaskDetailSheet';
 import { TodayTaskList } from '@/components/today/TodayTaskList';
+import type { DroppedEmail } from '@/lib/capture/parseDroppedEmail';
 import { TodayFixedCommitments } from '@/components/today/TodayFixedCommitments';
 import { TodayStatusCards } from '@/components/today/TodayStatusCards';
 import { deriveActiveCommitments, deriveTodayCapacity } from '@/lib/today/dayCapacity';
@@ -1227,6 +1228,7 @@ export function TodayPage() {
 
   async function addTask(engineOverrides?: {
     text?: string;
+    info?: string;
     timeRole?: 'act' | 'event' | 'deadline' | 'arrival' | 'unknown';
     parsedThought?: ThoughtParts;
     locationText?: string | null;
@@ -1452,7 +1454,7 @@ export function TodayPage() {
       requires_visit: null,
       drive_mins_to_next: 0,
       route_polyline: null,
-      info: '',
+      info: engineOverrides?.info ?? '',
       job_id: jobId,
       original_input: originalInput,
       time_role: engineOverrides?.timeRole ?? null,
@@ -1485,6 +1487,7 @@ export function TodayPage() {
           lng,
           job_id: jobId,
           original_input: originalInput,
+          info: engineOverrides?.info ?? '',
           time_role: engineOverrides?.timeRole ?? null,
         })
         .select()
@@ -2623,6 +2626,10 @@ export function TodayPage() {
         onPostStopStillGoing={dismissPostStopPrompt}
         scheduledCount={scheduledTasks.length}
         onOpenScheduled={() => setScheduledSheetOpen(true)}
+        onEmailDrop={async (email: DroppedEmail) => {
+          const createdId = await addTask({ text: email.title, originalInput: email.title, info: email.notes, estimateMins: 15 });
+          if (createdId) refreshDayModel();
+        }}
         rowProps={{
           rows: taskRowModels,
           geoAware,
