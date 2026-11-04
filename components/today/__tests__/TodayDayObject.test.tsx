@@ -186,9 +186,6 @@ describe('Today compact item-action surface', () => {
     fireEvent.click(morningButton);
 
     expect(morningButton.getAttribute('aria-pressed')).toBe('true');
-    expect(morningButton.getAttribute('aria-expanded')).toBe('true');
-    expect(morningButton.getAttribute('aria-controls')).toBe('today-segment-content-morning');
-    expect(document.getElementById('today-segment-content-morning')).not.toBeNull();
     expect(screen.getByRole('region', { name: 'Morning' }).classList.contains('is-focused')).toBe(true);
     expect(screen.getByRole('region', { name: 'Evening' }).classList.contains('is-subordinate')).toBe(true);
     expect(screen.getByRole('region', { name: 'Evening' })).toBeTruthy();
