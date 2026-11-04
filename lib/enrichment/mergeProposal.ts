@@ -39,6 +39,22 @@ function meaningfulTokens(value: string): string[] {
   return value.toLocaleLowerCase().match(/[a-z0-9']{3,}/g)?.filter((token) => !ITEM_STOP_WORDS.has(token)) ?? [];
 }
 
+/** Require every proposed item to be lexically anchored in the original capture. */
+export function areEnrichedItemsGrounded(items: string[] | undefined, raw: string): items is string[] {
+  if (!items || items.length < 2 || items.length > 12) return false;
+  const sourceTokens = new Set(meaningfulTokens(raw));
+  if (sourceTokens.size < 3) return false;
+  const normalizedItems = items.map((item) => item.trim());
+  if (normalizedItems.some((item) => !item || item.length > 120)) return false;
+  if (new Set(normalizedItems.map((item) => item.toLocaleLowerCase())).size !== normalizedItems.length) return false;
+  return normalizedItems.every((item) => {
+    const tokens = [...new Set(meaningfulTokens(item))];
+    if (tokens.length < 2) return false;
+    const overlap = tokens.filter((token) => sourceTokens.has(token)).length;
+    return overlap >= Math.max(2, Math.ceil(tokens.length * 0.5));
+  });
+}
+
 /**
  * Use provider item wording only as a conservative rewrite of deterministic
  * action proposals. It cannot add/remove actions or alter their dates, roles,
@@ -60,21 +76,8 @@ export function applyEnrichedItemSummaries<T extends {
     .map(({ index }) => index);
   if (actionableIndexes.length !== items.length) return proposals;
 
-  const sourceTokens = new Set(meaningfulTokens(raw));
-  if (sourceTokens.size < 3) return proposals;
+  if (!areEnrichedItemsGrounded(items, raw)) return proposals;
   const normalizedItems = items.map((item) => item.trim());
-  if (normalizedItems.some((item) => !item || item.length > 120)) return proposals;
-  if (new Set(normalizedItems.map((item) => item.toLocaleLowerCase())).size !== normalizedItems.length) {
-    return proposals;
-  }
-
-  const grounded = normalizedItems.every((item) => {
-    const tokens = [...new Set(meaningfulTokens(item))];
-    if (tokens.length < 2) return false;
-    const overlap = tokens.filter((token) => sourceTokens.has(token)).length;
-    return overlap >= Math.max(2, Math.ceil(tokens.length * 0.5));
-  });
-  if (!grounded) return proposals;
 
   const next = [...proposals];
   actionableIndexes.forEach((proposalIndex, itemIndex) => {
