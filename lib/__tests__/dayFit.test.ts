@@ -3,6 +3,7 @@ import {
   capacityMinsForTask,
   planOverflowCarry,
   urgencyForTask,
+  isDueToday,
   SOFT_DEFAULT_MINS,
 } from '@/lib/dayFit';
 import type { HistoricalTask } from '@/lib/taskIntelligence';
@@ -36,6 +37,12 @@ function task(overrides: Partial<Task> = {}): Task {
 
 describe('dayFit',
  () => {
+  it('recognizes both the legacy due-today flag and the explicit due date', () => {
+    const now = new Date(2026, 10, 5, 9, 0);
+    expect(isDueToday(task({ due_today: true }), now)).toBe(true);
+    expect(isDueToday(task({ due_date: '2026-11-05' }), now)).toBe(true);
+    expect(isDueToday(task({ due_date: '2026-11-06' }), now)).toBe(false);
+  });
   it('never treats zero-estimate open work as zero capacity',
  () => {
     const r = capacityMinsForTask(task({ estimate_mins: 0 }), []);

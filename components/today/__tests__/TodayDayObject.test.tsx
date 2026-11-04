@@ -152,12 +152,12 @@ describe('Today compact item-action surface', () => {
 
   it('communicates segment load with a visible band and a non-thin load track', () => {
     renderToday([], false, null);
-    const flexible = screen.getByRole('region', { name: 'Flexible' });
-    expect(flexible.getAttribute('data-load-band')).toMatch(/^(low|medium|high|open)$/);
-    const loadTrack = flexible.querySelector('.today-day-object__load-track');
+    const unplaced = screen.getByRole('region', { name: 'Needs placement' });
+    expect(unplaced.getAttribute('data-load-band')).toMatch(/^(low|medium|high|open)$/);
+    const loadTrack = unplaced.querySelector('.today-day-object__load-track');
     expect(loadTrack).not.toBeNull();
     expect(loadTrack?.querySelector('span')?.getAttribute('style')).toContain('width:');
-    expect(flexible.querySelector('.today-day-object__segment-head')).not.toBeNull();
+    expect(unplaced.querySelector('.today-day-object__segment-head')).not.toBeNull();
   });
 
   it('renders open time capacity separately from work with no engine placement', () => {

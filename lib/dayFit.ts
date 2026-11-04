@@ -258,6 +258,11 @@ export function urgencyForTask(
   return { urgency: 'neutral', behaviourHint: null, protectFromCarry: true };
 }
 
+export function isDueToday(task: Pick<Task, 'due_today' | 'due_date'>, now: Date): boolean {
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  return Boolean(task.due_today || task.due_date === today);
+}
+
 export function profileTask(
   task: Task,
   history: HistoricalTask[],
@@ -286,6 +291,7 @@ export function profileTask(
     rt
   );
   const urg = urgencyForTask(task, history, rt);
+  const dueToday = isDueToday(task, now);
   const signals = rt ? lookupTaskSignals(task.text, rt, { jobId: task.job_id, locationText: task.location_text }) : null;
 
   let fit: FitDecision | null = null;
@@ -296,7 +302,7 @@ export function profileTask(
         remainingWindowMins: window,
         sameDayRate: signals?.sameDayRate ?? null,
         protectFromCarry: urg.protectFromCarry,
-        dueToday: Boolean(task.due_today),
+        dueToday,
         hasIntendedTime: Boolean(
           task.intended_time && task.intended_time.length > 0
         ),
@@ -311,7 +317,7 @@ export function profileTask(
           location_text: task.location_text,
           estimate_mins: task.estimate_mins,
           logged_mins: task.logged_mins,
-          due_today: task.due_today,
+          due_today: dueToday,
           intended_time: task.intended_time,
         }),
         calendar: {
