@@ -31,13 +31,18 @@ export function TodayDaySegment({
   renderRows,
 }: Props) {
   const itemCount = segment.rows.length + segment.commitments.length;
-  const loadRatio = segment.loadMins / peakSegmentLoad;
+  const loadRatio = Math.max(0, Math.min(1, segment.loadMins / peakSegmentLoad));
+  const loadBand = loadRatio >= 0.72 ? 'high' : loadRatio >= 0.36 ? 'medium' : segment.loadMins > 0 ? 'low' : 'open';
 
   return (
     <section
       className={`today-day-object__segment${focused ? ' is-focused' : ''}${subordinate ? ' is-subordinate' : ''}`}
       data-load-mins={segment.loadMins}
-      style={{ borderLeftWidth: `${1 + Math.round(loadRatio * 3)}px` }}
+      data-load-band={loadBand}
+      style={{
+        borderLeftWidth: `${2 + Math.round(loadRatio * 5)}px`,
+        backgroundColor: `color-mix(in srgb, var(--ins-steel, #2451d4) ${Math.round(loadRatio * 11)}%, var(--ins-paper, #f1efe6))`,
+      }}
       aria-label={segment.label}
     >
       <button
@@ -50,7 +55,7 @@ export function TodayDaySegment({
         <span className="today-day-object__index">{String(index + 1).padStart(2, '0')}</span>
         <strong>{segment.label}</strong>
         <span className="today-day-object__load" aria-label={`${segment.loadMins} minutes of load across ${itemCount} items`}>
-          <span className="today-day-object__load-track" aria-hidden="true">
+          <span className="today-day-object__load-track" data-load-band={loadBand} aria-hidden="true">
             <span style={{ width: `${Math.round(loadRatio * 100)}%` }} />
           </span>
           {itemCount}
