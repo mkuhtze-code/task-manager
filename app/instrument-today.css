@@ -1443,3 +1443,48 @@
 @media (prefers-reduced-motion: reduce) {
   .today-day-object__segment { transform: none !important; }
 }
+
+/* The row's identity stays legible; secondary facts recede into a compact second read. */
+.today-day-object__segment .task-card.compact-action-mode .task-body {
+  min-width: 0;
+  gap: 2px;
+}
+.today-day-object__segment .task-card.compact-action-mode .task-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.today-day-object__segment .task-card.compact-action-mode .task-card-context,
+.today-day-object__segment .task-card.compact-action-mode .task-card-intended-time,
+.today-day-object__segment .task-card.compact-action-mode .task-fit-cues {
+  font-size: 9px;
+  line-height: 1.2;
+}
+.today-day-object__segment .task-card.compact-action-mode .task-fit-cue {
+  padding: 1px 4px;
+  font-size: 8px;
+}
+.today-day-object__segment .experience-work-stream__item {
+  transition: opacity 120ms ease, background-color 120ms ease;
+}
+.today-day-object__segment .experience-work-stream__item[data-work-state="complete"] {
+  opacity: .58;
+}
+.today-day-object__segment .experience-work-stream__item[data-work-state="active"] {
+  background: color-mix(in srgb, var(--ins-steel, #2451d4) 7%, transparent);
+}
+.today-day-object__segment .today-day-object__item-actions {
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .today-day-object__segment .experience-work-stream__item,
+  .today-day-object__segment .today-day-object__item-actions {
+    transition: none;
+  }
+}
+@media (max-width: 390px) {
+  .today-day-object__load-state { display: none; }
+  .today-day-object__segment .task-card.compact-action-mode .task-text { font-size: 11px; }
+}
