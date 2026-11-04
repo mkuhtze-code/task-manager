@@ -1456,9 +1456,9 @@ onClick={(e) => e.stopPropagation()}
           const activeListExists = !!active.taskId && canUseActiveList(active);
           const signals = {
             activeListExists,
-            listActionAmbiguous: /\\b(?:add|append|put|include|another|new list|to the list)\\b/i.test(next),
+            listActionAmbiguous: /\b(?:add|append|put|include|another|new list|to the list)\b/i.test(next),
             deterministicLocationOrJobWeak: !captureLocation.trim() && !captureJobId &&
-              /\\b(?:at|near|by|to)\\s+[A-Z0-9]|\\b(?:road|rd|street|st|avenue|ave|lane|drive)\\b/i.test(next),
+              /\b(?:at|near|by|to)\s+[A-Z0-9]|\b(?:road|rd|street|st|avenue|ave|lane|drive)\b/i.test(next),
           };
           if (shouldBoost({ raw: next }, signals)) {
             enrichmentTimerRef.current = setTimeout(() => {
