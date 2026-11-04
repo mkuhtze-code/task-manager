@@ -15,7 +15,6 @@ import ContextLine from '@/components/ContextLine';
 import { TaskDetailSheet } from '@/components/TaskDetailSheet';
 import { TodayTaskList } from '@/components/today/TodayTaskList';
 import type { DroppedEmail } from '@/lib/capture/parseDroppedEmail';
-import { TodayFixedCommitments } from '@/components/today/TodayFixedCommitments';
 import { TodayStatusCards } from '@/components/today/TodayStatusCards';
 import { deriveActiveCommitments, deriveTodayCapacity } from '@/lib/today/dayCapacity';
 import { deriveTodayRoute } from '@/lib/today/dayRoute';
@@ -2610,9 +2609,10 @@ export function TodayPage() {
         <SelectedDayView date={selectedDate} userId={session.user.id} />
       ) : (
       <>
-      <TodayFixedCommitments commitments={activeCommitments} />
+      
 
       <TodayTaskList
+        commitments={activeCommitments}
         taskLoadError={taskLoadError}
         openCount={openVisible.length}
         isDesktop={isDesktop}
@@ -2629,6 +2629,42 @@ export function TodayPage() {
         onEmailDrop={async (email: DroppedEmail) => {
           const createdId = await addTask({ text: email.title, originalInput: email.title, info: email.notes, estimateMins: 15 });
           if (createdId) refreshDayModel();
+        }}
+        onCarry={async (taskId) => {
+          if (!session?.user?.id) return;
+          const carryTask = tasks.find((task) => task.id === taskId);
+          if (carryTask?.status === 'active' && carryTask.started_at) {
+            const stopped = await stopTask(taskId);
+            if (!stopped) return;
+            // Carry is the user's explicit disposition; do not stack the usual post-stop prompt.
+            setPostStopPrompt(null);
+          }
+          const carryPatch: Partial<Task> = {
+            status: 'pending',
+            started_at: null,
+            surface_date: nextWorkSurfaceDate(new Date(), workDays),
+            due_today: false,
+          };
+          if (!queueTaskPatch(taskId, carryPatch)) {
+            const { error } = await supabase.from('tasks').update(carryPatch).eq('id', taskId);
+            if (error) { console.error(error); alert('Could not carry this task: ' + error.message); return; }
+          }
+          setTasks((prev) => prev.map((task) => task.id === taskId ? { ...task, ...carryPatch } : task));
+          refreshDayModel();
+        }}
+        onDismissMetadata={async (taskId, field) => {
+          if (!session?.user?.id) return;
+          const metadataPatch: Partial<Task> = field === 'time'
+            ? { intended_time: null, time_role: null }
+            : field === 'location'
+              ? { location_text: null, lat: null, lng: null, requires_visit: null, drive_mins_to_next: 0, route_polyline: null }
+              : { job_id: null };
+          if (!queueTaskPatch(taskId, metadataPatch)) {
+            const { error } = await supabase.from('tasks').update(metadataPatch).eq('id', taskId);
+            if (error) { console.error(error); alert('Could not dismiss this metadata: ' + error.message); return; }
+          }
+          setTasks((prev) => prev.map((task) => task.id === taskId ? { ...task, ...metadataPatch } : task));
+          refreshDayModel();
         }}
         rowProps={{
           rows: taskRowModels,

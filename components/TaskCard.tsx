@@ -36,6 +36,9 @@ export function TaskCard(props: {
   learnedPlanMins?: number | null;
   jobLabel?: string | null;
   expanded: boolean;
+  ariaExpanded?: boolean;
+  ariaControls?: string;
+  compactActionMode?: boolean;
   onToggleExpand: () => void;
   onOpenDetails: () => void;
   onComplete: (id: string) => void;
@@ -70,6 +73,9 @@ export function TaskCard(props: {
     learnedHint,
     learnedPlanMins = null,
     expanded,
+    ariaExpanded = expanded,
+    ariaControls,
+    compactActionMode = false,
     onToggleExpand,
     onOpenDetails,
     onComplete,
@@ -113,6 +119,7 @@ export function TaskCard(props: {
     fitClass,
     isListItem ? 'task-list-item' : '',
     expanded ? 'expanded' : '',
+    compactActionMode ? 'compact-action-mode' : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -183,16 +190,18 @@ export function TaskCard(props: {
       title={!expanded && fitLabel ? fitLabel : undefined}
     >
       <ObjectRow state={running ? 'active' : t.status} className="task-main" part="summary">
-        <button
-          type="button"
-          className="check-btn"
-          onPointerDown={stopPointer}
-          onPointerUp={stopPointer}
-          onClick={isolate(() => onComplete(t.id))}
-          aria-label={`Complete ${t.text}`}
-        >
-          <CheckIcon done={false} />
-        </button>
+        {!compactActionMode ? (
+          <button
+            type="button"
+            className="check-btn"
+            onPointerDown={stopPointer}
+            onPointerUp={stopPointer}
+            onClick={isolate(() => onComplete(t.id))}
+            aria-label={`Complete ${t.text}`}
+          >
+            <CheckIcon done={false} />
+          </button>
+        ) : null}
 
         <div
           className="task-body"
@@ -211,8 +220,9 @@ export function TaskCard(props: {
               onToggleExpand();
             }
           }}
-          aria-expanded={expanded}
-          aria-label={[t.text, expanded ? 'collapse' : 'expand', running ? 'Timer running' : null, overCap ? 'Over estimate' : null, fitLabel ? `Fit: ${fitLabel}` : null].filter(Boolean).join('. ')}
+          aria-expanded={ariaExpanded}
+          aria-controls={ariaControls}
+          aria-label={[t.text, compactActionMode ? (ariaExpanded ? 'close actions' : 'open actions') : (ariaExpanded ? 'collapse' : 'expand'), running ? 'Timer running' : null, overCap ? 'Over estimate' : null, fitLabel ? `Fit: ${fitLabel}` : null].filter(Boolean).join('. ')}
         >
           <div className="task-text" data-experience-part="title">{t.text}</div>
           {timed && learnedPlanMins != null ? (
@@ -291,12 +301,14 @@ export function TaskCard(props: {
               {glanceRight}
             </span>
           ) : null}
-          <span
-            className={expanded ? 'task-card-chevron open' : 'task-card-chevron'}
-            aria-hidden
-          >
-            <ChevronIcon size={14} />
-          </span>
+          {!compactActionMode ? (
+            <span
+              className={expanded ? 'task-card-chevron open' : 'task-card-chevron'}
+              aria-hidden
+            >
+              <ChevronIcon size={14} />
+            </span>
+          ) : null}
         </div>
 
         {dragHandleProps ? (

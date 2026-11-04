@@ -138,4 +138,21 @@ describe('TodayInstrument capacity copy', () => {
     fireEvent.click(screen.getByTestId('today-capture-primary'));
     expect(onCapture).toHaveBeenCalledTimes(1);
   });
+
+  it('uses compact chrome for the day-object composition without duplicating the commitment rail', () => {
+    render(
+      <TodayInstrument
+        {...base}
+        compactDayObject
+        datePickerControl={<button type="button">Choose Today date</button>}
+        secondary={<button type="button">Reality check</button>}
+      />
+    );
+    expect(screen.getByTestId('today-instrument')).toBeTruthy();
+    expect(screen.getByTestId('today-capture-primary')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Choose Today date' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Reality check' })).toBeTruthy();
+    expect(screen.queryByTestId('today-day-segments')).toBeNull();
+    expect(screen.queryByText('How the day unfolds')).toBeNull();
+  });
 });

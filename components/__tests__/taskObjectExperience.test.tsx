@@ -6,7 +6,7 @@ import { TaskCard } from '@/components/TaskCard';
 
 afterEach(() => cleanup());
 
-function renderTaskCard() {
+function renderTaskCard(compactActionMode = false) {
   const task = {
     id: 'task-1',
     text: 'Send invoice',
@@ -41,6 +41,7 @@ function renderTaskCard() {
       subs={[]}
       learnedHint={null}
       expanded={false}
+      compactActionMode={compactActionMode}
       {...actions}
     />
   );
@@ -69,5 +70,16 @@ describe('canonical task object landmarks', () => {
 
     expect(actions.onToggleExpand).toHaveBeenCalledTimes(1);
     expect(actions.onComplete).toHaveBeenCalledWith('task-1');
+  });
+
+  it('reduces the task card to an identity row in compact action mode', () => {
+    const { container, actions } = renderTaskCard(true);
+
+    expect(screen.queryByRole('button', { name: 'Complete Send invoice' })).toBeNull();
+    expect(container.querySelector('.task-card-chevron')).toBeNull();
+    expect(container.querySelector('.task-card.compact-action-mode')).not.toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: /Send invoice\. open actions/ }));
+    expect(actions.onToggleExpand).toHaveBeenCalledTimes(1);
   });
 });

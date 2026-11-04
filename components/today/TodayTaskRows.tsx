@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, type ComponentProps, type MutableRefObject } from 'react';
+import { Fragment, type ComponentProps, type MutableRefObject, type ReactNode } from 'react';
 import { TaskCard } from '@/components/TaskCard';
 import { TravelLeg } from '@/components/TravelLeg';
 import { fmtMins } from '@/lib/timeFormat';
@@ -36,6 +36,9 @@ export type TodayTaskRowModel = {
 
 type TodayTaskRowsProps = TaskCardActions & {
   rows: TodayTaskRowModel[];
+  renderInlineActions?: (taskId: string) => ReactNode;
+  selectedTaskId?: string | null;
+  compactActionMode?: boolean;
   geoAware: boolean;
   driveFromBaseMins: number;
   originLabel: string;
@@ -52,6 +55,9 @@ type TodayTaskRowsProps = TaskCardActions & {
 
 export function TodayTaskRows({
   rows,
+  renderInlineActions,
+  selectedTaskId,
+  compactActionMode = false,
   geoAware,
   driveFromBaseMins,
   originLabel,
@@ -104,7 +110,10 @@ export function TodayTaskRows({
                 learnedHint={row.learnedHint}
                 learnedPlanMins={row.learnedPlanMins}
                 jobLabel={row.jobLabel}
-                expanded={row.expanded}
+                expanded={compactActionMode ? false : row.expanded}
+                ariaExpanded={compactActionMode ? selectedTaskId === task.id : row.expanded}
+                ariaControls={selectedTaskId === task.id ? `today-item-actions-${task.id}` : undefined}
+                compactActionMode={compactActionMode}
                 onToggleExpand={() => onToggleExpand(task.id)}
                 onOpenDetails={() => onOpenDetails(task.id)}
                 onComplete={onComplete}
@@ -123,6 +132,7 @@ export function TodayTaskRows({
                 }
               />
             </div>
+            {renderInlineActions?.(task.id)}
             {geoAware && isLocated && task.drive_mins_to_next > 0 && (
               <TravelLeg
                 label={fmtMins(task.drive_mins_to_next)}

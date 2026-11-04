@@ -214,9 +214,9 @@ export function createTodayTaskActions(deps: TodayTaskActionsDependencies) {
     });
   }
 
-  async function stopTask(id: string) {
+  async function stopTask(id: string): Promise<boolean> {
     const task = tasks.find((t) => t.id === id);
-    if (!task || !task.started_at) return;
+    if (!task || !task.started_at) return false;
     const sessionMins = (Date.now() - new Date(task.started_at).getTime()) / 60000;
     const newLogged = task.logged_mins + sessionMins;
     const patch: Partial<Task> = { status: 'pending', started_at: null, logged_mins: newLogged };
@@ -225,7 +225,7 @@ export function createTodayTaskActions(deps: TodayTaskActionsDependencies) {
       if (error) {
         console.error(error);
         alert('Could not stop the task: ' + error.message);
-        return;
+        return false;
       }
     }
     setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch } : t)));
@@ -236,6 +236,7 @@ export function createTodayTaskActions(deps: TodayTaskActionsDependencies) {
       logged_mins: newLogged,
       text: task.text,
     });
+    return true;
   }
 
   async function completeTask(id: string): Promise<boolean> {
