@@ -70,7 +70,7 @@ import { findSavedPlaceMatch, validateSavedPlaceDraft, type SavedPlace } from '@
 import { requestCaptureEnrichment } from '@/lib/enrichment/client';
 import { shouldBoost } from '@/lib/enrichment/shouldBoost';
 import type { EnrichedMeaning } from '@/lib/enrichment/types';
-import { applyEnrichedItemSummaries, mergeEnrichmentProposal } from '@/lib/enrichment/mergeProposal';
+import { areEnrichedItemsGrounded, applyEnrichedItemSummaries, mergeEnrichmentProposal } from '@/lib/enrichment/mergeProposal';
 
 /** Optional structured dock from the personal operating engine. */
 export type EngineDockOverrides = {
@@ -1168,11 +1168,35 @@ if (
   batchInterpretation.outcome === 'CREATE_MULTIPLE_TASKS' &&
   createableBatchItems.length > 1
 ) {
-  const reviewedInterpretationProposals = applyEnrichedItemSummaries(
-    batchInterpretation.proposals,
-    mergedEnrichment.items,
-    line,
-  );
+  // Provider items are still only proposals: each item must be grounded in
+  // the source and independently produce exactly one deterministic action.
+  // Keep the original source visible as context so global constraints (for
+  // example, "at least a day before the meeting") are not silently discarded.
+  let providerStructuredProposals: CaptureProposal[] | null = null;
+  if (areEnrichedItemsGrounded(mergedEnrichment.items, line)) {
+    const itemResults = mergedEnrichment.items.map((item) => processCaptureSpeech({
+      text: item,
+      todayIso: captureSurfaceDate || undefined,
+      understandingContext: buildSpeechContext(),
+      userId: userId ?? 'anon',
+      collectionContext: buildCollectionContext(),
+    }));
+    const itemActions = itemResults.map((result) => result.proposals.filter(
+      (proposal) =>
+        !proposal.blocked &&
+        ['positive_action', 'commitment_signal'].includes(proposal.reason),
+    ));
+    if (itemResults.every((result, index) =>
+      !result.collection && itemActions[index].length === 1
+    )) {
+      providerStructuredProposals = itemActions.map((actions, index) => ({
+        ...actions[0],
+        actId: `enriched-${index}-${actions[0].actId}`,
+      }));
+    }
+  }
+  const reviewedInterpretationProposals = providerStructuredProposals
+    ?? applyEnrichedItemSummaries(batchInterpretation.proposals, mergedEnrichment.items, line);
   setPendingCaptureBatch({
     ownerUserId: userId,
     rawText: line,
@@ -1564,6 +1588,7 @@ onClick={(e) => e.stopPropagation()}
             ? 'This capture has been processed. Edit the text to start a new capture.'
             : 'Review the actions below. Each date is resolved independently; completed actions will not be submitted again during this review.'}
         </p>
+        <p className="settings-help"><strong>Source context:</strong> {pendingCaptureBatch.rawText}</p>
         <ul className="capture-batch-review-list">
           {pendingCaptureBatch.proposals.map((proposal) => (
             <li key={proposal.actId} className="capture-batch-review-item">
