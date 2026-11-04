@@ -21,6 +21,20 @@ type TodayTaskListProps = {
   rowProps: ComponentProps<typeof TodayTaskRows>;
 };
 
+const DAY_SEGMENTS = [
+  { id: 'morning', label: 'Morning', range: [6 * 60, 12 * 60] },
+  { id: 'midday', label: 'Midday', range: [12 * 60, 15 * 60] },
+  { id: 'afternoon', label: 'Afternoon', range: [15 * 60, 18 * 60] },
+  { id: 'evening', label: 'Evening', range: [18 * 60, 24 * 60] },
+] as const;
+
+function taskMinute(value: unknown): number | null {
+  if (typeof value !== 'string' || !/^\\d{1,2}:\\d{2}$/.test(value)) return null;
+  const [hour, minute] = value.split(':').map(Number);
+  if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
+  return hour * 60 + minute;
+}
+
 export function TodayTaskList({
   taskLoadError,
   openCount,
@@ -37,12 +51,21 @@ export function TodayTaskList({
   onOpenScheduled,
   rowProps,
 }: TodayTaskListProps) {
+  const dayRows = DAY_SEGMENTS.map((segment) => ({
+    ...segment,
+    rows: rowProps.rows.filter((row) => {
+      const minute = taskMinute(row.task.intended_time);
+      return minute !== null && minute >= segment.range[0] && minute < segment.range[1];
+    }),
+  }));
+  const unplacedRows = rowProps.rows.filter((row) => taskMinute(row.task.intended_time) === null);
+
   return (
-    <div className="task-list">
+    <div className={`task-list${!isDesktop ? " today-day-work-field" : ""}`}>
       {!isDesktop ? (
         <header className="experience-work-list-heading">
           <div className="experience-work-list-heading__identity">
-            <h2 id="experience-work-heading">Flexible work</h2>
+            <h2 id="experience-work-heading">Work in the day</h2>
           </div>
           <p className="experience-work-list-heading__measure" aria-label={`${openCount} open tasks`}>
             <strong>{openCount}</strong>
@@ -81,7 +104,30 @@ export function TodayTaskList({
         )
       )}
 
-      <TodayTaskRows {...rowProps} />
+      {!isDesktop ? (
+        <div className="today-day-work-field__segments" aria-label="Work within the day">
+          {dayRows.map((segment, index) => (
+            <section className="today-day-work-segment" key={segment.id} aria-label={segment.label}>
+              <header className="today-day-work-segment__heading">
+                <span className="today-day-work-segment__number">0{index + 1}</span>
+                <h3>{segment.label}</h3>
+                <span className="today-day-work-segment__count">{segment.rows.length}</span>
+              </header>
+              {segment.rows.length ? <TodayTaskRows {...rowProps} rows={segment.rows} /> : <p className="today-day-work-segment__empty">Open capacity</p>}
+            </section>
+          ))}
+          {unplacedRows.length ? (
+            <section className="today-day-work-segment today-day-work-segment--flexible" aria-label="Flexible timing">
+              <header className="today-day-work-segment__heading">
+                <span className="today-day-work-segment__number">↔</span>
+                <h3>Flexible</h3>
+                <span className="today-day-work-segment__count">{unplacedRows.length}</span>
+              </header>
+              <TodayTaskRows {...rowProps} rows={unplacedRows} />
+            </section>
+          ) : null}
+        </div>
+      ) : <TodayTaskRows {...rowProps} />}
       </section>
 
       {scheduledCount > 0 && (
