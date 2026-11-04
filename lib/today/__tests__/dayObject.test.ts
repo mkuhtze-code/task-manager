@@ -16,6 +16,14 @@ describe('Today day-object segmentation', () => {
     expect(taskMinute(null)).toBeNull();
   });
 
+  it('always ends the day with a Flexible segment, even when empty', () => {
+    const segments = deriveDayObjectSegments([row('08:00', 20, 'timed')]);
+    expect(segments.map((segment) => segment.id)).toEqual([
+      'overnight', 'morning', 'midday', 'afternoon', 'evening', 'flexible',
+    ]);
+    expect(segments.at(-1)?.rows).toEqual([]);
+  });
+
   it('places clock-time boundaries into the correct segment', () => {
     const segments = deriveDayObjectSegments([
       row('00:00', 5, 'overnight-start'),

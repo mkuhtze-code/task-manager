@@ -36,7 +36,7 @@ beforeEach(() => {
   });
 });
 
-function renderToday(commitments: DayObjectCommitment[] = [], anyActive = false) {
+function renderToday(commitments: DayObjectCommitment[] = [], anyActive = false, intendedTime: string | null = '10:00') {
   const task: Task = {
     id: 'task-1',
     text: 'Email follow-up',
@@ -50,7 +50,7 @@ function renderToday(commitments: DayObjectCommitment[] = [], anyActive = false)
     created_at: '2026-11-04T00:00:00.000Z',
     due_date: null,
     surface_date: null,
-    intended_time: '10:00',
+    intended_time: intendedTime,
     location_text: 'Office',
     lat: null,
     lng: null,
@@ -106,7 +106,7 @@ function renderToday(commitments: DayObjectCommitment[] = [], anyActive = false)
     onSaveInfo: vi.fn(),
   } as ComponentProps<typeof TodayTaskRows>;
 
-  render(
+  const rendered = render(
     <TodayDayObject
       taskLoadError={null}
       openCount={1}
@@ -118,10 +118,25 @@ function renderToday(commitments: DayObjectCommitment[] = [], anyActive = false)
     />
   );
 
-  return { onCarry, onDismissMetadata };
+  return { onCarry, onDismissMetadata, container: rendered.container };
 }
 
 describe('Today compact item-action surface', () => {
+  it('does not retain the legacy task-list/work-field wrapper', () => {
+    const { container } = renderToday();
+    const dayObject = container.querySelector('.today-day-object');
+    expect(dayObject).not.toBeNull();
+    expect(dayObject?.classList.contains('task-list')).toBe(false);
+    expect(dayObject?.classList.contains('today-day-work-field')).toBe(false);
+    expect(container.querySelector('.today-day-work-field')).toBeNull();
+  });
+
+  it('places untimed work inside the Flexible segment', () => {
+    renderToday([], false, null);
+    const task = screen.getByRole('button', { name: 'Email follow-up' });
+    expect(task.closest('[aria-label="Flexible"]')).not.toBeNull();
+  });
+
   it('opens inline with the selected item while the full day remains present', () => {
     renderToday();
     fireEvent.click(screen.getByRole('button', { name: 'Email follow-up' }));
