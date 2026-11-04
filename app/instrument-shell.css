@@ -106,3 +106,58 @@
     scroll-behavior: auto; animation-duration: 0ms; transition-duration: 0ms;
   }
 }
+
+
+/* R10 — Today is one continuous page, not two stacked scroll panes.
+   Its day instrument now lives inside the same scrollable workspace as the
+   commitments and flexible-work field. Keep the fixed dock outside that flow. */
+@media (max-width: 767px) {
+  .experience-mobile-frame {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .experience-mobile-frame > [data-instrument-shell][data-lens="today"] {
+    display: flex;
+    flex: 1 1 auto;
+    height: 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .experience-mobile-frame > [data-instrument-shell][data-lens="today"] > .instrument-shell__header {
+    display: none;
+  }
+
+  .experience-mobile-frame > [data-instrument-shell][data-lens="today"] > .instrument-shell__body {
+    display: block;
+    flex: 1 1 auto;
+    height: 0;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: auto;
+    -webkit-overflow-scrolling: touch;
+    scroll-padding-bottom: calc(var(--instrument-shell-dock-clearance, 76px) + env(safe-area-inset-bottom, 0px));
+  }
+
+  .experience-mobile-frame__workspace[data-today-unified-scroll="true"] {
+    display: block;
+    flex: 0 0 auto;
+    min-height: 0;
+    padding-bottom: calc(var(--instrument-shell-dock-clearance, 76px) + env(safe-area-inset-bottom, 0px));
+    overscroll-behavior: auto;
+  }
+
+  .today-unified-scroll__header {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .today-unified-scroll__header .instrument-shell__global-tools {
+    min-height: 42px;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+}
