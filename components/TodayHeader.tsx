@@ -60,6 +60,7 @@ export function TodayHeader(props: {
   showRealityCheck?: boolean;
   realityCheckMessage?: string | null;
   isDesktop?: boolean;
+  compactDayObject?: boolean;
   onDockIt?: () => void;
   orderHint?: string | null;
   deskContext?: {
@@ -113,6 +114,7 @@ export function TodayHeader(props: {
     showRealityCheck,
     realityCheckMessage,
     isDesktop = false,
+    compactDayObject = false,
     onDockIt,
     deskContext = null,
     dayDepth = null,
@@ -222,6 +224,7 @@ export function TodayHeader(props: {
           commitments={commitments}
           datePickerControl={datePickerControl}
           selectedDateView={selectedDateView}
+          compactDayObject={compactDayObject}
           onCapture={() => onDockIt?.()}
           regimeLabel={null}
           regimeHref={null}
@@ -284,6 +287,53 @@ export function TodayHeader(props: {
           }
         />
       </div>
+    );
+  }
+
+  if (compactDayObject) {
+    return (
+      <header className={`today-day-object-header today-day-object-header--desktop${overloaded ? ' is-over' : ''}`} aria-label="Today context" data-testid="today-day-object-header">
+        <div className="today-day-object-header__identity">
+          <div className="today-day-object-header__date">
+            <span className="today-day-object-header__eyebrow">{selectedDateView ? 'SELECTED DAY' : 'TODAY'}</span>
+            <h1>{weekdayLabel}<span>{dateOnlyLabel}</span></h1>
+          </div>
+          {datePickerControl}
+          <div className="today-day-object-header__capacity" aria-live="polite" hidden={selectedDateView}>
+            <strong>{overloaded ? `Over by ${fmtMins(overBy)}` : !isWorkDay ? 'Outside work hours' : `${fmtMins(Math.max(usable, 0))} usable`}</strong>
+            <span>{planned > 0 ? `${fmtMins(planned)} planned` : 'No timed work'}</span>
+            {fixed > 0 ? <span>Fixed {fmtMins(fixed)}</span> : null}
+          </div>
+        </div>
+        <div className="today-day-object-header__actions">
+          {onDockIt ? <button type="button" className="today-day-object-header__primary" onClick={onDockIt}>＋ Capture</button> : null}
+          <button type="button" onClick={onViewMap}>Map</button>
+          {showRealityCheck && onRealityCheck ? <button type="button" onClick={onRealityCheck} title={realityCheckMessage || 'Review the day'}>Reality check</button> : null}
+          {geoAware ? <button type="button" onClick={onRecalcRoute} disabled={recalculatingRoute}>{recalculatingRoute ? 'Updating route…' : 'Update route'}</button> : null}
+          {!selectedDateView ? <button type="button" aria-expanded={depthOpen} onClick={() => setDepthOpen((value) => !value)}>{depthOpen ? 'Hide context' : 'Day context'}</button> : null}
+          <button type="button" aria-expanded={toolsOpen} onClick={() => setToolsOpen((value) => !value)}>{toolsOpen ? 'Close tools' : 'Tools'}</button>
+        </div>
+        {depthOpen && !selectedDateView ? (
+          <section className="today-day-object-header__context" aria-label="Day context">
+            <div className="today-day-object-header__context-heading">
+              <strong>{dayRead}</strong><span>{isWorkDay ? `${fmtClock(workStart)}–${fmtClock(workEnd)} workday` : 'Outside usual work hours'}</span>
+            </div>
+            {patternInsight ? (
+              <div className="today-day-object-header__pattern">
+                <span>LEARNED PATTERN · {patternInsight.sampleCount} examples</span>
+                <strong>{patternInsight.deltaMins > Math.max(10, patternInsight.plannedMins * 0.15)
+                  ? `Plan is short by ${fmtMins(patternInsight.deltaMins)}`
+                  : patternInsight.deltaMins < -Math.max(10, patternInsight.plannedMins * 0.15)
+                    ? `Plan allows ${fmtMins(Math.abs(patternInsight.deltaMins))} extra`
+                    : 'Plan matches your usual pace'}</strong>
+                <p>{patternInsight.patternLabel}: planned {fmtMins(patternInsight.plannedMins)}, learned {fmtMins(patternInsight.learnedMins)}.</p>
+              </div>
+            ) : <p>No reliable repeat-work signal yet.</p>}
+            {depth?.fitsNow.length ? <div className="today-day-object-header__fits"><span>Could fit in the remaining time</span><ul>{depth.fitsNow.slice(0, 3).map((item, index) => <li key={index}>{item}</li>)}</ul></div> : null}
+          </section>
+        ) : null}
+        {toolsOpen ? <div className="today-day-object-header__tools" aria-label="Today tools"><GearMenu userId={userId} /></div> : null}
+      </header>
     );
   }
 

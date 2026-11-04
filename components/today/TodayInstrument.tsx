@@ -29,6 +29,7 @@ export type TodayInstrumentProps = {
   commitments?: Commitment[];
   datePickerControl?: ReactNode;
   selectedDateView?: boolean;
+  compactDayObject?: boolean;
   onCapture: () => void;
   regimeLabel?: string | null;
   regimeHref?: string | null;
@@ -75,6 +76,7 @@ export function TodayInstrument({
   commitments = [],
   datePickerControl,
   selectedDateView = false,
+  compactDayObject = false,
   onCapture,
   regimeLabel,
   regimeHref,
@@ -91,6 +93,31 @@ export function TodayInstrument({
       : remainingWorkMins <= 0
         ? 'Day clear'
         : 'About ' + fmtMins(minutesLeftToday) + ' left';
+
+  if (compactDayObject) {
+    return (
+      <section className="ins-today-instrument ins-today-instrument--compact" aria-label="Today context" data-testid="today-instrument">
+        <div className="ins-today-instrument__identity">
+          <div className="ins-today-instrument__date">
+            <p className="ins-today-instrument__eyebrow">{selectedDateView ? 'Selected day' : weekdayLabel}</p>
+            <h1>{dateOnlyLabel}</h1>
+            {datePickerControl ? <div className="ins-today-instrument__date-control">{datePickerControl}</div> : null}
+          </div>
+          <p className="ins-today-instrument__capacity" aria-live="polite" hidden={selectedDateView}>
+            <strong>{summary}</strong>
+            <span>{fmtMins(remainingWorkMins)} planned</span>
+            {typeof fixedLoadMins === 'number' ? <span>Fixed {fmtMins(fixedLoadMins)}</span> : null}
+          </p>
+        </div>
+        <div className="ins-today-instrument__primary">
+          <button type="button" onClick={onCapture} className="ins-today-instrument__capture" data-testid="today-capture-primary">
+            <span className="ins-today-instrument__capture-mark" aria-hidden="true">＋</span><span>Capture</span>
+          </button>
+        </div>
+        {secondary ? <div className="ins-today-instrument__secondary">{secondary}</div> : null}
+      </section>
+    );
+  }
 
   const orderedCommitments = [...commitments].sort((a, b) => {
     if (a.all_day !== b.all_day) return a.all_day ? -1 : 1;

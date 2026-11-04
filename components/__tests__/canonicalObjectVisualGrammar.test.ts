@@ -99,14 +99,17 @@ describe('canonical object visual ownership', () => {
     const rows = readFileSync(join(process.cwd(), 'components', 'today', 'TodayTaskRows.tsx'), 'utf8');
     const navigationCss = readCss('experience-navigation.css');
 
-    expect(list).toContain('<h2 id="experience-work-heading">Work in the day</h2>');
+    expect(list).toContain('<h2>Your day</h2>');
     expect(list).not.toContain('The flexible part of your day');
     expect(list).not.toContain('Your work');
     expect(list).not.toContain('Work around the commitments that cannot move.');
-    expect(list).toContain('className="experience-work-stream"');
-    expect(list).toContain('open tasks');
+    expect(list).toContain('className="experience-work-stream today-day-object__stream"');
+    expect(list).toContain('deriveDayObjectSegments(rowProps.rows, orderedCommitments, rowProps.driveFromBaseMins)');
+    expect(list).toContain('renderInlineActions={renderItemActions}');
+    expect(list).toContain('open item');
     expect(rows).toContain("className={'experience-work-stream__item'");
     expect(rows).toContain('data-work-state={task.status');
+    expect(rows).toContain('{renderInlineActions?.(task.id)}');
     expect(navigationCss).toContain('.experience-work-stream__item[data-work-state="active"]');
     expect(navigationCss).toContain('grid-template-columns: 32px minmax(0, 1fr) auto auto');
     expect(navigationCss).toContain('@media (max-width: 360px)');

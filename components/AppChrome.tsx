@@ -129,6 +129,7 @@ export default function AppChrome({
             <div className="persistent-today-header-shell">
               <TodayHeader
                 {...headerProps}
+                compactDayObject={pathname === '/'}
                 onRecalcRoute={pathname === '/' ? headerProps.onRecalcRoute : () => router.push('/')}
                 onViewMap={pathname === '/' ? headerProps.onViewMap : () => router.push('/')}
                 onRealityCheck={pathname === '/' ? headerProps.onRealityCheck : () => router.push('/')}
@@ -214,6 +215,7 @@ export default function AppChrome({
                 commitments={headerProps.commitments}
                 datePickerControl={headerProps.datePickerControl}
                 selectedDateView={headerProps.selectedDateView}
+                compactDayObject
                 onCapture={headerProps.onDockIt ?? (() => {})}
                 secondary={
                   <>
