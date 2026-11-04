@@ -1491,11 +1491,6 @@ onClick={(e) => e.stopPropagation()}
           // dump, but detach it from the newly edited draft.
           setPendingCaptureBatch(null);
         }}
-          completedDraftRef.current = null;
-          // Preserve any unfinished batch in session storage for the original
-          // dump, but detach it from the newly edited draft.
-          setPendingCaptureBatch(null);
-        }}
       />
 
       <MicButton onResult={onSpeechResult} />
