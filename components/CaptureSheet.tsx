@@ -587,6 +587,31 @@ return {
 
 }
 
+function prefetchCaptureEnrichment(raw: string) {
+  if (enrichmentTimerRef.current) clearTimeout(enrichmentTimerRef.current);
+  enrichmentRef.current = null;
+  const active = loadActiveListState();
+  const activeListExists = !!active.taskId && canUseActiveList(active);
+  const signals = {
+    activeListExists,
+    listActionAmbiguous: /\b(?:add|append|put|include|another|new list|to the list)\b/i.test(raw),
+    deterministicLocationOrJobWeak: !captureLocation.trim() && !captureJobId &&
+      /\b(?:at|near|by|to)\s+[A-Z0-9]|\b(?:road|rd|street|st|avenue|ave|lane|drive)\b/i.test(raw),
+  };
+  if (!shouldBoost({ raw }, signals)) return;
+  enrichmentTimerRef.current = setTimeout(() => {
+    void requestCaptureEnrichment({
+      raw: raw.slice(0, 900),
+      activeListId: activeListExists ? active.taskId : null,
+      activeListTitle: activeListExists ? active.title : null,
+    }).then((proposal) => {
+      if (proposal && draftTextRef.current.trim() === raw.trim()) {
+        enrichmentRef.current = { raw: raw.trim(), proposal };
+      }
+    });
+  }, 220);
+}
+
 function onSpeechResult(spoken: string) {
 const uid = userId ?? 'anon';
 const collectionContext = buildCollectionContext();
@@ -598,11 +623,18 @@ const result = processSpokenText(spoken, {
 });
 
 if (!result) {
+  const combined = [draftTextRef.current.trim(), spoken].filter(Boolean).join(' ');
+  prefetchCaptureEnrichment(combined);
   setTaskText((prev) => (prev ? `${prev.trim()} ${spoken}` : spoken));
   return;
 }
 
 const next = textForCaptureField(result);
+const existing = draftTextRef.current.trim();
+const combined = !existing || next.toLowerCase().includes(existing.toLowerCase())
+  ? next
+  : `${existing} ${next}`;
+prefetchCaptureEnrichment(combined);
 
 setTaskText((prev) => {
   if (!prev.trim()) return next;
@@ -1453,29 +1485,7 @@ onClick={(e) => e.stopPropagation()}
         error={error}
         onSubmit={tryDock}
         onDraftChange={(next) => {
-          if (enrichmentTimerRef.current) clearTimeout(enrichmentTimerRef.current);
-          enrichmentRef.current = null;
-          const active = loadActiveListState();
-          const activeListExists = !!active.taskId && canUseActiveList(active);
-          const signals = {
-            activeListExists,
-            listActionAmbiguous: /\b(?:add|append|put|include|another|new list|to the list)\b/i.test(next),
-            deterministicLocationOrJobWeak: !captureLocation.trim() && !captureJobId &&
-              /\b(?:at|near|by|to)\s+[A-Z0-9]|\b(?:road|rd|street|st|avenue|ave|lane|drive)\b/i.test(next),
-          };
-          if (shouldBoost({ raw: next }, signals)) {
-            enrichmentTimerRef.current = setTimeout(() => {
-              void requestCaptureEnrichment({
-                raw: next.slice(0, 900),
-                activeListId: activeListExists ? active.taskId : null,
-                activeListTitle: activeListExists ? active.title : null,
-              }).then((proposal) => {
-                if (proposal && draftTextRef.current.trim() === next.trim()) {
-                  enrichmentRef.current = { raw: next.trim(), proposal };
-                }
-              });
-            }, 220);
-          }
+          prefetchCaptureEnrichment(next);
           completedDraftRef.current = null;
           // Preserve any unfinished batch in session storage for the original
           // dump, but detach it from the newly edited draft.
