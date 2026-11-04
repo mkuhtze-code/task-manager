@@ -165,6 +165,7 @@ export function TodayInstrument({
                 </div>
                 <span className="today-day-segment__amount">{period.items.length.toString().padStart(2, '0')}</span>
               </header>
+              </button>
               {period.items.length ? (
                 <ul className="today-day-segment__commitments">
                   {period.items.map((item) => (
@@ -188,7 +189,6 @@ export function TodayInstrument({
               ) : (
                 <p className="today-day-segment__empty">{index === 0 ? 'The day opens here' : 'Space to shape'}</p>
               )}
-              </button>
             </section>
           ))}
         </div>
