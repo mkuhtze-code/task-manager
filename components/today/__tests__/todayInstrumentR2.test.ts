@@ -8,7 +8,7 @@ describe('R2 Today composition contract', () => {
   const instrument = read('components/today/TodayInstrument.tsx');
   const page = read('components/today/TodayPage.tsx');
   const chrome = read('components/AppChrome.tsx');
-  const list = read('components/today/TodayTaskList.tsx');
+  const list = read('components/today/TodayDayObject.tsx');
   const jobs = read('app/jobs/page.tsx');
   const meetings = read('app/meetings/page.tsx');
   const travel = read('app/travel/page.tsx');
@@ -52,9 +52,17 @@ describe('R2 Today composition contract', () => {
     expect(page).toContain('/travel/${travelTodayContext.tripId}');
   });
 
+  it('renders only the day-object composition and no continuation list', () => {
+    expect(page).toContain('<TodayDayObject');
+    for (const residual of ['TodayTaskList', 'TodayStatusCards', 'scheduled-link-row', 'ScheduledSheet']) {
+      expect(page).not.toContain(residual);
+    }
+    expect(list).not.toContain('scheduled-link-row');
+  });
+
   it('preserves task landmarks and mutation callbacks', () => {
     expect(chrome).toContain("pathname === '/'");
-    expect(page).toContain('<TodayTaskList');
+    expect(page).toContain('<TodayDayObject');
     expect(page).toContain('onComplete: completeTask');
     expect(page).toContain('onStart: startTask');
     expect(page).toContain('onStop: stopTask');

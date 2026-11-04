@@ -95,7 +95,7 @@ describe('canonical object visual ownership', () => {
   });
 
   it('keeps Today workspace language direct and task-focused', () => {
-    const list = readFileSync(join(process.cwd(), 'components', 'today', 'TodayTaskList.tsx'), 'utf8');
+    const list = readFileSync(join(process.cwd(), 'components', 'today', 'TodayDayObject.tsx'), 'utf8');
     const rows = readFileSync(join(process.cwd(), 'components', 'today', 'TodayTaskRows.tsx'), 'utf8');
     const navigationCss = readCss('experience-navigation.css');
 
