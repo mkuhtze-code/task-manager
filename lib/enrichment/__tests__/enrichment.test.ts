@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseEnrichedMeaning } from '../schema';
 import { shouldBoost } from '../shouldBoost';
-import { applyEnrichedItemSummaries, mergeEnrichmentProposal } from '../mergeProposal';
+import { areEnrichedItemsGrounded, applyEnrichedItemSummaries, mergeEnrichmentProposal } from '../mergeProposal';
 
 describe('capture enrichment contracts', () => {
   it('accepts a valid bounded proposal', () => {
@@ -60,5 +60,19 @@ describe('capture enrichment contracts', () => {
     ];
     expect(applyEnrichedItemSummaries(proposals, ['Call Sarah', 'Buy a new car'], 'Call Sarah and email James')).toBe(proposals);
     expect(applyEnrichedItemSummaries(proposals, ['Call Sarah'], 'Call Sarah and email James')).toBe(proposals);
+  });
+
+  it('grounds proposed item sets against the original capture', () => {
+    const source = 'Before Friday, check the latest figures with Sarah, update the proposal to reflect the revised budget, send it to James for approval, and book the meeting room.';
+    expect(areEnrichedItemsGrounded([
+      'Check latest figures with Sarah',
+      'Update proposal using revised budget',
+      'Send proposal to James for approval',
+      'Book the meeting room',
+    ], source)).toBe(true);
+    expect(areEnrichedItemsGrounded([
+      'Check latest figures with Sarah',
+      'Book a holiday in Fiji',
+    ], source)).toBe(false);
   });
 });
