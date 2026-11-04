@@ -176,7 +176,7 @@ describe('Today compact item-action surface', () => {
     const unplaced = screen.getByRole('region', { name: 'Needs placement' });
     expect(dayObject?.contains(unplaced)).toBe(true);
     expect(unplaced.classList.contains('today-day-object__segment')).toBe(true);
-    expect(unplaced.nextElementSibling?.classList.contains('today-day-object__segment')).toBe(false);
+    expect(unplaced.nextElementSibling).toBeNull();
     expect(Array.from(dayObject?.querySelectorAll('.today-day-object__segment') ?? []).map((segment) => segment.getAttribute('data-segment-id'))).toEqual([
       'overnight', 'morning', 'midday', 'afternoon', 'evening', 'unplaced',
     ]);
