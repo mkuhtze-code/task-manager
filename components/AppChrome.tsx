@@ -164,7 +164,7 @@ export default function AppChrome({
 
       <AppShell
         lens={currentSurfaceIndex(pathname) === 1 ? 'jobs' : currentSurfaceIndex(pathname) === 2 ? 'meetings' : currentSurfaceIndex(pathname) === 3 ? 'travel' : 'today'}
-        header={session?.user?.id ? (
+        header={session?.user?.id && pathname !== '/' ? (
           <div className="instrument-shell__header-stack">
             <div className="instrument-shell__global-tools">
               <GearMenu
@@ -172,7 +172,33 @@ export default function AppChrome({
                 userId={session.user.id}
               />
             </div>
-            {pathname === '/' && headerProps ? (
+          </div>
+        ) : undefined}
+        dock={
+          session?.user?.id && currentSurfaceIndex(pathname) >= 0 ? (
+            <SystemDock
+              lens={currentSurfaceIndex(pathname) === 1 ? 'jobs' : currentSurfaceIndex(pathname) === 2 ? 'meetings' : currentSurfaceIndex(pathname) === 3 ? 'travel' : 'today'}
+              onAdd={primaryAction && pathname !== '/' ? requestCaptureOpen : undefined}
+              addLabel={primaryAction?.label ?? 'Add'}
+            />
+          ) : null
+        }
+      >
+        <main
+          id="main-content"
+          data-today-unified-scroll={pathname === '/' ? 'true' : undefined}
+          className={`experience-mobile-frame__workspace${enterDirection ? ` surface-page-enter-${enterDirection}` : ''}`}
+          onTouchStart={onTouchStart}
+          onTouchEnd={onTouchEnd}
+          onTouchCancel={() => {
+            touchStart.current = null;
+          }}
+        >
+          {pathname === '/' && session?.user?.id && headerProps ? (
+            <div className="instrument-shell__header-stack today-unified-scroll__header">
+              <div className="instrument-shell__global-tools">
+                <GearMenu context="work" userId={session.user.id} />
+              </div>
               <TodayInstrument
                 weekdayLabel={headerProps.weekdayLabel}
                 dateOnlyLabel={headerProps.dateOnlyLabel}
@@ -197,28 +223,8 @@ export default function AppChrome({
                   </>
                 }
               />
-            ) : null}
-          </div>
-        ) : undefined}
-        dock={
-          session?.user?.id && currentSurfaceIndex(pathname) >= 0 ? (
-            <SystemDock
-              lens={currentSurfaceIndex(pathname) === 1 ? 'jobs' : currentSurfaceIndex(pathname) === 2 ? 'meetings' : currentSurfaceIndex(pathname) === 3 ? 'travel' : 'today'}
-              onAdd={primaryAction && pathname !== '/' ? requestCaptureOpen : undefined}
-              addLabel={primaryAction?.label ?? 'Add'}
-            />
-          ) : null
-        }
-      >
-        <main
-          id="main-content"
-          className={`experience-mobile-frame__workspace${enterDirection ? ` surface-page-enter-${enterDirection}` : ''}`}
-          onTouchStart={onTouchStart}
-          onTouchEnd={onTouchEnd}
-          onTouchCancel={() => {
-            touchStart.current = null;
-          }}
-        >
+            </div>
+          ) : null}
           {session?.user?.id ? <TravelAwarenessBanner userId={session.user.id} /> : null}
           {session?.user?.id ? <OfflineStatusBar userId={session.user.id} /> : null}
           {children}
