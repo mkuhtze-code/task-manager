@@ -88,7 +88,8 @@ export function TodayTaskList({
       )}
 
       <section
-        className={'experience-work-stream' + (emailDragActive ? ' is-email-drop-active' : '')}
+        className="experience-work-stream"
+        data-email-drag-active={emailDragActive ? 'true' : undefined}
         aria-labelledby={isDesktop ? undefined : 'experience-work-heading'}
         aria-label={isDesktop ? 'Tasks for today' : undefined}
         onDragEnter={isDesktop && onEmailDrop ? (event) => { if (Array.from(event.dataTransfer.types).some((type) => ['text/plain', 'text/html', 'text/uri-list'].includes(type))) { event.preventDefault(); setEmailDragActive(true); } } : undefined}
