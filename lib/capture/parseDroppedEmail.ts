@@ -5,7 +5,7 @@ export type DroppedEmail = {
 };
 
 function clean(value: string): string {
-  return value.replace(/\\r/g, '').replace(/[\\t ]+/g, ' ').trim();
+  return value.replace(/\r/g, '').replace(/[\t ]+/g, ' ').trim();
 }
 
 function plainFromHtml(html: string): string {
@@ -27,28 +27,27 @@ export function parseDroppedEmail(data: DataTransfer): DroppedEmail | null {
   const plain = data.getData('text/plain') || '';
   const html = data.getData('text/html') || '';
   const uriList = data.getData('text/uri-list') || '';
-  const raw = clean(plain || plainFromHtml(html));
+  const raw = (plain || plainFromHtml(html)).replace(/\r/g, '').trim();
   if (!raw && !html.trim() && !uriList.trim()) return null;
 
-  const titleFromHtml = html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i)?.[1];
+  const titleFromHtml = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1];
   const subject = pickHeader(raw, ['Subject']) || (titleFromHtml ? clean(plainFromHtml(titleFromHtml)) : null);
   const sender = pickHeader(raw, ['From', 'Sender']);
   const sent = pickHeader(raw, ['Date', 'Sent']);
-  const messageUrl = (uriList.split(/\\r?\\n/).find((line) => /^https?:\\/\\//i.test(line.trim())) || '').trim() ||
-    (raw.match(/https?:\\/\\/[^\\s<>]+/i)?.[0] ?? null);
+  const messageUrl = (uriList.split(/\r?\n/).find((line) => /^https?:\/\//i.test(line.trim())) || '').trim() ||
+    (raw.match(/https?:\/\/[^\s<>]+/i)?.[0] ?? null);
   const body = raw
-    .replace(/^(?:From|Sender|To|Cc|Date|Sent|Subject|Reply-To)\\s*:[^\\n]*\\n?/gim, '')
-    .replace(/https?:\\/\\/[^\\s<>]+/gi, '')
+    .replace(/^(?:From|Sender|To|Cc|Date|Sent|Subject|Reply-To)\s*:[^\n]*\n?/gim, '')
+    .replace(/https?:\/\/[^\s<>]+/gi, '')
     .trim();
-  const firstLine = body.split(/\\n/).map(clean).find(Boolean) || '';
+  const firstLine = body.split(/\n/).map(clean).find(Boolean) || '';
   const title = clean(subject || (sender ? 'Email from ' + sender : firstLine) || 'Email');
-  const excerpt = body.slice(0, 1800);
   const notes = [
     '[Email dropped into Today]',
     sender ? 'From: ' + sender : null,
     sent ? 'Date: ' + sent : null,
-    excerpt ? 'Excerpt: ' + excerpt : null,
+    body ? 'Excerpt: ' + body.slice(0, 1800) : null,
     messageUrl ? 'Message: ' + messageUrl : null,
-  ].filter(Boolean).join('\\n');
+  ].filter(Boolean).join('\n');
   return { title: title.slice(0, 240), notes, messageUrl };
 }
