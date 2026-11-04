@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { fmtClock, fmtMins } from '@/lib/timeFormat';
 
 type Commitment = {
@@ -81,6 +81,8 @@ export function TodayInstrument({
   regimeName,
   secondary,
 }: TodayInstrumentProps) {
+  const [focusedPeriod, setFocusedPeriod] = useState<string | null>(null);
+  const [selectedCommitment, setSelectedCommitment] = useState<Commitment | null>(null);
   const shortMins = Math.max(remainingWorkMins - minutesLeftToday, 1);
   const summary = overloaded
     ? `About ${fmtMins(shortMins)} short`
@@ -151,9 +153,10 @@ export function TodayInstrument({
             {allDayCommitments.map((item) => item.href ? <a key={item.id} href={item.href}>{item.title}</a> : <strong key={item.id}>{item.title}</strong>)}
           </section>
         ) : null}
-        <div className="today-day-segments__grid">
+        <div className={`today-day-segments__grid${focusedPeriod ? ' has-focus' : ''}`} data-focused-period={focusedPeriod ?? undefined}>
           {dayPeriods.map((period, index) => (
-            <section className={`today-day-segment today-day-segment--${period.id}${!selectedDateView && currentPeriodId === period.id ? ' is-current' : ''}`} key={period.id} aria-label={period.label} data-current={!selectedDateView && currentPeriodId === period.id ? 'true' : undefined}>
+            <section className={`today-day-segment today-day-segment--${period.id}${!selectedDateView && currentPeriodId === period.id ? ' is-current' : ''}${focusedPeriod === period.id ? ' is-focused' : ''}${focusedPeriod && focusedPeriod !== period.id ? ' is-subordinate' : ''}`} key={period.id} aria-label={period.label} data-current={!selectedDateView && currentPeriodId === period.id ? 'true' : undefined} data-focused={focusedPeriod === period.id ? 'true' : undefined}>
+              <button type="button" className="today-day-segment__focus" aria-expanded={focusedPeriod === period.id} onClick={() => setFocusedPeriod((current) => current === period.id ? null : period.id)} aria-label={`${focusedPeriod === period.id ? 'Show whole day' : `Focus ${period.label}`}`}>
               <header className="today-day-segment__header">
                 <span className="today-day-segment__index">0{index + 1}</span>
                 <div>
@@ -185,10 +188,11 @@ export function TodayInstrument({
               ) : (
                 <p className="today-day-segment__empty">{index === 0 ? 'The day opens here' : 'Space to shape'}</p>
               )}
+              </button>
             </section>
           ))}
         </div>
-        <p className="today-day-segments__note">Fixed commitments are placed by their actual time. Flexible work stays in the task field below.</p>
+        {focusedPeriod ? <button type="button" className="today-day-segments__return" onClick={() => setFocusedPeriod(null)}>← Return to whole day</button> : <p className="today-day-segments__note">Fixed commitments are placed by their actual time. Flexible work stays in the task field below.</p>}
       </section>
       <div className="ins-today-instrument__primary">
         <button type="button" onClick={onCapture} className="ins-today-instrument__capture" data-testid="today-capture-primary">
