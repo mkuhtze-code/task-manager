@@ -34,6 +34,32 @@ describe('decideTaskFit', () => {
     expect(timed.fit).toBe('protect');
   });
 
+  it('lets learned carry behaviour outweigh a due-today marker under capacity pressure', () => {
+    const d = decideTaskFit({
+      capacityMins: 90, remainingWindowMins: 40, sameDayRate: 0.25,
+      protectFromCarry: false, dueToday: true, hasIntendedTime: false,
+      isActive: false, behaviour: null,
+      clusterBehaviour: {
+        clusterId: 'c1', label: 'site measure', sampleCount: 4,
+        sameDayRate: 0.25, carryRate: 0.75, durationDispersionMins: 20,
+        consistency: 0.5, estimationLogBias: 0.4, highVariance: false,
+      },
+      duration: null,
+    });
+    expect(d.fit).toBe('carry_safe');
+    expect(d.reasons).toContain('due today');
+  });
+
+  it('does not bypass neutral protection when due today but learning is absent', () => {
+    const d = decideTaskFit({
+      capacityMins: 90, remainingWindowMins: 40, sameDayRate: null,
+      protectFromCarry: true, dueToday: true, hasIntendedTime: false,
+      isActive: false, behaviour: null, clusterBehaviour: null, duration: null,
+    });
+    expect(d.fit).toBe('poor');
+    expect(d.protectFromCarry).toBe(true);
+  });
+
   it('marks carry_safe when over window and often carried', () => {
     const d = decideTaskFit({
       capacityMins: 90,

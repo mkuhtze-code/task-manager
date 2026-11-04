@@ -386,7 +386,7 @@ export function buildLiveDayPlan(params: {
   const largest = largestWindowMins(windows);
 
   const taskById = new Map(open.map((task) => [task.id, task]));
-  const packItems = order.map((id) => ({
+  const packItems = order.filter((id) => !carrySet.has(id)).map((id) => ({
     id,
     // Learned/default estimates may inform a suggestion, but unknown tasks do
     // not silently become timed allocations until the user supplies an estimate.
@@ -422,21 +422,20 @@ export function buildLiveDayPlan(params: {
     // Presentation fit: keep engine protect/blocked; demote strong/possible
     // when packing failed due to fragmentation.
     let presentFit = fit;
-    if (
-      durationKnown &&
-      !inWindow &&
-      (fit === 'strong' || fit === 'possible') &&
-      !profile.protectFromCarry
-    ) {
-      presentFit = 'poor';
+    if (carrySet.has(id) && !profile.protectFromCarry) {
+      presentFit = 'carry_safe';
+    } else {
+      if (durationKnown && !inWindow && (fit === 'strong' || fit === 'possible') && !profile.protectFromCarry) presentFit = 'poor';
+      if (fit === 'blocked') presentFit = 'blocked';
+      if (fit === 'protect') presentFit = 'protect';
     }
-    if (fit === 'blocked') presentFit = 'blocked';
-    if (fit === 'protect') presentFit = 'protect';
 
     const start = cumulative;
     cumulative += cap;
 
-    const reason = humanReason(profile, inWindow, packFail, largest, cap);
+    const reason = carrySet.has(id) && !profile.protectFromCarry
+      ? 'Your learned work pattern suggests this is a safe candidate to move out of today.'
+      : humanReason(profile, inWindow, packFail, largest, cap);
     // Optional: append projected time when packed and useful
     let finalReason = reason;
     if (inWindow && placement && placement.windowIndex >= 0 && placement.costMins > 0) {

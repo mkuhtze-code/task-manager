@@ -1382,14 +1382,14 @@
   font: 600 10px/1.25 var(--font-mono, monospace);
   letter-spacing: .025em;
 }
-.today-day-object__flexible-note {
+.today-day-object__disposition-note {
   margin: 0;
   padding: 7px 12px 2px;
   color: var(--ins-ink-faint, #68747b);
   font: 600 9px/1.25 var(--font-mono, monospace);
   letter-spacing: .035em;
 }
-.today-day-object__segment[data-segment-id="flexible"] {
+.today-day-object__segment:is([data-segment-id="carry"], [data-segment-id="later"], [data-segment-id="blocked"], [data-segment-id="unplaced"]) {
   border-left-style: dashed;
   background: color-mix(in srgb, var(--ins-steel, #2451d4) calc(var(--day-load, 0) * 12%), var(--ins-paper, #f1efe6));
 }

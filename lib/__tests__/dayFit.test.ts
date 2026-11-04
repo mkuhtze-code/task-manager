@@ -3,6 +3,7 @@ import {
   capacityMinsForTask,
   planOverflowCarry,
   urgencyForTask,
+  isDueToday,
   SOFT_DEFAULT_MINS,
 } from '@/lib/dayFit';
 import type { HistoricalTask } from '@/lib/taskIntelligence';
@@ -36,6 +37,12 @@ function task(overrides: Partial<Task> = {}): Task {
 
 describe('dayFit',
  () => {
+  it('recognizes both the legacy due-today flag and the explicit due date', () => {
+    const now = new Date(2026, 10, 5, 9, 0);
+    expect(isDueToday(task({ due_today: true }), now)).toBe(true);
+    expect(isDueToday(task({ due_date: '2026-11-05' }), now)).toBe(true);
+    expect(isDueToday(task({ due_date: '2026-11-06' }), now)).toBe(false);
+  });
   it('never treats zero-estimate open work as zero capacity',
  () => {
     const r = capacityMinsForTask(task({ estimate_mins: 0 }), []);
@@ -120,11 +127,11 @@ describe('dayFit',
     ];
 
     const open = [
-      task({ id: 'web', text: 'Update website', estimate_mins: 0 }),
+      task({ id: 'web', text: 'Update website', estimate_mins: 30 }),
       task({ id: 'call', text: 'Call supplier', estimate_mins: 15 }),
     ];
 
-    // Window only fits ~20m; incoming revision ~50m from history → must carry website
+    // Window only fits ~20m; the known 30m website block is flexible from history → carry it
     const plan = planOverflowCarry({
       openTasks: open,
       history,

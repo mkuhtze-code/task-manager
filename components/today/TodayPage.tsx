@@ -2527,6 +2527,7 @@ export function TodayPage() {
 
       <TodayDayObject
         commitments={activeCommitments}
+        liveDayPlan={liveDayPlan}
         taskLoadError={taskLoadError}
         openCount={openVisible.length}
         isDesktop={isDesktop}
