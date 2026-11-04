@@ -67,6 +67,9 @@ import { shouldShowEstimateHint, markEstimateHintSeen } from '@/lib/uxFlags';
 import { classifyCaptureTimeRole, isBookingForEvent } from '@/lib/capture/timeRole';
 import { captureSchedulingFields, extractCaptureEstimate, extractCapturePlaceCandidate, hasStrongJobNameMatch, resolveCaptureDueDate, stripAppliedCaptureTemporalPhrase, stripCaptureReminderLead } from '@/lib/capture/captureSemantics';
 import { findSavedPlaceMatch, validateSavedPlaceDraft, type SavedPlace } from '@/lib/capture/savedPlaces';
+import { requestCaptureEnrichment } from '@/lib/enrichment/client';
+import { shouldBoost } from '@/lib/enrichment/shouldBoost';
+import type { EnrichedMeaning } from '@/lib/enrichment/types';
 
 /** Optional structured dock from the personal operating engine. */
 export type EngineDockOverrides = {
@@ -207,7 +210,7 @@ const CaptureTextInput = memo(function CaptureTextInput(props: {
   clearCollectionFeedback: () => void;
   error: string;
   onSubmit: () => void;
-  onDraftChange: () => void;
+  onDraftChange: (next: string) => void;
 }) {
   const {
     value,
@@ -251,7 +254,7 @@ const CaptureTextInput = memo(function CaptureTextInput(props: {
   }, [controllerRef, draftRef, setTaskText]);
 
   function handleDraftChange(next: string) {
-    onDraftChange();
+    onDraftChange(next);
     draftRef.current = next;
     setDraft(next);
     if (speechStatusActive) clearSpeechStatus();
@@ -386,6 +389,8 @@ visitDurationMins = null,
 // truth for Dock/Enter while parent state receives only committed drafts.
 const draftTextRef = useRef(taskText);
 const draftControllerRef = useRef<CaptureDraftController | null>(null);
+const enrichmentTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+const enrichmentRef = useRef<{ raw: string; proposal: EnrichedMeaning } | null>(null);
 
 function flushDraftText() {
   draftControllerRef.current?.flush();
@@ -973,6 +978,18 @@ await new Promise<void>((resolve) => setTimeout(resolve, 0));
 // would trigger its full parse/intelligence cascade before the dock completes.
 const currentText = draftTextRef.current;
 const line = currentText.trim();
+const enrichment = enrichmentRef.current?.raw === line ? enrichmentRef.current.proposal : null;
+const proposedLocation = enrichment?.locationText?.trim() || null;
+const safeProposedLocation = proposedLocation && line.toLocaleLowerCase().includes(proposedLocation.toLocaleLowerCase())
+  ? proposedLocation
+  : null;
+const proposedJob = enrichment?.possibleJobId
+  ? jobs.find((job) => job.id === enrichment.possibleJobId && line.toLocaleLowerCase().includes(job.name.toLocaleLowerCase()))
+  : null;
+const enrichedLocationFallback = !captureLocation.trim() && !currentThought?.locationHint && safeProposedLocation
+  ? safeProposedLocation
+  : null;
+const enrichedJobFallback = !effectiveCaptureJobId && proposedJob ? proposedJob.id : null;
 const estimate = extractCaptureEstimate(line);
 const currentThought = estimate.text ? parseThought(stripCaptureReminderLead(estimate.text)) : null;
 const draftChanged = currentText !== taskText;
@@ -1202,8 +1219,8 @@ if (line && addTaskWithOverrides) {
               text: actionTitle || action.text,
               timeRole: currentTimeRole,
               parsedThought: currentThoughtForDock ?? undefined,
-              locationText: action.locationText,
-              jobId: action.jobId,
+              locationText: action.locationText ?? enrichedLocationFallback,
+              jobId: action.jobId ?? enrichedJobFallback,
               surfaceDate: bookingAsAct || currentScheduling.dueDate
                 ? null
                 : (action.surfaceDate ?? currentScheduling.surfaceDate),
@@ -1298,8 +1315,8 @@ if (line && addTaskWithOverrides) {
         timeRole: currentTimeRole,
         parsedThought: currentThoughtForDock ?? undefined,
         originalInput: line,
-        locationText: captureLocation.trim() || null,
-        jobId: captureJobId,
+        locationText: captureLocation.trim() || enrichedLocationFallback,
+        jobId: captureJobId ?? enrichedJobFallback,
         surfaceDate: currentScheduling.surfaceDate ?? (currentTimeRole === 'unknown' ? captureSurfaceDate || null : null),
         dueDate: currentScheduling.dueDate,
         estimateMins: estimate.estimateMins,
@@ -1421,7 +1438,35 @@ onClick={(e) => e.stopPropagation()}
         clearCollectionFeedback={() => setCollectionFeedback(null)}
         error={error}
         onSubmit={tryDock}
-        onDraftChange={() => {
+        onDraftChange={(next) => {
+          if (enrichmentTimerRef.current) clearTimeout(enrichmentTimerRef.current);
+          enrichmentRef.current = null;
+          const active = loadActiveListState();
+          const activeListExists = !!active.taskId && canUseActiveList(active);
+          const signals = {
+            activeListExists,
+            listActionAmbiguous: /\\b(?:add|append|put|include|another|new list|to the list)\\b/i.test(next),
+            deterministicLocationOrJobWeak: !captureLocation.trim() && !captureJobId &&
+              /\\b(?:at|near|by|to)\\s+[A-Z0-9]|\\b(?:road|rd|street|st|avenue|ave|lane|drive)\\b/i.test(next),
+          };
+          if (shouldBoost({ raw: next }, signals)) {
+            enrichmentTimerRef.current = setTimeout(() => {
+              void requestCaptureEnrichment({
+                raw: next.slice(0, 900),
+                activeListId: activeListExists ? active.taskId : null,
+                activeListTitle: activeListExists ? active.title : null,
+              }).then((proposal) => {
+                if (proposal && draftTextRef.current.trim() === next.trim()) {
+                  enrichmentRef.current = { raw: next.trim(), proposal };
+                }
+              });
+            }, 220);
+          }
+          completedDraftRef.current = null;
+          // Preserve any unfinished batch in session storage for the original
+          // dump, but detach it from the newly edited draft.
+          setPendingCaptureBatch(null);
+        }}
           completedDraftRef.current = null;
           // Preserve any unfinished batch in session storage for the original
           // dump, but detach it from the newly edited draft.
