@@ -90,6 +90,29 @@ describe('deterministic commitment-frame segmentation', () => {
     ]);
   });
 
+
+  it('keeps an independent positive action when a sibling action is explicitly negated', () => {
+    const result = processCaptureSpeech({
+      todayIso: TODAY,
+      text: "Call Ben tomorrow, but don't call Sarah.",
+    });
+    expect(result.outcome).toBe('CREATE_TASK');
+    expect(result.proposals).toHaveLength(1);
+    expect(result.proposals[0].summary.toLowerCase()).toContain('ben');
+    expect(result.proposals[0].summary.toLowerCase()).not.toContain('sarah');
+    expect(result.mustNotCreateTask).toBe(false);
+  });
+
+  it('separates situational context from an imperative introduced by so', () => {
+    const clauses = extractActionClauses(
+      'The printer is running out of ink, so order a replacement.'
+    );
+    expect(clauses).toHaveLength(2);
+    expect(clauses[0].verbs).toEqual([]);
+    expect(clauses[1].verbs).toContain('order');
+    expect(clauses[1].raw.toLowerCase()).toContain('replacement');
+  });
+
   it('keeps the positive task separate from a negated urgency modifier', () => {
     const clauses = extractActionClauses(
       "Order a replacement printer cartridge, but don't make that urgent."
