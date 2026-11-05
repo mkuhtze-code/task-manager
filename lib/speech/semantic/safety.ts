@@ -43,7 +43,7 @@ export function textLevelSafety(text: string): SafetyVerdict {
   // separate positive act is recovered downstream. Keep this at the raw-text
   // safety boundary because normalisation may strip the hedge before act
   // classification (e.g. "Maybe I should email...").
-  if (/^(?:maybe|perhaps|possibly|i(?:'m| am) wondering|i wonder|i think|i might|i may|i could|not sure|unsure|hmm)\\b/i.test(text.trim())) {
+  if (/^(?:maybe|perhaps|possibly|i(?:'m| am) wondering|i wonder|i think|i might|i may|i could|not sure|unsure|hmm)\b/i.test(text.trim())) {
     mustNotCreateTask = true;
     requiresConfirmation = true;
     reasons.push('speculative_not_commitment');
