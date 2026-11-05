@@ -62,6 +62,7 @@ import { logCapturePrediction } from '@/lib/thinking/evidence/predictionLog';
 import { closeCompletionLoop } from '@/lib/thinking/evidence/closeCompletionLoop';
 import { decidePersonalGravity, LOOKBACK_DAYS } from '@/lib/thinking/decisions/personalGravity';
 import { parseThought, type ThoughtParts } from '@/lib/unifiedInput/parse';
+import { extractEncounterConditionText } from '@/lib/speech/semantic/conditions';
 import { normalizeOptionalDate } from '@/lib/capture/normalizeOptionalDate';
 import { oneShotGate } from '@/lib/unifiedInput/oneShot';
 import { resolveJobAndLocation, deriveAliasTerm, type JobLocationResolution, type JobLocationCandidate, type EntityAliasMemory, type EntityRelationshipMemory } from '@/lib/unifiedInput/resolve';
@@ -429,10 +430,15 @@ export function TodayPage() {
 
     const handle = window.setTimeout(() => {
       const parsed = parseThought(raw);
-      setThought(parsed);
-      const resolution = resolveJobAndLocation(parsed, jobs, entityMemory);
+      // “Not today” is a negation when the action is explicitly encounter-dependent.
+      // Do not show a Today/date/time facet before the user docks the capture.
+      const interpreted = extractEncounterConditionText(raw)
+        ? { ...parsed, date: null, time: null }
+        : parsed;
+      setThought(interpreted);
+      const resolution = resolveJobAndLocation(interpreted, jobs, entityMemory);
       setLocationResolution(resolution);
-      setIntendedTime(parsed.time ? parsed.time.label : '');
+      setIntendedTime(interpreted.time ? interpreted.time.label : '');
       setConfirmedJobId(null);
       setConfirmedLocation(null);
       setDeclinedResolution(false);
