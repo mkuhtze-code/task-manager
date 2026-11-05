@@ -303,7 +303,7 @@ export function parseThought(raw: string, today: string = localDateStr(new Date(
     time,
     locationHint,
     priority,
-    hadFacets: date !== null || time !== null || locationHint !== null || textTransformed,
+    hadFacets: consumed.length > 0 || date !== null || time !== null || locationHint !== null || textTransformed,
   };
 }
 

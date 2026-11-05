@@ -188,6 +188,7 @@ describe('parseThought', () => {
       TODAY,
     );
     expect(parts.date).toBeNull();
+    expect(parts.hadFacets).toBe(true);
     expect(parts.intent).not.toMatch(/not today|necessarily/i);
     expect(parts.intent).toContain('when I next see him');
   });
