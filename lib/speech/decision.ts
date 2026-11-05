@@ -53,7 +53,7 @@ function minConfidence(a: Confidence, b: Confidence): Confidence {
 function isSpeculativeAct(act: SemanticAct): boolean {
   // Local discourse guard: a modal/thinking-aloud clause is not a commitment,
   // even if the lexical action detector found a familiar verb in its span.
-  return /^(?:maybe|perhaps|possibly|i(?:'m| am) wondering|i wonder|i think|i might|i may|i could|not sure|unsure|hmm)\\b/i.test(act.rawSpan.trim());
+  return /^(?:maybe|perhaps|possibly|i(?:'m| am) wondering|i wonder|i think|i might|i may|i could|not sure|unsure|hmm)\b/i.test(act.rawSpan.trim());
 }
 
 function decideAct(act: SemanticAct): ActDecision {
