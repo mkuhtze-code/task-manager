@@ -107,7 +107,7 @@ export function canUseEnrichedItemSplit(
 
 /** Remove an encounter condition from a task label after preserving it as trigger metadata. */
 export function stripEncounterConditionPhrase(title: string, sourceOrCondition: string): string {
-  const phrase = extractEncounterConditionText(sourceOrCondition) ?? sourceOrCondition.trim();
+  const phrase = extractEncounterConditionText(sourceOrCondition);
   if (!phrase) return title.trim();
   return title
     .replace(new RegExp(phrase, 'ig'), ' ')

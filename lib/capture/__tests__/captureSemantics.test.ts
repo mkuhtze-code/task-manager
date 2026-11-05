@@ -87,6 +87,8 @@ describe('event-triggered capture scheduling', () => {
         'Remind me to ask James about the invoice when I next see him, not today necessarily.',
       ),
     ).toBe('Ask James about the invoice');
+    expect(stripEncounterConditionPhrase('Order replacement printer ink', 'Order replacement printer ink'))
+      .toBe('Order replacement printer ink');
   });
 
   it('does not split provider items when the deterministic source contains a condition', () => {
