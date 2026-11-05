@@ -13,11 +13,11 @@ export type ActionClause = {
 };
 
 const ACTION_VERBS =
-  /\\b(call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|serviced)\\b/gi;
+  /\b(call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|serviced)\b/gi;
 
 function verbsIn(text: string): string[] {
   return [...text.matchAll(ACTION_VERBS)].map((m) =>
-    m[0].toLowerCase().replace(/\\s+/g, ' ')
+    m[0].toLowerCase().replace(/\s+/g, ' ')
   );
 }
 
@@ -31,7 +31,7 @@ function splitCommitmentFrames(part: string): string[] {
   // A trailing priority instruction ("don't make that urgent") is a modifier,
   // not negation of the preceding task. Separate it so polarity stays scoped.
   const priorityScoped = part.split(
-    /\\s*,?\\s+but\\s+(?=don't\\s+make\\s+that\\s+urgent\\b)/i
+    /\s*,?\s+but\s+(?=don't\s+make\s+that\s+urgent\b)/i
   ).map((p) => p.trim()).filter(Boolean);
 
   if (priorityScoped.length > 1) {
@@ -39,21 +39,21 @@ function splitCommitmentFrames(part: string): string[] {
   }
 
   const frameBoundary =
-    /\\s+(?:and\\s+)?(?=(?:I\\s+(?:(?:also|probably|should|need\\s+to|have\\s+to|must|have\\s+got\\s+to)\\s+)|(?:also,?\\s+)?remind\\s+me\\s+to\\s+))/gi;
+    /\s+(?:and\s+)?(?=(?:I\s+(?:(?:also|probably|should|need\s+to|have\s+to|must|have\s+got\s+to)\s+)|(?:also,?\s+)?remind\s+me\s+to\s+))/gi;
   const pieces = part.split(frameBoundary).map((p) => p.trim()).filter(Boolean);
 
   // Split "remind me to call X and send Y" into separate candidate actions,
   // but do not split compound object lists or service constructions.
   return pieces.flatMap((piece) => {
     const reminderSplit = piece.split(
-      /\\s+and\\s+(?=(?:send|email|call|text|message|order|buy|book|collect|submit|prepare|write|draft|schedule|print|move|clean|check|inspect|deliver|invoice|chase)\\b)/i
+      /\s+and\s+(?=(?:send|email|call|text|message|order|buy|book|collect|submit|prepare|write|draft|schedule|print|move|clean|check|inspect|deliver|invoice|chase)\b)/i
     );
     if (
       reminderSplit.length > 1 &&
-      /\\bremind\\s+me\\s+to\\b/i.test(reminderSplit[0]) &&
+      /\bremind\s+me\s+to\b/i.test(reminderSplit[0]) &&
       reminderSplit.every((candidate) => verbsIn(candidate).length > 0)
     ) {
-      const first = reminderSplit[0].replace(/\\bremind\\s+me\\s+to\\s+/i, '');
+      const first = reminderSplit[0].replace(/\bremind\s+me\s+to\s+/i, '');
       return [first, ...reminderSplit.slice(1)];
     }
     return [piece];
@@ -70,7 +70,7 @@ export function extractActionClauses(text: string): ActionClause[] {
   if (!trimmed) return [];
 
   const discourseParts = trimmed
-    .split(/(?<=[.!?])\\s+|\\r?\\n+|\\s+—\\s+|\\s*,\\s*wait,?[\\s]+|\\s+\\bOh,?\\s+and\\b\\s+|\\s+\\bSo\\s+(?:let'?s|lets)\\b\\s+/i)
+    .split(/(?<=[.!?])\s+|\r?\n+|\s+—\s+|\s*,\s*wait,?[\s]+|\s+\bOh,?\s+and\b\s+|\s+\bSo\s+(?:let'?s|lets)\b\s+/i)
     .map((p) => p.trim())
     .filter(Boolean);
 
@@ -93,7 +93,7 @@ export function extractActionClauses(text: string): ActionClause[] {
 
   // Fallback: split on conjunctions only when both sides have independent
   // action evidence, while preserving the whole phrase if that test is weak.
-  const parts = trimmed.split(/\\b(?:and|also)\\b/i).map((p) => p.trim()).filter(Boolean);
+  const parts = trimmed.split(/\b(?:and|also)\b/i).map((p) => p.trim()).filter(Boolean);
   const mapped = parts.map((raw) => {
     const partVerbs = verbsIn(raw);
     return {
