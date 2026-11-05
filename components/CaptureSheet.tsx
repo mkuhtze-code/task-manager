@@ -1242,7 +1242,9 @@ if (unresolvedCurrentResolution) {
   );
   return;
 }
-const currentTriggerCondition = extractEncounterConditionText(line);
+const currentTriggerCondition =
+  batchInterpretation.proposals.find((proposal) => proposal.conditionRaw && isEncounterCondition(proposal.conditionRaw))?.conditionRaw
+  ?? extractEncounterConditionText(line);
 const currentTimeRole = currentTriggerCondition ? 'conditional' : classifyCaptureTimeRole(line);
 const bookingAsAct = isBookingForEvent(line);
 const resolvedCurrentDate = currentTimeRole === 'conditional'
