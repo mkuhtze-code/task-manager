@@ -207,6 +207,7 @@ describe('buildLiveDayPlan conditional follow-ups', () => {
     expect(plan.sequence.orderedIds).not.toContain('ask-james');
     expect(plan.pack.placedIds).not.toContain('ask-james');
     expect(plan.fitsIds).not.toContain('ask-james');
+    expect(plan.uncertainIds).not.toContain('ask-james');
     expect(plan.plannedTaskMins).toBe(30);
     expect(plan.byId['ask-james']).toMatchObject({
       fit: 'unknown',

@@ -120,7 +120,7 @@ it('keeps encounter-triggered follow-ups in a separate zero-load Waiting for seg
       {
         task: {
           id: 'james',
-          intended_time: null,
+          intended_time: '14:00',
           time_role: 'conditional',
           trigger_condition: 'when I next see James',
           drive_mins_to_next: 45,

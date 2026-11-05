@@ -1243,8 +1243,10 @@ if (unresolvedCurrentResolution) {
   return;
 }
 const currentTriggerCondition =
-  batchInterpretation.proposals.find((proposal) => proposal.conditionRaw && isEncounterCondition(proposal.conditionRaw))?.conditionRaw
-  ?? extractEncounterConditionText(line);
+  batchInterpretation.proposals.length > 1
+    ? batchInterpretation.proposals.find((proposal) => !proposal.blocked && proposal.conditionRaw && isEncounterCondition(proposal.conditionRaw))?.conditionRaw ?? null
+    : batchInterpretation.proposals.find((proposal) => !proposal.blocked && proposal.conditionRaw && isEncounterCondition(proposal.conditionRaw))?.conditionRaw
+      ?? extractEncounterConditionText(line);
 const currentTimeRole = currentTriggerCondition ? 'conditional' : classifyCaptureTimeRole(line);
 const bookingAsAct = isBookingForEvent(line);
 const resolvedCurrentDate = currentTimeRole === 'conditional'

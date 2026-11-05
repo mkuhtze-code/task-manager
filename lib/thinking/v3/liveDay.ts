@@ -513,9 +513,10 @@ export function buildLiveDayPlan(params: {
   const uncertainIds = tasks
     .filter(
       (t) =>
-        t.fit === 'uncertain' ||
-        t.fit === 'unknown' ||
-        t.fit === 'needs_context'
+        taskById.get(t.id)?.time_role !== 'conditional' &&
+        (t.fit === 'uncertain' ||
+          t.fit === 'unknown' ||
+          t.fit === 'needs_context')
     )
     .map((t) => t.id);
   const movableIds = tasks

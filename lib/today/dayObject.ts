@@ -115,7 +115,10 @@ export function deriveDayObjectSegments<
     return { ...segment, rows: items, commitments: fixedItems,
       loadMins: plannedLoad(items, plan) + travelLoad(items, driveFromBaseMins) + fixedItems.reduce((total, c) => total + commitmentDurationMins(c), 0) };
   });
-  const unplaced = rows.filter((row) => taskMinute(row.task.intended_time) === null && projectedMinute(row, plan) === null);
+  const unplaced = rows.filter((row) =>
+    row.task.time_role === 'conditional' ||
+    (taskMinute(row.task.intended_time) === null && projectedMinute(row, plan) === null)
+  );
   const waiting = unplaced.filter((row) => row.task.time_role === 'conditional');
   const waitingIds = new Set(waiting.map((row) => row.task.id));
   const nonWaiting = unplaced.filter((row) => !waitingIds.has(row.task.id));
