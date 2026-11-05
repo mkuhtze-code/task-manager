@@ -178,7 +178,8 @@ export function TaskCard(props: {
     fitLabel ||
     learnedHint ||
     learnedPlanMins != null ||
-    t.intended_time
+    t.intended_time ||
+    t.trigger_condition
   );
 
   return (
@@ -410,6 +411,12 @@ export function TaskCard(props: {
                   <dd className="mono">{fmtClock(t.intended_time)}</dd>
                 </div>
               ) : null}
+              {t.trigger_condition ? (
+                <div>
+                  <dt>Waiting for</dt>
+                  <dd>{t.trigger_condition}</dd>
+                </div>
+              ) : null}
               {t.due_today ? (
                 <div>
                   <dt>Due</dt>
@@ -486,17 +493,17 @@ export function TaskCard(props: {
               <button
                 type="button"
                 className="reveal-btn-primary"
-                disabled={!active && startDisabled}
+                disabled={!active && (startDisabled || t.time_role === 'conditional')}
                 onPointerDown={stopPointer}
                 onPointerUp={stopPointer}
                 onClick={isolate(() => {
                   if (active) onStop(t.id);
-                  else if (!startDisabled) onStart(t.id);
+                  else if (!startDisabled && t.time_role !== 'conditional') onStart(t.id);
                 })}
                 aria-label={active ? 'Stop timer' : 'Start timer'}
               >
                 {active ? <StopIcon /> : <PlayIcon />}
-                <span>{active ? 'Stop' : 'Start'}</span>
+                <span>{active ? 'Stop' : t.time_role === 'conditional' ? 'Waiting' : 'Start'}</span>
               </button>
             ) : (
               <button

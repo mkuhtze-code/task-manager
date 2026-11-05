@@ -114,3 +114,28 @@ describe('Today day-object segmentation', () => {
     expect(segments.find((segment) => segment.id === 'overnight')?.commitments).toEqual([]);
   });
 });
+
+it('keeps encounter-triggered follow-ups in a separate zero-load Waiting for segment', () => {
+    const segments = deriveDayObjectSegments([
+      {
+        task: {
+          id: 'james',
+          intended_time: null,
+          time_role: 'conditional',
+          trigger_condition: 'when I next see James',
+          drive_mins_to_next: 45,
+        },
+        remainingForThis: 60,
+        isLocated: true,
+        locatedIdx: 0,
+      },
+      row(null, 20, 'unplaced'),
+    ], [], 30);
+
+    expect(segments.find((segment) => segment.id === 'waiting')).toMatchObject({
+      label: 'Waiting for',
+      loadMins: 0,
+    });
+    expect(segments.find((segment) => segment.id === 'waiting')?.rows.map((item) => item.task.id)).toEqual(['james']);
+    expect(segments.find((segment) => segment.id === 'unplaced')?.rows.map((item) => item.task.id)).toEqual(['unplaced']);
+  });

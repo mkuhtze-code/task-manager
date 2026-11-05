@@ -2299,7 +2299,7 @@ export function TodayPage() {
     hasRoute,
   } = deriveTodayRoute({
     visibleTasks: schedulableVisibleTasks,
-    orderedTasks: ordered,
+    orderedTasks: ordered.filter((task) => task.time_role !== 'conditional'),
     geoAware,
     driveFromBaseMins,
     gpsCoords,

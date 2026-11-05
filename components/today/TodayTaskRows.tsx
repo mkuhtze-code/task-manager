@@ -117,12 +117,12 @@ export function TodayTaskRows({
                 onToggleExpand={() => onToggleExpand(task.id)}
                 onOpenDetails={() => onOpenDetails(task.id)}
                 onComplete={onComplete}
-                onStart={onStart}
+                onStart={task.time_role === 'conditional' ? () => undefined : onStart}
                 onStop={onStop}
                 onToggleSubtaskDone={onToggleSubtaskDone}
                 onSaveInfo={onSaveInfo}
                 dragHandleProps={
-                  sortMode === 'manual'
+                  sortMode === 'manual' && task.time_role !== 'conditional'
                     ? {
                         onPointerDown: (event) => handleDragHandlePointerDown(event, task.id, orderedIds),
                         onPointerMove: handleDragHandlePointerMove,
