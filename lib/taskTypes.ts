@@ -57,7 +57,9 @@ export type Task = {
   // Null for tasks not captured through the unified thought flow.
   original_input: string | null;
   /** Deterministic temporal intent captured with the task; null for legacy rows. */
-  time_role?: 'act' | 'event' | 'deadline' | 'arrival' | 'unknown' | null;
+  time_role?: 'act' | 'event' | 'deadline' | 'arrival' | 'conditional' | 'unknown' | null;
+  /** Human-readable event condition for contextual follow-ups; never a calendar date. */
+  trigger_condition?: string | null;
 };
 
 export type Subtask = {

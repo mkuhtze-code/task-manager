@@ -323,6 +323,8 @@ export function buildLiveDayPlan(params: {
   const commitments = params.commitments ?? [];
   const runtime = params.runtime ?? null;
   const open = params.openTasks.filter((t) => t.status !== 'done');
+  const schedulableOpen = open.filter((task) => task.time_role !== 'conditional');
+  const conditionalOpen = open.filter((task) => task.time_role === 'conditional');
 
   const calendarOpts = {
     remainingWindowMins: window,
@@ -332,7 +334,7 @@ export function buildLiveDayPlan(params: {
   };
 
   const profiles = new Map<string, DayFitProfile>();
-  const sequenceItems = open.map((t) => {
+  const sequenceItems = schedulableOpen.map((t) => {
     const profile = profileTask(
       t,
       params.history,
@@ -363,10 +365,15 @@ export function buildLiveDayPlan(params: {
 
   const order =
     params.orderedIds && params.orderedIds.length > 0
-      ? params.orderedIds.filter((id) => open.some((t) => t.id === id))
+      ? params.orderedIds.filter((id) => schedulableOpen.some((t) => t.id === id))
       : sequence.orderedIds.slice();
 
-  for (const t of open) {
+  for (const t of schedulableOpen) {
+    if (!order.includes(t.id)) order.push(t.id);
+  }
+  // Contextual follow-ups remain visible after scheduled work, but do not
+  // enter sequence ranking or consume any part of today's capacity.
+  for (const t of conditionalOpen) {
     if (!order.includes(t.id)) order.push(t.id);
   }
 
@@ -386,7 +393,7 @@ export function buildLiveDayPlan(params: {
   const largest = largestWindowMins(windows);
 
   const taskById = new Map(open.map((task) => [task.id, task]));
-  const packItems = order.filter((id) => !carrySet.has(id)).map((id) => ({
+  const packItems = order.filter((id) => !carrySet.has(id) && taskById.get(id)?.time_role !== 'conditional').map((id) => ({
     id,
     // Learned/default estimates may inform a suggestion, but unknown tasks do
     // not silently become timed allocations until the user supplies an estimate.
@@ -403,9 +410,32 @@ export function buildLiveDayPlan(params: {
   const byId: Record<string, LiveTaskPlan> = {};
 
   for (const id of order) {
+    const task = taskById.get(id);
+    if (task?.time_role === 'conditional') {
+      const plan: LiveTaskPlan = {
+        id,
+        fit: 'unknown',
+        fitLabel: FIT_LABEL.unknown,
+        confidence: null,
+        estimatedRemainingMins: 0,
+        durationKnown: false,
+        cumulativeStartMins: cumulative,
+        cumulativeEndMins: cumulative,
+        reason: task.trigger_condition
+          ? `Waiting for: ${task.trigger_condition}`
+          : 'Waiting for its contextual trigger before it can be placed.',
+        protected: true,
+        movable: false,
+        inWindow: false,
+        projectedStartMs: null,
+        projectedEndMs: null,
+      };
+      tasks.push(plan);
+      byId[id] = plan;
+      continue;
+    }
     const profile = profiles.get(id);
     if (!profile) continue;
-    const task = taskById.get(id);
     const durationKnown = (task?.estimate_mins ?? 0) > 0;
     const cap = durationKnown ? Math.max(0, profile.capacityMins) : 0;
     const fit = (profile.fit?.fit ?? 'unknown') as FitState;
@@ -505,7 +535,7 @@ export function buildLiveDayPlan(params: {
   const remainingWorkMins = params.remainingWorkMins ?? sequence.totalLoadMins;
 
   let status: LiveDayStatus;
-  if (open.length === 0 || plannedTaskMins <= 0) status = 'clear';
+  if (schedulableOpen.length === 0 || plannedTaskMins <= 0) status = 'clear';
   else if (
     remainingWorkMins > window + 15 ||
     overflowIds.length > fitsIds.length
@@ -516,8 +546,8 @@ export function buildLiveDayPlan(params: {
   else status = 'comfortable';
 
   const nextTaskId =
-    tasks.find((t) => t.fit === 'protect' || t.inWindow)?.id ??
-    tasks[0]?.id ??
+    tasks.find((t) => taskById.get(t.id)?.time_role !== 'conditional' && (t.fit === 'protect' || t.inWindow))?.id ??
+    tasks.find((t) => taskById.get(t.id)?.time_role !== 'conditional')?.id ??
     null;
 
   const dayRead =

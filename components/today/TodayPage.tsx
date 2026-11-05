@@ -1148,7 +1148,8 @@ export function TodayPage() {
   async function addTask(engineOverrides?: {
     text?: string;
     info?: string;
-    timeRole?: 'act' | 'event' | 'deadline' | 'arrival' | 'unknown';
+    timeRole?: 'act' | 'event' | 'deadline' | 'arrival' | 'conditional' | 'unknown';
+    triggerCondition?: string | null;
     parsedThought?: ThoughtParts;
     locationText?: string | null;
     jobId?: string | null;
@@ -1212,9 +1213,9 @@ export function TodayPage() {
           : (parsed?.date ?? null);
     // PostgreSQL date columns reject empty strings. Normalize every capture
     // path at the persistence boundary, including batch overrides and retries.
-    const surfaceDate = normalizeOptionalDate(requestedSurfaceDate);
-    const dueDate = normalizeOptionalDate(engineOverrides?.dueDate);
-    const intendedTime = parsed?.time ? parsed.time.label : null;
+    const surfaceDate = engineOverrides?.timeRole === 'conditional' ? null : normalizeOptionalDate(requestedSurfaceDate);
+    const dueDate = engineOverrides?.timeRole === 'conditional' ? null : normalizeOptionalDate(engineOverrides?.dueDate);
+    const intendedTime = engineOverrides?.timeRole === 'conditional' ? null : (parsed?.time ? parsed.time.label : null);
     // A confirmed resolution wins over a manual pick; both are explicit and
     // never co-occur for the same facet in practice.
     const jobId =
@@ -1243,6 +1244,14 @@ export function TodayPage() {
         job_id: jobId,
         surface_date: surfaceDate,
       };
+      if (engineOverrides.timeRole === 'conditional') {
+        patch.due_date = null;
+        patch.intended_time = null;
+        patch.time_role = 'conditional';
+        patch.trigger_condition = engineOverrides.triggerCondition ?? null;
+      } else if (engineOverrides.triggerCondition !== undefined) {
+        patch.trigger_condition = engineOverrides.triggerCondition;
+      }
       // A clock-time correction updates the existing task's distinct time
       // field. If this utterance only changes the date, omit intended_time so
       // the previous clock time is preserved rather than accidentally cleared.
@@ -1377,6 +1386,7 @@ export function TodayPage() {
       job_id: jobId,
       original_input: originalInput,
       time_role: engineOverrides?.timeRole ?? null,
+      trigger_condition: engineOverrides?.triggerCondition ?? null,
     };
 
     if (!isOnline()) {
@@ -1408,6 +1418,7 @@ export function TodayPage() {
           original_input: originalInput,
           info: engineOverrides?.info ?? '',
           time_role: engineOverrides?.timeRole ?? null,
+          trigger_condition: engineOverrides?.triggerCondition ?? null,
         })
         .select()
         .single();

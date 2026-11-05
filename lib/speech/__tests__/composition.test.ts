@@ -131,3 +131,25 @@ describe('composition — safety outcomes', () => {
     expect(decisionWouldCreateTask(d)).toBe(false);
   });
 });
+
+describe('composition — encounter-triggered actions', () => {
+  it('keeps a next-encounter condition attached without turning it into a calendar blocker', () => {
+    const raw = 'Remind me to ask James about the invoice when I next see him, not today necessarily.';
+    const utterance = composeSemanticUtterance(raw);
+    const action = utterance.acts.find((act) => act.actionVerb === 'ask');
+
+    expect(action).toBeTruthy();
+    expect(action?.condition?.raw).toBe('when I next see him');
+    expect(action?.blocksTaskCreation).toBe(false);
+    expect(action?.evidence.some((item) => item.signal === 'event_trigger_attached')).toBe(true);
+  });
+
+  it('continues to block unsupported conditional actions', () => {
+    const utterance = composeSemanticUtterance('Email Sarah when the quote arrives.');
+    const action = utterance.acts.find((act) => act.actionVerb === 'email');
+
+    expect(action?.condition?.raw).toBe('when the quote arrives');
+    expect(action?.blocksTaskCreation).toBe(true);
+    expect(action?.evidence.some((item) => item.signal === 'conditional_blocks_auto')).toBe(true);
+  });
+});

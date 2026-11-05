@@ -5,16 +5,27 @@
 import type { Confidence } from '../types';
 import type { SemanticCondition, SemanticDependency } from './types';
 
+export function extractEncounterConditionText(clause: string): string | null {
+  const match = clause.match(/\b(?:when|once|(?:the\s+)?next\s+time)\s+(?:(?:i|we)\s+)?(?:next\s+)?(?:see|meet|speak\s+to|talk\s+to|run\s+into|bump\s+into)\s+[^,.!?]{1,60}/i);
+  return match?.[0]?.trim() ?? null;
+}
+
+export function isEncounterCondition(value: string): boolean {
+  return extractEncounterConditionText(value) !== null;
+}
+
 export function extractCondition(clause: string): SemanticCondition | undefined {
-  const ifM = clause.match(/\bif\s+(.{3,80}?)(?=$|[.!?])/i);
+  const encounter = extractEncounterConditionText(clause);
+  if (encounter) return { raw: encounter, kind: 'when', confidence: 'medium' };
+  const ifM = clause.match(/\bif\s+(.{3,80}?)(?=,|[.!?]|$)/i);
   if (ifM) {
     return { raw: ifM[0].trim(), kind: 'if', confidence: 'medium' };
   }
-  const unlessM = clause.match(/\bunless\s+(.{3,80}?)(?=$|[.!?])/i);
+  const unlessM = clause.match(/\bunless\s+(.{3,80}?)(?=,|[.!?]|$)/i);
   if (unlessM) {
     return { raw: unlessM[0].trim(), kind: 'unless', confidence: 'medium' };
   }
-  const whenM = clause.match(/\bwhen\s+(.{3,60}?)(?=$|[.!?])/i);
+  const whenM = clause.match(/\bwhen\s+(.{3,60}?)(?=,|[.!?]|$)/i);
   if (whenM && !/^\s*when\s+(?:monday|tuesday|wednesday|thursday|friday)/i.test(clause)) {
     return { raw: whenM[0].trim(), kind: 'when', confidence: 'low' };
   }
@@ -43,5 +54,5 @@ export function extractDependency(clause: string): SemanticDependency | undefine
 
 export function isActionWithCondition(clause: string, hasActionVerb: boolean): boolean {
   if (!hasActionVerb) return false;
-  return /\b(?:if|unless)\b/i.test(clause);
+  return /\b(?:if|unless|when)\b/i.test(clause);
 }

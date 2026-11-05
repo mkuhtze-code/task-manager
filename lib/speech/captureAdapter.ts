@@ -186,7 +186,7 @@ export function processCaptureSpeech(input: ProcessCaptureSpeechInput): CaptureS
     : ('DO_NOT_CREATE' as SemanticActionOutcome);
 
   let proposals = proposalsFrom(decision, interpretation).filter((p) => {
-    if (p.blocked && p.kind !== 'question') return false;
+    if (p.blocked && p.kind !== 'question' && !p.conditionRaw) return false;
     if (
       outcome === 'DO_NOT_CREATE' ||
       outcome === 'RECORD_OBSERVATION' ||

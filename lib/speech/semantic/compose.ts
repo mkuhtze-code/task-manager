@@ -9,7 +9,7 @@ import { extractActionClauses } from '../multiClause';
 import { detectPolarity, isActionNegated } from './polarity';
 import { buildCorrectionChain, isDiscourseActually } from './correctionChain';
 import { applyCorrectionsToClause } from './correctionsSemantic';
-import { extractCondition, extractDependency, isActionWithCondition } from './conditions';
+import { extractCondition, extractDependency, isActionWithCondition, isEncounterCondition } from './conditions';
 import { resolveReferencesInActs } from './references';
 import type { SpeechUnderstandingContext } from './context';
 import {
@@ -120,8 +120,12 @@ function classifyClause(span: string, temporals: TemporalReference[]): SemanticA
     }
     if (condition && isActionWithCondition(correctedSpan, true)) {
       evidence.push({ signal: 'condition_attached', source: 'conditions', span: condition.raw });
-      blocksTaskCreation = true;
-      evidence.push({ signal: 'conditional_blocks_auto', source: 'conditions' });
+      if (condition.kind === 'when' && isEncounterCondition(condition.raw)) {
+        evidence.push({ signal: 'event_trigger_attached', source: 'conditions', span: condition.raw });
+      } else {
+        blocksTaskCreation = true;
+        evidence.push({ signal: 'conditional_blocks_auto', source: 'conditions' });
+      }
     }
     if (dependency) {
       evidence.push({ signal: 'dependency_attached', source: 'conditions', span: dependency.raw });

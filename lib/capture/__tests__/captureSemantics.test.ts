@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { captureSchedulingFields, extractCaptureEstimate, extractCapturePlaceCandidate, hasStrongJobNameMatch, resolveCaptureDueDate, stripAppliedCaptureTemporalPhrase, stripCaptureReminderLead } from '../captureSemantics';
+import { canUseEnrichedItemSplit, captureSchedulingFields, extractCaptureEstimate, extractCapturePlaceCandidate, hasStrongJobNameMatch, resolveCaptureDueDate, stripAppliedCaptureTemporalPhrase, stripCaptureReminderLead } from '../captureSemantics';
 import { parseThought } from '@/lib/unifiedInput/parse';
 
 describe('Stage 5 capture semantics', () => {
@@ -67,5 +67,23 @@ describe('Stage 5 capture semantics', () => {
   it('denies weak substring job matches', () => {
     expect(hasStrongJobNameMatch('Write up the concrete test results', 'test job')).toBe(false);
     expect(hasStrongJobNameMatch('Prepare report for job 448', 'Job 448')).toBe(true);
+  });
+});
+
+describe('event-triggered capture scheduling', () => {
+  it('does not assign dates to encounter-triggered work, even if the source mentions today', () => {
+    const source = 'Ask James about the invoice when I next see him, not today necessarily';
+    expect(resolveCaptureDueDate(source, '2026-11-05', '2026-11-05')).toBeNull();
+    expect(captureSchedulingFields({ timeRole: 'conditional', date: '2026-11-05' })).toEqual({
+      surfaceDate: null,
+      dueDate: null,
+    });
+  });
+
+  it('does not split provider items when the deterministic source contains a condition', () => {
+    expect(canUseEnrichedItemSplit(true, [{ conditionRaw: 'when I next see him' }])).toBe(false);
+    expect(canUseEnrichedItemSplit(true, [{ conditionRaw: 'if the quote arrives' }])).toBe(false);
+    expect(canUseEnrichedItemSplit(true, [{ conditionRaw: undefined }])).toBe(true);
+    expect(canUseEnrichedItemSplit(false, [])).toBe(false);
   });
 });
