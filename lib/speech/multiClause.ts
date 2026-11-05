@@ -39,14 +39,24 @@ function splitCommitmentFrames(part: string): string[] {
   }
 
   const frameBoundary =
-    /\s+(?:and\s+)?(?=(?:I\s+(?:(?:also|probably|should|need\s+to|have\s+to|must|have\s+got\s+to)\s+)|(?:also,?\s+)?remind\s+me\s+to\s+))/gi;
+    /\s+(?:and\s+)?(?=(?:I\s+(?:(?:also|probably|should|need\s+to|have\s+to|must|have\s+got\s+to|promised|said\s+i['’]d|told)\s+)|(?:also,?\s+)?remind\s+me\s+to\s+))/gi;
   const pieces = part.split(frameBoundary).map((p) => p.trim()).filter(Boolean);
+
+  // "The printer is running out of ink, so order a replacement" contains
+  // context followed by an independent imperative. Split only when "so" is
+  // immediately followed by an explicit action verb; do not split causal
+  // explanations such as "so I can..." or compound objects.
+  const withImperativeSo = pieces.flatMap((piece) =>
+    piece.split(/\s+so\s+(?=(?:call|email|send|text|message|create|draft|write|prepare|print|buy|purchase|schedule|order|book|submit|clean|check|inspect|finish|complete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|move|service)\b)/i)
+      .map((p) => p.trim())
+      .filter(Boolean)
+  );
 
   // Split "remind me to call X and send Y" into separate candidate actions,
   // but do not split compound object lists or service constructions.
-  return pieces.flatMap((piece) => {
+  return withImperativeSo.flatMap((piece) => {
     const reminderSplit = piece.split(
-      /\s+and\s+(?=(?:send|email|call|text|message|order|buy|book|collect|submit|prepare|write|draft|schedule|print|move|clean|check|inspect|deliver|invoice|chase)\b)/i
+      /\s+and\s+(?=(?:send|email|call|text|message|order|buy|book|collect|submit|prepare|write|draft|schedule|print|move|clean|check|inspect|deliver|invoice|chase|service)\b)/i
     );
     if (
       reminderSplit.length > 1 &&
