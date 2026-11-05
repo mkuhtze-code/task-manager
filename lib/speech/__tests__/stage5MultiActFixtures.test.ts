@@ -53,3 +53,18 @@ describe('Stage 5 multi-act acceptance fixtures', () => {
     expect(result.outcome).toBe('CREATE_MULTIPLE_TASKS');
     expect(result.proposals).toHaveLength(4);
   });
+
+  it('extracts independent commitments from the Thursday day-dump without promoting scene-setting or urgency modifiers', () => {
+    const result = processCaptureSpeech({
+      todayIso: TODAY,
+      text: "Thursday is getting complicated. I need to get the car serviced before the weekend, preferably somewhere near work. I also promised Sarah I'd send her the revised proposal before our 2pm meeting. The printer is running out of ink so order a replacement, but don't make that urgent. I need to collect Mum's prescription on the way home, and I should probably move the groceries to Friday because Thursday is already looking full. Also, remind me to call James and send the invoice.",
+    });
+    expect(result.outcome).toBe('CREATE_MULTIPLE_TASKS');
+    expect(result.proposals).toHaveLength(6);
+    const grounded = result.proposals.map((proposal) => `${proposal.summary} ${proposal.objectText ?? ''}`.toLowerCase()).join(' ');
+    for (const anchor of ['car', 'serviced', 'sarah', 'proposal', 'replacement', 'prescription', 'groceries', 'james', 'invoice']) {
+      expect(grounded).toContain(anchor);
+    }
+    expect(grounded).not.toContain('getting complicated');
+    expect(grounded).not.toContain("don't make that urgent");
+  });
