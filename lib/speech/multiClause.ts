@@ -63,7 +63,9 @@ function splitCommitmentFrames(part: string): string[] {
       /\bremind\s+me\s+to\b/i.test(reminderSplit[0]) &&
       reminderSplit.every((candidate) => verbsIn(candidate).length > 0)
     ) {
-      const first = reminderSplit[0].replace(/\bremind\s+me\s+to\s+/i, '');
+      const first = reminderSplit[0]
+        .replace(/^\s*also,?\s*/i, '')
+        .replace(/\bremind\s+me\s+to\s+/i, '');
       return [first, ...reminderSplit.slice(1)];
     }
     return [piece];
