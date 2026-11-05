@@ -96,7 +96,7 @@ export function tasksForRealityCheck(
   todayStr: string = localDateStr(new Date())
 ): Task[] {
   return tasks.filter(
-    (task) => task.status !== 'done' && !isScheduledForLater(task, todayStr)
+    (task) => task.status !== 'done' && task.time_role !== 'conditional' && !isScheduledForLater(task, todayStr)
   );
 }
 

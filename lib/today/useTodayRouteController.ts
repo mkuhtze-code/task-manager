@@ -80,7 +80,7 @@ export function useTodayRouteController({
     const todayForRoute = localDateStr(now);
     const tasksNow = tasksRef.current;
     const visibleForRoute = tasksNow.filter(
-      (task) => task.status !== 'done' && !isScheduledForLater(task, todayForRoute)
+      (task) => task.status !== 'done' && task.time_role !== 'conditional' && !isScheduledForLater(task, todayForRoute)
     );
     const located = visibleForRoute
       .filter((task) =>

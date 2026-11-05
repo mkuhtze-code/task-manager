@@ -54,5 +54,5 @@ export function extractDependency(clause: string): SemanticDependency | undefine
 
 export function isActionWithCondition(clause: string, hasActionVerb: boolean): boolean {
   if (!hasActionVerb) return false;
-  return /\b(?:if|unless|when)\b/i.test(clause);
+  return /\b(?:if|unless|when|once|next\s+time)\b/i.test(clause);
 }

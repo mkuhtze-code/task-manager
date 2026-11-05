@@ -56,3 +56,12 @@ describe('tasksForRealityCheck', () => {
     ]);
   });
 });
+
+describe('tasksForRealityCheck conditional work', () => {
+  it('keeps encounter-triggered follow-ups out of the end-of-day reshape', () => {
+    const conditional = task({ time_role: 'conditional', trigger_condition: 'when I next see James' });
+    const ordinary = task({ id: 'ordinary', text: 'Email Sarah' });
+    expect(tasksForRealityCheck([conditional, ordinary], '2026-11-05').map((item) => item.id))
+      .toEqual(['ordinary']);
+  });
+});

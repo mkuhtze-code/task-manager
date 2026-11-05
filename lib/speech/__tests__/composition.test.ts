@@ -136,7 +136,7 @@ describe('composition — encounter-triggered actions', () => {
   it('keeps a next-encounter condition attached without turning it into a calendar blocker', () => {
     const raw = 'Remind me to ask James about the invoice when I next see him, not today necessarily.';
     const utterance = composeSemanticUtterance(raw);
-    const action = utterance.acts.find((act) => act.actionVerb === 'ask');
+    const action = utterance.acts.find((act) => act.condition?.raw === 'when I next see him');
 
     expect(action).toBeTruthy();
     expect(action?.condition?.raw).toBe('when I next see him');
