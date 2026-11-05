@@ -14,6 +14,17 @@ describe('Phase 14 — general speech/capture safety regressions', () => {
     expect(result.wouldMutateWithoutConfirm).toBe(false);
   });
 
+  it('blocks a speculative sibling while preserving a separate explicit commitment', () => {
+    const result = processCaptureSpeech({
+      text: 'Maybe I should email the client tomorrow, but I need to call Ben today.',
+    });
+    expect(result.outcome).toBe('CREATE_TASK');
+    expect(result.proposals).toHaveLength(1);
+    expect(result.proposals[0].summary.toLowerCase()).toContain('ben');
+    expect(result.proposals[0].summary.toLowerCase()).not.toContain('client');
+    expect(result.mustNotCreateTask).toBe(false);
+  });
+
   it.each([
     'Call the supplier tomorrow.',
     'I need to email the client tomorrow.',
