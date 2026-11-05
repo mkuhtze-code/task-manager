@@ -35,7 +35,7 @@ export function entitiesFromActs(acts: SemanticAct[]): PriorEntity[] {
     if (a.objectText) {
       const obj = a.objectText.trim();
       const person = obj.match(/^([A-Z][a-z]+)(?:\s|$)/);
-      if (person && a.actionVerb && /call|email|meet|message|text|send/.test(a.actionVerb)) {
+      if (person && a.actionVerb && /ask|call|email|meet|message|text|send|remind/.test(a.actionVerb)) {
         out.push({ label: person[1], kind: 'person', actId: a.id });
       }
       if (/\bjob\b/i.test(obj)) out.push({ label: obj.slice(0, 60), kind: 'job', actId: a.id });
@@ -159,6 +159,19 @@ function resolveOne(
   return { pronoun: p, resolvedTo: null, candidateIds: [], confidence: 'low', requiresClarification: true };
 }
 
+function peopleNamedInCurrentAct(act: SemanticAct): PriorEntity[] {
+  const object = act.objectText?.trim() ?? '';
+  const named = new Set<string>();
+  const actionMatch = object.match(/^(?:ask|call|email|text|message|meet|send|remind|speak\s+to|talk\s+to)\s+([A-Z][A-Za-z'’-]+(?:\s+[A-Z][A-Za-z'’-]+)?)(?=\s|$)/);
+  const leadingName = object.match(/^([A-Z][A-Za-z'’-]+(?:\s+[A-Z][A-Za-z'’-]+)?)(?=\s|$)/);
+  if (actionMatch?.[1]) named.add(actionMatch[1]);
+  else if (leadingName?.[1] && act.actionVerb && /ask|call|email|meet|message|text|send|remind/.test(act.actionVerb)) named.add(leadingName[1]);
+  const secondPerson = object.match(/\band\s+([A-Z][A-Za-z'’-]+(?:\s+[A-Z][A-Za-z'’-]+)?)(?=\s|$)/);
+  if (secondPerson?.[1]) named.add(secondPerson[1]);
+  if (named.size !== 1) return [];
+  return [{ label: [...named][0], kind: 'person', actId: act.id }];
+}
+
 export function resolveReferencesInActs(
   acts: SemanticAct[],
   ctx?: SpeechUnderstandingContext | null
@@ -167,6 +180,10 @@ export function resolveReferencesInActs(
   for (let i = 0; i < acts.length; i++) {
     const act = acts[i];
     const priors = entitiesFromActs(resolved);
+    const localPeople = peopleNamedInCurrentAct(act).filter(
+      (person) => !priors.some((prior) => prior.kind === 'person' && prior.label.toLowerCase() === person.label.toLowerCase())
+    );
+    const referencePriors = [...priors, ...localPeople];
     const refs: ReferenceResolution[] = [];
     for (const m of act.rawSpan.matchAll(PRONOUN_RE)) {
       const pronoun = m[1];
@@ -181,7 +198,7 @@ export function resolveReferencesInActs(
       ) {
         continue;
       }
-      refs.push(resolveOne(pronoun, priors, act.rawSpan, ctx));
+      refs.push(resolveOne(pronoun, referencePriors, act.rawSpan, ctx));
     }
     // Only treat "the job/quote/…" as anaphora when the act is not already a clear
     // create with a person object (topic phrases like "about the quote" are not refs).

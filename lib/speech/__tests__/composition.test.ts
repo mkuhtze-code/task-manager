@@ -140,6 +140,8 @@ describe('composition — encounter-triggered actions', () => {
 
     expect(action).toBeTruthy();
     expect(action?.condition?.raw).toBe('when I next see him');
+    expect(action?.references?.find((reference) => reference.pronoun === 'him')?.resolvedTo).toBe('James');
+    expect(action?.requiresClarification).not.toBe(true);
     expect(action?.blocksTaskCreation).toBe(false);
     expect(action?.evidence.some((item) => item.signal === 'event_trigger_attached')).toBe(true);
   });

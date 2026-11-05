@@ -139,6 +139,16 @@ function proposalsFrom(
     .filter((ad) => ad.action === 'create_task' || ad.action === 'update_task' || ad.action === 'ask_user')
     .map((ad) => {
       const act = byId.get(ad.actId);
+      const conditionRaw = act?.condition?.raw;
+      const resolvedPerson = act?.references?.find(
+        (reference) =>
+          /^(?:him|her)$/i.test(reference.pronoun) &&
+          !!reference.resolvedTo &&
+          !reference.requiresClarification
+      );
+      const resolvedConditionRaw = conditionRaw && resolvedPerson?.resolvedTo
+        ? conditionRaw.replace(new RegExp('\\b' + resolvedPerson.pronoun + '\\b', 'i'), resolvedPerson.resolvedTo)
+        : conditionRaw;
       return {
         actId: ad.actId,
         kind: ad.actKind,
@@ -153,7 +163,7 @@ function proposalsFrom(
           label: l.label,
           kind: l.kind,
         })),
-        conditionRaw: act?.condition?.raw,
+        conditionRaw: resolvedConditionRaw,
         polarity: act?.polarity ?? 'unknown',
         actionConfidence: ad.actionConfidence,
         blocked: ad.blocked,
