@@ -241,13 +241,16 @@ export function composeSemanticUtterance(
   ];
 
   const pre = textLevelSafety(rawText);
+  const hasPositiveAct = acts.some(
+    (a) => a.kind === 'action' && a.polarity !== 'negated' && !a.blocksTaskCreation
+  );
 
   let u: SemanticUtterance = {
     rawText,
     normalisedText,
     acts,
     correctionChain,
-    mustNotCreateTask: pre.mustNotCreateTask,
+    mustNotCreateTask: pre.mustNotCreateTask && !hasPositiveAct,
     requiresConfirmation: pre.requiresConfirmation,
     reasons: [...pre.reasons],
     confidence: acts.every((a) => a.confidence === 'high')
