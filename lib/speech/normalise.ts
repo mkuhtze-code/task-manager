@@ -253,7 +253,7 @@ export function extractTemporals(text: string, todayIso?: string): TemporalRefer
     });
   };
 
-  if (/\btoday\b/.test(lower)) push('today', 'today', today, 'high');
+  if (/\btoday\b/.test(lower) && !/\bnot\s+today\b/.test(lower)) push('today', 'today', today, 'high');
   if (/\btomorrow\b/.test(lower)) {
     const d = new Date(today);
     d.setDate(d.getDate() + 1);

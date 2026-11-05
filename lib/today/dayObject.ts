@@ -9,7 +9,13 @@ export const DAY_SEGMENTS = [
 ];
 
 export type DayObjectRow = {
-  task: { id: string; intended_time: string | null; drive_mins_to_next?: number };
+  task: {
+    id: string;
+    intended_time: string | null;
+    drive_mins_to_next?: number;
+    time_role?: string | null;
+    trigger_condition?: string | null;
+  };
   remainingForThis: number;
   isLocated?: boolean;
   locatedIdx?: number;
@@ -44,6 +50,7 @@ export function taskMinute(value: unknown): number | null {
 
 function plannedLoad<T extends DayObjectRow>(items: T[], plan?: LiveDayPlan): number {
   return items.reduce((total, row) => {
+    if (row.task.time_role === 'conditional') return total;
     const engineMins = plan?.byId[row.task.id]?.estimatedRemainingMins;
     const minutes = typeof engineMins === 'number' ? engineMins : row.remainingForThis;
     return total + (Number.isFinite(minutes) ? Math.max(0, minutes) : 0);
@@ -63,7 +70,7 @@ export function commitmentDurationMins(commitment: DayObjectCommitment): number 
 }
 
 function travelLoad<T extends DayObjectRow>(items: T[], driveFromBaseMins: number): number {
-  const located = items.filter((row) => row.isLocated);
+  const located = items.filter((row) => row.isLocated && row.task.time_role !== 'conditional');
   const baseDrive = located.some((row) => row.locatedIdx === 0) && Number.isFinite(driveFromBaseMins)
     ? Math.max(0, driveFromBaseMins)
     : 0;
@@ -74,13 +81,14 @@ function travelLoad<T extends DayObjectRow>(items: T[], driveFromBaseMins: numbe
 }
 
 function projectedMinute<T extends DayObjectRow>(row: T, plan?: LiveDayPlan): number | null {
-  if (!plan || !plan.fitsIds.includes(row.task.id)) return null;
+  if (row.task.time_role === 'conditional' || !plan || !plan.fitsIds.includes(row.task.id)) return null;
   const ms = plan.byId[row.task.id]?.projectedStartMs;
   if (ms == null || !Number.isFinite(ms)) return null;
   const date = new Date(ms);
   return Number.isNaN(date.getTime()) ? null : date.getHours() * 60 + date.getMinutes();
 }
 function rowMinute<T extends DayObjectRow>(row: T, plan?: LiveDayPlan): number | null {
+  if (row.task.time_role === 'conditional') return null;
   return taskMinute(row.task.intended_time) ?? projectedMinute(row, plan);
 }
 function disposition<T extends DayObjectRow, C extends DayObjectCommitment>(
@@ -108,7 +116,10 @@ export function deriveDayObjectSegments<
     return { ...segment, rows: items, commitments: fixedItems,
       loadMins: plannedLoad(items, plan) + travelLoad(items, driveFromBaseMins) + fixedItems.reduce((total, c) => total + commitmentDurationMins(c), 0) };
   });
-  const unplaced = rows.filter((row) => taskMinute(row.task.intended_time) === null && projectedMinute(row, plan) === null);
+  const unplaced = rows.filter((row) =>
+    row.task.time_role === 'conditional' ||
+    (taskMinute(row.task.intended_time) === null && projectedMinute(row, plan) === null)
+  );
   const carry = unplaced.filter((row) => plan?.sequence.carryIds.includes(row.task.id) || plan?.byId[row.task.id]?.fit === 'carry_safe');
   const carryIds = new Set(carry.map((row) => row.task.id));
   const rest = unplaced.filter((row) => !carryIds.has(row.task.id));

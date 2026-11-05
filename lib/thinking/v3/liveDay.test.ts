@@ -184,3 +184,39 @@ describe('buildLiveDayPlan contextual fit selection', () => {
     expect(plan.byId.unknown).toBeDefined();
   });
 });
+
+describe('buildLiveDayPlan conditional follow-ups', () => {
+  it('keeps encounter-triggered work visible without sequencing or allocating it today', () => {
+    const now = at(9);
+    const conditional = {
+      ...timedTask('ask-james', 45, 0),
+      time_role: 'conditional' as const,
+      trigger_condition: 'when I next see James',
+    };
+    const ordinary = timedTask('email-sarah', 30, 1);
+    const plan = buildLiveDayPlan({
+      now,
+      openTasks: [conditional, ordinary],
+      orderedIds: ['ask-james', 'email-sarah'],
+      history: [],
+      remainingWindowMins: 120,
+      workEndMins: 12 * 60,
+      remainingWorkMins: 30,
+    });
+
+    expect(plan.sequence.orderedIds).not.toContain('ask-james');
+    expect(plan.pack.placedIds).not.toContain('ask-james');
+    expect(plan.fitsIds).not.toContain('ask-james');
+    expect(plan.uncertainIds).not.toContain('ask-james');
+    expect(plan.plannedTaskMins).toBe(30);
+    expect(plan.byId['ask-james']).toMatchObject({
+      fit: 'unknown',
+      durationKnown: false,
+      inWindow: false,
+      projectedStartMs: null,
+      projectedEndMs: null,
+      reason: 'Waiting for: when I next see James',
+    });
+    expect(plan.byId['email-sarah']?.inWindow).toBe(true);
+  });
+});

@@ -57,30 +57,32 @@ export function deriveTodayTaskRowModels({
   );
   const fitById = new Map(
     assignSequentialFit(
-      ordered.filter((task) => task.status !== 'done' && visibleTaskIds.has(task.id)),
+      ordered.filter((task) => task.status !== 'done' && task.time_role !== 'conditional' && visibleTaskIds.has(task.id)),
       taskCapacity,
       (task) => task.estimate_mins > 0 ? capacityRemainingById.get(task.id) ?? 0 : 0,
       eodPolicy
     ).map((result) => [result.taskId, result.fit] as const)
   );
   const anyActive = visibleTasks.some(
-    (task) => task.status === 'active' && task.estimate_mins > 0
+    (task) => task.status === 'active' && task.time_role !== 'conditional' && task.estimate_mins > 0
   );
 
   return ordered.map((task, index) => {
     const remainingForThis = remainingForTask(task);
-    cumulative += capacityRemainingById.get(task.id) ?? 0;
+    if (task.time_role !== 'conditional') cumulative += capacityRemainingById.get(task.id) ?? 0;
     // The live-day planner is the authoritative fit answer: it applies the
     // contextual selection and contiguous free-window constraints together.
     // Keep the old cut-line only as a defensive fallback if a row is absent
     // from the planner projection (e.g. a transiently filtered task).
     const plannedFit = liveDayPlan.byId[task.id];
-    const sequentialFit = task.estimate_mins <= 0
-      ? 'unknown_estimate'
-      : plannedFit
+    const sequentialFit = task.time_role === 'conditional'
+      ? 'in'
+      : task.estimate_mins <= 0
+        ? 'unknown_estimate'
+        : plannedFit
         ? liveDayPlan.fitsIds.includes(task.id) ? 'in' : 'past'
         : fitById.get(task.id) ?? 'unknown_estimate';
-    const overCap = task.estimate_mins > 0
+    const overCap = task.time_role !== 'conditional' && task.estimate_mins > 0
       && (plannedFit ? liveDayPlan.overflowIds.includes(task.id) : cumulative > taskCapacity);
     const dueLabel = task.status === 'done'
       ? null
@@ -99,14 +101,14 @@ export function deriveTodayTaskRowModels({
     // projection; don't rescan task history during every Today clock render.
     const suggestion = learnedSuggestions.get(task.id) ?? null;
     const learnedHint =
-      suggestion && hasMeaningfulDivergence(task.estimate_mins, suggestion.suggestedMins)
+      task.time_role !== 'conditional' && suggestion && hasMeaningfulDivergence(task.estimate_mins, suggestion.suggestedMins)
         ? fmtMins(suggestion.suggestedMins)
         : null;
     // This is the exact remaining duration used by the live-day planner,
     // including learned estimate blending, capacity bias, and logged time.
     // Expose it only when it meaningfully differs from the user's remaining estimate.
     const plannerMins =
-      task.estimate_mins > 0 && typeof plannedFit?.estimatedRemainingMins === 'number'
+      task.time_role !== 'conditional' && task.estimate_mins > 0 && typeof plannedFit?.estimatedRemainingMins === 'number'
         ? Math.max(0, plannedFit.estimatedRemainingMins)
         : null;
     const enteredRemainingMins = Math.max(0, remainingForThis);
@@ -117,7 +119,7 @@ export function deriveTodayTaskRowModels({
       planDelta >= 5 &&
       planDelta / Math.max(enteredRemainingMins, plannerMins, 1) >= 0.15;
     const learnedPlanMins = planAdjustmentVisible ? plannerMins : null;
-    const isLocated = isRouteStop(task);
+    const isLocated = task.time_role !== 'conditional' && isRouteStop(task);
     const locatedIdx = isLocated ? locatedIndexById[task.id] : -1;
 
     return {
@@ -128,8 +130,10 @@ export function deriveTodayTaskRowModels({
       overCap,
       sequentialFit,
       dueLabel,
-      fitLabel: liveDayPlan.byId[task.id]?.fitLabel ?? null,
-      fitReason: liveDayPlan.byId[task.id]?.reason ?? null,
+      fitLabel: task.time_role === 'conditional' ? 'Waiting for trigger' : (liveDayPlan.byId[task.id]?.fitLabel ?? null),
+      fitReason: task.time_role === 'conditional'
+        ? (task.trigger_condition ? `Waiting for: ${task.trigger_condition}` : 'Waiting for its contextual trigger.')
+        : (liveDayPlan.byId[task.id]?.reason ?? null),
       anyActive,
       subs,
       learnedHint,

@@ -62,6 +62,7 @@ import { logCapturePrediction } from '@/lib/thinking/evidence/predictionLog';
 import { closeCompletionLoop } from '@/lib/thinking/evidence/closeCompletionLoop';
 import { decidePersonalGravity, LOOKBACK_DAYS } from '@/lib/thinking/decisions/personalGravity';
 import { parseThought, type ThoughtParts } from '@/lib/unifiedInput/parse';
+import { extractEncounterConditionText } from '@/lib/speech/semantic/conditions';
 import { normalizeOptionalDate } from '@/lib/capture/normalizeOptionalDate';
 import { oneShotGate } from '@/lib/unifiedInput/oneShot';
 import { resolveJobAndLocation, deriveAliasTerm, type JobLocationResolution, type JobLocationCandidate, type EntityAliasMemory, type EntityRelationshipMemory } from '@/lib/unifiedInput/resolve';
@@ -429,10 +430,15 @@ export function TodayPage() {
 
     const handle = window.setTimeout(() => {
       const parsed = parseThought(raw);
-      setThought(parsed);
-      const resolution = resolveJobAndLocation(parsed, jobs, entityMemory);
+      // “Not today” is a negation when the action is explicitly encounter-dependent.
+      // Do not show a Today/date/time facet before the user docks the capture.
+      const interpreted = extractEncounterConditionText(raw)
+        ? { ...parsed, date: null, time: null }
+        : parsed;
+      setThought(interpreted);
+      const resolution = resolveJobAndLocation(interpreted, jobs, entityMemory);
       setLocationResolution(resolution);
-      setIntendedTime(parsed.time ? parsed.time.label : '');
+      setIntendedTime(interpreted.time ? interpreted.time.label : '');
       setConfirmedJobId(null);
       setConfirmedLocation(null);
       setDeclinedResolution(false);
@@ -1148,7 +1154,8 @@ export function TodayPage() {
   async function addTask(engineOverrides?: {
     text?: string;
     info?: string;
-    timeRole?: 'act' | 'event' | 'deadline' | 'arrival' | 'unknown';
+    timeRole?: 'act' | 'event' | 'deadline' | 'arrival' | 'conditional' | 'unknown';
+    triggerCondition?: string | null;
     parsedThought?: ThoughtParts;
     locationText?: string | null;
     jobId?: string | null;
@@ -1212,9 +1219,9 @@ export function TodayPage() {
           : (parsed?.date ?? null);
     // PostgreSQL date columns reject empty strings. Normalize every capture
     // path at the persistence boundary, including batch overrides and retries.
-    const surfaceDate = normalizeOptionalDate(requestedSurfaceDate);
-    const dueDate = normalizeOptionalDate(engineOverrides?.dueDate);
-    const intendedTime = parsed?.time ? parsed.time.label : null;
+    const surfaceDate = engineOverrides?.timeRole === 'conditional' ? null : normalizeOptionalDate(requestedSurfaceDate);
+    const dueDate = engineOverrides?.timeRole === 'conditional' ? null : normalizeOptionalDate(engineOverrides?.dueDate);
+    const intendedTime = engineOverrides?.timeRole === 'conditional' ? null : (parsed?.time ? parsed.time.label : null);
     // A confirmed resolution wins over a manual pick; both are explicit and
     // never co-occur for the same facet in practice.
     const jobId =
@@ -1243,6 +1250,15 @@ export function TodayPage() {
         job_id: jobId,
         surface_date: surfaceDate,
       };
+      if (engineOverrides.timeRole === 'conditional') {
+        patch.due_date = null;
+        patch.due_today = false;
+        patch.intended_time = null;
+        patch.time_role = 'conditional';
+        patch.trigger_condition = engineOverrides.triggerCondition ?? null;
+      } else if (engineOverrides.triggerCondition !== undefined) {
+        patch.trigger_condition = engineOverrides.triggerCondition;
+      }
       // A clock-time correction updates the existing task's distinct time
       // field. If this utterance only changes the date, omit intended_time so
       // the previous clock time is preserved rather than accidentally cleared.
@@ -1377,6 +1393,7 @@ export function TodayPage() {
       job_id: jobId,
       original_input: originalInput,
       time_role: engineOverrides?.timeRole ?? null,
+      trigger_condition: engineOverrides?.triggerCondition ?? null,
     };
 
     if (!isOnline()) {
@@ -1408,6 +1425,7 @@ export function TodayPage() {
           original_input: originalInput,
           info: engineOverrides?.info ?? '',
           time_role: engineOverrides?.timeRole ?? null,
+          trigger_condition: engineOverrides?.triggerCondition ?? null,
         })
         .select()
         .single();
@@ -2203,7 +2221,7 @@ export function TodayPage() {
   // Uses visibleTasks only — scheduled-for-later work does not trigger the offer.
   const REALITY_CHECK_WINDOW_MINS = 120;
   const hasOpenTimedWork = visibleTasks.some(
-    (t) => t.status !== 'done' && t.estimate_mins > 0
+    (t) => t.status !== 'done' && t.time_role !== 'conditional' && t.estimate_mins > 0
   );
   const pastWorkEnd = isWorkDay && nowMinutesOfDay >= workEndMinutes;
   const showRealityCheck =
@@ -2224,25 +2242,32 @@ export function TodayPage() {
   };
 
   const currentBase = geoAware ? determineBase(now, workStart, workEnd, workDays, homeCoords, workCoords) : { coords: null, label: null };
+  const schedulableVisibleTasks = visibleTasks.filter((task) => task.time_role !== 'conditional');
+  const conditionalVisibleTasks = visibleTasks
+    .filter((task) => task.time_role === 'conditional')
+    .sort((a, b) => a.order_index - b.order_index);
 
   let ordered: Task[];
   try {
     if (geoAware && currentBase.coords) {
-      const locatedForOrder = visibleTasks
+      const locatedForOrder = schedulableVisibleTasks
         .filter((t) => isRouteStop(t, visitOpts))
         .map((t) => ({ id: t.id, lat: t.lat as number, lng: t.lng as number }));
-      const structuralOrder = [...visibleTasks].sort((a, b) => a.order_index - b.order_index);
+      const structuralOrder = [...schedulableVisibleTasks].sort((a, b) => a.order_index - b.order_index);
       const geoIds = nearestNeighborOrder(currentBase.coords, locatedForOrder);
-      ordered = weaveGeoOrder(structuralOrder as any, geoIds) as Task[];
+      ordered = [
+        ...(weaveGeoOrder(structuralOrder as any, geoIds) as Task[]),
+        ...conditionalVisibleTasks,
+      ];
     } else if (geoAware) {
       // geo_aware selected but no base configured — falls back to manual
       // order rather than pretending a route exists.
-      ordered = sortTasks(visibleTasks, 'manual');
+      ordered = [...sortTasks(schedulableVisibleTasks, 'manual'), ...conditionalVisibleTasks];
     } else {
       const preferredOrderIds =
         sortMode === 'capacity_first'
           ? sequenceOrderIdsForOpenTasks({
-              openTasks: visibleTasks.filter((t) => t.status !== 'done'),
+              openTasks: schedulableVisibleTasks.filter((t) => t.status !== 'done'),
               history,
               clusters,
               runtime,
@@ -2252,17 +2277,20 @@ export function TodayPage() {
               workEndMins: workEndMinutes,
             })
           : null;
-      ordered = sortTasks(
-        visibleTasks,
-        sortMode,
-        effectiveRemainingForTask,
-        taskCapacity,
-        preferredOrderIds
-      );
+      ordered = [
+        ...sortTasks(
+          schedulableVisibleTasks,
+          sortMode,
+          effectiveRemainingForTask,
+          taskCapacity,
+          preferredOrderIds
+        ),
+        ...conditionalVisibleTasks,
+      ];
     }
   } catch (err) {
     console.error('[TodayPage] order/fit failed', err);
-    ordered = sortTasks(visibleTasks, 'manual');
+    ordered = [...sortTasks(schedulableVisibleTasks, 'manual'), ...conditionalVisibleTasks];
   }
   // Guard: weaveGeoOrder must never leave holes (visit-intent vs lat/lng mismatch).
   ordered = ordered.filter((t): t is Task => t != null && typeof t.id === 'string');
@@ -2277,8 +2305,8 @@ export function TodayPage() {
     mapActivities,
     hasRoute,
   } = deriveTodayRoute({
-    visibleTasks,
-    orderedTasks: ordered,
+    visibleTasks: schedulableVisibleTasks,
+    orderedTasks: ordered.filter((task) => task.time_role !== 'conditional'),
     geoAware,
     driveFromBaseMins,
     gpsCoords,
@@ -2287,7 +2315,9 @@ export function TodayPage() {
     isRouteStop: (task) => isRouteStop(task, visitOpts),
   });
 
-  const remainingTaskMins = ordered.reduce((sum, t) => sum + effectiveRemainingForTask(t), 0);
+  const remainingTaskMins = ordered
+    .filter((task) => task.time_role !== 'conditional')
+    .reduce((sum, task) => sum + effectiveRemainingForTask(task), 0);
   // Total demand remains the overload/status authority; the visible time bar
   // uses the placed timed subset from liveDayPlan below.
   const remainingWorkMins =
@@ -2356,7 +2386,7 @@ export function TodayPage() {
   }
 
   const openVisible = visibleTasks.filter((x) => x.status !== 'done');
-  const timedOpen = openVisible.filter((x) => x.estimate_mins > 0).length;
+  const timedOpen = openVisible.filter((x) => x.time_role !== 'conditional' && x.estimate_mins > 0).length;
   const jobIdsWithOpen = new Set(
     openVisible.map((x) => x.job_id).filter(Boolean) as string[]
   );

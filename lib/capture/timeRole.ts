@@ -5,13 +5,15 @@
  * is not automatically a calendar commitment. This classifier is advisory
  * metadata only; it never creates calendar events or changes task dates.
  */
-export type CaptureTimeRole = 'act' | 'event' | 'deadline' | 'arrival' | 'unknown';
+import { extractEncounterConditionText } from '@/lib/speech/semantic/conditions';
+
+export type CaptureTimeRole = 'act' | 'event' | 'deadline' | 'arrival' | 'conditional' | 'unknown';
 
 const BOOKING_ACTION = /\b(book|booking|reserve|reservation|make a reservation)\b/i;
 const ARRIVAL_ACTION = /\b(arrive|arrival|land|landing|reach|check in|check-in|drop off|pick up)\b/i;
 const DEADLINE_LANGUAGE = /\b(due|deadline|by|before|no later than|submit by|finish by|next\s+week)\b/i;
 const EVENT_LANGUAGE = /\b(attend|meet|meeting|appointment|interview|class|ceremony|flight|event|starts? at|begins? at)\b/i;
-const ACTION_LANGUAGE = /\b(call|email|text|send|write|prepare|finish|complete|buy|get|make|schedule|arrange|book|reserve|pay|submit|check|review|fix|build|pick up|drop off)\b/i;
+const ACTION_LANGUAGE = /\b(call|email|text|send|write|prepare|finish|complete|buy|get|make|schedule|arrange|book|reserve|pay|submit|check|review|fix|build|pick up|drop off|ask|remind)\b/i;
 
 /**
  * Classify the user's intended temporal relationship without treating every
@@ -22,6 +24,7 @@ export function classifyCaptureTimeRole(text: string): CaptureTimeRole {
   const value = text.trim();
   if (!value) return 'unknown';
 
+  if (extractEncounterConditionText(value)) return 'conditional';
   if (BOOKING_ACTION.test(value)) return 'act';
   if (ARRIVAL_ACTION.test(value)) return 'arrival';
   if (DEADLINE_LANGUAGE.test(value)) return 'deadline';

@@ -199,10 +199,11 @@ function deriveUrgency(
 ): UrgencySignal {
   const lower =
     text.toLowerCase();
+  const positiveUrgencyText = lower.replace(/\bnot\s+(?:today|tomorrow|tonight|first\s+thing)\b/gi, '');
 
   if (
     /\b(?:urgent|urgently|asap|immediately|right\s+away|right\s+now|today|first\s+thing|must\s+be\s+done)\b/i.test(
-      lower
+      positiveUrgencyText
     )
   ) {
     return 'explicit';

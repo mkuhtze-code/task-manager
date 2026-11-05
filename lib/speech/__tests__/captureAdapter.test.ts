@@ -147,3 +147,17 @@ describe('captureAdapter — learning hooks', () => {
     expect(next.userId).toBe('u1');
   });
 });
+
+describe('captureAdapter — encounter-triggered follow-ups', () => {
+  it('resolves the encounter person and preserves the condition on the createable proposal', () => {
+    const r = processCaptureSpeech({
+      text: 'Remind me to ask James about the invoice when I next see him, not today necessarily.',
+    });
+    const proposal = r.proposals.find((item) => item.conditionRaw);
+
+    expect(proposal).toBeTruthy();
+    expect(proposal?.conditionRaw).toBe('when I next see James');
+    expect(proposal?.blocked).toBe(false);
+    expect(r.wouldMutateWithoutConfirm).toBe(false);
+  });
+});

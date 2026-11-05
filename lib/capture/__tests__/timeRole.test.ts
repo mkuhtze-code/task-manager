@@ -21,6 +21,15 @@ describe('classifyCaptureTimeRole', () => {
     expect(classifyCaptureTimeRole('Friday at 7pm')).toBe('unknown');
     expect(classifyCaptureTimeRole('')).toBe('unknown');
   });
+
+  it('classifies next-encounter reminders as conditional, not scheduled work', () => {
+    expect(classifyCaptureTimeRole('Remind me to ask James about the invoice when I next see him, not today necessarily')).toBe('conditional');
+  });
+
+  it('classifies ask and remind as actions when no encounter condition exists', () => {
+    expect(classifyCaptureTimeRole('Ask James about the invoice')).toBe('act');
+    expect(classifyCaptureTimeRole('Remind me to call Ben')).toBe('act');
+  });
 });
 
 describe('isBookingForEvent', () => {

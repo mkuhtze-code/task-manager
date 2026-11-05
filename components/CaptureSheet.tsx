@@ -65,7 +65,8 @@ import { MapPinIcon } from '@/components/icons';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { shouldShowEstimateHint, markEstimateHintSeen } from '@/lib/uxFlags';
 import { classifyCaptureTimeRole, isBookingForEvent } from '@/lib/capture/timeRole';
-import { captureSchedulingFields, extractCaptureEstimate, extractCapturePlaceCandidate, hasStrongJobNameMatch, resolveCaptureDueDate, stripAppliedCaptureTemporalPhrase, stripCaptureReminderLead } from '@/lib/capture/captureSemantics';
+import { canUseEnrichedItemSplit, captureSchedulingFields, extractCaptureEstimate, extractCapturePlaceCandidate, hasStrongJobNameMatch, resolveCaptureDueDate, stripAppliedCaptureTemporalPhrase, stripCaptureReminderLead, stripEncounterConditionPhrase } from '@/lib/capture/captureSemantics';
+import { extractEncounterConditionText, isEncounterCondition } from '@/lib/speech/semantic/conditions';
 import { findSavedPlaceMatch, validateSavedPlaceDraft, type SavedPlace } from '@/lib/capture/savedPlaces';
 import { requestCaptureEnrichment } from '@/lib/enrichment/client';
 import { shouldBoost } from '@/lib/enrichment/shouldBoost';
@@ -79,7 +80,8 @@ text: string;
 preserveCaptureState?: boolean;
 /** Stable task row ID for retry-safe reviewed batch creation. */
 idempotencyTaskId?: string;
-timeRole?: 'act' | 'event' | 'deadline' | 'arrival' | 'unknown';
+timeRole?: 'act' | 'event' | 'deadline' | 'arrival' | 'conditional' | 'unknown';
+triggerCondition?: string | null;
 /** Parsed from the exact local draft at Dock time, not parent debounce state. */
 parsedThought?: ThoughtParts;
 locationText?: string | null;
@@ -898,7 +900,10 @@ async function executeReviewedCaptureBatch() {
         : summary;
       const estimate = extractCaptureEstimate(itemText);
       const cleanItemText = estimate.text || proposal.summary;
-      const timeRole = classifyCaptureTimeRole(itemText);
+      const triggerCondition = proposal.conditionRaw && isEncounterCondition(proposal.conditionRaw)
+        ? proposal.conditionRaw
+        : null;
+      const timeRole = triggerCondition ? 'conditional' : classifyCaptureTimeRole(itemText);
       const bookingAsAct = isBookingForEvent(itemText);
       // For a single captured act, the original utterance is authoritative:
       // semantic proposal summaries can duplicate action wording and may omit
@@ -907,8 +912,8 @@ async function executeReviewedCaptureBatch() {
         ? extractCaptureEstimate(batch.rawText).text
         : cleanItemText;
       const parsedBase = parseThought(stripCaptureReminderLead(parseSource), captureSurfaceDate || undefined);
-      const parsed = bookingAsAct ? { ...parsedBase, date: null, time: null } : parsedBase;
-      const resolvedDate = resolveCaptureDueDate(itemText, parsed.date ?? proposal.temporalResolvedDate, localDateStr(new Date()));
+      const parsed = bookingAsAct || triggerCondition ? { ...parsedBase, date: null, time: null } : parsedBase;
+      const resolvedDate = triggerCondition ? null : resolveCaptureDueDate(itemText, parsed.date ?? proposal.temporalResolvedDate, localDateStr(new Date()));
       const scheduling = captureSchedulingFields({ timeRole, date: resolvedDate, bookingAsAct });
       const jobLink = proposal.entityLinks?.find((link) => link.kind === 'job');
       const linkedJob = jobLink ? jobs.find((job) => job.id === jobLink.entityId) : undefined;
@@ -916,14 +921,21 @@ async function executeReviewedCaptureBatch() {
         ? jobLink.entityId
         : null;
       const placeCandidate = proposalPlaceCandidate(proposal);
-      const cleanTitle = stripAppliedCaptureTemporalPhrase(
-        parsed.intent || cleanItemText,
-        itemText,
-        !!(scheduling.dueDate || scheduling.surfaceDate),
+      const cleanTitle = stripEncounterConditionPhrase(
+        stripEncounterConditionPhrase(
+          stripAppliedCaptureTemporalPhrase(
+            parsed.intent || cleanItemText,
+            itemText,
+            !!(scheduling.dueDate || scheduling.surfaceDate),
+          ),
+          itemText,
+        ),
+        triggerCondition ?? '',
       );
       const taskId = await addTaskWithOverrides({
         text: cleanTitle || parsed.intent || cleanItemText,
         timeRole,
+        triggerCondition,
         parsedThought: parsed,
         locationText: placeCandidate,
         jobId: linkedJobId,
@@ -1043,7 +1055,10 @@ await new Promise<void>((resolve) => setTimeout(resolve, 0));
 const currentText = draftTextRef.current;
 const line = currentText.trim();
 const estimate = extractCaptureEstimate(line);
-const currentThought = estimate.text ? parseThought(stripCaptureReminderLead(estimate.text)) : null;
+const parsedCurrentThought = estimate.text ? parseThought(stripCaptureReminderLead(estimate.text)) : null;
+const currentThought = extractEncounterConditionText(line) && parsedCurrentThought
+  ? { ...parsedCurrentThought, date: null, time: null }
+  : parsedCurrentThought;
 const draftChanged = currentText !== taskText;
 const currentResolution = currentThought
   ? resolveJobAndLocation(currentThought, jobs, entityMemory)
@@ -1173,8 +1188,9 @@ if (
   // Keep the original source visible as context so global constraints (for
   // example, "at least a day before the meeting") are not silently discarded.
   let providerStructuredProposals: CaptureProposal[] | null = null;
-  if (areEnrichedItemsGrounded(mergedEnrichment.items, line)) {
-    const itemResults = mergedEnrichment.items.map((item) => processCaptureSpeech({
+  const enrichedItems = mergedEnrichment.items ?? [];
+  if (canUseEnrichedItemSplit(areEnrichedItemsGrounded(enrichedItems, line), batchInterpretation.proposals)) {
+    const itemResults = enrichedItems.map((item) => processCaptureSpeech({
       text: item,
       todayIso: captureSurfaceDate || undefined,
       understandingContext: buildSpeechContext(),
@@ -1235,23 +1251,34 @@ if (unresolvedCurrentResolution) {
   );
   return;
 }
-const currentTimeRole = classifyCaptureTimeRole(line);
+const currentTriggerCondition =
+  batchInterpretation.proposals.length > 1
+    ? batchInterpretation.proposals.find((proposal) => !proposal.blocked && proposal.conditionRaw && isEncounterCondition(proposal.conditionRaw))?.conditionRaw ?? null
+    : batchInterpretation.proposals.find((proposal) => !proposal.blocked && proposal.conditionRaw && isEncounterCondition(proposal.conditionRaw))?.conditionRaw
+      ?? extractEncounterConditionText(line);
+const currentTimeRole = currentTriggerCondition ? 'conditional' : classifyCaptureTimeRole(line);
 const bookingAsAct = isBookingForEvent(line);
-const resolvedCurrentDate = resolveCaptureDueDate(line, currentThought?.date ?? null, localDateStr(new Date()));
+const resolvedCurrentDate = currentTimeRole === 'conditional'
+  ? null
+  : resolveCaptureDueDate(line, currentThought?.date ?? null, localDateStr(new Date()));
 // An explicitly selected day is a deliberate manual override; natural-language dates are the fallback.
-const effectiveCurrentDate = captureSurfaceDate || resolvedCurrentDate;
+// Encounter-dependent work is never assigned a calendar date by a conflicting "not today" phrase.
+const effectiveCurrentDate = currentTimeRole === 'conditional' ? null : (captureSurfaceDate || resolvedCurrentDate);
 const currentScheduling = captureSchedulingFields({ timeRole: currentTimeRole, date: effectiveCurrentDate, bookingAsAct });
-const currentThoughtForDock = bookingAsAct && currentThought
+const currentThoughtForDock = (bookingAsAct || currentTimeRole === 'conditional') && currentThought
   ? { ...currentThought, date: null, time: null }
   : currentThought;
 const parsedTaskTextRaw =
   currentThought?.hadFacets && currentThought.intent && currentThought.intent.length > 0
     ? currentThought.intent
     : estimate.text;
-const parsedTaskText = stripAppliedCaptureTemporalPhrase(
-  parsedTaskTextRaw,
+const parsedTaskText = stripEncounterConditionPhrase(
+  stripAppliedCaptureTemporalPhrase(
+    parsedTaskTextRaw,
+    line,
+    !!(currentScheduling.dueDate || currentScheduling.surfaceDate),
+  ),
   line,
-  !!(currentScheduling.dueDate || currentScheduling.surfaceDate),
 ) || parsedTaskTextRaw;
 
 if (line && addTaskWithOverrides) {
@@ -1315,19 +1342,23 @@ if (line && addTaskWithOverrides) {
             const normalizedReminderTitle = reminderTitle
               ? reminderTitle.charAt(0).toLocaleUpperCase() + reminderTitle.slice(1)
               : '';
-            const actionTitle = isReminderCapture
-              ? (normalizedReminderTitle || stripCaptureReminderLead(action.text))
-              : stripAppliedCaptureTemporalPhrase(action.text, line, dateWasApplied);
+            const actionTitle = stripEncounterConditionPhrase(
+              isReminderCapture
+                ? (normalizedReminderTitle || stripCaptureReminderLead(action.text))
+                : stripAppliedCaptureTemporalPhrase(action.text, line, dateWasApplied),
+              line,
+            );
             const createdId = await addTaskWithOverrides({
               text: actionTitle || action.text,
               timeRole: currentTimeRole,
+              triggerCondition: currentTriggerCondition,
               parsedThought: currentThoughtForDock ?? undefined,
               locationText: action.locationText ?? enrichedLocationFallback,
               jobId: action.jobId ?? enrichedJobFallback,
-              surfaceDate: bookingAsAct || currentScheduling.dueDate
+              surfaceDate: currentTimeRole === 'conditional' || bookingAsAct || currentScheduling.dueDate
                 ? null
                 : (action.surfaceDate ?? currentScheduling.surfaceDate),
-              dueDate: bookingAsAct ? null : currentScheduling.dueDate,
+              dueDate: currentTimeRole === 'conditional' || bookingAsAct ? null : currentScheduling.dueDate,
               estimateMins: action.estimateMins ?? estimate.estimateMins,
               originalInput: line,
               explanation: dock.overrides.explanation,
@@ -1348,6 +1379,7 @@ if (line && addTaskWithOverrides) {
             const updatedId = await addTaskWithOverrides({
               text: action.text ?? dock.overrides.text,
               timeRole: currentTimeRole,
+              triggerCondition: currentTriggerCondition,
               parsedThought: currentThoughtForDock ?? undefined,
               locationText: action.locationText,
               jobId: action.jobId,
@@ -1416,6 +1448,7 @@ if (line && addTaskWithOverrides) {
       const savedId = await addTaskWithOverrides({
         text: parsedTaskText,
         timeRole: currentTimeRole,
+        triggerCondition: currentTriggerCondition,
         parsedThought: currentThoughtForDock ?? undefined,
         originalInput: line,
         locationText: captureLocation.trim() || enrichedLocationFallback,
@@ -1468,6 +1501,7 @@ if (addTaskWithOverrides) {
   const savedId = await addTaskWithOverrides({
     text: parsedTaskText,
     timeRole: currentTimeRole,
+    triggerCondition: currentTriggerCondition,
     parsedThought: currentThoughtForDock ?? undefined,
     originalInput: line,
     jobId: effectiveCaptureJobId,

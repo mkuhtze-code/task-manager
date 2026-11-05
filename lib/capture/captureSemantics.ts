@@ -1,4 +1,5 @@
 import type { CaptureTimeRole } from './timeRole';
+import { extractEncounterConditionText } from '@/lib/speech/semantic/conditions';
 
 export type CaptureEstimate = { text: string; estimateMins?: number };
 
@@ -35,6 +36,7 @@ function nextFriday(today: string): string {
 }
 
 export function resolveCaptureDueDate(text: string, parsedDate: string | null | undefined, today: string): string | null {
+  if (extractEncounterConditionText(text)) return null;
   if (parsedDate) return parsedDate;
   if (/\bnext\s+week(?:'s)?\b/i.test(text)) return nextWeekMonday(today);
   if (/\bbefore\s+the\s+weekend\b/i.test(text)) return nextFriday(today);
@@ -43,7 +45,7 @@ export function resolveCaptureDueDate(text: string, parsedDate: string | null | 
 
 export function captureSchedulingFields(args: { timeRole: CaptureTimeRole; date: string | null | undefined; bookingAsAct?: boolean }): { surfaceDate: string | null; dueDate: string | null } {
   const date = args.date || null;
-  if (args.bookingAsAct) return { surfaceDate: null, dueDate: null };
+  if (args.bookingAsAct || args.timeRole === 'conditional') return { surfaceDate: null, dueDate: null };
   if (args.timeRole === 'deadline' || args.timeRole === 'act') return { surfaceDate: null, dueDate: date };
   if (args.timeRole === 'event' || args.timeRole === 'arrival') return { surfaceDate: date, dueDate: null };
   return { surfaceDate: date, dueDate: null };
@@ -89,6 +91,26 @@ export function stripAppliedCaptureTemporalPhrase(title: string, source: string,
     cleaned = cleaned.replace(new RegExp(escaped, 'ig'), ' ');
   }
   return cleaned
+    .replace(/\s+([,.;:!?])/g, '$1')
+    .replace(/[\s,.;:!?]+$/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+/** Provider item splitting is unsafe when it could detach an action from its condition. */
+export function canUseEnrichedItemSplit(
+  itemsGrounded: boolean,
+  proposals: Array<{ conditionRaw?: string }>,
+): boolean {
+  return itemsGrounded && !proposals.some((proposal) => !!proposal.conditionRaw?.trim());
+}
+
+/** Remove an encounter condition from a task label after preserving it as trigger metadata. */
+export function stripEncounterConditionPhrase(title: string, sourceOrCondition: string): string {
+  const phrase = extractEncounterConditionText(sourceOrCondition);
+  if (!phrase) return title.trim();
+  return title
+    .replace(new RegExp(phrase, 'ig'), ' ')
     .replace(/\s+([,.;:!?])/g, '$1')
     .replace(/[\s,.;:!?]+$/g, '')
     .replace(/\s{2,}/g, ' ')

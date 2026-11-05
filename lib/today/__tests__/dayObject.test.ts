@@ -114,3 +114,27 @@ describe('Today day-object segmentation', () => {
     expect(segments.find((segment) => segment.id === 'overnight')?.commitments).toEqual([]);
   });
 });
+
+describe('Today day-object contextual follow-ups', () => {
+  it('keeps encounter-triggered follow-ups inside the existing unplaced segment without adding capacity', () => {
+    const segments = deriveDayObjectSegments([
+      {
+        task: {
+          id: 'james',
+          intended_time: '14:00',
+          time_role: 'conditional',
+          trigger_condition: 'when I next see James',
+          drive_mins_to_next: 45,
+        },
+        remainingForThis: 60,
+        isLocated: true,
+        locatedIdx: 0,
+      },
+      row(null, 20, 'unplaced'),
+    ], [], 30);
+
+    expect(segments.some((segment) => segment.id === 'waiting')).toBe(false);
+    expect(segments.find((segment) => segment.id === 'unplaced')?.rows.map((item) => item.task.id)).toEqual(['james', 'unplaced']);
+    expect(segments.find((segment) => segment.id === 'unplaced')?.loadMins).toBe(20);
+  });
+});

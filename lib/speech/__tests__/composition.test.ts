@@ -131,3 +131,32 @@ describe('composition — safety outcomes', () => {
     expect(decisionWouldCreateTask(d)).toBe(false);
   });
 });
+
+describe('composition — encounter-triggered actions', () => {
+  it('keeps a next-encounter condition attached without turning it into a calendar blocker', () => {
+    const raw = 'Remind me to ask James about the invoice when I next see him, not today necessarily.';
+    const utterance = composeSemanticUtterance(raw);
+    const action = utterance.acts.find((act) => act.condition?.raw === 'when I next see him');
+
+    expect(action).toBeTruthy();
+    expect(action?.condition?.raw).toBe('when I next see him');
+    expect(action?.references?.find((reference) => reference.pronoun === 'him')?.resolvedTo).toBe('James');
+    expect(action?.requiresClarification).not.toBe(true);
+    expect(action?.blocksTaskCreation).toBe(false);
+    expect(action?.evidence.some((item) => item.signal === 'event_trigger_attached')).toBe(true);
+  });
+
+  it('continues to block unsupported when/once conditions', () => {
+    for (const raw of [
+      'Email Sarah when the quote arrives.',
+      'Email Sarah once the quote arrives.',
+      'Email Sarah the next time the quote arrives.',
+    ]) {
+      const utterance = composeSemanticUtterance(raw);
+      const action = utterance.acts.find((act) => act.actionVerb === 'email');
+      expect(action?.condition).toBeTruthy();
+      expect(action?.blocksTaskCreation).toBe(true);
+      expect(action?.evidence.some((item) => item.signal === 'conditional_blocks_auto')).toBe(true);
+    }
+  });
+});
