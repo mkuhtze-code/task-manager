@@ -148,12 +148,21 @@ function classifyClause(span: string, temporals: TemporalReference[]): SemanticA
     const parts = correctedSpan.split(new RegExp(`\\b${actionVerb}\\b`, 'i'));
     const after = parts.slice(1).join(actionVerb);
     if (after) {
-      objectText = after
+      const cleanedObject = after
         .replace(/^(?:\s+me\s+to\b|\s+)/i, '')
         .replace(/^\s*to\s+(?=(?:the|a|an)\b)/i, '')
         .replace(/\b(?:if|unless|when|after|before|once|until)\b[\s\S]*$/i, '')
         .replace(/^[,.\s]+/, '')
-        .trim()
+        .trim();
+      // Preserve the promised recipient when the action is expressed as
+      // "I promised Sarah I'd send her the proposal". The recipient occurs
+      // before the action verb, so a verb-only suffix would otherwise drop it.
+      const promisedRecipient = parts[0].match(
+        /\bpromised\s+([A-Z][a-z]+)\s+(?:that\s+)?(?:i(?:'d|’d|'ll|’ll|\s+will))\s*$/i
+      )?.[1];
+      objectText = [promisedRecipient, cleanedObject.replace(/^(?:her|him|them)\s+/i, '')]
+        .filter(Boolean)
+        .join(' — ')
         .slice(0, 80);
     }
   }
