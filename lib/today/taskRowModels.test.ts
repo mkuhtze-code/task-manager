@@ -76,3 +76,40 @@ describe('deriveTodayTaskRowModels fit projection', () => {
     expect(tasks.every((item) => item.status === 'pending')).toBe(true);
   });
 });
+
+describe('deriveTodayTaskRowModels conditional follow-ups', () => {
+  it('keeps contextual follow-ups outside the sequential cut-line and capacity estimate', () => {
+    const conditional = {
+      ...task('james', 60, 2),
+      time_role: 'conditional' as const,
+      trigger_condition: 'when I next see James',
+    };
+    const tasks = [task('long', 90, 0), task('short', 20, 1), conditional];
+    const rows = deriveTodayTaskRowModels({
+      ordered: tasks,
+      visibleTasks: tasks,
+      subtasksByTask: {},
+      learnedSuggestions: new Map(),
+      taskCapacity: 60,
+      eodPolicy: 'allow_start_carry',
+      remainingForTask: (item) => item.estimate_mins,
+      effectiveRemainingForTask: (item) => item.estimate_mins,
+      liveDayPlan: livePlan(),
+      locatedIndexById: {},
+      isRouteStop: () => true,
+      jobs: [],
+      isDesktop: false,
+      openTaskId: null,
+      expandedId: null,
+    });
+
+    expect(rows[2]).toMatchObject({
+      sequentialFit: 'in',
+      overCap: false,
+      fitLabel: 'Waiting for trigger',
+      fitReason: 'Waiting for: when I next see James',
+      isLocated: false,
+      learnedPlanMins: null,
+    });
+  });
+});
