@@ -1252,6 +1252,7 @@ export function TodayPage() {
       };
       if (engineOverrides.timeRole === 'conditional') {
         patch.due_date = null;
+        patch.due_today = false;
         patch.intended_time = null;
         patch.time_role = 'conditional';
         patch.trigger_condition = engineOverrides.triggerCondition ?? null;

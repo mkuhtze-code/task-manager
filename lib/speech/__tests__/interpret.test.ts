@@ -116,8 +116,10 @@ describe('processSpeechText pipeline', () => {
   });
 });
 
-it('does not treat a negated date as a temporal or urgency signal', () => {
+describe('temporal negation', () => {
+  it('does not treat a negated date as a temporal or urgency signal', () => {
     const i = interpretSpeech('Remind me to ask James about the invoice when I next see him, not today necessarily.');
     expect(i.temporalReferences.some((reference) => reference.kind === 'today')).toBe(false);
     expect(i.urgency).toBe('none');
   });
+});

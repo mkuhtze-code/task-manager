@@ -1049,7 +1049,10 @@ await new Promise<void>((resolve) => setTimeout(resolve, 0));
 const currentText = draftTextRef.current;
 const line = currentText.trim();
 const estimate = extractCaptureEstimate(line);
-const currentThought = estimate.text ? parseThought(stripCaptureReminderLead(estimate.text)) : null;
+const parsedCurrentThought = estimate.text ? parseThought(stripCaptureReminderLead(estimate.text)) : null;
+const currentThought = extractEncounterConditionText(line) && parsedCurrentThought
+  ? { ...parsedCurrentThought, date: null, time: null }
+  : parsedCurrentThought;
 const draftChanged = currentText !== taskText;
 const currentResolution = currentThought
   ? resolveJobAndLocation(currentThought, jobs, entityMemory)

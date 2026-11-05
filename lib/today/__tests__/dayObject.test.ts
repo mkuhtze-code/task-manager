@@ -115,7 +115,8 @@ describe('Today day-object segmentation', () => {
   });
 });
 
-it('keeps encounter-triggered follow-ups in a separate zero-load Waiting for segment', () => {
+describe('Today day-object contextual follow-ups', () => {
+  it('keeps encounter-triggered follow-ups in a separate zero-load Waiting for segment', () => {
     const segments = deriveDayObjectSegments([
       {
         task: {
@@ -139,3 +140,4 @@ it('keeps encounter-triggered follow-ups in a separate zero-load Waiting for seg
     expect(segments.find((segment) => segment.id === 'waiting')?.rows.map((item) => item.task.id)).toEqual(['james']);
     expect(segments.find((segment) => segment.id === 'unplaced')?.rows.map((item) => item.task.id)).toEqual(['unplaced']);
   });
+});

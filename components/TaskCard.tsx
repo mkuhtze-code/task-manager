@@ -500,7 +500,7 @@ export function TaskCard(props: {
                   if (active) onStop(t.id);
                   else if (!startDisabled && t.time_role !== 'conditional') onStart(t.id);
                 })}
-                aria-label={active ? 'Stop timer' : 'Start timer'}
+                aria-label={active ? 'Stop timer' : t.time_role === 'conditional' ? 'Waiting for contextual trigger' : 'Start timer'}
               >
                 {active ? <StopIcon /> : <PlayIcon />}
                 <span>{active ? 'Stop' : t.time_role === 'conditional' ? 'Waiting' : 'Start'}</span>
