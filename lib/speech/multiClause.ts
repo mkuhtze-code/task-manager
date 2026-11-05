@@ -28,6 +28,16 @@ function verbsIn(text: string): string[] {
  * remain intact.
  */
 function splitCommitmentFrames(part: string): string[] {
+  // A trailing priority instruction ("don't make that urgent") is a modifier,
+  // not negation of the preceding task. Separate it so polarity stays scoped.
+  const priorityScoped = part.split(
+    /\\s*,?\\s+but\\s+(?=don't\\s+make\\s+that\\s+urgent\\b)/i
+  ).map((p) => p.trim()).filter(Boolean);
+
+  if (priorityScoped.length > 1) {
+    return priorityScoped.flatMap(splitCommitmentFrames);
+  }
+
   const frameBoundary =
     /\\s+(?:and\\s+)?(?=(?:I\\s+(?:(?:also|probably|should|need\\s+to|have\\s+to|must|have\\s+got\\s+to)\\s+)|(?:also,?\\s+)?remind\\s+me\\s+to\\s+))/gi;
   const pieces = part.split(frameBoundary).map((p) => p.trim()).filter(Boolean);
