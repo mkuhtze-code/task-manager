@@ -1179,8 +1179,9 @@ if (
   // Keep the original source visible as context so global constraints (for
   // example, "at least a day before the meeting") are not silently discarded.
   let providerStructuredProposals: CaptureProposal[] | null = null;
-  if (canUseEnrichedItemSplit(areEnrichedItemsGrounded(mergedEnrichment.items, line), batchInterpretation.proposals)) {
-    const itemResults = mergedEnrichment.items.map((item) => processCaptureSpeech({
+  const enrichedItems = mergedEnrichment.items ?? [];
+  if (canUseEnrichedItemSplit(areEnrichedItemsGrounded(enrichedItems, line), batchInterpretation.proposals)) {
+    const itemResults = enrichedItems.map((item) => processCaptureSpeech({
       text: item,
       todayIso: captureSurfaceDate || undefined,
       understandingContext: buildSpeechContext(),
