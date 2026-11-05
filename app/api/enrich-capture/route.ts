@@ -9,7 +9,18 @@ export const dynamic = 'force-dynamic';
 
 const REQUEST_TIMEOUT_MS = 3_000;
 const MAX_INPUT_LENGTH = 900;
-const DEFAULT_MODEL = 'openai/gpt-4.1-mini';
+const DEFAULT_MODEL = 'gemini-3.1-flash-lite';
+const GEMINI_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models';
+
+const EXTRACTION_INSTRUCTION = [
+  'Extract capture structure only.',
+  'Do not invent facts that are not present in the supplied text.',
+  'Return exactly one JSON object matching this shape:',
+  '{"title":"string","items":["string"],"locationText":"string or null","possibleJobId":"string or null","listAction":"create, append, or none","confidence":0.0}',
+  'The items field is optional. Do not create extra actions or infer dates, times, people, places, or commitments.',
+  'Keep the title faithful to the original capture. Use null or "none" when uncertain.',
+  'No markdown or prose.',
+].join(' ');
 
 function empty() {
   return NextResponse.json({ proposal: null }, { status: 200 });
@@ -34,7 +45,11 @@ export async function POST(req: NextRequest) {
   let outcome = 'disabled';
   let acceptedFields: string[] = [];
   try {
-    if (process.env.CAPTURE_BOOST_ENABLED !== 'true' || !process.env.OPENROUTER_API_KEY) return empty();
+    // Free-tier Gemini data may be used by Google to improve its products.
+    // Keep the feature opt-in and never enable it for real user captures without
+    // an explicit privacy/terms review.
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (process.env.CAPTURE_BOOST_ENABLED !== 'true' || !apiKey) return empty();
 
     const auth = await verifyUser(req);
     if (!auth.ok) { outcome = 'auth_rejected'; return empty(); }
@@ -54,34 +69,33 @@ export async function POST(req: NextRequest) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
     try {
-      const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      const model = process.env.GEMINI_MODEL || DEFAULT_MODEL;
+      const response = await fetch(`${GEMINI_ENDPOINT}/${encodeURIComponent(model)}:generateContent`, {
         method: 'POST',
         signal: controller.signal,
         headers: {
-          Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
           'Content-Type': 'application/json',
-          'HTTP-Referer': process.env.NEXT_PUBLIC_SITE_URL ?? 'https://dokkit.space',
-          'X-Title': 'Dokkit',
+          'x-goog-api-key': apiKey,
         },
         body: JSON.stringify({
-          model: process.env.OPENROUTER_MODEL || DEFAULT_MODEL,
-          temperature: 0,
-          max_tokens: 450,
-          response_format: { type: 'json_object' },
-          messages: [
-            {
-              role: 'system',
-              content: 'Extract capture structure only. Do not invent facts not present in the supplied text. Return one JSON object matching: {title:string,items?:string[],locationText?:string|null,possibleJobId?:string|null,listAction?:"create"|"append"|"none",confidence:number}. No markdown or prose. Keep title faithful to the text. Use null/none when uncertain.',
-            },
-            {
-              role: 'user',
-              content: JSON.stringify({
+          systemInstruction: {
+            parts: [{ text: EXTRACTION_INSTRUCTION }],
+          },
+          contents: [{
+            role: 'user',
+            parts: [{
+              text: JSON.stringify({
                 raw: input.raw,
                 activeListId: input.activeListId ?? null,
                 activeListTitle: input.activeListTitle ?? null,
               }),
-            },
-          ],
+            }],
+          }],
+          generationConfig: {
+            temperature: 0,
+            maxOutputTokens: 450,
+            responseMimeType: 'application/json',
+          },
         }),
       });
       if (!response.ok) {
@@ -89,7 +103,12 @@ export async function POST(req: NextRequest) {
         return empty();
       }
       const payload: unknown = await response.json();
-      const content = (payload as { choices?: Array<{ message?: { content?: unknown } }> })?.choices?.[0]?.message?.content;
+      const parts = (payload as {
+        candidates?: Array<{ content?: { parts?: Array<{ text?: unknown }> } }>;
+      })?.candidates?.[0]?.content?.parts;
+      const content = Array.isArray(parts)
+        ? parts.find((part) => typeof part?.text === 'string')?.text
+        : undefined;
       if (typeof content !== 'string') {
         outcome = 'invalid_content';
         return empty();

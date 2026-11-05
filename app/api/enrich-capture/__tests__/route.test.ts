@@ -19,15 +19,15 @@ function request(body: unknown) {
   });
 }
 
-describe('POST /api/enrich-capture', () => {
+describe('POST /api/enrich-capture (Gemini)', () => {
   beforeEach(() => {
     vi.stubEnv('CAPTURE_BOOST_ENABLED', 'true');
-    vi.stubEnv('OPENROUTER_API_KEY', 'test-key');
-    vi.stubEnv('OPENROUTER_MODEL', 'openai/gpt-4.1-mini');
+    vi.stubEnv('GEMINI_API_KEY', 'test-gemini-key');
+    vi.stubEnv('GEMINI_MODEL', 'gemini-3.1-flash-lite');
     vi.restoreAllMocks();
   });
 
-  it('fails open without calling the provider when disabled', async () => {
+  it('fails open without calling Gemini when disabled', async () => {
     vi.stubEnv('CAPTURE_BOOST_ENABLED', 'false');
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
     const response = await POST(request({ raw: 'Call Sam' }));
@@ -36,16 +36,72 @@ describe('POST /api/enrich-capture', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
+  it('fails open without a Gemini key', async () => {
+    vi.stubEnv('GEMINI_API_KEY', '');
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    const response = await POST(request({ raw: 'Call Sam' }));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ proposal: null });
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('sends a bounded JSON-only request to Gemini and validates its proposal', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({
+      candidates: [{
+        content: {
+          parts: [{
+            text: JSON.stringify({
+              title: 'Prepare the client review',
+              items: ['Check the figures with Sarah', 'Update the proposal'],
+              confidence: 0.9,
+            }),
+          }],
+        },
+      }],
+    }), { status: 200 }));
+
+    const response = await POST(request({
+      raw: 'Check the figures with Sarah and update the proposal',
+      activeListTitle: 'Client work',
+    }));
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      proposal: {
+        title: 'Prepare the client review',
+        items: ['Check the figures with Sarah', 'Update the proposal'],
+        confidence: 0.9,
+      },
+    });
+    expect(fetchSpy).toHaveBeenCalledWith(
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent',
+      expect.objectContaining({
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': 'test-gemini-key',
+        },
+      }),
+    );
+    const body = JSON.parse(String(fetchSpy.mock.calls[0][1]?.body));
+    expect(body.generationConfig).toMatchObject({
+      temperature: 0,
+      maxOutputTokens: 450,
+      responseMimeType: 'application/json',
+    });
+    expect(body.contents[0].parts[0].text).toContain('Check the figures with Sarah');
+  });
+
   it('returns null for invalid provider JSON', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({
-      choices: [{ message: { content: '{not-json' } }],
+      candidates: [{ content: { parts: [{ text: '{not-json' }] } }],
     }), { status: 200 }));
     const response = await POST(request({ raw: 'Call Sam at Main Road' }));
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ proposal: null });
   });
 
-  it('returns null when provider exceeds the hard timeout', async () => {
+  it('returns null when Gemini exceeds the hard timeout', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation((_url, init) =>
       new Promise((_resolve, reject) => {
         init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
