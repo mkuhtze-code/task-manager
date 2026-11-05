@@ -50,6 +50,7 @@ export function taskMinute(value: unknown): number | null {
 
 function plannedLoad<T extends DayObjectRow>(items: T[], plan?: LiveDayPlan): number {
   return items.reduce((total, row) => {
+    if (row.task.time_role === 'conditional') return total;
     const engineMins = plan?.byId[row.task.id]?.estimatedRemainingMins;
     const minutes = typeof engineMins === 'number' ? engineMins : row.remainingForThis;
     return total + (Number.isFinite(minutes) ? Math.max(0, minutes) : 0);
@@ -69,7 +70,7 @@ export function commitmentDurationMins(commitment: DayObjectCommitment): number 
 }
 
 function travelLoad<T extends DayObjectRow>(items: T[], driveFromBaseMins: number): number {
-  const located = items.filter((row) => row.isLocated);
+  const located = items.filter((row) => row.isLocated && row.task.time_role !== 'conditional');
   const baseDrive = located.some((row) => row.locatedIdx === 0) && Number.isFinite(driveFromBaseMins)
     ? Math.max(0, driveFromBaseMins)
     : 0;
@@ -119,23 +120,16 @@ export function deriveDayObjectSegments<
     row.task.time_role === 'conditional' ||
     (taskMinute(row.task.intended_time) === null && projectedMinute(row, plan) === null)
   );
-  const waiting = unplaced.filter((row) => row.task.time_role === 'conditional');
-  const waitingIds = new Set(waiting.map((row) => row.task.id));
-  const nonWaiting = unplaced.filter((row) => !waitingIds.has(row.task.id));
-  const carry = nonWaiting.filter((row) => plan?.sequence.carryIds.includes(row.task.id) || plan?.byId[row.task.id]?.fit === 'carry_safe');
+  const carry = unplaced.filter((row) => plan?.sequence.carryIds.includes(row.task.id) || plan?.byId[row.task.id]?.fit === 'carry_safe');
   const carryIds = new Set(carry.map((row) => row.task.id));
-  const rest = nonWaiting.filter((row) => !carryIds.has(row.task.id));
+  const rest = unplaced.filter((row) => !carryIds.has(row.task.id));
   const later = rest.filter((row) => plan?.byId[row.task.id]?.fit === 'poor');
   const laterIds = new Set(later.map((row) => row.task.id));
   const restAfterLater = rest.filter((row) => !laterIds.has(row.task.id));
   const blocked = restAfterLater.filter((row) => plan?.byId[row.task.id]?.fit === 'blocked');
   const blockedIds = new Set(blocked.map((row) => row.task.id));
   const needsPlacement = restAfterLater.filter((row) => !blockedIds.has(row.task.id));
-  const waitingSegment: DayObjectSegment<T, C> | null = waiting.length
-    ? { id: 'waiting', label: 'Waiting for', range: [0, 0], rows: waiting, commitments: [], loadMins: 0 }
-    : null;
   const extra = [
-    waitingSegment,
     disposition<T, C>('carry', 'Can move', carry, driveFromBaseMins, plan),
     disposition<T, C>('later', 'Likely later', later, driveFromBaseMins, plan),
     disposition<T, C>('blocked', 'Blocked', blocked, driveFromBaseMins, plan),

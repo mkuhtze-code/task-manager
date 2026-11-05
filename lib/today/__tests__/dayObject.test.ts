@@ -116,7 +116,7 @@ describe('Today day-object segmentation', () => {
 });
 
 describe('Today day-object contextual follow-ups', () => {
-  it('keeps encounter-triggered follow-ups in a separate zero-load Waiting for segment', () => {
+  it('keeps encounter-triggered follow-ups inside the existing unplaced segment without adding capacity', () => {
     const segments = deriveDayObjectSegments([
       {
         task: {
@@ -133,11 +133,8 @@ describe('Today day-object contextual follow-ups', () => {
       row(null, 20, 'unplaced'),
     ], [], 30);
 
-    expect(segments.find((segment) => segment.id === 'waiting')).toMatchObject({
-      label: 'Waiting for',
-      loadMins: 0,
-    });
-    expect(segments.find((segment) => segment.id === 'waiting')?.rows.map((item) => item.task.id)).toEqual(['james']);
-    expect(segments.find((segment) => segment.id === 'unplaced')?.rows.map((item) => item.task.id)).toEqual(['unplaced']);
+    expect(segments.some((segment) => segment.id === 'waiting')).toBe(false);
+    expect(segments.find((segment) => segment.id === 'unplaced')?.rows.map((item) => item.task.id)).toEqual(['james', 'unplaced']);
+    expect(segments.find((segment) => segment.id === 'unplaced')?.loadMins).toBe(20);
   });
 });
