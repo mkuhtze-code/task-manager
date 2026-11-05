@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canUseEnrichedItemSplit, captureSchedulingFields, extractCaptureEstimate, extractCapturePlaceCandidate, hasStrongJobNameMatch, resolveCaptureDueDate, stripAppliedCaptureTemporalPhrase, stripCaptureReminderLead } from '../captureSemantics';
+import { canUseEnrichedItemSplit, captureSchedulingFields, extractCaptureEstimate, extractCapturePlaceCandidate, hasStrongJobNameMatch, resolveCaptureDueDate, stripAppliedCaptureTemporalPhrase, stripCaptureReminderLead, stripEncounterConditionPhrase } from '../captureSemantics';
 import { parseThought } from '@/lib/unifiedInput/parse';
 
 describe('Stage 5 capture semantics', () => {
@@ -78,6 +78,15 @@ describe('event-triggered capture scheduling', () => {
       surfaceDate: null,
       dueDate: null,
     });
+  });
+
+  it('removes an encounter condition from the task title while retaining it separately', () => {
+    expect(
+      stripEncounterConditionPhrase(
+        'Ask James about the invoice when I next see him,',
+        'Remind me to ask James about the invoice when I next see him, not today necessarily.',
+      ),
+    ).toBe('Ask James about the invoice');
   });
 
   it('does not split provider items when the deterministic source contains a condition', () => {

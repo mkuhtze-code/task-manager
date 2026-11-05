@@ -241,6 +241,14 @@ export function parseThought(raw: string, today: string = localDateStr(new Date(
     const lower = working.slice(i);
     const dateMatch = matchDateWord(lower, today);
     if (dateMatch) {
+      const negation = working.slice(0, i).match(/\b(?:not|rather than|instead of)\s+(?:on\s+)?$/i);
+      if (negation) {
+        const suffix = working.slice(i + dateMatch.matchLength).match(/^\s+(?:necessarily|specifically|though|maybe)\b/i);
+        const end = i + dateMatch.matchLength + (suffix?.[0].length ?? 0);
+        consumed.push({ start: i - negation[0].length, end });
+        i = end;
+        continue;
+      }
       if (date === null) {
         date = dateMatch.date;
         consumed.push({ start: i, end: i + dateMatch.matchLength });

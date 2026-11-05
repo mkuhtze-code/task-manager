@@ -182,6 +182,16 @@ describe('parseThought', () => {
     expect(parts.intent).toBe('measure Rainwater Head');
   });
 
+  it('does not turn a negated date into a due date or leave it in the task label', () => {
+    const parts = parseThought(
+      'Remind me to ask James about the invoice when I next see him, not today necessarily.',
+      TODAY,
+    );
+    expect(parts.date).toBeNull();
+    expect(parts.intent).not.toMatch(/not today|necessarily/i);
+    expect(parts.intent).toContain('when I next see him');
+  });
+
   it('still strips a mid-sentence place adjunct after "at"', () => {
     const parts = parseThought('Meeting with Tim at Belgium Rd tomorrow at 2pm', TODAY);
     expect(parts.locationHint).toBe('Belgium Rd');

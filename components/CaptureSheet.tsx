@@ -65,7 +65,7 @@ import { MapPinIcon } from '@/components/icons';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { shouldShowEstimateHint, markEstimateHintSeen } from '@/lib/uxFlags';
 import { classifyCaptureTimeRole, isBookingForEvent } from '@/lib/capture/timeRole';
-import { canUseEnrichedItemSplit, captureSchedulingFields, extractCaptureEstimate, extractCapturePlaceCandidate, hasStrongJobNameMatch, resolveCaptureDueDate, stripAppliedCaptureTemporalPhrase, stripCaptureReminderLead } from '@/lib/capture/captureSemantics';
+import { canUseEnrichedItemSplit, captureSchedulingFields, extractCaptureEstimate, extractCapturePlaceCandidate, hasStrongJobNameMatch, resolveCaptureDueDate, stripAppliedCaptureTemporalPhrase, stripCaptureReminderLead, stripEncounterConditionPhrase } from '@/lib/capture/captureSemantics';
 import { extractEncounterConditionText, isEncounterCondition } from '@/lib/speech/semantic/conditions';
 import { findSavedPlaceMatch, validateSavedPlaceDraft, type SavedPlace } from '@/lib/capture/savedPlaces';
 import { requestCaptureEnrichment } from '@/lib/enrichment/client';
@@ -921,10 +921,16 @@ async function executeReviewedCaptureBatch() {
         ? jobLink.entityId
         : null;
       const placeCandidate = proposalPlaceCandidate(proposal);
-      const cleanTitle = stripAppliedCaptureTemporalPhrase(
-        parsed.intent || cleanItemText,
-        itemText,
-        !!(scheduling.dueDate || scheduling.surfaceDate),
+      const cleanTitle = stripEncounterConditionPhrase(
+        stripEncounterConditionPhrase(
+          stripAppliedCaptureTemporalPhrase(
+            parsed.intent || cleanItemText,
+            itemText,
+            !!(scheduling.dueDate || scheduling.surfaceDate),
+          ),
+          itemText,
+        ),
+        triggerCondition ?? '',
       );
       const taskId = await addTaskWithOverrides({
         text: cleanTitle || parsed.intent || cleanItemText,
@@ -1266,10 +1272,13 @@ const parsedTaskTextRaw =
   currentThought?.hadFacets && currentThought.intent && currentThought.intent.length > 0
     ? currentThought.intent
     : estimate.text;
-const parsedTaskText = stripAppliedCaptureTemporalPhrase(
-  parsedTaskTextRaw,
+const parsedTaskText = stripEncounterConditionPhrase(
+  stripAppliedCaptureTemporalPhrase(
+    parsedTaskTextRaw,
+    line,
+    !!(currentScheduling.dueDate || currentScheduling.surfaceDate),
+  ),
   line,
-  !!(currentScheduling.dueDate || currentScheduling.surfaceDate),
 ) || parsedTaskTextRaw;
 
 if (line && addTaskWithOverrides) {
@@ -1333,9 +1342,12 @@ if (line && addTaskWithOverrides) {
             const normalizedReminderTitle = reminderTitle
               ? reminderTitle.charAt(0).toLocaleUpperCase() + reminderTitle.slice(1)
               : '';
-            const actionTitle = isReminderCapture
-              ? (normalizedReminderTitle || stripCaptureReminderLead(action.text))
-              : stripAppliedCaptureTemporalPhrase(action.text, line, dateWasApplied);
+            const actionTitle = stripEncounterConditionPhrase(
+              isReminderCapture
+                ? (normalizedReminderTitle || stripCaptureReminderLead(action.text))
+                : stripAppliedCaptureTemporalPhrase(action.text, line, dateWasApplied),
+              line,
+            );
             const createdId = await addTaskWithOverrides({
               text: actionTitle || action.text,
               timeRole: currentTimeRole,

@@ -104,3 +104,15 @@ export function canUseEnrichedItemSplit(
 ): boolean {
   return itemsGrounded && !proposals.some((proposal) => !!proposal.conditionRaw?.trim());
 }
+
+/** Remove an encounter condition from a task label after preserving it as trigger metadata. */
+export function stripEncounterConditionPhrase(title: string, sourceOrCondition: string): string {
+  const phrase = extractEncounterConditionText(sourceOrCondition) ?? sourceOrCondition.trim();
+  if (!phrase) return title.trim();
+  return title
+    .replace(new RegExp(phrase, 'ig'), ' ')
+    .replace(/\s+([,.;:!?])/g, '$1')
+    .replace(/[\s,.;:!?]+$/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
