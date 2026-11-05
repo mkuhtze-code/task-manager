@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { processCaptureSpeech } from '../captureAdapter';
+import { extractActionClauses } from '../multiClause';
 
 const TODAY = '2026-10-25';
 
@@ -68,3 +69,42 @@ describe('Stage 5 multi-act acceptance fixtures', () => {
     expect(grounded).not.toContain('getting complicated');
     expect(grounded).not.toContain("don't make that urgent");
   });
+
+
+describe('deterministic commitment-frame segmentation', () => {
+  it('separates independent speaker commitments and reminder actions without splitting compound objects', () => {
+    const clauses = extractActionClauses(
+      "I need to collect Mum's prescription, and I should move the groceries to Friday. Also, remind me to call James and send the invoice."
+    );
+    expect(clauses.map((clause) => clause.raw)).toEqual([
+      "I need to collect Mum's prescription,",
+      'I should move the groceries to Friday.',
+      'call James',
+      'send the invoice.',
+    ]);
+    expect(clauses.map((clause) => clause.verbs[0])).toEqual([
+      'collect',
+      'move',
+      'call',
+      'send',
+    ]);
+  });
+
+  it('keeps the positive task separate from a negated urgency modifier', () => {
+    const clauses = extractActionClauses(
+      "Order a replacement printer cartridge, but don't make that urgent."
+    );
+    expect(clauses.map((clause) => clause.raw)).toEqual([
+      'Order a replacement printer cartridge',
+      "don't make that urgent.",
+    ]);
+    expect(clauses[0].verbs).toContain('order');
+    expect(clauses[1].verbs).toEqual([]);
+  });
+
+  it('does not split a compound object into unrelated actions', () => {
+    const clauses = extractActionClauses('Buy cable ties and a pack of markers before Friday.');
+    expect(clauses).toHaveLength(1);
+    expect(clauses[0].raw).toBe('Buy cable ties and a pack of markers before Friday.');
+  });
+});
