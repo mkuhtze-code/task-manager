@@ -89,16 +89,18 @@ export function actsLevelSafety(acts: SemanticAct[]): SafetyVerdict {
   let requiresConfirmation = false;
 
   for (const act of acts) {
+    // Safety is scoped to an act. A negated / observational sibling must not
+    // veto an independent positive commitment in the same spoken dump.
     if (act.blocksTaskCreation) {
-      mustNotCreateTask = true;
+      requiresConfirmation = true;
       reasons.push(`act_blocks:${act.kind}`);
     }
     if (act.polarity === 'negated' && act.kind === 'action') {
-      mustNotCreateTask = true;
+      requiresConfirmation = true;
       reasons.push('negated_action');
     }
     if (act.kind === 'question' || act.kind === 'observation' || act.kind === 'refusal') {
-      mustNotCreateTask = true;
+      requiresConfirmation = true;
       reasons.push(`kind:${act.kind}`);
     }
     if (act.kind === 'reported_speech') {
@@ -147,9 +149,16 @@ export function mergeSafety(...verdicts: SafetyVerdict[]): SafetyVerdict {
 }
 
 export function applySafetyToUtterance(u: SemanticUtterance): SemanticUtterance {
+  const hasPositiveAct = u.acts.some(
+    (a) => a.kind === 'action' && a.polarity !== 'negated' && !a.blocksTaskCreation
+  );
+  const rawSafety = textLevelSafety(u.rawText);
+  const normalisedSafety = textLevelSafety(u.normalisedText);
+  // Utterance-wide negation cues are only a fallback when no independently
+  // actionable act was recovered. Per-act polarity remains authoritative.
   const merged = mergeSafety(
-    textLevelSafety(u.rawText),
-    textLevelSafety(u.normalisedText),
+    { ...rawSafety, mustNotCreateTask: rawSafety.mustNotCreateTask && !hasPositiveAct },
+    { ...normalisedSafety, mustNotCreateTask: normalisedSafety.mustNotCreateTask && !hasPositiveAct },
     actsLevelSafety(u.acts)
   );
   return {
