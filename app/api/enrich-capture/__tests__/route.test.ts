@@ -54,5 +54,5 @@ describe('POST /api/enrich-capture', () => {
     const response = await POST(request({ raw: 'Call Sam at Main Road' }));
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ proposal: null });
-  }, 2000);
+  }, 5000);
 });

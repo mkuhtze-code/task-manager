@@ -7,7 +7,7 @@ import type { EnrichInput } from '@/lib/enrichment/types';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const REQUEST_TIMEOUT_MS = 600;
+const REQUEST_TIMEOUT_MS = 3_000;
 const MAX_INPUT_LENGTH = 900;
 const DEFAULT_MODEL = 'openai/gpt-4.1-mini';
 
@@ -37,10 +37,10 @@ export async function POST(req: NextRequest) {
     if (process.env.CAPTURE_BOOST_ENABLED !== 'true' || !process.env.OPENROUTER_API_KEY) return empty();
 
     const auth = await verifyUser(req);
-    if (!auth.ok) return empty();
+    if (!auth.ok) { outcome = 'auth_rejected'; return empty(); }
     const ip = getClientIp(req);
     const rate = await checkRateLimit(`capture-boost:${auth.userId}:${ip}`);
-    if (!rate.allowed) return empty();
+    if (!rate.allowed) { outcome = 'rate_limited'; return empty(); }
 
     const length = Number(req.headers.get('content-length') ?? 0);
     if (Number.isFinite(length) && length > 12_000) return empty();
@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
     let body: unknown;
     try { body = await req.json(); } catch { return empty(); }
     const input = readInput(body);
-    if (!input) return empty();
+    if (!input) { outcome = 'invalid_input'; return empty(); }
 
     fired = true;
     const controller = new AbortController();
@@ -85,7 +85,7 @@ export async function POST(req: NextRequest) {
         }),
       });
       if (!response.ok) {
-        outcome = 'upstream_status';
+        outcome = `upstream_status_${response.status}`;
         return empty();
       }
       const payload: unknown = await response.json();
