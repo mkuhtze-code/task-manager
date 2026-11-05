@@ -142,7 +142,7 @@ function proposalsFrom(
       const conditionRaw = act?.condition?.raw;
       const resolvedPerson = act?.references?.find(
         (reference) =>
-          /^(?:him|her)$/i.test(reference.pronoun) &&
+          /^(?:him|her|them)$/i.test(reference.pronoun) &&
           !!reference.resolvedTo &&
           !reference.requiresClarification
       );

@@ -101,7 +101,7 @@ function resolveOne(
     };
   }
 
-  if (p === 'him' || p === 'her') {
+  if (p === 'him' || p === 'her' || p === 'them') {
     if (people.length === 1) {
       return {
         pronoun: p,

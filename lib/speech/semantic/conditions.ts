@@ -25,6 +25,10 @@ export function extractCondition(clause: string): SemanticCondition | undefined 
   if (unlessM) {
     return { raw: unlessM[0].trim(), kind: 'unless', confidence: 'medium' };
   }
+  const onceM = clause.match(/\bonce\s+(.{3,60}?)(?=,|[.!?]|$)/i);
+  if (onceM) return { raw: onceM[0].trim(), kind: 'when', confidence: 'low' };
+  const nextTimeM = clause.match(/\b(?:the\s+)?next\s+time\s+(.{3,60}?)(?=,|[.!?]|$)/i);
+  if (nextTimeM) return { raw: nextTimeM[0].trim(), kind: 'when', confidence: 'low' };
   const whenM = clause.match(/\bwhen\s+(.{3,60}?)(?=,|[.!?]|$)/i);
   if (whenM && !/^\s*when\s+(?:monday|tuesday|wednesday|thursday|friday)/i.test(clause)) {
     return { raw: whenM[0].trim(), kind: 'when', confidence: 'low' };
