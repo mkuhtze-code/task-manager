@@ -104,8 +104,8 @@ function classifyClause(span: string, temporals: TemporalReference[], sourceSpan
     !/\b(?:i\s+need\s+to|i\s+have\s+to|i(?:'ve| have)\s+got\s+to|i\s+must|remind\s+me\s+to|don't\s+forget\s+to)\b/i.test(sourceSpan)
   ) {
     // A speculative thought containing an action verb is not itself a task
-    // commitment. Keep it as non-executable unless the speaker explicitly
-    // commits to the action; do not let ACTION_VERB_RE override discourse.
+    // commitment. Keep the hedge authoritative within its clause; independent
+    // commitment frames are segmented before classification.
     kind = 'unknown';
     blocksTaskCreation = true;
     evidence.push({ signal: 'thinking_aloud', source: 'compose' });
