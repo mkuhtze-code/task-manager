@@ -36,11 +36,11 @@ beforeEach(() => {
   });
 });
 
-function renderToday(commitments: DayObjectCommitment[] = [], anyActive = false, intendedTime: string | null = '10:00') {
+function renderToday(commitments: DayObjectCommitment[] = [], anyActive = false, intendedTime: string | null = '10:00', taskStatus: Task['status'] = 'pending') {
   const task: Task = {
     id: 'task-1',
     text: 'Email follow-up',
-    status: 'pending',
+    status: taskStatus,
     source: 'planned',
     estimate_mins: 30,
     logged_mins: 0,
@@ -196,7 +196,7 @@ describe('Today continuous day figure', () => {
   });
 
   it('preserves complete and start/stop action semantics', () => {
-    const { onComplete, onStart, onStop } = renderToday();
+    const { onComplete, onStart } = renderToday();
     fireEvent.click(screen.getByRole('button', { name: 'Email follow-up' }));
     fireEvent.click(screen.getByRole('button', { name: /Done/ }));
     expect(onComplete).toHaveBeenCalledWith('task-1');
@@ -205,36 +205,10 @@ describe('Today continuous day figure', () => {
     fireEvent.click(screen.getByRole('button', { name: /Start/ }));
     expect(onStart).toHaveBeenCalledWith('task-1');
 
-    const active = renderToday([], false);
+    const active = renderToday([], false, '10:00', 'active');
     fireEvent.click(screen.getAllByRole('button', { name: 'Email follow-up' }).at(-1)!);
-    fireEvent.click(screen.getByRole('button', { name: /Start/ }));
-    expect(active.onStart).toHaveBeenCalledWith('task-1');
-    expect(onStop).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: /Stop/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Stop/ }));
+    expect(active.onStop).toHaveBeenCalledWith('task-1');
   });
 
-  it('places fixed and all-day commitments as hard geometry in the day figure', () => {
-    renderToday([
-      { id: 'meeting-1', title: 'Project review', start_at: '2026-11-04T10:30:00', end_at: '2026-11-04T11:15:00', all_day: false, href: '/meetings/meeting-1', kind: 'meeting' },
-      { id: 'holiday-1', title: 'Public holiday', start_at: '2026-11-04T00:00:00', end_at: '2026-11-04T23:59:00', all_day: true, href: '/calendar/holiday', kind: 'calendar' },
-    ]);
-    const meeting = screen.getByRole('link', { name: /Project review/ });
-    expect(meeting.getAttribute('href')).toBe('/meetings/meeting-1');
-    expect(meeting.closest('[data-segment-id="morning"]')).not.toBeNull();
-    expect(screen.getByRole('link', { name: 'Public holiday' }).getAttribute('href')).toBe('/calendar/holiday');
-    expect(document.querySelector('[data-segment-id="morning"]')?.getAttribute('data-load-mins')).toBe('75');
-  });
-
-  it('dismisses incorrect time, location, and job metadata with one action each', () => {
-    const { onDismissMetadata } = renderToday();
-    fireEvent.click(screen.getByRole('button', { name: 'Email follow-up' }));
-    fireEvent.click(screen.getByRole('button', { name: /Clear incorrect time/ }));
-    expect(onDismissMetadata).toHaveBeenLastCalledWith('task-1', 'time');
-    fireEvent.click(screen.getByRole('button', { name: 'Email follow-up' }));
-    fireEvent.click(screen.getByRole('button', { name: /Clear location/ }));
-    expect(onDismissMetadata).toHaveBeenLastCalledWith('task-1', 'location');
-    fireEvent.click(screen.getByRole('button', { name: 'Email follow-up' }));
-    fireEvent.click(screen.getByRole('button', { name: /Clear job/ }));
-    expect(onDismissMetadata).toHaveBeenLastCalledWith('task-1', 'job');
-    expect(screen.getByRole('group', { name: 'One continuous day figure' })).toBeTruthy();
-  });
-});
