@@ -44,7 +44,7 @@ export function TodayDaySegment({
     '--day-load': loadRatio,
     '--day-load-percent': `${Math.round(loadRatio * 100)}%`,
     '--day-segment-minutes': rangeMinutes,
-    '--day-mass-height': `${Math.round(12 + loadRatio * 70)}%`,
+    '--day-mass-height': `${segment.loadMins > 0 ? Math.round(20 + loadRatio * 66) : 0}%`,
   } as CSSProperties;
 
   return (
