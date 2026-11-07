@@ -31,6 +31,11 @@ import {
 
 const ACTION_VERB_RE =
   /\b(call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|serviced|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|return)\b/i;
+const SPECULATIVE_CUE_RE =
+  /^(?:maybe|perhaps|possibly|i(?:'m| am) wondering(?: whether)?|i wonder(?: whether)?|i think|i might|i may|i could|not sure|unsure|hmm)\\b/i;
+const INDEPENDENT_COMMITMENT_START_RE =
+  /^i\\s+(?:(?:also|probably|should|need\\s+to|have\\s+to|must|have\\s+got\\s+to|promised|said\\s+i['’]d|told)\\s+)/i;
+
 
 const REPORTED_RE = /\b([A-Z][a-z]+)\s+(?:said|says|told|tells)\b/;
 
@@ -222,26 +227,43 @@ export function composeSemanticUtterance(
   const temporals = resolveTemporalOverlaps(normalisedText || rawText, rawTemporals);
 
   const clauses = splitClauses(normalisedText || rawText);
-  // Preserve source wording alongside normalized clauses when segmentation agrees.
   const sourceClauses = splitClauses(rawText);
   const classifiedClauses = clauses.length ? clauses : [normalisedText || rawText];
-  const leadingSpeculation = rawText.trim().match(
-    /^(?:maybe|perhaps|possibly|i(?:'m| am) wondering(?: whether)?|i wonder(?: whether)?|i think|i might|i may|i could|not sure|unsure|hmm)\b/i
-  )?.[0];
+  const sourceAligned = sourceClauses.length === classifiedClauses.length;
+  const leadingSpeculation = rawText.trim().match(SPECULATIVE_CUE_RE)?.[0];
+
   let acts = classifiedClauses.map((c, index) => {
-    let sourceSpan =
-      sourceClauses.length === classifiedClauses.length ? sourceClauses[index] : c;
-    // Clause segmentation may strip a leading hedge while retaining the action.
-    // Reattach that source cue to the first clause before the safety classifier.
+    let sourceSpan = sourceAligned ? sourceClauses[index] : c;
+
+    // Segmentation can isolate a leading hedge as a no-action discourse span
+    // ("Maybe" / "I'm wondering whether") immediately before "I should...".
+    // Carry that source cue onto only the next commitment-starting clause.
+    if (sourceAligned && index > 0) {
+      const previousSource = sourceClauses[index - 1].trim();
+      if (
+        SPECULATIVE_CUE_RE.test(previousSource) &&
+        !ACTION_VERB_RE.test(previousSource) &&
+        !/[.!?]\\s*$/.test(previousSource) &&
+        INDEPENDENT_COMMITMENT_START_RE.test(sourceSpan.trim())
+      ) {
+        sourceSpan = `${previousSource} ${sourceSpan}`;
+      }
+    }
+
+    // When normalized segmentation differs from source segmentation, retain a
+    // leading source hedge on the first normalized clause rather than losing it.
     if (
+      !sourceAligned &&
       index === 0 &&
       leadingSpeculation &&
-      !/^(?:maybe|perhaps|possibly|i(?:'m| am) wondering|i wonder|i think|i might|i may|i could|not sure|unsure|hmm)\b/i.test(sourceSpan.trim())
+      !SPECULATIVE_CUE_RE.test(sourceSpan.trim())
     ) {
       sourceSpan = `${leadingSpeculation} ${sourceSpan}`;
     }
+
     return classifyClause(c, temporals, sourceSpan);
   });
+
 
   if (acts.some((a) => a.kind === 'retraction')) {
     acts = acts.map((a) =>
