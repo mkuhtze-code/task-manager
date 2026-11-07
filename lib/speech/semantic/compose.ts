@@ -195,7 +195,8 @@ function classifyClause(span: string, temporals: TemporalReference[], sourceSpan
   return {
     id: makeActId(),
     kind,
-    // Preserve source wording for discourse guards; extract fields from normalized text.\n    rawSpan: sourceSpan,
+    // Preserve source wording for discourse guards; extract fields from normalized text.
+    rawSpan: sourceSpan,
     polarity: polarityHit.polarity,
     actionVerb,
     objectText,
