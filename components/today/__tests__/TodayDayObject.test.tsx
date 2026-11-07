@@ -206,7 +206,8 @@ describe('Today continuous day figure', () => {
     expect(onStart).toHaveBeenCalledWith('task-1');
 
     const active = renderToday([], false, '10:00', 'active');
-    fireEvent.click(screen.getAllByRole('button', { name: 'Email follow-up' }).at(-1)!);
+    const marks = screen.getAllByRole('button', { name: 'Email follow-up' });
+    fireEvent.click(marks[marks.length - 1]);
     expect(screen.getByRole('button', { name: /Stop/ })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Stop/ }));
     expect(active.onStop).toHaveBeenCalledWith('task-1');
