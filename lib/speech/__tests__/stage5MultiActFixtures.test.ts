@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { processCaptureSpeech } from '../captureAdapter';
+import { extractActionClauses } from '../multiClause';
+import { normaliseSpeech } from '../normalise';
 
 const TODAY = '2026-10-25';
 
@@ -53,3 +55,91 @@ describe('Stage 5 multi-act acceptance fixtures', () => {
     expect(result.outcome).toBe('CREATE_MULTIPLE_TASKS');
     expect(result.proposals).toHaveLength(4);
   });
+
+  it('extracts independent commitments from the Thursday day-dump without promoting scene-setting or urgency modifiers', () => {
+    const normalizedPrinter = normaliseSpeech("The printer is running out of ink so order a replacement, but don't make that urgent.");
+    expect(normalizedPrinter.normalisedText.toLowerCase()).toContain("order a replacement, but don't make that urgent");
+    expect(normalizedPrinter.corrections).toHaveLength(0);
+    const result = processCaptureSpeech({
+      todayIso: TODAY,
+      text: "Thursday is getting complicated. I need to get the car serviced before the weekend, preferably somewhere near work. I also promised Sarah I'd send her the revised proposal before our 2pm meeting. The printer is running out of ink so order a replacement, but don't make that urgent. I need to collect Mum's prescription on the way home, and I should probably move the groceries to Friday because Thursday is already looking full. Also, remind me to call James and send the invoice.",
+    });
+    expect(result.collection).toBeNull();
+    expect(result.outcome).toBe('CREATE_MULTIPLE_TASKS');
+    expect(result.proposals.length).toBeGreaterThanOrEqual(5);
+    const sarahProposal = result.proposals.find((proposal) =>
+      `${proposal.summary} ${proposal.objectText ?? ''}`.toLowerCase().includes('sarah')
+    );
+    expect(sarahProposal).toBeDefined();
+    expect(sarahProposal?.actionVerb).toBe('send');
+    expect(`${sarahProposal?.summary} ${sarahProposal?.objectText ?? ''}`.toLowerCase()).toContain('proposal');
+    const grounded = result.proposals.map((proposal) => `${proposal.summary} ${proposal.objectText ?? ''}`.toLowerCase()).join(' ');
+    for (const anchor of ['car', 'serviced', 'sarah', 'proposal', 'replacement', 'prescription', 'groceries', 'james', 'invoice']) {
+      expect(grounded).toContain(anchor);
+    }
+    expect(grounded).not.toContain('getting complicated');
+    expect(grounded).not.toContain("don't make that urgent");
+  });
+
+
+describe('deterministic commitment-frame segmentation', () => {
+  it('separates independent speaker commitments and reminder actions without splitting compound objects', () => {
+    const clauses = extractActionClauses(
+      "I need to collect Mum's prescription, and I should move the groceries to Friday. Also, remind me to call James and send the invoice."
+    );
+    expect(clauses.map((clause) => clause.raw)).toEqual([
+      "I need to collect Mum's prescription,",
+      'I should move the groceries to Friday.',
+      'call James',
+      'send the invoice.',
+    ]);
+    expect(clauses.map((clause) => clause.verbs[0])).toEqual([
+      'collect',
+      'move',
+      'call',
+      'send',
+    ]);
+  });
+
+
+  it('keeps an independent positive action when a sibling action is explicitly negated', () => {
+    const result = processCaptureSpeech({
+      todayIso: TODAY,
+      text: "Call Ben tomorrow, but don't call Sarah.",
+    });
+    expect(result.outcome).toBe('CREATE_TASK');
+    expect(result.proposals).toHaveLength(1);
+    expect(result.proposals[0].summary.toLowerCase()).toContain('ben');
+    expect(result.proposals[0].summary.toLowerCase()).not.toContain('sarah');
+    expect(result.mustNotCreateTask).toBe(false);
+  });
+
+  it('separates situational context from an imperative introduced by so', () => {
+    const clauses = extractActionClauses(
+      'The printer is running out of ink so order a replacement, but don\'t make that urgent.'
+    );
+    expect(clauses).toHaveLength(3);
+    expect(clauses[0].verbs).toEqual([]);
+    expect(clauses[1].verbs).toContain('order');
+    expect(clauses[1].raw.toLowerCase()).toContain('replacement');
+    expect(clauses.some((clause) => /don['’]t make that urgent/i.test(clause.raw))).toBe(true);
+  });
+
+  it('keeps the positive task separate from a negated urgency modifier', () => {
+    const clauses = extractActionClauses(
+      "Order a replacement printer cartridge, but don't make that urgent."
+    );
+    expect(clauses.map((clause) => clause.raw)).toEqual([
+      'Order a replacement printer cartridge',
+      "don't make that urgent.",
+    ]);
+    expect(clauses[0].verbs).toContain('order');
+    expect(clauses[1].verbs).toEqual([]);
+  });
+
+  it('does not split a compound object into unrelated actions', () => {
+    const clauses = extractActionClauses('Buy cable ties and a pack of markers before Friday.');
+    expect(clauses).toHaveLength(1);
+    expect(clauses[0].raw).toBe('Buy cable ties and a pack of markers before Friday.');
+  });
+});

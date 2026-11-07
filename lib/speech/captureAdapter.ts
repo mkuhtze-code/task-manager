@@ -149,12 +149,18 @@ function proposalsFrom(
       const resolvedConditionRaw = conditionRaw && resolvedPerson?.resolvedTo
         ? conditionRaw.replace(new RegExp('\\b' + resolvedPerson.pronoun + '\\b', 'i'), resolvedPerson.resolvedTo)
         : conditionRaw;
+      const summary = ad.proposedSummary ?? act?.rawSpan?.slice(0, 100) ?? '';
+      const objectText = act?.objectText;
+      // The proposal summary is already the user-facing composed label. Keep
+      // objectText only when it adds information instead of repeating that label.
+      const objectAlreadyInSummary = !!objectText &&
+        summary.toLocaleLowerCase().includes(objectText.toLocaleLowerCase());
       return {
         actId: ad.actId,
         kind: ad.actKind,
-        summary: ad.proposedSummary ?? act?.rawSpan?.slice(0, 100) ?? '',
+        summary,
         actionVerb: act?.actionVerb,
-        objectText: act?.objectText,
+        objectText: objectAlreadyInSummary ? undefined : objectText,
         temporalRaw: act?.temporalRaw,
         temporalResolvedDate: act?.temporalResolvedDate ?? null,
         temporalRelation: act?.temporalRelation,

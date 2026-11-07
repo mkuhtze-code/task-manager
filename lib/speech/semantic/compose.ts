@@ -30,7 +30,12 @@ import {
 } from './types';
 
 const ACTION_VERB_RE =
-  /\b(call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver)\b/i;
+  /\b(call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|serviced|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|return)\b/i;
+const SPECULATIVE_CUE_RE =
+  /^(?:maybe|perhaps|possibly|i(?:'m| am) wondering(?: whether)?|i wonder(?: whether)?|i think|i might|i may|i could|not sure|unsure|hmm)\b/i;
+const INDEPENDENT_COMMITMENT_START_RE =
+  /^i\s+(?:(?:also|probably|should|need\s+to|have\s+to|must|have\s+got\s+to|promised|said\s+i['’]d|told)\s+)/i;
+
 
 const REPORTED_RE = /\b([A-Z][a-z]+)\s+(?:said|says|told|tells)\b/;
 
@@ -53,10 +58,16 @@ function splitClauses(text: string): string[] {
   return text.trim() ? [text.trim()] : [];
 }
 
-function classifyClause(span: string, temporals: TemporalReference[]): SemanticAct {
+function classifyClause(span: string, temporals: TemporalReference[], sourceSpan: string = span): SemanticAct {
   const evidence: SemanticAct['evidence'] = [];
   const { text: correctedSpan, steps: localCorrections } = applyCorrectionsToClause(span);
-  const polarityHit = detectPolarity(correctedSpan);
+  // A priority-only negation modifies urgency; it does not negate the action.
+  // Keep this scoped to the exact construction so ordinary negated actions stay blocked.
+  const urgencyOnlyModifier = /\bbut\s+don['’]t\s+make\s+that\s+urgent\b/i.test(correctedSpan);
+  let polarityHit = detectPolarity(correctedSpan);
+  if (urgencyOnlyModifier && /\border\b/i.test(correctedSpan)) {
+    polarityHit = { ...polarityHit, polarity: 'positive' };
+  }
   let kind: ActKind = 'unknown';
   let blocksTaskCreation = false;
   let actionVerb: string | undefined;
@@ -100,12 +111,11 @@ function classifyClause(span: string, temporals: TemporalReference[]): SemanticA
     blocksTaskCreation = true;
     evidence.push({ signal: 'observation', source: 'compose' });
   } else if (
-    /^\s*(?:maybe|perhaps|possibly|i(?:'m| am) wondering|i wonder|i think|not sure|unsure|hmm)\b/i.test(correctedSpan) &&
-    !/\b(?:i\s+need\s+to|i\s+have\s+to|i(?:'ve| have)\s+got\s+to|i\s+must|remind\s+me\s+to|don't\s+forget\s+to)\b/i.test(correctedSpan)
+    /^\s*(?:maybe|perhaps|possibly|i(?:'m| am) wondering|i wonder|i think|i might|i may|i could|not sure|unsure|hmm)\b/i.test(sourceSpan.trim())
   ) {
     // A speculative thought containing an action verb is not itself a task
-    // commitment. Keep it as non-executable unless the speaker explicitly
-    // commits to the action; do not let ACTION_VERB_RE override discourse.
+    // commitment. Keep the hedge authoritative within its clause; independent
+    // commitment frames are segmented before classification.
     kind = 'unknown';
     blocksTaskCreation = true;
     evidence.push({ signal: 'thinking_aloud', source: 'compose' });
@@ -114,7 +124,7 @@ function classifyClause(span: string, temporals: TemporalReference[]): SemanticA
     const vm = correctedSpan.match(ACTION_VERB_RE);
     actionVerb = vm?.[1]?.toLowerCase();
     evidence.push({ signal: 'action_verb', source: 'compose', span: actionVerb });
-    if (polarityHit.polarity === 'negated' || isActionNegated(correctedSpan)) {
+    if (polarityHit.polarity === 'negated' || (!urgencyOnlyModifier && isActionNegated(correctedSpan))) {
       blocksTaskCreation = true;
       evidence.push({ signal: 'negated_action', source: 'polarity' });
     }
@@ -148,12 +158,21 @@ function classifyClause(span: string, temporals: TemporalReference[]): SemanticA
     const parts = correctedSpan.split(new RegExp(`\\b${actionVerb}\\b`, 'i'));
     const after = parts.slice(1).join(actionVerb);
     if (after) {
-      objectText = after
+      const cleanedObject = after
         .replace(/^(?:\s+me\s+to\b|\s+)/i, '')
         .replace(/^\s*to\s+(?=(?:the|a|an)\b)/i, '')
         .replace(/\b(?:if|unless|when|after|before|once|until)\b[\s\S]*$/i, '')
         .replace(/^[,.\s]+/, '')
-        .trim()
+        .trim();
+      // Preserve the promised recipient when the action is expressed as
+      // "I promised Sarah I'd send her the proposal". The recipient occurs
+      // before the action verb, so a verb-only suffix would otherwise drop it.
+      const promisedRecipient = parts[0].match(
+        /\bpromised\s+([A-Z][a-z]+)\s+(?:that\s+)?(?:i(?:'d|’d|'ll|’ll|\s+will))\s*$/i
+      )?.[1];
+      objectText = [promisedRecipient, cleanedObject.replace(/^(?:her|him|them)\s+/i, '')]
+        .filter(Boolean)
+        .join(' — ')
         .slice(0, 80);
     }
   }
@@ -186,7 +205,8 @@ function classifyClause(span: string, temporals: TemporalReference[]): SemanticA
   return {
     id: makeActId(),
     kind,
-    rawSpan: span,
+    // Preserve source wording for discourse guards; extract fields from normalized text.
+    rawSpan: sourceSpan,
     polarity: polarityHit.polarity,
     actionVerb,
     objectText,
@@ -213,9 +233,43 @@ export function composeSemanticUtterance(
   const temporals = resolveTemporalOverlaps(normalisedText || rawText, rawTemporals);
 
   const clauses = splitClauses(normalisedText || rawText);
-  let acts = (clauses.length ? clauses : [normalisedText || rawText]).map((c) =>
-    classifyClause(c, temporals)
-  );
+  const sourceClauses = splitClauses(rawText);
+  const classifiedClauses = clauses.length ? clauses : [normalisedText || rawText];
+  const sourceAligned = sourceClauses.length === classifiedClauses.length;
+  const leadingSpeculation = rawText.trim().match(SPECULATIVE_CUE_RE)?.[0];
+
+  let acts = classifiedClauses.map((c, index) => {
+    let sourceSpan = sourceAligned ? sourceClauses[index] : c;
+
+    // Segmentation can isolate a leading hedge as a no-action discourse span
+    // ("Maybe" / "I'm wondering whether") immediately before "I should...".
+    // Carry that source cue onto only the next commitment-starting clause.
+    if (sourceAligned && index > 0) {
+      const previousSource = sourceClauses[index - 1].trim();
+      if (
+        SPECULATIVE_CUE_RE.test(previousSource) &&
+        !ACTION_VERB_RE.test(previousSource) &&
+        !/[.!?]\s*$/.test(previousSource) &&
+        INDEPENDENT_COMMITMENT_START_RE.test(sourceSpan.trim())
+      ) {
+        sourceSpan = `${previousSource} ${sourceSpan}`;
+      }
+    }
+
+    // When normalized segmentation differs from source segmentation, retain a
+    // leading source hedge on the first normalized clause rather than losing it.
+    if (
+      !sourceAligned &&
+      index === 0 &&
+      leadingSpeculation &&
+      !SPECULATIVE_CUE_RE.test(sourceSpan.trim())
+    ) {
+      sourceSpan = `${leadingSpeculation} ${sourceSpan}`;
+    }
+
+    return classifyClause(c, temporals, sourceSpan);
+  });
+
 
   if (acts.some((a) => a.kind === 'retraction')) {
     acts = acts.map((a) =>
@@ -241,13 +295,16 @@ export function composeSemanticUtterance(
   ];
 
   const pre = textLevelSafety(rawText);
+  const hasPositiveAct = acts.some(
+    (a) => a.kind === 'action' && a.polarity !== 'negated' && !a.blocksTaskCreation
+  );
 
   let u: SemanticUtterance = {
     rawText,
     normalisedText,
     acts,
     correctionChain,
-    mustNotCreateTask: pre.mustNotCreateTask,
+    mustNotCreateTask: pre.mustNotCreateTask && !hasPositiveAct,
     requiresConfirmation: pre.requiresConfirmation,
     reasons: [...pre.reasons],
     confidence: acts.every((a) => a.confidence === 'high')

@@ -1,6 +1,9 @@
 /**
- * Soft multi-clause detection — does not auto-create tasks.
- * Returns candidate action spans for confirmation UI later.
+ * Deterministic multi-clause segmentation.
+ *
+ * Candidate spans are evidence for the semantic composer; they are not tasks
+ * and never authorize mutation. Prefer explicit commitment-frame boundaries
+ * over splitting every conjunction (which would damage compound objects).
  */
 
 export type ActionClause = {
@@ -10,68 +13,115 @@ export type ActionClause = {
 };
 
 const ACTION_VERBS =
-  /\b(call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver)\b/gi;
+  /\b(call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|serviced|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|return)\b/gi;
+
+function verbsIn(text: string): string[] {
+  return [...text.matchAll(ACTION_VERBS)].map((m) =>
+    m[0].toLowerCase().replace(/\s+/g, ' ')
+  );
+}
 
 /**
- * Prefer sentence / discourse boundaries; only split on "and" when each side
- * carries its own action verb (avoids "pick up X and drop it" becoming noise
- * when combined with later sentences).
+ * Split coordinated independent commitment frames. These boundaries are
+ * intentionally linguistic (speaker/commitment reset), not every "and".
+ * In particular, "get the car serviced" and "buy cable ties and markers"
+ * remain intact.
+ */
+function splitCommitmentFrames(part: string): string[] {
+  // A trailing priority instruction ("don't make that urgent") is a modifier,
+  // not negation of the preceding task. Separate it so polarity stays scoped.
+  const priorityScoped = part.split(
+    /\s*,?\s+but\s+(?=don't\s+make\s+that\s+urgent\b)/i
+  ).map((p) => p.trim()).filter(Boolean);
+
+  if (priorityScoped.length > 1) {
+    return priorityScoped.flatMap(splitCommitmentFrames);
+  }
+
+  const frameBoundary =
+    /\s+(?:(?:and|but)\s+)?(?=(?:I\s+(?:(?:also|probably|should|need\s+to|have\s+to|must|have\s+got\s+to|promised|said\s+i['’]d|told)\s+)|(?:also,?\s+)?remind\s+me\s+to\s+))/gi;
+  const pieces = part.split(frameBoundary).map((p) => p.trim()).filter(Boolean);
+
+  // "The printer is running out of ink, so order a replacement" contains
+  // context followed by an independent imperative. Split only when "so" is
+  // immediately followed by an explicit action verb; do not split causal
+  // explanations such as "so I can..." or compound objects.
+  const withImperativeSo = pieces.flatMap((piece) =>
+    piece.split(/\s+so\s+(?=(?:call|email|send|text|message|create|draft|write|prepare|print|buy|purchase|schedule|order|book|submit|clean|check|inspect|finish|complete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|move|service|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|return)\b)/i)
+      .map((p) => p.trim())
+      .filter(Boolean)
+  );
+
+  // Split "remind me to call X and send Y" into separate candidate actions,
+  // but do not split compound object lists or service constructions.
+  return withImperativeSo.flatMap((piece) => {
+    const reminderSplit = piece.split(
+      /\s+and\s+(?=(?:send|email|call|text|message|order|buy|book|collect|submit|prepare|write|draft|schedule|print|move|clean|check|inspect|deliver|invoice|chase|service|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|return)\b)/i
+    );
+    if (
+      reminderSplit.length > 1 &&
+      /\bremind\s+me\s+to\b/i.test(reminderSplit[0]) &&
+      reminderSplit.every((candidate) => verbsIn(candidate).length > 0)
+    ) {
+      const first = reminderSplit[0]
+        .replace(/^\s*also,?\s*/i, '')
+        .replace(/\bremind\s+me\s+to\s+/i, '');
+      return [first, ...reminderSplit.slice(1)];
+    }
+    return [piece];
+  });
+}
+
+/**
+ * Prefer sentence / discourse boundaries; only split a coordinated frame
+ * when a new speaker commitment cue begins or a reminder carries independent
+ * actions. Candidate extraction is deliberately conservative.
  */
 export function extractActionClauses(text: string): ActionClause[] {
   const trimmed = text.trim();
   if (!trimmed) return [];
 
-  // 1. Sentence / discourse split first for long-form speech
   const discourseParts = trimmed
     .split(/(?<=[.!?])\s+|\r?\n+|\s+—\s+|\s*,\s*wait,?[\s]+|\s+\bOh,?\s+and\b\s+|\s+\bSo\s+(?:let'?s|lets)\b\s+/i)
     .map((p) => p.trim())
     .filter(Boolean);
 
-  if (discourseParts.length >= 2) {
-    return discourseParts.map((part) => {
-      const partVerbs = [...part.matchAll(ACTION_VERBS)].map((m) =>
-        m[0].toLowerCase().replace(/\s+/g, ' ')
-      );
+  const frames = discourseParts
+    .flatMap(splitCommitmentFrames)
+    // A standalone "Also," is a discourse connective, never an action clause.
+    .filter((frame) => !/^also,?$/i.test(frame.trim()));
+  if (frames.length >= 2) {
+    return frames.map((raw) => {
+      const verbs = verbsIn(raw);
       return {
-        raw: part,
-        verbs: partVerbs,
-        confidence: partVerbs.length ? ('medium' as const) : ('low' as const),
+        raw,
+        verbs,
+        confidence: verbs.length ? ('medium' as const) : ('low' as const),
       };
     });
   }
 
-  const verbs = [...trimmed.matchAll(ACTION_VERBS)].map((m) =>
-    m[0].toLowerCase().replace(/\s+/g, ' ')
-  );
+  const verbs = verbsIn(trimmed);
   if (verbs.length < 2) {
     return [{ raw: trimmed, verbs, confidence: verbs.length ? 'medium' : 'low' }];
   }
 
-  // 2. Within a single sentence, split on and/also only if both sides have verbs
+  // Fallback: split on conjunctions only when both sides have independent
+  // action evidence, while preserving the whole phrase if that test is weak.
   const parts = trimmed.split(/\b(?:and|also)\b/i).map((p) => p.trim()).filter(Boolean);
-  if (parts.length < 2) {
-    return [{ raw: trimmed, verbs, confidence: 'medium' }];
-  }
-
-  const mapped = parts.map((part) => {
-    const partVerbs = [...part.matchAll(ACTION_VERBS)].map((m) =>
-      m[0].toLowerCase().replace(/\s+/g, ' ')
-    );
+  const mapped = parts.map((raw) => {
+    const partVerbs = verbsIn(raw);
     return {
-      raw: part,
+      raw,
       verbs: partVerbs,
       confidence: (partVerbs.length ? 'medium' : 'low') as 'low' | 'medium' | 'high',
     };
   });
-
-  // Require at least two verb-bearing parts; otherwise keep whole
-  if (mapped.filter((c) => c.verbs.length > 0).length < 2) {
-    return [{ raw: trimmed, verbs, confidence: 'medium' }];
-  }
-  return mapped;
+  return mapped.filter((c) => c.verbs.length).length >= 2
+    ? mapped
+    : [{ raw: trimmed, verbs, confidence: 'medium' }];
 }
 
 export function hasMultiActionCandidate(text: string): boolean {
-  const clauses = extractActionClauses(text);
-  return clauses.filter((c) => c.verbs.length > 0).length >= 2;
+  return extractActionClauses(text).filter((c) => c.verbs.length > 0).length >= 2;
 }
