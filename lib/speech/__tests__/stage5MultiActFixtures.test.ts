@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { processCaptureSpeech } from '../captureAdapter';
 import { extractActionClauses } from '../multiClause';
+import { normaliseSpeech } from '../normalise';
 
 const TODAY = '2026-10-25';
 
 describe('Stage 5 multi-act acceptance fixtures', () => {
+  it('does not interpret a priority modifier as a speech correction', () => {
+    const normalized = normaliseSpeech("The printer is running out of ink so order a replacement, but don't make that urgent.");
+    expect(normalized.normalisedText.toLowerCase()).toContain("order a replacement, but don't make that urgent");
+    expect(normalized.corrections).toHaveLength(0);
+  });
   it('splits the Riverside day dump into exactly three proposals', () => {
     const result = processCaptureSpeech({
       todayIso: TODAY,
@@ -60,7 +66,6 @@ describe('Stage 5 multi-act acceptance fixtures', () => {
       todayIso: TODAY,
       text: "Thursday is getting complicated. I need to get the car serviced before the weekend, preferably somewhere near work. I also promised Sarah I'd send her the revised proposal before our 2pm meeting. The printer is running out of ink so order a replacement, but don't make that urgent. I need to collect Mum's prescription on the way home, and I should probably move the groceries to Friday because Thursday is already looking full. Also, remind me to call James and send the invoice.",
     });
-    console.log('THURSDAY_TRACE', JSON.stringify({ clauses: extractActionClauses(result.rawText), acts: result.pipeline.interpretation?.semantic?.acts?.map((act) => ({ rawSpan: act.rawSpan, kind: act.kind, actionVerb: act.actionVerb, objectText: act.objectText, polarity: act.polarity, blocksTaskCreation: act.blocksTaskCreation, evidence: act.evidence })), decisions: result.decision?.actDecisions, proposals: result.proposals }, null, 2));
     expect(result.collection).toBeNull();
     expect(result.outcome).toBe('CREATE_MULTIPLE_TASKS');
     expect(result.proposals.length).toBeGreaterThanOrEqual(5);
