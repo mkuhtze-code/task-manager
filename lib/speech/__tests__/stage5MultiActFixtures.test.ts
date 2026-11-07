@@ -112,12 +112,12 @@ describe('deterministic commitment-frame segmentation', () => {
 
   it('separates situational context from an imperative introduced by so', () => {
     const clauses = extractActionClauses(
-      'The printer is running out of ink, so order a replacement.'
+      'The printer is running out of ink so order a replacement, but don\'t make that urgent.'
     );
     expect(clauses).toHaveLength(2);
     expect(clauses[0].verbs).toEqual([]);
     expect(clauses[1].verbs).toContain('order');
-    expect(clauses[1].raw.toLowerCase()).toContain('replacement');
+    expect(clauses[1].raw.toLowerCase()).toContain('replacement');\n    expect(clauses.some((clause) => /don['’]t make that urgent/i.test(clause.raw))).toBe(true);
   });
 
   it('keeps the positive task separate from a negated urgency modifier', () => {
