@@ -115,7 +115,8 @@ describe('canonical object visual ownership', () => {
     expect(segment).toContain('className="today-day-object__mass"');
     expect(segment).toContain('className="today-day-object__commitment"');
     expect(segment).toContain('className="today-day-object__task-marks"');
-    expect(rows).toContain("className={'experience-work-stream__item'");
+    expect(rows).toContain('today-day-object__task-mark');
+    expect(rows).toContain('compactActionMode ?');
     expect(rows).toContain('data-work-state={task.status');
     expect(rows).toContain('{renderInlineActions?.(task.id)}');
     expect(navigationCss).toContain('.experience-work-stream__item[data-work-state="active"]');
