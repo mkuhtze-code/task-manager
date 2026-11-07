@@ -37,6 +37,7 @@ export function TodayDaySegment({
   const currentMinute = new Date().getHours() * 60 + new Date().getMinutes();
   const isCurrentWindow = segment.id !== 'flexible' && currentMinute >= segment.range[0] && currentMinute < segment.range[1];
   const stateLabel = loadBand === 'high' ? 'Heavy' : loadBand === 'medium' ? 'Occupied' : loadBand === 'low' ? 'Light' : 'Open';
+  const visualState = focused ? 'focused' : subordinate ? 'subordinate' : isCurrentWindow ? 'current' : loadBand === 'high' ? 'high-load' : loadBand === 'empty' ? 'empty' : 'open-capacity';
 
   return (
     <section
