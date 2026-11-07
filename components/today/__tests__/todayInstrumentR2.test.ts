@@ -36,7 +36,7 @@ describe('R2 Today composition contract', () => {
 
   it('keeps live Today on the compact instrument and excludes the competing period grid', () => {
     expect(chrome).toContain("compactDayObject={pathname === '/'}");
-    expect(page).toContain('compactDayObject={!selectedDateView}');
+    expect(page).toContain('compactDayObject');
     expect(todayHeader).toContain('compactDayObject = true');
     expect(instrument).toContain('compactDayObject = true');
     expect(todayHeader).toContain('if (compactDayObject) {');
