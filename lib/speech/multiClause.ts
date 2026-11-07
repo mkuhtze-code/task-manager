@@ -39,7 +39,7 @@ function splitCommitmentFrames(part: string): string[] {
   }
 
   const frameBoundary =
-    /\s+(?:and\s+)?(?=(?:I\s+(?:(?:also|probably|should|need\s+to|have\s+to|must|have\s+got\s+to|promised|said\s+i['’]d|told)\s+)|(?:also,?\s+)?remind\s+me\s+to\s+))/gi;
+    /\s+(?:(?:and|but)\s+)?(?=(?:I\s+(?:(?:also|probably|should|need\s+to|have\s+to|must|have\s+got\s+to|promised|said\s+i['’]d|told)\s+)|(?:also,?\s+)?remind\s+me\s+to\s+))/gi;
   const pieces = part.split(frameBoundary).map((p) => p.trim()).filter(Boolean);
 
   // "The printer is running out of ink, so order a replacement" contains
