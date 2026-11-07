@@ -32,6 +32,19 @@ describe('R2 Today composition contract', () => {
     expect(list).not.toContain('className="btn btn-steel" onClick={onAdd}');
   });
 
+
+  it('keeps live Today on the compact instrument and excludes the competing period grid', () => {
+    expect(chrome).toContain("compactDayObject={pathname === '/'}");
+    const compactBranch = instrument.indexOf('if (compactDayObject) {');
+    const compactReturn = instrument.indexOf('return (', compactBranch);
+    const fullPeriodGrid = instrument.indexOf('const dayPeriods =', compactReturn);
+    expect(compactBranch).toBeGreaterThanOrEqual(0);
+    expect(compactReturn).toBeGreaterThan(compactBranch);
+    expect(fullPeriodGrid).toBeGreaterThan(compactReturn);
+    expect(instrument.slice(compactBranch, fullPeriodGrid)).not.toContain('today-day-segments');
+    expect(instrument.slice(compactBranch, fullPeriodGrid)).toContain('today-capture-primary');
+  });
+
   it('uses one shared mobile menu and keeps the workspace within the viewport', () => {
     expect(chrome).toContain('className="instrument-shell__global-tools"');
     expect(jobs).not.toContain('<GearMenu');
