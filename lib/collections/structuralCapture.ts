@@ -33,7 +33,7 @@ const TRAILING_ANCHOR_RE =
 
 /** Segments that look like independent tasks, not list items. */
 const TASKISH_SEGMENT =
-  /^(?:call|email|text|message|meet|schedule|book|pay|fix|write|send|remind|check|inspect|review|confirm|ask|tell|chase|follow\s+up|go|head|drive|travel|walk|visit|return|deliver|drop\s+off|dropoff|take)\b/i;
+  /^(?:(?:maybe|perhaps|possibly|i(?:'m| am) wondering(?: whether)?|i wonder(?: whether)?|i think|i might|i may|i could|not sure|unsure|hmm)[,\s]+)?(?:(?:but|and)\s+)?(?:i\s+(?:should|need\s+to|have\s+to|must|have\s+got\s+to|want\s+to)\s+)?(?:call|email|text|message|meet|schedule|book|pay|fix|write|send|remind|check|inspect|review|confirm|ask|tell|chase|follow\s+up|go|head|drive|travel|walk|visit|return|deliver|drop\s+off|dropoff|take|order|buy|get|grab|fetch|collect|source|arrange|organise|organize|bring|find|pick\s*up)\b/i;
 
 /**
  * A duration is a task constraint, not an item in a collection.
