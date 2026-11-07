@@ -144,6 +144,7 @@ describe('Today continuous day figure', () => {
     expect(morning?.getAttribute('style')).toContain('--day-mass-height: 86%');
     expect(morning?.getAttribute('data-load-band')).toBe('high');
     expect(morning?.querySelector('.today-day-object__mass')?.getAttribute('data-load-band')).toBe('high');
+    expect(container.querySelector('[data-segment-id="evening"]')?.getAttribute('style')).toContain('--day-mass-height: 0%');
     expect(container.querySelector('.today-day-object__now')).not.toBeNull();
     expect(container.querySelector('.today-day-object__timeline')?.getAttribute('data-now-minute')).toMatch(/^\d+$/);
   });
@@ -226,7 +227,9 @@ describe('Today continuous day figure', () => {
     expect(meeting.getAttribute('href')).toBe('/meetings/meeting-1');
     expect(meeting.classList.contains('today-day-object__commitment')).toBe(true);
     expect(meeting.closest('.today-day-object__timeline')).not.toBeNull();
-    expect(Number.parseInt(getComputedStyle(meeting).zIndex || '0', 10)).toBeGreaterThan(2);
+    const morning = meeting.closest('[data-segment-id="morning"]');
+    expect(morning?.querySelector('.today-day-object__task-marks .today-day-object__task-mark')).not.toBeNull();
+    expect(morning?.querySelector('.today-day-object__mass')?.getAttribute('data-load-band')).toBe('high');
     expect(screen.getByRole('link', { name: 'Public holiday' }).getAttribute('href')).toBe('/calendar/holiday');
     expect(figure?.querySelectorAll('.today-day-object__commitment')).toHaveLength(1);
   });
