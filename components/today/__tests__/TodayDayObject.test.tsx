@@ -141,7 +141,7 @@ describe('Today continuous day figure', () => {
     const morning = container.querySelector('[data-segment-id="morning"]');
     expect(morning).not.toBeNull();
     expect(morning?.querySelector('.today-day-object__mass')).not.toBeNull();
-    expect(morning?.querySelector('.today-day-object__mass')?.getAttribute('style')).toContain('--day-mass-height');
+    expect(morning?.getAttribute('style')).toContain('--day-mass-height');
     expect(container.querySelector('.today-day-object__now')).not.toBeNull();
     expect(container.querySelector('.today-day-object__timeline')?.getAttribute('data-now-minute')).toMatch(/^\d+$/);
   });
@@ -213,3 +213,34 @@ describe('Today continuous day figure', () => {
     expect(active.onStop).toHaveBeenCalledWith('task-1');
   });
 
+
+  it('places fixed commitments as hard blocks inside the shared figure', () => {
+    const { container } = renderToday([
+      { id: 'meeting-1', title: 'Project review', start_at: '2026-11-04T10:30:00', end_at: '2026-11-04T11:15:00', all_day: false, href: '/meetings/meeting-1', kind: 'meeting' },
+      { id: 'holiday-1', title: 'Public holiday', start_at: '2026-11-04T00:00:00', end_at: '2026-11-04T23:59:00', all_day: true, href: '/calendar/holiday', kind: 'calendar' },
+    ]);
+    const figure = container.querySelector('.today-day-object__figure');
+    const meeting = screen.getByRole('link', { name: /Project review/ });
+    expect(meeting.getAttribute('href')).toBe('/meetings/meeting-1');
+    expect(meeting.classList.contains('today-day-object__commitment')).toBe(true);
+    expect(meeting.closest('.today-day-object__timeline')).not.toBeNull();
+    expect(screen.getByRole('link', { name: 'Public holiday' }).getAttribute('href')).toBe('/calendar/holiday');
+    expect(figure?.querySelectorAll('.today-day-object__commitment')).toHaveLength(1);
+  });
+
+  it('clears incorrect time, location, and job metadata through selected-item actions', () => {
+    const { onDismissMetadata } = renderToday();
+    fireEvent.click(screen.getByRole('button', { name: 'Email follow-up' }));
+    fireEvent.click(screen.getByRole('button', { name: /Clear incorrect time/ }));
+    expect(onDismissMetadata).toHaveBeenLastCalledWith('task-1', 'time');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Email follow-up' }));
+    fireEvent.click(screen.getByRole('button', { name: /Clear location/ }));
+    expect(onDismissMetadata).toHaveBeenLastCalledWith('task-1', 'location');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Email follow-up' }));
+    fireEvent.click(screen.getByRole('button', { name: /Clear job/ }));
+    expect(onDismissMetadata).toHaveBeenLastCalledWith('task-1', 'job');
+    expect(screen.getByRole('group', { name: 'One continuous day figure' })).toBeTruthy();
+  });
+});
