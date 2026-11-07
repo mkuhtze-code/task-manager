@@ -56,21 +56,19 @@ function renderMobileTodayHeader() {
   return { ...view, props };
 }
 
-describe('R9 segmented mobile Today composition', () => {
-  it('makes day identity, capacity, spatial fixed points, and Capture the primary composition', () => {
+describe('compact mobile Today composition', () => {
+  it('keeps the compact identity, capacity, and Capture primary without a second period grid', () => {
     const { container } = renderMobileTodayHeader();
 
     expect(container.querySelector('[data-testid="today-redesign-mobile"]')).not.toBeNull();
     expect(screen.getByRole('heading', { name: 'Oct 15' })).toBeTruthy();
     expect(screen.getByText('About 1h left')).toBeTruthy();
-    expect(screen.getByRole('region', { name: 'Shape of the day' })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'How the day unfolds' })).toBeTruthy();
-    expect(screen.getByRole('region', { name: 'Morning' })).toBeTruthy();
-    expect(screen.getByRole('region', { name: 'Midday' })).toBeTruthy();
-    expect(screen.getByRole('region', { name: 'Afternoon' })).toBeTruthy();
-    expect(screen.getByRole('region', { name: 'Evening' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: /Project review 10a/i })).toBeTruthy();
+    expect(screen.getByText('3h planned')).toBeTruthy();
     expect(screen.getByTestId('today-capture-primary')).toBeTruthy();
+    expect(screen.queryByTestId('today-day-segments')).toBeNull();
+    expect(screen.queryByText('How the day unfolds')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Shape of the day' })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Project review/ })).toBeNull();
     expect(screen.queryByText('DAY TIMELINE')).toBeNull();
     expect(screen.queryByTestId('today-day-field')).toBeNull();
     expect(screen.queryByText('YOUR DAY, IN VIEW')).toBeNull();
@@ -87,7 +85,8 @@ describe('R9 segmented mobile Today composition', () => {
     render(<TodayHeader {...props} />);
 
     expect(screen.getByText('About 1h short')).toBeTruthy();
-    expect(screen.getByText('Not all of this fits today.')).toBeTruthy();
+    expect(screen.getByText('5h planned')).toBeTruthy();
+    expect(screen.queryByText('Not all of this fits today.')).toBeNull();
   });
 
   it('opens map and capture only through explicit user actions', () => {

@@ -5,7 +5,7 @@ import { TodayInstrument } from '@/components/today/TodayInstrument';
 
 afterEach(() => cleanup());
 
-describe('TodayInstrument capacity copy', () => {
+describe('TodayInstrument live compact context', () => {
   const base = {
     weekdayLabel: 'Monday',
     dateOnlyLabel: 'Oct 26',
@@ -16,25 +16,23 @@ describe('TodayInstrument capacity copy', () => {
     onCapture: vi.fn(),
   };
 
-  it('shows remaining time when the plan fits', () => {
+  it('shows remaining time and planned load in the compact identity', () => {
     render(<TodayInstrument {...base} />);
     expect(screen.getByText('About 4h left')).toBeTruthy();
     expect(screen.getByText('3h planned')).toBeTruthy();
+    expect(screen.getByTestId('today-capture-primary')).toBeTruthy();
   });
 
-  it('shows a short state and neutral secondary copy when overloaded', () => {
+  it('shows the short state when planned work exceeds remaining capacity', () => {
     render(<TodayInstrument {...base} remainingWorkMins={300} overloaded />);
     expect(screen.getByText('About 1h short')).toBeTruthy();
-    expect(screen.getByText('Not all of this fits today.')).toBeTruthy();
-    expect(screen.queryByText('About 4h left')).toBeNull();
+    expect(screen.getByText('5h planned')).toBeTruthy();
   });
 
-  it('shows fixed commitments as spatial anchors and keeps date navigation available', () => {
+  it('does not render a second commitment-period grid in the compact Today context', () => {
     render(
       <TodayInstrument
         {...base}
-        workStart="08:00"
-        workEnd="16:00"
         commitments={[
           {
             id: 'meeting-1',
@@ -44,92 +42,26 @@ describe('TodayInstrument capacity copy', () => {
             all_day: false,
             href: '/meetings/meeting-1',
             kind: 'meeting',
-          },
-          {
-            id: 'calendar-1',
-            title: 'Public holiday',
-            start_at: '2026-11-03T00:00:00',
-            end_at: '2026-11-03T23:59:00',
-            all_day: true,
-            kind: 'calendar',
           },
         ]}
         datePickerControl={<button type="button">Choose Today date</button>}
+        secondary={<button type="button">Reality check</button>}
       />
     );
 
-    expect(screen.getByTestId('today-day-field')).toBeTruthy();
+    expect(screen.getByTestId('today-instrument')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Choose Today date' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: /Design review at 10:30/ }).getAttribute('href')).toBe('/meetings/meeting-1');
-    expect(screen.getByRole('group', { name: /2 fixed commitments/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Reality check' })).toBeTruthy();
+    expect(screen.queryByTestId('today-day-segments')).toBeNull();
+    expect(screen.queryByText('How the day unfolds')).toBeNull();
+    expect(screen.queryByRole('link', { name: /Design review/ })).toBeNull();
   });
 
-  it('makes commitment anchors touch-friendly and shows their occupied span', () => {
-    render(
-      <TodayInstrument
-        {...base}
-        workStart="08:00"
-        workEnd="16:00"
-        commitments={[
-          {
-            id: 'meeting-1',
-            title: 'Design review',
-            start_at: '2026-11-03T10:30:00',
-            end_at: '2026-11-03T11:15:00',
-            all_day: false,
-            href: '/meetings/meeting-1',
-            kind: 'meeting',
-          },
-        ]}
-      />
-    );
-
-    const anchor = screen.getByRole('link', { name: /Design review, 10:30 to 11:15/ });
-    expect(anchor.getAttribute('href')).toBe('/meetings/meeting-1');
-    expect(anchor.querySelector('.ins-today-instrument__commitment-hit')?.getAttribute('r')).toBe('26');
-    expect(document.querySelector('.ins-today-instrument__commitment-span')).toBeTruthy();
-    expect(document.querySelectorAll('.ins-today-instrument__hour-tick')).toHaveLength(5);
-  });
-
-  it('lets people inspect a time point without changing the day', () => {
-    render(
-      <TodayInstrument
-        {...base}
-        workStart="08:00"
-        workEnd="16:00"
-        commitments={[
-          {
-            id: 'meeting-1',
-            title: 'Design review',
-            start_at: '2026-11-03T10:30:00',
-            end_at: '2026-11-03T11:15:00',
-            all_day: false,
-            href: '/meetings/meeting-1',
-            kind: 'meeting',
-          },
-        ]}
-      />
-    );
-
-    const explorer = screen.getByRole('slider', { name: 'Explore time along the day' });
-    fireEvent.focus(explorer);
-    expect(screen.getByTestId('today-time-explore-readout')).toBeTruthy();
-    const initialValue = Number(explorer.getAttribute('aria-valuenow'));
-    fireEvent.keyDown(explorer, { key: 'ArrowRight' });
-
-    expect(Number(explorer.getAttribute('aria-valuenow'))).toBeGreaterThan(initialValue);
-    expect(explorer.getAttribute('aria-valuetext')).toContain('Before Design review');
-    expect(screen.getByTestId('today-time-explore-readout')).toBeTruthy();
-    expect(screen.getByRole('link', { name: /Design review, 10:30 to 11:15/ }).getAttribute('href')).toBe('/meetings/meeting-1');
-
-    fireEvent.keyDown(explorer, { key: 'Escape' });
-    expect(screen.queryByTestId('today-time-explore-readout')).toBeNull();
-  });
-
-  it('removes the live-now marker when viewing a selected day', () => {
+  it('keeps selected-date identity compact and hides live capacity copy', () => {
     const { container } = render(<TodayInstrument {...base} selectedDateView />);
-    expect(container.querySelector('[data-testid="today-now-marker"]')).toBeNull();
     expect(screen.getByText('Selected day')).toBeTruthy();
+    expect(container.querySelector('.ins-today-instrument__capacity')?.hasAttribute('hidden')).toBe(true);
+    expect(screen.queryByTestId('today-day-segments')).toBeNull();
   });
 
   it('keeps the capture action direct and tappable', () => {
@@ -137,22 +69,5 @@ describe('TodayInstrument capacity copy', () => {
     render(<TodayInstrument {...base} onCapture={onCapture} />);
     fireEvent.click(screen.getByTestId('today-capture-primary'));
     expect(onCapture).toHaveBeenCalledTimes(1);
-  });
-
-  it('uses compact chrome for the day-object composition without duplicating the commitment rail', () => {
-    render(
-      <TodayInstrument
-        {...base}
-        compactDayObject
-        datePickerControl={<button type="button">Choose Today date</button>}
-        secondary={<button type="button">Reality check</button>}
-      />
-    );
-    expect(screen.getByTestId('today-instrument')).toBeTruthy();
-    expect(screen.getByTestId('today-capture-primary')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Choose Today date' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Reality check' })).toBeTruthy();
-    expect(screen.queryByTestId('today-day-segments')).toBeNull();
-    expect(screen.queryByText('How the day unfolds')).toBeNull();
   });
 });

@@ -114,7 +114,7 @@ export function TodayHeader(props: {
     showRealityCheck,
     realityCheckMessage,
     isDesktop = false,
-    compactDayObject = false,
+    compactDayObject = true,
     onDockIt,
     deskContext = null,
     dayDepth = null,

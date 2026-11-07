@@ -6,6 +6,7 @@ const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf8');
 
 describe('R2 Today composition contract', () => {
   const instrument = read('components/today/TodayInstrument.tsx');
+  const todayHeader = read('components/TodayHeader.tsx');
   const page = read('components/today/TodayPage.tsx');
   const chrome = read('components/AppChrome.tsx');
   const list = read('components/today/TodayDayObject.tsx');
@@ -35,6 +36,10 @@ describe('R2 Today composition contract', () => {
 
   it('keeps live Today on the compact instrument and excludes the competing period grid', () => {
     expect(chrome).toContain("compactDayObject={pathname === '/'}");
+    expect(page).toContain('compactDayObject');
+    expect(todayHeader).toContain('compactDayObject = true');
+    expect(instrument).toContain('compactDayObject = true');
+    expect(todayHeader).toContain('if (compactDayObject) {');
     const compactBranch = instrument.indexOf('if (compactDayObject) {');
     const compactReturn = instrument.indexOf('return (', compactBranch);
     const fullPeriodGrid = instrument.indexOf('const dayPeriods =', compactReturn);
@@ -43,6 +48,8 @@ describe('R2 Today composition contract', () => {
     expect(fullPeriodGrid).toBeGreaterThan(compactReturn);
     expect(instrument.slice(compactBranch, fullPeriodGrid)).not.toContain('today-day-segments');
     expect(instrument.slice(compactBranch, fullPeriodGrid)).toContain('today-capture-primary');
+    expect(chrome).toContain('<TodayHeader');
+    expect(chrome).toContain('<TodayInstrument');
   });
 
   it('uses one shared mobile menu and keeps the workspace within the viewport', () => {
@@ -71,6 +78,18 @@ describe('R2 Today composition contract', () => {
       expect(page).not.toContain(residual);
     }
     expect(list).not.toContain('scheduled-link-row');
+  });
+
+  it('mounts one live day figure after the compact instrument and has no list-era segment surface', () => {
+    expect((page.match(/<TodayDayObject/g) ?? [])).toHaveLength(1);
+    expect(page).toContain('selectedDateView ? (');
+    expect(page).toContain('<SelectedDayView');
+    expect(list).toContain('today-day-object__timeline');
+    expect(list).toContain('today-day-object__overflow');
+    expect(list).not.toContain('today-day-object__segment-head');
+    expect(list).not.toContain('today-day-object__load-track');
+    expect(list).not.toContain('today-day-work-field');
+    expect(list).not.toContain('today-task-list');
   });
 
   it('preserves task landmarks and mutation callbacks', () => {

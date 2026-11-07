@@ -41,20 +41,26 @@ export function TodayDayObject({
     const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
     actionSurfaceRef.current.scrollIntoView({ block: 'nearest', behavior });
   }, [selectedTaskId]);
+
   const orderedCommitments = [...commitments].sort((a, b) => {
     if (a.all_day !== b.all_day) return a.all_day ? -1 : 1;
     return new Date(a.start_at).getTime() - new Date(b.start_at).getTime();
   });
   const allDayCommitments = orderedCommitments.filter((commitment) => commitment.all_day);
   const segments = deriveDayObjectSegments(rowProps.rows, orderedCommitments, rowProps.driveFromBaseMins, liveDayPlan);
+  const daySegments = segments.filter((segment) => segment.range[1] > segment.range[0]);
+  const dispositionSegments = segments.filter((segment) => segment.range[1] === segment.range[0]);
   const peakSegmentLoad = Math.max(1, ...segments.map((segment) => segment.loadMins));
+  const now = new Date();
+  const nowMinute = now.getHours() * 60 + now.getMinutes();
   const selected = selectedTaskId ? rowProps.rows.find((row) => row.task.id === selectedTaskId) : null;
   const closeSelected = () => setSelectedTaskId(null);
+
   const renderItemActions = (taskId: string) => {
     if (!selected || selected.task.id !== taskId) return null;
     return (
       <aside id={`today-item-actions-${selected.task.id}`} ref={actionSurfaceRef} className="today-day-object__item-actions" aria-label={`Actions for ${selected.task.text}`} aria-live="polite">
-        <div className="today-day-object__item-heading"><span className="today-day-object__eyebrow">SELECTED ITEM</span><button type="button" aria-label="Close actions" onClick={closeSelected}>×</button></div>
+        <div className="today-day-object__item-heading"><span className="today-day-object__eyebrow">SELECTED MARK</span><button type="button" aria-label="Close actions" onClick={closeSelected}>×</button></div>
         <strong>{selected.task.text}</strong>
         {selected.task.trigger_condition ? <p className="today-day-object__trigger">Waiting for: {selected.task.trigger_condition}</p> : null}
         <div className="today-day-object__actions">
@@ -69,49 +75,83 @@ export function TodayDayObject({
       </aside>
     );
   };
-  const renderRows = (rows: typeof rowProps.rows) => <TodayTaskRows {...rowProps} rows={rows}
-    renderInlineActions={renderItemActions}
-    selectedTaskId={selectedTaskId}
-    compactActionMode
-    onToggleExpand={(id) => setSelectedTaskId((current) => current === id ? null : id)}
-    onOpenDetails={(id) => setSelectedTaskId((current) => current === id ? null : id)} />;
+
+  const renderRows = (rows: typeof rowProps.rows) => (
+    <TodayTaskRows
+      {...rowProps}
+      rows={rows}
+      renderInlineActions={renderItemActions}
+      selectedTaskId={selectedTaskId}
+      compactActionMode
+      onToggleExpand={(id) => setSelectedTaskId((current) => current === id ? null : id)}
+      onOpenDetails={(id) => setSelectedTaskId((current) => current === id ? null : id)}
+    />
+  );
 
   return (
     <div className="today-day-object">
-      <header className="today-day-object__heading">
-        <div><span className="today-day-object__eyebrow">TODAY / DAY OBJECT</span><h2>Your day</h2></div>
-        <p><strong>{openCount}</strong><span>{openCount === 1 ? 'open item' : 'open items'}</span></p>
-      </header>
-      <section className="experience-work-stream today-day-object__stream"
+      <div className="today-day-object__readout" aria-label="Day readout">
+        <span className="today-day-object__eyebrow">DAY FIGURE</span>
+        <span className="today-day-object__readout-count">{openCount} <small>open</small></span>
+      </div>
+      <div
+        className="experience-work-stream today-day-object__stream"
         data-email-drag-active={emailDragActive ? 'true' : undefined}
-        aria-label="Today day structure"
+        aria-label="Today day figure"
         onDragEnter={isDesktop && onEmailDrop ? (e) => { if (Array.from(e.dataTransfer.types).some((t) => ['text/plain','text/html','text/uri-list'].includes(t))) { e.preventDefault(); setEmailDragActive(true); } } : undefined}
         onDragOver={isDesktop && onEmailDrop ? (e) => { if (Array.from(e.dataTransfer.types).some((t) => ['text/plain','text/html','text/uri-list'].includes(t))) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } } : undefined}
         onDragLeave={isDesktop && onEmailDrop ? (e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setEmailDragActive(false); } : undefined}
-        onDrop={isDesktop && onEmailDrop ? (e) => { e.preventDefault(); setEmailDragActive(false); const parsed = parseDroppedEmail(e.dataTransfer); if (parsed) onEmailDrop(parsed); } : undefined}>
+        onDrop={isDesktop && onEmailDrop ? (e) => { e.preventDefault(); setEmailDragActive(false); const parsed = parseDroppedEmail(e.dataTransfer); if (parsed) onEmailDrop(parsed); } : undefined}
+      >
         {emailDragActive ? <div className="today-email-drop-hint" role="status">Add email to Today</div> : null}
         {taskLoadError ? <div className="empty-state"><div className="empty-state-title">Couldn't load your tasks.</div><div className="empty-state-sub">{taskLoadError}</div></div> : null}
-        <div className={`today-day-object__segments${focusedSegment ? ' has-focus' : ''}`}>
+        <div className="today-day-object__figure" role="group" aria-label="One continuous day figure">
           <TodayDayAllDayCommitments commitments={allDayCommitments} />
-          {segments.map((segment, i) => {
-            const focused = focusedSegment === segment.id;
-            return (
-              <TodayDaySegment
-                key={segment.id}
-                segment={segment}
-                index={i}
-                peakSegmentLoad={peakSegmentLoad}
-                focused={focused}
-                subordinate={Boolean(focusedSegment && !focused)}
-                onToggleFocus={() => setFocusedSegment((v) => v === segment.id ? null : segment.id)}
-                renderRows={renderRows}
-              />
-            );
-          })}
+          <div className="today-day-object__timeline" data-now-minute={nowMinute}>
+            {daySegments.map((segment, index) => {
+              const focused = focusedSegment === segment.id;
+              return (
+                <TodayDaySegment
+                  key={segment.id}
+                  segment={segment}
+                  index={index}
+                  peakSegmentLoad={peakSegmentLoad}
+                  focused={focused}
+                  subordinate={Boolean(focusedSegment && !focused)}
+                  onToggleFocus={() => setFocusedSegment((value) => value === segment.id ? null : segment.id)}
+                  renderRows={renderRows}
+                />
+              );
+            })}
+            <div className="today-day-object__now" style={{ top: `${(nowMinute / 1440) * 100}%` }} aria-label={`Now, ${now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`}>
+              <span>NOW</span><i />
+            </div>
+          </div>
+          {dispositionSegments.length ? (
+            <div className="today-day-object__overflow" aria-label="Work outside placed time">
+              <div className="today-day-object__overflow-heading"><span>OUTSIDE THE PLACED DAY</span><span>{dispositionSegments.length.toString().padStart(2, '0')} regions</span></div>
+              <div className="today-day-object__overflow-regions">
+                {dispositionSegments.map((segment, index) => {
+                  const focused = focusedSegment === segment.id;
+                  return (
+                    <TodayDaySegment
+                      key={segment.id}
+                      segment={segment}
+                      index={daySegments.length + index}
+                      peakSegmentLoad={peakSegmentLoad}
+                      focused={focused}
+                      subordinate={Boolean(focusedSegment && !focused)}
+                      onToggleFocus={() => setFocusedSegment((value) => value === segment.id ? null : segment.id)}
+                      renderRows={renderRows}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
           {focusedSegment ? <button type="button" className="today-day-object__return" onClick={() => setFocusedSegment(null)}>Show full day ↗</button> : null}
         </div>
-
-      </section>
+      </div>
     </div>
   );
 }

@@ -94,20 +94,29 @@ describe('canonical object visual ownership', () => {
     expect(travel).not.toContain('<SurfaceNav');
   });
 
-  it('keeps Today workspace language direct and task-focused', () => {
-    const list = readFileSync(join(process.cwd(), 'components', 'today', 'TodayDayObject.tsx'), 'utf8');
+  it('keeps Today as a continuous day figure with secondary selectable task marks', () => {
+    const figure = readFileSync(join(process.cwd(), 'components', 'today', 'TodayDayObject.tsx'), 'utf8');
+    const segment = readFileSync(join(process.cwd(), 'components', 'today', 'TodayDaySegment.tsx'), 'utf8');
     const rows = readFileSync(join(process.cwd(), 'components', 'today', 'TodayTaskRows.tsx'), 'utf8');
     const navigationCss = readCss('experience-navigation.css');
 
-    expect(list).toContain('<h2>Your day</h2>');
-    expect(list).not.toContain('The flexible part of your day');
-    expect(list).not.toContain('Your work');
-    expect(list).not.toContain('Work around the commitments that cannot move.');
-    expect(list).toContain('className="experience-work-stream today-day-object__stream"');
-    expect(list).toContain('deriveDayObjectSegments(rowProps.rows, orderedCommitments, rowProps.driveFromBaseMins, liveDayPlan)');
-    expect(list).toContain('renderInlineActions={renderItemActions}');
-    expect(list).toContain('open item');
-    expect(rows).toContain("className={'experience-work-stream__item'");
+    expect(figure).toContain('className="experience-work-stream today-day-object__stream"');
+    expect(figure).toContain('className="today-day-object__figure"');
+    expect(figure).toContain('className="today-day-object__timeline"');
+    expect(figure).toContain('className="today-day-object__overflow"');
+    expect(figure).toContain('className="today-day-object__now"');
+    expect(figure).toContain('deriveDayObjectSegments(rowProps.rows, orderedCommitments, rowProps.driveFromBaseMins, liveDayPlan)');
+    expect(figure).toContain('renderInlineActions={renderItemActions}');
+    expect(figure).toContain('Actions for');
+    expect(figure).not.toContain('className="task-list"');
+    expect(figure).not.toContain('today-day-work-field');
+    expect(figure).not.toContain('today-task-list');
+
+    expect(segment).toContain('className="today-day-object__mass"');
+    expect(segment).toContain('className="today-day-object__commitment"');
+    expect(segment).toContain('className="today-day-object__task-marks"');
+    expect(rows).toContain('today-day-object__task-mark');
+    expect(rows).toContain('className={compactActionMode');
     expect(rows).toContain('data-work-state={task.status');
     expect(rows).toContain('{renderInlineActions?.(task.id)}');
     expect(navigationCss).toContain('.experience-work-stream__item[data-work-state="active"]');

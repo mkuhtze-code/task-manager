@@ -2526,6 +2526,7 @@ export function TodayPage() {
         showRealityCheck={showRealityCheck}
         realityCheckMessage={realityCheckMessage}
         isDesktop={isDesktop}
+        compactDayObject
         onDockIt={() => setCaptureOpen(true)}
         orderHint={dayOrderHint({
           sortMode,

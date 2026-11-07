@@ -9,9 +9,9 @@ import { TodayDayObject } from '@/components/today/TodayDayObject';
 
 vi.mock('@/components/today/TodayTaskRows', () => ({
   TodayTaskRows: ({ rows, onToggleExpand, renderInlineActions }: any) => (
-    <div>
+    <div className="today-day-object__task-marks">
       {rows.map((row: any) => (
-        <div key={row.task.id}>
+        <div className="today-day-object__task-mark" key={row.task.id}>
           <button type="button" onClick={() => onToggleExpand(row.task.id)}>{row.task.text}</button>
           {renderInlineActions?.(row.task.id)}
         </div>
@@ -36,11 +36,11 @@ beforeEach(() => {
   });
 });
 
-function renderToday(commitments: DayObjectCommitment[] = [], anyActive = false, intendedTime: string | null = '10:00') {
+function renderToday(commitments: DayObjectCommitment[] = [], anyActive = false, intendedTime: string | null = '10:00', taskStatus: Task['status'] = 'pending') {
   const task: Task = {
     id: 'task-1',
     text: 'Email follow-up',
-    status: 'pending',
+    status: taskStatus,
     source: 'planned',
     estimate_mins: 30,
     logged_mins: 0,
@@ -83,6 +83,9 @@ function renderToday(commitments: DayObjectCommitment[] = [], anyActive = false,
   };
   const onCarry = vi.fn();
   const onDismissMetadata = vi.fn();
+  const onComplete = vi.fn();
+  const onStart = vi.fn();
+  const onStop = vi.fn();
   const rowProps = {
     rows: [row],
     geoAware: false,
@@ -99,9 +102,9 @@ function renderToday(commitments: DayObjectCommitment[] = [], anyActive = false,
     handleDragHandlePointerUp: vi.fn(),
     onToggleExpand: vi.fn(),
     onOpenDetails: vi.fn(),
-    onComplete: vi.fn(),
-    onStart: vi.fn(),
-    onStop: vi.fn(),
+    onComplete,
+    onStart,
+    onStop,
     onToggleSubtaskDone: vi.fn(),
     onSaveInfo: vi.fn(),
   } as ComponentProps<typeof TodayTaskRows>;
@@ -118,70 +121,50 @@ function renderToday(commitments: DayObjectCommitment[] = [], anyActive = false,
     />
   );
 
-  return { onCarry, onDismissMetadata, container: rendered.container };
+  return { onCarry, onDismissMetadata, onComplete, onStart, onStop, container: rendered.container };
 }
 
-describe('Today compact item-action surface', () => {
-  it('does not retain the legacy task-list/work-field wrapper', () => {
+describe('Today continuous day figure', () => {
+  it('renders one shared day body rather than expandable time-section cards or a task list', () => {
     const { container } = renderToday();
-    const dayObject = container.querySelector('.today-day-object');
-    expect(dayObject).not.toBeNull();
-    expect(dayObject?.classList.contains('task-list')).toBe(false);
-    expect(dayObject?.classList.contains('today-day-work-field')).toBe(false);
-    expect(container.querySelector('.today-day-work-field')).toBeNull();
+    const figure = screen.getByRole('group', { name: 'One continuous day figure' });
+    expect(figure).toBeTruthy();
+    expect(container.querySelector('.today-day-object__timeline')).not.toBeNull();
+    expect(container.querySelectorAll('.today-day-object__segment-head')).toHaveLength(0);
+    expect(container.querySelectorAll('.today-day-object__load-track')).toHaveLength(0);
+    expect(container.querySelector('.task-list, .today-day-work-field, .today-task-list')).toBeNull();
+    expect(container.querySelectorAll('.today-day-object__segment')).toHaveLength(5);
   });
 
-  it('keeps untimed work in Needs placement until the engine supplies a placement', () => {
-    renderToday([], false, null);
-    const task = screen.getByRole('button', { name: 'Email follow-up' });
-    expect(task.closest('[aria-label="Needs placement"]')).not.toBeNull();
+  it('shows load as physical mass and a strong current-moment cut', () => {
+    const { container } = renderToday();
+    const morning = container.querySelector('[data-segment-id="morning"]');
+    expect(morning).not.toBeNull();
+    expect(morning?.querySelector('.today-day-object__mass')).not.toBeNull();
+    expect(morning?.getAttribute('style')).toContain('--day-mass-height');
+    expect(container.querySelector('.today-day-object__now')).not.toBeNull();
+    expect(container.querySelector('.today-day-object__timeline')?.getAttribute('data-now-minute')).toMatch(/^\d+$/);
   });
 
-  it('opens inline with the selected item while the full day remains present', () => {
+  it('keeps untimed work in the integrated disposition band until the engine supplies placement', () => {
+    const { container } = renderToday([], false, null);
+    const unplaced = container.querySelector('[data-segment-id="unplaced"]');
+    expect(unplaced).not.toBeNull();
+    expect(unplaced?.closest('.today-day-object__overflow')).not.toBeNull();
+    expect(unplaced?.querySelector('.today-day-object__disposition-body')?.textContent).toContain('No reliable time placement yet');
+    expect(container.querySelectorAll('.today-day-object__overflow-regions .today-day-object__segment')).toHaveLength(1);
+  });
+
+  it('opens selected-item actions inline without replacing the day figure', () => {
     renderToday();
     fireEvent.click(screen.getByRole('button', { name: 'Email follow-up' }));
-
-    const dock = screen.getByLabelText('Actions for Email follow-up');
-    expect(dock.closest('.today-day-object__segment')).not.toBeNull();
-    expect(screen.getByRole('heading', { name: 'Your day' })).toBeTruthy();
-    expect(screen.getByRole('region', { name: 'Morning' })).toBeTruthy();
+    expect(screen.getByLabelText('Actions for Email follow-up').closest('.today-day-object__segment')).not.toBeNull();
+    expect(screen.getByRole('group', { name: 'One continuous day figure' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Morning' })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Done/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Start/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Carry/ })).toBeTruthy();
-  });
-
-  it('communicates segment load with a visible band and a non-thin load track', () => {
-    renderToday([], false, null);
-    const unplaced = screen.getByRole('region', { name: 'Needs placement' });
-    expect(unplaced.getAttribute('data-load-band')).toMatch(/^(low|medium|high|open)$/);
-    const loadTrack = unplaced.querySelector('.today-day-object__load-track');
-    expect(loadTrack).not.toBeNull();
-    expect(loadTrack?.querySelector('span')?.getAttribute('style')).toContain('width:');
-    expect(unplaced.querySelector('.today-day-object__segment-head')).not.toBeNull();
-  });
-
-  it('renders open time capacity separately from work with no engine placement', () => {
-    renderToday([], false, null);
-    const overnight = screen.getByRole('region', { name: 'Overnight' });
-    expect(overnight.getAttribute('data-load-band')).toBe('empty');
-    expect(overnight.querySelector('.today-day-object__empty')?.textContent).toBe('Open capacity');
-    const unplaced = screen.getByRole('region', { name: 'Needs placement' });
-    expect(unplaced.querySelector('.today-day-object__disposition-note')?.textContent).toBe('No reliable time placement yet');
-    expect(unplaced.getAttribute('data-load-band')).toBe('high');
-  });
-
-  it('keeps engine dispositions as peer segments within the single day-object', () => {
-    renderToday([], false, null);
-    const dayObject = document.querySelector('.today-day-object');
-    const unplaced = screen.getByRole('region', { name: 'Needs placement' });
-    expect(dayObject?.contains(unplaced)).toBe(true);
-    expect(unplaced.classList.contains('today-day-object__segment')).toBe(true);
-    expect(unplaced.nextElementSibling).toBeNull();
-    expect(Array.from(dayObject?.querySelectorAll('.today-day-object__segment') ?? []).map((segment) => segment.getAttribute('data-segment-id'))).toEqual([
-      'overnight', 'morning', 'midday', 'afternoon', 'evening', 'unplaced',
-    ]);
-    expect(document.querySelector('.today-day-work-field')).toBeNull();
-    expect(document.querySelector('.today-task-list')).toBeNull();
+    expect(screen.getByRole('button', { name: /Details/ })).toBeTruthy();
   });
 
   it('keeps Start disabled when another task owns the active timer', () => {
@@ -190,45 +173,62 @@ describe('Today compact item-action surface', () => {
     expect(screen.getByRole('button', { name: /Start/ }).hasAttribute('disabled')).toBe(true);
   });
 
-  it('focuses one segment while keeping the rest of the day present and subordinate', () => {
+  it('focuses a region without hiding the rest of the day and supports return', () => {
     renderToday();
-    const morningButton = screen.getByRole('button', { name: /Morning/ });
-    fireEvent.click(morningButton);
-
-    expect(morningButton.getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByRole('region', { name: 'Morning' }).classList.contains('is-focused')).toBe(true);
-    expect(screen.getByRole('region', { name: 'Evening' }).classList.contains('is-subordinate')).toBe(true);
-    expect(screen.getByRole('region', { name: 'Evening' })).toBeTruthy();
-
+    const morningFocus = screen.getByRole('button', { name: 'Focus Morning' });
+    fireEvent.click(morningFocus);
+    expect(morningFocus.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('group', { name: 'Morning' }).classList.contains('is-focused')).toBe(true);
+    expect(screen.getByRole('group', { name: 'Evening' }).classList.contains('is-subordinate')).toBe(true);
+    expect(screen.getByRole('group', { name: 'Evening' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Show full day/ }));
-    expect(morningButton.getAttribute('aria-pressed')).toBe('false');
-    expect(screen.getByRole('region', { name: 'Evening' }).classList.contains('is-subordinate')).toBe(false);
+    expect(screen.getByRole('button', { name: 'Focus Morning' }).getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByRole('group', { name: 'Evening' }).classList.contains('is-subordinate')).toBe(false);
   });
 
   it('carries the task with one action and returns to the day', () => {
     const { onCarry } = renderToday();
     fireEvent.click(screen.getByRole('button', { name: 'Email follow-up' }));
     fireEvent.click(screen.getByRole('button', { name: /Carry/ }));
-
     expect(onCarry).toHaveBeenCalledWith('task-1');
     expect(screen.queryByLabelText('Actions for Email follow-up')).toBeNull();
-    expect(screen.getByRole('region', { name: 'Morning' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'One continuous day figure' })).toBeTruthy();
   });
 
-  it('places fixed and all-day commitments inside the same day object', () => {
-    renderToday([
+  it('preserves complete and start/stop action semantics', () => {
+    const { onComplete, onStart } = renderToday();
+    fireEvent.click(screen.getByRole('button', { name: 'Email follow-up' }));
+    fireEvent.click(screen.getByRole('button', { name: /Done/ }));
+    expect(onComplete).toHaveBeenCalledWith('task-1');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Email follow-up' }));
+    fireEvent.click(screen.getByRole('button', { name: /Start/ }));
+    expect(onStart).toHaveBeenCalledWith('task-1');
+
+    const active = renderToday([], false, '10:00', 'active');
+    const marks = screen.getAllByRole('button', { name: 'Email follow-up' });
+    fireEvent.click(marks[marks.length - 1]);
+    expect(screen.getByRole('button', { name: /Stop/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Stop/ }));
+    expect(active.onStop).toHaveBeenCalledWith('task-1');
+  });
+
+
+  it('places fixed commitments as hard blocks inside the shared figure', () => {
+    const { container } = renderToday([
       { id: 'meeting-1', title: 'Project review', start_at: '2026-11-04T10:30:00', end_at: '2026-11-04T11:15:00', all_day: false, href: '/meetings/meeting-1', kind: 'meeting' },
       { id: 'holiday-1', title: 'Public holiday', start_at: '2026-11-04T00:00:00', end_at: '2026-11-04T23:59:00', all_day: true, href: '/calendar/holiday', kind: 'calendar' },
     ]);
-
+    const figure = container.querySelector('.today-day-object__figure');
     const meeting = screen.getByRole('link', { name: /Project review/ });
     expect(meeting.getAttribute('href')).toBe('/meetings/meeting-1');
-    expect(meeting.closest('.today-day-object__segment')).not.toBeNull();
+    expect(meeting.classList.contains('today-day-object__commitment')).toBe(true);
+    expect(meeting.closest('.today-day-object__timeline')).not.toBeNull();
     expect(screen.getByRole('link', { name: 'Public holiday' }).getAttribute('href')).toBe('/calendar/holiday');
-    expect(screen.getByRole('region', { name: 'Morning' }).getAttribute('data-load-mins')).toBe('75');
+    expect(figure?.querySelectorAll('.today-day-object__commitment')).toHaveLength(1);
   });
 
-  it('dismisses incorrect time, location, and job metadata with one action each', () => {
+  it('clears incorrect time, location, and job metadata through selected-item actions', () => {
     const { onDismissMetadata } = renderToday();
     fireEvent.click(screen.getByRole('button', { name: 'Email follow-up' }));
     fireEvent.click(screen.getByRole('button', { name: /Clear incorrect time/ }));
@@ -241,6 +241,6 @@ describe('Today compact item-action surface', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Email follow-up' }));
     fireEvent.click(screen.getByRole('button', { name: /Clear job/ }));
     expect(onDismissMetadata).toHaveBeenLastCalledWith('task-1', 'job');
-    expect(screen.getByRole('region', { name: 'Morning' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'One continuous day figure' })).toBeTruthy();
   });
 });
