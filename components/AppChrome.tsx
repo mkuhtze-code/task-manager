@@ -215,7 +215,7 @@ export default function AppChrome({
                 commitments={headerProps.commitments}
                 datePickerControl={headerProps.datePickerControl}
                 selectedDateView={headerProps.selectedDateView}
-                compactDayObject
+                compactDayObject={pathname === '/'}
                 onCapture={headerProps.onDockIt ?? (() => {})}
                 secondary={
                   <>
