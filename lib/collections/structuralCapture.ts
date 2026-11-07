@@ -24,6 +24,12 @@ import type { CollectionItemInput } from './types';
 const ACTION_RE =
   /\b(order|buy|get|grab|fetch|collect|source|arrange|organise|organize|bring|take|find|pick\s*up)\b/i;
 
+// More than one task/action verb is evidence of independent work, not a noun
+// enumeration. Structural collection capture is reserved for one gather action
+// plus its objects ("order A, B and C"), never a multi-act day dump.
+const ACTION_VERB_COUNT_RE =
+  /\b(call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|serviced|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|return|make|set|keep|leave|drive|travel|visit|install|organise|organize|bring|source)\b/gi;
+
 const LEAD_IN_RE =
   /^(?:(?:ok|okay|hey|please)[,\s]+)?(?:i\s+)?(?:(?:just\s+)?(?:need\s+to|want\s+to|gotta|got\s+to|have\s+to|must|should)\s*[,;:]?\s*(?:(?:um+|uh+|erm+|er+)\b[,;:]?\s*)?)?/i;
 
@@ -90,6 +96,10 @@ function isItemEnumeration(segments: string[]): boolean {
 export function tryStructuralMultiItemCapture(raw: string): StructuralCapture | null {
   const text = collapseWhitespace(raw);
   if (!text || text.length < 4) return null;
+
+  // A structural list is one action over several objects. Multiple action
+  // verbs mean independent tasks and must fall through to speech capture.
+  if ((text.match(ACTION_VERB_COUNT_RE) ?? []).length > 1) return null;
 
   // Explicit "list" creates are handled elsewhere; this path is for
   // enumeration-shaped utterances that never said the word.
