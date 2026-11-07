@@ -21,7 +21,7 @@ describe('Phase 14 — general speech/capture safety regressions', () => {
     const result = processCaptureSpeech({
       text: 'Maybe I should email the client tomorrow, but I need to call Ben today.',
     });
-    console.info('[phase14-mixed-diagnostic]', JSON.stringify({ clauses: result.pipeline.interpretation?.semantic?.acts.map(({ kind, rawSpan, blocksTaskCreation, polarity, actionVerb, objectText, evidence }) => ({ kind, rawSpan, blocksTaskCreation, polarity, actionVerb, objectText, evidence })), decisions: result.decision?.actDecisions.map(({ action, reason, blocked, proposedSummary }) => ({ action, reason, blocked, proposedSummary })), outcome: result.outcome, mustNotCreateTask: result.mustNotCreateTask, semanticMustNot: result.pipeline.interpretation?.semantic?.mustNotCreateTask, primaryAction: result.decision?.primaryAction, decisionMustNot: result.decision?.mustNotCreateTask, collection: result.collection ? { type: result.collection.intent.type, blocksTaskCreate: result.collection.blocksTaskCreate, surfaceMessage: result.collection.surfaceMessage, previewItems: result.collection.previewItems } : null, proposals: result.proposals.map(({ summary, actionVerb }) => ({ summary, actionVerb })) }));
+    expect(result.collection).toBeNull();
     expect(result.outcome).toBe('CREATE_TASK');
     expect(result.proposals).toHaveLength(1);
     expect(result.decision?.actDecisions.filter((decision) => decision.action === 'create_task' && !decision.blocked)).toHaveLength(1);
