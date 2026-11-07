@@ -21,6 +21,11 @@ function localClock(value: string): string {
   return fmtClock(`${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`);
 }
 
+function clockMinute(value: string): number {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? 0 : date.getHours() * 60 + date.getMinutes();
+}
+
 export function TodayDaySegment({
   segment,
   index,
@@ -32,72 +37,73 @@ export function TodayDaySegment({
 }: Props) {
   const itemCount = segment.rows.length + segment.commitments.length;
   const loadRatio = Math.max(0, Math.min(1, segment.loadMins / peakSegmentLoad));
-  const visualLoad = Math.pow(loadRatio, 0.72);
-  const loadBand = segment.loadMins === 0 && itemCount === 0 ? 'empty' : loadRatio >= 0.72 ? 'high' : loadRatio >= 0.36 ? 'medium' : 'low';
-  const currentMinute = new Date().getHours() * 60 + new Date().getMinutes();
-  const isCurrentWindow = segment.range[1] > segment.range[0] && currentMinute >= segment.range[0] && currentMinute < segment.range[1];
-  const stateLabel = loadBand === 'high' ? 'Heavy' : loadBand === 'medium' ? 'Occupied' : loadBand === 'low' ? 'Light' : 'Open';
+  const rangeMinutes = Math.max(0, segment.range[1] - segment.range[0]);
+  const isDisposition = rangeMinutes === 0;
+  const loadBand = segment.loadMins === 0 && itemCount === 0 ? 'empty' : loadRatio >= .72 ? 'high' : loadRatio >= .36 ? 'medium' : 'low';
+  const massStyle = {
+    '--day-load': loadRatio,
+    '--day-load-percent': `${Math.round(loadRatio * 100)}%`,
+    '--day-segment-minutes': rangeMinutes,
+    '--day-mass-height': `${Math.round(12 + loadRatio * 70)}%`,
+  } as CSSProperties;
 
   return (
-    <section
-      className={`today-day-object__segment${focused ? ' is-focused' : ''}${subordinate ? ' is-subordinate' : ''}`}
+    <div
+      className={`today-day-object__segment${focused ? ' is-focused' : ''}${subordinate ? ' is-subordinate' : ''}${isDisposition ? ' is-disposition' : ''}`}
       data-segment-id={segment.id}
       data-load-mins={segment.loadMins}
       data-load-band={loadBand}
-      data-current-window={isCurrentWindow ? 'true' : undefined}
       data-has-content={itemCount > 0 ? 'true' : 'false'}
-      style={{
-        '--day-load': visualLoad,
-        '--day-load-percent': `${Math.round(visualLoad * 100)}%`,
-        borderLeftWidth: `${2 + Math.round(visualLoad * 7)}px`,
-        backgroundColor: `color-mix(in srgb, var(--ins-steel, #2451d4) ${Math.round(visualLoad * 20)}%, var(--ins-paper, #f1efe6))`,
-      } as CSSProperties}
+      style={massStyle}
+      role="group"
       aria-label={segment.label}
     >
-      <button
-        type="button"
-        className="today-day-object__segment-head"
-        aria-pressed={focused}
-        style={{ minHeight: `${52 + Math.round(visualLoad * 20)}px` }}
-        onClick={onToggleFocus}
-      >
-        <span className="today-day-object__index">{String(index + 1).padStart(2, '0')}</span>
-        <strong>{segment.label}</strong>
-        <span className="today-day-object__load" aria-label={`${segment.loadMins} minutes of load across ${itemCount} items`}>
-          <span className="today-day-object__load-track" data-load-band={loadBand} aria-hidden="true">
-            <span style={{ width: `${Math.round(loadRatio * 100)}%` }} />
-          </span>
-          <span className="today-day-object__load-state" aria-hidden="true">{stateLabel}</span>
-          {itemCount}
+      <div className="today-day-object__region-label">
+        <button
+          type="button"
+          className="today-day-object__region-focus"
+          aria-pressed={focused}
+          aria-label={focused ? `Return to full day from ${segment.label}` : `Focus ${segment.label}`}
+          onClick={onToggleFocus}
+        >
+          <span className="today-day-object__index">{String(index + 1).padStart(2, '0')}</span>
+          <strong>{segment.label}</strong>
+          {!isDisposition ? <span className="today-day-object__range">{fmtClock(`${String(Math.floor(segment.range[0] / 60)).padStart(2, '0')}:${String(segment.range[0] % 60).padStart(2, '0')}`)}–{segment.range[1] === 1440 ? '24:00' : fmtClock(`${String(Math.floor(segment.range[1] / 60)).padStart(2, '0')}:${String(segment.range[1] % 60).padStart(2, '0')}`)}</span> : null}
+        </button>
+        <span className="today-day-object__secondary-load" aria-label={`${segment.loadMins} minutes across ${itemCount} items`}>
+          {fmtMins(segment.loadMins)}
         </span>
-        <span aria-hidden="true">{focused ? '−' : '+'}</span>
-      </button>
+      </div>
 
-      <div className="today-day-object__segment-content">
-      {itemCount > 0 && ['carry', 'later', 'blocked', 'unplaced'].includes(segment.id) ? <p className="today-day-object__disposition-note">{segment.id === 'carry' ? 'Selected by your work pattern' : segment.id === 'later' ? 'Not enough room in today’s remaining capacity' : segment.id === 'blocked' ? 'Fixed time or missing context' : 'No reliable time placement yet'}</p> : null}
-      {segment.commitments.length ? (
-        <div className="today-day-object__commitments">
+      {!isDisposition ? (
+        <div className="today-day-object__region-body">
+          <div className="today-day-object__mass" aria-hidden="true" data-load-band={loadBand} />
           {segment.commitments.map((commitment) => {
+            const start = clockMinute(commitment.start_at);
             const duration = commitmentDurationMins(commitment);
+            const top = rangeMinutes ? Math.max(0, Math.min(100, ((start - segment.range[0]) / rangeMinutes) * 100)) : 0;
+            const height = rangeMinutes ? Math.max(5, Math.min(100 - top, (duration / rangeMinutes) * 100)) : 5;
+            const style = { top: `${top}%`, height: `${height}%` } as CSSProperties;
             const content = (
               <>
                 <time dateTime={commitment.start_at}>{localClock(commitment.start_at)}</time>
-                <span className="today-day-object__commitment-title">{commitment.title}</span>
-                <span className="today-day-object__commitment-duration">{duration > 0 ? fmtMins(duration) : ''}</span>
+                <strong>{commitment.title}</strong>
+                <span>{duration > 0 ? fmtMins(duration) : ''}</span>
               </>
             );
             return commitment.href
-              ? <a key={commitment.id} className="today-day-object__commitment" href={commitment.href}>{content}</a>
-              : <div key={commitment.id} className="today-day-object__commitment">{content}</div>;
+              ? <a key={commitment.id} className="today-day-object__commitment" style={style} href={commitment.href}>{content}</a>
+              : <div key={commitment.id} className="today-day-object__commitment" style={style}>{content}</div>;
           })}
+          {segment.rows.length ? <div className="today-day-object__task-marks">{renderRows(segment.rows)}</div> : null}
+          {itemCount === 0 ? <span className="today-day-object__open-space">Open capacity</span> : null}
         </div>
-      ) : null}
-
-      {segment.rows.length ? renderRows(segment.rows) : null}
-      {!segment.rows.length && !segment.commitments.length ? (
-        <p className="today-day-object__empty">Open capacity</p>
-      ) : null}
-      </div>
-    </section>
+      ) : (
+        <div className="today-day-object__disposition-body">
+          <p>{segment.id === 'carry' ? 'Carry forward' : segment.id === 'later' ? 'Outside today’s available capacity' : segment.id === 'blocked' ? 'Blocked by fixed time or missing context' : 'No reliable time placement yet'}</p>
+          {segment.rows.length ? <div className="today-day-object__task-marks">{renderRows(segment.rows)}</div> : null}
+        </div>
+      )}
+    </div>
   );
 }
