@@ -5,7 +5,6 @@
 
 import type { Confidence, SpeechInterpretation } from './types';
 import type { SemanticAct, SemanticUtterance, SemanticActionOutcome } from './semantic/types';
-import { canProposeTask } from './semantic';
 
 export type ActionKind =
   | 'create_task'
