@@ -86,7 +86,10 @@ export function extractActionClauses(text: string): ActionClause[] {
     .map((p) => p.trim())
     .filter(Boolean);
 
-  const frames = discourseParts.flatMap(splitCommitmentFrames);
+  const frames = discourseParts
+    .flatMap(splitCommitmentFrames)
+    // A standalone "Also," is a discourse connective, never an action clause.
+    .filter((frame) => !/^also,?$/i.test(frame.trim()));
   if (frames.length >= 2) {
     return frames.map((raw) => {
       const verbs = verbsIn(raw);
