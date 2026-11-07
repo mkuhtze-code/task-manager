@@ -149,7 +149,7 @@ function classifyClause(span: string, temporals: TemporalReference[], sourceSpan
 
   let objectText: string | undefined;
   if (actionVerb) {
-    const parts = correctedSpan.split(new RegExp(`\b${actionVerb}\b`, 'i'));
+    const parts = correctedSpan.split(new RegExp(`\\b${actionVerb}\\b`, 'i'));
     const after = parts.slice(1).join(actionVerb);
     if (after) {
       const cleanedObject = after
