@@ -53,7 +53,7 @@ function splitClauses(text: string): string[] {
   return text.trim() ? [text.trim()] : [];
 }
 
-function classifyClause(span: string, temporals: TemporalReference[]): SemanticAct {
+function classifyClause(span: string, temporals: TemporalReference[], sourceSpan: string = span): SemanticAct {
   const evidence: SemanticAct['evidence'] = [];
   const { text: correctedSpan, steps: localCorrections } = applyCorrectionsToClause(span);
   const polarityHit = detectPolarity(correctedSpan);
@@ -100,8 +100,8 @@ function classifyClause(span: string, temporals: TemporalReference[]): SemanticA
     blocksTaskCreation = true;
     evidence.push({ signal: 'observation', source: 'compose' });
   } else if (
-    /^\s*(?:maybe|perhaps|possibly|i(?:'m| am) wondering|i wonder|i think|not sure|unsure|hmm)\b/i.test(correctedSpan) &&
-    !/\b(?:i\s+need\s+to|i\s+have\s+to|i(?:'ve| have)\s+got\s+to|i\s+must|remind\s+me\s+to|don't\s+forget\s+to)\b/i.test(correctedSpan)
+    /^\s*(?:maybe|perhaps|possibly|i(?:'m| am) wondering|i wonder|i think|i might|i may|i could|not sure|unsure|hmm)\b/i.test(sourceSpan.trim()) &&
+    !/\b(?:i\s+need\s+to|i\s+have\s+to|i(?:'ve| have)\s+got\s+to|i\s+must|remind\s+me\s+to|don't\s+forget\s+to)\b/i.test(sourceSpan)
   ) {
     // A speculative thought containing an action verb is not itself a task
     // commitment. Keep it as non-executable unless the speaker explicitly
@@ -195,7 +195,7 @@ function classifyClause(span: string, temporals: TemporalReference[]): SemanticA
   return {
     id: makeActId(),
     kind,
-    rawSpan: span,
+    // Preserve source wording for discourse guards; extract fields from normalized text.\n    rawSpan: sourceSpan,
     polarity: polarityHit.polarity,
     actionVerb,
     objectText,
@@ -222,8 +222,11 @@ export function composeSemanticUtterance(
   const temporals = resolveTemporalOverlaps(normalisedText || rawText, rawTemporals);
 
   const clauses = splitClauses(normalisedText || rawText);
-  let acts = (clauses.length ? clauses : [normalisedText || rawText]).map((c) =>
-    classifyClause(c, temporals)
+  // Preserve source wording alongside normalized clauses when segmentation agrees.
+  const sourceClauses = splitClauses(rawText);
+  const classifiedClauses = clauses.length ? clauses : [normalisedText || rawText];
+  let acts = classifiedClauses.map((c, index) =>
+    classifyClause(c, temporals, sourceClauses.length === classifiedClauses.length ? sourceClauses[index] : c)
   );
 
   if (acts.some((a) => a.kind === 'retraction')) {
