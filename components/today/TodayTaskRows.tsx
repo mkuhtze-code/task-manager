@@ -82,58 +82,79 @@ export function TodayTaskRows({
     <>
       {rows.map((row) => {
         const { task, index, isLocated, locatedIdx } = row;
+        const dragHandleProps = sortMode === 'manual' && task.time_role !== 'conditional'
+          ? {
+              onPointerDown: (event: React.PointerEvent) => handleDragHandlePointerDown(event, task.id, orderedIds),
+              onPointerMove: handleDragHandlePointerMove,
+              onPointerUp: handleDragHandlePointerUp,
+            }
+          : undefined;
         return (
           <Fragment key={task.id}>
-            {geoAware && isLocated && locatedIdx === 0 && driveFromBaseMins > 0 && (
-              <TravelLeg
-                label={fmtMins(driveFromBaseMins)}
-                detail={`Drive from ${originLabel}`}
-              />
+            {!compactActionMode && geoAware && isLocated && locatedIdx === 0 && driveFromBaseMins > 0 && (
+              <TravelLeg label={fmtMins(driveFromBaseMins)} detail={`Drive from ${originLabel}`} />
             )}
             <div
-              className={'experience-work-stream__item' + (row.sequentialFit === 'past' ? ' is-past-fit' : '')}
+              className={compactActionMode
+                ? `today-day-object__task-mark${selectedTaskId === task.id ? ' is-selected' : ''}`
+                : 'experience-work-stream__item' + (row.sequentialFit === 'past' ? ' is-past-fit' : '')}
               data-work-state={task.status === 'active' ? 'active' : task.status === 'done' ? 'complete' : 'open'}
               ref={(element) => { rowElsRef.current[task.id] = element; }}
               style={dragRowStyle(index, task.id)}
             >
-              <TaskCard
-                task={task}
-                remainingForThis={row.remainingForThis}
-                liveLogged={row.liveLogged}
-                overCap={row.overCap}
-                sequentialFit={row.sequentialFit}
-                dueLabel={row.dueLabel}
-                fitLabel={row.fitLabel}
-                fitReason={row.fitReason}
-                anyActive={row.anyActive}
-                subs={row.subs}
-                learnedHint={row.learnedHint}
-                learnedPlanMins={row.learnedPlanMins}
-                jobLabel={row.jobLabel}
-                expanded={compactActionMode ? false : row.expanded}
-                ariaExpanded={compactActionMode ? selectedTaskId === task.id : row.expanded}
-                ariaControls={selectedTaskId === task.id ? `today-item-actions-${task.id}` : undefined}
-                compactActionMode={compactActionMode}
-                onToggleExpand={() => onToggleExpand(task.id)}
-                onOpenDetails={() => onOpenDetails(task.id)}
-                onComplete={onComplete}
-                onStart={task.time_role === 'conditional' ? () => undefined : onStart}
-                onStop={onStop}
-                onToggleSubtaskDone={onToggleSubtaskDone}
-                onSaveInfo={onSaveInfo}
-                dragHandleProps={
-                  sortMode === 'manual' && task.time_role !== 'conditional'
-                    ? {
-                        onPointerDown: (event) => handleDragHandlePointerDown(event, task.id, orderedIds),
-                        onPointerMove: handleDragHandlePointerMove,
-                        onPointerUp: handleDragHandlePointerUp,
-                      }
-                    : undefined
-                }
-              />
+              {compactActionMode ? (
+                <>
+                  <button
+                    type="button"
+                    className="today-day-object__task-mark-button"
+                    onClick={() => onToggleExpand(task.id)}
+                    aria-pressed={selectedTaskId === task.id}
+                    aria-controls={selectedTaskId === task.id ? `today-item-actions-${task.id}` : undefined}
+                  >
+                    <span className="today-day-object__task-state" aria-hidden="true" />
+                    <span className="today-day-object__task-title">{task.text}</span>
+                    {task.status === 'active' ? <span className="today-day-object__task-state-label">ACTIVE</span> : null}
+                  </button>
+                  {dragHandleProps ? (
+                    <button
+                      type="button"
+                      className="today-day-object__reorder-mark"
+                      aria-label={`Reorder ${task.text}`}
+                      onPointerDown={dragHandleProps.onPointerDown}
+                      onPointerMove={dragHandleProps.onPointerMove}
+                      onPointerUp={dragHandleProps.onPointerUp}
+                    >⠿</button>
+                  ) : null}
+                </>
+              ) : (
+                <TaskCard
+                  task={task}
+                  remainingForThis={row.remainingForThis}
+                  liveLogged={row.liveLogged}
+                  overCap={row.overCap}
+                  sequentialFit={row.sequentialFit}
+                  dueLabel={row.dueLabel}
+                  fitLabel={row.fitLabel}
+                  fitReason={row.fitReason}
+                  anyActive={row.anyActive}
+                  subs={row.subs}
+                  learnedHint={row.learnedHint}
+                  learnedPlanMins={row.learnedPlanMins}
+                  jobLabel={row.jobLabel}
+                  expanded={row.expanded}
+                  onToggleExpand={() => onToggleExpand(task.id)}
+                  onOpenDetails={() => onOpenDetails(task.id)}
+                  onComplete={onComplete}
+                  onStart={task.time_role === 'conditional' ? () => undefined : onStart}
+                  onStop={onStop}
+                  onToggleSubtaskDone={onToggleSubtaskDone}
+                  onSaveInfo={onSaveInfo}
+                  dragHandleProps={dragHandleProps}
+                />
+              )}
             </div>
             {renderInlineActions?.(task.id)}
-            {geoAware && isLocated && task.drive_mins_to_next > 0 && (
+            {!compactActionMode && geoAware && isLocated && task.drive_mins_to_next > 0 && (
               <TravelLeg
                 label={fmtMins(task.drive_mins_to_next)}
                 detail={
