@@ -58,9 +58,9 @@ describe('TodayInstrument live compact context', () => {
   });
 
   it('keeps selected-date identity compact and hides live capacity copy', () => {
-    render(<TodayInstrument {...base} selectedDateView />);
+    const { container } = render(<TodayInstrument {...base} selectedDateView />);
     expect(screen.getByText('Selected day')).toBeTruthy();
-    expect(screen.queryByText('About 4h left')).toBeNull();
+    expect(container.querySelector('.ins-today-instrument__capacity')?.hasAttribute('hidden')).toBe(true);
     expect(screen.queryByTestId('today-day-segments')).toBeNull();
   });
 
