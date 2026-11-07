@@ -63,7 +63,7 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  min-height: 840px;
+  min-height: 620px;
   isolation: isolate;
   background:
     linear-gradient(90deg, transparent 81px, var(--ins-line, #d4d8d5) 81px, var(--ins-line, #d4d8d5) 82px, transparent 82px);
@@ -392,7 +392,7 @@
 .today-day-object__actions button:disabled { opacity:.4; }
 @media (max-width: 390px) {
   .today-day-object { padding-inline: 10px; }
-  .today-day-object__timeline { min-height: 760px; }
+  .today-day-object__timeline { min-height: 560px; }
   .today-day-object__segment,
   .today-day-object__segment.is-disposition,
   .today-day-object__all-day { grid-template-columns: 70px minmax(0,1fr); }
