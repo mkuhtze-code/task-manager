@@ -117,7 +117,8 @@ describe('deterministic commitment-frame segmentation', () => {
     expect(clauses).toHaveLength(2);
     expect(clauses[0].verbs).toEqual([]);
     expect(clauses[1].verbs).toContain('order');
-    expect(clauses[1].raw.toLowerCase()).toContain('replacement');\n    expect(clauses.some((clause) => /don['’]t make that urgent/i.test(clause.raw))).toBe(true);
+    expect(clauses[1].raw.toLowerCase()).toContain('replacement');
+    expect(clauses.some((clause) => /don['’]t make that urgent/i.test(clause.raw))).toBe(true);
   });
 
   it('keeps the positive task separate from a negated urgency modifier', () => {
