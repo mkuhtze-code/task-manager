@@ -124,7 +124,7 @@ function classifyClause(span: string, temporals: TemporalReference[], sourceSpan
     const vm = correctedSpan.match(ACTION_VERB_RE);
     actionVerb = vm?.[1]?.toLowerCase();
     evidence.push({ signal: 'action_verb', source: 'compose', span: actionVerb });
-    if (polarityHit.polarity === 'negated' || isActionNegated(correctedSpan)) {
+    if (polarityHit.polarity === 'negated' || (!urgencyOnlyModifier && isActionNegated(correctedSpan))) {
       blocksTaskCreation = true;
       evidence.push({ signal: 'negated_action', source: 'polarity' });
     }
