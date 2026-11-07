@@ -61,7 +61,13 @@ function splitClauses(text: string): string[] {
 function classifyClause(span: string, temporals: TemporalReference[], sourceSpan: string = span): SemanticAct {
   const evidence: SemanticAct['evidence'] = [];
   const { text: correctedSpan, steps: localCorrections } = applyCorrectionsToClause(span);
-  // A priority-only negation modifies urgency; it does not negate the action.\n  // Keep this scoped to the exact construction so ordinary negated actions stay blocked.\n  const urgencyOnlyModifier = /\\bbut\\s+don['’]t\\s+make\\s+that\\s+urgent\\b/i.test(correctedSpan);\n  let polarityHit = detectPolarity(correctedSpan);\n  if (urgencyOnlyModifier && /\\border\\b/i.test(correctedSpan)) {\n    polarityHit = { ...polarityHit, polarity: 'positive' };\n  }
+  // A priority-only negation modifies urgency; it does not negate the action.
+  // Keep this scoped to the exact construction so ordinary negated actions stay blocked.
+  const urgencyOnlyModifier = /\bbut\s+don['’]t\s+make\s+that\s+urgent\b/i.test(correctedSpan);
+  let polarityHit = detectPolarity(correctedSpan);
+  if (urgencyOnlyModifier && /\border\b/i.test(correctedSpan)) {
+    polarityHit = { ...polarityHit, polarity: 'positive' };
+  }
   let kind: ActKind = 'unknown';
   let blocksTaskCreation = false;
   let actionVerb: string | undefined;
