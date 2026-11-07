@@ -97,6 +97,12 @@ describe('detectCollectionIntent', () => {
     ).toBeNull();
   });
 
+  it('does not classify a speculative action plus an independent commitment as a collection', () => {
+    expect(
+      detectCollectionIntent('Maybe I should email the client tomorrow, but I need to call Ben today.')
+    ).toBeNull();
+  });
+
   it('detects complete and remove', () => {
     expect(detectCollectionIntent('Got the milk.')?.type).toBe(
       'complete_collection_items'
