@@ -100,8 +100,7 @@ function classifyClause(span: string, temporals: TemporalReference[], sourceSpan
     blocksTaskCreation = true;
     evidence.push({ signal: 'observation', source: 'compose' });
   } else if (
-    /^\s*(?:maybe|perhaps|possibly|i(?:'m| am) wondering|i wonder|i think|i might|i may|i could|not sure|unsure|hmm)\b/i.test(sourceSpan.trim()) &&
-    !/\b(?:i\s+need\s+to|i\s+have\s+to|i(?:'ve| have)\s+got\s+to|i\s+must|remind\s+me\s+to|don't\s+forget\s+to)\b/i.test(sourceSpan)
+    /^\s*(?:maybe|perhaps|possibly|i(?:'m| am) wondering|i wonder|i think|i might|i may|i could|not sure|unsure|hmm)\b/i.test(sourceSpan.trim())
   ) {
     // A speculative thought containing an action verb is not itself a task
     // commitment. Keep the hedge authoritative within its clause; independent
