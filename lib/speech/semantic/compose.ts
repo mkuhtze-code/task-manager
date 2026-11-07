@@ -226,9 +226,23 @@ export function composeSemanticUtterance(
   // Preserve source wording alongside normalized clauses when segmentation agrees.
   const sourceClauses = splitClauses(rawText);
   const classifiedClauses = clauses.length ? clauses : [normalisedText || rawText];
-  let acts = classifiedClauses.map((c, index) =>
-    classifyClause(c, temporals, sourceClauses.length === classifiedClauses.length ? sourceClauses[index] : c)
-  );
+  const leadingSpeculation = rawText.trim().match(
+    /^(?:maybe|perhaps|possibly|i(?:'m| am) wondering(?: whether)?|i wonder(?: whether)?|i think|i might|i may|i could|not sure|unsure|hmm)\\b/i
+  )?.[0];
+  let acts = classifiedClauses.map((c, index) => {
+    let sourceSpan =
+      sourceClauses.length === classifiedClauses.length ? sourceClauses[index] : c;
+    // Clause segmentation may strip a leading hedge while retaining the action.
+    // Reattach that source cue to the first clause before the safety classifier.
+    if (
+      index === 0 &&
+      leadingSpeculation &&
+      !/^(?:maybe|perhaps|possibly|i(?:'m| am) wondering|i wonder|i think|i might|i may|i could|not sure|unsure|hmm)\\b/i.test(sourceSpan.trim())
+    ) {
+      sourceSpan = `${leadingSpeculation} ${sourceSpan}`;
+    }
+    return classifyClause(c, temporals, sourceSpan);
+  });
 
   if (acts.some((a) => a.kind === 'retraction')) {
     acts = acts.map((a) =>
