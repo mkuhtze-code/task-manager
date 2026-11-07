@@ -73,6 +73,18 @@ describe('R2 Today composition contract', () => {
     expect(list).not.toContain('scheduled-link-row');
   });
 
+  it('mounts one live day figure after the compact instrument and has no list-era segment surface', () => {
+    expect((page.match(/<TodayDayObject/g) ?? [])).toHaveLength(1);
+    expect(page).toContain('selectedDateView ? (');
+    expect(page).toContain('<SelectedDayView');
+    expect(list).toContain('today-day-object__timeline');
+    expect(list).toContain('today-day-object__overflow');
+    expect(list).not.toContain('today-day-object__segment-head');
+    expect(list).not.toContain('today-day-object__load-track');
+    expect(list).not.toContain('today-day-work-field');
+    expect(list).not.toContain('today-task-list');
+  });
+
   it('preserves task landmarks and mutation callbacks', () => {
     expect(chrome).toContain("pathname === '/'");
     expect(page).toContain('<TodayDayObject');
