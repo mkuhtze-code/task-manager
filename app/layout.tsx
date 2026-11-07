@@ -50,6 +50,7 @@ import './instrument-shell.css';
 import './instrument-r4-layout.css';
 import './instrument-objects.css';
 import './instrument-today.css';
+import './today-day-figure.css';
 import './instrument-jobs-meetings.css';
 import './instrument-travel.css';
 import './instrument-nav.css';
