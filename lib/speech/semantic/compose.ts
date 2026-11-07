@@ -32,9 +32,9 @@ import {
 const ACTION_VERB_RE =
   /\b(call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|serviced|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|return)\b/i;
 const SPECULATIVE_CUE_RE =
-  /^(?:maybe|perhaps|possibly|i(?:'m| am) wondering(?: whether)?|i wonder(?: whether)?|i think|i might|i may|i could|not sure|unsure|hmm)\\b/i;
+  /^(?:maybe|perhaps|possibly|i(?:'m| am) wondering(?: whether)?|i wonder(?: whether)?|i think|i might|i may|i could|not sure|unsure|hmm)\b/i;
 const INDEPENDENT_COMMITMENT_START_RE =
-  /^i\\s+(?:(?:also|probably|should|need\\s+to|have\\s+to|must|have\\s+got\\s+to|promised|said\\s+i['’]d|told)\\s+)/i;
+  /^i\s+(?:(?:also|probably|should|need\s+to|have\s+to|must|have\s+got\s+to|promised|said\s+i['’]d|told)\s+)/i;
 
 
 const REPORTED_RE = /\b([A-Z][a-z]+)\s+(?:said|says|told|tells)\b/;
@@ -149,7 +149,7 @@ function classifyClause(span: string, temporals: TemporalReference[], sourceSpan
 
   let objectText: string | undefined;
   if (actionVerb) {
-    const parts = correctedSpan.split(new RegExp(`\\b${actionVerb}\\b`, 'i'));
+    const parts = correctedSpan.split(new RegExp(`\b${actionVerb}\b`, 'i'));
     const after = parts.slice(1).join(actionVerb);
     if (after) {
       const cleanedObject = after
@@ -243,7 +243,7 @@ export function composeSemanticUtterance(
       if (
         SPECULATIVE_CUE_RE.test(previousSource) &&
         !ACTION_VERB_RE.test(previousSource) &&
-        !/[.!?]\\s*$/.test(previousSource) &&
+        !/[.!?]\s*$/.test(previousSource) &&
         INDEPENDENT_COMMITMENT_START_RE.test(sourceSpan.trim())
       ) {
         sourceSpan = `${previousSource} ${sourceSpan}`;
