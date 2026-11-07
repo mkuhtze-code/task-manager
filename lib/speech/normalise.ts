@@ -99,7 +99,7 @@ export function detectCorrections(text: string): { text: string; corrections: Co
   // Bare "wait" is discourse (plan revision), not a mid-span correction marker.
   // Only "wait no / wait actually / wait I mean" count as correction.
   const midCorrection =
-    /\b(.{2,40}?)\s*[,—-]?\s*(?:actually|sorry|i\s+mean|rather|instead|wait,?\s+(?:no|actually|i\s+mean)|make\s+that|change\s+that)\s+[,—-]?\s*(.{2,40}?)(?=[.!?]|$)/gi;
+    /\b(.{2,40}?)\s*[,—-]?\s*(?:actually|sorry|i\s+mean|rather|instead|wait,?\s+(?:no|actually|i\s+mean)|(?<!don['’]t\s)make\s+that|change\s+that)\s+[,—-]?\s*(.{2,40}?)(?=[.!?]|$)/gi;
   working = working.replace(midCorrection, (full, original, corrected) => {
     const o = String(original).trim();
     const c = String(corrected).trim();
