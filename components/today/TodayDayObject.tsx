@@ -60,7 +60,7 @@ export function TodayDayObject({
     if (!selected || selected.task.id !== taskId) return null;
     return (
       <aside id={`today-item-actions-${selected.task.id}`} ref={actionSurfaceRef} className="today-day-object__item-actions" aria-label={`Actions for ${selected.task.text}`} aria-live="polite">
-        <div className="today-day-object__item-heading"><span className="today-day-object__eyebrow">SELECTED MARK</span><button type="button" aria-label="Close actions" onClick={closeSelected}>×</button></div>
+        <div className="today-day-object__item-heading"><span className="today-day-object__eyebrow">SELECTED ITEM</span><button type="button" aria-label="Close actions" onClick={closeSelected}>×</button></div>
         <strong>{selected.task.text}</strong>
         {selected.task.trigger_condition ? <p className="today-day-object__trigger">Waiting for: {selected.task.trigger_condition}</p> : null}
         <div className="today-day-object__actions">
@@ -129,7 +129,7 @@ export function TodayDayObject({
           </div>
           {dispositionSegments.length ? (
             <div className="today-day-object__overflow" aria-label="Work outside placed time">
-              <div className="today-day-object__overflow-heading"><span>OUTSIDE THE PLACED DAY</span><span>{dispositionSegments.length.toString().padStart(2, '0')} regions</span></div>
+              <div className="today-day-object__overflow-heading"><span>NOT PLACED IN THE DAY</span><span>{dispositionSegments.length.toString().padStart(2, '0')} regions</span></div>
               <div className="today-day-object__overflow-regions">
                 {dispositionSegments.map((segment, index) => {
                   const focused = focusedSegment === segment.id;
