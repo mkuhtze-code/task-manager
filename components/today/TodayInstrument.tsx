@@ -76,7 +76,7 @@ export function TodayInstrument({
   commitments = [],
   datePickerControl,
   selectedDateView = false,
-  compactDayObject = false,
+  compactDayObject = true,
   onCapture,
   regimeLabel,
   regimeHref,
