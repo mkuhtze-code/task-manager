@@ -142,6 +142,8 @@ export function TodayTaskRows({
                   learnedPlanMins={row.learnedPlanMins}
                   jobLabel={row.jobLabel}
                   expanded={row.expanded}
+                  ariaExpanded={row.expanded}
+                  ariaControls={selectedTaskId === task.id ? `today-item-actions-${task.id}` : undefined}
                   onToggleExpand={() => onToggleExpand(task.id)}
                   onOpenDetails={() => onOpenDetails(task.id)}
                   onComplete={onComplete}
