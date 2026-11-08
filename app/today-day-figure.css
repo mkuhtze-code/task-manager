@@ -1,28 +1,38 @@
 /* Today continuous day figure — one shared body, not independent segment cards. */
+/* Header: a clear, friendly Today heading—not an instrument label. */
 .today-day-object {
+  --today-ink: #101b45;
+  --today-blue: #1768ed;
+  --today-blue-deep: #0648b8;
+  --today-glass: rgba(255, 255, 255, .78);
+  --today-glass-edge: rgba(255, 255, 255, .92);
   min-width: 0;
-  padding: 4px 14px 28px;
-  color: var(--ins-ink, #1a2933);
+  padding: 2px 12px 24px;
+  color: var(--today-ink);
 }
 .today-day-object__readout {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 2px 0 8px;
+  padding: 4px 2px 12px;
 }
 .today-day-object__eyebrow {
-  color: var(--ins-ink-soft, #58636a);
-  font: 650 9px/1.2 var(--ins-font-mono, ui-monospace);
-  letter-spacing: .13em;
+  color: var(--today-ink);
+  font: 750 clamp(24px, 6.8vw, 34px)/1.02 var(--ins-font-sans, sans-serif);
+  letter-spacing: -.045em;
 }
 .today-day-object__readout-count {
-  color: var(--ins-ink, #1a2933);
-  font: 650 12px/1 var(--ins-font-mono, ui-monospace);
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  color: var(--today-ink);
+  font: 750 15px/1 var(--ins-font-sans, sans-serif);
+  letter-spacing: -.025em;
 }
 .today-day-object__readout-count small {
-  color: var(--ins-ink-faint, #7a8388);
-  font: 500 10px/1 var(--ins-font-sans, sans-serif);
+  color: #58658b;
+  font: 550 11px/1 var(--ins-font-sans, sans-serif);
 }
 .today-day-object__stream { display: block !important; min-width: 0; padding: 0 !important; }
 .today-day-object__figure {
