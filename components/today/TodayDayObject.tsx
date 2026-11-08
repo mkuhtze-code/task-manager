@@ -91,7 +91,7 @@ export function TodayDayObject({
   return (
     <div className="today-day-object">
       <div className="today-day-object__readout" aria-label="Day readout">
-        <span className="today-day-object__eyebrow">DAY FIGURE</span>
+        <span className="today-day-object__eyebrow">Today</span>
         <span className="today-day-object__readout-count">{openCount} <small>open</small></span>
       </div>
       <div
