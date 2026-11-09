@@ -113,3 +113,20 @@
 .today-day-object__return { position:sticky; bottom:8px; z-index:12; box-shadow:0 5px 18px rgba(23,82,186,.12); backdrop-filter:blur(12px); }
 @keyframes today-reveal-in { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:translateY(0); } }
 @media (prefers-reduced-motion:reduce) { .today-day-object__item-actions { animation:none; } .today-day-object__actions button { transition:none; } }
+
+/* Increment 4 — task marks scan and touch target behavior. */
+.today-day-object__task-marks { gap:6px 8px; }
+.today-day-object__task-mark { flex:0 1 auto; max-width:100%; }
+.today-day-object__task-mark-button { min-height:36px; max-width:100%; padding:6px 9px; border-radius:9px; }
+.today-day-object__task-mark-button:hover { background:rgba(255,255,255,.58); }
+.today-day-object__task-mark.is-selected .today-day-object__task-mark-button { background:transparent; }
+.today-day-object__task-title { max-width:min(100%,36ch); }
+.today-day-object__task-mark[data-work-state="complete"] .today-day-object__task-title { text-decoration:line-through; text-decoration-thickness:1px; }
+.today-day-object__task-mark[data-work-state="active"] .today-day-object__task-mark-button { color:var(--today-blue-deep); }
+.today-day-object__reorder-mark { min-height:36px; border-radius:0 8px 8px 0; }
+.today-day-object__region-body:has(.today-day-object__commitment) .today-day-object__task-marks { padding-top:2px; }
+@media (max-width:390px) {
+ .today-day-object__task-marks { gap:4px; }
+ .today-day-object__task-mark-button { min-height:34px; }
+ .today-day-object__task-title { max-width:24ch; }
+}
