@@ -7,7 +7,7 @@ export function TodayDayAllDayCommitments({ commitments }: { commitments: DayObj
 
   return (
     <section className="today-day-object__all-day" aria-label="All-day commitments">
-      <span className="today-day-object__all-day-label">ALL DAY</span>
+      <span className="today-day-object__all-day-label">All day</span>
       <div className="today-day-object__all-day-items">
         {commitments.map((commitment) => commitment.href
           ? <a key={commitment.id} href={commitment.href}>{commitment.title}</a>
