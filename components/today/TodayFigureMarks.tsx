@@ -37,7 +37,7 @@ export type TodayFigureMarksProps = {
   handleDragHandlePointerUp: () => void;
 };
 
-/** Figure-native task marks. This renderer deliberately has no TaskCard or travel-leg path. */
+/** Figure-native task marks; list and travel presentation are intentionally excluded. */
 export function TodayFigureMarks({
   rows,
   renderInlineActions,
