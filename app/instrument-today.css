@@ -1500,3 +1500,58 @@
   .ins-today-instrument--compact h1 { font-size:27px; }
   .ins-today-instrument--compact .ins-today-instrument__capacity-gauge strong { font-size:21px; }
 }
+
+
+/* Spatial pass: compact instrument height and trip status never dominate the
+   initial viewport; preserve the warm editorial field and existing controls. */
+.ins-today-instrument--compact {
+  gap: 4px 12px;
+  padding-block: 8px 7px;
+}
+.ins-today-instrument--compact .ins-today-instrument__reference-meta {
+  padding-top: 5px;
+  gap: 3px 10px;
+}
+.ins-today-instrument--compact .ins-today-instrument__secondary {
+  gap: 4px 12px;
+}
+.ins-today-instrument--compact .ins-today-instrument__secondary-action {
+  min-height: 40px;
+  padding-block: 7px;
+}
+.today-live-shell {
+  min-width: 0;
+  max-width: 100%;
+}
+.today-live-shell .today-travel-regime {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  min-height: 32px;
+  margin: 0;
+  padding: 4px 14px;
+  border: 0;
+  border-bottom: 1px solid rgba(32,37,34,.12);
+  border-radius: 0;
+  background: transparent;
+  font-size: 10px;
+  line-height: 1.2;
+}
+.today-live-shell .today-travel-regime > span,
+.today-live-shell .today-travel-regime > a {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.today-live-shell .today-travel-regime > a {
+  flex: 0 1 auto;
+  text-align: right;
+}
+@media (max-width: 359px) {
+  .ins-today-instrument--compact { padding-inline: 8px; column-gap: 6px; }
+  .ins-today-instrument--compact .ins-today-instrument__reference-meta { font-size: 9px; }
+  .today-live-shell .today-travel-regime { padding-inline: 8px; }
+}

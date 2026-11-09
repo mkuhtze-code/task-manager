@@ -274,3 +274,226 @@
 @media (prefers-reduced-motion:reduce) {
   .today-day-object__segment,.today-day-object__mass,.today-day-object__item-actions,.today-day-object__actions button { transition:none; animation:none; }
 }
+
+
+/* Spatial pass: one page scroll, resilient inline expansion, and an explicit
+   figure-local stacking scale. No sticky layer is allowed to cover the field.
+   z0 mass · z1 region · z2 commitments · z3 marks · z4 now · z5 selection
+   · z6 inline actions · z7 optional return control · app overlays live outside. */
+.today-day-object__figure {
+  overflow: visible;
+  isolation: isolate;
+}
+.today-day-object__timeline {
+  height: clamp(360px, calc(100svh - 250px), 620px);
+  min-height: 360px;
+  max-height: 620px;
+  overflow: visible;
+  isolation: isolate;
+}
+.today-day-object__period-rail {
+  min-height: 40px;
+  max-height: 48px;
+  padding-block: 3px;
+  gap: 6px;
+}
+.today-day-object__period-button {
+  min-height: 40px;
+  align-items: center;
+  padding: 4px 10px 4px 0;
+  margin-right: 6px;
+}
+.today-day-object__segment {
+  isolation: auto;
+  z-index: auto;
+}
+/* Keep focus/subordinate styling from creating a stacking context that
+   would trap selected actions below the now line. Dim labels, not the region. */
+.today-day-object__segment.is-focused {
+  z-index: auto;
+}
+.today-day-object__segment.is-subordinate {
+  opacity: 1;
+}
+.today-day-object__segment.is-subordinate .today-day-object__region-focus strong,
+.today-day-object__segment.is-subordinate .today-day-object__range,
+.today-day-object__segment.is-subordinate .today-day-object__secondary-load,
+.today-day-object__segment.is-subordinate .today-day-object__task-mark:not(.is-selected) .today-day-object__task-mark-button,
+.today-day-object__segment.is-subordinate .today-day-object__open-space {
+  opacity: .58;
+}
+.today-day-object__segment.is-subordinate:focus-within .today-day-object__region-focus strong,
+.today-day-object__segment.is-subordinate:focus-within .today-day-object__range,
+.today-day-object__segment.is-subordinate:focus-within .today-day-object__secondary-load,
+.today-day-object__segment.is-subordinate:focus-within .today-day-object__task-mark-button,
+.today-day-object__segment.is-subordinate:focus-within .today-day-object__open-space,
+.today-day-object__segment.is-subordinate .today-day-object__task-mark.is-selected .today-day-object__task-mark-button {
+  opacity: 1;
+}
+.today-day-object__region-label {
+  z-index: 1;
+}
+.today-day-object__region-focus {
+  min-height: 44px;
+}
+.today-day-object__region-body,
+.today-day-object__disposition-body {
+  min-width: 0;
+  overflow: visible;
+  isolation: auto;
+}
+.today-day-object__mass { z-index: 0; }
+.today-day-object__commitment {
+  z-index: 2;
+  min-height: 40px;
+  grid-template-columns: minmax(38px, 44px) minmax(0, 1fr) auto;
+  overflow: hidden;
+}
+.today-day-object__task-marks {
+  z-index: auto;
+  gap: 6px 8px;
+}
+.today-day-object__task-mark {
+  z-index: 3;
+  min-height: 44px;
+  gap: 0;
+}
+.today-day-object__task-mark.is-selected {
+  z-index: 5;
+}
+.today-day-object__task-mark-button {
+  min-height: 44px;
+  padding: 6px 5px;
+  gap: 7px;
+}
+.today-day-object__task-title {
+  min-width: 0;
+  max-width: min(100%, 42ch);
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.today-day-object__reorder-mark {
+  flex-basis: 44px;
+  min-height: 44px;
+}
+.today-day-object__now {
+  z-index: 4;
+}
+.today-day-object__item-actions {
+  position: relative;
+  z-index: 6;
+  max-width: 100%;
+  max-height: calc(100svh - 180px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-margin-block: 16px;
+  background: #f7f4eb;
+}
+.today-day-object__item-heading button {
+  min-width: 40px;
+  min-height: 40px;
+}
+.today-day-object__actions {
+  gap: 6px 10px;
+}
+.today-day-object__actions button {
+  min-height: 40px;
+  padding: 8px 2px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.today-day-object__return {
+  position: relative;
+  z-index: 7;
+  min-height: 44px;
+  scroll-margin-block: 12px;
+}
+.today-day-object__capture {
+  min-height: 48px;
+  scroll-margin-block: 16px;
+}
+@media (max-width: 719px) {
+  .today-day-object {
+    padding-bottom: calc(52px + env(safe-area-inset-bottom) + 16px);
+  }
+  .today-day-object__capture {
+    scroll-margin-bottom: calc(52px + env(safe-area-inset-bottom) + 16px);
+  }
+}
+.today-day-object__stream {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: clip;
+}
+.today-day-object__overflow {
+  overflow: visible;
+}
+@media (max-width: 390px) {
+  .today-day-object { padding-bottom: calc(52px + env(safe-area-inset-bottom) + 16px); }
+  .today-day-object__timeline {
+    height: clamp(360px, calc(100svh - 230px), 560px);
+    min-height: 360px;
+    max-height: 560px;
+  }
+  .today-day-object__segment,
+  .today-day-object__segment.is-disposition {
+    grid-template-columns: minmax(50px, 16%) minmax(0, 1fr);
+  }
+  .today-day-object__region-label {
+    padding: 8px 3px 6px 7px;
+  }
+  .today-day-object__region-focus strong {
+    font-size: 10px;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+  .today-day-object__range,
+  .today-day-object__secondary-load {
+    font-size: 8px;
+    overflow-wrap: anywhere;
+  }
+  .today-day-object__region-body {
+    padding: 6px 5px 6px 3px;
+  }
+  .today-day-object__task-marks { gap: 6px; }
+  .today-day-object__task-mark-button { gap: 5px; padding-inline: 3px; }
+  .today-day-object__task-title { max-width: 30ch; font-size: 10px; }
+  .today-day-object__commitment {
+    grid-template-columns: 38px minmax(0, 1fr);
+    padding-inline: 5px;
+  }
+  .today-day-object__commitment > span { display: none; }
+  .today-day-object__actions button { min-width: 40px; }
+}
+@media (max-width: 359px) {
+  .today-day-object { padding-inline: 6px; }
+  .today-day-object__segment,
+  .today-day-object__segment.is-disposition {
+    grid-template-columns: minmax(50px, 17%) minmax(0, 1fr);
+  }
+  .today-day-object__task-title { max-width: 24ch; font-size: 9px; }
+  .today-day-object__task-mark-button { gap: 4px; padding-inline: 2px; }
+  .today-day-object__period-button { padding-right: 7px; margin-right: 4px; }
+}
+@media (min-width: 720px) {
+  .today-day-object__timeline {
+    height: clamp(480px, calc(100svh - 300px), 760px);
+    min-height: 480px;
+    max-height: 760px;
+  }
+  .today-day-object__segment,
+  .today-day-object__segment.is-disposition {
+    grid-template-columns: minmax(92px, 13%) minmax(0, 1fr);
+  }
+  .today-day-object__task-title { max-width: 54ch; font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .today-day-object__timeline,
+  .today-day-object__task-mark,
+  .today-day-object__item-actions { scroll-behavior: auto; }
+}
