@@ -5,6 +5,7 @@ import type { ComponentProps } from 'react';
 import type { Task } from '@/lib/taskTypes';
 import type { DayObjectCommitment } from '@/lib/today/dayObject';
 import { TodayFigureMarks } from '@/components/today/TodayFigureMarks';
+import type { TodayDayObject } from '@/components/today/TodayDayObject';
 import { TodayDayObject } from '@/components/today/TodayDayObject';
 
 vi.mock('@/components/today/TodayFigureMarks', () => ({
@@ -107,7 +108,7 @@ function renderToday(commitments: DayObjectCommitment[] = [], anyActive = false,
     onStop,
     onToggleSubtaskDone: vi.fn(),
     onSaveInfo: vi.fn(),
-  } as ComponentProps<typeof TodayFigureMarks>;
+  } as unknown as ComponentProps<typeof TodayDayObject>['rowProps'];
 
   const rendered = render(
     <TodayDayObject
