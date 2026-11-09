@@ -32,17 +32,6 @@ describe('TodayInstrument live compact context', () => {
     render(
       <TodayInstrument
         {...base}
-        commitments={[
-          {
-            id: 'meeting-1',
-            title: 'Design review',
-            start_at: '2026-11-03T10:30:00',
-            end_at: '2026-11-03T11:15:00',
-            all_day: false,
-            href: '/meetings/meeting-1',
-            kind: 'meeting',
-          },
-        ]}
         datePickerControl={<button type="button">Choose Today date</button>}
         secondary={<button type="button">Reality check</button>}
       />
