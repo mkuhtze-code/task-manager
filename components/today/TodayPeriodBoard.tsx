@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { TodayFigureMarksProps, TodayTaskRowModel } from '@/components/today/TodayFigureMarks';
-import type { DayObjectCommitment, DayObjectSegment } from '@/lib/today/dayObject';
+import type { DayObjectCommitment } from '@/lib/today/dayObject';
 import { commitmentDurationMins, deriveDayObjectSegments } from '@/lib/today/dayObject';
 import { fmtClock, fmtMins } from '@/lib/timeFormat';
 import type { LiveDayPlan } from '@/lib/thinking/v3/liveDay';
@@ -100,7 +100,6 @@ export function TodayPeriodBoard({ taskLoadError, rowProps, commitments = [], li
   const selected = rowProps.rows.find(row => row.task.id === selectedId) ?? null;
   const allDayCommitments = commitments.filter(item => item.all_day);
   const totalItems = periods.reduce((n, p) => n + p.rows.length + p.commitments.length, 0) + allDayCommitments.length;
-  const totalLoad = periods.reduce((n, p) => n + p.loadMins, 0);
   const maxLoad = Math.max(1, ...periods.map(p => p.loadMins));
   const focus = periods.find(p => p.id === focusedId) ?? focusedDefault;
   const taskDuration = (row: TodayTaskRowModel) => {
