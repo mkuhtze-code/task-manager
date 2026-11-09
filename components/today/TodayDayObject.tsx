@@ -52,7 +52,7 @@ export function TodayDayObject({
   useEffect(() => {
     if (!selectedTaskId || !actionSurfaceRef.current) return;
     const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
-    actionSurfaceRef.current.scrollIntoView({ block: 'nearest', behavior });
+    actionSurfaceRef.current.scrollIntoView({ block: 'center', behavior });
   }, [selectedTaskId]);
 
   useEffect(() => {
