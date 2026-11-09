@@ -96,7 +96,7 @@ export function TodayDaySegment({
               : <div key={commitment.id} className="today-day-object__commitment" style={style}>{content}</div>;
           })}
           {segment.rows.length ? <div className="today-day-object__task-marks">{renderRows(segment.rows)}</div> : null}
-          {itemCount === 0 ? <span className="today-day-object__open-space">Open capacity</span> : null}
+          {itemCount === 0 ? <span className="today-day-object__open-space">Open</span> : null}
         </div>
       ) : (
         <div className="today-day-object__disposition-body">
