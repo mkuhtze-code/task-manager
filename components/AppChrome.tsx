@@ -209,7 +209,6 @@ export default function AppChrome({
                 fixedLoadMins={headerProps.dayDepth?.fixedMins ?? null}
                 datePickerControl={headerProps.datePickerControl}
                 selectedDateView={headerProps.selectedDateView}
-                compactDayObject={pathname === '/'}
                 secondary={
                   <>
                     <button type="button" className="ins-today-instrument__secondary-action" onClick={headerProps.onViewMap}>Map</button>
