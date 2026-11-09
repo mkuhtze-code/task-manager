@@ -13,7 +13,7 @@ import {
 } from '@/lib/today/travelRegime';
 import ContextLine from '@/components/ContextLine';
 import { TaskDetailSheet } from '@/components/TaskDetailSheet';
-import { TodayDayObject } from '@/components/today/TodayDayObject';
+import { TodayLiveShell } from '@/components/today/TodayLiveShell';
 import type { DroppedEmail } from '@/lib/capture/parseDroppedEmail';
 import { deriveActiveCommitments, deriveTodayCapacity } from '@/lib/today/dayCapacity';
 import { deriveTodayRoute } from '@/lib/today/dayRoute';
@@ -2541,14 +2541,7 @@ export function TodayPage() {
 
 
 
-{!selectedDateView && travelTodayContext && travelRegimeLabel && (
-        <div className="today-travel-regime ins-today-instrument__regime" role="status">
-          <span>{travelRegimeLabel}</span>
-          <a href={`/travel/${travelTodayContext.tripId}`} aria-label={`Open trip: ${travelTodayContext.tripName}`}>
-            {travelTodayContext.tripName} →
-          </a>
-        </div>
-      )}
+
 
       {selectedDateView ? (
         <SelectedDayView date={selectedDate} userId={session.user.id} />
@@ -2556,11 +2549,13 @@ export function TodayPage() {
       <>
       
 
-      <TodayDayObject
+      <TodayLiveShell
         commitments={activeCommitments}
+        travelRegimeLabel={travelRegimeLabel}
+        travelTripId={travelTodayContext?.tripId ?? null}
+        travelTripName={travelTodayContext?.tripName ?? null}
         liveDayPlan={liveDayPlan}
         taskLoadError={taskLoadError}
-        openCount={openVisible.length}
         isDesktop={isDesktop}
         onCapture={() => setCaptureOpen(true)}
         onEmailDrop={async (email: DroppedEmail) => {
