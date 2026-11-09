@@ -44,17 +44,17 @@ describe('Today period board composition', () => {
   });
   it('opens the item action sheet and preserves existing action callbacks', () => {
     const actions=renderToday(); fireEvent.click(screen.getByRole('button',{name:/Morning/}));
-    fireEvent.click(screen.getByRole('button',{name:'Email follow-up'}));
+    fireEvent.click(screen.getByRole('button',{name:/Email follow-up/}));
     expect(screen.getByRole('dialog',{name:'Actions for Email follow-up'})).toBeTruthy();
     fireEvent.click(screen.getByRole('button',{name:'Mark as done'})); expect(actions.onComplete).toHaveBeenCalledWith('task-1');
-    fireEvent.click(screen.getByRole('button',{name:/Morning/})); fireEvent.click(screen.getByRole('button',{name:'Email follow-up'}));
+    fireEvent.click(screen.getByRole('button',{name:/Morning/})); fireEvent.click(screen.getByRole('button',{name:/Email follow-up/}));
     fireEvent.click(screen.getByRole('button',{name:'Start'})); expect(actions.onStart).toHaveBeenCalledWith('task-1');
-    fireEvent.click(screen.getByRole('button',{name:/Morning/})); fireEvent.click(screen.getByRole('button',{name:'Email follow-up'}));
+    fireEvent.click(screen.getByRole('button',{name:/Morning/})); fireEvent.click(screen.getByRole('button',{name:/Email follow-up/}));
     fireEvent.click(screen.getByRole('button',{name:'Carry'})); expect(actions.onCarry).toHaveBeenCalledWith('task-1');
   });
   it('shows Stop for an active item', () => {
     const actions=renderToday({status:'active'}); fireEvent.click(screen.getByRole('button',{name:/Morning/}));
-    fireEvent.click(screen.getByRole('button',{name:'Email follow-up'})); fireEvent.click(screen.getByRole('button',{name:'Stop timer'}));
+    fireEvent.click(screen.getByRole('button',{name:/Email follow-up/})); fireEvent.click(screen.getByRole('button',{name:'Stop timer'}));
     expect(actions.onStop).toHaveBeenCalledWith('task-1');
   });
   it('keeps Capture visible and connected', () => {
