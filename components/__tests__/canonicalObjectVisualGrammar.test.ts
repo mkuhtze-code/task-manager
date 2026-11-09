@@ -100,7 +100,8 @@ describe('canonical object visual ownership', () => {
     const rows = readFileSync(join(process.cwd(), 'components', 'today', 'TodayFigureMarks.tsx'), 'utf8');
     const navigationCss = readCss('experience-navigation.css');
 
-    expect(figure).toContain('className="experience-work-stream today-day-object__stream"');
+    expect(figure).toContain('className="today-day-object__stream"');
+    expect(figure).not.toContain('experience-work-stream');
     expect(figure).toContain('className="today-day-object__figure"');
     expect(figure).toContain('className="today-day-object__timeline"');
     expect(figure).toContain('className="today-day-object__overflow"');
@@ -122,8 +123,6 @@ describe('canonical object visual ownership', () => {
     expect(rows).not.toContain('experience-work-stream__item');
     expect(rows).toContain('data-work-state={task.status');
     expect(rows).toContain('{renderInlineActions?.(task.id)}');
-    expect(navigationCss).toContain('.experience-work-stream__item[data-work-state="active"]');
-    expect(navigationCss).toContain('grid-template-columns: 32px minmax(0, 1fr) auto auto');
     expect(navigationCss).toContain('@media (max-width: 360px)');
     expect(navigationCss).not.toContain('experience-work-list-heading__eyebrow');
     expect(navigationCss).not.toContain('experience-work-list-heading__description');

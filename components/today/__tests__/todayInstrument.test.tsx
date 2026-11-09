@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
 import { TodayInstrument } from '@/components/today/TodayInstrument';
 
 afterEach(() => cleanup());
@@ -13,7 +13,6 @@ describe('TodayInstrument live compact context', () => {
     minutesLeftToday: 240,
     remainingWorkMins: 180,
     overloaded: false,
-    onCapture: vi.fn(),
   };
 
   it('shows remaining time and planned load in the compact identity', () => {
@@ -33,17 +32,6 @@ describe('TodayInstrument live compact context', () => {
     render(
       <TodayInstrument
         {...base}
-        commitments={[
-          {
-            id: 'meeting-1',
-            title: 'Design review',
-            start_at: '2026-11-03T10:30:00',
-            end_at: '2026-11-03T11:15:00',
-            all_day: false,
-            href: '/meetings/meeting-1',
-            kind: 'meeting',
-          },
-        ]}
         datePickerControl={<button type="button">Choose Today date</button>}
         secondary={<button type="button">Reality check</button>}
       />
@@ -64,10 +52,4 @@ describe('TodayInstrument live compact context', () => {
     expect(screen.queryByTestId('today-day-segments')).toBeNull();
   });
 
-  it('keeps the capture action direct and tappable', () => {
-    const onCapture = vi.fn();
-    render(<TodayInstrument {...base} onCapture={onCapture} compactDayObject={false} />);
-    fireEvent.click(screen.getByTestId('today-capture-primary'));
-    expect(onCapture).toHaveBeenCalledTimes(1);
-  });
 });

@@ -217,18 +217,8 @@ export function TodayHeader(props: {
           remainingWorkMins={remainingWorkMins}
           overloaded={overloaded}
           fixedLoadMins={fixed}
-          nowPercent={props.nowPercent}
-          planWidthPercent={props.planWidthPercent}
-          workStart={workStart}
-          workEnd={workEnd}
-          commitments={commitments}
           datePickerControl={datePickerControl}
           selectedDateView={selectedDateView}
-          compactDayObject={compactDayObject}
-          onCapture={() => onDockIt?.()}
-          regimeLabel={null}
-          regimeHref={null}
-          regimeName={null}
           secondary={
             <div className="today-redesign-mobile__controls">
               <div className="today-redesign-mobile__quick-actions">

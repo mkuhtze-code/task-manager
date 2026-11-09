@@ -129,7 +129,6 @@ export default function AppChrome({
             <div className="persistent-today-header-shell">
               <TodayHeader
                 {...headerProps}
-                compactDayObject={pathname === '/'}
                 onRecalcRoute={pathname === '/' ? headerProps.onRecalcRoute : () => router.push('/')}
                 onViewMap={pathname === '/' ? headerProps.onViewMap : () => router.push('/')}
                 onRealityCheck={pathname === '/' ? headerProps.onRealityCheck : () => router.push('/')}
@@ -208,15 +207,8 @@ export default function AppChrome({
                 remainingWorkMins={headerProps.remainingWorkMins}
                 overloaded={headerProps.overloaded}
                 fixedLoadMins={headerProps.dayDepth?.fixedMins ?? null}
-                nowPercent={headerProps.nowPercent}
-                planWidthPercent={headerProps.planWidthPercent}
-                workStart={headerProps.workStart}
-                workEnd={headerProps.workEnd}
-                commitments={headerProps.commitments}
                 datePickerControl={headerProps.datePickerControl}
                 selectedDateView={headerProps.selectedDateView}
-                compactDayObject={pathname === '/'}
-                onCapture={headerProps.onDockIt ?? (() => {})}
                 secondary={
                   <>
                     <button type="button" className="ins-today-instrument__secondary-action" onClick={headerProps.onViewMap}>Map</button>
