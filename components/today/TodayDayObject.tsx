@@ -42,6 +42,17 @@ export function TodayDayObject({
     actionSurfaceRef.current.scrollIntoView({ block: 'nearest', behavior });
   }, [selectedTaskId]);
 
+  useEffect(() => {
+    if (!selectedTaskId && !focusedSegment) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setSelectedTaskId(null);
+      setFocusedSegment(null);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [selectedTaskId, focusedSegment]);
+
   const orderedCommitments = [...commitments].sort((a, b) => {
     if (a.all_day !== b.all_day) return a.all_day ? -1 : 1;
     return new Date(a.start_at).getTime() - new Date(b.start_at).getTime();
