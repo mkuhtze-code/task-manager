@@ -331,7 +331,7 @@
   overflow: hidden;
 }
 .today-day-object__task-marks {
-  z-index: 3;
+  z-index: auto;
   gap: 6px 8px;
 }
 .today-day-object__task-mark {
