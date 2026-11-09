@@ -36,11 +36,25 @@ export function TodayDayObject({
   const [focusedSegment, setFocusedSegment] = useState<string | null>(null);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const actionSurfaceRef = useRef<HTMLElement | null>(null);
+  const actionOriginRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
     if (!selectedTaskId || !actionSurfaceRef.current) return;
     const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
     actionSurfaceRef.current.scrollIntoView({ block: 'nearest', behavior });
   }, [selectedTaskId]);
+
+  useEffect(() => {
+    if (!selectedTaskId && !focusedSegment) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setSelectedTaskId(null);
+      setFocusedSegment(null);
+      actionOriginRef.current?.focus();
+      actionOriginRef.current = null;
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [selectedTaskId, focusedSegment]);
 
   const orderedCommitments = [...commitments].sort((a, b) => {
     if (a.all_day !== b.all_day) return a.all_day ? -1 : 1;
@@ -54,7 +68,19 @@ export function TodayDayObject({
   const now = new Date();
   const nowMinute = now.getHours() * 60 + now.getMinutes();
   const selected = selectedTaskId ? rowProps.rows.find((row) => row.task.id === selectedTaskId) : null;
-  const closeSelected = () => setSelectedTaskId(null);
+  const closeSelected = () => {
+    setSelectedTaskId(null);
+    actionOriginRef.current?.focus();
+    actionOriginRef.current = null;
+  };
+  const toggleSelectedTask = (taskId: string) => {
+    if (selectedTaskId === taskId) {
+      closeSelected();
+      return;
+    }
+    actionOriginRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setSelectedTaskId(taskId);
+  };
 
   const renderItemActions = (taskId: string) => {
     if (!selected || selected.task.id !== taskId) return null;
@@ -83,15 +109,15 @@ export function TodayDayObject({
       renderInlineActions={renderItemActions}
       selectedTaskId={selectedTaskId}
       compactActionMode
-      onToggleExpand={(id) => setSelectedTaskId((current) => current === id ? null : id)}
-      onOpenDetails={(id) => setSelectedTaskId((current) => current === id ? null : id)}
+      onToggleExpand={toggleSelectedTask}
+      onOpenDetails={toggleSelectedTask}
     />
   );
 
   return (
     <div className="today-day-object">
       <div className="today-day-object__readout" aria-label="Day readout">
-        <span className="today-day-object__eyebrow">DAY FIGURE</span>
+        <span className="today-day-object__eyebrow">Today</span>
         <span className="today-day-object__readout-count">{openCount} <small>open</small></span>
       </div>
       <div

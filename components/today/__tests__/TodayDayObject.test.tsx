@@ -189,6 +189,21 @@ describe('Today continuous day figure', () => {
     expect(screen.getByRole('group', { name: 'Evening' }).classList.contains('is-subordinate')).toBe(false);
   });
 
+  it('uses Escape as a consistent return from focused regions and item actions', () => {
+    renderToday();
+    fireEvent.click(screen.getByRole('button', { name: 'Focus Morning' }));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.getByRole('button', { name: 'Focus Morning' }).getAttribute('aria-pressed')).toBe('false');
+    const taskButton = screen.getByRole('button', { name: 'Email follow-up' });
+    taskButton.focus();
+    fireEvent.click(taskButton);
+    expect(screen.getByLabelText('Actions for Email follow-up')).toBeTruthy();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByLabelText('Actions for Email follow-up')).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Email follow-up' }));
+    expect(screen.getByRole('group', { name: 'One continuous day figure' })).toBeTruthy();
+  });
+
   it('carries the task with one action and returns to the day', () => {
     const { onCarry } = renderToday();
     fireEvent.click(screen.getByRole('button', { name: 'Email follow-up' }));
