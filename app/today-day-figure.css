@@ -130,3 +130,19 @@
  .today-day-object__task-mark-button { min-height:34px; }
  .today-day-object__task-title { max-width:24ch; }
 }
+
+/* Increment 5 — keep focused content legible while the rest of the day recedes. */
+.today-day-object__segment.is-subordinate { opacity:.56; filter:saturate(.72); }
+.today-day-object__segment.is-subordinate .today-day-object__region-focus { color:#52658f; }
+.today-day-object__segment.is-subordinate .today-day-object__region-body { pointer-events:auto; }
+.today-day-object__segment.is-focused { outline:1px solid rgba(23,104,237,.24); outline-offset:-1px; }
+.today-day-object__segment.is-focused .today-day-object__mass { filter:saturate(1.12); }
+.today-day-object__item-actions { scroll-margin-top:calc(env(safe-area-inset-top, 0px) + 16px); scroll-margin-bottom:24px; }
+.today-day-object__item-heading button:focus-visible,.today-day-object__actions button:focus-visible,.today-day-object__return:focus-visible { outline:2px solid var(--today-blue); outline-offset:3px; }
+@media (max-width:390px) {
+ .today-day-object__readout { padding-bottom:10px; }
+ .today-day-object__figure { border-radius:21px; }
+ .today-day-object__item-actions { padding:10px; }
+ .today-day-object__actions { gap:5px; }
+ .today-day-object__actions button { min-height:38px; }
+}
