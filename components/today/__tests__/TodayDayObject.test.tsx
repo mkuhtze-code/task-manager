@@ -198,6 +198,7 @@ describe('Today continuous day figure', () => {
     expect(screen.getByLabelText('Actions for Email follow-up')).toBeTruthy();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByLabelText('Actions for Email follow-up')).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Email follow-up' }));
     expect(screen.getByRole('group', { name: 'One continuous day figure' })).toBeTruthy();
   });
 
