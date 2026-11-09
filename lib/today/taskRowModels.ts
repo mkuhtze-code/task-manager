@@ -1,4 +1,4 @@
-import type { TodayTaskRowModel } from '@/components/today/TodayTaskRows';
+import type { TodayTaskRowModel } from '@/components/today/TodayFigureMarks';
 import { fmtMins, localDateStr } from '@/lib/timeFormat';
 import { assignSequentialFit, type SequentialFitEodPolicy } from '@/lib/today/sequentialFit';
 import {
