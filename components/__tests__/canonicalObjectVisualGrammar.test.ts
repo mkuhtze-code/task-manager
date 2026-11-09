@@ -94,35 +94,30 @@ describe('canonical object visual ownership', () => {
     expect(travel).not.toContain('<SurfaceNav');
   });
 
-  it('keeps Today as a continuous day figure with secondary selectable task marks', () => {
-    const figure = readFileSync(join(process.cwd(), 'components', 'today', 'TodayDayObject.tsx'), 'utf8');
-    const segment = readFileSync(join(process.cwd(), 'components', 'today', 'TodayDaySegment.tsx'), 'utf8');
-    const rows = readFileSync(join(process.cwd(), 'components', 'today', 'TodayFigureMarks.tsx'), 'utf8');
+  it('keeps Today as a period board over the canonical day model', () => {
+    const wrapper = readFileSync(join(process.cwd(), 'components', 'today', 'TodayDayObject.tsx'), 'utf8');
+    const board = readFileSync(join(process.cwd(), 'components', 'today', 'TodayPeriodBoard.tsx'), 'utf8');
     const navigationCss = readCss('experience-navigation.css');
 
-    expect(figure).toContain('className="today-day-object__stream"');
-    expect(figure).not.toContain('experience-work-stream');
-    expect(figure).toContain('className="today-day-object__figure"');
-    expect(figure).toContain('className="today-day-object__timeline"');
-    expect(figure).toContain('className="today-day-object__overflow"');
-    expect(figure).toContain('className="today-day-object__now"');
-    expect(figure).toContain('deriveDayObjectSegments(rowProps.rows, orderedCommitments, rowProps.driveFromBaseMins, liveDayPlan)');
-    expect(figure).toContain('renderInlineActions={renderItemActions}');
-    expect(figure).toContain('Actions for');
-    expect(figure).not.toContain('className="task-list"');
-    expect(figure).not.toContain('today-day-work-field');
-    expect(figure).not.toContain('today-task-list');
+    // TodayDayObject owns the outer stream/drop surface; the period board owns
+    // the rendered day composition. Keep these assertions aligned with that split.
+    expect(wrapper).toContain('className="today-day-object__stream"');
+    expect(wrapper).toContain('<TodayPeriodBoard');
+    expect(wrapper).not.toContain('experience-work-stream');
+    expect(wrapper).not.toContain('today-day-object__timeline');
+    expect(wrapper).not.toContain('today-day-object__overflow');
 
-    expect(segment).toContain('className="today-day-object__mass"');
-    expect(segment).toContain('className="today-day-object__commitment"');
-    expect(segment).toContain('className="today-day-object__task-marks"');
-    expect(rows).toContain('today-day-object__task-mark');
-    expect(rows).not.toContain('compactActionMode');
-    expect(rows).not.toContain('TaskCard');
-    expect(rows).not.toContain('TravelLeg');
-    expect(rows).not.toContain('experience-work-stream__item');
-    expect(rows).toContain('data-work-state={task.status');
-    expect(rows).toContain('{renderInlineActions?.(task.id)}');
+    expect(board).toContain('deriveDayObjectSegments(rowProps.rows, commitments, rowProps.driveFromBaseMins, liveDayPlan)');
+    expect(board).toContain("type PeriodId = 'morning' | 'midday' | 'afternoon' | 'evening'");
+    expect(board).toContain('today-period-board__cards');
+    expect(board).toContain('today-period-board__period-card');
+    expect(board).toContain('today-period-board__focus-view');
+    expect(board).toContain('today-period-board__rest');
+    expect(board).toContain('today-period-board__outside');
+    expect(board).toContain('data-testid="today-capture-primary"');
+    expect(board).not.toContain('className="task-list"');
+    expect(board).not.toContain('today-task-list');
+
     expect(navigationCss).toContain('@media (max-width: 360px)');
     expect(navigationCss).not.toContain('experience-work-list-heading__eyebrow');
     expect(navigationCss).not.toContain('experience-work-list-heading__description');
