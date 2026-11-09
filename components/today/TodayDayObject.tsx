@@ -1,18 +1,30 @@
 'use client';
 
-import type { ComponentProps } from 'react';
-import { TodayTaskRows } from '@/components/today/TodayTaskRows';
+import { TodayFigureMarks, type TodayFigureMarksProps } from '@/components/today/TodayFigureMarks';
 import { TodayDaySegment } from '@/components/today/TodayDaySegment';
 import { TodayDayAllDayCommitments } from '@/components/today/TodayDayAllDayCommitments';
 import { useEffect, useRef, useState } from 'react';
 import { parseDroppedEmail, type DroppedEmail } from '@/lib/capture/parseDroppedEmail';
 import { deriveDayObjectSegments, type DayObjectCommitment } from '@/lib/today/dayObject';
 import type { LiveDayPlan } from '@/lib/thinking/v3/liveDay';
+import type { Task } from '@/lib/taskTypes';
 
 type TodayDayObjectProps = {
   taskLoadError: string | null;
   isDesktop: boolean;
-  rowProps: ComponentProps<typeof TodayTaskRows>;
+  rowProps: TodayFigureMarksProps & {
+    driveFromBaseMins: number;
+    onComplete: (taskId: string) => void;
+    onStart: (taskId: string) => void;
+    onStop: (taskId: string) => void;
+    onOpenDetails: (taskId: string) => void;
+    geoAware: boolean;
+    originLabel: string;
+    returnLabel: string | null;
+    locatedInOrder: Task[];
+    onToggleSubtaskDone: (...args: any[]) => void;
+    onSaveInfo: (...args: any[]) => void;
+  };
   commitments?: DayObjectCommitment[];
   liveDayPlan?: LiveDayPlan;
   onEmailDrop?: (email: DroppedEmail) => void;
@@ -103,14 +115,18 @@ export function TodayDayObject({
   };
 
   const renderRows = (rows: typeof rowProps.rows) => (
-    <TodayTaskRows
-      {...rowProps}
+    <TodayFigureMarks
       rows={rows}
       renderInlineActions={renderItemActions}
       selectedTaskId={selectedTaskId}
-      compactActionMode
       onToggleExpand={toggleSelectedTask}
-      onOpenDetails={toggleSelectedTask}
+      sortMode={rowProps.sortMode}
+      orderedIds={rowProps.orderedIds}
+      rowElsRef={rowProps.rowElsRef}
+      dragRowStyle={rowProps.dragRowStyle}
+      handleDragHandlePointerDown={rowProps.handleDragHandlePointerDown}
+      handleDragHandlePointerMove={rowProps.handleDragHandlePointerMove}
+      handleDragHandlePointerUp={rowProps.handleDragHandlePointerUp}
     />
   );
 

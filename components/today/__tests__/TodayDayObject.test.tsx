@@ -4,11 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ComponentProps } from 'react';
 import type { Task } from '@/lib/taskTypes';
 import type { DayObjectCommitment } from '@/lib/today/dayObject';
-import { TodayTaskRows } from '@/components/today/TodayTaskRows';
+import { TodayFigureMarks } from '@/components/today/TodayFigureMarks';
 import { TodayDayObject } from '@/components/today/TodayDayObject';
 
-vi.mock('@/components/today/TodayTaskRows', () => ({
-  TodayTaskRows: ({ rows, onToggleExpand, renderInlineActions }: any) => (
+vi.mock('@/components/today/TodayFigureMarks', () => ({
+  TodayFigureMarks: ({ rows, onToggleExpand, renderInlineActions }: any) => (
     <div className="today-day-object__task-marks">
       {rows.map((row: any) => (
         <div className="today-day-object__task-mark" key={row.task.id}>
@@ -107,7 +107,7 @@ function renderToday(commitments: DayObjectCommitment[] = [], anyActive = false,
     onStop,
     onToggleSubtaskDone: vi.fn(),
     onSaveInfo: vi.fn(),
-  } as ComponentProps<typeof TodayTaskRows>;
+  } as unknown as ComponentProps<typeof TodayDayObject>['rowProps'];
 
   const rendered = render(
     <TodayDayObject
