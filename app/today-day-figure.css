@@ -304,8 +304,8 @@
   margin-right: 6px;
 }
 .today-day-object__segment {
-  isolation: isolate;
-  z-index: 1;
+  isolation: auto;
+  z-index: auto;
 }
 .today-day-object__segment.is-subordinate {
   opacity: .58;
@@ -321,6 +321,7 @@
 .today-day-object__disposition-body {
   min-width: 0;
   overflow: visible;
+  isolation: auto;
 }
 .today-day-object__mass { z-index: 0; }
 .today-day-object__commitment {
@@ -368,6 +369,9 @@
   position: relative;
   z-index: 6;
   max-width: 100%;
+  max-height: calc(100svh - 180px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   scroll-margin-block: 16px;
   background: #f7f4eb;
 }
