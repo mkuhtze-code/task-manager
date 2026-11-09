@@ -274,7 +274,7 @@ describe('Today continuous day figure', () => {
   it('clears incorrect time, location, and job metadata through selected-item actions', () => {
     const { onDismissMetadata } = renderToday();
     fireEvent.click(screen.getByRole('button', { name: 'Email follow-up' }));
-    fireEvent.click(screen.getByRole('button', { name: /Clear incorrect time/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Clear time/ }));
     expect(onDismissMetadata).toHaveBeenLastCalledWith('task-1', 'time');
 
     fireEvent.click(screen.getByRole('button', { name: 'Email follow-up' }));
