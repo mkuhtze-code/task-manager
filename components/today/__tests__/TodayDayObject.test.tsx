@@ -23,9 +23,9 @@ function renderToday(options: { commitments?: DayObjectCommitment[]; status?: Ta
     handleDragHandlePointerUp:vi.fn(), onToggleExpand:vi.fn(), onOpenDetails:vi.fn(), onComplete,
     onStart, onStop, onToggleSubtaskDone:vi.fn(), onSaveInfo:vi.fn(), driveFromBaseMins:0,
     geoAware:false, originLabel:'Home', returnLabel:null, locatedInOrder:[] } as unknown as ComponentProps<typeof TodayDayObject>['rowProps'];
-  render(<TodayDayObject taskLoadError={null} isDesktop={false} rowProps={rowProps} commitments={options.commitments}
+  const rendered = render(<TodayDayObject taskLoadError={null} isDesktop={false} rowProps={rowProps} commitments={options.commitments}
     onCapture={options.onCapture} onCarry={onCarry} onDismissMetadata={onDismissMetadata} />);
-  return { onComplete, onStart, onStop, onCarry, onDismissMetadata };
+  return { ...rendered, onComplete, onStart, onStop, onCarry, onDismissMetadata };
 }
 
 describe('Today period board composition', () => {
