@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment, type MutableRefObject, type ReactNode } from 'react';
-import type { Task } from '@/lib/taskTypes';
+import type { Task, Subtask } from '@/lib/taskTypes';
 
 export type TodayTaskRowModel = {
   task: Task;
@@ -14,7 +14,7 @@ export type TodayTaskRowModel = {
   fitLabel: string | null;
   fitReason: string | null;
   anyActive: boolean;
-  subs: unknown[];
+  subs: Subtask[];
   learnedHint: string | null;
   learnedPlanMins: number | null;
   jobLabel: string | null;
