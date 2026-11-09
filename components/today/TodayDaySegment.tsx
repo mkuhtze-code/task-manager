@@ -3,7 +3,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { fmtClock, fmtMins } from '@/lib/timeFormat';
 import { commitmentDurationMins, type DayObjectCommitment, type DayObjectSegment } from '@/lib/today/dayObject';
-import type { TodayTaskRowModel } from '@/components/today/TodayTaskRows';
+import type { TodayTaskRowModel } from '@/components/today/TodayFigureMarks';
 
 type Props = {
   segment: DayObjectSegment<TodayTaskRowModel, DayObjectCommitment>;
