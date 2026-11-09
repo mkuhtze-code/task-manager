@@ -13,7 +13,7 @@ import {
 } from '@/lib/today/travelRegime';
 import ContextLine from '@/components/ContextLine';
 import { TaskDetailSheet } from '@/components/TaskDetailSheet';
-import { TodayDayObject } from '@/components/today/TodayDayObject';
+import { TodayLiveShell } from '@/components/today/TodayLiveShell';
 import type { DroppedEmail } from '@/lib/capture/parseDroppedEmail';
 import { deriveActiveCommitments, deriveTodayCapacity } from '@/lib/today/dayCapacity';
 import { deriveTodayRoute } from '@/lib/today/dayRoute';
@@ -2549,8 +2549,11 @@ export function TodayPage() {
       <>
       
 
-      <TodayDayObject
+      <TodayLiveShell
         commitments={activeCommitments}
+        travelRegimeLabel={travelRegimeLabel}
+        travelTripId={travelTodayContext?.tripId ?? null}
+        travelTripName={travelTodayContext?.tripName ?? null}
         liveDayPlan={liveDayPlan}
         taskLoadError={taskLoadError}
         isDesktop={isDesktop}
