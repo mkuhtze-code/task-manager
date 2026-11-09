@@ -36,6 +36,7 @@ export function TodayDayObject({
   const [focusedSegment, setFocusedSegment] = useState<string | null>(null);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const actionSurfaceRef = useRef<HTMLElement | null>(null);
+  const actionOriginRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
     if (!selectedTaskId || !actionSurfaceRef.current) return;
     const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
@@ -65,7 +66,19 @@ export function TodayDayObject({
   const now = new Date();
   const nowMinute = now.getHours() * 60 + now.getMinutes();
   const selected = selectedTaskId ? rowProps.rows.find((row) => row.task.id === selectedTaskId) : null;
-  const closeSelected = () => setSelectedTaskId(null);
+  const closeSelected = () => {
+    setSelectedTaskId(null);
+    actionOriginRef.current?.focus();
+    actionOriginRef.current = null;
+  };
+  const toggleSelectedTask = (taskId: string) => {
+    if (selectedTaskId === taskId) {
+      closeSelected();
+      return;
+    }
+    actionOriginRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setSelectedTaskId(taskId);
+  };
 
   const renderItemActions = (taskId: string) => {
     if (!selected || selected.task.id !== taskId) return null;
@@ -94,8 +107,8 @@ export function TodayDayObject({
       renderInlineActions={renderItemActions}
       selectedTaskId={selectedTaskId}
       compactActionMode
-      onToggleExpand={(id) => setSelectedTaskId((current) => current === id ? null : id)}
-      onOpenDetails={(id) => setSelectedTaskId((current) => current === id ? null : id)}
+      onToggleExpand={toggleSelectedTask}
+      onOpenDetails={toggleSelectedTask}
     />
   );
 
