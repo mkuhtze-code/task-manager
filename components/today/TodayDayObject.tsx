@@ -98,14 +98,14 @@ export function TodayDayObject({
     if (!selected || selected.task.id !== taskId) return null;
     return (
       <aside id={`today-item-actions-${selected.task.id}`} ref={actionSurfaceRef} className="today-day-object__item-actions" aria-label={`Actions for ${selected.task.text}`} aria-live="polite">
-        <div className="today-day-object__item-heading"><span className="today-day-object__eyebrow">SELECTED ITEM</span><button type="button" aria-label="Close actions" onClick={closeSelected}>×</button></div>
+        <div className="today-day-object__item-heading"><span className="today-day-object__eyebrow">Actions</span><button type="button" aria-label="Close actions" onClick={closeSelected}>×</button></div>
         <strong>{selected.task.text}</strong>
         {selected.task.trigger_condition ? <p className="today-day-object__trigger">Waiting for: {selected.task.trigger_condition}</p> : null}
         <div className="today-day-object__actions">
           {selected.task.status !== 'done' ? <button type="button" onClick={() => { rowProps.onComplete(selected.task.id); closeSelected(); }}>Done ↗</button> : null}
           {selected.task.status === 'active' ? <button type="button" onClick={() => { rowProps.onStop(selected.task.id); closeSelected(); }}>Stop Ⅱ</button> : selected.task.status !== 'done' && selected.task.time_role !== 'conditional' && selected.task.estimate_mins > 0 ? <button type="button" disabled={selected.anyActive} onClick={() => { rowProps.onStart(selected.task.id); closeSelected(); }}>Start ▶</button> : null}
           {selected.task.time_role !== 'conditional' ? <button type="button" onClick={() => { onCarry(selected.task.id); closeSelected(); }}>Carry →</button> : null}
-          {selected.task.time_role !== 'conditional' && (selected.task.intended_time || selected.task.time_role) ? <button type="button" onClick={() => { onDismissMetadata(selected.task.id, 'time'); closeSelected(); }}>Clear incorrect time ×</button> : null}
+          {selected.task.time_role !== 'conditional' && (selected.task.intended_time || selected.task.time_role) ? <button type="button" onClick={() => { onDismissMetadata(selected.task.id, 'time'); closeSelected(); }}>Clear time</button> : null}
           {selected.task.location_text || selected.task.lat != null || selected.task.lng != null ? <button type="button" onClick={() => { onDismissMetadata(selected.task.id, 'location'); closeSelected(); }}>Clear location ×</button> : null}
           {selected.task.job_id ? <button type="button" onClick={() => { onDismissMetadata(selected.task.id, 'job'); closeSelected(); }}>Clear job ×</button> : null}
           <button type="button" onClick={() => { rowProps.onOpenDetails(selected.task.id); closeSelected(); }}>Details ↗</button>
@@ -160,7 +160,7 @@ export function TodayDayObject({
                   onClick={() => setFocusedSegment((value) => value === segment.id ? null : segment.id)}
                 >
                   <strong>{segment.label}</strong>
-                  <span>{itemCount} {itemCount === 1 ? 'item' : 'items'}</span>
+                  <span>{itemCount}</span>
                 </button>
               );
             })}
@@ -187,7 +187,7 @@ export function TodayDayObject({
           </div>
           {dispositionSegments.length ? (
             <div className="today-day-object__overflow" aria-label="Work outside placed time">
-              <div className="today-day-object__overflow-heading"><span>NOT PLACED IN THE DAY</span><span>{dispositionSegments.length.toString().padStart(2, '0')} regions</span></div>
+              <div className="today-day-object__overflow-heading"><span>Outside today</span><span>{dispositionSegments.reduce((count, segment) => count + segment.rows.length, 0)} items</span></div>
               <div className="today-day-object__overflow-regions">
                 {dispositionSegments.map((segment, index) => {
                   const focused = focusedSegment === segment.id;
