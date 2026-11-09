@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { parseDroppedEmail, type DroppedEmail } from '@/lib/capture/parseDroppedEmail';
 import { deriveDayObjectSegments, type DayObjectCommitment } from '@/lib/today/dayObject';
 import type { LiveDayPlan } from '@/lib/thinking/v3/liveDay';
+import type { Task } from '@/lib/taskTypes';
 
 type TodayDayObjectProps = {
   taskLoadError: string | null;
@@ -17,6 +18,12 @@ type TodayDayObjectProps = {
     onStart: (taskId: string) => void;
     onStop: (taskId: string) => void;
     onOpenDetails: (taskId: string) => void;
+    geoAware: boolean;
+    originLabel: string;
+    returnLabel: string | null;
+    locatedInOrder: Task[];
+    onToggleSubtaskDone: (...args: any[]) => void;
+    onSaveInfo: (...args: any[]) => void;
   };
   commitments?: DayObjectCommitment[];
   liveDayPlan?: LiveDayPlan;
