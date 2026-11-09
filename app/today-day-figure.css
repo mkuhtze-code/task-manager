@@ -415,7 +415,7 @@
   overflow: visible;
 }
 @media (max-width: 390px) {
-  .today-day-object { padding-bottom: max(28px, env(safe-area-inset-bottom)); }
+  .today-day-object { padding-bottom: calc(52px + env(safe-area-inset-bottom) + 16px); }
   .today-day-object__timeline {
     height: clamp(360px, calc(100svh - 230px), 560px);
     min-height: 360px;
