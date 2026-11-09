@@ -39,7 +39,7 @@ describe('Today period board composition', () => {
   it('opens period focus with readable task rows and rest-of-day', () => {
     renderToday(); fireEvent.click(screen.getByRole('button',{name:/Morning/}));
     expect(screen.getByRole('heading',{name:'Morning'})).toBeTruthy();
-    expect(screen.getByRole('button',{name:'Email follow-up'})).toBeTruthy();
+    expect(screen.getByRole('button',{name:/Email follow-up/})).toBeTruthy();
     expect(screen.getByRole('heading',{name:'Rest of your day'})).toBeTruthy();
   });
   it('opens the item action sheet and preserves existing action callbacks', () => {
@@ -63,7 +63,9 @@ describe('Today period board composition', () => {
     fireEvent.click(capture); expect(onCapture).toHaveBeenCalledTimes(1);
   });
   it('maps fixed commitments into the period as clear rows', () => {
-    renderToday({commitments:[{id:'meeting-1',title:'Project review',start_at:'2026-11-04T10:30:00',end_at:'2026-11-04T11:15:00',all_day:false,href:'/meetings/meeting-1',kind:'meeting'}]});
+    const today = new Date();
+    const date = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
+    renderToday({commitments:[{id:'meeting-1',title:'Project review',start_at:`${date}T10:30:00`,end_at:`${date}T11:15:00`,all_day:false,href:'/meetings/meeting-1',kind:'meeting'}]});
     fireEvent.click(screen.getByRole('button',{name:/Morning/})); expect(screen.getByRole('link',{name:/Project review/})).toBeTruthy();
   });
 });
