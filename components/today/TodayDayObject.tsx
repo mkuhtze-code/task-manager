@@ -49,6 +49,8 @@ export function TodayDayObject({
       if (event.key !== 'Escape') return;
       setSelectedTaskId(null);
       setFocusedSegment(null);
+      actionOriginRef.current?.focus();
+      actionOriginRef.current = null;
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
