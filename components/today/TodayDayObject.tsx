@@ -118,10 +118,6 @@ export function TodayDayObject({
 
   return (
     <div className="today-day-object">
-      <div className="today-day-object__readout" aria-label="Day readout">
-        <span className="today-day-object__eyebrow">DAY FIELD</span>
-        <span className="today-day-object__readout-count">{openCount} <small>open</small></span>
-      </div>
       <div
         className="experience-work-stream today-day-object__stream"
         data-email-drag-active={emailDragActive ? 'true' : undefined}
