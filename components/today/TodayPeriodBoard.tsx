@@ -78,7 +78,8 @@ export function TodayPeriodBoard({ taskLoadError, rowProps, commitments = [], li
   const [view, setView] = useState<'overview' | 'focus'>('overview');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = rowProps.rows.find(row => row.task.id === selectedId) ?? null;
-  const totalItems = periods.reduce((n, p) => n + p.rows.length + p.commitments.length, 0);
+  const allDayCommitments = commitments.filter(item => item.all_day);
+  const totalItems = periods.reduce((n, p) => n + p.rows.length + p.commitments.length, 0) + allDayCommitments.length;
   const totalLoad = periods.reduce((n, p) => n + p.loadMins, 0);
   const maxLoad = Math.max(1, ...periods.map(p => p.loadMins));
   const focus = periods.find(p => p.id === focusedId) ?? focusedDefault;
@@ -97,6 +98,7 @@ export function TodayPeriodBoard({ taskLoadError, rowProps, commitments = [], li
         <div><span className="today-period-board__eyebrow">{now.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })}</span><h2>Today</h2><p>{totalItems ? `${totalItems} items across your day` : 'Your day is clear.'}</p></div>
         <div className="today-period-board__capacity" aria-label={`${Math.min(100, Math.round(totalLoad / 480 * 100))} percent of a standard day planned`}><strong>{Math.min(100, Math.round(totalLoad / 480 * 100))}%</strong><span>planned</span></div>
       </header>
+      {allDayCommitments.length ? <div className="today-period-board__all-day" aria-label="All-day commitments">{allDayCommitments.map(item => item.href ? <a key={item.id} href={item.href}>{item.title}</a> : <span key={item.id}>{item.title}</span>)}</div> : null}
       <div className="today-period-board__mode">
         <button type="button" aria-pressed={view === 'overview'} onClick={() => setView('overview')}>Overview</button>
         <button type="button" aria-pressed={view === 'focus'} onClick={() => setView('focus')}>Focus</button>
