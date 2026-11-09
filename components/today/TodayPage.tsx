@@ -2560,7 +2560,6 @@ export function TodayPage() {
         commitments={activeCommitments}
         liveDayPlan={liveDayPlan}
         taskLoadError={taskLoadError}
-        openCount={openVisible.length}
         isDesktop={isDesktop}
         onCapture={() => setCaptureOpen(true)}
         onEmailDrop={async (email: DroppedEmail) => {
