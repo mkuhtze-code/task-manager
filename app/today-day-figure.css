@@ -398,6 +398,14 @@
   min-height: 48px;
   scroll-margin-block: 16px;
 }
+@media (max-width: 719px) {
+  .today-day-object {
+    padding-bottom: calc(52px + env(safe-area-inset-bottom) + 16px);
+  }
+  .today-day-object__capture {
+    scroll-margin-bottom: calc(52px + env(safe-area-inset-bottom) + 16px);
+  }
+}
 .today-day-object__stream {
   min-width: 0;
   max-width: 100%;
