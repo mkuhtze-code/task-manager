@@ -8216,13 +8216,8 @@ select:-webkit-autofill {
 }
 
 
-/* Past-cut tasks stay fully legible; the quieter weight and text cue carry the distinction. */
-.experience-work-stream__item.is-past-fit .task-card .task-text {
-  font-weight: 500;
-}
-
 /* Desktop email drag/drop affordance on Today. */
-.experience-work-stream[data-email-drag-active="true"] {
+.today-day-object__stream[data-email-drag-active="true"] {
   outline: 2px dashed var(--accent, #2451d4);
   outline-offset: 5px;
   background: color-mix(in srgb, var(--accent, #2451d4) 4%, transparent);

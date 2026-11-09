@@ -16,44 +16,35 @@ describe('R2 Today composition contract', () => {
   const shellCss = read('app/instrument-shell.css');
   const menu = read('components/GearMenu.tsx');
 
-  it('exposes identity, existing capacity values and one Capture primary', () => {
+  it('exposes compact identity and existing capacity values', () => {
     expect(instrument).toContain('data-testid="today-instrument"');
-    expect(instrument).toContain('data-testid="today-capture-primary"');
     expect(instrument).toContain('minutesLeftToday');
     expect(instrument).toContain("fmtMins(minutesLeftToday) + ' left'");
     expect(instrument).toContain('remainingWorkMins');
     expect(chrome).toContain('<TodayInstrument');
-    expect(chrome).toContain('compactDayObject');
-    expect(chrome).toContain("compactDayObject={pathname === '/'}");
     expect(chrome).toContain('className="instrument-shell__global-tools"');
     expect(chrome).toContain('<GearMenu');
     expect(chrome).toContain('<GearMenu context="work" userId={session.user.id} />');
     expect(instrument).toContain('data-testid="today-instrument"');
-    expect(page).toContain('onDockIt={() => setCaptureOpen(true)}');
     expect(list).not.toContain('className="btn btn-steel" onClick={onAdd}');
   });
 
 
-  it('keeps live Today on the compact instrument and excludes the competing period grid', () => {
-    expect(chrome).toContain("compactDayObject={pathname === '/'}");
-    expect(page).toContain('compactDayObject');
-    expect(todayHeader).toContain('compactDayObject = true');
-    expect(instrument).toContain('compactDayObject = true');
-    expect(todayHeader).toContain('if (compactDayObject) {');
-    const compactBranch = instrument.indexOf('if (compactDayObject) {');
-    const compactReturn = instrument.indexOf('return (', compactBranch);
-    const fullPeriodGrid = instrument.indexOf('const dayPeriods =', compactReturn);
-    expect(compactBranch).toBeGreaterThanOrEqual(0);
-    expect(compactReturn).toBeGreaterThan(compactBranch);
-    expect(fullPeriodGrid).toBeGreaterThan(compactReturn);
-    expect(instrument.slice(compactBranch, fullPeriodGrid)).not.toContain('today-day-segments');
-    expect(instrument.slice(compactBranch, fullPeriodGrid)).not.toContain('today-capture-primary');
-    expect(list).toContain('data-testid="today-capture-primary"');
-    expect(page).toContain('onCapture={() => setCaptureOpen(true)}');
+  it('makes the compact instrument the only instrument renderer', () => {
+    expect(instrument).toContain('ins-today-instrument--compact');
+    expect(instrument).not.toContain('compactDayObject');
+    expect(instrument).not.toContain('today-day-segments');
+    expect(instrument).not.toContain('How the day unfolds');
+    expect(instrument).not.toContain('today-capture-primary');
+    const instrumentCallStart = chrome.indexOf('<TodayInstrument');
+    const instrumentCallEnd = chrome.indexOf('/>', instrumentCallStart);
+    expect(instrumentCallStart).toBeGreaterThanOrEqual(0);
+    expect(chrome.slice(instrumentCallStart, instrumentCallEnd)).not.toContain('compactDayObject');
     expect(chrome).toContain('<TodayHeader');
-    expect(chrome).toContain('<TodayInstrument');
+    expect(todayHeader).toContain('compactDayObject = true');
+    expect(page).toContain('compactDayObject');
+    expect(list).toContain('data-testid="today-capture-primary"');
   });
-
   it('uses one shared mobile menu and keeps the workspace within the viewport', () => {
     expect(chrome).toContain('className="instrument-shell__global-tools"');
     expect(jobs).not.toContain('<GearMenu');
@@ -67,13 +58,10 @@ describe('R2 Today composition contract', () => {
     expect(menu).toContain('overflowY: \'auto\'');
   });
 
-  it('renders regime only when supplied and links to the trip', () => {
-    expect(instrument).toContain('{regimeLabel && regimeHref ?');
-    expect(instrument).toContain('href={regimeHref}');
+  it('keeps travel regime context attached to the live Today page', () => {
     expect(page).toContain('travelTodayContext && travelRegimeLabel');
     expect(page).toContain('/travel/${travelTodayContext.tripId}');
   });
-
   it('renders only the day-object composition and no continuation list', () => {
     expect(page).toContain('<TodayDayObject');
     for (const residual of ['TodayTaskList', 'TodayStatusCards', 'scheduled-link-row', 'ScheduledSheet']) {

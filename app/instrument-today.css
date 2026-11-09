@@ -807,11 +807,6 @@
 .today-redesign-page .experience-work-list-heading h2 { margin:0; color:var(--ink,#1a2933); font-size:clamp(1.8rem,8vw,2.5rem); font-weight:750; line-height:.95; letter-spacing:-.065em; }
 .today-redesign-page .experience-work-list-heading__measure { display:grid; justify-items:end; gap:3px; margin:0; color:var(--ink-soft,#58636a); font:600 10px/1.2 var(--font-mono,ui-monospace); }
 .today-redesign-page .experience-work-list-heading__measure strong { color:var(--ink,#1a2933); font-size:25px; font-weight:700; line-height:.9; }
-.today-redesign-page .experience-work-stream { display:grid; gap:0; padding-top:2px; }
-.today-redesign-page .experience-work-stream__item { position:relative; min-width:0; padding:0; border-bottom:1px solid var(--border-default,rgba(26,41,51,.16)); background:transparent; }
-.today-redesign-page .experience-work-stream__item::before { position:absolute; top:12px; bottom:12px; left:0; width:3px; content:''; background:transparent; }
-.today-redesign-page .experience-work-stream__item[data-work-state="active"]::before { background:var(--steel,#2451d4); }
-.today-redesign-page .experience-work-stream__item.is-past-fit::before { background:var(--warning,#d97706); }
 .today-redesign-page .task-card { border:0 !important; border-radius:0 !important; background:transparent !important; box-shadow:none !important; }
 .today-redesign-page .task-card .task-main { min-height:70px; padding:11px 8px 11px 10px; border:0 !important; border-radius:0 !important; background:transparent !important; box-shadow:none !important; }
 .today-redesign-page .task-card .task-text { color:var(--ink,#1a2933); font-size:14px; font-weight:650; line-height:1.28; letter-spacing:-.025em; }
@@ -963,8 +958,6 @@
 .today-day-work-segment__heading h3 { margin:0; font-size:14px; font-weight:700; letter-spacing:-.025em; }
 .today-day-work-segment__count { margin-left:auto; color:var(--ink-soft,#58636a); font:600 12px/1 var(--font-mono,monospace); }
 .today-day-work-segment__empty { margin:0; padding:12px 14px 12px 46px; color:var(--ink-faint,#7a8388); font-size:11px; }
-.today-day-work-segment .experience-work-stream__item { border-bottom:1px solid var(--border-subtle,rgba(26,41,51,.09)); }
-.today-day-work-segment .experience-work-stream__item:last-child { border-bottom:0; }
 .today-day-work-segment--flexible { border-style:dashed; }
 .today-day-work-segment--flexible .today-day-work-segment__heading { background:transparent; }
 @media (max-width:360px) { .today-day-work-field { padding-inline:11px; } }
@@ -986,8 +979,6 @@
 .today-day-object__load-track { width:40px; height:4px; overflow:hidden; border-radius:2px; background:var(--ins-line,#d4d8d5); }
 .today-day-object__load-track span { display:block; height:100%; background:var(--ins-steel,#2451d4); }
 .today-day-object__empty { margin:0; padding:13px 15px 13px 50px; color:var(--ins-muted,#58636a); font-size:11px; }
-.today-day-object__segment .experience-work-stream__item { border-bottom:1px solid var(--ins-line,#d4d8d5); }
-.today-day-object__segment .experience-work-stream__item:last-child { border-bottom:0; }
 .today-day-object__segment.is-focused { border:2px solid var(--ins-ink,#1a2933); box-shadow:inset 3px 0 0 var(--ins-steel,#2451d4); }
 .today-day-object__segment.is-focused .today-day-object__segment-head { background:var(--ins-ink,#1a2933); color:var(--ins-paper,#f1efe6); }
 .today-day-object__segment.is-focused .today-day-object__index { border-color:rgba(241,239,230,.45); color:var(--ins-paper,#f1efe6); }
@@ -1206,19 +1197,6 @@
   background: color-mix(in srgb, var(--ins-ink, #1a2933) 2%, transparent);
 }
 .today-day-object__segment.is-subordinate .today-day-object__load-track { opacity: .62; }
-.today-day-object__segment.is-subordinate .today-day-object__commitment,
-.today-day-object__segment.is-subordinate .experience-work-stream__item { opacity: .78; }
-
-/* Dense work remains contained in the segment and does not regain list/card chrome. */
-.today-day-object__segment > .experience-work-stream,
-.today-day-object__segment > .experience-work-stream__item,
-.today-day-object__segment .experience-work-stream__item {
-  min-width: 0;
-  margin: 0;
-}
-.today-day-object__segment .experience-work-stream__item {
-  border-top: 1px solid color-mix(in srgb, var(--ins-line, #d4d8d5) 70%, transparent);
-}
 .today-day-object__segment .task-card.compact-action-mode {
   border: 0;
   border-radius: 0;
@@ -1305,9 +1283,6 @@
 }
 .today-day-object__segments.has-focus .today-day-object__segment.is-subordinate .today-day-object__load-track {
   height: 5px;
-}
-.today-day-object__segments.has-focus .today-day-object__segment.is-subordinate .experience-work-stream__item {
-  opacity: .56;
 }
 .today-day-object__segments.has-focus .today-day-object__segment.is-subordinate .task-card.compact-action-mode .task-main {
   min-height: 36px; padding-block: 3px;
@@ -1466,23 +1441,10 @@
   padding: 1px 4px;
   font-size: 8px;
 }
-.today-day-object__segment .experience-work-stream__item {
-  transition: opacity 120ms ease, background-color 120ms ease;
-}
-.today-day-object__segment .experience-work-stream__item[data-work-state="complete"] {
-  opacity: .58;
-}
-.today-day-object__segment .experience-work-stream__item[data-work-state="active"] {
-  background: color-mix(in srgb, var(--ins-steel, #2451d4) 7%, transparent);
-}
 .today-day-object__segment .today-day-object__item-actions {
   transition: border-color 120ms ease, background-color 120ms ease;
 }
 @media (prefers-reduced-motion: reduce) {
-  .today-day-object__segment .experience-work-stream__item,
-  .today-day-object__segment .today-day-object__item-actions {
-    transition: none;
-  }
 }
 @media (max-width: 390px) {
   .today-day-object__load-state { display: none; }

@@ -133,7 +133,7 @@ export function TodayDayObject({
   return (
     <div className="today-day-object">
       <div
-        className="experience-work-stream today-day-object__stream"
+        className="today-day-object__stream"
         data-email-drag-active={emailDragActive ? 'true' : undefined}
         aria-label="Today day figure"
         onDragEnter={isDesktop && onEmailDrop ? (e) => { if (Array.from(e.dataTransfer.types).some((t) => ['text/plain','text/html','text/uri-list'].includes(t))) { e.preventDefault(); setEmailDragActive(true); } } : undefined}

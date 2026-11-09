@@ -16,6 +16,9 @@
 .today-day-object__readout-count { display:inline-flex; align-items:baseline; gap:5px; color:var(--today-ink); font:750 15px/1 var(--ins-font-sans,sans-serif); }
 .today-day-object__readout-count small { color:#64739d; font:550 11px/1 var(--ins-font-sans,sans-serif); }
 .today-day-object__stream { display:block!important; min-width:0; padding:0!important; }
+@media (max-width:767px) {
+  .today-day-object__stream { margin:0 clamp(16px,4vw,24px); border-top:1px solid var(--line-strong,rgba(26,24,20,.16)); }
+}
 .today-day-object__figure {
   position:relative; overflow:hidden; min-width:0;
   border:1px solid rgba(255,255,255,.94); border-radius:26px;
