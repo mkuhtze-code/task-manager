@@ -303,3 +303,406 @@
   .today-day-object__task-mark-button { min-height:36px; }
   .today-day-object__timeline { background-size:20% 100%,100% 100%,100% 100%; }
 }
+
+
+/* Increment 9 — period rail gives the day a quick orientation and focus layer. */
+.today-day-object__period-rail {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:6px;
+  padding:10px 10px 12px;
+  border-bottom:1px solid rgba(44,91,184,.1);
+  background:linear-gradient(180deg,rgba(255,255,255,.86),rgba(232,241,255,.72));
+}
+.today-day-object__period-button {
+  display:grid;
+  align-content:center;
+  justify-items:center;
+  gap:4px;
+  min-width:0;
+  min-height:56px;
+  padding:7px 4px;
+  border:1px solid rgba(44,91,184,.08);
+  border-radius:13px;
+  background:rgba(255,255,255,.38);
+  color:#52668f;
+  text-align:center;
+  cursor:pointer;
+  transition:background-color 140ms ease,border-color 140ms ease,color 140ms ease,box-shadow 140ms ease;
+}
+.today-day-object__period-button strong {
+  overflow:hidden;
+  max-width:100%;
+  color:inherit;
+  font-size:clamp(10px,2.8vw,12px);
+  line-height:1.15;
+  font-weight:700;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.today-day-object__period-button span {
+  color:inherit;
+  font-size:10px;
+  line-height:1.1;
+  opacity:.82;
+  font-variant-numeric:tabular-nums;
+}
+.today-day-object__period-button[aria-pressed="true"] {
+  border-color:rgba(255,255,255,.2);
+  background:linear-gradient(145deg,#1768ed,#0648b8);
+  color:#fff;
+  box-shadow:0 7px 17px rgba(12,70,171,.22),inset 0 1px 0 rgba(255,255,255,.22);
+}
+.today-day-object__period-button:focus-visible {
+  outline:2px solid var(--today-blue);
+  outline-offset:2px;
+}
+@media (max-width:359px) {
+  .today-day-object__period-rail { gap:3px; padding:8px 6px 9px; }
+  .today-day-object__period-button { min-height:48px; padding:5px 2px; border-radius:10px; }
+  .today-day-object__period-button strong { font-size:9px; }
+  .today-day-object__period-button span { font-size:9px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .today-day-object__period-button { transition:none; }
+}
+
+
+/* Increment 10 — compact header follows the reference's Today / capacity hierarchy. */
+.ins-today-instrument--compact {
+  padding:14px 16px 10px;
+  background:linear-gradient(155deg,#f5f7ff 0%,#edf2ff 58%,#e4ecfc 100%);
+  color:#14204b;
+}
+.ins-today-instrument__reference-header {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  min-width:0;
+}
+.ins-today-instrument__reference-identity {
+  display:flex;
+  flex:1 1 auto;
+  flex-direction:column;
+  align-items:flex-start;
+  min-width:0;
+}
+.ins-today-instrument__reference-date {
+  margin:0 0 4px;
+  color:#18264b;
+  font-size:clamp(13px,3.6vw,16px);
+  font-weight:650;
+  line-height:1.2;
+  letter-spacing:-.02em;
+}
+.ins-today-instrument__reference-identity h1 {
+  margin:0;
+  color:#101a3c;
+  font-size:clamp(38px,11vw,54px);
+  font-weight:800;
+  line-height:.98;
+  letter-spacing:-.065em;
+}
+.ins-today-instrument__reference-summary {
+  margin:8px 0 0;
+  color:#26375d;
+  font-size:clamp(13px,3.7vw,16px);
+  font-weight:550;
+  line-height:1.3;
+}
+.ins-today-instrument__capacity-gauge {
+  position:relative;
+  display:flex;
+  flex:0 0 clamp(84px,25vw,112px);
+  width:clamp(84px,25vw,112px);
+  aspect-ratio:1;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  border:1px solid rgba(80,126,215,.16);
+  border-radius:50%;
+  background:linear-gradient(145deg,rgba(255,255,255,.82),rgba(222,234,255,.8));
+  box-shadow:0 5px 16px rgba(47,93,181,.08),inset 0 1px 0 rgba(255,255,255,.9);
+  color:#16244b;
+}
+.ins-today-instrument__capacity-gauge svg {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  transform:rotate(-130deg);
+}
+.ins-today-instrument__gauge-track,
+.ins-today-instrument__gauge-value {
+  fill:none;
+  stroke-width:7;
+  stroke-linecap:round;
+}
+.ins-today-instrument__gauge-track { stroke:rgba(65,105,183,.1); }
+.ins-today-instrument__gauge-value {
+  stroke:url(#today-capacity-gradient);
+  stroke:#1768ed;
+  stroke-width:7.5;
+}
+.ins-today-instrument__capacity-gauge strong {
+  z-index:1;
+  font-size:clamp(19px,5.2vw,25px);
+  font-weight:800;
+  line-height:1;
+  letter-spacing:-.04em;
+  font-variant-numeric:tabular-nums;
+}
+.ins-today-instrument__capacity-gauge strong span {
+  font-size:.55em;
+  letter-spacing:0;
+}
+.ins-today-instrument__capacity-gauge small {
+  z-index:1;
+  margin-top:4px;
+  color:#40547f;
+  font-size:10px;
+  font-weight:650;
+  line-height:1.1;
+}
+.ins-today-instrument__reference-meta {
+  display:flex;
+  flex-wrap:wrap;
+  gap:7px 12px;
+  margin-top:10px;
+  color:#64749a;
+  font-size:11px;
+  font-weight:600;
+}
+.ins-today-instrument__reference-meta span+span {
+  padding-left:10px;
+  border-left:1px solid rgba(52,91,165,.18);
+}
+.ins-today-instrument--compact .ins-today-instrument__primary {
+  margin-top:12px;
+}
+.ins-today-instrument--compact .ins-today-instrument__capture {
+  min-height:46px;
+  border-radius:999px;
+  background:linear-gradient(110deg,#ff9b12,#f27a00);
+  box-shadow:0 5px 13px rgba(228,123,0,.18),inset 0 1px 0 rgba(255,255,255,.26);
+  color:#fff;
+}
+.ins-today-instrument--compact .ins-today-instrument__secondary {
+  margin-top:10px;
+}
+@media (max-width:359px) {
+  .ins-today-instrument--compact { padding:12px 11px 8px; }
+  .ins-today-instrument__reference-header { gap:8px; }
+  .ins-today-instrument__reference-identity h1 { font-size:37px; }
+  .ins-today-instrument__capacity-gauge { flex-basis:82px; width:82px; }
+  .ins-today-instrument__reference-summary { font-size:12px; }
+}
+
+
+/* Increment 11 — focused period opens into depth; neighboring periods compress, not disappear. */
+.today-day-object__timeline:has(.today-day-object__segment.is-focused) .today-day-object__segment.is-subordinate {
+  flex:0.24 1 0!important;
+  min-height:46px;
+  opacity:.76;
+  filter:saturate(.68);
+}
+.today-day-object__timeline:has(.today-day-object__segment.is-focused) .today-day-object__segment.is-focused {
+  flex:2.8 1 0!important;
+  min-height:170px;
+  opacity:1;
+  filter:none;
+  border:1px solid rgba(23,104,237,.24);
+  border-radius:0 0 0 0;
+  background:linear-gradient(112deg,rgba(255,255,255,.94),rgba(224,237,255,.86));
+  box-shadow:inset 4px 0 0 #1768ed,0 5px 18px rgba(31,83,179,.08);
+}
+.today-day-object__timeline:has(.today-day-object__segment.is-focused) .today-day-object__segment.is-focused .today-day-object__region-body {
+  overflow:auto;
+  overscroll-behavior:contain;
+}
+.today-day-object__timeline:has(.today-day-object__segment.is-focused) .today-day-object__segment.is-subordinate .today-day-object__region-body {
+  overflow:hidden;
+  padding-block:3px;
+}
+@media (max-width:359px) {
+  .today-day-object__timeline:has(.today-day-object__segment.is-focused) .today-day-object__segment.is-focused {
+    min-height:150px;
+  }
+  .today-day-object__timeline:has(.today-day-object__segment.is-focused) .today-day-object__segment.is-subordinate {
+    min-height:40px;
+  }
+}
+
+
+/* Increment 12 — focused period uses the reference's deep-blue selected surface. */
+.today-day-object__timeline:has(.today-day-object__segment.is-focused) .today-day-object__segment.is-focused {
+  display:flex;
+  flex-direction:column;
+  flex:2.8 1 0!important;
+  min-height:180px;
+  padding:0;
+  border:1px solid rgba(255,255,255,.18);
+  border-radius:20px;
+  background:linear-gradient(145deg,#123b82 0%,#0b2b61 58%,#071f4a 100%);
+  color:#fff;
+  box-shadow:0 10px 26px rgba(8,40,97,.22),inset 0 1px 0 rgba(255,255,255,.14);
+}
+.today-day-object__timeline:has(.today-day-object__segment.is-focused) .today-day-object__segment.is-focused .today-day-object__region-label {
+  display:flex;
+  flex-direction:row;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  padding:12px 14px 8px;
+}
+.today-day-object__timeline:has(.today-day-object__segment.is-focused) .today-day-object__segment.is-focused .today-day-object__region-focus {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  width:auto;
+  color:#fff;
+}
+.today-day-object__timeline:has(.today-day-object__segment.is-focused) .today-day-object__segment.is-focused .today-day-object__region-focus strong {
+  color:#fff;
+  font-size:clamp(15px,4vw,18px);
+}
+.today-day-object__timeline:has(.today-day-object__segment.is-focused) .today-day-object__segment.is-focused .today-day-object__range {
+  color:rgba(255,255,255,.78);
+  font-size:11px;
+}
+.today-day-object__timeline:has(.today-day-object__segment.is-focused) .today-day-object__segment.is-focused .today-day-object__secondary-load {
+  margin:0;
+  padding:6px 10px;
+  border:1px solid rgba(255,255,255,.13);
+  border-radius:999px;
+  background:rgba(255,255,255,.14);
+  color:#fff;
+  font-size:11px;
+}
+.today-day-object__timeline:has(.today-day-object__segment.is-focused) .today-day-object__segment.is-focused .today-day-object__region-body {
+  flex:1 1 auto;
+  display:flex;
+  align-content:flex-start;
+  overflow:auto;
+  margin:0 8px 8px;
+  padding:10px;
+  border:1px solid rgba(255,255,255,.08);
+  border-radius:15px;
+  background:linear-gradient(140deg,#f9fbff,#e8f0ff);
+  color:#14204b;
+}
+.today-day-object__timeline:has(.today-day-object__segment.is-focused) .today-day-object__segment.is-focused .today-day-object__mass {
+  display:none;
+}
+.today-day-object__timeline:has(.today-day-object__segment.is-focused) .today-day-object__segment.is-focused .today-day-object__task-mark-button {
+  min-height:40px;
+  border:1px solid rgba(31,82,169,.12);
+  border-radius:9px;
+  background:rgba(255,255,255,.9);
+  box-shadow:0 1px 4px rgba(19,57,126,.06);
+}
+.today-day-object__timeline:has(.today-day-object__segment.is-focused) .today-day-object__segment.is-focused .today-day-object__task-mark-button:hover {
+  background:#fff;
+}
+.today-day-object__timeline:has(.today-day-object__segment.is-focused) .today-day-object__segment.is-focused .today-day-object__open-space {
+  color:#52668f;
+}
+@media (max-width:359px) {
+  .today-day-object__timeline:has(.today-day-object__segment.is-focused) .today-day-object__segment.is-focused .today-day-object__region-label {
+    padding:10px 10px 7px;
+  }
+  .today-day-object__timeline:has(.today-day-object__segment.is-focused) .today-day-object__segment.is-focused .today-day-object__region-body {
+    margin:0 6px 6px;
+    padding:7px;
+  }
+}
+
+
+.today-day-object__timeline:has(.today-day-object__segment.is-focused) .today-day-object__segment[data-segment-id="morning"].is-focused .today-day-object__region-focus::before,
+.today-day-object__timeline:has(.today-day-object__segment.is-focused) .today-day-object__segment[data-segment-id="midday"].is-focused .today-day-object__region-focus::before {
+  content:"☀";
+  display:inline-grid;
+  place-items:center;
+  width:30px;
+  height:30px;
+  flex:0 0 30px;
+  border-radius:50%;
+  background:rgba(255,173,35,.14);
+  color:#ffb323;
+  font-size:25px;
+  line-height:1;
+}
+.today-day-object__timeline:has(.today-day-object__segment.is-focused) .today-day-object__segment[data-segment-id="afternoon"].is-focused .today-day-object__region-focus::before,
+.today-day-object__timeline:has(.today-day-object__segment.is-focused) .today-day-object__segment[data-segment-id="evening"].is-focused .today-day-object__region-focus::before {
+  content:"☾";
+  display:inline-grid;
+  place-items:center;
+  width:30px;
+  height:30px;
+  flex:0 0 30px;
+  border-radius:50%;
+  background:rgba(255,255,255,.1);
+  color:#dce8ff;
+  font-size:24px;
+  line-height:1;
+}
+
+
+/* Increment 13 — Capture belongs after the day scan, not in the identity header. */
+.today-day-object__capture {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:9px;
+  width:100%;
+  min-height:50px;
+  margin:12px 0 0;
+  padding:10px 16px;
+  border:1px solid rgba(255,255,255,.58);
+  border-radius:999px;
+  background:linear-gradient(110deg,#ff9b12 0%,#f27a00 100%);
+  color:#fff;
+  font:650 15px/1.2 var(--ins-font-sans,sans-serif);
+  box-shadow:0 6px 15px rgba(228,123,0,.2),inset 0 1px 0 rgba(255,255,255,.28);
+  cursor:pointer;
+  transition:transform 120ms ease,box-shadow 120ms ease,filter 120ms ease;
+}
+.today-day-object__capture span {
+  font-size:24px;
+  font-weight:400;
+  line-height:1;
+}
+.today-day-object__capture:active {
+  transform:translateY(1px);
+  box-shadow:0 3px 9px rgba(228,123,0,.17);
+}
+.today-day-object__capture:focus-visible {
+  outline:2px solid var(--today-blue);
+  outline-offset:3px;
+}
+@media (prefers-reduced-motion:reduce) {
+  .today-day-object__capture { transition:none; }
+}
+
+
+/* Increment 14 — keep the day figure's label subordinate to the page identity. */
+.today-day-object__readout .today-day-object__eyebrow,
+.today-day-object__item-heading .today-day-object__eyebrow {
+  color:#64749a;
+  font-size:10px;
+  font-weight:750;
+  line-height:1.2;
+  letter-spacing:.12em;
+  text-transform:uppercase;
+}
+.today-day-object__readout {
+  padding:4px 2px 8px;
+}
+.today-day-object__readout-count {
+  color:#26375d;
+  font-size:12px;
+}
+.today-day-object__readout-count small {
+  font-size:10px;
+}

@@ -17,6 +17,7 @@ type TodayDayObjectProps = {
   commitments?: DayObjectCommitment[];
   liveDayPlan?: LiveDayPlan;
   onEmailDrop?: (email: DroppedEmail) => void;
+  onCapture?: () => void;
   onCarry: (taskId: string) => void;
   onDismissMetadata: (taskId: string, field: 'time' | 'location' | 'job') => void;
 };
@@ -29,6 +30,7 @@ export function TodayDayObject({
   commitments = [],
   liveDayPlan,
   onEmailDrop,
+  onCapture,
   onCarry,
   onDismissMetadata,
 }: TodayDayObjectProps) {
@@ -117,7 +119,7 @@ export function TodayDayObject({
   return (
     <div className="today-day-object">
       <div className="today-day-object__readout" aria-label="Day readout">
-        <span className="today-day-object__eyebrow">Today</span>
+        <span className="today-day-object__eyebrow">DAY FIELD</span>
         <span className="today-day-object__readout-count">{openCount} <small>open</small></span>
       </div>
       <div
@@ -133,6 +135,26 @@ export function TodayDayObject({
         {taskLoadError ? <div className="empty-state"><div className="empty-state-title">Couldn't load your tasks.</div><div className="empty-state-sub">{taskLoadError}</div></div> : null}
         <div className="today-day-object__figure" role="group" aria-label="One continuous day figure">
           <TodayDayAllDayCommitments commitments={allDayCommitments} />
+          <nav className="today-day-object__period-rail" aria-label="Day periods">
+            {daySegments.filter((segment) => segment.id !== 'overnight').map((segment) => {
+              const itemCount = segment.rows.length + segment.commitments.length;
+              const focused = focusedSegment === segment.id;
+              return (
+                <button
+                  key={segment.id}
+                  type="button"
+                  className="today-day-object__period-button"
+                  data-period={segment.id}
+                  aria-label={'Jump to ' + segment.label}
+                  aria-pressed={focused}
+                  onClick={() => setFocusedSegment((value) => value === segment.id ? null : segment.id)}
+                >
+                  <strong>{segment.label}</strong>
+                  <span>{itemCount} {itemCount === 1 ? 'item' : 'items'}</span>
+                </button>
+              );
+            })}
+          </nav>
           <div className="today-day-object__timeline" data-now-minute={nowMinute}>
             {daySegments.map((segment, index) => {
               const focused = focusedSegment === segment.id;
@@ -177,6 +199,11 @@ export function TodayDayObject({
           ) : null}
           {focusedSegment ? <button type="button" className="today-day-object__return" onClick={() => setFocusedSegment(null)}>Show full day ↗</button> : null}
         </div>
+        {onCapture ? (
+          <button type="button" className="today-day-object__capture" onClick={onCapture} data-testid="today-capture-primary">
+            <span aria-hidden="true">＋</span> Capture
+          </button>
+        ) : null}
       </div>
     </div>
   );
