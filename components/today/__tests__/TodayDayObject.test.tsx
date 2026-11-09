@@ -155,7 +155,7 @@ describe('Today continuous day figure', () => {
     const unplaced = container.querySelector('[data-segment-id="unplaced"]');
     expect(unplaced).not.toBeNull();
     expect(unplaced?.closest('.today-day-object__overflow')).not.toBeNull();
-    expect(unplaced?.querySelector('.today-day-object__disposition-body')?.textContent).toContain('No reliable time placement yet');
+    expect(unplaced?.querySelector('.today-day-object__disposition-body')?.textContent).toContain('Needs a time');
     expect(container.querySelectorAll('.today-day-object__overflow-regions .today-day-object__segment')).toHaveLength(1);
   });
 
@@ -189,7 +189,7 @@ describe('Today continuous day figure', () => {
   it('uses the period rail to orient and focus the shared day figure', () => {
     renderToday();
     const midday = screen.getByRole('button', { name: 'Jump to Midday' });
-    expect(midday.textContent).toContain('0 items');
+    expect(midday.textContent).toMatch(/Midday\s*0/);
     fireEvent.click(midday);
     expect(midday.getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('group', { name: 'Midday' }).classList.contains('is-focused')).toBe(true);
@@ -274,7 +274,7 @@ describe('Today continuous day figure', () => {
   it('clears incorrect time, location, and job metadata through selected-item actions', () => {
     const { onDismissMetadata } = renderToday();
     fireEvent.click(screen.getByRole('button', { name: 'Email follow-up' }));
-    fireEvent.click(screen.getByRole('button', { name: /Clear incorrect time/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Clear time/ }));
     expect(onDismissMetadata).toHaveBeenLastCalledWith('task-1', 'time');
 
     fireEvent.click(screen.getByRole('button', { name: 'Email follow-up' }));

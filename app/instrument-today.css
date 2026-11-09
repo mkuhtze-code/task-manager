@@ -1391,3 +1391,112 @@
   .today-day-object__segment { transition: none; }
   .today-day-object__load-track > span { transition: none; }
 }
+
+
+/* Today compact instrument — typographic readout, not a dashboard card. */
+.ins-today-instrument--compact {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  gap:5px 14px;
+  min-width:0;
+  padding:12px clamp(14px,4vw,24px) 10px;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  color:#202522;
+}
+.ins-today-instrument--compact .ins-today-instrument__reference-header {
+  display:contents;
+}
+.ins-today-instrument--compact .ins-today-instrument__reference-identity {
+  display:grid;
+  justify-items:start;
+  gap:3px;
+  min-width:0;
+}
+.ins-today-instrument--compact .ins-today-instrument__reference-date {
+  margin:0;
+  color:#747a72;
+  font:600 10px/1.2 var(--ins-font-sans,system-ui,sans-serif);
+  letter-spacing:.015em;
+}
+.ins-today-instrument--compact h1 {
+  margin:0;
+  color:#202522;
+  font:760 clamp(28px,8vw,38px)/.94 var(--ins-font-sans,system-ui,sans-serif);
+  letter-spacing:-.07em;
+}
+.ins-today-instrument--compact .ins-today-instrument__reference-summary {
+  margin:2px 0 0;
+  color:#555c55;
+  font-size:11px;
+  line-height:1.25;
+  font-weight:600;
+}
+.ins-today-instrument--compact .ins-today-instrument__date-control { margin-top:4px; }
+.ins-today-instrument--compact .ins-today-instrument__capacity-gauge {
+  display:grid;
+  justify-items:end;
+  align-content:center;
+  gap:1px;
+  min-width:0;
+  padding:0;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  text-align:right;
+}
+.ins-today-instrument--compact .ins-today-instrument__capacity-gauge svg { display:none; }
+.ins-today-instrument--compact .ins-today-instrument__capacity-gauge strong {
+  color:#202522;
+  font:760 clamp(22px,6vw,29px)/.95 var(--ins-font-sans,system-ui,sans-serif);
+  letter-spacing:-.065em;
+  font-variant-numeric:tabular-nums;
+}
+.ins-today-instrument--compact .ins-today-instrument__capacity-gauge strong span { font-size:.55em; }
+.ins-today-instrument--compact .ins-today-instrument__capacity-gauge small {
+  color:#747a72;
+  font-size:9px;
+  line-height:1.2;
+}
+.ins-today-instrument--compact .ins-today-instrument__reference-meta {
+  display:flex;
+  grid-column:1 / -1;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:4px 14px;
+  min-width:0;
+  padding-top:7px;
+  border-top:1px solid rgba(32,37,34,.14);
+  color:#747a72;
+  font-size:10px;
+  line-height:1.2;
+  font-variant-numeric:tabular-nums;
+}
+.ins-today-instrument--compact .ins-today-instrument__secondary {
+  display:flex;
+  grid-column:1 / -1;
+  flex-wrap:wrap;
+  gap:5px 14px;
+  margin:0;
+}
+.ins-today-instrument--compact .ins-today-instrument__secondary-action {
+  min-height:32px;
+  padding:5px 0;
+  border:0;
+  border-bottom:1px solid rgba(32,37,34,.3);
+  border-radius:0;
+  background:transparent;
+  color:#404740;
+  font:650 10px/1.2 var(--ins-font-sans,system-ui,sans-serif);
+}
+.ins-today-instrument--compact .ins-today-instrument__secondary-action:focus-visible {
+  outline:2px solid #e34d32;
+  outline-offset:3px;
+}
+@media (max-width:359px) {
+  .ins-today-instrument--compact { padding-inline:10px; column-gap:8px; }
+  .ins-today-instrument--compact h1 { font-size:27px; }
+  .ins-today-instrument--compact .ins-today-instrument__capacity-gauge strong { font-size:21px; }
+}

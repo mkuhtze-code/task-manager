@@ -79,7 +79,7 @@ export function TodayFigureMarks({
               >
                 <span className="today-day-object__task-state" aria-hidden="true" />
                 <span className="today-day-object__task-title">{task.text}</span>
-                {task.status === 'active' ? <span className="today-day-object__task-state-label">ACTIVE</span> : null}
+                {task.status === 'active' ? <span className="today-day-object__task-state-label">RUNNING</span> : null}
               </button>
               {dragHandleProps ? (
                 <button
