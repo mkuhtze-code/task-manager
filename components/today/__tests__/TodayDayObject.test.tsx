@@ -155,7 +155,7 @@ describe('Today continuous day figure', () => {
     const unplaced = container.querySelector('[data-segment-id="unplaced"]');
     expect(unplaced).not.toBeNull();
     expect(unplaced?.closest('.today-day-object__overflow')).not.toBeNull();
-    expect(unplaced?.querySelector('.today-day-object__disposition-body')?.textContent).toContain('No reliable time placement yet');
+    expect(unplaced?.querySelector('.today-day-object__disposition-body')?.textContent).toContain('Needs a time');
     expect(container.querySelectorAll('.today-day-object__overflow-regions .today-day-object__segment')).toHaveLength(1);
   });
 
