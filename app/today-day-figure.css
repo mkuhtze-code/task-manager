@@ -96,3 +96,20 @@
  .today-day-object__task-title { font-size:10px; }
 }
 @media (prefers-reduced-motion:reduce) { .today-day-object__segment,.today-day-object__mass { transition:none; } }
+
+/* Increment 3 — focused reveals, return path, and scroll affordance. */
+.today-day-object__timeline { scroll-margin-block: 12px; }
+.today-day-object__segment.is-focused { z-index: 2; opacity: 1; background: linear-gradient(100deg,rgba(255,255,255,.78),rgba(225,238,255,.72)); box-shadow: inset 0 0 0 1px rgba(23,104,237,.16), inset 0 8px 24px rgba(40,103,213,.05); }
+.today-day-object__segment.is-focused .today-day-object__region-label { position:relative; z-index:3; }
+.today-day-object__segment.is-focused .today-day-object__region-focus strong { color:var(--today-blue-deep); }
+.today-day-object__segment.is-focused .today-day-object__region-body { padding-top:12px; padding-bottom:12px; }
+.today-day-object__segment.is-subordinate { opacity:.38; filter:saturate(.58); }
+.today-day-object__segment.is-subordinate:focus-within { opacity:1; filter:none; }
+.today-day-object__item-actions { scroll-margin-block:18px; animation: today-reveal-in 180ms cubic-bezier(.2,.75,.25,1) both; }
+.today-day-object__item-heading .today-day-object__eyebrow { font-size:10px; }
+.today-day-object__actions button { transition:background-color 120ms ease,border-color 120ms ease,transform 120ms ease; }
+.today-day-object__actions button:hover { border-color:rgba(23,104,237,.42); background:#fff; }
+.today-day-object__actions button:active { transform:scale(.98); }
+.today-day-object__return { position:sticky; bottom:8px; z-index:12; box-shadow:0 5px 18px rgba(23,82,186,.12); backdrop-filter:blur(12px); }
+@keyframes today-reveal-in { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:translateY(0); } }
+@media (prefers-reduced-motion:reduce) { .today-day-object__item-actions { animation:none; } .today-day-object__actions button { transition:none; } }
