@@ -307,11 +307,27 @@
   isolation: auto;
   z-index: auto;
 }
+/* Keep focus/subordinate styling from creating a stacking context that
+   would trap selected actions below the now line. Dim labels, not the region. */
+.today-day-object__segment.is-focused {
+  z-index: auto;
+}
 .today-day-object__segment.is-subordinate {
+  opacity: 1;
+}
+.today-day-object__segment.is-subordinate .today-day-object__region-focus strong,
+.today-day-object__segment.is-subordinate .today-day-object__range,
+.today-day-object__segment.is-subordinate .today-day-object__secondary-load,
+.today-day-object__segment.is-subordinate .today-day-object__task-mark:not(.is-selected) .today-day-object__task-mark-button,
+.today-day-object__segment.is-subordinate .today-day-object__open-space {
   opacity: .58;
 }
-.today-day-object__segment.is-subordinate:focus-within,
-.today-day-object__segment.is-subordinate .is-selected {
+.today-day-object__segment.is-subordinate:focus-within .today-day-object__region-focus strong,
+.today-day-object__segment.is-subordinate:focus-within .today-day-object__range,
+.today-day-object__segment.is-subordinate:focus-within .today-day-object__secondary-load,
+.today-day-object__segment.is-subordinate:focus-within .today-day-object__task-mark-button,
+.today-day-object__segment.is-subordinate:focus-within .today-day-object__open-space,
+.today-day-object__segment.is-subordinate .today-day-object__task-mark.is-selected .today-day-object__task-mark-button {
   opacity: 1;
 }
 .today-day-object__region-label {
