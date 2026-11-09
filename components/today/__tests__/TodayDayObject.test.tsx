@@ -194,7 +194,9 @@ describe('Today continuous day figure', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Focus Morning' }));
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.getByRole('button', { name: 'Focus Morning' }).getAttribute('aria-pressed')).toBe('false');
-    fireEvent.click(screen.getByRole('button', { name: 'Email follow-up' }));
+    const taskButton = screen.getByRole('button', { name: 'Email follow-up' });
+    taskButton.focus();
+    fireEvent.click(taskButton);
     expect(screen.getByLabelText('Actions for Email follow-up')).toBeTruthy();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByLabelText('Actions for Email follow-up')).toBeNull();
