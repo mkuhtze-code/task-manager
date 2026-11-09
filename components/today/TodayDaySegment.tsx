@@ -87,7 +87,7 @@ export function TodayDaySegment({
             const content = (
               <>
                 <time dateTime={commitment.start_at}>{localClock(commitment.start_at)}</time>
-                <strong>{commitment.title}</strong>
+                <strong title={commitment.title}>{commitment.title}</strong>
                 <span>{duration > 0 ? fmtMins(duration) : ''}</span>
               </>
             );
