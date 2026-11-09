@@ -1,6 +1,5 @@
 'use client';
 
-import type { ComponentProps } from 'react';
 import { TodayFigureMarks, type TodayFigureMarksProps } from '@/components/today/TodayFigureMarks';
 import { TodayDaySegment } from '@/components/today/TodayDaySegment';
 import { TodayDayAllDayCommitments } from '@/components/today/TodayDayAllDayCommitments';
