@@ -11,7 +11,6 @@ import type { LiveDayPlan } from '@/lib/thinking/v3/liveDay';
 
 type TodayDayObjectProps = {
   taskLoadError: string | null;
-  openCount: number;
   isDesktop: boolean;
   rowProps: ComponentProps<typeof TodayTaskRows>;
   commitments?: DayObjectCommitment[];
@@ -24,7 +23,6 @@ type TodayDayObjectProps = {
 
 export function TodayDayObject({
   taskLoadError,
-  openCount,
   isDesktop,
   rowProps,
   commitments = [],
