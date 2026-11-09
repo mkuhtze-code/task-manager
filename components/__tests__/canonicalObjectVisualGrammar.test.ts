@@ -97,7 +97,7 @@ describe('canonical object visual ownership', () => {
   it('keeps Today as a continuous day figure with secondary selectable task marks', () => {
     const figure = readFileSync(join(process.cwd(), 'components', 'today', 'TodayDayObject.tsx'), 'utf8');
     const segment = readFileSync(join(process.cwd(), 'components', 'today', 'TodayDaySegment.tsx'), 'utf8');
-    const rows = readFileSync(join(process.cwd(), 'components', 'today', 'TodayTaskRows.tsx'), 'utf8');
+    const rows = readFileSync(join(process.cwd(), 'components', 'today', 'TodayFigureMarks.tsx'), 'utf8');
     const navigationCss = readCss('experience-navigation.css');
 
     expect(figure).toContain('className="experience-work-stream today-day-object__stream"');
@@ -116,7 +116,10 @@ describe('canonical object visual ownership', () => {
     expect(segment).toContain('className="today-day-object__commitment"');
     expect(segment).toContain('className="today-day-object__task-marks"');
     expect(rows).toContain('today-day-object__task-mark');
-    expect(rows).toContain('className={compactActionMode');
+    expect(rows).not.toContain('compactActionMode');
+    expect(rows).not.toContain('TaskCard');
+    expect(rows).not.toContain('TravelLeg');
+    expect(rows).not.toContain('experience-work-stream__item');
     expect(rows).toContain('data-work-state={task.status');
     expect(rows).toContain('{renderInlineActions?.(task.id)}');
     expect(navigationCss).toContain('.experience-work-stream__item[data-work-state="active"]');
