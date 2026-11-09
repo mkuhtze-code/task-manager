@@ -36,7 +36,7 @@ beforeEach(() => {
   });
 });
 
-function renderToday(commitments: DayObjectCommitment[] = [], anyActive = false, intendedTime: string | null = '10:00', taskStatus: Task['status'] = 'pending') {
+function renderToday(commitments: DayObjectCommitment[] = [], anyActive = false, intendedTime: string | null = '10:00', taskStatus: Task['status'] = 'pending', onCapture?: () => void) {
   const task: Task = {
     id: 'task-1',
     text: 'Email follow-up',
@@ -116,6 +116,7 @@ function renderToday(commitments: DayObjectCommitment[] = [], anyActive = false,
       isDesktop={false}
       rowProps={rowProps}
       commitments={commitments}
+      {...(onCapture ? { onCapture } : {})}
       onCarry={onCarry}
       onDismissMetadata={onDismissMetadata}
     />
@@ -174,6 +175,27 @@ describe('Today continuous day figure', () => {
     renderToday([], true);
     fireEvent.click(screen.getByRole('button', { name: 'Email follow-up' }));
     expect(screen.getByRole('button', { name: /Start/ }).hasAttribute('disabled')).toBe(true);
+  });
+
+  it('places Capture after the day figure and invokes the existing capture action', () => {
+    const onCapture = vi.fn();
+    renderToday([], false, '10:00', 'pending', onCapture);
+    const capture = screen.getByTestId('today-capture-primary');
+    expect(capture.textContent).toContain('Capture');
+    fireEvent.click(capture);
+    expect(onCapture).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses the period rail to orient and focus the shared day figure', () => {
+    renderToday();
+    const midday = screen.getByRole('button', { name: 'Jump to Midday' });
+    expect(midday.textContent).toContain('0 items');
+    fireEvent.click(midday);
+    expect(midday.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('group', { name: 'Midday' }).classList.contains('is-focused')).toBe(true);
+    expect(screen.getByRole('group', { name: 'Morning' })).toBeTruthy();
+    fireEvent.click(midday);
+    expect(midday.getAttribute('aria-pressed')).toBe('false');
   });
 
   it('focuses a region without hiding the rest of the day and supports return', () => {

@@ -57,14 +57,15 @@ function renderMobileTodayHeader() {
 }
 
 describe('compact mobile Today composition', () => {
-  it('keeps the compact identity, capacity, and Capture primary without a second period grid', () => {
+  it('keeps the compact identity and capacity without a competing Capture CTA or period grid', () => {
     const { container } = renderMobileTodayHeader();
 
     expect(container.querySelector('[data-testid="today-redesign-mobile"]')).not.toBeNull();
-    expect(screen.getByRole('heading', { name: 'Oct 15' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Today' })).toBeTruthy();
+    expect(screen.getByText('Thursday, Oct 15')).toBeTruthy();
     expect(screen.getByText('About 1h left')).toBeTruthy();
     expect(screen.getByText('3h planned')).toBeTruthy();
-    expect(screen.getByTestId('today-capture-primary')).toBeTruthy();
+    expect(screen.queryByTestId('today-capture-primary')).toBeNull();
     expect(screen.queryByTestId('today-day-segments')).toBeNull();
     expect(screen.queryByText('How the day unfolds')).toBeNull();
     expect(screen.queryByRole('region', { name: 'Shape of the day' })).toBeNull();
@@ -84,18 +85,18 @@ describe('compact mobile Today composition', () => {
     cleanup();
     render(<TodayHeader {...props} />);
 
-    expect(screen.getByText('About 1h short')).toBeTruthy();
+    expect(screen.getByText('Over capacity')).toBeTruthy();
     expect(screen.getByText('5h planned')).toBeTruthy();
     expect(screen.queryByText('Not all of this fits today.')).toBeNull();
   });
 
-  it('opens map and capture only through explicit user actions', () => {
+  it('opens map only through an explicit user action in the compact header', () => {
     const { props } = renderMobileTodayHeader();
 
     fireEvent.click(screen.getByRole('button', { name: 'Map / route' }));
     expect(props.onViewMap).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByTestId('today-capture-primary'));
-    expect(props.onDockIt).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('today-capture-primary')).toBeNull();
+    expect(props.onDockIt).not.toHaveBeenCalled();
   });
 
   it('reveals day context and route tools on demand', () => {

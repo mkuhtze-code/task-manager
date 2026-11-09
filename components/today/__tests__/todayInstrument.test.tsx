@@ -20,7 +20,7 @@ describe('TodayInstrument live compact context', () => {
     render(<TodayInstrument {...base} />);
     expect(screen.getByText('About 4h left')).toBeTruthy();
     expect(screen.getByText('3h planned')).toBeTruthy();
-    expect(screen.getByTestId('today-capture-primary')).toBeTruthy();
+    expect(screen.queryByTestId('today-capture-primary')).toBeNull();
   });
 
   it('shows the short state when planned work exceeds remaining capacity', () => {
@@ -57,16 +57,16 @@ describe('TodayInstrument live compact context', () => {
     expect(screen.queryByRole('link', { name: /Design review/ })).toBeNull();
   });
 
-  it('keeps selected-date identity compact and hides live capacity copy', () => {
+  it('keeps selected-date identity compact and hides live Today capacity', () => {
     const { container } = render(<TodayInstrument {...base} selectedDateView />);
-    expect(screen.getByText('Selected day')).toBeTruthy();
-    expect(container.querySelector('.ins-today-instrument__capacity')?.hasAttribute('hidden')).toBe(true);
+    expect(screen.getByRole('heading', { name: 'Selected day' })).toBeTruthy();
+    expect(container.querySelector('.ins-today-instrument__capacity-gauge')?.hasAttribute('hidden')).toBe(true);
     expect(screen.queryByTestId('today-day-segments')).toBeNull();
   });
 
   it('keeps the capture action direct and tappable', () => {
     const onCapture = vi.fn();
-    render(<TodayInstrument {...base} onCapture={onCapture} />);
+    render(<TodayInstrument {...base} onCapture={onCapture} compactDayObject={false} />);
     fireEvent.click(screen.getByTestId('today-capture-primary'));
     expect(onCapture).toHaveBeenCalledTimes(1);
   });

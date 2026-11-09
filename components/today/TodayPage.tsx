@@ -2562,6 +2562,7 @@ export function TodayPage() {
         taskLoadError={taskLoadError}
         openCount={openVisible.length}
         isDesktop={isDesktop}
+        onCapture={() => setCaptureOpen(true)}
         onEmailDrop={async (email: DroppedEmail) => {
           const createdId = await addTask({ text: email.title, originalInput: email.title, info: email.notes, estimateMins: 15 });
           if (createdId) refreshDayModel();

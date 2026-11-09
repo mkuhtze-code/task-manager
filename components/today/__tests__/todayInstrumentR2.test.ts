@@ -47,7 +47,9 @@ describe('R2 Today composition contract', () => {
     expect(compactReturn).toBeGreaterThan(compactBranch);
     expect(fullPeriodGrid).toBeGreaterThan(compactReturn);
     expect(instrument.slice(compactBranch, fullPeriodGrid)).not.toContain('today-day-segments');
-    expect(instrument.slice(compactBranch, fullPeriodGrid)).toContain('today-capture-primary');
+    expect(instrument.slice(compactBranch, fullPeriodGrid)).not.toContain('today-capture-primary');
+    expect(list).toContain('data-testid="today-capture-primary"');
+    expect(page).toContain('onCapture={() => setCaptureOpen(true)}');
     expect(chrome).toContain('<TodayHeader');
     expect(chrome).toContain('<TodayInstrument');
   });

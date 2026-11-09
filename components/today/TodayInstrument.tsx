@@ -95,24 +95,37 @@ export function TodayInstrument({
         : 'About ' + fmtMins(minutesLeftToday) + ' left';
 
   if (compactDayObject) {
+    const capacityPercent = minutesLeftToday > 0
+      ? clampPercent(Math.round(((minutesLeftToday - remainingWorkMins) / minutesLeftToday) * 100))
+      : remainingWorkMins > 0 ? 0 : 100;
+    const capacityLabel = overloaded
+      ? 'Over capacity'
+      : !isWorkDay
+        ? 'Outside work hours'
+        : remainingWorkMins <= 0
+          ? 'Your day is clear.'
+          : summary;
     return (
       <section className="ins-today-instrument ins-today-instrument--compact" aria-label="Today context" data-testid="today-instrument">
-        <div className="ins-today-instrument__identity">
-          <div className="ins-today-instrument__date">
-            <p className="ins-today-instrument__eyebrow">{selectedDateView ? 'Selected day' : weekdayLabel}</p>
-            <h1>{dateOnlyLabel}</h1>
+        <div className="ins-today-instrument__reference-header">
+          <div className="ins-today-instrument__reference-identity">
+            <p className="ins-today-instrument__reference-date">{weekdayLabel}, {dateOnlyLabel}</p>
+            <h1>{selectedDateView ? 'Selected day' : 'Today'}</h1>
+            <p className="ins-today-instrument__reference-summary" aria-live="polite">{capacityLabel}</p>
             {datePickerControl ? <div className="ins-today-instrument__date-control">{datePickerControl}</div> : null}
           </div>
-          <p className="ins-today-instrument__capacity" aria-live="polite" hidden={selectedDateView}>
-            <strong>{summary}</strong>
-            <span>{fmtMins(remainingWorkMins)} planned</span>
-            {typeof fixedLoadMins === 'number' ? <span>Fixed {fmtMins(fixedLoadMins)}</span> : null}
-          </p>
+          <div className="ins-today-instrument__capacity-gauge" role="img" aria-label={capacityPercent + '% capacity available'} hidden={selectedDateView}>
+            <svg viewBox="0 0 100 100" aria-hidden="true">
+              <circle className="ins-today-instrument__gauge-track" cx="50" cy="50" r="43" strokeDasharray="220 270" />
+              <circle className="ins-today-instrument__gauge-value" cx="50" cy="50" r="43" strokeDasharray={String(220 * capacityPercent / 100) + ' 270'} />
+            </svg>
+            <strong>{capacityPercent}<span>%</span></strong>
+            <small>Capacity</small>
+          </div>
         </div>
-        <div className="ins-today-instrument__primary">
-          <button type="button" onClick={onCapture} className="ins-today-instrument__capture" data-testid="today-capture-primary">
-            <span className="ins-today-instrument__capture-mark" aria-hidden="true">＋</span><span>Capture</span>
-          </button>
+        <div className="ins-today-instrument__reference-meta">
+          <span>{fmtMins(remainingWorkMins)} planned</span>
+          {typeof fixedLoadMins === 'number' && fixedLoadMins > 0 ? <span>Fixed {fmtMins(fixedLoadMins)}</span> : null}
         </div>
         {secondary ? <div className="ins-today-instrument__secondary">{secondary}</div> : null}
       </section>
