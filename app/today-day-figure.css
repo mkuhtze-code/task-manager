@@ -184,3 +184,122 @@
  .today-day-object__region-body { padding-inline:3px; }
  .today-day-object__task-mark-button { gap:5px; padding-inline:4px; }
 }
+
+
+/* Increment 8 — stronger instrument geometry and tactile scan anchors. */
+.today-day-object__figure {
+  isolation:isolate;
+  border-color:rgba(255,255,255,.98);
+  box-shadow:0 18px 44px rgba(26,78,174,.13),0 2px 7px rgba(24,62,135,.05),inset 0 1px 0 #fff;
+}
+.today-day-object__timeline {
+  background-image:
+    linear-gradient(90deg,rgba(44,91,184,.045) 1px,transparent 1px),
+    radial-gradient(ellipse at 88% 0%,rgba(137,181,255,.3),transparent 44%),
+    linear-gradient(180deg,rgba(255,255,255,.58),rgba(224,237,255,.44));
+  background-size:calc(20% + 1px) 100%,100% 100%,100% 100%;
+}
+.today-day-object__segment {
+  transition:opacity 160ms ease,background-color 160ms ease,box-shadow 160ms ease;
+}
+.today-day-object__segment[data-load-band="high"] {
+  background:linear-gradient(90deg,rgba(24,91,222,.035),rgba(24,91,222,.018) 24%,transparent 66%);
+}
+.today-day-object__segment[data-load-band="medium"] {
+  background:linear-gradient(90deg,rgba(45,115,237,.025),transparent 62%);
+}
+.today-day-object__segment.is-focused {
+  z-index:5;
+  background-color:rgba(255,255,255,.32);
+  box-shadow:inset 3px 0 0 rgba(23,104,237,.65);
+}
+.today-day-object__segment.is-focused .today-day-object__region-focus strong {
+  color:var(--today-blue-deep);
+}
+.today-day-object__region-focus {
+  min-height:36px;
+}
+.today-day-object__region-focus:focus-visible {
+  outline:2px solid var(--today-blue);
+  outline-offset:2px;
+  background:rgba(255,255,255,.7);
+}
+.today-day-object__secondary-load {
+  display:inline-flex;
+  align-items:center;
+  min-height:20px;
+  padding:2px 6px;
+  border:1px solid rgba(44,91,184,.11);
+  border-radius:6px;
+  background:rgba(255,255,255,.54);
+}
+.today-day-object__mass {
+  border-top:1px solid rgba(43,105,220,.07);
+}
+.today-day-object__mass[data-load-band="high"] {
+  background:linear-gradient(135deg,rgba(59,133,255,.28),rgba(15,84,215,.43));
+}
+.today-day-object__now {
+  z-index:8;
+  filter:drop-shadow(0 1px 2px rgba(8,51,142,.24));
+}
+.today-day-object__now span {
+  padding:3px 6px;
+  border-radius:4px;
+  background:var(--today-blue-deep);
+  color:#fff;
+  font-variant-numeric:tabular-nums;
+  letter-spacing:.08em;
+}
+.today-day-object__now i {
+  height:2px;
+  background:linear-gradient(90deg,var(--today-blue-deep),rgba(6,72,184,.38));
+}
+.today-day-object__task-mark-button {
+  min-height:38px;
+  border:1px solid rgba(37,95,202,.12);
+  border-radius:8px;
+  background:rgba(255,255,255,.68);
+  box-shadow:0 1px 3px rgba(30,78,164,.045);
+  transition:background-color 120ms ease,border-color 120ms ease,box-shadow 120ms ease;
+}
+.today-day-object__task-mark-button:hover {
+  border-color:rgba(23,104,237,.32);
+  background:#fff;
+}
+.today-day-object__task-mark-button:focus-visible {
+  outline:2px solid var(--today-blue);
+  outline-offset:2px;
+}
+.today-day-object__task-mark.is-selected .today-day-object__task-mark-button {
+  border-color:rgba(23,104,237,.45);
+  background:linear-gradient(115deg,#fff,#edf4ff);
+  box-shadow:0 3px 10px rgba(23,104,237,.1);
+}
+.today-day-object__task-mark[data-work-state="active"] .today-day-object__task-mark-button {
+  border-color:rgba(23,104,237,.32);
+  background:linear-gradient(110deg,rgba(255,255,255,.94),rgba(219,234,255,.82));
+}
+.today-day-object__task-state {
+  flex:0 0 auto;
+}
+.today-day-object__reorder-mark {
+  border:1px solid rgba(37,95,202,.1);
+  background:rgba(255,255,255,.64);
+  color:#5872a5;
+}
+.today-day-object__reorder-mark:focus-visible {
+  outline:2px solid var(--today-blue);
+  outline-offset:2px;
+}
+@media (prefers-reduced-motion:reduce) {
+  .today-day-object__segment,
+  .today-day-object__task-mark-button,
+  .today-day-object__mass {
+    transition:none!important;
+  }
+}
+@media (max-width:359px) {
+  .today-day-object__task-mark-button { min-height:36px; }
+  .today-day-object__timeline { background-size:20% 100%,100% 100%,100% 100%; }
+}
