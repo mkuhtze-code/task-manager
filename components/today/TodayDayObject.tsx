@@ -1,7 +1,7 @@
 'use client';
 
 import type { ComponentProps } from 'react';
-import { TodayTaskRows } from '@/components/today/TodayTaskRows';
+import { TodayFigureMarks, type TodayFigureMarksProps } from '@/components/today/TodayFigureMarks';
 import { TodayDaySegment } from '@/components/today/TodayDaySegment';
 import { TodayDayAllDayCommitments } from '@/components/today/TodayDayAllDayCommitments';
 import { useEffect, useRef, useState } from 'react';
@@ -12,7 +12,13 @@ import type { LiveDayPlan } from '@/lib/thinking/v3/liveDay';
 type TodayDayObjectProps = {
   taskLoadError: string | null;
   isDesktop: boolean;
-  rowProps: ComponentProps<typeof TodayTaskRows>;
+  rowProps: TodayFigureMarksProps & {
+    driveFromBaseMins: number;
+    onComplete: (taskId: string) => void;
+    onStart: (taskId: string) => void;
+    onStop: (taskId: string) => void;
+    onOpenDetails: (taskId: string) => void;
+  };
   commitments?: DayObjectCommitment[];
   liveDayPlan?: LiveDayPlan;
   onEmailDrop?: (email: DroppedEmail) => void;
@@ -103,14 +109,18 @@ export function TodayDayObject({
   };
 
   const renderRows = (rows: typeof rowProps.rows) => (
-    <TodayTaskRows
-      {...rowProps}
+    <TodayFigureMarks
       rows={rows}
       renderInlineActions={renderItemActions}
       selectedTaskId={selectedTaskId}
-      compactActionMode
       onToggleExpand={toggleSelectedTask}
-      onOpenDetails={toggleSelectedTask}
+      sortMode={rowProps.sortMode}
+      orderedIds={rowProps.orderedIds}
+      rowElsRef={rowProps.rowElsRef}
+      dragRowStyle={rowProps.dragRowStyle}
+      handleDragHandlePointerDown={rowProps.handleDragHandlePointerDown}
+      handleDragHandlePointerMove={rowProps.handleDragHandlePointerMove}
+      handleDragHandlePointerUp={rowProps.handleDragHandlePointerUp}
     />
   );
 
