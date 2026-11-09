@@ -189,7 +189,7 @@ describe('Today continuous day figure', () => {
   it('uses the period rail to orient and focus the shared day figure', () => {
     renderToday();
     const midday = screen.getByRole('button', { name: 'Jump to Midday' });
-    expect(midday.textContent).toContain('0 items');
+    expect(midday.textContent).toMatch(/Midday\s*0/);
     fireEvent.click(midday);
     expect(midday.getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('group', { name: 'Midday' }).classList.contains('is-focused')).toBe(true);
