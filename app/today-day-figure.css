@@ -317,6 +317,9 @@
 .today-day-object__region-label {
   z-index: 1;
 }
+.today-day-object__region-focus {
+  min-height: 44px;
+}
 .today-day-object__region-body,
 .today-day-object__disposition-body {
   min-width: 0;
