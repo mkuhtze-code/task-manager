@@ -66,9 +66,13 @@ Implemented in `lib/capture/interpret.ts`:
 - Typed dock text and speech transcripts enter `interpretCapture`.
 - The public function returns only `CaptureInterpretation`; it reuses the existing deterministic `processCaptureSpeech` interpreter and maps the result through the C1 adapter.
 - Speech may pass its already-computed result when it matches the exact utterance, so the status/learning hook and CaptureSheet share one interpretation artifact instead of maintaining a speech-only proposal lane.
+- The client-independent `lib/speech/captureContract.ts` authorization wrapper also delegates interpretation to this API; it retains only its session/confirmation responsibilities.
 - Proposal IDs now derive from the utterance plus ordered source span/summary, not ephemeral semantic act IDs. Repeated interpretation of the same input therefore produces stable review IDs.
 - Temporal conditions and linked jobs/places are promoted to first-class canonical fields.
 - CaptureSheet's multi-item gate, grounded enrichment split/rewrite, and review setup consume canonical proposal items. The old reviewed-row adapter remains only at the existing UI persistence boundary.
-- The list/collection bridge remains separate by design. Collection-owned utterances return a non-task interpretation (no fabricated task proposal); CaptureSheet continues to dispatch the existing list/collection action bridge.
+- The list/collection bridge remains separate by design. Collection-owned utterances return a non-task interpretation (no fabricated task proposal); CaptureSheet continues to dispatch the existing list/collection action bridge. The authorization wrapper retains collection classification metadata for its confirmation status.
 
 C2 does **not** unify persistence. The single-item execution path still calls `runCaptureDock` and the existing task execution callbacks; reviewed multi-item rows still use the existing batch commit mechanics. This is the explicit C3 boundary.
+
+
+Travel remains unchanged in C2. Its trip-day Dock supplies a distinct travel context to `runCaptureDock`; no Travel interpretation or UI path was changed as part of this CaptureSheet pipeline pass.
