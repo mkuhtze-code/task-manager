@@ -81,6 +81,7 @@ export type SpeechCaptureLike = {
 };
 
 type ReviewedProposalLike = {
+  proposalId?: string;
   actId?: string;
   kind?: string;
   summary: string;
@@ -211,6 +212,7 @@ export function captureProposalToReviewed<T extends ReviewedProposalLike>(
 ): T {
   return {
     ...(proposal.legacyFields ?? {}),
+    proposalId: proposal.proposalId ?? stableId(proposal.summary, proposal.actId ?? 'reviewed'),
     ...(proposal.actId ? { actId: proposal.actId } : {}),
     summary: proposal.summary,
     temporalResolvedDate: proposal.surfaceDate ?? null,
