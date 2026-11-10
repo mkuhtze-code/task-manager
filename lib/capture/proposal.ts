@@ -122,8 +122,10 @@ function proposalsForCanonicalCardinality(
 }
 
 function outcomeFor(proposals: CaptureProposalItem[], clarify = false): CaptureInterpretation['outcome'] {
-  if (proposals.length > 1) return 'multiple';
-  if (proposals.length === 1) return proposals[0].blocked ? 'blocked' : 'single';
+  const actionableCount = proposals.filter((proposal) => !proposal.blocked).length;
+  if (actionableCount > 1) return 'multiple';
+  if (actionableCount === 1) return 'single';
+  if (proposals.length > 0) return 'blocked';
   return clarify ? 'clarify' : 'none';
 }
 
