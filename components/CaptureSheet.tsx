@@ -1169,10 +1169,10 @@ const batchInterpretation = speechResult && speechResult.rawText.trim() === line
       collectionContext: buildCollectionContext(),
     });
 const canonicalInterpretation = speechResultToCaptureInterpretation(batchInterpretation);
-const createableBatchItems = batchInterpretation.proposals.filter(
+const createableBatchItems = canonicalInterpretation.proposals.filter(
   (proposal) =>
     !proposal.blocked &&
-    ['positive_action', 'commitment_signal'].includes(proposal.reason)
+    ['positive_action', 'commitment_signal'].includes(proposal.reason ?? '')
 );
 if (
   !pendingCaptureBatch &&
