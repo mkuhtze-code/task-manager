@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { interpretCapture } from '../interpret';
+import { speechResultToCaptureInterpretation } from '../proposal';
 import { processCaptureSpeech, type CaptureSpeechResult } from '@/lib/speech';
 
 const TODAY = '2026-11-11';
