@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { interpretCapture } from '../interpret';
-import { speechResultToCaptureInterpretation } from '../proposal';
-import { processCaptureSpeech } from '@/lib/speech';
+import { processCaptureSpeech, type CaptureSpeechResult } from '@/lib/speech';
 
 const TODAY = '2026-11-11';
 
@@ -63,14 +62,14 @@ describe('interpretCapture — one deterministic interpretation entry', () => {
   });
 
   it('keeps clarification and blocked states explicit without fake actionable items', () => {
-    const clarify = speechResultToCaptureInterpretation({
+    const clarifySpeech = {
       rawText: 'What should I do about this?',
       outcome: 'ASK_CLARIFICATION',
       uiMode: 'ask_clarification',
       surfaceSummary: 'Please clarify the intended action.',
       proposals: [],
-    });
-    const blocked = speechResultToCaptureInterpretation({
+    } as unknown as CaptureSpeechResult;
+    const blockedSpeech = {
       rawText: 'Maybe call Ben',
       outcome: 'DO_NOT_CREATE',
       uiMode: 'confirm_proposals',
@@ -80,6 +79,16 @@ describe('interpretCapture — one deterministic interpretation entry', () => {
         blocked: true,
         reason: 'speculative_not_commitment',
       }],
+    } as unknown as CaptureSpeechResult;
+    const clarify = interpretCapture({
+      text: clarifySpeech.rawText,
+      source: 'speech_transcript',
+      speechResult: clarifySpeech,
+    });
+    const blocked = interpretCapture({
+      text: blockedSpeech.rawText,
+      source: 'speech_transcript',
+      speechResult: blockedSpeech,
     });
 
     expect(clarify).toMatchObject({ outcome: 'clarify', proposals: [] });
