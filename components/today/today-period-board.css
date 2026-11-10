@@ -78,3 +78,15 @@
 .today-period-board__all-day a,.today-period-board__all-day span{display:inline-flex;align-items:center;min-height:32px;padding:6px 10px;border:1px solid var(--tp-line);border-radius:9px;background:rgba(255,255,255,.6);color:inherit;text-decoration:none;font-size:12px;line-height:1.3;overflow-wrap:break-word}
 
 .today-period-board__summary{padding:4px 2px 12px;font-size:13px;line-height:1.4;opacity:.68}.today-period-board__back{display:inline-flex;align-items:center;min-height:44px;padding:0 3px;margin:0 0 8px;border:0;background:transparent;color:var(--tp-blue);font:inherit;font-size:13px;font-weight:700}
+
+/* One card grammar across overview, expanded period and quieter alternatives. */
+.today-period-board__period-card.is-current{border-color:rgba(26,41,51,.22);background:rgba(255,255,255,.72);box-shadow:none}
+.today-period-board__hero{border-color:rgba(26,41,51,.22);background:rgba(255,255,255,.72);box-shadow:none}
+.today-period-board__secondary-cards{display:grid;grid-template-columns:1fr;gap:7px;margin-top:10px}
+.today-period-board__period-card--secondary{min-height:68px;gap:6px;padding:11px 13px;background:transparent;box-shadow:none}
+.today-period-board__period-card--secondary .today-period-board__card-top strong{font-size:15px}
+.today-period-board__period-card--secondary .today-period-board__card-bottom{font-size:11px}
+.today-period-board__period-nav{display:none!important}
+.today-period-board__back{color:inherit;opacity:.62;font-weight:600}
+@media(min-width:600px){.today-period-board__secondary-cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:350px){.today-period-board__period-card--expanded{padding:13px 11px}}

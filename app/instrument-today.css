@@ -1555,3 +1555,12 @@
   .ins-today-instrument--compact .ins-today-instrument__reference-meta { font-size: 9px; }
   .today-live-shell .today-travel-regime { padding-inline: 8px; }
 }
+
+/* Date and capacity are quiet context for the period-card system. */
+.ins-today-instrument--compact{grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding-block:7px 5px}
+.ins-today-instrument--compact .ins-today-instrument__reference-identity{gap:2px}
+.ins-today-instrument--compact h1,.ins-today-instrument--compact .ins-today-instrument__reference-summary{display:none}
+.ins-today-instrument--compact .ins-today-instrument__reference-date{font-size:12px;color:var(--ins-ink-soft,#58636a);font-weight:650}
+.ins-today-instrument--compact .ins-today-instrument__capacity-readout{display:grid;justify-items:end;gap:2px;max-width:46%;text-align:right}
+.ins-today-instrument--compact .ins-today-instrument__capacity-readout strong{font-size:12px;line-height:1.25;font-weight:650;color:var(--ins-ink,#1a2933)}
+.ins-today-instrument--compact .ins-today-instrument__capacity-readout small{font-size:10px;color:var(--ins-ink-faint,#68747b)}

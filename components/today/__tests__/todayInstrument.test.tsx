@@ -15,17 +15,15 @@ describe('TodayInstrument live compact context', () => {
     overloaded: false,
   };
 
-  it('shows remaining time and planned load in the compact identity', () => {
+  it('shows remaining capacity in the compact instrument', () => {
     render(<TodayInstrument {...base} />);
     expect(screen.getByText('About 4h left')).toBeTruthy();
-    expect(screen.getByText('3h planned')).toBeTruthy();
     expect(screen.queryByTestId('today-capture-primary')).toBeNull();
   });
 
   it('shows the short state when planned work exceeds remaining capacity', () => {
     render(<TodayInstrument {...base} remainingWorkMins={300} overloaded />);
-    expect(screen.getByText('About 1h short')).toBeTruthy();
-    expect(screen.getByText('5h planned')).toBeTruthy();
+    expect(screen.getByText('Over capacity')).toBeTruthy();
   });
 
   it('does not render a second commitment-period grid in the compact Today context', () => {
@@ -33,13 +31,12 @@ describe('TodayInstrument live compact context', () => {
       <TodayInstrument
         {...base}
         datePickerControl={<button type="button">Choose Today date</button>}
-        secondary={<button type="button">Reality check</button>}
       />
     );
 
     expect(screen.getByTestId('today-instrument')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Choose Today date' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Reality check' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Reality check' })).toBeNull();
     expect(screen.queryByTestId('today-day-segments')).toBeNull();
     expect(screen.queryByText('How the day unfolds')).toBeNull();
     expect(screen.queryByRole('link', { name: /Design review/ })).toBeNull();
@@ -47,8 +44,8 @@ describe('TodayInstrument live compact context', () => {
 
   it('keeps selected-date identity compact and hides live Today capacity', () => {
     const { container } = render(<TodayInstrument {...base} selectedDateView />);
-    expect(screen.getByRole('heading', { name: 'Selected day' })).toBeTruthy();
-    expect(container.querySelector('.ins-today-instrument__capacity-gauge')?.hasAttribute('hidden')).toBe(true);
+    expect(screen.queryByRole('heading', { name: 'Today' })).toBeNull();
+    expect(container.querySelector('.ins-today-instrument__capacity-readout')?.hasAttribute('hidden')).toBe(true);
     expect(screen.queryByTestId('today-day-segments')).toBeNull();
   });
 
