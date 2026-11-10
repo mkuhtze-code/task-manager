@@ -70,6 +70,11 @@ import { extractEncounterConditionText, isEncounterCondition } from '@/lib/speec
 import { findSavedPlaceMatch, validateSavedPlaceDraft, type SavedPlace } from '@/lib/capture/savedPlaces';
 import { requestCaptureEnrichment } from '@/lib/enrichment/client';
 import { shouldBoost } from '@/lib/enrichment/shouldBoost';
+import {
+  captureProposalToReviewed,
+  reviewedProposalsToCaptureInterpretation,
+  speechResultToCaptureInterpretation,
+} from '@/lib/capture/proposal';
 import type { EnrichedMeaning } from '@/lib/enrichment/types';
 import { areEnrichedItemsGrounded, applyEnrichedItemSummaries, mergeEnrichmentProposal } from '@/lib/enrichment/mergeProposal';
 
@@ -98,6 +103,7 @@ workingMemory?: WorkingMemorySnapshot;
 };
 
 type ReviewedCaptureProposal = CaptureProposal & {
+  proposalId: string;
   /** Stable across sessionStorage restoration; used as the task row ID. */
   idempotencyTaskId?: string;
   selected: boolean;
@@ -1162,10 +1168,11 @@ const batchInterpretation = speechResult && speechResult.rawText.trim() === line
       userId: userId ?? 'anon',
       collectionContext: buildCollectionContext(),
     });
-const createableBatchItems = batchInterpretation.proposals.filter(
+const canonicalInterpretation = speechResultToCaptureInterpretation(batchInterpretation);
+const createableBatchItems = canonicalInterpretation.proposals.filter(
   (proposal) =>
     !proposal.blocked &&
-    ['positive_action', 'commitment_signal'].includes(proposal.reason)
+    ['positive_action', 'commitment_signal'].includes(proposal.reason ?? '')
 );
 if (
   !pendingCaptureBatch &&
@@ -1213,20 +1220,31 @@ if (
   }
   const reviewedInterpretationProposals = providerStructuredProposals
     ?? applyEnrichedItemSummaries(batchInterpretation.proposals, mergedEnrichment.items, line);
+  const reviewedRows = reviewedInterpretationProposals.map((proposal) => {
+    const canCreate =
+      !proposal.blocked &&
+      ['positive_action', 'commitment_signal'].includes(proposal.reason);
+    return {
+      ...proposal,
+      idempotencyTaskId: createBatchTaskId(),
+      selected: canCreate,
+      status: canCreate ? 'pending' as const : 'excluded' as const,
+    };
+  });
+  // Persist the review rows through the same interpretation/item contract used
+  // for single speech proposals. CaptureSheet keeps its current UI shape only
+  // as a boundary adapter until the review owner moves in C5.
+  const reviewedContract = reviewedProposalsToCaptureInterpretation(
+    line,
+    reviewedRows,
+    'Review each action and its date before creating tasks.'
+  );
   setPendingCaptureBatch({
     ownerUserId: userId,
     rawText: line,
-    proposals: reviewedInterpretationProposals.map((proposal) => {
-      const canCreate =
-        !proposal.blocked &&
-        ['positive_action', 'commitment_signal'].includes(proposal.reason);
-      return {
-        ...proposal,
-        idempotencyTaskId: createBatchTaskId(),
-        selected: canCreate,
-        status: canCreate ? 'pending' as const : 'excluded' as const,
-      };
-    }),
+    proposals: reviewedContract.proposals.map((proposal) =>
+      captureProposalToReviewed<ReviewedCaptureProposal>(proposal)
+    ),
   });
   setCollectionFeedback('Review each action and its date before creating tasks.');
   return;
