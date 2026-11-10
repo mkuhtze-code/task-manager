@@ -11,7 +11,7 @@ import {
   processCaptureSpeech,
   type CaptureSpeechResult,
   type ProcessCaptureSpeechInput,
-} from '@/lib/speech';
+} from '@/lib/speech/captureAdapter';
 import {
   speechResultToCaptureInterpretation,
   type CaptureInterpretation,
