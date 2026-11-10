@@ -120,8 +120,8 @@ export function TodayPeriodBoard({ taskLoadError, rowProps, commitments = [], li
         <div className="today-period-board__cards" aria-label="Day periods">
           {periods.map(period => {
             const count = period.rows.length + period.commitments.length;
-            const emphasized = period.id === focusedId;
-            return <button key={period.id} type="button" className={`today-period-board__period-card${emphasized ? ' is-emphasized' : ''}`} data-period={period.id} onClick={() => { userChosePeriod.current = true; setFocusedId(period.id); setView('focus'); }}>
+            const emphasized = period.id === current.id;
+            return <button key={period.id} type="button" className={`today-period-board__period-card${emphasized ? ' is-current' : ''}`} data-period={period.id} onClick={() => { userChosePeriod.current = true; setFocusedId(period.id); setView('focus'); }}>
               <span className="today-period-board__card-top"><strong>{period.label}</strong><span>{count} {count === 1 ? 'item' : 'items'}</span></span>
               <span className="today-period-board__range">{rangeLabel(period.range)}</span>
               <span className="today-period-board__load"><i style={{ width: `${Math.max(count ? 8 : 0, period.loadMins / maxLoad * 100)}%` }} /></span>
@@ -131,16 +131,13 @@ export function TodayPeriodBoard({ taskLoadError, rowProps, commitments = [], li
         </div>
       ) : (
         <div className="today-period-board__focus-view">
-          <nav className="today-period-board__period-nav" aria-label="Choose period">
-            {periods.map(period => <button key={period.id} type="button" aria-pressed={period.id === focusedId} onClick={() => { userChosePeriod.current = true; setFocusedId(period.id); }}>{period.label}<span>{period.rows.length + period.commitments.length}</span></button>)}
-          </nav>
-          <section className="today-period-board__hero" aria-label={`${focus.label} focus`}>
+          <section className="today-period-board__period-card today-period-board__period-card--expanded today-period-board__hero" aria-label={`${focus.label} focus`}>
             <header><div><span className="today-period-board__eyebrow">{rangeLabel(focus.range)}</span><h3>{focus.label}</h3></div><span>{focus.rows.length + focus.commitments.length} items</span></header>
             {focus.commitments.map(item => item.href ? <a key={item.id} className="today-period-board__commitment" href={item.href}><span>{fmtClock(`${String(new Date(item.start_at).getHours()).padStart(2, '0')}:${String(new Date(item.start_at).getMinutes()).padStart(2, '0')}`)}</span><strong>{item.title}</strong><small>{fmtMins(commitmentDurationMins(item))}</small></a> : <div key={item.id} className="today-period-board__commitment"> <span>{fmtClock(`${String(new Date(item.start_at).getHours()).padStart(2, '0')}:${String(new Date(item.start_at).getMinutes()).padStart(2, '0')}`)}</span><strong>{item.title}</strong><small>{fmtMins(commitmentDurationMins(item))}</small></div>)}
             {focus.rows.map(row => <button key={row.task.id} type="button" className="today-period-board__task-row" onClick={() => openTask(row.task.id)}><span className={`today-period-board__task-state is-${row.task.status}`} aria-hidden="true" /><span className="today-period-board__task-copy"><strong>{row.task.text}</strong><small>{row.jobLabel ? `${row.jobLabel} · ` : ''}{taskDuration(row)}{row.task.location_text ? ` · ${row.task.location_text}` : ''}</small></span><span aria-hidden="true">›</span></button>)}
             {!focus.rows.length && !focus.commitments.length ? <p className="today-period-board__empty-period">This period is clear.</p> : null}
           </section>
-          <section className="today-period-board__rest"><h3>Rest of your day</h3>{periods.filter(p => p.id !== focusedId).map(period => <button key={period.id} type="button" onClick={() => { userChosePeriod.current = true; setFocusedId(period.id); }}><span><strong>{period.label}</strong><small>{rangeLabel(period.range)}</small></span><span>{period.rows.length + period.commitments.length} items <b>›</b></span></button>)}</section>
+          <section className="today-period-board__secondary-cards" aria-label="Other periods">{periods.filter(p => p.id !== focusedId).map(period => <button key={period.id} type="button" className="today-period-board__period-card today-period-board__period-card--secondary" onClick={() => { userChosePeriod.current = true; setFocusedId(period.id); }}><span className="today-period-board__card-top"><strong>{period.label}</strong><span>{period.rows.length + period.commitments.length} items</span></span><span className="today-period-board__range">{rangeLabel(period.range)}</span><span className="today-period-board__card-bottom"><span>{period.loadMins ? fmtMins(period.loadMins) : "Clear"}</span><span>Open →</span></span></button>)}</section>
         </div>
       )}
       {outsideCount ? <details className="today-period-board__outside"><summary>Outside today <span>{outsideCount} items</span></summary>{outside.map(segment => <div key={segment.id}><strong>{segment.label}</strong>{segment.rows.map(row => <button key={row.task.id} type="button" onClick={() => openTask(row.task.id)}>{row.task.text}</button>)}</div>)}</details> : null}

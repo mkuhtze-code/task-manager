@@ -112,7 +112,9 @@ describe('canonical object visual ownership', () => {
     expect(board).toContain('today-period-board__cards');
     expect(board).toContain('today-period-board__period-card');
     expect(board).toContain('today-period-board__focus-view');
-    expect(board).toContain('today-period-board__rest');
+    expect(board).toContain('today-period-board__secondary-cards');
+    expect(board).not.toContain('today-period-board__period-nav');
+    expect(board).not.toContain('today-period-board__rest');
     expect(board).toContain('today-period-board__outside');
     expect(board).toContain('data-testid="today-capture-primary"');
     expect(board).not.toContain('className="task-list"');
