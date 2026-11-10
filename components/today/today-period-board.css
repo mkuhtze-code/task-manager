@@ -24,8 +24,11 @@
 }
 
 .today-period-board__period-card.is-current {
-  border-color: rgba(26, 41, 51, .22);
   background: rgba(255, 255, 255, .68);
+}
+
+.today-period-board__period-card.is-priority {
+  border-color: rgba(26, 41, 51, .22);
 }
 
 .today-period-board__period-card.is-expanded {
