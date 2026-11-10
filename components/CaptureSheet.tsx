@@ -18,11 +18,10 @@ JobSuggestion,
 LocationMemorySuggestion,
 } from '@/lib/taskIntelligence';
 import type { CaptureContextDecision } from '@/lib/thinking/types';
-import { fmtMins, minsToInput, fmtClock, localDateStr } from '@/lib/timeFormat';
+import { fmtMins, minsToInput, fmtClock, parseMins } from '@/lib/timeFormat';
 import type { Job } from '@/lib/jobTypes';
 import { parseThought, type ThoughtParts } from '@/lib/unifiedInput/parse';
 import {
-hasEntityResolution,
 resolveJobAndLocation,
 type EntityRelationshipMemory,
 type JobLocationResolution,
@@ -49,58 +48,27 @@ type ListTaskCandidate,
 import {
 hydrateEngineStateRemote,
 loadActiveRequestLocal,
-loadWorkingMemoryLocal,
-pushEngineStateRemote,
-saveActiveRequestLocal,
 type EngineRequest,
-type LearningEvidence,
-type WorkingMemorySnapshot,
 } from '@/lib/engine';
 import { runCaptureDock, loadPriorForDock } from '@/lib/engine/captureDock';
-import { allowCreate, classifyCaptureDockOutcome } from '@/lib/engine/dockOutcome';
 import { canonicalMeaningFromSpeech } from '@/lib/engine/canonicalFromSpeech';
-import { executeCpuDecision } from '@/lib/cpu';
 import { MapPinIcon } from '@/components/icons';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { shouldShowEstimateHint, markEstimateHintSeen } from '@/lib/uxFlags';
-import { classifyCaptureTimeRole, isBookingForEvent } from '@/lib/capture/timeRole';
-import { canUseEnrichedItemSplit, captureSchedulingFields, extractCaptureEstimate, extractCapturePlaceCandidate, hasStrongJobNameMatch, resolveCaptureDueDate, stripAppliedCaptureTemporalPhrase, stripCaptureReminderLead, stripEncounterConditionPhrase } from '@/lib/capture/captureSemantics';
-import { extractEncounterConditionText, isEncounterCondition } from '@/lib/speech/semantic/conditions';
+import { canUseEnrichedItemSplit, extractCaptureEstimate, extractCapturePlaceCandidate, stripCaptureReminderLead } from '@/lib/capture/captureSemantics';
+import { extractEncounterConditionText } from '@/lib/speech/semantic/conditions';
 import { findSavedPlaceMatch, validateSavedPlaceDraft, type SavedPlace } from '@/lib/capture/savedPlaces';
 import { requestCaptureEnrichment } from '@/lib/enrichment/client';
 import { shouldBoost } from '@/lib/enrichment/shouldBoost';
 import {
   captureProposalToReviewed,
-  createCaptureInterpretation,
+  reviewedProposalsToCaptureInterpretation,
   type CaptureProposalItem,
 } from '@/lib/capture/proposal';
 import { interpretCapture } from '@/lib/capture/interpret';
+import { commitCaptureProposals, type CaptureCommitOverrides } from '@/lib/capture/commit';
 import type { EnrichedMeaning } from '@/lib/enrichment/types';
 import { areEnrichedItemsGrounded, applyEnrichedItemSummaries, mergeEnrichmentProposal } from '@/lib/enrichment/mergeProposal';
-
-/** Optional structured dock from the personal operating engine. */
-export type EngineDockOverrides = {
-text: string;
-/** Keep Capture mounted while a reviewed multi-item batch commits. */
-preserveCaptureState?: boolean;
-/** Stable task row ID for retry-safe reviewed batch creation. */
-idempotencyTaskId?: string;
-timeRole?: 'act' | 'event' | 'deadline' | 'arrival' | 'conditional' | 'unknown';
-triggerCondition?: string | null;
-/** Parsed from the exact local draft at Dock time, not parent debounce state. */
-parsedThought?: ThoughtParts;
-locationText?: string | null;
-jobId?: string | null;
-surfaceDate?: string | null;
-dueDate?: string | null;
-estimateMins?: number;
-originalInput?: string;
-explanation?: string;
-updateTaskId?: string;
-engineRequest?: EngineRequest;
-evidence?: LearningEvidence[];
-workingMemory?: WorkingMemorySnapshot;
-};
 
 type ReviewedCaptureProposal = CaptureProposal & {
   proposalId: string;
@@ -113,7 +81,7 @@ type ReviewedCaptureProposal = CaptureProposal & {
 type PendingCaptureBatch = {
   ownerUserId: string | null;
   rawText: string;
-  proposals: ReviewedCaptureProposal[];
+  proposals: CaptureProposalItem[];
   completed?: boolean;
 };
 
@@ -173,7 +141,18 @@ function loadPendingCaptureBatch(
     const stored = window.sessionStorage.getItem(captureBatchStorageKey(userId, rawText));
     if (!stored) return null;
     const parsed = JSON.parse(stored) as PendingCaptureBatch;
-    return parsed.ownerUserId === userId && parsed.rawText === rawText && Array.isArray(parsed.proposals) ? parsed : null;
+    if (parsed.ownerUserId !== userId || parsed.rawText !== rawText || !Array.isArray(parsed.proposals)) return null;
+    // C3 stores canonical items. Adapt v1 rows written by the pre-C3 batch
+    // model so an in-progress review keeps its idempotency IDs and outcomes.
+    const canonical = parsed.proposals.every((proposal) =>
+      proposal && ['create', 'update', 'link'].includes(proposal.operation)
+    )
+      ? parsed.proposals
+      : reviewedProposalsToCaptureInterpretation(
+          rawText,
+          parsed.proposals as never,
+        ).proposals;
+    return { ...parsed, proposals: canonical };
   } catch {
     return null;
   }
@@ -310,7 +289,6 @@ captureLocationMemorySuggestion: LocationMemorySuggestion | null;
 captureJobSuggestion: JobSuggestion | null;
 captureContext: CaptureContextDecision | null;
 locationFieldVisible: boolean;
-addTask: () => void;
 captureLocation: string;
 setCaptureLocation: (v: string) => void;
 captureLocationCoords: { lat: number; lng: number } | null;
@@ -337,8 +315,10 @@ onClose: () => void;
 userId?: string | null;
 listOps?: TaskListOps | null;
 listTasks?: ListTaskCandidate[];
-/** When set, dock may pass engine-structured fields instead of only the text line. */
-addTaskWithOverrides?: (o: EngineDockOverrides) => void | Promise<string | null>;
+/** The single persistence writer used by the Capture proposal executor. */
+addTaskWithOverrides: (o: CaptureCommitOverrides) => void | Promise<string | null>;
+/** Whether this surface's writer can update an already-resolved task. */
+supportsCaptureUpdates?: boolean;
 /** Remaining capacity today (mins) for engine planning. */
 remainingMinsToday?: number | null;
 /** Timed meetings / calendar for ANSWER feasibility. */
@@ -360,7 +340,6 @@ captureLocationMemorySuggestion,
 captureJobSuggestion,
 captureContext,
 locationFieldVisible,
-addTask,
 captureLocation,
 setCaptureLocation,
 captureLocationCoords,
@@ -388,6 +367,7 @@ userId = null,
 listOps = null,
 listTasks = [],
 addTaskWithOverrides,
+supportsCaptureUpdates = false,
 remainingMinsToday = null,
 dockMeetings = [],
 travelMins = null,
@@ -852,146 +832,45 @@ void applyListDock(next).finally(() => {
 
 }
 
-async function executeReviewedCaptureBatch() {
-  const batch = pendingCaptureBatch;
+async function executeReviewedCaptureBatch(batchOverride?: PendingCaptureBatch) {
+  const batch = batchOverride ?? pendingCaptureBatch;
   if (!batch || !addTaskWithOverrides) return;
-  const eligible = batch.proposals.filter(
+  const selected = batch.proposals.filter(
     (proposal) =>
-      proposal.selected &&
-      (proposal.status === 'pending' || proposal.status === 'failed')
+      proposal.selected !== false &&
+      proposal.status !== 'created' &&
+      proposal.status !== 'excluded'
   );
-  if (eligible.length === 0) {
+  if (selected.length === 0) {
     setCollectionFeedback('Select at least one action that is ready to create.');
     return;
   }
 
-  let createdCount = 0;
-  let failedCount = 0;
-  for (const proposal of eligible) {
-    // Batch creation is deliberately limited to independently createable acts.
-    // Existing-object updates, questions and blocked interpretations stay out of
-    // the mutation path; they must never be converted into new tasks by fallback.
-    if (
-      proposal.blocked ||
-      !['positive_action', 'commitment_signal'].includes(proposal.reason)
-    ) {
-      setPendingCaptureBatch((current) => current ? ({
-        ...current,
-        proposals: current.proposals.map((item) =>
-          item.actId === proposal.actId
-            ? { ...item, status: 'excluded', selected: false, error: undefined }
-            : item
-        ),
-      }) : current);
-      continue;
-    }
+  const committed = await commitCaptureProposals({
+    rawText: batch.rawText,
+    proposals: batch.proposals,
+    write: (overrides) => addTaskWithOverrides(overrides),
+    context: {
+      surfaceDate: captureSurfaceDate || null,
+      jobId: captureJobId,
+      locationText: captureLocation.trim() || null,
+      supportsUpdates: supportsCaptureUpdates,
+      defaultEstimateMins: parseMins(taskTime) ?? 0,
+    },
+  });
+  const nextBatch: PendingCaptureBatch = {
+    ...batch,
+    proposals: committed.proposals,
+    completed: committed.completed,
+  };
+  savePendingCaptureBatch(userId, nextBatch);
 
-    setPendingCaptureBatch((current) => current ? ({
-      ...current,
-      proposals: current.proposals.map((item) =>
-        item.actId === proposal.actId ? { ...item, error: undefined } : item
-      ),
-    }) : current);
-
-    try {
-      // Resolve the date for this act, not from the entire day-dump sentence.
-      // Include its temporal phrase for the existing deterministic thought parser.
-      const summary = proposal.summary.trim();
-      const temporalRaw = proposal.temporalRaw?.trim();
-      // The summary commonly already contains the temporal phrase. Append
-      // temporalRaw only when it is not already present, otherwise parsers can
-      // duplicate weekday words (for example, "Email Sarah Friday Friday").
-      const itemText = temporalRaw && !summary.toLowerCase().includes(temporalRaw.toLowerCase())
-        ? [summary, temporalRaw].join(' ')
-        : summary;
-      const estimate = extractCaptureEstimate(itemText);
-      const cleanItemText = estimate.text || proposal.summary;
-      const triggerCondition = proposal.conditionRaw && isEncounterCondition(proposal.conditionRaw)
-        ? proposal.conditionRaw
-        : null;
-      const timeRole = triggerCondition ? 'conditional' : classifyCaptureTimeRole(itemText);
-      const bookingAsAct = isBookingForEvent(itemText);
-      // For a single captured act, the original utterance is authoritative:
-      // semantic proposal summaries can duplicate action wording and may omit
-      // the temporal token needed by the deterministic date parser.
-      const parseSource = batch.proposals.length === 1
-        ? extractCaptureEstimate(batch.rawText).text
-        : cleanItemText;
-      const parsedBase = parseThought(stripCaptureReminderLead(parseSource), captureSurfaceDate || undefined);
-      const parsed = bookingAsAct || triggerCondition ? { ...parsedBase, date: null, time: null } : parsedBase;
-      const resolvedDate = triggerCondition ? null : resolveCaptureDueDate(itemText, parsed.date ?? proposal.temporalResolvedDate, localDateStr(new Date()));
-      const scheduling = captureSchedulingFields({ timeRole, date: resolvedDate, bookingAsAct });
-      const jobLink = proposal.entityLinks?.find((link) => link.kind === 'job');
-      const linkedJob = jobLink ? jobs.find((job) => job.id === jobLink.entityId) : undefined;
-      const linkedJobId = jobLink && linkedJob && hasStrongJobNameMatch(proposal.summary, linkedJob.name)
-        ? jobLink.entityId
-        : null;
-      const placeCandidate = proposalPlaceCandidate(proposal);
-      const cleanTitle = stripEncounterConditionPhrase(
-        stripEncounterConditionPhrase(
-          stripAppliedCaptureTemporalPhrase(
-            parsed.intent || cleanItemText,
-            itemText,
-            !!(scheduling.dueDate || scheduling.surfaceDate),
-          ),
-          itemText,
-        ),
-        triggerCondition ?? '',
-      );
-      const taskId = await addTaskWithOverrides({
-        text: cleanTitle || parsed.intent || cleanItemText,
-        timeRole,
-        triggerCondition,
-        parsedThought: parsed,
-        locationText: placeCandidate,
-        jobId: linkedJobId,
-        surfaceDate: scheduling.surfaceDate ?? (timeRole === 'unknown' ? captureSurfaceDate || null : null),
-        dueDate: scheduling.dueDate,
-        estimateMins: estimate.estimateMins,
-        originalInput: batch.rawText,
-        preserveCaptureState: true,
-        idempotencyTaskId: proposal.idempotencyTaskId,
-      });
-      if (!taskId) throw new Error('Save was not confirmed. This action remains available to retry.');
-
-      createdCount += 1;
-      setPendingCaptureBatch((current) => current ? ({
-        ...current,
-        proposals: current.proposals.map((item) =>
-          item.actId === proposal.actId
-            ? { ...item, status: 'created', selected: false, error: undefined }
-            : item
-        ),
-      }) : current);
-    } catch (error) {
-      failedCount += 1;
-      const message = error instanceof Error ? error.message : 'Could not save this action.';
-      setPendingCaptureBatch((current) => current ? ({
-        ...current,
-        proposals: current.proposals.map((item) =>
-          item.actId === proposal.actId
-            ? { ...item, status: 'failed', error: message }
-            : item
-        ),
-      }) : current);
-    }
-  }
-
-  const excludedCount = batch.proposals.filter((item) => item.status === 'excluded').length;
-  setCollectionFeedback(
-    failedCount > 0
-      ? `Created ${createdCount}; ${failedCount} need retry. The original capture is preserved.`
-      : excludedCount > 0
-        ? `Created ${createdCount}; ${excludedCount} action${excludedCount === 1 ? '' : 's'} need individual review and were not created.`
-        : `Created ${createdCount} ${createdCount === 1 ? 'task' : 'tasks'}.`
-  );
-  confirmSpeechLearning();
-  clearSpeechStatus();
-
-  // Full success is the dismissal boundary. Failures keep the review open so
-  // the user can retry only failed rows; never dismiss while a selected save failed.
-  if (failedCount === 0 && createdCount === eligible.length && createdCount > 0) {
-    removePendingCaptureBatch(userId, batch.rawText);
+  const createdCount = committed.results.filter((result) => result.status === 'created').length;
+  const failedCount = committed.results.filter((result) => result.status !== 'created').length;
+  if (committed.completed) {
+    setCollectionFeedback(`Created ${createdCount} ${createdCount === 1 ? 'task' : 'tasks'}.`);
+    confirmSpeechLearning();
+    clearSpeechStatus();
     completedDraftRef.current = batch.rawText;
     finishCaptureSuccess(batch.rawText, {
       userId, clearDraftText, setPendingCaptureBatch, setCollectionFeedback, setSavePlaceOpen,
@@ -1000,563 +879,305 @@ async function executeReviewedCaptureBatch() {
     return;
   }
 
-  // Keep the original dump and per-item outcomes visible whenever anything
-  // remains unresolved. A later retry only sees pending/failed selected items;
-  // already-created items are never submitted again in this mounted review.
-  setPendingCaptureBatch((current) => {
-    if (!current) return null;
-    const unresolved = current.proposals.some(
-      (item) => item.status === 'pending' || item.status === 'failed'
-    );
-    if (unresolved) return current;
-    completedDraftRef.current = current.rawText;
-    return { ...current, completed: true };
-  });
+  setPendingCaptureBatch(nextBatch);
+  setCollectionFeedback(
+    failedCount > 0
+      ? `Created ${createdCount}; ${failedCount} need retry. The original capture is preserved.`
+      : 'Nothing was created. Review the selected proposals before retrying.'
+  );
 }
-
 async function tryDock() {
-if (!engineStateReady) return;
-if (dockBusyRef.current) return;
-const draftToDock = draftTextRef.current.trim();
-if (!draftToDock) return;
-if (!pendingCaptureBatch) {
-  const storedBatch = loadPendingCaptureBatch(userId, draftToDock);
-  if (storedBatch) {
-    setPendingCaptureBatch(storedBatch);
-    setCollectionFeedback(
-      storedBatch.completed
-        ? 'This capture was already processed. Edit the text to start another capture.'
-        : 'Restored your previous action review. Completed items will not be submitted again.'
-    );
+  if (!engineStateReady || dockBusyRef.current) return;
+  const draftToDock = draftTextRef.current.trim();
+  if (!draftToDock) return;
+
+  if (!pendingCaptureBatch) {
+    const storedBatch = loadPendingCaptureBatch(userId, draftToDock);
+    if (storedBatch) {
+      setPendingCaptureBatch(storedBatch);
+      setCollectionFeedback(
+        storedBatch.completed
+          ? 'This capture was already processed. Edit the text to start another capture.'
+          : 'Restored your previous action review. Completed items will not be submitted again.'
+      );
+      return;
+    }
+  }
+  if (pendingCaptureBatch && pendingCaptureBatch.rawText === draftToDock) {
+    if (pendingCaptureBatch.completed) {
+      setCollectionFeedback('This capture was already processed. Edit the text to start another capture.');
+      return;
+    }
+    dockBusyRef.current = true;
+    setDockBusy(true);
+    try {
+      await executeReviewedCaptureBatch();
+    } finally {
+      dockBusyRef.current = false;
+      setDockBusy(false);
+    }
     return;
   }
-}
-if (pendingCaptureBatch && pendingCaptureBatch.rawText === draftToDock) {
-  if (pendingCaptureBatch.completed) {
-    setCollectionFeedback('This capture was already processed. Edit the text to start another capture.');
+  if (completedDraftRef.current === draftToDock) {
+    setCollectionFeedback('This capture was already saved. Edit the text to create another task.');
     return;
   }
+
   dockBusyRef.current = true;
   setDockBusy(true);
   try {
-    await executeReviewedCaptureBatch();
-  } finally {
-    dockBusyRef.current = false;
-    setDockBusy(false);
-  }
-  return;
-}
-if (completedDraftRef.current === draftToDock) {
-  setCollectionFeedback('This capture was already saved. Edit the text to create another task.');
-  return;
-}
-dockBusyRef.current = true;
-setDockBusy(true);
-try {
-// Keep Phase 2's paint opportunity, but do not publish the draft to TodayPage.
-// The input ref remains authoritative while synchronous interpretation runs.
-await new Promise<void>((resolve) => setTimeout(resolve, 0));
-// The input ref is authoritative. Do not flush into TodayPage here: that
-// would trigger its full parse/intelligence cascade before the dock completes.
-const currentText = draftTextRef.current;
-const line = currentText.trim();
-const estimate = extractCaptureEstimate(line);
-const parsedCurrentThought = estimate.text ? parseThought(stripCaptureReminderLead(estimate.text)) : null;
-const currentThought = extractEncounterConditionText(line) && parsedCurrentThought
-  ? { ...parsedCurrentThought, date: null, time: null }
-  : parsedCurrentThought;
-const draftChanged = currentText !== taskText;
-const currentResolution = currentThought
-  ? resolveJobAndLocation(currentThought, jobs, entityMemory)
-  : locationResolution;
-const currentConfirmedJobId = draftChanged
-  ? currentResolution?.state === 'known'
-    ? currentResolution.candidate.jobId
-    : null
-  : (confirmedJobId ??
-      (currentResolution?.state === 'known' ? currentResolution.candidate.jobId : null));
-const currentDeclinedResolution = draftChanged ? false : declinedResolution;
-const currentGate = oneShotGate({
-  rawText: currentText,
-  thought: currentThought,
-  locationResolution: currentResolution,
-  declinedResolution: currentDeclinedResolution,
-  confirmedJobId: currentConfirmedJobId ?? null,
-});
-const effectiveCaptureJobId =
-  currentResolution?.state === 'known'
-    ? currentResolution.candidate.jobId
-    : (currentConfirmedJobId ?? captureJobId);
-const speechResult = speechStatus?.result ?? null;
-const speechMatchesLine =
-  !!speechResult && textForCaptureField(speechResult).trim() === line;
-// Both entry sources produce the same canonical result. Reuse the hook's
-// interpretation when its transcript is what currently occupies the field.
-const canonicalInterpretation =
-  speechMatchesLine && speechStatus?.interpretation
-    ? speechStatus.interpretation
-    : interpretCapture({
-        text: line,
-        source: speechMatchesLine ? 'speech_transcript' : 'text',
-        todayIso: captureSurfaceDate || undefined,
-        understandingContext: buildSpeechContext(),
-        userId: userId ?? 'anon',
-        collectionContext: buildCollectionContext(),
-        speechResult: speechResult && speechResult.rawText.trim() === line ? speechResult : null,
-      });
-const enrichment = await resolveCaptureEnrichment(line);
-const mergedEnrichment = mergeEnrichmentProposal({
-  title: currentThought?.intent || estimate.text,
-  locationText: captureLocation.trim() || currentThought?.locationHint || null,
-  possibleJobId: effectiveCaptureJobId,
-  titleIsStrong: !!(currentThought?.intent || estimate.text),
-  locationIsStrong: !!(captureLocation.trim() || currentThought?.locationHint),
-  jobIsStrong: !!effectiveCaptureJobId,
-  listActionIsStrong: true,
-}, enrichment);
-const proposedLocation = mergedEnrichment.locationText?.trim() || null;
-const safeProposedLocation = proposedLocation && line.toLocaleLowerCase().includes(proposedLocation.toLocaleLowerCase())
-  ? proposedLocation
-  : null;
-const proposedJob = mergedEnrichment.possibleJobId
-  ? jobs.find((job) => job.id === mergedEnrichment.possibleJobId && line.toLocaleLowerCase().includes(job.name.toLocaleLowerCase()))
-  : null;
-const enrichedLocationFallback = !captureLocation.trim() && !currentThought?.locationHint && safeProposedLocation
-  ? safeProposedLocation
-  : null;
-const enrichedJobFallback = !effectiveCaptureJobId && proposedJob ? proposedJob.id : null;
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    const currentText = draftTextRef.current;
+    const line = currentText.trim();
+    if (!line) return;
 
+    const estimate = extractCaptureEstimate(line);
+    const parsedCurrentThought = estimate.text
+      ? parseThought(stripCaptureReminderLead(estimate.text), captureSurfaceDate || undefined)
+      : null;
+    const currentThought = extractEncounterConditionText(line) && parsedCurrentThought
+      ? { ...parsedCurrentThought, date: null, time: null }
+      : parsedCurrentThought;
+    const draftChanged = currentText !== taskText;
+    const currentResolution = currentThought
+      ? resolveJobAndLocation(currentThought, jobs, entityMemory)
+      : locationResolution;
+    const currentConfirmedJobId = draftChanged
+      ? currentResolution?.state === 'known' ? currentResolution.candidate.jobId : null
+      : (confirmedJobId ?? (currentResolution?.state === 'known' ? currentResolution.candidate.jobId : null));
+    const currentDeclinedResolution = draftChanged ? false : declinedResolution;
+    const currentGate = oneShotGate({
+      rawText: currentText,
+      thought: currentThought,
+      locationResolution: currentResolution,
+      declinedResolution: currentDeclinedResolution,
+      confirmedJobId: currentConfirmedJobId ?? null,
+    });
+    const effectiveCaptureJobId =
+      currentResolution?.state === 'known'
+        ? currentResolution.candidate.jobId
+        : (currentConfirmedJobId ?? captureJobId);
+    const speechResult = speechStatus?.result ?? null;
+    const speechMatchesLine =
+      !!speechResult && textForCaptureField(speechResult).trim() === line;
+    const canonicalInterpretation =
+      speechMatchesLine && speechStatus?.interpretation
+        ? speechStatus.interpretation
+        : interpretCapture({
+            text: line,
+            source: speechMatchesLine ? 'speech_transcript' : 'text',
+            todayIso: captureSurfaceDate || undefined,
+            understandingContext: buildSpeechContext(),
+            userId: userId ?? 'anon',
+            collectionContext: buildCollectionContext(),
+            speechResult: speechResult && speechResult.rawText.trim() === line ? speechResult : null,
+          });
 
-// The capture field is authoritative at Dock time.
-// Speech classification is an interpretation aid, not a persistent mode.
-// In particular, an active list must never turn an explicit new task into
-// another list item just because the speech result carried a collection
-// interpretation from the active-list context.
-let collectionIntent: CollectionIntent | null = null;
+    // Enrichment is advisory: it may supply grounded context/splits but cannot authorize a write.
+    const enrichment = await resolveCaptureEnrichment(line);
+    const mergedEnrichment = mergeEnrichmentProposal({
+      title: currentThought?.intent || estimate.text,
+      locationText: captureLocation.trim() || currentThought?.locationHint || null,
+      possibleJobId: effectiveCaptureJobId,
+      titleIsStrong: !!(currentThought?.intent || estimate.text),
+      locationIsStrong: !!(captureLocation.trim() || currentThought?.locationHint),
+      jobIsStrong: !!effectiveCaptureJobId,
+      listActionIsStrong: true,
+    }, enrichment);
 
-if (line) {
-  const ctx = buildCollectionContext();
-  const detected = detectCaptureCollection(line, ctx);
-  // The fallback detector is only needed when the primary classifier has no
-  // intent. Both classifiers are deterministic, but running both on every
-  // list-shaped capture duplicates parsing and candidate work.
-  collectionIntent = detected?.intent ?? detectListIntent(line, listTasks);
-}
+    const proposedLocation = mergedEnrichment.locationText?.trim() || null;
+    const safeProposedLocation = proposedLocation &&
+      line.toLocaleLowerCase().includes(proposedLocation.toLocaleLowerCase())
+      ? proposedLocation
+      : null;
+    const proposedJob = mergedEnrichment.possibleJobId
+      ? jobs.find((job) =>
+          job.id === mergedEnrichment.possibleJobId &&
+          line.toLocaleLowerCase().includes(job.name.toLocaleLowerCase()))
+      : null;
+    const enrichedLocationFallback =
+      !captureLocation.trim() && !currentThought?.locationHint ? safeProposedLocation : null;
+    const enrichedJobFallback = !effectiveCaptureJobId && proposedJob ? proposedJob.id : null;
 
-// Only use a speech-only collection result when there is no current capture
-// text to classify. This prevents stale/over-eager collection classification
-// from blocking an explicit task capture.
-if (!line && speechResult?.collection?.intent) {
-  collectionIntent = speechResult.collection.intent;
-}
-
-const isListIntent =
-  !!collectionIntent &&
-  (collectionIntent.type === 'create_collection' ||
-    collectionIntent.type === 'append_collection' ||
-    collectionIntent.type === 'complete_collection_items' ||
-    collectionIntent.type === 'remove_collection_items' ||
-    collectionIntent.type === 'update_collection_item' ||
-    collectionIntent.type === 'close_collection' ||
-    collectionIntent.type === 'reopen_collection' ||
-    collectionIntent.type === 'query_collection' ||
-    collectionIntent.type === 'clarification_required');
-
-if (isListIntent && collectionIntent) {
-  if (!listOps) {
-    setCollectionFeedback('Sign in to use lists.');
-    return;
-  }
-
-  await applyListDock(collectionIntent);
-  return;
-}
-
-// Multi-act capture is reviewed before any task mutation. Speech and typed
-// entry use the same deterministic interpretation contract; collections keep
-// their dedicated path above.
-const createableBatchItems = canonicalInterpretation.proposals.filter(
-  (proposal) =>
-    !proposal.blocked &&
-    ['positive_action', 'commitment_signal'].includes(proposal.reason ?? '')
-);
-if (
-  !pendingCaptureBatch &&
-  canonicalInterpretation.outcome === 'multiple' &&
-  createableBatchItems.length <= 1
-) {
-  setCollectionFeedback(
-    'This capture mixes actions that need different handling. Nothing was created; split or clarify the actions before trying again.'
-  );
-  return;
-}
-
-if (
-  !pendingCaptureBatch &&
-  canonicalInterpretation.outcome === 'multiple' &&
-  createableBatchItems.length > 1
-) {
-  // Provider items are still only proposals: each item must be grounded in
-  // the source and independently produce exactly one deterministic action.
-  // Keep the original source visible as context so global constraints (for
-  // example, "at least a day before the meeting") are not silently discarded.
-  let providerStructuredProposals: CaptureProposalItem[] | null = null;
-  const enrichedItems = mergedEnrichment.items ?? [];
-  if (canUseEnrichedItemSplit(areEnrichedItemsGrounded(enrichedItems, line), canonicalInterpretation.proposals)) {
-    const itemResults = enrichedItems.map((item) => interpretCapture({
-      text: item,
-      source: 'text',
-      todayIso: captureSurfaceDate || undefined,
-      understandingContext: buildSpeechContext(),
-      userId: userId ?? 'anon',
-      collectionContext: buildCollectionContext(),
-    }));
-    const itemActions = itemResults.map((result) => result.proposals.filter(
-      (proposal) =>
-        !proposal.blocked &&
-        ['positive_action', 'commitment_signal'].includes(proposal.reason ?? ''),
-    ));
-    if (itemResults.every((result, index) =>
-      result.outcome === 'single' && itemActions[index].length === 1
-    )) {
-      providerStructuredProposals = itemActions.map((actions, index) => ({
-        ...actions[0],
-        proposalId: `enriched-${index}-${actions[0].proposalId}`,
-        actId: `enriched-${index}-${actions[0].actId ?? actions[0].proposalId}`,
-      }));
+    // List and collection mutations remain outside the task-proposal executor.
+    const detected = detectCaptureCollection(line, buildCollectionContext());
+    const collectionIntent = detected?.intent ?? detectListIntent(line, listTasks);
+    const isListIntent =
+      !!collectionIntent &&
+      (collectionIntent.type === 'create_collection' ||
+        collectionIntent.type === 'append_collection' ||
+        collectionIntent.type === 'complete_collection_items' ||
+        collectionIntent.type === 'remove_collection_items' ||
+        collectionIntent.type === 'update_collection_item' ||
+        collectionIntent.type === 'close_collection' ||
+        collectionIntent.type === 'reopen_collection' ||
+        collectionIntent.type === 'query_collection' ||
+        collectionIntent.type === 'clarification_required');
+    if (isListIntent && collectionIntent) {
+      if (!listOps) {
+        setCollectionFeedback('Sign in to use lists.');
+        return;
+      }
+      await applyListDock(collectionIntent);
+      return;
     }
-  }
-  const reviewedInterpretationProposals = providerStructuredProposals
-    ?? applyEnrichedItemSummaries(canonicalInterpretation.proposals, mergedEnrichment.items, line);
-  const reviewedRows = reviewedInterpretationProposals.map((proposal) => {
-    const canCreate =
+
+    if (!currentGate.ready) {
+      setCollectionFeedback(currentGate.blockReason || 'Confirm or skip the place first');
+      return;
+    }
+
+    const unresolvedCurrentResolution =
+      !!currentResolution &&
+      !currentDeclinedResolution &&
+      currentConfirmedJobId == null &&
+      (currentResolution.state === 'proposed' || currentResolution.state === 'choose');
+    if (unresolvedCurrentResolution) {
+      if (draftChanged) setTaskText(currentText);
+      setCollectionFeedback(
+        currentGate.blockReason ||
+          (currentResolution.state === 'choose'
+            ? 'Pick which place, or skip'
+            : 'Confirm or skip the place first')
+      );
+      return;
+    }
+
+    const canCommit = (proposal: CaptureProposalItem) =>
       !proposal.blocked &&
-      ['positive_action', 'commitment_signal'].includes(proposal.reason ?? '');
-    return {
-      ...proposal,
-      idempotencyTaskId: createBatchTaskId(),
-      selected: canCreate,
-      status: canCreate ? 'pending' as const : 'excluded' as const,
-    };
-  });
-  // Persist the review rows through the same interpretation/item contract used
-  // for single speech proposals. CaptureSheet keeps its current UI shape only
-  // as a boundary adapter until the review owner moves in C5.
-  const reviewedContract = createCaptureInterpretation(
-    line,
-    reviewedRows,
-    'Review each action and its date before creating tasks.'
-  );
-  setPendingCaptureBatch({
-    ownerUserId: userId,
-    rawText: line,
-    proposals: reviewedContract.proposals.map((proposal) =>
-      captureProposalToReviewed<ReviewedCaptureProposal>(proposal)
-    ),
-  });
-  setCollectionFeedback('Review each action and its date before creating tasks.');
-  return;
-}
+      (['positive_action', 'commitment_signal'].includes(proposal.reason ?? '') ||
+        proposal.operation === 'update');
+    const createableProposals = canonicalInterpretation.proposals.filter(canCommit);
 
-// Personal operating engine — processInteraction via runCaptureDock.
-// Outcomes: ACT / ANSWER / DEFER / CLARIFY / fallthrough → ordinary dock.
-const unresolvedCurrentResolution =
-  !!currentResolution &&
-  !currentDeclinedResolution &&
-  currentConfirmedJobId == null &&
-  (currentResolution.state === 'proposed' || currentResolution.state === 'choose');
-if (unresolvedCurrentResolution) {
-  // Commit only when fresh parsing shows a confirmation is required. This
-  // lets Today render the existing Yes/Skip UI without parsing every Dock.
-  if (draftChanged) setTaskText(currentText);
-  setCollectionFeedback(
-    currentGate.blockReason ||
-      (currentResolution.state === 'choose'
-        ? 'Pick which place, or skip'
-        : 'Confirm or skip the place first')
-  );
-  return;
-}
-const currentTriggerCondition =
-  canonicalInterpretation.proposals.length > 1
-    ? canonicalInterpretation.proposals.find((proposal) => !proposal.blocked && proposal.triggerCondition && isEncounterCondition(proposal.triggerCondition))?.triggerCondition ?? null
-    : canonicalInterpretation.proposals.find((proposal) => !proposal.blocked && proposal.triggerCondition && isEncounterCondition(proposal.triggerCondition))?.triggerCondition
-      ?? extractEncounterConditionText(line);
-const currentTimeRole = currentTriggerCondition ? 'conditional' : classifyCaptureTimeRole(line);
-const bookingAsAct = isBookingForEvent(line);
-const resolvedCurrentDate = currentTimeRole === 'conditional'
-  ? null
-  : resolveCaptureDueDate(line, currentThought?.date ?? null, localDateStr(new Date()));
-// An explicitly selected day is a deliberate manual override; natural-language dates are the fallback.
-// Encounter-dependent work is never assigned a calendar date by a conflicting "not today" phrase.
-const effectiveCurrentDate = currentTimeRole === 'conditional' ? null : (captureSurfaceDate || resolvedCurrentDate);
-const currentScheduling = captureSchedulingFields({ timeRole: currentTimeRole, date: effectiveCurrentDate, bookingAsAct });
-const currentThoughtForDock = (bookingAsAct || currentTimeRole === 'conditional') && currentThought
-  ? { ...currentThought, date: null, time: null }
-  : currentThought;
-const parsedTaskTextRaw =
-  currentThought?.hadFacets && currentThought.intent && currentThought.intent.length > 0
-    ? currentThought.intent
-    : estimate.text;
-const parsedTaskText = stripEncounterConditionPhrase(
-  stripAppliedCaptureTemporalPhrase(
-    parsedTaskTextRaw,
-    line,
-    !!(currentScheduling.dueDate || currentScheduling.surfaceDate),
-  ),
-  line,
-) || parsedTaskTextRaw;
+    if (canonicalInterpretation.outcome === 'multiple') {
+      if (createableProposals.length <= 1) {
+        setCollectionFeedback(
+          'This capture mixes actions that need different handling. Nothing was created; split or clarify the actions before trying again.'
+        );
+        return;
+      }
 
-if (line && addTaskWithOverrides) {
-  try {
-    const prior = loadPriorForDock(userId) ?? enginePriorRequest ?? null;
+      let providerStructuredProposals: CaptureProposalItem[] | null = null;
+      const enrichedItems = mergedEnrichment.items ?? [];
+      if (canUseEnrichedItemSplit(
+        areEnrichedItemsGrounded(enrichedItems, line),
+        canonicalInterpretation.proposals,
+      )) {
+        const itemResults = enrichedItems.map((item) => interpretCapture({
+          text: item,
+          source: 'text',
+          todayIso: captureSurfaceDate || undefined,
+          understandingContext: buildSpeechContext(),
+          userId: userId ?? 'anon',
+          collectionContext: buildCollectionContext(),
+        }));
+        const itemActions = itemResults.map((result) => result.proposals.filter(canCommit));
+        if (itemResults.every((result, index) =>
+          result.outcome === 'single' && itemActions[index].length === 1
+        )) {
+          providerStructuredProposals = itemActions.map((actions, index) => ({
+            ...actions[0],
+            proposalId: `enriched-${index}-${actions[0].proposalId}`,
+          }));
+        }
+      }
+      const reviewedProposals = providerStructuredProposals
+        ?? applyEnrichedItemSummaries(canonicalInterpretation.proposals, mergedEnrichment.items, line);
+      const reviewedRows = reviewedProposals.map((proposal) => {
+        const contextualProposal = {
+          ...proposal,
+          jobId: proposal.jobId ?? effectiveCaptureJobId ?? enrichedJobFallback ?? null,
+          locationText: proposal.locationText ?? (captureLocation.trim() || enrichedLocationFallback || null),
+        };
+        const selectable = canCommit(contextualProposal);
+        return {
+          ...contextualProposal,
+          idempotencyTaskId: proposal.idempotencyTaskId ?? createBatchTaskId(),
+          selected: selectable,
+          status: selectable ? 'pending' as const : 'excluded' as const,
+        };
+      });
+      const review: PendingCaptureBatch = {
+        ownerUserId: userId,
+        rawText: line,
+        proposals: reviewedRows,
+      };
+      savePendingCaptureBatch(userId, review);
+      setPendingCaptureBatch(review);
+      setCollectionFeedback('Review each action and its date before creating tasks.');
+      return;
+    }
 
+    if (canonicalInterpretation.outcome === 'single' && createableProposals.length === 1) {
+      const proposal = createableProposals[0];
+      const review: PendingCaptureBatch = {
+        ownerUserId: userId,
+        rawText: line,
+        proposals: [{
+          ...proposal,
+          jobId: proposal.jobId ?? effectiveCaptureJobId ?? enrichedJobFallback ?? null,
+          locationText: proposal.locationText ?? (captureLocation.trim() || enrichedLocationFallback || null),
+          idempotencyTaskId: proposal.idempotencyTaskId ?? createBatchTaskId(),
+          selected: true,
+          status: 'pending',
+        }],
+      };
+      // Persist the stable task ID before the first attempt. Retry resumes this
+      // exact reviewed proposal rather than reinterpreting the source text.
+      savePendingCaptureBatch(userId, review);
+      setPendingCaptureBatch(review);
+      await executeReviewedCaptureBatch(review);
+      return;
+    }
+
+    if (canonicalInterpretation.proposals.length > 0) {
+      setCollectionFeedback(
+        canonicalInterpretation.message ||
+          canonicalInterpretation.proposals.find((proposal) => proposal.blocked)?.blockReason ||
+          'This capture does not contain a confirmed task proposal. Nothing was created.'
+      );
+      return;
+    }
+
+    // Non-task answers may still receive engine explanation. An engine-generated
+    // create/update cannot bypass the canonical proposal writer.
     const dock = runCaptureDock({
       line,
       userId: userId ?? null,
-      priorRequest: prior,
-      jobs: jobs.map((j) => ({
-        id: j.id,
-        name: j.name,
-        locationText: j.location_text ?? null,
+      priorRequest: loadPriorForDock(userId) ?? enginePriorRequest ?? null,
+      jobs: jobs.map((job) => ({
+        id: job.id,
+        name: job.name,
+        locationText: job.location_text ?? null,
       })),
       captureJobId: effectiveCaptureJobId,
       captureSurfaceDate,
       remainingMinsToday,
       openTaskCount: listTasks.length,
-      inputType: speechStatus?.result ? 'speech_transcript' : 'text',
+      inputType: speechMatchesLine ? 'speech_transcript' : 'text',
       canonicalMeaning:
-        speechStatus?.result?.pipeline.interpretation &&
-        textForCaptureField(speechStatus.result).trim() === line
-          ? canonicalMeaningFromSpeech(speechStatus.result.pipeline.interpretation, line)
+        speechMatchesLine && speechResult?.pipeline.interpretation
+          ? canonicalMeaningFromSpeech(speechResult.pipeline.interpretation, line)
           : undefined,
       meetings: dockMeetings,
       travelMins,
       visitDurationMins,
     });
-
-    const dockOutcome = classifyCaptureDockOutcome(dock);
-    if (!allowCreate('explicit_create', dockOutcome.class)) {
-      setEngineExplain(dockOutcome.message);
-      setCollectionFeedback(dockOutcome.message || 'This capture needs to be resolved before saving.');
-      return;
-    }
-
-    if (dock.request) {
-      setEnginePriorRequest(dock.request);
-    }
-
+    if (dock.request) setEnginePriorRequest(dock.request);
     if (dock.kind === 'act_create' || dock.kind === 'act_update') {
-      setEngineExplain(dock.message);
-      setCollectionFeedback(dock.message);
-      confirmSpeechLearning();
-      clearSpeechStatus();
-      const execution = await executeCpuDecision(dock.cpuCycle, {
-        tasks: {
-          createTask: async (action) => {
-            if (!addTaskWithOverrides) {
-              throw new Error('Capture task executor is not connected.');
-            }
-
-            const dateWasApplied = !!(currentScheduling.dueDate || currentScheduling.surfaceDate);
-            const isReminderCapture = /^\s*remind\s+me\s+(?:to\s+)?/i.test(line);
-            const reminderTitle = stripAppliedCaptureTemporalPhrase(
-              stripCaptureReminderLead(parsedTaskText),
-              line,
-              dateWasApplied,
-            );
-            const normalizedReminderTitle = reminderTitle
-              ? reminderTitle.charAt(0).toLocaleUpperCase() + reminderTitle.slice(1)
-              : '';
-            const actionTitle = stripEncounterConditionPhrase(
-              isReminderCapture
-                ? (normalizedReminderTitle || stripCaptureReminderLead(action.text))
-                : stripAppliedCaptureTemporalPhrase(action.text, line, dateWasApplied),
-              line,
-            );
-            const createdId = await addTaskWithOverrides({
-              text: actionTitle || action.text,
-              timeRole: currentTimeRole,
-              triggerCondition: currentTriggerCondition,
-              parsedThought: currentThoughtForDock ?? undefined,
-              locationText: action.locationText ?? enrichedLocationFallback,
-              jobId: action.jobId ?? enrichedJobFallback,
-              surfaceDate: currentTimeRole === 'conditional' || bookingAsAct || currentScheduling.dueDate
-                ? null
-                : (action.surfaceDate ?? currentScheduling.surfaceDate),
-              dueDate: currentTimeRole === 'conditional' || bookingAsAct ? null : currentScheduling.dueDate,
-              estimateMins: action.estimateMins ?? estimate.estimateMins,
-              originalInput: line,
-              explanation: dock.overrides.explanation,
-              engineRequest: dock.overrides.engineRequest,
-              evidence: dock.overrides.evidence,
-              workingMemory: dock.overrides.workingMemory,
-            });
-            if (!createdId) {
-              throw new Error('Could not confirm the save. Your capture is still here; retry when ready.');
-            }
-            return createdId;
-          },
-          updateTask: async (action) => {
-            if (!addTaskWithOverrides) {
-              throw new Error('Capture task executor is not connected.');
-            }
-
-            const updatedId = await addTaskWithOverrides({
-              text: action.text ?? dock.overrides.text,
-              timeRole: currentTimeRole,
-              triggerCondition: currentTriggerCondition,
-              parsedThought: currentThoughtForDock ?? undefined,
-              locationText: action.locationText,
-              jobId: action.jobId,
-              surfaceDate: action.surfaceDate,
-              estimateMins: action.estimateMins ?? undefined,
-              originalInput: line,
-              explanation: dock.overrides.explanation,
-              updateTaskId: action.taskId,
-              engineRequest: dock.overrides.engineRequest,
-              evidence: dock.overrides.evidence,
-              workingMemory: dock.overrides.workingMemory,
-            });
-            if (!updatedId) {
-              throw new Error('Could not confirm the update. Your capture is still here; retry when ready.');
-            }
-          },
-        },
-      });
-
-      if (execution.execution?.status === 'executed') {
-        if (dock.kind === 'act_create') {
-          completedDraftRef.current = line;
-          // A completed create is a boundary between captures, not an unfinished
-          // request to resume. Keep active-request state only for refinements.
-          setEnginePriorRequest(null);
-          saveActiveRequestLocal(null, userId);
-          if (userId) {
-            void pushEngineStateRemote(
-              supabase as never,
-              userId,
-              loadWorkingMemoryLocal(userId),
-              null,
-              [],
-            );
-          }
-          completedDraftRef.current = line;
-  finishCaptureSuccess(line, {
-            userId, clearDraftText, setPendingCaptureBatch, setCollectionFeedback, setSavePlaceOpen,
-            setPendingClarification, clearSpeechStatus, onClose,
-          });
-        }
-        return;
-      }
-
-      setCollectionFeedback(
-        execution.execution?.message || 'Could not complete that action.'
-      );
+      setCollectionFeedback('The engine suggested an action, but no canonical capture proposal was available. Nothing was created.');
       return;
     }
-
-    if (dock.kind === 'answer' || dock.kind === 'defer') {
-      // Explicit Dock is a write intent. Capacity/fit commentary is advisory:
-      // surface it, then save the user's wording below instead of soft-vetoing.
-      setEngineExplain(dock.message);
-      setCollectionFeedback(dock.message);
-    }
-
-    if (
-      (dock.kind === 'clarify' || dock.kind === 'fallthrough') &&
-      /no hard day set/i.test(dock.message || '') &&
-      addTaskWithOverrides
-    ) {
-      // A missing day is planning uncertainty, not a reason to reject an
-      // explicit Dock. Save the user's exact wording as a flexible task;
-      // leave the date unset so Dokkit can learn/refine it later.
-      const savedId = await addTaskWithOverrides({
-        text: parsedTaskText,
-        timeRole: currentTimeRole,
-        triggerCondition: currentTriggerCondition,
-        parsedThought: currentThoughtForDock ?? undefined,
-        originalInput: line,
-        locationText: captureLocation.trim() || enrichedLocationFallback,
-        jobId: captureJobId ?? enrichedJobFallback,
-        surfaceDate: currentScheduling.surfaceDate ?? (currentTimeRole === 'unknown' ? captureSurfaceDate || null : null),
-        dueDate: currentScheduling.dueDate,
-        estimateMins: estimate.estimateMins,
-      });
-      if (!savedId) {
-        setCollectionFeedback('Could not confirm the save. Your capture is still here; retry when ready.');
-        return;
-      }
-      completedDraftRef.current = line;
-      finishCaptureSuccess(line, {
-        userId, clearDraftText, setPendingCaptureBatch, setCollectionFeedback, setSavePlaceOpen,
-        setPendingClarification, clearSpeechStatus, onClose,
-      });
-      setEngineExplain('Saved as a flexible task. No day was assigned.');
-      confirmSpeechLearning();
-      return;
-    }
-
-    if (dock.kind === 'clarify') {
-      // A clarification question is visible, but explicit Dock can still save
-      // the user's wording when no required-field / one-shot hard gate applies.
-      setEngineExplain(dock.message);
-      setCollectionFeedback(dock.message);
-    }
-
-    if (dock.kind === 'fallthrough' && dock.message) {
-      setEngineExplain(dock.message);
-      setCollectionFeedback(dock.message);
-    }
-  } catch (err) {
-    console.error('processInteraction dock', err);
-    setCollectionFeedback(
-      err instanceof Error ? err.message : 'Could not complete that action.'
-    );
-    // An engine failure is not permission to fall through and create a second,
-    // ordinary task. Keep the draft available for an explicit retry instead.
-    return;
+    setEngineExplain(dock.message || null);
+    setCollectionFeedback(dock.message || 'No task proposal was created.');
+  } catch (error) {
+    console.error('capture proposal commit', error);
+    setCollectionFeedback(error instanceof Error ? error.message : 'Could not complete this capture.');
+  } finally {
+    dockBusyRef.current = false;
+    setDockBusy(false);
   }
 }
-
-if (!currentGate.ready) return;
-
-confirmSpeechLearning();
-clearSpeechStatus();
-if (addTaskWithOverrides) {
-  const savedId = await addTaskWithOverrides({
-    text: parsedTaskText,
-    timeRole: currentTimeRole,
-    triggerCondition: currentTriggerCondition,
-    parsedThought: currentThoughtForDock ?? undefined,
-    originalInput: line,
-    jobId: effectiveCaptureJobId,
-    surfaceDate: currentScheduling.surfaceDate,
-    dueDate: currentScheduling.dueDate,
-    estimateMins: estimate.estimateMins,
-  });
-  if (!savedId) {
-    setCollectionFeedback('Could not confirm the save. Your capture is still here; retry when ready.');
-    return;
-  }
-  completedDraftRef.current = line;
-  finishCaptureSuccess(line, {
-    userId, clearDraftText, setPendingCaptureBatch, setCollectionFeedback, setSavePlaceOpen,
-    setPendingClarification, clearSpeechStatus, onClose,
-  });
-} else {
-  // Compatibility path for callers that have not adopted structured payloads.
-  flushDraftText();
-  addTask();
-  completedDraftRef.current = line;
-}
-
-} finally {
-  dockBusyRef.current = false;
-  setDockBusy(false);
-}
-}
-
 function applySuggestedMins() {
 if (!captureSuggestion) return;
 
@@ -1641,87 +1262,95 @@ onClick={(e) => e.stopPropagation()}
       </div>
     ) : null}
 
-    {pendingCaptureBatch ? (
+    {pendingCaptureBatch && (
+      pendingCaptureBatch.proposals.length > 1 ||
+      pendingCaptureBatch.proposals.some((item) => item.status === 'failed')
+    ) ? (
       <div className="capture-batch-review" role="group" aria-label="Review actions to create">
         <p className="settings-help">
-          {pendingCaptureBatch.completed
-            ? 'This capture has been processed. Edit the text to start a new capture.'
-            : 'Review the actions below. Each date is resolved independently; completed actions will not be submitted again during this review.'}
+          Review the actions below. Each date is resolved independently; completed actions will not be submitted again during this review.
         </p>
         <p className="settings-help"><strong>Source context:</strong> {pendingCaptureBatch.rawText}</p>
         <ul className="capture-batch-review-list">
-          {pendingCaptureBatch.proposals.map((proposal) => (
-            <li key={proposal.actId} className="capture-batch-review-item">
-              <div className="capture-batch-review-choice">
-                <input
-                  type="checkbox"
-                  aria-label={`Select action: ${proposal.summary || proposal.objectText || 'Unclear action'}`}
-                  checked={proposal.selected}
-                  disabled={proposal.status === 'created' || proposal.status === 'excluded'}
-                  onChange={(event) => setPendingCaptureBatch((current) => current ? ({
-                    ...current,
-                    proposals: current.proposals.map((item) =>
-                      item.actId === proposal.actId
-                        ? { ...item, selected: event.target.checked }
-                        : item
-                    ),
-                  }) : current)}
-                />
-                <span>
+          {pendingCaptureBatch.proposals.map((proposal) => {
+            const review = captureProposalToReviewed<ReviewedCaptureProposal>(proposal);
+            return (
+              <li key={proposal.proposalId} className="capture-batch-review-item">
+                <div className="capture-batch-review-choice">
                   <input
-                    type="text"
-                    className="capture-batch-review-edit"
-                    aria-label={`Edit action: ${proposal.summary || proposal.objectText || 'Unclear action'}`}
-                    value={proposal.summary || proposal.objectText || ''}
+                    type="checkbox"
+                    aria-label={`Select action: ${proposal.summary || review.objectText || 'Unclear action'}`}
+                    checked={proposal.selected !== false}
                     disabled={proposal.status === 'created' || proposal.status === 'excluded'}
-                    onChange={(event) => {
-                      const summary = event.target.value;
-                      setPendingCaptureBatch((current) => current ? ({
-                        ...current,
-                        proposals: current.proposals.map((item) =>
-                          item.actId === proposal.actId
-                            ? { ...item, summary }
-                            : item
-                        ),
-                      }) : current);
-                    }}
+                    onChange={(event) => setPendingCaptureBatch((current) => current ? ({
+                      ...current,
+                      proposals: current.proposals.map((item) =>
+                        item.proposalId === proposal.proposalId
+                          ? { ...item, selected: event.target.checked }
+                          : item
+                      ),
+                    }) : current)}
                   />
-                  <span> · Role: {classifyCaptureTimeRole([proposal.summary, proposal.temporalRaw].filter(Boolean).join(' '))}</span>
-                  {proposalPlaceCandidate(proposal) && !findSavedPlaceMatch(proposalPlaceCandidate(proposal)!, savedPlaces) ? (
-                    <button type="button" className="btn-text" onClick={() => {
-                      const candidate = proposalPlaceCandidate(proposal) ?? '';
-                      if (!candidate) return;
-                      setCaptureLocation(candidate);
-                      setManualLocationToggle(true);
-                      setCaptureLocationCoords(null);
-                      setSavePlaceName(candidate);
-                      setSavePlaceKeywords('');
-                      setSavePlaceNote('');
-                      setSavePlaceMessage(null);
-                      setSavePlaceOpen(true);
-                    }}>Save as a place?</button>
-                  ) : null}
-                  {proposal.temporalRaw ? <span> · Time phrase: {proposal.temporalRaw}</span> : null}
-                  {proposal.temporalResolvedDate ? <span> · {proposal.temporalResolvedDate}</span> : null}
-                  {proposal.status === 'created' ? <span> · Created</span> : null}
-                  {proposal.status === 'excluded' ? <span> · Needs individual review</span> : null}
-                  {proposal.status === 'failed' ? <span role="alert"> · {proposal.error || 'Failed; select to retry'}</span> : null}
-                </span>
-              </div>
-            </li>
-          ))}
+                  <span>
+                    <input
+                      type="text"
+                      className="capture-batch-review-edit"
+                      aria-label={`Edit action: ${proposal.summary || review.objectText || 'Unclear action'}`}
+                      value={proposal.summary || review.objectText || ''}
+                      disabled={proposal.status === 'created' || proposal.status === 'excluded'}
+                      onChange={(event) => {
+                        const summary = event.target.value;
+                        setPendingCaptureBatch((current) => current ? ({
+                          ...current,
+                          proposals: current.proposals.map((item) =>
+                            item.proposalId === proposal.proposalId
+                              ? { ...item, summary }
+                              : item
+                          ),
+                        }) : current);
+                      }}
+                    />
+                    <span> · Role: {proposal.timeRole ?? 'unknown'}</span>
+                    {proposalPlaceCandidate(review) && !findSavedPlaceMatch(proposalPlaceCandidate(review)!, savedPlaces) ? (
+                      <button type="button" className="btn-text" onClick={() => {
+                        const candidate = proposalPlaceCandidate(review) ?? '';
+                        if (!candidate) return;
+                        setCaptureLocation(candidate);
+                        setManualLocationToggle(true);
+                        setCaptureLocationCoords(null);
+                        setSavePlaceName(candidate);
+                        setSavePlaceKeywords('');
+                        setSavePlaceNote('');
+                        setSavePlaceMessage(null);
+                        setSavePlaceOpen(true);
+                      }}>Save as a place?</button>
+                    ) : null}
+                    {review.temporalRaw ? <span> · Time phrase: {review.temporalRaw}</span> : null}
+                    {proposal.surfaceDate || proposal.dueDate ? <span> · {proposal.surfaceDate ?? proposal.dueDate}</span> : null}
+                    {proposal.status === 'created' ? <span> · Created</span> : null}
+                    {proposal.status === 'excluded' ? <span> · Needs individual review</span> : null}
+                    {proposal.status === 'failed' ? <span role="alert"> · {proposal.error || 'Failed; select to retry'}</span> : null}
+                  </span>
+                </div>
+              </li>
+            );
+          })}
         </ul>
         <button
           type="button"
           className="btn-text"
-          disabled={pendingCaptureBatch.completed || pendingCaptureBatch.proposals.some((item) => item.status === 'created' || item.status === 'failed')}
+          disabled={dockBusy}
           onClick={() => {
             removePendingCaptureBatch(userId, pendingCaptureBatch.rawText);
+            clearDraftText();
             setPendingCaptureBatch(null);
             setCollectionFeedback(null);
+            clearSpeechStatus();
+            setPendingClarification(null);
+            onClose();
           }}
         >
-          Cancel review
+          Discard capture
         </button>
       </div>
     ) : null}
@@ -1902,7 +1531,7 @@ onClick={(e) => e.stopPropagation()}
       }
       onClick={tryDock}
     >
-      {dockBusy ? (pendingCaptureBatch ? 'Saving…' : 'Docking…') : pendingCaptureBatch?.completed ? 'Processed' : pendingCaptureBatch ? `Create selected (${pendingCaptureBatch.proposals.filter((item) => item.selected && (item.status === 'pending' || item.status === 'failed')).length})` : 'Dock'}
+      {dockBusy ? (pendingCaptureBatch ? 'Saving…' : 'Docking…') : pendingCaptureBatch?.completed ? 'Processed' : pendingCaptureBatch ? `Create selected (${pendingCaptureBatch.proposals.filter((item) => item.selected !== false && (item.status === 'pending' || item.status === 'failed')).length})` : 'Dock'}
     </button>
 
     {error && (

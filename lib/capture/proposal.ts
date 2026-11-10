@@ -1,3 +1,16 @@
+import {
+  captureSchedulingFields,
+  extractCaptureEstimate,
+  resolveCaptureDueDate,
+  stripAppliedCaptureTemporalPhrase,
+  stripCaptureReminderLead,
+  stripEncounterConditionPhrase,
+} from './captureSemantics';
+import { classifyCaptureTimeRole, isBookingForEvent } from './timeRole';
+import { isEncounterCondition } from '@/lib/speech/semantic/conditions';
+import { parseThought } from '@/lib/unifiedInput/parse';
+import { localDateStr } from '@/lib/timeFormat';
+
 /**
  * Canonical proposal shape for every capture utterance.
  *
@@ -19,6 +32,7 @@ export type CaptureProposalItem = {
   dueDate?: string | null;
   intendedTime?: string | null;
   timeRole?: 'act' | 'event' | 'deadline' | 'arrival' | 'conditional' | 'unknown';
+  bookingAsAct?: boolean;
   triggerCondition?: string | null;
   estimateMins?: number | null;
   existingTaskId?: string | null;
@@ -30,6 +44,7 @@ export type CaptureProposalItem = {
   status?: 'pending' | 'created' | 'failed' | 'excluded';
   error?: string | null;
   idempotencyTaskId?: string;
+  createdTaskId?: string | null;
   confidence?: number | null;
   reason?: string | null;
   /** Source-specific fields retained while existing review UI is adapted. */
@@ -130,8 +145,66 @@ function outcomeFor(proposals: CaptureProposalItem[], clarify = false): CaptureI
 }
 
 /** Map the existing deterministic speech result into the shared contract. */
+function canonicalTaskFields(input: {
+  title: string;
+  sourceText?: string;
+  temporalRaw?: string;
+  temporalResolvedDate?: string | null;
+  conditionRaw?: string;
+  todayIso?: string;
+}): Pick<CaptureProposalItem, 'summary' | 'surfaceDate' | 'dueDate' | 'intendedTime' | 'timeRole' | 'triggerCondition' | 'estimateMins' | 'bookingAsAct'> {
+  const source = input.sourceText?.trim() || input.title.trim();
+  const temporalRaw = input.temporalRaw?.trim();
+  const itemText = temporalRaw && !source.toLocaleLowerCase().includes(temporalRaw.toLocaleLowerCase())
+    ? `${source} ${temporalRaw}`
+    : source;
+  const estimate = extractCaptureEstimate(itemText);
+  const cleanSource = estimate.text || source;
+  const triggerCondition = input.conditionRaw && isEncounterCondition(input.conditionRaw)
+    ? input.conditionRaw
+    : null;
+  const conditional = !!triggerCondition;
+  const bookingAsAct = isBookingForEvent(itemText);
+  const timeRole = conditional ? 'conditional' : classifyCaptureTimeRole(itemText);
+  const parsed = parseThought(
+    stripCaptureReminderLead(cleanSource),
+    input.todayIso ?? localDateStr(new Date()),
+  );
+  const resolvedDate = conditional || bookingAsAct
+    ? null
+    : resolveCaptureDueDate(
+        itemText,
+        parsed.date ?? input.temporalResolvedDate ?? null,
+        input.todayIso ?? localDateStr(new Date()),
+      );
+  const scheduling = captureSchedulingFields({
+    timeRole,
+    date: resolvedDate ?? input.temporalResolvedDate ?? null,
+    bookingAsAct,
+  });
+  const dateWasApplied = !!(scheduling.dueDate || scheduling.surfaceDate);
+  const titleWithoutReminderLead = stripCaptureReminderLead(input.title.trim());
+  const summary = stripEncounterConditionPhrase(
+    stripAppliedCaptureTemporalPhrase(titleWithoutReminderLead, itemText, dateWasApplied)
+      .replace(/\s+(?:for|on|at|by)$/i, '')
+      .trim(),
+    triggerCondition ?? '',
+  );
+  return {
+    summary: summary || input.title.trim() || cleanSource,
+    surfaceDate: conditional || bookingAsAct ? null : scheduling.surfaceDate,
+    dueDate: conditional || bookingAsAct ? null : scheduling.dueDate,
+    intendedTime: conditional || bookingAsAct ? null : (parsed.time?.label ?? null),
+    timeRole,
+    bookingAsAct,
+    triggerCondition,
+    estimateMins: estimate.estimateMins ?? null,
+  };
+}
+
 export function speechResultToCaptureInterpretation(
-  result: SpeechCaptureLike
+  result: SpeechCaptureLike,
+  todayIso?: string,
 ): CaptureInterpretation {
   const acts = result.pipeline?.interpretation?.semantic?.acts ?? [];
   const actById = new Map(acts.map((act) => [act.id, act]));
@@ -144,15 +217,21 @@ export function speechResultToCaptureInterpretation(
     const decision = decisions.get(proposal.actId);
     const operation: CaptureOperation =
       decision?.action === 'update_task' ? 'update' : 'create';
+    const title = decision?.proposedSummary || proposal.summary;
+    const canonicalFields = canonicalTaskFields({
+      title,
+      sourceText: act?.rawSpan,
+      temporalRaw: proposal.temporalRaw,
+      temporalResolvedDate: proposal.temporalResolvedDate ?? act?.temporalResolvedDate ?? null,
+      conditionRaw: proposal.conditionRaw,
+      todayIso,
+    });
     return {
       proposalId: stableId(result.rawText, `${index}:${act?.rawSpan ?? proposal.summary}`),
       actId: proposal.actId,
       operation,
-      summary: decision?.proposedSummary || proposal.summary,
+      ...canonicalFields,
       sourceText: act?.rawSpan,
-      surfaceDate: proposal.temporalResolvedDate ?? act?.temporalResolvedDate ?? null,
-      timeRole: proposal.conditionRaw ? 'conditional' : undefined,
-      triggerCondition: proposal.conditionRaw ?? null,
       jobId: proposal.entityLinks?.find((link) => link.kind === 'job')?.entityId ?? null,
       locationText: proposal.entityLinks?.find((link) => link.kind === 'place')?.label ?? null,
       blocked: proposal.blocked,
@@ -191,16 +270,21 @@ export function speechResultToCaptureInterpretation(
 export function reviewedProposalsToCaptureInterpretation(
   rawText: string,
   reviewed: ReviewedProposalLike[],
-  message?: string | null
+  message?: string | null,
+  todayIso?: string,
 ): CaptureInterpretation {
   const mappedProposals = reviewed.map((proposal, index): CaptureProposalItem => ({
     proposalId: proposal.proposalId ?? stableId(rawText, `${index}:${proposal.actId ?? proposal.summary}`),
     ...(proposal.actId ? { actId: proposal.actId } : {}),
     operation: 'create',
-    summary: proposal.summary,
-    surfaceDate: proposal.temporalResolvedDate ?? null,
-    timeRole: proposal.conditionRaw ? 'conditional' : undefined,
-    triggerCondition: proposal.conditionRaw ?? null,
+    ...canonicalTaskFields({
+      title: proposal.summary,
+      sourceText: proposal.summary,
+      temporalRaw: proposal.temporalRaw,
+      temporalResolvedDate: proposal.temporalResolvedDate ?? null,
+      conditionRaw: proposal.conditionRaw,
+      todayIso,
+    }),
     jobId: proposal.entityLinks?.find((link) => link.kind === 'job')?.entityId ?? null,
     locationText: proposal.entityLinks?.find((link) => link.kind === 'place')?.label ?? null,
     blocked: proposal.blocked ?? false,
@@ -234,7 +318,7 @@ export function captureProposalToReviewed<T extends ReviewedProposalLike>(
     proposalId: proposal.proposalId ?? stableId(proposal.summary, proposal.actId ?? 'reviewed'),
     ...(proposal.actId ? { actId: proposal.actId } : {}),
     summary: proposal.summary,
-    temporalResolvedDate: proposal.surfaceDate ?? null,
+    temporalResolvedDate: proposal.surfaceDate ?? proposal.dueDate ?? null,
     conditionRaw: proposal.triggerCondition ?? undefined,
     blocked: proposal.blocked ?? false,
     reason: proposal.reason ?? proposal.blockReason ?? '',

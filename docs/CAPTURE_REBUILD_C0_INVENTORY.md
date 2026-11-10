@@ -48,12 +48,10 @@ The adapters are pure and deterministic. Proposal IDs are stable for the same ut
 
 - **Keep:** deterministic speech interpretation, engine interaction outcomes, list/collection semantics, enrichment as advisory evidence, retry IDs, completed-draft protection.
 - **Repurpose:** speech proposal output, speech-to-dock bridge, reviewed batch rows, enrichment split/merge output, and the two task-create callback shapes.
-- **Delete:** no runtime path is deleted in C1. The permanent parallel batch model and duplicate create interfaces are kill targets for C3/C5, after the replacement path exists.
+- **Delete:** C3 removes the single-item CPU create branch, the final `addTask()` fallback, and the batch-only persistence loop; the old reviewed-row adapter remains presentation-only until C5.
 
 ## Deferred
 
-- **C2:** typed and speech unified interpretation pipeline.
-- **C3:** one commit executor and unified idempotent persistence.
 - **C4:** holistic graph resolution for existing tasks/jobs/links.
 - **C5:** CaptureSheet thinning and moving review/session persistence out of the component.
 - Full batch UX, Gemini, device acceptance, and Travel/CRM changes are explicitly out of scope.
@@ -69,10 +67,46 @@ Implemented in `lib/capture/interpret.ts`:
 - The client-independent `lib/speech/captureContract.ts` authorization wrapper also delegates interpretation to this API; it retains only its session/confirmation responsibilities.
 - Proposal IDs now derive from the utterance plus ordered source span/summary, not ephemeral semantic act IDs. Repeated interpretation of the same input therefore produces stable review IDs.
 - Temporal conditions and linked jobs/places are promoted to first-class canonical fields.
-- CaptureSheet's multi-item gate, grounded enrichment split/rewrite, and review setup consume canonical proposal items. The old reviewed-row adapter remains only at the existing UI persistence boundary.
+- CaptureSheet's multi-item gate, grounded enrichment split/rewrite, and review setup consume canonical proposal items. The canonical proposal items remain in review/session state; `captureProposalToReviewed` is now a presentation-only adapter for legacy labels.
 - The list/collection bridge remains separate by design. Collection-owned utterances return a non-task interpretation (no fabricated task proposal); CaptureSheet continues to dispatch the existing list/collection action bridge. The authorization wrapper retains collection classification metadata for its confirmation status.
 
-C2 does **not** unify persistence. The single-item execution path still calls `runCaptureDock` and the existing task execution callbacks; reviewed multi-item rows still use the existing batch commit mechanics. This is the explicit C3 boundary.
+C2 unified interpretation only. C3 now closes the persistence split by routing both one-item and multi-item selections through `commitCaptureProposals`.
 
 
 Travel remains unchanged in C2. Its trip-day Dock supplies a distinct travel context to `runCaptureDock`; no Travel interpretation or UI path was changed as part of this CaptureSheet pipeline pass.
+
+
+## C3 — one commit path
+
+Implemented in `lib/capture/commit.ts`:
+
+- Every task write now enters through `commitCaptureProposals(rawText, proposals)`; the executor accepts canonical `CaptureProposalItem[]` and does not reinterpret source text.
+- A single proposal and a reviewed day dump differ only by array cardinality. Both call the same executor and the same `addTaskWithOverrides` writer shape.
+- The sheet's old `runCaptureDock → executeCpuDecision → createTask/updateTask` persistence branch and its final `addTask()` fallback were removed from CaptureSheet. `runCaptureDock` remains only for non-task engine explanation when interpretation produced no task proposal; it cannot create or update a task.
+- The separate `executeReviewedCaptureBatch` writer loop was replaced by a thin review-state adapter around the shared executor. `PendingCaptureBatch` now stores canonical `CaptureProposalItem[]`; the reviewed speech shape is adapted only for display.
+- `speechResultToCaptureInterpretation` projects the reviewed title, due/surface date, intended clock time, time role, booking-as-act/conditional semantics, trigger condition, estimate, job, and location into the canonical proposal. The executor copies these fields directly; it contains no text parser. A selected capture day is mapped by canonical time role and booking-as-act state.
+- `addTask` and `addTaskWithOverrides` are no longer competing CaptureSheet APIs. Both Today and Job surfaces supply the same structured writer callback; the Job surface uses the same create shape and explicitly does not advertise update support.
+- The executor writes sequentially, assigns/preserves `idempotencyTaskId`, records `createdTaskId`, skips already-created items, retries only pending/failed selected items, and returns per-proposal results. Existing task-row IDs make ambiguous insert retries idempotent. Empty edited titles are explicitly rejected rather than falling back to the raw dump.
+- An update-shaped proposal is routed as an update only when `existingTaskId` is present and the surface advertises update support; without a resolved target it is demoted to a create proposal. A resolved update on a surface without update support and all link proposals fail explicitly; C3 does not invent graph-link persistence.
+- List/collection intents continue through their non-task bridge and never enter the task executor.
+
+### Collapsed legacy paths
+
+| Legacy path | C3 result |
+|---|---|
+| Single `runCaptureDock` / `executeCpuDecision` create/update callbacks | Removed as a CaptureSheet persistence path |
+| Final `addTask()` fallback | Removed |
+| Batch-only row persistence loop | Replaced by `commitCaptureProposals` |
+| Component-owned `ReviewedCaptureProposal[]` storage | Replaced with canonical `CaptureProposalItem[]`; display adapter remains |
+| `addTask` vs `addTaskWithOverrides` choice in CaptureSheet | One required structured writer callback |
+| `completedDraftRef` and sessionStorage review recovery | Retained as surface-level guards until C5 moves ownership |
+
+### C3 tests
+
+The capture gate now includes `lib/capture/__tests__/commit.test.ts`: single, ordered multi, partial failure/retry, no duplicate success on double commit, stable retry IDs, dock-estimate fallback, direct use of reviewed canonical fields without reparsing, selected-day role mapping, booking-as-act date protection, empty-title rejection, list/collection empty-proposal safety, and explicit update/link handling.
+
+### Remaining
+
+- **C4:** holistic graph resolution, including resolving update targets and link relationships before review.
+- **C5:** move review/sessionStorage ownership out of CaptureSheet and remove the remaining display adapter/component state.
+- Device acceptance remains a separate human pass. No Gemini, schema, Travel/CRM, or capacity-engine changes were made.

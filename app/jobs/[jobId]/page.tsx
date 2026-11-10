@@ -20,6 +20,7 @@ import GearMenu from '@/components/GearMenu';
 import { TaskCard } from '@/components/TaskCard';
 import { TaskDetailSheet } from '@/components/TaskDetailSheet';
 import { CaptureSheet } from '@/components/CaptureSheet';
+import type { CaptureCommitOverrides } from '@/lib/capture/commit';
 import { JobEditSheet } from '@/components/JobSheets';
 import SurfaceNav from '@/components/SurfaceNav';
 import UpLink from '@/components/instrument/nav/UpLink';
@@ -661,41 +662,43 @@ export default function JobDetailPage() {
     });
   }
 
-  async function addTask() {
-    const originalInput = captureText.trim();
+  async function addTask(overrides?: CaptureCommitOverrides): Promise<string | null> {
+    const originalInput = (overrides?.originalInput ?? captureText).trim();
     if (originalInput.length === 0) {
       setCaptureError('Give the task a name');
-      return;
+      return null;
     }
     const parsed = thought;
     const text =
-      parsed && parsed.hadFacets && parsed.intent && parsed.intent.length > 0
+      overrides?.text?.trim() ||
+      (parsed && parsed.hadFacets && parsed.intent && parsed.intent.length > 0
         ? parsed.intent
-        : originalInput;
-    const mins = parseMins(captureTime || '0m');
+        : originalInput);
+    const mins = overrides?.estimateMins ?? parseMins(captureTime || '0m');
     if (mins === null) {
       setCaptureError("Couldn't read that time — try 15m or 1.5h");
-      return;
+      return null;
     }
     setCaptureError('');
     const maxOrder = tasks.reduce((m, t) => Math.max(m, t.order_index), 0);
     const surfaceDate =
-      showReminderField && captureSurfaceDate.length > 0
-        ? captureSurfaceDate
-        : (parsed?.date ?? null);
-    const intended =
-      intendedTime && intendedTime.length > 0
-        ? intendedTime
-        : (parsed?.time ? parsed.time.label : null);
-    const dockJobId = confirmedJobId ?? captureJobId ?? jobId;
+      overrides?.surfaceDate !== undefined
+        ? overrides.surfaceDate
+        : showReminderField && captureSurfaceDate.length > 0
+          ? captureSurfaceDate
+          : (parsed?.date ?? null);
+    const intended = overrides?.intendedTime !== undefined ? overrides.intendedTime : parsed?.time ? parsed.time.label : intendedTime || null;
+    const dockJobId = overrides?.jobId ?? confirmedJobId ?? captureJobId ?? jobId;
     const locationText =
-      confirmedLocation && confirmedLocation.text.length > 0
-        ? confirmedLocation.text
-        : (captureLocation.trim().length > 0
-            ? captureLocation.trim()
-            : (parsed?.locationHint && parsed.locationHint.length > 0
-                ? parsed.locationHint
-                : (job?.location_text ?? null)));
+      overrides?.locationText !== undefined
+        ? (overrides.locationText ?? job?.location_text ?? null)
+        : (confirmedLocation && confirmedLocation.text.length > 0
+            ? confirmedLocation.text
+            : (captureLocation.trim().length > 0
+                ? captureLocation.trim()
+                : (parsed?.locationHint && parsed.locationHint.length > 0
+                    ? parsed.locationHint
+                    : (job?.location_text ?? null))));
     const lat =
       confirmedLocation?.lat != null
         ? confirmedLocation.lat
@@ -704,52 +707,80 @@ export default function JobDetailPage() {
       confirmedLocation?.lng != null
         ? confirmedLocation.lng
         : (captureLocationCoords?.lng ?? job?.lng ?? null);
+    const id = overrides?.idempotencyTaskId;
 
-    const { data, error: err } = await supabase
+    const { data: created, error: err } = await supabase
       .from('tasks')
       .insert({
+        ...(id ? { id } : {}),
         user_id: session.user.id,
         text,
         estimate_mins: mins,
         source: 'planned',
         order_index: maxOrder + 1,
         job_id: dockJobId,
-        surface_date: surfaceDate,
-        intended_time: intended,
+        surface_date: overrides?.timeRole === 'conditional' ? null : surfaceDate,
+        due_date: overrides?.timeRole === 'conditional' ? null : (overrides?.dueDate ?? null),
+        intended_time: overrides?.timeRole === 'conditional' ? null : intended,
         location_text: locationText,
         lat,
         lng,
         original_input: originalInput,
+        time_role: overrides?.timeRole ?? null,
+        trigger_condition: overrides?.triggerCondition ?? null,
       })
       .select()
       .single();
-    if (err) {
-      console.error(err);
-      setCaptureError("Couldn't add the task");
-      return;
-    }
-    if (data.job_id === jobId) {
-      setTasks((prev) => [...prev, data as Task]);
-    }
-    setCaptureOpen(false);
-    setCaptureText('');
-    setCaptureTime('');
-    setCaptureLocation('');
-    setCaptureLocationCoords(null);
-    setManualLocationToggle(false);
-    setShowReminderField(false);
-    setCaptureSurfaceDate('');
-    setCaptureJobId(null);
-    setCaptureError('');
-    setThought(null);
-    setLocationResolution(null);
-    setIntendedTime('');
-    confirmedInputRef.current = null;
-    setConfirmedJobId(null);
-    setConfirmedLocation(null);
-    setDeclinedResolution(false);
-  }
 
+    let data = created as Task | null;
+    if (err) {
+      if (id && err.code === '23505') {
+        const { data: existing, error: lookupError } = await supabase
+          .from('tasks')
+          .select()
+          .eq('id', id)
+          .eq('user_id', session.user.id)
+          .maybeSingle();
+        if (lookupError || !existing) {
+          console.error('Could not confirm the idempotent capture task:', lookupError || err);
+          setCaptureError('Could not confirm the save. Your capture is still here; retry when ready.');
+          return null;
+        }
+        data = existing as Task;
+      } else {
+        console.error(err);
+        setCaptureError("Couldn't add the task");
+        return null;
+      }
+    }
+    if (!data) return null;
+    if (data.job_id === jobId) {
+      setTasks((prev) => prev.some((task) => task.id === data!.id) ? prev : [...prev, data as Task]);
+    }
+
+    // Capture C3 keeps the sheet/draft mounted while the shared executor runs.
+    // CaptureSheet owns the final clear/close boundary after all proposals succeed.
+    if (!overrides?.preserveCaptureState) {
+      setCaptureOpen(false);
+      setCaptureText('');
+      setCaptureTime('');
+      setCaptureLocation('');
+      setCaptureLocationCoords(null);
+      setManualLocationToggle(false);
+      setShowReminderField(false);
+      setCaptureSurfaceDate('');
+      setCaptureJobId(null);
+      setCaptureError('');
+      setThought(null);
+      setLocationResolution(null);
+      setIntendedTime('');
+      confirmedInputRef.current = null;
+      setConfirmedJobId(null);
+      setConfirmedLocation(null);
+      setDeclinedResolution(false);
+    }
+    return data.id;
+  }
   function completedSubtaskMins(taskId: string): number {
     return (subtasksByTask[taskId] || []).filter((s) => s.done).reduce((sum, s) => sum + s.mins, 0);
   }
@@ -1158,7 +1189,8 @@ export default function JobDetailPage() {
               captureJobSuggestion={captureJobSuggestion}
               captureContext={captureContext}
               locationFieldVisible={captureLocationFieldVisible}
-              addTask={addTask}
+              addTaskWithOverrides={async (overrides) => await addTask(overrides)}
+              supportsCaptureUpdates={false}
               captureLocation={captureLocation}
               setCaptureLocation={setCaptureLocation}
               captureLocationCoords={captureLocationCoords}

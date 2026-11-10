@@ -1157,6 +1157,7 @@ export function TodayPage() {
     timeRole?: 'act' | 'event' | 'deadline' | 'arrival' | 'conditional' | 'unknown';
     triggerCondition?: string | null;
     parsedThought?: ThoughtParts;
+    intendedTime?: string | null;
     locationText?: string | null;
     jobId?: string | null;
     surfaceDate?: string | null;
@@ -1221,7 +1222,7 @@ export function TodayPage() {
     // path at the persistence boundary, including batch overrides and retries.
     const surfaceDate = engineOverrides?.timeRole === 'conditional' ? null : normalizeOptionalDate(requestedSurfaceDate);
     const dueDate = engineOverrides?.timeRole === 'conditional' ? null : normalizeOptionalDate(engineOverrides?.dueDate);
-    const intendedTime = engineOverrides?.timeRole === 'conditional' ? null : (parsed?.time ? parsed.time.label : null);
+    const intendedTime = engineOverrides?.timeRole === 'conditional' ? null : engineOverrides?.intendedTime !== undefined ? engineOverrides.intendedTime : (parsed?.time ? parsed.time.label : null);
     // A confirmed resolution wins over a manual pick; both are explicit and
     // never co-occur for the same facet in practice.
     const jobId =
@@ -2654,7 +2655,6 @@ export function TodayPage() {
           captureJobSuggestion={captureJobSuggestion}
           captureContext={captureContext}
           locationFieldVisible={locationFieldVisible}
-          addTask={addTask}
           captureLocation={captureLocation}
           setCaptureLocation={setCaptureLocation}
           captureLocationCoords={captureLocationCoords}
@@ -2688,6 +2688,7 @@ export function TodayPage() {
             jobName: jobs.find((j) => j.id === t.job_id)?.name ?? null,
           }))}
           addTaskWithOverrides={async (o) => await addTask(o)}
+          supportsCaptureUpdates={true}
           remainingMinsToday={Math.max(0, minutesLeftToday - remainingWorkMins)}
           dockMeetings={[
             ...todayMeetings.map((m) => ({
