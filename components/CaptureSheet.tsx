@@ -1110,20 +1110,22 @@ const enrichedLocationFallback = !captureLocation.trim() && !currentThought?.loc
 const enrichedJobFallback = !effectiveCaptureJobId && proposedJob ? proposedJob.id : null;
 
 const speechResult = speechStatus?.result ?? null;
-// Interpret the complete Dock utterance through the one public capture entry.
-// Reuse the speech artifact only when it is for this exact line; otherwise the
-// shared interpreter evaluates the current field text as one utterance.
-const canonicalInterpretation = interpretCapture({
-  text: line,
-  source: speechResult && textForCaptureField(speechResult).trim() === line
-    ? 'speech_transcript'
-    : 'text',
-  todayIso: captureSurfaceDate || undefined,
-  understandingContext: buildSpeechContext(),
-  userId: userId ?? 'anon',
-  collectionContext: buildCollectionContext(),
-  speechResult: speechResult && speechResult.rawText.trim() === line ? speechResult : null,
-});
+const speechMatchesLine =
+  !!speechResult && textForCaptureField(speechResult).trim() === line;
+// Both entry sources produce the same canonical result. Reuse the hook's
+// interpretation when its transcript is what currently occupies the field.
+const canonicalInterpretation =
+  speechMatchesLine && speechStatus?.interpretation
+    ? speechStatus.interpretation
+    : interpretCapture({
+        text: line,
+        source: speechMatchesLine ? 'speech_transcript' : 'text',
+        todayIso: captureSurfaceDate || undefined,
+        understandingContext: buildSpeechContext(),
+        userId: userId ?? 'anon',
+        collectionContext: buildCollectionContext(),
+        speechResult: speechResult && speechResult.rawText.trim() === line ? speechResult : null,
+      });
 
 // The capture field is authoritative at Dock time.
 // Speech classification is an interpretation aid, not a persistent mode.
