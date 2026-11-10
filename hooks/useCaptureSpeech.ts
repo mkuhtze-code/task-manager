@@ -26,14 +26,17 @@ import {
   type PersonalCommunicationProfile,
 } from '@/lib/communication/types';
 import { normaliseSpeech } from '@/lib/speech/normalise';
+import { interpretCapture } from '@/lib/capture/interpret';
+import type { CaptureInterpretation } from '@/lib/capture/proposal';
 
 export type CaptureSpeechStatus = {
   result: CaptureSpeechResult;
+  interpretation: CaptureInterpretation;
   message: string;
   tone: 'neutral' | 'safe' | 'ask' | 'propose';
 } | null;
 
-function messageFor(r: CaptureSpeechResult): {
+function messageFor(r: CaptureSpeechResult, interpretation: CaptureInterpretation): {
   message: string;
   tone: 'neutral' | 'safe' | 'ask' | 'propose';
 } {
@@ -81,9 +84,9 @@ function messageFor(r: CaptureSpeechResult): {
         tone: 'propose',
       };
     case 'confirm_proposals':
-      if (r.proposals.length > 1) {
+      if (interpretation.outcome === 'multiple') {
         return {
-          message: `${r.proposals.length} actions detected — review before Dock.`,
+          message: `${interpretation.proposals.length} actions detected — review before Dock.`,
           tone: 'propose',
         };
       }
@@ -161,9 +164,16 @@ export function useCaptureSpeech(options?: UseCaptureSpeechOptions) {
         userId,
         ...opts,
       });
-      const { message, tone } = messageFor(result);
+      const interpretation = interpretCapture({
+        text: trimmed,
+        source: 'speech_transcript',
+        userId,
+        ...opts,
+        speechResult: result,
+      });
+      const { message, tone } = messageFor(result, interpretation);
       lastResultRef.current = result;
-      setSpeechStatus({ result, message, tone });
+      setSpeechStatus({ result, interpretation, message, tone });
       return result;
     },
     [getModel, userId]
