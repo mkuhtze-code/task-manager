@@ -40,7 +40,7 @@ describe('Today period board composition', () => {
     renderToday(); fireEvent.click(screen.getByRole('button',{name:/Morning/}));
     expect(screen.getByRole('heading',{name:'Morning'})).toBeTruthy();
     expect(screen.getByRole('button',{name:/Email follow-up/})).toBeTruthy();
-    expect(screen.getByRole('button',{name:'All periods'})).toBeTruthy();
+    expect(screen.getByRole('button',{name:/All periods/})).toBeTruthy();
     expect(document.querySelector('.today-period-board__period-nav')).toBeNull();
     expect(document.querySelector('.today-period-board__secondary-cards')).toBeTruthy();
   });
@@ -49,9 +49,9 @@ describe('Today period board composition', () => {
     fireEvent.click(screen.getByRole('button',{name:/Email follow-up/}));
     expect(screen.getByRole('dialog',{name:'Actions for Email follow-up'})).toBeTruthy();
     fireEvent.click(screen.getByRole('button',{name:'Mark as done'})); expect(actions.onComplete).toHaveBeenCalledWith('task-1');
-    fireEvent.click(screen.getByRole('button',{name:'All periods'})); fireEvent.click(screen.getByRole('button',{name:/Morning/})); fireEvent.click(screen.getByRole('button',{name:/Email follow-up/}));
+    fireEvent.click(screen.getByRole('button',{name:/All periods/})); fireEvent.click(screen.getByRole('button',{name:/Morning/})); fireEvent.click(screen.getByRole('button',{name:/Email follow-up/}));
     fireEvent.click(screen.getByRole('button',{name:'Start'})); expect(actions.onStart).toHaveBeenCalledWith('task-1');
-    fireEvent.click(screen.getByRole('button',{name:'All periods'})); fireEvent.click(screen.getByRole('button',{name:/Morning/})); fireEvent.click(screen.getByRole('button',{name:/Email follow-up/}));
+    fireEvent.click(screen.getByRole('button',{name:/All periods/})); fireEvent.click(screen.getByRole('button',{name:/Morning/})); fireEvent.click(screen.getByRole('button',{name:/Email follow-up/}));
     fireEvent.click(screen.getByRole('button',{name:'Carry'})); expect(actions.onCarry).toHaveBeenCalledWith('task-1');
   });
   it('shows Stop for an active item', () => {
