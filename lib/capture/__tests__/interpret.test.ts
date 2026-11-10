@@ -100,6 +100,23 @@ describe('interpretCapture — one deterministic interpretation entry', () => {
       blockReason: 'speculative_not_commitment',
       operation: 'create',
     });
+    const mixedSpeech = {
+      rawText: 'Call Ben, but maybe email Sarah.',
+      outcome: 'CREATE_TASK',
+      uiMode: 'confirm_proposals',
+      proposals: [
+        { actId: 'act-create', summary: 'Call Ben', blocked: false, reason: 'positive_action' },
+        { actId: 'act-blocked', summary: 'Email Sarah', blocked: true, reason: 'speculative_not_commitment' },
+      ],
+    } as unknown as CaptureSpeechResult;
+    const mixed = interpretCapture({
+      text: mixedSpeech.rawText,
+      source: 'speech_transcript',
+      speechResult: mixedSpeech,
+    });
+    expect(mixed.outcome).toBe('single');
+    expect(mixed.proposals).toHaveLength(1);
+    expect(mixed.proposals[0].summary).toBe('Call Ben');
   });
 
   it('produces deterministic proposal IDs for repeated identical input', () => {
