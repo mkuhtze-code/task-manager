@@ -112,6 +112,15 @@ function stableId(rawText: string, discriminator: string): string {
   return `capture-${(hash >>> 0).toString(36)}`;
 }
 
+function proposalsForCanonicalCardinality(
+  proposals: CaptureProposalItem[],
+): CaptureProposalItem[] {
+  const actionable = proposals.filter((proposal) => !proposal.blocked);
+  // When there is actionable work, blocked sibling clauses are not counted as
+  // proposal items. If nothing is actionable, retain blocked evidence/reasons.
+  return actionable.length > 0 ? actionable : proposals;
+}
+
 function outcomeFor(proposals: CaptureProposalItem[], clarify = false): CaptureInterpretation['outcome'] {
   if (proposals.length > 1) return 'multiple';
   if (proposals.length === 1) return proposals[0].blocked ? 'blocked' : 'single';
@@ -161,16 +170,17 @@ export function speechResultToCaptureInterpretation(
     };
   });
 
+  const canonicalProposals = proposalsForCanonicalCardinality(proposals);
   const clarify = result.uiMode === 'ask_clarification' ||
     result.uiMode === 'collection_clarification' ||
     result.outcome === 'ASK_CLARIFICATION';
-  const blockedOnly = proposals.length > 0 && proposals.every((proposal) => proposal.blocked);
-  const outcome = blockedOnly ? 'blocked' : outcomeFor(proposals, clarify);
+  const blockedOnly = canonicalProposals.length > 0 && canonicalProposals.every((proposal) => proposal.blocked);
+  const outcome = blockedOnly ? 'blocked' : outcomeFor(canonicalProposals, clarify);
 
   return {
     rawText: result.rawText,
     outcome,
-    proposals,
+    proposals: canonicalProposals,
     message: result.surfaceSummary || null,
   };
 }
@@ -181,7 +191,7 @@ export function reviewedProposalsToCaptureInterpretation(
   reviewed: ReviewedProposalLike[],
   message?: string | null
 ): CaptureInterpretation {
-  const proposals = reviewed.map((proposal, index): CaptureProposalItem => ({
+  const mappedProposals = reviewed.map((proposal, index): CaptureProposalItem => ({
     proposalId: proposal.proposalId ?? stableId(rawText, `${index}:${proposal.actId ?? proposal.summary}`),
     ...(proposal.actId ? { actId: proposal.actId } : {}),
     operation: 'create',
@@ -209,6 +219,7 @@ export function reviewedProposalsToCaptureInterpretation(
       actionConfidence: proposal.actionConfidence,
     },
   }));
+  const proposals = proposalsForCanonicalCardinality(mappedProposals);
   return { rawText, outcome: outcomeFor(proposals), proposals, message: message ?? null };
 }
 
@@ -238,10 +249,11 @@ export function createCaptureInterpretation(
   proposals: CaptureProposalItem[],
   message?: string | null
 ): CaptureInterpretation {
+  const canonicalProposals = proposalsForCanonicalCardinality(proposals);
   return {
     rawText,
-    outcome: outcomeFor(proposals),
-    proposals,
+    outcome: outcomeFor(canonicalProposals),
+    proposals: canonicalProposals,
     message: message ?? null,
   };
 }
