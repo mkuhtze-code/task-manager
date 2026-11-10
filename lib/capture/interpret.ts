@@ -27,6 +27,7 @@ export type InterpretCaptureInput = {
   understandingContext?: ProcessCaptureSpeechInput['understandingContext'];
   collectionContext?: ProcessCaptureSpeechInput['collectionContext'];
   languageModel?: ProcessCaptureSpeechInput['languageModel'];
+  profile?: ProcessCaptureSpeechInput['profile'];
   /** Reuse a speech artifact only when it represents this exact utterance. */
   speechResult?: CaptureSpeechResult | null;
 };
@@ -47,6 +48,7 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
     understandingContext: input.understandingContext,
     collectionContext: input.collectionContext,
     languageModel: input.languageModel,
+    profile: input.profile,
   });
 
   // source is explicit at the public boundary even though both sources share
