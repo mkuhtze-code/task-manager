@@ -72,9 +72,10 @@ import { requestCaptureEnrichment } from '@/lib/enrichment/client';
 import { shouldBoost } from '@/lib/enrichment/shouldBoost';
 import {
   captureProposalToReviewed,
-  reviewedProposalsToCaptureInterpretation,
-  speechResultToCaptureInterpretation,
+  createCaptureInterpretation,
+  type CaptureProposalItem,
 } from '@/lib/capture/proposal';
+import { interpretCapture } from '@/lib/capture/interpret';
 import type { EnrichedMeaning } from '@/lib/enrichment/types';
 import { areEnrichedItemsGrounded, applyEnrichedItemSummaries, mergeEnrichmentProposal } from '@/lib/enrichment/mergeProposal';
 
@@ -1110,6 +1111,20 @@ const enrichedLocationFallback = !captureLocation.trim() && !currentThought?.loc
 const enrichedJobFallback = !effectiveCaptureJobId && proposedJob ? proposedJob.id : null;
 
 const speechResult = speechStatus?.result ?? null;
+// Interpret the complete Dock utterance through the one public capture entry.
+// Reuse the speech artifact only when it is for this exact line; otherwise the
+// shared interpreter evaluates the current field text as one utterance.
+const canonicalInterpretation = interpretCapture({
+  text: line,
+  source: speechResult && textForCaptureField(speechResult).trim() === line
+    ? 'speech_transcript'
+    : 'text',
+  todayIso: captureSurfaceDate || undefined,
+  understandingContext: buildSpeechContext(),
+  userId: userId ?? 'anon',
+  collectionContext: buildCollectionContext(),
+  speechResult: speechResult && speechResult.rawText.trim() === line ? speechResult : null,
+});
 
 // The capture field is authoritative at Dock time.
 // Speech classification is an interpretation aid, not a persistent mode.
@@ -1159,16 +1174,6 @@ if (isListIntent && collectionIntent) {
 // Multi-act capture is reviewed before any task mutation. Speech and typed
 // entry use the same deterministic interpretation contract; collections keep
 // their dedicated path above.
-const batchInterpretation = speechResult && speechResult.rawText.trim() === line
-  ? speechResult
-  : processCaptureSpeech({
-      text: line,
-      todayIso: captureSurfaceDate || undefined,
-      understandingContext: buildSpeechContext(),
-      userId: userId ?? 'anon',
-      collectionContext: buildCollectionContext(),
-    });
-const canonicalInterpretation = speechResultToCaptureInterpretation(batchInterpretation);
 const createableBatchItems = canonicalInterpretation.proposals.filter(
   (proposal) =>
     !proposal.blocked &&
@@ -1176,7 +1181,7 @@ const createableBatchItems = canonicalInterpretation.proposals.filter(
 );
 if (
   !pendingCaptureBatch &&
-  batchInterpretation.outcome === 'CREATE_MULTIPLE_TASKS' &&
+  canonicalInterpretation.outcome === 'multiple' &&
   createableBatchItems.length <= 1
 ) {
   setCollectionFeedback(
@@ -1187,18 +1192,19 @@ if (
 
 if (
   !pendingCaptureBatch &&
-  batchInterpretation.outcome === 'CREATE_MULTIPLE_TASKS' &&
+  canonicalInterpretation.outcome === 'multiple' &&
   createableBatchItems.length > 1
 ) {
   // Provider items are still only proposals: each item must be grounded in
   // the source and independently produce exactly one deterministic action.
   // Keep the original source visible as context so global constraints (for
   // example, "at least a day before the meeting") are not silently discarded.
-  let providerStructuredProposals: CaptureProposal[] | null = null;
+  let providerStructuredProposals: CaptureProposalItem[] | null = null;
   const enrichedItems = mergedEnrichment.items ?? [];
   if (canUseEnrichedItemSplit(areEnrichedItemsGrounded(enrichedItems, line), batchInterpretation.proposals)) {
-    const itemResults = enrichedItems.map((item) => processCaptureSpeech({
+    const itemResults = enrichedItems.map((item) => interpretCapture({
       text: item,
+      source: 'text',
       todayIso: captureSurfaceDate || undefined,
       understandingContext: buildSpeechContext(),
       userId: userId ?? 'anon',
@@ -1207,19 +1213,20 @@ if (
     const itemActions = itemResults.map((result) => result.proposals.filter(
       (proposal) =>
         !proposal.blocked &&
-        ['positive_action', 'commitment_signal'].includes(proposal.reason),
+        ['positive_action', 'commitment_signal'].includes(proposal.reason ?? ''),
     ));
     if (itemResults.every((result, index) =>
-      !result.collection && itemActions[index].length === 1
+      result.outcome === 'single' && itemActions[index].length === 1
     )) {
       providerStructuredProposals = itemActions.map((actions, index) => ({
         ...actions[0],
-        actId: `enriched-${index}-${actions[0].actId}`,
+        proposalId: `enriched-${index}-${actions[0].proposalId}`,
+        actId: `enriched-${index}-${actions[0].actId ?? actions[0].proposalId}`,
       }));
     }
   }
   const reviewedInterpretationProposals = providerStructuredProposals
-    ?? applyEnrichedItemSummaries(batchInterpretation.proposals, mergedEnrichment.items, line);
+    ?? applyEnrichedItemSummaries(canonicalInterpretation.proposals, mergedEnrichment.items, line);
   const reviewedRows = reviewedInterpretationProposals.map((proposal) => {
     const canCreate =
       !proposal.blocked &&
@@ -1234,7 +1241,7 @@ if (
   // Persist the review rows through the same interpretation/item contract used
   // for single speech proposals. CaptureSheet keeps its current UI shape only
   // as a boundary adapter until the review owner moves in C5.
-  const reviewedContract = reviewedProposalsToCaptureInterpretation(
+  const reviewedContract = createCaptureInterpretation(
     line,
     reviewedRows,
     'Review each action and its date before creating tasks.'
@@ -1270,9 +1277,9 @@ if (unresolvedCurrentResolution) {
   return;
 }
 const currentTriggerCondition =
-  batchInterpretation.proposals.length > 1
-    ? batchInterpretation.proposals.find((proposal) => !proposal.blocked && proposal.conditionRaw && isEncounterCondition(proposal.conditionRaw))?.conditionRaw ?? null
-    : batchInterpretation.proposals.find((proposal) => !proposal.blocked && proposal.conditionRaw && isEncounterCondition(proposal.conditionRaw))?.conditionRaw
+  canonicalInterpretation.proposals.length > 1
+    ? canonicalInterpretation.proposals.find((proposal) => !proposal.blocked && proposal.triggerCondition && isEncounterCondition(proposal.triggerCondition))?.triggerCondition ?? null
+    : canonicalInterpretation.proposals.find((proposal) => !proposal.blocked && proposal.triggerCondition && isEncounterCondition(proposal.triggerCondition))?.triggerCondition
       ?? extractEncounterConditionText(line);
 const currentTimeRole = currentTriggerCondition ? 'conditional' : classifyCaptureTimeRole(line);
 const bookingAsAct = isBookingForEvent(line);
