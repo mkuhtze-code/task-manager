@@ -1,18 +1,17 @@
 /**
- * Client-independent capture contract for web and native clients.
+ * Client-independent capture authorization session for web and native clients.
  *
- * This module prepares proposals and issues a one-time authorization ticket.
- * It never opens a microphone, transcribes audio, persists tasks, or calls a
- * mutation executor. Transcription and typed entry are equivalent text sources;
- * neither source is permission to act.
+ * Utterance interpretation belongs to lib/capture/interpret. This module only
+ * wraps that proposal in a one-time confirmation session; it does not persist
+ * tasks or execute mutations.
  */
 import {
-  processCaptureSpeech,
-  captureIsCollectionMutation,
-  captureMustNotCreate,
-  type CaptureSpeechResult,
+  type CaptureCollectionSummary,
   type ProcessCaptureSpeechInput,
 } from './captureAdapter';
+import { detectCaptureCollection } from './collectionBridge';
+import { interpretCapture } from '@/lib/capture/interpret';
+import type { CaptureInterpretation } from '@/lib/capture/proposal';
 
 export const CAPTURE_CONTRACT_VERSION = 1 as const;
 
@@ -37,7 +36,8 @@ export type PreparedCapture = {
   source: CaptureSource;
   status: CaptureProposalStatus;
   authorizationRequired: boolean;
-  result: CaptureSpeechResult;
+  result: CaptureInterpretation;
+  collection: CaptureCollectionSummary | null;
 };
 
 export type PrepareCaptureResult =
@@ -68,23 +68,26 @@ type SessionEntry = {
   state: 'pending' | 'cancelled' | 'authorized';
 };
 
-function proposalStatus(result: CaptureSpeechResult): CaptureProposalStatus {
-  if (result.uiMode === 'ask_clarification' || result.uiMode === 'collection_clarification') {
+function proposalStatus(
+  result: CaptureInterpretation,
+  collection: CaptureCollectionSummary | null,
+): CaptureProposalStatus {
+  if (
+    result.outcome === 'clarify' ||
+    collection?.intent.type === 'clarification_required'
+  ) {
     return 'clarification_required';
   }
-  if (captureIsCollectionMutation(result)) return 'collection_confirmation_required';
-  if (result.outcome === 'RECORD_OBSERVATION' || result.outcome === 'NOTE_REPORTED') {
-    return 'observation';
-  }
-  const hasAllowedProposal = result.proposals.some((proposal) => !proposal.blocked);
   if (
-    hasAllowedProposal &&
-    !captureMustNotCreate(result) &&
-    result.requiresConfirmation
+    !!collection?.blocksTaskCreate &&
+    collection.intent.type !== 'query_collection'
   ) {
+    return 'collection_confirmation_required';
+  }
+  if (result.proposals.some((proposal) => !proposal.blocked)) {
     return 'confirmation_required';
   }
-  return 'non_action';
+  return result.message ? 'observation' : 'non_action';
 }
 
 function fingerprint(input: CaptureContractInput): string {
@@ -93,9 +96,8 @@ function fingerprint(input: CaptureContractInput): string {
 }
 
 /**
- * Create an in-memory, single-session coordinator suitable for a native or web
- * adapter. A host must still enforce idempotency at its persistence boundary:
- * this coordinator is not a durable transaction or cross-device lock.
+ * Create an in-memory, single-session coordinator. Authorization is not a
+ * durable transaction or cross-device lock; the eventual executor owns writes.
  */
 export function createCaptureContractSession() {
   const entries = new Map<string, SessionEntry>();
@@ -117,17 +119,21 @@ export function createCaptureContractSession() {
       return { status: 'prepared', proposal: existing.proposal };
     }
 
-    const speechInput: ProcessCaptureSpeechInput = {
+    const collection = detectCaptureCollection(
+      normalizedInput.text,
+      normalizedInput.collectionContext ?? null,
+    );
+    const result = interpretCapture({
       text: normalizedInput.text,
+      source: normalizedInput.source === 'typed' ? 'text' : 'speech_transcript',
       todayIso: normalizedInput.todayIso,
       languageModel: normalizedInput.languageModel,
       understandingContext: normalizedInput.understandingContext,
       profile: normalizedInput.profile,
       userId: normalizedInput.userId,
       collectionContext: normalizedInput.collectionContext,
-    };
-    const result = processCaptureSpeech(speechInput);
-    const status = proposalStatus(result);
+    });
+    const status = proposalStatus(result, collection);
     const proposal: PreparedCapture = {
       contractVersion: CAPTURE_CONTRACT_VERSION,
       requestId,
@@ -136,6 +142,7 @@ export function createCaptureContractSession() {
       authorizationRequired:
         status === 'confirmation_required' || status === 'collection_confirmation_required',
       result,
+      collection,
     };
 
     entries.set(requestId, { fingerprint: key, proposal, state: 'pending' });
@@ -157,23 +164,16 @@ export function createCaptureContractSession() {
     }
 
     const { proposal } = entry;
-    if (
-      !proposal.authorizationRequired ||
-      (captureMustNotCreate(proposal.result) &&
-        proposal.status !== 'collection_confirmation_required')
-    ) {
+    if (!proposal.authorizationRequired) {
       return { status: 'not_authorizable', requestId: input.requestId };
     }
 
     let operation: 'task' | 'context_update' | 'collection';
     if (proposal.status === 'collection_confirmation_required') {
       operation = 'collection';
-    } else if (proposal.result.outcome === 'UPDATE_EXISTING_CONTEXT') {
+    } else if (proposal.result.proposals.some((item) => item.operation === 'update' && !item.blocked)) {
       operation = 'context_update';
-    } else if (
-      proposal.result.outcome === 'CREATE_TASK' ||
-      proposal.result.outcome === 'CREATE_MULTIPLE_TASKS'
-    ) {
+    } else if (proposal.result.proposals.some((item) => item.operation === 'create' && !item.blocked)) {
       operation = 'task';
     } else {
       return { status: 'not_authorizable', requestId: input.requestId };
