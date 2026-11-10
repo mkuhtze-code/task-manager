@@ -72,11 +72,15 @@ function messageFor(r: CaptureSpeechResult, interpretation: CaptureInterpretatio
       }
       return { message: 'Noted as an observation.', tone: 'neutral' };
     case 'ask_clarification':
+      if (interpretation.outcome !== 'clarify') return { message: '', tone: 'neutral' };
       return {
         message: 'Needs a bit more detail before Dock can use it.',
         tone: 'ask',
       };
     case 'confirm_update':
+      if (!interpretation.proposals.some((proposal) => proposal.operation === 'update')) {
+        return { message: '', tone: 'neutral' };
+      }
       return {
         message: r.surfaceSummary
           ? `Update existing: ${r.surfaceSummary}`
