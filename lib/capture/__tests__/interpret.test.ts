@@ -134,7 +134,7 @@ describe('interpretCapture — one deterministic interpretation entry', () => {
   });
 
   it('matches the speech adapter projection for a multi-act utterance', () => {
-    const text = 'Call John tomorrow and email Sarah Friday.';
+    const text = 'Prepare the weekly toolbox talk about 20 minutes.\\nCall the scaffold yard about next week\\'s delivery.\\nWrite up the concrete test results about 35 minutes.';
     const directSpeech = processCaptureSpeech({ text, todayIso: TODAY });
     const expected = speechResultToCaptureInterpretation(directSpeech);
     const actual = interpretCapture({
@@ -143,6 +143,8 @@ describe('interpretCapture — one deterministic interpretation entry', () => {
       todayIso: TODAY,
     });
 
+    expect(actual.outcome).toBe('multiple');
+    expect(actual.proposals).toHaveLength(3);
     expect(actual.outcome).toBe(expected.outcome);
     expect(actual.proposals.map((proposal) => ({
       summary: proposal.summary,
