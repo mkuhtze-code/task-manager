@@ -136,7 +136,7 @@ function proposalsFrom(
   const byId = new Map(acts.map((a) => [a.id, a]));
 
   return d.actDecisions
-    .filter((ad) => ad.action === 'create_task' || ad.action === 'update_task' || ad.action === 'ask_user')
+    .filter((ad) => ad.action === 'create_task' || ad.action === 'update_task')
     .map((ad) => {
       const act = byId.get(ad.actId);
       const conditionRaw = act?.condition?.raw;
