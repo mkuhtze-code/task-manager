@@ -50,6 +50,11 @@ vi.mock('@/lib/speech', () => ({
   detectCaptureCollection: mocks.detectCaptureCollection,
   processCaptureSpeech: mocks.processCaptureSpeech,
 }));
+// interpretCapture imports the deterministic adapter directly so its internal
+// interpreter remains mockable independently of the speech barrel.
+vi.mock('@/lib/speech/captureAdapter', () => ({
+  processCaptureSpeech: mocks.processCaptureSpeech,
+}));
 vi.mock('@/lib/speech/taskListBridge', () => ({
   applyListIntent: vi.fn(),
   detectListIntent: mocks.detectListIntent,
