@@ -34,7 +34,6 @@ import MicButton from '@/components/MicButton';
 import { useCaptureSpeech, textForCaptureField } from '@/hooks/useCaptureSpeech';
 import {
 detectCaptureCollection,
-processCaptureSpeech,
 type CaptureProposal,
 type SpeechUnderstandingContext,
 } from '@/lib/speech';
@@ -1201,7 +1200,7 @@ if (
   // example, "at least a day before the meeting") are not silently discarded.
   let providerStructuredProposals: CaptureProposalItem[] | null = null;
   const enrichedItems = mergedEnrichment.items ?? [];
-  if (canUseEnrichedItemSplit(areEnrichedItemsGrounded(enrichedItems, line), batchInterpretation.proposals)) {
+  if (canUseEnrichedItemSplit(areEnrichedItemsGrounded(enrichedItems, line), canonicalInterpretation.proposals)) {
     const itemResults = enrichedItems.map((item) => interpretCapture({
       text: item,
       source: 'text',
