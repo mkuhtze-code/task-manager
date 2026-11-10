@@ -82,15 +82,9 @@ export function TodayPeriodBoard({ taskLoadError, rowProps, commitments = [], li
       ?? current;
   const [expandedId, setExpandedId] = useState<PeriodId | null>(null);
   const userChosePeriod = useRef(false);
-  const previouslyHadWork = useRef(periods.some(p => itemCount(p) > 0));
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const priorFocusRef = useRef<HTMLElement | null>(null);
-  useEffect(() => {
-    const hasWork = periods.some(p => itemCount(p) > 0);
-    if (hasWork && !previouslyHadWork.current && !userChosePeriod.current) setExpandedId(null);
-    previouslyHadWork.current = hasWork;
-  }, [focusedDefault.id, periods]);
   useEffect(() => {
     if (!selectedId) return;
     priorFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -121,9 +115,10 @@ export function TodayPeriodBoard({ taskLoadError, rowProps, commitments = [], li
         {periods.map(period => {
           const count = itemCount(period);
           const expanded = period.id === expandedId;
-          const emphasized = period.id === current.id;
+          const emphasized = period.id === focusedDefault.id;
+          const isCurrent = period.id === current.id;
           return (
-            <section key={period.id} className={`today-period-board__period-card${emphasized ? ' is-current' : ''}${expanded ? ' is-expanded' : ''}`} data-period={period.id} aria-label={`${period.label} period`}>
+            <section key={period.id} className={`today-period-board__period-card${isCurrent ? ' is-current' : ''}${emphasized ? ' is-priority' : ''}${expanded ? ' is-expanded' : ''}`} data-period={period.id} aria-label={`${period.label} period`}>
               <button
                 type="button"
                 className="today-period-board__card-toggle"
