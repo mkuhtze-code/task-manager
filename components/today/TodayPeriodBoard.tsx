@@ -81,7 +81,6 @@ export function TodayPeriodBoard({ taskLoadError, rowProps, commitments = [], li
       ?? periods.find(p => itemCount(p) > 0)
       ?? current;
   const [expandedId, setExpandedId] = useState<PeriodId | null>(null);
-  const userChosePeriod = useRef(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const priorFocusRef = useRef<HTMLElement | null>(null);
@@ -124,7 +123,6 @@ export function TodayPeriodBoard({ taskLoadError, rowProps, commitments = [], li
                 className="today-period-board__card-toggle"
                 aria-expanded={expanded}
                 onClick={() => {
-                  userChosePeriod.current = true;
                   setExpandedId(expanded ? null : period.id);
                 }}
               >
