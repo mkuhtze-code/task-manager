@@ -63,8 +63,8 @@ export function areEnrichedItemsGrounded(items: string[] | undefined, raw: strin
  */
 export function applyEnrichedItemSummaries<T extends {
   summary: string;
-  blocked: boolean;
-  reason: string;
+  blocked?: boolean;
+  reason?: string | null;
 }>(proposals: T[], items: string[] | undefined, raw: string): T[] {
   if (!items || items.length < 2) return proposals;
   const actionableIndexes = proposals

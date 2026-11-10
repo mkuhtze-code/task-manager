@@ -26,14 +26,17 @@ import {
   type PersonalCommunicationProfile,
 } from '@/lib/communication/types';
 import { normaliseSpeech } from '@/lib/speech/normalise';
+import { interpretCapture } from '@/lib/capture/interpret';
+import type { CaptureInterpretation } from '@/lib/capture/proposal';
 
 export type CaptureSpeechStatus = {
   result: CaptureSpeechResult;
+  interpretation: CaptureInterpretation;
   message: string;
   tone: 'neutral' | 'safe' | 'ask' | 'propose';
 } | null;
 
-function messageFor(r: CaptureSpeechResult): {
+function messageFor(r: CaptureSpeechResult, interpretation: CaptureInterpretation): {
   message: string;
   tone: 'neutral' | 'safe' | 'ask' | 'propose';
 } {
@@ -69,11 +72,15 @@ function messageFor(r: CaptureSpeechResult): {
       }
       return { message: 'Noted as an observation.', tone: 'neutral' };
     case 'ask_clarification':
+      if (interpretation.outcome !== 'clarify') return { message: '', tone: 'neutral' };
       return {
         message: 'Needs a bit more detail before Dock can use it.',
         tone: 'ask',
       };
     case 'confirm_update':
+      if (!interpretation.proposals.some((proposal) => proposal.operation === 'update')) {
+        return { message: '', tone: 'neutral' };
+      }
       return {
         message: r.surfaceSummary
           ? `Update existing: ${r.surfaceSummary}`
@@ -81,9 +88,9 @@ function messageFor(r: CaptureSpeechResult): {
         tone: 'propose',
       };
     case 'confirm_proposals':
-      if (r.proposals.length > 1) {
+      if (interpretation.outcome === 'multiple') {
         return {
-          message: `${r.proposals.length} actions detected — review before Dock.`,
+          message: `${interpretation.proposals.length} actions detected — review before Dock.`,
           tone: 'propose',
         };
       }
@@ -161,9 +168,16 @@ export function useCaptureSpeech(options?: UseCaptureSpeechOptions) {
         userId,
         ...opts,
       });
-      const { message, tone } = messageFor(result);
+      const interpretation = interpretCapture({
+        text: trimmed,
+        source: 'speech_transcript',
+        userId,
+        ...opts,
+        speechResult: result,
+      });
+      const { message, tone } = messageFor(result, interpretation);
       lastResultRef.current = result;
-      setSpeechStatus({ result, message, tone });
+      setSpeechStatus({ result, interpretation, message, tone });
       return result;
     },
     [getModel, userId]

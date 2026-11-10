@@ -100,9 +100,11 @@ export function stripAppliedCaptureTemporalPhrase(title: string, source: string,
 /** Provider item splitting is unsafe when it could detach an action from its condition. */
 export function canUseEnrichedItemSplit(
   itemsGrounded: boolean,
-  proposals: Array<{ conditionRaw?: string }>,
+  proposals: Array<{ conditionRaw?: string; triggerCondition?: string | null }>,
 ): boolean {
-  return itemsGrounded && !proposals.some((proposal) => !!proposal.conditionRaw?.trim());
+  return itemsGrounded && !proposals.some((proposal) =>
+    !!(proposal.conditionRaw?.trim() || proposal.triggerCondition?.trim())
+  );
 }
 
 /** Remove an encounter condition from a task label after preserving it as trigger metadata. */

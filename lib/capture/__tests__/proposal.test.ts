@@ -95,4 +95,38 @@ describe('capture proposal contract', () => {
       ...item, proposalId: 'p2', summary: 'Email Jo',
     }]).outcome).toBe('multiple');
   });
+
+  it('promotes update operation and linked job/place evidence into canonical fields', () => {
+    const result = speechResultToCaptureInterpretation({
+      rawText: 'Update the Riverside job and meet at North Gate',
+      outcome: 'UPDATE_EXISTING_CONTEXT',
+      proposals: [{
+        actId: 'act-update',
+        summary: 'Update Riverside job',
+        blocked: false,
+        reason: 'targets_existing_context',
+        entityLinks: [
+          { entityId: 'job-1', label: 'Riverside', kind: 'job' },
+          { entityId: 'place-1', label: 'North Gate', kind: 'place' },
+        ],
+      }],
+      decision: {
+        actDecisions: [{ actId: 'act-update', action: 'update_task' }],
+      },
+      pipeline: {
+        interpretation: {
+          semantic: {
+            acts: [{ id: 'act-update', rawSpan: 'Update the Riverside job and meet at North Gate' }],
+          },
+        },
+      },
+    });
+    expect(result.outcome).toBe('single');
+    expect(result.proposals[0]).toMatchObject({
+      operation: 'update',
+      jobId: 'job-1',
+      locationText: 'North Gate',
+      sourceText: 'Update the Riverside job and meet at North Gate',
+    });
+  });
 });

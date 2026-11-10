@@ -112,9 +112,20 @@ function stableId(rawText: string, discriminator: string): string {
   return `capture-${(hash >>> 0).toString(36)}`;
 }
 
+function proposalsForCanonicalCardinality(
+  proposals: CaptureProposalItem[],
+): CaptureProposalItem[] {
+  const actionable = proposals.filter((proposal) => !proposal.blocked);
+  // When there is actionable work, blocked sibling clauses are not counted as
+  // proposal items. If nothing is actionable, retain blocked evidence/reasons.
+  return actionable.length > 0 ? actionable : proposals;
+}
+
 function outcomeFor(proposals: CaptureProposalItem[], clarify = false): CaptureInterpretation['outcome'] {
-  if (proposals.length > 1) return 'multiple';
-  if (proposals.length === 1) return proposals[0].blocked ? 'blocked' : 'single';
+  const actionableCount = proposals.filter((proposal) => !proposal.blocked).length;
+  if (actionableCount > 1) return 'multiple';
+  if (actionableCount === 1) return 'single';
+  if (proposals.length > 0) return 'blocked';
   return clarify ? 'clarify' : 'none';
 }
 
@@ -134,13 +145,16 @@ export function speechResultToCaptureInterpretation(
     const operation: CaptureOperation =
       decision?.action === 'update_task' ? 'update' : 'create';
     return {
-      proposalId: stableId(result.rawText, proposal.actId || String(index)),
+      proposalId: stableId(result.rawText, `${index}:${act?.rawSpan ?? proposal.summary}`),
       actId: proposal.actId,
       operation,
       summary: decision?.proposedSummary || proposal.summary,
       sourceText: act?.rawSpan,
       surfaceDate: proposal.temporalResolvedDate ?? act?.temporalResolvedDate ?? null,
+      timeRole: proposal.conditionRaw ? 'conditional' : undefined,
       triggerCondition: proposal.conditionRaw ?? null,
+      jobId: proposal.entityLinks?.find((link) => link.kind === 'job')?.entityId ?? null,
+      locationText: proposal.entityLinks?.find((link) => link.kind === 'place')?.label ?? null,
       blocked: proposal.blocked,
       blockReason: proposal.blocked ? proposal.reason : null,
       confidence: null,
@@ -158,16 +172,17 @@ export function speechResultToCaptureInterpretation(
     };
   });
 
+  const canonicalProposals = proposalsForCanonicalCardinality(proposals);
   const clarify = result.uiMode === 'ask_clarification' ||
     result.uiMode === 'collection_clarification' ||
     result.outcome === 'ASK_CLARIFICATION';
-  const blockedOnly = proposals.length > 0 && proposals.every((proposal) => proposal.blocked);
-  const outcome = blockedOnly ? 'blocked' : outcomeFor(proposals, clarify);
+  const blockedOnly = canonicalProposals.length > 0 && canonicalProposals.every((proposal) => proposal.blocked);
+  const outcome = blockedOnly ? 'blocked' : outcomeFor(canonicalProposals, clarify);
 
   return {
     rawText: result.rawText,
     outcome,
-    proposals,
+    proposals: canonicalProposals,
     message: result.surfaceSummary || null,
   };
 }
@@ -178,13 +193,16 @@ export function reviewedProposalsToCaptureInterpretation(
   reviewed: ReviewedProposalLike[],
   message?: string | null
 ): CaptureInterpretation {
-  const proposals = reviewed.map((proposal, index): CaptureProposalItem => ({
-    proposalId: stableId(rawText, proposal.actId || String(index)),
+  const mappedProposals = reviewed.map((proposal, index): CaptureProposalItem => ({
+    proposalId: proposal.proposalId ?? stableId(rawText, `${index}:${proposal.actId ?? proposal.summary}`),
     ...(proposal.actId ? { actId: proposal.actId } : {}),
     operation: 'create',
     summary: proposal.summary,
     surfaceDate: proposal.temporalResolvedDate ?? null,
+    timeRole: proposal.conditionRaw ? 'conditional' : undefined,
     triggerCondition: proposal.conditionRaw ?? null,
+    jobId: proposal.entityLinks?.find((link) => link.kind === 'job')?.entityId ?? null,
+    locationText: proposal.entityLinks?.find((link) => link.kind === 'place')?.label ?? null,
     blocked: proposal.blocked ?? false,
     blockReason: proposal.blocked ? proposal.reason ?? 'Blocked by interpretation' : null,
     selected: proposal.selected,
@@ -203,6 +221,7 @@ export function reviewedProposalsToCaptureInterpretation(
       actionConfidence: proposal.actionConfidence,
     },
   }));
+  const proposals = proposalsForCanonicalCardinality(mappedProposals);
   return { rawText, outcome: outcomeFor(proposals), proposals, message: message ?? null };
 }
 
@@ -232,10 +251,11 @@ export function createCaptureInterpretation(
   proposals: CaptureProposalItem[],
   message?: string | null
 ): CaptureInterpretation {
+  const canonicalProposals = proposalsForCanonicalCardinality(proposals);
   return {
     rawText,
-    outcome: outcomeFor(proposals),
-    proposals,
+    outcome: outcomeFor(canonicalProposals),
+    proposals: canonicalProposals,
     message: message ?? null,
   };
 }
