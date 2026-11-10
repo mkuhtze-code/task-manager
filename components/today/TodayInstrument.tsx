@@ -33,6 +33,7 @@ export function TodayInstrument({
   overloaded,
   datePickerControl,
   selectedDateView = false,
+  secondary,
 }: TodayInstrumentProps) {
   const shortMins = Math.max(remainingWorkMins - minutesLeftToday, 1);
   const summary = overloaded
@@ -54,11 +55,11 @@ export function TodayInstrument({
         : summary;
 
   return (
+    <>
     <section className="ins-today-instrument ins-today-instrument--compact" aria-label="Today context" data-testid="today-instrument">
       <div className="ins-today-instrument__reference-header">
         <div className="ins-today-instrument__reference-identity">
           <p className="ins-today-instrument__reference-date">{weekdayLabel}, {dateOnlyLabel}</p>
-          <p className="ins-today-instrument__reference-summary" aria-live="polite">{capacityLabel}</p>
           {datePickerControl ? <div className="ins-today-instrument__date-control">{datePickerControl}</div> : null}
         </div>
         <div className="ins-today-instrument__capacity-readout" aria-label="Capacity" hidden={selectedDateView}>
@@ -67,5 +68,7 @@ export function TodayInstrument({
         </div>
       </div>
     </section>
+    {secondary ? <div className="ins-today-instrument__secondary">{secondary}</div> : null}
+    </>
   );
 }
