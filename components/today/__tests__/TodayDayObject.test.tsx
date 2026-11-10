@@ -49,7 +49,8 @@ describe('Today period board composition', () => {
     for(const label of ['Midday','Afternoon','Evening']) expect(screen.getByRole('button',{name:new RegExp(label)})).toBeTruthy();
     expand('Afternoon');
     expect(screen.getByRole('region',{name:'Afternoon period'})).toBeTruthy();
-    expect(screen.queryByRole('region',{name:'Morning period'})).toBeNull();
+    expect(screen.getByRole('region',{name:'Morning period'})).toBeTruthy();
+    expect(screen.queryByRole('button',{name:/Email follow-up/})).toBeNull();
     expand('Afternoon');
     expect(screen.getByRole('button',{name:/Morning/})).toBeTruthy();
     expect(screen.getByRole('button',{name:/Afternoon/}).getAttribute('aria-expanded')).toBe('false');
