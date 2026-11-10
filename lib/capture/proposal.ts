@@ -134,13 +134,16 @@ export function speechResultToCaptureInterpretation(
     const operation: CaptureOperation =
       decision?.action === 'update_task' ? 'update' : 'create';
     return {
-      proposalId: stableId(result.rawText, proposal.actId || String(index)),
+      proposalId: stableId(result.rawText, `${index}:${act?.rawSpan ?? proposal.summary}`),
       actId: proposal.actId,
       operation,
       summary: decision?.proposedSummary || proposal.summary,
       sourceText: act?.rawSpan,
       surfaceDate: proposal.temporalResolvedDate ?? act?.temporalResolvedDate ?? null,
+      timeRole: proposal.conditionRaw ? 'conditional' : undefined,
       triggerCondition: proposal.conditionRaw ?? null,
+      jobId: proposal.entityLinks?.find((link) => link.kind === 'job')?.entityId ?? null,
+      locationText: proposal.entityLinks?.find((link) => link.kind === 'place')?.label ?? null,
       blocked: proposal.blocked,
       blockReason: proposal.blocked ? proposal.reason : null,
       confidence: null,
@@ -179,12 +182,15 @@ export function reviewedProposalsToCaptureInterpretation(
   message?: string | null
 ): CaptureInterpretation {
   const proposals = reviewed.map((proposal, index): CaptureProposalItem => ({
-    proposalId: stableId(rawText, proposal.actId || String(index)),
+    proposalId: proposal.proposalId ?? stableId(rawText, `${index}:${proposal.actId ?? proposal.summary}`),
     ...(proposal.actId ? { actId: proposal.actId } : {}),
     operation: 'create',
     summary: proposal.summary,
     surfaceDate: proposal.temporalResolvedDate ?? null,
+    timeRole: proposal.conditionRaw ? 'conditional' : undefined,
     triggerCondition: proposal.conditionRaw ?? null,
+    jobId: proposal.entityLinks?.find((link) => link.kind === 'job')?.entityId ?? null,
+    locationText: proposal.entityLinks?.find((link) => link.kind === 'place')?.label ?? null,
     blocked: proposal.blocked ?? false,
     blockReason: proposal.blocked ? proposal.reason ?? 'Blocked by interpretation' : null,
     selected: proposal.selected,
