@@ -111,10 +111,15 @@ describe('canonical object visual ownership', () => {
     expect(board).toContain("type PeriodId = 'morning' | 'midday' | 'afternoon' | 'evening'");
     expect(board).toContain('today-period-board__cards');
     expect(board).toContain('today-period-board__period-card');
-    expect(board).toContain('today-period-board__focus-view');
-    expect(board).toContain('today-period-board__secondary-cards');
+    expect(board).toContain('today-period-board__period-content');
+    expect(board).toContain('aria-expanded={expanded}');
+    expect(board).not.toContain('today-period-board__focus-view');
+    expect(board).not.toContain('today-period-board__secondary-cards');
     expect(board).not.toContain('today-period-board__period-nav');
     expect(board).not.toContain('today-period-board__rest');
+    expect(board).not.toContain('Open period');
+    expect(board).not.toContain('Open →');
+    expect(board).not.toContain('today-period-board__summary');
     expect(board).toContain('today-period-board__outside');
     expect(board).toContain('data-testid="today-capture-primary"');
     expect(board).not.toContain('className="task-list"');
