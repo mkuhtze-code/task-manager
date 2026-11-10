@@ -1231,7 +1231,7 @@ if (
   const reviewedRows = reviewedInterpretationProposals.map((proposal) => {
     const canCreate =
       !proposal.blocked &&
-      ['positive_action', 'commitment_signal'].includes(proposal.reason);
+      ['positive_action', 'commitment_signal'].includes(proposal.reason ?? '');
     return {
       ...proposal,
       idempotencyTaskId: createBatchTaskId(),
