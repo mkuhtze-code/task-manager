@@ -86,7 +86,8 @@ describe('compact mobile Today composition', () => {
     render(<TodayHeader {...props} />);
 
     expect(screen.getByText('Over capacity')).toBeTruthy();
-    expect(screen.getByText('5h planned')).toBeTruthy();
+    expect(screen.getByText('0% available')).toBeTruthy();
+    expect(screen.queryByText('5h planned')).toBeNull();
     expect(screen.queryByText('Not all of this fits today.')).toBeNull();
   });
 
