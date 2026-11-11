@@ -99,6 +99,7 @@ describe('canonical object visual ownership', () => {
     const board = readFileSync(join(process.cwd(), 'components', 'today', 'TodayPeriodBoard.tsx'), 'utf8');
     const navigationCss = readCss('experience-navigation.css');
     const periodCss = readFileSync(join(process.cwd(), 'components', 'today', 'today-period-board.css'), 'utf8');
+    const instrumentCss = readCss('instrument-today.css');
 
     // TodayDayObject owns the outer stream/drop surface; the period board owns
     // the rendered day composition. Keep these assertions aligned with that split.
@@ -126,12 +127,21 @@ describe('canonical object visual ownership', () => {
     expect(board).toContain('today-period-board__signal-mark');
     expect(board).toContain('today-period-board__open-orbit');
     expect(board).toContain("row.task.time_role === 'conditional'");
+    expect(board).toContain("data-density={count === 0 ? 'empty'");
+    expect(board).toContain("data-role={row.task.time_role ?? 'task'}");
+    expect(board).toContain("data-kind={item.kind ?? 'calendar'}");
     for (const period of ['morning', 'midday', 'afternoon', 'evening']) {
       expect(periodCss).toContain(`[data-period="${period}"]`);
     }
     expect(periodCss).toContain('.today-period-board__signal-mark.is-commitment');
     expect(periodCss).toContain('.today-period-board__signal-mark.is-conditional');
     expect(periodCss).toContain('.today-period-board__signal.is-open::after');
+    expect(periodCss).toContain('.today-period-board__task-row[data-role="conditional"]');
+    expect(periodCss).toContain('.today-period-board__empty-period::before');
+    expect(periodCss).toContain('.today-period-board__capture-dock > button');
+    expect(instrumentCss).toContain('.ins-today-instrument--compact::before');
+    expect(instrumentCss).toContain('.ins-today-instrument__capacity-readout[data-capacity-state="over"]');
+    expect(instrumentCss).toContain('.today-day-object-header--desktop::after');
     expect(board).toContain('data-testid="today-capture-primary"');
     expect(board).not.toContain('className="task-list"');
     expect(board).not.toContain('today-task-list');
