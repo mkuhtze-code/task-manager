@@ -55,6 +55,8 @@ import './instrument-jobs-meetings.css';
 import './instrument-travel.css';
 import './instrument-nav.css';
 import './instrument-system-dock.css';
+/* Last: product expression aligns to dokkit.space (tool, not spa) */
+import './visual-align-space.css';
 import DokkitSplash from '@/components/DokkitSplash';
 import AppChrome from '@/components/AppChrome';
 import AppProviders from '@/components/providers/AppProviders';
@@ -78,7 +80,7 @@ export const metadata = {
 };
 
 export const viewport = {
-  themeColor: '#1E6BE6',
+  themeColor: '#2451d4',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
