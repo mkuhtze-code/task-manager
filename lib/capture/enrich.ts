@@ -66,7 +66,7 @@ export function enrichCaptureInterpretation(input: {
   for (const suggestion of suggestions.additionalProposals ?? []) {
     const sourceText = suggestion.sourceText.trim();
     const summary = suggestion.summary.trim();
-    const hasActLocalTemporal = /\\b(?:today|tomorrow|tonight|yesterday|monday|tuesday|wednesday|thursday|friday|saturday|sunday|next week|this week)\\b|\\b\\d{1,2}[/-]\\d{1,2}(?:[/-]\\d{2,4})?\\b|\\b\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)\\b/i.test(sourceText);
+    const hasActLocalTemporal = /\b(?:today|tomorrow|tonight|yesterday|monday|tuesday|wednesday|thursday|friday|saturday|sunday|next week|this week)\b|\b\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?\b|\b\d{1,2}(?::\d{2})?\s*(?:am|pm)\b/i.test(sourceText);
     if (!sourceText || hasActLocalTemporal || !rawText.includes(sourceText) ||
       (suggestion.condition && !sourceText.toLocaleLowerCase().includes(suggestion.condition.toLocaleLowerCase())) ||
       !groundedRewrite(summary, sourceText) ||
