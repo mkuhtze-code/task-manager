@@ -1774,3 +1774,7 @@
     transition: none;
   }
 }
+
+.ins-today-instrument--compact .ins-today-instrument__capacity-readout[hidden] {
+  display: none;
+}
