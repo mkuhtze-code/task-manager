@@ -1,7 +1,7 @@
-# Capture rebuild — C0 inventory and C1 contract
+# Capture rebuild — C0 inventory and C1–C4 implementation record
 
 **Baseline:** `main` at `7555c45897af55330408b9968ef66bb89cf17692` (2026-11-10).  
-**Scope:** C0 inventory + C1 shared proposal contract only. No unified interpreter, executor, graph resolver, or batch UX completion.
+**Scope:** Historical C0 inventory plus the C1 proposal contract, C2 interpreter, C3 single commit executor, and C4 deterministic graph resolver. The original inventory below records the pre-rebuild system; implementation status is updated in the corresponding sections.
 
 ## C0 — current system inventory
 
@@ -52,8 +52,8 @@ The adapters are pure and deterministic. Proposal IDs are stable for the same ut
 
 ## Deferred
 
-- **C4:** holistic graph resolution for existing tasks/jobs/links.
-- **C5:** CaptureSheet thinning and moving review/session persistence out of the component.
+- **C4:** was deferred at the C1 checkpoint; it is now implemented in the C4 section below.
+- **C5:** CaptureSheet thinning and moving review/session persistence out of the component remain deferred.
 - Full batch UX, Gemini, device acceptance, and Travel/CRM changes are explicitly out of scope.
 
 
@@ -107,7 +107,6 @@ The capture gate now includes `lib/capture/__tests__/commit.test.ts`: single, or
 
 ### Remaining
 
-- **C4:** holistic graph resolution, including resolving update targets and link relationships before review.
 - **C5:** move review/sessionStorage ownership out of CaptureSheet and remove the remaining display adapter/component state.
 - Device acceptance remains a separate human pass. No Gemini, schema, Travel/CRM, or capacity-engine changes were made.
 

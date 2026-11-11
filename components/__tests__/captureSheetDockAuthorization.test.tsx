@@ -119,6 +119,7 @@ function renderCaptureSheet() {
 beforeEach(() => {
   vi.clearAllMocks();
   if (typeof window !== 'undefined') window.sessionStorage.clear();
+  mocks.addTaskWithOverrides.mockReset();
   mocks.addTaskWithOverrides.mockResolvedValue('task-1');
   mocks.detectCaptureCollection.mockReturnValue(null);
   mocks.detectListIntent.mockReturnValue(null);
@@ -204,7 +205,8 @@ describe('Capture Dock UI authorization boundary', () => {
         expect.objectContaining({ originalInput: 'Invoice the client for the extra materials' }),
       );
     });
-    expect(mocks.setTaskText).not.toHaveBeenCalled();
+    // The parent receives the clear only after the shared executor confirms success.
+    expect(mocks.setTaskText).toHaveBeenCalledWith('');
   });
 
   it('does not rerun live list classification for unrelated sheet state changes', async () => {
@@ -365,15 +367,16 @@ describe('Capture Dock UI authorization boundary', () => {
     renderCaptureSheet();
     const input = screen.getByPlaceholderText('What needs doing…') as HTMLInputElement;
     const dock = () => screen.getByRole('button', { name: 'Dock' });
+    const retry = () => screen.getByRole('button', { name: 'Create selected (1)' });
 
     await waitFor(() => expect((dock() as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(dock());
 
     await waitFor(() => expect(screen.getByText(/need retry/i)).toBeTruthy());
     expect(input.value).toBe('Call the client tomorrow');
-    expect((dock() as HTMLButtonElement).disabled).toBe(false);
+    expect((retry() as HTMLButtonElement).disabled).toBe(false);
 
-    fireEvent.click(dock());
+    fireEvent.click(retry());
     await waitFor(() => expect(mocks.addTaskWithOverrides).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(mocks.onClose).toHaveBeenCalled());
     expect(mocks.addTaskWithOverrides).toHaveBeenCalledTimes(2);
@@ -440,7 +443,7 @@ describe('Capture Dock UI authorization boundary', () => {
     await waitFor(() => expect((screen.getByRole('button', { name: 'Dock' }) as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(screen.getByRole('button', { name: 'Dock' }));
 
-    expect(await screen.findByRole('group', { name: 'Review actions to create' })).toBeTruthy();
+    expect(await screen.findByRole('group', { name: 'Review actions to create or update' })).toBeTruthy();
     expect(screen.getAllByText(/Role: act/).length).toBeGreaterThan(0);
     expect(mocks.addTaskWithOverrides).not.toHaveBeenCalled();
 

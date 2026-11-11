@@ -184,8 +184,12 @@ function canonicalTaskFields(input: {
   });
   const dateWasApplied = !!(scheduling.dueDate || scheduling.surfaceDate);
   const titleWithoutReminderLead = stripCaptureReminderLead(input.title.trim());
+  // Effort is a structured proposal field, not part of the task's identity.
+  // Extract it from the semantic title too, because the title may retain the
+  // estimate even when the source-span estimate was already projected above.
+  const titleWithoutEstimate = extractCaptureEstimate(titleWithoutReminderLead).text;
   const summary = stripEncounterConditionPhrase(
-    stripAppliedCaptureTemporalPhrase(titleWithoutReminderLead, itemText, dateWasApplied)
+    stripAppliedCaptureTemporalPhrase(titleWithoutEstimate || titleWithoutReminderLead, itemText, dateWasApplied)
       .replace(/\s+(?:for|on|at|by)$/i, '')
       .trim(),
     triggerCondition ?? '',
