@@ -1,0 +1,154 @@
+/* ══════════════════════════════════════════════════════════════════
+   dokkit.space visual alignment
+   Load LAST in the product cascade.
+
+   Same brand tokens (paper / ink / steel). Different expression:
+   field tool on paper — not wellness journal.
+   ══════════════════════════════════════════════════════════════════ */
+
+/* —— Primary actions: site Sign-in energy —— */
+.btn,
+.btn-primary,
+.btn-steel,
+.btn-secondary,
+.btn-ghost,
+.capture-dock-btn,
+button.btn-steel,
+button.btn-primary {
+  border-radius: var(--control-radius, 6px) !important;
+  letter-spacing: -0.01em;
+}
+
+.btn-primary,
+.btn-steel,
+.capture-dock-btn.btn-steel,
+.capture-sheet .btn-steel,
+.capture-sheet .btn-primary {
+  background: var(--steel, #2451d4);
+  color: #fff;
+  font-weight: 600;
+  font-size: var(--text-sm, 0.8125rem);
+  min-height: 44px;
+}
+
+.btn-primary:hover:not(:disabled),
+.btn-steel:hover:not(:disabled) {
+  background: var(--steel-dark, #1b3da1);
+}
+
+/* Kill full-pill wellness buttons where they still hardcode 999/100 */
+.btn-primary,
+.btn-steel,
+.btn-secondary,
+.btn-ghost,
+.btn-quiet,
+.btn-google,
+.today-email-drop-hint {
+  border-radius: var(--control-radius, 6px) !important;
+}
+
+/* —— Chrome: solid paper, not frosted spa —— */
+.app-header,
+.today-instrument,
+.ins-compact,
+[data-instrument="today"],
+.instrument-shell,
+.instrument-sticky {
+  background: var(--paper, #f1efe6) !important;
+  border-bottom: 1px solid var(--border-default, var(--line, #ddd7c6));
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.sheet-panel,
+.capture-sheet,
+.capture-sheet-paper,
+.capture-sheet-product,
+.sheet-overlay .sheet-panel {
+  background: var(--paper-raised, #fff) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-color: var(--border-default, var(--line, #ddd7c6));
+  box-shadow: var(--shadow-md);
+}
+
+.surface-glass {
+  background: var(--surface, #fff) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* —— Cards / periods: crisp edge, less pillow —— */
+.today-period-card,
+.period-card,
+.today-day-object__period,
+.task-card,
+.surface-elevated {
+  border-radius: var(--radius-md, 10px);
+  border: 1px solid var(--border-default, var(--line, #ddd7c6));
+  box-shadow: var(--shadow-xs);
+}
+
+.today-commitment,
+.desk-today-commitment {
+  border-radius: var(--control-radius, 6px) !important;
+}
+
+/* —— Type: Inter hierarchy, tool-readable —— */
+.text-label,
+.header-compare-label,
+.today-header-weekday {
+  font-family: var(--font-sans), Inter, system-ui, sans-serif !important;
+  letter-spacing: 0.06em;
+  color: var(--ink-soft, #4f606a);
+}
+
+.task-text,
+.task-card .task-text {
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--ink, #1a2933);
+}
+
+.app-title,
+.capture-sheet-title,
+.text-title {
+  letter-spacing: -0.025em;
+  font-weight: 700;
+}
+
+/* —— Bottom nav / system dock: clearer structure —— */
+.system-dock,
+.ins-system-dock,
+.bottom-nav,
+[data-system-dock] {
+  background: var(--paper-raised, #fff) !important;
+  border-top: 1px solid var(--border-default, var(--line, #ddd7c6));
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: 0 -1px 0 var(--border-default, var(--line, #ddd7c6));
+}
+
+/* —— Inputs: match site control sharpness —— */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+textarea,
+select,
+.capture-sheet input[type="text"] {
+  border-radius: var(--control-radius, 6px);
+}
+
+/* —— Gear / menus —— */
+.gear-dropdown {
+  border-radius: var(--radius-md, 10px);
+  border: 1px solid var(--border-default, var(--line, #ddd7c6));
+  box-shadow: var(--shadow-md);
+}
+
+.gear-dropdown-item {
+  border-radius: var(--radius-sm, 6px);
+}
+
+/* —— Over-soft status pills —— */
+.offline-status-bar {
+  border-radius: var(--control-radius, 6px);
+}
