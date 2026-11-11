@@ -335,9 +335,10 @@ select:-webkit-autofill {
   position: sticky;
   top: 0;
   z-index: 50;
-  background: rgba(var(--glass-rgb), 0.82);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   padding: var(--space-5) 0 var(--space-3);
   display: flex;
   align-items: center;
@@ -473,7 +474,7 @@ select:-webkit-autofill {
   gap: var(--space-2);
   background: var(--surface);
   border: 1px solid var(--border-default);
-  border-radius: var(--control-radius-pill);
+  border-radius: var(--control-radius);
   padding: 4px 10px;
   font-size: var(--text-xs);
   color: var(--text-secondary);
@@ -693,8 +694,8 @@ select:-webkit-autofill {
 
 .btn {
   border: none;
-  border-radius: 100px;
-  padding: 9px 16px;
+  border-radius: var(--control-radius);
+  padding: 9px 14px;
   font-size: var(--text-base);
   font-weight: 600;
   min-height: 42px;
@@ -1873,10 +1874,10 @@ select:-webkit-autofill {
   left: 0;
   right: 0;
   bottom: 0;
-  background: var(--surface-glass);
-  backdrop-filter: blur(24px) saturate(180%);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--surface-raised);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-radius: var(--sheet-radius) var(--sheet-radius) 0 0;
   border-top: 1px solid var(--border-subtle);
   padding: var(--space-5) var(--space-4) var(--space-4);
   box-shadow: var(--shadow-lg);
