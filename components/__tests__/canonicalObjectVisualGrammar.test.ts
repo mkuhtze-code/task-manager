@@ -98,6 +98,7 @@ describe('canonical object visual ownership', () => {
     const wrapper = readFileSync(join(process.cwd(), 'components', 'today', 'TodayDayObject.tsx'), 'utf8');
     const board = readFileSync(join(process.cwd(), 'components', 'today', 'TodayPeriodBoard.tsx'), 'utf8');
     const navigationCss = readCss('experience-navigation.css');
+    const periodCss = readFileSync(join(process.cwd(), 'components', 'today', 'today-period-board.css'), 'utf8');
 
     // TodayDayObject owns the outer stream/drop surface; the period board owns
     // the rendered day composition. Keep these assertions aligned with that split.
@@ -121,6 +122,16 @@ describe('canonical object visual ownership', () => {
     expect(board).not.toContain('Open →');
     expect(board).not.toContain('today-period-board__summary');
     expect(board).toContain('today-period-board__outside');
+    expect(board).toContain('today-period-board__signal');
+    expect(board).toContain('today-period-board__signal-mark');
+    expect(board).toContain('today-period-board__open-orbit');
+    expect(board).toContain("row.task.time_role === 'conditional'");
+    for (const period of ['morning', 'midday', 'afternoon', 'evening']) {
+      expect(periodCss).toContain(`[data-period="${period}"]`);
+    }
+    expect(periodCss).toContain('.today-period-board__signal-mark.is-commitment');
+    expect(periodCss).toContain('.today-period-board__signal-mark.is-conditional');
+    expect(periodCss).toContain('.today-period-board__signal.is-open::after');
     expect(board).toContain('data-testid="today-capture-primary"');
     expect(board).not.toContain('className="task-list"');
     expect(board).not.toContain('today-task-list');
