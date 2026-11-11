@@ -1831,3 +1831,15 @@
 .today-day-object-header__capacity strong { color:#ffad4d; }
 .today-day-object-header__actions button { border-color:#454b54; background:#1a1e25; color:#e9edf1; }
 .today-day-object-header__actions button.today-day-object-header__primary { border-color:#ff9d2e; background:linear-gradient(110deg,#ff8b22,#ff9e32 60%,#ed6c24); color:#17110a; box-shadow:0 5px 18px rgba(255,137,34,.2); }
+
+
+/* Keep the whole Today surface on the same graphite field between components. */
+.today-live-shell {
+  color:#f1f3f5;
+  background:#090b0f;
+}
+.today-live-shell .today-travel-regime {
+  border-bottom-color:rgba(255,255,255,.13);
+  color:#aab4bf;
+}
+.today-live-shell .today-travel-regime a { color:#ffad4d; }
