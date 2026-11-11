@@ -59,7 +59,7 @@ import { canUseEnrichedItemSplit, extractCaptureEstimate, extractCapturePlaceCan
 import { extractEncounterConditionText } from '@/lib/speech/semantic/conditions';
 import { findSavedPlaceMatch, validateSavedPlaceDraft, type SavedPlace } from '@/lib/capture/savedPlaces';
 import { requestCaptureEnrichment } from '@/lib/enrichment/client';
-import { requestCaptureProposalEnrichment } from '@/lib/enrichment/captureProposalClient';
+import { requestCaptureProposalEnrichment } from '@/lib/enrichment/client';
 import { enrichCaptureInterpretation } from '@/lib/capture/enrich';
 import { shouldBoost } from '@/lib/enrichment/shouldBoost';
 import {
@@ -597,7 +597,7 @@ function startCaptureEnrichment(raw: string): Promise<EnrichedMeaning | null> {
     deterministicLocationOrJobWeak: !captureLocation.trim() && !captureJobId &&
       /\b(?:at|near|by|to)\s+[A-Z0-9]|\b(?:road|rd|street|st|avenue|ave|lane|drive)\b/i.test(normalized),
   };
-  if (!shouldBoost({ raw: normalized }, signals)) return Promise.resolve(null);
+  if (!activeListExists || !signals.listActionAmbiguous || !shouldBoost({ raw: normalized }, signals)) return Promise.resolve(null);
 
   const promise = requestCaptureEnrichment({
     raw: normalized.slice(0, 900),
@@ -982,12 +982,20 @@ async function tryDock() {
           });
 
     const resolvedCanonicalProposals = resolveCaptureProposals({ rawText: line, proposals: canonicalInterpretation.proposals, context: captureGraphContext });
+    const hasKnownJobMention = resolvedCanonicalProposals.some((proposal) =>
+      !proposal.blocked && !proposal.jobId && captureGraphContext.jobs.some((job) =>
+        [job.name, ...(job.aliases ?? [])].some((label) => line.toLocaleLowerCase().includes(label.toLocaleLowerCase()))
+      )
+    );
+    const hasPossibleTaskMatch = captureGraphContext.tasks.some((task) =>
+      !['done', 'completed', 'closed'].includes(task.status) &&
+      task.text.split(/\s+/).filter((word) => word.length > 3 && line.toLocaleLowerCase().includes(word.toLocaleLowerCase())).length >= 2
+    );
     const shouldEnrichProposals = shouldBoost({ raw: line }, {
       activeListExists: false,
       listActionAmbiguous: false,
-      deterministicLocationOrJobWeak:
-        resolvedCanonicalProposals.some((proposal) => !proposal.blocked && (!proposal.jobId || !proposal.existingTaskId)) ||
-        /\\b(?:if there(?:'|’)s time|if time allows|if possible|when there is time)\\b/i.test(line),
+      deterministicLocationOrJobWeak: hasKnownJobMention || hasPossibleTaskMatch ||
+        /\b(?:if there(?:'|’)s time|if time allows|if possible|when there is time)\b/i.test(line),
     });
     const proposalSuggestions = shouldEnrichProposals
       ? await requestCaptureProposalEnrichment({

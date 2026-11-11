@@ -3,7 +3,7 @@ import type { CaptureGraphContext } from './resolve';
 import type { CaptureProposalEnrichment } from '@/lib/enrichment/captureProposalSchema';
 
 function tokens(value: string): Set<string> {
-  return new Set(value.normalize('NFKC').toLocaleLowerCase().match(/[\\p{L}\\p{N}]{3,}/gu) ?? []);
+  return new Set(value.normalize('NFKC').toLocaleLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? []);
 }
 function groundedRewrite(candidate: string, source: string): boolean {
   const words = tokens(candidate);
@@ -35,15 +35,19 @@ export function enrichCaptureInterpretation(input: {
   const byId = new Map(proposals.map((item) => [item.proposalId, item]));
   for (const suggestion of suggestions.jobSuggestions ?? []) {
     const item = byId.get(suggestion.proposalId);
-    if (!item || item.blocked || item.jobId || suggestion.confidence < 0.7 ||
-      !graph.jobs.some((job) => job.id === suggestion.jobId)) continue;
+    const job = graph.jobs.find((candidate) => candidate.id === suggestion.jobId);
+    const normalizedRaw = ` ${rawText.normalize('NFKC').toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, ' ').trim()} `;
+    const jobMentioned = !!job && [job.name, ...(job.aliases ?? [])].some((label) =>
+      normalizedRaw.includes(` ${label.normalize('NFKC').toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, ' ').trim()} `)
+    );
+    if (!item || item.blocked || item.jobId || suggestion.confidence < 0.7 || !job || !jobMentioned) continue;
     Object.assign(item, mark({ ...item, jobId: suggestion.jobId }, 'Possible job link — confirm in review'));
   }
   for (const suggestion of suggestions.taskUpdateSuggestions ?? []) {
     const item = byId.get(suggestion.proposalId);
     const task = graph.tasks.find((candidate) => candidate.id === suggestion.existingTaskId &&
       !['done', 'completed', 'closed'].includes(candidate.status));
-    if (!item || item.blocked || item.existingTaskId || !task || suggestion.confidence < 0.7) continue;
+    if (!item || item.blocked || item.existingTaskId || !task || suggestion.confidence < 0.7 || !groundedRewrite(task.text, item.sourceText || item.summary)) continue;
     Object.assign(item, mark({ ...item, operation: 'update', existingTaskId: task.id },
       'Possible existing task match — confirm in review'));
   }
