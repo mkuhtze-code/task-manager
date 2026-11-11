@@ -20,12 +20,44 @@ describe('capture proposal contract', () => {
       }],
       decision: { actDecisions: [{ actId: 'act-1', action: 'create_task' }] },
       pipeline: { interpretation: { semantic: { acts: [{ id: 'act-1', rawSpan: 'Call Ben Friday' }] } } },
-    });
+    }, '2026-11-11');
     expect(result.outcome).toBe('single');
     expect(result.proposals).toHaveLength(1);
     expect(result.proposals[0]).toMatchObject({
-      actId: 'act-1', operation: 'create', summary: 'Call Ben Friday',
-      sourceText: 'Call Ben Friday', surfaceDate: '2026-11-13',
+      actId: 'act-1', operation: 'create', summary: 'Call Ben',
+      sourceText: 'Call Ben Friday', surfaceDate: null, dueDate: '2026-11-13', timeRole: 'act',
+    });
+  });
+
+  it('projects estimate, clock time, and due date into the proposal before commit', () => {
+    const result = speechResultToCaptureInterpretation({
+      rawText: 'Call Ben tomorrow at 2pm about 20 minutes',
+      outcome: 'CREATE_TASK',
+      proposals: [{
+        actId: 'act-time',
+        summary: 'Call Ben tomorrow at 2pm about 20 minutes',
+        temporalRaw: 'tomorrow at 2pm',
+        blocked: false,
+        reason: 'positive_action',
+      }],
+      pipeline: {
+        interpretation: {
+          semantic: {
+            acts: [{
+              id: 'act-time',
+              rawSpan: 'Call Ben tomorrow at 2pm about 20 minutes',
+            }],
+          },
+        },
+      },
+    }, '2026-11-11');
+
+    expect(result.proposals[0]).toMatchObject({
+      summary: 'Call Ben',
+      dueDate: '2026-11-12',
+      intendedTime: '14:00',
+      estimateMins: 20,
+      timeRole: 'act',
     });
   });
 
@@ -73,10 +105,10 @@ describe('capture proposal contract', () => {
       reason: 'positive_action', idempotencyTaskId: 'task-id-1',
       selected: true, status: 'failed' as const, error: 'network',
     }];
-    const interpretation = reviewedProposalsToCaptureInterpretation('Prepare report tomorrow', reviewed);
+    const interpretation = reviewedProposalsToCaptureInterpretation('Prepare report tomorrow', reviewed, null, '2026-11-11');
     const restored = captureProposalToReviewed(interpretation.proposals[0]);
     expect(interpretation.proposals[0].proposalId).toBe(
-      reviewedProposalsToCaptureInterpretation('Prepare report tomorrow', reviewed).proposals[0].proposalId
+      reviewedProposalsToCaptureInterpretation('Prepare report tomorrow', reviewed, null, '2026-11-11').proposals[0].proposalId
     );
     expect(restored).toMatchObject({
       actId: 'act-9', summary: 'Prepare report', actionVerb: 'Prepare',

@@ -55,5 +55,5 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
   // the same deterministic interpretation rules after transcript extraction.
   void input.source;
 
-  return speechResultToCaptureInterpretation(result);
+  return speechResultToCaptureInterpretation(result, input.todayIso);
 }
