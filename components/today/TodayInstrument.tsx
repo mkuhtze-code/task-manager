@@ -16,9 +16,6 @@ export type TodayInstrumentProps = {
   secondary?: ReactNode;
 };
 
-function clampPercent(value: number): number {
-  return Math.max(0, Math.min(value, 100));
-}
 
 /**
  * Compact Today context only. The day figure is the sole detailed day structure;
@@ -36,23 +33,14 @@ export function TodayInstrument({
   secondary,
 }: TodayInstrumentProps) {
   const shortMins = Math.max(remainingWorkMins - minutesLeftToday, 1);
-  const summary = overloaded
+  const capacityPrimary = overloaded
     ? `About ${fmtMins(shortMins)} short`
     : !isWorkDay
       ? 'Outside work hours'
       : remainingWorkMins <= 0
         ? 'Day clear'
-        : 'About ' + fmtMins(minutesLeftToday) + ' left';
-  const capacityPercent = minutesLeftToday > 0
-    ? clampPercent(Math.round(((minutesLeftToday - remainingWorkMins) / minutesLeftToday) * 100))
-    : remainingWorkMins > 0 ? 0 : 100;
-  const capacityLabel = overloaded
-    ? 'Over capacity'
-    : !isWorkDay
-      ? 'Outside work hours'
-      : remainingWorkMins <= 0
-        ? 'Your day is clear.'
-        : summary;
+        : `About ${fmtMins(minutesLeftToday)} left`;
+  const capacitySecondary = overloaded ? 'Over capacity' : null;
 
   return (
     <>
@@ -66,8 +54,8 @@ export function TodayInstrument({
         </div>
         <div className="ins-today-instrument__capacity-readout" aria-label="Capacity" hidden={selectedDateView} data-capacity-state={overloaded ? 'over' : !isWorkDay ? 'outside' : remainingWorkMins <= 0 ? 'clear' : 'available'}>
           <span className="ins-today-instrument__capacity-kicker">DAY CAPACITY</span>
-          <strong>{capacityLabel}</strong>
-          <small>{capacityPercent}% available</small>
+          <strong>{capacityPrimary}</strong>
+          {capacitySecondary ? <small>{capacitySecondary}</small> : null}
         </div>
       </div>
     </section>

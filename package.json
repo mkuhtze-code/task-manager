@@ -61,7 +61,7 @@
     "test:task-actions-persistence": "NODE_ENV=test vitest run lib/today/__tests__/taskActionsPersistence.test.ts",
     "test:date-navigation": "NODE_ENV=test vitest run components/__tests__/surfaceDateCarousel.test.tsx",
     "test:today-capacity": "NODE_ENV=test vitest run lib/today/__tests__/dayCapacity.test.ts",
-    "test:today-header": "NODE_ENV=test vitest run components/__tests__/todayHeaderExperience.test.tsx",
+    "test:today-header": "NODE_ENV=test vitest run components/__tests__/todayHeaderExperience.test.tsx components/today/__tests__/todayInstrument.test.tsx components/today/__tests__/todayInstrumentR2.test.ts",
     "test:task-object": "NODE_ENV=test vitest run components/__tests__/taskObjectExperience.test.tsx",
     "test:job-object": "NODE_ENV=test vitest run components/__tests__/jobObjectExperience.test.tsx",
     "test:meeting-object": "NODE_ENV=test vitest run components/__tests__/meetingObjectExperience.test.tsx",

@@ -65,7 +65,7 @@ describe('compact mobile Today composition', () => {
     expect(screen.getByText('TODAY · YOUR DAY IN VIEW')).toBeTruthy();
     expect(screen.getByText('Thursday, Oct 15')).toBeTruthy();
     expect(screen.getByText('About 1h left')).toBeTruthy();
-    expect(screen.getByText('0% available')).toBeTruthy();
+    expect(screen.queryByText(/% available/)).toBeNull();
     expect(container.querySelector('[data-capacity-state="available"]')).not.toBeNull();
     expect(screen.queryByTestId('today-capture-primary')).toBeNull();
     expect(screen.queryByTestId('today-day-segments')).toBeNull();
@@ -87,8 +87,9 @@ describe('compact mobile Today composition', () => {
     cleanup();
     render(<TodayHeader {...props} />);
 
+    expect(screen.getByText('About 1h short')).toBeTruthy();
     expect(screen.getByText('Over capacity')).toBeTruthy();
-    expect(screen.getByText('0% available')).toBeTruthy();
+    expect(screen.queryByText(/% available/)).toBeNull();
     expect(screen.queryByText('5h planned')).toBeNull();
     expect(screen.queryByText('Not all of this fits today.')).toBeNull();
   });

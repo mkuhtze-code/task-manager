@@ -15,15 +15,45 @@ describe('TodayInstrument live compact context', () => {
     overloaded: false,
   };
 
-  it('shows remaining capacity in the compact instrument', () => {
+  it('shows remaining time as the only available-capacity message', () => {
     render(<TodayInstrument {...base} />);
+    const readout = screen.getByLabelText('Capacity');
+
+    expect(readout.getAttribute('data-capacity-state')).toBe('available');
     expect(screen.getByText('About 4h left')).toBeTruthy();
+    expect(readout.querySelector('small')).toBeNull();
+    expect(screen.queryByText(/% available/)).toBeNull();
     expect(screen.queryByTestId('today-capture-primary')).toBeNull();
   });
 
-  it('shows the short state when planned work exceeds remaining capacity', () => {
+  it('shows the shortfall as primary and Over capacity as secondary', () => {
     render(<TodayInstrument {...base} remainingWorkMins={300} overloaded />);
+    const readout = screen.getByLabelText('Capacity');
+
+    expect(readout.getAttribute('data-capacity-state')).toBe('over');
+    expect(screen.getByText('About 1h short')).toBeTruthy();
     expect(screen.getByText('Over capacity')).toBeTruthy();
+    expect(readout.querySelector('strong')?.textContent).toBe('About 1h short');
+    expect(readout.querySelector('small')?.textContent).toBe('Over capacity');
+    expect(screen.queryByText(/% available/)).toBeNull();
+  });
+
+  it('shows Day clear when no remaining work is planned', () => {
+    render(<TodayInstrument {...base} remainingWorkMins={0} />);
+    const readout = screen.getByLabelText('Capacity');
+
+    expect(readout.getAttribute('data-capacity-state')).toBe('clear');
+    expect(screen.getByText('Day clear')).toBeTruthy();
+    expect(readout.querySelector('small')).toBeNull();
+  });
+
+  it('shows Outside work hours when this is not a work day', () => {
+    render(<TodayInstrument {...base} isWorkDay={false} />);
+    const readout = screen.getByLabelText('Capacity');
+
+    expect(readout.getAttribute('data-capacity-state')).toBe('outside');
+    expect(screen.getByText('Outside work hours')).toBeTruthy();
+    expect(readout.querySelector('small')).toBeNull();
   });
 
   it('does not render a second commitment-period grid in the compact Today context', () => {
@@ -40,13 +70,14 @@ describe('TodayInstrument live compact context', () => {
     expect(screen.queryByTestId('today-day-segments')).toBeNull();
     expect(screen.queryByText('How the day unfolds')).toBeNull();
     expect(screen.queryByRole('link', { name: /Design review/ })).toBeNull();
+    expect(screen.queryByTestId('today-capture-primary')).toBeNull();
   });
 
-  it('keeps selected-date identity compact and hides live Today capacity', () => {
+  it('keeps selected-date capacity hidden', () => {
     const { container } = render(<TodayInstrument {...base} selectedDateView />);
-    expect(screen.queryByRole('heading', { name: 'Today' })).toBeNull();
-    expect(container.querySelector('.ins-today-instrument__capacity-readout')?.hasAttribute('hidden')).toBe(true);
+    expect(
+      container.querySelector('.ins-today-instrument__capacity-readout')?.hasAttribute('hidden')
+    ).toBe(true);
     expect(screen.queryByTestId('today-day-segments')).toBeNull();
   });
-
 });
