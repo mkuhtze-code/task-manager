@@ -1191,6 +1191,8 @@ export default function JobDetailPage() {
               locationFieldVisible={captureLocationFieldVisible}
               addTaskWithOverrides={async (overrides) => await addTask(overrides)}
               supportsCaptureUpdates={false}
+              graphTasks={tasks.map((task) => ({ id: task.id, text: task.text, status: task.status, jobId: task.job_id, surfaceDate: task.surface_date, dueDate: task.due_date ?? null }))}
+              graphCurrentJobId={jobId}
               captureLocation={captureLocation}
               setCaptureLocation={setCaptureLocation}
               captureLocationCoords={captureLocationCoords}

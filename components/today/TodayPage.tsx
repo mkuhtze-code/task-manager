@@ -2680,6 +2680,7 @@ export function TodayPage() {
           onClose={() => setCaptureOpen(false)}
           userId={session?.user?.id ?? null}
           listOps={listOps}
+          graphTasks={tasks.map((t) => ({ id: t.id, text: t.text, status: t.status, jobId: t.job_id, surfaceDate: t.surface_date, dueDate: t.due_date ?? null }))}
           listTasks={tasks.map((t) => ({
             id: t.id,
             text: t.text,

@@ -110,3 +110,19 @@ The capture gate now includes `lib/capture/__tests__/commit.test.ts`: single, or
 - **C4:** holistic graph resolution, including resolving update targets and link relationships before review.
 - **C5:** move review/sessionStorage ownership out of CaptureSheet and remove the remaining display adapter/component state.
 - Device acceptance remains a separate human pass. No Gemini, schema, Travel/CRM, or capacity-engine changes were made.
+
+
+## C4 — deterministic graph linking
+
+Implemented in `lib/capture/resolve.ts` and called after `interpretCapture`, before review state is created.
+
+- **Jobs:** normalized full job names or explicit aliases must occur in proposal summary/source text. Existing semantic job evidence is accepted only when its ID exists in the live job snapshot. Multiple strong matches remain unlinked. The Job surface passes its explicit current-job focus; a sole available job is never treated as evidence.
+- **Tasks:** compare normalized proposal summaries with open task titles. Case, punctuation and common capture/temporal filler are normalized. Exact matches are accepted; near matches require at least 0.8 token overlap, at least two meaningful tokens, and a unique score winner. Same-job context modestly boosts confidence. Done/closed tasks are excluded.
+- **Places:** only saved-place names and existing keywords are used. A unique phrase match fills `locationText`; no geocoding or coordinate invention.
+- **Precision over recall:** ambiguous matches remain unlinked. No new `link` persistence semantics are introduced; C3 remains the only commit executor.
+- **Context:** Today passes its already-loaded tasks and jobs; Job capture passes its loaded job tasks, jobs and explicit current Job focus. CaptureSheet contributes saved-place labels it already loads. Resolution is pure and makes no network request.
+- **Review/commit:** a task match becomes `update` only with `existingTaskId`. Single-item updates require explicit review before applying. Review shows the linked job and “Updates existing task”. The reviewed proposal is sent to `commitCaptureProposals`; there is no second resolution at commit.
+- **Unlinked by design:** partial/contains-only job names, ambiguous job/place/task matches, one-word task overlap, done tasks, unknown locations, people, list/collection intents and Travel stop capture remain outside this resolver. Unsupported Job-surface updates remain skipped by the existing C3 capability gate.
+- **Gemini is not in C4.** Any later model-assisted suggestion pass remains optional and advisory, and is deferred.
+
+Tests cover unique/ambiguous jobs, near-duplicate open tasks, done-task exclusion, saved places, no-match behavior, order/cardinality, blocked-item retention, and resolved-field projection through the existing commit executor.

@@ -1,0 +1,159 @@
+import { describe, expect, it, vi } from 'vitest';
+import { resolveCaptureProposals, type CaptureGraphContext } from '../resolve';
+import { commitCaptureProposals } from '../commit';
+import type { CaptureProposalItem } from '../proposal';
+
+const proposal = (overrides: Partial<CaptureProposalItem> = {}): CaptureProposalItem => ({
+  proposalId: 'p1',
+  operation: 'create',
+  summary: 'Call Ben about the revised quote',
+  sourceText: 'Call Ben about the revised quote',
+  blocked: false,
+  ...overrides,
+});
+
+const context = (overrides: Partial<CaptureGraphContext> = {}): CaptureGraphContext => ({
+  tasks: [],
+  jobs: [],
+  places: [],
+  ...overrides,
+});
+
+describe('resolveCaptureProposals', () => {
+  it('links a unique exact job name', () => {
+    const [resolved] = resolveCaptureProposals({
+      rawText: 'Call Ben for Riverside Apartments',
+      proposals: [proposal({ summary: 'Call Ben for Riverside Apartments' })],
+      context: context({ jobs: [{ id: 'job-1', name: 'Riverside Apartments' }] }),
+    });
+    expect(resolved.jobId).toBe('job-1');
+  });
+
+  it('leaves two strong job matches ambiguous, even on a focused Job surface', () => {
+    const [resolved] = resolveCaptureProposals({
+      rawText: 'Riverside Apartments and Riverside Renovation',
+      proposals: [proposal({
+        summary: 'Call Ben for Riverside Apartments and Riverside Renovation',
+      })],
+      context: context({
+        jobs: [
+          { id: 'job-1', name: 'Riverside Apartments' },
+          { id: 'job-2', name: 'Riverside Renovation' },
+        ],
+        currentJobId: 'job-1',
+      }),
+    });
+    expect(resolved.jobId ?? null).toBeNull();
+  });
+
+  it('promotes a unique open near-duplicate to update', () => {
+    const [resolved] = resolveCaptureProposals({
+      rawText: 'Call Ben about the revised quote',
+      proposals: [proposal()],
+      context: context({
+        tasks: [{
+          id: 'task-1',
+          text: 'Call Ben about revised quote tomorrow',
+          status: 'pending',
+        }],
+      }),
+    });
+    expect(resolved).toMatchObject({ operation: 'update', existingTaskId: 'task-1' });
+  });
+
+  it('does not update a done task', () => {
+    const [resolved] = resolveCaptureProposals({
+      rawText: 'Call Ben about the revised quote',
+      proposals: [proposal()],
+      context: context({
+        tasks: [{
+          id: 'task-done',
+          text: 'Call Ben about the revised quote',
+          status: 'done',
+        }],
+      }),
+    });
+    expect(resolved.operation).toBe('create');
+    expect(resolved.existingTaskId).toBeUndefined();
+  });
+
+  it('resolves a unique saved place label or keyword', () => {
+    const [resolved] = resolveCaptureProposals({
+      rawText: 'Meet the supplier at North Gate',
+      proposals: [proposal({
+        summary: 'Meet the supplier at North Gate',
+        sourceText: 'Meet the supplier at North Gate',
+      })],
+      context: context({
+        places: [{ id: 'place-1', name: 'North Gate', keywords: ['north entrance'] }],
+      }),
+    });
+    expect(resolved.locationText).toBe('North Gate');
+  });
+
+  it('leaves a no-match create proposal unchanged', () => {
+    const original = proposal();
+    const [resolved] = resolveCaptureProposals({
+      rawText: original.summary,
+      proposals: [original],
+      context: context(),
+    });
+    expect(resolved).toEqual(original);
+  });
+
+  it('preserves proposal order and cardinality', () => {
+    const proposals = [
+      proposal({ proposalId: 'first', summary: 'Call Ben' }),
+      proposal({ proposalId: 'second', summary: 'Email Sarah' }),
+    ];
+    const resolved = resolveCaptureProposals({
+      rawText: 'Call Ben and email Sarah',
+      proposals,
+      context: context(),
+    });
+    expect(resolved.map((item) => item.proposalId)).toEqual(['first', 'second']);
+    expect(resolved).toHaveLength(proposals.length);
+  });
+
+  it('retains blocked proposals without resolving or dropping them', () => {
+    const blocked = proposal({ blocked: true, blockReason: 'Needs confirmation' });
+    const [resolved] = resolveCaptureProposals({
+      rawText: blocked.summary,
+      proposals: [blocked],
+      context: context({ jobs: [{ id: 'job-1', name: 'Call Ben about the revised quote' }] }),
+    });
+    expect(resolved).toMatchObject({ blocked: true, operation: 'create' });
+    expect(resolved.jobId).toBeUndefined();
+  });
+
+  it('passes resolved job and update target through the existing commit executor', async () => {
+    const write = vi.fn().mockResolvedValue('task-updated');
+    const [resolved] = resolveCaptureProposals({
+      rawText: 'Call Ben about revised quote for Riverside Apartments',
+      proposals: [proposal({
+        summary: 'Call Ben about revised quote for Riverside Apartments',
+      })],
+      context: context({
+        jobs: [{ id: 'job-1', name: 'Riverside Apartments' }],
+        tasks: [{
+          id: 'task-1',
+          text: 'Call Ben about revised quote for Riverside Apartments',
+          status: 'pending',
+          jobId: 'job-1',
+        }],
+      }),
+    });
+
+    await commitCaptureProposals({
+      rawText: 'Call Ben about revised quote for Riverside Apartments',
+      proposals: [resolved],
+      write,
+      context: { supportsUpdates: true },
+    });
+
+    expect(write).toHaveBeenCalledWith(expect.objectContaining({
+      jobId: 'job-1',
+      updateTaskId: 'task-1',
+    }));
+  });
+});
