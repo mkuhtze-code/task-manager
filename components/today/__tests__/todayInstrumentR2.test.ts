@@ -19,7 +19,10 @@ describe('R2 Today composition contract', () => {
   it('exposes compact identity and existing capacity values', () => {
     expect(instrument).toContain('data-testid="today-instrument"');
     expect(instrument).toContain('minutesLeftToday');
-    expect(instrument).toContain("fmtMins(minutesLeftToday) + ' left'");
+    expect(instrument).toContain('fmtMins(minutesLeftToday)');
+    expect(instrument).toContain('About ${fmtMins(shortMins)} short');
+    expect(instrument).not.toContain('% available');
+    expect(instrument).toContain("capacitySecondary = overloaded ? 'Over capacity' : null");
     expect(instrument).toContain('remainingWorkMins');
     expect(chrome).toContain('<TodayInstrument');
     expect(chrome).toContain('className="instrument-shell__global-tools"');
