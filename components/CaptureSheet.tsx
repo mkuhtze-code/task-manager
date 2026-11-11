@@ -59,6 +59,8 @@ import { canUseEnrichedItemSplit, extractCaptureEstimate, extractCapturePlaceCan
 import { extractEncounterConditionText } from '@/lib/speech/semantic/conditions';
 import { findSavedPlaceMatch, validateSavedPlaceDraft, type SavedPlace } from '@/lib/capture/savedPlaces';
 import { requestCaptureEnrichment } from '@/lib/enrichment/client';
+import { requestCaptureProposalEnrichment } from '@/lib/enrichment/captureProposalClient';
+import { enrichCaptureInterpretation } from '@/lib/capture/enrich';
 import { shouldBoost } from '@/lib/enrichment/shouldBoost';
 import {
   captureProposalToReviewed,
@@ -69,7 +71,7 @@ import { interpretCapture } from '@/lib/capture/interpret';
 import { commitCaptureProposals, type CaptureCommitOverrides } from '@/lib/capture/commit';
 import { resolveCaptureProposals, type CaptureGraphTask } from '@/lib/capture/resolve';
 import type { EnrichedMeaning } from '@/lib/enrichment/types';
-import { areEnrichedItemsGrounded, applyEnrichedItemSummaries, mergeEnrichmentProposal } from '@/lib/enrichment/mergeProposal';
+import { mergeEnrichmentProposal } from '@/lib/enrichment/mergeProposal';
 
 type ReviewedCaptureProposal = CaptureProposal & {
   proposalId: string;
@@ -980,8 +982,34 @@ async function tryDock() {
           });
 
     const resolvedCanonicalProposals = resolveCaptureProposals({ rawText: line, proposals: canonicalInterpretation.proposals, context: captureGraphContext });
+    const shouldEnrichProposals = shouldBoost({ raw: line }, {
+      activeListExists: false,
+      listActionAmbiguous: false,
+      deterministicLocationOrJobWeak:
+        resolvedCanonicalProposals.some((proposal) => !proposal.blocked && (!proposal.jobId || !proposal.existingTaskId)) ||
+        /\\b(?:if there(?:'|’)s time|if time allows|if possible|when there is time)\\b/i.test(line),
+    });
+    const proposalSuggestions = shouldEnrichProposals
+      ? await requestCaptureProposalEnrichment({
+          rawText: line.slice(0, 900),
+          proposals: resolvedCanonicalProposals.map((proposal) => ({
+            proposalId: proposal.proposalId, summary: proposal.summary, sourceText: proposal.sourceText,
+            jobId: proposal.jobId ?? null, existingTaskId: proposal.existingTaskId ?? null,
+            blocked: proposal.blocked ?? false,
+          })),
+          graph: {
+            jobs: captureGraphContext.jobs.slice(0, 30),
+            tasks: captureGraphContext.tasks.filter((task) => !['done', 'completed', 'closed'].includes(task.status)).slice(0, 40),
+            places: captureGraphContext.places.slice(0, 20),
+          },
+        })
+      : null;
+    const enrichedInterpretation = enrichCaptureInterpretation({
+      interpretation: { ...canonicalInterpretation, proposals: resolvedCanonicalProposals },
+      graph: captureGraphContext, rawText: line, suggestions: proposalSuggestions,
+    });
 
-    // Enrichment is advisory: it may supply grounded context/splits but cannot authorize a write.
+    // Enrichment is advisory: it may supply legacy collection context, but cannot authorize a write.
     const enrichment = await resolveCaptureEnrichment(line);
     const mergedEnrichment = mergeEnrichmentProposal({
       title: currentThought?.intent || estimate.text,
@@ -1055,9 +1083,9 @@ async function tryDock() {
       !proposal.blocked &&
       (['positive_action', 'commitment_signal'].includes(proposal.reason ?? '') ||
         proposal.operation === 'update');
-    const createableProposals = resolvedCanonicalProposals.filter(canCommit);
+    const createableProposals = enrichedInterpretation.proposals.filter(canCommit);
 
-    if (canonicalInterpretation.outcome === 'multiple') {
+    if (enrichedInterpretation.outcome === 'multiple') {
       if (createableProposals.length <= 1) {
         setCollectionFeedback(
           'This capture mixes actions that need different handling. Nothing was created; split or clarify the actions before trying again.'
@@ -1065,33 +1093,9 @@ async function tryDock() {
         return;
       }
 
-      let providerStructuredProposals: CaptureProposalItem[] | null = null;
-      const enrichedItems = mergedEnrichment.items ?? [];
-      if (canUseEnrichedItemSplit(
-        areEnrichedItemsGrounded(enrichedItems, line),
-        resolvedCanonicalProposals,
-      )) {
-        const itemResults = enrichedItems.map((item) => interpretCapture({
-          text: item,
-          source: 'text',
-          todayIso: captureSurfaceDate || undefined,
-          understandingContext: buildSpeechContext(),
-          userId: userId ?? 'anon',
-          collectionContext: buildCollectionContext(),
-        }));
-        const itemActions = itemResults.map((result) => result.proposals.filter(canCommit));
-        if (itemResults.every((result, index) =>
-          result.outcome === 'single' && itemActions[index].length === 1
-        )) {
-          providerStructuredProposals = itemActions.map((actions, index) => ({
-            ...actions[0],
-            proposalId: `enriched-${index}-${actions[0].proposalId}`,
-          }));
-        }
-      }
-      const reviewedCandidates = providerStructuredProposals
-        ?? applyEnrichedItemSummaries(resolvedCanonicalProposals, mergedEnrichment.items, line);
-      const reviewedProposals = resolveCaptureProposals({ rawText: line, proposals: reviewedCandidates, context: captureGraphContext });
+      const reviewedProposals = resolveCaptureProposals({
+        rawText: line, proposals: enrichedInterpretation.proposals, context: captureGraphContext,
+      });
       const reviewedRows = reviewedProposals.map((proposal) => {
         const contextualProposal = {
           ...proposal,
@@ -1117,7 +1121,7 @@ async function tryDock() {
       return;
     }
 
-    if (canonicalInterpretation.outcome === 'single' && createableProposals.length === 1) {
+    if (enrichedInterpretation.outcome === 'single' && createableProposals.length === 1) {
       const proposal = createableProposals[0];
       const contextualProposal = { ...proposal, jobId: proposal.jobId ?? effectiveCaptureJobId ?? enrichedJobFallback ?? null, locationText: proposal.locationText ?? (captureLocation.trim() || enrichedLocationFallback || null) };
       const review: PendingCaptureBatch = { ownerUserId: userId, rawText: line, proposals: [{ ...contextualProposal, idempotencyTaskId: proposal.idempotencyTaskId ?? createBatchTaskId(), selected: true, status: 'pending' }] };
@@ -1127,14 +1131,18 @@ async function tryDock() {
         setCollectionFeedback('Review the existing task match before applying this update.');
         return;
       }
+      if (contextualProposal.legacyFields?.geminiSuggested === true) {
+        setCollectionFeedback('Review the Gemini suggestion before creating this task.');
+        return;
+      }
       await executeReviewedCaptureBatch(review);
       return;
     }
 
-    if (canonicalInterpretation.proposals.length > 0) {
+    if (enrichedInterpretation.proposals.length > 0) {
       setCollectionFeedback(
         canonicalInterpretation.message ||
-          canonicalInterpretation.proposals.find((proposal) => proposal.blocked)?.blockReason ||
+          enrichedInterpretation.proposals.find((proposal) => proposal.blocked)?.blockReason ||
           'This capture does not contain a confirmed task proposal. Nothing was created.'
       );
       return;
@@ -1265,6 +1273,7 @@ onClick={(e) => e.stopPropagation()}
 
     {pendingCaptureBatch && (
       pendingCaptureBatch.proposals.length > 1 ||
+      pendingCaptureBatch.proposals.some((item) => item.legacyFields?.geminiSuggested === true) ||
       pendingCaptureBatch.proposals.some((item) => item.status === 'failed' || (item.operation === 'update' && !!item.existingTaskId))
     ) ? (
       <div className="capture-batch-review" role="group" aria-label="Review actions to create or update">
@@ -1312,6 +1321,7 @@ onClick={(e) => e.stopPropagation()}
                       }}
                     />
                     <span> · Role: {proposal.timeRole ?? 'unknown'}</span>
+                    {proposal.legacyFields?.geminiSuggested === true ? <span> · Gemini suggestion — review</span> : null}
                     {proposal.operation === 'update' && proposal.existingTaskId ? <span> · Updates existing task</span> : null}
                     {proposal.jobId ? <span> · Job: {jobs.find((job) => job.id === proposal.jobId)?.name ?? 'Linked job'}</span> : null}
                     {proposalPlaceCandidate(review) && !findSavedPlaceMatch(proposalPlaceCandidate(review)!, savedPlaces) ? (
