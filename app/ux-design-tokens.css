@@ -67,9 +67,7 @@
      color per theme automatically. */
   --shadow-rgb: 26, 41, 51;
 
-  /* Same pattern, for the two frosted-glass surfaces (capacity card,
-     capture sheet) — light theme is white glass, dark theme becomes
-     dark glass instead of staying stuck on white. */
+  /* Opaque surface tint for components that need a raised paper layer. */
   --glass-rgb: 255, 255, 255;
 
   --space-1: 4px;
@@ -262,8 +260,7 @@
      lighter surface color for elevation more than heavy shadow. */
   --shadow-rgb: 0, 0, 0;
 
-  /* The frosted-glass header/sheet backgrounds become dark glass
-     instead of staying stuck on white. */
+  /* Keep raised surfaces opaque in dark mode as well. */
   --glass-rgb: 20, 24, 31;
 
   /* Suggestion-chip hover — a lighter version of the dark steel-wash,
