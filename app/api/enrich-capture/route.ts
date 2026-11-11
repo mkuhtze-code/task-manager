@@ -3,6 +3,7 @@ import { verifyUser } from '@/lib/verifyUser';
 import { checkRateLimit, getClientIp } from '@/lib/ratelimit';
 import { parseEnrichedMeaning } from '@/lib/enrichment/schema';
 import type { EnrichInput } from '@/lib/enrichment/types';
+import { parseCaptureProposalEnrichment } from '@/lib/enrichment/captureProposalSchema';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -22,8 +23,61 @@ const EXTRACTION_INSTRUCTION = [
   'No markdown or prose.',
 ].join(' ');
 
-function empty() {
-  return NextResponse.json({ proposal: null }, { status: 200 });
+function empty() { return NextResponse.json({ proposal: null, suggestions: null }, { status: 200 }); }
+
+const PROPOSAL_INSTRUCTION = [
+  'You provide advisory enrichment for a deterministic task-capture system.',
+  'Return one JSON object with keys additionalProposals, jobSuggestions, taskUpdateSuggestions, titleRevisions.',
+  'Never create, update, or write anything. Never invent graph entities or identifiers.',
+  'Only use job/task IDs present in the supplied graph. Prefer recovering concrete hedged actions rather than dropping them.',
+  'Do not return dates or times. Never move dates between acts.',
+  'Additional proposals must quote an exact contiguous sourceText span from rawText and provide a concise grounded summary.',
+  'Only suggest graph links when the proposal has no current link and the graph entity is clearly grounded in the utterance.',
+  'Do not override existing jobId or existingTaskId. Use empty arrays when there are no suggestions. JSON only.',
+].join(' ');
+
+function readProposalInput(value: unknown) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const body = value as Record<string, unknown>;
+  if (body.mode !== 'proposals' || typeof body.rawText !== 'string' || !body.rawText.trim() || body.rawText.length > MAX_INPUT_LENGTH || !Array.isArray(body.proposals) || !body.graph || typeof body.graph !== 'object') return null;
+  const graph = body.graph as Record<string, unknown>;
+  return { rawText: body.rawText.trim(), proposals: body.proposals.slice(0, 12), graph: {
+    jobs: Array.isArray(graph.jobs) ? graph.jobs.slice(0, 30) : [],
+    tasks: Array.isArray(graph.tasks) ? graph.tasks.slice(0, 40) : [],
+    places: Array.isArray(graph.places) ? graph.places.slice(0, 20) : [],
+  } };
+}
+
+async function requestProposalSuggestions(input: NonNullable<ReturnType<typeof readProposalInput>>, apiKey: string) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    const model = process.env.GEMINI_MODEL || DEFAULT_MODEL;
+    const response = await fetch(`${GEMINI_ENDPOINT}/${encodeURIComponent(model)}:generateContent`, {
+      method: 'POST', signal: controller.signal,
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: PROPOSAL_INSTRUCTION }] },
+        contents: [{ role: 'user', parts: [{ text: JSON.stringify(input) }] }],
+        generationConfig: { temperature: 0, maxOutputTokens: 900, responseMimeType: 'application/json', responseSchema: {
+          type: 'OBJECT', properties: {
+            additionalProposals: { type: 'ARRAY', items: { type: 'OBJECT', properties: { summary: { type: 'STRING' }, sourceText: { type: 'STRING' }, reason: { type: 'STRING', nullable: true }, condition: { type: 'STRING', nullable: true } }, required: ['summary', 'sourceText'] } },
+            jobSuggestions: { type: 'ARRAY', items: { type: 'OBJECT', properties: { proposalId: { type: 'STRING' }, jobId: { type: 'STRING' }, confidence: { type: 'NUMBER' } }, required: ['proposalId', 'jobId', 'confidence'] } },
+            taskUpdateSuggestions: { type: 'ARRAY', items: { type: 'OBJECT', properties: { proposalId: { type: 'STRING' }, existingTaskId: { type: 'STRING' }, confidence: { type: 'NUMBER' } }, required: ['proposalId', 'existingTaskId', 'confidence'] } },
+            titleRevisions: { type: 'ARRAY', items: { type: 'OBJECT', properties: { proposalId: { type: 'STRING' }, summary: { type: 'STRING' } }, required: ['proposalId', 'summary'] } },
+          }, required: ['additionalProposals', 'jobSuggestions', 'taskUpdateSuggestions', 'titleRevisions'],
+        } },
+      }),
+    });
+    if (!response.ok) return null;
+    const payload: unknown = await response.json();
+    const parts = (payload as { candidates?: Array<{ content?: { parts?: Array<{ text?: unknown }> } }> })?.candidates?.[0]?.content?.parts;
+    const content = Array.isArray(parts) ? parts.find((part) => typeof part?.text === 'string')?.text : null;
+    if (typeof content !== 'string') return null;
+    let decoded: unknown;
+    try { decoded = JSON.parse(content); } catch { return null; }
+    return parseCaptureProposalEnrichment(decoded);
+  } finally { clearTimeout(timeout); }
 }
 
 function readInput(value: unknown): EnrichInput | null {
@@ -58,10 +112,18 @@ export async function POST(req: NextRequest) {
     if (!rate.allowed) { outcome = 'rate_limited'; return empty(); }
 
     const length = Number(req.headers.get('content-length') ?? 0);
-    if (Number.isFinite(length) && length > 12_000) return empty();
+    if (Number.isFinite(length) && length > 18_000) return empty();
 
     let body: unknown;
     try { body = await req.json(); } catch { return empty(); }
+    const proposalInput = readProposalInput(body);
+    if (proposalInput) {
+      fired = true;
+      const suggestions = await requestProposalSuggestions(proposalInput, apiKey);
+      outcome = suggestions ? 'proposal_success' : 'proposal_empty';
+      acceptedFields = suggestions ? Object.keys(suggestions) : [];
+      return NextResponse.json({ suggestions });
+    }
     const input = readInput(body);
     if (!input) { outcome = 'invalid_input'; return empty(); }
 
