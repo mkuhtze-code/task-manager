@@ -784,7 +784,7 @@ select:-webkit-autofill {
 
 .btn-primary {
   border: none;
-  border-radius: var(--control-radius-pill);
+  border-radius: var(--control-radius);
   padding: 9px 18px;
   min-height: var(--control-height);
   font-size: var(--text-base);
@@ -797,6 +797,11 @@ select:-webkit-autofill {
   gap: 8px;
   transition: background 0.15s var(--ease), transform 0.1s var(--ease), box-shadow 0.15s var(--ease);
 }
+.btn:focus-visible {
+  outline: 2px solid var(--steel);
+  outline-offset: 2px;
+}
+
 .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
 .btn-primary:active:not(:disabled) { transform: scale(0.97); }
 .btn-primary:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
@@ -808,7 +813,7 @@ select:-webkit-autofill {
 
 .btn-secondary {
   border: 1px solid var(--border-strong);
-  border-radius: var(--control-radius-pill);
+  border-radius: var(--control-radius);
   padding: 9px 18px;
   min-height: var(--control-height);
   font-size: var(--text-base);
@@ -835,7 +840,7 @@ select:-webkit-autofill {
 
 .btn-tertiary {
   border: none;
-  border-radius: var(--control-radius-pill);
+  border-radius: var(--control-radius);
   padding: 9px 16px;
   min-height: var(--control-height);
   font-size: var(--text-base);
@@ -857,7 +862,7 @@ select:-webkit-autofill {
 
 .btn-destructive {
   border: none;
-  border-radius: var(--control-radius-pill);
+  border-radius: var(--control-radius);
   padding: 9px 18px;
   min-height: var(--control-height);
   font-size: var(--text-base);
