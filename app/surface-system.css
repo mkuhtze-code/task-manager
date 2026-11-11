@@ -8,7 +8,7 @@
   width: 100%;
   padding: 10px 20px 12px;
   border-bottom: 1px solid var(--line);
-  background: rgba(var(--glass-rgb), 0.94);
+  background: var(--paper);
   backdrop-filter: none;
 }
 
