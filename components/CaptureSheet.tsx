@@ -991,7 +991,7 @@ async function tryDock() {
       !['done', 'completed', 'closed'].includes(task.status) &&
       task.text.split(/\s+/).filter((word) => word.length > 3 && line.toLocaleLowerCase().includes(word.toLocaleLowerCase())).length >= 2
     );
-    const isCollectionCommand = /\\b(?:list|checklist)\\b/i.test(line) && /\\b(?:add|append|put|include|complete|remove|update|close|reopen)\\b/i.test(line);
+    const isCollectionCommand = /\b(?:list|checklist)\b/i.test(line) && /\b(?:add|append|put|include|complete|remove|update|close|reopen)\b/i.test(line);
     const shouldEnrichProposals = !isCollectionCommand && shouldBoost({ raw: line }, {
       activeListExists: false,
       listActionAmbiguous: false,

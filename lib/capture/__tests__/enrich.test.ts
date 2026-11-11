@@ -21,6 +21,19 @@ describe('enrichCaptureInterpretation', () => {
     expect(result.proposals[0]).toMatchObject({ operation: 'create', summary: 'Pick up samples from North Gate',
       timeRole: 'unknown', selected: true, status: 'pending', legacyFields: { geminiSuggested: true } });
   });
+  it('does not import a neighbouring act date into a grounded conditional act', () => {
+    const rawText = 'Call Ben tomorrow. Pick up samples from North Gate if there is time';
+    const first = { ...base.proposals[0], dueDate: '2026-11-12', surfaceDate: null };
+    const result = enrichCaptureInterpretation({ interpretation: { rawText, outcome: 'single', proposals: [first] }, graph, rawText,
+      suggestions: { additionalProposals: [{ summary: 'Pick up samples from North Gate', sourceText: 'Pick up samples from North Gate if there is time', condition: 'if there is time' }] } });
+    expect(result.proposals[1]).toMatchObject({ dueDate: null, surfaceDate: null, timeRole: 'conditional' });
+  });
+  it('rejects model proposals carrying act-local dates instead of deterministic temporal interpretation', () => {
+    const rawText = 'Pick up samples from North Gate on Friday if there is time';
+    const result = enrichCaptureInterpretation({ interpretation: { rawText, outcome: 'none', proposals: [] }, graph, rawText,
+      suggestions: { additionalProposals: [{ summary: 'Pick up samples from North Gate', sourceText: rawText, condition: 'if there is time' }] } });
+    expect(result.proposals).toHaveLength(0);
+  });
   it('rejects an ungrounded extra act', () => {
     const rawText = 'Call Ben tomorrow';
     const result = enrichCaptureInterpretation({ interpretation: { rawText, outcome: 'none', proposals: [] }, graph, rawText,
@@ -57,7 +70,7 @@ describe('enrichCaptureInterpretation', () => {
       suggestions: { additionalProposals: [{ summary: 'Pick up samples from North Gate', sourceText: rawText }] } });
     const write = vi.fn().mockResolvedValue('created-task');
     expect(write).not.toHaveBeenCalled();
-    await commitCaptureProposals({ rawText, proposals: enriched.proposals, write, context: { todayIso: '2026-11-11' } as never });
+    await commitCaptureProposals({ rawText, proposals: enriched.proposals, write, context: {} });
     expect(write).toHaveBeenCalledTimes(1);
   });
 });

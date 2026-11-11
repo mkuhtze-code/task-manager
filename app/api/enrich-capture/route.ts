@@ -112,7 +112,7 @@ export async function POST(req: NextRequest) {
     if (!rate.allowed) { outcome = 'rate_limited'; return empty(); }
 
     const length = Number(req.headers.get('content-length') ?? 0);
-    if (Number.isFinite(length) && length > 12_000) return empty();
+    if (Number.isFinite(length) && length > 18_000) return empty();
 
     let body: unknown;
     try { body = await req.json(); } catch { return empty(); }
