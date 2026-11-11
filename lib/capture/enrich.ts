@@ -14,7 +14,7 @@ function groundedRewrite(candidate: string, source: string): boolean {
 }
 function stableId(raw: string, span: string): string {
   let hash = 2166136261;
-  for (const char of `${raw}\\u0000gemini:${span}`) {
+  for (const char of `${raw}::gemini:${span}`) {
     hash ^= char.charCodeAt(0);
     hash = Math.imul(hash, 16777619);
   }
@@ -60,7 +60,7 @@ export function enrichCaptureInterpretation(input: {
   for (const suggestion of suggestions.titleRevisions ?? []) {
     const item = byId.get(suggestion.proposalId);
     const source = item?.sourceText || item?.summary;
-    if (!item || item.blocked || !groundedRewrite(suggestion.summary, source)) continue;
+    if (!item || item.blocked || !groundedRewrite(suggestion.summary, source ?? '')) continue;
     Object.assign(item, mark({ ...item, summary: suggestion.summary.trim() }, 'Suggested title wording — confirm in review'));
   }
   for (const suggestion of suggestions.additionalProposals ?? []) {
