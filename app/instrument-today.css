@@ -1564,3 +1564,213 @@
 .ins-today-instrument--compact .ins-today-instrument__capacity-readout{display:grid;justify-items:end;gap:2px;max-width:46%;text-align:right}
 .ins-today-instrument--compact .ins-today-instrument__capacity-readout strong{font-size:12px;line-height:1.25;font-weight:650;color:var(--ins-ink,#1a2933)}
 .ins-today-instrument--compact .ins-today-instrument__capacity-readout small{font-size:10px;color:var(--ins-ink-faint,#68747b)}
+
+
+/* Today header identity — an editorial sunrise instrument, not a flat toolbar. */
+.ins-today-instrument--compact {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 15px clamp(15px,4.5vw,24px) 13px;
+  border: 0;
+  border-bottom: 1px solid rgba(26,41,51,.12);
+  background:
+    radial-gradient(ellipse at 92% 5%, rgba(231,166,91,.34) 0%, rgba(231,166,91,.12) 25%, transparent 51%),
+    linear-gradient(112deg, #f3ead9 0%, #f1eee5 48%, #e5ece8 100%);
+  color: #1a2933;
+}
+
+.ins-today-instrument--compact::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: -54px;
+  right: -28px;
+  width: 178px;
+  height: 178px;
+  border: 1px solid rgba(177,123,60,.22);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, rgba(232,177,105,.27) 0 25%, rgba(232,177,105,.10) 26% 48%, transparent 49%),
+    repeating-conic-gradient(from -8deg, rgba(177,123,60,.10) 0deg 1deg, transparent 1deg 18deg);
+  box-shadow: 0 0 0 13px rgba(177,123,60,.035), 0 0 0 28px rgba(177,123,60,.025);
+  pointer-events: none;
+}
+
+.ins-today-instrument--compact::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #b17b3c 0%, #5876a4 38%, #438477 70%, #806b9b 100%);
+  opacity: .78;
+  pointer-events: none;
+}
+
+.ins-today-instrument--compact .ins-today-instrument__reference-header,
+.ins-today-instrument--compact .ins-today-instrument__reference-identity,
+.ins-today-instrument--compact .ins-today-instrument__capacity-readout {
+  position: relative;
+  z-index: 1;
+}
+
+.ins-today-instrument--compact .ins-today-instrument__reference-identity {
+  gap: 3px;
+}
+
+.ins-today-instrument--compact .ins-today-instrument__reference-date {
+  color: #8c6537;
+  font: 750 9px/1.2 var(--ins-font-mono, monospace);
+  letter-spacing: .16em;
+}
+
+.ins-today-instrument--compact .ins-today-instrument__reference-identity h1 {
+  display: block;
+  margin: 1px 0 0;
+  color: #1a2933;
+  font: 780 clamp(30px,8.5vw,39px)/.98 var(--ins-font-sans,system-ui,sans-serif);
+  letter-spacing: -.065em;
+}
+
+.ins-today-instrument--compact .ins-today-instrument__reference-subdate {
+  display: block;
+  margin: 1px 0 0;
+  color: #53636a;
+  font-size: 11px;
+  line-height: 1.25;
+  font-weight: 650;
+  letter-spacing: .015em;
+}
+
+.ins-today-instrument--compact .ins-today-instrument__date-control {
+  margin-top: 5px;
+}
+
+.ins-today-instrument--compact .ins-today-instrument__capacity-readout {
+  align-self: center;
+  justify-items: end;
+  gap: 4px;
+  max-width: 48%;
+  padding: 10px 12px;
+  border: 1px solid rgba(26,41,51,.12);
+  border-radius: 13px;
+  background: rgba(255,255,255,.58);
+  box-shadow: 0 3px 12px rgba(26,41,51,.045), inset 0 1px 0 rgba(255,255,255,.7);
+  backdrop-filter: blur(8px);
+  text-align: right;
+}
+
+.ins-today-instrument--compact .ins-today-instrument__capacity-kicker {
+  color: #6e7774;
+  font: 750 8px/1.2 var(--ins-font-mono,monospace);
+  letter-spacing: .13em;
+}
+
+.ins-today-instrument--compact .ins-today-instrument__capacity-readout strong {
+  color: #286c5e;
+  font-size: clamp(11px,3vw,13px);
+  line-height: 1.2;
+  font-weight: 800;
+}
+
+.ins-today-instrument--compact .ins-today-instrument__capacity-readout small {
+  color: #58736d;
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.ins-today-instrument--compact .ins-today-instrument__capacity-readout[data-capacity-state="over"] {
+  border-color: rgba(184,91,57,.28);
+  background: rgba(255,241,230,.82);
+}
+
+.ins-today-instrument--compact .ins-today-instrument__capacity-readout[data-capacity-state="over"] strong {
+  color: #a3442f;
+}
+
+.ins-today-instrument--compact .ins-today-instrument__capacity-readout[data-capacity-state="clear"] strong {
+  color: #286c5e;
+}
+
+.ins-today-instrument--compact .ins-today-instrument__capacity-readout[data-capacity-state="outside"] strong {
+  color: #5876a4;
+}
+
+.today-day-object-header--desktop {
+  position: relative;
+  overflow: hidden;
+  padding: 17px 24px;
+  border-bottom: 1px solid rgba(26,41,51,.14);
+  background:
+    radial-gradient(ellipse at 92% 0%, rgba(231,166,91,.22), transparent 42%),
+    linear-gradient(108deg, #f3ead9 0%, #f1efe6 52%, #e6ece8 100%);
+}
+
+.today-day-object-header--desktop::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #b17b3c, #5876a4 38%, #438477 70%, #806b9b);
+  opacity: .76;
+}
+
+.today-day-object-header__eyebrow {
+  color: #986b39;
+  font-weight: 800;
+}
+
+.today-day-object-header__date h1 {
+  color: #1a2933;
+  font-size: clamp(21px,2.2vw,27px);
+}
+
+.today-day-object-header__date h1 span {
+  color: #586b70;
+  font-size: 14px;
+}
+
+.today-day-object-header__capacity {
+  padding: 7px 11px;
+  border: 1px solid rgba(67,132,119,.2);
+  border-radius: 10px;
+  background: rgba(255,255,255,.54);
+}
+
+.today-day-object-header__capacity strong {
+  color: #286c5e;
+}
+
+.today-day-object-header__actions button {
+  border-color: rgba(26,41,51,.16);
+  background: rgba(255,255,255,.44);
+}
+
+.today-day-object-header__actions button.today-day-object-header__primary {
+  border-color: #2451d4;
+  background: linear-gradient(110deg,#2451d4,#477d9a);
+  color: white;
+  box-shadow: 0 3px 10px rgba(36,81,212,.18);
+}
+
+@media (max-width: 359px) {
+  .ins-today-instrument--compact {
+    padding-inline: 11px;
+  }
+  .ins-today-instrument--compact .ins-today-instrument__capacity-readout {
+    padding: 8px 9px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ins-today-instrument--compact::before,
+  .ins-today-instrument--compact::after,
+  .today-day-object-header--desktop::after {
+    transition: none;
+  }
+}
