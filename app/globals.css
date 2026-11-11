@@ -52,8 +52,8 @@
 .surface-inset { background: var(--surface-inset); }
 .surface-glass {
   background: var(--surface-glass);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 /* Separator — prefer over heavy borders where possible */
@@ -335,9 +335,10 @@ select:-webkit-autofill {
   position: sticky;
   top: 0;
   z-index: 50;
-  background: rgba(var(--glass-rgb), 0.82);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   padding: var(--space-5) 0 var(--space-3);
   display: flex;
   align-items: center;
@@ -473,7 +474,7 @@ select:-webkit-autofill {
   gap: var(--space-2);
   background: var(--surface);
   border: 1px solid var(--border-default);
-  border-radius: var(--control-radius-pill);
+  border-radius: var(--control-radius);
   padding: 4px 10px;
   font-size: var(--text-xs);
   color: var(--text-secondary);
@@ -693,8 +694,8 @@ select:-webkit-autofill {
 
 .btn {
   border: none;
-  border-radius: 100px;
-  padding: 9px 16px;
+  border-radius: var(--control-radius);
+  padding: 9px 14px;
   font-size: var(--text-base);
   font-weight: 600;
   min-height: 42px;
@@ -783,7 +784,7 @@ select:-webkit-autofill {
 
 .btn-primary {
   border: none;
-  border-radius: var(--control-radius-pill);
+  border-radius: var(--control-radius);
   padding: 9px 18px;
   min-height: var(--control-height);
   font-size: var(--text-base);
@@ -796,6 +797,11 @@ select:-webkit-autofill {
   gap: 8px;
   transition: background 0.15s var(--ease), transform 0.1s var(--ease), box-shadow 0.15s var(--ease);
 }
+.btn:focus-visible {
+  outline: 2px solid var(--steel);
+  outline-offset: 2px;
+}
+
 .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
 .btn-primary:active:not(:disabled) { transform: scale(0.97); }
 .btn-primary:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
@@ -807,7 +813,7 @@ select:-webkit-autofill {
 
 .btn-secondary {
   border: 1px solid var(--border-strong);
-  border-radius: var(--control-radius-pill);
+  border-radius: var(--control-radius);
   padding: 9px 18px;
   min-height: var(--control-height);
   font-size: var(--text-base);
@@ -834,7 +840,7 @@ select:-webkit-autofill {
 
 .btn-tertiary {
   border: none;
-  border-radius: var(--control-radius-pill);
+  border-radius: var(--control-radius);
   padding: 9px 16px;
   min-height: var(--control-height);
   font-size: var(--text-base);
@@ -856,7 +862,7 @@ select:-webkit-autofill {
 
 .btn-destructive {
   border: none;
-  border-radius: var(--control-radius-pill);
+  border-radius: var(--control-radius);
   padding: 9px 18px;
   min-height: var(--control-height);
   font-size: var(--text-base);
@@ -1290,9 +1296,9 @@ select:-webkit-autofill {
   right: 0;
   bottom: 0;
   height: 52px;
-  background: rgba(var(--glass-rgb), 0.92);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  background: var(--paper-raised);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   border-top: 1px solid var(--line);
   display: flex;
   align-items: center;
@@ -1873,10 +1879,10 @@ select:-webkit-autofill {
   left: 0;
   right: 0;
   bottom: 0;
-  background: var(--surface-glass);
-  backdrop-filter: blur(24px) saturate(180%);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--surface-raised);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-radius: var(--sheet-radius) var(--sheet-radius) 0 0;
   border-top: 1px solid var(--border-subtle);
   padding: var(--space-5) var(--space-4) var(--space-4);
   box-shadow: var(--shadow-lg);
@@ -2323,9 +2329,9 @@ select:-webkit-autofill {
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(var(--glass-rgb), 0.92);
-  backdrop-filter: blur(24px) saturate(180%);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  background: var(--paper-raised);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   padding: var(--space-4);
   box-shadow: 0 -6px 24px rgba(var(--shadow-rgb), 0.22);
@@ -2349,7 +2355,7 @@ select:-webkit-autofill {
 
 .capture-sheet-title {
   font-size: var(--text-lg);
-  font-weight: var(--weight-bold);
+  font-weight: var(--weight-extrabold);
   letter-spacing: var(--tracking-tight);
   color: var(--text-primary);
   line-height: var(--leading-snug);
@@ -5417,9 +5423,9 @@ select:-webkit-autofill {
   gap: var(--space-3);
   height: 52px;
   padding: 0 20px;
-  background: rgba(var(--glass-rgb), 0.9);
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  background: var(--paper-raised);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   border-bottom: 1px solid var(--line);
 }
 
@@ -7666,7 +7672,7 @@ select:-webkit-autofill {
 
 .task-card-job-kicker {
   flex-shrink: 0;
-  font-family: var(--font-digital);
+  font-family: var(--font-sans);
   font-size: 9px;
   line-height: 1;
   font-weight: 700;
@@ -7715,7 +7721,7 @@ select:-webkit-autofill {
 }
 
 .task-reveal-job-kicker {
-  font-family: var(--font-digital);
+  font-family: var(--font-sans);
   font-size: 9px;
   line-height: 1;
   font-weight: 700;
@@ -7797,7 +7803,7 @@ select:-webkit-autofill {
 
 .task-job-label {
   flex-shrink: 0;
-  font-family: var(--font-digital);
+  font-family: var(--font-sans);
   font-size: 9px;
   line-height: 1;
   font-weight: 700;
@@ -7844,7 +7850,7 @@ select:-webkit-autofill {
 
 .task-job-picker-kicker {
   margin-bottom: 3px;
-  font-family: var(--font-digital);
+  font-family: var(--font-sans);
   font-size: 9px;
   line-height: 1;
   font-weight: 700;
@@ -8237,3 +8243,72 @@ select:-webkit-autofill {
   font-weight: 600;
   pointer-events: none;
 }
+
+
+/* Capture review — field clipboard hierarchy: title first, evidence second. */
+.capture-sheet.capture-sheet-paper {
+  background: var(--paper-raised);
+  border: 1px solid var(--line-strong);
+  border-bottom: 0;
+  border-radius: var(--sheet-radius) var(--sheet-radius) 0 0;
+  box-shadow: var(--shadow-lg);
+}
+.capture-batch-review {
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  padding: var(--space-3);
+}
+.capture-batch-review-list {
+  list-style: none;
+  margin: var(--space-2) 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.capture-batch-review-item {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.capture-batch-review-item:last-child { border-bottom: 0; }
+.capture-batch-review-choice {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+}
+.capture-batch-review-choice > span {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  color: var(--ink-soft);
+  font-size: var(--text-xs);
+  line-height: var(--leading-snug);
+}
+.capture-batch-review-edit {
+  width: 100%;
+  min-width: 0;
+  min-height: 34px;
+  padding: 5px 7px;
+  border: 1px solid transparent;
+  border-radius: var(--control-radius);
+  background: transparent;
+  color: var(--ink);
+  font: 700 var(--text-base)/1.3 var(--font-sans);
+}
+.capture-batch-review-edit:focus {
+  border-color: var(--steel);
+  background: var(--paper-raised);
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+.capture-dock-btn {
+  border-radius: var(--control-radius);
+  background: var(--steel);
+  color: #fff;
+  font-weight: var(--weight-bold);
+}
+.capture-dock-btn:hover:not(:disabled) { background: var(--steel-dark); }

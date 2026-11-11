@@ -67,9 +67,7 @@
      color per theme automatically. */
   --shadow-rgb: 26, 41, 51;
 
-  /* Same pattern, for the two frosted-glass surfaces (capacity card,
-     capture sheet) — light theme is white glass, dark theme becomes
-     dark glass instead of staying stuck on white. */
+  /* Opaque surface tint for components that need a raised paper layer. */
   --glass-rgb: 255, 255, 255;
 
   --space-1: 4px;
@@ -80,9 +78,9 @@
   --space-6: 24px;
   --space-8: 32px;
 
-  --radius-sm: 8px;
-  --radius-md: 14px;
-  --radius-lg: 20px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
 
   /* ── Typographic system (v2) ─────────────────────────────────────────
      Modular scale (≈ 1.2 / minor third) with fluid display sizes.
@@ -123,7 +121,7 @@
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
   --font-digital: 'Space Mono', var(--font-mono);
   --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Code', monospace;
-  --font-label: var(--font-digital);
+  --font-label: var(--font-sans);
 }
 
 /* Light-theme semantic aliases */
@@ -138,7 +136,7 @@
   --surface-selected: var(--steel-wash);
   --surface-hover: color-mix(in srgb, var(--paper) 94%, var(--ink) 6%);
   --surface-active: color-mix(in srgb, var(--paper) 90%, var(--ink) 10%);
-  --surface-glass: rgba(var(--glass-rgb), 0.88);
+  --surface-glass: rgba(var(--glass-rgb), 0.97);
 
   /* Text */
   --text-primary: var(--ink);
@@ -175,17 +173,17 @@
   --destructive-muted: var(--danger-bg);
 
   /* Elevation — communicate depth; UI must still work if shadows are off */
-  --shadow-xs: 0 1px 2px rgba(var(--shadow-rgb), 0.05);
-  --shadow-sm: 0 2px 6px rgba(var(--shadow-rgb), 0.08);
-  --shadow-md: 0 8px 24px rgba(var(--shadow-rgb), 0.12);
-  --shadow-lg: 0 16px 40px rgba(var(--shadow-rgb), 0.16);
-  --shadow-focus: 0 0 0 3px color-mix(in srgb, var(--steel) 28%, transparent);
+  --shadow-xs: 0 1px 2px rgba(var(--shadow-rgb), 0.06);
+  --shadow-sm: 0 2px 4px rgba(var(--shadow-rgb), 0.09);
+  --shadow-md: 0 5px 14px rgba(var(--shadow-rgb), 0.12);
+  --shadow-lg: 0 10px 26px rgba(var(--shadow-rgb), 0.16);
+  --shadow-focus: 0 0 0 3px color-mix(in srgb, var(--steel) 38%, transparent);
 
   /* Control sizes */
   --control-height: 42px;
   --control-height-sm: 34px;
   --control-height-lg: 48px;
-  --control-radius: 10px;
+  --control-radius: 7px;
   --control-radius-pill: 100px;
 }
 
@@ -262,8 +260,7 @@
      lighter surface color for elevation more than heavy shadow. */
   --shadow-rgb: 0, 0, 0;
 
-  /* The frosted-glass header/sheet backgrounds become dark glass
-     instead of staying stuck on white. */
+  /* Keep raised surfaces opaque in dark mode as well. */
   --glass-rgb: 20, 24, 31;
 
   /* Suggestion-chip hover — a lighter version of the dark steel-wash,
@@ -280,7 +277,7 @@
   --surface-selected: var(--steel-wash);
   --surface-hover: color-mix(in srgb, var(--paper-raised) 90%, #fff 10%);
   --surface-active: color-mix(in srgb, var(--paper-raised) 85%, #fff 15%);
-  --surface-glass: rgba(var(--glass-rgb), 0.88);
+  --surface-glass: rgba(var(--glass-rgb), 0.97);
 
   --text-primary: var(--ink);
   --text-secondary: var(--ink-soft);
@@ -313,9 +310,9 @@
   --destructive-muted: var(--danger-bg);
 
   --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.25);
-  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.3);
-  --shadow-md: 0 8px 28px rgba(0, 0, 0, 0.4);
-  --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.5);
+  --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.32);
+  --shadow-md: 0 5px 14px rgba(0, 0, 0, 0.42);
+  --shadow-lg: 0 10px 26px rgba(0, 0, 0, 0.5);
   --shadow-focus: 0 0 0 3px color-mix(in srgb, var(--steel-text, var(--steel)) 35%, transparent);
 
 }
