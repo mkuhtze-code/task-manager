@@ -67,6 +67,7 @@ import {
 } from '@/lib/capture/proposal';
 import { interpretCapture } from '@/lib/capture/interpret';
 import { commitCaptureProposals, type CaptureCommitOverrides } from '@/lib/capture/commit';
+import { resolveCaptureProposals, type CaptureGraphTask } from '@/lib/capture/resolve';
 import type { EnrichedMeaning } from '@/lib/enrichment/types';
 import { areEnrichedItemsGrounded, applyEnrichedItemSummaries, mergeEnrichmentProposal } from '@/lib/enrichment/mergeProposal';
 
@@ -319,6 +320,8 @@ listTasks?: ListTaskCandidate[];
 addTaskWithOverrides: (o: CaptureCommitOverrides) => void | Promise<string | null>;
 /** Whether this surface's writer can update an already-resolved task. */
 supportsCaptureUpdates?: boolean;
+graphTasks?: CaptureGraphTask[];
+graphCurrentJobId?: string | null;
 /** Remaining capacity today (mins) for engine planning. */
 remainingMinsToday?: number | null;
 /** Timed meetings / calendar for ANSWER feasibility. */
@@ -368,6 +371,8 @@ listOps = null,
 listTasks = [],
 addTaskWithOverrides,
 supportsCaptureUpdates = false,
+graphTasks = [],
+graphCurrentJobId = null,
 remainingMinsToday = null,
 dockMeetings = [],
 travelMins = null,
@@ -402,6 +407,7 @@ const [moreOpen, setMoreOpen] = useState(false);
 const [estimateHintVisible, setEstimateHintVisible] = useState(false);
 const [collectionFeedback, setCollectionFeedback] = useState<string | null>(null);
 const [savedPlaces, setSavedPlaces] = useState<SavedPlace[]>([]);
+const captureGraphContext = useMemo(() => ({ tasks: graphTasks, jobs: jobs.map((job) => ({ id: job.id, name: job.name, aliases: entityMemory.aliases.filter((alias) => alias.entityId === job.id && alias.entityType === 'job').map((alias) => alias.alias) })), places: savedPlaces.map((place) => ({ id: place.id, name: place.name, keywords: place.keywords ?? [] })), currentJobId: graphCurrentJobId ?? captureJobId }), [graphTasks, jobs, savedPlaces, graphCurrentJobId, captureJobId]);
 const [savePlaceName, setSavePlaceName] = useState('');
 const [savePlaceKeywords, setSavePlaceKeywords] = useState('');
 const [savePlaceNote, setSavePlaceNote] = useState('');
@@ -973,6 +979,8 @@ async function tryDock() {
             speechResult: speechResult && speechResult.rawText.trim() === line ? speechResult : null,
           });
 
+    const resolvedCanonicalProposals = resolveCaptureProposals({ rawText: line, proposals: canonicalInterpretation.proposals, context: captureGraphContext });
+
     // Enrichment is advisory: it may supply grounded context/splits but cannot authorize a write.
     const enrichment = await resolveCaptureEnrichment(line);
     const mergedEnrichment = mergeEnrichmentProposal({
@@ -1047,7 +1055,7 @@ async function tryDock() {
       !proposal.blocked &&
       (['positive_action', 'commitment_signal'].includes(proposal.reason ?? '') ||
         proposal.operation === 'update');
-    const createableProposals = canonicalInterpretation.proposals.filter(canCommit);
+    const createableProposals = resolvedCanonicalProposals.filter(canCommit);
 
     if (canonicalInterpretation.outcome === 'multiple') {
       if (createableProposals.length <= 1) {
@@ -1061,7 +1069,7 @@ async function tryDock() {
       const enrichedItems = mergedEnrichment.items ?? [];
       if (canUseEnrichedItemSplit(
         areEnrichedItemsGrounded(enrichedItems, line),
-        canonicalInterpretation.proposals,
+        resolvedCanonicalProposals,
       )) {
         const itemResults = enrichedItems.map((item) => interpretCapture({
           text: item,
@@ -1081,8 +1089,9 @@ async function tryDock() {
           }));
         }
       }
-      const reviewedProposals = providerStructuredProposals
-        ?? applyEnrichedItemSummaries(canonicalInterpretation.proposals, mergedEnrichment.items, line);
+      const reviewedCandidates = providerStructuredProposals
+        ?? applyEnrichedItemSummaries(resolvedCanonicalProposals, mergedEnrichment.items, line);
+      const reviewedProposals = resolveCaptureProposals({ rawText: line, proposals: reviewedCandidates, context: captureGraphContext });
       const reviewedRows = reviewedProposals.map((proposal) => {
         const contextualProposal = {
           ...proposal,
@@ -1110,22 +1119,14 @@ async function tryDock() {
 
     if (canonicalInterpretation.outcome === 'single' && createableProposals.length === 1) {
       const proposal = createableProposals[0];
-      const review: PendingCaptureBatch = {
-        ownerUserId: userId,
-        rawText: line,
-        proposals: [{
-          ...proposal,
-          jobId: proposal.jobId ?? effectiveCaptureJobId ?? enrichedJobFallback ?? null,
-          locationText: proposal.locationText ?? (captureLocation.trim() || enrichedLocationFallback || null),
-          idempotencyTaskId: proposal.idempotencyTaskId ?? createBatchTaskId(),
-          selected: true,
-          status: 'pending',
-        }],
-      };
-      // Persist the stable task ID before the first attempt. Retry resumes this
-      // exact reviewed proposal rather than reinterpreting the source text.
+      const contextualProposal = { ...proposal, jobId: proposal.jobId ?? effectiveCaptureJobId ?? enrichedJobFallback ?? null, locationText: proposal.locationText ?? (captureLocation.trim() || enrichedLocationFallback || null) };
+      const review: PendingCaptureBatch = { ownerUserId: userId, rawText: line, proposals: [{ ...contextualProposal, idempotencyTaskId: proposal.idempotencyTaskId ?? createBatchTaskId(), selected: true, status: 'pending' }] };
       savePendingCaptureBatch(userId, review);
       setPendingCaptureBatch(review);
+      if (contextualProposal.operation === 'update' && contextualProposal.existingTaskId) {
+        setCollectionFeedback('Review the existing task match before applying this update.');
+        return;
+      }
       await executeReviewedCaptureBatch(review);
       return;
     }
@@ -1264,11 +1265,11 @@ onClick={(e) => e.stopPropagation()}
 
     {pendingCaptureBatch && (
       pendingCaptureBatch.proposals.length > 1 ||
-      pendingCaptureBatch.proposals.some((item) => item.status === 'failed')
+      pendingCaptureBatch.proposals.some((item) => item.status === 'failed' || (item.operation === 'update' && !!item.existingTaskId))
     ) ? (
-      <div className="capture-batch-review" role="group" aria-label="Review actions to create">
+      <div className="capture-batch-review" role="group" aria-label="Review actions to create or update">
         <p className="settings-help">
-          Review the actions below. Each date is resolved independently; completed actions will not be submitted again during this review.
+          Review the actions below. Existing-task matches are suggestions; nothing changes until you apply the selected updates. Completed actions will not be submitted again during this review.
         </p>
         <p className="settings-help"><strong>Source context:</strong> {pendingCaptureBatch.rawText}</p>
         <ul className="capture-batch-review-list">
@@ -1311,6 +1312,8 @@ onClick={(e) => e.stopPropagation()}
                       }}
                     />
                     <span> · Role: {proposal.timeRole ?? 'unknown'}</span>
+                    {proposal.operation === 'update' && proposal.existingTaskId ? <span> · Updates existing task</span> : null}
+                    {proposal.jobId ? <span> · Job: {jobs.find((job) => job.id === proposal.jobId)?.name ?? 'Linked job'}</span> : null}
                     {proposalPlaceCandidate(review) && !findSavedPlaceMatch(proposalPlaceCandidate(review)!, savedPlaces) ? (
                       <button type="button" className="btn-text" onClick={() => {
                         const candidate = proposalPlaceCandidate(review) ?? '';
@@ -1531,7 +1534,7 @@ onClick={(e) => e.stopPropagation()}
       }
       onClick={tryDock}
     >
-      {dockBusy ? (pendingCaptureBatch ? 'Saving…' : 'Docking…') : pendingCaptureBatch?.completed ? 'Processed' : pendingCaptureBatch ? `Create selected (${pendingCaptureBatch.proposals.filter((item) => item.selected !== false && (item.status === 'pending' || item.status === 'failed')).length})` : 'Dock'}
+      {dockBusy ? (pendingCaptureBatch ? 'Saving…' : 'Docking…') : pendingCaptureBatch?.completed ? 'Processed' : pendingCaptureBatch ? `${pendingCaptureBatch.proposals.some((item) => item.selected !== false && item.operation === 'update' && item.existingTaskId) ? 'Apply selected' : 'Create selected'} (${pendingCaptureBatch.proposals.filter((item) => item.selected !== false && (item.status === 'pending' || item.status === 'failed')).length})` : 'Dock'}
     </button>
 
     {error && (
