@@ -60,8 +60,8 @@ export function TodayInstrument({
       <div className="ins-today-instrument__reference-header">
         <div className="ins-today-instrument__reference-identity">
           <p className="ins-today-instrument__reference-date">{selectedDateView ? 'SELECTED DAY' : 'TODAY · YOUR DAY IN VIEW'}</p>
-          <h1>{weekdayLabel}</h1>
-          <p className="ins-today-instrument__reference-subdate">{dateOnlyLabel}</p>
+          <h1>Today</h1>
+          <p className="ins-today-instrument__reference-subdate">{weekdayLabel}, {dateOnlyLabel}</p>
           {datePickerControl ? <div className="ins-today-instrument__date-control">{datePickerControl}</div> : null}
         </div>
         <div className="ins-today-instrument__capacity-readout" aria-label="Capacity" hidden={selectedDateView} data-capacity-state={overloaded ? 'over' : !isWorkDay ? 'outside' : remainingWorkMins <= 0 ? 'clear' : 'available'}>
