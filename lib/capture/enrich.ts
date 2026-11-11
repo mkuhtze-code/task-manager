@@ -69,7 +69,13 @@ export function enrichCaptureInterpretation(input: {
     if (!sourceText || !rawText.includes(sourceText) ||
       (suggestion.condition && !sourceText.toLocaleLowerCase().includes(suggestion.condition.toLocaleLowerCase())) ||
       !groundedRewrite(summary, sourceText) ||
-      proposals.some((item) => item.sourceText === sourceText || item.summary.toLocaleLowerCase() === summary.toLocaleLowerCase())) continue;
+      proposals.some((item) => {
+        if (item.sourceText === sourceText || item.summary.toLocaleLowerCase() === summary.toLocaleLowerCase()) return true;
+        const existingSpan = item.sourceText ? rawText.indexOf(item.sourceText) : -1;
+        const proposedSpan = rawText.indexOf(sourceText);
+        return existingSpan >= 0 && proposedSpan >= 0 &&
+          proposedSpan < existingSpan + item.sourceText!.length && existingSpan < proposedSpan + sourceText.length;
+      })) continue;
     const id = stableId(rawText, sourceText);
     if (byId.has(id)) continue;
     const proposal = mark({

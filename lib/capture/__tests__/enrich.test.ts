@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { commitCaptureProposals } from '../commit';
 import { enrichCaptureInterpretation } from '../enrich';
 import type { CaptureInterpretation } from '../proposal';
 import type { CaptureGraphContext } from '../resolve';
@@ -35,6 +36,13 @@ describe('enrichCaptureInterpretation', () => {
       suggestions: { jobSuggestions: [{ proposalId: 'p1', jobId: 'job-1', confidence: 0.99 }] } });
     expect(untouched.proposals[0].jobId).toBe('c4-job');
   });
+  it('does not guess between multiple mentioned jobs', () => {
+    const ambiguous = { ...base, rawText: 'Call Ben for Riverside Apartments and Riverside Renovation' };
+    const result = enrichCaptureInterpretation({ interpretation: ambiguous,
+      graph: { ...graph, jobs: [{ id: 'job-1', name: 'Riverside Apartments' }, { id: 'job-2', name: 'Riverside Renovation' }] },
+      rawText: ambiguous.rawText, suggestions: { jobSuggestions: [{ proposalId: 'p1', jobId: 'job-1', confidence: 0.99 }] } });
+    expect(result.proposals[0].jobId).toBeUndefined();
+  });
   it('suggests updates only to open tasks in the graph', () => {
     const result = enrichCaptureInterpretation({ interpretation: base, graph, rawText: base.rawText,
       suggestions: { taskUpdateSuggestions: [{ proposalId: 'p1', existingTaskId: 'task-1', confidence: 0.9 }] } });
@@ -42,5 +50,14 @@ describe('enrichCaptureInterpretation', () => {
     const invalid = enrichCaptureInterpretation({ interpretation: base, graph: { ...graph, tasks: [{ id: 'closed', text: 'Call Ben', status: 'done' }] },
       rawText: base.rawText, suggestions: { taskUpdateSuggestions: [{ proposalId: 'p1', existingTaskId: 'closed', confidence: 0.99 }] } });
     expect(invalid.proposals[0].existingTaskId).toBeUndefined();
+  });
+  it('does not write during enrichment; selected review proposals use the canonical commit executor', async () => {
+    const rawText = 'Pick up samples from North Gate if there is time';
+    const enriched = enrichCaptureInterpretation({ interpretation: { rawText, outcome: 'none', proposals: [] }, graph, rawText,
+      suggestions: { additionalProposals: [{ summary: 'Pick up samples from North Gate', sourceText: rawText }] } });
+    const write = vi.fn().mockResolvedValue('created-task');
+    expect(write).not.toHaveBeenCalled();
+    await commitCaptureProposals({ rawText, proposals: enriched.proposals, write, context: { todayIso: '2026-11-11' } as never });
+    expect(write).toHaveBeenCalledTimes(1);
   });
 });
