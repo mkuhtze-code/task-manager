@@ -1805,6 +1805,9 @@
 }
 .ins-today-instrument--compact .ins-today-instrument__reference-subdate { color: var(--ink-soft); }
 .ins-today-instrument--compact .ins-today-instrument__capacity-readout {
+  gap: 3px;
+  max-width: 46%;
+  padding: 8px 10px;
   border: 1px solid var(--line-strong);
   border-radius: var(--control-radius);
   background: var(--paper-raised);
@@ -1813,8 +1816,8 @@
 }
 .ins-today-instrument--compact .ins-today-instrument__capacity-kicker {
   color: var(--ink-soft);
-  font: 700 9px/1.2 var(--font-sans);
-  letter-spacing: .06em;
+  font: 600 9px/1.2 var(--font-sans);
+  letter-spacing: .04em;
 }
 .ins-today-instrument--compact .ins-today-instrument__capacity-readout strong { color: var(--steel-dark); }
 .ins-today-instrument--compact .ins-today-instrument__capacity-readout small { color: var(--ink-soft); }
