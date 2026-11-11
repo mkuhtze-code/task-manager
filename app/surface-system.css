@@ -514,7 +514,6 @@ html[data-theme='dark'] .surface-nav.surface-nav-tabs{
    The system stays quiet; the hierarchy becomes unmistakable.
    ========================================================================== */
 :root{
-  --dk-orange:#2451d4;
 
   --dk-blue:#2451d4;
 
@@ -1264,7 +1263,7 @@ html[data-theme='dark'] .surface-nav.surface-nav-tabs{
    ========================================================================== */
 
 :root{
-  --dk-orange:#2451d4;
+
   --dk-blue:#2451d4;
   --dk-deep:#101c25;
 
