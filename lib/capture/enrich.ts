@@ -35,19 +35,25 @@ export function enrichCaptureInterpretation(input: {
   const byId = new Map(proposals.map((item) => [item.proposalId, item]));
   for (const suggestion of suggestions.jobSuggestions ?? []) {
     const item = byId.get(suggestion.proposalId);
-    const job = graph.jobs.find((candidate) => candidate.id === suggestion.jobId);
-    const normalizedRaw = ` ${rawText.normalize('NFKC').toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, ' ').trim()} `;
-    const jobMentioned = !!job && [job.name, ...(job.aliases ?? [])].some((label) =>
-      normalizedRaw.includes(` ${label.normalize('NFKC').toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, ' ').trim()} `)
+    const normalizedRaw = ` ${rawText.normalize('NFKC').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
+    const mentionedJobs = graph.jobs.filter((job) =>
+      [job.name, ...(job.aliases ?? [])].some((label) =>
+        normalizedRaw.includes(` ${label.normalize('NFKC').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `)
+      )
     );
-    if (!item || item.blocked || item.jobId || suggestion.confidence < 0.7 || !job || !jobMentioned) continue;
+    const job = mentionedJobs.length === 1 && mentionedJobs[0].id === suggestion.jobId ? mentionedJobs[0] : null;
+    if (!item || item.blocked || item.jobId || suggestion.confidence < 0.7 || !job) continue;
     Object.assign(item, mark({ ...item, jobId: suggestion.jobId }, 'Possible job link — confirm in review'));
   }
   for (const suggestion of suggestions.taskUpdateSuggestions ?? []) {
     const item = byId.get(suggestion.proposalId);
-    const task = graph.tasks.find((candidate) => candidate.id === suggestion.existingTaskId &&
-      !['done', 'completed', 'closed'].includes(candidate.status));
-    if (!item || item.blocked || item.existingTaskId || !task || suggestion.confidence < 0.7 || !groundedRewrite(task.text, item.sourceText || item.summary)) continue;
+    const matchingTasks = graph.tasks.filter((candidate) =>
+      !['done', 'completed', 'closed'].includes(candidate.status) &&
+      groundedRewrite(candidate.text, item?.sourceText || item?.summary || '')
+    );
+    const task = matchingTasks.length === 1 && matchingTasks[0].id === suggestion.existingTaskId
+      ? matchingTasks[0] : null;
+    if (!item || item.blocked || item.existingTaskId || !task || suggestion.confidence < 0.7) continue;
     Object.assign(item, mark({ ...item, operation: 'update', existingTaskId: task.id },
       'Possible existing task match — confirm in review'));
   }
