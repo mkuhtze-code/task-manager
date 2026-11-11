@@ -299,7 +299,7 @@ html[data-surface='desktop'] .app-shell:has(> .today-header-card) > .task-list {
   overflow-y: auto;
   padding: var(--space-3) var(--space-3) var(--space-6);
   border-right: 1px solid var(--line);
-  background: rgba(var(--glass-rgb), 0.35);
+  background: var(--bg-subtle);
   gap: 4px;
 }
 
