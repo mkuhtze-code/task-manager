@@ -9,7 +9,7 @@
   padding: 10px 20px 12px;
   border-bottom: 1px solid var(--line);
   background: rgba(var(--glass-rgb), 0.94);
-  backdrop-filter: blur(12px);
+  backdrop-filter: none;
 }
 
 .surface-header-bar {
@@ -404,7 +404,7 @@ html[data-theme='dark'] .surface-header{background:var(--paper)!important}html[d
   padding:8px max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))!important;
   border-top:1px solid var(--line-strong)!important;
   background:color-mix(in srgb,var(--paper) 97%,transparent)!important;
-  backdrop-filter:blur(18px) saturate(1.05)!important;
+  backdrop-filter:none!important;
   box-shadow:none!important;
 }
 .surface-tabs{
@@ -479,9 +479,9 @@ html[data-theme='dark'] .surface-nav.surface-nav-tabs{
     z-index:20!important;
     min-height:58px!important;
     padding:10px 0 9px!important;
-    background:color-mix(in srgb,var(--paper) 94%,transparent)!important;
-    backdrop-filter:blur(16px) saturate(1.02)!important;
-    -webkit-backdrop-filter:blur(16px) saturate(1.02)!important;
+    background:var(--paper)!important;
+    backdrop-filter:none!important;
+    -webkit-backdrop-filter:none!important;
     border-bottom:1px solid var(--line)!important;
   }
   .surface-mobile-identity{min-width:0!important;display:flex!important;flex-direction:column!important;gap:1px!important}
@@ -965,7 +965,7 @@ html[data-theme='dark'] .desk-depth-track{
     border:1px solid var(--line)!important;
     border-radius:18px!important;
     background:color-mix(in srgb,var(--paper) 96%,transparent)!important;
-    backdrop-filter:blur(20px) saturate(1.08)!important;
+    backdrop-filter:none!important;
     box-shadow:0 12px 30px rgba(var(--shadow-rgb),.12)!important;
   }
   .surface-tabs{max-width:none!important;gap:5px!important}
@@ -1406,7 +1406,7 @@ html[data-surface='desktop'] .meetings-workspace,
     border-radius:20px!important;
     background:color-mix(in srgb,var(--paper-raised) 92%,transparent)!important;
     box-shadow:0 14px 36px rgba(var(--shadow-rgb),.12)!important;
-    backdrop-filter:blur(20px) saturate(1.1)!important;
+    backdrop-filter:none!important;
   }
 
 html[data-surface='desktop'] .surface-tabs{
