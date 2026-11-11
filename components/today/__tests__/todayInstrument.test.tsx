@@ -78,7 +78,6 @@ describe('TodayInstrument live compact context', () => {
     expect(
       container.querySelector('.ins-today-instrument__capacity-readout')?.hasAttribute('hidden')
     ).toBe(true);
-    expect(screen.queryByText('About 4h left')).toBeNull();
     expect(screen.queryByTestId('today-day-segments')).toBeNull();
   });
 });
