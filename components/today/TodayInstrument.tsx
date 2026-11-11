@@ -59,10 +59,13 @@ export function TodayInstrument({
     <section className="ins-today-instrument ins-today-instrument--compact" aria-label="Today context" data-testid="today-instrument">
       <div className="ins-today-instrument__reference-header">
         <div className="ins-today-instrument__reference-identity">
-          <p className="ins-today-instrument__reference-date">{weekdayLabel}, {dateOnlyLabel}</p>
+          <p className="ins-today-instrument__reference-date">{selectedDateView ? 'SELECTED DAY' : 'TODAY · YOUR DAY IN VIEW'}</p>
+          <h1>Today</h1>
+          <p className="ins-today-instrument__reference-subdate">{weekdayLabel}, {dateOnlyLabel}</p>
           {datePickerControl ? <div className="ins-today-instrument__date-control">{datePickerControl}</div> : null}
         </div>
-        <div className="ins-today-instrument__capacity-readout" aria-label="Capacity" hidden={selectedDateView}>
+        <div className="ins-today-instrument__capacity-readout" aria-label="Capacity" hidden={selectedDateView} data-capacity-state={overloaded ? 'over' : !isWorkDay ? 'outside' : remainingWorkMins <= 0 ? 'clear' : 'available'}>
+          <span className="ins-today-instrument__capacity-kicker">DAY CAPACITY</span>
           <strong>{capacityLabel}</strong>
           <small>{capacityPercent}% available</small>
         </div>

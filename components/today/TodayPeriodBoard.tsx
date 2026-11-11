@@ -109,15 +109,23 @@ export function TodayPeriodBoard({ taskLoadError, rowProps, commitments = [], li
   return (
     <section className="today-period-board" aria-label="Today">
       {taskLoadError ? <div className="empty-state" role="alert"><div className="empty-state-title">Couldn't load your tasks.</div><div className="empty-state-sub">{taskLoadError}</div></div> : null}
-      {allDayCommitments.length ? <div className="today-period-board__all-day" aria-label="All-day commitments">{allDayCommitments.map(item => item.href ? <a key={item.id} href={item.href}>{item.title}</a> : <span key={item.id}>{item.title}</span>)}</div> : null}
+      {allDayCommitments.length ? <div className="today-period-board__all-day" aria-label="All-day commitments" data-count={allDayCommitments.length}>{allDayCommitments.map(item => item.href ? <a key={item.id} href={item.href}>{item.title}</a> : <span key={item.id}>{item.title}</span>)}</div> : null}
       <div className="today-period-board__cards" aria-label="Day periods">
         {periods.map(period => {
           const count = itemCount(period);
           const expanded = period.id === expandedId;
           const emphasized = period.id === focusedDefault.id;
           const isCurrent = period.id === current.id;
+          const signalMarks = [
+            ...period.commitments.map(item => ({ id: item.id, kind: 'commitment' as const, state: 'fixed' })),
+            ...period.rows.map(row => ({
+              id: row.task.id,
+              kind: row.task.time_role === 'conditional' ? 'conditional' as const : 'task' as const,
+              state: row.task.status,
+            })),
+          ];
           return (
-            <section key={period.id} className={`today-period-board__period-card${isCurrent ? ' is-current' : ''}${emphasized ? ' is-priority' : ''}${expanded ? ' is-expanded' : ''}`} data-period={period.id} aria-label={`${period.label} period`}>
+            <section key={period.id} className={`today-period-board__period-card${isCurrent ? ' is-current' : ''}${emphasized ? ' is-priority' : ''}${expanded ? ' is-expanded' : ''}`} data-period={period.id} data-density={count === 0 ? 'empty' : count <= 2 ? 'light' : count <= 5 ? 'steady' : 'full'} aria-label={`${period.label} period`}>
               <button
                 type="button"
                 className="today-period-board__card-toggle"
@@ -131,6 +139,12 @@ export function TodayPeriodBoard({ taskLoadError, rowProps, commitments = [], li
                   <span>{count ? `${count} ${count === 1 ? 'item' : 'items'}` : 'Clear'}</span>
                 </span>
                 <span className="today-period-board__range">{rangeLabel(period.range)}</span>
+                <span className={`today-period-board__signal${signalMarks.length ? ' has-activity' : ' is-open'}`} aria-hidden="true" data-load={period.loadMins > 0 ? 'loaded' : 'open'}>
+                  {signalMarks.length
+                    ? signalMarks.slice(0, 12).map(mark => <i key={mark.id} className={`today-period-board__signal-mark is-${mark.kind} state-${mark.state}`} />)
+                    : <i className="today-period-board__open-orbit" />}
+                  {signalMarks.length > 12 ? <i className="today-period-board__signal-overflow" /> : null}
+                </span>
                 {period.loadMins > 0 ? <span className="today-period-board__load" aria-label={`${fmtMins(period.loadMins)} planned`}><i style={{ width: `${period.loadMins / maxLoad * 100}%` }} /></span> : null}
               </button>
               {expanded ? (
@@ -138,12 +152,12 @@ export function TodayPeriodBoard({ taskLoadError, rowProps, commitments = [], li
                   {period.commitments.map(item => {
                     const content = <><span>{clockLabel(item.start_at)}</span><strong>{item.title}</strong><small>{fmtMins(commitmentDurationMins(item))}</small></>;
                     return item.href
-                      ? <a key={item.id} className="today-period-board__commitment" href={item.href}>{content}</a>
-                      : <div key={item.id} className="today-period-board__commitment">{content}</div>;
+                      ? <a key={item.id} className="today-period-board__commitment" data-kind={item.kind ?? 'calendar'} href={item.href}>{content}</a>
+                      : <div key={item.id} className="today-period-board__commitment" data-kind={item.kind ?? 'calendar'}>{content}</div>;
                   })}
                   {period.rows.map(row => {
                     const metadata = [row.jobLabel, taskDuration(row), row.task.location_text].filter(Boolean);
-                    return <button key={row.task.id} type="button" className="today-period-board__task-row" onClick={() => openTask(row.task.id)}>
+                    return <button key={row.task.id} type="button" className="today-period-board__task-row" data-status={row.task.status} data-role={row.task.time_role ?? 'task'} onClick={() => openTask(row.task.id)}>
                       <span className={`today-period-board__task-state is-${row.task.status}`} aria-hidden="true" />
                       <span className="today-period-board__task-copy">
                         <strong>{row.task.text}</strong>
