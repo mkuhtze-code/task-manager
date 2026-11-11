@@ -9,7 +9,9 @@ describe('R2 Today composition contract', () => {
   const todayHeader = read('components/TodayHeader.tsx');
   const page = read('components/today/TodayPage.tsx');
   const chrome = read('components/AppChrome.tsx');
-  const list = read('components/today/TodayDayObject.tsx');
+  const liveShell = read('components/today/TodayLiveShell.tsx');
+  const dayObject = read('components/today/TodayDayObject.tsx');
+  const periodBoard = read('components/today/TodayPeriodBoard.tsx');
   const jobs = read('app/jobs/page.tsx');
   const meetings = read('app/meetings/page.tsx');
   const travel = read('app/travel/page.tsx');
@@ -29,9 +31,8 @@ describe('R2 Today composition contract', () => {
     expect(chrome).toContain('<GearMenu');
     expect(chrome).toContain('<GearMenu context="work" userId={session.user.id} />');
     expect(instrument).toContain('data-testid="today-instrument"');
-    expect(list).not.toContain('className="btn btn-steel" onClick={onAdd}');
+    expect(dayObject).not.toContain('className="btn btn-steel" onClick={onAdd}');
   });
-
 
   it('makes the compact instrument the only instrument renderer', () => {
     expect(instrument).toContain('ins-today-instrument--compact');
@@ -46,8 +47,9 @@ describe('R2 Today composition contract', () => {
     expect(chrome).toContain('<TodayHeader');
     expect(todayHeader).toContain('compactDayObject = true');
     expect(page).toContain('compactDayObject');
-    expect(list).toContain('data-testid="today-capture-primary"');
+    expect(periodBoard).toContain('data-testid="today-capture-primary"');
   });
+
   it('uses one shared mobile menu and keeps the workspace within the viewport', () => {
     expect(chrome).toContain('className="instrument-shell__global-tools"');
     expect(jobs).not.toContain('<GearMenu');
@@ -58,36 +60,49 @@ describe('R2 Today composition contract', () => {
     expect(shellCss).toContain('overflow-y: auto;');
     expect(shellCss).toContain('padding-bottom: var(--instrument-shell-dock-clearance);');
     expect(menu).toContain('maxHeight: menuPos.maxHeight');
-    expect(menu).toContain('overflowY: \'auto\'');
+    expect(menu).toContain("overflowY: 'auto'");
   });
 
   it('keeps travel regime context attached to the live Today page', () => {
     expect(page).toContain('travelTodayContext && travelRegimeLabel');
     expect(page).toContain('/travel/${travelTodayContext.tripId}');
+    expect(page).toContain('<TodayLiveShell');
+    expect(liveShell).toContain('travelRegimeLabel && travelTripId && travelTripName');
   });
-  it('renders only the day-object composition and no continuation list', () => {
-    expect(page).toContain('<TodayDayObject');
+
+  it('renders the live period-board composition without a continuation list', () => {
+    expect(page).toContain('<TodayLiveShell');
+    expect(liveShell).toContain('<TodayDayObject {...dayObjectProps} />');
+    expect(dayObject).toContain('<TodayPeriodBoard');
+    expect(periodBoard).toContain('today-period-board__cards');
     for (const residual of ['TodayTaskList', 'TodayStatusCards', 'scheduled-link-row', 'ScheduledSheet']) {
       expect(page).not.toContain(residual);
     }
-    expect(list).not.toContain('scheduled-link-row');
+    expect(dayObject).not.toContain('scheduled-link-row');
   });
 
-  it('mounts one live day figure after the compact instrument and has no list-era segment surface', () => {
-    expect((page.match(/<TodayDayObject/g) ?? [])).toHaveLength(1);
+  it('mounts one live period board and has no list-era segment surface', () => {
+    expect((page.match(/<TodayLiveShell/g) ?? [])).toHaveLength(1);
     expect(page).toContain('selectedDateView ? (');
     expect(page).toContain('<SelectedDayView');
-    expect(list).toContain('today-day-object__timeline');
-    expect(list).toContain('today-day-object__overflow');
-    expect(list).not.toContain('today-day-object__segment-head');
-    expect(list).not.toContain('today-day-object__load-track');
-    expect(list).not.toContain('today-day-work-field');
-    expect(list).not.toContain('today-task-list');
+    expect(liveShell).toContain('<TodayDayObject {...dayObjectProps} />');
+    expect(dayObject).toContain('<TodayPeriodBoard');
+    expect(periodBoard).toContain('today-period-board__period-card');
+    for (const obsoleteSurface of [
+      'today-day-object__timeline',
+      'today-day-object__overflow',
+      'today-day-object__segment-head',
+      'today-day-object__load-track',
+      'today-day-work-field',
+      'today-task-list',
+    ]) {
+      expect(periodBoard).not.toContain(obsoleteSurface);
+    }
   });
 
   it('preserves task landmarks and mutation callbacks', () => {
     expect(chrome).toContain("pathname === '/'");
-    expect(page).toContain('<TodayDayObject');
+    expect(page).toContain('<TodayLiveShell');
     expect(page).toContain('onComplete: completeTask');
     expect(page).toContain('onStart: startTask');
     expect(page).toContain('onStop: stopTask');
