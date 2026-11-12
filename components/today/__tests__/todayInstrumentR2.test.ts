@@ -63,11 +63,13 @@ describe('R2 Today composition contract', () => {
     expect(menu).toContain("overflowY: 'auto'");
   });
 
-  it('keeps travel regime context attached to the live Today page', () => {
-    expect(page).toContain('travelTodayContext && travelRegimeLabel');
-    expect(page).toContain('/travel/${travelTodayContext.tripId}');
+  it('passes travel regime context into the live Today shell', () => {
+    expect(page).toContain('travelRegimeLabel={travelRegimeLabel}');
+    expect(page).toContain('travelTripId={travelTodayContext?.tripId ?? null}');
+    expect(page).toContain('travelTripName={travelTodayContext?.tripName ?? null}');
     expect(page).toContain('<TodayLiveShell');
     expect(liveShell).toContain('travelRegimeLabel && travelTripId && travelTripName');
+    expect(liveShell).toContain('href={`/travel/${travelTripId}`}');
   });
 
   it('renders the live period-board composition without a continuation list', () => {
