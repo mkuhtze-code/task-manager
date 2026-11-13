@@ -7,8 +7,7 @@
 
 /* ---------- Shared sheet shell ----------
    Capture uses .sheet-overlay; task detail uses .sheet-backdrop.
-   Both must sit above sticky Today chrome (z 40–50) and below
-   the gear portal (z 400).
+   Both use the shared sheet layer above sticky chrome and dropdowns.
    ---------- */
 .sheet-backdrop,
 .sheet-overlay {
