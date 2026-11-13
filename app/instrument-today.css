@@ -1858,3 +1858,28 @@
 .today-live-shell { color: var(--ink); background: var(--paper); }
 .today-live-shell .today-travel-regime { border-bottom-color: var(--line); color: var(--ink-soft); }
 .today-live-shell .today-travel-regime a { color: var(--steel-dark); }
+
+
+/* Today header utilities stay in one overflow panel instead of a permanent chip row. */
+[data-instrument-shell] .today-redesign-mobile__quick-actions { justify-content: flex-end; }
+[data-instrument-shell] .today-redesign-mobile__quick-actions > button {
+  min-height: 34px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  font-size: 11px;
+}
+.today-day-object-header__tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.today-day-object-header__tools > button {
+  min-height: 36px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-soft);
+  font: 500 12px/1.2 var(--font-sans);
+}
