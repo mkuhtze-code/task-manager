@@ -311,7 +311,7 @@
 .today-period-board__sheet-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 1000;
+  z-index: var(--z-sheet, 1000);
   display: flex;
   align-items: flex-end;
   justify-content: center;
