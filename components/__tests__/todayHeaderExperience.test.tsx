@@ -94,27 +94,33 @@ describe('compact mobile Today composition', () => {
     expect(screen.queryByText('Not all of this fits today.')).toBeNull();
   });
 
-  it('opens map only through an explicit user action in the compact header', () => {
+  it('keeps utilities out of the default header and opens map from More', () => {
     const { props } = renderMobileTodayHeader();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Map / route' }));
+    expect(screen.getByRole('button', { name: 'More' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Open map' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Reality check' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open map' }));
     expect(props.onViewMap).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId('today-capture-primary')).toBeNull();
     expect(props.onDockIt).not.toHaveBeenCalled();
   });
 
-  it('reveals day context and route tools on demand', () => {
+  it('reveals day context, settings and route tools inside the single overflow panel', () => {
     const { props } = renderMobileTodayHeader();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Day context' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
+    expect(screen.getByRole('region', { name: 'Today tools' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
     expect(screen.getByRole('region', { name: 'Day context' })).toBeTruthy();
     expect(screen.getByText('Send the invoice')).toBeTruthy();
 
     props.geoAware = true;
     cleanup();
     render(<TodayHeader {...props} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Tools' }));
-    expect(screen.getByRole('region', { name: 'Today tools' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
     fireEvent.click(screen.getByRole('button', { name: 'Refresh route' }));
     expect(props.onRecalcRoute).toHaveBeenCalledTimes(1);
   });
