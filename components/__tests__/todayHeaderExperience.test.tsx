@@ -77,6 +77,18 @@ describe('compact mobile Today composition', () => {
     expect(screen.queryByText('YOUR DAY, IN VIEW')).toBeNull();
   });
 
+  it('uses the same capacity wording in compact desktop and mobile', () => {
+    const { props } = renderMobileTodayHeader();
+    cleanup();
+    render(<TodayHeader {...props} isDesktop />);
+    expect(screen.getByText('About 1h left')).toBeTruthy();
+
+    cleanup();
+    render(<TodayHeader {...props} isDesktop overloaded remainingWorkMins={300} />);
+    expect(screen.getByText('About 4h short')).toBeTruthy();
+    expect(screen.getByText('Over capacity')).toBeTruthy();
+  });
+
   it('keeps capacity fit authoritative and communicates overload without changing calculations', () => {
     const { props } = renderMobileTodayHeader();
     props.overloaded = true;
