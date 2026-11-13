@@ -6,6 +6,7 @@ const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf8');
 
 describe('R2 Today composition contract', () => {
   const instrument = read('components/today/TodayInstrument.tsx');
+  const capacityPresentation = read('lib/todayCapacityPresentation.ts');
   const todayHeader = read('components/TodayHeader.tsx');
   const page = read('components/today/TodayPage.tsx');
   const chrome = read('components/AppChrome.tsx');
@@ -21,10 +22,11 @@ describe('R2 Today composition contract', () => {
   it('exposes compact identity and existing capacity values', () => {
     expect(instrument).toContain('data-testid="today-instrument"');
     expect(instrument).toContain('minutesLeftToday');
-    expect(instrument).toContain('fmtMins(minutesLeftToday)');
-    expect(instrument).toContain('About ${fmtMins(shortMins)} short');
-    expect(instrument).not.toContain('% available');
-    expect(instrument).toContain("capacitySecondary = overloaded ? 'Over capacity' : null");
+    expect(instrument).toContain('formatTodayCapacity');
+    expect(instrument).toContain('minutesLeftToday');
+    expect(capacityPresentation).toContain('About ${fmtMins(shortMins)} short');
+    expect(capacityPresentation).toContain("secondary: 'Over capacity'");
+    expect(capacityPresentation).not.toContain('% available');
     expect(instrument).toContain('remainingWorkMins');
     expect(chrome).toContain('<TodayInstrument');
     expect(chrome).toContain('className="instrument-shell__global-tools"');
