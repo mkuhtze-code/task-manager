@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { fmtMins } from '@/lib/timeFormat';
+import { formatTodayCapacity } from '@/lib/todayCapacityPresentation';
 
 export type TodayInstrumentProps = {
   weekdayLabel: string;
@@ -32,15 +32,7 @@ export function TodayInstrument({
   selectedDateView = false,
   secondary,
 }: TodayInstrumentProps) {
-  const shortMins = Math.max(remainingWorkMins - minutesLeftToday, 1);
-  const capacityPrimary = overloaded
-    ? `About ${fmtMins(shortMins)} short`
-    : !isWorkDay
-      ? 'Outside work hours'
-      : remainingWorkMins <= 0
-        ? 'Day clear'
-        : `About ${fmtMins(minutesLeftToday)} left`;
-  const capacitySecondary = overloaded ? 'Over capacity' : null;
+  const capacity = formatTodayCapacity({ overloaded, isWorkDay, minutesLeftToday, remainingWorkMins });
 
   return (
     <>
@@ -52,10 +44,10 @@ export function TodayInstrument({
           <p className="ins-today-instrument__reference-subdate">{weekdayLabel}, {dateOnlyLabel}</p>
           {datePickerControl ? <div className="ins-today-instrument__date-control">{datePickerControl}</div> : null}
         </div>
-        <div className="ins-today-instrument__capacity-readout" aria-label="Capacity" hidden={selectedDateView} data-capacity-state={overloaded ? 'over' : !isWorkDay ? 'outside' : remainingWorkMins <= 0 ? 'clear' : 'available'}>
+        <div className="ins-today-instrument__capacity-readout" aria-label="Capacity" hidden={selectedDateView} data-capacity-state={capacity.state}>
           <span className="ins-today-instrument__capacity-kicker">DAY CAPACITY</span>
-          <strong>{capacityPrimary}</strong>
-          {capacitySecondary ? <small>{capacitySecondary}</small> : null}
+          <strong>{capacity.primary}</strong>
+          {capacity.secondary ? <small>{capacity.secondary}</small> : null}
         </div>
       </div>
     </section>
