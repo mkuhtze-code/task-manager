@@ -1,11 +1,14 @@
 .today-period-board {
-  --tp-ink: #1a2933;
-  --tp-paper: #f1efe6;
-  --tp-blue: #2451d4;
-  --tp-line: rgba(26, 41, 51, .14);
+  --tp-ink: var(--ink, #1a2933);
+  --tp-paper: var(--paper, #f1efe6);
+  --tp-line: var(--line, rgba(26, 41, 51, .14));
+  --tp-line-strong: var(--line-strong, rgba(26, 41, 51, .22));
+  --tp-steel: var(--steel, #526879);
+  --tp-steel-wash: var(--steel-wash, rgba(82, 104, 121, .08));
   color: var(--tp-ink);
   min-width: 0;
-  padding: 0 0 calc(82px + env(safe-area-inset-bottom));
+  padding: 8px 0 calc(82px + env(safe-area-inset-bottom));
+  background: transparent;
 }
 
 .today-period-board__cards {
@@ -15,33 +18,53 @@
 }
 
 .today-period-board__period-card {
+  --period-hue: #8b806d;
   min-width: 0;
   overflow: hidden;
-  border: 1px solid var(--tp-line);
-  border-radius: 16px;
-  background: rgba(255, 255, 255, .48);
+  border: 1px solid var(--tp-line-strong);
+  border-top: 2px solid var(--period-hue);
+  border-radius: var(--radius-md, 14px);
+  background: var(--paper-raised, rgba(255, 255, 255, .62));
   color: inherit;
+  box-shadow: none;
+  transition: border-color .16s ease, background-color .16s ease;
+}
+
+.today-period-board__period-card[data-period="morning"] { --period-hue: #a77a43; }
+.today-period-board__period-card[data-period="midday"] { --period-hue: #607c9c; }
+.today-period-board__period-card[data-period="afternoon"] { --period-hue: #568276; }
+.today-period-board__period-card[data-period="evening"] { --period-hue: #837294; }
+
+.today-period-board__period-card[data-density="empty"] {
+  background: var(--paper-raised, rgba(255, 255, 255, .62));
+}
+
+.today-period-board__period-card[data-density="light"] {
+  background: color-mix(in srgb, var(--period-hue) 1.5%, var(--paper-raised, white));
+}
+
+.today-period-board__period-card[data-density="steady"],
+.today-period-board__period-card[data-density="full"] {
+  background: color-mix(in srgb, var(--period-hue) 3%, var(--paper-raised, white));
 }
 
 .today-period-board__period-card.is-current {
-  background: rgba(255, 255, 255, .68);
-}
-
-.today-period-board__period-card.is-priority {
-  border-color: rgba(26, 41, 51, .22);
+  border-color: var(--tp-steel);
+  border-top-color: var(--period-hue);
+  box-shadow: inset 3px 0 0 var(--tp-steel);
 }
 
 .today-period-board__period-card.is-expanded {
-  background: rgba(255, 255, 255, .76);
+  background: var(--paper-raised, rgba(255, 255, 255, .72));
 }
 
 .today-period-board__card-toggle {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 6px;
+  gap: 5px;
   width: 100%;
-  min-height: 82px;
+  min-height: 76px;
   padding: 12px 14px;
   border: 0;
   background: transparent;
@@ -60,23 +83,33 @@
 
 .today-period-board__card-heading strong {
   min-width: 0;
+  color: var(--tp-ink);
   font-size: 17px;
+  font-weight: 750;
   line-height: 1.2;
   letter-spacing: -.02em;
 }
 
 .today-period-board__card-heading > span {
   flex: 0 0 auto;
-  color: rgba(26, 41, 51, .62);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-soft, rgba(26, 41, 51, .62));
   font-size: 11px;
+  font-weight: 550;
   line-height: 1.3;
 }
 
 .today-period-board__range {
-  color: rgba(26, 41, 51, .58);
+  color: var(--ink-soft, rgba(26, 41, 51, .58));
   font-size: 11px;
   line-height: 1.3;
+  font-variant-numeric: tabular-nums;
 }
+
+/* Activity marks duplicated load and item-count information; keep the board quiet. */
+.today-period-board__signal { display: none; }
 
 .today-period-board__load {
   display: block;
@@ -85,7 +118,7 @@
   overflow: hidden;
   margin-top: 2px;
   border-radius: 2px;
-  background: rgba(26, 41, 51, .055);
+  background: var(--line, rgba(26, 41, 51, .08));
 }
 
 .today-period-board__load i {
@@ -93,11 +126,12 @@
   height: 100%;
   max-width: 100%;
   border-radius: inherit;
-  background: rgba(36, 81, 212, .42);
+  background: var(--tp-steel);
 }
 
 .today-period-board__period-content {
   padding: 0 14px 8px;
+  background: transparent;
 }
 
 .today-period-board__task-row {
@@ -105,34 +139,51 @@
   align-items: center;
   gap: 10px;
   width: 100%;
-  min-height: 54px;
-  padding: 8px 0;
+  min-height: 52px;
+  padding: 9px 4px;
   border: 0;
-  border-top: 1px solid rgba(26, 41, 51, .10);
+  border-top: 1px solid var(--tp-line);
+  border-radius: 0;
   background: transparent;
   color: inherit;
   text-align: left;
   font: inherit;
   cursor: pointer;
+  transition: background-color .14s ease;
+}
+
+.today-period-board__task-row::before { display: none; }
+
+.today-period-board__task-row:hover {
+  background: var(--surface-hover, rgba(26, 41, 51, .035));
+}
+
+.today-period-board__task-row[data-role="conditional"] {
+  background: transparent;
+}
+
+.today-period-board__task-row[data-status="done"] {
+  opacity: .58;
 }
 
 .today-period-board__task-state {
   flex: 0 0 17px;
   width: 17px;
   height: 17px;
-  border: 1.5px solid rgba(26, 41, 51, .38);
+  border: 1.5px solid var(--tp-line-strong);
   border-radius: 50%;
+  background: var(--paper-raised, white);
 }
 
 .today-period-board__task-state.is-active {
-  border-color: var(--tp-blue);
-  background: var(--tp-blue);
-  box-shadow: inset 0 0 0 3.5px rgba(255, 255, 255, .94);
+  border-color: var(--tp-steel);
+  background: var(--tp-steel);
+  box-shadow: 0 0 0 3px var(--tp-steel-wash), inset 0 0 0 3px var(--paper-raised, white);
 }
 
 .today-period-board__task-state.is-done {
-  border-color: var(--tp-ink);
-  background: var(--tp-ink);
+  border-color: var(--tp-line-strong);
+  background: var(--tp-line-strong);
 }
 
 .today-period-board__task-copy {
@@ -145,21 +196,22 @@
 
 .today-period-board__task-copy strong {
   overflow-wrap: anywhere;
+  color: var(--tp-ink);
   font-size: 14px;
   font-weight: 650;
-  line-height: 1.3;
+  line-height: 1.35;
 }
 
 .today-period-board__task-copy small {
   overflow-wrap: anywhere;
-  color: rgba(26, 41, 51, .62);
+  color: var(--ink-soft, rgba(26, 41, 51, .62));
   font-size: 11px;
   line-height: 1.35;
 }
 
 .today-period-board__task-chevron {
   flex: 0 0 auto;
-  color: rgba(26, 41, 51, .4);
+  color: var(--ink-soft, rgba(26, 41, 51, .4));
   font-size: 20px;
   line-height: 1;
 }
@@ -170,15 +222,27 @@
   gap: 9px;
   min-width: 0;
   min-height: 46px;
-  border-top: 1px solid rgba(26, 41, 51, .10);
+  padding-inline: 4px;
+  border-top: 1px solid var(--tp-line);
+  background: transparent;
   color: inherit;
   text-decoration: none;
 }
 
+.today-period-board__commitment::before {
+  content: '';
+  width: 2px;
+  align-self: stretch;
+  flex: 0 0 2px;
+  border-radius: 2px;
+  background: var(--tp-steel);
+}
+
 .today-period-board__commitment > span {
   flex: 0 0 48px;
-  color: rgba(26, 41, 51, .62);
+  color: var(--tp-steel);
   font-size: 11px;
+  font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
 
@@ -186,6 +250,7 @@
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
+  color: var(--tp-ink);
   font-size: 13px;
   font-weight: 650;
   line-height: 1.3;
@@ -193,16 +258,16 @@
 
 .today-period-board__commitment small {
   flex: 0 0 auto;
-  color: rgba(26, 41, 51, .58);
+  color: var(--ink-soft, rgba(26, 41, 51, .58));
   font-size: 10px;
 }
 
 .today-period-board__empty-period {
   margin: 0;
-  padding: 12px 0 8px;
-  border-top: 1px solid rgba(26, 41, 51, .10);
-  color: rgba(26, 41, 51, .62);
-  font-size: 13px;
+  padding: 11px 0 5px;
+  border-top: 1px solid var(--tp-line);
+  color: var(--ink-soft, rgba(26, 41, 51, .62));
+  font-size: 12px;
   line-height: 1.4;
 }
 
@@ -220,10 +285,10 @@
   min-height: 28px;
   max-width: 100%;
   padding: 5px 9px;
-  border: 1px solid rgba(26, 41, 51, .11);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, .42);
-  color: inherit;
+  border: 1px solid color-mix(in srgb, var(--tp-steel) 28%, var(--tp-line));
+  border-radius: var(--radius-sm, 8px);
+  background: var(--tp-steel-wash);
+  color: var(--steel-dark, var(--tp-ink));
   text-decoration: none;
   overflow-wrap: anywhere;
   font-size: 11px;
@@ -235,6 +300,7 @@
   padding: 8px 0;
   border-top: 1px solid var(--tp-line);
   border-bottom: 1px solid var(--tp-line);
+  background: transparent;
 }
 
 .today-period-board__outside summary {
@@ -244,26 +310,23 @@
   min-height: 38px;
   cursor: pointer;
   list-style: none;
+  color: var(--tp-ink);
   font-size: 12px;
   font-weight: 650;
 }
 
 .today-period-board__outside summary span {
-  color: rgba(26, 41, 51, .6);
+  color: var(--ink-soft, rgba(26, 41, 51, .6));
   font-size: 11px;
   font-weight: 500;
 }
 
-.today-period-board__outside > div {
-  padding: 7px 0;
-}
-
+.today-period-board__outside > div { padding: 7px 0; }
 .today-period-board__outside > div strong {
   display: block;
   margin-bottom: 5px;
   font-size: 11px;
 }
-
 .today-period-board__outside > div button {
   display: block;
   width: 100%;
@@ -271,7 +334,7 @@
   border: 0;
   border-top: 1px solid var(--tp-line);
   background: transparent;
-  color: inherit;
+  color: var(--tp-ink);
   text-align: left;
   font: inherit;
   font-size: 13px;
@@ -281,9 +344,9 @@
   position: sticky;
   bottom: calc(58px + env(safe-area-inset-bottom));
   z-index: 20;
-  margin-top: 10px;
+  margin-top: 8px;
   padding: 8px 0;
-  background: linear-gradient(180deg, transparent 0%, var(--tp-paper) 30%);
+  background: linear-gradient(180deg, transparent, var(--tp-paper) 42%);
 }
 
 .today-period-board__capture-dock > button {
@@ -292,20 +355,32 @@
   justify-content: center;
   gap: 9px;
   width: 100%;
-  min-height: 52px;
-  border: 1px solid rgba(26, 41, 51, .18);
-  border-radius: 14px;
-  background: rgba(255, 255, 255, .88);
+  min-height: 48px;
+  border: 1px solid var(--tp-line-strong);
+  border-radius: var(--control-radius, 12px);
+  background: var(--paper-raised, white);
   color: var(--tp-ink);
   font: inherit;
-  font-size: 15px;
-  font-weight: 750;
-  box-shadow: 0 2px 8px rgba(26, 41, 51, .06);
+  font-size: 14px;
+  font-weight: 650;
+  box-shadow: none;
+}
+
+.today-period-board__capture-dock > button:hover {
+  background: var(--surface-hover, rgba(26, 41, 51, .035));
 }
 
 .today-period-board__capture-dock > button span {
-  font-size: 22px;
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--tp-steel-wash);
+  color: var(--tp-steel);
+  font-size: 18px;
   font-weight: 400;
+  line-height: 1;
 }
 
 .today-period-board__sheet-backdrop {
@@ -325,9 +400,11 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 12px 18px calc(18px + env(safe-area-inset-bottom));
-  border-radius: 22px 22px 0 0;
-  background: var(--tp-paper);
-  box-shadow: 0 -12px 40px rgba(0, 0, 0, .2);
+  border: 1px solid var(--tp-line-strong);
+  border-radius: var(--sheet-radius, 22px) var(--sheet-radius, 22px) 0 0;
+  background: var(--paper-raised, var(--tp-paper));
+  color: var(--tp-ink);
+  box-shadow: var(--shadow-lg, 0 -12px 40px rgba(0, 0, 0, .2));
 }
 
 .today-period-board__sheet-handle {
@@ -335,11 +412,11 @@
   height: 4px;
   margin: 0 auto 16px;
   border-radius: 4px;
-  background: rgba(26, 41, 51, .22);
+  background: var(--tp-line-strong);
 }
 
 .today-period-board__eyebrow {
-  color: rgba(26, 41, 51, .65);
+  color: var(--ink-soft, rgba(26, 41, 51, .65));
   font-size: 10px;
   font-weight: 700;
   letter-spacing: .08em;
@@ -356,6 +433,7 @@
 .today-period-board__sheet > header h2 {
   margin: 4px 0 6px;
   overflow-wrap: anywhere;
+  color: var(--tp-ink);
   font-size: 22px;
   line-height: 1.25;
   letter-spacing: -.025em;
@@ -363,7 +441,7 @@
 
 .today-period-board__sheet > header p {
   margin: 0;
-  color: rgba(26, 41, 51, .65);
+  color: var(--ink-soft, rgba(26, 41, 51, .65));
   font-size: 12px;
   line-height: 1.5;
 }
@@ -372,8 +450,8 @@
   flex: 0 0 40px;
   width: 40px;
   height: 40px;
-  border: 1px solid var(--tp-line);
-  border-radius: 50%;
+  border: 1px solid var(--tp-line-strong);
+  border-radius: var(--control-radius, 12px);
   background: transparent;
   color: inherit;
   font-size: 24px;
@@ -394,9 +472,9 @@
 .today-period-board__sheet-actions button {
   min-height: 46px;
   padding: 9px;
-  border: 1px solid var(--tp-line);
-  border-radius: 11px;
-  background: rgba(255, 255, 255, .82);
+  border: 1px solid var(--tp-line-strong);
+  border-radius: var(--control-radius, 12px);
+  background: var(--paper-raised, white);
   color: var(--tp-ink);
   font: inherit;
   font-size: 13px;
@@ -406,19 +484,17 @@
 .today-period-board__sheet-actions button.is-primary {
   grid-column: 1 / -1;
   min-height: 50px;
-  border-color: var(--tp-blue);
-  background: var(--tp-blue);
+  border-color: var(--tp-steel);
+  background: var(--tp-steel);
   color: #fff;
 }
 
-.today-period-board__sheet-actions button:disabled {
-  opacity: .4;
-}
+.today-period-board__sheet-actions button:disabled { opacity: .4; }
 
 .today-period-board button:focus-visible,
 .today-period-board a:focus-visible,
 .today-period-board summary:focus-visible {
-  outline: 2px solid var(--tp-blue);
+  outline: 2px solid var(--tp-steel);
   outline-offset: 3px;
 }
 
@@ -427,20 +503,15 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
   }
-
   .today-period-board__capture-dock {
     max-width: 600px;
     margin-inline: auto;
   }
-
   .today-period-board__sheet {
     margin-bottom: 24px;
-    border-radius: 22px;
+    border-radius: var(--sheet-radius, 22px);
   }
-
-  .today-period-board__sheet-backdrop {
-    align-items: center;
-  }
+  .today-period-board__sheet-backdrop { align-items: center; }
 }
 
 @media (min-width: 900px) {
@@ -448,35 +519,23 @@
     max-width: 900px;
     margin: 0 auto;
   }
-
   .today-period-board__cards {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
-
-  .today-period-board__card-toggle {
-    min-height: 98px;
-  }
+  .today-period-board__card-toggle { min-height: 82px; }
 }
 
 @media (max-width: 350px) {
-  .today-period-board__card-toggle {
-    padding-inline: 12px;
-  }
+  .today-period-board__card-toggle { padding-inline: 12px; }
+  .today-period-board__period-content { padding-inline: 12px; }
+  .today-period-board__sheet { padding-inline: 14px; }
+  .today-period-board__sheet-actions { gap: 6px; }
+  .today-period-board__sheet-actions button { font-size: 12px; }
+}
 
-  .today-period-board__period-content {
-    padding-inline: 12px;
-  }
-
-  .today-period-board__sheet {
-    padding-inline: 14px;
-  }
-
-  .today-period-board__sheet-actions {
-    gap: 6px;
-  }
-
-  .today-period-board__sheet-actions button {
-    font-size: 12px;
+@media (hover: hover) {
+  .today-period-board__period-card:hover {
+    border-color: color-mix(in srgb, var(--tp-steel) 35%, var(--tp-line-strong));
   }
 }
 
@@ -485,483 +544,4 @@
     scroll-behavior: auto !important;
     transition: none !important;
   }
-}
-
-
-/* A quiet colour signature gives each part of the day its own atmosphere.
-   Activity marks encode the contents; open periods remain visibly intentional. */
-.today-period-board__period-card {
-  --period-hue: #8b806d;
-  border-top: 2px solid color-mix(in srgb, var(--period-hue) 62%, transparent);
-  background:
-    linear-gradient(112deg, color-mix(in srgb, var(--period-hue) 5%, white) 0%, rgba(255, 255, 255, .52) 72%);
-  transition: border-color .2s ease, background .2s ease, box-shadow .2s ease;
-}
-
-.today-period-board__period-card[data-period="morning"] { --period-hue: #b17b3c; }
-.today-period-board__period-card[data-period="midday"] { --period-hue: #5876a4; }
-.today-period-board__period-card[data-period="afternoon"] { --period-hue: #438477; }
-.today-period-board__period-card[data-period="evening"] { --period-hue: #806b9b; }
-
-.today-period-board__period-card.is-current {
-  background:
-    linear-gradient(112deg, color-mix(in srgb, var(--period-hue) 9%, white) 0%, rgba(255, 255, 255, .72) 72%);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--period-hue) 12%, transparent);
-}
-
-.today-period-board__card-heading > span {
-  color: color-mix(in srgb, var(--period-hue) 72%, var(--tp-ink));
-}
-
-.today-period-board__signal {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  width: 100%;
-  min-height: 12px;
-  padding: 1px 0;
-}
-
-.today-period-board__signal-mark {
-  display: block;
-  flex: 0 0 7px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--period-hue);
-  opacity: .82;
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--period-hue) 12%, transparent);
-}
-
-.today-period-board__signal-mark.is-commitment {
-  width: 6px;
-  height: 6px;
-  flex-basis: 6px;
-  border-radius: 1px;
-  background: var(--tp-ink);
-  box-shadow: 0 0 0 2px rgba(26, 41, 51, .09);
-}
-
-.today-period-board__signal-mark.is-conditional {
-  background: transparent;
-  border: 1.5px dashed var(--period-hue);
-  box-shadow: none;
-}
-
-.today-period-board__signal-mark.state-done {
-  opacity: .3;
-  box-shadow: none;
-}
-
-.today-period-board__signal-mark.state-active {
-  width: 9px;
-  height: 9px;
-  flex-basis: 9px;
-  opacity: 1;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--period-hue) 20%, transparent);
-}
-
-.today-period-board__signal-overflow {
-  display: block;
-  width: 15px;
-  height: 3px;
-  margin-left: 1px;
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--period-hue) 58%, transparent);
-}
-
-.today-period-board__signal.is-open {
-  position: relative;
-  min-height: 12px;
-}
-
-.today-period-board__open-orbit {
-  display: block;
-  width: 9px;
-  height: 9px;
-  margin-left: 1px;
-  border: 1.5px solid color-mix(in srgb, var(--period-hue) 55%, transparent);
-  border-radius: 50%;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--period-hue) 8%, transparent);
-}
-
-.today-period-board__signal.is-open::after {
-  content: '';
-  display: block;
-  width: 26px;
-  height: 1px;
-  margin-left: 2px;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--period-hue) 30%, transparent), transparent);
-}
-
-.today-period-board__load {
-  height: 3px;
-  background: color-mix(in srgb, var(--period-hue) 10%, transparent);
-}
-
-.today-period-board__load i {
-  background: linear-gradient(90deg, color-mix(in srgb, var(--period-hue) 88%, white), var(--period-hue));
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .today-period-board__period-card { transition: none; }
-}
-
-
-/* Full-colour day language: colour belongs to the period, not to decoration. */
-.today-period-board__period-card {
-  position: relative;
-  border: 1px solid color-mix(in srgb, var(--period-hue) 25%, var(--tp-line));
-  border-top: 3px solid var(--period-hue);
-  background:
-    radial-gradient(ellipse at 100% 0%, color-mix(in srgb, var(--period-hue) 13%, transparent) 0%, transparent 58%),
-    linear-gradient(145deg, color-mix(in srgb, var(--period-hue) 8%, #fff) 0%, color-mix(in srgb, var(--period-hue) 3%, #fff) 62%, rgba(255,255,255,.78) 100%);
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--period-hue) 7%, transparent);
-}
-
-.today-period-board__period-card[data-density="empty"] {
-  background:
-    radial-gradient(ellipse at 100% 0%, color-mix(in srgb, var(--period-hue) 12%, transparent), transparent 62%),
-    linear-gradient(145deg, color-mix(in srgb, var(--period-hue) 7%, #fff), rgba(255,255,255,.68));
-}
-
-.today-period-board__period-card[data-density="full"] {
-  background:
-    radial-gradient(ellipse at 100% 0%, color-mix(in srgb, var(--period-hue) 19%, transparent), transparent 64%),
-    linear-gradient(145deg, color-mix(in srgb, var(--period-hue) 12%, #fff), color-mix(in srgb, var(--period-hue) 5%, #fff));
-}
-
-.today-period-board__period-card.is-current {
-  border-color: color-mix(in srgb, var(--period-hue) 52%, var(--tp-line));
-  box-shadow: 0 4px 15px color-mix(in srgb, var(--period-hue) 12%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--period-hue) 12%, transparent);
-}
-
-.today-period-board__period-card.is-priority:not(.is-current) {
-  box-shadow: 0 3px 12px color-mix(in srgb, var(--period-hue) 10%, transparent);
-}
-
-.today-period-board__card-toggle {
-  position: relative;
-  gap: 7px;
-  min-height: 92px;
-}
-
-.today-period-board__card-heading strong {
-  color: color-mix(in srgb, var(--period-hue) 74%, var(--tp-ink));
-  letter-spacing: -.035em;
-}
-
-.today-period-board__card-heading > span {
-  padding: 4px 8px;
-  border: 1px solid color-mix(in srgb, var(--period-hue) 24%, transparent);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--period-hue) 10%, white);
-  color: color-mix(in srgb, var(--period-hue) 76%, var(--tp-ink));
-  font-weight: 700;
-}
-
-.today-period-board__range {
-  color: color-mix(in srgb, var(--period-hue) 62%, var(--tp-ink));
-  font-variant-numeric: tabular-nums;
-}
-
-.today-period-board__signal-mark {
-  background: var(--period-hue);
-}
-
-.today-period-board__period-content {
-  position: relative;
-  padding: 2px 14px 10px;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--period-hue) 5%, transparent), transparent 80%);
-}
-
-.today-period-board__task-row {
-  position: relative;
-  gap: 11px;
-  padding: 10px 8px;
-  border-top-color: color-mix(in srgb, var(--period-hue) 18%, transparent);
-  border-radius: 8px;
-  transition: background .16s ease, transform .16s ease;
-}
-
-.today-period-board__task-row::before {
-  content: '';
-  position: absolute;
-  inset: 8px auto 8px 0;
-  width: 3px;
-  border-radius: 3px;
-  background: var(--period-hue);
-  opacity: .62;
-}
-
-.today-period-board__task-row:hover {
-  background: color-mix(in srgb, var(--period-hue) 8%, white);
-}
-
-.today-period-board__task-row[data-role="conditional"] {
-  background: color-mix(in srgb, var(--period-hue) 4%, transparent);
-}
-
-.today-period-board__task-row[data-role="conditional"]::before {
-  background: repeating-linear-gradient(to bottom, var(--period-hue) 0 3px, transparent 3px 6px);
-}
-
-.today-period-board__task-row[data-status="done"] {
-  opacity: .62;
-}
-
-.today-period-board__task-state {
-  border-color: color-mix(in srgb, var(--period-hue) 58%, var(--tp-ink));
-  background: color-mix(in srgb, var(--period-hue) 7%, white);
-}
-
-.today-period-board__task-state.is-active {
-  border-color: var(--period-hue);
-  background: var(--period-hue);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--period-hue) 16%, transparent), inset 0 0 0 3.5px white;
-}
-
-.today-period-board__task-state.is-done {
-  border-color: color-mix(in srgb, var(--period-hue) 70%, var(--tp-ink));
-  background: color-mix(in srgb, var(--period-hue) 70%, var(--tp-ink));
-}
-
-.today-period-board__task-copy strong {
-  color: color-mix(in srgb, var(--period-hue) 24%, var(--tp-ink));
-}
-
-.today-period-board__task-copy small {
-  color: color-mix(in srgb, var(--period-hue) 40%, var(--tp-ink));
-}
-
-.today-period-board__task-chevron {
-  color: color-mix(in srgb, var(--period-hue) 60%, var(--tp-ink));
-}
-
-.today-period-board__commitment {
-  position: relative;
-  padding-inline: 8px;
-  border-top-color: color-mix(in srgb, #2451d4 22%, transparent);
-  background: linear-gradient(90deg, rgba(36,81,212,.07), transparent 75%);
-}
-
-.today-period-board__commitment::before {
-  content: '';
-  width: 3px;
-  align-self: stretch;
-  flex: 0 0 3px;
-  border-radius: 3px;
-  background: #2451d4;
-}
-
-.today-period-board__commitment[data-kind="meeting"] {
-  background: linear-gradient(90deg, rgba(36,81,212,.10), transparent 78%);
-}
-
-.today-period-board__commitment[data-kind="calendar"]::before {
-  background: #2451d4;
-}
-
-.today-period-board__commitment > span {
-  color: #2451d4;
-  font-weight: 700;
-}
-
-.today-period-board__empty-period {
-  position: relative;
-  margin-top: 3px;
-  padding: 14px 10px 14px 36px;
-  border: 1px dashed color-mix(in srgb, var(--period-hue) 34%, transparent);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--period-hue) 6%, white);
-  color: color-mix(in srgb, var(--period-hue) 64%, var(--tp-ink));
-}
-
-.today-period-board__empty-period::before {
-  content: '';
-  position: absolute;
-  left: 13px;
-  top: 50%;
-  width: 10px;
-  height: 10px;
-  border: 1.5px solid var(--period-hue);
-  border-radius: 50%;
-  transform: translateY(-50%);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--period-hue) 10%, transparent);
-}
-
-.today-period-board__all-day a,
-.today-period-board__all-day span {
-  border-color: rgba(36,81,212,.2);
-  background: linear-gradient(120deg, rgba(36,81,212,.10), rgba(36,81,212,.035));
-  color: #1f438f;
-}
-
-.today-period-board__outside {
-  border-color: rgba(128,107,155,.3);
-  background: linear-gradient(110deg, rgba(128,107,155,.07), transparent);
-}
-
-.today-period-board__outside summary span {
-  color: #705b8b;
-}
-
-.today-period-board__capture-dock {
-  padding: 12px 0 10px;
-  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--tp-paper) 94%, white) 38%);
-}
-
-.today-period-board__capture-dock > button {
-  position: relative;
-  overflow: hidden;
-  border: 1px solid #2449b2;
-  background: linear-gradient(112deg, #2451d4 0%, #315fc9 58%, #477d9a 100%);
-  color: white;
-  box-shadow: 0 5px 16px rgba(36,81,212,.22), inset 0 1px 0 rgba(255,255,255,.24);
-}
-
-.today-period-board__capture-dock > button::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(110deg, transparent 30%, rgba(255,255,255,.13) 50%, transparent 70%);
-  pointer-events: none;
-}
-
-.today-period-board__capture-dock > button span {
-  display: inline-grid;
-  place-items: center;
-  width: 25px;
-  height: 25px;
-  border-radius: 50%;
-  background: rgba(255,255,255,.17);
-  font-size: 19px;
-  line-height: 1;
-}
-
-@media (hover: hover) {
-  .today-period-board__period-card:hover {
-    box-shadow: 0 5px 18px color-mix(in srgb, var(--period-hue) 13%, transparent);
-  }
-  .today-period-board__task-row:hover { transform: translateX(2px); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .today-period-board__task-row { transition: none; }
-}
-
-
-/* Dokkit tool expression — one clear surface level, crisp steel actions. */
-.today-period-board {
-  color: var(--ink);
-  padding-top: 8px;
-  background: transparent;
-}
-.today-period-board__period-card {
-  border: 1px solid var(--line-strong);
-  border-top: 3px solid var(--period-hue);
-  border-radius: var(--radius-md);
-  background: var(--paper-raised);
-  box-shadow: var(--shadow-xs);
-}
-.today-period-board__period-card.is-current {
-  border-color: var(--steel);
-  border-top-color: var(--steel);
-  background: var(--steel-wash);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--steel) 16%, transparent);
-}
-.today-period-board__period-card[data-density="empty"] { background: var(--paper-raised); }
-.today-period-board__period-card[data-density="full"] {
-  background: color-mix(in srgb, var(--period-hue) 5%, var(--paper-raised));
-}
-.today-period-board__card-heading strong { color: var(--ink); font-weight: 800; }
-.today-period-board__card-heading > span {
-  color: var(--ink);
-  border-color: var(--line-strong);
-  border-radius: var(--control-radius);
-  background: var(--paper);
-}
-.today-period-board__range { color: var(--ink-soft); }
-.today-period-board__signal-mark { opacity: 1; box-shadow: none; }
-.today-period-board__signal-mark.is-commitment { background: var(--steel); box-shadow: none; }
-.today-period-board__signal-mark.state-done { opacity: .45; box-shadow: none; }
-.today-period-board__open-orbit { border-color: var(--steel); box-shadow: 0 0 0 2px var(--steel-wash); }
-.today-period-board__load { background: var(--line); }
-.today-period-board__load i { background: var(--steel); box-shadow: none; }
-.today-period-board__period-content { background: transparent; }
-.today-period-board__task-row { border-top-color: var(--line); }
-.today-period-board__task-row::before { opacity: 1; box-shadow: none; }
-.today-period-board__task-row:hover { background: var(--surface-hover); }
-.today-period-board__task-copy strong { color: var(--ink); font-weight: 700; }
-.today-period-board__task-copy small { color: var(--ink-soft); }
-.today-period-board__task-chevron { color: var(--ink-soft); }
-.today-period-board__task-state { border-color: var(--line-strong); background: var(--paper-raised); }
-.today-period-board__task-state.is-active {
-  border-color: var(--steel);
-  background: var(--steel);
-  box-shadow: 0 0 0 3px var(--steel-wash), inset 0 0 0 3px var(--paper-raised);
-}
-.today-period-board__task-state.is-done { border-color: var(--line-strong); background: var(--line-strong); }
-.today-period-board__commitment {
-  border-top-color: color-mix(in srgb, var(--steel) 25%, var(--line));
-  background: color-mix(in srgb, var(--steel-wash) 60%, transparent);
-}
-.today-period-board__commitment::before { background: var(--steel); box-shadow: none; }
-.today-period-board__commitment > span { color: var(--steel-dark); }
-.today-period-board__commitment strong { color: var(--ink); }
-.today-period-board__commitment small { color: var(--ink-soft); }
-.today-period-board__empty-period {
-  border: 1px dashed var(--line-strong);
-  border-radius: var(--radius-sm);
-  background: var(--paper);
-  color: var(--ink-soft);
-}
-.today-period-board__all-day a,
-.today-period-board__all-day span {
-  border-color: color-mix(in srgb, var(--steel) 28%, var(--line));
-  background: var(--steel-wash);
-  color: var(--steel-dark);
-}
-.today-period-board__outside { border-color: var(--line); background: var(--paper); }
-.today-period-board__outside summary,
-.today-period-board__outside summary span { color: var(--ink-soft); }
-.today-period-board__outside > div button { border-top-color: var(--line); color: var(--ink); }
-.today-period-board__capture-dock { background: linear-gradient(180deg, transparent, var(--paper) 38%); }
-.today-period-board__capture-dock > button {
-  border: 1px solid var(--steel);
-  border-radius: var(--control-radius);
-  background: var(--steel);
-  color: #fff;
-  box-shadow: var(--shadow-sm);
-}
-.today-period-board__capture-dock > button:hover { background: var(--steel-dark); }
-.today-period-board__capture-dock > button::after { display: none; }
-.today-period-board__sheet {
-  background: var(--paper-raised);
-  color: var(--ink);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--sheet-radius) var(--sheet-radius) 0 0;
-  box-shadow: var(--shadow-lg);
-}
-.today-period-board__sheet-handle { background: var(--line-strong); }
-.today-period-board__eyebrow,
-.today-period-board__sheet > header p { color: var(--ink-soft); }
-.today-period-board__sheet > header h2 { color: var(--ink); }
-.today-period-board__sheet > header > button,
-.today-period-board__sheet-actions button {
-  border: 1px solid var(--line-strong);
-  border-radius: var(--control-radius);
-  background: var(--paper-raised);
-  color: var(--ink);
-}
-.today-period-board__sheet-actions button.is-primary {
-  border-color: var(--steel);
-  background: var(--steel);
-  color: #fff;
-}
-.today-period-board button:focus-visible,
-.today-period-board a:focus-visible,
-.today-period-board summary:focus-visible {
-  outline: 2px solid var(--steel);
-  outline-offset: 3px;
 }
