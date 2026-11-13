@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import SurfaceDatePicker from '@/components/SurfaceDatePicker';
@@ -21,10 +22,12 @@ describe('SurfaceDatePicker', () => {
   });
 
   it('dismisses when the backdrop is clicked', () => {
-    const { container } = render(<SurfaceDatePicker selectedDate={null} onChange={() => undefined} />);
+    render(<SurfaceDatePicker selectedDate={null} onChange={() => undefined} />);
     fireEvent.click(screen.getByRole('button', { name: 'Select date' }));
-    const backdrop = container.querySelector('.surface-date-picker-backdrop');
+    const backdrop = document.body.querySelector('.surface-date-picker-backdrop');
     expect(backdrop).toBeTruthy();
+    expect(document.body.contains(backdrop)).toBe(true);
+    expect(screen.getByRole('dialog', { name: 'Choose a date' }).parentElement).toBe(backdrop);
     fireEvent.click(backdrop!);
     expect(screen.queryByRole('dialog', { name: 'Choose a date' })).toBeNull();
   });

@@ -30,9 +30,9 @@
   --z-sticky: 40;
   --z-player: 50;
   --z-dropdown: 400;
-  --z-sheet: 200;
-  --z-toast: 500;
-  --z-critical-overlay: 600;
+  --z-sheet: 1000;
+  --z-toast: 1200;
+  --z-critical-overlay: 1300;
 }
 
 /* Light-theme primitive tokens */

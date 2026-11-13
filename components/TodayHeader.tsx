@@ -8,6 +8,7 @@ import { useState, type ReactNode } from 'react';
 import { fmtClock, fmtMins } from '@/lib/timeFormat';
 import GearMenu from '@/components/GearMenu';
 import { TodayInstrument } from '@/components/today/TodayInstrument';
+import { formatTodayCapacity } from '@/lib/todayCapacityPresentation';
 
 export type DeskDayDepth = {
   clockRemainingMins: number;
@@ -139,6 +140,7 @@ export function TodayHeader(props: {
   const fixed = depth?.fixedMins ?? 0;
   const travel = depth?.travelMins ?? (geoAware ? routeDriveMins : 0);
   const capacityTotal = Math.max(usable, planned + fixed + travel, 1);
+  const capacityPresentation = formatTodayCapacity({ overloaded, isWorkDay, minutesLeftToday: Math.max(usable, 0), remainingWorkMins });
   const plannedPct = Math.min((planned / capacityTotal) * 100, 100);
   const fixedPct = Math.min((fixed / capacityTotal) * 100, Math.max(100 - plannedPct, 0));
   const travelPct = Math.min((travel / capacityTotal) * 100, Math.max(100 - plannedPct - fixedPct, 0));
@@ -222,17 +224,9 @@ export function TodayHeader(props: {
           secondary={
             <div className="today-redesign-mobile__controls">
               <div className="today-redesign-mobile__quick-actions">
-                <button type="button" onClick={onViewMap}>Map / route</button>
-                {showRealityCheck && onRealityCheck ? (
-                  <button type="button" onClick={onRealityCheck}>Reality check</button>
-                ) : null}
-                <button type="button" aria-expanded={depthOpen} onClick={() => setDepthOpen((value) => !value)}>
-                  {depthOpen ? 'Hide day context' : 'Day context'}
+                <button type="button" aria-expanded={toolsOpen} aria-controls="today-mobile-overflow" onClick={() => setToolsOpen((value) => !value)}>
+                  {toolsOpen ? 'Close' : 'More'}
                 </button>
-                <button type="button" aria-expanded={toolsOpen} onClick={() => setToolsOpen((value) => !value)}>
-                  {toolsOpen ? 'Hide tools' : 'Tools'}
-                </button>
-                <GearMenu userId={userId} />
               </div>
               {depthOpen ? (
                 <section className="today-redesign-mobile__depth" aria-label="Day context">
@@ -262,7 +256,7 @@ export function TodayHeader(props: {
                 </section>
               ) : null}
               {toolsOpen ? (
-                <section className="today-redesign-mobile__tools" aria-label="Today tools">
+                <section id="today-mobile-overflow" className="today-redesign-mobile__tools" aria-label="Today tools">
                   {geoAware ? (
                     <div>
                       <span>{recalculatingRoute ? 'Updating route…' : routeError || (travel > 0 ? `About ${fmtMins(travel)} driving` : hasRoute ? 'Stops ordered by place' : 'No route yet')}</span>
@@ -271,6 +265,8 @@ export function TodayHeader(props: {
                   ) : null}
                   <div><span>Map and route</span><button type="button" onClick={onViewMap}>Open map</button></div>
                   {showRealityCheck && onRealityCheck ? <div><span>{realityCheckMessage || 'Review how the day went'}</span><button type="button" onClick={onRealityCheck}>Review</button></div> : null}
+                  <div><span>Day context</span><button type="button" aria-expanded={depthOpen} onClick={() => setDepthOpen((value) => !value)}>{depthOpen ? 'Hide' : 'Open'}</button></div>
+                  <div><span>Settings</span><GearMenu userId={userId} /></div>
                 </section>
               ) : null}
             </div>
@@ -289,19 +285,14 @@ export function TodayHeader(props: {
             <h1>{weekdayLabel}<span>{dateOnlyLabel}</span></h1>
           </div>
           {datePickerControl}
-          <div className="today-day-object-header__capacity" aria-live="polite" hidden={selectedDateView}>
-            <strong>{overloaded ? `Over by ${fmtMins(overBy)}` : !isWorkDay ? 'Outside work hours' : `${fmtMins(Math.max(usable, 0))} usable`}</strong>
-            <span>{planned > 0 ? `${fmtMins(planned)} planned` : 'No timed work'}</span>
-            {fixed > 0 ? <span>Fixed {fmtMins(fixed)}</span> : null}
+          <div className="today-day-object-header__capacity" aria-live="polite" hidden={selectedDateView} data-capacity-state={capacityPresentation.state}>
+            <strong>{capacityPresentation.primary}</strong>
+            {capacityPresentation.secondary ? <span>{capacityPresentation.secondary}</span> : null}
           </div>
         </div>
         <div className="today-day-object-header__actions">
           {onDockIt ? <button type="button" className="today-day-object-header__primary" onClick={onDockIt}>＋ Capture</button> : null}
-          <button type="button" onClick={onViewMap}>Map</button>
-          {showRealityCheck && onRealityCheck ? <button type="button" onClick={onRealityCheck} title={realityCheckMessage || 'Review the day'}>Reality check</button> : null}
-          {geoAware ? <button type="button" onClick={onRecalcRoute} disabled={recalculatingRoute}>{recalculatingRoute ? 'Updating route…' : 'Update route'}</button> : null}
-          {!selectedDateView ? <button type="button" aria-expanded={depthOpen} onClick={() => setDepthOpen((value) => !value)}>{depthOpen ? 'Hide context' : 'Day context'}</button> : null}
-          <button type="button" aria-expanded={toolsOpen} onClick={() => setToolsOpen((value) => !value)}>{toolsOpen ? 'Close tools' : 'Tools'}</button>
+          <button type="button" aria-expanded={toolsOpen} aria-controls="today-desktop-overflow" onClick={() => setToolsOpen((value) => !value)}>{toolsOpen ? 'Close' : 'More'}</button>
         </div>
         {depthOpen && !selectedDateView ? (
           <section className="today-day-object-header__context" aria-label="Day context">
@@ -322,7 +313,13 @@ export function TodayHeader(props: {
             {depth?.fitsNow.length ? <div className="today-day-object-header__fits"><span>Could fit in the remaining time</span><ul>{depth.fitsNow.slice(0, 3).map((item, index) => <li key={index}>{item}</li>)}</ul></div> : null}
           </section>
         ) : null}
-        {toolsOpen ? <div className="today-day-object-header__tools" aria-label="Today tools"><GearMenu userId={userId} /></div> : null}
+        {toolsOpen ? <div id="today-desktop-overflow" className="today-day-object-header__tools" aria-label="Today tools">
+          <button type="button" onClick={onViewMap}>Map / route</button>
+          {showRealityCheck && onRealityCheck ? <button type="button" onClick={onRealityCheck} title={realityCheckMessage || 'Review the day'}>Reality check</button> : null}
+          {geoAware ? <button type="button" onClick={onRecalcRoute} disabled={recalculatingRoute}>{recalculatingRoute ? 'Updating route…' : 'Refresh route'}</button> : null}
+          {!selectedDateView ? <button type="button" aria-expanded={depthOpen} onClick={() => setDepthOpen((value) => !value)}>{depthOpen ? 'Hide context' : 'Day context'}</button> : null}
+          <GearMenu userId={userId} />
+        </div> : null}
       </header>
     );
   }

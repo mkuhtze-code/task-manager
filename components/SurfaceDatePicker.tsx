@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
 import SurfaceDateCarousel from '@/components/SurfaceDateCarousel';
@@ -34,7 +35,7 @@ export default function SurfaceDatePicker({ selectedDate, onChange, className, l
         <span>{display}</span>
         <svg className="surface-date-picker-chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7.5 5 5 5-5"/></svg>
       </button>
-      {open ? (
+      {open && typeof document !== 'undefined' ? createPortal(
         <div className="sheet-backdrop surface-date-picker-backdrop" onClick={() => setOpen(false)}>
           <div ref={dialogRef} className="capture-sheet surface-date-picker-sheet" role="dialog" aria-modal="true" aria-label="Choose a date" onClick={(event) => event.stopPropagation()}>
             <div className="task-detail-header surface-date-picker-heading">
@@ -47,7 +48,8 @@ export default function SurfaceDatePicker({ selectedDate, onChange, className, l
               <button type="button" className="btn btn-steel" onClick={() => setOpen(false)}>Done</button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       ) : null}
       <style>{`
         .surface-date-picker-pill {
@@ -62,7 +64,7 @@ export default function SurfaceDatePicker({ selectedDate, onChange, className, l
         .surface-date-picker-pill span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .surface-date-picker-chevron { opacity: .65; }
         .surface-date-picker-backdrop {
-          position: fixed; inset: 0; z-index: 140; display: flex; align-items: center; justify-content: center;
+          position: fixed; inset: 0; z-index: var(--z-sheet, 1000); display: flex; align-items: center; justify-content: center;
           padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
           background: rgba(12, 20, 25, .42);
         }
