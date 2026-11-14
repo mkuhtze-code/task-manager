@@ -1918,3 +1918,83 @@
   [data-instrument-shell] .today-redesign-mobile__tools,
   .today-day-object-header--desktop .today-day-object-header__tools { animation: none; }
 }
+
+
+/* Visual elevation — strengthen the instrument/board seam without adding chrome. */
+.today-redesign-mobile {
+  background: var(--paper);
+}
+.today-redesign-mobile .ins-today-instrument {
+  gap: 15px;
+  padding: 16px 16px 14px;
+}
+.today-redesign-mobile .ins-today-instrument__identity {
+  align-items: center;
+  padding-bottom: 12px;
+  border-bottom-color: var(--line-strong);
+}
+.today-redesign-mobile .ins-today-instrument h1 {
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: clamp(2.15rem, 9vw, 2.85rem);
+  font-weight: 750;
+  line-height: .98;
+  letter-spacing: -.06em;
+}
+.today-redesign-mobile .ins-today-instrument__eyebrow {
+  color: var(--ink-soft);
+  font-family: var(--font-sans);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .09em;
+}
+.today-redesign-mobile .ins-today-instrument__capacity {
+  border-color: var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--paper-raised);
+  box-shadow: var(--today-shadow-card);
+}
+.today-redesign-mobile .ins-today-instrument__day-field {
+  border-color: var(--line);
+  border-radius: var(--radius-md);
+  background: var(--paper-raised);
+  box-shadow: var(--today-shadow-card);
+}
+.today-redesign-mobile .ins-today-instrument__capture {
+  border-color: var(--steel);
+  border-radius: var(--control-radius);
+  background: var(--steel);
+  color: #fff;
+  box-shadow: var(--today-shadow-dock);
+  transition: background-color var(--today-motion-fast, 140ms) var(--today-ease, ease), border-color var(--today-motion-fast, 140ms) var(--today-ease, ease), box-shadow var(--today-motion-fast, 140ms) var(--today-ease, ease), transform var(--today-motion-fast, 140ms) var(--today-ease, ease);
+}
+.today-redesign-mobile .ins-today-instrument__capture:active {
+  border-color: var(--steel-dark);
+  background: var(--steel-dark);
+  transform: translateY(1px);
+}
+.today-redesign-mobile .ins-today-instrument__capture-mark {
+  background: rgba(255,255,255,.16);
+  color: #fff;
+}
+.today-redesign-mobile .ins-today-instrument__capture-hint {
+  color: rgba(255,255,255,.76);
+}
+.today-redesign-mobile__quick-actions > button[aria-expanded="true"] {
+  border-color: var(--steel) !important;
+  background: var(--steel-wash);
+  color: var(--steel) !important;
+}
+.today-redesign-mobile__tools,
+.today-redesign-mobile__depth {
+  border-color: var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--paper-raised);
+  box-shadow: var(--today-shadow-card-active);
+}
+@media (prefers-reduced-motion: reduce) {
+  .today-redesign-mobile .ins-today-instrument__capture {
+    transform: none !important;
+    transition: none !important;
+  }
+}
