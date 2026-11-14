@@ -224,13 +224,10 @@ export function TodayHeader(props: {
           secondary={
             <div className="today-redesign-mobile__controls">
               <div className="today-redesign-mobile__quick-actions">
-                <button type="button" aria-expanded={toolsOpen} aria-controls="today-mobile-overflow" onClick={() => setToolsOpen((value) => !value)}>
+                <button type="button" aria-expanded={toolsOpen} aria-controls="today-mobile-overflow" onClick={() => setToolsOpen(value => !value)}>
                   {toolsOpen ? 'Close' : 'More'}
                 </button>
               </div>
-
-                </section>
-              ) : null}
               {toolsOpen ? (
                 <section id="today-mobile-overflow" className="today-redesign-mobile__tools" aria-label="Today tools">
                   {geoAware ? (
@@ -241,7 +238,6 @@ export function TodayHeader(props: {
                   ) : null}
                   <div><span>Map and route</span><button type="button" onClick={onViewMap}>Open map</button></div>
                   {showRealityCheck && onRealityCheck ? <div><span>{realityCheckMessage || 'Review how the day went'}</span><button type="button" onClick={onRealityCheck}>Review</button></div> : null}
-
                 </section>
               ) : null}
             </div>
