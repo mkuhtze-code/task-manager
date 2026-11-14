@@ -575,3 +575,137 @@
 @media (prefers-reduced-motion: reduce) {
   .today-period-board * { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
 }
+
+
+/* Visual elevation — composed paper surfaces, one decisive steel accent. */
+.today-period-board {
+  padding-top: 10px;
+}
+.today-period-board__cards {
+  gap: 10px;
+}
+.today-period-board__period-card {
+  border-color: var(--line);
+  border-top-width: 3px;
+  border-radius: var(--today-radius-card, var(--radius-md));
+  background: var(--paper-raised);
+  box-shadow: var(--today-shadow-card);
+  transition:
+    border-color var(--today-motion-fast, 140ms) var(--today-ease, ease),
+    background-color var(--today-motion-fast, 140ms) var(--today-ease, ease),
+    box-shadow var(--today-motion-fast, 140ms) var(--today-ease, ease),
+    transform var(--today-motion-fast, 140ms) var(--today-ease, ease);
+}
+.today-period-board__period-card[data-density="light"],
+.today-period-board__period-card[data-density="steady"],
+.today-period-board__period-card[data-density="full"] {
+  background: color-mix(in srgb, var(--period-hue) 2.5%, var(--paper-raised));
+}
+.today-period-board__period-card.is-current {
+  border-color: color-mix(in srgb, var(--steel) 58%, var(--line-strong));
+  border-top-color: var(--period-hue);
+  box-shadow: inset 3px 0 0 var(--steel), var(--today-shadow-card-active);
+}
+.today-period-board__period-card.is-expanded {
+  background: var(--paper-raised);
+  box-shadow: var(--today-shadow-card-active);
+}
+.today-period-board__card-toggle {
+  min-height: 84px;
+  padding: 14px 15px;
+}
+.today-period-board__card-heading strong {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -.025em;
+}
+.today-period-board__card-heading > span,
+.today-period-board__range {
+  font-size: 12px;
+}
+.today-period-board__period-content {
+  padding-inline: 15px;
+}
+.today-period-board__task-row {
+  min-height: 54px;
+}
+.today-period-board__task-copy strong {
+  font-size: 14.5px;
+  font-weight: 650;
+}
+.today-period-board__task-copy small {
+  font-size: 11.5px;
+}
+.today-period-board__empty-period {
+  padding-top: 13px;
+  font-size: 12.5px;
+}
+.today-period-board__capture-dock {
+  margin-top: 12px;
+  padding: 10px 0;
+}
+.today-period-board__capture-dock > button {
+  min-height: 52px;
+  border: 1px solid var(--steel);
+  border-radius: var(--control-radius, 10px);
+  background: var(--steel);
+  color: #fff;
+  box-shadow: var(--today-shadow-dock);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -.01em;
+}
+.today-period-board__capture-dock > button:hover {
+  border-color: var(--steel-dark);
+  background: var(--steel-dark);
+}
+.today-period-board__capture-dock > button:active:not(:disabled) {
+  background: var(--steel-dark);
+  box-shadow: var(--today-shadow-card);
+  transform: translateY(1px);
+}
+.today-period-board__capture-dock > button span {
+  background: rgba(255,255,255,.16);
+  color: #fff;
+}
+.today-period-board__sheet {
+  border-color: var(--line-strong);
+  border-radius: var(--sheet-radius, var(--radius-lg)) var(--sheet-radius, var(--radius-lg)) 0 0;
+  box-shadow: var(--shadow-lg);
+}
+.today-period-board__sheet-actions button:not(.is-primary) {
+  background: var(--paper-raised);
+  transition: border-color var(--today-motion-fast, 140ms) var(--today-ease, ease), background-color var(--today-motion-fast, 140ms) var(--today-ease, ease);
+}
+.today-period-board__sheet-actions button:not(.is-primary):hover {
+  border-color: var(--steel);
+  background: var(--steel-wash);
+}
+.today-period-board__sheet-actions button.is-primary {
+  box-shadow: var(--today-shadow-dock);
+}
+.today-period-board button:focus-visible,
+.today-period-board a:focus-visible,
+.today-period-board summary:focus-visible {
+  outline-color: var(--steel);
+  box-shadow: var(--focus-ring);
+}
+@media (hover: hover) {
+  .today-period-board__period-card:hover {
+    border-color: color-mix(in srgb, var(--steel) 32%, var(--line-strong));
+    box-shadow: var(--today-shadow-card-active);
+    transform: translateY(-1px);
+  }
+  .today-period-board__period-card.is-current:hover {
+    border-color: var(--steel);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .today-period-board__period-card,
+  .today-period-board__card-toggle,
+  .today-period-board__capture-dock > button,
+  .today-period-board__sheet-actions button {
+    transform: none !important;
+    transition: none !important;
+  }
+}
