@@ -930,3 +930,29 @@
   .today-period-board__rest-list,
   .today-period-board__selector-item { animation: none; transition: none; }
 }
+
+
+/* The remainder stays visible as a compact switchable summary. */
+.today-period-board__rest {
+  padding: 10px 14px 4px;
+}
+.today-period-board__rest-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 5px;
+}
+.today-period-board__rest-heading strong {
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 750;
+}
+.today-period-board__rest-heading > span {
+  color: var(--ink-soft);
+  font-size: 10px;
+}
+.today-period-board__rest-list {
+  padding: 0;
+}
+.today-period-board__rest-item:first-child { border-top: 0; }
