@@ -475,6 +475,7 @@ export function TodayPage() {
   // Surfaced in the task list when the tasks query itself fails, so a
   // load failure is never mistaken for "Nothing on your plate yet."
   const [taskLoadError, setTaskLoadError] = useState('');
+  const [taskDataReady, setTaskDataReady] = useState(false);
   const hasRedirected = useRef(false);
   // Guards Today's data load so it runs once per authenticated user.
   // getSession() and onAuthStateChange's INITIAL_SESSION can both deliver
@@ -615,6 +616,7 @@ export function TodayPage() {
     if (!session) {
       loadedUserIdRef.current = null;
       setTodayDataReady(false);
+      setTaskDataReady(false);
       return;
     }
     const userId = session.user.id;
@@ -628,6 +630,7 @@ export function TodayPage() {
 
   async function loadEverything() {
     const userId = session.user.id;
+    setTaskDataReady(false);
 
     /*
      * Account initialization is no longer a blocking prerequisite for
@@ -778,6 +781,7 @@ export function TodayPage() {
       setTasks(loadCachedOpenTasks(userId).tasks);
       setTaskLoadError('');
     }
+    setTaskDataReady(true);
 
     /*
      * Resolve the other independent requests.
@@ -2557,6 +2561,8 @@ export function TodayPage() {
         travelTripName={travelTodayContext?.tripName ?? null}
         liveDayPlan={liveDayPlan}
         taskLoadError={taskLoadError}
+        isLoading={!taskDataReady && tasks.length === 0 && !taskLoadError}
+        captureOpen={captureOpen}
         isDesktop={isDesktop}
         onCapture={() => setCaptureOpen(true)}
         onEmailDrop={async (email: DroppedEmail) => {

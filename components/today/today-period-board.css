@@ -3,8 +3,8 @@
   --tp-paper: var(--paper, #f1efe6);
   --tp-line: var(--line, rgba(26, 41, 51, .14));
   --tp-line-strong: var(--line-strong, rgba(26, 41, 51, .22));
-  --tp-steel: var(--steel, #526879);
-  --tp-steel-wash: var(--steel-wash, rgba(82, 104, 121, .08));
+  --tp-steel: var(--steel, #2451d4);
+  --tp-steel-wash: var(--steel-wash, rgba(36, 81, 212, .08));
   color: var(--tp-ink);
   min-width: 0;
   padding: 8px 0 calc(82px + env(safe-area-inset-bottom));
@@ -20,14 +20,14 @@
 .today-period-board__period-card {
   --period-hue: #8b806d;
   min-width: 0;
-  overflow: hidden;
+  overflow: visible;
   border: 1px solid var(--tp-line-strong);
   border-top: 2px solid var(--period-hue);
   border-radius: var(--radius-md, 14px);
   background: var(--paper-raised, rgba(255, 255, 255, .62));
   color: inherit;
   box-shadow: none;
-  transition: border-color .16s ease, background-color .16s ease;
+  transition: border-color var(--today-motion-std, 200ms) var(--today-ease, ease), background-color var(--today-motion-std, 200ms) var(--today-ease, ease);
 }
 
 .today-period-board__period-card[data-period="morning"] { --period-hue: #a77a43; }
@@ -72,7 +72,10 @@
   text-align: left;
   font: inherit;
   cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color var(--today-motion-fast, 140ms) var(--today-ease, ease), opacity var(--today-motion-fast, 140ms) var(--today-ease, ease);
 }
+.today-period-board__card-toggle:active { background: var(--tp-steel-wash); }
 
 .today-period-board__card-heading {
   display: flex;
@@ -129,10 +132,21 @@
   background: var(--tp-steel);
 }
 
+ .today-period-board__reveal {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition: grid-template-rows var(--today-motion-std, 200ms) var(--today-ease, ease), visibility 0s linear var(--today-motion-std, 200ms);
+}
+.today-period-board__period-card.is-expanded .today-period-board__reveal { grid-template-rows: 1fr; visibility: visible; transition: grid-template-rows var(--today-motion-std, 200ms) var(--today-ease, ease), visibility 0s; }
+.today-period-board__reveal-inner { min-height: 0; overflow: hidden; }
 .today-period-board__period-content {
   padding: 0 14px 8px;
   background: transparent;
+  opacity: 0;
+  transition: opacity var(--today-motion-fast, 140ms) var(--today-ease, ease);
 }
+.today-period-board__period-card.is-expanded .today-period-board__period-content { opacity: 1; }
 
 .today-period-board__task-row {
   display: flex;
@@ -149,7 +163,7 @@
   text-align: left;
   font: inherit;
   cursor: pointer;
-  transition: background-color .14s ease;
+  transition: background-color var(--today-motion-fast, 140ms) var(--today-ease, ease), opacity var(--today-motion-fast, 140ms) var(--today-ease, ease);
 }
 
 .today-period-board__task-row::before { display: none; }
@@ -342,8 +356,8 @@
 
 .today-period-board__capture-dock {
   position: sticky;
-  bottom: calc(58px + env(safe-area-inset-bottom));
-  z-index: 20;
+  bottom: calc(var(--nav-height, 56px) + env(safe-area-inset-bottom));
+  z-index: var(--z-sticky, 40);
   margin-top: 8px;
   padding: 8px 0;
   background: linear-gradient(180deg, transparent, var(--tp-paper) 42%);
@@ -364,7 +378,12 @@
   font-size: 14px;
   font-weight: 650;
   box-shadow: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color var(--today-motion-fast, 140ms) var(--today-ease, ease), transform var(--today-motion-fast, 140ms) var(--today-ease, ease);
 }
+.today-period-board__capture-dock > button:active:not(:disabled) { transform: scale(.99); }
+.today-period-board__capture-dock > button:disabled { opacity: .58; cursor: wait; }
 
 .today-period-board__capture-dock > button:hover {
   background: var(--surface-hover, rgba(26, 41, 51, .035));
@@ -392,6 +411,7 @@
   justify-content: center;
   padding: 0 0 env(safe-area-inset-bottom);
   background: rgba(13, 25, 33, .48);
+  animation: today-sheet-fade var(--today-motion-std, 200ms) var(--today-ease, ease) both;
 }
 
 .today-period-board__sheet {
@@ -405,6 +425,7 @@
   background: var(--paper-raised, var(--tp-paper));
   color: var(--tp-ink);
   box-shadow: var(--shadow-lg, 0 -12px 40px rgba(0, 0, 0, .2));
+  animation: today-sheet-rise var(--today-motion-std, 200ms) var(--today-ease, ease) both;
 }
 
 .today-period-board__sheet-handle {
@@ -447,9 +468,9 @@
 }
 
 .today-period-board__sheet > header > button {
-  flex: 0 0 40px;
-  width: 40px;
-  height: 40px;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
   border: 1px solid var(--tp-line-strong);
   border-radius: var(--control-radius, 12px);
   background: transparent;
@@ -497,6 +518,8 @@
   outline: 2px solid var(--tp-steel);
   outline-offset: 3px;
 }
+.today-period-board__task-row:focus-visible,
+.today-period-board__commitment:focus-visible { outline-offset: -2px; }
 
 @media (min-width: 600px) {
   .today-period-board__cards {
@@ -515,6 +538,7 @@
 }
 
 @media (min-width: 900px) {
+  .today-period-board__skeleton-card { min-height: 86px; }
   .today-period-board {
     max-width: 900px;
     margin: 0 auto;
@@ -539,9 +563,15 @@
   }
 }
 
+@keyframes today-sheet-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes today-sheet-rise { from { opacity: .92; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+
+.today-period-board__skeleton-card { min-height: 80px; padding: 12px 14px; }
+.today-period-board__skeleton-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; color:var(--tp-ink); font-size:17px; font-weight:750; }
+.today-period-board__skeleton-heading i { width:38px; height:10px; border-radius:5px; background:var(--tp-line); }
+.today-period-board__skeleton-range { width:44%; height:9px; margin-top:10px; border-radius:5px; background:var(--tp-line); }
+.today-period-board__skeleton-load { height:2px; margin-top:13px; background:var(--tp-line); }
+
 @media (prefers-reduced-motion: reduce) {
-  .today-period-board * {
-    scroll-behavior: auto !important;
-    transition: none !important;
-  }
+  .today-period-board * { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
 }

@@ -28,6 +28,8 @@ type TodayDayObjectProps = {
   liveDayPlan?: LiveDayPlan;
   onEmailDrop?: (email: DroppedEmail) => void;
   onCapture?: () => void;
+  captureOpen?: boolean;
+  isLoading?: boolean;
   onCarry: (taskId: string) => void;
   onDismissMetadata: (taskId: string, field: 'time' | 'location' | 'job') => void;
 };
@@ -40,6 +42,8 @@ export function TodayDayObject({
   liveDayPlan,
   onEmailDrop,
   onCapture,
+  captureOpen,
+  isLoading,
   onCarry,
   onDismissMetadata,
 }: TodayDayObjectProps) {
@@ -64,6 +68,8 @@ export function TodayDayObject({
           commitments={commitments}
           liveDayPlan={liveDayPlan}
           onCapture={onCapture}
+          captureOpen={captureOpen}
+          isLoading={isLoading}
           onCarry={onCarry}
           onDismissMetadata={onDismissMetadata}
         />
