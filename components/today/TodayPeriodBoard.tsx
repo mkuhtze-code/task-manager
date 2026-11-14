@@ -91,7 +91,6 @@ export function TodayPeriodBoard({ taskLoadError, rowProps, commitments = [], li
       ?? periods.find(p => itemCount(p) > 0)
       ?? current;
   const [focusedPeriodId, setFocusedPeriodId] = useState<PeriodId | null>(null);
-  const [restOpen, setRestOpen] = useState(false);
   const focusedPeriod = periods.find(period => period.id === focusedPeriodId) ?? focusedDefault;
   const otherPeriods = periods.filter(period => period.id !== focusedPeriod.id);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -145,7 +144,7 @@ export function TodayPeriodBoard({ taskLoadError, rowProps, commitments = [], li
             {periods.map(period => {
               const count = itemCount(period);
               const active = period.id === focusedPeriod.id;
-              return <button key={period.id} type="button" className="today-period-board__selector-item" data-period={period.id} aria-pressed={active} onClick={() => { setFocusedPeriodId(period.id); setRestOpen(false); }}>
+              return <button key={period.id} type="button" className="today-period-board__selector-item" data-period={period.id} aria-pressed={active} onClick={() => { setFocusedPeriodId(period.id); }}>
                 <strong>{period.label}</strong><span>{count ? `${count} ${count === 1 ? 'item' : 'items'}` : periodLoadLabel(period)}</span>
               </button>;
             })}
@@ -172,13 +171,17 @@ export function TodayPeriodBoard({ taskLoadError, rowProps, commitments = [], li
               {!itemCount(focusedPeriod) ? <p className="today-period-board__empty-period">{focusedPeriod.id === 'evening' ? 'Keep this period open for whatever the day brings.' : 'Nothing planned for this period.'}</p> : null}
             </div>
           </section>
-          <section className="today-period-board__rest" aria-label="Other periods">
-            <button type="button" className="today-period-board__rest-toggle" aria-expanded={restOpen} onClick={() => setRestOpen(value => !value)}>
-              <span><strong>Rest of your day</strong><small>{otherPeriods.reduce((sum, period) => sum + itemCount(period), 0)} items across {otherPeriods.length} periods</small></span><span className="today-period-board__rest-chevron" aria-hidden="true">{restOpen ? '−' : '＋'}</span>
-            </button>
-            {restOpen ? <div className="today-period-board__rest-list">{otherPeriods.map(period => <button key={period.id} type="button" className="today-period-board__rest-item" onClick={() => { setFocusedPeriodId(period.id); setRestOpen(false); }}>
-              <span><strong>{period.label}</strong><small>{rangeLabel(period.range)} · {periodLoadLabel(period)}</small></span><span>{itemCount(period)} {itemCount(period) === 1 ? 'item' : 'items'}</span>
-            </button>)}</div> : null}
+          <section className="today-period-board__rest" aria-label="Rest of your day">
+            <header className="today-period-board__rest-heading">
+              <strong>Rest of your day</strong>
+              <span>{otherPeriods.reduce((sum, period) => sum + itemCount(period), 0)} items</span>
+            </header>
+            <div className="today-period-board__rest-list">
+              {otherPeriods.map(period => <button key={period.id} type="button" className="today-period-board__rest-item" onClick={() => setFocusedPeriodId(period.id)}>
+                <span><strong>{period.label}</strong><small>{rangeLabel(period.range)} · {periodLoadLabel(period)}</small></span>
+                <span>{itemCount(period)} {itemCount(period) === 1 ? 'item' : 'items'}</span>
+              </button>)}
+            </div>
           </section>
         </>
       )}
