@@ -154,6 +154,7 @@ export function TodayPeriodBoard({ taskLoadError, rowProps, commitments = [], li
                 type="button"
                 className="today-period-board__card-toggle"
                 aria-expanded={expanded}
+                aria-controls={`today-period-${period.id}-content`}
                 onClick={() => {
                   setExpandedId(expanded ? null : period.id);
                 }}
@@ -171,7 +172,7 @@ export function TodayPeriodBoard({ taskLoadError, rowProps, commitments = [], li
                 </span>
                 {period.loadMins > 0 ? <span className="today-period-board__load" aria-label={`${fmtMins(period.loadMins)} planned`}><i style={{ width: `${period.loadMins / maxLoad * 100}%` }} /></span> : null}
               </button>
-              <div className="today-period-board__reveal" aria-hidden={!expanded}>
+              <div id={`today-period-${period.id}-content`} className="today-period-board__reveal" aria-hidden={!expanded}>
                 <div className="today-period-board__reveal-inner">
                   <div className="today-period-board__period-content">
                     {period.commitments.map(item => {
