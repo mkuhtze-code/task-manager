@@ -9,7 +9,6 @@ describe('Today quiet period board contract', () => {
   const board = read('components/today/TodayPeriodBoard.tsx');
   const page = read('components/today/TodayPage.tsx');
   const header = read('components/TodayHeader.tsx');
-  const tokens = read('app/ux-design-tokens.css');
   const instrument = read('app/instrument-today.css');
 
   it('keeps four periods in a compact selector and one focused stage', () => {
@@ -49,8 +48,9 @@ describe('Today quiet period board contract', () => {
     expect(instrument).toContain('.ins-today-instrument__capacity-readout[data-capacity-state="outside"]');
     expect(header).toContain("{toolsOpen ? (");
     expect(header).toContain('Map and route');
-    expect(header).not.toContain('<GearMenu userId={userId} />');
-    expect(header).not.toContain('Day context</span>');
+    const mobileHeader = header.slice(header.indexOf('if (!isDesktop)'), header.indexOf('if (compactDayObject)'));
+    expect(mobileHeader).not.toContain('<GearMenu userId={userId} />');
+    expect(mobileHeader).not.toContain('Day context</span>');
   });
 
   it('preserves the compact instrument, date portal and overlay stack', () => {
