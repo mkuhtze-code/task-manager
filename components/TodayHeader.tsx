@@ -265,8 +265,7 @@ export function TodayHeader(props: {
                   ) : null}
                   <div><span>Map and route</span><button type="button" onClick={onViewMap}>Open map</button></div>
                   {showRealityCheck && onRealityCheck ? <div><span>{realityCheckMessage || 'Review how the day went'}</span><button type="button" onClick={onRealityCheck}>Review</button></div> : null}
-                  <div><span>Day context</span><button type="button" aria-expanded={depthOpen} onClick={() => setDepthOpen((value) => !value)}>{depthOpen ? 'Hide' : 'Open'}</button></div>
-                  <div><span>Settings</span><GearMenu userId={userId} /></div>
+
                 </section>
               ) : null}
             </div>
