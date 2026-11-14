@@ -113,7 +113,6 @@ export function TodayPeriodBoard({ taskLoadError, rowProps, commitments = [], li
   }, [selectedId]);
   const selected = rowProps.rows.find(row => row.task.id === selectedId) ?? null;
   const allDayCommitments = commitments.filter(item => item.all_day);
-  const maxLoad = Math.max(1, ...periods.map(p => p.loadMins));
   const taskDuration = (row: TodayTaskRowModel) => {
     const mins = liveDayPlan?.byId[row.task.id]?.estimatedRemainingMins ?? row.remainingForThis;
     return Number.isFinite(mins) && mins > 0 ? fmtMins(mins) : row.task.time_role === 'conditional' ? 'When possible' : 'Duration unknown';
