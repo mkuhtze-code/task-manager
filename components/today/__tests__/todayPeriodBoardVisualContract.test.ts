@@ -17,6 +17,8 @@ describe('Today quiet period board contract', () => {
     }
     expect(board).toContain('today-period-board__selector');
     expect(board).toContain('aria-pressed={active}');
+    expect(board).toContain('data-active={active}');
+    expect(board).toContain('key={focusedPeriod.id}');
     expect(board).toContain('today-period-board__focus-stage');
     expect(board).toContain('today-period-board__rest');
     expect(board).toContain('today-period-board__task-row');
@@ -31,6 +33,10 @@ describe('Today quiet period board contract', () => {
     expect(board).toContain("return 'Busy'");
     expect(board).toContain("'Flexible'");
     expect(css).toContain('.today-period-board__focus-stage');
+    expect(css).toContain('.today-period-board__selector-item[data-active="true"]');
+    expect(css).toContain('@keyframes today-focus-enter');
+    expect(css).toContain('@media (prefers-reduced-motion: reduce)');
+    expect(css).toContain('.today-period-board__rest-item');
     expect(css).toContain('background: var(--steel);');
     expect(css).toContain('z-index: var(--z-sticky, 40);');
     expect(css).toContain('z-index: var(--z-sheet, 1000);');
@@ -46,10 +52,13 @@ describe('Today quiet period board contract', () => {
     expect(capacity).toContain('About ${fmtMins');
     expect(capacity).toContain("primary: 'Outside work hours'");
     expect(instrument).toContain('.ins-today-instrument__capacity-readout[data-capacity-state="outside"]');
+    expect(instrument).toContain('Pass 2 — make capacity read as a designed object');
+    expect(instrument).not.toContain('% available');
     expect(header).toContain("{toolsOpen ? (");
     expect(header).toContain('Map and route');
     const mobileHeader = header.slice(header.indexOf('if (!isDesktop)'), header.indexOf('if (compactDayObject)'));
-    expect(mobileHeader).not.toContain('<GearMenu userId={userId} />');
+    expect(mobileHeader).toContain('<GearMenu userId={userId} />');
+    expect(mobileHeader).toContain('<span>Settings</span>');
     expect(mobileHeader).not.toContain('Day context</span>');
   });
 
