@@ -133,11 +133,13 @@ describe('canonical object visual ownership', () => {
     for (const period of ['morning', 'midday', 'afternoon', 'evening']) {
       expect(periodCss).toContain(`[data-period="${period}"]`);
     }
-    expect(periodCss).toContain('.today-period-board__signal-mark.is-commitment');
-    expect(periodCss).toContain('.today-period-board__signal-mark.is-conditional');
-    expect(periodCss).toContain('.today-period-board__signal.is-open::after');
+    // Signal markup remains available for semantic/contextual use, but the quiet board hides it at rest.
+    expect(periodCss).toContain('.today-period-board__signal { display: none; }');
+    expect(periodCss).not.toContain('.today-period-board__signal-mark.is-commitment');
+    expect(periodCss).not.toContain('.today-period-board__signal-mark.is-conditional');
+    expect(periodCss).not.toContain('.today-period-board__signal.is-open::after');
     expect(periodCss).toContain('.today-period-board__task-row[data-role="conditional"]');
-    expect(periodCss).toContain('.today-period-board__empty-period::before');
+    expect(periodCss).not.toContain('.today-period-board__empty-period::before');
     expect(periodCss).toContain('.today-period-board__capture-dock > button');
     expect(instrumentCss).toContain('.ins-today-instrument--compact::before');
     expect(instrumentCss).toContain('.ins-today-instrument__capacity-readout[data-capacity-state="over"]');
