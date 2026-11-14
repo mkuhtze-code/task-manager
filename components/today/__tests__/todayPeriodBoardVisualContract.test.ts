@@ -9,6 +9,8 @@ describe('Today quiet period board contract', () => {
   const board = read('components/today/TodayPeriodBoard.tsx');
   const page = read('components/today/TodayPage.tsx');
   const header = read('components/TodayHeader.tsx');
+  const tokens = read('app/ux-design-tokens.css');
+  const instrument = read('app/instrument-today.css');
 
   it('keeps the four-period day map and expandable task surface', () => {
     for (const period of ['morning', 'midday', 'afternoon', 'evening']) {
@@ -21,7 +23,10 @@ describe('Today quiet period board contract', () => {
   });
 
   it('uses a single restrained card surface with a quiet period accent', () => {
-    expect(css).toContain('border-top: 2px solid var(--period-hue)');
+    expect(css).toContain('border-top-width: 3px;');
+    expect(css).toContain('box-shadow: var(--today-shadow-card);');
+    expect(tokens).toContain('--today-shadow-card:');
+    expect(tokens).toContain('--today-shadow-dock:');
     expect(css).toContain('background: var(--paper-raised');
     expect(css).toContain('data-density="empty"');
     expect(css).toContain('data-density="light"');
@@ -44,7 +49,11 @@ describe('Today quiet period board contract', () => {
     expect(page).toContain('compactDayObject');
     expect(page).toContain('<TodayLiveShell');
     expect(header).toContain('today-day-object-header');
-    expect(css).toContain('z-index: 20;');
+    expect(css).toContain('z-index: var(--z-sticky, 40);');
     expect(css).toContain('z-index: var(--z-sheet, 1000);');
+    expect(css).toContain('background: var(--steel);');
+    expect(css).toContain('color: #fff;');
+    expect(instrument).toContain('background: var(--steel);');
+    expect(instrument).toContain('border-color: var(--steel);');
   });
 });
