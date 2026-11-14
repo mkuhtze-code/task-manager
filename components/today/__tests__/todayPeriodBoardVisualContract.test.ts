@@ -9,51 +9,55 @@ describe('Today quiet period board contract', () => {
   const board = read('components/today/TodayPeriodBoard.tsx');
   const page = read('components/today/TodayPage.tsx');
   const header = read('components/TodayHeader.tsx');
-  const tokens = read('app/ux-design-tokens.css');
   const instrument = read('app/instrument-today.css');
 
-  it('keeps the four-period day map and expandable task surface', () => {
+  it('keeps four periods in a compact selector and one focused stage', () => {
     for (const period of ['morning', 'midday', 'afternoon', 'evening']) {
       expect(board).toContain(`id: '${period}'`);
     }
-    expect(board).toContain('aria-expanded={expanded}');
+    expect(board).toContain('today-period-board__selector');
+    expect(board).toContain('aria-pressed={active}');
+    expect(board).toContain('today-period-board__focus-stage');
+    expect(board).toContain('today-period-board__rest');
     expect(board).toContain('today-period-board__task-row');
-    expect(board).toContain('today-period-board__commitment');
-    expect(board).toContain('today-period-board__empty-period');
+    expect(board).not.toContain('today-period-board__period-card');
+    expect(board).toContain('today-period-board__focus-loading');
   });
 
-  it('uses a single restrained card surface with a quiet period accent', () => {
-    expect(css).toContain('border-top-width: 3px;');
-    expect(css).toContain('box-shadow: var(--today-shadow-card);');
-    expect(tokens).toContain('--today-shadow-card:');
-    expect(tokens).toContain('--today-shadow-dock:');
-    expect(css).toContain('background: var(--paper-raised');
-    expect(css).toContain('data-density="empty"');
-    expect(css).toContain('data-density="light"');
-    expect(css).toContain('data-density="full"');
+  it('derives visible load language and keeps the task sheet and capture dock', () => {
+    expect(board).toContain('periodLoadLabel');
+    expect(board).toContain("return 'Light'");
+    expect(board).toContain("return 'Steady'");
+    expect(board).toContain("return 'Busy'");
+    expect(board).toContain("'Flexible'");
+    expect(css).toContain('.today-period-board__focus-stage');
+    expect(css).toContain('background: var(--steel);');
+    expect(css).toContain('z-index: var(--z-sticky, 40);');
+    expect(css).toContain('z-index: var(--z-sheet, 1000);');
     expect(css).not.toContain('radial-gradient');
     expect(css).not.toContain('repeating-linear-gradient');
-    expect(css).not.toContain('box-shadow: 0 5px');
-  });
-
-  it('keeps task titles ink-first and removes decorative empty/signal theatre', () => {
-    expect(css).toContain('.today-period-board__task-copy strong');
-    expect(css).toContain('color: var(--tp-ink)');
-    expect(css).toContain('.today-period-board__signal { display: none; }');
     expect(css).not.toContain('.today-period-board__open-orbit');
-    expect(css).not.toContain('.today-period-board__empty-period::before');
     expect(css).not.toContain('border: 1px dashed');
+    expect(css).toContain('.today-period-board__sheet-actions button.is-primary');
   });
 
-  it('keeps the live compact instrument and capture dock below the sheet layer', () => {
+  it('keeps time-honest capacity and More-only mobile utility chrome', () => {
+    const capacity = read('lib/todayCapacityPresentation.ts');
+    expect(capacity).toContain('About ${fmtMins');
+    expect(capacity).toContain("primary: 'Outside work hours'");
+    expect(instrument).toContain('.ins-today-instrument__capacity-readout[data-capacity-state="outside"]');
+    expect(header).toContain("{toolsOpen ? (");
+    expect(header).toContain('Map and route');
+    const mobileHeader = header.slice(header.indexOf('if (!isDesktop)'), header.indexOf('if (compactDayObject)'));
+    expect(mobileHeader).not.toContain('<GearMenu userId={userId} />');
+    expect(mobileHeader).not.toContain('Day context</span>');
+  });
+
+  it('preserves the compact instrument, date portal and overlay stack', () => {
     expect(page).toContain('compactDayObject');
     expect(page).toContain('<TodayLiveShell');
     expect(header).toContain('today-day-object-header');
     expect(css).toContain('z-index: var(--z-sticky, 40);');
     expect(css).toContain('z-index: var(--z-sheet, 1000);');
-    expect(css).toContain('background: var(--steel);');
-    expect(css).toContain('color: #fff;');
-    expect(instrument).toContain('background: var(--steel);');
-    expect(instrument).toContain('border-color: var(--steel);');
   });
 });

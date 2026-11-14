@@ -1998,3 +1998,48 @@
     transition: none !important;
   }
 }
+
+
+/* Compact capacity instrument: time-first, legible even outside work hours. */
+.ins-today-instrument--compact .ins-today-instrument__capacity-readout {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 3px;
+  max-width: 48%;
+  min-height: 58px;
+  padding: 9px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: var(--paper-raised);
+  box-shadow: var(--today-shadow-card);
+  text-align: left;
+}
+.ins-today-instrument--compact .ins-today-instrument__capacity-kicker {
+  color: var(--ink-soft);
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: .09em;
+}
+.ins-today-instrument--compact .ins-today-instrument__capacity-readout strong {
+  color: var(--steel-dark);
+  font-size: clamp(11px, 3vw, 15px);
+  font-weight: 750;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.ins-today-instrument--compact .ins-today-instrument__capacity-readout small {
+  color: var(--ink-soft);
+  font-size: 10px;
+  line-height: 1.2;
+}
+.ins-today-instrument--compact .ins-today-instrument__capacity-readout[data-capacity-state="over"] strong { color: var(--hazard); }
+.ins-today-instrument--compact .ins-today-instrument__capacity-readout[data-capacity-state="outside"] {
+  max-width: 44%;
+  padding-inline: 10px;
+}
+.ins-today-instrument--compact .ins-today-instrument__capacity-readout[data-capacity-state="outside"] strong {
+  font-size: clamp(10px, 2.7vw, 12px);
+  line-height: 1.2;
+  text-wrap: balance;
+}
