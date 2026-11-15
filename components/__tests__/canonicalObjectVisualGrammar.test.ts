@@ -111,23 +111,27 @@ describe('canonical object visual ownership', () => {
 
     expect(board).toContain('deriveDayObjectSegments(rowProps.rows, commitments, rowProps.driveFromBaseMins, liveDayPlan)');
     expect(board).toContain("type PeriodId = 'morning' | 'midday' | 'afternoon' | 'evening'");
-    expect(board).toContain('today-period-board__cards');
-    expect(board).toContain('today-period-board__period-card');
-    expect(board).toContain('today-period-board__period-content');
-    expect(board).toContain('aria-expanded={expanded}');
+    // The current composition is selector → one focused stage → rest of day.
+    expect(board).toContain('today-period-board__selector');
+    expect(board).toContain('today-period-board__selector-item');
+    expect(board).toContain('today-period-board__focus-stage');
+    expect(board).toContain('today-period-board__focus-heading');
+    expect(board).toContain('today-period-board__focus-content');
+    expect(board).toContain('today-period-board__rest');
+    expect(board).toContain('today-period-board__rest-item');
+    expect(board).toContain('aria-pressed={active}');
+    expect(board).toContain('IN FOCUS');
+    expect(board).not.toContain('today-period-board__cards');
+    expect(board).not.toContain('today-period-board__period-card');
+    expect(board).not.toContain('today-period-board__period-content');
+    expect(board).not.toContain('today-period-board__period-nav');
     expect(board).not.toContain('today-period-board__focus-view');
     expect(board).not.toContain('today-period-board__secondary-cards');
-    expect(board).not.toContain('today-period-board__period-nav');
-    expect(board).not.toContain('today-period-board__rest');
     expect(board).not.toContain('Open period');
     expect(board).not.toContain('Open →');
     expect(board).not.toContain('today-period-board__summary');
     expect(board).toContain('today-period-board__outside');
-    expect(board).toContain('today-period-board__signal');
-    expect(board).toContain('today-period-board__signal-mark');
-    expect(board).toContain('today-period-board__open-orbit');
-    expect(board).toContain("row.task.time_role === 'conditional'");
-    expect(board).toContain("data-density={count === 0 ? 'empty'");
+    expect(board).toContain("data-density={itemCount(focusedPeriod) === 0 ? 'empty'");
     expect(board).toContain("data-role={row.task.time_role ?? 'task'}");
     expect(board).toContain("data-kind={item.kind ?? 'calendar'}");
     for (const period of ['morning', 'midday', 'afternoon', 'evening']) {
