@@ -17,7 +17,7 @@ export function TodayCapacityGauge({ capacity, hidden = false, className = '' }:
     ? 'Outside hours'
     : capacity.state === 'clear'
       ? 'Clear'
-      : capacity.primary.replace(/^About\\s+/, '');
+      : capacity.primary.replace(/^About\s+/, '');
 
   return (
     <div
