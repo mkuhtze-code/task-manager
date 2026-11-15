@@ -2095,3 +2095,245 @@
 @media (prefers-reduced-motion: reduce) {
   .ins-today-instrument--compact .ins-today-instrument__capacity-readout { transition: none; }
 }
+
+/* Pass 3 — a real capacity object, shared by mobile and desktop headers. */
+.ins-today-instrument--compact .ins-today-instrument__reference-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 72px;
+  align-items: center;
+  column-gap: 10px;
+}
+.ins-today-instrument--compact .ins-today-instrument__reference-identity {
+  min-width: 0;
+  gap: 3px;
+}
+.ins-today-instrument--compact .ins-today-instrument__reference-identity h1 {
+  font-size: clamp(30px, 8vw, 38px);
+  line-height: .98;
+}
+.ins-today-instrument--compact .ins-today-instrument__date-control {
+  max-width: 100%;
+}
+.today-capacity-gauge {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 72px;
+  width: 72px;
+  height: 72px;
+  max-width: none !important;
+  min-height: 72px;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 50% !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  text-align: center !important;
+}
+.today-capacity-gauge__ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.today-capacity-gauge__ring circle {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+.today-capacity-gauge__track {
+  stroke: var(--line-strong);
+  stroke-width: 3.5;
+}
+.today-capacity-gauge__inner {
+  stroke: color-mix(in srgb, var(--steel) 22%, var(--line));
+  stroke-width: 1;
+}
+.today-capacity-gauge__copy {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  width: 58px;
+  line-height: 1.05;
+}
+.today-capacity-gauge__kicker {
+  color: var(--ink-soft);
+  font-size: 7px;
+  font-weight: 800;
+  letter-spacing: .12em;
+}
+.today-capacity-gauge__copy strong {
+  display: block;
+  max-width: 58px;
+  color: var(--ink);
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.12;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.today-capacity-gauge[data-capacity-state="available"] .today-capacity-gauge__track { stroke: var(--steel); }
+.today-capacity-gauge[data-capacity-state="over"] .today-capacity-gauge__track { stroke: var(--hazard); stroke-width: 4; }
+.today-capacity-gauge[data-capacity-state="over"] .today-capacity-gauge__copy strong { color: var(--hazard); }
+.today-capacity-gauge[data-capacity-state="clear"] .today-capacity-gauge__track { stroke: var(--line-strong); }
+.today-capacity-gauge[data-capacity-state="outside"] .today-capacity-gauge__track { stroke: var(--line); }
+.today-capacity-gauge[data-capacity-state="outside"] .today-capacity-gauge__copy strong {
+  max-width: 52px;
+  font-size: 9px;
+}
+.today-day-object-header__identity {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.today-day-object-header__capacity.today-capacity-gauge {
+  flex: 0 0 72px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.today-day-object-header__capacity.today-capacity-gauge .today-capacity-gauge__track { stroke: var(--steel); }
+.today-day-object-header__capacity.today-capacity-gauge[data-capacity-state="over"] .today-capacity-gauge__track { stroke: var(--hazard); }
+.today-day-object-header__capacity.today-capacity-gauge[data-capacity-state="outside"] .today-capacity-gauge__track { stroke: var(--line-strong); }
+.today-day-object-header__capacity[hidden] { display: none; }
+
+@media (max-width: 359px) {
+  .ins-today-instrument--compact .ins-today-instrument__reference-header {
+    grid-template-columns: minmax(0, 1fr) 64px;
+    column-gap: 7px;
+  }
+  .today-capacity-gauge {
+    flex-basis: 64px;
+    width: 64px;
+    height: 64px;
+    min-height: 64px;
+  }
+  .today-capacity-gauge__copy { width: 54px; }
+  .today-capacity-gauge__copy strong { max-width: 52px; font-size: 9px; }
+  .today-capacity-gauge[data-capacity-state="outside"] .today-capacity-gauge__copy strong { font-size: 8px; }
+}
+
+/* More opens a compact tool panel; actions share one card hierarchy. */
+.today-tools-panel {
+  width: min(360px, calc(100vw - 28px));
+  padding: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md, 14px);
+  background: var(--paper-raised);
+  color: var(--ink);
+  box-shadow: var(--today-shadow-card-active, 0 12px 30px rgba(26,41,51,.16));
+}
+.today-tools-panel__heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 1px 2px 9px;
+  border-bottom: 1px solid var(--line);
+}
+.today-tools-panel__heading strong { color: var(--ink); font-size: 13px; font-weight: 800; }
+.today-tools-panel__heading > span { color: var(--ink-soft); font-size: 10px; }
+.today-tools-panel__grid { display: grid; gap: 6px; padding-top: 8px; }
+.today-tool-card {
+  display: grid;
+  grid-template-columns: 34px minmax(0,1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 58px;
+  padding: 8px 9px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.today-tool-card:hover:not(:disabled) { border-color: var(--steel); background: var(--steel-wash); }
+.today-tool-card:disabled { opacity: .62; cursor: wait; }
+.today-tool-card__icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid color-mix(in srgb, var(--steel) 25%, var(--line));
+  border-radius: 9px;
+  background: var(--steel-wash);
+  color: var(--steel-dark);
+  font-size: 19px;
+  font-weight: 700;
+}
+.today-tool-card__copy { display: grid; gap: 3px; min-width: 0; }
+.today-tool-card__copy strong { color: var(--ink); font-size: 12px; font-weight: 750; }
+.today-tool-card__copy small {
+  overflow: hidden;
+  color: var(--ink-soft);
+  font-size: 10px;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+}
+.today-tool-card__action { color: var(--steel-dark); font-size: 10px; font-weight: 800; white-space: nowrap; }
+.today-tools-panel__settings {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+  padding: 8px 2px 0;
+  border-top: 1px solid var(--line);
+  color: var(--ink-soft);
+  font-size: 11px;
+  font-weight: 700;
+}
+.today-tools-panel__settings button { min-height: 36px; }
+.today-tools-panel__context-toggle {
+  margin-top: 8px;
+  padding: 7px 2px 2px;
+  border: 0;
+  background: transparent;
+  color: var(--steel-dark);
+  font-size: 11px;
+  font-weight: 700;
+}
+.today-tool-card:focus-visible,
+.today-tools-panel__context-toggle:focus-visible {
+  outline: 2px solid var(--focus-ring, var(--steel));
+  outline-offset: 2px;
+}
+[data-instrument-shell] .today-redesign-mobile__tools.today-tools-panel {
+  display: block;
+  width: min(360px, calc(100vw - 28px));
+  padding: 12px;
+  border-color: var(--line-strong);
+  border-radius: var(--radius-md, 14px);
+  background: var(--paper-raised);
+}
+.today-day-object-header--desktop .today-day-object-header__tools.today-tools-panel {
+  display: block;
+  width: min(360px, calc(100vw - 36px));
+  padding: 12px;
+  border-color: var(--line-strong);
+  border-radius: var(--radius-md, 14px);
+  background: var(--paper-raised);
+}
+.today-day-object-header--desktop .today-tools-panel__grid > button {
+  min-height: 58px;
+  padding: 8px 9px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: inherit;
+}
+.today-day-object-header--desktop .today-tools-panel__settings button {
+  min-height: 36px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+@media (prefers-reduced-motion: reduce) {
+  .today-tools-panel, .today-tool-card { transition: none !important; }
+}
