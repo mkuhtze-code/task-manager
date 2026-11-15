@@ -70,7 +70,7 @@ describe('Today quiet period board contract', () => {
     expect(header).toContain('<TodayCapacityGauge capacity={capacityPresentation} hidden={selectedDateView}');
     expect(header).toContain('today-tools-panel');
     expect(header).toContain('today-tool-card');
-    expect(header).toContain('aria-label="Open map and route"');
+    expect(header).toContain('aria-label="Open map"');
     const mobileHeader = header.slice(header.indexOf('if (!isDesktop)'), header.indexOf('if (compactDayObject)'));
     expect(mobileHeader).toContain('<GearMenu userId={userId} />');
     expect(mobileHeader).toContain('<span>Settings</span>');
