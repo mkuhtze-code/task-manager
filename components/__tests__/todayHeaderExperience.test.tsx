@@ -119,15 +119,15 @@ describe('compact mobile Today composition', () => {
     expect(props.onDockIt).not.toHaveBeenCalled();
   });
 
-  it('reveals day context, settings and route tools inside the single overflow panel', () => {
+  it('reveals settings and route tools inside the single overflow panel', () => {
     const { props } = renderMobileTodayHeader();
 
     fireEvent.click(screen.getByRole('button', { name: 'More' }));
     expect(screen.getByRole('region', { name: 'Today tools' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Open' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
-    expect(screen.getByRole('region', { name: 'Day context' })).toBeTruthy();
-    expect(screen.getByText('Send the invoice')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Settings' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open map' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Open' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Day context' })).toBeNull();
 
     props.geoAware = true;
     cleanup();
@@ -135,5 +135,6 @@ describe('compact mobile Today composition', () => {
     fireEvent.click(screen.getByRole('button', { name: 'More' }));
     fireEvent.click(screen.getByRole('button', { name: 'Refresh route' }));
     expect(props.onRecalcRoute).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Settings' })).toBeTruthy();
   });
 });
