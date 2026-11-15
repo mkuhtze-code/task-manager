@@ -8,6 +8,7 @@ import { useState, type ReactNode } from 'react';
 import { fmtClock, fmtMins } from '@/lib/timeFormat';
 import GearMenu from '@/components/GearMenu';
 import { TodayInstrument } from '@/components/today/TodayInstrument';
+import { TodayCapacityGauge } from '@/components/today/TodayCapacityGauge';
 import { formatTodayCapacity } from '@/lib/todayCapacityPresentation';
 
 export type DeskDayDepth = {
@@ -229,16 +230,30 @@ export function TodayHeader(props: {
                 </button>
               </div>
               {toolsOpen ? (
-                <section id="today-mobile-overflow" className="today-redesign-mobile__tools" aria-label="Today tools">
-                  {geoAware ? (
-                    <div>
-                      <span>{recalculatingRoute ? 'Updating route…' : routeError || (travel > 0 ? `About ${fmtMins(travel)} driving` : hasRoute ? 'Stops ordered by place' : 'No route yet')}</span>
-                      <button type="button" onClick={onRecalcRoute} disabled={recalculatingRoute}>Refresh route</button>
-                    </div>
-                  ) : null}
-                  <div><span>Map and route</span><button type="button" onClick={onViewMap}>Open map</button></div>
-                  {showRealityCheck && onRealityCheck ? <div><span>{realityCheckMessage || 'Review how the day went'}</span><button type="button" onClick={onRealityCheck}>Review</button></div> : null}
-                  <div><span>Settings</span><GearMenu userId={userId} /></div>
+                <section id="today-mobile-overflow" className="today-redesign-mobile__tools today-tools-panel" aria-label="Today tools" data-testid="today-tools-panel">
+                  <div className="today-tools-panel__heading"><strong>Tools</strong><span>Map, day and route</span></div>
+                  <div className="today-tools-panel__grid">
+                    <button className="today-tool-card" type="button" onClick={() => { onViewMap(); setToolsOpen(false); }}>
+                      <span className="today-tool-card__icon" aria-hidden="true">⌖</span>
+                      <span className="today-tool-card__copy"><strong>Map</strong><small>{travel > 0 ? `About ${fmtMins(travel)} driving` : hasRoute ? 'Stops ordered by place' : 'View places and route'}</small></span>
+                      <span className="today-tool-card__action">Open</span>
+                    </button>
+                    {showRealityCheck && onRealityCheck ? (
+                      <button className="today-tool-card" type="button" onClick={() => { onRealityCheck(); setToolsOpen(false); }}>
+                        <span className="today-tool-card__icon" aria-hidden="true">✓</span>
+                        <span className="today-tool-card__copy"><strong>Reality check</strong><small>{realityCheckMessage || 'Review how the day went'}</small></span>
+                        <span className="today-tool-card__action">Review</span>
+                      </button>
+                    ) : null}
+                    {geoAware ? (
+                      <button className="today-tool-card" type="button" onClick={onRecalcRoute} disabled={recalculatingRoute}>
+                        <span className="today-tool-card__icon" aria-hidden="true">↻</span>
+                        <span className="today-tool-card__copy"><strong>Update route</strong><small>{recalculatingRoute ? 'Updating route…' : routeError || (hasRoute ? 'Refresh drive times and order' : 'Calculate route details')}</small></span>
+                        <span className="today-tool-card__action">{recalculatingRoute ? 'Working' : 'Update'}</span>
+                      </button>
+                    ) : null}
+                  </div>
+                  <div className="today-tools-panel__settings"><span>Settings</span><GearMenu userId={userId} /></div>
                 </section>
               ) : null}
             </div>
@@ -257,10 +272,7 @@ export function TodayHeader(props: {
             <h1>{weekdayLabel}<span>{dateOnlyLabel}</span></h1>
           </div>
           {datePickerControl}
-          <div className="today-day-object-header__capacity" aria-live="polite" hidden={selectedDateView} data-capacity-state={capacityPresentation.state}>
-            <strong>{capacityPresentation.primary}</strong>
-            {capacityPresentation.secondary ? <span>{capacityPresentation.secondary}</span> : null}
-          </div>
+          <TodayCapacityGauge capacity={capacityPresentation} hidden={selectedDateView} className="today-day-object-header__capacity" />
         </div>
         <div className="today-day-object-header__actions">
           {onDockIt ? <button type="button" className="today-day-object-header__primary" onClick={onDockIt}>＋ Capture</button> : null}
@@ -285,13 +297,32 @@ export function TodayHeader(props: {
             {depth?.fitsNow.length ? <div className="today-day-object-header__fits"><span>Could fit in the remaining time</span><ul>{depth.fitsNow.slice(0, 3).map((item, index) => <li key={index}>{item}</li>)}</ul></div> : null}
           </section>
         ) : null}
-        {toolsOpen ? <div id="today-desktop-overflow" className="today-day-object-header__tools" aria-label="Today tools">
-          <button type="button" onClick={onViewMap}>Map / route</button>
-          {showRealityCheck && onRealityCheck ? <button type="button" onClick={onRealityCheck} title={realityCheckMessage || 'Review the day'}>Reality check</button> : null}
-          {geoAware ? <button type="button" onClick={onRecalcRoute} disabled={recalculatingRoute}>{recalculatingRoute ? 'Updating route…' : 'Refresh route'}</button> : null}
-          {!selectedDateView ? <button type="button" aria-expanded={depthOpen} onClick={() => setDepthOpen((value) => !value)}>{depthOpen ? 'Hide context' : 'Day context'}</button> : null}
-          <GearMenu userId={userId} />
-        </div> : null}
+        {toolsOpen ? <section id="today-desktop-overflow" className="today-day-object-header__tools today-tools-panel" aria-label="Today tools" data-testid="today-tools-panel">
+          <div className="today-tools-panel__heading"><strong>Tools</strong><span>Map, day and route</span></div>
+          <div className="today-tools-panel__grid">
+            <button className="today-tool-card" type="button" onClick={() => { onViewMap(); setToolsOpen(false); }}>
+              <span className="today-tool-card__icon" aria-hidden="true">⌖</span>
+              <span className="today-tool-card__copy"><strong>Map</strong><small>{travel > 0 ? `About ${fmtMins(travel)} driving` : hasRoute ? 'Stops ordered by place' : 'View places and route'}</small></span>
+              <span className="today-tool-card__action">Open</span>
+            </button>
+            {showRealityCheck && onRealityCheck ? (
+              <button className="today-tool-card" type="button" onClick={() => { onRealityCheck(); setToolsOpen(false); }}>
+                <span className="today-tool-card__icon" aria-hidden="true">✓</span>
+                <span className="today-tool-card__copy"><strong>Reality check</strong><small>{realityCheckMessage || 'Review how the day went'}</small></span>
+                <span className="today-tool-card__action">Review</span>
+              </button>
+            ) : null}
+            {geoAware ? (
+              <button className="today-tool-card" type="button" onClick={onRecalcRoute} disabled={recalculatingRoute}>
+                <span className="today-tool-card__icon" aria-hidden="true">↻</span>
+                <span className="today-tool-card__copy"><strong>Update route</strong><small>{recalculatingRoute ? 'Updating route…' : routeError || (hasRoute ? 'Refresh drive times and order' : 'Calculate route details')}</small></span>
+                <span className="today-tool-card__action">{recalculatingRoute ? 'Working' : 'Update'}</span>
+              </button>
+            ) : null}
+          </div>
+          <div className="today-tools-panel__settings"><span>Settings</span><GearMenu userId={userId} /></div>
+          {!selectedDateView ? <button className="today-tools-panel__context-toggle" type="button" aria-expanded={depthOpen} onClick={() => setDepthOpen((value) => !value)}>{depthOpen ? 'Hide day context' : 'Day context'}</button> : null}
+        </section> : null}
       </header>
     );
   }
