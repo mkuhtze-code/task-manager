@@ -144,12 +144,12 @@ export function TodayPeriodBoard({ taskLoadError, rowProps, commitments = [], li
             {periods.map(period => {
               const count = itemCount(period);
               const active = period.id === focusedPeriod.id;
-              return <button key={period.id} type="button" className="today-period-board__selector-item" data-period={period.id} aria-pressed={active} onClick={() => { setFocusedPeriodId(period.id); }}>
+              return <button key={period.id} type="button" className="today-period-board__selector-item" data-period={period.id} data-active={active} aria-pressed={active} onClick={() => { setFocusedPeriodId(period.id); }}>
                 <strong>{period.label}</strong><span>{count ? `${count} ${count === 1 ? 'item' : 'items'}` : periodLoadLabel(period)}</span>
               </button>;
             })}
           </nav>
-          <section className="today-period-board__focus-stage" data-period={focusedPeriod.id} data-density={itemCount(focusedPeriod) === 0 ? 'empty' : itemCount(focusedPeriod) <= 2 ? 'light' : itemCount(focusedPeriod) <= 5 ? 'steady' : 'full'} aria-label={`${focusedPeriod.label} in focus`}>
+          <section key={focusedPeriod.id} className="today-period-board__focus-stage" data-period={focusedPeriod.id} data-density={itemCount(focusedPeriod) === 0 ? 'empty' : itemCount(focusedPeriod) <= 2 ? 'light' : itemCount(focusedPeriod) <= 5 ? 'steady' : 'full'} aria-label={`${focusedPeriod.label} in focus`}>
             <header className="today-period-board__focus-heading">
               <div><span className="today-period-board__focus-kicker">IN FOCUS</span><h2>{focusedPeriod.label}</h2><p>{rangeLabel(focusedPeriod.range)} <span aria-hidden="true">·</span> {periodLoadLabel(focusedPeriod)}</p></div>
               <span className="today-period-board__focus-count">{itemCount(focusedPeriod)} {itemCount(focusedPeriod) === 1 ? 'item' : 'items'}</span>
