@@ -64,7 +64,7 @@ describe('compact mobile Today composition', () => {
     expect(screen.getByRole('heading', { name: 'Today' })).toBeTruthy();
     expect(screen.getByText('TODAY · YOUR DAY IN VIEW')).toBeTruthy();
     expect(screen.getByText('Thursday, Oct 15')).toBeTruthy();
-    expect(screen.getByText('About 1h left')).toBeTruthy();
+    expect(screen.getByText('1h left')).toBeTruthy();
     expect(screen.queryByText(/% available/)).toBeNull();
     expect(container.querySelector('[data-capacity-state="available"]')).not.toBeNull();
     expect(screen.queryByTestId('today-capture-primary')).toBeNull();
@@ -81,11 +81,11 @@ describe('compact mobile Today composition', () => {
     const { props } = renderMobileTodayHeader();
     cleanup();
     render(<TodayHeader {...props} isDesktop />);
-    expect(screen.getByText('About 1h left')).toBeTruthy();
+    expect(screen.getByText('1h left')).toBeTruthy();
 
     cleanup();
     render(<TodayHeader {...props} isDesktop overloaded remainingWorkMins={300} />);
-    expect(screen.getByText('About 4h short')).toBeTruthy();
+    expect(screen.getByText('4h short')).toBeTruthy();
     expect(screen.getByText('Over capacity')).toBeTruthy();
   });
 
@@ -99,7 +99,7 @@ describe('compact mobile Today composition', () => {
     cleanup();
     render(<TodayHeader {...props} />);
 
-    expect(screen.getByText('About 1h short')).toBeTruthy();
+    expect(screen.getByText('1h short')).toBeTruthy();
     expect(screen.getByText('Over capacity')).toBeTruthy();
     expect(screen.queryByText(/% available/)).toBeNull();
     expect(screen.queryByText('5h planned')).toBeNull();

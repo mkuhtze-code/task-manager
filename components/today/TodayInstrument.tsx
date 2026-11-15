@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { formatTodayCapacity } from '@/lib/todayCapacityPresentation';
+import { TodayCapacityGauge } from '@/components/today/TodayCapacityGauge';
 
 export type TodayInstrumentProps = {
   weekdayLabel: string;
@@ -36,7 +37,7 @@ export function TodayInstrument({
 
   return (
     <>
-    <section className="ins-today-instrument ins-today-instrument--compact" aria-label="Today context" data-testid="today-instrument">
+    <section className="ins-today-instrument ins-today-instrument--compact" aria-label="Today context" data-testid="today-instrument" data-selected-day={selectedDateView}>
       <div className="ins-today-instrument__reference-header">
         <div className="ins-today-instrument__reference-identity">
           <p className="ins-today-instrument__reference-date">{selectedDateView ? 'SELECTED DAY' : 'TODAY · YOUR DAY IN VIEW'}</p>
@@ -44,11 +45,7 @@ export function TodayInstrument({
           <p className="ins-today-instrument__reference-subdate">{weekdayLabel}, {dateOnlyLabel}</p>
           {datePickerControl ? <div className="ins-today-instrument__date-control">{datePickerControl}</div> : null}
         </div>
-        <div className="ins-today-instrument__capacity-readout" aria-label="Capacity" hidden={selectedDateView} data-capacity-state={capacity.state}>
-          <span className="ins-today-instrument__capacity-kicker">DAY CAPACITY</span>
-          <strong>{capacity.primary}</strong>
-          {capacity.secondary ? <small>{capacity.secondary}</small> : null}
-        </div>
+        <TodayCapacityGauge capacity={capacity} hidden={selectedDateView} />
       </div>
     </section>
     {secondary ? <div className="ins-today-instrument__secondary">{secondary}</div> : null}

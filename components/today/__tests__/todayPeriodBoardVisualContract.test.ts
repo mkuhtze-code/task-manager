@@ -45,17 +45,32 @@ describe('Today quiet period board contract', () => {
     expect(css).not.toContain('.today-period-board__open-orbit');
     expect(css).not.toContain('border: 1px dashed');
     expect(css).toContain('.today-period-board__sheet-actions button.is-primary');
+    expect(css).toContain('min-height: 56px;');
+    expect(css).toContain('box-shadow: 0 5px 0');
+    expect(board).toContain('data-testid="today-capture-primary"');
+    expect(board).toContain('aria-busy={captureOpen}');
   });
 
   it('keeps time-honest capacity and More-only mobile utility chrome', () => {
     const capacity = read('lib/todayCapacityPresentation.ts');
+    const gauge = read('components/today/TodayCapacityGauge.tsx');
+    expect(gauge).toContain("? 'Outside hours'");
+    expect(gauge).toContain("? 'Clear'");
+    expect(gauge).toContain('capacity.primary.replace(/^About');
+    expect(gauge).not.toContain('%');
     expect(capacity).toContain('About ${fmtMins');
     expect(capacity).toContain("primary: 'Outside work hours'");
     expect(instrument).toContain('.ins-today-instrument__capacity-readout[data-capacity-state="outside"]');
     expect(instrument).toContain('Pass 2 — make capacity read as a designed object');
+    expect(instrument).toContain('.today-capacity-gauge__track');
+    expect(instrument).toContain('.today-capacity-gauge[data-capacity-state="over"] .today-capacity-gauge__track');
+    expect(instrument).toContain('grid-template-columns: minmax(0, 1fr) 64px');
     expect(instrument).not.toContain('% available');
     expect(header).toContain("{toolsOpen ? (");
-    expect(header).toContain('Map and route');
+    expect(header).toContain('<TodayCapacityGauge capacity={capacityPresentation} hidden={selectedDateView}');
+    expect(header).toContain('today-tools-panel');
+    expect(header).toContain('today-tool-card');
+    expect(header).toContain('aria-label="Open map"');
     const mobileHeader = header.slice(header.indexOf('if (!isDesktop)'), header.indexOf('if (compactDayObject)'));
     expect(mobileHeader).toContain('<GearMenu userId={userId} />');
     expect(mobileHeader).toContain('<span>Settings</span>');

@@ -1179,3 +1179,49 @@
   .today-period-board__rest-item,
   .today-period-board__focus-load span { transition: none; }
 }
+
+/* Pass 3 — Capture is the single high-weight action on the period board. */
+.today-period-board__capture-dock {
+  margin-top: 12px;
+  padding: 12px 0 calc(10px + env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--tp-paper) 92%, transparent) 24%, var(--tp-paper) 66%);
+}
+.today-period-board__capture-dock > button {
+  min-height: 56px;
+  border: 1px solid var(--steel-dark, var(--steel));
+  border-radius: var(--control-radius, 12px);
+  background: var(--steel);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: .005em;
+  box-shadow: 0 5px 0 color-mix(in srgb, var(--steel-dark, var(--steel)) 78%, #101d25), 0 9px 18px rgba(26,41,51,.18), inset 0 1px 0 rgba(255,255,255,.18);
+  transition: background-color var(--today-motion-fast, 140ms) var(--today-ease, ease), box-shadow var(--today-motion-fast, 140ms) var(--today-ease, ease), transform var(--today-motion-fast, 140ms) var(--today-ease, ease);
+}
+.today-period-board__capture-dock > button:hover:not(:disabled) {
+  background: var(--steel-dark, var(--steel));
+}
+.today-period-board__capture-dock > button:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 var(--steel-dark, var(--steel)), 0 4px 10px rgba(26,41,51,.14);
+}
+.today-period-board__capture-dock > button:disabled {
+  opacity: .78;
+  cursor: wait;
+  box-shadow: 0 2px 0 var(--steel-dark, var(--steel)), 0 4px 10px rgba(26,41,51,.10);
+}
+.today-period-board__capture-dock > button span {
+  width: 25px;
+  height: 25px;
+  background: rgba(255,255,255,.16);
+  color: #fff;
+  font-size: 20px;
+  font-weight: 500;
+}
+.today-period-board__capture-dock > button:focus-visible {
+  outline: 3px solid var(--focus-ring, var(--steel));
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .today-period-board__capture-dock > button { transition: none; }
+}
