@@ -32,7 +32,7 @@ export function TodayCapacityGauge({ capacity, hidden = false, className = '' }:
         <circle className="today-capacity-gauge__inner" cx="36" cy="36" r="26" />
       </svg>
       <span className="today-capacity-gauge__copy">
-        <span className="today-capacity-gauge__kicker">CAPACITY</span>
+        <span className="today-capacity-gauge__kicker">{capacity.state === 'over' ? 'Over capacity' : 'CAPACITY'}</span>
         <strong>{label}</strong>
       </span>
     </div>
