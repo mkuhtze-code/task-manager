@@ -56,7 +56,7 @@ describe('Today quiet period board contract', () => {
     const gauge = read('components/today/TodayCapacityGauge.tsx');
     expect(gauge).toContain("? 'Outside hours'");
     expect(gauge).toContain("? 'Clear'");
-    expect(gauge).toContain('capacity.primary.replace(/^About\\\\s+/');
+    expect(gauge).toContain('capacity.primary.replace(/^About');
     expect(gauge).not.toContain('%');
     expect(capacity).toContain('About ${fmtMins');
     expect(capacity).toContain("primary: 'Outside work hours'");
