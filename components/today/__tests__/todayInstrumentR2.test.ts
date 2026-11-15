@@ -78,7 +78,9 @@ describe('R2 Today composition contract', () => {
     expect(page).toContain('<TodayLiveShell');
     expect(liveShell).toContain('<TodayDayObject {...dayObjectProps} />');
     expect(dayObject).toContain('<TodayPeriodBoard');
-    expect(periodBoard).toContain('today-period-board__cards');
+    expect(periodBoard).toContain('today-period-board__selector');
+    expect(periodBoard).toContain('today-period-board__focus-stage');
+    expect(periodBoard).toContain('today-period-board__rest');
     for (const residual of ['TodayTaskList', 'TodayStatusCards', 'scheduled-link-row', 'ScheduledSheet']) {
       expect(page).not.toContain(residual);
     }
@@ -91,7 +93,8 @@ describe('R2 Today composition contract', () => {
     expect(page).toContain('<SelectedDayView');
     expect(liveShell).toContain('<TodayDayObject {...dayObjectProps} />');
     expect(dayObject).toContain('<TodayPeriodBoard');
-    expect(periodBoard).toContain('today-period-board__period-card');
+    expect(periodBoard).toContain('today-period-board__selector-item');
+    expect(periodBoard).toContain('today-period-board__focus-stage');
     for (const obsoleteSurface of [
       'today-day-object__timeline',
       'today-day-object__overflow',
