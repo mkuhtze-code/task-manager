@@ -11,8 +11,6 @@ type TodayCapacityGaugeProps = {
  * instrument bezel: no progress is drawn unless the engine supplies a real ratio.
  */
 export function TodayCapacityGauge({ capacity, hidden = false, className = '' }: TodayCapacityGaugeProps) {
-  if (hidden) return null;
-
   const label = capacity.state === 'outside'
     ? 'Outside hours'
     : capacity.state === 'clear'
@@ -26,6 +24,7 @@ export function TodayCapacityGauge({ capacity, hidden = false, className = '' }:
       aria-label={`Capacity: ${capacity.primary}`}
       data-capacity-state={capacity.state}
       data-testid="today-capacity-gauge"
+      hidden={hidden}
     >
       <svg className="today-capacity-gauge__ring" viewBox="0 0 72 72" aria-hidden="true">
         <circle className="today-capacity-gauge__track" cx="36" cy="36" r="31" />
