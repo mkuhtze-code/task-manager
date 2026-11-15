@@ -37,7 +37,7 @@ export function TodayInstrument({
 
   return (
     <>
-    <section className="ins-today-instrument ins-today-instrument--compact" aria-label="Today context" data-testid="today-instrument">
+    <section className="ins-today-instrument ins-today-instrument--compact" aria-label="Today context" data-testid="today-instrument" data-selected-day={selectedDateView}>
       <div className="ins-today-instrument__reference-header">
         <div className="ins-today-instrument__reference-identity">
           <p className="ins-today-instrument__reference-date">{selectedDateView ? 'SELECTED DAY' : 'TODAY · YOUR DAY IN VIEW'}</p>
