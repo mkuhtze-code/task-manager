@@ -2337,3 +2337,7 @@
 @media (prefers-reduced-motion: reduce) {
   .today-tools-panel, .today-tool-card { transition: none !important; }
 }
+
+.ins-today-instrument--compact[data-selected-day="true"] .ins-today-instrument__reference-header {
+  grid-template-columns: minmax(0, 1fr);
+}
