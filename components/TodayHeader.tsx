@@ -233,7 +233,7 @@ export function TodayHeader(props: {
                 <section id="today-mobile-overflow" className="today-redesign-mobile__tools today-tools-panel" aria-label="Today tools" data-testid="today-tools-panel">
                   <div className="today-tools-panel__heading"><strong>Tools</strong><span>Map, day and route</span></div>
                   <div className="today-tools-panel__grid">
-                    <button className="today-tool-card" type="button" onClick={() => { onViewMap(); setToolsOpen(false); }}>
+                    <button className="today-tool-card" type="button" aria-label="Open map and route" onClick={() => { onViewMap(); setToolsOpen(false); }}>
                       <span className="today-tool-card__icon" aria-hidden="true">⌖</span>
                       <span className="today-tool-card__copy"><strong>Map</strong><small>{travel > 0 ? `About ${fmtMins(travel)} driving` : hasRoute ? 'Stops ordered by place' : 'View places and route'}</small></span>
                       <span className="today-tool-card__action">Open</span>
@@ -275,7 +275,6 @@ export function TodayHeader(props: {
           <TodayCapacityGauge capacity={capacityPresentation} hidden={selectedDateView} className="today-day-object-header__capacity" />
         </div>
         <div className="today-day-object-header__actions">
-          {onDockIt ? <button type="button" className="today-day-object-header__primary" onClick={onDockIt}>＋ Capture</button> : null}
           <button type="button" aria-expanded={toolsOpen} aria-controls="today-desktop-overflow" onClick={() => setToolsOpen((value) => !value)}>{toolsOpen ? 'Close' : 'More'}</button>
         </div>
         {depthOpen && !selectedDateView ? (
