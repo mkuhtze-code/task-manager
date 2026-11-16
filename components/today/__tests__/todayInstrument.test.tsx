@@ -34,10 +34,8 @@ describe('TodayInstrument live compact context', () => {
     cleanup();
     const idle = render(<TodayInstrument {...base} capacityProgress01={null} />);
     expect(idle.container.querySelector('.today-capacity-gauge__progress')).toBeNull();
-    const outside = render(<TodayInstrument {...base} isWorkDay={false} capacityProgress01={0.5} />);
-    expect(outside.container.querySelector('.today-capacity-gauge__progress')).toBeNull();
-    const outside = render(<TodayInstrument {...base} isWorkDay={false} capacityProgress01={0.5} />);
-    expect(outside.container.querySelector('.today-capacity-gauge__progress')).toBeNull();
+    const outsideDay = render(<TodayInstrument {...base} isWorkDay={false} capacityProgress01={0.5} />);
+    expect(outsideDay.container.querySelector('.today-capacity-gauge__progress')).toBeNull();
   });
 
   it('shows the shortfall as primary and Over capacity as secondary', () => {
