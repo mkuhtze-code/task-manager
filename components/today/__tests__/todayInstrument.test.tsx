@@ -26,6 +26,20 @@ describe('TodayInstrument live compact context', () => {
     expect(screen.queryByTestId('today-capture-primary')).toBeNull();
   });
 
+  it('renders a committed arc only when the capacity ratio is available', () => {
+    const { container } = render(<TodayInstrument {...base} capacityProgress01={0.5} />);
+    const arc = container.querySelector('.today-capacity-gauge__progress');
+    expect(arc).toBeTruthy();
+    expect(Number(arc?.getAttribute('stroke-dashoffset'))).toBeGreaterThan(0);
+    cleanup();
+    const idle = render(<TodayInstrument {...base} capacityProgress01={null} />);
+    expect(idle.container.querySelector('.today-capacity-gauge__progress')).toBeNull();
+    const outside = render(<TodayInstrument {...base} isWorkDay={false} capacityProgress01={0.5} />);
+    expect(outside.container.querySelector('.today-capacity-gauge__progress')).toBeNull();
+    const outside = render(<TodayInstrument {...base} isWorkDay={false} capacityProgress01={0.5} />);
+    expect(outside.container.querySelector('.today-capacity-gauge__progress')).toBeNull();
+  });
+
   it('shows the shortfall as primary and Over capacity as secondary', () => {
     render(<TodayInstrument {...base} remainingWorkMins={300} overloaded />);
     const readout = screen.getByTestId('today-capacity-gauge');

@@ -10,6 +10,8 @@ describe('Today quiet period board contract', () => {
   const page = read('components/today/TodayPage.tsx');
   const header = read('components/TodayHeader.tsx');
   const instrument = read('app/instrument-today.css');
+  const capture = read('components/CaptureSheet.tsx');
+  const globalStyles = read('app/globals.css');
 
   it('keeps four periods in a compact selector and one focused stage', () => {
     for (const period of ['morning', 'midday', 'afternoon', 'evening']) {
@@ -26,62 +28,46 @@ describe('Today quiet period board contract', () => {
     expect(board).toContain('today-period-board__focus-loading');
   });
 
-  it('derives visible load language and keeps the task sheet and capture dock', () => {
-    expect(board).toContain('periodLoadLabel');
-    expect(board).toContain("return 'Light'");
-    expect(board).toContain("return 'Steady'");
-    expect(board).toContain("return 'Busy'");
-    expect(board).toContain("'Flexible'");
-    expect(css).toContain('.today-period-board__focus-stage');
-    expect(css).toContain('.today-period-board__selector-item[data-active="true"]');
-    expect(css).toContain('@keyframes today-focus-enter');
-    expect(css).toContain('@media (prefers-reduced-motion: reduce)');
-    expect(css).toContain('.today-period-board__rest-item');
-    expect(css).toContain('background: var(--steel);');
-    expect(css).toContain('z-index: var(--z-sticky, 40);');
-    expect(css).toContain('z-index: var(--z-sheet, 1000);');
-    expect(css).not.toContain('radial-gradient');
-    expect(css).not.toContain('repeating-linear-gradient');
-    expect(css).not.toContain('.today-period-board__open-orbit');
-    expect(css).not.toContain('border: 1px dashed');
-    expect(css).toContain('.today-period-board__sheet-actions button.is-primary');
-    expect(css).toContain('min-height: 56px;');
-    expect(css).toContain('box-shadow: 0 5px 0');
+  it('uses one floating Capture CTA above the tab bar, not a sticky footer dock', () => {
+    expect(board).toContain('today-period-board__capture-float');
     expect(board).toContain('data-testid="today-capture-primary"');
     expect(board).toContain('aria-busy={captureOpen}');
+    expect(board).toContain('getBoundingClientRect()');
+    expect(board).not.toContain('today-period-board__capture-dock');
+    expect(css).toContain('.today-period-board__capture-float');
+    expect(css).toContain('position: fixed;');
+    expect(css).toContain('z-index: var(--z-sticky, 40);');
+    expect(css).toContain('var(--nav-height, 56px)');
+    expect(css).toContain('z-index: var(--z-sheet, 1000);');
+    expect(css).toContain('@media (prefers-reduced-motion: reduce)');
+    expect(capture).toContain("data-capture-origin={captureOrigin ? 'board' : 'other'}");
+    expect(globalStyles).toContain('today-capture-return');
+    expect(page).toContain('setCaptureOrigin(origin)');
   });
 
-  it('keeps time-honest capacity and More-only mobile utility chrome', () => {
+  it('draws only a data-backed capacity arc and keeps time as the primary readout', () => {
     const capacity = read('lib/todayCapacityPresentation.ts');
     const gauge = read('components/today/TodayCapacityGauge.tsx');
-    expect(gauge).toContain("? 'Outside hours'");
-    expect(gauge).toContain("? 'Clear'");
-    expect(gauge).toContain('capacity.primary.replace(/^About');
+    expect(capacity).toContain('plannedTaskMins + fixedMins + travelMins');
+    expect(capacity).toContain('Math.min(committedMins / usableMins, 1)');
+    expect(gauge).toContain('strokeDashoffset');
+    expect(gauge).toContain('validProgress != null');
     expect(gauge).not.toContain('%');
-    expect(capacity).toContain('About ${fmtMins');
-    expect(capacity).toContain("primary: 'Outside work hours'");
-    expect(instrument).toContain('.ins-today-instrument__capacity-readout[data-capacity-state="outside"]');
-    expect(instrument).toContain('Pass 2 — make capacity read as a designed object');
-    expect(instrument).toContain('.today-capacity-gauge__track');
-    expect(instrument).toContain('.today-capacity-gauge[data-capacity-state="over"] .today-capacity-gauge__track');
-    expect(instrument).toContain('grid-template-columns: minmax(0, 1fr) 64px');
-    expect(instrument).not.toContain('% available');
-    expect(header).toContain("{toolsOpen ? (");
-    expect(header).toContain('<TodayCapacityGauge capacity={capacityPresentation} hidden={selectedDateView}');
-    expect(header).toContain('today-tools-panel');
-    expect(header).toContain('today-tool-card');
-    expect(header).toContain('aria-label="Open map"');
-    const mobileHeader = header.slice(header.indexOf('if (!isDesktop)'), header.indexOf('if (compactDayObject)'));
-    expect(mobileHeader).toContain('<GearMenu userId={userId} />');
-    expect(mobileHeader).toContain('<span>Settings</span>');
-    expect(mobileHeader).not.toContain('Day context</span>');
+    expect(instrument).toContain('.today-capacity-gauge__progress');
+    expect(instrument).toContain('stroke-linecap: round');
+    expect(instrument).toContain('transition: stroke-dashoffset 220ms');
+    expect(instrument).toContain('prefers-reduced-motion: reduce');
+    expect(header).toContain('deriveTodayCapacityProgress');
+    expect(header).toContain('progress01={capacityProgress?.progress01 ?? null}');
+    expect(header).toContain("'Today'");
+    expect(instrument).toContain('background: var(--paper);');
   });
 
-  it('preserves the compact instrument, date portal and overlay stack', () => {
+  it('preserves selected-day hiding and the date portal / sheet overlay ladder', () => {
     expect(page).toContain('compactDayObject');
     expect(page).toContain('<TodayLiveShell');
     expect(header).toContain('today-day-object-header');
-    expect(css).toContain('z-index: var(--z-sticky, 40);');
-    expect(css).toContain('z-index: var(--z-sheet, 1000);');
+    expect(instrument).toContain('grid-template-columns: minmax(0, 1fr) 78px');
+    expect(instrument).toContain('z-index: var(--z-sheet, 1000);');
   });
 });

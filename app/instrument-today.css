@@ -2341,3 +2341,97 @@
 .ins-today-instrument--compact[data-selected-day="true"] .ins-today-instrument__reference-header {
   grid-template-columns: minmax(0, 1fr);
 }
+
+
+/* Pass 4 — Today and capacity are one composed paper-and-steel instrument. */
+.ins-today-instrument--compact {
+  overflow: visible;
+  padding: 17px clamp(16px, 4.5vw, 26px) 15px;
+  border: 0;
+  border-bottom: 1px solid var(--line-strong);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: inset 0 -3px 0 var(--steel);
+}
+.ins-today-instrument--compact::before,
+.ins-today-instrument--compact::after { display: none; }
+.ins-today-instrument--compact .ins-today-instrument__reference-header {
+  grid-template-columns: minmax(0, 1fr) 78px;
+  align-items: center;
+  column-gap: 14px;
+}
+.ins-today-instrument--compact .ins-today-instrument__reference-identity { gap: 4px; }
+.ins-today-instrument--compact .ins-today-instrument__reference-date {
+  color: var(--steel-dark, var(--steel));
+  font: 750 9px/1.2 var(--font-sans);
+  letter-spacing: .13em;
+}
+.ins-today-instrument--compact .ins-today-instrument__reference-identity h1 {
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(34px, 8.8vw, 42px);
+  font-weight: 820;
+  line-height: .94;
+  letter-spacing: -.065em;
+}
+.ins-today-instrument--compact .ins-today-instrument__reference-subdate {
+  margin-top: 3px;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 600;
+}
+.ins-today-instrument--compact .ins-today-instrument__date-control { margin-top: 5px; }
+.ins-today-instrument--compact .ins-today-instrument__capacity-readout {
+  max-width: none;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 50% !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+.today-capacity-gauge {
+  width: 78px;
+  height: 78px;
+  min-height: 78px;
+  flex-basis: 78px;
+  border-radius: 50%;
+  background: var(--paper-raised);
+}
+.today-capacity-gauge__ring { overflow: visible; }
+.today-capacity-gauge__track { stroke: var(--line-strong); stroke-width: 3.2; }
+.today-capacity-gauge__inner { stroke: color-mix(in srgb, var(--steel) 20%, var(--line-strong)); stroke-width: 1; }
+.today-capacity-gauge__progress {
+  fill: none;
+  stroke: var(--steel);
+  stroke-width: 4.2;
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-origin: 36px 36px;
+  transition: stroke-dashoffset 220ms cubic-bezier(.2,.72,.25,1);
+}
+.today-capacity-gauge[data-capacity-state="over"] .today-capacity-gauge__progress { stroke: var(--hazard); }
+.today-capacity-gauge__copy { width: 62px; gap: 3px; }
+.today-capacity-gauge__kicker { color: var(--ink-soft); font-size: 7px; letter-spacing: .13em; }
+.today-capacity-gauge__copy strong { max-width: 62px; color: var(--ink); font-size: 10px; font-weight: 820; line-height: 1.08; }
+.today-capacity-gauge[data-capacity-state="over"] .today-capacity-gauge__copy strong { color: var(--hazard); }
+.today-capacity-gauge[data-capacity-state="outside"] .today-capacity-gauge__track,
+.today-capacity-gauge[data-capacity-state="clear"] .today-capacity-gauge__track { stroke: var(--line-strong); }
+.today-day-object-header__capacity.today-capacity-gauge { width: 78px; height: 78px; flex-basis: 78px; }
+.today-day-object-header__date h1 {
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(28px, 3vw, 38px);
+  font-weight: 820;
+  letter-spacing: -.06em;
+  line-height: .98;
+}
+.today-day-object-header__date > p { margin: 5px 0 0; color: var(--ink-soft); font-size: 12px; font-weight: 600; }
+@media (max-width: 359px) {
+  .ins-today-instrument--compact { padding-inline: 12px; }
+  .ins-today-instrument--compact .ins-today-instrument__reference-header { grid-template-columns: minmax(0, 1fr) 66px; column-gap: 8px; }
+  .today-capacity-gauge { width: 66px; height: 66px; min-height: 66px; flex-basis: 66px; }
+  .today-capacity-gauge__copy { width: 54px; }
+  .today-capacity-gauge__copy strong { max-width: 54px; font-size: 9px; }
+}
+@media (prefers-reduced-motion: reduce) { .today-capacity-gauge__progress { transition: none; } }

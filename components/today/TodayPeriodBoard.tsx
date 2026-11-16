@@ -28,7 +28,7 @@ type Props = {
   };
   commitments?: DayObjectCommitment[];
   liveDayPlan?: LiveDayPlan;
-  onCapture?: () => void;
+  onCapture?: (origin: { x: number; y: number }) => void;
   captureOpen?: boolean;
   isLoading?: boolean;
   onCarry: (id: string) => void;
@@ -186,7 +186,7 @@ export function TodayPeriodBoard({ taskLoadError, rowProps, commitments = [], li
         </>
       )}
       {outsideCount && !isLoading ? <details className="today-period-board__outside"><summary>Outside today <span>{outsideCount} items</span></summary>{outside.map(segment => <div key={segment.id}><strong>{segment.label}</strong>{segment.rows.map(row => <button key={row.task.id} type="button" onClick={() => openTask(row.task.id)}>{row.task.text}</button>)}</div>)}</details> : null}
-      <div className="today-period-board__capture-dock">{onCapture ? <button type="button" data-testid="today-capture-primary" onClick={() => { if (!captureLockRef.current) { captureLockRef.current = true; onCapture(); } }} disabled={captureOpen} aria-busy={captureOpen}><span aria-hidden="true">＋</span> {captureOpen ? 'Opening…' : 'Capture'}</button> : null}</div>
+      {onCapture ? <div className="today-period-board__capture-float"><button type="button" data-testid="today-capture-primary" aria-label="Capture" onClick={(event) => { if (!captureLockRef.current) { captureLockRef.current = true; const rect = event.currentTarget.getBoundingClientRect(); onCapture({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }); } }} disabled={captureOpen} aria-busy={captureOpen}><span aria-hidden="true">＋</span><strong>{captureOpen ? 'Opening…' : 'Capture'}</strong></button></div> : null}
       {actions && typeof document !== 'undefined' ? createPortal(
         <div className="today-period-board__sheet-backdrop" onClick={closeSheet}>
           <section role="dialog" aria-modal="true" aria-label={`Actions for ${actions.text}`} className="today-period-board__sheet" onClick={e => e.stopPropagation()}>

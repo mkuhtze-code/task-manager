@@ -354,7 +354,7 @@
   font-size: 13px;
 }
 
-.today-period-board__capture-dock {
+.today-period-board__capture-float {
   position: sticky;
   bottom: calc(var(--nav-height, 56px) + env(safe-area-inset-bottom));
   z-index: var(--z-sticky, 40);
@@ -363,7 +363,7 @@
   background: linear-gradient(180deg, transparent, var(--tp-paper) 42%);
 }
 
-.today-period-board__capture-dock > button {
+.today-period-board__capture-float > button {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -382,14 +382,14 @@
   touch-action: manipulation;
   transition: background-color var(--today-motion-fast, 140ms) var(--today-ease, ease), transform var(--today-motion-fast, 140ms) var(--today-ease, ease);
 }
-.today-period-board__capture-dock > button:active:not(:disabled) { transform: scale(.99); }
-.today-period-board__capture-dock > button:disabled { opacity: .58; cursor: wait; }
+.today-period-board__capture-float > button:active:not(:disabled) { transform: scale(.99); }
+.today-period-board__capture-float > button:disabled { opacity: .58; cursor: wait; }
 
-.today-period-board__capture-dock > button:hover {
+.today-period-board__capture-float > button:hover {
   background: var(--surface-hover, rgba(26, 41, 51, .035));
 }
 
-.today-period-board__capture-dock > button span {
+.today-period-board__capture-float > button span {
   display: inline-grid;
   place-items: center;
   width: 22px;
@@ -526,7 +526,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
   }
-  .today-period-board__capture-dock {
+  .today-period-board__capture-float {
     max-width: 600px;
     margin-inline: auto;
   }
@@ -640,11 +640,11 @@
   padding-top: 13px;
   font-size: 12.5px;
 }
-.today-period-board__capture-dock {
+.today-period-board__capture-float {
   margin-top: 12px;
   padding: 10px 0;
 }
-.today-period-board__capture-dock > button {
+.today-period-board__capture-float > button {
   min-height: 52px;
   border: 1px solid var(--steel);
   border-radius: var(--control-radius, 10px);
@@ -655,16 +655,16 @@
   font-weight: 700;
   letter-spacing: -.01em;
 }
-.today-period-board__capture-dock > button:hover {
+.today-period-board__capture-float > button:hover {
   border-color: var(--steel-dark);
   background: var(--steel-dark);
 }
-.today-period-board__capture-dock > button:active:not(:disabled) {
+.today-period-board__capture-float > button:active:not(:disabled) {
   background: var(--steel-dark);
   box-shadow: var(--today-shadow-card);
   transform: translateY(1px);
 }
-.today-period-board__capture-dock > button span {
+.today-period-board__capture-float > button span {
   background: rgba(255,255,255,.16);
   color: #fff;
 }
@@ -703,7 +703,7 @@
 @media (prefers-reduced-motion: reduce) {
   .today-period-board__period-card,
   .today-period-board__card-toggle,
-  .today-period-board__capture-dock > button,
+  .today-period-board__capture-float > button,
   .today-period-board__sheet-actions button {
     transform: none !important;
     transition: none !important;
@@ -1181,12 +1181,12 @@
 }
 
 /* Pass 3 — Capture is the single high-weight action on the period board. */
-.today-period-board__capture-dock {
+.today-period-board__capture-float {
   margin-top: 12px;
   padding: 12px 0 calc(10px + env(safe-area-inset-bottom));
   background: linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--tp-paper) 92%, transparent) 24%, var(--tp-paper) 66%);
 }
-.today-period-board__capture-dock > button {
+.today-period-board__capture-float > button {
   min-height: 56px;
   border: 1px solid var(--steel-dark, var(--steel));
   border-radius: var(--control-radius, 12px);
@@ -1198,19 +1198,19 @@
   box-shadow: 0 5px 0 color-mix(in srgb, var(--steel-dark, var(--steel)) 78%, #101d25), 0 9px 18px rgba(26,41,51,.18), inset 0 1px 0 rgba(255,255,255,.18);
   transition: background-color var(--today-motion-fast, 140ms) var(--today-ease, ease), box-shadow var(--today-motion-fast, 140ms) var(--today-ease, ease), transform var(--today-motion-fast, 140ms) var(--today-ease, ease);
 }
-.today-period-board__capture-dock > button:hover:not(:disabled) {
+.today-period-board__capture-float > button:hover:not(:disabled) {
   background: var(--steel-dark, var(--steel));
 }
-.today-period-board__capture-dock > button:active:not(:disabled) {
+.today-period-board__capture-float > button:active:not(:disabled) {
   transform: translateY(2px);
   box-shadow: 0 2px 0 var(--steel-dark, var(--steel)), 0 4px 10px rgba(26,41,51,.14);
 }
-.today-period-board__capture-dock > button:disabled {
+.today-period-board__capture-float > button:disabled {
   opacity: .78;
   cursor: wait;
   box-shadow: 0 2px 0 var(--steel-dark, var(--steel)), 0 4px 10px rgba(26,41,51,.10);
 }
-.today-period-board__capture-dock > button span {
+.today-period-board__capture-float > button span {
   width: 25px;
   height: 25px;
   background: rgba(255,255,255,.16);
@@ -1218,10 +1218,77 @@
   font-size: 20px;
   font-weight: 500;
 }
-.today-period-board__capture-dock > button:focus-visible {
+.today-period-board__capture-float > button:focus-visible {
   outline: 3px solid var(--focus-ring, var(--steel));
   outline-offset: 3px;
 }
 @media (prefers-reduced-motion: reduce) {
-  .today-period-board__capture-dock > button { transition: none; }
+  .today-period-board__capture-float > button { transition: none; }
+}
+
+
+/* Pass 4 — contextual floating Capture control, clear of the tab bar. */
+.today-period-board { padding-bottom: 84px; }
+.today-period-board__capture-float {
+  position: fixed;
+  right: 18px;
+  bottom: calc(var(--nav-height, 56px) + env(safe-area-inset-bottom) + 14px);
+  z-index: var(--z-sticky, 40);
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  pointer-events: none;
+}
+.today-period-board__capture-float > button {
+  display: inline-flex;
+  width: auto;
+  min-width: 132px;
+  min-height: 54px;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 0 19px 0 14px;
+  border: 1px solid var(--steel-dark, var(--steel));
+  border-radius: 999px;
+  background: var(--steel);
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: .005em;
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--steel-dark, var(--steel)) 78%, #101d25), 0 9px 22px rgba(26,41,51,.22), inset 0 1px 0 rgba(255,255,255,.18);
+  cursor: pointer;
+  touch-action: manipulation;
+  pointer-events: auto;
+  transition: transform 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+.today-period-board__capture-float > button:hover:not(:disabled) { background: var(--steel-dark, var(--steel)); }
+.today-period-board__capture-float > button:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 var(--steel-dark, var(--steel)), 0 4px 12px rgba(26,41,51,.16);
+}
+.today-period-board__capture-float > button:disabled { opacity: .78; cursor: wait; }
+.today-period-board__capture-float > button span {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(255,255,255,.16);
+  color: #fff;
+  font-size: 21px;
+  font-weight: 500;
+  line-height: 1;
+}
+.today-period-board__capture-float > button strong { font-size: 14px; font-weight: 800; }
+.today-period-board__capture-float > button:focus-visible { outline: 3px solid var(--focus-ring, var(--steel)); outline-offset: 3px; }
+@media (min-width: 900px) {
+  .today-period-board { padding-bottom: 24px; }
+  .today-period-board__capture-float {
+    right: max(24px, calc((100vw - 900px) / 2 + 24px));
+    bottom: 26px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .today-period-board__capture-float > button { transition: none; }
 }

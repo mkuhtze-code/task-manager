@@ -8312,3 +8312,23 @@ select:-webkit-autofill {
   font-weight: var(--weight-bold);
 }
 .capture-dock-btn:hover:not(:disabled) { background: var(--steel-dark); }
+
+
+/* Pass 4 — Capture opens from the board control and collapses back toward it. */
+.sheet-overlay[data-capture-origin="board"] .capture-sheet {
+  transform-origin: calc(100% - 24px) calc(100% - 20px);
+  animation: today-capture-rise 180ms cubic-bezier(.2,.72,.25,1) both;
+}
+.sheet-overlay[data-capture-closing="true"] .capture-sheet { animation: today-capture-return 180ms cubic-bezier(.4,0,.8,.3) both; }
+@keyframes today-capture-rise {
+  from { opacity: .78; transform: translateY(22px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes today-capture-return {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: .72; transform: translateY(20px) scale(.985); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet-overlay[data-capture-origin="board"] .capture-sheet,
+  .sheet-overlay[data-capture-closing="true"] .capture-sheet { animation: none !important; }
+}
