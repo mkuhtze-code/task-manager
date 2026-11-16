@@ -17,7 +17,7 @@ export function TodayCapacityGauge({ capacity, progress01 = null, hidden = false
     : capacity.state === 'clear'
       ? 'Clear'
       : capacity.primary.replace(/^About\s+/, '');
-  const validProgress = typeof progress01 === 'number' && Number.isFinite(progress01)
+  const validProgress = capacity.state !== 'outside' && capacity.state !== 'clear' && typeof progress01 === 'number' && Number.isFinite(progress01)
     ? Math.max(0, Math.min(progress01, 1))
     : null;
 
@@ -27,7 +27,7 @@ export function TodayCapacityGauge({ capacity, progress01 = null, hidden = false
       role="img"
       aria-label={`Capacity: ${capacity.primary}`}
       data-capacity-state={capacity.state}
-      data-progress={validProgress == null ? 'idle' : 'available'}
+      data-progress={validProgress == null || validProgress === 0 ? 'idle' : 'available'}
       data-testid="today-capacity-gauge"
       hidden={hidden}
     >
