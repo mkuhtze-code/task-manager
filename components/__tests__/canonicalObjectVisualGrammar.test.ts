@@ -144,7 +144,8 @@ describe('canonical object visual ownership', () => {
     expect(periodCss).not.toContain('.today-period-board__signal.is-open::after');
     expect(periodCss).toContain('.today-period-board__task-row[data-role="conditional"]');
     expect(periodCss).not.toContain('.today-period-board__empty-period::before');
-    expect(periodCss).toContain('.today-period-board__capture-dock > button');
+    expect(periodCss).toContain('.today-period-board__capture-float > button');
+    expect(periodCss).not.toContain('.today-period-board__capture-dock');
     expect(instrumentCss).toContain('.ins-today-instrument--compact::before');
     expect(instrumentCss).toContain('.ins-today-instrument__capacity-readout[data-capacity-state="over"]');
     expect(instrumentCss).toContain('.today-day-object-header--desktop::after');
