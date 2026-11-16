@@ -11,6 +11,7 @@ describe('Today quiet period board contract', () => {
   const header = read('components/TodayHeader.tsx');
   const instrument = read('app/instrument-today.css');
   const capture = read('components/CaptureSheet.tsx');
+  const globalStyles = read('app/globals.css');
 
   it('keeps four periods in a compact selector and one focused stage', () => {
     for (const period of ['morning', 'midday', 'afternoon', 'evening']) {
@@ -40,7 +41,7 @@ describe('Today quiet period board contract', () => {
     expect(css).toContain('z-index: var(--z-sheet, 1000);');
     expect(css).toContain('@media (prefers-reduced-motion: reduce)');
     expect(capture).toContain("data-capture-origin={captureOrigin ? 'board' : 'other'}");
-    expect(capture).toContain('today-capture-return');
+    expect(globalStyles).toContain('today-capture-return');
     expect(page).toContain('setCaptureOrigin(origin)');
   });
 

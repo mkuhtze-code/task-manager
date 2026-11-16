@@ -439,7 +439,8 @@ const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 const requestClose = () => {
   if (isClosing) return;
   setIsClosing(true);
-  closeTimerRef.current = setTimeout(onClose, 180);
+  const reducedMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  closeTimerRef.current = setTimeout(onClose, reducedMotion ? 0 : 180);
 };
 useEffect(() => () => { if (closeTimerRef.current) clearTimeout(closeTimerRef.current); }, []);
 const dockBusyRef = useRef(false);
@@ -1224,7 +1225,7 @@ return ( <div className="sheet-overlay" data-capture-origin={captureOrigin ? 'bo
 <div
 className="sheet-panel capture-sheet capture-sheet-paper capture-sheet-product"
 data-capture-origin={captureOrigin ? 'board' : 'other'}
-data-capture-closing={isClosing ? 'true' : undefined}"
+data-capture-closing={isClosing ? 'true' : undefined}
 role="dialog"
 aria-modal="true"
 aria-labelledby="capture-sheet-title"
