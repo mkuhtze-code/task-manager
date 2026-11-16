@@ -9,7 +9,7 @@ import { fmtClock, fmtMins } from '@/lib/timeFormat';
 import GearMenu from '@/components/GearMenu';
 import { TodayInstrument } from '@/components/today/TodayInstrument';
 import { TodayCapacityGauge } from '@/components/today/TodayCapacityGauge';
-import { formatTodayCapacity } from '@/lib/todayCapacityPresentation';
+import { deriveTodayCapacityProgress, formatTodayCapacity } from '@/lib/todayCapacityPresentation';
 
 export type DeskDayDepth = {
   clockRemainingMins: number;
@@ -142,6 +142,12 @@ export function TodayHeader(props: {
   const travel = depth?.travelMins ?? (geoAware ? routeDriveMins : 0);
   const capacityTotal = Math.max(usable, planned + fixed + travel, 1);
   const capacityPresentation = formatTodayCapacity({ overloaded, isWorkDay, minutesLeftToday: Math.max(usable, 0), remainingWorkMins });
+  const capacityProgress = deriveTodayCapacityProgress({
+    usableMins: depth?.usableMins,
+    plannedTaskMins: depth?.plannedTaskMins,
+    fixedMins: depth?.fixedMins,
+    travelMins: depth?.travelMins,
+  });
   const plannedPct = Math.min((planned / capacityTotal) * 100, 100);
   const fixedPct = Math.min((fixed / capacityTotal) * 100, Math.max(100 - plannedPct, 0));
   const travelPct = Math.min((travel / capacityTotal) * 100, Math.max(100 - plannedPct - fixedPct, 0));
@@ -220,6 +226,7 @@ export function TodayHeader(props: {
           remainingWorkMins={remainingWorkMins}
           overloaded={overloaded}
           fixedLoadMins={fixed}
+          capacityProgress01={capacityProgress?.progress01 ?? null}
           datePickerControl={datePickerControl}
           selectedDateView={selectedDateView}
           secondary={
@@ -269,10 +276,10 @@ export function TodayHeader(props: {
         <div className="today-day-object-header__identity">
           <div className="today-day-object-header__date">
             <span className="today-day-object-header__eyebrow">{selectedDateView ? 'SELECTED DAY' : 'TODAY'}</span>
-            <h1>{weekdayLabel}<span>{dateOnlyLabel}</span></h1>
+            <h1>{selectedDateView ? 'Selected day' : 'Today'}</h1><p>{weekdayLabel}, {dateOnlyLabel}</p>
           </div>
           {datePickerControl}
-          <TodayCapacityGauge capacity={capacityPresentation} hidden={selectedDateView} className="today-day-object-header__capacity" />
+          <TodayCapacityGauge capacity={capacityPresentation} progress01={capacityProgress?.progress01 ?? null} hidden={selectedDateView} className="today-day-object-header__capacity" />
         </div>
         <div className="today-day-object-header__actions">
           <button type="button" aria-expanded={toolsOpen} aria-controls="today-desktop-overflow" onClick={() => setToolsOpen((value) => !value)}>{toolsOpen ? 'Close' : 'More'}</button>

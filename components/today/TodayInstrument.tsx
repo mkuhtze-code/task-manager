@@ -12,6 +12,7 @@ export type TodayInstrumentProps = {
   remainingWorkMins: number;
   overloaded: boolean;
   fixedLoadMins?: number | null;
+  capacityProgress01?: number | null;
   datePickerControl?: ReactNode;
   selectedDateView?: boolean;
   secondary?: ReactNode;
@@ -29,6 +30,7 @@ export function TodayInstrument({
   minutesLeftToday,
   remainingWorkMins,
   overloaded,
+  capacityProgress01 = null,
   datePickerControl,
   selectedDateView = false,
   secondary,
@@ -45,7 +47,7 @@ export function TodayInstrument({
           <p className="ins-today-instrument__reference-subdate">{weekdayLabel}, {dateOnlyLabel}</p>
           {datePickerControl ? <div className="ins-today-instrument__date-control">{datePickerControl}</div> : null}
         </div>
-        <TodayCapacityGauge capacity={capacity} hidden={selectedDateView} />
+        <TodayCapacityGauge capacity={capacity} progress01={capacityProgress01} hidden={selectedDateView} />
       </div>
     </section>
     {secondary ? <div className="ins-today-instrument__secondary">{secondary}</div> : null}

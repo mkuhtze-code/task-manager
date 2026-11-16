@@ -2,20 +2,24 @@ import type { TodayCapacityPresentation } from '@/lib/todayCapacityPresentation'
 
 type TodayCapacityGaugeProps = {
   capacity: TodayCapacityPresentation;
+  progress01?: number | null;
   hidden?: boolean;
   className?: string;
 };
 
-/**
- * A compact, time-first capacity object. The ring is intentionally a quiet
- * instrument bezel: no progress is drawn unless the engine supplies a real ratio.
- */
-export function TodayCapacityGauge({ capacity, hidden = false, className = '' }: TodayCapacityGaugeProps) {
+const RING_RADIUS = 31;
+const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+
+/** Time-first capacity dial. An absent ratio is a deliberately idle instrument face. */
+export function TodayCapacityGauge({ capacity, progress01 = null, hidden = false, className = '' }: TodayCapacityGaugeProps) {
   const label = capacity.state === 'outside'
     ? 'Outside hours'
     : capacity.state === 'clear'
       ? 'Clear'
       : capacity.primary.replace(/^About\s+/, '');
+  const validProgress = typeof progress01 === 'number' && Number.isFinite(progress01)
+    ? Math.max(0, Math.min(progress01, 1))
+    : null;
 
   return (
     <div
@@ -23,12 +27,23 @@ export function TodayCapacityGauge({ capacity, hidden = false, className = '' }:
       role="img"
       aria-label={`Capacity: ${capacity.primary}`}
       data-capacity-state={capacity.state}
+      data-progress={validProgress == null ? 'idle' : 'available'}
       data-testid="today-capacity-gauge"
       hidden={hidden}
     >
       <svg className="today-capacity-gauge__ring" viewBox="0 0 72 72" aria-hidden="true">
-        <circle className="today-capacity-gauge__track" cx="36" cy="36" r="31" />
+        <circle className="today-capacity-gauge__track" cx="36" cy="36" r={RING_RADIUS} />
         <circle className="today-capacity-gauge__inner" cx="36" cy="36" r="26" />
+        {validProgress != null && validProgress > 0 ? (
+          <circle
+            className="today-capacity-gauge__progress"
+            cx="36"
+            cy="36"
+            r={RING_RADIUS}
+            strokeDasharray={`${RING_CIRCUMFERENCE} ${RING_CIRCUMFERENCE}`}
+            strokeDashoffset={RING_CIRCUMFERENCE * (1 - validProgress)}
+          />
+        ) : null}
       </svg>
       <span className="today-capacity-gauge__copy">
         <span className="today-capacity-gauge__kicker">{capacity.state === 'over' ? 'Over capacity' : 'CAPACITY'}</span>

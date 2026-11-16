@@ -315,6 +315,7 @@ confirmedJobId?: string | null;
 durationExplain?: string | null;
 error: string;
 onClose: () => void;
+captureOrigin?: { x: number; y: number } | null;
 userId?: string | null;
 listOps?: TaskListOps | null;
 listTasks?: ListTaskCandidate[];
@@ -368,6 +369,7 @@ confirmedJobId = null,
 durationExplain = null,
 error,
 onClose,
+captureOrigin = null,
 userId = null,
 listOps = null,
 listTasks = [],
@@ -432,6 +434,14 @@ useEffect(() => {
 }, [userId]);
 const [listBusy, setListBusy] = useState(false);
 const [dockBusy, setDockBusy] = useState(false);
+const [isClosing, setIsClosing] = useState(false);
+const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+const requestClose = () => {
+  if (isClosing) return;
+  setIsClosing(true);
+  closeTimerRef.current = setTimeout(onClose, 180);
+};
+useEffect(() => () => { if (closeTimerRef.current) clearTimeout(closeTimerRef.current); }, []);
 const dockBusyRef = useRef(false);
 // Prevent an accidental second Dock after a successful create when the user
 // has not changed the capture. Editing the draft starts a new capture.
@@ -1210,9 +1220,11 @@ if (estimateHintVisible) {
 
 }
 
-return ( <div className="sheet-overlay" onClick={onClose}>
+return ( <div className="sheet-overlay" data-capture-origin={captureOrigin ? 'board' : 'other'} data-capture-closing={isClosing ? 'true' : undefined} onClick={requestClose}>
 <div
 className="sheet-panel capture-sheet capture-sheet-paper capture-sheet-product"
+data-capture-origin={captureOrigin ? 'board' : 'other'}
+data-capture-closing={isClosing ? 'true' : undefined}"
 role="dialog"
 aria-modal="true"
 aria-labelledby="capture-sheet-title"
@@ -1224,7 +1236,7 @@ onClick={(e) => e.stopPropagation()}
       </h2>
 
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-        <SheetDismiss onDismiss={onClose} label="Close" />
+        <SheetDismiss onDismiss={requestClose} label="Close" />
       </div>
     </div>
 

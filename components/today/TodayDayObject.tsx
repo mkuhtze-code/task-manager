@@ -27,7 +27,7 @@ type TodayDayObjectProps = {
   commitments?: DayObjectCommitment[];
   liveDayPlan?: LiveDayPlan;
   onEmailDrop?: (email: DroppedEmail) => void;
-  onCapture?: () => void;
+  onCapture?: (origin: { x: number; y: number }) => void;
   captureOpen?: boolean;
   isLoading?: boolean;
   onCarry: (taskId: string) => void;

@@ -20,3 +20,30 @@ export function formatTodayCapacity(input: {
   if (input.remainingWorkMins <= 0) return { state: 'clear', primary: 'Day clear' };
   return { state: 'available', primary: `About ${fmtMins(Math.max(input.minutesLeftToday, 0))} left` };
 }
+
+
+export type TodayCapacityProgressInput = {
+  usableMins: number | null | undefined;
+  plannedTaskMins: number | null | undefined;
+  fixedMins: number | null | undefined;
+  travelMins: number | null | undefined;
+};
+
+export type TodayCapacityProgress = {
+  committedMins: number;
+  usableMins: number;
+  progress01: number;
+};
+
+/** Missing/invalid inputs produce an idle dial; overload is clamped to a full arc. */
+export function deriveTodayCapacityProgress(input: TodayCapacityProgressInput): TodayCapacityProgress | null {
+  const { usableMins, plannedTaskMins, fixedMins, travelMins } = input;
+  if (
+    usableMins == null || plannedTaskMins == null || fixedMins == null || travelMins == null ||
+    !Number.isFinite(usableMins) || !Number.isFinite(plannedTaskMins) ||
+    !Number.isFinite(fixedMins) || !Number.isFinite(travelMins) ||
+    usableMins <= 0 || plannedTaskMins < 0 || fixedMins < 0 || travelMins < 0
+  ) return null;
+  const committedMins = plannedTaskMins + fixedMins + travelMins;
+  return { committedMins, usableMins, progress01: Math.max(0, Math.min(committedMins / usableMins, 1)) };
+}
