@@ -16,14 +16,14 @@ export function TodayCapacityGauge({ capacity, progress01 = null, hidden = false
     ? 'Outside hours'
     : capacity.state === 'clear'
       ? 'Clear'
-      : capacity.primary.replace(/^About\s+/, '');
+      : capacity.primary.replace(/^About\s+/, '').replace(/^Day clear$/, 'Clear').replace(/^Outside work hours$/, 'Outside hours');
   const validProgress = capacity.state !== 'outside' && capacity.state !== 'clear' && typeof progress01 === 'number' && Number.isFinite(progress01)
     ? Math.max(0, Math.min(progress01, 1))
     : null;
 
   return (
     <div
-      className={['today-capacity-gauge', 'ins-today-instrument__capacity-readout', className].filter(Boolean).join(' ')}
+      className={['today-capacity-gauge', className].filter(Boolean).join(' ')}
       role="img"
       aria-label={`Capacity: ${capacity.primary}`}
       data-capacity-state={capacity.state}
@@ -46,7 +46,6 @@ export function TodayCapacityGauge({ capacity, progress01 = null, hidden = false
         ) : null}
       </svg>
       <span className="today-capacity-gauge__copy">
-        <span className="today-capacity-gauge__kicker">{capacity.state === 'over' ? 'Over capacity' : 'CAPACITY'}</span>
         <strong>{label}</strong>
       </span>
     </div>

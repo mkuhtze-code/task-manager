@@ -174,12 +174,14 @@ export function TodayPeriodBoard({ taskLoadError, rowProps, commitments = [], li
           <section className="today-period-board__rest" aria-label="Rest of your day">
             <header className="today-period-board__rest-heading">
               <strong>Rest of your day</strong>
-              <span>{otherPeriods.reduce((sum, period) => sum + itemCount(period), 0)} items</span>
+              {otherPeriods.reduce((sum, period) => sum + itemCount(period), 0) > 0 ? (
+                <span>{(() => { const count = otherPeriods.reduce((sum, period) => sum + itemCount(period), 0); return `${count} ${count === 1 ? 'item' : 'items'}`; })()}</span>
+              ) : null}
             </header>
             <div className="today-period-board__rest-list">
               {otherPeriods.map(period => <button key={period.id} type="button" className="today-period-board__rest-item" onClick={() => setFocusedPeriodId(period.id)}>
                 <span><strong>{period.label}</strong><small>{rangeLabel(period.range)} · {periodLoadLabel(period)}</small></span>
-                <span>{itemCount(period)} {itemCount(period) === 1 ? 'item' : 'items'}</span>
+                <span>{itemCount(period) ? `${itemCount(period)} ${itemCount(period) === 1 ? 'item' : 'items'}` : periodLoadLabel(period)}</span>
               </button>)}
             </div>
           </section>
