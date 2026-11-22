@@ -41,7 +41,7 @@ describe('Instrument shell C0 contract', () => {
 
   it('loads only the five foundation files and assigns one navigation skin', () => {
     const layout = read('app/layout.tsx');
-    const imports = [...layout.matchAll(/import\\s+['"]([^'"]+\\.css)['"]/g)].map((match) => match[1]);
+    const imports = [...layout.matchAll(/import\s+['"]([^'"]+\.css)['"]/g)].map((match) => match[1]);
     expect(imports).toEqual([
       './tokens.css',
       './reset/base.css',
