@@ -1,0 +1,228 @@
+/* C0 surfaces: minimum structure for Today, Jobs, Meetings and Travel. */
+.surface-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.surface-header-bar,
+.surface-header-orient {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.surface-identity,
+.surface-title,
+.surface-pulse,
+.surface-pulse-body {
+  min-width: 0;
+}
+
+.surface-title {
+  margin: 0;
+  font-size: var(--text-title);
+  line-height: 1.15;
+}
+
+.surface-pulse-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.experience-filter-bar,
+.jobs-filter-row,
+.meetings-mobile-controls,
+.travel-mobile-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.ins-today-instrument,
+.ins-jm-instrument,
+.ins-travel-instrument {
+  display: grid;
+  gap: var(--space-3);
+  width: 100%;
+  min-width: 0;
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.ins-today-instrument__reference-header,
+.ins-today-instrument__reference-identity,
+.ins-jm-instrument__identity,
+.ins-travel-instrument__identity {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.ins-today-instrument__reference-identity,
+.ins-jm-instrument__title,
+.ins-travel-instrument__identity {
+  flex-direction: column;
+}
+
+.ins-today-instrument__reference-date,
+.ins-today-instrument__reference-subdate,
+.ins-jm-instrument__eyebrow,
+.ins-travel-eyebrow {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+}
+
+.experience-filter-bar .segmented-btn {
+  display: inline-flex;
+  flex: 0 0 auto;
+  min-width: max-content;
+  min-height: 36px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.experience-filter-bar .segmented-btn.active {
+  color: var(--ink);
+  border-color: var(--steel);
+}
+
+.ins-today-instrument__secondary,
+.ins-jm-instrument__pulse,
+.ins-travel-instrument__pulse {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.ins-jm-instrument__title,
+.ins-jm-instrument__pulse,
+.ins-jm-instrument__primary,
+.ins-travel-instrument__primary {
+  min-width: 0;
+}
+
+.ins-jm-instrument__action,
+.ins-travel-instrument__primary button {
+  min-height: 40px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+}
+
+.ins-today-instrument h1,
+.ins-jm-instrument h1,
+.ins-travel-instrument h1 {
+  margin: 0;
+  font-size: var(--text-title);
+  line-height: 1.15;
+}
+
+.today-capacity-gauge {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.today-capacity-gauge__ring {
+  display: block;
+  flex: 0 0 72px;
+  width: 72px;
+  height: 72px;
+}
+
+.today-capacity-gauge__track,
+.today-capacity-gauge__inner,
+.today-capacity-gauge__progress {
+  fill: none;
+  stroke-width: 4;
+}
+
+.today-capacity-gauge__track {
+  stroke: var(--line);
+}
+
+.today-capacity-gauge__inner {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.today-capacity-gauge__progress {
+  stroke: var(--steel);
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-origin: 36px 36px;
+}
+
+.today-capacity-gauge__copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+}
+
+.today-capacity-gauge__copy strong {
+  color: var(--ink);
+  font-size: var(--text-lg);
+}
+
+.today-day-object,
+.today-period-board,
+.jobs-shell,
+.meetings-shell,
+.travel-shell {
+  width: 100%;
+  min-width: 0;
+}
+
+.today-day-object {
+  padding-bottom: var(--space-6);
+}
+
+.today-day-object__timeline,
+.today-day-object__items {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.jobs-shell,
+.meetings-shell,
+.travel-shell {
+  padding-bottom: var(--space-6);
+}
+
+@media (max-width: 767px) {
+  .surface-header-orient,
+  .ins-today-instrument__reference-header,
+  .ins-jm-instrument__identity,
+  .ins-travel-instrument__identity {
+    align-items: flex-start;
+  }
+}

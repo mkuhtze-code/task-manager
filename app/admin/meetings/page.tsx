@@ -28,7 +28,7 @@ export default function AdminMeetingsPage() {
 
   return (
     <div style={{ marginTop: 'var(--space-4)' }}>
-      <p style={{ fontSize: 13, color: 'var(--ink-soft)', marginBottom: 12 }}>
+      <p style={{ fontSize: 13, color: 'var(--ink-muted)', marginBottom: 12 }}>
         Meetings and evidence — counts only. Titles, observation text, and participant names are not loaded.
       </p>
       {error && <p style={{ color: 'var(--danger)', fontSize: 13 }}>{error}</p>}
@@ -48,7 +48,7 @@ export default function AdminMeetingsPage() {
               { label: 'Participants', value: String(data.meetings.participants) },
             ]}
           />
-          <p style={{ fontSize: 11, color: 'var(--ink-faint)', marginTop: 16 }}>{data.privacyNote}</p>
+          <p style={{ fontSize: 11, color: 'var(--ink-muted)', marginTop: 16 }}>{data.privacyNote}</p>
         </>
       )}
     </div>

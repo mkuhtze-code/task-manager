@@ -22,7 +22,7 @@ export default function AdminTrialsPage() {
 
   return (
     <div style={{ marginTop: 'var(--space-4)' }}>
-      <p style={{ fontSize: 13, color: 'var(--ink-soft)', marginBottom: 16, maxWidth: 520 }}>
+      <p style={{ fontSize: 13, color: 'var(--ink-muted)', marginBottom: 16, maxWidth: 520 }}>
         Trialing subscriptions as reported by Stripe webhooks. Stripe trial periods appear as
         status trialing.
       </p>
@@ -36,7 +36,7 @@ export default function AdminTrialsPage() {
           <AdminMetric
             metric={m('trialing', 'Trialing now', String(data.subscriptions.trialing))}
           />
-          <p style={{ fontSize: 13, color: 'var(--ink-soft)', marginTop: 12, marginBottom: 0 }}>
+          <p style={{ fontSize: 13, color: 'var(--ink-muted)', marginTop: 12, marginBottom: 0 }}>
             Conversion rates (trial → active) can be tracked when trial periods are enabled on the
             Stripe price.
           </p>

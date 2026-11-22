@@ -19,7 +19,7 @@ export default function AdminStripePage() {
 
   return (
     <div style={{ marginTop: 'var(--space-4)' }}>
-      <p style={{ fontSize: 13, color: 'var(--ink-soft)', marginBottom: 16, maxWidth: 520 }}>
+      <p style={{ fontSize: 13, color: 'var(--ink-muted)', marginBottom: 16, maxWidth: 520 }}>
         Payment infrastructure posture. Secrets remain in environment variables — Admin never
         displays API keys, webhook secrets, or card data (SOC 2 / ISO 27001).
       </p>
@@ -36,18 +36,18 @@ export default function AdminStripePage() {
               {stripe.configured ? 'Configured' : 'Not configured'}
             </strong>
             {stripe.configured && (
-              <span style={{ fontSize: 12, color: 'var(--ink-faint)' }}>
+              <span style={{ fontSize: 12, color: 'var(--ink-muted)' }}>
                 {stripe.mode} mode
               </span>
             )}
           </div>
-          <p style={{ fontSize: 13, color: 'var(--ink-soft)', margin: 0 }}>{stripe.detail}</p>
+          <p style={{ fontSize: 13, color: 'var(--ink-muted)', margin: 0 }}>{stripe.detail}</p>
           <ul
             style={{
               margin: '16px 0 0',
               paddingLeft: 18,
               fontSize: 13,
-              color: 'var(--ink-soft)',
+              color: 'var(--ink-muted)',
               lineHeight: 1.55,
             }}
           >
@@ -64,7 +64,7 @@ export default function AdminStripePage() {
         </AdminPanel>
       )}
       {data && data.billingEvents7d > 0 && (
-        <p style={{ fontSize: 12, color: 'var(--ink-faint)', marginTop: 16 }}>
+        <p style={{ fontSize: 12, color: 'var(--ink-muted)', marginTop: 16 }}>
           {data.billingEvents7d} billing event(s) recorded in the last 7 days (webhook intake).
         </p>
       )}

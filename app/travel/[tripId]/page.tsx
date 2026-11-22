@@ -423,7 +423,7 @@ function ActivityDetailSheet(props: {
             setCoords({ lat: result.lat, lng: result.lng });
           }}
         />
-        <p style={{ fontSize: 11, color: 'var(--ink-faint)', margin: '0 0 8px' }}>
+        <p style={{ fontSize: 11, color: 'var(--ink-muted)', margin: '0 0 8px' }}>
           {coords ? 'Mapped — drives can be calculated' : 'Not mapped yet — pick a place suggestion'}
         </p>
 
@@ -452,7 +452,7 @@ function ActivityDetailSheet(props: {
                 marginBottom: 8,
                 padding: '8px 10px',
                 borderRadius: 'var(--radius-sm)',
-                border: '1px solid var(--line-strong)',
+                border: '1px solid var(--line)',
                 background: 'var(--paper)',
                 fontSize: 14,
               }}
@@ -475,7 +475,7 @@ function ActivityDetailSheet(props: {
                 Open job →
               </Link>
             )}
-            <p style={{ fontSize: 11, color: 'var(--ink-soft)', margin: '8px 0 0' }}>
+            <p style={{ fontSize: 11, color: 'var(--ink-muted)', margin: '8px 0 0' }}>
               Evidence and files live on the job — this stop is where you are.
             </p>
           </div>
@@ -1869,7 +1869,7 @@ export default function TripDayView() {
                 <CloseIcon />
               </button>
             </div>
-            <p style={{ fontSize: 12, color: 'var(--ins-ink-soft)', margin: '0 0 12px' }}>
+            <p style={{ fontSize: 12, color: 'var(--ink-muted)', margin: '0 0 12px' }}>
               A place you&apos;ll be — not a task list.
             </p>
 
@@ -1899,7 +1899,7 @@ export default function TripDayView() {
               style={{
                 border: 'none',
                 background: 'transparent',
-                color: 'var(--ink-soft)',
+                color: 'var(--ink-muted)',
                 fontSize: 13,
                 padding: '8px 0',
                 cursor: 'pointer',
@@ -1957,7 +1957,7 @@ export default function TripDayView() {
                         marginTop: 4,
                         padding: '8px 10px',
                         borderRadius: 'var(--radius-sm)',
-                        border: '1px solid var(--line-strong)',
+                        border: '1px solid var(--line)',
                         background: 'var(--paper)',
                         fontSize: 14,
                       }}
@@ -2017,7 +2017,7 @@ export default function TripDayView() {
             )}
 
             {captureLocation.length > 0 && !captureCoords && (
-              <p style={{ fontSize: 11, color: 'var(--ink-faint)', margin: 0 }}>
+              <p style={{ fontSize: 11, color: 'var(--ink-muted)', margin: 0 }}>
                 Pick a suggestion so drive times can be calculated.
               </p>
             )}
@@ -2025,10 +2025,10 @@ export default function TripDayView() {
               <p
                 style={{
                   fontSize: 13,
-                  color: 'var(--ins-ink)',
+                  color: 'var(--ink)',
                   margin: '8px 0 0',
                   padding: '10px 12px',
-                  background: 'var(--ins-paper)',
+                  background: 'var(--paper)',
                   borderRadius: 8,
                   lineHeight: 1.4,
                 }}

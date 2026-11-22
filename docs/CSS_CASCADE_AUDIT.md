@@ -1,5 +1,7 @@
 # Dokkit CSS Cascade Audit
 
+> **Superseded by CSS C0 (2026-11-22).** This document records the pre-C0 cascade audit and its historical findings. The legacy files listed below have been removed. The active stylesheet inventory, kill list, five-file import graph and current validation status are maintained in [`CSS_C0_INVENTORY.md`](CSS_C0_INVENTORY.md). The `audit:css-cascade` command now validates the C0 foundation rather than the retired legacy budgets.
+
 ## Purpose
 
 The CSS migration has introduced a shared surface grammar, design tokens, surface primitives, and dedicated CSS for Today/Capture, Jobs/Meetings/Travel, desktop Settings, and the active-task player. The remaining risk is the legacy cascade: later rules and `!important` declarations can silently override the shared grammar.

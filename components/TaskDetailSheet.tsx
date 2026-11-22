@@ -638,7 +638,7 @@ export function TaskDetailSheet(props: {
             minHeight: 32,
             padding: '5px 11px',
             border:
-              '1px solid var(--line-strong)',
+              '1px solid var(--line)',
             borderRadius: 999,
             background: showAddForm
               ? 'var(--wash)'
@@ -768,7 +768,7 @@ export function TaskDetailSheet(props: {
                 '1px solid var(--line)',
               borderRadius: 999,
               background:
-                'var(--surface-inset)',
+                'var(--paper)',
             }}
           >
             {(
@@ -793,12 +793,12 @@ export function TaskDetailSheet(props: {
                   padding: '5px 9px',
                   background:
                     subtaskFilter === value
-                      ? 'var(--paper-raised)'
+                      ? 'var(--paper)'
                       : 'transparent',
                   color:
                     subtaskFilter === value
                       ? 'var(--ink)'
-                      : 'var(--ink-faint)',
+                      : 'var(--ink-muted)',
                   fontSize: 11,
                   fontWeight:
                     subtaskFilter === value
@@ -829,7 +829,7 @@ export function TaskDetailSheet(props: {
               background:
                 'var(--paper)',
               color:
-                'var(--ink-soft)',
+                'var(--ink-muted)',
               fontSize: 11,
               fontWeight: 600,
               cursor: 'pointer',
@@ -919,7 +919,7 @@ export function TaskDetailSheet(props: {
                     padding:
                       '7px 9px',
                     border:
-                      '1px solid var(--line-strong)',
+                      '1px solid var(--line)',
                     borderRadius:
                       'var(--radius-sm)',
                     background:
@@ -1079,7 +1079,7 @@ export function TaskDetailSheet(props: {
                 background:
                   'transparent',
                 color: s.done
-                  ? 'var(--ink-faint)'
+                  ? 'var(--ink-muted)'
                   : 'var(--ink)',
                 textDecoration:
                   s.done
@@ -1106,7 +1106,7 @@ export function TaskDetailSheet(props: {
                 border: 0,
                 cursor: 'pointer',
                 background:
-                  'var(--surface-inset)',
+                  'var(--paper)',
               }}
             >
               {fmtMins(s.mins)}
@@ -1136,7 +1136,7 @@ export function TaskDetailSheet(props: {
               padding:
                 '14px 4px',
               color:
-                'var(--ink-faint)',
+                'var(--ink-muted)',
               fontSize: 12,
             }}
           >

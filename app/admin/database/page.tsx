@@ -17,22 +17,22 @@ export default function AdminDatabasePage() {
 
   return (
     <div style={{ marginTop: 'var(--space-4)' }}>
-      <p style={{ fontSize: 13, color: 'var(--ink-soft)', marginBottom: 12 }}>
+      <p style={{ fontSize: 13, color: 'var(--ink-muted)', marginBottom: 12 }}>
         Database is reachable for Admin aggregates. No raw table browser or SQL console is provided.
       </p>
       {error && <p style={{ color: 'var(--danger)', fontSize: 13 }}>{error}</p>}
       {data && (
         <div className="settings-panel" style={{ margin: 0 }}>
           <strong style={{ fontSize: 13 }}>Postgres</strong>
-          <p style={{ fontSize: 13, color: 'var(--ink-soft)', margin: '8px 0' }}>{data.database.detail}</p>
-          <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12, color: 'var(--ink-soft)' }}>
+          <p style={{ fontSize: 13, color: 'var(--ink-muted)', margin: '8px 0' }}>{data.database.detail}</p>
+          <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12, color: 'var(--ink-muted)' }}>
             {data.database.notes.map((n) => (
               <li key={n} style={{ marginBottom: 4 }}>
                 {n}
               </li>
             ))}
           </ul>
-          <p style={{ fontSize: 11, color: 'var(--ink-faint)', marginTop: 12 }}>{data.privacyNote}</p>
+          <p style={{ fontSize: 11, color: 'var(--ink-muted)', marginTop: 12 }}>{data.privacyNote}</p>
         </div>
       )}
     </div>

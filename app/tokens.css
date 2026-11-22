@@ -1,0 +1,37 @@
+/* C0 foundation tokens — one shared palette, spacing, type and layer scale. */
+:root {
+  --paper: #f1efe6;
+  --ink: #1a2933;
+  --ink-muted: #53616a;
+  --line: rgba(26, 41, 51, 0.14);
+  --steel: #2451d4;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+
+  --z-sheet: 300;
+  --z-nav: 120;
+  --z-player: 50;
+
+  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  --text-sm: 0.8125rem;
+  --text-md: 1rem;
+  --text-lg: 1.25rem;
+  --text-title: clamp(1.5rem, 5vw, 2rem);
+}
+
+:root[data-theme="dark"] {
+  --paper: #151b20;
+  --ink: #edf1f3;
+  --ink-muted: #bac4ca;
+  --line: rgba(237, 241, 243, 0.14);
+  --steel: #8da8ff;
+}

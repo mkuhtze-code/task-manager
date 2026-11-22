@@ -17,14 +17,14 @@ export default function AdminInfrastructurePage() {
 
   return (
     <div style={{ marginTop: 'var(--space-4)' }}>
-      <p style={{ fontSize: 13, color: 'var(--ink-soft)', marginBottom: 12 }}>
+      <p style={{ fontSize: 13, color: 'var(--ink-muted)', marginBottom: 12 }}>
         Platform signals from this request. Continuous health probes are not run from the app.
       </p>
       {error && <p style={{ color: 'var(--danger)', fontSize: 13 }}>{error}</p>}
       {data && (
         <>
           <StatusList items={data.infrastructure} />
-          <p style={{ fontSize: 11, color: 'var(--ink-faint)', marginTop: 16 }}>{data.privacyNote}</p>
+          <p style={{ fontSize: 11, color: 'var(--ink-muted)', marginTop: 16 }}>{data.privacyNote}</p>
         </>
       )}
     </div>

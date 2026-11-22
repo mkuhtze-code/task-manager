@@ -230,7 +230,7 @@ export default function JobFilesPanel(props: {
           }}
         >
           {variant === 'meeting' ? 'Job files' : 'Files'} · {files.length}
-          <span style={{ fontSize: 12, color: 'var(--ink-faint)', marginLeft: 8 }}>
+          <span style={{ fontSize: 12, color: 'var(--ink-muted)', marginLeft: 8 }}>
             {sectionCollapsed ? 'Show' : 'Hide'}
           </span>
         </button>
@@ -269,7 +269,7 @@ export default function JobFilesPanel(props: {
       {!sectionCollapsed && (
         <>
           {variant === 'meeting' && (
-            <p style={{ fontSize: 12, color: 'var(--ink-soft)', margin: '0 0 8px', lineHeight: 1.4 }}>
+            <p style={{ fontSize: 12, color: 'var(--ink-muted)', margin: '0 0 8px', lineHeight: 1.4 }}>
               Stored on this job. Observations stay on the meeting.
             </p>
           )}
@@ -284,7 +284,7 @@ export default function JobFilesPanel(props: {
                 style={{
                   flex: 1,
                   minWidth: 140,
-                  border: '1px solid var(--line-strong)',
+                  border: '1px solid var(--line)',
                   borderRadius: 'var(--radius-sm)',
                   padding: '8px 10px',
                   fontSize: 14,
@@ -361,7 +361,7 @@ export default function JobFilesPanel(props: {
           </div>
 
           {folders.length > 0 && (
-            <div style={{ fontSize: 12, color: 'var(--ink-soft)', marginBottom: 8 }}>
+            <div style={{ fontSize: 12, color: 'var(--ink-muted)', marginBottom: 8 }}>
               New uploads go to:{' '}
               <strong>
                 {uploadFolderId
@@ -387,12 +387,12 @@ export default function JobFilesPanel(props: {
             <div
               className={capture.dragOver ? 'job-files-drop is-dragover' : 'job-files-drop'}
               style={{
-                border: '1px dashed var(--line-strong)',
+                border: '1px dashed var(--line)',
                 borderRadius: 'var(--radius-sm)',
                 padding: '16px 12px',
                 textAlign: 'center',
                 fontSize: 13,
-                color: 'var(--ink-soft)',
+                color: 'var(--ink-muted)',
                 marginBottom: 10,
                 background: capture.dragOver
                   ? 'var(--paper-2, rgba(0, 0, 0, 0.03))'
@@ -412,10 +412,10 @@ export default function JobFilesPanel(props: {
             </p>
           )}
 
-          {loading && <p style={{ fontSize: 13, color: 'var(--ink-soft)' }}>Loading files…</p>}
+          {loading && <p style={{ fontSize: 13, color: 'var(--ink-muted)' }}>Loading files…</p>}
 
           {!loading && visibleFiles.length === 0 && (
-            <p style={{ fontSize: 13, color: 'var(--ink-faint)', margin: 0 }}>
+            <p style={{ fontSize: 13, color: 'var(--ink-muted)', margin: 0 }}>
               {activeFolderId && activeFolderId !== UNFILED
                 ? 'This folder is empty — upload a file here.'
                 : isDesktop
@@ -474,7 +474,7 @@ export default function JobFilesPanel(props: {
                       justifyContent: 'center',
                       fontSize: 11,
                       fontWeight: 700,
-                      color: 'var(--ink-soft)',
+                      color: 'var(--ink-muted)',
                       background: 'var(--line)',
                       borderRadius: 6,
                       flexShrink: 0,
@@ -499,7 +499,7 @@ export default function JobFilesPanel(props: {
                   >
                     {jobMediaDisplayName(m)}
                   </div>
-                  <div style={{ fontSize: 11, color: 'var(--ink-faint)' }}>
+                  <div style={{ fontSize: 11, color: 'var(--ink-muted)' }}>
                     {m.size_bytes != null ? formatStorageBytes(m.size_bytes) : '—'}
                     {m.folder_id
                       ? ` · ${folders.find((f) => f.id === m.folder_id)?.name || 'Folder'}`

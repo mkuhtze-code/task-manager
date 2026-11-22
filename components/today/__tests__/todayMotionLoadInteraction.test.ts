@@ -10,8 +10,8 @@ describe('Today motion, loading and interaction contract', () => {
   const dayObject = read('components/today/TodayDayObject.tsx');
   const page = read('components/today/TodayPage.tsx');
   const datePicker = read('components/SurfaceDatePicker.tsx');
-  const tokens = read('app/ux-design-tokens.css');
-  const instrumentCss = read('app/instrument-today.css');
+  const tokens = read('app/tokens.css');
+  const instrumentCss = read('app/surfaces.css');
 
   it('keeps four period toggles distinct from task-row actions', () => {
     expect(board).toContain('aria-expanded={expanded}');
@@ -53,15 +53,14 @@ describe('Today motion, loading and interaction contract', () => {
   });
 
   it('keeps sticky capture below sheets and honors brand steel and reduced motion', () => {
-    expect(boardCss).toContain('z-index: var(--z-sticky, 40)');
+    expect(boardCss).toContain('z-index: var(--z-nav, 40)');
     expect(boardCss).toContain('z-index: var(--z-sheet, 1000)');
     expect(boardCss).toContain('--tp-steel: var(--steel, #2451d4)');
-    expect(tokens).toContain('--today-motion-fast: 140ms');
-    expect(tokens).toContain('--today-motion-std: 200ms');
+    expect(tokens).toContain('--z-nav: 120;');
+    expect(tokens).toContain('--z-sheet: 300;');
     expect(tokens).toContain('@media (prefers-reduced-motion: reduce)');
     expect(boardCss).toContain('@media (prefers-reduced-motion: reduce)');
-    expect(instrumentCss).toContain('today-day-object.today-day-object--period-board { padding: 0 14px; }');
-    expect(instrumentCss).toContain('today-redesign-mobile__tools {');
-    expect(instrumentCss).toContain('today-tools-enter');
+    expect(instrumentCss).toContain('.ins-today-instrument,');
+    expect(instrumentCss).toContain('.today-capacity-gauge__progress');
   });
 });

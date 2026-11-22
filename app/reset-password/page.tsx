@@ -6,7 +6,7 @@ import { supabase } from '@/lib/supabaseClient';
 
 const inputStyle: React.CSSProperties = {
   width: '100%',
-  border: '1px solid var(--line-strong)',
+  border: '1px solid var(--line)',
   borderRadius: 'var(--radius-sm)',
   padding: '12px',
   fontSize: 15,

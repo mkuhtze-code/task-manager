@@ -16,7 +16,7 @@ describe('R2 Today composition contract', () => {
   const jobs = read('app/jobs/page.tsx');
   const meetings = read('app/meetings/page.tsx');
   const travel = read('app/travel/page.tsx');
-  const shellCss = read('app/instrument-shell.css');
+  const shellCss = read('app/shell.css');
   const menu = read('components/GearMenu.tsx');
 
   it('exposes compact identity and existing capacity values', () => {
@@ -58,9 +58,9 @@ describe('R2 Today composition contract', () => {
     expect(meetings).not.toContain('<GearMenu');
     expect(travel).not.toContain('<GearMenu');
     expect(chrome).toContain('<TravelAwarenessBanner userId={session.user.id} />');
-    expect(shellCss).toContain('height: 100dvh;');
+    expect(shellCss).toContain('min-height: 100dvh;');
     expect(shellCss).toContain('overflow-y: auto;');
-    expect(shellCss).toContain('padding-bottom: var(--instrument-shell-dock-clearance);');
+    expect(shellCss).toContain('calc(92px + env(safe-area-inset-bottom, 0px))');
     expect(menu).toContain('maxHeight: menuPos.maxHeight');
     expect(menu).toContain("overflowY: 'auto'");
   });

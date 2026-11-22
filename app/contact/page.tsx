@@ -205,7 +205,7 @@ export default function ContactPage() {
         <p
           style={{
             fontSize: 13,
-            color: 'var(--ink-soft)',
+            color: 'var(--ink-muted)',
             lineHeight: 1.5,
             margin: 0,
           }}
@@ -229,7 +229,7 @@ export default function ContactPage() {
               marginTop: 16,
             }}
           >
-            <label style={{ fontSize: 13, color: 'var(--ink-soft)' }}>
+            <label style={{ fontSize: 13, color: 'var(--ink-muted)' }}>
               Topic
               <select
                 value={subject}
@@ -247,7 +247,7 @@ export default function ContactPage() {
 
             {!session && (
               <>
-                <label style={{ fontSize: 13, color: 'var(--ink-soft)' }}>
+                <label style={{ fontSize: 13, color: 'var(--ink-muted)' }}>
                   Name (optional)
                   <input
                     value={name}
@@ -256,7 +256,7 @@ export default function ContactPage() {
                     style={{ display: 'block', width: '100%', marginTop: 6 }}
                   />
                 </label>
-                <label style={{ fontSize: 13, color: 'var(--ink-soft)' }}>
+                <label style={{ fontSize: 13, color: 'var(--ink-muted)' }}>
                   Email {!anonymous ? '(so we can reply)' : ''}
                   <input
                     type="email"
@@ -269,7 +269,7 @@ export default function ContactPage() {
               </>
             )}
 
-            <label style={{ fontSize: 13, color: 'var(--ink-soft)' }}>
+            <label style={{ fontSize: 13, color: 'var(--ink-muted)' }}>
               Message
               <textarea
                 value={message}
@@ -337,7 +337,7 @@ export default function ContactPage() {
                       style={{
                         display: 'block',
                         fontSize: 12,
-                        color: 'var(--ink-soft)',
+                        color: 'var(--ink-muted)',
                         marginTop: 4,
                       }}
                     >
@@ -399,7 +399,7 @@ export default function ContactPage() {
         <p
           style={{
             fontSize: 13,
-            color: 'var(--ink-soft)',
+            color: 'var(--ink-muted)',
             marginTop: 20,
             padding: '0 4px',
           }}

@@ -45,18 +45,18 @@ export default function AdminAccessPage() {
 
   return (
     <div style={{ marginTop: 'var(--space-4)' }}>
-      <p style={{ color: 'var(--ink-soft)', fontSize: 13, marginBottom: 12 }}>
+      <p style={{ color: 'var(--ink-muted)', fontSize: 13, marginBottom: 12 }}>
         Who can open Admin. Grant and revoke are not available in the app — that keeps privilege changes out of a normal admin session.
       </p>
       {note && (
-        <p style={{ color: 'var(--ink-faint)', fontSize: 12, marginBottom: 12 }}>{note}</p>
+        <p style={{ color: 'var(--ink-muted)', fontSize: 12, marginBottom: 12 }}>{note}</p>
       )}
       {error && <p style={{ color: 'var(--danger)', fontSize: 13 }}>{error}</p>}
 
       <div style={{ display: 'grid', gap: 8 }}>
         {admins.length === 0 && !error && (
           <div className="settings-panel" style={{ margin: 0 }}>
-            <p style={{ fontSize: 13, color: 'var(--ink-soft)', margin: 0 }}>No administrators found.</p>
+            <p style={{ fontSize: 13, color: 'var(--ink-muted)', margin: 0 }}>No administrators found.</p>
           </div>
         )}
         {admins.map((admin) => (
@@ -70,7 +70,7 @@ export default function AdminAccessPage() {
                 {admin.email || admin.userId}
                 {admin.isYou ? ' · you' : ''}
               </strong>
-              <div style={{ color: 'var(--ink-faint)', fontSize: 11 }}>
+              <div style={{ color: 'var(--ink-muted)', fontSize: 11 }}>
                 Admin since{' '}
                 {new Date(admin.adminSince).toLocaleString(undefined, {
                   month: 'short',
@@ -88,7 +88,7 @@ export default function AdminAccessPage() {
                   </>
                 )}
               </div>
-              <div style={{ color: 'var(--ink-faint)', fontSize: 10, fontFamily: 'monospace' }}>
+              <div style={{ color: 'var(--ink-muted)', fontSize: 10, fontFamily: 'monospace' }}>
                 {admin.userId}
               </div>
             </div>

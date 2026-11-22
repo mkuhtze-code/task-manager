@@ -28,7 +28,7 @@ export default function AdminRevenuePage() {
 
   return (
     <div style={{ marginTop: 'var(--space-4)' }}>
-      <p style={{ fontSize: 13, color: 'var(--ink-soft)', marginBottom: 16, maxWidth: 520 }}>
+      <p style={{ fontSize: 13, color: 'var(--ink-muted)', marginBottom: 16, maxWidth: 520 }}>
         Revenue signals from Dokkit billing records and the configured Stripe price.
         Figures are operational estimates — not accounting statements. Card data is never stored here.
       </p>
@@ -68,7 +68,7 @@ export default function AdminRevenuePage() {
             />
           </div>
           <AdminPanel title="Notes" subtitle="Interpretation">
-            <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: 'var(--ink-soft)', lineHeight: 1.55 }}>
+            <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: 'var(--ink-muted)', lineHeight: 1.55 }}>
               <li>
                 MRR uses subscription counts in Dokkit and the unit amount of STRIPE_PRICE_MONTHLY —
                 not Stripe Balance or payouts.

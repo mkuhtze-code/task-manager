@@ -9,7 +9,7 @@
   border-radius: 999px;
   background: #FFFBEB;
   color: #D97706;
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   font-weight: 600;
   line-height: 1.35;
   white-space: nowrap;
