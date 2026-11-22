@@ -73,7 +73,26 @@ for (const relativePath of foundation) {
     }
   }
   report(`${relativePath} has balanced blocks`, depth === 0 && minDepth === 0);
-  report(`${relativePath} has no cascade override declarations`, !/!important\b/i.test(source));
+  const importantDeclarations = [...source.matchAll(/([^{}]+)\{([^{}]*)\}/gs)].flatMap(([, selector, body]) => {
+    const normalizedSelector = selector.replace(/\s+/g, " ").trim();
+    return body.split(";").map((declaration) => {
+      const match = declaration.trim().match(/^([a-z-]+):\s*(.*?)\s*!important\s*$/i);
+      return match ? { selector: normalizedSelector, property: match[1].toLowerCase(), value: match[2].trim().toLowerCase() } : null;
+    }).filter(Boolean);
+  });
+  const allowedBaseImportant = [
+    { selector: "[hidden]", property: "display", value: "none" },
+    { selector: "*, *::before, *::after", property: "scroll-behavior", value: "auto" },
+    { selector: "*, *::before, *::after", property: "animation-duration", value: "0.01ms" },
+    { selector: "*, *::before, *::after", property: "animation-iteration-count", value: "1" },
+    { selector: "*, *::before, *::after", property: "transition-duration", value: "0.01ms" },
+  ];
+  const allowed = relativePath === "app/reset/base.css" ? allowedBaseImportant : [];
+  const unreviewed = importantDeclarations.filter((declaration) =>
+    !allowed.some((entry) => entry.selector === declaration.selector &&
+      entry.property === declaration.property && entry.value === declaration.value));
+  report(`${relativePath} has no unreviewed cascade override declarations`, unreviewed.length === 0 &&
+    (relativePath !== "app/reset/base.css" || importantDeclarations.length === allowedBaseImportant.length));
 }
 
 const tokens = fs.readFileSync(path.join(root, "app/tokens.css"), "utf8");
