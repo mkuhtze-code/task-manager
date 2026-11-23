@@ -414,14 +414,14 @@ export default function TravelHome() {
 
   return (
     <div className="app-shell travel-shell">
-<TravelInstrument
-          activeCount={surface.active.length}
-          upcomingCount={surface.upcoming.length}
-          pulseMeta={surface.pulseMeta || null}
-          attention={surface.pulseAttention}
-          canCreate={canTravel}
-          onPlanTrip={openCreate}
-        />
+      <TravelInstrument
+        activeCount={surface.active.length}
+        upcomingCount={surface.upcoming.length}
+        pulseMeta={surface.pulseMeta || null}
+        attention={surface.pulseAttention}
+        canCreate={canTravel}
+        onPlanTrip={openCreate}
+      />
 
       {!loading ? <SurfaceDatePicker selectedDate={selectedDate} onChange={setSelectedDate} /> : null}
 

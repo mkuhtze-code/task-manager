@@ -416,7 +416,7 @@ export default function MeetingsHome() {
         <input className="surface-search" type="search" aria-label="Search meetings" placeholder="Search meetings" value={search} onChange={(event) => setSearch(event.target.value)} />
       </div>
 
-                {error ? (
+      {error ? (
         <button
           type="button"
           className="recalc-error"

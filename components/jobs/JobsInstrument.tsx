@@ -38,7 +38,7 @@ export function JobsInstrument(p: JobsInstrumentProps) {
         </div>
       </div>
       {p.canCreate ? (
-        <div className="ins-jm-instrument__primary">
+        <div className="ins-surface-instrument__primary ins-jm-instrument__primary">
           <button type="button" className="btn-steel ins-surface-instrument__action ins-jm-instrument__action" onClick={p.onCreate} data-testid="jobs-create-primary">
             <span aria-hidden="true">＋</span> New job
           </button>
