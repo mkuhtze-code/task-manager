@@ -449,3 +449,122 @@
     bottom: var(--space-4);
   }
 }
+
+/* Today C1 — one shared instrument language, composed on the C0 foundation. */
+.ins-today-instrument { gap: var(--space-3); padding: var(--space-4) 0 var(--space-3); border: 0; }
+.ins-today-instrument__reference-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); }
+.ins-today-instrument__reference-identity { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 5px; }
+.ins-today-instrument__reference-identity h1,
+.today-day-object-header__date h1 { margin: 0; color: var(--ink); font-size: clamp(2rem, 7vw, 2.65rem); font-weight: 760; letter-spacing: -.055em; line-height: 1; }
+.ins-today-instrument__date-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
+.ins-today-instrument__reference-subdate,
+.today-day-object-header__date p { margin: 0; color: var(--ink-muted); font-size: var(--text-sm); font-weight: 550; }
+.ins-today-instrument__date-control button,
+.ins-today-instrument__date-control [role="button"] { min-height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--ink); font: inherit; font-size: 12px; }
+.ins-today-instrument__actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); min-width: 0; }
+.ins-today-instrument__tools,
+.today-redesign-mobile__controls,
+.today-redesign-mobile__quick-actions { display: flex; align-items: center; min-width: 0; }
+.today-redesign-mobile__quick-actions button,
+.today-day-object-header__actions button { display: inline-flex; min-width: 48px; min-height: 44px; align-items: center; justify-content: center; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--ink); font: inherit; font-size: 13px; font-weight: 650; transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease; }
+.today-redesign-mobile__quick-actions button:hover,
+.today-day-object-header__actions button:hover { border-color: var(--steel); background: color-mix(in srgb, var(--steel) 8%, var(--paper)); }
+.today-capacity-gauge { position: relative; display: grid; flex: 0 0 88px; width: 88px; height: 88px; place-items: center; gap: 0; }
+.today-capacity-gauge__ring { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.today-capacity-gauge__track,
+.today-capacity-gauge__progress { fill: none; stroke-width: 5; }
+.today-capacity-gauge__track { stroke: var(--line); }
+.today-capacity-gauge__progress { stroke: var(--steel); stroke-linecap: round; transform: rotate(-90deg); transform-origin: 36px 36px; transition: stroke-dashoffset 180ms ease; }
+.today-capacity-gauge__copy { position: relative; display: flex; width: 66px; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--ink); text-align: center; }
+.today-capacity-gauge__kicker { color: var(--ink-muted); font-size: 9px; font-weight: 750; letter-spacing: .09em; line-height: 1.1; }
+.today-capacity-gauge__copy strong { display: block; max-width: 66px; color: var(--ink); font-family: var(--font-sans); font-size: 12px; font-weight: 760; line-height: 1.15; overflow-wrap: anywhere; }
+.today-capacity-gauge[data-capacity-state="over"] .today-capacity-gauge__progress { stroke: var(--warning); }
+.today-capacity-gauge[data-capacity-state="over"] .today-capacity-gauge__kicker,
+.today-capacity-gauge[data-capacity-state="over"] .today-capacity-gauge__copy strong { color: var(--warning); }
+.today-capacity-gauge[data-capacity-state="outside"] .today-capacity-gauge__track { stroke-dasharray: 2 4; }
+.today-period-board { gap: var(--space-4); padding-top: var(--space-2); }
+.today-period-board__selector { gap: 6px; padding: 4px; border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--ink) 3%, var(--paper)); }
+.today-period-board__selector-item { min-height: 54px; align-content: center; justify-items: center; gap: 3px; padding: 7px 3px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--ink-muted); font: inherit; text-align: center; transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease; }
+.today-period-board__selector-item strong { color: inherit; font-size: 12px; font-weight: 700; line-height: 1.15; }
+.today-period-board__selector-item span { color: inherit; font-size: 10px; line-height: 1.2; opacity: .82; }
+.today-period-board__selector-item[data-active="true"] { border-color: var(--steel); background: var(--steel); color: #fff; box-shadow: 0 3px 9px rgba(36, 81, 212, .2); }
+.today-period-board__focus-stage { gap: var(--space-4); min-height: 220px; padding: clamp(16px, 4vw, 22px); border: 1px solid var(--line); border-radius: 18px; background: color-mix(in srgb, white 88%, var(--paper)); box-shadow: 0 10px 30px rgba(23, 43, 58, .07), 0 1px 2px rgba(23, 43, 58, .04); animation: today-focus-arrive 180ms ease both; }
+.today-period-board__focus-heading { align-items: flex-start; }
+.today-period-board__focus-heading > div { display: grid; gap: 5px; }
+.today-period-board__focus-kicker { color: var(--steel); font-size: 10px; font-weight: 800; letter-spacing: .12em; }
+.today-period-board__focus-heading h2 { margin: 0; color: var(--ink); font-size: clamp(1.65rem, 6vw, 2rem); font-weight: 760; letter-spacing: -.045em; line-height: 1.05; }
+.today-period-board__focus-heading p { margin: 0; color: var(--ink-muted); font-size: 12px; }
+.today-period-board__focus-count { flex: 0 0 auto; padding: 6px 9px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink-muted); font-size: 11px; font-weight: 650; }
+.today-period-board__focus-load { height: 5px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 9%, var(--paper)); }
+.today-period-board__focus-load > span { height: 100%; border-radius: inherit; background: var(--steel); }
+.today-period-board__focus-content { gap: 0; }
+.today-period-board__commitment,
+.today-period-board__task-row { min-height: 56px; padding: 9px 0; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--ink); font: inherit; text-align: left; text-decoration: none; transition: background-color 140ms ease; }
+.today-period-board__task-row:hover,
+.today-period-board__commitment:hover { background: color-mix(in srgb, var(--steel) 5%, transparent); }
+.today-period-board__task-state { width: 9px; height: 9px; border: 2px solid var(--steel); border-radius: 50%; }
+.today-period-board__task-state.is-done { border-color: var(--ink-muted); background: var(--ink-muted); }
+.today-period-board__task-copy { gap: 3px; }
+.today-period-board__task-copy strong,
+.today-period-board__commitment strong { color: var(--ink); font-size: 13px; font-weight: 680; line-height: 1.35; }
+.today-period-board__task-copy small,
+.today-period-board__commitment small,
+.today-period-board__commitment > span:first-child { color: var(--ink-muted); font-size: 11px; line-height: 1.35; }
+.today-period-board__task-chevron { color: var(--ink-muted); font-size: 20px; }
+.today-period-board__empty-period { margin: 0; padding: 22px 0; color: var(--ink-muted); font-size: 13px; line-height: 1.5; }
+.today-period-board__rest { gap: var(--space-2); padding: 0 2px; }
+.today-period-board__rest-heading { align-items: baseline; padding: 0 2px; }
+.today-period-board__rest-heading strong { color: var(--ink); font-size: 13px; font-weight: 750; }
+.today-period-board__rest-heading span { color: var(--ink-muted); font-size: 11px; }
+.today-period-board__rest-list { gap: 0; }
+.today-period-board__rest-item { min-height: 56px; padding: 8px 10px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; color: var(--ink); font: inherit; text-align: left; transition: background-color 140ms ease; }
+.today-period-board__rest-item:hover { background: color-mix(in srgb, var(--steel) 5%, transparent); }
+.today-period-board__rest-item strong { color: var(--ink); font-size: 13px; font-weight: 680; }
+.today-period-board__rest-item small,
+.today-period-board__rest-item > span:last-child { color: var(--ink-muted); font-size: 11px; }
+.today-period-board__outside { padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius-md); color: var(--ink-muted); }
+.today-period-board__capture-float { right: max(var(--space-4), env(safe-area-inset-right, 0px)); }
+.today-period-board__capture-float > button { min-height: 52px; padding: 0 20px; border: 1px solid var(--steel); border-radius: 999px; background: var(--steel); color: #fff; box-shadow: 0 8px 22px rgba(23, 43, 58, .24); font: inherit; font-size: 14px; font-weight: 750; letter-spacing: -.01em; transition: transform 140ms ease, box-shadow 140ms ease, background-color 140ms ease; }
+.today-period-board__capture-float > button:hover { transform: translateY(-2px); box-shadow: 0 11px 26px rgba(23, 43, 58, .28); }
+.today-period-board__capture-float > button:active { transform: translateY(0) scale(.98); }
+.today-period-board__capture-float > button:disabled { opacity: .72; }
+.today-tools-panel { padding: var(--space-3); border: 1px solid var(--line); border-radius: 14px; background: var(--paper); box-shadow: 0 10px 24px rgba(23, 43, 58, .09); }
+.today-tools-panel__heading { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-2); }
+.today-tools-panel__heading strong { color: var(--ink); font-size: 13px; }
+.today-tools-panel__heading span { color: var(--ink-muted); font-size: 11px; }
+.today-tools-panel__grid { display: grid; gap: 2px; }
+.today-tool-card { display: flex; min-width: 0; min-height: 52px; align-items: center; gap: var(--space-2); padding: 7px 4px; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--ink); text-align: left; }
+.today-tool-card__copy { display: grid; flex: 1 1 auto; min-width: 0; gap: 2px; }
+.today-tool-card__copy strong { font-size: 12px; }
+.today-tool-card__copy small { color: var(--ink-muted); font-size: 11px; }
+.today-tool-card__action { color: var(--steel); font-size: 11px; font-weight: 700; }
+.today-tools-panel__settings { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding-top: var(--space-2); }
+.today-tools-panel__settings > span { color: var(--ink-muted); font-size: 12px; }
+.today-tools-panel__context-toggle { min-height: 44px; margin-top: var(--space-2); }
+.today-day-object-header { position: relative; display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding: var(--space-4) 0; border-bottom: 1px solid var(--line); }
+.today-day-object-header__identity { display: flex; align-items: center; gap: var(--space-4); min-width: 0; }
+.today-day-object-header__date { display: grid; gap: 5px; }
+.today-day-object-header__eyebrow { color: var(--ink-muted); font-size: 10px; font-weight: 750; letter-spacing: .1em; }
+.today-day-object-header__capacity { flex-basis: 88px; }
+.today-day-object-header__actions { display: flex; align-items: center; gap: var(--space-2); }
+.today-day-object-header__tools { position: absolute; z-index: 20; top: calc(100% - 4px); right: 0; width: min(360px, 100%); }
+.today-redesign-mobile__tools { position: absolute; z-index: 20; top: calc(100% + 8px); right: 0; width: min(360px, calc(100vw - 32px)); }
+.ins-today-instrument { position: relative; }
+.ins-today-instrument__actions { position: relative; }
+.today-redesign-mobile__controls { position: relative; }
+.today-redesign-mobile__quick-actions { justify-content: flex-end; }
+@keyframes today-focus-arrive { from { opacity: .94; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
+@media (max-width: 359px) {
+  .today-capacity-gauge { flex-basis: 76px; width: 76px; height: 76px; }
+  .today-capacity-gauge__copy { width: 58px; }
+  .today-capacity-gauge__copy strong { max-width: 58px; font-size: 11px; }
+  .ins-today-instrument__reference-header { gap: 8px; }
+  .today-redesign-mobile__quick-actions button { min-width: 44px; padding-inline: 9px; }
+  .today-period-board__selector { gap: 3px; padding: 3px; }
+  .today-period-board__selector-item strong { font-size: 11px; }
+}
+@media (min-width: 900px) { .today-period-board { padding-bottom: var(--space-6); } .today-period-board__capture-float { bottom: var(--space-4); } }
+@media (prefers-reduced-motion: reduce) {
+  .today-period-board__focus-stage, .today-period-board__selector-item, .today-period-board__task-row,
+  .today-period-board__rest-item, .today-period-board__capture-float > button, .today-capacity-gauge__progress { animation: none; transition: none; }
+}
