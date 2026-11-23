@@ -416,20 +416,7 @@ export default function MeetingsHome() {
         <input className="surface-search" type="search" aria-label="Search meetings" placeholder="Search meetings" value={search} onChange={(event) => setSearch(event.target.value)} />
       </div>
 
-          <ExperienceFilterBar
-            ariaLabel="Meeting filters"
-            value={listFilter}
-            onChange={setListFilter}
-            options={[
-              { key: 'all', label: 'All', count: filterCounts.all },
-              { key: 'upcoming', label: 'Ahead', count: filterCounts.upcoming },
-              { key: 'past', label: 'Past', count: filterCounts.past },
-            ]}
-          />
-        </div>
-      ) : null}
-
-      {error ? (
+                {error ? (
         <button
           type="button"
           className="recalc-error"

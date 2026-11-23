@@ -15,18 +15,18 @@ export default function TravelInstrument({
 }: TravelInstrumentProps) {
   const signal = activeCount > 0 ? `${activeCount} active` : upcomingCount > 0 ? `${upcomingCount} upcoming` : 'Clear';
   return (
-    <section className="ins-surface-instrument ins-travel-instrument" aria-label="Travel instrument" data-testid="travel-instrument" data-active-count={activeCount} data-upcoming-count={upcomingCount}>
-      <div className="ins-surface-instrument__identity ins-travel-instrument__identity">
-        <div className="ins-surface-instrument__title">
-          <p className="ins-surface-instrument__eyebrow ins-travel-eyebrow">Place / Motion</p>
+    <section className="ins-travel-instrument" aria-label="Travel instrument" data-testid="travel-instrument" data-active-count={activeCount} data-upcoming-count={upcomingCount}>
+      <div className="ins-travel-instrument__identity">
+        <div>
+          <p className="ins-travel-eyebrow">Place / Motion</p>
           <h1>Travel</h1>
         </div>
-        <div className="ins-surface-instrument__metric" aria-live="polite">
-          <strong>{signal}</strong>
+        <p className="ins-travel-instrument__pulse" aria-live="polite">
+          <strong className="ins-travel-instrument__signal">{signal}</strong>
           {pulseMeta ? <span className="ins-travel-instrument__meta" data-attention={attention ? 'true' : 'false'}>{pulseMeta}</span> : null}
-        </div>
+        </p>
       </div>
-      {canCreate ? <div className="ins-surface-instrument__primary"><button type="button" className="btn-steel ins-surface-instrument__action" onClick={onPlanTrip} data-testid="travel-plan-primary"><span aria-hidden="true">＋</span> Plan trip</button></div> : null}
+      {canCreate ? <div className="ins-travel-instrument__primary"><button type="button" onClick={onPlanTrip} data-testid="travel-plan-primary"><span aria-hidden="true">＋</span> Plan trip</button></div> : null}
     </section>
   );
 }

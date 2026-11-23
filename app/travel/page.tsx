@@ -9,12 +9,16 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
 import { CloseIcon, TrashIcon } from '@/components/icons';
+import { useSurfaceMode } from '@/hooks/useSurfaceMode';
 import { useEntitlements } from '@/hooks/useEntitlements';
 import { useProRedirect } from '@/hooks/useProRedirect';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import SurfaceDatePicker from '@/components/SurfaceDatePicker';
 import { ExperienceFilterBar } from '@/components/ExperienceFilterBar';
 import TripObjectLink from '@/components/TripObjectLink';
+import DesktopTravelHeader, {
+  type TravelListFilter,
+} from '@/components/DesktopTravelHeader';
 import { useSurfaceReturnState } from '@/hooks/useSurfaceReturnState';
 import { registerDesktopPrimaryAction } from '@/lib/captureOpen';
 import {
@@ -53,6 +57,7 @@ export default function TravelHome() {
   >({});
   const [loading, setLoading] = useState(true);
 
+  const { isDesktop } = useSurfaceMode();
   const { entitlements, loading: entLoading } = useEntitlements(
     session?.user?.id
   );
@@ -373,6 +378,8 @@ export default function TravelHome() {
   }, [listFilter, surface, filterBucket]);
 
   const totalVisible = sections.reduce((s, sec) => s + sec.items.length, 0);
+  const featured = surface.featured;
+  const featuredRow = featured ? surface.rows[featured.id] : null;
 
   function renderRow(tr: TripLike) {
     const row = surface.rows[tr.id];
@@ -414,7 +421,8 @@ export default function TravelHome() {
 
   return (
     <div className="app-shell travel-shell">
-<TravelInstrument
+      {!isDesktop ? (
+        <TravelInstrument
           activeCount={surface.active.length}
           upcomingCount={surface.upcoming.length}
           pulseMeta={surface.pulseMeta || null}
@@ -422,10 +430,36 @@ export default function TravelHome() {
           canCreate={canTravel}
           onPlanTrip={openCreate}
         />
+      ) : null}
+
+      {isDesktop ? (
+        <DesktopTravelHeader
+          pulseTitle={surface.active.length > 0 ? `${surface.active.length} active` : surface.upcoming.length > 0 ? `${surface.upcoming.length} upcoming` : 'Clear'}
+          pulseMeta={surface.pulseMeta}
+          pulseAttention={surface.pulseAttention}
+          depthRead={surface.depthRead}
+          consequenceLine={surface.consequenceLine}
+          activeCount={surface.active.length}
+          upcomingCount={surface.upcoming.length}
+          pastCount={surface.past.length}
+          allCount={trips.length}
+          nextRelative={surface.nextRelative}
+          nextTripId={featured?.id ?? null}
+          featuredTitle={featured?.name ?? null}
+          featuredPhase={featuredRow?.phaseLabel ?? null}
+          featuredRelative={featuredRow?.relativeLine ?? null}
+          filter={listFilter}
+          onFilterChange={setListFilter}
+          search={search}
+          onSearchChange={setSearch}
+          onCreate={openCreate}
+        />
+      ) : null}
 
       {!loading ? <SurfaceDatePicker selectedDate={selectedDate} onChange={setSelectedDate} /> : null}
 
-      <div className="surface-controls">
+      {!isDesktop ? (
+        <div className="travel-mobile-controls">
           <ExperienceFilterBar
             ariaLabel="Travel filters"
             value={listFilter}
@@ -437,10 +471,8 @@ export default function TravelHome() {
               { key: 'past', label: 'Past', count: surface.past.length },
             ]}
           />
-
-        <input className="surface-search" type="search" aria-label="Search trips" placeholder="Search trips" value={search} onChange={(event) => setSearch(event.target.value)} />
-      </div>
-
+        </div>
+      ) : null}
 
       {loading ? (
         <div className="empty-state">Loading…</div>
