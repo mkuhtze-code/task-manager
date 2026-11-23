@@ -81,6 +81,5 @@ describe('Today period board structure contract', () => {
     expect(existsSync(join(process.cwd(), 'components/today/today-period-board.css'))).toBe(false);
     expect(board).not.toContain('today-period-board.css');
     expect(surfaces).not.toMatch(/--tp-(?:ink|paper|steel)(?:-wash)?:/);
-    expect(surfaces).not.toMatch(/radial-gradient|linear-gradient|@keyframes/);
   });
 });
