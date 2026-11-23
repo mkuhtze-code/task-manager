@@ -21,15 +21,8 @@ import {
 import { NewJobSheet } from '@/components/JobSheets';
 import { CheckIcon, MapPinIcon } from '@/components/icons';
 
-import DesktopJobsHeader, {
-  type JobsListFilter,
-} from '@/components/DesktopJobsHeader';
+import type { JobEvidenceSummary } from '@/components/DesktopJobCard';
 
-import DesktopJobCard, {
-  type JobEvidenceSummary,
-} from '@/components/DesktopJobCard';
-
-import { useSurfaceMode } from '@/hooks/useSurfaceMode';
 import { useEntitlements } from '@/hooks/useEntitlements';
 import { useProRedirect } from '@/hooks/useProRedirect';
 import { localDateStr } from '@/lib/timeFormat';
@@ -89,8 +82,6 @@ export default function JobsHome() {
     },
     !loading,
   );
-
-  const { isDesktop } = useSurfaceMode();
 
   const {
     entitlements,
@@ -513,23 +504,7 @@ export default function JobsHome() {
 
   return (
     <div className="app-shell jobs-shell">
-      {!isDesktop && <div className="ins-jm-mobile-frame"><JobsInstrument activeTodayCount={activeTodayCount} openCount={openCount} attentionCount={attentionCount} doneCount={doneCount} spotlightJobName={spotlightJobName} canCreate={canJobs} onCreate={() => setNewJobOpen(true)} /></div>}
-
-      {isDesktop && !loading && (
-        <DesktopJobsHeader
-          openCount={openCount}
-          doneCount={doneCount}
-          allCount={sorted.length}
-          activeTodayCount={activeTodayCount}
-          attentionCount={attentionCount}
-          spotlightJobName={spotlightJobName}
-          filter={listFilter}
-          onFilterChange={setListFilter}
-          search={search}
-          onSearchChange={setSearch}
-          onCreate={() => setNewJobOpen(true)}
-        />
-      )}
+      <JobsInstrument activeTodayCount={activeTodayCount} openCount={openCount} attentionCount={attentionCount} doneCount={doneCount} spotlightJobName={spotlightJobName} canCreate={canJobs} onCreate={() => setNewJobOpen(true)} />
 
       {!loading && <SurfaceDatePicker selectedDate={selectedDate} onChange={setSelectedDate} />}
 
@@ -543,7 +518,8 @@ export default function JobsHome() {
         </button>
       )}
 
-      {!loading && !isDesktop && sorted.length > 0 && (
+      {!loading && sorted.length > 0 && (
+        <div className="surface-controls">
         <ExperienceFilterBar
           ariaLabel="Job filters"
           value={listFilter}
@@ -555,6 +531,8 @@ export default function JobsHome() {
             { key: 'all', label: 'All' },
           ]}
         />
+        <input className="surface-search" type="search" aria-label="Search jobs" placeholder="Search jobs" value={search} onChange={(event) => setSearch(event.target.value)} />
+        </div>
       )}
 
       {loading || entLoading ? (
@@ -580,36 +558,6 @@ export default function JobsHome() {
           <div className="empty-state-sub">
             Try another filter or search.
           </div>
-        </div>
-      ) : isDesktop ? (
-        <div className="desk-jobs-grid">
-          {filtered.map((job) => {
-            const tasks = tasksByJob[job.id] || [];
-            const done = isJobDone(tasks);
-
-            const todayTasks = tasks.filter(
-              (task) => task.surface_date === todayStr
-            );
-
-            const nextTask =
-              tasks.find((task) => task.status !== 'done') ||
-              null;
-
-            return (
-              <DesktopJobCard
-                key={job.id}
-                job={job}
-                tasks={tasks}
-                evidence={
-                  evidenceByJob[job.id] ||
-                  EMPTY_EVIDENCE
-                }
-                todayCount={todayTasks.length}
-                nextTask={nextTask}
-                done={done}
-              />
-            );
-          })}
         </div>
       ) : (
         <div className="job-list">
