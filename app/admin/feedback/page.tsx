@@ -93,12 +93,12 @@ export default function FeedbackInbox() {
         <div className="settings-panel-title">
           {items.length} {items.length === 1 ? 'message' : 'messages'}
         </div>
-        <p style={{ fontSize: 12, color: 'var(--ink-faint)', margin: '4px 0 0' }}>
+        <p style={{ fontSize: 12, color: 'var(--ink-muted)', margin: '4px 0 0' }}>
           Loaded through the admin API. Labels are masked; full email is only kept for non-anonymous threads so you can reply.
         </p>
         {error && <p style={{ color: 'var(--danger)', fontSize: 13 }}>{error}</p>}
         {items.length === 0 && !error && (
-          <p style={{ fontSize: 13, color: 'var(--ink-soft)', margin: 0 }}>Nothing yet.</p>
+          <p style={{ fontSize: 13, color: 'var(--ink-muted)', margin: 0 }}>Nothing yet.</p>
         )}
       </div>
 
@@ -121,7 +121,7 @@ export default function FeedbackInbox() {
               </span>
             </div>
             {item.pageContext && (
-              <div style={{ fontSize: 11, color: 'var(--ink-faint)' }}>from {item.pageContext}</div>
+              <div style={{ fontSize: 11, color: 'var(--ink-muted)' }}>from {item.pageContext}</div>
             )}
 
             {!item.isAnonymous && (

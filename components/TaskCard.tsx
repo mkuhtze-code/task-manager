@@ -234,12 +234,12 @@ export function TaskCard(props: {
               style={{ display: 'grid', gap: 3, marginTop: 4, maxWidth: 220 }}
             >
               <div style={{ display: 'flex', alignItems: 'baseline', gap: 5, flexWrap: 'wrap', fontSize: 11, lineHeight: 1.3 }}>
-                <span style={{ color: 'var(--ins-muted, var(--muted, #66727a))' }}>Estimate {fmtMins(Math.max(remainingForThis, 0))}</span>
-                <span aria-hidden="true" style={{ color: 'var(--ins-muted, var(--muted, #66727a))' }}>→</span>
-                <strong style={{ color: 'var(--ins-ink, var(--ink, #1a2933))', fontWeight: 600 }}>Plan {fmtMins(learnedPlanMins)}</strong>
+                <span style={{ color: 'var(--ink-muted, var(--muted, #66727a))' }}>Estimate {fmtMins(Math.max(remainingForThis, 0))}</span>
+                <span aria-hidden="true" style={{ color: 'var(--ink-muted, var(--muted, #66727a))' }}>→</span>
+                <strong style={{ color: 'var(--ink, var(--ink, #1a2933))', fontWeight: 600 }}>Plan {fmtMins(learnedPlanMins)}</strong>
               </div>
-              <div aria-hidden="true" style={{ height: 3, borderRadius: 99, overflow: 'hidden', background: 'var(--ins-line, #d9ddd9)' }}>
-                <div style={{ height: '100%', width: `${Math.min(100, Math.max(0, learnedPlanMins / Math.max(remainingForThis, learnedPlanMins, 1) * 100))}%`, borderRadius: 99, background: 'var(--ins-steel, #2451d4)' }} />
+              <div aria-hidden="true" style={{ height: 3, borderRadius: 99, overflow: 'hidden', background: 'var(--line, #d9ddd9)' }}>
+                <div style={{ height: '100%', width: `${Math.min(100, Math.max(0, learnedPlanMins / Math.max(remainingForThis, learnedPlanMins, 1) * 100))}%`, borderRadius: 99, background: 'var(--steel, #2451d4)' }} />
               </div>
             </div>
           ) : null}

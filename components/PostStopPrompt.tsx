@@ -35,7 +35,7 @@ export function PostStopPrompt({
       role="status"
       aria-live="polite"
       style={{
-        margin: '0 var(--space-page, 16px) var(--space-3)',
+        margin: '0 var(--space-4, 16px) var(--space-3)',
         padding: '12px 14px',
         background: 'var(--paper)',
         borderRadius: 14,
@@ -51,7 +51,7 @@ export function PostStopPrompt({
         </div>
         <div
           className="mono"
-          style={{ fontSize: 12, color: 'var(--ink-faint)', marginTop: 2 }}
+          style={{ fontSize: 12, color: 'var(--ink-muted)', marginTop: 2 }}
         >
           {fmtMins(Math.round(prompt.loggedMins))} logged — mark done?
         </div>

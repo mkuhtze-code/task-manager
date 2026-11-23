@@ -25,7 +25,7 @@ export default function AdminTravelPage() {
 
   return (
     <div style={{ marginTop: 'var(--space-4)' }}>
-      <p style={{ fontSize: 13, color: 'var(--ink-soft)', marginBottom: 12 }}>
+      <p style={{ fontSize: 13, color: 'var(--ink-muted)', marginBottom: 12 }}>
         Travel surface — trip and activity counts. No destinations, names, or notes.
       </p>
       {error && <p style={{ color: 'var(--danger)', fontSize: 13 }}>{error}</p>}
@@ -42,7 +42,7 @@ export default function AdminTravelPage() {
               { label: 'Accommodations', value: String(data.travel.accommodationsTotal) },
             ]}
           />
-          <p style={{ fontSize: 11, color: 'var(--ink-faint)', marginTop: 16 }}>{data.privacyNote}</p>
+          <p style={{ fontSize: 11, color: 'var(--ink-muted)', marginTop: 16 }}>{data.privacyNote}</p>
         </>
       )}
     </div>

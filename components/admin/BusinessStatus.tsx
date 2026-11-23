@@ -25,7 +25,7 @@ export default function BusinessStatus() {
       }
     >
       {loading && (
-        <p style={{ fontSize: 13, color: 'var(--ink-soft)', margin: 0 }}>Loading…</p>
+        <p style={{ fontSize: 13, color: 'var(--ink-muted)', margin: 0 }}>Loading…</p>
       )}
       {error && (
         <p style={{ color: 'var(--danger)', fontSize: 13, margin: 0 }}>{error}</p>
@@ -46,26 +46,26 @@ export default function BusinessStatus() {
             }}
           >
             <div>
-              <div style={{ fontSize: 11, color: 'var(--ink-faint)' }}>Est. MRR</div>
+              <div style={{ fontSize: 11, color: 'var(--ink-muted)' }}>Est. MRR</div>
               <div style={{ fontSize: 16, fontWeight: 700 }}>
                 {data.estimatedMrrDisplay ?? '—'}
               </div>
             </div>
             <div>
-              <div style={{ fontSize: 11, color: 'var(--ink-faint)' }}>Active subs</div>
+              <div style={{ fontSize: 11, color: 'var(--ink-muted)' }}>Active subs</div>
               <div style={{ fontSize: 16, fontWeight: 700 }}>
                 {data.subscriptions.active}
               </div>
             </div>
             <div>
-              <div style={{ fontSize: 11, color: 'var(--ink-faint)' }}>Past due</div>
+              <div style={{ fontSize: 11, color: 'var(--ink-muted)' }}>Past due</div>
               <div style={{ fontSize: 16, fontWeight: 700 }}>
                 {data.failedPaymentsSignal}
               </div>
             </div>
           </div>
           {data.attention.length > 0 && (
-            <ul style={{ margin: '12px 0 0', paddingLeft: 18, fontSize: 12, color: 'var(--ink-soft)' }}>
+            <ul style={{ margin: '12px 0 0', paddingLeft: 18, fontSize: 12, color: 'var(--ink-muted)' }}>
               {data.attention.map((a) => (
                 <li key={a.title}>
                   <Link href={a.href}>{a.title}</Link> — {a.detail}

@@ -38,7 +38,7 @@ export default function StatusList({ items }: { items: StatusItem[] }) {
           </span>
           <div style={{ minWidth: 0 }}>
             <strong style={{ fontSize: 13 }}>{item.label}</strong>
-            <div style={{ fontSize: 12, color: 'var(--ink-soft)', marginTop: 2 }}>{item.detail}</div>
+            <div style={{ fontSize: 12, color: 'var(--ink-muted)', marginTop: 2 }}>{item.detail}</div>
           </div>
         </div>
       ))}

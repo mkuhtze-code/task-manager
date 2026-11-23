@@ -8,7 +8,7 @@ import AppHeader from '@/components/AppHeader';
 
 const inputStyle: React.CSSProperties = {
   width: '100%',
-  border: '1px solid var(--line-strong)',
+  border: '1px solid var(--line)',
   borderRadius: 'var(--radius-sm)',
   padding: '8px 12px',
   fontSize: 14,
@@ -100,7 +100,7 @@ export default function ChangePassword() {
     return (
       <div className="app-shell">
         <AppHeader title="Change Password" upHref="/account" upLabel="Account" />
-        <p style={{ color: 'var(--ink-soft)', fontSize: 14, marginTop: 20 }}>Sign in on the main page first.</p>
+        <p style={{ color: 'var(--ink-muted)', fontSize: 14, marginTop: 20 }}>Sign in on the main page first.</p>
       </div>
     );
   }
@@ -111,7 +111,7 @@ export default function ChangePassword() {
 
       <div className="settings-panel" style={{ marginTop: 'var(--space-5)' }}>
         {!hasPassword && (
-          <p style={{ fontSize: 13, color: 'var(--ink-soft)', lineHeight: 1.5, margin: 0 }}>
+          <p style={{ fontSize: 13, color: 'var(--ink-muted)', lineHeight: 1.5, margin: 0 }}>
             You signed up with Google, so there's no password on this account yet. Set one below if
             you'd also like to be able to sign in with email and password.
           </p>
@@ -119,7 +119,7 @@ export default function ChangePassword() {
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
           {hasPassword && (
             <div>
-              <label style={{ display: 'block', fontSize: 13, color: 'var(--ink-soft)', marginBottom: 'var(--space-1)' }}>
+              <label style={{ display: 'block', fontSize: 13, color: 'var(--ink-muted)', marginBottom: 'var(--space-1)' }}>
                 Current Password
               </label>
               <input
@@ -134,7 +134,7 @@ export default function ChangePassword() {
           )}
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--ink-soft)', marginBottom: 'var(--space-1)' }}>
+            <label style={{ display: 'block', fontSize: 13, color: 'var(--ink-muted)', marginBottom: 'var(--space-1)' }}>
               New Password
             </label>
             <input
@@ -148,7 +148,7 @@ export default function ChangePassword() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--ink-soft)', marginBottom: 'var(--space-1)' }}>
+            <label style={{ display: 'block', fontSize: 13, color: 'var(--ink-muted)', marginBottom: 'var(--space-1)' }}>
               Confirm Password
             </label>
             <input
@@ -162,7 +162,7 @@ export default function ChangePassword() {
           </div>
 
           {error && <p style={{ color: 'var(--hazard)', fontSize: 12, margin: 0 }}>{error}</p>}
-          {message && <p style={{ color: 'var(--moss)', fontSize: 12, margin: 0 }}>{message}</p>}
+          {message && <p style={{ color: '#15803d', fontSize: 12, margin: 0 }}>{message}</p>}
 
           <button type="submit" className="btn btn-steel" disabled={loading}>
             {loading ? 'Saving…' : hasPassword ? 'Update Password' : 'Set Password'}

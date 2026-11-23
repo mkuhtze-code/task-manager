@@ -45,7 +45,7 @@ export default function AdminUsagePage() {
 
   return (
     <div style={{ marginTop: 'var(--space-4)' }}>
-      <p style={{ fontSize: 13, color: 'var(--ink-soft)', marginBottom: 12 }}>
+      <p style={{ fontSize: 13, color: 'var(--ink-muted)', marginBottom: 12 }}>
         Cross-product usage — active users and surface activity. No per-user breakdowns.
       </p>
       {error && <p style={{ color: 'var(--danger)', fontSize: 13 }}>{error}</p>}
@@ -69,7 +69,7 @@ export default function AdminUsagePage() {
               { label: 'Trips active', value: String(data.travel.tripsActive) },
             ]}
           />
-          <p style={{ fontSize: 11, color: 'var(--ink-faint)', marginTop: 16 }}>{data.privacyNote}</p>
+          <p style={{ fontSize: 11, color: 'var(--ink-muted)', marginTop: 16 }}>{data.privacyNote}</p>
         </>
       )}
 
@@ -84,7 +84,7 @@ export default function AdminUsagePage() {
       >
         Hosted file storage (system)
       </h2>
-      <p style={{ fontSize: 13, color: 'var(--ink-soft)', marginBottom: 12 }}>
+      <p style={{ fontSize: 13, color: 'var(--ink-muted)', marginBottom: 12 }}>
         Aggregate Dokkit-hosted media only. No individual accounts or file contents.
       </p>
       {storageError && <p style={{ color: 'var(--danger)', fontSize: 13 }}>{storageError}</p>}
@@ -128,7 +128,7 @@ export default function AdminUsagePage() {
               },
             ]}
           />
-          <p style={{ fontSize: 11, color: 'var(--ink-faint)', marginTop: 16 }}>
+          <p style={{ fontSize: 11, color: 'var(--ink-muted)', marginTop: 16 }}>
             {storage.privacyNote}
           </p>
         </>

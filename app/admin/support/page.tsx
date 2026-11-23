@@ -19,7 +19,7 @@ export default function AdminSupportPage() {
 
   return (
     <div style={{ marginTop: 'var(--space-4)' }}>
-      <p style={{ fontSize: 13, color: 'var(--ink-soft)', marginBottom: 12 }}>
+      <p style={{ fontSize: 13, color: 'var(--ink-muted)', marginBottom: 12 }}>
         Support is handled through the Feedback inbox. Message content is only available on the Feedback page (admin API, audited).
       </p>
       {error && <p style={{ color: 'var(--danger)', fontSize: 13 }}>{error}</p>}
@@ -27,15 +27,15 @@ export default function AdminSupportPage() {
         <div className="settings-panel" style={{ margin: 0 }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12 }}>
             <div>
-              <div style={{ fontSize: 11, color: 'var(--ink-faint)' }}>Total</div>
+              <div style={{ fontSize: 11, color: 'var(--ink-muted)' }}>Total</div>
               <div style={{ fontSize: 22, fontWeight: 600 }}>{fb.total}</div>
             </div>
             <div>
-              <div style={{ fontSize: 11, color: 'var(--ink-faint)' }}>Awaiting reply</div>
+              <div style={{ fontSize: 11, color: 'var(--ink-muted)' }}>Awaiting reply</div>
               <div style={{ fontSize: 22, fontWeight: 600 }}>{fb.open}</div>
             </div>
             <div>
-              <div style={{ fontSize: 11, color: 'var(--ink-faint)' }}>Replied</div>
+              <div style={{ fontSize: 11, color: 'var(--ink-muted)' }}>Replied</div>
               <div style={{ fontSize: 22, fontWeight: 600 }}>{fb.replied}</div>
             </div>
           </div>

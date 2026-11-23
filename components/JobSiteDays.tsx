@@ -86,13 +86,13 @@ export default function JobSiteDays(props: { jobId: string; userId: string }) {
 
   if (loading) {
     return (
-      <p style={{ fontSize: 13, color: 'var(--ink-faint)', margin: '8px 0' }}>Loading site days…</p>
+      <p style={{ fontSize: 13, color: 'var(--ink-muted)', margin: '8px 0' }}>Loading site days…</p>
     );
   }
 
   if (rows.length === 0) {
     return (
-      <p style={{ fontSize: 13, color: 'var(--ink-soft)', margin: '8px 0', lineHeight: 1.4 }}>
+      <p style={{ fontSize: 13, color: 'var(--ink-muted)', margin: '8px 0', lineHeight: 1.4 }}>
         No Travel site stops linked yet. On a trip, add a <strong>Work site</strong> stop and
         link this job.
       </p>

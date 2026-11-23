@@ -78,7 +78,7 @@ export default function ErrorLogPage() {
         <div className="settings-panel-title">
           {unresolvedCount} unresolved · {items.length} shown (last 100)
         </div>
-        <p style={{ fontSize: 12, color: 'var(--ink-faint)', margin: '4px 0 8px' }}>
+        <p style={{ fontSize: 12, color: 'var(--ink-muted)', margin: '4px 0 8px' }}>
           Loaded through the admin API. Context is sanitized; resolve actions are audited.
         </p>
         <label className="feedback-anon-row">
@@ -91,7 +91,7 @@ export default function ErrorLogPage() {
         </label>
         {error && <p style={{ color: 'var(--danger)', fontSize: 13 }}>{error}</p>}
         {visibleItems.length === 0 && !error && (
-          <p style={{ fontSize: 13, color: 'var(--ink-soft)', margin: 0 }}>Nothing to see here.</p>
+          <p style={{ fontSize: 13, color: 'var(--ink-muted)', margin: 0 }}>Nothing to see here.</p>
         )}
       </div>
 

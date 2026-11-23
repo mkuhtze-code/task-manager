@@ -24,7 +24,7 @@ export default function AdminSubscriptionsPage() {
 
   return (
     <div style={{ marginTop: 'var(--space-4)' }}>
-      <p style={{ fontSize: 13, color: 'var(--ink-soft)', marginBottom: 16, maxWidth: 520 }}>
+      <p style={{ fontSize: 13, color: 'var(--ink-muted)', marginBottom: 16, maxWidth: 520 }}>
         Subscription lifecycle as stored in Dokkit after Stripe webhooks. Payment methods and
         invoices are not listed here — use Stripe for individual customer billing actions.
       </p>
@@ -65,7 +65,7 @@ export default function AdminSubscriptionsPage() {
                 metric={m('tt', 'Trusted tester', String(data?.tiers.trusted_tester ?? 0))}
               />
             </div>
-            <p style={{ fontSize: 12, color: 'var(--ink-faint)', marginTop: 12, marginBottom: 0 }}>
+            <p style={{ fontSize: 12, color: 'var(--ink-muted)', marginTop: 12, marginBottom: 0 }}>
               Entitlements follow account_tier and billing_status. Admin tier overrides should stay
               consistent with Stripe when a paid subscription exists.
             </p>

@@ -540,7 +540,7 @@ export function OnboardingScreen(props: {
             </div>
 
             <div className="settings-panel-title" style={{ marginTop: 'var(--space-5)', marginBottom: 'var(--space-2)' }}>
-              Base locations <span style={{ color: 'var(--ink-faint)', fontWeight: 400 }}>(optional)</span>
+              Base locations <span style={{ color: 'var(--ink-muted)', fontWeight: 400 }}>(optional)</span>
             </div>
             <span className="settings-label">Home</span>
             <LocationAutocomplete
@@ -616,7 +616,7 @@ export function OnboardingScreen(props: {
           text-align: left;
           padding: 12px 14px;
           border-radius: 10px;
-          border: 1px solid var(--line-strong);
+          border: 1px solid var(--line);
           background: var(--paper);
           color: var(--ink);
           font-size: 14px;

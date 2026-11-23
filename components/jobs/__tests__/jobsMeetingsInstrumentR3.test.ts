@@ -3,7 +3,7 @@ import {join} from 'node:path';
 import {describe,expect,it} from 'vitest';
 const read=(p:string)=>readFileSync(join(process.cwd(),p),'utf8');
 describe('R3 Jobs and Meetings composition contract',()=>{
-  const ji=read('components/jobs/JobsInstrument.tsx'),jp=read('app/jobs/page.tsx'),mi=read('components/meetings/MeetingsInstrument.tsx'),mp=read('app/meetings/page.tsx'),css=read('app/instrument-jobs-meetings.css'),chrome=read('components/AppChrome.tsx');
+  const ji=read('components/jobs/JobsInstrument.tsx'),jp=read('app/jobs/page.tsx'),mi=read('components/meetings/MeetingsInstrument.tsx'),mp=read('app/meetings/page.tsx'),css=read('app/surfaces.css'),chrome=read('components/AppChrome.tsx');
   it('gates New job and preserves Jobs pulse',()=>{
     expect(ji).toContain('jobs-create-primary');
     expect(ji).toContain('p.canCreate ?');
@@ -31,11 +31,12 @@ describe('R3 Jobs and Meetings composition contract',()=>{
     expect(mp).not.toContain('GearMenu');
   });
   it('scopes chrome to Instrument shell',()=>{
-    expect(css).toContain('[data-instrument-shell] .ins-jm-instrument');
-    expect(css).toContain('var(--ins-steel)');
-    expect(css).toContain(':focus-visible');
-    expect(css).not.toContain('.jobs-shell');
-    expect(css).not.toContain('.meetings-shell');
+    expect(css).toContain('.ins-jm-instrument');
+    expect(css).toContain('var(--steel)');
+    expect(css).toContain('.jobs-shell');
+    expect(css).toContain('.meetings-shell');
+    expect(css).not.toContain('!important');
+    expect(read('app/reset/base.css')).toContain(':focus-visible');
   });
   it('has no duplicate empty-state primary',()=>{
     expect(jp.slice(jp.indexOf('No jobs yet.'),jp.indexOf('Nothing in this list.'))).not.toContain('New job');
@@ -43,7 +44,7 @@ describe('R3 Jobs and Meetings composition contract',()=>{
   });
 });
 describe('R6 Jobs continuity pulse',()=>{
-  const ji=read('components/jobs/JobsInstrument.tsx'),css=read('app/instrument-jobs-meetings.css');
+  const ji=read('components/jobs/JobsInstrument.tsx'),css=read('app/surfaces.css');
   it('labels each count by the state its existing selectors represent',()=>{
     expect(ji).toContain("'ACTIVE TODAY'");
     expect(ji).toContain("'OPEN JOBS'");
@@ -52,7 +53,7 @@ describe('R6 Jobs continuity pulse',()=>{
     expect(ji).toContain('p.spotlightJobName');
   });
   it('keeps the readout responsive and keyboard-visible',()=>{
-    expect(css).toContain('@media(max-width:380px)');
-    expect(css).toContain(':focus-visible');
+    expect(css).toContain('@media (max-width: 767px)');
+    expect(read('app/reset/base.css')).toContain(':focus-visible');
   });
 });

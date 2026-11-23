@@ -22,7 +22,7 @@ export default function AdminPatternsPage() {
 
   return (
     <div style={{ marginTop: 'var(--space-4)' }}>
-      <p style={{ fontSize: 13, color: 'var(--ink-soft)', marginBottom: 12 }}>
+      <p style={{ fontSize: 13, color: 'var(--ink-muted)', marginBottom: 12 }}>
         Patterns are learned on-device from each user&apos;s history. Admin only sees system-level evidence.
       </p>
       {error && <p style={{ color: 'var(--danger)', fontSize: 13 }}>{error}</p>}
@@ -44,8 +44,8 @@ export default function AdminPatternsPage() {
               },
             ]}
           />
-          <p style={{ fontSize: 12, color: 'var(--ink-soft)', marginTop: 16 }}>{data.patterns.note}</p>
-          <p style={{ fontSize: 11, color: 'var(--ink-faint)', marginTop: 8 }}>{data.privacyNote}</p>
+          <p style={{ fontSize: 12, color: 'var(--ink-muted)', marginTop: 16 }}>{data.patterns.note}</p>
+          <p style={{ fontSize: 11, color: 'var(--ink-muted)', marginTop: 8 }}>{data.privacyNote}</p>
         </>
       )}
     </div>

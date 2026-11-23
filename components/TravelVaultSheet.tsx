@@ -457,7 +457,7 @@ export default function TravelVaultSheet({
           <SheetDismiss onDismiss={onClose} label="Close" />
         </div>
 
-        <p style={{ fontSize: 13, color: 'var(--ink-soft)', margin: '0 0 12px', lineHeight: 1.4 }}>
+        <p style={{ fontSize: 13, color: 'var(--ink-muted)', margin: '0 0 12px', lineHeight: 1.4 }}>
           Flights, bookings, tickets, emails for <strong>{tripName}</strong>. Evidence for the
           trip — not a second task list.
         </p>
@@ -513,7 +513,7 @@ export default function TravelVaultSheet({
               }}
             />
             {file ? (
-              <p style={{ fontSize: 12, color: 'var(--ink-soft)', margin: 0 }}>
+              <p style={{ fontSize: 12, color: 'var(--ink-muted)', margin: 0 }}>
                 {file.name} · {(file.size / 1024).toFixed(0)} KB
                 <button
                   type="button"
@@ -525,7 +525,7 @@ export default function TravelVaultSheet({
                 </button>
               </p>
             ) : (
-              <p style={{ fontSize: 11, color: 'var(--ink-faint)', margin: 0 }}>
+              <p style={{ fontSize: 11, color: 'var(--ink-muted)', margin: 0 }}>
                 PDF, image, text, or Word · max 10 MB
               </p>
             )}
@@ -596,7 +596,7 @@ export default function TravelVaultSheet({
                 />
                 Connect flight to itinerary
                 {tripDays.length === 0 ? (
-                  <span style={{ color: 'var(--ink-faint)', fontSize: 12 }}>
+                  <span style={{ color: 'var(--ink-muted)', fontSize: 12 }}>
                     (needs trip days)
                   </span>
                 ) : null}
@@ -605,7 +605,7 @@ export default function TravelVaultSheet({
                 <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 13, color: 'var(--ink)', cursor: 'pointer' }}>
                   <input type="checkbox" checked={shapeDay} onChange={(e) => setShapeDay(e.target.checked)} />
                   Use flight times as this day’s boundaries
-                  <span style={{ color: 'var(--ink-faint)', fontSize: 11 }}>(landing opens after 45 min; departure closes the window)</span>
+                  <span style={{ color: 'var(--ink-muted)', fontSize: 11 }}>(landing opens after 45 min; departure closes the window)</span>
                 </label>
               ) : null}
               </>
@@ -700,7 +700,7 @@ export default function TravelVaultSheet({
                   />
                 </div>
               </div>
-              <p style={{ fontSize: 11, color: 'var(--ink-faint)', margin: 0 }}>
+              <p style={{ fontSize: 11, color: 'var(--ink-muted)', margin: 0 }}>
                 Flights, transfers, and bookings land on the itinerary at this time when you add
                 them as a stop.
               </p>
@@ -740,9 +740,9 @@ export default function TravelVaultSheet({
         )}
 
         {loading ? (
-          <p style={{ fontSize: 13, color: 'var(--ink-soft)' }}>Loading…</p>
+          <p style={{ fontSize: 13, color: 'var(--ink-muted)' }}>Loading…</p>
         ) : docs.length === 0 ? (
-          <p style={{ fontSize: 13, color: 'var(--ink-soft)', lineHeight: 1.4 }}>
+          <p style={{ fontSize: 13, color: 'var(--ink-muted)', lineHeight: 1.4 }}>
             Nothing stored yet. Paste a confirmation, attach a PDF, or add a flight ref.
           </p>
         ) : (
@@ -765,7 +765,7 @@ export default function TravelVaultSheet({
                   border: '1px solid var(--line)',
                   borderRadius: 'var(--radius-sm)',
                   padding: '10px 12px',
-                  background: 'var(--paper-raised, var(--paper))',
+                  background: 'var(--paper, var(--paper))',
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
@@ -782,7 +782,7 @@ export default function TravelVaultSheet({
                       color: 'inherit',
                     }}
                   >
-                    <div style={{ fontSize: 11, color: 'var(--ink-faint)', marginBottom: 2 }}>
+                    <div style={{ fontSize: 11, color: 'var(--ink-muted)', marginBottom: 2 }}>
                       {docTypeLabel(d.doc_type)}
                       {d.reference_code ? ` · ${d.reference_code}` : ''}
                       {d.activity_id ? ' · on itinerary' : ''}
@@ -796,10 +796,10 @@ export default function TravelVaultSheet({
                       </div>
                     ) : null}
                     {d.carrier ? (
-                      <div style={{ fontSize: 12, color: 'var(--ink-soft)' }}>{d.carrier}</div>
+                      <div style={{ fontSize: 12, color: 'var(--ink-muted)' }}>{d.carrier}</div>
                     ) : null}
                     {d.location_text ? (
-                      <div style={{ fontSize: 12, color: 'var(--ink-soft)' }}>
+                      <div style={{ fontSize: 12, color: 'var(--ink-muted)' }}>
                         {d.location_text}
                       </div>
                     ) : null}
@@ -807,7 +807,7 @@ export default function TravelVaultSheet({
                       <div
                         style={{
                           fontSize: 12,
-                          color: 'var(--ink-soft)',
+                          color: 'var(--ink-muted)',
                           marginTop: 4,
                           lineHeight: 1.35,
                           maxHeight: 40,
@@ -846,7 +846,7 @@ export default function TravelVaultSheet({
                         {d.body}
                       </pre>
                     ) : (
-                      <p style={{ fontSize: 12, color: 'var(--ink-soft)', margin: '0 0 10px' }}>
+                      <p style={{ fontSize: 12, color: 'var(--ink-muted)', margin: '0 0 10px' }}>
                         No notes on this entry.
                       </p>
                     )}

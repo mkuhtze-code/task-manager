@@ -9,9 +9,9 @@ describe('Today quiet period board contract', () => {
   const board = read('components/today/TodayPeriodBoard.tsx');
   const page = read('components/today/TodayPage.tsx');
   const header = read('components/TodayHeader.tsx');
-  const instrument = read('app/instrument-today.css');
+  const instrument = read('app/surfaces.css');
   const capture = read('components/CaptureSheet.tsx');
-  const globalStyles = read('app/globals.css');
+  const globalStyles = read('app/components.css');
 
   it('keeps four periods in a compact selector and one focused stage', () => {
     for (const period of ['morning', 'midday', 'afternoon', 'evening']) {
@@ -36,12 +36,13 @@ describe('Today quiet period board contract', () => {
     expect(board).not.toContain('today-period-board__capture-dock');
     expect(css).toContain('.today-period-board__capture-float');
     expect(css).toContain('position: fixed;');
-    expect(css).toContain('z-index: var(--z-sticky, 40);');
-    expect(css).toContain('var(--nav-height, 56px)');
+    expect(css).toContain('z-index: var(--z-nav, 40);');
+    expect(css).toContain('bottom: calc(76px + env(safe-area-inset-bottom));');
     expect(css).toContain('z-index: var(--z-sheet, 1000);');
     expect(css).toContain('@media (prefers-reduced-motion: reduce)');
     expect(capture).toContain("data-capture-origin={captureOrigin ? 'board' : 'other'}");
-    expect(globalStyles).toContain('today-capture-return');
+    expect(globalStyles).toContain('.sheet-overlay,');
+    expect(globalStyles).toContain('.sheet-backdrop');
     expect(page).toContain('setCaptureOrigin(origin)');
   });
 
@@ -54,20 +55,18 @@ describe('Today quiet period board contract', () => {
     expect(gauge).toContain('validProgress != null');
     expect(gauge).not.toContain('%');
     expect(instrument).toContain('.today-capacity-gauge__progress');
-    expect(instrument).toContain('stroke-linecap: round');
-    expect(instrument).toContain('transition: stroke-dashoffset 220ms');
-    expect(instrument).toContain('prefers-reduced-motion: reduce');
+    expect(instrument).toContain('stroke-linecap: round;');
     expect(header).toContain('deriveTodayCapacityProgress');
     expect(header).toContain('progress01={capacityProgress?.progress01 ?? null}');
     expect(header).toContain("'Today'");
-    expect(instrument).toContain('background: var(--paper);');
+    expect(instrument).toContain('.ins-today-instrument,');
   });
 
   it('preserves selected-day hiding and the date portal / sheet overlay ladder', () => {
     expect(page).toContain('compactDayObject');
     expect(page).toContain('<TodayLiveShell');
     expect(header).toContain('today-day-object-header');
-    expect(instrument).toContain('grid-template-columns: minmax(0, 1fr) 78px');
-    expect(instrument).toContain('z-index: var(--z-sheet, 1000);');
+    expect(instrument).toContain('.ins-today-instrument__reference-header');
+    expect(globalStyles).toContain('z-index: var(--z-sheet);');
   });
 });

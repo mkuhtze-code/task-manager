@@ -26,7 +26,7 @@ export default function AdminThinkingPage() {
 
   return (
     <div style={{ marginTop: 'var(--space-4)' }}>
-      <p style={{ fontSize: 13, color: 'var(--ink-soft)', marginBottom: 12 }}>
+      <p style={{ fontSize: 13, color: 'var(--ink-muted)', marginBottom: 12 }}>
         Thinking engine — estimate accuracy evidence. Aggregate ratios only; no per-task predictions.
       </p>
       {error && <p style={{ color: 'var(--danger)', fontSize: 13 }}>{error}</p>}
@@ -55,7 +55,7 @@ export default function AdminThinkingPage() {
               },
             ]}
           />
-          <p style={{ fontSize: 11, color: 'var(--ink-faint)', marginTop: 16 }}>{data!.privacyNote}</p>
+          <p style={{ fontSize: 11, color: 'var(--ink-muted)', marginTop: 16 }}>{data!.privacyNote}</p>
         </>
       )}
     </div>

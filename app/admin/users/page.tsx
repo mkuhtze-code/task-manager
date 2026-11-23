@@ -37,11 +37,11 @@ export default function AdminUsersPage() {
   }
 
   return <div style={{ marginTop: 'var(--space-4)' }}>
-    <p style={{ color: 'var(--ink-soft)', fontSize: 13 }}>Terminated accounts are signed out and blocked server-side, including when an old session token is retained.</p>
+    <p style={{ color: 'var(--ink-muted)', fontSize: 13 }}>Terminated accounts are signed out and blocked server-side, including when an old session token is retained.</p>
     {error && <p style={{ color: 'var(--danger)', fontSize: 13 }}>{error}</p>}
     <div style={{ display: 'grid', gap: 8 }}>
       {users.map((user) => <div key={user.id} className="settings-panel" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 12 }}>
-        <div style={{ flex: 1, minWidth: 0 }}><strong style={{ fontSize: 13 }}>{user.email || user.id}</strong><div style={{ color: 'var(--ink-faint)', fontSize: 11 }}>{user.status === 'active' ? 'Active' : 'Terminated'}</div></div>
+        <div style={{ flex: 1, minWidth: 0 }}><strong style={{ fontSize: 13 }}>{user.email || user.id}</strong><div style={{ color: 'var(--ink-muted)', fontSize: 11 }}>{user.status === 'active' ? 'Active' : 'Terminated'}</div></div>
         <button className={user.status === 'active' ? 'btn btn-ghost' : 'btn btn-steel'} style={{ minHeight: 34 }} disabled={updating === user.id} onClick={() => setStatus(user, user.status === 'active' ? 'terminated' : 'active')}>
           {updating === user.id ? 'Saving…' : user.status === 'active' ? 'Terminate' : 'Reactivate'}
         </button>

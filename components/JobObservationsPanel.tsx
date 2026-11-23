@@ -210,7 +210,7 @@ export default function JobObservationsPanel(props: {
         <span
           style={{
             fontSize: 12,
-            color: 'var(--ink-faint)',
+            color: 'var(--ink-muted)',
           }}
         >
           {collapsed ? 'Show' : 'Hide'}
@@ -229,7 +229,7 @@ export default function JobObservationsPanel(props: {
             <p
               style={{
                 fontSize: 13,
-                color: 'var(--ink-soft)',
+                color: 'var(--ink-muted)',
                 marginTop: 8,
               }}
             >
@@ -241,7 +241,7 @@ export default function JobObservationsPanel(props: {
             <p
               style={{
                 fontSize: 13,
-                color: 'var(--ink-faint)',
+                color: 'var(--ink-muted)',
                 margin: '8px 0 0',
               }}
             >
@@ -329,7 +329,7 @@ export default function JobObservationsPanel(props: {
                             marginTop: 3,
                             fontSize: 11,
                             color:
-                              'var(--ink-faint)',
+                              'var(--ink-muted)',
                           }}
                         >
                           {observation.meeting_title}
@@ -366,7 +366,7 @@ export default function JobObservationsPanel(props: {
                         style={{
                           flexShrink: 0,
                           color:
-                            'var(--ink-faint)',
+                            'var(--ink-muted)',
                           fontSize: 14,
                         }}
                       >
@@ -446,7 +446,7 @@ export default function JobObservationsPanel(props: {
                                   fontSize: 10,
                                   lineHeight: 1.3,
                                   color:
-                                    'var(--ink-faint)',
+                                    'var(--ink-muted)',
                                 }}
                               >
                                 {
@@ -480,7 +480,7 @@ export default function JobObservationsPanel(props: {
                               marginTop: 3,
                               fontSize: 10,
                               color:
-                                'var(--ink-faint)',
+                                'var(--ink-muted)',
                             }}
                           >
                             {
@@ -508,7 +508,7 @@ export default function JobObservationsPanel(props: {
                           style={{
                             fontSize: 11,
                             color:
-                              'var(--ink-faint)',
+                              'var(--ink-muted)',
                           }}
                         >
                           From meeting ·{' '}
