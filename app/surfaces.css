@@ -568,3 +568,37 @@
   .today-period-board__focus-stage, .today-period-board__selector-item, .today-period-board__task-row,
   .today-period-board__rest-item, .today-period-board__capture-float > button, .today-capacity-gauge__progress { animation: none; transition: none; }
 }
+
+/* Surfaces C1 — one instrument face and scan grammar across Jobs, Meetings and Travel. */
+.ins-surface-instrument{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--space-3);width:100%;min-width:0;padding:var(--space-4) 0 var(--space-3);border:0;border-bottom:1px solid var(--line)}
+.ins-surface-instrument__identity{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--space-3);min-width:0}
+.ins-surface-instrument__title{display:grid;gap:5px;min-width:0}
+.ins-surface-instrument__eyebrow{margin:0;color:var(--ink-muted);font-size:10px;font-weight:750;letter-spacing:.1em;line-height:1.2;text-transform:uppercase}
+.ins-surface-instrument h1{margin:0;color:var(--ink);font-size:clamp(2rem,7vw,2.65rem);font-weight:760;letter-spacing:-.055em;line-height:1}
+.ins-surface-instrument__metric{display:grid;justify-items:end;gap:3px;min-width:0;color:var(--ink-muted);font-size:var(--text-sm);text-align:right}
+.ins-surface-instrument__metric strong{color:var(--ink);font-size:clamp(1.05rem,4vw,1.35rem);font-weight:760;letter-spacing:-.035em;line-height:1.1}
+.ins-surface-instrument__metric span{max-width:30ch;overflow-wrap:anywhere}
+.ins-surface-instrument__primary{display:flex;justify-content:flex-end;min-width:0}
+.ins-surface-instrument__action{min-height:44px;padding-inline:var(--space-4);border-radius:999px;white-space:nowrap}
+.ins-surface-instrument__metric [data-attention="true"]{color:var(--warning)}
+.surface-controls{display:flex;align-items:center;gap:var(--space-3);width:100%;min-width:0;margin:var(--space-3) 0}
+.surface-controls .experience-filter-bar{flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none}
+.surface-controls .segmented-btn{min-height:40px;border-radius:10px;font-size:12px;font-weight:650}
+.surface-search{flex:0 1 220px;width:min(220px,42%);min-width:110px;min-height:40px;margin:0;border-radius:999px;font-size:13px}
+.ins-object-row{display:flex;align-items:center;gap:var(--space-3);width:100%;min-width:0;min-height:64px;padding:var(--space-3) var(--space-2);border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;color:var(--ink);text-align:left;text-decoration:none}
+.ins-object-row__main{flex:1 1 auto;min-width:0}
+.ins-object-row__top{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-3);min-width:0}
+.ins-object-row__identity{min-width:0;color:var(--ink);font-size:14px;font-weight:700;line-height:1.3;overflow-wrap:anywhere}
+.ins-object-row__glance{flex:0 0 auto;color:var(--ink-muted);font-size:11px;font-weight:650;text-align:right}
+.ins-object-row__context{margin-top:4px;color:var(--ink-muted);font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+.ins-object-row__trailing{flex:0 1 auto;max-width:34%;min-width:0;color:var(--ink-muted);font-size:11px;text-align:right;overflow-wrap:anywhere}
+.jobs-shell .empty-state,.meetings-shell .empty-state,.travel-shell .empty-state{min-height:0;padding:var(--space-5) 0;border:0;background:transparent;color:var(--ink-muted);text-align:left}
+.jobs-shell .empty-state-title,.meetings-shell .empty-state-title,.travel-shell .empty-state-title{display:inline;color:var(--ink);font-size:13px;font-weight:650}
+.jobs-shell .empty-state-sub,.meetings-shell .empty-state-sub,.travel-shell .empty-state-sub{display:none}
+.travel-workspace,.meetings-workspace,.job-list{width:100%;min-width:0}
+.trip-list-maybach{min-width:0}
+.trip-row-maybach{display:flex;align-items:center;gap:var(--space-2);min-width:0;border-bottom:1px solid var(--line)}
+.trip-row-maybach>a{flex:1 1 auto;min-width:0}
+.trip-row-delete{flex:0 0 40px;min-width:40px;min-height:44px;border:0;background:transparent;color:var(--ink-muted)}
+@media(max-width:479px){.ins-surface-instrument{grid-template-columns:minmax(0,1fr)}.ins-surface-instrument__identity{grid-template-columns:minmax(0,1fr) auto}.ins-surface-instrument__metric{max-width:42vw}.ins-surface-instrument__primary{justify-content:flex-start}.surface-controls{align-items:stretch;flex-direction:column;gap:var(--space-2)}.surface-controls .experience-filter-bar{width:100%}.surface-search{width:100%;max-width:none;flex:0 0 auto}.ins-object-row__top{align-items:flex-start}.ins-object-row__trailing{display:none}}
+@media(min-width:900px){.ins-surface-instrument{padding-top:var(--space-4)}.surface-controls{margin:var(--space-4) 0}}

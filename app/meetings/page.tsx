@@ -7,7 +7,6 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import Link from 'next/link';
 import { supabase } from '@/lib/supabaseClient';
 import type { Meeting } from '@/lib/meetingTypes';
 import type { Job } from '@/lib/jobTypes';
@@ -20,13 +19,9 @@ import {
   NewMeetingSheet,
   type NewMeetingPayload,
 } from '@/components/MeetingSheets';
-import { useSurfaceMode } from '@/hooks/useSurfaceMode';
 import { authedFetch } from '@/lib/authedFetch';
 import { useEntitlements } from '@/hooks/useEntitlements';
 import { useProRedirect } from '@/hooks/useProRedirect';
-import DesktopMeetingsHeader, {
-  type MeetingsListFilter,
-} from '@/components/DesktopMeetingsHeader';
 import { useNow } from '@/hooks/useNow';
 import MeetingObjectLink from '@/components/MeetingObjectLink';
 import { useSurfaceReturnState } from '@/hooks/useSurfaceReturnState';
@@ -79,7 +74,6 @@ export default function MeetingsHome() {
     !loading,
   );
 
-  const { isDesktop } = useSurfaceMode();
   const { entitlements, loading: entLoading } = useEntitlements(
     session?.user?.id
   );
@@ -375,8 +369,6 @@ export default function MeetingsHome() {
     past: surface.past.length,
   };
 
-  const featured = surface.live[0] ?? surface.today[0] ?? null;
-  const featuredRow = featured ? surface.rows[featured.id] : null;
 
   function renderRow(m: Meeting) {
     const row = surface.rows[m.id];
@@ -405,53 +397,25 @@ export default function MeetingsHome() {
 
   return (
     <div className="app-shell meetings-shell">
-      {!isDesktop && <div className="ins-jm-mobile-frame"><MeetingsInstrument liveCount={surface.live.length} todayCount={surface.today.length} upcomingCount={surface.upcoming.length} flexibleCount={surface.flexible.length} pulseMeta={surface.pulseMeta || null} pulseAttention={surface.pulseAttention} canRecord={canMeetings} onRecord={() => setNewMeetingOpen(true)} /></div>}
-
-      {isDesktop ? (
-        <DesktopMeetingsHeader
-          pulseTitle={surface.live.length > 0 ? `${surface.live.length} live` : surface.today.length > 0 ? `${surface.today.length} today` : surface.upcoming.length + surface.flexible.length > 0 ? `${surface.upcoming.length + surface.flexible.length} ahead` : 'Clear'}
-          pulseMeta={surface.pulseMeta}
-          pulseAttention={surface.pulseAttention}
-          depthRead={surface.depthRead}
-          consequenceLine={surface.consequenceLine}
-          todayCount={surface.live.length + surface.today.length}
-          upcomingCount={surface.upcoming.length + surface.flexible.length}
-          pastCount={surface.past.length}
-          todayLoadMins={surface.todayLoadMins}
-          openLoopCount={surface.openLoopCount}
-          nextLabel={surface.nextLabel}
-          nextRelative={surface.nextRelative}
-          nextMeetingId={featured?.id ?? surface.next?.id ?? null}
-          featuredTitle={featured?.text ?? null}
-          featuredPhase={featuredRow?.phaseLabel ?? null}
-          listFilter={listFilter}
-          onListFilter={setListFilter}
-          search={search}
-          onSearchChange={setSearch}
-          onNewMeeting={() => setNewMeetingOpen(true)}
-          filterCounts={filterCounts}
-        />
-      ) : null}
+      <MeetingsInstrument liveCount={surface.live.length} todayCount={surface.today.length} upcomingCount={surface.upcoming.length} flexibleCount={surface.flexible.length} pulseMeta={surface.pulseMeta || null} pulseAttention={surface.pulseAttention} canRecord={canMeetings} onRecord={() => setNewMeetingOpen(true)} />
 
       {!loading ? <SurfaceDatePicker selectedDate={selectedDate} onChange={setSelectedDate} /> : null}
 
-      {!isDesktop ? (
-        <div className="meetings-mobile-controls">
-          {!selectedDate && featured && featuredRow && (featuredRow.pressure === 'now' || featuredRow.pressure === 'soon') ? (
-            <Link
-              href={`/meetings/${featured.id}`}
-              className="meetings-featured surface-object surface-object-featured meetings-featured-mobile"
-            >
-              <div className="meetings-featured-body">
-                <span className="meetings-featured-title">{featured.text}</span>
-                <span className="meetings-featured-time surface-object-time mono">
-                  {fmtMeetingWindow(featured.start_time, featured.duration_mins)}
-                  <span aria-hidden="true"> · </span>
-                  {featuredRow.phase === 'live' ? 'Now' : 'Next'}
-                </span>
-              </div>
-            </Link>
-          ) : null}
+      <div className="surface-controls">
+          <ExperienceFilterBar
+            ariaLabel="Meeting filters"
+            value={listFilter}
+            onChange={setListFilter}
+            options={[
+              { key: 'all', label: 'All', count: filterCounts.all },
+              { key: 'upcoming', label: 'Ahead', count: filterCounts.upcoming },
+              { key: 'past', label: 'Past', count: filterCounts.past },
+            ]}
+          />
+
+        <input className="surface-search" type="search" aria-label="Search meetings" placeholder="Search meetings" value={search} onChange={(event) => setSearch(event.target.value)} />
+      </div>
+
           <ExperienceFilterBar
             ariaLabel="Meeting filters"
             value={listFilter}

@@ -25,13 +25,13 @@ export function JobsInstrument(p: JobsInstrumentProps) {
       : p.doneCount + ' completed';
 
   return (
-    <section className="ins-jm-instrument ins-jm-instrument--jobs" aria-label="Jobs instrument" data-testid="jobs-instrument">
-      <div className="ins-jm-instrument__identity">
-        <div className="ins-jm-instrument__title">
-          <p className="ins-jm-instrument__eyebrow">Work / Field</p>
+    <section className="ins-surface-instrument ins-jm-instrument ins-jm-instrument--jobs" aria-label="Jobs instrument" data-testid="jobs-instrument">
+      <div className="ins-surface-instrument__identity ins-jm-instrument__identity">
+        <div className="ins-surface-instrument__title ins-jm-instrument__title">
+          <p className="ins-surface-instrument__eyebrow ins-jm-instrument__eyebrow">Work / Field</p>
           <h1>Jobs</h1>
         </div>
-        <div className="ins-jm-instrument__pulse" aria-live="polite" data-testid="jobs-pulse">
+        <div className="ins-surface-instrument__metric ins-jm-instrument__pulse" aria-live="polite" data-testid="jobs-pulse">
           <span className="ins-jm-instrument__pulse-label">{signalLabel}</span>
           <strong className="ins-jm-instrument__signal" data-testid="jobs-pulse-value">{signal}</strong>
           <span className="ins-jm-instrument__meta">{meta}</span>
@@ -39,7 +39,7 @@ export function JobsInstrument(p: JobsInstrumentProps) {
       </div>
       {p.canCreate ? (
         <div className="ins-jm-instrument__primary">
-          <button type="button" className="ins-jm-instrument__action" onClick={p.onCreate} data-testid="jobs-create-primary">
+          <button type="button" className="btn-steel ins-surface-instrument__action ins-jm-instrument__action" onClick={p.onCreate} data-testid="jobs-create-primary">
             <span aria-hidden="true">＋</span> New job
           </button>
         </div>
