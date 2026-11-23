@@ -33,6 +33,8 @@ import { registerDesktopPrimaryAction } from '@/lib/captureOpen';
 import ObjectRow from '@/components/instrument/ObjectRow';
 import { JobsInstrument } from '@/components/jobs/JobsInstrument';
 
+type JobsListFilter = 'open' | 'done' | 'all';
+
 type EvidenceCounts = Record<string, JobEvidenceSummary>;
 
 const EMPTY_EVIDENCE: JobEvidenceSummary = {

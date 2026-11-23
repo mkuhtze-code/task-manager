@@ -28,6 +28,8 @@ import { useSurfaceReturnState } from '@/hooks/useSurfaceReturnState';
 import { registerDesktopPrimaryAction } from '@/lib/captureOpen';
 import { MeetingsInstrument } from '@/components/meetings/MeetingsInstrument';
 
+type MeetingsListFilter = 'all' | 'upcoming' | 'past';
+
 function fmtDur(mins: number): string {
   if (mins <= 0) return '';
   if (mins < 60) return `${mins}m`;

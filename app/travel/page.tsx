@@ -25,6 +25,8 @@ import {
 } from '@/lib/travel/travelSurface';
 import TravelInstrument from '@/components/travel/TravelInstrument';
 
+type TravelListFilter = 'active' | 'upcoming' | 'past' | 'all';
+
 type Trip = TripLike & { created_at: string };
 
 function daysBetween(start: string, end: string): string[] {
