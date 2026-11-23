@@ -10,12 +10,12 @@ type TodayCapacityGaugeProps = {
 const RING_RADIUS = 31;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
-/** Time-first capacity dial. An absent ratio is a deliberately idle instrument face. */
+/** Time-first dial. The arc is shown only when the engine supplies a valid ratio. */
 export function TodayCapacityGauge({ capacity, progress01 = null, hidden = false, className = '' }: TodayCapacityGaugeProps) {
   const label = capacity.state === 'outside'
     ? 'Outside hours'
     : capacity.state === 'clear'
-      ? 'Clear'
+      ? 'Day clear'
       : capacity.primary.replace(/^About\s+/, '');
   const validProgress = capacity.state !== 'outside' && capacity.state !== 'clear' && typeof progress01 === 'number' && Number.isFinite(progress01)
     ? Math.max(0, Math.min(progress01, 1))
@@ -33,7 +33,6 @@ export function TodayCapacityGauge({ capacity, progress01 = null, hidden = false
     >
       <svg className="today-capacity-gauge__ring" viewBox="0 0 72 72" aria-hidden="true">
         <circle className="today-capacity-gauge__track" cx="36" cy="36" r={RING_RADIUS} />
-        <circle className="today-capacity-gauge__inner" cx="36" cy="36" r="26" />
         {validProgress != null && validProgress > 0 ? (
           <circle
             className="today-capacity-gauge__progress"
@@ -46,7 +45,7 @@ export function TodayCapacityGauge({ capacity, progress01 = null, hidden = false
         ) : null}
       </svg>
       <span className="today-capacity-gauge__copy">
-        <span className="today-capacity-gauge__kicker">{capacity.state === 'over' ? 'Over capacity' : 'CAPACITY'}</span>
+        <span className="today-capacity-gauge__kicker">{capacity.state === 'over' ? 'OVER' : capacity.state === 'outside' ? 'HOURS' : capacity.state === 'clear' ? 'CAPACITY' : 'LEFT'}</span>
         <strong>{label}</strong>
       </span>
     </div>
