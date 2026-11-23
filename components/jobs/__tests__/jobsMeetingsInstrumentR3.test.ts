@@ -16,7 +16,7 @@ describe('R3 Jobs and Meetings composition contract',()=>{
   });
   it('gates Record and preserves Meetings pulse',()=>{
     expect(mi).toContain('meetings-record-primary');
-    expect(mi).toContain('p.canRecord?');
+    expect(mi).toMatch(/p\.canRecord\s*\?/);
     expect(mi).toContain('liveCount');
     expect(mi).toContain('todayCount');
     expect(mi).toContain('upcomingCount');
