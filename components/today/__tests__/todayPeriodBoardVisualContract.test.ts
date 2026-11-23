@@ -87,7 +87,7 @@ describe('Today period board structure contract', () => {
     expect(surfaces).toContain('background: var(--steel);');
     expect(surfaces).toContain('.today-period-board__capture-float > button');
     expect(surfaces).toContain('@media (prefers-reduced-motion: reduce)');
-    expect(instrument).toContain('ins-today-instrument__actions');
-    expect(instrument).toContain('ins-today-instrument__tools');
+    expect(surfaces).toContain('ins-today-instrument__actions');
+    expect(surfaces).toContain('ins-today-instrument__tools');
   });
 });
