@@ -65,6 +65,23 @@ describe('C0 foundation ownership', () => {
     expect(surfaces).toContain('.experience-filter-bar .segmented-btn');
   });
 
+  it('keeps Jobs, Meetings and Travel on the Today C1 instrument grammar at every width', () => {
+    const jobs = read('app/jobs/page.tsx');
+    const meetings = read('app/meetings/page.tsx');
+    const travel = read('app/travel/page.tsx');
+    for (const [page, instrument] of [[jobs, '<JobsInstrument'], [meetings, '<MeetingsInstrument'], [travel, '<TravelInstrument']] as const) {
+      expect(page).toContain(instrument);
+      expect(page).not.toMatch(/Desktop(?:Jobs|Meetings|Travel)Header/);
+    }
+    for (const page of [jobs, meetings, travel]) {
+      expect(page).toContain('className="surface-search"');
+      expect(page).toContain('<ExperienceFilterBar');
+    }
+    expect(surfaces).toContain('.ins-surface-instrument');
+    expect(surfaces).toContain('.ins-object-row__identity');
+    expect(surfaces).toContain('.surface-controls');
+  });
+
   it('uses one canonical token set without the retired parallel namespaces', () => {
     for (const token of [
       '--paper', '--ink', '--ink-muted', '--line', '--steel',
