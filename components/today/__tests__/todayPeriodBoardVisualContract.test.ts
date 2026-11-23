@@ -66,6 +66,8 @@ describe('Today period board structure contract', () => {
     expect(gauge).toContain('validProgress != null');
     expect(gauge).not.toContain('%');
     expect(surfaces).toContain('.today-capacity-gauge__progress');
+    expect(surfaces).toContain('.today-capacity-gauge__copy');
+    expect(surfaces).toContain('stroke: var(--warning);');
     expect(header).toContain('deriveTodayCapacityProgress');
     expect(header).toContain('progress01={capacityProgress?.progress01 ?? null}');
   });
@@ -81,5 +83,11 @@ describe('Today period board structure contract', () => {
     expect(existsSync(join(process.cwd(), 'components/today/today-period-board.css'))).toBe(false);
     expect(board).not.toContain('today-period-board.css');
     expect(surfaces).not.toMatch(/--tp-(?:ink|paper|steel)(?:-wash)?:/);
+    expect(surfaces).toContain('.today-period-board__focus-stage');
+    expect(surfaces).toContain('background: var(--steel);');
+    expect(surfaces).toContain('.today-period-board__capture-float > button');
+    expect(surfaces).toContain('@media (prefers-reduced-motion: reduce)');
+    expect(instrument).toContain('ins-today-instrument__actions');
+    expect(instrument).toContain('ins-today-instrument__tools');
   });
 });
