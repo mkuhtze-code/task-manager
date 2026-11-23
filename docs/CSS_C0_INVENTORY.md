@@ -10,7 +10,7 @@
 |---|---:|
 | Stylesheets imported directly by `app/layout.tsx` | 57 |
 | CSS files under `app/` | 63 |
-| CSS files outside `app/` | 2 component-local stylesheets |
+| CSS files outside `app/` | 2 component-local stylesheets at root C0 completion; Today board stylesheet later removed in PR #452 |
 | `app/globals.css` | 166,433 bytes (170,267 bytes in GitHub tree metadata) |
 | Root-layout CSS import order | 57 sequential imports: globals → UX → desktop → feature → experience → instrument; `instrument-system-dock.css` loaded last |
 
@@ -177,7 +177,7 @@ The recursive repository tree also contains route/component-local stylesheets. T
 | `app/today-day-header.css` | Not imported; duplicate Today day-header selectors already exist in imported `today-header.css` | **Deleted in C0 batch 4** |
 | `app/ux-route-intent.css` | Not imported; its `task-travel-pref` / `task-travel-seg` selectors have no component markup references | **Deleted in C0 batch 2** |
 | `components/instrument/CutLineBadge.css` | Component-local; trace import before deciding |
-| `components/today/today-period-board.css` | Component-local; trace import before deciding |
+| `components/today/today-period-board.css` | Component-local at root C0 completion; deleted in Today C0 follow-up PR #452 |
 
 ## Duplicate concepts and cascade debt
 
@@ -257,7 +257,7 @@ No UX, instrument, experience, desktop-phase, desktop-legacy or versioned phase 
 - Replaced required shell, navigation, header, filter, sheet, list and lens-container structure with minimal rules in the five foundation files. Old phase-specific visual treatments and per-page chrome were intentionally not carried forward.
 - The monolithic `globals.css`, large `instrument-today.css`, `surface-system.css`, and `today-header.css` are deleted, not retained as dormant files.
 - The root cascade no longer contains UX, instrument, experience, desktop-phase, desktop-legacy, or versioned phase stylesheet names.
-- Route-local CSS remains only for Analytics/Patterns, Preferences, Travel and Welcome. Component-local CSS remains for the Today period board and CutLineBadge; these are outside the root import graph.
+- Route-local CSS remains only for Analytics/Patterns, Preferences, Travel and Welcome. The Today period-board stylesheet was subsequently deleted in Today C0 follow-up PR #452; only `components/instrument/CutLineBadge.css` remains component-local.
 - Inline style references in the affected shell, task, sheet, Travel, Preferences, Analytics, contact and admin components were normalized to the canonical token names. This changed presentation references only, not component behaviour or product logic.
 
 ## Current counts

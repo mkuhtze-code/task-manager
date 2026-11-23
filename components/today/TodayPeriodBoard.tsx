@@ -8,7 +8,6 @@ import { commitmentDurationMins, deriveDayObjectSegments } from '@/lib/today/day
 import { fmtClock, fmtMins } from '@/lib/timeFormat';
 import type { LiveDayPlan } from '@/lib/thinking/v3/liveDay';
 import type { Task } from '@/lib/taskTypes';
-import './today-period-board.css';
 
 type Props = {
   taskLoadError: string | null;
@@ -188,8 +187,8 @@ export function TodayPeriodBoard({ taskLoadError, rowProps, commitments = [], li
       {outsideCount && !isLoading ? <details className="today-period-board__outside"><summary>Outside today <span>{outsideCount} items</span></summary>{outside.map(segment => <div key={segment.id}><strong>{segment.label}</strong>{segment.rows.map(row => <button key={row.task.id} type="button" onClick={() => openTask(row.task.id)}>{row.task.text}</button>)}</div>)}</details> : null}
       {onCapture ? <div className="today-period-board__capture-float"><button type="button" data-testid="today-capture-primary" aria-label="Capture" onClick={(event) => { if (!captureLockRef.current) { captureLockRef.current = true; const rect = event.currentTarget.getBoundingClientRect(); onCapture({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }); } }} disabled={captureOpen} aria-busy={captureOpen}><span aria-hidden="true">＋</span><strong>{captureOpen ? 'Opening…' : 'Capture'}</strong></button></div> : null}
       {actions && typeof document !== 'undefined' ? createPortal(
-        <div className="today-period-board__sheet-backdrop" onClick={closeSheet}>
-          <section role="dialog" aria-modal="true" aria-label={`Actions for ${actions.text}`} className="today-period-board__sheet" onClick={e => e.stopPropagation()}>
+        <div className="today-period-board__sheet-backdrop sheet-backdrop" onClick={closeSheet}>
+          <section role="dialog" aria-modal="true" aria-label={`Actions for ${actions.text}`} className="today-period-board__sheet sheet-panel" onClick={e => e.stopPropagation()}>
             <div className="today-period-board__sheet-handle" />
             <header><div><span className="today-period-board__eyebrow">Task details</span><h2>{actions.text}</h2><p>{actions.intended_time ? `At ${actions.intended_time}` : 'Unscheduled'}{selected?.jobLabel ? ` · ${selected.jobLabel}` : ''}{actions.location_text ? ` · ${actions.location_text}` : ''}</p></div><button ref={closeButtonRef} type="button" aria-label="Close task actions" onClick={closeSheet}>×</button></header>
             {actions.trigger_condition ? <p className="today-period-board__trigger">Waiting for: {actions.trigger_condition}</p> : null}
