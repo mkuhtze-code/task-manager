@@ -226,3 +226,209 @@
     align-items: flex-start;
   }
 }
+
+
+/* Today C0: layout only. Visual treatment belongs to the shared foundation. */
+.today-period-board {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.today-period-board__all-day {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.today-period-board__focus-loading,
+.today-period-board__focus-stage,
+.today-period-board__rest {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.today-period-board__selector,
+.today-period-board__selector-skeleton {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.today-period-board__selector-item {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  min-width: 0;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+
+.today-period-board__selector-skeleton > span {
+  min-width: 0;
+  min-height: 44px;
+}
+
+.today-period-board__focus-skeleton {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.today-period-board__focus-skeleton > span {
+  min-width: 0;
+  min-height: 24px;
+}
+
+.today-period-board__focus-heading,
+.today-period-board__rest-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.today-period-board__focus-heading > div,
+.today-period-board__rest-item > span:first-child {
+  min-width: 0;
+}
+
+.today-period-board__focus-load {
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.today-period-board__focus-load > span {
+  display: block;
+  max-width: 100%;
+}
+
+.today-period-board__focus-content,
+.today-period-board__rest-list {
+  display: grid;
+  min-width: 0;
+}
+
+.today-period-board__commitment,
+.today-period-board__task-row,
+.today-period-board__rest-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+}
+
+.today-period-board__commitment > span,
+.today-period-board__task-state,
+.today-period-board__task-chevron {
+  flex: 0 0 auto;
+}
+
+.today-period-board__commitment strong,
+.today-period-board__task-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.today-period-board__task-row,
+.today-period-board__rest-item {
+  justify-content: space-between;
+  text-align: left;
+}
+
+.today-period-board__task-copy {
+  display: grid;
+}
+
+.today-period-board__task-copy strong,
+.today-period-board__task-copy small {
+  overflow-wrap: anywhere;
+}
+
+.today-period-board__empty-period,
+.today-period-board__outside {
+  min-width: 0;
+}
+
+.today-period-board__outside summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 44px;
+}
+
+.today-period-board__outside > div {
+  min-width: 0;
+}
+
+.today-period-board__outside > div button {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  text-align: left;
+}
+
+.today-period-board__capture-float {
+  position: fixed;
+  right: var(--space-4);
+  bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+  z-index: var(--z-nav);
+  display: flex;
+  justify-content: flex-end;
+  max-width: calc(100vw - 2 * var(--space-4));
+  pointer-events: none;
+}
+
+.today-period-board__capture-float > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  pointer-events: auto;
+}
+
+.today-period-board__sheet > header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.today-period-board__sheet > header > div {
+  min-width: 0;
+}
+
+.today-period-board__sheet > header > button {
+  flex: 0 0 44px;
+  min-height: 44px;
+}
+
+.today-period-board__sheet-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.today-period-board__sheet-actions button {
+  min-width: 0;
+  min-height: 44px;
+}
+
+.today-period-board__sheet-actions button.is-primary {
+  grid-column: 1 / -1;
+}

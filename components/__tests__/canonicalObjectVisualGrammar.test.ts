@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -107,7 +107,6 @@ describe('C0 foundation ownership', () => {
   it('keeps Today as a period board over the canonical day model', () => {
     const wrapper = read('components/today/TodayDayObject.tsx');
     const board = read('components/today/TodayPeriodBoard.tsx');
-    const periodCss = read('components/today/today-period-board.css');
     expect(wrapper).toContain('<TodayPeriodBoard');
     expect(board).toContain('deriveDayObjectSegments(rowProps.rows, commitments, rowProps.driveFromBaseMins, liveDayPlan)');
     expect(board).toContain("type PeriodId = 'morning' | 'midday' | 'afternoon' | 'evening'");
@@ -115,9 +114,15 @@ describe('C0 foundation ownership', () => {
     expect(board).toContain('today-period-board__focus-stage');
     expect(board).toContain('today-period-board__rest');
     expect(board).toContain('aria-pressed={active}');
-    for (const period of ['morning', 'midday', 'afternoon', 'evening']) {
-      expect(periodCss).toContain(`[data-period="${period}"]`);
-    }
+    expect(board).toContain('setFocusedPeriodId(period.id)');
+    expect(board).toContain('today-period-board__task-row');
+    expect(board).toContain('today-period-board__rest-item');
+    expect(board).not.toContain('today-period-board.css');
+    expect(existsSync(join(process.cwd(), 'components/today/today-period-board.css'))).toBe(false);
+    expect(surfaces).toContain('.today-period-board__selector');
+    expect(surfaces).toContain('.today-period-board__focus-stage');
+    expect(surfaces).toContain('.today-period-board__rest-list');
+    expect(surfaces).not.toMatch(/--tp-(?:ink|paper|steel)(?:-wash)?:/);
   });
 
   it('uses shared filter controls across the mobile lenses', () => {

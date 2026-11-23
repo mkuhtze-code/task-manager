@@ -1,52 +1,63 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf8');
 
-describe('Today quiet period board contract', () => {
-  const css = read('components/today/today-period-board.css');
+describe('Today period board structure contract', () => {
   const board = read('components/today/TodayPeriodBoard.tsx');
   const page = read('components/today/TodayPage.tsx');
   const header = read('components/TodayHeader.tsx');
-  const instrument = read('app/surfaces.css');
+  const surfaces = read('app/surfaces.css');
   const capture = read('components/CaptureSheet.tsx');
   const globalStyles = read('app/components.css');
 
-  it('keeps four periods in a compact selector and one focused stage', () => {
+  it('keeps four periods in a selector, one focus stage, and a switchable rest-of-day list', () => {
     for (const period of ['morning', 'midday', 'afternoon', 'evening']) {
       expect(board).toContain(`id: '${period}'`);
     }
-    expect(board).toContain('today-period-board__selector');
+    expect(board).toContain('aria-label="Choose a period"');
     expect(board).toContain('aria-pressed={active}');
-    expect(board).toContain('data-active={active}');
+    expect(board).toContain('setFocusedPeriodId(period.id)');
     expect(board).toContain('key={focusedPeriod.id}');
     expect(board).toContain('today-period-board__focus-stage');
-    expect(board).toContain('today-period-board__rest');
     expect(board).toContain('today-period-board__task-row');
-    expect(board).not.toContain('today-period-board__period-card');
+    expect(board).toContain('onClick={() => openTask(row.task.id)}');
+    expect(board).toContain('today-period-board__rest');
+    expect(board).toContain('onClick={() => setFocusedPeriodId(period.id)}');
     expect(board).toContain('today-period-board__focus-loading');
+    expect(board).not.toContain('today-period-board__period-card');
   });
 
-  it('uses one floating Capture CTA above the tab bar, not a sticky footer dock', () => {
+  it('keeps Capture wired to the existing primary CTA and origin handoff', () => {
     expect(board).toContain('today-period-board__capture-float');
     expect(board).toContain('data-testid="today-capture-primary"');
     expect(board).toContain('aria-busy={captureOpen}');
+    expect(board).toContain('captureLockRef.current');
     expect(board).toContain('getBoundingClientRect()');
-    expect(board).not.toContain('today-period-board__capture-dock');
-    expect(css).toContain('.today-period-board__capture-float');
-    expect(css).toContain('position: fixed;');
-    expect(css).toContain('z-index: var(--z-nav, 40);');
-    expect(css).toContain('bottom: calc(76px + env(safe-area-inset-bottom));');
-    expect(css).toContain('z-index: var(--z-sheet, 1000);');
-    expect(css).toContain('@media (prefers-reduced-motion: reduce)');
+    expect(board).toContain('onCapture({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 })');
     expect(capture).toContain("data-capture-origin={captureOrigin ? 'board' : 'other'}");
-    expect(globalStyles).toContain('.sheet-overlay,');
-    expect(globalStyles).toContain('.sheet-backdrop');
     expect(page).toContain('setCaptureOrigin(origin)');
+    expect(surfaces).toContain('.today-period-board__capture-float');
+    expect(surfaces).toContain('position: fixed;');
+    expect(globalStyles).toContain('.sheet-backdrop');
   });
 
-  it('draws only a data-backed capacity arc and keeps time as the primary readout', () => {
+  it('keeps task actions in an accessible shared sheet and preserves single-fire handlers', () => {
+    expect(board).toContain('createPortal(');
+    expect(board).toContain('role="dialog"');
+    expect(board).toContain('aria-modal="true"');
+    expect(board).toContain('aria-label={`Actions for ${actions.text}`}');
+    expect(board).toContain('sheet-backdrop');
+    expect(board).toContain('sheet-panel');
+    expect(board).toContain('actionLockRef.current');
+    expect(board).toContain('rowProps.onComplete(actions.id)');
+    expect(board).toContain('rowProps.onStart(actions.id)');
+    expect(board).toContain('onCarry(actions.id)');
+    expect(board).toContain('rowProps.onOpenDetails(actions.id)');
+  });
+
+  it('keeps capacity presentation on the shared Today surface foundation', () => {
     const capacity = read('lib/todayCapacityPresentation.ts');
     const gauge = read('components/today/TodayCapacityGauge.tsx');
     expect(capacity).toContain('plannedTaskMins + fixedMins + travelMins');
@@ -54,19 +65,22 @@ describe('Today quiet period board contract', () => {
     expect(gauge).toContain('strokeDashoffset');
     expect(gauge).toContain('validProgress != null');
     expect(gauge).not.toContain('%');
-    expect(instrument).toContain('.today-capacity-gauge__progress');
-    expect(instrument).toContain('stroke-linecap: round;');
+    expect(surfaces).toContain('.today-capacity-gauge__progress');
     expect(header).toContain('deriveTodayCapacityProgress');
     expect(header).toContain('progress01={capacityProgress?.progress01 ?? null}');
-    expect(header).toContain("'Today'");
-    expect(instrument).toContain('.ins-today-instrument,');
   });
 
-  it('preserves selected-day hiding and the date portal / sheet overlay ladder', () => {
+  it('preserves selected-day routing and the date / sheet overlay structure', () => {
     expect(page).toContain('compactDayObject');
     expect(page).toContain('<TodayLiveShell');
     expect(header).toContain('today-day-object-header');
-    expect(instrument).toContain('.ins-today-instrument__reference-header');
     expect(globalStyles).toContain('z-index: var(--z-sheet);');
+  });
+
+  it('removes the private Today stylesheet and its parallel theme namespace', () => {
+    expect(existsSync(join(process.cwd(), 'components/today/today-period-board.css'))).toBe(false);
+    expect(board).not.toContain('today-period-board.css');
+    expect(surfaces).not.toMatch(/--tp-(?:ink|paper|steel)(?:-wash)?:/);
+    expect(surfaces).not.toMatch(/radial-gradient|linear-gradient|@keyframes/);
   });
 });
