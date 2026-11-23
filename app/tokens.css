@@ -1,10 +1,11 @@
 /* C0 foundation tokens — one shared palette, spacing, type and layer scale. */
 :root {
-  --paper: #f1efe6;
-  --ink: #1a2933;
-  --ink-muted: #53616a;
-  --line: rgba(26, 41, 51, 0.14);
+  --paper: #f4f7f9;
+  --ink: #172b3a;
+  --ink-muted: #5b6b78;
+  --line: rgba(23, 43, 58, 0.14);
   --steel: #2451d4;
+  --warning: #a65b16;
 
   --space-1: 4px;
   --space-2: 8px;
@@ -34,4 +35,5 @@
   --ink-muted: #bac4ca;
   --line: rgba(237, 241, 243, 0.14);
   --steel: #8da8ff;
+  --warning: #efb36f;
 }
