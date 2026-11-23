@@ -45,7 +45,7 @@ export function TodayCapacityGauge({ capacity, progress01 = null, hidden = false
         ) : null}
       </svg>
       <span className="today-capacity-gauge__copy">
-        <span className="today-capacity-gauge__kicker">{capacity.state === 'over' ? 'OVER' : capacity.state === 'outside' ? 'HOURS' : capacity.state === 'clear' ? 'CAPACITY' : 'LEFT'}</span>
+        <span className="today-capacity-gauge__kicker">{capacity.state === 'over' ? 'Over capacity' : capacity.state === 'outside' ? 'HOURS' : capacity.state === 'clear' ? 'CAPACITY' : 'LEFT'}</span>
         <strong>{label}</strong>
       </span>
     </div>

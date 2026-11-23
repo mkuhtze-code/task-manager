@@ -62,7 +62,7 @@ describe('compact mobile Today composition', () => {
 
     expect(container.querySelector('[data-testid="today-redesign-mobile"]')).not.toBeNull();
     expect(screen.getByRole('heading', { name: 'Today' })).toBeTruthy();
-    expect(screen.getByText('TODAY · YOUR DAY IN VIEW')).toBeTruthy();
+    expect(container.querySelector('[data-testid="today-instrument"] h1')?.textContent).toBe('Today');
     expect(screen.getByText('Thursday, Oct 15')).toBeTruthy();
     expect(screen.getByText('1h left')).toBeTruthy();
     expect(screen.queryByText(/% available/)).toBeNull();

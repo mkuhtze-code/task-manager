@@ -55,7 +55,7 @@ describe('TodayInstrument live compact context', () => {
     const readout = screen.getByTestId('today-capacity-gauge');
 
     expect(readout.getAttribute('data-capacity-state')).toBe('clear');
-    expect(screen.getByText('Clear')).toBeTruthy();
+    expect(screen.getByText('Day clear')).toBeTruthy();
     expect(readout.querySelector('small')).toBeNull();
   });
 
