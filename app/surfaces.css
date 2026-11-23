@@ -233,6 +233,7 @@
   display: grid;
   gap: var(--space-3);
   min-width: 0;
+  padding-bottom: calc(82px + env(safe-area-inset-bottom, 0px));
 }
 
 .today-period-board__all-day {
@@ -295,6 +296,11 @@
 .today-period-board__focus-heading > div,
 .today-period-board__rest-item > span:first-child {
   min-width: 0;
+}
+
+.today-period-board__rest-item > span:first-child {
+  display: grid;
+  gap: var(--space-1);
 }
 
 .today-period-board__focus-load {
@@ -431,4 +437,15 @@
 
 .today-period-board__sheet-actions button.is-primary {
   grid-column: 1 / -1;
+}
+
+
+@media (min-width: 900px) {
+  .today-period-board {
+    padding-bottom: var(--space-6);
+  }
+
+  .today-period-board__capture-float {
+    bottom: var(--space-4);
+  }
 }
