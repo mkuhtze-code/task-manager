@@ -45,9 +45,9 @@ export function TodayInstrument({
         </div>
         <div className="ins-today-instrument__actions">
           <TodayCapacityGauge capacity={capacity} progress01={capacityProgress01} hidden={selectedDateView} />
-          {secondary ? <div className="ins-today-instrument__tools">{secondary}</div> : null}
         </div>
       </div>
+      {secondary ? <div className="ins-today-instrument__secondary">{secondary}</div> : null}
     </section>
   );
 }

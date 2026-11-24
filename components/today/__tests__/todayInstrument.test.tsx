@@ -43,6 +43,7 @@ describe('TodayInstrument live compact context', () => {
     const readout = screen.getByTestId('today-capacity-gauge');
 
     expect(readout.getAttribute('data-capacity-state')).toBe('over');
+    expect(readout.getAttribute('aria-label')).toContain('over capacity');
     expect(screen.getByText('1h short')).toBeTruthy();
     expect(screen.getByText('Over capacity')).toBeTruthy();
     expect(readout.querySelector('strong')?.textContent).toBe('1h short');
@@ -83,6 +84,17 @@ describe('TodayInstrument live compact context', () => {
     expect(screen.queryByText('How the day unfolds')).toBeNull();
     expect(screen.queryByRole('link', { name: /Design review/ })).toBeNull();
     expect(screen.queryByTestId('today-capture-primary')).toBeNull();
+  });
+
+  it('places secondary controls on a separate row beneath the balanced identity and dial hero', () => {
+    const { container } = render(<TodayInstrument {...base} secondary={<div data-testid="instrument-secondary">Close the day · More</div>} />);
+    const instrument = screen.getByTestId('today-instrument');
+    const hero = instrument.querySelector('.ins-today-instrument__reference-header');
+    const secondary = screen.getByTestId('instrument-secondary');
+    expect(hero).toBeTruthy();
+    expect(secondary.parentElement?.className).toContain('ins-today-instrument__secondary');
+    expect(hero?.contains(secondary)).toBe(false);
+    expect(container.querySelector('.today-capacity-gauge')).toBeTruthy();
   });
 
   it('keeps selected-date capacity hidden', () => {

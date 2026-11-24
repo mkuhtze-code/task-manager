@@ -46,6 +46,10 @@ describe('TodayHeader compact day-object mode', () => {
     expect(screen.getByRole('button', { name: /Capture/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Map' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Reality check' })).toBeTruthy();
+    const utilityRow = screen.getByTestId('today-header-utility-row');
+    expect(utilityRow.querySelector('.today-closeout-primary')).toBeTruthy();
+    expect(utilityRow.querySelector('[aria-controls="today-desktop-overflow"]')?.textContent).toBe('More');
+    expect(utilityRow.querySelector('.today-closeout-primary')?.textContent).toContain('Close the day');
     expect(screen.getByRole('button', { name: 'Update route' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Choose date' })).toBeTruthy();
     expect(container.querySelector('.today-timebar')).toBeNull();

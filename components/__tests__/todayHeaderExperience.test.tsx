@@ -77,6 +77,40 @@ describe('compact mobile Today composition', () => {
     expect(screen.queryByText('YOUR DAY, IN VIEW')).toBeNull();
   });
 
+  it('keeps close-out first-class beside More, below the mobile hero', () => {
+    const props = {
+      overloaded: false,
+      weekdayLabel: 'Thursday',
+      dateOnlyLabel: 'Oct 15',
+      isWorkDay: true,
+      minutesLeftToday: 240,
+      remainingWorkMins: 180,
+      nowPercent: 0.5,
+      planWidthPercent: 0.25,
+      workStart: '08:00',
+      workEnd: '16:00',
+      geoAware: false,
+      recalculatingRoute: false,
+      currentBaseLabel: null,
+      onRecalcRoute: vi.fn(),
+      routeError: null,
+      hasRoute: false,
+      routeDriveMins: 0,
+      onViewMap: vi.fn(),
+      onDockIt: vi.fn(),
+      userId: 'user-1',
+      commitments: [],
+      isDesktop: false,
+      showRealityCheck: true,
+      onRealityCheck: vi.fn(),
+    };
+    const view = render(<TodayHeader {...props} />);
+    const utilityRow = screen.getByTestId('today-header-utility-row');
+    expect(utilityRow.querySelector('.today-closeout-primary')).toBeTruthy();
+    expect(utilityRow.querySelector('[aria-controls="today-mobile-overflow"]')?.textContent).toBe('More');
+    expect(view.container.querySelector('.ins-today-instrument__reference-header')?.contains(utilityRow)).toBe(false);
+  });
+
   it('uses the same capacity wording in compact desktop and mobile', () => {
     const { props } = renderMobileTodayHeader();
     cleanup();

@@ -230,8 +230,8 @@ export function TodayHeader(props: {
           datePickerControl={datePickerControl}
           selectedDateView={selectedDateView}
           secondary={
-            <div className="today-redesign-mobile__controls">
-              {showRealityCheck && onRealityCheck ? <button type="button" className="today-closeout-primary" onClick={onRealityCheck}><span className="today-closeout-primary__eyebrow">DAY CLOSE</span><strong>Close the day</strong><span>Compare planned with what happened</span></button> : null}
+            <div className="today-redesign-mobile__controls" data-testid="today-header-utility-row">
+              {showRealityCheck && onRealityCheck ? <button type="button" className="today-closeout-primary" onClick={onRealityCheck}><strong>Close the day</strong><span>Planned vs actual</span></button> : null}
               <div className="today-redesign-mobile__quick-actions">
                 <button type="button" aria-expanded={toolsOpen} aria-controls="today-mobile-overflow" onClick={() => setToolsOpen(value => !value)}>
                   {toolsOpen ? 'Close' : 'More'}
@@ -274,17 +274,22 @@ export function TodayHeader(props: {
   if (compactDayObject) {
     return (
       <header className={`today-day-object-header today-day-object-header--desktop${overloaded ? ' is-over' : ''}`} aria-label="Today context" data-testid="today-day-object-header">
-        <div className="today-day-object-header__identity">
+        <div className="today-day-object-header__hero">
           <div className="today-day-object-header__date">
             <span className="today-day-object-header__eyebrow">{selectedDateView ? 'SELECTED DAY' : 'TODAY'}</span>
-            <h1>{selectedDateView ? 'Selected day' : 'Today'}</h1><p>{weekdayLabel}, {dateOnlyLabel}</p>
+            <h1>{selectedDateView ? 'Selected day' : 'Today'}</h1>
+            <div className="today-day-object-header__date-line">
+              <p>{weekdayLabel}, {dateOnlyLabel}</p>
+              {datePickerControl ? <div className="ins-today-instrument__date-control">{datePickerControl}</div> : null}
+            </div>
           </div>
-          {datePickerControl}
           <TodayCapacityGauge capacity={capacityPresentation} progress01={capacityProgress?.progress01 ?? null} hidden={selectedDateView} className="today-day-object-header__capacity" />
         </div>
-        {showRealityCheck && onRealityCheck ? <button type="button" className="today-closeout-primary today-closeout-primary--desktop" onClick={onRealityCheck}><span className="today-closeout-primary__eyebrow">DAY CLOSE</span><strong>Close the day</strong><span>Planned vs recorded</span></button> : null}
-        <div className="today-day-object-header__actions">
-          <button type="button" aria-expanded={toolsOpen} aria-controls="today-desktop-overflow" onClick={() => setToolsOpen((value) => !value)}>{toolsOpen ? 'Close' : 'More'}</button>
+        <div className="today-day-object-header__controls" data-testid="today-header-utility-row">
+          {showRealityCheck && onRealityCheck ? <button type="button" className="today-closeout-primary today-closeout-primary--desktop" onClick={onRealityCheck}><strong>Close the day</strong><span>Planned vs actual</span></button> : null}
+          <div className="today-day-object-header__actions">
+            <button type="button" aria-expanded={toolsOpen} aria-controls="today-desktop-overflow" onClick={() => setToolsOpen((value) => !value)}>{toolsOpen ? 'Close' : 'More'}</button>
+          </div>
         </div>
         {depthOpen && !selectedDateView ? (
           <section className="today-day-object-header__context" aria-label="Day context">
