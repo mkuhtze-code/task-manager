@@ -891,7 +891,7 @@ async function executeReviewedCaptureBatch(batchOverride?: PendingCaptureBatch) 
   const createdCount = committed.proposals.filter((p) => p.status === 'created').length;
   const failedCount = committed.results.filter((result) => result.status !== 'created').length;
   if (committed.completed) {
-    const periodCounts = committed.proposals.filter((p)=>p.status==='created').reduce<Record<string,number>>((counts,p)=>{const m=(p.intendedTime??'').trim().match(/(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)?/i);let period='Unplaced';if(m){let h=Number(m[1]);const mer=m[3]?.toLowerCase();if(mer==='pm'&&h<12)h+=12;if(mer==='am'&&h===12)h=0;period=h<11?'Morning':h<14?'Midday':h<17?'Afternoon':'Evening';}counts[period]=(counts[period]??0)+1;return counts;},{});
+    const periodCounts = committed.proposals.filter((p)=>p.status==='created').reduce<Record<string,number>>((counts,p)=>{const m=(p.intendedTime??'').trim().match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i);let period='Unplaced';if(m){let h=Number(m[1]);const mer=m[3]?.toLowerCase();if(mer==='pm'&&h<12)h+=12;if(mer==='am'&&h===12)h=0;period=h<11?'Morning':h<14?'Midday':h<17?'Afternoon':'Evening';}counts[period]=(counts[period]??0)+1;return counts;},{});
     const where=Object.entries(periodCounts).map(([period,count])=>`${period} ${count}`).join(' · ');
     confirmSpeechLearning(); clearSpeechStatus(); completedDraftRef.current=batch.rawText;
     finishCaptureSuccess(batch.rawText,{userId,clearDraftText,setPendingCaptureBatch,setCollectionFeedback,setSavePlaceOpen,setPendingClarification,clearSpeechStatus,onClose:()=>{}});
@@ -1299,7 +1299,7 @@ onClick={(e) => e.stopPropagation()}
         <ul className="capture-batch-review-list">
           {pendingCaptureBatch.proposals.map((proposal) => {
             const review = captureProposalToReviewed<ReviewedCaptureProposal>(proposal);
-            const periodLabel = (() => { const raw=(proposal.intendedTime ?? '').trim(); const m=raw.match(/(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)?/i); if(!m)return 'No fixed period'; let h=Number(m[1]); const mer=m[3]?.toLowerCase(); if(mer==='pm'&&h<12)h+=12; if(mer==='am'&&h===12)h=0; return h<11?'Morning':h<14?'Midday':h<17?'Afternoon':'Evening'; })();
+            const periodLabel = (() => { const raw=(proposal.intendedTime ?? '').trim(); const m=raw.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i); if(!m)return 'No fixed period'; let h=Number(m[1]); const mer=m[3]?.toLowerCase(); if(mer==='pm'&&h<12)h+=12; if(mer==='am'&&h===12)h=0; return h<11?'Morning':h<14?'Midday':h<17?'Afternoon':'Evening'; })();
             return (
               <li key={proposal.proposalId} className="capture-batch-review-item">
                 <div className="capture-batch-review-choice">
@@ -1317,7 +1317,7 @@ onClick={(e) => e.stopPropagation()}
                       ),
                     }) : current)}
                   />
-                  <span>
+                  <div className="capture-batch-review-content">
                     <input
                       type="text"
                       className="capture-batch-review-edit"
@@ -1369,7 +1369,7 @@ onClick={(e) => e.stopPropagation()}
                       <span className="capture-proposal-confidence">{proposal.blocked ? 'Not ready · '+(proposal.blockReason||'Needs a decision') : proposal.confidence==null?'Check this proposal':`${Math.round(Math.max(0,Math.min(1,proposal.confidence))*100)}% confidence`}</span>
                     </div>
                     {proposal.status !== 'created' && !proposal.blocked ? <div className="capture-proposal-actions"><label>Second action<input type="text" aria-label={`Second action from ${proposal.summary}`} placeholder="Enter another action to split out" value={splitDrafts[proposal.proposalId] ?? ''} onChange={(e)=>setSplitDrafts((c)=>({...c,[proposal.proposalId]:e.target.value}))} /></label><button type="button" className="btn-text" disabled={!splitDrafts[proposal.proposalId]?.trim()} onClick={()=>{const second=splitDrafts[proposal.proposalId]?.trim();if(!second)return;const splitItem:CaptureProposalItem={...proposal,proposalId:`${proposal.proposalId}-split-${createBatchTaskId()}`,operation:'create',summary:second,sourceText:second,existingTaskId:null,idempotencyTaskId:createBatchTaskId(),createdTaskId:null,status:'pending',selected:true,error:null};setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.flatMap((p)=>p.proposalId===proposal.proposalId?[p,splitItem]:[p])}):c);setSplitDrafts((c)=>({...c,[proposal.proposalId]:''}));}}>Split action</button><button type="button" className="btn-text" onClick={()=>setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.filter((p)=>p.proposalId!==proposal.proposalId)}):c)}>Remove</button></div> : null}
-                  </span>
+                  </div>
                 </div>
               </li>
             );
