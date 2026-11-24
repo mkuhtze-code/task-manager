@@ -573,7 +573,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
   const mediaByObservation = groupMediaByObservation(media);
 
   return (
-    <div className="app-shell">
+    <div className="app-shell meeting-detail-surface">
       <div className="app-header meeting-detail-header">
         <UpLink href="/meetings" label="Meetings" />
         <div className="meeting-detail-header-identity">
@@ -594,7 +594,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
         <GearMenu />
       </div>
 
-      <div className="content">
+      <div className="content meeting-detail-content">
         {error && (
           <p className="meeting-capture-error" role="alert">
             {error}
