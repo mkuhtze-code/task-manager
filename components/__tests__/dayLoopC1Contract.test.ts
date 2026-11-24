@@ -13,7 +13,7 @@ describe('Day loop C1 contract', () => {
   const today = read('components/today/TodayPage.tsx');
 
   it('keeps the five root CSS imports and adds no cascade family', () => {
-    const imports = [...layout.matchAll(/import\\s+['"]([^'"]+\\.css)['"]/g)].map((match) => match[1]);
+    const imports = [...layout.matchAll(/import\s+['"]([^'"]+\.css)['"]/g)].map((match) => match[1]);
     expect(imports).toEqual([
       './tokens.css',
       './reset/base.css',
@@ -27,7 +27,7 @@ describe('Day loop C1 contract', () => {
     expect(capture).toContain('<textarea');
     expect(capture).toContain('id="capture-task-text"');
     expect(capture).toContain('e.key === \'Enter\' && (e.metaKey || e.ctrlKey)');
-    expect(capture).not.toContain('type="text"\\n      value={draft}');
+    expect(capture).toContain('rows={3}');
     expect(capture).toContain('commitCaptureProposals');
     expect(capture).toContain('finishCaptureSuccess');
   });
