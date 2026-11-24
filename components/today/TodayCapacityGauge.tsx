@@ -12,8 +12,10 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
 /** Time-first dial. The arc is shown only when the engine supplies a valid ratio. */
 export function TodayCapacityGauge({ capacity, progress01 = null, hidden = false, className = '' }: TodayCapacityGaugeProps) {
+  // Keep every visible state label short enough for the 76px dial; the full
+  // state and value remain available through the state-aware accessible label.
   const label = capacity.state === 'outside'
-    ? 'Outside hours'
+    ? 'Outside'
     : capacity.state === 'clear'
       ? 'Day clear'
       : capacity.primary.replace(/^About\s+/, '');
