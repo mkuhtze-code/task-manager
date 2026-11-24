@@ -65,7 +65,9 @@ describe('TodayInstrument live compact context', () => {
     const readout = screen.getByTestId('today-capacity-gauge');
 
     expect(readout.getAttribute('data-capacity-state')).toBe('outside');
-    expect(screen.getByText('Outside hours')).toBeTruthy();
+    expect(screen.getByText('Outside')).toBeTruthy();
+    expect(readout.querySelector('strong')?.textContent?.length).toBeLessThanOrEqual(9);
+    expect(readout.getAttribute('aria-label')).toContain('outside work hours');
     expect(readout.querySelector('small')).toBeNull();
   });
 
