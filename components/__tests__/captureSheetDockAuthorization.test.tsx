@@ -373,6 +373,8 @@ describe('Capture Dock UI authorization boundary', () => {
 
     await waitFor(() => expect((dock() as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(dock());
+    await waitFor(() => expect((retry() as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(retry());
 
     await waitFor(() => expect(screen.getByText(/need retry/i)).toBeTruthy());
     expect(input.value).toBe('Call the client tomorrow');
@@ -380,7 +382,9 @@ describe('Capture Dock UI authorization boundary', () => {
 
     fireEvent.click(retry());
     await waitFor(() => expect(mocks.addTaskWithOverrides).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(mocks.onClose).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByText(/2 items added/i)).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Today' }));
+    expect(mocks.onClose).toHaveBeenCalled();
     expect(mocks.addTaskWithOverrides).toHaveBeenCalledTimes(2);
   });
 
@@ -398,7 +402,9 @@ describe('Capture Dock UI authorization boundary', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Add selected to Today (1)' }));
     await waitFor(() => expect(mocks.addTaskWithOverrides).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(mocks.onClose).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByText(/1 item added/i)).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Today' }));
+    expect(mocks.onClose).toHaveBeenCalled();
   });
 
 
@@ -594,6 +600,7 @@ describe('Capture Dock UI authorization boundary', () => {
 
     await waitFor(() => expect((screen.getByRole('button', { name: 'Review day dump' }) as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(screen.getByRole('button', { name: 'Review day dump' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add selected to Today (1)' }));
     await waitFor(() => expect(mocks.addTaskWithOverrides).toHaveBeenCalledTimes(1));
     expect(mocks.addTaskWithOverrides).toHaveBeenCalledWith(expect.objectContaining({
       text: 'call Ben',
@@ -601,7 +608,7 @@ describe('Capture Dock UI authorization boundary', () => {
       surfaceDate: null,
       originalInput: 'Remind me to call Ben on Friday',
     }));
-    expect(mocks.onClose).toHaveBeenCalled();
+    expect(screen.getByText(/1 item added/i)).toBeTruthy();
   });
 
 
@@ -621,6 +628,7 @@ describe('Capture Dock UI authorization boundary', () => {
 
     await waitFor(() => expect((screen.getByRole('button', { name: 'Review day dump' }) as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(screen.getByRole('button', { name: 'Review day dump' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add selected to Today (1)' }));
     await waitFor(() => expect(mocks.addTaskWithOverrides).toHaveBeenCalledTimes(1));
     expect(mocks.addTaskWithOverrides).toHaveBeenCalledWith(expect.objectContaining({
       dueDate: '2026-10-30',
