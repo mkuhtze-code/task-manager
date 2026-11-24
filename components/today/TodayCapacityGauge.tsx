@@ -25,7 +25,7 @@ export function TodayCapacityGauge({ capacity, progress01 = null, hidden = false
     <div
       className={['today-capacity-gauge', 'ins-today-instrument__capacity-readout', className].filter(Boolean).join(' ')}
       role="img"
-      aria-label={`Capacity: ${capacity.primary}`}
+      aria-label={`Capacity: ${capacity.state === 'over' ? 'over capacity' : capacity.state === 'outside' ? 'outside work hours' : capacity.state === 'clear' ? 'day clear' : 'available'}. ${capacity.primary}`}
       data-capacity-state={capacity.state}
       data-progress={validProgress == null || validProgress === 0 ? 'idle' : 'available'}
       data-testid="today-capacity-gauge"
