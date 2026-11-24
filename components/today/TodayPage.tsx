@@ -2225,7 +2225,7 @@ export function TodayPage() {
   // Close-out is a first-class stage whenever today's visible work remains unresolved.
   // The More-panel entry stays available as a secondary route.
   const hasOpenRealityWork = tasksForRealityCheck(visibleTasks).length > 0;
-  const showRealityCheck = hasOpenRealityWork && !selectedDateView;
+  const showRealityCheck = hasOpenRealityWork && selectedDate === todayStr;
 
   const geoAware = sortMode === 'geo_aware';
   const visitOpts = {
