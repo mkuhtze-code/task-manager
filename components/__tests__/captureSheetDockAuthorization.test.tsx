@@ -164,7 +164,7 @@ describe('Capture Dock UI authorization boundary', () => {
     vi.useFakeTimers();
     try {
       renderCaptureSheet();
-      const input = screen.getByPlaceholderText('What needs doing…') as HTMLInputElement;
+      const input = screen.getByPlaceholderText('Get it all out…') as HTMLInputElement;
 
       fireEvent.change(input, { target: { value: 'Call the client at 2pm' } });
 
@@ -186,7 +186,7 @@ describe('Capture Dock UI authorization boundary', () => {
     // successful creates now close the sheet and clear the parent draft.
     mocks.executeCpuDecision.mockImplementationOnce(() => new Promise(() => {}));
     renderCaptureSheet();
-    const input = screen.getByPlaceholderText('What needs doing…');
+    const input = screen.getByPlaceholderText('Get it all out…');
 
     await waitFor(() => {
       expect((screen.getByRole('button', { name: 'Dock' }) as HTMLButtonElement).disabled).toBe(false);
@@ -225,7 +225,7 @@ describe('Capture Dock UI authorization boundary', () => {
 
   it('skips fallback list detection when the primary classifier already found an intent', async () => {
     renderCaptureSheet();
-    const input = screen.getByPlaceholderText('What needs doing…');
+    const input = screen.getByPlaceholderText('Get it all out…');
     await waitFor(() => {
       expect((screen.getByRole('button', { name: 'Dock' }) as HTMLButtonElement).disabled).toBe(false);
     });
@@ -276,7 +276,7 @@ describe('Capture Dock UI authorization boundary', () => {
     mocks.addTaskWithOverrides.mockImplementationOnce(() => new Promise(() => {}));
 
     renderCaptureSheet();
-    const input = screen.getByPlaceholderText('What needs doing…');
+    const input = screen.getByPlaceholderText('Get it all out…');
     await waitFor(() => {
       expect((screen.getByRole('button', { name: 'Dock' }) as HTMLButtonElement).disabled).toBe(false);
     });
@@ -344,7 +344,7 @@ describe('Capture Dock UI authorization boundary', () => {
 
   it('closes after success so an unchanged draft cannot be committed twice', async () => {
     renderCaptureSheet();
-    const input = screen.getByPlaceholderText('What needs doing…');
+    const input = screen.getByPlaceholderText('Get it all out…');
     const dock = () => screen.getByRole('button', { name: 'Dock' });
 
     await waitFor(() => expect((dock() as HTMLButtonElement).disabled).toBe(false));
@@ -365,7 +365,7 @@ describe('Capture Dock UI authorization boundary', () => {
       .mockResolvedValueOnce('task-2');
 
     renderCaptureSheet();
-    const input = screen.getByPlaceholderText('What needs doing…') as HTMLInputElement;
+    const input = screen.getByPlaceholderText('Get it all out…') as HTMLInputElement;
     const dock = () => screen.getByRole('button', { name: 'Dock' });
     const retry = () => screen.getByRole('button', { name: 'Create selected (1)' });
 
@@ -587,7 +587,7 @@ describe('Capture Dock UI authorization boundary', () => {
     ].join('-');
 
     renderCaptureSheet();
-    const input = screen.getByPlaceholderText('What needs doing…') as HTMLInputElement;
+    const input = screen.getByPlaceholderText('Get it all out…') as HTMLInputElement;
     fireEvent.change(input, { target: { value: 'Remind me to call Ben on Friday' } });
 
     await waitFor(() => expect((screen.getByRole('button', { name: 'Dock' }) as HTMLButtonElement).disabled).toBe(false));
@@ -605,7 +605,7 @@ describe('Capture Dock UI authorization boundary', () => {
 
   it('keeps an explicitly selected capture day on the saved task', async () => {
     const view = renderCaptureSheet();
-    const input = screen.getByPlaceholderText('What needs doing…') as HTMLInputElement;
+    const input = screen.getByPlaceholderText('Get it all out…') as HTMLInputElement;
     fireEvent.change(input, { target: { value: 'Call Ben' } });
     // Use Capture's existing Details → Day control; the removed mobile-only
     // Schedule day field duplicated this scheduling path.

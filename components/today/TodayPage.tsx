@@ -2226,12 +2226,10 @@ export function TodayPage() {
   // winding down (last 2h of the work window, or any time after work end / off day).
   // Uses visibleTasks only — scheduled-for-later work does not trigger the offer.
   const REALITY_CHECK_WINDOW_MINS = 120;
-  const hasOpenTimedWork = visibleTasks.some(
-    (t) => t.status !== 'done' && t.time_role !== 'conditional' && t.estimate_mins > 0
-  );
+  const hasOpenRealityWork = tasksForRealityCheck(visibleTasks).length > 0;
   const pastWorkEnd = isWorkDay && nowMinutesOfDay >= workEndMinutes;
   const showRealityCheck =
-    hasOpenTimedWork &&
+    hasOpenRealityWork &&
     (!isWorkDay || pastWorkEnd || minutesLeftToday <= REALITY_CHECK_WINDOW_MINS);
 
   const geoAware = sortMode === 'geo_aware';

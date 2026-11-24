@@ -39,7 +39,10 @@ describe('Day loop C1 contract', () => {
     expect(reality).toContain('Recorded ');
     expect(reality).toContain('Save what happened');
     expect(reality).toContain('onReshape(updates)');
+    expect(reality).toContain('reality-check-summary');
+    expect(reality).toContain('outcomeCounts.done');
     expect(components).toContain('.reality-check-sheet');
+    expect(components).toContain('.reality-check-summary');
     expect(components).toContain('#capture-task-text');
   });
 
@@ -48,6 +51,7 @@ describe('Day loop C1 contract', () => {
     expect(header).toContain('Planned vs what happened');
     expect(header).toContain('Reconcile');
     expect(header).toContain('today-tools-panel');
+    expect(today).toContain('hasOpenRealityWork');
   });
 
   it('retains the existing mutation and learning path without a second capacity model', () => {
