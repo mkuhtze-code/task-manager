@@ -10,6 +10,7 @@ describe('Act C1 shared drill-in chrome', () => {
   const surfaces = read('app/surfaces.css');
   const capture = read('components/CaptureSheet.tsx');
   const task = read('components/TaskDetailSheet.tsx');
+  const today = read('components/today/TodayPeriodBoard.tsx');
   const depth = read('components/instrument/DepthSheet.tsx');
   const jobs = read('app/jobs/[jobId]/page.tsx');
   const meetings = read('app/meetings/[meetingId]/page.tsx');
@@ -39,7 +40,7 @@ describe('Act C1 shared drill-in chrome', () => {
     expect(capture).not.toContain('capture-sheet-paper');
     expect(capture).not.toContain('capture-sheet-product');
     expect(capture).toContain('data-capture-origin={captureOrigin ?');
-    expect(capture).toContain('data-testid="today-capture-primary"');
+    expect(today).toContain('data-testid="today-capture-primary"');
     expect(capture).toContain('capture-dock-btn');
     expect(capture).toContain('useDialogA11y');
     expect(capture).toContain('aria-modal="true"');
