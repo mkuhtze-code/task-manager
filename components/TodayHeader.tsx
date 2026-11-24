@@ -314,8 +314,8 @@ export function TodayHeader(props: {
             {showRealityCheck && onRealityCheck ? (
               <button className="today-tool-card" type="button" onClick={() => { onRealityCheck(); setToolsOpen(false); }}>
                 <span className="today-tool-card__icon" aria-hidden="true">✓</span>
-                <span className="today-tool-card__copy"><strong>Reality check</strong><small>{realityCheckMessage || 'Review how the day went'}</small></span>
-                <span className="today-tool-card__action">Review</span>
+                <span className="today-tool-card__copy"><strong>Close the loop</strong><small>{realityCheckMessage || 'Planned vs what happened'}</small></span>
+                <span className="today-tool-card__action">Reconcile</span>
               </button>
             ) : null}
             {geoAware ? (
@@ -376,9 +376,9 @@ export function TodayHeader(props: {
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3.5 6.5 5-2 7 2 5-2v13l-5 2-7-2-5 2z" /><path d="M8.5 4.5v13M15.5 6.5v13" /></svg>
                   </button>
                   {showRealityCheck && onRealityCheck ? (
-                    <button type="button" className="today-reality-note-btn" aria-label="Reality check" title="Reality check" onClick={() => onRealityCheck()}>
+                    <button type="button" className="today-reality-note-btn" aria-label="Close the loop" title="Close the loop" onClick={() => onRealityCheck()}>
                       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h8l4 4V20a1.5 1.5 0 0 1-1.5 1.5h-10A1.5 1.5 0 0 1 6 20V5A1.5 1.5 0 0 1 7.5 3.5Z" /><path d="M14.5 3.8V8H19M9 13l2 2 4-4" /></svg>
-                      <span>Reality check</span>
+                      <span>Close the loop</span>
                     </button>
                   ) : null}
                 </>
@@ -554,7 +554,7 @@ export function TodayHeader(props: {
                 setToolsOpen(false);
               }}
             >
-              Reality check
+              Close the loop
               {realityCheckMessage ? (
                 <span className="today-tools-quiet">{realityCheckMessage}</span>
               ) : null}
