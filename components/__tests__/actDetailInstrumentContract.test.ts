@@ -16,7 +16,7 @@ describe('Act C1 shared drill-in chrome', () => {
   const meetings = read('app/meetings/[meetingId]/page.tsx');
 
   it('keeps the five-file root CSS foundation', () => {
-    const imports = [...layout.matchAll(/import\\s+['"]([^'"]+\\.css)['"]/g)].map((match) => match[1]);
+    const imports = [...layout.matchAll(/import\s+['"]([^'"]+\.css)['"]/g)].map((match) => match[1]);
     expect(imports).toEqual([
       './tokens.css',
       './reset/base.css',
