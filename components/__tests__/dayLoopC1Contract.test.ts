@@ -34,7 +34,7 @@ describe('Day loop C1 contract', () => {
 
   it('presents Reality Check as planned-versus-actual day close on shared chrome', () => {
     expect(reality).toContain('sheet-panel act-sheet reality-check-sheet');
-    expect(reality).toContain('What happened today?');
+    expect(reality).toContain('What actually happened?');
     expect(reality).toContain('Planned ');
     expect(reality).toContain('Recorded ');
     expect(reality).toContain('Save what happened');
