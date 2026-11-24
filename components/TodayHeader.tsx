@@ -238,7 +238,7 @@ export function TodayHeader(props: {
               </div>
               {toolsOpen ? (
                 <section id="today-mobile-overflow" className="today-redesign-mobile__tools today-tools-panel" aria-label="Today tools" data-testid="today-tools-panel">
-                  <div className="today-tools-panel__heading"><strong>Tools</strong><span>Map, day and route</span></div>
+                  <div className="today-tools-panel__heading"><strong>Day tools</strong><span>Places, route and close-out</span></div>
                   <div className="today-tools-panel__grid">
                     <button className="today-tool-card" type="button" aria-label="Open map" onClick={() => { onViewMap(); setToolsOpen(false); }}>
                       <span className="today-tool-card__icon" aria-hidden="true">⌖</span>
@@ -248,8 +248,8 @@ export function TodayHeader(props: {
                     {showRealityCheck && onRealityCheck ? (
                       <button className="today-tool-card" type="button" onClick={() => { onRealityCheck(); setToolsOpen(false); }}>
                         <span className="today-tool-card__icon" aria-hidden="true">✓</span>
-                        <span className="today-tool-card__copy"><strong>Reality check</strong><small>{realityCheckMessage || 'Review how the day went'}</small></span>
-                        <span className="today-tool-card__action">Review</span>
+                        <span className="today-tool-card__copy"><strong>Close the loop</strong><small>{realityCheckMessage || 'Planned vs what happened'}</small></span>
+                        <span className="today-tool-card__action">Reconcile</span>
                       </button>
                     ) : null}
                     {geoAware ? (
