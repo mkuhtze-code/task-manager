@@ -373,7 +373,9 @@ label,
 }
 
 .capture-sheet #capture-task-text {
-  min-height: 52px;
+  min-height: 144px;
+  resize: vertical;
+  line-height: 1.5;
   padding: var(--space-3);
   border-color: var(--steel);
   background: var(--paper);
