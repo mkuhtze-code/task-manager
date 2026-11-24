@@ -64,6 +64,8 @@ describe('Act C1 shared drill-in chrome', () => {
     expect(meetings).toContain('meeting-detail-surface');
     expect(meetings).toContain('meeting-detail-content');
     expect(surfaces).toContain('.job-detail-surface .job-head');
+    expect(surfaces).toContain('.job-detail-surface .job-mobile-tabs');
+    expect(surfaces).toContain('.job-detail-surface .job-group-label');
     expect(surfaces).toContain('.meeting-detail-surface .detail-section');
   });
 
