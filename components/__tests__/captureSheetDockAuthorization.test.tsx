@@ -199,6 +199,7 @@ describe('Capture Dock UI authorization boundary', () => {
       expect((screen.getByRole('button', { name: 'Review day dump' }) as HTMLButtonElement).disabled).toBe(false);
     });
     fireEvent.click(screen.getByRole('button', { name: 'Review day dump' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add selected to Today (1)' }));
 
     await waitFor(() => {
       expect(mocks.addTaskWithOverrides).toHaveBeenCalledWith(
@@ -266,6 +267,7 @@ describe('Capture Dock UI authorization boundary', () => {
       expect((screen.getByRole('button', { name: 'Review day dump' }) as HTMLButtonElement).disabled).toBe(false);
     });
     fireEvent.click(screen.getByRole('button', { name: 'Review day dump' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add selected to Today (1)' }));
     await waitFor(() => expect(mocks.addTaskWithOverrides).toHaveBeenCalledTimes(1));
   });
 
@@ -282,6 +284,7 @@ describe('Capture Dock UI authorization boundary', () => {
     });
     fireEvent.change(input, { target: { value: 'Schedule the client for tomorrow' } });
     fireEvent.click(screen.getByRole('button', { name: 'Review day dump' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add selected to Today (1)' }));
 
     await waitFor(() => expect(mocks.addTaskWithOverrides).toHaveBeenCalledTimes(1));
     expect(mocks.addTaskWithOverrides).toHaveBeenCalledWith(
