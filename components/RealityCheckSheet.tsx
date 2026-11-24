@@ -85,15 +85,16 @@ export function RealityCheckSheet({
     <div className="sheet-backdrop" onClick={onClose}>
       <div
         ref={dialogRef}
-        className="capture-sheet task-detail-sheet"
+        className="sheet-panel act-sheet reality-check-sheet"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
         aria-labelledby="reality-check-title"
       >
         <div className="task-detail-header">
-          <div className="settings-panel-title" id="reality-check-title">
-            Reality check
+          <div className="reality-check-heading" id="reality-check-title">
+            <span className="reality-check-kicker">DAY CLOSE</span>
+            <strong>What happened today?</strong>
           </div>
           <button className="gear-btn" onClick={onClose} aria-label="Close" type="button">
             <CloseIcon />
@@ -107,12 +108,12 @@ export function RealityCheckSheet({
         )}
         <p className="settings-help" style={{ margin: '0 0 var(--space-3)' }}>
           {suggestedCount > 0
-            ? 'A few rows reflect time already recorded. Change anything that isn’t right.'
-            : 'Mark what happened when you know. Carry is fine when you’re not sure.'}
+            ? 'Compare the plan with what happened. Recorded time is a starting point, not a judgement.'
+            : 'Mark what happened. Carry is the default when you’re not sure.'}
         </p>
 
         {tasks.length === 0 ? (
-          <p className="settings-help">Nothing needed a check today.</p>
+          <p className="settings-help">Nothing to reconcile for this day.</p>
         ) : (
           <div className="reality-task-list">
             {tasks.map((task) => {
@@ -122,7 +123,8 @@ export function RealityCheckSheet({
                 <div key={task.id} className="reality-task-row">
                   <div className="reality-task-name">{task.text}</div>
                   <div className="reality-task-meta mono">
-                    {fmtMins(task.estimate_mins)}
+                    {'Planned ' + fmtMins(task.estimate_mins)}
+                    {task.logged_mins > 0 ? ' · Recorded ' + fmtMins(Math.round(task.logged_mins)) : ''}
                     {sourceLabel && outcome === 'done' && actualMins[task.id] != null
                       ? ` · ${sourceLabel.toLowerCase()} (${fmtMins(actualMins[task.id]!)})`
                       : ''}
@@ -222,7 +224,7 @@ export function RealityCheckSheet({
             disabled={busy || tasks.length === 0}
             onClick={handleReshape}
           >
-            {busy ? 'Updating…' : 'Reshape the plan'}
+            {busy ? 'Updating…' : 'Save what happened'}
           </button>
           <button type="button" className="btn-text" onClick={onClose}>
             Not now

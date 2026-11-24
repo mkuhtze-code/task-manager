@@ -253,9 +253,9 @@ const CaptureTextInput = memo(function CaptureTextInput(props: {
   }
 
   return (
-    <input
+    <textarea
       id="capture-task-text"
-      type="text"
+      rows={3}
       value={draft}
       onChange={(e) => handleDraftChange(e.target.value)}
       onBlur={(e) => {
@@ -266,14 +266,16 @@ const CaptureTextInput = memo(function CaptureTextInput(props: {
         controllerRef.current?.flush();
       }}
       onKeyDown={(e) => {
-        if (e.key === 'Enter') {
+        // Plain Enter adds a line; the modifier shortcut submits the dump.
+        if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
           e.preventDefault();
           onSubmit();
         }
       }}
-      placeholder="What needs doing…"
+      placeholder="Get it all out…"
       autoComplete="off"
       autoFocus
+      aria-label="Capture your thoughts"
       aria-invalid={!!error}
       aria-describedby={error ? 'capture-error' : undefined}
     />
