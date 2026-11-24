@@ -272,7 +272,7 @@ const CaptureTextInput = memo(function CaptureTextInput(props: {
           onSubmit();
         }
       }}
-      placeholder="Get it all out…"
+      placeholder="Dump the whole day — calls, jobs, places, timings, loose ends…"
       autoComplete="off"
       autoFocus
       aria-label="Capture your thoughts"
@@ -423,6 +423,8 @@ const [savePlaceMessage, setSavePlaceMessage] = useState<string | null>(null);
 const [pendingCaptureBatch, setPendingCaptureBatch] = useState<PendingCaptureBatch | null>(
   () => loadPendingCaptureBatch(userId, taskText)
 );
+const [splitDrafts, setSplitDrafts] = useState<Record<string, string>>({});
+const [commitConfirmation, setCommitConfirmation] = useState<string | null>(null);
 useEffect(() => {
   if (pendingCaptureBatch) savePendingCaptureBatch(userId, pendingCaptureBatch);
 }, [pendingCaptureBatch, userId]);
@@ -886,17 +888,14 @@ async function executeReviewedCaptureBatch(batchOverride?: PendingCaptureBatch) 
   };
   savePendingCaptureBatch(userId, nextBatch);
 
-  const createdCount = committed.results.filter((result) => result.status === 'created').length;
+  const createdCount = committed.proposals.filter((p) => p.status === 'created').length;
   const failedCount = committed.results.filter((result) => result.status !== 'created').length;
   if (committed.completed) {
-    setCollectionFeedback(`Created ${createdCount} ${createdCount === 1 ? 'task' : 'tasks'}.`);
-    confirmSpeechLearning();
-    clearSpeechStatus();
-    completedDraftRef.current = batch.rawText;
-    finishCaptureSuccess(batch.rawText, {
-      userId, clearDraftText, setPendingCaptureBatch, setCollectionFeedback, setSavePlaceOpen,
-      setPendingClarification, clearSpeechStatus, onClose,
-    });
+    const periodCounts = committed.proposals.filter((p)=>p.status==='created').reduce<Record<string,number>>((counts,p)=>{const m=(p.intendedTime??'').trim().match(/(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)?/i);let period='Unplaced';if(m){let h=Number(m[1]);const mer=m[3]?.toLowerCase();if(mer==='pm'&&h<12)h+=12;if(mer==='am'&&h===12)h=0;period=h<11?'Morning':h<14?'Midday':h<17?'Afternoon':'Evening';}counts[period]=(counts[period]??0)+1;return counts;},{});
+    const where=Object.entries(periodCounts).map(([period,count])=>`${period} ${count}`).join(' · ');
+    confirmSpeechLearning(); clearSpeechStatus(); completedDraftRef.current=batch.rawText;
+    finishCaptureSuccess(batch.rawText,{userId,clearDraftText,setPendingCaptureBatch,setCollectionFeedback,setSavePlaceOpen,setPendingClarification,clearSpeechStatus,onClose:()=>{}});
+    setCommitConfirmation(`${createdCount} ${createdCount===1?'item':'items'} added. ${where||'They are in Today’s matching periods.'}`);
     return;
   }
 
@@ -1153,11 +1152,7 @@ async function tryDock() {
         setCollectionFeedback('Review the existing task match before applying this update.');
         return;
       }
-      if (contextualProposal.legacyFields?.geminiSuggested === true) {
-        setCollectionFeedback('Review the Gemini suggestion before creating this task.');
-        return;
-      }
-      await executeReviewedCaptureBatch(review);
+      setCollectionFeedback('Review this action, adjust its day or details, then add it to Today.');
       return;
     }
 
@@ -1234,15 +1229,14 @@ aria-labelledby="capture-sheet-title"
 aria-describedby={error ? 'capture-error' : undefined}
 ref={dialogRef}
 onClick={(e) => e.stopPropagation()}
-> <div className="capture-sheet-header"> <h2 id="capture-sheet-title" className="capture-sheet-title">
-        Capture
-      </h2>
+> <div className="capture-sheet-header"><div className="capture-sheet-heading"><span className="capture-sheet-kicker">DUMP · THE WHOLE DAY</span><h2 id="capture-sheet-title" className="capture-sheet-title">Capture the day</h2><p>Put it all down at once. Dokkit separates the actions so you can check the day, time, job and place before anything is added.</p></div>
 
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <SheetDismiss onDismiss={requestClose} label="Close" />
       </div>
     </div>
 
+    {commitConfirmation ? <div className="capture-commit-confirmation" role="status" aria-live="polite"><strong>{commitConfirmation}</strong><p>Today has been refreshed with the accepted work.</p></div> : null}
     <div className="capture-text-row">
       <CaptureTextInput
         value={taskText}
@@ -1261,6 +1255,7 @@ onClick={(e) => e.stopPropagation()}
           // Preserve any unfinished batch in session storage for the original
           // dump, but detach it from the newly edited draft.
           setPendingCaptureBatch(null);
+          setCommitConfirmation(null);
         }}
       />
 
@@ -1295,11 +1290,7 @@ onClick={(e) => e.stopPropagation()}
       </div>
     ) : null}
 
-    {pendingCaptureBatch && (
-      pendingCaptureBatch.proposals.length > 1 ||
-      pendingCaptureBatch.proposals.some((item) => item.legacyFields?.geminiSuggested === true) ||
-      pendingCaptureBatch.proposals.some((item) => item.status === 'failed' || (item.operation === 'update' && !!item.existingTaskId))
-    ) ? (
+    {pendingCaptureBatch ? (
       <div className="capture-batch-review" role="group" aria-label="Review actions to create or update">
         <p className="settings-help">
           Review the actions below. Existing-task matches are suggestions; nothing changes until you apply the selected updates. Completed actions will not be submitted again during this review.
@@ -1308,6 +1299,7 @@ onClick={(e) => e.stopPropagation()}
         <ul className="capture-batch-review-list">
           {pendingCaptureBatch.proposals.map((proposal) => {
             const review = captureProposalToReviewed<ReviewedCaptureProposal>(proposal);
+            const periodLabel = (() => { const raw=(proposal.intendedTime ?? '').trim(); const m=raw.match(/(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)?/i); if(!m)return 'No fixed period'; let h=Number(m[1]); const mer=m[3]?.toLowerCase(); if(mer==='pm'&&h<12)h+=12; if(mer==='am'&&h===12)h=0; return h<11?'Morning':h<14?'Midday':h<17?'Afternoon':'Evening'; })();
             return (
               <li key={proposal.proposalId} className="capture-batch-review-item">
                 <div className="capture-batch-review-choice">
@@ -1367,6 +1359,16 @@ onClick={(e) => e.stopPropagation()}
                     {proposal.status === 'created' ? <span> · Created</span> : null}
                     {proposal.status === 'excluded' ? <span> · Needs individual review</span> : null}
                     {proposal.status === 'failed' ? <span role="alert"> · {proposal.error || 'Failed; select to retry'}</span> : null}
+                    <div className="capture-proposal-facets">
+                      <label>Day<input type="date" aria-label={`Day for ${proposal.summary}`} value={proposal.surfaceDate ?? proposal.dueDate ?? ''} disabled={proposal.status === 'created'} onChange={(e) => setPendingCaptureBatch((c) => c ? ({...c,proposals:c.proposals.map((p)=>p.proposalId===proposal.proposalId?(p.timeRole==='deadline'?{...p,dueDate:e.target.value||null}:{...p,surfaceDate:e.target.value||null}):p)}) : c)} /></label>
+                      <label>Time<input type="text" aria-label={`Time for ${proposal.summary}`} placeholder="No fixed time" value={proposal.intendedTime ?? ''} disabled={proposal.status === 'created'} onChange={(e)=>setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.map((p)=>p.proposalId===proposal.proposalId?{...p,intendedTime:e.target.value||null}:p)}):c)} /></label>
+                      <label>Period <span>{periodLabel}</span></label>
+                      <label>Job<select aria-label={`Job for ${proposal.summary}`} value={proposal.jobId ?? ''} disabled={proposal.status === 'created'} onChange={(e)=>setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.map((p)=>p.proposalId===proposal.proposalId?{...p,jobId:e.target.value||null}:p)}):c)}><option value="">No job link</option>{jobs.map((job)=><option key={job.id} value={job.id}>{job.name}</option>)}</select></label>
+                      <label>Place<input type="text" aria-label={`Place for ${proposal.summary}`} placeholder="No place linked" value={proposal.locationText ?? ''} disabled={proposal.status === 'created'} onChange={(e)=>setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.map((p)=>p.proposalId===proposal.proposalId?{...p,locationText:e.target.value||null}:p)}):c)} /></label>
+                      <label>Minutes<input type="number" min="0" max="1440" aria-label={`Estimate for ${proposal.summary}`} value={proposal.estimateMins ?? ''} disabled={proposal.status === 'created'} onChange={(e)=>setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.map((p)=>p.proposalId===proposal.proposalId?{...p,estimateMins:e.target.value===''?null:Math.max(0,Number(e.target.value))}:p)}):c)} /></label>
+                      <span className="capture-proposal-confidence">{proposal.blocked ? 'Not ready · '+(proposal.blockReason||'Needs a decision') : proposal.confidence==null?'Check this proposal':`${Math.round(Math.max(0,Math.min(1,proposal.confidence))*100)}% confidence`}</span>
+                    </div>
+                    {proposal.status !== 'created' && !proposal.blocked ? <div className="capture-proposal-actions"><label>Second action<input type="text" aria-label={`Second action from ${proposal.summary}`} placeholder="Enter another action to split out" value={splitDrafts[proposal.proposalId] ?? ''} onChange={(e)=>setSplitDrafts((c)=>({...c,[proposal.proposalId]:e.target.value}))} /></label><button type="button" className="btn-text" disabled={!splitDrafts[proposal.proposalId]?.trim()} onClick={()=>{const second=splitDrafts[proposal.proposalId]?.trim();if(!second)return;const splitItem:CaptureProposalItem={...proposal,proposalId:`${proposal.proposalId}-split-${createBatchTaskId()}`,operation:'create',summary:second,sourceText:second,existingTaskId:null,idempotencyTaskId:createBatchTaskId(),createdTaskId:null,status:'pending',selected:true,error:null};setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.flatMap((p)=>p.proposalId===proposal.proposalId?[p,splitItem]:[p])}):c);setSplitDrafts((c)=>({...c,[proposal.proposalId]:''}));}}>Split action</button><button type="button" className="btn-text" onClick={()=>setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.filter((p)=>p.proposalId!==proposal.proposalId)}):c)}>Remove</button></div> : null}
                   </span>
                 </div>
               </li>
@@ -1566,9 +1568,9 @@ onClick={(e) => e.stopPropagation()}
         dockBusy ||
         !!pendingCaptureBatch?.completed
       }
-      onClick={tryDock}
+      onClick={commitConfirmation ? onClose : tryDock}
     >
-      {dockBusy ? (pendingCaptureBatch ? 'Saving…' : 'Docking…') : pendingCaptureBatch?.completed ? 'Processed' : pendingCaptureBatch ? `${pendingCaptureBatch.proposals.some((item) => item.selected !== false && item.operation === 'update' && item.existingTaskId) ? 'Apply selected' : 'Create selected'} (${pendingCaptureBatch.proposals.filter((item) => item.selected !== false && (item.status === 'pending' || item.status === 'failed')).length})` : 'Dock'}
+      {commitConfirmation ? 'Back to Today' : dockBusy ? (pendingCaptureBatch ? 'Saving…' : 'Interpreting…') : pendingCaptureBatch?.completed ? 'Processed' : pendingCaptureBatch ? `${pendingCaptureBatch.proposals.some((item) => item.selected !== false && item.operation === 'update' && item.existingTaskId) ? 'Apply selected' : 'Add selected to Today'} (${pendingCaptureBatch.proposals.filter((item) => item.selected !== false && (item.status === 'pending' || item.status === 'failed')).length})` : 'Review day dump'}
     </button>
 
     {error && (

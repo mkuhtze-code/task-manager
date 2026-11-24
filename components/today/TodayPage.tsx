@@ -2222,15 +2222,10 @@ export function TodayPage() {
     impactMode: travelImpact.mode,
   });
 
-  // Reality Check: offer while timed Today work is still open and the day is
-  // winding down (last 2h of the work window, or any time after work end / off day).
-  // Uses visibleTasks only — scheduled-for-later work does not trigger the offer.
-  const REALITY_CHECK_WINDOW_MINS = 120;
+  // Close-out is a first-class stage whenever today's visible work remains unresolved.
+  // The More-panel entry stays available as a secondary route.
   const hasOpenRealityWork = tasksForRealityCheck(visibleTasks).length > 0;
-  const pastWorkEnd = isWorkDay && nowMinutesOfDay >= workEndMinutes;
-  const showRealityCheck =
-    hasOpenRealityWork &&
-    (!isWorkDay || pastWorkEnd || minutesLeftToday <= REALITY_CHECK_WINDOW_MINS);
+  const showRealityCheck = hasOpenRealityWork;
 
   const geoAware = sortMode === 'geo_aware';
   const visitOpts = {

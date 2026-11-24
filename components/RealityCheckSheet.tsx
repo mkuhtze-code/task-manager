@@ -100,8 +100,9 @@ export function RealityCheckSheet({
       >
         <div className="task-detail-header">
           <div className="reality-check-heading" id="reality-check-title">
-            <span className="reality-check-kicker">DAY CLOSE</span>
-            <strong>What happened today?</strong>
+            <span className="reality-check-kicker">CLOSE · THE DAY</span>
+            <strong>What actually happened?</strong>
+            <span className="reality-check-stage-context">Planned work beside recorded reality</span>
           </div>
           <button className="gear-btn" onClick={onClose} aria-label="Close" type="button">
             <CloseIcon />
@@ -115,8 +116,8 @@ export function RealityCheckSheet({
         )}
         <p className="settings-help" style={{ margin: '0 0 var(--space-3)' }}>
           {suggestedCount > 0
-            ? 'Compare the plan with what happened. Recorded time is a starting point, not a judgement.'
-            : 'Mark what happened. Carry is the default when you’re not sure.'}
+            ? 'Compare planned work with recorded time. Confirm what is done, still in progress, or no longer happening.'
+            : 'Record what happened. Carry is the safe default when the day did not go to plan.'}
         </p>
 
         {tasks.length === 0 ? (
