@@ -56,6 +56,13 @@ export function RealityCheckSheet({
     [tasks, prefill.outcomes]
   );
 
+  const outcomeCounts = useMemo(() => ({
+    done: tasks.filter((task) => (outcomes[task.id] ?? 'carried') === 'done').length,
+    partial: tasks.filter((task) => (outcomes[task.id] ?? 'carried') === 'partial').length,
+    carried: tasks.filter((task) => (outcomes[task.id] ?? 'carried') === 'carried').length,
+    skipped: tasks.filter((task) => (outcomes[task.id] ?? 'carried') === 'skipped').length,
+  }), [tasks, outcomes]);
+
   function setOutcome(taskId: string, outcome: RealityOutcome) {
     setOutcomes((prev) => ({ ...prev, [taskId]: outcome }));
   }
@@ -115,6 +122,13 @@ export function RealityCheckSheet({
         {tasks.length === 0 ? (
           <p className="settings-help">Nothing to reconcile for this day.</p>
         ) : (
+          <>
+          <div className="reality-check-summary" aria-live="polite" aria-label="Reality check totals">
+            <span><strong>{tasks.length}</strong> to reconcile</span>
+            <span><strong>{outcomeCounts.done}</strong> done</span>
+            <span><strong>{outcomeCounts.partial + outcomeCounts.carried}</strong> carried / in progress</span>
+            <span><strong>{outcomeCounts.skipped}</strong> skipped</span>
+          </div>
           <div className="reality-task-list">
             {tasks.map((task) => {
               const outcome = outcomes[task.id] ?? 'carried';
@@ -214,6 +228,7 @@ export function RealityCheckSheet({
               );
             })}
           </div>
+          </>
         )}
 
         <div className="reality-footer">
