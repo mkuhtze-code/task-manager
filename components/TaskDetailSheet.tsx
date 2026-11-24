@@ -1446,9 +1446,10 @@ export function TaskDetailSheet(props: {
       <div
         ref={dialogRef}
         className={[
+          'sheet-panel',
+          'act-sheet',
           'capture-sheet',
           'task-detail-sheet',
-          'task-detail-sheet-refined',
           task.status === 'active' ? 'is-live' : '',
         ]
           .filter(Boolean)

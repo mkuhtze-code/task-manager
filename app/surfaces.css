@@ -602,3 +602,206 @@
 .trip-row-delete{flex:0 0 40px;min-width:40px;min-height:44px;border:0;background:transparent;color:var(--ink-muted)}
 @media(max-width:479px){.ins-surface-instrument{grid-template-columns:minmax(0,1fr)}.ins-surface-instrument__identity{grid-template-columns:minmax(0,1fr) auto}.ins-surface-instrument__metric{max-width:42vw}.ins-surface-instrument__primary{justify-content:flex-start}.surface-controls{align-items:stretch;flex-direction:column;gap:var(--space-2)}.surface-controls .experience-filter-bar{width:100%}.surface-search{width:100%;max-width:none;flex:0 0 auto}.ins-object-row__top{align-items:flex-start}.ins-object-row__trailing{display:none}}
 @media(min-width:900px){.ins-surface-instrument{padding-top:var(--space-4)}.surface-controls{margin:var(--space-4) 0}}
+
+
+/* Act C1 — Job and Meeting drill-in surfaces use the list instrument grammar. */
+.job-detail-surface .job-detail-header,
+.meeting-detail-surface .meeting-detail-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding-block: var(--space-3);
+  border-bottom: 1px solid var(--line);
+}
+
+.job-detail-surface .job-detail-header .app-header-left,
+.meeting-detail-surface .meeting-detail-header-identity {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.job-detail-surface .job-detail-header .app-title,
+.meeting-detail-surface .meeting-detail-title {
+  max-width: 100%;
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--text-title);
+  font-weight: 720;
+  letter-spacing: -0.035em;
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+}
+
+.meeting-detail-surface .meeting-detail-context,
+.job-detail-surface .job-head-context,
+.job-detail-surface .job-head-location {
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+}
+
+.job-detail-surface .job-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  min-width: 0;
+  min-height: 56px;
+  padding: var(--space-3) var(--space-page, 16px);
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--steel) 4%, var(--paper));
+  color: var(--ink);
+  text-align: left;
+}
+
+.job-detail-surface .job-head-left,
+.job-detail-surface .job-head-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.job-detail-surface .job-head-right { justify-content: flex-end; }
+
+.job-detail-surface .job-head-progress {
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.job-detail-surface .job-head-chev { color: var(--ink-muted); }
+
+.meeting-detail-surface .meeting-detail-content {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+  padding-top: var(--space-4);
+  padding-bottom: var(--space-6);
+}
+
+.meeting-detail-surface .detail-section {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  padding-block: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+
+.meeting-detail-surface .detail-section-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.meeting-detail-surface .detail-section-title {
+  color: var(--ink);
+  font-size: var(--text-md);
+  font-weight: 700;
+}
+
+.meeting-detail-surface .meeting-pill,
+.job-detail-surface .meeting-pill {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-sm);
+}
+
+.meeting-detail-surface .meeting-pill--primary,
+.job-detail-surface .meeting-pill--primary {
+  border-color: var(--steel);
+  background: var(--steel);
+  color: white;
+}
+
+.meeting-detail-surface .meeting-empty,
+.meeting-detail-surface .meeting-capture-error {
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 767px) {
+  .job-detail-surface .job-detail-header,
+  .meeting-detail-surface .meeting-detail-header { align-items: flex-start; }
+
+  .job-detail-surface .job-head { align-items: flex-start; }
+}
+
+
+.job-detail-surface .job-mobile-tabs {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-3);
+  min-width: 0;
+  margin-top: var(--space-2);
+  border-bottom: 1px solid var(--line);
+}
+
+.job-detail-surface .job-mobile-tab {
+  display: inline-flex;
+  flex: 0 0 auto;
+  min-height: 44px;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 650;
+}
+
+.job-detail-surface .job-mobile-tab.is-active {
+  border-bottom-color: var(--steel);
+  color: var(--ink);
+}
+
+.job-detail-surface .job-mobile-tab .tab-count {
+  color: var(--ink-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.job-detail-surface .job-group-label {
+  display: flex;
+  min-height: 40px;
+  align-items: center;
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.job-detail-surface .job-library,
+.job-detail-surface .job-more {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.job-detail-surface .job-site-days-section,
+.job-detail-surface .job-meetings-section {
+  min-width: 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}

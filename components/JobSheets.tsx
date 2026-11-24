@@ -264,7 +264,7 @@ export function JobEditSheet(props: {
     >
       <div
         ref={dialogRef}
-        className="capture-sheet task-detail-sheet job-detail-sheet"
+        className="sheet-panel act-sheet capture-sheet task-detail-sheet job-detail-sheet"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"

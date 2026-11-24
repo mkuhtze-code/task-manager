@@ -840,7 +840,7 @@ export default function JobDetailPage() {
   }
 
   return (
-    <div className={`app-shell${isDesktop && openTask ? ' has-desk-detail' : ''}${isDesktop ? ' desk-job-detail' : ''}`}>
+    <div className={`app-shell job-detail-surface${isDesktop && openTask ? ' has-desk-detail' : ''}${isDesktop ? ' desk-job-detail' : ''}`}>
       <div className="app-header job-detail-header">
         <div className="app-header-left" style={{ minWidth: 0, flex: 1 }}>
           <UpLink href="/jobs" label="Jobs" />
