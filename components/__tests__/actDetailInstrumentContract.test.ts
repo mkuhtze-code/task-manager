@@ -1,0 +1,74 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf8');
+
+describe('Act C1 shared drill-in chrome', () => {
+  const layout = read('app/layout.tsx');
+  const components = read('app/components.css');
+  const surfaces = read('app/surfaces.css');
+  const capture = read('components/CaptureSheet.tsx');
+  const task = read('components/TaskDetailSheet.tsx');
+  const depth = read('components/instrument/DepthSheet.tsx');
+  const jobs = read('app/jobs/[jobId]/page.tsx');
+  const meetings = read('app/meetings/[meetingId]/page.tsx');
+
+  it('keeps the five-file root CSS foundation', () => {
+    const imports = [...layout.matchAll(/import\\s+['"]([^'"]+\\.css)['"]/g)].map((match) => match[1]);
+    expect(imports).toEqual([
+      './tokens.css',
+      './reset/base.css',
+      './shell.css',
+      './components.css',
+      './surfaces.css',
+    ]);
+  });
+
+  it('uses one shared sheet layer and respects reduced motion', () => {
+    expect(components).toContain('.sheet-overlay,');
+    expect(components).toContain('.sheet-backdrop,');
+    expect(components).toContain('.ins-depth-backdrop');
+    expect(components).toContain('z-index: var(--z-sheet)');
+    expect(components).toContain('@media (prefers-reduced-motion: reduce)');
+    expect(components).toContain('.ins-depth-sheet');
+  });
+
+  it('keeps Capture composition and behaviour while removing the legacy paper skin', () => {
+    expect(capture).toContain('sheet-panel act-sheet capture-sheet');
+    expect(capture).not.toContain('capture-sheet-paper');
+    expect(capture).not.toContain('capture-sheet-product');
+    expect(capture).toContain('data-capture-origin={captureOrigin ?');
+    expect(capture).toContain('data-testid="today-capture-primary"');
+    expect(capture).toContain('capture-dock-btn');
+    expect(capture).toContain('useDialogA11y');
+    expect(capture).toContain('aria-modal="true"');
+  });
+
+  it('keeps TaskDetailSheet domain actions and focus ownership on both presentations', () => {
+    expect(task).toContain("'sheet-panel'");
+    expect(task).toContain("'act-sheet'");
+    expect(task).toContain('useDialogA11y');
+    expect(task).toContain('desk-detail-action-pills');
+    expect(task).toContain('task-detail-action-pills');
+    expect(components).toContain('.task-detail-action-pills .detail-pill-primary');
+    expect(components).toContain('.task-detail-action-pills .detail-pill-done');
+  });
+
+  it('uses the shared detail grammar for Job and Meeting routes', () => {
+    expect(jobs).toContain('job-detail-surface');
+    expect(jobs).toContain('className="job-head"');
+    expect(meetings).toContain('meeting-detail-surface');
+    expect(meetings).toContain('meeting-detail-content');
+    expect(surfaces).toContain('.job-detail-surface .job-head');
+    expect(surfaces).toContain('.meeting-detail-surface .detail-section');
+  });
+
+  it('keeps DepthSheet on the shared paper/ink/steel tokens', () => {
+    expect(depth).toContain('ins-depth-backdrop');
+    expect(depth).toContain('ins-depth-sheet');
+    expect(components).toContain('background: var(--paper)');
+    expect(components).toContain('color: var(--ink)');
+    expect(components).toContain('border-color: var(--steel)');
+  });
+});
