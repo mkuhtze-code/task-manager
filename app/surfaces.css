@@ -745,3 +745,63 @@
 
   .job-detail-surface .job-head { align-items: flex-start; }
 }
+
+
+.job-detail-surface .job-mobile-tabs {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-3);
+  min-width: 0;
+  margin-top: var(--space-2);
+  border-bottom: 1px solid var(--line);
+}
+
+.job-detail-surface .job-mobile-tab {
+  display: inline-flex;
+  flex: 0 0 auto;
+  min-height: 44px;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 650;
+}
+
+.job-detail-surface .job-mobile-tab.is-active {
+  border-bottom-color: var(--steel);
+  color: var(--ink);
+}
+
+.job-detail-surface .job-mobile-tab .tab-count {
+  color: var(--ink-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.job-detail-surface .job-group-label {
+  display: flex;
+  min-height: 40px;
+  align-items: center;
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.job-detail-surface .job-library,
+.job-detail-surface .job-more {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.job-detail-surface .job-site-days-section,
+.job-detail-surface .job-meetings-section {
+  min-width: 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
