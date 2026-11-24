@@ -1450,7 +1450,6 @@ export function TaskDetailSheet(props: {
           'act-sheet',
           'capture-sheet',
           'task-detail-sheet',
-          'task-detail-sheet-refined',
           task.status === 'active' ? 'is-live' : '',
         ]
           .filter(Boolean)
