@@ -1223,7 +1223,7 @@ if (estimateHintVisible) {
 
 return ( <div className="sheet-overlay" data-capture-origin={captureOrigin ? 'board' : 'other'} data-capture-closing={isClosing ? 'true' : undefined} onClick={requestClose}>
 <div
-className="sheet-panel capture-sheet capture-sheet-paper capture-sheet-product"
+className="sheet-panel act-sheet capture-sheet"
 data-capture-origin={captureOrigin ? 'board' : 'other'}
 data-capture-closing={isClosing ? 'true' : undefined}
 role="dialog"
