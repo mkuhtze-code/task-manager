@@ -54,6 +54,8 @@ describe('Act C1 shared drill-in chrome', () => {
     expect(task).toContain('task-detail-action-pills');
     expect(components).toContain('.task-detail-action-pills .detail-pill-primary');
     expect(components).toContain('.task-detail-action-pills .detail-pill-done');
+    expect(components).toContain('.desk-pane-detail');
+    expect(components).toContain('.desk-detail-grid');
   });
 
   it('uses the shared detail grammar for Job and Meeting routes', () => {
