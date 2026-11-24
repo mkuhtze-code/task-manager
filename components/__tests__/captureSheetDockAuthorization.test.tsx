@@ -300,6 +300,8 @@ describe('Capture Dock UI authorization boundary', () => {
       expect((screen.getByRole('button', { name: 'Review day dump' }) as HTMLButtonElement).disabled).toBe(false);
     });
     fireEvent.click(screen.getByRole('button', { name: 'Review day dump' }));
+    expect(mocks.addTaskWithOverrides).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add selected to Today (1)' }));
 
     await waitFor(() => expect(mocks.addTaskWithOverrides).toHaveBeenCalledTimes(1));
     expect(mocks.runCaptureDock).not.toHaveBeenCalled();
@@ -315,48 +317,48 @@ describe('Capture Dock UI authorization boundary', () => {
         idempotencyTaskId: expect.any(String),
       }),
     );
+    expect(screen.getByText(/1 item added/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Today' }));
     expect(mocks.onClose).toHaveBeenCalled();
   });
 
 
-  it('locks rapid repeated Dock presses to one in-flight proposal commit', async () => {
+  it('locks rapid repeated batch commits to one in-flight proposal write', async () => {
     let finishCreate!: (value: string) => void;
     mocks.addTaskWithOverrides.mockImplementationOnce(() => new Promise((resolve) => {
       finishCreate = resolve as (value: string) => void;
     }));
 
     renderCaptureSheet();
-    await waitFor(() => {
-      expect((screen.getByRole('button', { name: 'Review day dump' }) as HTMLButtonElement).disabled).toBe(false);
-    });
-    const dock = screen.getByRole('button', { name: 'Review day dump' });
-    fireEvent.click(dock);
-    fireEvent.click(dock);
-    fireEvent.click(dock);
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Review day dump' }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole('button', { name: 'Review day dump' }));
+    const add = await screen.findByRole('button', { name: 'Add selected to Today (1)' });
+    fireEvent.click(add);
+    fireEvent.click(add);
+    fireEvent.click(add);
 
-    expect((screen.getByRole('button', { name: 'Interpreting…' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Saving…' }) as HTMLButtonElement).disabled).toBe(true);
     await waitFor(() => expect(mocks.addTaskWithOverrides).toHaveBeenCalledTimes(1));
     finishCreate('task-1');
-    await waitFor(() => expect(mocks.onClose).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByText(/1 item added/i)).toBeTruthy());
     expect(mocks.addTaskWithOverrides).toHaveBeenCalledTimes(1);
   });
 
 
-  it('closes after success so an unchanged draft cannot be committed twice', async () => {
+  it('confirms successful batch creation before returning to Today', async () => {
     renderCaptureSheet();
     const input = screen.getByPlaceholderText('Dump the whole day — calls, jobs, places, timings, loose ends…');
-    const dock = () => screen.getByRole('button', { name: 'Review day dump' });
+    const review = () => screen.getByRole('button', { name: 'Review day dump' });
 
-    await waitFor(() => expect((dock() as HTMLButtonElement).disabled).toBe(false));
-    fireEvent.click(dock());
+    await waitFor(() => expect((review() as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(review());
+    expect(input).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add selected to Today (1)' }));
     await waitFor(() => expect(mocks.addTaskWithOverrides).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(mocks.onClose).toHaveBeenCalled());
-
-    // A successful commit dismisses this capture surface; it cannot accept a
-    // second click from the now-closed sheet.
-    expect(mocks.runCaptureDock).not.toHaveBeenCalled();
-    expect(mocks.executeCpuDecision).not.toHaveBeenCalled();
-    expect(mocks.addTaskWithOverrides).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText(/1 item added/i)).toBeTruthy();
+    expect(mocks.onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Today' }));
+    expect(mocks.onClose).toHaveBeenCalled();
   });
 
   it('keeps the draft retryable when persistence cannot confirm a task ID', async () => {
