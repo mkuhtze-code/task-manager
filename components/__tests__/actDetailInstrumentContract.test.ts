@@ -49,6 +49,7 @@ describe('Act C1 shared drill-in chrome', () => {
   it('keeps TaskDetailSheet domain actions and focus ownership on both presentations', () => {
     expect(task).toContain("'sheet-panel'");
     expect(task).toContain("'act-sheet'");
+    expect(task).not.toContain('task-detail-sheet-refined');
     expect(task).toContain('useDialogA11y');
     expect(task).toContain('desk-detail-action-pills');
     expect(task).toContain('task-detail-action-pills');
