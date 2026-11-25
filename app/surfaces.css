@@ -2906,3 +2906,34 @@
     display: none;
   }
 }
+
+
+/* Task depth sheet: same identity rhythm, with its existing action lifecycle intact. */
+.task-detail-sheet .ins-detail-sheet-header {
+  align-items: flex-start;
+  padding-bottom: var(--space-3);
+  margin-bottom: var(--space-3);
+  border-bottom: 1px solid var(--line);
+}
+
+.task-detail-sheet .ins-detail-sheet-header .task-detail-header-meta {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.task-detail-sheet .ins-detail-sheet-header .task-detail-kicker {
+  color: var(--ink-muted);
+  font-size: 10px;
+  font-weight: 780;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.task-detail-sheet .task-detail-instrument {
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: rgba(36, 81, 212, 0.035);
+}
