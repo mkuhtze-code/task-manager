@@ -30,7 +30,7 @@ import {
 } from './types';
 
 const ACTION_VERB_RE =
-  /\b(call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|serviced|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|return)\b/i;
+  /\b(call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|serviced|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|going|head|heading|drive|driving|travel|travelling|traveling|visit|visiting|stop|stopping|arrive|arriving|attend|attending|return)\b/i;
 const SPECULATIVE_CUE_RE =
   /^(?:maybe|perhaps|possibly|i(?:'m| am) wondering(?: whether)?|i wonder(?: whether)?|i think|i might|i may|i could|not sure|unsure|hmm)\b/i;
 const INDEPENDENT_COMMITMENT_START_RE =
@@ -158,10 +158,18 @@ function classifyClause(span: string, temporals: TemporalReference[], sourceSpan
     const parts = correctedSpan.split(new RegExp(`\\b${actionVerb}\\b`, 'i'));
     const after = parts.slice(1).join(actionVerb);
     if (after) {
-      const cleanedObject = after
-        .replace(/^(?:\s+me\s+to\b|\s+)/i, '')
-        .replace(/^\s*to\s+(?=(?:the|a|an)\b)/i, '')
-        .replace(/\b(?:if|unless|when|after|before|once|until)\b[\s\S]*$/i, '')
+      const travelSequence = /^(?:go|going|head|heading|drive|driving|travel|travelling|traveling|visit|visiting|stop|stopping|arrive|arriving|attend|attending)$/i.test(actionVerb);
+      const afterLead = after.replace(/^(?:\s+me\s+to\b|\s+)/i, '');
+      const withObjectLead = travelSequence
+        ? afterLead
+        : afterLead.replace(/^\s*to\s+(?=(?:the|a|an)\b)/i, '');
+      const cleanedObject = withObjectLead
+        // Preserve ordered travel/site sequences such as "to the office first
+        // before heading to Mellons Bay"; before/after are dependencies here,
+        // not disposable condition tails.
+        .replace(travelSequence
+          ? /\b(?:if|unless|when)\b[\s\S]*$/i
+          : /\b(?:if|unless|when|after|before|once|until)\b[\s\S]*$/i, '')
         .replace(/^[,.\s]+/, '')
         .trim();
       // Preserve the promised recipient when the action is expressed as
