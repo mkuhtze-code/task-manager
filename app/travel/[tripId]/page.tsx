@@ -33,7 +33,6 @@ import {
   FitCheckIcon,
   TrashIcon,
 } from '@/components/icons';
-import SurfaceNav from '@/components/SurfaceNav';
 import UpLink from '@/components/instrument/nav/UpLink';
 import { useSurfaceMode } from '@/hooks/useSurfaceMode';
 import { useEntitlements } from '@/hooks/useEntitlements';
@@ -745,6 +744,7 @@ export default function TripDayView() {
   async function loadTrip() {
     const userId = session?.user?.id;
     if (!userId) return;
+    setError('');
     const { data: tripRow, error: tripError } = await supabase.from('trips').select('*').eq('id', tripId).maybeSingle();
     const { data: dayRows, error: daysError } = await supabase
       .from('trip_days').select('*').eq('trip_id', tripId).order('date', { ascending: true });
@@ -769,7 +769,11 @@ export default function TripDayView() {
         setOfflineView(true);
         return;
       }
-      if (tripError || daysError) setError('Trip is not reachable and no saved copy is available on this device.');
+      if (tripError || daysError) {
+        setError('Trip is not reachable and no saved copy is available on this device.');
+      } else {
+        setError('Trip details could not be loaded. Try again.');
+      }
       return;
     }
 
@@ -1633,20 +1637,39 @@ export default function TripDayView() {
   const orderedIds = activities.map((a) => a.id);
 
   if (!session || !trip) {
-    return <div className="app-shell" style={{ paddingTop: 40 }}>Loading…</div>;
+    return (
+      <div className="app-shell travel-detail-surface">
+        <div className="app-header travel-detail-header ins-detail-instrument ins-detail-instrument--travel">
+          <UpLink href="/travel" label="Travel" />
+          <h1 className="app-title">Trip</h1>
+        </div>
+        <div className={error ? 'ins-detail-state ins-detail-state--error' : 'ins-detail-state ins-detail-state--loading'} role={error ? 'alert' : 'status'}>
+          {error || 'Loading trip…'}
+        </div>
+        {error ? (
+          <button type="button" className="btn-steel" onClick={() => void loadTrip()} disabled={!session}>
+            Try again
+          </button>
+        ) : null}
+      </div>
+    );
   }
 
   if (session && (entLoading || !canTravel)) {
     return (
-      <div className="app-shell">
-        <div className="empty-state">Loading…</div>
+      <div className="app-shell travel-detail-surface">
+        <div className="app-header travel-detail-header ins-detail-instrument ins-detail-instrument--travel">
+          <UpLink href="/travel" label="Travel" />
+          <h1 className="app-title">Trip</h1>
+        </div>
+        <div className="ins-detail-state ins-detail-state--loading" role="status">Loading trip…</div>
       </div>
     );
   }
 
   return (
     <div className={`app-shell${isDesktop ? ' desk-trip-detail' : ''}`}>
-      <div className="app-header travel-detail-header">
+      <div className="app-header travel-detail-header ins-detail-instrument ins-detail-instrument--travel">
         <div className="app-header-left">
           <UpLink href="/travel" label="Travel" />
           <div className="travel-detail-identity">
@@ -2204,9 +2227,6 @@ export default function TripDayView() {
           onClose={() => setDaySheetOpen(false)}
         />
       )}
-
-
-      <SurfaceNav active="travel" />
     </div>
   );
 }

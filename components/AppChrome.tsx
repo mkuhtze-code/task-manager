@@ -10,7 +10,6 @@ import GearMenu from '@/components/GearMenu';
 import { useTodayAuth } from '@/hooks/useTodayAuth';
 import { useTodayHeaderState } from '@/components/today/TodayHeaderState';
 import DesktopContextStrip from '@/components/DesktopContextStrip';
-import DesktopProductNav from '@/components/DesktopProductNav';
 import DesktopSidebar from '@/components/DesktopSidebar';
 import { useSurfaceMode } from '@/hooks/useSurfaceMode';
 import AppShell, { type InstrumentLens } from '@/components/instrument/AppShell';
@@ -112,8 +111,6 @@ export default function AppChrome({
 
         <div className="desk-main">
           <ActiveTimerBar />
-
-          <DesktopProductNav />
 
           <DesktopContextStrip />
 

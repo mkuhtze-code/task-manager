@@ -176,7 +176,7 @@ function subscribeNavOrder(
  *
  * This is navigation, not an in-page tab system.
  */
-export default function DesktopProductNav() {
+export default function DesktopProductNav({ variant = 'top' }: { variant?: 'top' | 'rail' }) {
   const pathname = usePathname() || '/';
   const router = useRouter();
 
@@ -188,7 +188,7 @@ export default function DesktopProductNav() {
     );
 
   // Jobs / Meetings / Travel list headers own the create CTA — do not
-  // also show the top-nav primary (double "add" buttons).
+  // also show the rail primary (double "add" buttons).
   // Surfaces that place create/dock in their own workspace header.
   const surfaceOwnsPrimary =
     pathname === '/' ||
@@ -308,10 +308,10 @@ export default function DesktopProductNav() {
 
   return (
     <header
-      className="desk-product-nav"
+      className={`desk-product-nav${variant === 'rail' ? ' desk-product-nav--rail' : ''}`}
       aria-label="Dokkit"
     >
-      <div className="desk-product-nav-inner">
+      <div className={`desk-product-nav-inner${variant === 'rail' ? ' desk-product-nav-inner--rail' : ''}`}>
         <span className="desk-product-brand">
           Dokkit
         </span>

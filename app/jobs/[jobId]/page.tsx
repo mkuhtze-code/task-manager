@@ -16,13 +16,11 @@ import type { Job } from '@/lib/jobTypes';
 import type { Subtask, Task } from '@/lib/taskTypes';
 import { fmtMins, localDateStr, parseMins, isScheduledForLater } from '@/lib/timeFormat';
 import { doneTasksOf, groupJobTasks, isJobDone, jobProgress, jobNextTask, onTodayCount } from '@/lib/jobUtils';
-import GearMenu from '@/components/GearMenu';
 import { TaskCard } from '@/components/TaskCard';
 import { TaskDetailSheet } from '@/components/TaskDetailSheet';
 import { CaptureSheet } from '@/components/CaptureSheet';
 import type { CaptureCommitOverrides } from '@/lib/capture/commit';
 import { JobEditSheet } from '@/components/JobSheets';
-import SurfaceNav from '@/components/SurfaceNav';
 import UpLink from '@/components/instrument/nav/UpLink';
 import { CheckIcon, ChevronIcon, MapPinIcon } from '@/components/icons';
 import JobFilesPanel from '@/components/JobFilesPanel';
@@ -833,15 +831,19 @@ export default function JobDetailPage() {
 
   if (session && (entLoading || !canJobs)) {
     return (
-      <div className="app-shell">
-        <div className="empty-state">Loading…</div>
+      <div className="app-shell job-detail-surface">
+        <div className="app-header job-detail-header ins-detail-instrument ins-detail-instrument--job">
+          <UpLink href="/jobs" label="Jobs" />
+          <h1 className="app-title">Job</h1>
+        </div>
+        <div className="ins-detail-state ins-detail-state--loading" role="status">Loading job…</div>
       </div>
     );
   }
 
   return (
     <div className={`app-shell job-detail-surface${isDesktop && openTask ? ' has-desk-detail' : ''}${isDesktop ? ' desk-job-detail' : ''}`}>
-      <div className="app-header job-detail-header">
+      <div className="app-header job-detail-header ins-detail-instrument ins-detail-instrument--job">
         <div className="app-header-left" style={{ minWidth: 0, flex: 1 }}>
           <UpLink href="/jobs" label="Jobs" />
           {job && !isDesktop ? (
@@ -882,12 +884,11 @@ export default function JobDetailPage() {
               </div>
             </PillReveal>
           )}
-          <GearMenu context="jobs" userId={session?.user.id ?? null} />
         </div>
       </div>
 
       {error && (
-        <button className="recalc-error" onClick={load} disabled={loading}>
+        <button className="recalc-error ins-detail-state ins-detail-state--error" onClick={load} disabled={loading}>
           {error}
         </button>
       )}
@@ -1219,12 +1220,6 @@ export default function JobDetailPage() {
           )}
         </>
       ) : null}
-
-      <SurfaceNav
-        active="jobs"
-        onAdd={job && !captureOpen ? () => openCapture() : undefined}
-        addLabel="Add a task"
-      />
     </div>
   );
 }

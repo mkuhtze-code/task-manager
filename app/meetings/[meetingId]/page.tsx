@@ -28,8 +28,6 @@ import { useObservationDrafting } from '@/hooks/useObservationDrafting';
 import MeetingObservations from '@/components/MeetingObservations';
 import MeetingCaptureDock from '@/components/MeetingCaptureDock';
 import MeetingExport from '@/components/MeetingExport';
-import GearMenu from '@/components/GearMenu';
-import SurfaceNav from '@/components/SurfaceNav';
 import UpLink from '@/components/instrument/nav/UpLink';
 import { TrashIcon } from '@/components/icons';
 import { checkStorageQuota, STORAGE_FULL_MESSAGE, isQuotaErrorMessage } from '@/lib/assertStorageQuota';
@@ -537,15 +535,13 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
   if (loading || entLoading) {
     return (
       <div className="app-shell">
-        <div className="app-header">
+        <div className="app-header ins-detail-instrument ins-detail-instrument--meeting">
           <UpLink href="/meetings" label="Meetings" />
           <div className="app-title">Meeting</div>
-          <GearMenu />
         </div>
         <div className="content">
-          <p className="empty">Loading…</p>
+          <p className="ins-detail-state ins-detail-state--loading" role="status">Loading…</p>
         </div>
-        <SurfaceNav active="meetings" />
       </div>
     );
   }
@@ -557,15 +553,18 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
   if (!meeting) {
     return (
       <div className="app-shell">
-        <div className="app-header">
+        <div className="app-header ins-detail-instrument ins-detail-instrument--meeting">
           <UpLink href="/meetings" label="Meetings" />
           <div className="app-title">Meeting</div>
-          <GearMenu />
         </div>
         <div className="content">
-          <p className="empty">{error || 'Meeting not found'}</p>
+          <p className="ins-detail-state ins-detail-state--error" role="alert">{error || 'Meeting not found'}</p>
+          {error ? (
+            <button type="button" className="btn-steel" onClick={() => void load()} disabled={saving}>
+              Try again
+            </button>
+          ) : null}
         </div>
-        <SurfaceNav active="meetings" />
       </div>
     );
   }
@@ -574,7 +573,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
 
   return (
     <div className="app-shell meeting-detail-surface">
-      <div className="app-header meeting-detail-header">
+      <div className="app-header meeting-detail-header ins-detail-instrument ins-detail-instrument--meeting">
         <UpLink href="/meetings" label="Meetings" />
         <div className="meeting-detail-header-identity">
           <h1 className="app-title meeting-detail-title">{meeting.text || 'Meeting'}</h1>
@@ -591,7 +590,6 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
             ]}
           />
         </div>
-        <GearMenu />
       </div>
 
       <div className="content meeting-detail-content">
@@ -868,8 +866,6 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
           Delete meeting
         </button>
       </div>
-
-      <SurfaceNav active="meetings" />
     </div>
   );
 }
