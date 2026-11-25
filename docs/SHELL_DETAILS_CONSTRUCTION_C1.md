@@ -46,7 +46,7 @@
 - No Jobs R7, CRM, or Travel day-model epic work.
 - Existing data loading, mutations, task actions, meeting capture/media/export, trip/day logic and route paths remain page-owned and unchanged.
 - Task detail remains a transient sheet/pane, not a new route.
-- Only the existing root `app/shell.css` was extended. The five-file root CSS import contract in `app/layout.tsx` is unchanged.
+- Only the existing root `app/surfaces.css` was extended. The five-file root CSS import contract in `app/layout.tsx` is unchanged.
 - Dock safe-area padding, active state, focus-visible treatment and reduced-motion behavior are covered by source-level regression tests.
 
 ## Visual proof still required
