@@ -505,7 +505,7 @@ export default function JobsHome() {
   }
 
   return (
-    <div className="app-shell jobs-shell">
+    <div className="app-shell jobs-shell" data-surface-root="jobs">
       <JobsInstrument activeTodayCount={activeTodayCount} openCount={openCount} attentionCount={attentionCount} doneCount={doneCount} spotlightJobName={spotlightJobName} canCreate={canJobs} onCreate={() => setNewJobOpen(true)} />
 
       {!loading && <SurfaceDatePicker selectedDate={selectedDate} onChange={setSelectedDate} />}
@@ -520,8 +520,8 @@ export default function JobsHome() {
         </button>
       )}
 
-      {!loading && sorted.length > 0 && (
-        <div className="surface-controls">
+      {!loading && (
+        <div className="surface-controls surface-controls--instrument" data-surface-controls="jobs">
         <ExperienceFilterBar
           ariaLabel="Job filters"
           value={listFilter}

@@ -124,15 +124,9 @@ export default function AppChrome({
             </>
           )}
 
-          {session?.user?.id && headerProps && (
+          {pathname === '/' && session?.user?.id && headerProps && (
             <div className="persistent-today-header-shell">
-              <TodayHeader
-                {...headerProps}
-                onRecalcRoute={pathname === '/' ? headerProps.onRecalcRoute : () => router.push('/')}
-                onViewMap={pathname === '/' ? headerProps.onViewMap : () => router.push('/')}
-                onRealityCheck={pathname === '/' ? headerProps.onRealityCheck : () => router.push('/')}
-                onDockIt={pathname === '/' ? headerProps.onDockIt : () => router.push('/')}
-              />
+              <TodayHeader {...headerProps} />
             </div>
           )}
 
