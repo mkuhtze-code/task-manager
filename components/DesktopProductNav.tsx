@@ -188,7 +188,7 @@ export default function DesktopProductNav({ variant = 'top' }: { variant?: 'top'
     );
 
   // Jobs / Meetings / Travel list headers own the create CTA — do not
-  // also show the top-nav primary (double "add" buttons).
+  // also show the rail primary (double "add" buttons).
   // Surfaces that place create/dock in their own workspace header.
   const surfaceOwnsPrimary =
     pathname === '/' ||
