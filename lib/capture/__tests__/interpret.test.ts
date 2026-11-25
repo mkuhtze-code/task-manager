@@ -44,6 +44,22 @@ describe('interpretCapture — one deterministic interpretation entry', () => {
     expect(result.proposals.every((proposal) => proposal.operation === 'create')).toBe(true);
   });
 
+
+  it('keeps the call and ordered office-to-Mellons-Bay sequence as two canonical proposals', () => {
+    const result = interpretCapture({
+      text: 'Call Jordan tomorrow around 2pm about the warranties. Head to the office first before heading to Mellons Bay tomorrow morning.',
+      source: 'text',
+      todayIso: TODAY,
+    });
+    expect(result.outcome).toBe('multiple');
+    expect(result.proposals).toHaveLength(2);
+    expect(result.proposals[0].summary.toLowerCase()).toContain('jordan');
+    expect(result.proposals[1].summary.toLowerCase()).toContain('mellons bay');
+    expect(result.proposals[1].sourceText?.toLowerCase()).toContain('office first before heading');
+    expect(result.proposals[1].locationText).toBe('Mellons Bay');
+    expect(result.proposals[1].legacyFields?.temporalRaw).toBe('tomorrow morning');
+  });
+
   it('does not turn speculative or question-like utterances into fake creates', () => {
     const speculative = interpretCapture({
       text: 'Maybe I should call the supplier tomorrow.',

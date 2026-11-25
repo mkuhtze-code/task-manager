@@ -82,6 +82,20 @@ describe('Stage 5 multi-act acceptance fixtures', () => {
   });
 
 
+
+  it('splits a Jordan call from the ordered office-to-Mellons Bay travel act', () => {
+    const text = 'Call Jordan tomorrow around 2pm about the warranties. Head to the office first before heading to Mellons Bay tomorrow morning.';
+    const result = processCaptureSpeech({ todayIso: TODAY, text });
+    expect(result.outcome).toBe('CREATE_MULTIPLE_TASKS');
+    expect(result.proposals).toHaveLength(2);
+    expect(result.proposals[0].summary.toLowerCase()).toContain('jordan');
+    expect(result.proposals[0].summary.toLowerCase()).toContain('warrant');
+    expect(result.proposals[1].summary.toLowerCase()).toContain('office');
+    expect(result.proposals[1].summary.toLowerCase()).toContain('mellons bay');
+    expect(result.proposals[1].summary.toLowerCase()).not.toContain('jordan');
+    expect(result.proposals[1].summary.toLowerCase()).not.toContain('warrant');
+  });
+
 describe('deterministic commitment-frame segmentation', () => {
   it('separates independent speaker commitments and reminder actions without splitting compound objects', () => {
     const clauses = extractActionClauses(
