@@ -46,7 +46,7 @@ describe('Shell + detail construction C1', () => {
   });
 
   it('keeps task detail as a transient sheet rather than inventing a second route', () => {
-    expect(taskSheet).toContain('task-detail-header');
+    expect(taskSheet).toContain('task-detail-header ins-detail-sheet-header');
     expect(taskSheet).toContain('useDialogA11y');
     expect(taskSheet).toContain('aria-modal="true"');
   });
