@@ -61,6 +61,7 @@ const periodLoadLabel = (period: Period) => {
   if (period.loadMins <= 180) return 'Steady';
   return 'Busy';
 };
+const allDayCommitmentsCount = (items: DayObjectCommitment[]) => items.filter(item => item.all_day).length;
 const clockLabel = (value: string) => {
   const date = new Date(value);
   return fmtClock(`${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`);
@@ -93,6 +94,7 @@ export function TodayPeriodBoard({ taskLoadError, rowProps, commitments = [], li
   const focusedPeriod = periods.find(period => period.id === focusedPeriodId) ?? focusedDefault;
   const otherPeriods = periods.filter(period => period.id !== focusedPeriod.id);
   const otherItemCount = otherPeriods.reduce((sum, period) => sum + itemCount(period), 0);
+  const dayItemCount = periods.reduce((sum, period) => sum + itemCount(period), 0) + allDayCommitmentsCount(commitments);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const actionLockRef = useRef(false);
@@ -130,7 +132,7 @@ export function TodayPeriodBoard({ taskLoadError, rowProps, commitments = [], li
   }, [captureOpen]);
 
   return (
-    <section className="today-period-board" aria-label="Today">
+    <section className="today-period-board" aria-label="Today" data-day-state={taskLoadError ? 'error' : isLoading ? 'loading' : dayItemCount === 0 ? 'empty' : 'planned'} data-day-count={dayItemCount}>
       {taskLoadError ? <div className="empty-state" role="alert"><div className="empty-state-title">Couldn't load your tasks.</div><div className="empty-state-sub">{taskLoadError}</div></div> : null}
       {allDayCommitments.length ? <div className="today-period-board__all-day" aria-label="All-day commitments" data-count={allDayCommitments.length}>{allDayCommitments.map(item => item.href ? <a key={item.id} href={item.href}>{item.title}</a> : <span key={item.id}>{item.title}</span>)}</div> : null}
       {isLoading && !taskLoadError ? (
@@ -144,7 +146,7 @@ export function TodayPeriodBoard({ taskLoadError, rowProps, commitments = [], li
             {periods.map(period => {
               const count = itemCount(period);
               const active = period.id === focusedPeriod.id;
-              return <button key={period.id} type="button" className="today-period-board__selector-item" data-period={period.id} data-active={active} aria-pressed={active} onClick={() => { setFocusedPeriodId(period.id); }}>
+              return <button key={period.id} type="button" className="today-period-board__selector-item" data-period={period.id} data-active={active} data-load={periodLoadLabel(period).toLowerCase()} data-count={count} aria-pressed={active} onClick={() => { setFocusedPeriodId(period.id); }}>
                 <strong>{period.label}</strong><span>{count ? `${count} ${count === 1 ? 'item' : 'items'}` : periodLoadLabel(period)}</span>
               </button>;
             })}
@@ -162,7 +164,7 @@ export function TodayPeriodBoard({ taskLoadError, rowProps, commitments = [], li
               })}
               {focusedPeriod.rows.map(row => {
                 const metadata = [row.jobLabel, taskDuration(row), row.task.location_text].filter(Boolean);
-                return <button key={row.task.id} type="button" className="today-period-board__task-row" data-status={row.task.status} data-role={row.task.time_role ?? 'task'} onClick={() => openTask(row.task.id)}>
+                return <button key={row.task.id} type="button" className="today-period-board__task-row" data-status={row.task.status} data-role={row.task.time_role ?? 'task'} aria-label={`Open task actions: ${row.task.text}`} onClick={() => openTask(row.task.id)}>
                   <span className={`today-period-board__task-state is-${row.task.status}`} aria-hidden="true" />
                   <span className="today-period-board__task-copy"><strong>{row.task.text}</strong><small>{metadata.join(' · ')}</small></span>
                   <span className="today-period-board__task-chevron" aria-hidden="true">›</span>
@@ -177,7 +179,7 @@ export function TodayPeriodBoard({ taskLoadError, rowProps, commitments = [], li
               <span>{otherItemCount ? `${otherItemCount} ${otherItemCount === 1 ? 'item' : 'items'}` : 'No other items'}</span>
             </header>
             <div className="today-period-board__rest-list">
-              {otherPeriods.map(period => <button key={period.id} type="button" className="today-period-board__rest-item" data-period={period.id} onClick={() => setFocusedPeriodId(period.id)}>
+              {otherPeriods.map(period => <button key={period.id} type="button" className="today-period-board__rest-item" data-period={period.id} data-load={periodLoadLabel(period).toLowerCase()} data-count={itemCount(period)} aria-label={`Focus ${period.label}, ${itemCount(period)} ${itemCount(period) === 1 ? 'item' : 'items'}, ${periodLoadLabel(period)} load`} onClick={() => setFocusedPeriodId(period.id)}>
                 <span><strong>{period.label}</strong><small>{rangeLabel(period.range)} · {periodLoadLabel(period)}</small></span>
                 <span>{itemCount(period) ? `${itemCount(period)} ${itemCount(period) === 1 ? 'item' : 'items'}` : periodLoadLabel(period)}</span>
               </button>)}
@@ -189,18 +191,39 @@ export function TodayPeriodBoard({ taskLoadError, rowProps, commitments = [], li
       {onCapture ? <div className="today-period-board__capture-float"><button type="button" data-testid="today-capture-primary" aria-label="Capture" onClick={(event) => { if (!captureLockRef.current) { captureLockRef.current = true; const rect = event.currentTarget.getBoundingClientRect(); onCapture({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }); } }} disabled={captureOpen} aria-busy={captureOpen}><span aria-hidden="true">＋</span><strong>{captureOpen ? 'Opening…' : 'Capture'}</strong></button></div> : null}
       {actions && typeof document !== 'undefined' ? createPortal(
         <div className="today-period-board__sheet-backdrop sheet-backdrop" onClick={closeSheet}>
-          <section role="dialog" aria-modal="true" aria-label={`Actions for ${actions.text}`} className="today-period-board__sheet sheet-panel" onClick={e => e.stopPropagation()}>
+          <section role="dialog" aria-modal="true" aria-label={`Actions for ${actions.text}`} className="today-period-board__sheet sheet-panel" onClick={e => e.stopPropagation()} data-testid="today-task-action-sheet">
             <div className="today-period-board__sheet-handle" />
-            <header><div><span className="today-period-board__eyebrow">Task details</span><h2>{actions.text}</h2><p>{actions.intended_time ? `At ${actions.intended_time}` : 'Unscheduled'}{selected?.jobLabel ? ` · ${selected.jobLabel}` : ''}{actions.location_text ? ` · ${actions.location_text}` : ''}</p></div><button ref={closeButtonRef} type="button" aria-label="Close task actions" onClick={closeSheet}>×</button></header>
+            <header className="today-task-sheet__header">
+              <div className="today-task-sheet__identity">
+                <span className="today-period-board__eyebrow">TASK / {actions.status === 'active' ? 'IN PROGRESS' : actions.status === 'done' ? 'COMPLETE' : 'READY'}</span>
+                <h2>{actions.text}</h2>
+                <p>{selected?.jobLabel || 'Independent task'}{actions.location_text ? ` · ${actions.location_text}` : ''}</p>
+              </div>
+              <button ref={closeButtonRef} type="button" aria-label="Close task actions" onClick={closeSheet}>×</button>
+            </header>
+            <section className="today-task-sheet__facets" aria-label="Task details">
+              <div><span>DAY</span><strong>{actions.surface_date || actions.due_date ? new Date(`${actions.surface_date || actions.due_date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : 'Today'}</strong></div>
+              <div><span>TIME</span><strong>{actions.intended_time ? fmtClock(actions.intended_time) : 'Unscheduled'}</strong></div>
+              <div><span>PERIOD</span><strong>{actions.time_role === 'conditional' ? 'When possible' : actions.intended_time ? (Number(actions.intended_time.slice(0, 2)) < 11 ? 'Morning' : Number(actions.intended_time.slice(0, 2)) < 14 ? 'Midday' : Number(actions.intended_time.slice(0, 2)) < 17 ? 'Afternoon' : 'Evening') : 'Flexible'}</strong></div>
+              <div><span>JOB</span><strong>{selected?.jobLabel || 'No job link'}</strong></div>
+              <div><span>PLACE</span><strong>{actions.location_text || 'No place set'}</strong></div>
+              <div><span>MINUTES</span><strong>{actions.estimate_mins > 0 ? fmtMins(actions.estimate_mins) : 'Unknown'}</strong></div>
+            </section>
             {actions.trigger_condition ? <p className="today-period-board__trigger">Waiting for: {actions.trigger_condition}</p> : null}
-            <div className="today-period-board__sheet-actions">
-              {actions.status !== 'done' ? <button className="is-primary" type="button" onClick={() => runSheetAction(() => rowProps.onComplete(actions.id))}>Mark as done</button> : null}
-              {actions.status === 'active' ? <button type="button" onClick={() => runSheetAction(() => rowProps.onStop(actions.id))}>Stop timer</button> : actions.status !== 'done' && actions.time_role !== 'conditional' && actions.estimate_mins > 0 ? <button type="button" disabled={selected?.anyActive} onClick={() => runSheetAction(() => rowProps.onStart(actions.id))}>Start</button> : null}
-              {actions.time_role !== 'conditional' ? <button type="button" onClick={() => runSheetAction(() => onCarry(actions.id))}>Carry</button> : null}
-              <button type="button" onClick={() => runSheetAction(() => rowProps.onOpenDetails(actions.id))}>Details / Edit</button>
-              {actions.intended_time || actions.time_role ? <button type="button" onClick={() => runSheetAction(() => onDismissMetadata(actions.id, 'time'))}>Clear time</button> : null}
-              {actions.location_text || actions.lat != null || actions.lng != null ? <button type="button" onClick={() => runSheetAction(() => onDismissMetadata(actions.id, 'location'))}>Clear location</button> : null}
-              {actions.job_id ? <button type="button" onClick={() => runSheetAction(() => onDismissMetadata(actions.id, 'job'))}>Clear job</button> : null}
+            <div className="today-task-sheet__actions">
+              <div className="today-task-sheet__primary">
+                {actions.status === 'active' ? <button className="is-primary" type="button" onClick={() => runSheetAction(() => rowProps.onStop(actions.id))}>Stop timer</button> : actions.status !== 'done' ? <button className="is-primary" type="button" onClick={() => runSheetAction(() => rowProps.onComplete(actions.id))}>Mark as done</button> : <div className="today-task-sheet__completed" role="status">Completed</div>}
+              </div>
+              <div className="today-task-sheet__secondary">
+                {actions.status !== 'done' && actions.status !== 'active' && actions.time_role !== 'conditional' && actions.estimate_mins > 0 ? <button type="button" disabled={selected?.anyActive} onClick={() => runSheetAction(() => rowProps.onStart(actions.id))}>Start timer</button> : null}
+                {actions.time_role !== 'conditional' && actions.status !== 'done' ? <button type="button" onClick={() => runSheetAction(() => onCarry(actions.id))}>Carry to another day</button> : null}
+                <button type="button" onClick={() => runSheetAction(() => rowProps.onOpenDetails(actions.id))}>Edit task details</button>
+              </div>
+              {(actions.intended_time || actions.time_role || actions.location_text || actions.lat != null || actions.lng != null || actions.job_id) ? <div className="today-task-sheet__metadata-actions">
+                {actions.intended_time || actions.time_role ? <button type="button" onClick={() => runSheetAction(() => onDismissMetadata(actions.id, 'time'))}>Clear time</button> : null}
+                {actions.location_text || actions.lat != null || actions.lng != null ? <button type="button" onClick={() => runSheetAction(() => onDismissMetadata(actions.id, 'location'))}>Clear place</button> : null}
+                {actions.job_id ? <button type="button" onClick={() => runSheetAction(() => onDismissMetadata(actions.id, 'job'))}>Clear job</button> : null}
+              </div> : null}
             </div>
           </section>
         </div>,
