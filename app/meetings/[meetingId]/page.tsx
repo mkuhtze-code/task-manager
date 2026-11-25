@@ -28,8 +28,6 @@ import { useObservationDrafting } from '@/hooks/useObservationDrafting';
 import MeetingObservations from '@/components/MeetingObservations';
 import MeetingCaptureDock from '@/components/MeetingCaptureDock';
 import MeetingExport from '@/components/MeetingExport';
-import GearMenu from '@/components/GearMenu';
-import SurfaceNav from '@/components/SurfaceNav';
 import UpLink from '@/components/instrument/nav/UpLink';
 import { TrashIcon } from '@/components/icons';
 import { checkStorageQuota, STORAGE_FULL_MESSAGE, isQuotaErrorMessage } from '@/lib/assertStorageQuota';
@@ -540,12 +538,10 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
         <div className="app-header">
           <UpLink href="/meetings" label="Meetings" />
           <div className="app-title">Meeting</div>
-          <GearMenu />
         </div>
         <div className="content">
           <p className="empty">Loading…</p>
         </div>
-        <SurfaceNav active="meetings" />
       </div>
     );
   }
@@ -560,12 +556,10 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
         <div className="app-header">
           <UpLink href="/meetings" label="Meetings" />
           <div className="app-title">Meeting</div>
-          <GearMenu />
         </div>
         <div className="content">
           <p className="empty">{error || 'Meeting not found'}</p>
         </div>
-        <SurfaceNav active="meetings" />
       </div>
     );
   }
@@ -591,7 +585,6 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
             ]}
           />
         </div>
-        <GearMenu />
       </div>
 
       <div className="content meeting-detail-content">
@@ -868,8 +861,6 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
           Delete meeting
         </button>
       </div>
-
-      <SurfaceNav active="meetings" />
     </div>
   );
 }
