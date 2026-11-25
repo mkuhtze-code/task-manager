@@ -26,7 +26,7 @@
 | `app/jobs/[jobId]/page.tsx` | Page-owned identity, task/evidence/more sections, existing task and job sheets | `UpLink → /jobs` |
 | `app/meetings/[meetingId]/page.tsx` | Page-owned identity, attendees, connections, capture, observations, decisions/actions, media and export | `UpLink → /meetings` |
 | `app/travel/[tripId]/page.tsx` | Page-owned trip identity, day strip, TripDayPanel, stops and travel tools | `UpLink → /travel` |
-| Task detail | `components/TaskDetailSheet.tsx`, transient sheet / desktop pane; no separate full-page route found | Existing sheet dismissal and focus lifecycle |
+| Task detail | `components/TaskDetailSheet.tsx`, transient sheet / desktop pane; no separate full-page route found | Shared identity/readout treatment strengthened; existing sheet dismissal and focus lifecycle retained |
 
 ### Composition seams found and corrected
 
