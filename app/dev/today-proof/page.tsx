@@ -75,7 +75,7 @@ export default function TodayConstructionProofPage() {
         onCarry={() => {}}
         onDismissMetadata={() => {}}
       />
+      <SystemDock lens="today" />
     </main>
-    <SystemDock lens="today" />
   );
 }
