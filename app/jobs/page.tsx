@@ -538,13 +538,9 @@ export default function JobsHome() {
       )}
 
       {loading || entLoading ? (
-        <div className="empty-state">
-          Loading…
-        </div>
+        <div className="empty-state ins-surface-state ins-surface-state--loading" role="status"><span className="ins-surface-state__mark" aria-hidden="true" />Loading jobs</div>
       ) : sorted.length === 0 ? (
-        <div className="empty-state">
-          <div className="empty-state-title">
-            No jobs yet.
+        <div className="empty-state ins-surface-state ins-surface-state--empty"><span className="ins-surface-state__mark" aria-hidden="true" /><div className="empty-state-title">No jobs yet.
           </div>
 
           <div className="empty-state-sub">
@@ -552,9 +548,7 @@ export default function JobsHome() {
           </div>
         </div>
       ) : filtered.length === 0 ? (
-        <div className="empty-state">
-          <div className="empty-state-title">
-            Nothing in this list.
+        <div className="empty-state ins-surface-state ins-surface-state--filtered"><span className="ins-surface-state__mark" aria-hidden="true" /><div className="empty-state-title">Nothing in this list.
           </div>
 
           <div className="empty-state-sub">

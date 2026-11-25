@@ -431,15 +431,14 @@ export default function MeetingsHome() {
       {loading ? (
         <div className="empty-state ins-surface-state ins-surface-state--loading" role="status"><span className="ins-surface-state__mark" aria-hidden="true" />Loading conversations</div>
       ) : meetings.length === 0 ? (
-        <div className="empty-state meetings-empty ins-surface-state ins-surface-state--empty">
+        <div className="empty-state meetings-empty ins-surface-state ins-surface-state--empty"><span className="ins-surface-state__mark" aria-hidden="true" />
           <div className="empty-state-title">No conversations yet</div>
           <div className="empty-state-sub">
             Notes, decisions, and follow-up in one place.
           </div>
         </div>
       ) : totalVisible === 0 ? (
-        <div className="empty-state">
-          <div className="empty-state-title">Nothing in this view</div>
+        <div className="empty-state ins-surface-state ins-surface-state--filtered"><span className="ins-surface-state__mark" aria-hidden="true" /><div className="empty-state-title">Nothing in this view</div>
           <div className="empty-state-sub">
             Try another filter, or clear search.
           </div>
