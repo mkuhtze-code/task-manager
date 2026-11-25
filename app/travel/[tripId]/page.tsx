@@ -744,6 +744,7 @@ export default function TripDayView() {
   async function loadTrip() {
     const userId = session?.user?.id;
     if (!userId) return;
+    setError('');
     const { data: tripRow, error: tripError } = await supabase.from('trips').select('*').eq('id', tripId).maybeSingle();
     const { data: dayRows, error: daysError } = await supabase
       .from('trip_days').select('*').eq('trip_id', tripId).order('date', { ascending: true });
@@ -768,7 +769,11 @@ export default function TripDayView() {
         setOfflineView(true);
         return;
       }
-      if (tripError || daysError) setError('Trip is not reachable and no saved copy is available on this device.');
+      if (tripError || daysError) {
+        setError('Trip is not reachable and no saved copy is available on this device.');
+      } else {
+        setError('Trip details could not be loaded. Try again.');
+      }
       return;
     }
 
@@ -1638,7 +1643,14 @@ export default function TripDayView() {
           <UpLink href="/travel" label="Travel" />
           <h1 className="app-title">Trip</h1>
         </div>
-        <div className="empty-state" role="status">Loading trip…</div>
+        <div className={error ? 'ins-detail-state ins-detail-state--error' : 'ins-detail-state ins-detail-state--loading'} role={error ? 'alert' : 'status'}>
+          {error || 'Loading trip…'}
+        </div>
+        {error ? (
+          <button type="button" className="btn-steel" onClick={() => void loadTrip()} disabled={!session}>
+            Try again
+          </button>
+        ) : null}
       </div>
     );
   }
