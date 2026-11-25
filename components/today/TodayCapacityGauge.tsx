@@ -19,9 +19,12 @@ export function formatTodayCapacityDialLabel(capacity: TodayCapacityPresentation
     .replace(/^About\\s+/, '')
     .replace(/\\s+(?:left|short)$/, '')
     .trim();
-  // Preserve hour/minute information while dropping prose that competes with
-  // the small dial. State is communicated by the face and full accessible name.
-  return duration.replace(/\\s+/g, ' ');
+  // A short suffix keeps simple durations self-explanatory; mixed durations
+  // collapse to a single compact token so the 76px face never wraps.
+  const compact = duration.replace(/\\s+/g, '');
+  if (capacity.state === 'over') return compact.includes('m') && compact.includes('h') ? compact : `${compact} short`;
+  if (compact.includes('m') && compact.includes('h')) return compact;
+  return `${compact} left`;
 }
 
 /** Time-first dial. Only a supplied, finite engine ratio may draw an arc. */
