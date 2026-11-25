@@ -34,7 +34,7 @@ export function TodayInstrument({
   const capacity = formatTodayCapacity({ overloaded, isWorkDay, minutesLeftToday, remainingWorkMins });
 
   return (
-    <section className="ins-today-instrument ins-today-instrument--compact" aria-label="Today context" data-testid="today-instrument" data-selected-day={selectedDateView}>
+    <section className={`ins-today-instrument ins-today-instrument--compact${selectedDateView ? ' is-selected-day' : ''}`} aria-label="Today context" data-testid="today-instrument" data-selected-day={selectedDateView} data-capacity-state={capacity.state}>
       <div className="ins-today-instrument__reference-header">
         <div className="ins-today-instrument__reference-identity">
           <h1>{selectedDateView ? 'Selected day' : 'Today'}</h1>
@@ -43,7 +43,7 @@ export function TodayInstrument({
             {datePickerControl ? <div className="ins-today-instrument__date-control">{datePickerControl}</div> : null}
           </div>
         </div>
-        <div className="ins-today-instrument__actions">
+        <div className="ins-today-instrument__actions" aria-hidden={selectedDateView || undefined}>
           <TodayCapacityGauge capacity={capacity} progress01={capacityProgress01} hidden={selectedDateView} />
         </div>
       </div>
