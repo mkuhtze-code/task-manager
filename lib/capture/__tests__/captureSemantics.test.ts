@@ -70,6 +70,16 @@ describe('Stage 5 capture semantics', () => {
   });
 });
 
+describe('applied temporal title cleanup', () => {
+  it('removes the complete tomorrow-morning phrase while preserving the travel sequence', () => {
+    expect(stripAppliedCaptureTemporalPhrase(
+      'Head to the office first before heading to Mellons Bay tomorrow morning',
+      'tomorrow morning',
+      true,
+    )).toBe('Head to the office first before heading to Mellons Bay');
+  });
+});
+
 describe('event-triggered capture scheduling', () => {
   it('does not assign dates to encounter-triggered work, even if the source mentions today', () => {
     const source = 'Ask James about the invoice when I next see him, not today necessarily';
