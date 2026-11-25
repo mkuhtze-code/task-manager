@@ -45,9 +45,9 @@ describe('TodayInstrument live compact context', () => {
     expect(readout.getAttribute('data-capacity-state')).toBe('over');
     expect(readout.getAttribute('aria-label')).toContain('over capacity');
     expect(screen.getByText('1h short')).toBeTruthy();
-    expect(screen.getByText('Over capacity')).toBeTruthy();
     expect(readout.querySelector('strong')?.textContent).toBe('1h short');
-    expect(readout.querySelector('.today-capacity-gauge__kicker')?.textContent).toBe('Over capacity');
+    expect(readout.querySelector('.today-capacity-gauge__kicker')?.textContent).toBe('OVER');
+    expect(readout.getAttribute('data-progress')).toBe('idle');
     expect(screen.queryByText(/% available/)).toBeNull();
   });
 
@@ -66,9 +66,38 @@ describe('TodayInstrument live compact context', () => {
 
     expect(readout.getAttribute('data-capacity-state')).toBe('outside');
     expect(screen.getByText('Outside')).toBeTruthy();
-    expect(readout.querySelector('strong')?.textContent?.length).toBeLessThanOrEqual(9);
+    expect(readout.querySelector('strong')?.textContent).toBe('Outside');
+    expect(readout.getAttribute('data-progress')).toBe('idle');
     expect(readout.getAttribute('aria-label')).toContain('outside work hours');
     expect(readout.querySelector('small')).toBeNull();
+  });
+
+
+  it('uses the same centred ring geometry at compact and full dial sizes', () => {
+    const { container } = render(<TodayInstrument {...base} capacityProgress01={0.625} />);
+    const ring = container.querySelector('.today-capacity-gauge__ring');
+    const arc = container.querySelector('.today-capacity-gauge__progress');
+    expect(ring?.getAttribute('viewBox')).toBe('0 0 88 88');
+    expect(arc?.getAttribute('cx')).toBe('44');
+    expect(arc?.getAttribute('cy')).toBe('44');
+    expect(arc?.getAttribute('r')).toBe('37');
+    expect(container.querySelector('[data-progress="active"]')).toBeTruthy();
+  });
+
+  it('clamps only the supplied progress ratio and keeps the face idle without one', () => {
+    const { container, rerender } = render(<TodayInstrument {...base} capacityProgress01={2} />);
+    const arc = container.querySelector('.today-capacity-gauge__progress');
+    expect(Number(arc?.getAttribute('stroke-dashoffset'))).toBe(0);
+    rerender(<TodayInstrument {...base} capacityProgress01={-1} />);
+    expect(container.querySelector('[data-progress="idle"]')).toBeTruthy();
+    expect(container.querySelector('.today-capacity-gauge__progress')).toBeNull();
+  });
+
+  it('keeps mixed hour/minute labels compact while retaining the full accessible value', () => {
+    render(<TodayInstrument {...base} minutesLeftToday={90} remainingWorkMins={60} />);
+    const readout = screen.getByTestId('today-capacity-gauge');
+    expect(readout.querySelector('strong')?.textContent).toBe('1h30m');
+    expect(readout.getAttribute('aria-label')).toContain('About 1h 30m left');
   });
 
   it('does not render a second commitment-period grid in the compact Today context', () => {
