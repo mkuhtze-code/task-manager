@@ -120,7 +120,8 @@ describe('compact mobile Today composition', () => {
     cleanup();
     render(<TodayHeader {...props} isDesktop overloaded remainingWorkMins={300} />);
     expect(screen.getByText('4h short')).toBeTruthy();
-    expect(screen.getByText('Over capacity')).toBeTruthy();
+    expect(screen.getByTestId('today-capacity-gauge').getAttribute('aria-label')).toContain('over capacity');
+    expect(screen.getByTestId('today-capacity-gauge').querySelector('.today-capacity-gauge__kicker')?.textContent).toBe('OVER');
   });
 
   it('keeps capacity fit authoritative and communicates overload without changing calculations', () => {
@@ -134,7 +135,8 @@ describe('compact mobile Today composition', () => {
     render(<TodayHeader {...props} />);
 
     expect(screen.getByText('1h short')).toBeTruthy();
-    expect(screen.getByText('Over capacity')).toBeTruthy();
+    expect(screen.getByTestId('today-capacity-gauge').getAttribute('aria-label')).toContain('over capacity');
+    expect(screen.getByTestId('today-capacity-gauge').querySelector('.today-capacity-gauge__kicker')?.textContent).toBe('OVER');
     expect(screen.queryByText(/% available/)).toBeNull();
     expect(screen.queryByText('5h planned')).toBeNull();
     expect(screen.queryByText('Not all of this fits today.')).toBeNull();
