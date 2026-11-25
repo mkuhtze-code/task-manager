@@ -28,6 +28,9 @@ describe('Today period board structure contract', () => {
     expect(board).toContain('No other items');
     expect(board).toContain('periodLoadLabel(period)}</span>');
     expect(board).toContain('onClick={() => setFocusedPeriodId(period.id)}');
+    expect(board).toContain('data-day-state=');
+    expect(board).toContain('data-density=');
+    expect(board).toContain('data-load={periodLoadLabel(period).toLowerCase()}');
     expect(board).toContain('today-period-board__focus-loading');
     expect(board).not.toContain('today-period-board__period-card');
   });
@@ -57,6 +60,9 @@ describe('Today period board structure contract', () => {
     expect(board).toContain('rowProps.onComplete(actions.id)');
     expect(board).toContain('rowProps.onStart(actions.id)');
     expect(board).toContain('onCarry(actions.id)');
+    expect(board).toContain('today-task-sheet__facets');
+    expect(board).toContain('today-task-sheet__primary');
+    expect(board).toContain('data-testid="today-task-action-sheet"');
     expect(board).toContain('rowProps.onOpenDetails(actions.id)');
   });
 
