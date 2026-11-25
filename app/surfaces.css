@@ -1691,6 +1691,16 @@
   padding: 0;
 }
 .today-capacity-gauge__kicker {
+  position: static;
+  display: block;
+  width: auto;
+  height: auto;
+  padding: 0;
+  margin: 0;
+  overflow: visible;
+  clip: auto;
+  border: 0;
+  white-space: nowrap;
   color: var(--today-muted);
   font-size: 8px;
   font-weight: 850;
