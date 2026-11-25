@@ -1286,3 +1286,15 @@
   .today-redesign-mobile__quick-actions button,
   .today-day-object-header__actions button { animation: none; transition: none; }
 }
+
+.today-capacity-gauge__kicker {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
