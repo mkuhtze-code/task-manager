@@ -535,7 +535,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
   if (loading || entLoading) {
     return (
       <div className="app-shell">
-        <div className="app-header">
+        <div className="app-header ins-detail-instrument ins-detail-instrument--meeting">
           <UpLink href="/meetings" label="Meetings" />
           <div className="app-title">Meeting</div>
         </div>
@@ -553,7 +553,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
   if (!meeting) {
     return (
       <div className="app-shell">
-        <div className="app-header">
+        <div className="app-header ins-detail-instrument ins-detail-instrument--meeting">
           <UpLink href="/meetings" label="Meetings" />
           <div className="app-title">Meeting</div>
         </div>
