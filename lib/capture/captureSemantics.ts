@@ -75,7 +75,7 @@ export function hasStrongJobNameMatch(summary: string, jobName: string): boolean
 export function stripAppliedCaptureTemporalPhrase(title: string, source: string, dateApplied: boolean): string {
   if (!dateApplied) return title.trim();
   const temporalPatterns = [
-    /\b(?:tomorrow|today|tonight|this\s+(?:morning|afternoon|evening|weekend)|next\s+week(?:'s)?|before\s+the\s+weekend)\b/ig,
+    /\b(?:tomorrow(?:\s+(?:morning|afternoon|evening))?|today(?:\s+(?:morning|afternoon|evening))?|tonight|this\s+(?:morning|afternoon|evening|weekend)|next\s+week(?:'s)?|before\s+the\s+weekend)\b/ig,
     /\bby\s+(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b/ig,
     /\b(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b/ig,
     /\bon\s+(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)(?:\s+(?:morning|afternoon|evening))?\b/ig,
