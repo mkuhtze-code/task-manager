@@ -1172,7 +1172,7 @@
   min-height: 56px;
   justify-content: space-between;
   gap: 12px;
-  padding: 8px 10px;
+  padding: 8px 140px 8px 10px;
   border: 0;
   border-bottom: 1px solid color-mix(in srgb, var(--line) 78%, transparent);
   border-radius: 0;
