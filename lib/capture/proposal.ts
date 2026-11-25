@@ -348,3 +348,89 @@ export function createCaptureInterpretation(
     message: message ?? null,
   };
 }
+
+
+/** Deterministic interpretation for day-level work commitments. */
+export function situationalDayAnchorToCaptureProposal(
+  rawText: string,
+  todayIso?: string,
+): CaptureProposalItem | null {
+  const source = rawText.trim();
+  if (!source) return null;
+  if (
+    /\?\s*$/.test(source) ||
+    /^(?:maybe|perhaps|possibly|i(?:'m| am) wondering|i wonder|i might|i may|i could|not sure|unsure|hmm)\b/i.test(source) ||
+    /\b(?:not working|not on site|won't be working|will not be working|can't work|cannot work|don't work|didn't work|cancel(?:led|ed)?)\b/i.test(source) ||
+    /\b[A-Z][\p{L}'’-]+\s+(?:said|says|told|tells)\b/u.test(source)
+  ) return null;
+
+  const spanMatch = source.match(
+    /\b(all[\s-]+day|the whole day|whole day|entire day|all[\s-]+morning|the whole morning|whole morning|all[\s-]+afternoon|the whole afternoon|whole afternoon|all[\s-]+evening|most of (?:the )?day|most of (?:the )?morning)\b/i,
+  );
+  const tiedUp = /\b(?:tied\s+up|flat\s+out|on\s+the\s+tools|on\s+site|on-site)\b/i.test(source);
+  const workingOn = source.match(
+    /\bworking\s+on\s+(?:the\s+)?(.+?)(?=\s+\b(?:all[\s-]+day|the whole day|whole day|entire day|all[\s-]+morning|the whole morning|whole morning|all[\s-]+afternoon|the whole afternoon|whole afternoon|all[\s-]+evening|most of (?:the )?day|most of (?:the )?morning|today|tomorrow|this morning|this afternoon|this evening)\b|\s+at\s+|$)/i,
+  );
+  const onTools = /\bon\s+the\s+tools\b/i.test(source);
+  const onSite = /\b(?:on\s+site|on-site)\b/i.test(source);
+  const place = extractCapturePlaceCandidate(source);
+  const hasWorkFrame = !!workingOn || onTools || onSite || tiedUp ||
+    /\b(?:working|work|at\s+the\s+job|on\s+the\s+job)\b/i.test(source);
+  if (!spanMatch && !(place && hasWorkFrame)) return null;
+  if (!hasWorkFrame && !place) return null;
+
+  const temporalLabel = spanMatch?.[1]?.replace(/\s+/g, ' ').toLocaleLowerCase() ?? null;
+  const normalizedSpan = temporalLabel?.replace(/^(?:the )/, '') ?? null;
+  const estimateMins = normalizedSpan
+    ? /day/.test(normalizedSpan) && !/morning|afternoon|evening/.test(normalizedSpan)
+      ? (/most/.test(normalizedSpan) ? 360 : 480)
+      : /most/.test(normalizedSpan) ? 210 : 240
+    : tiedUp ? 360 : null;
+
+  let workObject = workingOn?.[1]?.trim() ?? '';
+  workObject = workObject
+    .replace(/^(?:the|a|an)\s+/i, '')
+    .replace(/\s+(?:at|on)\s+.*$/i, '')
+    .replace(/[.,;:!?]+$/g, '')
+    .trim();
+  if (onTools && !workingOn) workObject = 'tools';
+
+  const titleCase = (value: string) =>
+    value ? value.charAt(0).toLocaleUpperCase() + value.slice(1) : value;
+  let summary: string;
+  if (workObject) summary = titleCase(workObject) + (place ? ' at ' + place : '');
+  else if (onSite) summary = 'On site' + (place ? ' at ' + place : '');
+  else if (tiedUp) summary = 'Work commitment' + (place ? ' at ' + place : '');
+  else summary = 'Work' + (place ? ' at ' + place : '');
+
+  const today = todayIso ?? localDateStr(new Date());
+  const parsed = parseThought(source, today);
+  const date = parsed.date ?? today;
+  return {
+    proposalId: stableId(source, 'situational-day-anchor:' + source.toLocaleLowerCase()),
+    operation: 'create',
+    summary,
+    sourceText: source,
+    surfaceDate: date,
+    dueDate: null,
+    intendedTime: null,
+    timeRole: 'event',
+    estimateMins,
+    jobId: null,
+    locationText: place,
+    blocked: false,
+    confidence: 0.68,
+    reason: 'commitment_signal',
+    selected: true,
+    status: 'pending',
+    legacyFields: {
+      kind: 'commitment',
+      actionVerb: 'work',
+      temporalRaw: temporalLabel ?? (parsed.date ? 'today' : 'work block'),
+      temporalRelation: 'on',
+      actionConfidence: 'medium',
+      situationalDayAnchor: true,
+      dayAnchorKind: normalizedSpan ?? 'work_block',
+    },
+  };
+}
