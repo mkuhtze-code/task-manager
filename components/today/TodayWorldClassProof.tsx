@@ -74,6 +74,8 @@ export function TodayWorldClassProof({ state = 'over' }: { state?: ProofState })
       />
       <TodayPeriodBoard
         taskLoadError={state === 'error' ? 'The day could not be refreshed. Your last saved plan is still here.' : null}
+        overloaded={overloaded}
+        outsideWorkHours={state === 'outside'}
         isDesktop={false}
         rowProps={rowProps}
         commitments={commitments as any}
