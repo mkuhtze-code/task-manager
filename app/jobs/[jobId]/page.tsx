@@ -836,7 +836,7 @@ export default function JobDetailPage() {
           <UpLink href="/jobs" label="Jobs" />
           <h1 className="app-title">Job</h1>
         </div>
-        <div className="empty-state" role="status">Loading job…</div>
+        <div className="ins-detail-state ins-detail-state--loading" role="status">Loading job…</div>
       </div>
     );
   }
@@ -888,7 +888,7 @@ export default function JobDetailPage() {
       </div>
 
       {error && (
-        <button className="recalc-error" onClick={load} disabled={loading}>
+        <button className="recalc-error ins-detail-state ins-detail-state--error" onClick={load} disabled={loading}>
           {error}
         </button>
       )}
