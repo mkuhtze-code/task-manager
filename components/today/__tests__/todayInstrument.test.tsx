@@ -22,6 +22,8 @@ describe('TodayInstrument live compact context', () => {
     expect(readout.getAttribute('data-capacity-state')).toBe('available');
     expect(screen.getByText('4h left')).toBeTruthy();
     expect(readout.querySelector('small')).toBeNull();
+    expect(readout.querySelectorAll('strong').length).toBe(1);
+    expect(readout.querySelector('.today-capacity-gauge__kicker')?.textContent).toBe('');
     expect(screen.queryByText(/% available/)).toBeNull();
     expect(screen.queryByTestId('today-capture-primary')).toBeNull();
   });
@@ -66,6 +68,7 @@ describe('TodayInstrument live compact context', () => {
 
     expect(readout.getAttribute('data-capacity-state')).toBe('outside');
     expect(screen.getByText('Outside')).toBeTruthy();
+    expect(readout.querySelectorAll('strong').length).toBe(1);
     expect(readout.querySelector('strong')?.textContent).toBe('Outside');
     expect(readout.getAttribute('data-progress')).toBe('idle');
     expect(readout.getAttribute('aria-label')).toContain('outside work hours');
@@ -128,8 +131,9 @@ describe('TodayInstrument live compact context', () => {
     expect(container.querySelector('.today-capacity-gauge')).toBeTruthy();
   });
 
-  it('keeps selected-date capacity hidden', () => {
+  it('uses a selected-day identity while keeping capacity hidden', () => {
     const { container } = render(<TodayInstrument {...base} selectedDateView />);
+    expect(screen.getByRole('heading', { name: 'Selected day' })).toBeTruthy();
     expect(
       container.querySelector('.ins-today-instrument__capacity-readout')?.hasAttribute('hidden')
     ).toBe(true);
