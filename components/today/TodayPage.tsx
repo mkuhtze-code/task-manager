@@ -2555,6 +2555,8 @@ export function TodayPage() {
         travelTripName={travelTodayContext?.tripName ?? null}
         liveDayPlan={liveDayPlan}
         taskLoadError={taskLoadError}
+        overloaded={overloaded}
+        outsideWorkHours={!isWorkDay}
         isLoading={!taskDataReady && tasks.length === 0 && !taskLoadError}
         captureOpen={captureOpen}
         isDesktop={isDesktop}
