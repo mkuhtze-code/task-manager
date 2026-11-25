@@ -970,6 +970,8 @@
   stroke-width: 5.5;
   stroke-linecap: round;
   stroke-linejoin: round;
+  transform: none;
+  transform-origin: 50% 50%;
   transition: stroke-dashoffset 220ms cubic-bezier(.2,.7,.2,1);
 }
 .today-capacity-gauge__copy {
