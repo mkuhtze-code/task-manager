@@ -2937,3 +2937,37 @@
   border-radius: var(--radius-md);
   background: rgba(36, 81, 212, 0.035);
 }
+
+
+/* Detail route states are explicit, recoverable and visually part of the same instrument. */
+.ins-detail-state {
+  display: block;
+  min-width: 0;
+  margin: var(--space-4) 0;
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: rgba(36, 81, 212, 0.035);
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+.ins-detail-state--loading {
+  display: flex;
+  min-height: 64px;
+  align-items: center;
+}
+
+.ins-detail-state--error {
+  border-color: color-mix(in srgb, var(--warning) 45%, var(--line));
+  background: color-mix(in srgb, var(--warning) 5%, var(--paper));
+  color: var(--warning);
+  text-align: left;
+}
+
+button.ins-detail-state--error {
+  width: 100%;
+  font: inherit;
+  cursor: pointer;
+}
