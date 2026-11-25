@@ -10,6 +10,8 @@ import type { Task } from '@/lib/taskTypes';
 
 type TodayDayObjectProps = {
   taskLoadError: string | null;
+  overloaded?: boolean;
+  outsideWorkHours?: boolean;
   isDesktop: boolean;
   rowProps: TodayFigureMarksProps & {
     driveFromBaseMins: number;
@@ -36,6 +38,8 @@ type TodayDayObjectProps = {
 
 export function TodayDayObject({
   taskLoadError,
+  overloaded = false,
+  outsideWorkHours = false,
   isDesktop,
   rowProps,
   commitments = [],
@@ -63,6 +67,8 @@ export function TodayDayObject({
         {emailDragActive ? <div className="today-email-drop-hint" role="status">Add email to Today</div> : null}
         <TodayPeriodBoard
           taskLoadError={taskLoadError}
+          overloaded={overloaded}
+          outsideWorkHours={outsideWorkHours}
           isDesktop={isDesktop}
           rowProps={rowProps}
           commitments={commitments}
