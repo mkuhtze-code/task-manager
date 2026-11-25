@@ -6,6 +6,7 @@ const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf8');
 
 describe('Today period board structure contract', () => {
   const board = read('components/today/TodayPeriodBoard.tsx');
+  const dayObject = read('components/today/TodayDayObject.tsx');
   const page = read('components/today/TodayPage.tsx');
   const header = read('components/TodayHeader.tsx');
   const surfaces = read('app/surfaces.css');
