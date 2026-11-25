@@ -24,6 +24,9 @@ describe('Today period board structure contract', () => {
     expect(board).toContain('today-period-board__task-row');
     expect(board).toContain('onClick={() => openTask(row.task.id)}');
     expect(board).toContain('today-period-board__rest');
+    expect(board).toContain('data-empty={itemCount(focusedPeriod) === 0}');
+    expect(board).toContain('No other items');
+    expect(board).toContain('periodLoadLabel(period)}</span>');
     expect(board).toContain('onClick={() => setFocusedPeriodId(period.id)}');
     expect(board).toContain('today-period-board__focus-loading');
     expect(board).not.toContain('today-period-board__period-card');
