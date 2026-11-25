@@ -119,6 +119,7 @@ describe('R2 Today composition contract', () => {
     expect(proof).toContain('isDesktop={isDesktop}');
     expect(surfaces).toContain('.today-redesign-mobile .ins-today-instrument__reference-header');
     expect(surfaces).toContain('.today-period-board__focus-stage');
+    expect(surfaces).toContain('padding-right: 148px;');
   });
 
   it('preserves task landmarks and mutation callbacks', () => {
