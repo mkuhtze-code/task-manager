@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
 import { useSurfaceMode } from '@/hooks/useSurfaceMode';
+import DesktopProductNav from '@/components/DesktopProductNav';
 import {
   cycleSurfacePreference,
   surfacePreferenceLabel,
@@ -124,6 +125,7 @@ export default function DesktopSidebar() {
 
   return (
     <aside className="desk-sidebar desk-sidebar-settings" aria-label="Settings">
+      <DesktopProductNav variant="rail" />
       <div className="desk-sidebar-brand desk-sidebar-brand-muted">Settings</div>
       <nav className="desk-sidebar-nav">
         <div className="desk-nav-group">
