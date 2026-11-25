@@ -45,6 +45,16 @@ describe('Shell + detail construction C1', () => {
     expect(page).not.toContain('<GearMenu');
   });
 
+  it('provides designed loading and recoverable error states on all detail routes', () => {
+    expect(job).toContain('ins-detail-state--loading');
+    expect(job).toContain('ins-detail-state--error');
+    expect(meeting).toContain('ins-detail-state--loading');
+    expect(meeting).toContain('ins-detail-state--error');
+    expect(travel).toContain('ins-detail-state--loading');
+    expect(travel).toContain('onClick={() => void loadTrip()}');
+    expect(surfaces).toContain('.ins-detail-state--error');
+  });
+
   it('keeps task detail as a transient sheet rather than inventing a second route', () => {
     expect(taskSheet).toContain('task-detail-header ins-detail-sheet-header');
     expect(taskSheet).toContain('useDialogA11y');
