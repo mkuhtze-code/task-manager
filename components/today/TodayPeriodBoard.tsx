@@ -80,7 +80,7 @@ export function TodayPeriodBoard({ taskLoadError, rowProps, commitments = [], li
     };
   });
   const outside = segments.filter(segment => segment.range[0] === segment.range[1]);
-  const outsideCount = outside.reduce((n, segment) => n + segment.rows.length, 0);
+  const outsideCount = outside.reduce((n, segment) => n + segment.rows.length + segment.commitments.length, 0);
   const now = new Date();
   const minute = now.getHours() * 60 + now.getMinutes();
   const current = periods.find(p => minute >= p.range[0] && minute < p.range[1]) ?? periods[0];
@@ -92,6 +92,7 @@ export function TodayPeriodBoard({ taskLoadError, rowProps, commitments = [], li
   const [focusedPeriodId, setFocusedPeriodId] = useState<PeriodId | null>(null);
   const focusedPeriod = periods.find(period => period.id === focusedPeriodId) ?? focusedDefault;
   const otherPeriods = periods.filter(period => period.id !== focusedPeriod.id);
+  const otherItemCount = otherPeriods.reduce((sum, period) => sum + itemCount(period), 0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const actionLockRef = useRef(false);
@@ -148,10 +149,10 @@ export function TodayPeriodBoard({ taskLoadError, rowProps, commitments = [], li
               </button>;
             })}
           </nav>
-          <section key={focusedPeriod.id} className="today-period-board__focus-stage" data-period={focusedPeriod.id} data-density={itemCount(focusedPeriod) === 0 ? 'empty' : itemCount(focusedPeriod) <= 2 ? 'light' : itemCount(focusedPeriod) <= 5 ? 'steady' : 'full'} aria-label={`${focusedPeriod.label} in focus`}>
+          <section key={focusedPeriod.id} className="today-period-board__focus-stage" data-period={focusedPeriod.id} data-empty={itemCount(focusedPeriod) === 0} data-density={itemCount(focusedPeriod) === 0 ? 'empty' : itemCount(focusedPeriod) <= 2 ? 'light' : itemCount(focusedPeriod) <= 5 ? 'steady' : 'full'} aria-label={`${focusedPeriod.label} in focus`}>
             <header className="today-period-board__focus-heading">
               <div><span className="today-period-board__focus-kicker">IN FOCUS</span><h2>{focusedPeriod.label}</h2><p>{rangeLabel(focusedPeriod.range)} <span aria-hidden="true">·</span> {periodLoadLabel(focusedPeriod)}</p></div>
-              <span className="today-period-board__focus-count">{itemCount(focusedPeriod)} {itemCount(focusedPeriod) === 1 ? 'item' : 'items'}</span>
+              <span className="today-period-board__focus-count">{itemCount(focusedPeriod) ? `${itemCount(focusedPeriod)} ${itemCount(focusedPeriod) === 1 ? 'item' : 'items'}` : 'Open period'}</span>
             </header>
             {focusedPeriod.loadMins > 0 ? <div className="today-period-board__focus-load" role="img" aria-label={`${fmtMins(focusedPeriod.loadMins)} planned in this period`}><span style={{ width: `${Math.min(focusedPeriod.loadMins / Math.max(1, focusedPeriod.range[1] - focusedPeriod.range[0]) * 100, 100)}%` }} /></div> : null}
             <div className="today-period-board__focus-content">
@@ -173,12 +174,12 @@ export function TodayPeriodBoard({ taskLoadError, rowProps, commitments = [], li
           <section className="today-period-board__rest" aria-label="Rest of your day">
             <header className="today-period-board__rest-heading">
               <strong>Rest of your day</strong>
-              <span>{otherPeriods.reduce((sum, period) => sum + itemCount(period), 0)} items</span>
+              <span>{otherItemCount ? `${otherItemCount} ${otherItemCount === 1 ? 'item' : 'items'}` : 'No other items'}</span>
             </header>
             <div className="today-period-board__rest-list">
-              {otherPeriods.map(period => <button key={period.id} type="button" className="today-period-board__rest-item" onClick={() => setFocusedPeriodId(period.id)}>
+              {otherPeriods.map(period => <button key={period.id} type="button" className="today-period-board__rest-item" data-period={period.id} onClick={() => setFocusedPeriodId(period.id)}>
                 <span><strong>{period.label}</strong><small>{rangeLabel(period.range)} · {periodLoadLabel(period)}</small></span>
-                <span>{itemCount(period)} {itemCount(period) === 1 ? 'item' : 'items'}</span>
+                <span>{itemCount(period) ? `${itemCount(period)} ${itemCount(period) === 1 ? 'item' : 'items'}` : periodLoadLabel(period)}</span>
               </button>)}
             </div>
           </section>
