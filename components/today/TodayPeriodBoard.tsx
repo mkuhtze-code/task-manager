@@ -11,6 +11,8 @@ import type { Task } from '@/lib/taskTypes';
 
 type Props = {
   taskLoadError: string | null;
+  overloaded?: boolean;
+  outsideWorkHours?: boolean;
   isDesktop: boolean;
   rowProps: TodayFigureMarksProps & {
     driveFromBaseMins: number;
@@ -67,7 +69,7 @@ const clockLabel = (value: string) => {
   return fmtClock(`${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`);
 };
 
-export function TodayPeriodBoard({ taskLoadError, rowProps, commitments = [], liveDayPlan, onCapture, captureOpen = false, isLoading = false, onCarry, onDismissMetadata }: Props) {
+export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWorkHours = false, rowProps, commitments = [], liveDayPlan, onCapture, captureOpen = false, isLoading = false, onCarry, onDismissMetadata }: Props) {
   const segments = useMemo(() => deriveDayObjectSegments(rowProps.rows, commitments, rowProps.driveFromBaseMins, liveDayPlan), [rowProps.rows, commitments, rowProps.driveFromBaseMins, liveDayPlan]);
   const byId = new Map(segments.map(segment => [segment.id, segment]));
   const periods: Period[] = PERIODS.map(period => {
@@ -132,7 +134,7 @@ export function TodayPeriodBoard({ taskLoadError, rowProps, commitments = [], li
   }, [captureOpen]);
 
   return (
-    <section className="today-period-board" aria-label="Today" data-day-state={taskLoadError ? 'error' : isLoading ? 'loading' : dayItemCount === 0 ? 'empty' : 'planned'} data-day-count={dayItemCount}>
+    <section className="today-period-board" aria-label="Today" data-day-state={taskLoadError ? 'error' : isLoading ? 'loading' : dayItemCount === 0 ? 'empty' : 'planned'} data-capacity-state={overloaded ? 'over' : 'within'} data-work-state={outsideWorkHours ? 'outside' : 'inside'} data-day-count={dayItemCount}>
       {taskLoadError ? <div className="empty-state" role="alert"><div className="empty-state-title">Couldn't load your tasks.</div><div className="empty-state-sub">{taskLoadError}</div></div> : null}
       {allDayCommitments.length ? <div className="today-period-board__all-day" aria-label="All-day commitments" data-count={allDayCommitments.length}>{allDayCommitments.map(item => item.href ? <a key={item.id} href={item.href}>{item.title}</a> : <span key={item.id}>{item.title}</span>)}</div> : null}
       {isLoading && !taskLoadError ? (
@@ -170,7 +172,7 @@ export function TodayPeriodBoard({ taskLoadError, rowProps, commitments = [], li
                   <span className="today-period-board__task-chevron" aria-hidden="true">›</span>
                 </button>;
               })}
-              {!itemCount(focusedPeriod) ? <p className="today-period-board__empty-period">{focusedPeriod.id === 'evening' ? 'Keep this period open for whatever the day brings.' : 'Nothing planned for this period.'}</p> : null}
+              {!itemCount(focusedPeriod) ? <p className="today-period-board__empty-period">{dayItemCount === 0 ? 'Your day is clear. Keep this period open for what comes up.' : focusedPeriod.id === 'evening' ? 'Keep this period open for whatever the day brings.' : 'Nothing planned for this period.'}</p> : null}
             </div>
           </section>
           <section className="today-period-board__rest" aria-label="Rest of your day">
