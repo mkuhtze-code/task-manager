@@ -15,7 +15,8 @@ describe('Constructed day-loop acts', () => {
     expect(capture).toContain('capture-dump-workspace');
     expect(capture).toContain('capture-review-workspace');
     expect(capture).toContain('<article className="capture-review-item"');
-    expect(capture).toContain('capture-review-source');
+    expect(capture).toContain('pendingCaptureBatch ? "SOURCE" : "DUMP"');
+    expect(capture).not.toContain('capture-review-source');
     expect(capture).toContain('capture-dump-empty');
     expect(capture).toContain('capture-interpreting-state');
     expect(capture).toContain('data-status={proposal.status}');
@@ -38,6 +39,30 @@ describe('Constructed day-loop acts', () => {
     expect(review).toBeGreaterThan(-1);
     expect(capture).toContain('geminiSuggested');
     expect(capture).toContain('commitCaptureProposals');
+  });
+
+
+  it('keeps Capture proposal facets in a scroll region above a fixed safe-area commit footer', () => {
+    expect(capture).toContain('data-testid="capture-review-scroll-region"');
+    expect(capture).toContain('className="capture-act-body"');
+    expect(capture).toContain('className="capture-act-footer"');
+    expect(capture).toContain('<textarea');
+    expect(capture).toContain('rows={2}');
+    expect(capture).toContain('capture-review-item__header');
+    expect(capture).toContain('capture-review-item__facets');
+    expect(capture).toContain('capture-review-item__footer');
+    expect(capture).toContain("pendingCaptureBatch.proposals.length === 1 ? '1 proposed action'");
+    expect(capture).not.toContain('Show original dump');
+    expect(capture.indexOf('capture-act-body')).toBeLessThan(capture.indexOf('capture-act-footer'));
+    expect(surfaces).toContain('.capture-sheet.day-act-sheet {');
+    expect(surfaces).toContain('.capture-sheet .day-act-header');
+    expect(surfaces).toContain('grid-template-rows: auto minmax(0, 1fr) auto;');
+    expect(surfaces).toContain('.capture-act-body {');
+    expect(surfaces).toContain('overflow-y: auto;');
+    expect(surfaces).toContain('.capture-act-footer {');
+    expect(surfaces).toContain('env(safe-area-inset-bottom, 0px)');
+    expect(surfaces).toContain('.capture-act-footer .capture-dock-btn {');
+    expect(surfaces).toContain('position: static;');
   });
 
   it('constructs Reality Check as a planned-versus-actual close-out stage', () => {
