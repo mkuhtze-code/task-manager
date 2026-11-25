@@ -2594,3 +2594,12 @@
   .today-period-board__selector-item span { font-size: 8px; }
   .today-period-board__focus-stage { padding: 19px 14px; }
 }
+
+/* Reserve the fixed Capture control's right-hand lane so it never masks rest rows. */
+.today-period-board__rest-list {
+  padding-right: 148px;
+}
+.today-period-board__rest-item { width: 100%; }
+@media (max-width: 359px) {
+  .today-period-board__rest-list { padding-right: 140px; }
+}
