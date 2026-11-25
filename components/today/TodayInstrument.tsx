@@ -37,7 +37,7 @@ export function TodayInstrument({
     <section className="ins-today-instrument ins-today-instrument--compact" aria-label="Today context" data-testid="today-instrument" data-selected-day={selectedDateView}>
       <div className="ins-today-instrument__reference-header">
         <div className="ins-today-instrument__reference-identity">
-          <h1>Today</h1>
+          <h1>{selectedDateView ? 'Selected day' : 'Today'}</h1>
           <div className="ins-today-instrument__date-line">
             <p className="ins-today-instrument__reference-subdate">{weekdayLabel}, {dateOnlyLabel}</p>
             {datePickerControl ? <div className="ins-today-instrument__date-control">{datePickerControl}</div> : null}
