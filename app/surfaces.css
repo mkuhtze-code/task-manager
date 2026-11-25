@@ -2356,3 +2356,241 @@
 }
 .today-period-board[data-work-state="outside"] .today-period-board__focus-stage::before { background: var(--ink-muted); }
 .today-period-board[data-work-state="outside"] .today-period-board__focus-kicker { color: var(--ink-muted); }
+
+
+/* Today visible construction — attached to the authenticated AppChrome header. */
+.today-redesign-mobile {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+.today-redesign-mobile .ins-today-instrument {
+  gap: 17px;
+  padding: 22px 0 17px;
+  border-bottom: 1px solid color-mix(in srgb, var(--steel) 24%, var(--line));
+}
+.today-redesign-mobile .ins-today-instrument__reference-header {
+  grid-template-columns: minmax(0, 1fr) 96px;
+  align-items: center;
+  gap: 12px;
+  min-height: 100px;
+}
+.today-redesign-mobile .ins-today-instrument__reference-identity {
+  gap: 10px;
+}
+.today-redesign-mobile .ins-today-instrument__reference-identity h1 {
+  font-size: clamp(2.7rem, 10.8vw, 3.25rem);
+  font-weight: 850;
+  letter-spacing: -.082em;
+  line-height: .88;
+}
+.today-redesign-mobile .ins-today-instrument__reference-subdate {
+  font-size: 12px;
+  font-weight: 650;
+}
+.today-redesign-mobile .today-capacity-gauge {
+  width: 96px;
+  height: 96px;
+  flex-basis: 96px;
+}
+.today-redesign-mobile .today-capacity-gauge__track,
+.today-redesign-mobile .today-capacity-gauge__progress {
+  stroke-width: 6.5;
+}
+.today-redesign-mobile .today-capacity-gauge__copy {
+  width: 76px;
+  gap: 4px;
+}
+.today-redesign-mobile .today-capacity-gauge__kicker {
+  font-size: 9px;
+  letter-spacing: .16em;
+}
+.today-redesign-mobile .today-capacity-gauge__copy strong {
+  font-size: 11px;
+  font-weight: 850;
+  letter-spacing: -.05em;
+}
+.today-redesign-mobile .ins-today-instrument__secondary {
+  display: block;
+  padding: 0;
+  border: 0;
+}
+.today-redesign-mobile .today-redesign-mobile__controls {
+  min-height: 56px;
+  padding-top: 11px;
+  border-top: 1px solid color-mix(in srgb, var(--steel) 20%, var(--line));
+}
+.today-redesign-mobile .today-closeout-primary {
+  min-height: 46px;
+  border: 1px solid color-mix(in srgb, var(--steel) 46%, var(--line));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--steel) 9%, var(--paper));
+}
+.today-redesign-mobile .today-closeout-primary strong {
+  font-size: 13px;
+  font-weight: 820;
+}
+.today-redesign-mobile .today-redesign-mobile__quick-actions button {
+  min-width: 72px;
+  min-height: 46px;
+  border: 1px solid color-mix(in srgb, var(--ink) 22%, var(--line));
+  border-radius: 12px;
+  background: var(--paper);
+  font-size: 12px;
+  font-weight: 820;
+}
+.today-redesign-mobile.is-selected-day .ins-today-instrument__reference-header {
+  grid-template-columns: minmax(0, 1fr);
+}
+.today-period-board {
+  gap: 18px;
+  padding-top: 17px;
+}
+.today-period-board__selector {
+  gap: 6px;
+  padding: 6px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--ink) 4%, var(--paper));
+}
+.today-period-board__selector-item {
+  min-height: 66px;
+  gap: 6px;
+  border-radius: 11px;
+}
+.today-period-board__selector-item strong {
+  font-size: 12px;
+  font-weight: 820;
+}
+.today-period-board__selector-item span {
+  font-size: 10px;
+  font-weight: 650;
+}
+.today-period-board__selector-item[data-active="true"] {
+  border-color: var(--steel);
+  background: var(--steel);
+  color: #fff;
+  box-shadow: 0 5px 12px rgba(20, 48, 69, .22), inset 0 1px 0 rgba(255,255,255,.2);
+}
+.today-period-board__focus-stage {
+  position: relative;
+  gap: 19px;
+  min-height: 250px;
+  padding: 23px 21px;
+  border: 1px solid color-mix(in srgb, var(--steel) 34%, var(--line));
+  border-left: 5px solid var(--steel);
+  border-radius: 17px;
+  background: linear-gradient(150deg, #fff 0%, color-mix(in srgb, var(--steel) 4%, var(--paper)) 100%);
+  box-shadow: 0 18px 38px rgba(19, 42, 59, .12), 0 3px 8px rgba(19, 42, 59, .055);
+}
+.today-period-board__focus-heading h2 {
+  font-size: clamp(2rem, 7.4vw, 2.45rem);
+  font-weight: 860;
+  letter-spacing: -.068em;
+  line-height: .94;
+}
+.today-period-board__focus-kicker {
+  font-size: 10px;
+  letter-spacing: .18em;
+  font-weight: 900;
+}
+.today-period-board__focus-heading p {
+  font-size: 12px;
+  font-weight: 620;
+}
+.today-period-board__focus-count {
+  padding: 7px 10px;
+  border-color: color-mix(in srgb, var(--steel) 28%, var(--line));
+  background: color-mix(in srgb, var(--steel) 7%, white);
+  font-size: 10px;
+  font-weight: 820;
+}
+.today-period-board__focus-load {
+  height: 6px;
+  background: color-mix(in srgb, var(--steel) 13%, var(--paper));
+}
+.today-period-board__focus-load > span { background: var(--steel); }
+.today-period-board__focus-content {
+  gap: 7px;
+}
+.today-period-board__commitment,
+.today-period-board__task-row {
+  min-height: 68px;
+  padding: 12px 13px;
+  border: 1px solid color-mix(in srgb, var(--steel) 14%, var(--line));
+  border-radius: 12px;
+  background: color-mix(in srgb, white 90%, var(--paper));
+}
+.today-period-board__commitment strong,
+.today-period-board__task-copy strong {
+  font-size: 14px;
+  font-weight: 790;
+  letter-spacing: -.018em;
+}
+.today-period-board__task-copy small,
+.today-period-board__commitment small {
+  font-size: 10px;
+  font-weight: 600;
+}
+.today-period-board__task-state {
+  width: 12px;
+  height: 12px;
+  flex-basis: 12px;
+  border-width: 2px;
+}
+.today-period-board__task-chevron {
+  font-size: 24px;
+  font-weight: 400;
+}
+.today-period-board__empty-period {
+  padding: 27px 10px 25px;
+  font-size: 14px;
+  font-weight: 560;
+}
+.today-period-board__rest {
+  gap: 9px;
+  padding: 0 5px;
+  opacity: .76;
+}
+.today-period-board__rest-heading strong {
+  font-size: 11px;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+.today-period-board__rest-item {
+  min-height: 64px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--line) 88%, transparent);
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--ink) 1.5%, var(--paper));
+}
+.today-period-board__rest-item strong { font-size: 12px; font-weight: 720; }
+.today-period-board__rest-item > span:last-child { font-size: 9px; }
+.today-period-board[data-capacity-state="over"] .today-period-board__focus-stage {
+  border-left-color: var(--warning);
+  background: linear-gradient(150deg, #fff 0%, color-mix(in srgb, var(--warning) 5%, var(--paper)) 100%);
+  box-shadow: 0 18px 38px rgba(120, 57, 18, .10), 0 3px 8px rgba(19, 42, 59, .045);
+}
+.today-period-board[data-work-state="outside"] .today-period-board__focus-stage {
+  border-left-color: var(--ink-muted);
+  background: linear-gradient(150deg, #fff 0%, color-mix(in srgb, var(--ink) 4%, var(--paper)) 100%);
+}
+@media (max-width: 359px) {
+  .today-redesign-mobile .ins-today-instrument__reference-header {
+    grid-template-columns: minmax(0, 1fr) 84px;
+    gap: 8px;
+  }
+  .today-redesign-mobile .today-capacity-gauge {
+    width: 84px;
+    height: 84px;
+    flex-basis: 84px;
+  }
+  .today-redesign-mobile .today-capacity-gauge__copy { width: 72px; }
+  .today-redesign-mobile .ins-today-instrument__reference-identity h1 {
+    font-size: clamp(2.6rem, 11vw, 3rem);
+  }
+  .today-period-board__selector { gap: 3px; padding: 4px; }
+  .today-period-board__selector-item { min-height: 62px; }
+  .today-period-board__selector-item strong { font-size: 10px; }
+  .today-period-board__selector-item span { font-size: 8px; }
+  .today-period-board__focus-stage { padding: 19px 14px; }
+}
