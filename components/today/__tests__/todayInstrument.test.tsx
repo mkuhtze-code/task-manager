@@ -23,7 +23,7 @@ describe('TodayInstrument live compact context', () => {
     expect(screen.getByText('4h left')).toBeTruthy();
     expect(readout.querySelector('small')).toBeNull();
     expect(readout.querySelectorAll('strong').length).toBe(1);
-    expect(readout.querySelector('.today-capacity-gauge__kicker')).toBeNull();
+    expect(readout.querySelector('.today-capacity-gauge__kicker')?.textContent).toBe('OVER');
     expect(screen.queryByText(/% available/)).toBeNull();
     expect(screen.queryByTestId('today-capture-primary')).toBeNull();
   });
