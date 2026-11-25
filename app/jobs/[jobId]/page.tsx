@@ -831,8 +831,12 @@ export default function JobDetailPage() {
 
   if (session && (entLoading || !canJobs)) {
     return (
-      <div className="app-shell">
-        <div className="empty-state">Loading…</div>
+      <div className="app-shell job-detail-surface">
+        <div className="app-header job-detail-header ins-detail-instrument ins-detail-instrument--job">
+          <UpLink href="/jobs" label="Jobs" />
+          <h1 className="app-title">Job</h1>
+        </div>
+        <div className="empty-state" role="status">Loading job…</div>
       </div>
     );
   }
