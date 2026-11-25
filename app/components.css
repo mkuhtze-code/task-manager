@@ -962,7 +962,6 @@ label,
 }
 .today-capacity-gauge[data-capacity-state="clear"] .today-capacity-gauge__track {
   stroke: color-mix(in srgb, var(--steel) 34%, var(--line));
-  stroke-dasharray: 1 0;
 }
 .today-capacity-gauge[data-capacity-state="clear"] .today-capacity-gauge__kicker,
 .today-capacity-gauge[data-capacity-state="clear"] .today-capacity-gauge__copy strong {
@@ -977,7 +976,13 @@ label,
 .today-capacity-gauge[data-capacity-state="outside"] .today-capacity-gauge__copy strong {
   color: var(--ink-muted);
 }
-.ins-today-instrument__secondary,
+.ins-today-instrument__secondary {
+  display: block;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+}
 .today-redesign-mobile__controls,
 .today-day-object-header__controls {
   display: flex;
