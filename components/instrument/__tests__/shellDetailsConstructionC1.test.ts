@@ -58,7 +58,7 @@ describe('Shell + detail construction C1', () => {
 
   it('keeps the existing five-file root CSS contract untouched', () => {
     const layout = read('app/layout.tsx');
-    const imports = [...layout.matchAll(/import\\s+['"]([^'"]+\\.css)['"]/g)].map((match) => match[1]);
+    const imports = [...layout.matchAll(/import\s+['"]([^'"]+\.css)['"]/g)].map((match) => match[1]);
     expect(imports).toEqual([
       './tokens.css',
       './reset/base.css',
