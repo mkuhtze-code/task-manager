@@ -992,6 +992,9 @@ async function tryDock() {
             collectionContext: buildCollectionContext(),
             speechResult: speechResult && speechResult.rawText.trim() === line ? speechResult : null,
           });
+    const hasSituationalDayAnchor = canonicalInterpretation.proposals.some(
+      (proposal) => proposal.legacyFields?.situationalDayAnchor === true,
+    );
 
     const resolvedCanonicalProposals = resolveCaptureProposals({ rawText: line, proposals: canonicalInterpretation.proposals, context: captureGraphContext });
     const hasKnownJobMention = resolvedCanonicalProposals.some((proposal) =>
@@ -1079,7 +1082,7 @@ async function tryDock() {
       return;
     }
 
-    if (!currentGate.ready) {
+    if (!currentGate.ready && !hasSituationalDayAnchor) {
       setCollectionFeedback(currentGate.blockReason || 'Confirm or skip the place first');
       return;
     }
@@ -1089,7 +1092,7 @@ async function tryDock() {
       !currentDeclinedResolution &&
       currentConfirmedJobId == null &&
       (currentResolution.state === 'proposed' || currentResolution.state === 'choose');
-    if (unresolvedCurrentResolution) {
+    if (unresolvedCurrentResolution && !hasSituationalDayAnchor) {
       if (draftChanged) setTaskText(currentText);
       setCollectionFeedback(
         currentGate.blockReason ||
@@ -1269,7 +1272,9 @@ onClick={(e) => e.stopPropagation()}
 
     {dockBusy ? <div className="capture-interpreting-state" role="status" aria-live="polite"><span className="capture-interpreting-state__mark" aria-hidden="true">···</span><div><strong>Reading the day dump</strong><p>Separating actions and checking their dates. Nothing is committed yet.</p></div></div> : null}
 
-    {speechStatus && speechStatus.message ? (
+    {speechStatus && speechStatus.message && !pendingCaptureBatch?.proposals.some(
+      (proposal) => proposal.legacyFields?.situationalDayAnchor === true,
+    ) ? (
       <div
         className={`capture-speech-status capture-speech-status-${speechStatus.tone}`}
         role="status"
@@ -1303,7 +1308,7 @@ onClick={(e) => e.stopPropagation()}
                         <ul className="capture-batch-review-list">
           {pendingCaptureBatch.proposals.map((proposal) => {
             const review = captureProposalToReviewed<ReviewedCaptureProposal>(proposal);
-            const periodLabel = (() => { const raw=(proposal.intendedTime ?? String(proposal.legacyFields?.temporalRaw ?? '')).trim(); if (/\bmorning\b/i.test(raw)) return 'Morning'; if (/\bafternoon\b/i.test(raw)) return 'Afternoon'; if (/\bevening\b/i.test(raw)) return 'Evening'; const m=raw.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i); if(!m)return 'No fixed period'; let h=Number(m[1]); const mer=m[3]?.toLowerCase(); if(mer==='pm'&&h<12)h+=12; if(mer==='am'&&h===12)h=0; return h<11?'Morning':h<14?'Midday':h<17?'Afternoon':'Evening'; })();
+            const periodLabel = (() => { const raw=(proposal.intendedTime ?? String(proposal.legacyFields?.temporalRaw ?? '')).trim(); if (/\ball[\s-]+day|whole day|entire day|most of (?:the )?day\b/i.test(raw)) return 'All day'; if (/\bmorning\b/i.test(raw)) return 'Morning'; if (/\bafternoon\b/i.test(raw)) return 'Afternoon'; if (/\bevening\b/i.test(raw)) return 'Evening'; const m=raw.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i); if(!m)return 'No fixed period'; let h=Number(m[1]); const mer=m[3]?.toLowerCase(); if(mer==='pm'&&h<12)h+=12; if(mer==='am'&&h===12)h=0; return h<11?'Morning':h<14?'Midday':h<17?'Afternoon':'Evening'; })();
             const confidenceLabel = proposal.confidence != null ? `${Math.round(Math.max(0, Math.min(1, proposal.confidence)) * 100)}% confidence` : proposal.legacyFields?.actionConfidence === 'high' ? 'High confidence' : proposal.legacyFields?.actionConfidence === 'medium' ? 'Review details' : proposal.legacyFields?.actionConfidence === 'low' ? 'Needs review' : null;
             return (
               <li key={proposal.proposalId} className="capture-batch-review-item"><article className="capture-review-item" data-status={proposal.status} data-blocked={proposal.blocked ? "true" : "false"}>

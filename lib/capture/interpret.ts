@@ -14,6 +14,8 @@ import {
 } from '@/lib/speech/captureAdapter';
 import {
   speechResultToCaptureInterpretation,
+  situationalDayAnchorToCaptureProposal,
+  createCaptureInterpretation,
   type CaptureInterpretation,
 } from './proposal';
 
@@ -55,5 +57,13 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
   // the same deterministic interpretation rules after transcript extraction.
   void input.source;
 
-  return speechResultToCaptureInterpretation(result, input.todayIso);
+  const interpretation = speechResultToCaptureInterpretation(result, input.todayIso);
+  const dayAnchor = situationalDayAnchorToCaptureProposal(rawText, input.todayIso);
+  if (!dayAnchor) return interpretation;
+
+  return createCaptureInterpretation(
+    rawText,
+    [...interpretation.proposals, dayAnchor],
+    interpretation.message,
+  );
 }
