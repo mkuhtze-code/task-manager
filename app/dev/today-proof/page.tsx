@@ -4,6 +4,7 @@ import { useMemo, useRef } from 'react';
 import type { ComponentProps } from 'react';
 import { TodayInstrument } from '@/components/today/TodayInstrument';
 import { TodayPeriodBoard } from '@/components/today/TodayPeriodBoard';
+import SystemDock from '@/components/instrument/SystemDock';
 import type { TodayTaskRowModel } from '@/components/today/TodayFigureMarks';
 import type { Task } from '@/lib/taskTypes';
 import type { DayObjectCommitment } from '@/lib/today/dayObject';
@@ -75,5 +76,6 @@ export default function TodayConstructionProofPage() {
         onDismissMetadata={() => {}}
       />
     </main>
+    <SystemDock lens="today" />
   );
 }
