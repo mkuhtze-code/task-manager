@@ -259,6 +259,16 @@ export function extractTemporals(text: string, todayIso?: string): TemporalRefer
     d.setDate(d.getDate() + 1);
     push('tomorrow', 'tomorrow', d, 'high');
   }
+
+  // Keep relative day-part phrases intact so review can expose both the date
+  // and the Morning / Afternoon / Evening period rather than reducing them
+  // to a date-only "tomorrow" token.
+  const relativeDayPart = lower.match(/\b(today|tomorrow)\s+(morning|afternoon|evening)\b/);
+  if (relativeDayPart) {
+    const d = new Date(today);
+    if (relativeDayPart[1] === 'tomorrow') d.setDate(d.getDate() + 1);
+    push(relativeDayPart[0], 'time_of_day', d, 'high');
+  }
   if (/\byesterday\b/.test(lower)) {
     const d = new Date(today);
     d.setDate(d.getDate() - 1);
