@@ -1662,7 +1662,7 @@ export default function TripDayView() {
           <UpLink href="/travel" label="Travel" />
           <h1 className="app-title">Trip</h1>
         </div>
-        <div className="empty-state" role="status">Loading trip…</div>
+        <div className="ins-detail-state ins-detail-state--loading" role="status">Loading trip…</div>
       </div>
     );
   }
