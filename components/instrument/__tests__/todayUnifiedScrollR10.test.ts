@@ -10,6 +10,9 @@ describe('R10 Today unified scroll composition', () => {
     expect(chrome).toContain("data-today-unified-scroll={pathname === '/' ? 'true' : undefined}");
     expect(chrome).toContain("pathname === '/' && session?.user?.id && headerProps");
     expect(chrome).toContain('today-unified-scroll__header');
+    expect(chrome).toContain('<TodayHeader {...headerProps} />');
+    expect(chrome).not.toContain('<TodayInstrument');
+    expect(chrome).not.toContain('today-redesign-mobile__quick-actions');
     expect(chrome).toContain("pathname !== '/' ?");
   });
 
