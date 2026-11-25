@@ -126,7 +126,9 @@ export default function AppChrome({
 
           {pathname === '/' && session?.user?.id && headerProps && (
             <div className="persistent-today-header-shell">
-              <TodayHeader\n                {...headerProps}\n              />
+              <TodayHeader
+                {...headerProps}
+              />
             </div>
           )}
 
