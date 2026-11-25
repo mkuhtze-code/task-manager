@@ -1372,7 +1372,7 @@
 .capture-batch-review-choice { display: grid; grid-template-columns: 24px minmax(0,1fr); align-items: start; gap: 10px; min-width: 0; }
 .capture-batch-review-choice > input[type="checkbox"] { width: 20px; height: 20px; margin: 8px 0 0; accent-color: var(--steel); }
 .capture-batch-review-content { display: grid; gap: 8px; min-width: 0; color: var(--ink-muted); font-size: 10px; line-height: 1.4; overflow-wrap: anywhere; }
-.capture-review-item .capture-batch-review-edit { width: 100%; min-height: 46px; padding: 8px 10px; border: 0; border-bottom: 1px solid color-mix(in srgb, var(--steel) 42%, var(--line)); border-radius: 0; background: transparent; color: var(--ink); font-size: 15px; font-weight: 760; letter-spacing: -.025em; }
+.capture-review-item .capture-batch-review-edit { display: block; width: 100%; min-width: 0; min-height: 42px; max-height: 72px; padding: 7px 9px; border: 0; border-bottom: 1px solid color-mix(in srgb, var(--steel) 42%, var(--line)); border-radius: 0; background: transparent; color: var(--ink); font-family: inherit; font-size: 13px; font-weight: 760; letter-spacing: -.025em; line-height: 1.25; resize: none; overflow-y: auto; overflow-wrap: anywhere; white-space: pre-wrap; }
 .capture-proposal-facets { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; width: 100%; margin: 0; padding-top: 11px; border-top: 1px solid color-mix(in srgb, var(--line) 80%, transparent); }
 .capture-proposal-facets label { display: grid; gap: 5px; min-width: 0; color: var(--ink-muted); font-size: 9px; font-weight: 760; letter-spacing: .04em; text-transform: uppercase; }
 .capture-proposal-facets label > span { display: flex; min-height: 38px; align-items: center; padding: 0 9px; border: 1px solid var(--line); border-radius: 8px; background: color-mix(in srgb, var(--ink) 2%, var(--paper)); color: var(--ink); font-size: 11px; font-weight: 650; letter-spacing: 0; text-transform: none; }
@@ -1500,3 +1500,104 @@
 
 
 .reality-task-row__suggestion { width: fit-content; max-width: 100%; padding: 4px 7px; border-left: 2px solid var(--steel); background: color-mix(in srgb, var(--steel) 5%, var(--paper)); color: var(--steel); font-size: 9px; font-weight: 760; line-height: 1.35; overflow-wrap: anywhere; }
+
+
+/* Capture review workspace — the proposal list scrolls independently above a fixed commit stage. */
+.capture-sheet.day-act-sheet {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(820px, 100%);
+  height: min(94dvh, 1040px);
+  max-height: min(94dvh, 1040px);
+  min-height: 0;
+  gap: 0;
+  overflow: hidden;
+  padding: 0;
+}
+.capture-sheet .day-act-header {
+  min-width: 0;
+  padding: 18px clamp(17px, 3vw, 28px) 14px;
+}
+.capture-sheet .day-act-heading { min-width: 0; }
+.capture-sheet .day-act-heading p { max-width: 42ch; }
+.capture-act-body {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  min-width: 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding: 16px clamp(17px, 3vw, 28px) 20px;
+}
+.capture-act-body > * { min-width: 0; max-width: 100%; }
+.capture-act-body .capture-review-workspace { gap: 12px; }
+.capture-act-body .capture-review-workspace__header { align-items: center; }
+.capture-act-body .capture-review-workspace__header h3 { overflow-wrap: anywhere; }
+.capture-act-body .capture-review-item { min-width: 0; max-width: 100%; }
+.capture-act-body .capture-review-item__header {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.capture-act-body .capture-review-item__facets,
+.capture-act-body .capture-proposal-facets { min-width: 0; max-width: 100%; }
+.capture-act-body .capture-proposal-facets label { min-width: 0; }
+.capture-act-body .capture-proposal-facets input,
+.capture-act-body .capture-proposal-facets select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.capture-act-body .capture-batch-review-list { min-width: 0; }
+.capture-act-footer {
+  position: relative;
+  z-index: 4;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px clamp(14px, 3vw, 28px) calc(12px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid color-mix(in srgb, var(--steel) 22%, var(--line));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--paper) 96%, white), var(--paper));
+  box-shadow: 0 -8px 24px rgba(23, 43, 58, .08);
+}
+.capture-act-footer .capture-dock-btn {
+  position: static;
+  inset: auto;
+  width: 100%;
+  min-width: 0;
+  min-height: 54px;
+  margin: 0;
+  border-radius: 13px;
+  box-shadow: none;
+}
+@media (max-width: 520px) {
+  .capture-sheet.day-act-sheet {
+    width: 100%;
+    height: 96dvh;
+    max-height: 96dvh;
+    border-radius: 19px 19px 0 0;
+  }
+  .capture-sheet .day-act-header { padding: 16px 14px 13px; }
+  .capture-sheet .day-act-heading h2 { font-size: 1.78rem; }
+  .capture-sheet .day-act-heading p { font-size: 11px; line-height: 1.35; }
+  .capture-act-body { gap: 14px; padding: 14px 14px 18px; }
+  .capture-act-footer {
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+  .capture-act-footer .capture-dock-btn { min-height: 54px; }
+}
+@media (max-width: 359px) {
+  .capture-sheet .day-act-header { gap: 7px; }
+  .capture-sheet .day-act-heading h2 { font-size: 1.62rem; }
+  .capture-act-body { padding-inline: 11px; }
+  .capture-act-footer { padding-inline: 11px; }
+  .capture-act-body .capture-review-item { padding: 10px; }
+  .capture-act-body .capture-proposal-facets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .capture-sheet.day-act-sheet { animation: none; }
+}
