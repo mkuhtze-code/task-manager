@@ -1218,9 +1218,9 @@ if (estimateHintVisible) {
 
 }
 
-return ( <div className="sheet-overlay" data-capture-origin={captureOrigin ? 'board' : 'other'} data-capture-closing={isClosing ? 'true' : undefined} onClick={requestClose}>
+return ( <div className="sheet-overlay day-act-backdrop capture-act-backdrop" data-capture-origin={captureOrigin ? 'board' : 'other'} data-capture-closing={isClosing ? 'true' : undefined} onClick={requestClose}>
 <div
-className="sheet-panel act-sheet capture-sheet"
+className="sheet-panel act-sheet capture-sheet day-act-sheet"
 data-capture-origin={captureOrigin ? 'board' : 'other'}
 data-capture-closing={isClosing ? 'true' : undefined}
 role="dialog"
@@ -1229,14 +1229,16 @@ aria-labelledby="capture-sheet-title"
 aria-describedby={error ? 'capture-error' : undefined}
 ref={dialogRef}
 onClick={(e) => e.stopPropagation()}
-> <div className="capture-sheet-header"><div className="capture-sheet-heading"><span className="capture-sheet-kicker">DUMP · THE WHOLE DAY</span><h2 id="capture-sheet-title" className="capture-sheet-title">Capture the day</h2><p>Put it all down at once. Dokkit separates the actions so you can check the day, time, job and place before anything is added.</p></div>
+> <header className="capture-sheet-header day-act-header"><div className="capture-sheet-heading day-act-heading"><span className="capture-sheet-kicker">DUMP · THE WHOLE DAY</span><h2 id="capture-sheet-title" className="capture-sheet-title">Capture the day</h2><p>Put it all down at once. Dokkit separates the actions so you can check the day, time, job and place before anything is added.</p></div>
 
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <SheetDismiss onDismiss={requestClose} label="Close" />
       </div>
-    </div>
+    </header>
 
     {commitConfirmation ? <div className="capture-commit-confirmation" role="status" aria-live="polite"><strong>{commitConfirmation}</strong><p>Today has been refreshed with the accepted work.</p></div> : null}
+    <section className="capture-dump-workspace" aria-label="Day dump" aria-busy={dockBusy} data-review-open={pendingCaptureBatch ? "true" : "false"}>
+      <div className="capture-dump-workspace__heading"><span className="day-act-kicker">DUMP / EVERYTHING ON YOUR MIND</span><strong>{pendingCaptureBatch ? "Original day dump" : "Get it all out"}</strong><p>{pendingCaptureBatch ? "Your source note stays here while you work through each proposal." : "Write freely. Dates, times, jobs and places can be rough — review comes next."}</p></div>
     <div className="capture-text-row">
       <CaptureTextInput
         value={taskText}
@@ -1261,6 +1263,10 @@ onClick={(e) => e.stopPropagation()}
 
       <MicButton onResult={onSpeechResult} />
     </div>
+    {!taskText.trim() && !pendingCaptureBatch ? <p className="capture-dump-empty">Nothing is added while you write. Review the whole dump before any change reaches Today.</p> : null}
+    </section>
+
+    {dockBusy ? <div className="capture-interpreting-state" role="status" aria-live="polite"><span className="capture-interpreting-state__mark" aria-hidden="true">···</span><div><strong>Reading the day dump</strong><p>Separating actions and checking their dates. Nothing is committed yet.</p></div></div> : null}
 
     {speechStatus && speechStatus.message ? (
       <div
@@ -1291,18 +1297,19 @@ onClick={(e) => e.stopPropagation()}
     ) : null}
 
     {pendingCaptureBatch ? (
-      <div className="capture-batch-review" role="group" aria-label="Review actions to create or update">
+      <section className="capture-batch-review capture-review-workspace" role="group" aria-label="Review actions to create or update" aria-busy={dockBusy}>
+        <header className="capture-review-workspace__header"><div><span className="day-act-kicker">REVIEW / CHECK EACH ACT</span><h3>{pendingCaptureBatch.proposals.length} proposed actions</h3><p>Nothing is added until you commit the selected work.</p></div><span className="capture-review-workspace__count">{pendingCaptureBatch.proposals.filter((item) => item.selected !== false && item.status !== "created" && item.status !== "excluded").length} selected</span></header>
         <p className="settings-help">
           Review the actions below. Existing-task matches are suggestions; nothing changes until you apply the selected updates. Completed actions will not be submitted again during this review.
         </p>
-        <p className="settings-help"><strong>Source context:</strong> {pendingCaptureBatch.rawText}</p>
+        <details className="capture-review-source"><summary>Show original dump</summary><p>{pendingCaptureBatch.rawText}</p></details>
         <ul className="capture-batch-review-list">
           {pendingCaptureBatch.proposals.map((proposal) => {
             const review = captureProposalToReviewed<ReviewedCaptureProposal>(proposal);
             const periodLabel = (() => { const raw=(proposal.intendedTime ?? '').trim(); const m=raw.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i); if(!m)return 'No fixed period'; let h=Number(m[1]); const mer=m[3]?.toLowerCase(); if(mer==='pm'&&h<12)h+=12; if(mer==='am'&&h===12)h=0; return h<11?'Morning':h<14?'Midday':h<17?'Afternoon':'Evening'; })();
             const confidenceLabel = proposal.confidence != null ? `${Math.round(Math.max(0, Math.min(1, proposal.confidence)) * 100)}% confidence` : proposal.legacyFields?.actionConfidence === 'high' ? 'High confidence' : proposal.legacyFields?.actionConfidence === 'medium' ? 'Review details' : proposal.legacyFields?.actionConfidence === 'low' ? 'Needs review' : 'Check this proposal';
             return (
-              <li key={proposal.proposalId} className="capture-batch-review-item">
+              <li key={proposal.proposalId} className="capture-batch-review-item"><article className="capture-review-item" data-status={proposal.status} data-blocked={proposal.blocked ? "true" : "false"}>
                 <div className="capture-batch-review-choice">
                   <input
                     type="checkbox"
@@ -1319,6 +1326,7 @@ onClick={(e) => e.stopPropagation()}
                     }) : current)}
                   />
                   <div className="capture-batch-review-content">
+                    <header className="capture-review-item__header">
                     <input
                       type="text"
                       className="capture-batch-review-edit"
@@ -1360,6 +1368,8 @@ onClick={(e) => e.stopPropagation()}
                     {proposal.status === 'created' ? <span> · Created</span> : null}
                     {proposal.status === 'excluded' ? <span> · Needs individual review</span> : null}
                     {proposal.status === 'failed' ? <span role="alert"> · {proposal.error || 'Failed; select to retry'}</span> : null}
+                    </header>
+                    <div className="capture-review-item__facets">
                     <div className="capture-proposal-facets">
                       <label>Day<input type="date" aria-label={`Day for ${proposal.summary}`} value={proposal.timeRole === 'deadline' ? proposal.dueDate ?? '' : proposal.surfaceDate ?? proposal.dueDate ?? ''} disabled={proposal.status === 'created'} onChange={(e) => setPendingCaptureBatch((c) => c ? ({...c,proposals:c.proposals.map((p)=>p.proposalId===proposal.proposalId?(p.timeRole==='deadline'?{...p,dueDate:e.target.value||null}:{...p,surfaceDate:e.target.value||null}):p)}) : c)} /></label>
                       <label>Time<input type="text" aria-label={`Time for ${proposal.summary}`} placeholder="No fixed time" value={proposal.intendedTime ?? ''} disabled={proposal.status === 'created'} onChange={(e)=>setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.map((p)=>p.proposalId===proposal.proposalId?{...p,intendedTime:e.target.value||null}:p)}):c)} /></label>
@@ -1369,10 +1379,11 @@ onClick={(e) => e.stopPropagation()}
                       <label>Minutes<input type="number" min="0" max="1440" aria-label={`Estimate for ${proposal.summary}`} value={proposal.estimateMins ?? ''} disabled={proposal.status === 'created'} onChange={(e)=>setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.map((p)=>p.proposalId===proposal.proposalId?{...p,estimateMins:e.target.value===''?null:Math.max(0,Number(e.target.value))}:p)}):c)} /></label>
                       <span className="capture-proposal-confidence">{proposal.blocked ? 'Not ready · ' + (proposal.blockReason || 'Needs a decision') : confidenceLabel}</span>
                     </div>
-                    {proposal.status !== 'created' && !proposal.blocked ? <div className="capture-proposal-actions"><label>Second action<input type="text" aria-label={`Second action from ${proposal.summary}`} placeholder="Enter another action to split out" value={splitDrafts[proposal.proposalId] ?? ''} onChange={(e)=>setSplitDrafts((c)=>({...c,[proposal.proposalId]:e.target.value}))} /></label><button type="button" className="btn-text" disabled={!splitDrafts[proposal.proposalId]?.trim()} onClick={()=>{const second=splitDrafts[proposal.proposalId]?.trim();if(!second)return;const splitItem:CaptureProposalItem={...proposal,proposalId:`${proposal.proposalId}-split-${createBatchTaskId()}`,operation:'create',summary:second,sourceText:second,existingTaskId:null,idempotencyTaskId:createBatchTaskId(),createdTaskId:null,status:'pending',selected:true,error:null};setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.flatMap((p)=>p.proposalId===proposal.proposalId?[p,splitItem]:[p])}):c);setSplitDrafts((c)=>({...c,[proposal.proposalId]:''}));}}>Split action</button><button type="button" className="btn-text" onClick={()=>setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.filter((p)=>p.proposalId!==proposal.proposalId)}):c)}>Remove</button></div> : null}
+                    </div>
+                    {proposal.status !== 'created' && !proposal.blocked ? <footer className="capture-review-item__footer"><div className="capture-proposal-actions"><label>Second action<input type="text" aria-label={`Second action from ${proposal.summary}`} placeholder="Enter another action to split out" value={splitDrafts[proposal.proposalId] ?? ''} onChange={(e)=>setSplitDrafts((c)=>({...c,[proposal.proposalId]:e.target.value}))} /></label><button type="button" className="btn-text" disabled={!splitDrafts[proposal.proposalId]?.trim()} onClick={()=>{const second=splitDrafts[proposal.proposalId]?.trim();if(!second)return;const splitItem:CaptureProposalItem={...proposal,proposalId:`${proposal.proposalId}-split-${createBatchTaskId()}`,operation:'create',summary:second,sourceText:second,existingTaskId:null,idempotencyTaskId:createBatchTaskId(),createdTaskId:null,status:'pending',selected:true,error:null};setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.flatMap((p)=>p.proposalId===proposal.proposalId?[p,splitItem]:[p])}):c);setSplitDrafts((c)=>({...c,[proposal.proposalId]:''}));}}>Split action</button><button type="button" className="btn-text" onClick={()=>setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.filter((p)=>p.proposalId!==proposal.proposalId)}):c)}>Remove</button></div></footer> : null}
                   </div>
                 </div>
-              </li>
+              </article></li>
             );
           })}
         </ul>
@@ -1392,7 +1403,7 @@ onClick={(e) => e.stopPropagation()}
         >
           Discard capture
         </button>
-      </div>
+      </section>
     ) : null}
 
     {collectionFeedback ? (
