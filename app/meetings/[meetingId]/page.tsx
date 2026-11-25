@@ -568,7 +568,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
 
   return (
     <div className="app-shell meeting-detail-surface">
-      <div className="app-header meeting-detail-header">
+      <div className="app-header meeting-detail-header ins-detail-instrument ins-detail-instrument--meeting">
         <UpLink href="/meetings" label="Meetings" />
         <div className="meeting-detail-header-identity">
           <h1 className="app-title meeting-detail-title">{meeting.text || 'Meeting'}</h1>
