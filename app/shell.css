@@ -408,8 +408,8 @@
   border-radius: var(--radius-md);
   color: var(--ink-muted);
   font-weight: 550;
-  transition: color var(--ins-motion-standard) var(--ins-motion-ease),
-    background-color var(--ins-motion-standard) var(--ins-motion-ease);
+  transition: color 180ms ease,
+    background-color 180ms ease;
 }
 
 .ins-system-dock__tab.is-active {
@@ -515,8 +515,8 @@
 
 .desk-nav-item {
   border-radius: var(--radius-md);
-  transition: color var(--ins-motion-standard) var(--ins-motion-ease),
-    background-color var(--ins-motion-standard) var(--ins-motion-ease);
+  transition: color 180ms ease,
+    background-color 180ms ease;
 }
 
 .desk-nav-item-active {
