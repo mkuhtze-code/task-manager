@@ -8,6 +8,8 @@ describe('R2 Today composition contract', () => {
   const instrument = read('components/today/TodayInstrument.tsx');
   const capacityPresentation = read('lib/todayCapacityPresentation.ts');
   const todayHeader = read('components/TodayHeader.tsx');
+  const proof = read('components/today/TodayWorldClassProof.tsx');
+  const surfaces = read('app/surfaces.css');
   const page = read('components/today/TodayPage.tsx');
   const chrome = read('components/AppChrome.tsx');
   const liveShell = read('components/today/TodayLiveShell.tsx');
@@ -107,6 +109,16 @@ describe('R2 Today composition contract', () => {
     ]) {
       expect(periodBoard).not.toContain(obsoleteSurface);
     }
+  });
+
+  it('keeps the visual proof on the same mobile header and day-object composition as production', () => {
+    expect(chrome).toContain('<TodayHeader {...headerProps} />');
+    expect(proof).toContain('<TodayHeader');
+    expect(proof).toContain('<TodayLiveShell');
+    expect(proof).not.toContain('<TodayPeriodBoard');
+    expect(proof).toContain('isDesktop={isDesktop}');
+    expect(surfaces).toContain('.today-redesign-mobile .ins-today-instrument__reference-header');
+    expect(surfaces).toContain('.today-period-board__focus-stage');
   });
 
   it('preserves task landmarks and mutation callbacks', () => {
