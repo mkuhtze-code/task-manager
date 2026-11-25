@@ -33,7 +33,6 @@ import {
   FitCheckIcon,
   TrashIcon,
 } from '@/components/icons';
-import SurfaceNav from '@/components/SurfaceNav';
 import UpLink from '@/components/instrument/nav/UpLink';
 import { useSurfaceMode } from '@/hooks/useSurfaceMode';
 import { useEntitlements } from '@/hooks/useEntitlements';
@@ -2204,9 +2203,6 @@ export default function TripDayView() {
           onClose={() => setDaySheetOpen(false)}
         />
       )}
-
-
-      <SurfaceNav active="travel" />
     </div>
   );
 }
