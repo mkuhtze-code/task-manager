@@ -32,7 +32,7 @@ export function TodayCapacityGauge({ capacity, progress01 = null, hidden = false
           <circle className="today-capacity-gauge__progress" cx={DIAL_CENTER} cy={DIAL_CENTER} r={RING_RADIUS} strokeWidth={DIAL_STROKE} strokeDasharray={`${RING_CIRCUMFERENCE} ${RING_CIRCUMFERENCE}`} strokeDashoffset={RING_CIRCUMFERENCE * (1 - validProgress)} />
         </g> : null}
       </svg>
-      <span className="today-capacity-gauge__copy" data-capacity-state={capacity.state}><strong>{label}</strong></span>
+      <span className="today-capacity-gauge__copy" data-capacity-state={capacity.state}><strong>{label}</strong><span className="today-capacity-gauge__kicker" aria-hidden="true">{capacity.state === 'over' ? 'OVER' : ''}</span></span>
     </div>
   );
 }
