@@ -559,6 +559,11 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
         </div>
         <div className="content">
           <p className="ins-detail-state ins-detail-state--error" role="alert">{error || 'Meeting not found'}</p>
+          {error ? (
+            <button type="button" className="btn-steel" onClick={() => void load()} disabled={saving}>
+              Try again
+            </button>
+          ) : null}
         </div>
       </div>
     );
