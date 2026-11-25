@@ -2274,3 +2274,58 @@
   .today-period-board[data-day-state="loading"] .today-period-board__selector-skeleton > span,
   .today-period-board[data-day-state="loading"] .today-period-board__focus-skeleton > span { animation: none; }
 }
+
+
+/* Desktop uses the same instrument grammar with a wider, deliberate hero. */
+.today-day-object-header {
+  gap: 12px;
+  padding: 20px 0 0;
+  border: 0;
+}
+.today-day-object-header__hero {
+  align-items: center;
+  gap: 24px;
+  min-height: 96px;
+}
+.today-day-object-header__date { gap: 8px; }
+.today-day-object-header__eyebrow {
+  color: var(--today-muted);
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: .17em;
+}
+.today-day-object-header__date h1 {
+  font-size: clamp(2.55rem, 4vw, 3.2rem);
+  font-weight: 840;
+  letter-spacing: -.075em;
+  line-height: .9;
+}
+.today-day-object-header__date-line { gap: 9px; }
+.today-day-object-header__date-line p { font-size: 12px; font-weight: 620; }
+.today-day-object-header__capacity { flex-basis: 88px; }
+.today-day-object-header__controls {
+  min-height: 50px;
+  padding-top: 10px;
+  border-top: 1px solid var(--today-line);
+}
+.today-day-object-header__actions button { min-width: 70px; }
+.today-day-object-header__context {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--today-line);
+  border-radius: 14px;
+  background: var(--today-steel-wash);
+}
+@media (min-width: 768px) {
+  .today-day-object-header__hero { max-width: 1040px; }
+  .today-day-object-header__controls { max-width: 1040px; }
+}
+.today-redesign-mobile.is-over ~ .today-period-board .today-period-board__focus-stage,
+.today-day-object-header.is-over ~ .today-period-board .today-period-board__focus-stage {
+  border-color: color-mix(in srgb, var(--warning) 35%, var(--line));
+}
+.today-redesign-mobile.is-over ~ .today-period-board .today-period-board__focus-stage::before,
+.today-day-object-header.is-over ~ .today-period-board .today-period-board__focus-stage::before {
+  background: var(--warning);
+}
