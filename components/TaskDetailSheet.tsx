@@ -1459,7 +1459,7 @@ export function TaskDetailSheet(props: {
         aria-modal="true"
         aria-label="Task"
       >
-        <div className="task-detail-header">
+        <div className="task-detail-header ins-detail-sheet-header">
           <div className="task-detail-header-meta">
             <span className="task-detail-kicker">Task</span>
             {task.status === 'active' ? (
