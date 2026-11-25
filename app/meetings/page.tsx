@@ -429,7 +429,7 @@ export default function MeetingsHome() {
       ) : null}
 
       {loading ? (
-        <div className="empty-state">Loading…</div>
+        <div className="empty-state ins-surface-state ins-surface-state--loading" role="status"><span className="ins-surface-state__mark" aria-hidden="true" />Loading conversations</div>
       ) : meetings.length === 0 ? (
         <div className="empty-state meetings-empty ins-surface-state ins-surface-state--empty">
           <div className="empty-state-title">No conversations yet</div>
