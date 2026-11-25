@@ -6,7 +6,6 @@ import ActiveTimerBar from '@/components/ActiveTimerBar';
 import TravelAwarenessBanner from '@/components/TravelAwarenessBanner';
 import { OfflineStatusBar } from '@/components/OfflineStatusBar';
 import { TodayHeader } from '@/components/TodayHeader';
-import { TodayInstrument } from '@/components/today/TodayInstrument';
 import GearMenu from '@/components/GearMenu';
 import { useTodayAuth } from '@/hooks/useTodayAuth';
 import { useTodayHeaderState } from '@/components/today/TodayHeaderState';
@@ -196,27 +195,7 @@ export default function AppChrome({
         >
           {pathname === '/' && session?.user?.id && headerProps ? (
             <div className="instrument-shell__header-stack today-unified-scroll__header">
-              <div className="instrument-shell__global-tools">
-                <GearMenu context="work" userId={session.user.id} />
-              </div>
-              <TodayInstrument
-                weekdayLabel={headerProps.weekdayLabel}
-                dateOnlyLabel={headerProps.dateOnlyLabel}
-                isWorkDay={headerProps.isWorkDay}
-                minutesLeftToday={headerProps.minutesLeftToday}
-                remainingWorkMins={headerProps.remainingWorkMins}
-                overloaded={headerProps.overloaded}
-                fixedLoadMins={headerProps.dayDepth?.fixedMins ?? null}
-                datePickerControl={headerProps.datePickerControl}
-                selectedDateView={headerProps.selectedDateView}
-                secondary={
-                  <>
-                    <button type="button" className="ins-today-instrument__secondary-action" onClick={headerProps.onViewMap}>Map</button>
-                    {headerProps.showRealityCheck ? <button type="button" className="ins-today-instrument__secondary-action" onClick={headerProps.onRealityCheck}>Reality check</button> : null}
-                    {headerProps.geoAware ? <button type="button" className="ins-today-instrument__secondary-action" disabled={headerProps.recalculatingRoute} onClick={headerProps.onRecalcRoute}>{headerProps.recalculatingRoute ? 'Updating route…' : 'Update route'}</button> : null}
-                  </>
-                }
-              />
+              <TodayHeader {...headerProps} />
             </div>
           ) : null}
           {session?.user?.id ? <TravelAwarenessBanner userId={session.user.id} /> : null}

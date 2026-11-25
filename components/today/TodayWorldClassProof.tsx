@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { TodayHeader } from '@/components/TodayHeader';
-import { TodayPeriodBoard } from '@/components/today/TodayPeriodBoard';
+import { TodayLiveShell } from '@/components/today/TodayLiveShell';
 
 type ProofState = 'planned' | 'over' | 'empty' | 'outside' | 'loading' | 'error';
 
@@ -72,11 +72,11 @@ export function TodayWorldClassProof({ state = 'over' }: { state?: ProofState })
         compactDayObject
         dayDepth={dayDepth}
       />
-      <TodayPeriodBoard
+      <TodayLiveShell
         taskLoadError={state === 'error' ? 'The day could not be refreshed. Your last saved plan is still here.' : null}
         overloaded={overloaded}
         outsideWorkHours={state === 'outside'}
-        isDesktop={false}
+        isDesktop={isDesktop}
         rowProps={rowProps}
         commitments={commitments as any}
         onCapture={() => {}}

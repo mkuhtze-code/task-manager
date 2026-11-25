@@ -8,6 +8,8 @@ describe('R2 Today composition contract', () => {
   const instrument = read('components/today/TodayInstrument.tsx');
   const capacityPresentation = read('lib/todayCapacityPresentation.ts');
   const todayHeader = read('components/TodayHeader.tsx');
+  const proof = read('components/today/TodayWorldClassProof.tsx');
+  const surfaces = read('app/surfaces.css');
   const page = read('components/today/TodayPage.tsx');
   const chrome = read('components/AppChrome.tsx');
   const liveShell = read('components/today/TodayLiveShell.tsx');
@@ -28,10 +30,11 @@ describe('R2 Today composition contract', () => {
     expect(capacityPresentation).toContain("secondary: 'Over capacity'");
     expect(capacityPresentation).not.toContain('% available');
     expect(instrument).toContain('remainingWorkMins');
-    expect(chrome).toContain('<TodayInstrument');
+    expect(chrome).toContain('<TodayHeader {...headerProps} />');
+    expect(todayHeader).toContain('<TodayInstrument');
     expect(chrome).toContain('className="instrument-shell__global-tools"');
     expect(chrome).toContain('<GearMenu');
-    expect(chrome).toContain('<GearMenu context="work" userId={session.user.id} />');
+    expect(todayHeader).toContain('<GearMenu userId={userId} />');
     expect(instrument).toContain('data-testid="today-instrument"');
     expect(dayObject).not.toContain('className="btn btn-steel" onClick={onAdd}');
   });
@@ -42,10 +45,11 @@ describe('R2 Today composition contract', () => {
     expect(instrument).not.toContain('today-day-segments');
     expect(instrument).not.toContain('How the day unfolds');
     expect(instrument).not.toContain('today-capture-primary');
-    const instrumentCallStart = chrome.indexOf('<TodayInstrument');
-    const instrumentCallEnd = chrome.indexOf('/>', instrumentCallStart);
-    expect(instrumentCallStart).toBeGreaterThanOrEqual(0);
-    expect(chrome.slice(instrumentCallStart, instrumentCallEnd)).not.toContain('compactDayObject');
+    const mobileHeaderCall = chrome.indexOf('<TodayHeader {...headerProps} />');
+    expect(mobileHeaderCall).toBeGreaterThanOrEqual(0);
+    const mobileHeaderBlock = chrome.slice(mobileHeaderCall - 140, mobileHeaderCall + 100);
+    expect(mobileHeaderBlock).toContain('today-unified-scroll__header');
+    expect(chrome).not.toContain("import { TodayInstrument } from '@/components/today/TodayInstrument'");
     expect(chrome).toContain('<TodayHeader');
     expect(todayHeader).toContain('compactDayObject = true');
     expect(page).toContain('compactDayObject');
@@ -105,6 +109,17 @@ describe('R2 Today composition contract', () => {
     ]) {
       expect(periodBoard).not.toContain(obsoleteSurface);
     }
+  });
+
+  it('keeps the visual proof on the same mobile header and day-object composition as production', () => {
+    expect(chrome).toContain('<TodayHeader {...headerProps} />');
+    expect(proof).toContain('<TodayHeader');
+    expect(proof).toContain('<TodayLiveShell');
+    expect(proof).not.toContain('<TodayPeriodBoard');
+    expect(proof).toContain('isDesktop={isDesktop}');
+    expect(surfaces).toContain('.today-redesign-mobile .ins-today-instrument__reference-header');
+    expect(surfaces).toContain('.today-period-board__focus-stage');
+    expect(surfaces).toContain('padding-right: 148px;');
   });
 
   it('preserves task landmarks and mutation callbacks', () => {
