@@ -50,6 +50,7 @@ describe('Shell + detail construction C1', () => {
     expect(job).toContain('ins-detail-state--error');
     expect(meeting).toContain('ins-detail-state--loading');
     expect(meeting).toContain('ins-detail-state--error');
+    expect(meeting).toContain('onClick={() => void load()}');
     expect(travel).toContain('ins-detail-state--loading');
     expect(travel).toContain('onClick={() => void loadTrip()}');
     expect(surfaces).toContain('.ins-detail-state--error');
