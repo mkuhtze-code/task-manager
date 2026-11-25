@@ -29,6 +29,12 @@ describe('Today period board structure contract', () => {
     expect(board).toContain('periodLoadLabel(period)}</span>');
     expect(board).toContain('onClick={() => setFocusedPeriodId(period.id)}');
     expect(board).toContain('data-day-state=');
+    expect(board).toContain('data-capacity-state={overloaded ?');
+    expect(board).toContain('data-work-state={outsideWorkHours ?');
+    expect(dayObject).toContain('overloaded={overloaded}');
+    expect(dayObject).toContain('outsideWorkHours={outsideWorkHours}');
+    expect(page).toContain('overloaded={overloaded}');
+    expect(page).toContain('outsideWorkHours={!isWorkDay}');
     expect(board).toContain('data-density=');
     expect(board).toContain('data-load={periodLoadLabel(period).toLowerCase()}');
     expect(board).toContain('today-period-board__focus-loading');
