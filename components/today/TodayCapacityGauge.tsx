@@ -16,12 +16,12 @@ export function formatTodayCapacityDialLabel(capacity: TodayCapacityPresentation
   if (capacity.state === 'clear') return 'Day clear';
 
   const duration = capacity.primary
-    .replace(/^About\\s+/, '')
-    .replace(/\\s+(?:left|short)$/, '')
+    .replace(/^About\s+/, '')
+    .replace(/\s+(?:left|short)$/, '')
     .trim();
   // A short suffix keeps simple durations self-explanatory; mixed durations
   // collapse to a single compact token so the 76px face never wraps.
-  const compact = duration.replace(/\\s+/g, '');
+  const compact = duration.replace(/\s+/g, '');
   if (capacity.state === 'over') return compact.includes('m') && compact.includes('h') ? compact : `${compact} short`;
   if (compact.includes('m') && compact.includes('h')) return compact;
   return `${compact} left`;
