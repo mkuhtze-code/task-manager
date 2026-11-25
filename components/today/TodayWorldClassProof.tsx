@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { TodayHeader } from '@/components/TodayHeader';
 import { TodayPeriodBoard } from '@/components/today/TodayPeriodBoard';
 
@@ -8,6 +8,8 @@ type ProofState = 'planned' | 'over' | 'empty' | 'outside' | 'loading' | 'error'
 
 export function TodayWorldClassProof({ state = 'over' }: { state?: ProofState }) {
   const rowElsRef = useRef<Record<string, HTMLDivElement | null>>({});
+  const [isDesktop, setIsDesktop] = useState(false);
+  useEffect(() => { const update = () => setIsDesktop(window.innerWidth >= 768); update(); window.addEventListener('resize', update); return () => window.removeEventListener('resize', update); }, []);
   const today = new Date();
   const isWorkDay = state !== 'outside';
   const overloaded = state === 'over';
@@ -66,7 +68,7 @@ export function TodayWorldClassProof({ state = 'over' }: { state?: ProofState })
         commitments={commitments}
         onRealityCheck={() => {}}
         showRealityCheck={state !== 'outside'}
-        isDesktop={false}
+        isDesktop={isDesktop}
         compactDayObject
         dayDepth={dayDepth}
       />
