@@ -1,3 +1,4 @@
+import '../../instrument/__tests__/surfaceCompositionC1.test';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {describe,expect,it} from 'vitest';

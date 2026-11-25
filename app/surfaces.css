@@ -2603,3 +2603,51 @@
 @media (max-width: 359px) {
   .today-period-board__rest-list { padding-right: 140px; }
 }
+
+
+/* Surfaces C1 — constructed instrument grammar shared across the three production surfaces. */
+.ins-surface-instrument--constructed{position:relative;isolation:isolate;display:grid;gap:0;overflow:hidden;margin:8px 0 18px;padding:19px 18px 14px;border:1px solid color-mix(in srgb,var(--ink) 15%,var(--line));border-radius:16px;background:linear-gradient(112deg,color-mix(in srgb,var(--paper) 94%,white),var(--paper) 66%,color-mix(in srgb,var(--steel) 5%,var(--paper)));box-shadow:0 12px 30px color-mix(in srgb,var(--ink) 7%,transparent),inset 0 1px 0 color-mix(in srgb,white 78%,transparent)}
+.ins-surface-instrument--constructed:before{position:absolute;z-index:-1;top:0;right:0;width:34%;height:3px;background:var(--steel);content:""}
+.ins-surface-instrument__hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(118px,auto);align-items:end;gap:14px;min-width:0}
+.ins-surface-instrument__identity{display:grid;align-content:end;gap:7px;min-width:0}
+.ins-surface-instrument__eyebrow{margin:0;color:var(--ink-muted);font-size:10px;font-weight:780;letter-spacing:.13em;line-height:1.2;text-transform:uppercase}
+.ins-surface-instrument--constructed h1{margin:0;color:var(--ink);font-size:clamp(32px,8vw,44px);font-weight:790;letter-spacing:-.065em;line-height:.98}
+.ins-surface-instrument__readout{display:grid;justify-items:end;align-content:end;gap:4px;min-width:0;padding:0 0 2px 12px;border-left:1px solid color-mix(in srgb,var(--ink) 18%,transparent);text-align:right}
+.ins-surface-instrument__readout-label{color:var(--ink-muted);font-size:9px;font-weight:780;letter-spacing:.1em;line-height:1.2;text-transform:uppercase}
+.ins-surface-instrument__signal{color:var(--ink);font-size:clamp(22px,6vw,30px);font-weight:780;letter-spacing:-.055em;line-height:1;font-variant-numeric:tabular-nums}
+.ins-surface-instrument__meta{max-width:100%;color:var(--ink-muted);font-size:11px;font-weight:560;line-height:1.3;overflow-wrap:anywhere}
+.ins-surface-instrument__meta[data-attention=true]{color:var(--warning)}
+.ins-surface-instrument__command{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;margin-top:17px;padding-top:11px;border-top:1px solid color-mix(in srgb,var(--ink) 12%,transparent)}
+.ins-surface-instrument__command-context{color:var(--ink-muted);font-size:9px;font-weight:760;letter-spacing:.12em;line-height:1.2}
+.ins-surface-instrument__action{min-height:42px;flex:0 0 auto;padding:0 15px;border:1px solid var(--steel);border-radius:7px;background:var(--steel);color:white;font-size:13px;font-weight:720;box-shadow:0 3px 8px color-mix(in srgb,var(--steel) 22%,transparent)}
+.ins-surface-instrument__action span{margin-right:5px;font-size:16px;line-height:1}
+.ins-surface-instrument--meetings:before{background:color-mix(in srgb,var(--steel) 74%,var(--ink))}
+.ins-surface-instrument--travel:before{background:color-mix(in srgb,var(--steel) 55%,var(--warning))}
+.surface-controls--instrument{display:flex;align-items:center;gap:10px;min-width:0;margin:0 0 14px;padding:8px 0 10px;border-bottom:1px solid var(--line)}
+.surface-controls--instrument>*{min-width:0}
+.surface-controls--instrument .experience-filter-bar,.surface-controls--instrument .jobs-filter-row{flex:1 1 auto;min-width:0}
+.surface-controls--instrument .surface-search{flex:0 1 148px;width:148px;min-width:104px;min-height:38px;padding:0 11px;border:1px solid var(--line);border-radius:7px;background:color-mix(in srgb,var(--paper) 86%,white);color:var(--ink);font-size:12px}
+.surface-controls--instrument .segmented-btn{min-height:36px;border-radius:6px;font-size:12px;font-weight:680}
+.jobs-shell .ins-object-row,.meetings-shell .ins-object-row,.travel-shell .trip-row-link{min-height:76px;padding:14px 12px;border:0;border-bottom:1px solid color-mix(in srgb,var(--ink) 13%,var(--line));border-radius:0;background:transparent;box-shadow:none;transition:background-color 140ms ease,padding 140ms ease}
+.jobs-shell .ins-object-row:hover,.meetings-shell .ins-object-row:hover,.travel-shell .trip-row-link:hover{padding-right:16px;padding-left:16px;background:color-mix(in srgb,var(--steel) 5%,var(--paper))}
+.jobs-shell .ins-object-row__identity,.meetings-shell .ins-object-row__identity,.travel-shell .trip-row-link .ins-object-row__identity{color:var(--ink);font-size:16px;font-weight:720;letter-spacing:-.025em;line-height:1.2}
+.jobs-shell .ins-object-row__context,.meetings-shell .ins-object-row__context,.travel-shell .trip-row-link .ins-object-row__context{margin-top:5px;color:var(--ink-muted);font-size:12px;line-height:1.35}
+.jobs-shell .ins-object-row__glance,.meetings-shell .ins-object-row__glance,.travel-shell .trip-row-link .ins-object-row__glance{color:var(--ink-muted);font-size:10px;font-weight:700;letter-spacing:.015em;font-variant-numeric:tabular-nums}
+.jobs-shell .job-list,.meetings-shell .meeting-list,.travel-shell .trip-list-maybach{display:grid;min-width:0}
+.jobs-shell .job-list{border-top:1px solid var(--line)}
+.meetings-shell .meeting-section,.travel-shell .trip-section{margin:20px 0 0}
+.meetings-shell .meeting-section-header,.travel-shell .trip-section-header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 5px}
+.meetings-shell .meeting-section-title,.travel-shell .trip-section-title{margin:0;color:var(--ink);font-size:11px;font-weight:780;letter-spacing:.1em;text-transform:uppercase}
+.meetings-shell .meeting-section-lede,.travel-shell .trip-section-lede{margin:0;color:var(--ink-muted);font-size:11px}
+.travel-shell .trip-row-maybach{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:stretch;min-width:0;border-bottom:1px solid color-mix(in srgb,var(--ink) 13%,var(--line))}
+.travel-shell .trip-row-maybach .trip-row-link{min-width:0}
+.travel-shell .trip-row-maybach .trip-row-delete{width:44px;min-height:44px;align-self:center;border:0;background:transparent;color:var(--ink-muted)}
+.ins-surface-state{position:relative;display:grid;align-content:center;justify-items:start;gap:8px;min-height:148px;margin:10px 0;padding:22px 18px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--paper) 92%,white)}
+.ins-surface-state .empty-state-title{color:var(--ink);font-size:18px;font-weight:730;letter-spacing:-.035em}
+.ins-surface-state .empty-state-sub{max-width:34ch;color:var(--ink-muted);font-size:13px;line-height:1.45}
+.ins-surface-state__mark{display:block;width:28px;height:3px;margin-bottom:4px;background:var(--steel)}
+.ins-surface-state--loading{min-height:76px;display:flex;align-items:center;color:var(--ink-muted);font-size:12px}
+.ins-surface-state--loading .ins-surface-state__mark{flex:0 0 18px;width:18px;margin:0 4px 0 0;opacity:.6}
+@media(max-width:420px){.ins-surface-instrument--constructed{margin:4px 0 14px;padding:16px 14px 12px;border-radius:13px}.ins-surface-instrument__hero{grid-template-columns:minmax(0,1fr) minmax(104px,auto);gap:9px}.ins-surface-instrument--constructed h1{font-size:clamp(30px,9vw,38px)}.ins-surface-instrument__signal{font-size:clamp(20px,6vw,25px)}.ins-surface-instrument__command{margin-top:14px}.ins-surface-instrument__command-context{font-size:8px;letter-spacing:.09em}.ins-surface-instrument__action{min-height:42px;padding:0 12px}.surface-controls--instrument{gap:7px}.surface-controls--instrument .surface-search{flex-basis:112px;width:112px;min-width:88px;padding:0 8px}.jobs-shell .ins-object-row,.meetings-shell .ins-object-row,.travel-shell .trip-row-link{min-height:72px;padding:12px 8px}}
+@media(max-width:359px){.ins-surface-instrument__hero{grid-template-columns:minmax(0,1fr) minmax(92px,auto);gap:7px}.ins-surface-instrument--constructed h1{font-size:30px}.ins-surface-instrument__readout{padding-left:8px}.ins-surface-instrument__readout-label{font-size:8px}.surface-controls--instrument .surface-search{flex-basis:94px;width:94px;min-width:78px}.surface-controls--instrument .segmented-btn{min-height:34px;padding:0 8px}}
+@media(min-width:768px){.ins-surface-instrument--constructed{margin:12px 0 22px;padding:24px 26px 18px;border-radius:18px}.ins-surface-instrument__hero{grid-template-columns:minmax(0,1fr) minmax(180px,auto)}.ins-surface-instrument--constructed h1{font-size:48px}.ins-surface-instrument__signal{font-size:34px}.ins-surface-instrument__command{margin-top:20px}}

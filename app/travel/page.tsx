@@ -401,7 +401,7 @@ export default function TravelHome() {
   if (session && (entLoading || !canTravel)) {
     return (
       <div className="app-shell">
-        <div className="empty-state">Loading…</div>
+        <div className="empty-state ins-surface-state ins-surface-state--loading" role="status"><span className="ins-surface-state__mark" aria-hidden="true" />Loading</div>
       </div>
     );
   }
@@ -415,7 +415,7 @@ export default function TravelHome() {
   }
 
   return (
-    <div className="app-shell travel-shell">
+    <div className="app-shell travel-shell" data-surface-root="travel">
       <TravelInstrument
         activeCount={surface.active.length}
         upcomingCount={surface.upcoming.length}
@@ -427,7 +427,7 @@ export default function TravelHome() {
 
       {!loading ? <SurfaceDatePicker selectedDate={selectedDate} onChange={setSelectedDate} /> : null}
 
-      <div className="surface-controls">
+      <div className="surface-controls surface-controls--instrument" data-surface-controls="travel">
           <ExperienceFilterBar
             ariaLabel="Travel filters"
             value={listFilter}
@@ -445,15 +445,14 @@ export default function TravelHome() {
 
 
       {loading ? (
-        <div className="empty-state">Loading…</div>
+        <div className="empty-state ins-surface-state ins-surface-state--loading" role="status"><span className="ins-surface-state__mark" aria-hidden="true" />Loading trips</div>
       ) : trips.length === 0 ? (
-        <div className="empty-state travel-empty">
+        <div className="empty-state travel-empty ins-surface-state ins-surface-state--empty"><span className="ins-surface-state__mark" aria-hidden="true" />
           <div className="empty-state-title">No trips yet</div>
           <div className="empty-state-sub">Your trips and their movement context will appear here.</div>
         </div>
       ) : totalVisible === 0 ? (
-        <div className="empty-state">
-          <div className="empty-state-title">Nothing in this view</div>
+        <div className="empty-state ins-surface-state ins-surface-state--filtered"><span className="ins-surface-state__mark" aria-hidden="true" /><div className="empty-state-title">Nothing in this view</div>
           <div className="empty-state-sub">Try another filter, or clear search.</div>
         </div>
       ) : (

@@ -392,18 +392,18 @@ export default function MeetingsHome() {
   if (session && (entLoading || !canMeetings)) {
     return (
       <div className="app-shell">
-        <div className="empty-state">Loading…</div>
+        <div className="empty-state ins-surface-state ins-surface-state--loading" role="status"><span className="ins-surface-state__mark" aria-hidden="true" />Loading</div>
       </div>
     );
   }
 
   return (
-    <div className="app-shell meetings-shell">
+    <div className="app-shell meetings-shell" data-surface-root="meetings">
       <MeetingsInstrument liveCount={surface.live.length} todayCount={surface.today.length} upcomingCount={surface.upcoming.length} flexibleCount={surface.flexible.length} pulseMeta={surface.pulseMeta || null} pulseAttention={surface.pulseAttention} canRecord={canMeetings} onRecord={() => setNewMeetingOpen(true)} />
 
       {!loading ? <SurfaceDatePicker selectedDate={selectedDate} onChange={setSelectedDate} /> : null}
 
-      <div className="surface-controls">
+      <div className="surface-controls surface-controls--instrument" data-surface-controls="meetings">
           <ExperienceFilterBar
             ariaLabel="Meeting filters"
             value={listFilter}
@@ -429,17 +429,16 @@ export default function MeetingsHome() {
       ) : null}
 
       {loading ? (
-        <div className="empty-state">Loading…</div>
+        <div className="empty-state ins-surface-state ins-surface-state--loading" role="status"><span className="ins-surface-state__mark" aria-hidden="true" />Loading conversations</div>
       ) : meetings.length === 0 ? (
-        <div className="empty-state meetings-empty">
+        <div className="empty-state meetings-empty ins-surface-state ins-surface-state--empty"><span className="ins-surface-state__mark" aria-hidden="true" />
           <div className="empty-state-title">No conversations yet</div>
           <div className="empty-state-sub">
             Notes, decisions, and follow-up in one place.
           </div>
         </div>
       ) : totalVisible === 0 ? (
-        <div className="empty-state">
-          <div className="empty-state-title">Nothing in this view</div>
+        <div className="empty-state ins-surface-state ins-surface-state--filtered"><span className="ins-surface-state__mark" aria-hidden="true" /><div className="empty-state-title">Nothing in this view</div>
           <div className="empty-state-sub">
             Try another filter, or clear search.
           </div>
