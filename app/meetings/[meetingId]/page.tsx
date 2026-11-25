@@ -540,7 +540,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
           <div className="app-title">Meeting</div>
         </div>
         <div className="content">
-          <p className="empty">Loading…</p>
+          <p className="ins-detail-state ins-detail-state--loading" role="status">Loading…</p>
         </div>
       </div>
     );
@@ -558,7 +558,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
           <div className="app-title">Meeting</div>
         </div>
         <div className="content">
-          <p className="empty">{error || 'Meeting not found'}</p>
+          <p className="ins-detail-state ins-detail-state--error" role="alert">{error || 'Meeting not found'}</p>
         </div>
       </div>
     );
