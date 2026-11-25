@@ -2339,3 +2339,20 @@
 .today-day-object-header.is-over ~ .today-period-board .today-period-board__focus-stage::before {
   background: var(--warning);
 }
+
+.today-period-board[data-capacity-state="over"] .today-period-board__focus-stage {
+  border-color: color-mix(in srgb, var(--warning) 46%, var(--line));
+}
+.today-period-board[data-capacity-state="over"] .today-period-board__focus-stage::before {
+  background: var(--warning);
+}
+.today-period-board[data-capacity-state="over"] .today-period-board__focus-kicker,
+.today-period-board[data-capacity-state="over"] .today-period-board__focus-count {
+  color: var(--warning);
+}
+.today-period-board[data-work-state="outside"] .today-period-board__focus-stage {
+  border-color: color-mix(in srgb, var(--ink-muted) 28%, var(--line));
+  background: linear-gradient(145deg, color-mix(in srgb, var(--ink) 3%, var(--paper)), var(--paper));
+}
+.today-period-board[data-work-state="outside"] .today-period-board__focus-stage::before { background: var(--ink-muted); }
+.today-period-board[data-work-state="outside"] .today-period-board__focus-kicker { color: var(--ink-muted); }
