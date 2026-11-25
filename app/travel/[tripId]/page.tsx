@@ -1632,7 +1632,15 @@ export default function TripDayView() {
   const orderedIds = activities.map((a) => a.id);
 
   if (!session || !trip) {
-    return <div className="app-shell" style={{ paddingTop: 40 }}>Loading…</div>;
+    return (
+      <div className="app-shell travel-detail-surface">
+        <div className="app-header travel-detail-header ins-detail-instrument ins-detail-instrument--travel">
+          <UpLink href="/travel" label="Travel" />
+          <h1 className="app-title">Trip</h1>
+        </div>
+        <div className="empty-state" role="status">Loading trip…</div>
+      </div>
+    );
   }
 
   if (session && (entLoading || !canTravel)) {
