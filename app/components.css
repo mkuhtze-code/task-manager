@@ -795,3 +795,91 @@ label,
   .today-closeout-primary > span:last-child { display: none; }
 }
 .capture-batch-review-content { display: grid; flex: 1 1 auto; gap: var(--space-2); min-width: 0; }
+
+
+/* Today Face C4 — dial legibility, state signal and board surface harmony. */
+.today-capacity-gauge__copy {
+  width: min(100%, 66px);
+  padding-inline: 2px;
+}
+.today-capacity-gauge__copy strong {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: clamp(9px, 2.55vw, 10px);
+  font-variant-numeric: tabular-nums;
+  font-weight: 780;
+  letter-spacing: -.035em;
+  line-height: 1.1;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+.today-capacity-gauge[data-capacity-state="available"] .today-capacity-gauge__progress {
+  stroke: var(--steel);
+  stroke-width: 5.5;
+}
+.today-capacity-gauge[data-capacity-state="available"] .today-capacity-gauge__track {
+  stroke: color-mix(in srgb, var(--steel) 20%, var(--line));
+}
+.today-capacity-gauge[data-capacity-state="over"] .today-capacity-gauge__track {
+  stroke: color-mix(in srgb, var(--warning) 42%, var(--line));
+}
+.today-capacity-gauge[data-capacity-state="over"] .today-capacity-gauge__progress {
+  stroke: var(--warning);
+  stroke-width: 5.5;
+}
+.today-capacity-gauge[data-capacity-state="clear"] .today-capacity-gauge__track {
+  stroke: color-mix(in srgb, var(--steel) 30%, var(--line));
+}
+.today-capacity-gauge[data-capacity-state="clear"] .today-capacity-gauge__copy strong {
+  color: var(--steel);
+}
+.today-capacity-gauge[data-capacity-state="outside"] .today-capacity-gauge__track {
+  stroke: var(--ink-muted);
+  stroke-dasharray: 2 4;
+  opacity: .62;
+}
+.today-capacity-gauge[data-capacity-state="outside"] .today-capacity-gauge__copy strong {
+  color: var(--ink-muted);
+}
+.today-redesign-mobile__quick-actions,
+.today-day-object-header__actions {
+  margin-left: auto;
+}
+.today-closeout-primary,
+.today-day-object-header__actions button {
+  min-height: 44px;
+}
+.today-closeout-primary {
+  border-color: color-mix(in srgb, var(--steel) 42%, var(--line));
+  border-radius: var(--radius-md);
+}
+.today-period-board__selector {
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--ink) 2%, var(--paper));
+}
+.today-period-board__selector-item {
+  border-radius: var(--radius-sm);
+}
+.today-period-board__selector-item[data-active="true"] {
+  border-color: var(--steel);
+  background: var(--steel);
+  box-shadow: none;
+}
+.today-period-board__focus-stage {
+  border-radius: var(--radius-md);
+}
+.today-period-board__rest-heading span,
+.today-period-board__rest-item small,
+.today-period-board__rest-item > span:last-child {
+  font-size: 12px;
+}
+@media (max-width: 359px) {
+  .today-capacity-gauge__copy { width: 58px; }
+  .today-capacity-gauge__copy strong { font-size: 9px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .today-capacity-gauge__progress,
+  .today-period-board__selector-item,
+  .today-period-board__focus-stage { animation: none; transition: none; }
+}
