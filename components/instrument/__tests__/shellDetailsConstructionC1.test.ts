@@ -10,6 +10,7 @@ describe('Shell + detail construction C1', () => {
   const productNav = read('components/DesktopProductNav.tsx');
   const dock = read('components/instrument/SystemDock.tsx');
   const shell = read('app/shell.css');
+  const surfaces = read('app/surfaces.css');
   const job = read('app/jobs/[jobId]/page.tsx');
   const meeting = read('app/meetings/[meetingId]/page.tsx');
   const travel = read('app/travel/[tripId]/page.tsx');
@@ -28,7 +29,7 @@ describe('Shell + detail construction C1', () => {
     expect(chrome).toContain('<DesktopSidebar />');
     expect(chrome).not.toContain('<DesktopProductNav />');
     expect(productNav).toContain("variant?: 'top' | 'rail'");
-    expect(shell).toContain('.desk-product-nav--rail');
+    expect(surfaces).toContain('.desk-product-nav--rail');
   });
 
   it.each([
@@ -52,8 +53,8 @@ describe('Shell + detail construction C1', () => {
 
   it('keeps dock safe-area clearance, keyboard focus and reduced-motion behavior', () => {
     expect(shell).toContain('env(safe-area-inset-bottom, 0px)');
-    expect(shell).toContain('.ins-system-dock__tab:focus-visible');
-    expect(shell).toContain('@media (prefers-reduced-motion: reduce)');
+    expect(surfaces).toContain('.ins-system-dock__tab:focus-visible');
+    expect(surfaces).toContain('@media (prefers-reduced-motion: reduce)');
   });
 
   it('keeps the existing five-file root CSS contract untouched', () => {
