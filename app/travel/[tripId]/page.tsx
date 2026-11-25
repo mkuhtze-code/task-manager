@@ -1645,7 +1645,7 @@ export default function TripDayView() {
 
   return (
     <div className={`app-shell${isDesktop ? ' desk-trip-detail' : ''}`}>
-      <div className="app-header travel-detail-header">
+      <div className="app-header travel-detail-header ins-detail-instrument ins-detail-instrument--travel">
         <div className="app-header-left">
           <UpLink href="/travel" label="Travel" />
           <div className="travel-detail-identity">
