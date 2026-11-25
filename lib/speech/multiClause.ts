@@ -13,7 +13,7 @@ export type ActionClause = {
 };
 
 const ACTION_VERBS =
-  /\b(call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|serviced|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|return)\b/gi;
+  /\b(call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|serviced|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|going|head|heading|drive|driving|travel|travelling|traveling|visit|visiting|stop|stopping|arrive|arriving|attend|attending|return)\b/gi;
 
 function verbsIn(text: string): string[] {
   return [...text.matchAll(ACTION_VERBS)].map((m) =>
@@ -47,7 +47,7 @@ function splitCommitmentFrames(part: string): string[] {
   // immediately followed by an explicit action verb; do not split causal
   // explanations such as "so I can..." or compound objects.
   const withImperativeSo = pieces.flatMap((piece) =>
-    piece.split(/\s+so\s+(?=(?:call|email|send|text|message|create|draft|write|prepare|print|buy|purchase|schedule|order|book|submit|clean|check|inspect|finish|complete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|move|service|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|return)\b)/i)
+    piece.split(/\s+so\s+(?=(?:call|email|send|text|message|create|draft|write|prepare|print|buy|purchase|schedule|order|book|submit|clean|check|inspect|finish|complete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|move|service|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|going|head|heading|drive|driving|travel|travelling|traveling|visit|visiting|stop|stopping|arrive|arriving|attend|attending|return)\b)/i)
       .map((p) => p.trim())
       .filter(Boolean)
   );
@@ -56,7 +56,7 @@ function splitCommitmentFrames(part: string): string[] {
   // but do not split compound object lists or service constructions.
   return withImperativeSo.flatMap((piece) => {
     const reminderSplit = piece.split(
-      /\s+and\s+(?=(?:send|email|call|text|message|order|buy|book|collect|submit|prepare|write|draft|schedule|print|move|clean|check|inspect|deliver|invoice|chase|service|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|return)\b)/i
+      /\s+and\s+(?=(?:send|email|call|text|message|order|buy|book|collect|submit|prepare|write|draft|schedule|print|move|clean|check|inspect|deliver|invoice|chase|service|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|going|head|heading|drive|driving|travel|travelling|traveling|visit|visiting|stop|stopping|arrive|arriving|attend|attending|return)\b)/i
     );
     if (
       reminderSplit.length > 1 &&
