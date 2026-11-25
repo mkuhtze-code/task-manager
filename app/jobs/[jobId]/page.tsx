@@ -1216,12 +1216,6 @@ export default function JobDetailPage() {
           )}
         </>
       ) : null}
-
-      <SurfaceNav
-        active="jobs"
-        onAdd={job && !captureOpen ? () => openCapture() : undefined}
-        addLabel="Add a task"
-      />
     </div>
   );
 }
