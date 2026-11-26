@@ -119,7 +119,7 @@ describe('compact mobile Today composition', () => {
     expect(screen.getByText('4h left')).toBeTruthy();
 
     cleanup();
-    render(<TodayHeader {...props} isDesktop overloaded remainingWorkMins={300} />);
+    render(<TodayHeader {...props} isDesktop overloaded remainingWorkMins={300} dayDepth={{ ...props.dayDepth, usableMins: 240, fixedMins: 0, plannedTaskMins: 300, committedMins: 300 }} />);
     expect(screen.getByText('1h short')).toBeTruthy();
     expect(screen.getByTestId('today-capacity-gauge').getAttribute('aria-label')).toContain('over capacity');
     expect(screen.getByTestId('today-capacity-gauge').querySelector('.today-capacity-gauge__kicker')?.textContent).toBe('OVER');
