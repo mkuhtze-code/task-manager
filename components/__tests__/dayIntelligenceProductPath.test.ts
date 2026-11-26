@@ -121,5 +121,7 @@ describe('Day intelligence product path', () => {
     expect(board).toContain('isDayAnchorWorkRow');
     expect(board).toContain('deriveDayObjectSegments');
     expect(board).toContain('today-period-board__all-day-work');
+    expect(board).toContain("segment.id === 'flexible'");
+    expect(board).toContain('data-placement={segment.id}');
   });
 });
