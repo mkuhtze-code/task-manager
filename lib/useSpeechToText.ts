@@ -22,6 +22,7 @@ type SpeechToTextHandlers = {
   onResult: (text: string) => void;
   /** Live committed + interim hypothesis for the editable Capture dump. */
   onTranscript?: (text: string) => void;
+  onStopped?: () => void;
   onError?: (error: string) => void;
   /** Soft ceiling so a forgotten mic does not run forever. Default 120s. */
   maxDurationMs?: number;
@@ -33,6 +34,7 @@ const DEFAULT_MAX_DURATION_MS = 120_000;
 export function useSpeechToText({
   onResult,
   onTranscript,
+  onStopped,
   onError,
   maxDurationMs = DEFAULT_MAX_DURATION_MS,
   language = DEFAULT_SPEECH_LOCALE,
@@ -50,6 +52,7 @@ export function useSpeechToText({
 
   const onResultRef = useRef(onResult);
   const onTranscriptRef = useRef(onTranscript);
+  const onStoppedRef = useRef(onStopped);
   const onErrorRef = useRef(onError);
   useEffect(() => {
     onResultRef.current = onResult;
@@ -57,6 +60,9 @@ export function useSpeechToText({
   useEffect(() => {
     onTranscriptRef.current = onTranscript;
   }, [onTranscript]);
+  useEffect(() => {
+    onStoppedRef.current = onStopped;
+  }, [onStopped]);
   useEffect(() => {
     onErrorRef.current = onError;
   }, [onError]);
@@ -163,6 +169,7 @@ export function useSpeechToText({
       clearMaxTimer();
       flushResult();
       stoppingRef.current = false;
+      onStoppedRef.current?.();
     };
 
     recognitionRef.current = recognition;
