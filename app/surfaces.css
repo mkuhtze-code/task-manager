@@ -1394,7 +1394,7 @@
 
 .capture-proposal-origin { display: inline-flex; width: fit-content; align-items: center; padding: 3px 6px; border: 1px solid color-mix(in srgb, var(--steel) 24%, var(--line)); border-radius: 5px; color: var(--ink-muted); font-size: 8px; font-weight: 820; letter-spacing: .09em; }
 .capture-gemini-suggestions { display: grid; gap: 7px; min-width: 0; padding: 9px 10px; border: 1px solid color-mix(in srgb, var(--steel) 25%, var(--line)); border-radius: 10px; background: color-mix(in srgb, var(--steel) 4%, var(--paper)); }
-.capture-gemini-suggestions > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.capture-gemini-suggestions__header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
 .capture-gemini-suggestions > header strong { color: var(--ink); font-size: 10px; font-weight: 800; }
 .capture-gemini-suggestions > header span { color: var(--ink-muted); font-size: 9px; }
 .capture-gemini-suggestion { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; padding-top: 7px; border-top: 1px solid color-mix(in srgb, var(--line) 75%, transparent); }
