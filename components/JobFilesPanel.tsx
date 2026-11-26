@@ -214,7 +214,7 @@ export default function JobFilesPanel(props: {
       {...dropProps}
     >
       <div
-        className="job-group-label"
+        className="job-group-label ins-detail-section__header"
         style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}
       >
         <button
