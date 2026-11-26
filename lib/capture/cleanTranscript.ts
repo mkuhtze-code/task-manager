@@ -74,12 +74,12 @@ export function normalizeCaptureWorkspaceLexicon(text: string, lexicon: string[]
   );
 }
 
-const TEMPORAL_ATOM = '(?:today|tomorrow|tonight|yesterday|(?:next|this)\\s+week|(?:next\\s+)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)(?:\\s+(?:morning|afternoon|evening))?|(?:this\\s+)?(?:morning|afternoon|evening)|after\\s+smoko|at\\s+\d{1,2}(?::\d{2})?\\s*(?:a\.?m\.?|p\.?m\.?))';
+const TEMPORAL_ATOM = String.raw\`(?:today|tomorrow|tonight|yesterday|(?:next|this)\s+week|(?:next\s+)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)(?:\s+(?:morning|afternoon|evening))?|(?:this\s+)?(?:morning|afternoon|evening)|after\s+smoko|at\s+\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?))\`;
 
 /** Prefer the replacement after an explicit spoken correction marker. */
 export function applyCaptureSpokenCorrections(input: string): string {
   const temporalCorrection = new RegExp(
-    '\\b(' + TEMPORAL_ATOM + ')(?:\\s*[,;:.!?…—-]\\s*|\\s+)(?:actually|i\\s+mean|sorry|no(?:\\s+sorry)?|rather)\\s+(' + TEMPORAL_ATOM + ')\\b',
+    String.raw\`\b(\${TEMPORAL_ATOM})(?:\s*(?:…|\.{3,}|[,;:.!?—-])\s*|\s+)(?:actually|i\s+mean|sorry|no(?:\s+sorry)?|rather)\s*,?\s+(\${TEMPORAL_ATOM}(?:\s+at\s+\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?))?)(?=\b|[,.!?;:]|$)\`,
     'gi',
   );
   let text = input.replace(temporalCorrection, '$2');
