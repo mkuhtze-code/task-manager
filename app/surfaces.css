@@ -3198,6 +3198,11 @@ button.ins-detail-state--error {
 }
 
 
+/* Detail section actions are always reachable at touch size. */
+.ins-detail-section__header > .btn,
+.ins-detail-section__header > .btn-steel,
+.ins-detail-section__header > button { min-height: 44px; }
+
 /* Shared sheet finish — retain domain content, normalize panel framing and controls. */
 .sheet-backdrop .capture-sheet,
 .sheet-backdrop .task-detail-sheet,
