@@ -371,16 +371,16 @@ export default function MeetingExport(props: Props) {
   const showMarker = latestSuccess !== null || latestFailedRecord !== null;
 
   return (
-    <section className="detail-section">
-      <div className="detail-section-title-row">
-        <div className="detail-section-title">Export</div>
+    <section className="detail-section ins-detail-section">
+      <div className="detail-section-title-row ins-detail-section__header">
+        <div className="detail-section-title ins-detail-section__title">Export</div>
         <button type="button" className="btn btn-ghost btn--compact" onClick={openExport}>
           Export
         </button>
       </div>
 
       {content === null ? (
-        <p className="meeting-empty">Preparing export…</p>
+        <p className="meeting-empty ins-detail-empty">Preparing export…</p>
       ) : (
         <>
           {showMarker && (
