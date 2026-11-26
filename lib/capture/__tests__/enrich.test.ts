@@ -37,6 +37,36 @@ describe('enrichCaptureInterpretation', () => {
       suggestions: { jobSuggestions: [{ proposalId: 'p1', jobId: 'job-1', confidence: 0.99 }] } });
     expect(untouched.proposals[0].jobId).toBe('c4-job');
   });
+  it('adds only grounded missing duration and place hypotheses, never overwriting resolved fields', () => {
+    const rawText = 'Call Ben at Mellons Bay';
+    const proposal = { ...base.proposals[0], estimateMins: null, locationText: null };
+    const context = { ...graph, places: [{ id: 'place-1', name: 'Mellons Bay', keywords: ['MBay'] }] };
+    const result = enrichCaptureInterpretation({
+      interpretation: { ...base, rawText, proposals: [proposal] },
+      graph: context,
+      rawText,
+      suggestions: {
+        estimateSuggestions: [{ proposalId: 'p1', estimateMins: 35, confidence: 0.91 }],
+        placeSuggestions: [{ proposalId: 'p1', locationText: 'Mellons Bay', confidence: 0.94 }],
+      },
+    });
+    expect(result.proposals[0]).toMatchObject({
+      estimateMins: 35,
+      locationText: 'Mellons Bay',
+      legacyFields: { geminiSuggested: true },
+    });
+
+    const alreadyResolved = enrichCaptureInterpretation({
+      interpretation: { ...base, rawText, proposals: [{ ...proposal, estimateMins: 20, locationText: 'Existing C4 place' }] },
+      graph: context,
+      rawText,
+      suggestions: {
+        estimateSuggestions: [{ proposalId: 'p1', estimateMins: 90, confidence: 0.99 }],
+        placeSuggestions: [{ proposalId: 'p1', locationText: 'Mellons Bay', confidence: 0.99 }],
+      },
+    });
+    expect(alreadyResolved.proposals[0]).toMatchObject({ estimateMins: 20, locationText: 'Existing C4 place' });
+  });
   it('does not guess between multiple mentioned jobs', () => {
     const ambiguous = { ...base, rawText: 'Call Ben for Riverside Apartments and Riverside Renovation' };
     const result = enrichCaptureInterpretation({ interpretation: ambiguous,
