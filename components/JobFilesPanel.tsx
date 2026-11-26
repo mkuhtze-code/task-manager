@@ -209,7 +209,7 @@ export default function JobFilesPanel(props: {
 
   return (
     <section
-      className={variant === 'meeting' ? 'job-files-panel job-files-panel--meeting' : 'job-files-panel'}
+      className={variant === 'meeting' ? 'job-files-panel job-files-panel--meeting ins-detail-section' : 'job-files-panel ins-detail-section'}
       style={{ marginBottom: 12 }}
       {...dropProps}
     >
