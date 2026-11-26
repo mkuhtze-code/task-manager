@@ -27,6 +27,7 @@ import MeetingObjectLink from '@/components/MeetingObjectLink';
 import { useSurfaceReturnState } from '@/hooks/useSurfaceReturnState';
 import { registerDesktopPrimaryAction } from '@/lib/captureOpen';
 import { MeetingsInstrument } from '@/components/meetings/MeetingsInstrument';
+import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 
 type MeetingsListFilter = 'all' | 'upcoming' | 'past';
 
@@ -392,7 +393,7 @@ export default function MeetingsHome() {
   if (session && (entLoading || !canMeetings)) {
     return (
       <div className="app-shell">
-        <div className="empty-state ins-surface-state ins-surface-state--loading" role="status"><span className="ins-surface-state__mark" aria-hidden="true" />Loading</div>
+        <InstrumentLoadingState label="Loading meetings" />
       </div>
     );
   }
@@ -431,7 +432,7 @@ export default function MeetingsHome() {
       ) : null}
 
       {loading ? (
-        <div className="empty-state ins-surface-state ins-surface-state--loading" role="status"><span className="ins-surface-state__mark" aria-hidden="true" />Loading conversations</div>
+        <InstrumentLoadingState label="Loading conversations" />
       ) : meetings.length === 0 ? (
         <div className="empty-state meetings-empty ins-surface-state ins-surface-state--empty"><span className="ins-surface-state__mark" aria-hidden="true" />
           <div className="empty-state-title">No conversations yet</div>
