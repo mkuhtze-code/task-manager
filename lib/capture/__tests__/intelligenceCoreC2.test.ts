@@ -65,9 +65,41 @@ describe('Capture intelligence core C2 — golden dump corpus', () => {
 
   it.each(GOLDEN_DUMPS)('$label → at least $acts reviewable act(s)', ({ text, acts }) => {
     const result = run(text);
-    expect(reviewable(result).length).toBeGreaterThanOrEqual(acts);
+    const ready = reviewable(result);
+    expect(ready.length).toBeGreaterThanOrEqual(acts);
     expect(result.outcome).not.toBe('none');
     expect(result.outcome).not.toBe('clarify');
+
+    const resolved = resolveCaptureProposals({
+      rawText: text,
+      proposals: result.proposals,
+      context: {
+        tasks: [],
+        jobs: [
+          { id: 'job-mellons', name: 'Mellons Bay', aliases: ['Mellons'] },
+          { id: 'job-riverside', name: 'Riverside Apartments', aliases: ['Riverside'] },
+          { id: 'job-harbour', name: 'Harbour View', aliases: ['Harbour'] },
+        ],
+        places: [
+          { id: 'place-mellons', name: 'Mellons Bay', keywords: ['Mellons'] },
+          { id: 'place-riverside', name: 'Riverside Apartments', keywords: ['Riverside'] },
+          { id: 'place-harbour', name: 'Harbour View', keywords: ['Harbour'] },
+          { id: 'place-hobson', name: 'Hobson Street', keywords: ['Hobson'] },
+        ],
+      },
+    });
+    if (/\b(?:today|tomorrow|(?:next\s+)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday))\b/i.test(text)) {
+      expect(resolved.some((proposal) => proposal.surfaceDate || proposal.dueDate)).toBe(true);
+    }
+    if (/\b(?:\d{1,2}(?::\d{2})?\s*(?:am|pm)|\d{1,2}:\d{2})\b/i.test(text)) {
+      expect(resolved.some((proposal) => proposal.intendedTime)).toBe(true);
+    }
+    if (/\b(?:Mellons Bay|Riverside Apartments|Harbour View|Hobson Street)\b/i.test(text)) {
+      expect(resolved.some((proposal) => proposal.jobId || proposal.locationText)).toBe(true);
+    }
+    if (/\b(?:morning|afternoon|evening|after smoko|after lunch|before lunch)\b/i.test(text)) {
+      expect(resolved.some((proposal) => proposal.intendedTime || (proposal.timeRole === 'event' && proposal.estimateMins))) .toBe(true);
+    }
   });
 
   it('keeps the three comma-separated actions as three distinct proposal source spans', () => {
