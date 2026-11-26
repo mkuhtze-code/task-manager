@@ -59,6 +59,7 @@ import { extractEncounterConditionText } from '@/lib/speech/semantic/conditions'
 import { findSavedPlaceMatch, validateSavedPlaceDraft, type SavedPlace } from '@/lib/capture/savedPlaces';
 import { requestCaptureEnrichment } from '@/lib/enrichment/client';
 import { enrichCaptureInterpretation } from '@/lib/capture/enrich';
+import { shouldBoost } from '@/lib/enrichment/shouldBoost';
 import {
   captureProposalToReviewed,
   reviewedProposalsToCaptureInterpretation,
