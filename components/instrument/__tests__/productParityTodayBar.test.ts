@@ -22,6 +22,7 @@ describe('Product parity — Today is the floor', () => {
   const loadingState = read('components/instrument/InstrumentLoadingState.tsx');
   const jobObservations = read('components/JobObservationsPanel.tsx');
   const jobFiles = read('components/JobFilesPanel.tsx');
+  const tripDayMeetings = read('components/TripDayMeetings.tsx');
 
   it.each([
     ['Jobs', jobs],
@@ -90,6 +91,13 @@ describe('Product parity — Today is the floor', () => {
     expect(tripDetail).toContain('ins-detail-section--travel-day');
     expect(tripDetail).toContain("import TripDayPanel from '@/components/TripDayPanel'");
     expect(tripDetail).toContain('ins-detail-state--error');
+  });
+
+  it('Trip day meetings have independent loading and recoverable error states', () => {
+    expect(tripDayMeetings).toContain('InstrumentLoadingState');
+    expect(tripDayMeetings).toContain('Day meetings couldn\'t load');
+    expect(tripDayMeetings).toContain('setRetryKey((key) => key + 1)');
+    expect(tripDayMeetings).toContain('ins-detail-state--error');
   });
 
   it('TodayHeader remains mounted only for the Today route while peer routes share the dock owner', () => {
