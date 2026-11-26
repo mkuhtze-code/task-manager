@@ -972,6 +972,7 @@ async function tryDock() {
       text: line,
       source: speechOriginRef.current ? 'speech_transcript' : 'text',
       todayIso: captureSurfaceDate || undefined,
+      lexicon: captureSpeechLexicon,
       understandingContext: buildSpeechContext(),
       userId: userId ?? 'anon',
       collectionContext: buildCollectionContext(),

@@ -5,8 +5,8 @@ import { resolveCaptureProposals } from '../resolve';
 
 const TODAY = '2026-11-26';
 
-function run(text: string, source: 'text' | 'speech_transcript' = 'text') {
-  return interpretCapture({ text, source, todayIso: TODAY });
+function run(text: string, source: 'text' | 'speech_transcript' = 'text', lexicon: string[] = []) {
+  return interpretCapture({ text, source, todayIso: TODAY, lexicon });
 }
 
 function shape(result: ReturnType<typeof run>) {
@@ -136,6 +136,34 @@ describe('Capture maximum-intelligence golden dump battery', () => {
     const result = run(text);
     expect(result.proposals).toHaveLength(0);
     expect(['none', 'clarify']).toContain(result.outcome);
+  });
+
+  it('runs typed and speech-origin text through the same workspace cleanup and lexicon pass', () => {
+    const raw = 'Um meet Hobsen Street tomorrow';
+    const typed = run(raw, 'text', ['Hobson Street']);
+    const speech = run(raw, 'speech_transcript', ['Hobson Street']);
+    expect(shape(typed)).toEqual(shape(speech));
+    expect(typed.proposals.some((proposal) => proposal.summary.includes('Hobson Street'))).toBe(true);
+    expect(typed.proposals.some((proposal) => proposal.summary.includes('Hobsen Street'))).toBe(false);
+  });
+
+  it('keeps a situational all-day anchor on its own date when later acts mention other dates', () => {
+    const result = run("I'm on the tools all day today at Mellons Bay job. Call Jordan tomorrow 2pm. Invoice James Friday.");
+    const anchor = result.proposals.find((proposal) => proposal.legacyFields?.situationalDayAnchor === true);
+    expect(anchor).toMatchObject({ surfaceDate: TODAY, timeRole: 'event', estimateMins: 480 });
+    expect(result.proposals.some((proposal) => proposal.summary.includes('Call Jordan') && proposal.dueDate === '2026-11-27' && proposal.intendedTime === '14:00')).toBe(true);
+    expect(result.proposals.some((proposal) => proposal.summary.includes('Invoice James') && proposal.dueDate === '2026-11-27')).toBe(true);
+  });
+
+  it('keeps multiple situational work frames and their dates as separate proposals', () => {
+    const result = run("I'm on the tools all day today at Mellons Bay job. I'm on site all day tomorrow at Riverside Apartments job.");
+    const anchors = result.proposals.filter((proposal) => proposal.legacyFields?.situationalDayAnchor === true);
+    expect(anchors).toHaveLength(2);
+    expect(anchors.map((proposal) => proposal.surfaceDate)).toEqual([TODAY, '2026-11-27']);
+    expect(anchors.map((proposal) => proposal.summary)).toEqual([
+      'Tools at Mellons Bay',
+      'On site at Riverside Apartments',
+    ]);
   });
 
   it('keeps typed and speech-origin proposal facets identical for every substantive fixture', () => {

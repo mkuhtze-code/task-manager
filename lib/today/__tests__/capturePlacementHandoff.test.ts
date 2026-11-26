@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { commitCaptureProposals, type CaptureCommitOverrides } from '@/lib/capture/commit';
+import { interpretCapture } from '@/lib/capture/interpret';
+import { resolveCaptureProposals } from '@/lib/capture/resolve';
 import type { CaptureProposalItem } from '@/lib/capture/proposal';
-import { deriveDayObjectSegments } from '@/lib/today/dayObject';
+import { deriveDayObjectSegments, isDayAnchorWorkRow } from '@/lib/today/dayObject';
 
 describe('Capture to Today placement handoff', () => {
   it('preserves reviewed day, clock, job and place through commit into a real period', async () => {
@@ -82,5 +84,90 @@ describe('Capture to Today placement handoff', () => {
       remainingForThis: saved.estimateMins,
     }], [], 0, undefined, '2026-11-26');
     expect(segments.flatMap((segment) => segment.rows)).toEqual([]);
+  });
+});
+
+describe('Capture placement destinations after reviewed commit', () => {
+  it('routes clocked, all-day, job/place and genuinely unplaced proposals to distinct Today homes', async () => {
+    const proposals: CaptureProposalItem[] = [
+      { proposalId: 'morning-edge', operation: 'create', summary: 'Call supplier', surfaceDate: '2026-11-26', intendedTime: '11:59', timeRole: 'act', estimateMins: 20, selected: true, status: 'pending' },
+      { proposalId: 'midday-edge', operation: 'create', summary: 'Email Sarah', surfaceDate: '2026-11-26', intendedTime: '12:00', timeRole: 'act', estimateMins: 20, selected: true, status: 'pending' },
+      { proposalId: 'afternoon-edge', operation: 'create', summary: 'Invoice James', surfaceDate: '2026-11-26', intendedTime: '15:00', timeRole: 'act', estimateMins: 20, selected: true, status: 'pending' },
+      { proposalId: 'evening-edge', operation: 'create', summary: 'Call Ben', surfaceDate: '2026-11-26', intendedTime: '18:00', timeRole: 'act', estimateMins: 20, selected: true, status: 'pending' },
+      { proposalId: 'all-day', operation: 'create', summary: 'Tools at Mellons Bay', surfaceDate: '2026-11-26', intendedTime: null, timeRole: 'event', estimateMins: 480, jobId: 'job-1', locationText: 'Mellons Bay', selected: true, status: 'pending' },
+      { proposalId: 'flexible', operation: 'create', summary: 'Prepare site materials', surfaceDate: '2026-11-26', intendedTime: null, timeRole: 'act', estimateMins: 45, jobId: 'job-1', locationText: 'Mellons Bay', selected: true, status: 'pending' },
+      { proposalId: 'needs-placement', operation: 'create', summary: 'Sort the paperwork', surfaceDate: '2026-11-26', intendedTime: null, timeRole: 'act', estimateMins: 30, selected: true, status: 'pending' },
+    ];
+    const writes: CaptureCommitOverrides[] = [];
+    const committed = await commitCaptureProposals({
+      rawText: 'A reviewed mixed day dump',
+      proposals,
+      write: async (overrides) => { writes.push(overrides); return 'task-' + writes.length; },
+      createId: (() => { let id = 0; return () => 'id-' + (++id); })(),
+    });
+    expect(committed.completed).toBe(true);
+    const rows = writes.map((saved, index) => ({
+      task: {
+        id: 'task-' + (index + 1), text: saved.text, intended_time: saved.intendedTime,
+        surface_date: saved.surfaceDate, job_id: saved.jobId, location_text: saved.locationText,
+        time_role: saved.timeRole, estimate_mins: saved.estimateMins,
+      },
+      remainingForThis: saved.estimateMins,
+    }));
+    const dayAnchors = rows.filter(isDayAnchorWorkRow);
+    const schedulableRows = rows.filter((row) => !isDayAnchorWorkRow(row));
+    const segments = deriveDayObjectSegments(schedulableRows, [], 0, undefined, '2026-11-26');
+    const ids = (id: string) => segments.find((segment) => segment.id === id)?.rows.map((row) => row.task.id) ?? [];
+    expect(dayAnchors.map((row) => row.task.id)).toEqual(['task-5']);
+    expect(ids('morning')).toContain('task-1');
+    expect(ids('midday')).toContain('task-2');
+    expect(ids('afternoon')).toContain('task-3');
+    expect(ids('evening')).toContain('task-4');
+    expect(ids('flexible')).toContain('task-6');
+    expect(ids('unplaced')).toContain('task-7');
+    expect(segments.some((segment) => segment.id === 'unplaced' && segment.rows.some((row) => row.task.id === 'task-6'))).toBe(false);
+  });
+});
+
+describe('Full dump compiler → C4 → reviewed commit → Today', () => {
+  it('keeps an all-day work anchor and a separate timed action on their correct Today homes', async () => {
+    const rawText = "I'm on the tools all day today at Mellons Bay job. Call Jordan today 2pm.";
+    const interpreted = interpretCapture({
+      text: rawText, source: 'text', todayIso: '2026-11-26', lexicon: ['Mellons Bay'],
+    });
+    const resolved = resolveCaptureProposals({
+      rawText, proposals: interpreted.proposals,
+      context: {
+        tasks: [],
+        jobs: [{ id: 'job-mellons', name: 'Mellons Bay' }],
+        places: [{ id: 'place-mellons', name: 'Mellons Bay' }],
+      },
+    });
+    expect(resolved.some((proposal) => proposal.legacyFields?.situationalDayAnchor === true && proposal.jobId === 'job-mellons' && proposal.locationText === 'Mellons Bay')).toBe(true);
+    const reviewed = resolved.map((proposal) => ({ ...proposal, selected: true, status: 'pending' as const }));
+    const writes: CaptureCommitOverrides[] = [];
+    const committed = await commitCaptureProposals({
+      rawText, proposals: reviewed,
+      write: async (overrides) => { writes.push(overrides); return 'task-' + writes.length; },
+      createId: (() => { let id = 0; return () => 'compiler-' + (++id); })(),
+    });
+    expect(committed.completed).toBe(true);
+    const allDayWrite = writes.find((write) => write.timeRole === 'event');
+    const timedWrite = writes.find((write) => write.text.includes('Call Jordan'));
+    expect(allDayWrite).toMatchObject({ surfaceDate: '2026-11-26', jobId: 'job-mellons', locationText: 'Mellons Bay', estimateMins: 480 });
+    expect(timedWrite).toMatchObject({ intendedTime: '14:00' });
+    const rows = writes.map((saved, index) => ({
+      task: {
+        id: 'task-' + (index + 1), text: saved.text, intended_time: saved.intendedTime,
+        surface_date: saved.surfaceDate, job_id: saved.jobId, location_text: saved.locationText,
+        time_role: saved.timeRole, estimate_mins: saved.estimateMins,
+      },
+      remainingForThis: saved.estimateMins,
+    }));
+    const dayAnchors = rows.filter(isDayAnchorWorkRow);
+    const segments = deriveDayObjectSegments(rows.filter((row) => !isDayAnchorWorkRow(row)), [], 0, undefined, '2026-11-26');
+    expect(dayAnchors).toHaveLength(1);
+    expect(segments.find((segment) => segment.id === 'midday')?.rows.map((row) => row.task.text)).toContain(timedWrite?.text);
+    expect(segments.some((segment) => segment.id === 'unplaced')).toBe(false);
   });
 });

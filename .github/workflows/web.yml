@@ -40,7 +40,7 @@ jobs:
         continue-on-error: true
 
       - name: Today fit → day-object regression gates
-        run: npm test -- lib/today/__tests__/dayObject.test.ts components/today/__tests__/TodayDayObject.test.tsx lib/thinking/v3/__tests__/fit.test.ts lib/thinking/v3/__tests__/liveDay.test.ts lib/__tests__/dayFit.test.ts
+        run: npm test -- lib/today/__tests__/dayObject.test.ts lib/today/__tests__/capturePlacementHandoff.test.ts components/today/__tests__/TodayDayObject.test.tsx lib/thinking/v3/__tests__/fit.test.ts lib/thinking/v3/__tests__/liveDay.test.ts lib/__tests__/dayFit.test.ts
 
       - name: Capture → Dock regression gates
         run: npm run test:phaseB && npm run test:phase20 && npm run test:phaseM && npm run test:phase18 && npm run test:phase15 && npm run test:phase16 && npm run test:phase17 && npm run test:phase12-integration
@@ -49,7 +49,7 @@ jobs:
         run: npm run test:phase14 && npx vitest run lib/speech/__tests__/stage5MultiActFixtures.test.ts
 
       - name: Capture speech + deterministic compiler intelligence
-        run: npx vitest run lib/__tests__/useSpeechToText.test.tsx lib/capture/__tests__/cleanTranscript.test.ts lib/capture/__tests__/speechTypedParity.test.ts lib/capture/__tests__/maxIntelligenceFixtures.test.ts lib/capture/__tests__/resolve.test.ts lib/speech/__tests__/multiClause.test.ts components/__tests__/captureSheetDockAuthorization.test.tsx
+        run: npx vitest run lib/__tests__/useSpeechToText.test.tsx lib/capture/__tests__/cleanTranscript.test.ts lib/capture/__tests__/speechTypedParity.test.ts lib/capture/__tests__/highRecallFixtures.test.ts lib/capture/__tests__/maxIntelligenceFixtures.test.ts lib/capture/__tests__/resolve.test.ts lib/speech/__tests__/multiClause.test.ts components/__tests__/captureSheetDockAuthorization.test.tsx
 
       - name: Typecheck
         run: npm run typecheck
