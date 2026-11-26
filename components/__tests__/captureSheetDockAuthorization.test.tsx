@@ -683,7 +683,7 @@ describe('Capture Dock UI authorization boundary', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Add selected to Today (1)' }));
     await waitFor(() => expect(mocks.addTaskWithOverrides).toHaveBeenCalledTimes(1));
     expect(mocks.addTaskWithOverrides).toHaveBeenCalledWith(expect.objectContaining({
-      text: 'call Ben',
+      text: 'Call Ben',
       dueDate: expectedFridayDate,
       surfaceDate: null,
       originalInput: 'Remind me to call Ben on Friday',
