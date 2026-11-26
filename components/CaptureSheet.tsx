@@ -1023,6 +1023,21 @@ async function tryDock() {
     const canReview = (proposal: CaptureProposalItem) =>
       !proposal.blocked && proposal.operation !== 'link' && !!proposal.summary.trim();
     const reviewableCount = enrichedInterpretation.proposals.filter(canReview).length;
+    const collectionOnlyVerbs = new Set([
+      'add', 'put', 'create', 'start', 'make', 'remove', 'delete',
+      'mark', 'complete', 'check', 'close', 'reopen', 'update',
+    ]);
+    const collectionItems = collectionIntent?.previewItems ?? [];
+    const hasIndependentTaskProposal = enrichedInterpretation.proposals.some((proposal) => {
+      if (!canReview(proposal)) return false;
+      if (proposal.reason === 'context_anchor' || proposal.timeRole === 'event') return true;
+      const actionVerb = String(proposal.legacyFields?.actionVerb ?? '').toLocaleLowerCase();
+      const summary = proposal.summary.toLocaleLowerCase();
+      if (actionVerb && collectionOnlyVerbs.has(actionVerb)) return false;
+      if (/\\b(?:create|start|make)\\b.*\\b(?:grocery|shopping|packing|materials|snag|question|idea|observation)?\\s*list\\b/i.test(summary)) return false;
+      if (collectionItems.some((item) => summary.includes(item.toLocaleLowerCase()))) return false;
+      return true;
+    });
 
     // Enrichment is advisory: it may supply legacy collection context, but cannot authorize a write.
     const enrichment = await resolveCaptureEnrichment(line);
@@ -1064,7 +1079,7 @@ async function tryDock() {
         collectionIntent.type === 'reopen_collection' ||
         collectionIntent.type === 'query_collection' ||
         collectionIntent.type === 'clarification_required');
-    if (isListIntent && collectionIntent && reviewableCount === 0) {
+    if (isListIntent && collectionIntent && !hasIndependentTaskProposal) {
       if (!listOps) {
         setCollectionFeedback('Sign in to use lists.');
         return;
