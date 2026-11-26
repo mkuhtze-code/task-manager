@@ -136,7 +136,7 @@ export default function TravelHome() {
     const { data, error: tripsError } = await supabase
       .from('trips')
       .select('*')
-       .order('start_date', { ascending: true });
+      .order('start_date', { ascending: true });
 
     if (tripsError) {
       console.error(tripsError);
