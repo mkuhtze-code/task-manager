@@ -46,12 +46,12 @@ describe('Shell + detail construction C1', () => {
   });
 
   it('provides designed loading and recoverable error states on all detail routes', () => {
-    expect(job).toContain('ins-detail-state--loading');
+    expect(job).toContain('InstrumentLoadingState');
     expect(job).toContain('ins-detail-state--error');
-    expect(meeting).toContain('ins-detail-state--loading');
+    expect(meeting).toContain('InstrumentLoadingState');
     expect(meeting).toContain('ins-detail-state--error');
     expect(meeting).toContain('onClick={() => void load()}');
-    expect(travel).toContain('ins-detail-state--loading');
+    expect(travel).toContain('InstrumentLoadingState');
     expect(travel).toContain('onClick={() => void loadTrip()}');
     expect(surfaces).toContain('.ins-detail-state--error');
   });
