@@ -47,7 +47,41 @@ function normalize(value: string): string {
 
 function phraseOccurs(source: string, phrase: string): boolean {
   const normalizedPhrase = normalize(phrase);
-  return !!normalizedPhrase && ` ${normalize(source)} `.includes(` ${normalizedPhrase} `);
+  return !!normalizedPhrase && (' ' + normalize(source) + ' ').includes(' ' + normalizedPhrase + ' ');
+}
+
+function editDistanceAtMostOne(a: string, b: string): boolean {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0, j = 0, edits = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { i++; j++; continue; }
+    if (++edits > 1) return false;
+    if (a.length > b.length) i++;
+    else if (b.length > a.length) j++;
+    else { i++; j++; }
+  }
+  if (i < a.length || j < b.length) edits++;
+  return edits <= 1;
+}
+
+/** Exact phrase first; otherwise a unique high-similarity workspace phrase. */
+function phraseMatches(source: string, phrase: string): boolean {
+  if (phraseOccurs(source, phrase)) return true;
+  const sourceTokens = normalize(source).split(' ').filter(Boolean);
+  const phraseTokens = normalize(phrase).split(' ').filter(Boolean);
+  if (!phraseTokens.length || phraseTokens.length > sourceTokens.length) return false;
+  if (!phraseTokens.some((token) => token.length >= 5)) return false;
+  for (let start = 0; start <= sourceTokens.length - phraseTokens.length; start++) {
+    const window = sourceTokens.slice(start, start + phraseTokens.length);
+    if (window.every((token, index) => {
+      const target = phraseTokens[index];
+      if (token === target) return true;
+      if (Math.min(token.length, target.length) < 3) return false;
+      if (!editDistanceAtMostOne(token, target)) return false;
+      return Math.min(token.length, target.length) / Math.max(token.length, target.length) >= 0.85;
+    })) return true;
+  }
+  return false;
 }
 
 function proposalEvidence(proposal: CaptureProposalItem): string {
@@ -83,7 +117,7 @@ function resolveJob(
     ...new Map(
       context.jobs
         .filter((job) =>
-          [job.name, ...(job.aliases ?? [])].some((label) => phraseOccurs(source, label))
+          [job.name, ...(job.aliases ?? [])].some((label) => phraseMatches(source, label))
         )
         .map((job) => [job.id, job] as const),
     ).values(),
@@ -101,7 +135,7 @@ function resolvePlace(
 
   const source = proposalEvidence(proposal);
   const matches = context.places.filter((place) =>
-    [place.name, ...(place.keywords ?? [])].some((label) => phraseOccurs(source, label))
+    [place.name, ...(place.keywords ?? [])].some((label) => phraseMatches(source, label))
   );
   const distinct = [
     ...new Map(matches.map((place) => [normalize(place.name), place] as const)).values(),

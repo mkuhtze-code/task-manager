@@ -90,3 +90,37 @@ The fixture set contains eight lines: six actionable examples and two intentiona
 - Deterministic interpretation carries the bulk; enrichment/Gemini is advisory only.
 - C4 job/place resolution remains authoritative when grounded evidence exists.
 - No Today face rewrite, capacity-engine redesign, schema change or new CSS root file.
+
+
+## Maximum-intelligence follow-up
+
+This follow-up extends the existing #473 block audit without changing the product boundary or writer.
+
+### Transcript intelligence
+
+- Explicit temporal correction now covers weekday/date, day-part and clock expressions, with the corrected value retained and the abandoned value removed.
+- Unambiguous spoken hour + meridiem forms (for example, "two pm") normalize to a numeric clock; ambiguous "two o'clock" remains literal.
+- Workspace lexicon normalization now operates on complete multiword job/place/alias phrases. A candidate is corrected only when the phrase-level fuzzy match is unique, every differing token is within one edit, and the phrase contains a distinctive token. Exact workspace spellings always win.
+- Filler removal remains narrow. "then", "also", "before", "after", "and" and source/list boundaries are retained as discourse evidence.
+
+### Compiler segmentation and grounding
+
+- The deterministic multi-clause segmenter treats "then" and "also" followed by a fresh action verb as explicit act boundaries. It does not split dependency phrases such as "before lunch" or "after the site visit".
+- C4 resolver matching now supports unique high-similarity phrase matching across job names, aliases, place names and place keywords. Ambiguous matches remain unlinked; a missing link never blocks the proposal.
+- No proposal is added by Gemini. No interpretation is committed by the compiler. The existing review and commit boundaries are unchanged.
+
+### Expanded golden battery
+
+Added `maxIntelligenceFixtures.test.ts` covering:
+1. All-day tools at a named job.
+2. Call plus ordered travel/site.
+3. Place + day short dump.
+4. Verb + person + clock short dump.
+5. Five independent operational acts.
+6. Fillers + explicit temporal correction + three acts.
+7. Mixed day-parts with job and saved-place grounding.
+8. Positive action beside negated and already-completed sibling lines.
+9. Pure-noise cases that must remain empty.
+10. Typed/speech-origin parity across representative messy inputs.
+
+Focused cleanup, compiler, resolver, parity and Capture UI tests are now part of the blocking Web CI speech/intelligence step.

@@ -46,6 +46,34 @@ describe('resolveCaptureProposals', () => {
     expect(resolved.jobId ?? null).toBeNull();
   });
 
+  it('links a unique fuzzy job-name match without weakening ambiguous matches', () => {
+    const [resolved] = resolveCaptureProposals({
+      rawText: 'Call Ben for Riverside Apartmants',
+      proposals: [proposal({ summary: 'Call Ben for Riverside Apartmants', sourceText: 'Call Ben for Riverside Apartmants' })],
+      context: context({ jobs: [{ id: 'job-riverside', name: 'Riverside Apartments' }] }),
+    });
+    expect(resolved.jobId).toBe('job-riverside');
+
+    const [ambiguous] = resolveCaptureProposals({
+      rawText: 'Call Ben for Riverside Apartmants',
+      proposals: [proposal({ summary: 'Call Ben for Riverside Apartmants', sourceText: 'Call Ben for Riverside Apartmants' })],
+      context: context({ jobs: [
+        { id: 'job-a', name: 'Riverside Apartments' },
+        { id: 'job-b', name: 'Riverside Apartmants' },
+      ] }),
+    });
+    expect(ambiguous.jobId ?? null).toBeNull();
+  });
+
+  it('links a unique fuzzy saved-place phrase and leaves unmatched places editable', () => {
+    const [resolved] = resolveCaptureProposals({
+      rawText: 'Drive to Hobson Strret tomorrow',
+      proposals: [proposal({ summary: 'Drive to Hobson Strret', sourceText: 'Drive to Hobson Strret tomorrow' })],
+      context: context({ places: [{ id: 'place-hobson', name: 'Hobson Street' }] }),
+    });
+    expect(resolved.locationText).toBe('Hobson Street');
+  });
+
   it('promotes a unique open near-duplicate to update', () => {
     const [resolved] = resolveCaptureProposals({
       rawText: 'Call Ben about the revised quote',
