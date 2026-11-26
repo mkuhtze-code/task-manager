@@ -23,7 +23,8 @@ Audited the production implementation on `main` before construction.
 - The browser recognition path remains continuous and user-stopped by default. A 10-minute safety ceiling prevents forgotten sessions; browser silence/network restarts retain committed text.
 - Capture writes streaming hypotheses into the existing textarea draft. Final text settles in place.
 - `cleanCaptureTranscript` performs deterministic filler removal, conservative temporal self-correction and high-similarity unique lexicon normalization. It does not paraphrase, reorder clauses or remove `then`, `before`, `after`, or semicolon/list breaks.
-- The lexicon is built from the signed-in session's job names, job aliases, saved-place names and place keywords. Matching is post-ASR, unique-only, and limited to one-edit high-similarity word matches. No schema or new persistence surface was introduced.
+- The lexicon is built from the signed-in session's job names, job aliases, saved-place names and place keywords. Matching is post-ASR, unique-only, and limited to one-edit high-similarity word matches.
+- If the user edits exactly one token in a speech-origin dump and the replacement is a known workspace lexicon term, Capture learns that correction in memory for the current sheet session. No schema or new persistence surface was introduced.
 - Review reads the current draft ref. Speech and typed text both enter `interpretCapture` at Review; editing after speech changes the source text and triggers a fresh interpretation without reopening Capture.
 - Review remains the only route to `commitCaptureProposals`. No voice-specific writer or auto-commit exists.
 - Proposal enrichment is now advisory on the review hot path: Capture may use an already-completed background enrichment result, but it does not wait for an LLM/network response before opening review. Deterministic proposals remain reviewable without it.
@@ -45,11 +46,11 @@ No device/browser performance trace was available in the repository-editing envi
 - Safari and some embedded WebViews do not expose a compatible Web Speech implementation. The existing MediaRecorder/cloud fallback can record and transcribe after stop, but is not streaming; the UI must not describe it as streaming.
 - Browser speech recognition may use platform/vendor services outside Dokkit's control. This implementation does not add raw-audio client analytics or raw-audio persistence.
 - Provider-side phrase hints are not supported by the Web Speech API. The workspace lexicon is therefore a conservative post-ASR correction layer, not a claim of provider dictionary injection.
-- No new long-term correction-learning store was added. Existing job/place data supplies the session lexicon; user-specific recognition corrections remain a future, explicit persistence decision.
+- No long-term correction-learning store was added. Single-token corrections to known job/place lexicon entries are retained only in memory while the Capture sheet remains mounted; persistent user-specific recognition corrections remain a future, explicit persistence decision.
 
 ## Tests and proof
 
-- Unit fixtures cover filler removal, temporal correction, lexicon ambiguity and preservation of sequencing/list cues.
+- Unit fixtures cover filler removal, temporal correction, lexicon ambiguity, in-session correction learning and preservation of sequencing/list cues.
 - Capture UI integration injects a spoken-style multi-act transcript through the mic callbacks, verifies two editable proposal cards, checks edit-and-reinterpret without sheet restart, and asserts no commit occurs before review.
 - `speechTypedParity.test.ts` compares canonical typed and speech-origin proposal results for representative day-dump strings.
 - Existing `test:capture-ui` covers review-first proposal execution and explicit commit; `test:stt` now includes transcript cleanup fixtures.
