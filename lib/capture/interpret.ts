@@ -109,15 +109,6 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
   const recoveredActionProposals = hasDayAnchor
     ? dayAnchorSegments
         .filter((segment) => ACTION_LEAD_RE.test(segment))
-        .filter((segment) => {
-          const descriptorTokens = segment
-            .replace(ACTION_LEAD_RE, '')
-            .replace(/\b(?:today|tomorrow|tonight|yesterday|monday|tuesday|wednesday|thursday|friday|saturday|sunday|morning|afternoon|evening|next|this|at|by|about|around|all|day|the|a|an)\b/gi, ' ')
-            .match(/[\p{L}]{3,}/gu) ?? [];
-          return !canonicalProposals.some((proposal) =>
-            descriptorTokens.some((token) => proposal.summary.toLocaleLowerCase().includes(token.toLocaleLowerCase()))
-          );
-        })
         .flatMap((segment) => {
           const recovered = processCaptureSpeech({
             text: segment,
@@ -131,6 +122,40 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
           return speechResultToCaptureInterpretation({ ...recovered, rawText: segment }, input.todayIso).proposals;
         })
     : [];
+
+  const actionProposals = [...canonicalProposals];
+  for (const recovered of recoveredActionProposals) {
+    const source = recovered.sourceText ?? recovered.summary;
+    const descriptorTokens = source
+      .replace(ACTION_LEAD_RE, '')
+      .replace(/\b(?:today|tomorrow|tonight|yesterday|monday|tuesday|wednesday|thursday|friday|saturday|sunday|morning|afternoon|evening|next|this|at|by|about|around|all|day|the|a|an)\b/gi, ' ')
+      .match(/[\p{L}]{3,}/gu) ?? [];
+    const existingIndex = actionProposals.findIndex((proposal) => {
+      const existingText = [
+        proposal.summary,
+        String(proposal.legacyFields?.objectText ?? ''),
+      ].join(' ').toLocaleLowerCase();
+      return descriptorTokens.some((token) => existingText.includes(token.toLocaleLowerCase()));
+    });
+    if (existingIndex < 0) {
+      actionProposals.push(recovered);
+      continue;
+    }
+    const existing = actionProposals[existingIndex];
+    // Keep the original proposal identity/content, but fill temporal facets
+    // from the sentence-local deterministic parse when the broad dump parse
+    // lost them.
+    actionProposals[existingIndex] = {
+      ...existing,
+      dueDate: recovered.dueDate ?? existing.dueDate,
+      surfaceDate: recovered.surfaceDate ?? existing.surfaceDate,
+      intendedTime: recovered.intendedTime ?? existing.intendedTime,
+      timeRole: recovered.timeRole ?? existing.timeRole,
+      estimateMins: recovered.estimateMins ?? existing.estimateMins,
+      legacyFields: { ...(recovered.legacyFields ?? {}), ...(existing.legacyFields ?? {}) },
+    };
+  }
+
   const contextualAnchors = semanticActs
     .filter((act) => !mappedActIds.has(act.id))
     .filter((act) => !/[.!?]\s+\S/.test(act.rawSpan ?? ''))
@@ -176,8 +201,7 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
     .flatMap((proposal) => proposal ? [proposal] : []);
 
   const proposals = [
-    ...canonicalProposals,
-    ...recoveredActionProposals,
+    ...actionProposals,
     ...contextualAnchors,
     ...rawContextAnchors,
     ...dayAnchors,
