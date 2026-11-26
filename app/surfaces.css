@@ -3196,3 +3196,42 @@ button.ins-detail-state--error {
     border-radius: 0;
   }
 }
+
+
+/* Shared sheet finish — retain domain content, normalize panel framing and controls. */
+.sheet-backdrop .capture-sheet,
+.sheet-backdrop .task-detail-sheet,
+.sheet-overlay .sheet-panel,
+.sheet-overlay .capture-sheet,
+.sheet-overlay .task-detail-sheet {
+  box-shadow: var(--elevation-paper);
+}
+.capture-sheet > .task-detail-header:not(.ins-detail-sheet-header),
+.task-detail-sheet > .task-detail-header:not(.ins-detail-sheet-header) {
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-width: 0;
+  padding-bottom: var(--space-3);
+  margin-bottom: var(--space-3);
+  border-bottom: 1px solid var(--line);
+}
+.capture-sheet > .task-detail-header .settings-panel-title,
+.task-detail-sheet > .task-detail-header .settings-panel-title {
+  color: var(--ink);
+  font-size: var(--text-lg);
+  font-weight: 740;
+  line-height: 1.15;
+}
+.capture-sheet .ins-nav-dismiss,
+.task-detail-sheet .ins-nav-dismiss,
+.sheet-panel .ins-nav-dismiss {
+  flex: 0 0 44px;
+  min-width: 44px;
+  min-height: 44px;
+}
+.capture-sheet .btn,
+.capture-sheet .btn-steel,
+.task-detail-sheet .btn,
+.task-detail-sheet .btn-steel,
+.sheet-panel .btn,
+.sheet-panel .btn-steel { min-height: 44px; }
