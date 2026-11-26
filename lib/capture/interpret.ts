@@ -81,7 +81,7 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
         kind: link.kind,
       })),
     }))
-    .filter((proposal) => proposal !== null);
+    .flatMap((proposal) => proposal ? [proposal] : []);
 
   return createCaptureInterpretation(
     rawText,

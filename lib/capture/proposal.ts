@@ -450,7 +450,7 @@ export function contextualAnchorToCaptureProposal(input: {
     legacyFields: {
       kind: 'commitment',
       actionVerb: onSite ? 'work' : undefined,
-      temporalRaw: dayPart ?? (parsed.date ? 'date supplied' : parsed.time?.raw ?? null),
+      temporalRaw: dayPart ?? (parsed.date ? 'date supplied' : parsed.time?.label ?? null),
       temporalRelation: 'on',
       actionConfidence: 'low',
       contextAnchor: true,
