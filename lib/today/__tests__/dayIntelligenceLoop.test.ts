@@ -35,9 +35,11 @@ describe('Dokkit full day intelligence loop', () => {
     });
     const anchor = grounded.find((proposal) => proposal.legacyFields?.situationalDayAnchor === true);
     const timed = grounded.find((proposal) => /Jordan/i.test(proposal.summary));
+    const flexible = grounded.find((proposal) => /van stock/i.test(proposal.summary));
     const nonAnchorProposals = grounded.filter((proposal) => proposal.proposalId !== anchor?.proposalId);
     expect(anchor).toMatchObject({ timeRole: 'event', jobId: 'job-mellons', locationText: 'Mellons Bay' });
     expect(timed).toBeDefined();
+    expect(flexible).toMatchObject({ jobId: 'job-mellons', locationText: 'Mellons Bay' });
     expect(nonAnchorProposals).toHaveLength(4);
     expect(grounded.length).toBeGreaterThanOrEqual(5);
 
@@ -127,6 +129,7 @@ describe('Dokkit full day intelligence loop', () => {
     const flexibleWriteIndex = writes.findIndex((write) => /van stock/i.test(write.text) && !write.intendedTime);
     expect(anchorWriteIndex).toBeGreaterThanOrEqual(0);
     expect([morningWriteIndex, middayWriteIndex, afternoonWriteIndex, flexibleWriteIndex].every((index) => index >= 0)).toBe(true);
+    expect(writes[flexibleWriteIndex]).toMatchObject({ jobId: 'job-mellons', locationText: 'Mellons Bay' });
     expect(dayAnchors.map((row) => row.task.id)).toEqual(['task-' + (anchorWriteIndex + 1)]);
     const periodTaskIds = (periodId: string) => segments.find((segment) => segment.id === periodId)?.rows.map((row) => row.task.id) ?? [];
     expect(periodTaskIds('morning')).toContain('task-' + (morningWriteIndex + 1));
