@@ -1,0 +1,79 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf8');
+
+describe('Product parity — Today is the floor', () => {
+  const jobs = read('app/jobs/page.tsx');
+  const meetings = read('app/meetings/page.tsx');
+  const travel = read('app/travel/page.tsx');
+  const jobDetail = read('app/jobs/[jobId]/page.tsx');
+  const meetingDetail = read('app/meetings/[meetingId]/page.tsx');
+  const tripDetail = read('app/travel/[tripId]/page.tsx');
+  const chrome = read('components/AppChrome.tsx');
+  const dock = read('components/instrument/SystemDock.tsx');
+  const surfaces = read('app/surfaces.css');
+
+  it.each([
+    ['Jobs', jobs],
+    ['Meetings', meetings],
+    ['Travel', travel],
+  ])('%s list has shared object rows and an explicit retry state', (_name, page) => {
+    expect(page).toContain('ins-object-list');
+    expect(page).toContain('ins-surface-state--retry');
+    expect(page).toContain('data-state-action="retry"');
+  });
+
+  it('Travel list exposes recoverable trip-load failures instead of rendering an empty list', () => {
+    expect(travel).toContain('error: tripsError');
+    expect(travel).toContain('setLoadError("Trips couldn\'t load — tap to retry")');
+    expect(travel).toContain('onClick={() => void loadTrips()}');
+  });
+
+  it('Job identity and task body use the shared detail section grammar', () => {
+    expect(jobDetail).toContain('job-head ins-detail-identity-panel');
+    expect(jobDetail).toContain('ins-detail-section--tasks');
+    expect(jobDetail).toContain('ins-detail-state--loading');
+    expect(jobDetail).toContain('ins-detail-state--error');
+  });
+
+  it('Meeting decisions and actions use the same section and empty-state grammar as attendees and notes', () => {
+    expect(meetingDetail).toContain('detail-section ins-detail-section');
+    expect(meetingDetail).toContain('detail-section-title-row ins-detail-section__header');
+    expect(meetingDetail).toContain('meeting-empty ins-detail-empty');
+  });
+
+  it('Trip detail has an explicit day-sequence section and keeps the existing trip-day instrument', () => {
+    expect(tripDetail).toContain('Day sequence');
+    expect(tripDetail).toContain('ins-detail-section--travel-day');
+    expect(tripDetail).toContain('travel-trip-day-instrument');
+    expect(tripDetail).toContain('ins-detail-state--error');
+  });
+
+  it('TodayHeader remains mounted only for the Today route while peer routes share the dock owner', () => {
+    expect(chrome).toContain("pathname === '/'");
+    expect(chrome).toContain('<SystemDock');
+    expect(dock).toContain('aria-current={isCurrent ? \'page\' : undefined}');
+    expect(dock).toContain('aria-selected={isCurrent}');
+  });
+
+  it('shared list controls, retry targets and section actions meet the 44px interaction floor', () => {
+    expect(surfaces).toContain('.surface-controls--instrument .segmented-btn { min-height: 44px; }');
+    expect(surfaces).toContain('.ins-surface-state--retry {');
+    expect(surfaces).toContain('.ins-detail-section__meta');
+    expect(surfaces).toContain('.travel-detail-surface .trip-day-strip button { min-height: 44px; }');
+  });
+
+  it('retains the five root stylesheet contract', () => {
+    const layout = read('app/layout.tsx');
+    const imports = [...layout.matchAll(/import\\s+['"]([^'"]+\\.css)['"]/g)].map((match) => match[1]);
+    expect(imports).toEqual([
+      './tokens.css',
+      './reset/base.css',
+      './shell.css',
+      './components.css',
+      './surfaces.css',
+    ]);
+  });
+});
