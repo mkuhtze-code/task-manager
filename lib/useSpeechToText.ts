@@ -24,12 +24,12 @@ type SpeechToTextHandlers = {
   onTranscript?: (text: string) => void;
   onStopped?: () => void;
   onError?: (error: string) => void;
-  /** Soft ceiling so a forgotten mic does not run forever. Default 120s. */
+  /** Safety ceiling for a forgotten mic; explicit stop remains the normal endpoint. Default 10 minutes. */
   maxDurationMs?: number;
   language?: string;
 };
 
-const DEFAULT_MAX_DURATION_MS = 120_000;
+const DEFAULT_MAX_DURATION_MS = 10 * 60_000;
 
 export function useSpeechToText({
   onResult,
@@ -49,6 +49,7 @@ export function useSpeechToText({
   const stoppingRef = useRef(false);
   // Prevent double-flush if onend fires more than once after stop
   const flushedRef = useRef(false);
+  const failedRef = useRef(false);
 
   const onResultRef = useRef(onResult);
   const onTranscriptRef = useRef(onTranscript);
@@ -106,6 +107,7 @@ export function useSpeechToText({
 
     stoppingRef.current = false;
     flushedRef.current = false;
+    failedRef.current = false;
     committedRef.current = '';
     clearMaxTimer();
 
@@ -147,6 +149,7 @@ export function useSpeechToText({
       if (err === 'aborted' || err === 'no-speech') {
         return;
       }
+      failedRef.current = true;
       setIsListening(false);
       clearMaxTimer();
       if (err) onErrorRef.current?.(err);
@@ -169,7 +172,7 @@ export function useSpeechToText({
       clearMaxTimer();
       flushResult();
       stoppingRef.current = false;
-      onStoppedRef.current?.();
+      if (!failedRef.current) onStoppedRef.current?.();
     };
 
     recognitionRef.current = recognition;
