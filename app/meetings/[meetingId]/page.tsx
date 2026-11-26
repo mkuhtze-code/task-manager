@@ -824,7 +824,11 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
           ))}
         </div>
 
-        <PillReveal label="Notes">
+        <section className="ins-detail-section ins-detail-section--notes">
+          <div className="ins-detail-section__header">
+            <h2 className="ins-detail-section__title">Meeting notes</h2>
+          </div>
+          <PillReveal label="Notes">
           <textarea
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
@@ -833,7 +837,8 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
             rows={4}
             style={{ width: '100%', boxSizing: 'border-box' }}
           />
-        </PillReveal>
+          </PillReveal>
+        </section>
 
         {linkedJob && session?.user?.id && (
           <JobFilesPanel
