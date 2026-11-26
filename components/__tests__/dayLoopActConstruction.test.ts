@@ -6,6 +6,7 @@ const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf8');
 
 describe('Constructed day-loop acts', () => {
   const capture = read('components/CaptureSheet.tsx');
+  const proposal = read('lib/capture/proposal.ts');
   const close = read('components/RealityCheckSheet.tsx');
   const surfaces = read('app/surfaces.css');
   const components = read('app/components.css');
@@ -29,7 +30,8 @@ describe('Constructed day-loop acts', () => {
     expect(capture).toContain('const canReview = (proposal: CaptureProposalItem)');
     expect(capture).not.toContain('currentGate.ready');
     expect(capture).not.toContain('unresolvedCurrentResolution');
-    expect(capture).toContain('positive_action_low_confidence');
+    expect(proposal).toContain('positive_action_low_confidence');
+    expect(proposal).toContain('contextualAnchorToCaptureProposal');
     expect(capture).toContain('isListIntent && collectionIntent && reviewableCount === 0');
     expect(capture).toContain('Back to Today');
     expect(capture).toContain('MicButton onResult={onSpeechResult}');
