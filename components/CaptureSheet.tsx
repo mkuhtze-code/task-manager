@@ -895,7 +895,7 @@ async function executeReviewedCaptureBatch(batchOverride?: PendingCaptureBatch) 
   if (committed.completed) {
     const periodCounts = committed.proposals.filter((p)=>p.status==='created').reduce<Record<string,number>>((counts,p)=>{const m=(p.intendedTime??'').trim().match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i);let period='Unplaced';if(m){let h=Number(m[1]);const mer=m[3]?.toLowerCase();if(mer==='pm'&&h<12)h+=12;if(mer==='am'&&h===12)h=0;period=h<11?'Morning':h<14?'Midday':h<17?'Afternoon':'Evening';}counts[period]=(counts[period]??0)+1;return counts;},{});
     const where=Object.entries(periodCounts).map(([period,count])=>`${period} ${count}`).join(' · ');
-    confirmSpeechLearning(); clearSpeechStatus(); completedDraftRef.current=batch.rawText;
+    clearSpeechStatus(); completedDraftRef.current=batch.rawText;
     finishCaptureSuccess(batch.rawText,{userId,clearDraftText,setPendingCaptureBatch,setCollectionFeedback,setSavePlaceOpen,setPendingClarification,clearSpeechStatus,onClose:()=>{}});
     setCommitConfirmation(`${createdCount} ${createdCount===1?'item':'items'} added. ${where||'They are in Today’s matching periods.'}`);
     return;
