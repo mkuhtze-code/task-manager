@@ -22,7 +22,7 @@ The audit follows `CaptureSheet.tryDock`, `processCaptureSpeech`, `decideAct`, `
 | Empty draft (`!draftToDock` / `!line`) | No interpretation to stage | **Keep** | Empty input remains a no-op. |
 | Engine account snapshot not hydrated / Dock already busy | Wait or ignore duplicate interaction | **Keep** | Operational race protection, not semantic clarification. |
 | Completed draft / restored pending batch | Prevent duplicate writes; restore review state | **Keep** | Existing completion guard and sessionStorage idempotency recovery remain. |
-| List / collection intent requiring a target list | Ask which list before list mutation | **Keep, scoped** | This is a distinct collection operation. It does not gate task proposals in ordinary day dumps. |
+| List / collection intent requiring a target list | Ask which list before list mutation | **Keep, scoped** | This is a distinct collection operation. It owns collection-only utterances; when the same dump also contains an independent task proposal, the task proposal still reaches review. |
 | `oneShotGate` place/job `proposed` or `choose` | Stop Capture with “Confirm or skip the place first” / “Pick which place” | **Delete as a task-review gate** | Unresolved entity matching no longer prevents review. C4 links a unique match; ambiguous/missing links stay editable in the Job/Place facets. |
 | `unresolvedCurrentResolution` | Second place-resolution early return before proposals reach review | **Delete** | The existing suggestion UI is hidden while the review workspace is open; no pre-review yes/no is required. |
 | `canCommit` reason allowlist | Only `positive_action`, `commitment_signal`, and updates were selectable | **Delete** | Any non-blocked canonical proposal with a non-empty title is reviewable. Reason labels describe evidence; they are not a second authorization system. |
@@ -39,10 +39,11 @@ The audit follows `CaptureSheet.tryDock`, `processCaptureSpeech`, `decideAct`, `
 
 ### Context-only anchors
 
-A deterministic fallback now stages a low-confidence `context_anchor` when an otherwise unrepresented semantic act contains a named place/job, date with a meaningful place, clock, day-part, all-day or on-site commitment signal.
+A deterministic fallback now stages a low-confidence `context_anchor` when an otherwise unrepresented semantic act or raw sentence span contains a named place/job, a bare date, a date with a meaningful place, clock, day-part, all-day or on-site commitment signal. Raw sentence boundaries are recovered if speech normalisation has joined an action-led sentence to a following place/day-only sentence.
 
 Examples:
 - `Mellons Bay tomorrow` → selected place/date card.
+- `tomorrow` → a selected day-context card; a weekday embedded in scene-setting prose (for example, “Thursday is getting complicated”) remains non-actionable.
 - `Office first then Mellons Bay tomorrow morning` → ordered context card with the Mellons Bay place and Morning placement.
 - `this afternoon` / `later today` → Today event proposal with a soft period clock.
 - `after smoko` → Today proposal with a 10:00 period anchor.
@@ -76,8 +77,8 @@ The deterministic fixture battery emits `CAPTURE_HIGH_RECALL_METRICS` during `te
 
 | Metric | Before | After |
 |---|---:|---:|
-| Fixture lines reaching review without clarification | measured in test output | measured in test output |
-| Average proposals per multi-act dump (fixtures 2 and 8) | measured in test output | measured in test output |
+| Fixture lines reaching review without clarification | emitted by `CAPTURE_HIGH_RECALL_METRICS` | emitted by `CAPTURE_HIGH_RECALL_METRICS` |
+| Average proposals per multi-act dump (fixtures 2 and 8) | emitted by `CAPTURE_HIGH_RECALL_METRICS` | emitted by `CAPTURE_HIGH_RECALL_METRICS` |
 | Intentional noise cases that remain blocked/empty | 2 | 2 |
 
 The fixture set contains eight lines: six actionable examples and two intentional noise cases. The target is 6/6 actionable fixture recall, with both noise cases remaining empty.

@@ -187,7 +187,7 @@ describe('Capture high-recall deterministic fixture battery', () => {
     const newAverage = multi.reduce((sum, fixture) =>
       sum + interpretCapture({ text: fixture.text, source: 'text', todayIso: TODAY }).proposals.filter((proposal) => !proposal.blocked).length, 0
     ) / multi.length;
-    console.info('CAPTURE_HIGH_RECALL_METRICS', JSON.stringify({
+    const metrics = {
       fixtures: FIXTURES.length,
       legacyReviewWithoutClarification: legacyReviewCount + '/' + FIXTURES.length,
       newReviewWithoutClarification: newReviewCount + '/' + FIXTURES.length,
@@ -195,7 +195,8 @@ describe('Capture high-recall deterministic fixture battery', () => {
       legacyAverageProposalsPerMultiActDump: Number(legacyAverage.toFixed(2)),
       newAverageProposalsPerMultiActDump: Number(newAverage.toFixed(2)),
       intentionalNoiseBlocks: FIXTURES.filter((fixture) => !fixture.actionable).length,
-    }));
+    };
+    process.stdout.write('CAPTURE_HIGH_RECALL_METRICS ' + JSON.stringify(metrics) + '\\n');
     expect(newReviewCount).toBeGreaterThan(legacyReviewCount);
     expect(newAverage).toBeGreaterThan(legacyAverage);
   });
