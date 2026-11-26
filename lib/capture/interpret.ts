@@ -14,7 +14,7 @@ import {
 } from '@/lib/speech/captureAdapter';
 import { cleanCaptureTranscript } from './cleanTranscript';
 import {
-  speechResultToCaptureInterpretation;
+  speechResultToCaptureInterpretation,
   situationalDayAnchorToCaptureProposal,
   contextualAnchorToCaptureProposal,
   createCaptureInterpretation,
