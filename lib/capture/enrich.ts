@@ -24,7 +24,7 @@ export function enrichCaptureInterpretation(input: {
   interpretation: CaptureInterpretation; graph: CaptureGraphContext; rawText: string;
   suggestions: CaptureProposalEnrichment | null;
 }): CaptureInterpretation {
-  const { interpretation, graph, rawText, suggestions } = input;
+  const { interpretation, graph, suggestions } = input;
   if (!suggestions) return interpretation;
   const proposals = interpretation.proposals.map((item) => ({ ...item }));
   const byId = new Map(proposals.map((item) => [item.proposalId, item]));
