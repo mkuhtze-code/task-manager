@@ -20,6 +20,9 @@ import {
   type CaptureInterpretation,
 } from './proposal';
 
+const ACTION_LEAD_RE = /^(?:(?:i|we)\s+(?:(?:need\s+to|have\s+to|should|must|will|'ll|’ll|am going to)\s+))?(?:call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|going|head|heading|drive|driving|travel|travelling|traveling|visit|visiting|stop|stopping|arrive|arriving|attend|attending|return)\b/i;
+
+
 export type CaptureInputSource = 'text' | 'speech_transcript';
 
 export type InterpretCaptureInput = {
@@ -67,6 +70,7 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
     : interpretation.proposals;
   const contextualAnchors = semanticActs
     .filter((act) => !mappedActIds.has(act.id))
+    .filter((act) => !/[.!?]\s+\S/.test(act.rawSpan ?? ''))
     .filter((act) => !(dayAnchor && /\b(?:all\s+day|whole\s+day|on\s+the\s+tools|on\s+site|tied\s+up|flat\s+out)\b/i.test(act.rawSpan ?? '')))
     .map((act) => contextualAnchorToCaptureProposal({
       sourceText: act.rawSpan ?? '',
@@ -83,9 +87,38 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
     }))
     .flatMap((proposal) => proposal ? [proposal] : []);
 
-  return createCaptureInterpretation(
-    rawText,
-    [...canonicalProposals, ...contextualAnchors, ...(dayAnchor ? [dayAnchor] : [])],
-    interpretation.message,
-  );
+  // Sentence boundaries are retained from the user's raw dump even when
+  // speech normalisation/composition has joined a verb-led act to a following
+  // place/day-only span. Recover those contextual spans without re-proposing
+  // ordinary action clauses already handled by the semantic interpreter.
+  const representedSources = new Set([
+    ...canonicalProposals.map((proposal) => proposal.sourceText?.trim().toLocaleLowerCase()).filter(Boolean),
+    ...contextualAnchors.map((proposal) => proposal.sourceText?.trim().toLocaleLowerCase()).filter(Boolean),
+  ]);
+  const rawContextAnchors = rawText
+    .split(/(?<=[.!?])\s+|\r?\n+|\s*;\s*/)
+    .map((segment, index) => ({ segment: segment.trim(), index }))
+    .filter(({ segment }) =>
+      !!segment &&
+      !ACTION_LEAD_RE.test(segment) &&
+      !representedSources.has(segment.toLocaleLowerCase()) &&
+      !(dayAnchor && /\b(?:all\s+day|whole\s+day|on\s+the\s+tools|on\s+site|tied\s+up|flat\s+out)\b/i.test(segment))
+    )
+    .map(({ segment, index }) => contextualAnchorToCaptureProposal({
+      sourceText: segment,
+      todayIso: input.todayIso,
+      actId: 'raw-context-' + index,
+      kind: 'unknown',
+    }))
+    .flatMap((proposal) => proposal ? [proposal] : []);
+
+  const proposals = [
+    ...canonicalProposals,
+    ...contextualAnchors,
+    ...rawContextAnchors,
+    ...(dayAnchor ? [dayAnchor] : []),
+  ];
+  if (proposals.length === 0 && interpretation.outcome === 'clarify') return interpretation;
+
+  return createCaptureInterpretation(rawText, proposals, interpretation.message);
 }
