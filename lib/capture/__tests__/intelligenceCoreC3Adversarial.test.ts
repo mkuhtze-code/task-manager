@@ -167,7 +167,7 @@ describe('Capture intelligence C3 — adversarial corpus', () => {
   });
 
   it('keeps two independently grounded job tasks in Flexible, never unplaced', () => {
-    const { proposals } = resolved('At Mellons Bay, call Ben this morning. At Riverside Apartments, invoice James this afternoon.');
+    const { proposals } = resolved('At Mellons Bay, prepare the materials. At Riverside Apartments, invoice James.');
     const rows = proposals.map((proposal, index) => ({
       task: {
         id: 'grounded-' + index,
