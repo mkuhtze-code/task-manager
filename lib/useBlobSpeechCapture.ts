@@ -54,7 +54,7 @@ export function useBlobSpeechCapture({
   maxDurationMs = DEFAULT_MAX_MS,
 }: BlobSpeechHandlers) {
   const [isListening, setIsListening] = useState(false);
-  const [isSupported, setIsSupported] = useState(false);
+  const [isSupported, setIsSupported] = useState(() => isBlobSpeechCaptureAvailable());
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<BlobPart[]>([]);
   const streamRef = useRef<MediaStream | null>(null);
