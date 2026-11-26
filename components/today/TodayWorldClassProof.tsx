@@ -42,7 +42,9 @@ export function TodayWorldClassProof({ state = 'over' }: { state?: ProofState })
   }];
   const usable = state === 'over' ? 240 : state === 'outside' ? 0 : 420;
   const planned = state === 'over' ? 300 : rows.reduce((sum, row) => sum + row.remainingForThis, 0);
-  const dayDepth = { clockRemainingMins: usable, usableMins: usable, fixedMins: state === 'over' ? 0 : 30, plannedTaskMins: planned, travelMins: 0, fitsNow: [], dayRead: null, commitmentMarkers: [] };
+  const fixed = state === 'over' ? 0 : 30;
+  const committed = planned + fixed;
+  const dayDepth = { clockRemainingMins: usable, usableMins: usable, fixedMins: fixed, plannedTaskMins: planned, travelMins: 0, committedMins: committed, fitsNow: [], dayRead: null, commitmentMarkers: [] };
   return (
     <main className="today-world-class-proof" data-testid="today-world-class-proof" data-proof-state={state}>
       <TodayHeader
@@ -51,7 +53,7 @@ export function TodayWorldClassProof({ state = 'over' }: { state?: ProofState })
         dateOnlyLabel={today.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
         isWorkDay={isWorkDay}
         minutesLeftToday={usable}
-        remainingWorkMins={planned}
+        remainingWorkMins={committed}
         nowPercent={0.38}
         planWidthPercent={0.42}
         workStart="08:00"
