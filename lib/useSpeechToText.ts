@@ -32,6 +32,7 @@ const DEFAULT_MAX_DURATION_MS = 120_000;
 
 export function useSpeechToText({
   onResult,
+  onTranscript,
   onError,
   maxDurationMs = DEFAULT_MAX_DURATION_MS,
   language = DEFAULT_SPEECH_LOCALE,
