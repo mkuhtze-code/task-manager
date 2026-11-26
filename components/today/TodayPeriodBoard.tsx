@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import type { TodayFigureMarksProps, TodayTaskRowModel } from '@/components/today/TodayFigureMarks';
 import type { DayObjectCommitment } from '@/lib/today/dayObject';
 import { commitmentDurationMins, deriveDayObjectSegments, isDayAnchorWorkRow } from '@/lib/today/dayObject';
-import { fmtClock, fmtMins } from '@/lib/timeFormat';
+import { fmtClock, fmtMins, localDateStr } from '@/lib/timeFormat';
 import type { LiveDayPlan } from '@/lib/thinking/v3/liveDay';
 import type { Task } from '@/lib/taskTypes';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
@@ -65,16 +65,17 @@ const periodLoadLabel = (period: Period, hasDayAnchor = false) => {
   if (period.loadMins <= 180) return 'Steady';
   return 'Busy';
 };
-const allDayCommitmentsCount = (items: DayObjectCommitment[]) => items.filter(item => item.all_day).length;
 const clockLabel = (value: string) => {
   const date = new Date(value);
   return fmtClock(`${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`);
 };
 
 export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWorkHours = false, rowProps, commitments = [], liveDayPlan, onCapture, captureOpen = false, isLoading = false, onCarry, onDismissMetadata }: Props) {
-  const allDayWorkRows = useMemo(() => rowProps.rows.filter(isDayAnchorWorkRow), [rowProps.rows]);
-  const dayRows = useMemo(() => rowProps.rows.filter((row) => !isDayAnchorWorkRow(row)), [rowProps.rows]);
-  const segments = useMemo(() => deriveDayObjectSegments(dayRows, commitments, rowProps.driveFromBaseMins, liveDayPlan), [dayRows, commitments, rowProps.driveFromBaseMins, liveDayPlan]);
+  const viewedDate = localDateStr(new Date());
+  const belongsOnViewedDay = (row: TodayTaskRowModel) => !row.task.surface_date || row.task.surface_date.slice(0, 10) <= viewedDate;
+  const allDayWorkRows = useMemo(() => rowProps.rows.filter((row) => belongsOnViewedDay(row) && isDayAnchorWorkRow(row)), [rowProps.rows, viewedDate]);
+  const dayRows = useMemo(() => rowProps.rows.filter((row) => belongsOnViewedDay(row) && !isDayAnchorWorkRow(row)), [rowProps.rows, viewedDate]);
+  const segments = useMemo(() => deriveDayObjectSegments(dayRows, commitments, rowProps.driveFromBaseMins, liveDayPlan, viewedDate), [dayRows, commitments, rowProps.driveFromBaseMins, liveDayPlan, viewedDate]);
   const byId = new Map(segments.map(segment => [segment.id, segment]));
   const periods: Period[] = PERIODS.map(period => {
     const source = byId.get(period.id);
@@ -86,8 +87,9 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
       loadMins: (overnight?.loadMins ?? 0) + (source?.loadMins ?? 0),
     };
   });
-  const outside = segments.filter(segment => segment.range[0] === segment.range[1]);
-  const outsideCount = outside.reduce((n, segment) => n + segment.rows.length + segment.commitments.length, 0);
+  const placementSegments = segments.filter(segment => segment.range[0] === segment.range[1]);
+  const placementItemCount = placementSegments.reduce((n, segment) => n + segment.rows.length + segment.commitments.length, 0);
+  const allDayCommitments = commitments.filter(item => item.all_day && localDateStr(new Date(item.start_at)) === viewedDate);
   const now = new Date();
   const minute = now.getHours() * 60 + now.getMinutes();
   const current = periods.find(p => minute >= p.range[0] && minute < p.range[1]) ?? periods[0];
@@ -100,14 +102,13 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
   const focusedPeriod = periods.find(period => period.id === focusedPeriodId) ?? focusedDefault;
   const otherPeriods = periods.filter(period => period.id !== focusedPeriod.id);
   const otherItemCount = otherPeriods.reduce((sum, period) => sum + itemCount(period), 0);
-  const dayItemCount = periods.reduce((sum, period) => sum + itemCount(period), 0) + allDayCommitmentsCount(commitments) + allDayWorkRows.length;
+  const dayItemCount = periods.reduce((sum, period) => sum + itemCount(period), 0) + allDayCommitments.length + allDayWorkRows.length + placementItemCount;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const actionLockRef = useRef(false);
   const captureLockRef = useRef(false);
   const actionDialogRef = useDialogA11y<HTMLElement>(() => setSelectedId(null));
   useEffect(() => { actionLockRef.current = false; }, [selectedId]);
   const selected = rowProps.rows.find(row => row.task.id === selectedId) ?? null;
-  const allDayCommitments = commitments.filter(item => item.all_day);
   const taskDuration = (row: TodayTaskRowModel) => {
     const mins = liveDayPlan?.byId[row.task.id]?.estimatedRemainingMins ?? row.remainingForThis;
     return Number.isFinite(mins) && mins > 0 ? fmtMins(mins) : row.task.time_role === 'conditional' ? 'When possible' : 'Duration unknown';
@@ -223,7 +224,34 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
           </section>
         </>
       )}
-      {outsideCount && !isLoading ? <details className="today-period-board__outside"><summary>Outside today <span>{outsideCount} items</span></summary>{outside.map(segment => <div key={segment.id}><strong>{segment.label}</strong>{segment.rows.map(row => <button key={row.task.id} type="button" onClick={() => openTask(row.task.id)}>{row.task.text}</button>)}</div>)}</details> : null}
+      {!isLoading ? placementSegments.map((segment) => {
+        const count = segment.rows.length + segment.commitments.length;
+        const explanation = segment.id === 'unplaced'
+          ? 'No reliable time or day-part is known. Open an item to set its time or period.'
+          : segment.id === 'flexible'
+            ? 'Job or place context is known, but no clock time is set. This work stays on today’s board.'
+            : segment.id === 'waiting'
+              ? 'These actions depend on a trigger, not a clock time.'
+              : segment.id === 'carry'
+                ? 'The day plan suggests moving this work to another day.'
+                : segment.id === 'later'
+                  ? 'The current fit leaves this work for later. Review its placement or timing.'
+                  : 'The current day plan cannot fit this work as placed. Review the task details.';
+        return <section key={segment.id} className="today-placement-review" data-placement={segment.id} aria-label={segment.label}>
+          <header className="today-placement-review__heading"><strong>{segment.label}</strong><span>{count} {count === 1 ? 'item' : 'items'}</span></header>
+          <p>{explanation}</p>
+          <div className="today-placement-review__items">
+            {segment.rows.map((row) => <button key={row.task.id} type="button" className="today-period-board__task-row" data-status={row.task.status} aria-label={`Open task placement: ${row.task.text}`} onClick={() => openTask(row.task.id)}>
+              <span className={`today-period-board__task-state is-${row.task.status}`} aria-hidden="true" />
+              <span className="today-period-board__task-copy"><strong>{row.task.text}</strong><small>{[row.jobLabel, taskDuration(row), row.task.location_text].filter(Boolean).join(' · ')}</small></span>
+              <span className="today-period-board__task-chevron" aria-hidden="true">›</span>
+            </button>)}
+            {segment.commitments.map((item) => item.href
+              ? <a key={item.id} className="today-period-board__commitment" href={item.href}><strong>{item.title}</strong></a>
+              : <div key={item.id} className="today-period-board__commitment"><strong>{item.title}</strong></div>)}
+          </div>
+        </section>;
+      }) : null}
       {onCapture ? <div className="today-period-board__capture-float"><button type="button" data-testid="today-capture-primary" aria-label="Capture" onClick={(event) => { if (!captureLockRef.current) { captureLockRef.current = true; const rect = event.currentTarget.getBoundingClientRect(); onCapture({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }); } }} disabled={captureOpen} aria-busy={captureOpen}><span aria-hidden="true">＋</span><strong>{captureOpen ? 'Opening…' : 'Capture'}</strong></button></div> : null}
       {actions && typeof document !== 'undefined' ? createPortal(
         <div className="today-period-board__sheet-backdrop sheet-backdrop" onClick={closeSheet}>

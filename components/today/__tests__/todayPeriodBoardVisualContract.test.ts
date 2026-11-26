@@ -56,6 +56,21 @@ describe('Today period board structure contract', () => {
     expect(surfaces).toContain('.today-period-board__all-day-work-item');
   });
 
+  it('replaces the Outside today drawer with first-class, actionable placement homes', () => {
+    expect(board).not.toContain('today-period-board__outside');
+    expect(board).not.toContain('Outside today');
+    expect(board).toContain('today-placement-review');
+    expect(board).toContain('data-placement={segment.id}');
+    expect(board).toContain("segment.id === 'unplaced'");
+    expect(board).toContain('Open an item to set its time or period.');
+    expect(board).toContain('onClick={() => openTask(row.task.id)}');
+    expect(daySegments).toContain('inferredDayPartMinute');
+    expect(daySegments).toContain('surface_date');
+    expect(daySegments).toContain('job_id');
+    expect(surfaces).toContain('.today-placement-review');
+    expect(surfaces).not.toContain('.today-period-board__outside');
+  });
+
   it('keeps Capture wired to the existing primary CTA and origin handoff', () => {
     expect(board).toContain('today-period-board__capture-float');
     expect(board).toContain('data-testid="today-capture-primary"');

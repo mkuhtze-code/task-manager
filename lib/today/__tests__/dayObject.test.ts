@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deriveDayObjectSegments, isDayAnchorWorkRow, taskMinute } from '@/lib/today/dayObject';
+import { deriveDayObjectSegments, inferredDayPartMinute, isDayAnchorWorkRow, taskMinute } from '@/lib/today/dayObject';
 import type { LiveDayPlan } from '@/lib/thinking/v3/liveDay';
 
 function row(time: string | null, remainingForThis: number, id = time ?? 'flex', timeRole = 'act', estimateMins = remainingForThis) {
@@ -11,8 +11,10 @@ describe('Today day-object segmentation', () => {
     const anchor = row(null, 480, 'mellons-tools', 'event', 480);
     expect(isDayAnchorWorkRow(anchor)).toBe(true);
     expect(isDayAnchorWorkRow(row('09:00', 480, 'timed-event', 'event', 480))).toBe(false);
+    expect(isDayAnchorWorkRow(row('24:00', 480, 'invalid-event-time', 'event', 480))).toBe(false);
     expect(isDayAnchorWorkRow(row(null, 90, 'short-event', 'event', 90))).toBe(false);
     expect(isDayAnchorWorkRow(row(null, 480, 'flexible-task', 'act', 480))).toBe(false);
+    expect(deriveDayObjectSegments([anchor], [], 0, undefined, '2026-11-26').some((segment) => segment.id === 'unplaced')).toBe(false);
   });
   it('parses only valid 24-hour clock times', () => {
     expect(taskMinute('00:00')).toBe(0);
@@ -82,6 +84,33 @@ describe('Today day-object segmentation', () => {
     ]);
   });
 
+  it('infers only explicit day-part language and places it in the matching period', () => {
+    const task = { task: { id: 'afternoon', text: 'Call the supplier this afternoon', intended_time: null }, remainingForThis: 25 };
+    expect(inferredDayPartMinute(task)).toBe(900);
+    const segments = deriveDayObjectSegments([task], [], 0, undefined, '2026-11-26');
+    expect(segments.find((segment) => segment.id === 'afternoon')?.rows.map((item) => item.task.id)).toEqual(['afternoon']);
+    expect(segments.some((segment) => segment.id === 'unplaced')).toBe(false);
+  });
+
+  it('keeps job or place-linked untimed work in an on-board flexible home', () => {
+    const task = { task: { id: 'site', text: 'Measure the wall', intended_time: null, job_id: 'job-1', location_text: 'Mellons Bay' }, remainingForThis: 90 };
+    const segments = deriveDayObjectSegments([task], [], 0, undefined, '2026-11-26');
+    expect(segments.find((segment) => segment.id === 'flexible')?.rows.map((item) => item.task.id)).toEqual(['site']);
+    expect(segments.some((segment) => segment.id === 'unplaced')).toBe(false);
+  });
+
+  it('keeps a task explicitly surfaced on another future date off the viewed day', () => {
+    const task = { task: { id: 'tomorrow', intended_time: null, surface_date: '2026-11-27' }, remainingForThis: 30 };
+    const segments = deriveDayObjectSegments([task], [], 0, undefined, '2026-11-26');
+    expect(segments.flatMap((segment) => segment.rows).map((item) => item.task.id)).toEqual([]);
+  });
+
+  it('sends malformed commitment ranges to Needs placement instead of silently losing them', () => {
+    const commitment = { id: 'bad-range', title: 'Broken meeting', start_at: '2026-11-26T10:00:00', end_at: '2026-11-26T09:00:00', all_day: false };
+    const segments = deriveDayObjectSegments([], [commitment], 0, undefined, '2026-11-26');
+    expect(segments.find((segment) => segment.id === 'unplaced')?.commitments.map((item) => item.id)).toEqual(['bad-range']);
+  });
+
   it('weights segment load by planned remaining minutes, not row count', () => {
     const segments = deriveDayObjectSegments([
       row('08:00', 150, 'long'),
@@ -114,6 +143,9 @@ describe('Today day-object segmentation', () => {
         { id: 'meeting', title: 'Review', start_at: '2026-11-04T10:30:00', end_at: '2026-11-04T11:15:00', all_day: false },
         { id: 'holiday', title: 'Holiday', start_at: '2026-11-04T00:00:00', end_at: '2026-11-04T23:59:00', all_day: true },
       ],
+      0,
+      undefined,
+      '2026-11-04',
     );
     const morning = segments.find((segment) => segment.id === 'morning');
     expect(morning?.commitments.map((item) => item.id)).toEqual(['meeting']);
@@ -123,7 +155,7 @@ describe('Today day-object segmentation', () => {
 });
 
 describe('Today day-object contextual follow-ups', () => {
-  it('keeps encounter-triggered follow-ups inside the existing unplaced segment without adding capacity', () => {
+  it('gives encounter-triggered follow-ups a Waiting for a trigger home without adding capacity', () => {
     const segments = deriveDayObjectSegments([
       {
         task: {
@@ -140,8 +172,9 @@ describe('Today day-object contextual follow-ups', () => {
       row(null, 20, 'unplaced'),
     ], [], 30);
 
-    expect(segments.some((segment) => segment.id === 'waiting')).toBe(false);
-    expect(segments.find((segment) => segment.id === 'unplaced')?.rows.map((item) => item.task.id)).toEqual(['james', 'unplaced']);
+    expect(segments.some((segment) => segment.id === 'waiting')).toBe(true);
+    expect(segments.find((segment) => segment.id === 'waiting')?.rows.map((item) => item.task.id)).toEqual(['james']);
+    expect(segments.find((segment) => segment.id === 'unplaced')?.rows.map((item) => item.task.id)).toEqual(['unplaced']);
     expect(segments.find((segment) => segment.id === 'unplaced')?.loadMins).toBe(20);
   });
 });

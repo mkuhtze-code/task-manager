@@ -1,4 +1,5 @@
 import type { LiveDayPlan } from '@/lib/thinking/v3/liveDay';
+import { localDateStr } from '@/lib/timeFormat';
 
 export const DAY_SEGMENTS = [
   { id: 'overnight', label: 'Overnight', range: [0, 360] as const },
@@ -11,7 +12,13 @@ export const DAY_SEGMENTS = [
 export type DayObjectRow = {
   task: {
     id: string;
+    text?: string;
+    original_input?: string | null;
     intended_time: string | null;
+    surface_date?: string | null;
+    due_date?: string | null;
+    location_text?: string | null;
+    job_id?: string | null;
     drive_mins_to_next?: number;
     time_role?: string | null;
     trigger_condition?: string | null;
@@ -45,7 +52,7 @@ export type DayObjectSegment<T extends DayObjectRow = DayObjectRow, C extends Da
 /** A long, untimed event is a day anchor, not an unplaced flexible task. */
 export function isDayAnchorWorkRow<T extends DayObjectRow>(row: T): boolean {
   return row.task.time_role === 'event' &&
-    taskMinute(row.task.intended_time) === null &&
+    (row.task.intended_time == null || row.task.intended_time.trim().length === 0) &&
     typeof row.task.estimate_mins === 'number' &&
     row.task.estimate_mins >= 240;
 }
@@ -96,39 +103,79 @@ function projectedMinute<T extends DayObjectRow>(row: T, plan?: LiveDayPlan): nu
   const date = new Date(ms);
   return Number.isNaN(date.getTime()) ? null : date.getHours() * 60 + date.getMinutes();
 }
+export function inferredDayPartMinute<T extends DayObjectRow>(row: T): number | null {
+  const source = [row.task.text, row.task.original_input].filter(Boolean).join(' ').toLocaleLowerCase();
+  if (!source) return null;
+  if (/\b(?:this\s+)?morning\b|\bbefore\s+lunch\b/.test(source)) return 540;
+  if (/\b(?:at\s+)?lunchtime\b|\bmidday\b|\baround\s+lunch\b/.test(source)) return 750;
+  if (/\b(?:this\s+)?afternoon\b/.test(source)) return 900;
+  if (/\b(?:this\s+)?evening\b|\btonight\b/.test(source)) return 1080;
+  return null;
+}
+
 function rowMinute<T extends DayObjectRow>(row: T, plan?: LiveDayPlan): number | null {
   if (row.task.time_role === 'conditional') return null;
-  return taskMinute(row.task.intended_time) ?? projectedMinute(row, plan);
+  return taskMinute(row.task.intended_time) ?? projectedMinute(row, plan) ?? inferredDayPartMinute(row);
 }
 function disposition<T extends DayObjectRow, C extends DayObjectCommitment>(
-  id: string, label: string, rows: T[], drive: number, plan?: LiveDayPlan,
+  id: string, label: string, rows: T[], commitments: C[], drive: number, plan?: LiveDayPlan,
 ): DayObjectSegment<T, C> | null {
-  return rows.length ? { id, label, range: [0, 0], rows, commitments: [],
-    loadMins: plannedLoad(rows, plan) + travelLoad(rows, drive) } : null;
+  return rows.length || commitments.length
+    ? { id, label, range: [0, 0], rows, commitments, loadMins: plannedLoad(rows, plan) + travelLoad(rows, drive) + commitments.reduce((total, c) => total + commitmentDurationMins(c), 0) }
+    : null;
 }
+
+function isValidCommitmentRange(commitment: DayObjectCommitment): boolean {
+  const start = new Date(commitment.start_at).getTime();
+  const end = new Date(commitment.end_at).getTime();
+  return Number.isFinite(start) && Number.isFinite(end) && end > start;
+}
+
+function commitmentOverlapOnDate(commitment: DayObjectCommitment, viewedDate: string): { minute: number; minutes: number } | null {
+  const start = new Date(commitment.start_at).getTime();
+  const end = new Date(commitment.end_at).getTime();
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return null;
+  const [year, month, day] = viewedDate.split('-').map(Number);
+  const dayStart = new Date(year, month - 1, day).getTime();
+  const dayEnd = new Date(year, month - 1, day + 1).getTime();
+  const clippedStart = Math.max(start, dayStart);
+  const clippedEnd = Math.min(end, dayEnd);
+  if (clippedEnd <= clippedStart) return null;
+  const startDate = new Date(clippedStart);
+  return {
+    minute: startDate.getHours() * 60 + startDate.getMinutes(),
+    minutes: Math.round((clippedEnd - clippedStart) / 60000),
+  };
+}
+
+function isJobOrPlaceLinked<T extends DayObjectRow>(row: T): boolean {
+  return Boolean(row.task.job_id?.trim() || row.task.location_text?.trim());
+}
+
 export function deriveDayObjectSegments<
   T extends DayObjectRow,
   C extends DayObjectCommitment = DayObjectCommitment,
 >(
-  rows: T[], commitments: C[] = [], driveFromBaseMins = 0, plan?: LiveDayPlan,
+  rows: T[], commitments: C[] = [], driveFromBaseMins = 0, plan?: LiveDayPlan, viewedDate = localDateStr(new Date()),
 ): DayObjectSegment<T, C>[] {
+  // Future surface dates belong to their own day, never to Today overflow.
+  const dateRows = rows.filter((row) => {
+    const date = row.task.surface_date?.slice(0, 10);
+    return !isDayAnchorWorkRow(row) && (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date <= viewedDate);
+  });
   const segments: DayObjectSegment<T, C>[] = DAY_SEGMENTS.map((segment) => {
-    const items = rows.filter((row) => {
+    const items = dateRows.filter((row) => {
       const minute = rowMinute(row, plan);
       return minute !== null && minute >= segment.range[0] && minute < segment.range[1];
     });
     const fixedItems = commitments.filter((commitment) => {
       if (commitment.all_day) return false;
-      const minute = commitmentMinute(commitment.start_at);
-      return minute !== null && minute >= segment.range[0] && minute < segment.range[1];
+      const overlap = commitmentOverlapOnDate(commitment, viewedDate);
+      return overlap !== null && overlap.minute >= segment.range[0] && overlap.minute < segment.range[1];
     });
-    return { ...segment, rows: items, commitments: fixedItems,
-      loadMins: plannedLoad(items, plan) + travelLoad(items, driveFromBaseMins) + fixedItems.reduce((total, c) => total + commitmentDurationMins(c), 0) };
+    return { ...segment, rows: items, commitments: fixedItems, loadMins: plannedLoad(items, plan) + travelLoad(items, driveFromBaseMins) + fixedItems.reduce((total, c) => total + (commitmentOverlapOnDate(c, viewedDate)?.minutes ?? 0), 0) };
   });
-  const unplaced = rows.filter((row) =>
-    row.task.time_role === 'conditional' ||
-    (taskMinute(row.task.intended_time) === null && projectedMinute(row, plan) === null)
-  );
+  const unplaced = dateRows.filter((row) => row.task.time_role === 'conditional' || (taskMinute(row.task.intended_time) === null && projectedMinute(row, plan) === null && inferredDayPartMinute(row) === null));
   const carry = unplaced.filter((row) => plan?.sequence.carryIds.includes(row.task.id) || plan?.byId[row.task.id]?.fit === 'carry_safe');
   const carryIds = new Set(carry.map((row) => row.task.id));
   const rest = unplaced.filter((row) => !carryIds.has(row.task.id));
@@ -137,12 +184,21 @@ export function deriveDayObjectSegments<
   const restAfterLater = rest.filter((row) => !laterIds.has(row.task.id));
   const blocked = restAfterLater.filter((row) => plan?.byId[row.task.id]?.fit === 'blocked');
   const blockedIds = new Set(blocked.map((row) => row.task.id));
-  const needsPlacement = restAfterLater.filter((row) => !blockedIds.has(row.task.id));
+  const restAfterFit = restAfterLater.filter((row) => !blockedIds.has(row.task.id));
+  const waiting = restAfterFit.filter((row) => row.task.time_role === 'conditional');
+  const waitingIds = new Set(waiting.map((row) => row.task.id));
+  const restAfterWaiting = restAfterFit.filter((row) => !waitingIds.has(row.task.id));
+  const flexible = restAfterWaiting.filter(isJobOrPlaceLinked);
+  const flexibleIds = new Set(flexible.map((row) => row.task.id));
+  const needsPlacement = restAfterWaiting.filter((row) => !flexibleIds.has(row.task.id));
+  const invalidCommitments = commitments.filter((commitment) => !commitment.all_day && !isValidCommitmentRange(commitment));
   const extra = [
-    disposition<T, C>('carry', 'Can move', carry, driveFromBaseMins, plan),
-    disposition<T, C>('later', 'Likely later', later, driveFromBaseMins, plan),
-    disposition<T, C>('blocked', 'Blocked', blocked, driveFromBaseMins, plan),
-    disposition<T, C>('unplaced', 'Needs placement', needsPlacement, driveFromBaseMins, plan),
+    disposition<T, C>('carry', 'Can move to another day', carry, [], driveFromBaseMins, plan),
+    disposition<T, C>('later', 'Likely later', later, [], driveFromBaseMins, plan),
+    disposition<T, C>('blocked', 'Blocked by today plan', blocked, [], driveFromBaseMins, plan),
+    disposition<T, C>('waiting', 'Waiting for a trigger', waiting, [], driveFromBaseMins, plan),
+    disposition<T, C>('flexible', 'Flexible job and place work', flexible, [], driveFromBaseMins, plan),
+    disposition<T, C>('unplaced', 'Needs placement', needsPlacement, invalidCommitments, driveFromBaseMins, plan),
   ].filter((item): item is DayObjectSegment<T, C> => item !== null);
   return [...segments, ...extra];
 }

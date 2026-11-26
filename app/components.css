@@ -1079,7 +1079,7 @@ label,
 .today-period-board__capture-float { position: fixed; display: flex; justify-content: flex-end; pointer-events: none; }
 .today-period-board__capture-float > button { display: inline-flex; align-items: center; justify-content: center; max-width: 100%; pointer-events: auto; }
 .today-period-board__focus-skeleton { display: grid; min-width: 0; }
-.today-period-board__outside { min-width: 0; }
+.today-placement-review { min-width: 0; }
 .today-tools-panel { min-width: 0; }
 .today-tools-panel__grid { display: grid; }
 .today-tool-card { display: flex; min-width: 0; align-items: center; text-align: left; }
