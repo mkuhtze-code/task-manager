@@ -7,6 +7,7 @@ const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf8');
 describe('Today period board structure contract', () => {
   const board = read('components/today/TodayPeriodBoard.tsx');
   const dayObject = read('components/today/TodayDayObject.tsx');
+  const daySegments = read('lib/today/dayObject.ts');
   const page = read('components/today/TodayPage.tsx');
   const header = read('components/TodayHeader.tsx');
   const surfaces = read('app/surfaces.css');
@@ -40,6 +41,17 @@ describe('Today period board structure contract', () => {
     expect(board).toContain('data-load={periodLoadLabel(period).toLowerCase()}');
     expect(board).toContain('today-period-board__focus-loading');
     expect(board).not.toContain('today-period-board__period-card');
+  });
+
+  it('keeps long untimed event commitments visible in the dedicated all-day work lane', () => {
+    expect(daySegments).toContain('export function isDayAnchorWorkRow');
+    expect(daySegments).toContain("row.task.time_role === 'event'");
+    expect(board).toContain('allDayWorkRows');
+    expect(board).toContain('today-period-board__all-day-work');
+    expect(board).toContain('All-day work:');
+    expect(board).toContain('dayRows');
+    expect(board).toContain('All-day work is listed above.');
+    expect(surfaces).toContain('.today-period-board__all-day-work-item');
   });
 
   it('keeps Capture wired to the existing primary CTA and origin handoff', () => {

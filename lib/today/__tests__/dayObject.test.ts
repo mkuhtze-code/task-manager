@@ -1,12 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { deriveDayObjectSegments, taskMinute } from '@/lib/today/dayObject';
+import { deriveDayObjectSegments, isDayAnchorWorkRow, taskMinute } from '@/lib/today/dayObject';
 import type { LiveDayPlan } from '@/lib/thinking/v3/liveDay';
 
-function row(time: string | null, remainingForThis: number, id = time ?? 'flex') {
-  return { task: { id, intended_time: time }, remainingForThis };
+function row(time: string | null, remainingForThis: number, id = time ?? 'flex', timeRole = 'act', estimateMins = remainingForThis) {
+  return { task: { id, intended_time: time, time_role: timeRole, estimate_mins: estimateMins }, remainingForThis };
 }
 
 describe('Today day-object segmentation', () => {
+  it('recognises long untimed event work as an all-day anchor, not an unplaced row', () => {
+    const anchor = row(null, 480, 'mellons-tools', 'event', 480);
+    expect(isDayAnchorWorkRow(anchor)).toBe(true);
+    expect(isDayAnchorWorkRow(row('09:00', 480, 'timed-event', 'event', 480))).toBe(false);
+    expect(isDayAnchorWorkRow(row(null, 90, 'short-event', 'event', 90))).toBe(false);
+    expect(isDayAnchorWorkRow(row(null, 480, 'flexible-task', 'act', 480))).toBe(false);
+  });
   it('parses only valid 24-hour clock times', () => {
     expect(taskMinute('00:00')).toBe(0);
     expect(taskMinute('06:00')).toBe(360);

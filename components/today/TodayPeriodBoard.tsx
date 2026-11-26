@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { TodayFigureMarksProps, TodayTaskRowModel } from '@/components/today/TodayFigureMarks';
 import type { DayObjectCommitment } from '@/lib/today/dayObject';
-import { commitmentDurationMins, deriveDayObjectSegments } from '@/lib/today/dayObject';
+import { commitmentDurationMins, deriveDayObjectSegments, isDayAnchorWorkRow } from '@/lib/today/dayObject';
 import { fmtClock, fmtMins } from '@/lib/timeFormat';
 import type { LiveDayPlan } from '@/lib/thinking/v3/liveDay';
 import type { Task } from '@/lib/taskTypes';
@@ -70,7 +70,9 @@ const clockLabel = (value: string) => {
 };
 
 export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWorkHours = false, rowProps, commitments = [], liveDayPlan, onCapture, captureOpen = false, isLoading = false, onCarry, onDismissMetadata }: Props) {
-  const segments = useMemo(() => deriveDayObjectSegments(rowProps.rows, commitments, rowProps.driveFromBaseMins, liveDayPlan), [rowProps.rows, commitments, rowProps.driveFromBaseMins, liveDayPlan]);
+  const allDayWorkRows = useMemo(() => rowProps.rows.filter(isDayAnchorWorkRow), [rowProps.rows]);
+  const dayRows = useMemo(() => rowProps.rows.filter((row) => !isDayAnchorWorkRow(row)), [rowProps.rows]);
+  const segments = useMemo(() => deriveDayObjectSegments(dayRows, commitments, rowProps.driveFromBaseMins, liveDayPlan), [dayRows, commitments, rowProps.driveFromBaseMins, liveDayPlan]);
   const byId = new Map(segments.map(segment => [segment.id, segment]));
   const periods: Period[] = PERIODS.map(period => {
     const source = byId.get(period.id);
@@ -96,7 +98,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
   const focusedPeriod = periods.find(period => period.id === focusedPeriodId) ?? focusedDefault;
   const otherPeriods = periods.filter(period => period.id !== focusedPeriod.id);
   const otherItemCount = otherPeriods.reduce((sum, period) => sum + itemCount(period), 0);
-  const dayItemCount = periods.reduce((sum, period) => sum + itemCount(period), 0) + allDayCommitmentsCount(commitments);
+  const dayItemCount = periods.reduce((sum, period) => sum + itemCount(period), 0) + allDayCommitmentsCount(commitments) + allDayWorkRows.length;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const actionLockRef = useRef(false);
@@ -136,7 +138,41 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
   return (
     <section className="today-period-board" aria-label="Today" data-day-state={taskLoadError ? 'error' : isLoading ? 'loading' : dayItemCount === 0 ? 'empty' : 'planned'} data-capacity-state={overloaded ? 'over' : 'within'} data-work-state={outsideWorkHours ? 'outside' : 'inside'} data-day-count={dayItemCount}>
       {taskLoadError ? <div className="empty-state" role="alert"><div className="empty-state-title">Couldn't load your tasks.</div><div className="empty-state-sub">{taskLoadError}</div></div> : null}
-      {allDayCommitments.length ? <div className="today-period-board__all-day" aria-label="All-day commitments" data-count={allDayCommitments.length}>{allDayCommitments.map(item => item.href ? <a key={item.id} href={item.href}>{item.title}</a> : <span key={item.id}>{item.title}</span>)}</div> : null}
+      {allDayWorkRows.length ? (
+        <section className="today-period-board__all-day-work" aria-label="All-day work" data-count={allDayWorkRows.length}>
+          <header className="today-period-board__all-day-work-heading">
+            <span>DAY ANCHOR</span>
+            <strong>Work spanning the day</strong>
+          </header>
+          <div className="today-period-board__all-day-work-list">
+            {allDayWorkRows.map((row) => (
+              <button
+                key={row.task.id}
+                type="button"
+                className="today-period-board__all-day-work-item"
+                data-role="event"
+                data-status={row.task.status}
+                aria-label={`All-day work: ${row.task.text}`}
+                onClick={() => openTask(row.task.id)}
+              >
+                <span className="today-period-board__all-day-work-label">ALL DAY</span>
+                <span className="today-period-board__all-day-work-copy">
+                  <strong>{row.task.text}</strong>
+                  <small>{[row.jobLabel, row.task.location_text, taskDuration(row)].filter(Boolean).join(' · ')}</small>
+                </span>
+                <span className="today-period-board__all-day-work-chevron" aria-hidden="true">›</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      ) : null}
+      {allDayCommitments.length ? (
+        <div className="today-period-board__all-day" aria-label="All-day commitments" data-count={allDayCommitments.length}>
+          {allDayCommitments.map(item => item.href
+            ? <a key={item.id} className="today-period-board__all-day-item" href={item.href}>{item.title}</a>
+            : <span key={item.id} className="today-period-board__all-day-item">{item.title}</span>)}
+        </div>
+      ) : null}
       {isLoading && !taskLoadError ? (
         <div className="today-period-board__focus-loading" aria-label="Loading your day" aria-busy="true">
           <div className="today-period-board__selector-skeleton">{PERIODS.map(period => <span key={period.id} />)}</div>
@@ -172,7 +208,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                   <span className="today-period-board__task-chevron" aria-hidden="true">›</span>
                 </button>;
               })}
-              {!itemCount(focusedPeriod) ? <p className="today-period-board__empty-period">{dayItemCount === 0 ? 'Your day is clear. Keep this period open for what comes up.' : focusedPeriod.id === 'evening' ? 'Keep this period open for whatever the day brings.' : 'Nothing planned for this period.'}</p> : null}
+              {!itemCount(focusedPeriod) ? <p className="today-period-board__empty-period">{dayItemCount === 0 ? 'Your day is clear. Keep this period open for what comes up.' : allDayWorkRows.length ? 'All-day work is listed above. Keep this period open for the rest.' : focusedPeriod.id === 'evening' ? 'Keep this period open for whatever the day brings.' : 'Nothing planned for this period.'}</p> : null}
             </div>
           </section>
           <section className="today-period-board__rest" aria-label="Rest of your day">

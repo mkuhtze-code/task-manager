@@ -2971,3 +2971,27 @@ button.ins-detail-state--error {
   font: inherit;
   cursor: pointer;
 }
+
+
+/* Dokkit OS cohesion — shared day-anchor lane and detail section grammar. */
+.today-period-board__all-day-work { display:grid; gap:var(--space-2); min-width:0; padding:var(--space-3); border:1px solid color-mix(in srgb,var(--steel) 24%,var(--line)); border-radius:var(--radius-md); background:color-mix(in srgb,var(--steel) 4%,var(--paper)); }
+.today-period-board__all-day-work-heading { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:var(--space-2); color:var(--ink-muted); }
+.today-period-board__all-day-work-heading>span,.today-period-board__all-day-work-label { color:var(--steel); font-size:var(--text-kicker); font-weight:800; letter-spacing:.11em; }
+.today-period-board__all-day-work-heading>strong { color:var(--ink); font-size:var(--text-xs); font-weight:650; }
+.today-period-board__all-day-work-list { display:grid; gap:6px; min-width:0; }
+.today-period-board__all-day-work-item { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:var(--space-3); width:100%; min-width:0; min-height:58px; padding:var(--space-3); border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--paper); color:var(--ink); text-align:left; cursor:pointer; }
+.today-period-board__all-day-work-copy { display:grid; gap:3px; min-width:0; }
+.today-period-board__all-day-work-copy strong { overflow-wrap:anywhere; font-size:var(--text-body); font-weight:720; line-height:1.25; }
+.today-period-board__all-day-work-copy small { overflow-wrap:anywhere; color:var(--ink-muted); font-size:var(--text-xs); line-height:1.35; }
+.today-period-board__all-day-work-chevron { color:var(--steel); font-size:22px; line-height:1; }
+.today-period-board__all-day-item { display:inline-flex; align-items:center; min-height:32px; padding:5px 10px; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--paper); color:var(--ink-muted); font-size:var(--text-xs); text-decoration:none; }
+.today-period-board__all-day-work-item:focus-visible { outline:2px solid var(--steel); outline-offset:2px; }
+.ins-detail-content { display:grid; gap:var(--space-4); min-width:0; }
+.ins-detail-section { display:grid; gap:var(--space-3); min-width:0; padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-md); background:var(--paper); }
+.ins-detail-section__header { display:flex; align-items:center; justify-content:space-between; gap:var(--space-3); min-width:0; padding-bottom:var(--space-2); border-bottom:1px solid var(--line); }
+.ins-detail-section__title { min-width:0; margin:0; color:var(--ink); font-size:var(--text-md); font-weight:720; line-height:1.25; }
+.meeting-detail-content.ins-detail-content { padding-top:var(--space-3); }
+.meeting-detail-content .ins-detail-section { border-inline:0; border-top:1px solid var(--line); border-bottom:0; border-radius:0; padding-inline:0; background:transparent; }
+.travel-detail-surface .trip-day-strip { padding:var(--space-2); border:1px solid var(--line); border-radius:var(--radius-md); background:var(--paper); }
+.travel-detail-surface>.task-list { gap:var(--space-3); padding-block:var(--space-3); }
+@media(max-width:420px) { .today-period-board__all-day-work { padding:var(--space-2); } .today-period-board__all-day-work-item { gap:var(--space-2); padding:var(--space-2); } .today-period-board__all-day-work-label { font-size:9px; } }
