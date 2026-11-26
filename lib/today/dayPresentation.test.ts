@@ -16,23 +16,24 @@ describe('deriveTodayDayPresentation fit summary', () => {
       clusters: buildClusters([]),
       now: new Date('2026-10-27T09:00:00'),
       isWorkDay: true,
-      overloaded: true,
+      overloaded: false,
       remainingTaskMins: 105,
-      plannedTaskMins: 15,
+      plannedTaskMins: 105,
       liveDayFitsIds: ['fits-later'],
       openVisible: ordered,
-      usableMins: 60,
-      remainingWorkMins: 105,
+      usableMins: 300,
+      remainingWorkMins: 165,
       fixedMins: 60,
       minutesLeftToday: 300,
       routeDriveMins: 0,
+      travelMins: 0,
       activeCommitments: [],
       workStartMinutes: 540,
       workEndMinutes: 1020,
-      isDesktop: true,
     });
 
     expect(result.fitsNow).toEqual(['fits-later']);
+    expect(result.dayDepth).toMatchObject({ usableMins: 300, plannedTaskMins: 105, fixedMins: 60, committedMins: 165 });
     expect(ordered.map((item) => item.id)).toEqual(['oversized', 'fits-later', 'unknown']);
   });
 
@@ -47,7 +48,7 @@ describe('deriveTodayDayPresentation fit summary', () => {
       overloaded: false,
       remainingTaskMins: 60,
       openVisible: ordered,
-      usableMins: 240,
+      usableMins: 300,
       remainingWorkMins: 60,
       fixedMins: 0,
       minutesLeftToday: 300,
@@ -55,7 +56,6 @@ describe('deriveTodayDayPresentation fit summary', () => {
       activeCommitments: [],
       workStartMinutes: 540,
       workEndMinutes: 1020,
-      isDesktop: true,
     });
 
     expect(result.fitsNow).toEqual(['first', 'second', 'third']);

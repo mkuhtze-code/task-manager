@@ -4,12 +4,16 @@ import { resolveCaptureProposals } from '@/lib/capture/resolve';
 import { enrichCaptureInterpretation } from '@/lib/capture/enrich';
 import { commitCaptureProposals, type CaptureCommitOverrides } from '@/lib/capture/commit';
 import type { Task } from '@/lib/taskTypes';
+import { buildClusters } from '@/lib/taskIntelligence';
+import { captureGeminiSuggestions, decideCaptureGeminiSuggestion } from '@/lib/capture/proposal';
 import { deriveDayObjectSegments, isDayAnchorWorkRow } from '@/lib/today/dayObject';
 import { deriveTodayCapacity, sumRemainingTaskDemand } from '@/lib/today/dayCapacity';
 import { buildRealityPrefillMaps, tasksForRealityCheck } from '@/lib/realityCapture';
+import { deriveTodayDayPresentation } from '@/lib/today/dayPresentation';
+import { deriveTodayCapacityProgress } from '@/lib/todayCapacityPresentation';
 
 const TODAY = '2026-11-26';
-const RAW_DUMP = "I'm on the tools all day today at Mellons Bay. Call Jordan today 2pm.";
+const RAW_DUMP = "I'm on the tools all day today at Mellons Bay. Call Jordan today 9am. Email Sarah today 12pm. Invoice James today 3pm. Check the van stock at Mellons Bay.";
 
 describe('Dokkit full day intelligence loop', () => {
   it('carries one hard multi-act dump through review, commit, Today, capacity and Reality Check', async () => {
@@ -31,9 +35,13 @@ describe('Dokkit full day intelligence loop', () => {
     });
     const anchor = grounded.find((proposal) => proposal.legacyFields?.situationalDayAnchor === true);
     const timed = grounded.find((proposal) => /Jordan/i.test(proposal.summary));
+    const flexible = grounded.find((proposal) => /van stock/i.test(proposal.summary));
+    const nonAnchorProposals = grounded.filter((proposal) => proposal.proposalId !== anchor?.proposalId);
     expect(anchor).toMatchObject({ timeRole: 'event', jobId: 'job-mellons', locationText: 'Mellons Bay' });
     expect(timed).toBeDefined();
-    expect(grounded.length).toBeGreaterThanOrEqual(2);
+    expect(flexible).toMatchObject({ jobId: 'job-mellons', locationText: 'Mellons Bay' });
+    expect(nonAnchorProposals).toHaveLength(4);
+    expect(grounded.length).toBeGreaterThanOrEqual(5);
 
     // Gemini may improve an existing title, but cannot replace C4 or create acts.
     const enriched = enrichCaptureInterpretation({
@@ -46,25 +54,32 @@ describe('Dokkit full day intelligence loop', () => {
       rawText: RAW_DUMP,
       suggestions: {
         titleRevisions: timed ? [{ proposalId: timed.proposalId, summary: 'Call Jordan today about the work' }] : [],
-        estimateSuggestions: timed ? [{ proposalId: timed.proposalId, estimateMins: 45, confidence: 0.91 }] : [],
+        estimateSuggestions: nonAnchorProposals.map((proposal) => ({ proposalId: proposal.proposalId, estimateMins: 45, confidence: 0.91 })),
         jobSuggestions: anchor ? [{ proposalId: anchor.proposalId, jobId: 'invented-job', confidence: 0.99 }] : [],
         additionalProposals: [{ summary: 'Buy a new laptop', sourceText: 'Buy a new laptop' }],
       },
     });
     expect(enriched.proposals).toHaveLength(grounded.length);
     expect(enriched.proposals.find((proposal) => proposal.proposalId === anchor?.proposalId)?.jobId).toBe('job-mellons');
-    expect(enriched.proposals.find((proposal) => proposal.proposalId === timed?.proposalId)).toMatchObject({
-      summary: 'Call Jordan today about the work',
-      estimateMins: 45,
-      legacyFields: { geminiSuggested: true },
+    const stagedTimed = enriched.proposals.find((proposal) => proposal.proposalId === timed?.proposalId);
+    expect(stagedTimed).toMatchObject({
+      estimateMins: null,
+      legacyFields: {
+        geminiSuggested: true,
+        geminiSuggestions: expect.arrayContaining([
+          { field: 'summary', suggestedValue: 'Call Jordan today about the work', status: 'pending' },
+          { field: 'estimateMins', suggestedValue: 45, status: 'pending' },
+        ]),
+      },
     });
 
-    // REVIEW → human selects the proposals and edits a real duration.
-    const reviewed = enriched.proposals.map((proposal) => ({
-      ...proposal,
-      selected: true,
-      status: 'pending' as const,
-    }));
+    // REVIEW → the human explicitly accepts the optional advice, then selects the complete proposal set.
+    const reviewed = enriched.proposals.map((proposal) => {
+      const accepted = captureGeminiSuggestions(proposal)
+        .filter((suggestion) => suggestion.status === 'pending')
+        .reduce((current, suggestion) => decideCaptureGeminiSuggestion(current, suggestion.field, 'accept'), proposal);
+      return { ...accepted, selected: true, status: 'pending' as const };
+    });
     const writes: CaptureCommitOverrides[] = [];
     const committed = await commitCaptureProposals({
       rawText: RAW_DUMP,
@@ -108,13 +123,19 @@ describe('Dokkit full day intelligence loop', () => {
       TODAY,
     );
     const anchorWriteIndex = writes.findIndex((write) => write.timeRole === 'event');
-    const timedWriteIndex = writes.findIndex((write) => /Call Jordan/i.test(write.text));
+    const morningWriteIndex = writes.findIndex((write) => write.intendedTime === '09:00');
+    const middayWriteIndex = writes.findIndex((write) => write.intendedTime === '12:00');
+    const afternoonWriteIndex = writes.findIndex((write) => write.intendedTime === '15:00');
+    const flexibleWriteIndex = writes.findIndex((write) => /van stock/i.test(write.text) && !write.intendedTime);
     expect(anchorWriteIndex).toBeGreaterThanOrEqual(0);
-    expect(timedWriteIndex).toBeGreaterThanOrEqual(0);
+    expect([morningWriteIndex, middayWriteIndex, afternoonWriteIndex, flexibleWriteIndex].every((index) => index >= 0)).toBe(true);
+    expect(writes[flexibleWriteIndex]).toMatchObject({ jobId: 'job-mellons', locationText: 'Mellons Bay' });
     expect(dayAnchors.map((row) => row.task.id)).toEqual(['task-' + (anchorWriteIndex + 1)]);
-    expect(segments.flatMap((segment) => segment.rows).map((row) => row.task.id)).toContain(
-      'task-' + (timedWriteIndex + 1),
-    );
+    const periodTaskIds = (periodId: string) => segments.find((segment) => segment.id === periodId)?.rows.map((row) => row.task.id) ?? [];
+    expect(periodTaskIds('morning')).toContain('task-' + (morningWriteIndex + 1));
+    expect(periodTaskIds('midday')).toContain('task-' + (middayWriteIndex + 1));
+    expect(periodTaskIds('afternoon')).toContain('task-' + (afternoonWriteIndex + 1));
+    expect(segments.find((segment) => segment.id === 'flexible')?.rows.map((row) => row.task.id)).toContain('task-' + (flexibleWriteIndex + 1));
     expect(segments.find((segment) => segment.id === 'unplaced')?.rows).toHaveLength(0);
 
     // CAPACITY → use the same Today capacity source and evidence-aware demand seam.
@@ -131,15 +152,47 @@ describe('Dokkit full day intelligence loop', () => {
     expect(capacity.visibleTasks.map((task) => task.id)).toEqual(tasks.map((task) => task.id));
     const committedTaskDemand = sumRemainingTaskDemand(capacity.visibleTasks, (task) => task.estimate_mins);
     const remainingWorkMins = capacity.availability.blockedMinutes + capacity.untimedManualMins + committedTaskDemand;
-    expect(committedTaskDemand).toBe(525);
+    expect(committedTaskDemand).toBe(660);
     expect(remainingWorkMins).toBeGreaterThan(capacity.minutesLeftToday);
     expect(capacity.minutesLeftToday).toBe(480);
+
+    // The exact day-depth and capacity-progress selectors consumed by TodayHeader.
+    const day = deriveTodayDayPresentation({
+      ordered: capacity.visibleTasks,
+      history: [],
+      clusters: buildClusters([]),
+      now,
+      isWorkDay: true,
+      overloaded: remainingWorkMins > capacity.minutesLeftToday,
+      remainingTaskMins: committedTaskDemand,
+      plannedTaskMins: committedTaskDemand,
+      liveDayFitsIds: tasks.map((task) => task.id),
+      openVisible: capacity.visibleTasks,
+      usableMins: capacity.minutesLeftToday,
+      remainingWorkMins,
+      fixedMins: capacity.availability.blockedMinutes + capacity.untimedManualMins,
+      minutesLeftToday: capacity.minutesLeftToday,
+      routeDriveMins: 0,
+      travelMins: 0,
+      activeCommitments: [],
+      workStartMinutes: 480,
+      workEndMinutes: 960,
+    });
+    expect(day.dayDepth).toMatchObject({ plannedTaskMins: 660, committedMins: 660, usableMins: 480 });
+    const dial = deriveTodayCapacityProgress({
+      usableMins: day.dayDepth.usableMins,
+      plannedTaskMins: day.dayDepth.plannedTaskMins,
+      fixedMins: day.dayDepth.fixedMins,
+      travelMins: day.dayDepth.travelMins,
+      committedMins: day.dayDepth.committedMins,
+    });
+    expect(dial).toMatchObject({ committedMins: 660, usableMins: 480, progress01: 1 });
 
     // CLOSE → Reality Check receives those same committed task identities.
     const closeout = tasksForRealityCheck(capacity.visibleTasks, TODAY);
     expect(closeout.map((task) => task.id)).toEqual(tasks.map((task) => task.id));
     const prefill = buildRealityPrefillMaps(closeout);
     expect(Object.keys(prefill.outcomes).sort()).toEqual(tasks.map((task) => task.id).sort());
-    expect(Object.values(prefill.outcomes)).toEqual(['carried', 'carried']);
+    expect(Object.values(prefill.outcomes)).toEqual(['carried', 'carried', 'carried', 'carried', 'carried']);
   });
 });

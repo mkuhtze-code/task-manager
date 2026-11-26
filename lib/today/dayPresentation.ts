@@ -32,7 +32,7 @@ type DeriveTodayDayPresentationInput = {
   activeCommitments: TodayCommitmentLike[];
   workStartMinutes: number;
   workEndMinutes: number;
-  isDesktop: boolean;
+  travelMins?: number;
 };
 
 /** Pure, presentation-facing summary for the Today header and day-depth rail. */
@@ -55,7 +55,7 @@ export function deriveTodayDayPresentation({
   activeCommitments,
   workStartMinutes,
   workEndMinutes,
-  isDesktop,
+  travelMins = routeDriveMins,
 }: DeriveTodayDayPresentationInput) {
   const fitIdSet = liveDayFitsIds ? new Set(liveDayFitsIds) : null;
   const fitsNow = ordered
@@ -120,18 +120,21 @@ export function deriveTodayDayPresentation({
     .filter((item): item is NonNullable<typeof item> => item !== null)
     .sort((a, b) => (b.relativeDelta * Math.log2(b.sampleCount + 1)) - (a.relativeDelta * Math.log2(a.sampleCount + 1)))[0] ?? null;
 
-  const dayDepth = isDesktop
-    ? {
-        clockRemainingMins: minutesLeftToday,
-        usableMins,
-        fixedMins,
-        plannedTaskMins,
-        travelMins: routeDriveMins,
-        fitsNow,
-        dayRead,
-        commitmentMarkers,
-      }
-    : null;
+  // Capacity is the whole remaining workday: task demand (including
+  // overflow and day anchors) + fixed commitments + travel, against the
+  // real remaining workday minutes. The fit planner's placed subset remains
+  // separate and continues to drive period projections.
+  const dayDepth = {
+    clockRemainingMins: minutesLeftToday,
+    usableMins,
+    fixedMins,
+    plannedTaskMins,
+    travelMins,
+    committedMins: remainingWorkMins,
+    fitsNow,
+    dayRead,
+    commitmentMarkers,
+  };
 
   return { fitsNow, dayRead, commitmentMarkers, patternInsight, dayDepth };
 }

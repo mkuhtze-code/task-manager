@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import { formatTodayCapacity } from '@/lib/todayCapacityPresentation';
 import { TodayCapacityGauge } from '@/components/today/TodayCapacityGauge';
+import { fmtMins } from '@/lib/timeFormat';
 
 export type TodayInstrumentProps = {
   weekdayLabel: string;
@@ -47,6 +48,12 @@ export function TodayInstrument({
           <TodayCapacityGauge capacity={capacity} progress01={capacityProgress01} hidden={selectedDateView} />
         </div>
       </div>
+      {!selectedDateView ? (
+        <div className="ins-today-instrument__capacity-detail" aria-label="Committed demand and remaining workday time">
+          <div><span>Committed</span><strong>{fmtMins(Math.max(remainingWorkMins, 0))}</strong></div>
+          <div><span>Workday left</span><strong>{isWorkDay ? fmtMins(Math.max(minutesLeftToday, 0)) : 'Outside hours'}</strong></div>
+        </div>
+      ) : null}
       {secondary ? <div className="ins-today-instrument__secondary">{secondary}</div> : null}
     </section>
   );

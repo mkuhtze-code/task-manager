@@ -27,6 +27,8 @@ export type TodayCapacityProgressInput = {
   plannedTaskMins: number | null | undefined;
   fixedMins: number | null | undefined;
   travelMins: number | null | undefined;
+  /** Exact day demand when supplied; otherwise preserve the component sum. */
+  committedMins?: number | null;
 };
 
 export type TodayCapacityProgress = {
@@ -38,12 +40,12 @@ export type TodayCapacityProgress = {
 /** Missing/invalid inputs produce an idle dial; overload is clamped to a full arc. */
 export function deriveTodayCapacityProgress(input: TodayCapacityProgressInput): TodayCapacityProgress | null {
   const { usableMins, plannedTaskMins, fixedMins, travelMins } = input;
+  const committedMins = input.committedMins ?? (plannedTaskMins ?? 0) + (fixedMins ?? 0) + (travelMins ?? 0);
   if (
     usableMins == null || plannedTaskMins == null || fixedMins == null || travelMins == null ||
     !Number.isFinite(usableMins) || !Number.isFinite(plannedTaskMins) ||
-    !Number.isFinite(fixedMins) || !Number.isFinite(travelMins) ||
-    usableMins <= 0 || plannedTaskMins < 0 || fixedMins < 0 || travelMins < 0
+    !Number.isFinite(fixedMins) || !Number.isFinite(travelMins) || !Number.isFinite(committedMins) ||
+    usableMins <= 0 || plannedTaskMins < 0 || fixedMins < 0 || travelMins < 0 || committedMins < 0
   ) return null;
-  const committedMins = plannedTaskMins + fixedMins + travelMins;
   return { committedMins, usableMins, progress01: Math.max(0, Math.min(committedMins / usableMins, 1)) };
 }

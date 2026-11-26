@@ -62,7 +62,9 @@ import type { CaptureProposalEnrichment } from '@/lib/enrichment/captureProposal
 import { enrichCaptureInterpretation } from '@/lib/capture/enrich';
 import { shouldBoost } from '@/lib/enrichment/shouldBoost';
 import {
+  captureGeminiSuggestions,
   captureProposalToReviewed,
+  decideCaptureGeminiSuggestion,
   reviewedProposalsToCaptureInterpretation,
   type CaptureProposalItem,
 } from '@/lib/capture/proposal';
@@ -1313,7 +1315,8 @@ onClick={(e) => e.stopPropagation()}
           {pendingCaptureBatch.proposals.map((proposal) => {
             const review = captureProposalToReviewed<ReviewedCaptureProposal>(proposal);
             const periodLabel = (() => { const raw=(proposal.intendedTime ?? String(proposal.legacyFields?.temporalRaw ?? '')).trim(); if (/\ball[\s-]+day|whole day|entire day|most of (?:the )?day\b/i.test(raw)) return 'All day'; if (/\bmorning\b/i.test(raw)) return 'Morning'; if (/\bafternoon\b/i.test(raw)) return 'Afternoon'; if (/\bevening\b/i.test(raw)) return 'Evening'; const m=raw.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i); if(!m)return 'No fixed period'; let h=Number(m[1]); const mer=m[3]?.toLowerCase(); if(mer==='pm'&&h<12)h+=12; if(mer==='am'&&h===12)h=0; return h<11?'Morning':h<14?'Midday':h<17?'Afternoon':'Evening'; })();
-            const confidenceLabel = typeof proposal.legacyFields?.geminiReason === 'string' ? proposal.legacyFields.geminiReason : proposal.confidence != null ? `${Math.round(Math.max(0, Math.min(1, proposal.confidence)) * 100)}% confidence` : proposal.legacyFields?.actionConfidence === 'high' ? 'High confidence' : proposal.legacyFields?.actionConfidence === 'medium' ? 'Review details' : proposal.legacyFields?.actionConfidence === 'low' ? 'Needs review' : null;
+            const geminiSuggestions = captureGeminiSuggestions(proposal);
+            const confidenceLabel = proposal.confidence != null ? `${Math.round(Math.max(0, Math.min(1, proposal.confidence)) * 100)}% confidence` : proposal.legacyFields?.actionConfidence === 'high' ? 'High confidence' : proposal.legacyFields?.actionConfidence === 'medium' ? 'Review details' : proposal.legacyFields?.actionConfidence === 'low' ? 'Needs review' : null;
             return (
               <li key={proposal.proposalId} className="capture-batch-review-item"><article className="capture-review-item" data-status={proposal.status} data-blocked={proposal.blocked ? "true" : "false"}>
                 <div className="capture-batch-review-choice">
@@ -1351,8 +1354,9 @@ onClick={(e) => e.stopPropagation()}
                         }) : current);
                       }}
                     />
+                    <span className="capture-proposal-origin">DETERMINISTIC BASE</span>
                     <span> · Role: {proposal.timeRole ?? 'unknown'}</span>
-                    {proposal.legacyFields?.geminiSuggested === true ? <span> · Gemini suggestion — review</span> : null}
+                    {proposal.legacyFields?.geminiSuggested === true && geminiSuggestions.length === 0 ? <span> · Earlier Gemini advice — inspect fields</span> : null}
                     {proposal.operation === 'update' && proposal.existingTaskId ? <span> · Updates existing task</span> : null}
                     {proposal.jobId ? <span> · Job: {jobs.find((job) => job.id === proposal.jobId)?.name ?? 'Linked job'}</span> : null}
                     {proposalPlaceCandidate(review) && !findSavedPlaceMatch(proposalPlaceCandidate(review)!, savedPlaces) ? (
@@ -1375,6 +1379,55 @@ onClick={(e) => e.stopPropagation()}
                     {proposal.status === 'excluded' ? <span> · Needs individual review</span> : null}
                     {proposal.status === 'failed' ? <span role="alert"> · {proposal.error || 'Failed; select to retry'}</span> : null}
                     </header>
+                    {geminiSuggestions.length > 0 ? (
+                      <section className="capture-gemini-suggestions" aria-label="Optional Gemini suggestions">
+                        <div className="capture-gemini-suggestions__header"><strong>Optional suggestions</strong><span>Nothing changes unless you accept it.</span></div>
+                        {geminiSuggestions.map((suggestion) => {
+                          const fieldLabel = suggestion.field === 'summary' ? 'Title'
+                            : suggestion.field === 'estimateMins' ? 'Duration'
+                              : suggestion.field === 'locationText' ? 'Place'
+                                : suggestion.field === 'jobId' ? 'Job link' : 'Existing task';
+                          const decisionLabel = proposal.status === 'created' && suggestion.status === 'pending'
+                            ? 'Not applied'
+                            : suggestion.status === 'accepted' ? 'Accepted'
+                              : suggestion.status === 'superseded' ? 'Your edit kept' : 'Ignored';
+                          const suggestedText = suggestion.field === 'estimateMins'
+                            ? `${suggestion.suggestedValue} min`
+                            : suggestion.field === 'jobId'
+                              ? jobs.find((job) => job.id === suggestion.suggestedValue)?.name ?? 'Link to existing job'
+                              : suggestion.field === 'existingTaskId'
+                                ? graphTasks.find((task) => task.id === suggestion.suggestedValue)?.text ?? 'Match existing task'
+                                : String(suggestion.suggestedValue);
+                          return (
+                            <div className="capture-gemini-suggestion" key={suggestion.field} data-state={suggestion.status}>
+                              <div className="capture-gemini-suggestion__copy">
+                                <strong>{fieldLabel}</strong>
+                                <span>{suggestedText}</span>
+                                <small>{suggestion.reason}</small>
+                              </div>
+                              {suggestion.status === 'pending' && proposal.status !== 'created' ? (
+                                <div className="capture-gemini-suggestion__actions">
+                                  <button type="button" aria-label={`Accept ${fieldLabel} suggestion`} onClick={() => setPendingCaptureBatch((current) => current ? ({
+                                    ...current,
+                                    proposals: current.proposals.map((item) => item.proposalId === proposal.proposalId
+                                      ? decideCaptureGeminiSuggestion(item, suggestion.field, 'accept')
+                                      : item),
+                                  }) : current)}>Accept</button>
+                                  <button type="button" aria-label={`Ignore ${fieldLabel} suggestion`} onClick={() => setPendingCaptureBatch((current) => current ? ({
+                                    ...current,
+                                    proposals: current.proposals.map((item) => item.proposalId === proposal.proposalId
+                                      ? decideCaptureGeminiSuggestion(item, suggestion.field, 'ignore')
+                                      : item),
+                                  }) : current)}>Ignore</button>
+                                </div>
+                              ) : (
+                                <span className="capture-gemini-suggestion__decision">{decisionLabel}</span>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </section>
+                    ) : null}
                     <div className="capture-review-item__facets">
                     <div className="capture-proposal-facets">
                       <label>Day<input type="date" aria-label={`Day for ${proposal.summary}`} value={proposal.timeRole === 'deadline' ? proposal.dueDate ?? '' : proposal.surfaceDate ?? proposal.dueDate ?? ''} disabled={proposal.status === 'created'} onChange={(e) => setPendingCaptureBatch((c) => c ? ({...c,proposals:c.proposals.map((p)=>p.proposalId===proposal.proposalId?(p.timeRole==='deadline'?{...p,dueDate:e.target.value||null}:{...p,surfaceDate:e.target.value||null}):p)}) : c)} /></label>

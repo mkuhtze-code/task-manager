@@ -43,10 +43,11 @@ function renderMobileTodayHeader() {
     isDesktop: false,
     dayDepth: {
       clockRemainingMins: 240,
-      usableMins: 60,
+      usableMins: 240,
       fixedMins: 30,
       plannedTaskMins: 120,
       travelMins: 0,
+      committedMins: 180,
       fitsNow: ['Send the invoice'],
       dayRead: 'Your day is on track.',
       commitmentMarkers: [],
@@ -64,7 +65,7 @@ describe('compact mobile Today composition', () => {
     expect(screen.getByRole('heading', { name: 'Today' })).toBeTruthy();
     expect(container.querySelector('[data-testid="today-instrument"] h1')?.textContent).toBe('Today');
     expect(screen.getByText('Thursday, Oct 15')).toBeTruthy();
-    expect(screen.getByText('1h left')).toBeTruthy();
+    expect(screen.getByText('4h left')).toBeTruthy();
     expect(screen.queryByText(/% available/)).toBeNull();
     expect(container.querySelector('[data-capacity-state="available"]')).not.toBeNull();
     expect(screen.queryByTestId('today-capture-primary')).toBeNull();
@@ -115,11 +116,11 @@ describe('compact mobile Today composition', () => {
     const { props } = renderMobileTodayHeader();
     cleanup();
     render(<TodayHeader {...props} isDesktop />);
-    expect(screen.getByText('1h left')).toBeTruthy();
+    expect(screen.getByText('4h left')).toBeTruthy();
 
     cleanup();
-    render(<TodayHeader {...props} isDesktop overloaded remainingWorkMins={300} />);
-    expect(screen.getByText('4h short')).toBeTruthy();
+    render(<TodayHeader {...props} isDesktop overloaded remainingWorkMins={300} dayDepth={{ ...props.dayDepth, usableMins: 240, fixedMins: 0, plannedTaskMins: 300, committedMins: 300 }} />);
+    expect(screen.getByText('1h short')).toBeTruthy();
     expect(screen.getByTestId('today-capacity-gauge').getAttribute('aria-label')).toContain('over capacity');
     expect(screen.getByTestId('today-capacity-gauge').querySelector('.today-capacity-gauge__kicker')?.textContent).toBe('OVER');
   });
@@ -131,6 +132,9 @@ describe('compact mobile Today composition', () => {
     // Keep the fixture's capacity model consistent: 300m of planned work
     // against 240m usable time should communicate a 60m shortfall.
     props.dayDepth.usableMins = 240;
+    props.dayDepth.plannedTaskMins = 300;
+    props.dayDepth.fixedMins = 0;
+    props.dayDepth.committedMins = 300;
     cleanup();
     render(<TodayHeader {...props} />);
 

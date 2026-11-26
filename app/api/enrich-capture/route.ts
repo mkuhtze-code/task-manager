@@ -31,7 +31,7 @@ const PROPOSAL_INSTRUCTION = [
   'Never add, remove, split, merge, or reinterpret actions. Never create, update, or write anything.',
   'Never invent graph entities or identifiers. Only use job/task/place IDs and names present in the supplied graph.',
   'Do not return dates or times. Never move dates, times, dependencies, or act boundaries between proposals.',
-  'Suggest minutes only when a proposal has no duration. Suggest a place/job only when that exact entity is named or uniquely aliased in rawText.',
+  'Suggest minutes only when a proposal has no duration. Suggest a place/job only when that exact entity is named or uniquely aliased in that proposal source span.',
   'Only suggest graph links when the proposal has no current link and the graph entity is clearly grounded in the utterance.',
   'Do not override existing jobId, locationText, existingTaskId, estimateMins, or a deterministic title that is already specific.',
   'Use confidence from 0.7 to 1.0. Use empty arrays when there are no suggestions. JSON only.',

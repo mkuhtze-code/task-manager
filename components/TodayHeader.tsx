@@ -11,12 +11,15 @@ import { TodayInstrument } from '@/components/today/TodayInstrument';
 import { TodayCapacityGauge } from '@/components/today/TodayCapacityGauge';
 import { deriveTodayCapacityProgress, formatTodayCapacity } from '@/lib/todayCapacityPresentation';
 
-export type DeskDayDepth = {
+export type TodayDayDepth = {
   clockRemainingMins: number;
+  /** Remaining workday minutes; fixed commitments are counted in committedMins. */
   usableMins: number;
   fixedMins: number;
+  /** Full remaining task demand, including all-day anchors and overflow. */
   plannedTaskMins: number;
   travelMins: number;
+  committedMins: number;
   fitsNow: string[];
   dayRead: string | null;
   commitmentMarkers?: Array<{
@@ -82,7 +85,7 @@ export function TodayHeader(props: {
     taskSubsDone?: number;
     taskSubsTotal?: number;
   } | null;
-  dayDepth?: DeskDayDepth | null;
+  dayDepth?: TodayDayDepth | null;
   patternInsight?: {
     taskText: string;
     patternLabel: string;
@@ -128,10 +131,10 @@ export function TodayHeader(props: {
   const [headerCollapsed, setHeaderCollapsed] = useState(false);
   const [timelineOpen, setTimelineOpen] = useState(false);
 
-  const overBy = Math.max(remainingWorkMins - minutesLeftToday, 0);
-  const remainingCapacity = Math.max(minutesLeftToday - remainingWorkMins, 0);
   const depth = dayDepth;
-  const usable = depth?.usableMins ?? remainingCapacity;
+  const usable = depth?.usableMins ?? minutesLeftToday;
+  const committed = depth?.committedMins ?? remainingWorkMins;
+  const overBy = Math.max(committed - usable, 0);
   const planned =
     depth?.plannedTaskMins ??
     Math.max(
@@ -141,12 +144,13 @@ export function TodayHeader(props: {
   const fixed = depth?.fixedMins ?? 0;
   const travel = depth?.travelMins ?? (geoAware ? routeDriveMins : 0);
   const capacityTotal = Math.max(usable, planned + fixed + travel, 1);
-  const capacityPresentation = formatTodayCapacity({ overloaded, isWorkDay, minutesLeftToday: Math.max(usable, 0), remainingWorkMins });
+  const capacityPresentation = formatTodayCapacity({ overloaded, isWorkDay, minutesLeftToday: Math.max(usable, 0), remainingWorkMins: committed });
   const capacityProgress = deriveTodayCapacityProgress({
     usableMins: depth?.usableMins,
     plannedTaskMins: depth?.plannedTaskMins,
     fixedMins: depth?.fixedMins,
     travelMins: depth?.travelMins,
+    committedMins: depth?.committedMins,
   });
   const plannedPct = Math.min((planned / capacityTotal) * 100, 100);
   const fixedPct = Math.min((fixed / capacityTotal) * 100, Math.max(100 - plannedPct, 0));
@@ -223,7 +227,7 @@ export function TodayHeader(props: {
           dateOnlyLabel={dateOnlyLabel}
           isWorkDay={isWorkDay}
           minutesLeftToday={Math.max(usable, 0)}
-          remainingWorkMins={remainingWorkMins}
+          remainingWorkMins={committed}
           overloaded={overloaded}
           fixedLoadMins={fixed}
           capacityProgress01={capacityProgress?.progress01 ?? null}
@@ -396,11 +400,11 @@ export function TodayHeader(props: {
         </div>
         <div className="today-capacity-summary" aria-label="Work capacity" hidden={selectedDateView}>
           <div className="today-capacity-summary-item">
-            <span>Planned work</span>
-            <strong>{planned > 0 ? fmtMins(planned) : 'Not timed'}</strong>
+            <span>Task demand</span>
+            <strong>{planned > 0 ? fmtMins(planned) : 'No estimated demand'}</strong>
           </div>
           <div className="today-capacity-summary-item">
-            <span>Usable time</span>
+            <span>Workday left</span>
             <strong>{fmtMins(Math.max(usable, 0))}</strong>
           </div>
           {overloaded ? (
@@ -412,7 +416,7 @@ export function TodayHeader(props: {
         <div className="today-timebar-wrap" hidden={selectedDateView}>
           <div className="today-timebar-topline">
             <span className="today-timebar-title">DAY TIMELINE</span>
-            <span className="today-timebar-state">{overloaded ? `Over capacity by ${fmtMins(overBy)}` : `${fmtMins(Math.max(usable, 0))} usable time`}</span>
+            <span className="today-timebar-state">{overloaded ? `Over capacity by ${fmtMins(overBy)}` : `${fmtMins(Math.max(usable, 0))} workday left`}</span>
             <button type="button" className="today-timeline-toggle" aria-expanded={timelineOpen} aria-controls="today-timebar-details" onClick={() => setTimelineOpen((value) => !value)}>
               {timelineOpen ? 'Hide' : 'Timeline'}
             </button>
@@ -457,8 +461,8 @@ export function TodayHeader(props: {
 
       <div className="today-glance" aria-label="Day at a glance" hidden={selectedDateView}>
         <div className="today-glance-item">
-          <span className="today-glance-label">Planned work</span>
-          <strong className="today-glance-value">{planned > 0 ? fmtMins(planned) : 'Not timed'}</strong>
+          <span className="today-glance-label">Task demand</span>
+          <strong className="today-glance-value">{planned > 0 ? fmtMins(planned) : 'No estimated demand'}</strong>
         </div>
         <div className="today-glance-item">
           <span className="today-glance-label">Commitments</span>
