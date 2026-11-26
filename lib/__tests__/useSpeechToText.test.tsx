@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useSpeechToText } from '@/lib/useSpeechToText';
 
 class FakeRecognition {
-  static latest: FakeRecognition;
+  static latest!: FakeRecognition;
   lang = '';
   continuous = false;
   interimResults = false;
