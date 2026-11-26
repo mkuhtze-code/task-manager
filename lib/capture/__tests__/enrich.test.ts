@@ -4,7 +4,7 @@ import { enrichCaptureInterpretation } from '../enrich';
 import type { CaptureInterpretation } from '../proposal';
 import type { CaptureGraphContext } from '../resolve';
 const base: CaptureInterpretation = { rawText: 'Call Ben for Riverside Apartments', outcome: 'single', proposals: [{
-  proposalId: 'p1', operation: 'create', summary: 'Call Ben', sourceText: 'Call Ben', reason: 'positive_action', blocked: false,
+  proposalId: 'p1', operation: 'create', summary: 'Call Ben', sourceText: 'Call Ben for Riverside Apartments', reason: 'positive_action', blocked: false,
 }] };
 const graph: CaptureGraphContext = { jobs: [{ id: 'job-1', name: 'Riverside Apartments' }],
   tasks: [{ id: 'task-1', text: 'Call Ben', status: 'open' }], places: [] };
@@ -39,7 +39,7 @@ describe('enrichCaptureInterpretation', () => {
   });
   it('adds only grounded missing duration and place hypotheses, never overwriting resolved fields', () => {
     const rawText = 'Call Ben at Mellons Bay';
-    const proposal = { ...base.proposals[0], estimateMins: null, locationText: null };
+    const proposal = { ...base.proposals[0], sourceText: 'Call Ben at Mellons Bay', estimateMins: null, locationText: null };
     const context = { ...graph, places: [{ id: 'place-1', name: 'Mellons Bay', keywords: ['MBay'] }] };
     const result = enrichCaptureInterpretation({
       interpretation: { ...base, rawText, proposals: [proposal] },
@@ -68,11 +68,26 @@ describe('enrichCaptureInterpretation', () => {
     expect(alreadyResolved.proposals[0]).toMatchObject({ estimateMins: 20, locationText: 'Existing C4 place' });
   });
   it('does not guess between multiple mentioned jobs', () => {
-    const ambiguous = { ...base, rawText: 'Call Ben for Riverside Apartments and Riverside Renovation' };
+    const ambiguous = { ...base, rawText: 'Call Ben for Riverside Apartments and Riverside Renovation', proposals: [{ ...base.proposals[0], sourceText: 'Call Ben for Riverside Apartments and Riverside Renovation' }] };
     const result = enrichCaptureInterpretation({ interpretation: ambiguous,
       graph: { ...graph, jobs: [{ id: 'job-1', name: 'Riverside Apartments' }, { id: 'job-2', name: 'Riverside Renovation' }] },
       rawText: ambiguous.rawText, suggestions: { jobSuggestions: [{ proposalId: 'p1', jobId: 'job-1', confidence: 0.99 }] } });
     expect(result.proposals[0].jobId).toBeUndefined();
+  });
+  it('does not attach a job or place mentioned only by a neighbouring act', () => {
+    const rawText = 'Call Ben tomorrow. At Riverside Apartments, invoice James.';
+    const proposal = { ...base.proposals[0], sourceText: 'Call Ben tomorrow' };
+    const result = enrichCaptureInterpretation({
+      interpretation: { ...base, rawText, proposals: [proposal] },
+      graph: { ...graph, places: [{ id: 'place-1', name: 'Riverside Apartments' }] },
+      rawText,
+      suggestions: {
+        jobSuggestions: [{ proposalId: 'p1', jobId: 'job-1', confidence: 0.99 }],
+        placeSuggestions: [{ proposalId: 'p1', locationText: 'Riverside Apartments', confidence: 0.99 }],
+      },
+    });
+    expect(result.proposals[0].jobId).toBeUndefined();
+    expect(result.proposals[0].locationText).toBeUndefined();
   });
   it('suggests updates only to open tasks in the graph', () => {
     const result = enrichCaptureInterpretation({ interpretation: base, graph, rawText: base.rawText,
