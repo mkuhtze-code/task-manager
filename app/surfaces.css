@@ -3235,3 +3235,68 @@ button.ins-detail-state--error {
 .task-detail-sheet .btn-steel,
 .sheet-panel .btn,
 .sheet-panel .btn-steel { min-height: 44px; }
+
+
+/* Shared loading skeletons — the same mounted component owns all peer surfaces. */
+.ins-loading-state {
+  display: grid;
+  min-width: 0;
+  width: 100%;
+  margin: var(--space-3) 0;
+}
+.ins-loading-state__visual { display: grid; min-width: 0; }
+.ins-loading-state--list { gap: 0; }
+.ins-loading-row {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) minmax(54px, 18%);
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: 68px;
+  padding: var(--space-3) var(--space-2);
+  border-bottom: 1px solid var(--line);
+}
+.ins-loading-row__mark {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--steel) 22%, var(--line));
+}
+.ins-loading-row__copy { display: grid; gap: 8px; min-width: 0; }
+.ins-loading-bar {
+  display: block;
+  max-width: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--line) 82%, var(--paper)), color-mix(in srgb, var(--steel) 12%, var(--paper)), color-mix(in srgb, var(--line) 82%, var(--paper)));
+  background-size: 220% 100%;
+  animation: ins-skeleton-shimmer 1.5s ease-in-out infinite;
+}
+.ins-loading-bar--title { width: min(68%, 280px); height: 13px; }
+.ins-loading-bar--meta { width: min(46%, 190px); height: 9px; }
+.ins-loading-bar--glance { width: 100%; height: 10px; }
+.ins-loading-state--detail { gap: var(--space-3); }
+.ins-loading-detail__identity,
+.ins-loading-detail__section {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  box-shadow: var(--elevation-paper);
+}
+.ins-loading-detail__identity { gap: 10px; }
+.ins-loading-detail__section--secondary { opacity: .72; }
+.ins-loading-bar--eyebrow { width: 92px; height: 9px; }
+.ins-loading-bar--heading { width: min(76%, 360px); height: 24px; border-radius: 6px; }
+.ins-loading-bar--context { width: min(56%, 250px); height: 10px; }
+.ins-loading-bar--section-title { width: 112px; height: 12px; border-radius: 5px; }
+.ins-loading-bar--detail-row { width: 100%; height: 42px; border-radius: var(--radius-sm); }
+@keyframes ins-skeleton-shimmer {
+  0% { background-position: 100% 0; }
+  100% { background-position: -120% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ins-loading-bar { animation: none; }
+}
