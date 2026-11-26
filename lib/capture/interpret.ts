@@ -82,7 +82,9 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
     .flatMap((proposal) => proposal ? [proposal] : []);
   const hasDayAnchor = dayAnchors.length > 0;
   const dayAnchorSources = new Set(
-    dayAnchors.map((proposal) => proposal.sourceText?.trim().toLocaleLowerCase()).filter(Boolean)
+    dayAnchors.flatMap((proposal) =>
+      proposal.sourceText ? [proposal.sourceText.trim().toLocaleLowerCase()] : []
+    )
   );
   const isDayAnchorSource = (source: string | null | undefined) =>
     !!source && dayAnchorSources.has(source.trim().toLocaleLowerCase());
