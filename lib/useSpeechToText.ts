@@ -40,7 +40,9 @@ export function useSpeechToText({
   language = DEFAULT_SPEECH_LOCALE,
 }: SpeechToTextHandlers) {
   const [isListening, setIsListening] = useState(false);
-  const [isSupported, setIsSupported] = useState(false);
+  const [isSupported, setIsSupported] = useState(() =>
+    typeof window !== 'undefined' && !!((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition)
+  );
   const recognitionRef = useRef<any>(null);
   /** Committed finals only — never interim hypotheses. */
   const committedRef = useRef('');
