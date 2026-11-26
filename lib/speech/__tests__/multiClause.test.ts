@@ -45,3 +45,23 @@ describe('high-recall operational separators', () => {
     expect(clauses).toHaveLength(1);
   });
 });
+
+
+describe('situational work frames beside independent actions', () => {
+  it('splits a comma/then action after a day anchor without detaching a plain job prefix', () => {
+    const clauses = extractActionClauses(
+      "I'm on the tools all day today at Mellons Bay job, then call James at 2pm.",
+    );
+    expect(clauses).toHaveLength(2);
+    expect(clauses[0].raw).toContain('all day');
+    expect(clauses[1].raw.toLowerCase()).toContain('then call James'.toLowerCase());
+    expect(extractActionClauses('At Riverside Apartments job, call Sarah this morning.')).toHaveLength(1);
+  });
+
+  it('splits a situational frame followed by an action through and', () => {
+    const clauses = extractActionClauses('On site all morning at Harbour View and call Sarah at 10am.');
+    expect(clauses).toHaveLength(2);
+    expect(clauses[0].raw).toContain('all morning');
+    expect(clauses[1].raw.toLowerCase()).toContain('call Sarah'.toLowerCase());
+  });
+});
