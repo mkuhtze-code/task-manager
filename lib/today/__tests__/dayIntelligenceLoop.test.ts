@@ -4,6 +4,7 @@ import { resolveCaptureProposals } from '@/lib/capture/resolve';
 import { enrichCaptureInterpretation } from '@/lib/capture/enrich';
 import { commitCaptureProposals, type CaptureCommitOverrides } from '@/lib/capture/commit';
 import type { Task } from '@/lib/taskTypes';
+import { captureGeminiSuggestions, decideCaptureGeminiSuggestion } from '@/lib/capture/proposal';
 import { deriveDayObjectSegments, isDayAnchorWorkRow } from '@/lib/today/dayObject';
 import { deriveTodayCapacity, sumRemainingTaskDemand } from '@/lib/today/dayCapacity';
 import { buildRealityPrefillMaps, tasksForRealityCheck } from '@/lib/realityCapture';
@@ -55,18 +56,25 @@ describe('Dokkit full day intelligence loop', () => {
     });
     expect(enriched.proposals).toHaveLength(grounded.length);
     expect(enriched.proposals.find((proposal) => proposal.proposalId === anchor?.proposalId)?.jobId).toBe('job-mellons');
-    expect(enriched.proposals.find((proposal) => proposal.proposalId === timed?.proposalId)).toMatchObject({
-      summary: 'Call Jordan today about the work',
-      estimateMins: 45,
-      legacyFields: { geminiSuggested: true },
+    const stagedTimed = enriched.proposals.find((proposal) => proposal.proposalId === timed?.proposalId);
+    expect(stagedTimed).toMatchObject({
+      estimateMins: null,
+      legacyFields: {
+        geminiSuggested: true,
+        geminiSuggestions: expect.arrayContaining([
+          { field: 'summary', suggestedValue: 'Call Jordan today about the work', status: 'pending' },
+          { field: 'estimateMins', suggestedValue: 45, status: 'pending' },
+        ]),
+      },
     });
 
-    // REVIEW → human selects the complete proposal set, including visible Gemini duration advice.
-    const reviewed = enriched.proposals.map((proposal) => ({
-      ...proposal,
-      selected: true,
-      status: 'pending' as const,
-    }));
+    // REVIEW → the human explicitly accepts the optional advice, then selects the complete proposal set.
+    const reviewed = enriched.proposals.map((proposal) => {
+      const accepted = captureGeminiSuggestions(proposal)
+        .filter((suggestion) => suggestion.status === 'pending')
+        .reduce((current, suggestion) => decideCaptureGeminiSuggestion(current, suggestion.field, 'accept'), proposal);
+      return { ...accepted, selected: true, status: 'pending' as const };
+    });
     const writes: CaptureCommitOverrides[] = [];
     const committed = await commitCaptureProposals({
       rawText: RAW_DUMP,
