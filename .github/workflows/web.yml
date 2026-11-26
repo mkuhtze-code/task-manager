@@ -48,8 +48,8 @@ jobs:
       - name: Phase 14 safety + Stage 5 multi-act acceptance
         run: npm run test:phase14 && npx vitest run lib/speech/__tests__/stage5MultiActFixtures.test.ts
 
-      - name: Capture speech streaming, cleanup and typed parity
-        run: npx vitest run lib/__tests__/useSpeechToText.test.tsx lib/capture/__tests__/cleanTranscript.test.ts lib/capture/__tests__/speechTypedParity.test.ts components/__tests__/captureSheetDockAuthorization.test.tsx
+      - name: Capture speech + deterministic compiler intelligence
+        run: npx vitest run lib/__tests__/useSpeechToText.test.tsx lib/capture/__tests__/cleanTranscript.test.ts lib/capture/__tests__/speechTypedParity.test.ts lib/capture/__tests__/maxIntelligenceFixtures.test.ts lib/capture/__tests__/resolve.test.ts components/__tests__/captureSheetDockAuthorization.test.tsx
 
       - name: Typecheck
         run: npm run typecheck
