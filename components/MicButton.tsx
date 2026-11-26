@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useSpeechToText } from '@/lib/useSpeechToText';
 import {
   isBlobSpeechCaptureAvailable,
@@ -45,6 +45,7 @@ export default function MicButton({
   size?: 'default' | 'small';
 }) {
   const [modeError, setModeError] = useState<string | null>(null);
+  const modeErrorRef = useRef<string | null>(null);
   const [status, setStatus] = useState<'idle' | 'recording' | 'transcribing'>('idle');
 
   const useCloud = useMemo(() => {
@@ -68,6 +69,7 @@ export default function MicButton({
         console.warn('Dokkit: microphone permission was denied.');
       }
       setModeError(err);
+      modeErrorRef.current = err;
       onStateChange?.(err === 'not-allowed' || err === 'service-not-allowed' ? 'denied' : 'error');
     },
   });
@@ -84,6 +86,7 @@ export default function MicButton({
     },
     onStatus: (next) => {
       setStatus(next);
+      if (next === 'idle' && modeErrorRef.current) return;
       onStateChange?.(next === 'recording' ? 'listening' : next === 'transcribing' ? 'processing' : 'idle');
     },
     endpoint:
@@ -121,6 +124,7 @@ export default function MicButton({
       className={classes}
       onClick={() => {
         setModeError(null);
+        modeErrorRef.current = null;
         if (isListening) {
           onStateChange?.('processing');
           stop();
