@@ -125,7 +125,9 @@ describe('C0 foundation ownership', () => {
     const wrapper = read('components/today/TodayDayObject.tsx');
     const board = read('components/today/TodayPeriodBoard.tsx');
     expect(wrapper).toContain('<TodayPeriodBoard');
-    expect(board).toContain('deriveDayObjectSegments(rowProps.rows, commitments, rowProps.driveFromBaseMins, liveDayPlan)');
+    expect(board).toContain('deriveDayObjectSegments(dayRows, commitments, rowProps.driveFromBaseMins, liveDayPlan)');
+    expect(board).toContain('allDayWorkRows');
+    expect(board).toContain('today-period-board__all-day-work');
     expect(board).toContain("type PeriodId = 'morning' | 'midday' | 'afternoon' | 'evening'");
     expect(board).toContain('today-period-board__selector');
     expect(board).toContain('today-period-board__focus-stage');

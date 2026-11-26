@@ -55,7 +55,7 @@ This is a source-path audit of the authenticated production composition, not a p
 ### Sheets and close-out
 
 - Capture and Reality Check both use `sheet-backdrop` / `day-act-sheet`, but Reality Check still uses its own `day-act-header`, `gear-btn`, `reality-task-row`, `reality-outcome-grid` and `day-act-footer` grammar.
-- Task detail uses `TaskDetailSheet` with `useDialogA11y`; Reality Check uses `useDialogA11y`; Capture uses `SheetDismiss` plus an explicit reduced-motion close timer; the Today first-stage task-action sheet owns a separate manual Escape/focus lifecycle.
+- Task detail and Reality Check use `useDialogA11y`; Capture uses `SheetDismiss` plus an explicit reduced-motion close timer. The Today first-stage task-action sheet previously owned a separate manual Escape/focus lifecycle; this PR moves it to `useDialogA11y` and the shared `SheetDismiss` control.
 - Job, meeting and travel forms use several older sheet variants. A shared sheet contract must align backdrop, panel, header, scroll region, footer, focus restoration, Escape and reduced-motion behavior without replacing the domain-specific content.
 
 ## Highest-priority cliffs to construct against
@@ -82,7 +82,7 @@ This is a source-path audit of the authenticated production composition, not a p
 
 - Long untimed event work (existing `time_role=event`, no intended time, estimate at least 240 minutes) is separated from flexible/unplaced segments and rendered in a first-class Today day-anchor lane. The card distinguishes **ALL DAY** from **LONG BLOCK** using the existing estimate only; it adds no persistence field and does not alter capacity calculations.
 - Job, Meeting and Travel detail bodies are moving onto shared section/state classes while retaining their domain sections and mobile navigation behavior.
-- Capture and Reality Check share a day-act header and footer contract; desktop Settings has one owner in the rail. Job task/evidence groups, Meeting sections and Travel day/stops now use the same detail-section primitive.
+- Capture and Reality Check share a day-act header and footer contract; Today task actions and Reality Check now use the same `SheetDismiss` control, and the Today action sheet uses `useDialogA11y`. Desktop Settings has one owner in the rail. Job task/evidence groups, Meeting sections and Travel day/stops now use the same detail-section primitive.
 
 ## Proof status
 
