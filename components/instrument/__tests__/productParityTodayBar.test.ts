@@ -47,7 +47,7 @@ describe('Product parity — Today is the floor', () => {
   it('Trip detail has an explicit day-sequence section and keeps the existing trip-day instrument', () => {
     expect(tripDetail).toContain('Day sequence');
     expect(tripDetail).toContain('ins-detail-section--travel-day');
-    expect(tripDetail).toContain('travel-trip-day-instrument');
+    expect(tripDetail).toContain("import TripDayPanel from '@/components/TripDayPanel'");
     expect(tripDetail).toContain('ins-detail-state--error');
   });
 
