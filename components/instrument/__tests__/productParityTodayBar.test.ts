@@ -14,6 +14,11 @@ describe('Product parity — Today is the floor', () => {
   const chrome = read('components/AppChrome.tsx');
   const dock = read('components/instrument/SystemDock.tsx');
   const surfaces = read('app/surfaces.css');
+  const jobSheets = read('components/JobSheets.tsx');
+  const meetingSheets = read('components/MeetingSheets.tsx');
+  const captureSheet = read('components/CaptureSheet.tsx');
+  const realitySheet = read('components/RealityCheckSheet.tsx');
+  const travelVault = read('components/TravelVaultSheet.tsx');
 
   it.each([
     ['Jobs', jobs],
@@ -63,6 +68,15 @@ describe('Product parity — Today is the floor', () => {
     expect(surfaces).toContain('.ins-surface-state--retry {');
     expect(surfaces).toContain('.ins-detail-section__meta');
     expect(surfaces).toContain('.travel-detail-surface .trip-day-strip button { min-height: 44px; }');
+  });
+
+  it('keeps object, capture and close-out sheets on the accessible shared panel lifecycle', () => {
+    for (const sheet of [jobSheets, meetingSheets, captureSheet, realitySheet, travelVault]) {
+      expect(sheet).toContain('SheetDismiss');
+      expect(sheet).toContain('useDialogA11y');
+    }
+    expect(surfaces).toContain('.capture-sheet > .task-detail-header:not(.ins-detail-sheet-header)');
+    expect(surfaces).toContain('.capture-sheet .ins-nav-dismiss');
   });
 
   it('retains the five root stylesheet contract', () => {
