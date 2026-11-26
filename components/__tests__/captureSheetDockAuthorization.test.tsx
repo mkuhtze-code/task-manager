@@ -166,6 +166,14 @@ beforeEach(() => {
 
 describe('Capture Dock UI authorization boundary', () => {
   it('streams speech into the editable dump and reviews the settled text through the shared compiler', async () => {
+    mocks.processCaptureSpeech.mockImplementationOnce(({ text }: { text: string }) => ({
+      outcome: 'CREATE_MULTIPLE_TASKS',
+      rawText: text,
+      proposals: [
+        { actId: 'voice-ben', kind: 'action', summary: 'Call Ben before lunch', blocked: false, reason: 'positive_action', actionConfidence: 'high' },
+        { actId: 'voice-sarah', kind: 'action', summary: 'Email Sarah Friday', blocked: false, reason: 'positive_action', actionConfidence: 'high' },
+      ],
+    }));
     const view = renderCaptureSheet();
     view.rerenderWithProps({ taskText: '' });
     fireEvent.click(screen.getByRole('button', { name: 'Start test dictation' }));
@@ -181,6 +189,9 @@ describe('Capture Dock UI authorization boundary', () => {
         text: 'Call Ben before lunch and then email Sarah Friday.',
       }));
     });
+    expect(await screen.findByRole('group', { name: 'Review actions to create or update' })).toBeTruthy();
+    expect(screen.getByRole('textbox', { name: 'Edit action: Call Ben before lunch' })).toBeTruthy();
+    expect(screen.getByRole('textbox', { name: 'Edit action: Email Sarah Friday' })).toBeTruthy();
     expect(mocks.addTaskWithOverrides).not.toHaveBeenCalled();
   });
 
