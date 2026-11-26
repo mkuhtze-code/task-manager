@@ -3326,3 +3326,14 @@ button.ins-detail-state--error {
   min-width: 0;
   margin-top: var(--space-2);
 }
+
+
+/* Capture speech — live dictation state stays inside the dump workspace. */
+.capture-speech-live{display:flex;align-items:center;gap:9px;min-width:0;margin:8px 0 0;padding:8px 11px;border:1px solid var(--line);border-radius:10px;color:var(--ink-muted);font-size:12px;line-height:1.4}
+.capture-speech-live>span:first-child{flex:0 0 auto;font-weight:800}
+.capture-speech-live--listening{border-color:color-mix(in srgb,var(--blue,#2451d4) 38%,var(--line));color:var(--ink)}
+.capture-speech-live--listening>span:first-child{color:var(--blue,#2451d4);animation:capture-speech-pulse 1.2s ease-in-out infinite}
+.capture-speech-live--processing{color:var(--ink)}
+.capture-speech-live--denied,.capture-speech-live--error,.capture-speech-live--unsupported{border-color:color-mix(in srgb,var(--warning,#d97706) 35%,var(--line))}
+@keyframes capture-speech-pulse{50%{opacity:.35}}
+@media(prefers-reduced-motion:reduce){.capture-speech-live--listening>span:first-child{animation:none}}
