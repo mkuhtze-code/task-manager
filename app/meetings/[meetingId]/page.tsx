@@ -729,9 +729,9 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
           onPhotoInputChange={cap.onPhotoInputChange}
         />
 
-        <div className="detail-section">
-          <div className="detail-section-title-row">
-            <div className="detail-section-title">Decisions</div>
+        <div className="detail-section ins-detail-section">
+          <div className="detail-section-title-row ins-detail-section__header">
+            <div className="detail-section-title ins-detail-section__title">Decisions</div>
             <button
               type="button"
               className="meeting-pill"
@@ -759,7 +759,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
             </div>
           )}
           {decisions.length === 0 && !addingDecision && (
-            <p className="meeting-empty">No decisions recorded.</p>
+            <p className="meeting-empty ins-detail-empty">No decisions recorded.</p>
           )}
           {decisions.map((d) => (
             <div key={d.id} className="reminder-date-row">
@@ -776,9 +776,9 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
           ))}
         </div>
 
-        <div className="detail-section">
-          <div className="detail-section-title-row">
-            <div className="detail-section-title">Actions</div>
+        <div className="detail-section ins-detail-section">
+          <div className="detail-section-title-row ins-detail-section__header">
+            <div className="detail-section-title ins-detail-section__title">Actions</div>
             <button
               type="button"
               className="meeting-pill"
@@ -806,7 +806,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
             </div>
           )}
           {actions.length === 0 && !addingAction && (
-            <p className="meeting-empty">No actions yet.</p>
+            <p className="meeting-empty ins-detail-empty">No actions yet.</p>
           )}
           {actions.map((a) => (
             <div key={a.id} className="reminder-date-row">
