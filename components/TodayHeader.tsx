@@ -402,7 +402,7 @@ export function TodayHeader(props: {
             <strong>{planned > 0 ? fmtMins(planned) : 'No estimated demand'}</strong>
           </div>
           <div className="today-capacity-summary-item">
-            <span>Usable time</span>
+            <span>Workday left</span>
             <strong>{fmtMins(Math.max(usable, 0))}</strong>
           </div>
           {overloaded ? (
@@ -414,7 +414,7 @@ export function TodayHeader(props: {
         <div className="today-timebar-wrap" hidden={selectedDateView}>
           <div className="today-timebar-topline">
             <span className="today-timebar-title">DAY TIMELINE</span>
-            <span className="today-timebar-state">{overloaded ? `Over capacity by ${fmtMins(overBy)}` : `${fmtMins(Math.max(usable, 0))} usable time`}</span>
+            <span className="today-timebar-state">{overloaded ? `Over capacity by ${fmtMins(overBy)}` : `${fmtMins(Math.max(usable, 0))} workday left`}</span>
             <button type="button" className="today-timeline-toggle" aria-expanded={timelineOpen} aria-controls="today-timebar-details" onClick={() => setTimelineOpen((value) => !value)}>
               {timelineOpen ? 'Hide' : 'Timeline'}
             </button>
