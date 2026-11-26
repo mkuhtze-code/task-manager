@@ -51,7 +51,7 @@ export function TodayInstrument({
       {!selectedDateView ? (
         <div className="ins-today-instrument__capacity-detail" aria-label="Committed demand and remaining workday time">
           <div><span>Committed</span><strong>{fmtMins(Math.max(remainingWorkMins, 0))}</strong></div>
-          <div><span>Usable</span><strong>{isWorkDay ? fmtMins(Math.max(minutesLeftToday, 0)) : 'Outside hours'}</strong></div>
+          <div><span>Workday left</span><strong>{isWorkDay ? fmtMins(Math.max(minutesLeftToday, 0)) : 'Outside hours'}</strong></div>
         </div>
       ) : null}
       {secondary ? <div className="ins-today-instrument__secondary">{secondary}</div> : null}
