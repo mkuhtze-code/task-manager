@@ -11,6 +11,7 @@ import { deleteMediaBlob } from '@/lib/mediaStore';
 import { formatStorageBytes } from '@/lib/storageQuota';
 import { checkStorageQuota, STORAGE_FULL_MESSAGE, isQuotaErrorMessage } from '@/lib/assertStorageQuota';
 import { PhotoImage } from '@/components/MediaRender';
+import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 
 const UNFILED = '__unfiled__';
 
@@ -412,10 +413,10 @@ export default function JobFilesPanel(props: {
             </p>
           )}
 
-          {loading && <p style={{ fontSize: 13, color: 'var(--ink-muted)' }}>Loading files…</p>}
+          {loading && <InstrumentLoadingState label="Loading job files" rows={2} />}
 
           {!loading && visibleFiles.length === 0 && (
-            <p style={{ fontSize: 13, color: 'var(--ink-muted)', margin: 0 }}>
+            <p className="ins-detail-empty">
               {activeFolderId && activeFolderId !== UNFILED
                 ? 'This folder is empty — upload a file here.'
                 : isDesktop
