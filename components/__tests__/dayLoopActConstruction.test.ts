@@ -30,6 +30,7 @@ describe('Constructed day-loop acts', () => {
     expect(capture).not.toContain('currentGate.ready');
     expect(capture).not.toContain('unresolvedCurrentResolution');
     expect(capture).toContain('positive_action_low_confidence');
+    expect(capture).toContain('isListIntent && collectionIntent && reviewableCount === 0');
     expect(capture).toContain('Back to Today');
     expect(capture).toContain('MicButton onResult={onSpeechResult}');
   });
