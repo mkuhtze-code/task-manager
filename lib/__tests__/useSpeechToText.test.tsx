@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useSpeechToText } from '@/lib/useSpeechToText';
 
 class FakeRecognition {
-  static latest!: FakeRecognition;
+  static latest: FakeRecognition | undefined;
   lang = '';
   continuous = false;
   interimResults = false;
@@ -33,7 +33,7 @@ describe('useSpeechToText live transcript', () => {
 
     await waitFor(() => expect(result.current.isSupported).toBe(true));
     act(() => result.current.start());
-    act(() => FakeRecognition.latest.onresult?.({
+    act(() => FakeRecognition.latest?.onresult?.({
       resultIndex: 0,
       results: [{ isFinal: true, 0: { transcript: 'Call Ben' } }, { isFinal: false, 0: { transcript: 'tomorrow' } }],
     }));
@@ -52,8 +52,8 @@ describe('useSpeechToText live transcript', () => {
 
     await waitFor(() => expect(result.current.isSupported).toBe(true));
     act(() => result.current.start());
-    act(() => FakeRecognition.latest.onerror?.({ error: 'not-allowed' }));
-    act(() => FakeRecognition.latest.onend?.());
+    act(() => FakeRecognition.latest?.onerror?.({ error: 'not-allowed' }));
+    act(() => FakeRecognition.latest?.onend?.());
 
     expect(onError).toHaveBeenCalledWith('not-allowed');
     expect(onStopped).not.toHaveBeenCalled();
