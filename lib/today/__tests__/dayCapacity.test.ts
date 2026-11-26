@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { deriveTodayCapacity, type TodayCalendarEvent } from '@/lib/today/dayCapacity';
-import type { Meeting } from '@/lib/taskTypes';
+import { deriveTodayCapacity, sumRemainingTaskDemand, type TodayCalendarEvent } from '@/lib/today/dayCapacity';
+import type { Meeting, Task } from '@/lib/taskTypes';
 
 function eventAt(now: Date, startHour: number, endHour: number, id = `event-${startHour}-${endHour}`): TodayCalendarEvent {
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), startHour, 0);
@@ -26,6 +26,18 @@ function derive(now: Date, calendarEvents: TodayCalendarEvent[]) {
     workEnd: '17:00',
   });
 }
+
+describe('Today committed task demand', () => {
+  it('counts all-day anchors and timed work while excluding conditional and completed work', () => {
+    const tasks: Array<Pick<Task, 'status' | 'time_role'> & { estimate_mins: number }> = [
+      { status: 'pending', time_role: 'event', estimate_mins: 480 },
+      { status: 'pending', time_role: 'act', estimate_mins: 45 },
+      { status: 'pending', time_role: 'conditional', estimate_mins: 30 },
+      { status: 'done', time_role: 'act', estimate_mins: 90 },
+    ];
+    expect(sumRemainingTaskDemand(tasks, (task) => task.estimate_mins)).toBe(525);
+  });
+});
 
 describe('Today capacity integration', () => {
   it('shows the remaining workday as available when there are no commitments', () => {

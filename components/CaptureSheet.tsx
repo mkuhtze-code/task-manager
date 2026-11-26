@@ -57,7 +57,8 @@ import { shouldShowEstimateHint, markEstimateHintSeen } from '@/lib/uxFlags';
 import { canUseEnrichedItemSplit, extractCaptureEstimate, extractCapturePlaceCandidate, stripCaptureReminderLead } from '@/lib/capture/captureSemantics';
 import { extractEncounterConditionText } from '@/lib/speech/semantic/conditions';
 import { findSavedPlaceMatch, validateSavedPlaceDraft, type SavedPlace } from '@/lib/capture/savedPlaces';
-import { requestCaptureEnrichment } from '@/lib/enrichment/client';
+import { requestCaptureEnrichment, requestCaptureProposalEnrichment } from '@/lib/enrichment/client';
+import type { CaptureProposalEnrichment } from '@/lib/enrichment/captureProposalSchema';
 import { enrichCaptureInterpretation } from '@/lib/capture/enrich';
 import { shouldBoost } from '@/lib/enrichment/shouldBoost';
 import {
@@ -395,6 +396,8 @@ const draftControllerRef = useRef<CaptureDraftController | null>(null);
 const enrichmentTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 const enrichmentRef = useRef<{ raw: string; proposal: EnrichedMeaning } | null>(null);
 const enrichmentRequestRef = useRef<{ raw: string; promise: Promise<EnrichedMeaning | null> } | null>(null);
+const proposalEnrichmentRef = useRef<{ raw: string; suggestions: CaptureProposalEnrichment } | null>(null);
+const proposalEnrichmentRequestRef = useRef<{ raw: string; promise: Promise<CaptureProposalEnrichment | null> } | null>(null);
 useEffect(() => () => {
   if (enrichmentTimerRef.current) clearTimeout(enrichmentTimerRef.current);
 }, []);
@@ -635,15 +638,104 @@ function startCaptureEnrichment(raw: string): Promise<EnrichedMeaning | null> {
   return promise;
 }
 
+function startCaptureProposalEnrichment(raw: string): Promise<CaptureProposalEnrichment | null> {
+  const normalized = raw.trim();
+  if (!normalized || normalized.length > 900) return Promise.resolve(null);
+  if (proposalEnrichmentRequestRef.current?.raw === normalized) return proposalEnrichmentRequestRef.current.promise;
+
+  // Compile and ground first. The model only receives the existing proposal set;
+  // it cannot become a source of actions or a gate to opening review.
+  const deterministic = interpretCapture({
+    text: normalized,
+    source: speechOriginRef.current ? 'speech_transcript' : 'text',
+    todayIso: captureSurfaceDate || undefined,
+    lexicon: captureSpeechLexicon,
+    understandingContext: buildSpeechContext(),
+    userId: userId ?? 'anon',
+    collectionContext: buildCollectionContext(),
+  });
+  const grounded = resolveCaptureProposals({
+    rawText: normalized,
+    proposals: deterministic.proposals,
+    context: captureGraphContext,
+  });
+  if (grounded.length === 0) return Promise.resolve(null);
+
+  const promise = requestCaptureProposalEnrichment({
+    rawText: normalized,
+    proposals: grounded.map((proposal) => ({
+      proposalId: proposal.proposalId,
+      summary: proposal.summary,
+      sourceText: proposal.sourceText,
+      jobId: proposal.jobId ?? null,
+      existingTaskId: proposal.existingTaskId ?? null,
+      blocked: proposal.blocked ?? false,
+    })),
+    graph: {
+      jobs: captureGraphContext.jobs,
+      tasks: captureGraphContext.tasks.map((task) => ({ id: task.id, text: task.text, status: task.status })),
+      places: captureGraphContext.places,
+    },
+  }).then((suggestions) => {
+    if (suggestions && draftTextRef.current.trim() === normalized) {
+      proposalEnrichmentRef.current = { raw: normalized, suggestions };
+      const originalById = new Map(grounded.map((proposal) => [proposal.proposalId, proposal]));
+      // If the advisory finishes after Review opens, merge only fields the
+      // user has not changed since the deterministic review was staged.
+      setPendingCaptureBatch((current) => {
+        if (!current || current.rawText !== normalized) return current;
+        const currentInterpretation = {
+          rawText: current.rawText,
+          outcome: current.proposals.length > 1 ? 'multiple' as const : current.proposals.length ? 'single' as const : 'none' as const,
+          proposals: current.proposals,
+        };
+        const enriched = enrichCaptureInterpretation({
+          interpretation: currentInterpretation,
+          graph: captureGraphContext,
+          rawText: normalized,
+          suggestions,
+        });
+        return {
+          ...current,
+          proposals: enriched.proposals.map((proposal) => {
+            const previous = current.proposals.find((item) => item.proposalId === proposal.proposalId);
+            const original = originalById.get(proposal.proposalId);
+            if (!previous) return proposal;
+            return {
+              ...proposal,
+              summary: original && previous.summary !== original.summary ? previous.summary : proposal.summary,
+              estimateMins: original && previous.estimateMins !== original.estimateMins ? previous.estimateMins : proposal.estimateMins,
+              locationText: original && previous.locationText !== original.locationText ? previous.locationText : proposal.locationText,
+              jobId: previous.jobId ?? proposal.jobId,
+              existingTaskId: previous.existingTaskId ?? proposal.existingTaskId,
+              selected: previous.selected,
+              status: previous.status,
+              idempotencyTaskId: previous.idempotencyTaskId,
+              createdTaskId: previous.createdTaskId,
+              error: previous.error,
+            };
+          }),
+        };
+      });
+    }
+    return suggestions;
+  });
+  proposalEnrichmentRequestRef.current = { raw: normalized, promise };
+  return promise;
+}
+
 function prefetchCaptureEnrichment(raw: string) {
   if (enrichmentTimerRef.current) clearTimeout(enrichmentTimerRef.current);
   enrichmentRef.current = null;
   enrichmentRequestRef.current = null;
+  proposalEnrichmentRef.current = null;
+  proposalEnrichmentRequestRef.current = null;
   const normalized = raw.trim();
   if (!normalized || normalized.length > 900) return;
   enrichmentTimerRef.current = setTimeout(() => {
     enrichmentTimerRef.current = null;
     void startCaptureEnrichment(normalized);
+    void startCaptureProposalEnrichment(normalized);
   }, 220);
 }
 
@@ -978,9 +1070,11 @@ async function tryDock() {
       collectionContext: buildCollectionContext(),
     });
     const resolvedCanonicalProposals = resolveCaptureProposals({ rawText: line, proposals: canonicalInterpretation.proposals, context: captureGraphContext });
-    // Optional proposal enhancement is deliberately excluded from the review hot path.
-    // The transcript and deterministic proposals are immediately reviewable.
-    const proposalSuggestions = null;
+    // Use only an already-completed proposal advisory. Never wait for Gemini:
+    // deterministic + C4 proposals are reviewable immediately and remain authoritative.
+    const proposalSuggestions = proposalEnrichmentRef.current?.raw === line
+      ? proposalEnrichmentRef.current.suggestions
+      : null;
     const enrichedInterpretation = enrichCaptureInterpretation({
       interpretation: { ...canonicalInterpretation, proposals: resolvedCanonicalProposals },
       graph: captureGraphContext, rawText: line, suggestions: proposalSuggestions,
@@ -1219,7 +1313,7 @@ onClick={(e) => e.stopPropagation()}
           {pendingCaptureBatch.proposals.map((proposal) => {
             const review = captureProposalToReviewed<ReviewedCaptureProposal>(proposal);
             const periodLabel = (() => { const raw=(proposal.intendedTime ?? String(proposal.legacyFields?.temporalRaw ?? '')).trim(); if (/\ball[\s-]+day|whole day|entire day|most of (?:the )?day\b/i.test(raw)) return 'All day'; if (/\bmorning\b/i.test(raw)) return 'Morning'; if (/\bafternoon\b/i.test(raw)) return 'Afternoon'; if (/\bevening\b/i.test(raw)) return 'Evening'; const m=raw.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i); if(!m)return 'No fixed period'; let h=Number(m[1]); const mer=m[3]?.toLowerCase(); if(mer==='pm'&&h<12)h+=12; if(mer==='am'&&h===12)h=0; return h<11?'Morning':h<14?'Midday':h<17?'Afternoon':'Evening'; })();
-            const confidenceLabel = proposal.confidence != null ? `${Math.round(Math.max(0, Math.min(1, proposal.confidence)) * 100)}% confidence` : proposal.legacyFields?.actionConfidence === 'high' ? 'High confidence' : proposal.legacyFields?.actionConfidence === 'medium' ? 'Review details' : proposal.legacyFields?.actionConfidence === 'low' ? 'Needs review' : null;
+            const confidenceLabel = typeof proposal.legacyFields?.geminiReason === 'string' ? proposal.legacyFields.geminiReason : proposal.confidence != null ? `${Math.round(Math.max(0, Math.min(1, proposal.confidence)) * 100)}% confidence` : proposal.legacyFields?.actionConfidence === 'high' ? 'High confidence' : proposal.legacyFields?.actionConfidence === 'medium' ? 'Review details' : proposal.legacyFields?.actionConfidence === 'low' ? 'Needs review' : null;
             return (
               <li key={proposal.proposalId} className="capture-batch-review-item"><article className="capture-review-item" data-status={proposal.status} data-blocked={proposal.blocked ? "true" : "false"}>
                 <div className="capture-batch-review-choice">

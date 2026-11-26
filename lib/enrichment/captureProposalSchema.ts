@@ -1,6 +1,9 @@
 import type { CaptureProposalItem } from '@/lib/capture/proposal';
 export type CaptureProposalEnrichment = {
+  /** Legacy hostile-output field: accepted for compatibility but never merged into the proposal set. */
   additionalProposals?: Array<{ summary: string; sourceText: string; reason?: string; condition?: string | null }>;
+  estimateSuggestions?: Array<{ proposalId: string; estimateMins: number; confidence: number }>;
+  placeSuggestions?: Array<{ proposalId: string; locationText: string; confidence: number }>;
   jobSuggestions?: Array<{ proposalId: string; jobId: string; confidence: number }>;
   taskUpdateSuggestions?: Array<{ proposalId: string; existingTaskId: string; confidence: number }>;
   titleRevisions?: Array<{ proposalId: string; summary: string }>;
@@ -10,7 +13,7 @@ const confidence = (v: unknown): v is number => typeof v === 'number' && Number.
 export function parseCaptureProposalEnrichment(value: unknown): CaptureProposalEnrichment | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const input = value as Record<string, unknown>;
-  const keys = ['additionalProposals', 'jobSuggestions', 'taskUpdateSuggestions', 'titleRevisions'] as const;
+  const keys = ['additionalProposals', 'estimateSuggestions', 'placeSuggestions', 'jobSuggestions', 'taskUpdateSuggestions', 'titleRevisions'] as const;
   if (keys.some((key) => input[key] !== undefined && (!Array.isArray(input[key]) || (input[key] as unknown[]).length > 8))) return null;
   const result: CaptureProposalEnrichment = {};
   if (input.additionalProposals !== undefined) {
@@ -20,6 +23,31 @@ export function parseCaptureProposalEnrichment(value: unknown): CaptureProposalE
       ((x as Record<string, unknown>).reason !== undefined && !text((x as Record<string, unknown>).reason, 160)) ||
       ((x as Record<string, unknown>).condition !== undefined && (x as Record<string, unknown>).condition !== null && !text((x as Record<string, unknown>).condition, 160)))) return null;
     result.additionalProposals = items as CaptureProposalEnrichment['additionalProposals'];
+  }
+  if (input.estimateSuggestions !== undefined) {
+    const items = input.estimateSuggestions as unknown[];
+    if (items.some((value) => {
+      if (!value || typeof value !== 'object' || Array.isArray(value)) return true;
+      const item = value as Record<string, unknown>;
+      return !text(item.proposalId, 128) ||
+        typeof item.estimateMins !== 'number' ||
+        !Number.isInteger(item.estimateMins) ||
+        item.estimateMins < 1 ||
+        item.estimateMins > 1440 ||
+        !confidence(item.confidence);
+    })) return null;
+    result.estimateSuggestions = items as CaptureProposalEnrichment['estimateSuggestions'];
+  }
+  if (input.placeSuggestions !== undefined) {
+    const items = input.placeSuggestions as unknown[];
+    if (items.some((value) => {
+      if (!value || typeof value !== 'object' || Array.isArray(value)) return true;
+      const item = value as Record<string, unknown>;
+      return !text(item.proposalId, 128) ||
+        !text(item.locationText, 120) ||
+        !confidence(item.confidence);
+    })) return null;
+    result.placeSuggestions = items as CaptureProposalEnrichment['placeSuggestions'];
   }
   if (input.jobSuggestions !== undefined) {
     const items = input.jobSuggestions as unknown[];
