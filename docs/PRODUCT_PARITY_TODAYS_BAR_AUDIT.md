@@ -57,7 +57,7 @@ This audit follows the authenticated production tree. It does not use a parallel
 - Job identity and task sections now use the shared detail section grammar; the Tasks section has an explicit heading, open count and steel Add task action.
 - Meeting Decisions, Actions and Meeting notes now use the shared detail section and empty-state grammar.
 - Trip detail now gives the selected day sequence an explicit section heading and count.
-- Job, Meeting and Trip routes use the same accessible `InstrumentLoadingState` detail skeleton owner. Existing error and empty handling remains domain-owned.
+- Job, Meeting and Trip routes use the same accessible `InstrumentLoadingState` detail skeleton owner. Job Observations and Files are peer detail sections with shared loading/empty treatment; Observations and TripDayMeetings expose recoverable section-level retry states.
 
 ### Shell and shared sheets
 - The existing AppChrome/AppShell production path remains the only route composition; TodayHeader remains Today-only. Mobile SystemDock and desktop rail continue to be owned by the same shared shell components.
