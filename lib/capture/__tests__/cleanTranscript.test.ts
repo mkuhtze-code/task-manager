@@ -30,6 +30,8 @@ describe('cleanCaptureTranscript', () => {
     expect(applyCaptureSpokenCorrections('Friday… actually Thursday')).toBe('Thursday');
     expect(cleanCaptureTranscript('Call Jordan Friday… actually Thursday at two pm'))
       .toBe('Call Jordan Thursday at 2 pm.');
+    expect(cleanCaptureTranscript('Call Jordan Friday... actually Thursday at 2 pm'))
+      .toBe('Call Jordan Thursday at 2 pm.');
     expect(cleanCaptureTranscript('Call Jordan at 2pm, no sorry at 3pm'))
       .toBe('Call Jordan at 3pm.');
   });
