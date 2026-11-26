@@ -1783,7 +1783,7 @@ export default function TripDayView() {
         )}
 
         {activities.length === 0 && (
-          <div className="empty-state">
+          <div className="empty-state ins-detail-empty">
             <div className="empty-state-title">
               Nothing planned for {selectedDay ? fmtDayLabel(selectedDay.date).weekday : 'this day'} yet
             </div>

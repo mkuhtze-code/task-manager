@@ -689,7 +689,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
             </div>
           )}
           {participants.length === 0 && !addingPerson && (
-            <p className="meeting-empty">No one listed yet.</p>
+            <p className="meeting-empty ins-detail-empty">No one listed yet.</p>
           )}
           {participants.map((p) => (
             <div key={p.id} className="reminder-date-row">

@@ -81,7 +81,7 @@ This is a source-path audit of the authenticated production composition, not a p
 ## Construction corrections in this PR
 
 - Long untimed event work (existing `time_role=event`, no intended time, estimate at least 240 minutes) is separated from flexible/unplaced segments and rendered in a first-class Today day-anchor lane. The card distinguishes **ALL DAY** from **LONG BLOCK** using the existing estimate only; it adds no persistence field and does not alter capacity calculations.
-- Job, Meeting and Travel detail bodies are moving onto shared section/state classes while retaining their domain sections and mobile navigation behavior.
+- Job, Meeting and Travel detail bodies use shared section and empty/loading/error state classes while retaining their domain sections and mobile navigation behavior.
 - Capture and Reality Check share a day-act header and footer contract; Today task actions and Reality Check now use the same `SheetDismiss` control, and the Today action sheet uses `useDialogA11y`. Desktop Settings has one owner in the rail. Job task/evidence groups, Meeting sections and Travel day/stops now use the same detail-section primitive.
 
 ## Proof status

@@ -975,7 +975,7 @@ export default function JobDetailPage() {
           )}
 
           {(isDesktop || mobileTab === 'tasks') && (tasks.length === 0 ? (
-            <div className="empty-state">
+            <div className="empty-state ins-detail-empty">
               <div className="empty-state-title">Nothing here yet.</div>
               <div className="empty-state-sub">Add a task to start the job — it will show up on Today when it is due.</div>
               <button className="btn btn-steel" onClick={openCapture}>Add a task</button>

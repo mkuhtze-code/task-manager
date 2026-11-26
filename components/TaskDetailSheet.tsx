@@ -1277,7 +1277,7 @@ export function TaskDetailSheet(props: {
             </div>
           ) : null}
 
-          {error ? <p className="desk-detail-error">{error}</p> : null}
+          {error ? <p className="desk-detail-error ins-detail-state ins-detail-state--error">{error}</p> : null}
 
           <div className="desk-detail-action-pills" role="group" aria-label="Task actions">
             <button
