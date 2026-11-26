@@ -292,7 +292,7 @@ export function reclassifyPastTenseObservations(acts: SemanticAct[]): SemanticAc
     if (a.kind !== 'action' && a.kind !== 'unknown') return a;
     const span = a.rawSpan;
     const past =
-      /\bi\s+(?:called|emailed|sent|spoke|met|texted|messaged|ordered|booked|finished|completed)\b/i.test(
+      /\bi\s+(?:(?:have|had|did)\s+)?(?:already\s+)?(?:called|emailed|sent|spoke|met|texted|messaged|ordered|booked|finished|completed)\b/i.test(
         span
       );
     const future =

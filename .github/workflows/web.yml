@@ -49,7 +49,7 @@ jobs:
         run: npm run test:phase14 && npx vitest run lib/speech/__tests__/stage5MultiActFixtures.test.ts
 
       - name: Capture speech + deterministic compiler intelligence
-        run: npx vitest run lib/__tests__/useSpeechToText.test.tsx lib/capture/__tests__/cleanTranscript.test.ts lib/capture/__tests__/speechTypedParity.test.ts lib/capture/__tests__/highRecallFixtures.test.ts lib/capture/__tests__/maxIntelligenceFixtures.test.ts lib/capture/__tests__/intelligenceCoreC2.test.ts lib/capture/__tests__/resolve.test.ts lib/speech/__tests__/multiClause.test.ts components/__tests__/captureSheetDockAuthorization.test.tsx
+        run: npx vitest run lib/__tests__/useSpeechToText.test.tsx lib/capture/__tests__/cleanTranscript.test.ts lib/capture/__tests__/speechTypedParity.test.ts lib/capture/__tests__/highRecallFixtures.test.ts lib/capture/__tests__/maxIntelligenceFixtures.test.ts lib/capture/__tests__/intelligenceCoreC2.test.ts lib/capture/__tests__/intelligenceCoreC3Adversarial.test.ts lib/speech/__tests__/temporalSpans.test.ts lib/capture/__tests__/resolve.test.ts lib/speech/__tests__/multiClause.test.ts components/__tests__/captureSheetDockAuthorization.test.tsx
 
       - name: Typecheck
         run: npm run typecheck

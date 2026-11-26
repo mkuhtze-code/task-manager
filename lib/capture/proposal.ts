@@ -68,6 +68,8 @@ type SpeechProposalLike = {
   temporalRaw?: string;
   temporalResolvedDate?: string | null;
   temporalRelation?: string;
+  dependencyRaw?: string;
+  dependencyKind?: string;
   entityLinks?: { entityId: string; label: string; kind: string }[];
   conditionRaw?: string;
   polarity?: string;
@@ -106,6 +108,8 @@ type ReviewedProposalLike = {
   temporalRaw?: string;
   temporalResolvedDate?: string | null;
   temporalRelation?: string;
+  dependencyRaw?: string;
+  dependencyKind?: string;
   entityLinks?: { entityId: string; label: string; kind: string }[];
   conditionRaw?: string;
   polarity?: string;
@@ -266,6 +270,8 @@ export function speechResultToCaptureInterpretation(
         objectText: proposal.objectText,
         temporalRaw: proposal.temporalRaw,
         temporalRelation: proposal.temporalRelation,
+        dependencyRaw: proposal.dependencyRaw,
+        dependencyKind: proposal.dependencyKind,
         entityLinks: proposal.entityLinks,
         polarity: proposal.polarity,
         actionConfidence: softAmbiguousAction ? 'low' : proposal.actionConfidence,
@@ -322,6 +328,8 @@ export function reviewedProposalsToCaptureInterpretation(
       objectText: proposal.objectText,
       temporalRaw: proposal.temporalRaw,
       temporalRelation: proposal.temporalRelation,
+      dependencyRaw: proposal.dependencyRaw,
+      dependencyKind: proposal.dependencyKind,
       entityLinks: proposal.entityLinks,
       polarity: proposal.polarity,
       actionConfidence: proposal.actionConfidence,
