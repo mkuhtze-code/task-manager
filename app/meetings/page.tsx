@@ -421,8 +421,10 @@ export default function MeetingsHome() {
       {error ? (
         <button
           type="button"
-          className="recalc-error"
+          className="recalc-error ins-surface-state ins-surface-state--error ins-surface-state--retry"
           onClick={() => load()}
+          aria-live="assertive"
+          data-state-action="retry"
         >
           {error}
         </button>
@@ -446,14 +448,14 @@ export default function MeetingsHome() {
       ) : (
         <div className="meetings-workspace">
           {sections.map((sec) => (
-            <section key={sec.key} className="meeting-section">
+            <section key={sec.key} className="meeting-section ins-list-section">
               <header className="meeting-section-header">
                 <h2 className="meeting-section-title">{sec.title}</h2>
                 {sec.lede ? (
                   <p className="meeting-section-lede">{sec.lede}</p>
                 ) : null}
               </header>
-              <div className="meeting-list">{sec.items.map(renderRow)}</div>
+              <div className="meeting-list ins-object-list">{sec.items.map(renderRow)}</div>
             </section>
           ))}
         </div>
