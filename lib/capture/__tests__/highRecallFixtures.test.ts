@@ -86,6 +86,14 @@ describe('Capture high-recall deterministic fixture battery', () => {
     });
   });
 
+  it('treats a bare date as a usable day anchor, but not scene-setting weekday prose', () => {
+    const tomorrow = interpretCapture({ text: 'tomorrow', source: 'text', todayIso: TODAY });
+    expect(tomorrow.proposals).toHaveLength(1);
+    expect(tomorrow.proposals[0]).toMatchObject({ summary: 'Work', surfaceDate: '2026-11-27', reason: 'context_anchor', blocked: false });
+    const scene = interpretCapture({ text: 'Thursday is getting complicated', source: 'text', todayIso: TODAY });
+    expect(scene.proposals).toHaveLength(0);
+  });
+
   it('turns a place plus date into a selected, editable context proposal', () => {
     const result = interpretCapture({ text: FIXTURES[2].text, source: 'text', todayIso: TODAY });
     expect(result.proposals).toHaveLength(1);

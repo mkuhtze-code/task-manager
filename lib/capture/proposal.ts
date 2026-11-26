@@ -409,9 +409,11 @@ export function contextualAnchorToCaptureProposal(input: {
   const jobSignal = !!jobLink || /\bjob\b/i.test(source);
   const allDay = /\b(?:all\s+day|whole\s+day|entire\s+day)\b/i.test(source);
   const onSite = /\b(?:on\s+site|on-site|on\s+the\s+tools|on\s+tools|at\s+the\s+job|tied\s+up|flat\s+out)\b/i.test(source);
-  // A bare weekday inside scene-setting ("Thursday is getting complicated")
-  // is not itself work. Require a place/job, day-part, clock or commitment frame.
-  if (!contextualPlace && !jobSignal && !onSite && !allDay && !dayPart && !parsed.time) return null;
+  const bareDateAnchor = /^(?:today|tomorrow|tonight|yesterday|next\s+week|this\s+week|(?:next\s+)?(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday))(?:\s+(?:morning|afternoon|evening))?[.!]?$/i.test(source);
+  // A weekday inside scene-setting ("Thursday is getting complicated") is
+  // not work. A bare date is an anchor; an embedded date needs a place/job,
+  // day-part, clock or commitment frame.
+  if (!contextualPlace && !jobSignal && !onSite && !allDay && !dayPart && !parsed.time && !bareDateAnchor) return null;
 
   const implicitToday = /\b(?:this\s+(?:morning|afternoon|evening)|later\s+today|after\s+smoko|all\s+day\s+today)\b/i.test(source);
   const resolvedDate = parsed.date ?? (implicitToday ? today : null);
