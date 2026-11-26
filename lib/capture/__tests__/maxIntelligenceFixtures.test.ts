@@ -88,7 +88,8 @@ describe('Capture maximum-intelligence golden dump battery', () => {
   it('cleans fillers and explicit date correction before interpreting the same three acts', () => {
     const raw = 'Um call Ben Friday… actually Thursday, then uh email Sarah after smoko, and also invoice James by next week.';
     const cleaned = cleanCaptureTranscript(raw);
-    expect(cleaned).toContain('Call Ben Thursday');
+    // Filler removal preserves the speaker's original casing.
+    expect(cleaned).toContain('call Ben Thursday');
     expect(cleaned).not.toMatch(/Friday.*actually/i);
     expect(cleaned).toContain('then');
     expect(cleaned).toContain('after smoko');
