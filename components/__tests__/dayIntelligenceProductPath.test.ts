@@ -17,6 +17,7 @@ function committedTask(
   estimate_mins: number,
   time_role: 'event' | 'act',
   intended_time: string | null,
+  grounded = false,
 ): Task {
   return {
     id,
@@ -28,8 +29,8 @@ function committedTask(
     surface_date: TODAY,
     due_date: null,
     logged_mins: 0,
-    job_id: null,
-    location_text: null,
+    job_id: grounded ? 'job-grounded' : null,
+    location_text: grounded ? 'Mellons Bay' : null,
   } as unknown as Task;
 }
 
@@ -40,11 +41,12 @@ describe('Day intelligence product path', () => {
       committedTask('morning-call', 45, 'act', '09:00'),
       committedTask('midday-email', 45, 'act', '12:00'),
       committedTask('afternoon-invoice', 45, 'act', '15:00'),
+      committedTask('flexible-job-work', 30, 'act', null, true),
     ];
 
     // This is the exact demand selector used by TodayPage.
     const demand = sumRemainingTaskDemand(tasks, (task) => task.estimate_mins);
-    expect(demand).toBe(615);
+    expect(demand).toBe(645);
 
     // This is the same presentation selector passed to TodayHeader on mobile and desktop.
     const day = deriveTodayDayPresentation({
@@ -68,7 +70,7 @@ describe('Day intelligence product path', () => {
       workStartMinutes: 480,
       workEndMinutes: 960,
     });
-    expect(day.dayDepth).toMatchObject({ plannedTaskMins: 615, committedMins: 615, usableMins: 480 });
+    expect(day.dayDepth).toMatchObject({ plannedTaskMins: 645, committedMins: 645, usableMins: 480 });
 
     const dial = deriveTodayCapacityProgress({
       usableMins: day.dayDepth?.usableMins,
@@ -77,7 +79,7 @@ describe('Day intelligence product path', () => {
       travelMins: day.dayDepth?.travelMins,
       committedMins: day.dayDepth?.committedMins,
     });
-    expect(dial).toMatchObject({ committedMins: 615, usableMins: 480, progress01: 1 });
+    expect(dial).toMatchObject({ committedMins: 645, usableMins: 480, progress01: 1 });
 
     // These are the selectors used by TodayPeriodBoard for its distinct day-anchor lane
     // and its clocked period homes.
@@ -89,6 +91,8 @@ describe('Day intelligence product path', () => {
     expect(segments.find((segment) => segment.id === 'morning')?.rows.map((row) => row.task.id)).toContain('morning-call');
     expect(segments.find((segment) => segment.id === 'midday')?.rows.map((row) => row.task.id)).toContain('midday-email');
     expect(segments.find((segment) => segment.id === 'afternoon')?.rows.map((row) => row.task.id)).toContain('afternoon-invoice');
+    expect(segments.find((segment) => segment.id === 'flexible')?.rows.map((row) => row.task.id)).toContain('flexible-job-work');
+    expect(segments.find((segment) => segment.id === 'unplaced')?.rows).toHaveLength(0);
 
     // This is the exact selector supplied to RealityCheckSheet by TodayPage.
     expect(tasksForRealityCheck(tasks, TODAY).map((task) => task.id)).toEqual(tasks.map((task) => task.id));
