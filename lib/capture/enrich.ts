@@ -37,6 +37,28 @@ export function enrichCaptureInterpretation(input: {
     if (!item || item.blocked || item.jobId || suggestion.confidence < 0.7 || !job) continue;
     Object.assign(item, mark({ ...item, jobId: suggestion.jobId }, 'Possible job link — confirm in review'));
   }
+  for (const suggestion of suggestions.estimateSuggestions ?? []) {
+    const item = byId.get(suggestion.proposalId);
+    if (!item || item.blocked || (item.estimateMins != null && item.estimateMins > 0) || suggestion.confidence < 0.7) continue;
+    Object.assign(item, mark({ ...item, estimateMins: suggestion.estimateMins }, 'Suggested duration — confirm in review'));
+  }
+  for (const suggestion of suggestions.placeSuggestions ?? []) {
+    const item = byId.get(suggestion.proposalId);
+    if (!item || item.blocked || item.locationText?.trim() || suggestion.confidence < 0.7) continue;
+    const normalize = (value: string) => value.normalize('NFKC').toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, ' ').trim().replace(/\\s+/g, ' ');
+    const raw = ' ' + normalize(rawText) + ' ';
+    const matches = graph.places.filter((place) =>
+      [place.name, ...(place.keywords ?? [])].some((label) => {
+        const phrase = normalize(label);
+        return !!phrase && raw.includes(' ' + phrase + ' ');
+      })
+    );
+    const unique = [...new Map(matches.map((place) => [normalize(place.name), place] as const)).values()];
+    const suggested = unique.length === 1 && [unique[0].name, ...(unique[0].keywords ?? [])]
+      .some((label) => normalize(label) === normalize(suggestion.locationText));
+    if (!suggested) continue;
+    Object.assign(item, mark({ ...item, locationText: unique[0].name }, 'Possible place link — confirm in review'));
+  }
   for (const suggestion of suggestions.taskUpdateSuggestions ?? []) {
     const item = byId.get(suggestion.proposalId);
     const matchingTasks = graph.tasks.filter((candidate) =>
