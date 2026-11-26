@@ -1034,7 +1034,7 @@ async function tryDock() {
       const actionVerb = String(proposal.legacyFields?.actionVerb ?? '').toLocaleLowerCase();
       const summary = proposal.summary.toLocaleLowerCase();
       if (actionVerb && collectionOnlyVerbs.has(actionVerb)) return false;
-      if (/\\b(?:create|start|make)\\b.*\\b(?:grocery|shopping|packing|materials|snag|question|idea|observation)?\\s*list\\b/i.test(summary)) return false;
+      if (/\b(?:create|start|make)\b.*\b(?:grocery|shopping|packing|materials|snag|question|idea|observation)?\s*list\b/i.test(summary)) return false;
       if (collectionItems.some((item) => summary.includes(item.toLocaleLowerCase()))) return false;
       return true;
     });
