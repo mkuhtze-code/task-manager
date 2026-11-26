@@ -46,21 +46,24 @@ describe('Dokkit full day intelligence loop', () => {
       rawText: RAW_DUMP,
       suggestions: {
         titleRevisions: timed ? [{ proposalId: timed.proposalId, summary: 'Call Jordan today about the work' }] : [],
+        estimateSuggestions: timed ? [{ proposalId: timed.proposalId, estimateMins: 45, confidence: 0.91 }] : [],
         jobSuggestions: anchor ? [{ proposalId: anchor.proposalId, jobId: 'invented-job', confidence: 0.99 }] : [],
         additionalProposals: [{ summary: 'Buy a new laptop', sourceText: 'Buy a new laptop' }],
       },
     });
     expect(enriched.proposals).toHaveLength(grounded.length);
     expect(enriched.proposals.find((proposal) => proposal.proposalId === anchor?.proposalId)?.jobId).toBe('job-mellons');
-    expect(enriched.proposals.find((proposal) => proposal.proposalId === timed?.proposalId)?.summary)
-      .toBe('Call Jordan today about the work');
+    expect(enriched.proposals.find((proposal) => proposal.proposalId === timed?.proposalId)).toMatchObject({
+      summary: 'Call Jordan today about the work',
+      estimateMins: 45,
+      legacyFields: { geminiSuggested: true },
+    });
 
     // REVIEW → human selects the proposals and edits a real duration.
     const reviewed = enriched.proposals.map((proposal) => ({
       ...proposal,
       selected: true,
       status: 'pending' as const,
-      ...(proposal.proposalId === timed?.proposalId ? { estimateMins: 45 } : {}),
     }));
     const writes: CaptureCommitOverrides[] = [];
     const committed = await commitCaptureProposals({
