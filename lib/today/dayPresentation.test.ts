@@ -48,7 +48,7 @@ describe('deriveTodayDayPresentation fit summary', () => {
       overloaded: false,
       remainingTaskMins: 60,
       openVisible: ordered,
-      usableMins: 240,
+      usableMins: 300,
       remainingWorkMins: 60,
       fixedMins: 0,
       minutesLeftToday: 300,
