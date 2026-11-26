@@ -50,7 +50,7 @@ export function cleanCaptureTranscript(input: string, lexicon: string[] = []): s
 
   // Explicit self-correction: retain the corrected temporal anchor.
   const temporal = '(?:today|tomorrow|tonight|yesterday|monday|tuesday|wednesday|thursday|friday|saturday|sunday|next week|this week)';
-  const correction = new RegExp('\\b' + '(' + temporal + ')' + '\\s*,?\\s*(?:actually|i mean|sorry|no)\\s+(' + temporal + ')\\b', 'gi');
+  const correction = new RegExp('\\b' + '(' + temporal + ')' + '(?:\\s*[,;:.!?…—-]\\s*)?(?:actually|i mean|sorry|no)(?:\\s*[,;:]\\s*)?\\s+(' + temporal + ')\\b', 'gi');
   text = text.replace(correction, '$2');
 
   // "You know" is removed only when clearly parenthetical/discourse-marked.
