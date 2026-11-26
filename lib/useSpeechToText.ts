@@ -20,6 +20,8 @@ import {
 
 type SpeechToTextHandlers = {
   onResult: (text: string) => void;
+  /** Live committed + interim hypothesis for the editable Capture dump. */
+  onTranscript?: (text: string) => void;
   onError?: (error: string) => void;
   /** Soft ceiling so a forgotten mic does not run forever. Default 120s. */
   maxDurationMs?: number;
@@ -46,10 +48,14 @@ export function useSpeechToText({
   const flushedRef = useRef(false);
 
   const onResultRef = useRef(onResult);
+  const onTranscriptRef = useRef(onTranscript);
   const onErrorRef = useRef(onError);
   useEffect(() => {
     onResultRef.current = onResult;
   }, [onResult]);
+  useEffect(() => {
+    onTranscriptRef.current = onTranscript;
+  }, [onTranscript]);
   useEffect(() => {
     onErrorRef.current = onError;
   }, [onError]);
@@ -113,6 +119,18 @@ export function useSpeechToText({
 
     recognition.onresult = (event: SpeechRecognitionEventLike) => {
       committedRef.current = applySpeechRecognitionEvent(committedRef.current, event);
+      // Interim results are replacement hypotheses. Keep finals committed and
+      // publish only the current interim suffix; never append every hypothesis.
+      const interim: string[] = [];
+      for (let i = Math.max(0, event.resultIndex | 0); i < event.results.length; i += 1) {
+        const piece = event.results[i];
+        if (piece && !piece.isFinal) {
+          const value = piece[0]?.transcript?.trim();
+          if (value) interim.push(value);
+        }
+      }
+      const liveText = [committedRef.current, interim.join(' ')].filter(Boolean).join(' ').trim();
+      onTranscriptRef.current?.(liveText);
     };
 
     recognition.onerror = (event: any) => {
