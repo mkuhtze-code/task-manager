@@ -53,7 +53,7 @@ describe('Product parity — Today is the floor', () => {
     expect(jobDetail).toContain('ins-detail-section--tasks');
     expect(jobDetail).toContain('Tasks</h2>');
     expect(jobDetail).toContain('onClick={openCapture}');
-    expect(jobDetail).toContain('ins-detail-state--loading');
+    expect(jobDetail).toContain('InstrumentLoadingState');
     expect(jobDetail).toContain('ins-detail-state--error');
   });
 
