@@ -1417,7 +1417,7 @@ onClick={(e) => e.stopPropagation()}
                                   }) : current)}>Ignore</button>
                                 </div>
                               ) : (
-                                <span className="capture-gemini-suggestion__decision">{suggestion.status === 'accepted' ? 'Accepted' : 'Ignored'}</span>
+                                <span className="capture-gemini-suggestion__decision">{suggestion.status === 'accepted' ? 'Accepted' : suggestion.status === 'superseded' ? 'Your edit kept' : 'Ignored'}</span>
                               )}
                             </div>
                           );
