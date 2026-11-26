@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabaseClient';
 import { fmtMeetingWindow } from '@/lib/meetingUtils';
+import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 
 type DayMeeting = {
   id: string;
@@ -27,6 +28,8 @@ export default function TripDayMeetings(props: {
   const { userId, dateStr } = props;
   const [rows, setRows] = useState<DayMeeting[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
     if (!userId || !dateStr) {
@@ -38,6 +41,7 @@ export default function TripDayMeetings(props: {
 
     void (async () => {
       setLoading(true);
+      setError(null);
       // Range for the local calendar day in UTC-safe string bounds.
       // Meetings store start_time as timestamptz; filter by date prefix via range.
       const dayStart = `${dateStr}T00:00:00`;
@@ -55,6 +59,7 @@ export default function TripDayMeetings(props: {
       if (cancelled) return;
       if (error) {
         setRows([]);
+        setError("Day meetings couldn't load");
         setLoading(false);
         return;
       }
@@ -65,9 +70,21 @@ export default function TripDayMeetings(props: {
     return () => {
       cancelled = true;
     };
-  }, [userId, dateStr]);
+  }, [userId, dateStr, retryKey]);
 
-  if (loading || rows.length === 0) return null;
+  if (loading) {
+    return <div className="trip-day-meetings"><InstrumentLoadingState label="Loading day meetings" rows={1} /></div>;
+  }
+
+  if (error) {
+    return (
+      <button type="button" className="ins-detail-state ins-detail-state--error" onClick={() => setRetryKey((key) => key + 1)} aria-live="assertive">
+        {error} · Retry
+      </button>
+    );
+  }
+
+  if (rows.length === 0) return null;
 
   return (
     <div className="trip-day-meetings">
