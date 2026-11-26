@@ -12,33 +12,21 @@ describe('enrichCaptureInterpretation', () => {
   it('returns the identical interpretation when enrichment is unavailable', () => {
     expect(enrichCaptureInterpretation({ interpretation: base, graph, rawText: base.rawText, suggestions: null })).toBe(base);
   });
-  it('adds a grounded hedged concrete act for review', () => {
-    const rawText = 'Pick up samples from North Gate if there is time';
-    const result = enrichCaptureInterpretation({ interpretation: { rawText, outcome: 'none', proposals: [] }, graph, rawText,
-      suggestions: { additionalProposals: [{ summary: 'Pick up samples from North Gate',
-        sourceText: 'Pick up samples from North Gate if there is time', reason: 'Concrete conditional action' }] } });
-    expect(result.proposals).toHaveLength(1);
-    expect(result.proposals[0]).toMatchObject({ operation: 'create', summary: 'Pick up samples from North Gate',
-      timeRole: 'unknown', selected: true, status: 'pending', legacyFields: { geminiSuggested: true } });
-  });
-  it('does not import a neighbouring act date into a grounded conditional act', () => {
+  it('cannot add, drop, split, or re-date deterministic acts', () => {
     const rawText = 'Call Ben tomorrow. Pick up samples from North Gate if there is time';
     const first = { ...base.proposals[0], dueDate: '2026-11-12', surfaceDate: null };
-    const result = enrichCaptureInterpretation({ interpretation: { rawText, outcome: 'single', proposals: [first] }, graph, rawText,
-      suggestions: { additionalProposals: [{ summary: 'Pick up samples from North Gate', sourceText: 'Pick up samples from North Gate if there is time', condition: 'if there is time' }] } });
-    expect(result.proposals[1]).toMatchObject({ dueDate: null, surfaceDate: null, timeRole: 'conditional' });
-  });
-  it('rejects model proposals carrying act-local dates instead of deterministic temporal interpretation', () => {
-    const rawText = 'Pick up samples from North Gate on Friday if there is time';
-    const result = enrichCaptureInterpretation({ interpretation: { rawText, outcome: 'none', proposals: [] }, graph, rawText,
-      suggestions: { additionalProposals: [{ summary: 'Pick up samples from North Gate', sourceText: rawText, condition: 'if there is time' }] } });
-    expect(result.proposals).toHaveLength(0);
-  });
-  it('rejects an ungrounded extra act', () => {
-    const rawText = 'Call Ben tomorrow';
-    const result = enrichCaptureInterpretation({ interpretation: { rawText, outcome: 'none', proposals: [] }, graph, rawText,
-      suggestions: { additionalProposals: [{ summary: 'Buy a new laptop', sourceText: 'Buy a new laptop' }] } });
-    expect(result.proposals).toHaveLength(0);
+    const second = { ...base.proposals[0], proposalId: 'p2', summary: 'Pick up samples', sourceText: 'Pick up samples from North Gate if there is time' };
+    const interpretation: CaptureInterpretation = { rawText, outcome: 'multiple', proposals: [first, second] };
+    const result = enrichCaptureInterpretation({ interpretation, graph, rawText, suggestions: {
+      additionalProposals: [
+        { summary: 'Buy a new laptop', sourceText: 'Buy a new laptop' },
+        { summary: 'Pick up samples from North Gate', sourceText: 'Pick up samples from North Gate if there is time', condition: 'if there is time' },
+      ],
+    } });
+    expect(result.proposals.map((proposal) => proposal.proposalId)).toEqual(['p1', 'p2']);
+    expect(result.proposals[0].dueDate).toBe('2026-11-12');
+    expect(result.proposals[1].timeRole).toBeUndefined();
+    expect(result.outcome).toBe('multiple');
   });
   it('applies valid graph job links only to empty links', () => {
     const result = enrichCaptureInterpretation({ interpretation: base, graph, rawText: base.rawText,
@@ -64,13 +52,14 @@ describe('enrichCaptureInterpretation', () => {
       rawText: base.rawText, suggestions: { taskUpdateSuggestions: [{ proposalId: 'p1', existingTaskId: 'closed', confidence: 0.99 }] } });
     expect(invalid.proposals[0].existingTaskId).toBeUndefined();
   });
-  it('does not write during enrichment; selected review proposals use the canonical commit executor', async () => {
-    const rawText = 'Pick up samples from North Gate if there is time';
-    const enriched = enrichCaptureInterpretation({ interpretation: { rawText, outcome: 'none', proposals: [] }, graph, rawText,
-      suggestions: { additionalProposals: [{ summary: 'Pick up samples from North Gate', sourceText: rawText }] } });
+  it('does not write or alter proposal selection during enrichment; reviewed items use the canonical commit executor', async () => {
+    const enriched = enrichCaptureInterpretation({ interpretation: base, graph, rawText: base.rawText,
+      suggestions: { titleRevisions: [{ proposalId: 'p1', summary: 'Call Ben about the Riverside Apartments' }] } });
     const write = vi.fn().mockResolvedValue('created-task');
     expect(write).not.toHaveBeenCalled();
-    await commitCaptureProposals({ rawText, proposals: enriched.proposals, write, context: {} });
+    expect(enriched.proposals).toHaveLength(1);
+    expect(enriched.proposals[0].selected).toBeUndefined();
+    await commitCaptureProposals({ rawText: base.rawText, proposals: enriched.proposals.map((item) => ({ ...item, selected: true })), write, context: {} });
     expect(write).toHaveBeenCalledTimes(1);
   });
 });
