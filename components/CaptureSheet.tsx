@@ -1381,7 +1381,7 @@ onClick={(e) => e.stopPropagation()}
                     </header>
                     {geminiSuggestions.length > 0 ? (
                       <section className="capture-gemini-suggestions" aria-label="Optional Gemini suggestions">
-                        <header><strong>Optional suggestions</strong><span>Nothing changes unless you accept it.</span></header>
+                        <div className="capture-gemini-suggestions__header"><strong>Optional suggestions</strong><span>Nothing changes unless you accept it.</span></div>
                         {geminiSuggestions.map((suggestion) => {
                           const fieldLabel = suggestion.field === 'summary' ? 'Title'
                             : suggestion.field === 'estimateMins' ? 'Duration'
@@ -1403,13 +1403,13 @@ onClick={(e) => e.stopPropagation()}
                               </div>
                               {suggestion.status === 'pending' && proposal.status !== 'created' ? (
                                 <div className="capture-gemini-suggestion__actions">
-                                  <button type="button" onClick={() => setPendingCaptureBatch((current) => current ? ({
+                                  <button type="button" aria-label={`Accept ${fieldLabel} suggestion`} onClick={() => setPendingCaptureBatch((current) => current ? ({
                                     ...current,
                                     proposals: current.proposals.map((item) => item.proposalId === proposal.proposalId
                                       ? decideCaptureGeminiSuggestion(item, suggestion.field, 'accept')
                                       : item),
                                   }) : current)}>Accept</button>
-                                  <button type="button" onClick={() => setPendingCaptureBatch((current) => current ? ({
+                                  <button type="button" aria-label={`Ignore ${fieldLabel} suggestion`} onClick={() => setPendingCaptureBatch((current) => current ? ({
                                     ...current,
                                     proposals: current.proposals.map((item) => item.proposalId === proposal.proposalId
                                       ? decideCaptureGeminiSuggestion(item, suggestion.field, 'ignore')
