@@ -68,21 +68,36 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
   // the same deterministic interpretation rules after transcript extraction.
   void input.source;
 
-  const interpretation = speechResultToCaptureInterpretation(result, input.todayIso);
+  // Proposal identity is anchored to the user's original dump, not the
+  // punctuation/filler-normalized compiler input.
+  const interpretation = speechResultToCaptureInterpretation({ ...result, rawText }, input.todayIso);
   const semanticActs = result.pipeline?.interpretation?.semantic?.acts ?? [];
   const mappedActIds = new Set(interpretation.proposals.map((proposal) => proposal.actId).filter(Boolean));
-  const dayAnchors = compilerText
+  const dayAnchorSegments = compilerText
     .split(/(?<=[.!?])\s+|\r?\n+|\s*;\s*/)
+    .map((segment) => segment.trim())
+    .filter(Boolean);
+  const dayAnchors = dayAnchorSegments
     .map((segment) => situationalDayAnchorToCaptureProposal(segment, input.todayIso))
     .flatMap((proposal) => proposal ? [proposal] : []);
   const hasDayAnchor = dayAnchors.length > 0;
+  const dayAnchorSources = new Set(
+    dayAnchors.map((proposal) => proposal.sourceText?.trim().toLocaleLowerCase()).filter(Boolean)
+  );
+  const isDayAnchorSource = (source: string | null | undefined) =>
+    !!source && dayAnchorSources.has(source.trim().toLocaleLowerCase());
+  // Only suppress the speech projection of the exact standalone day-anchor
+  // span. A semantic act may cover the whole dump; substring matching would
+  // discard unrelated calls/invoices that happen to follow the work anchor.
   const canonicalProposals = hasDayAnchor
-    ? interpretation.proposals.filter((proposal) => !(proposal.timeRole === 'event' && /\b(?:all\s+day|whole\s+day|on\s+the\s+tools|on\s+site|tied\s+up|flat\s+out)\b/i.test(proposal.sourceText ?? '')))
+    ? interpretation.proposals.filter((proposal) =>
+        !(proposal.timeRole === 'event' && isDayAnchorSource(proposal.sourceText))
+      )
     : interpretation.proposals;
   const contextualAnchors = semanticActs
     .filter((act) => !mappedActIds.has(act.id))
     .filter((act) => !/[.!?]\s+\S/.test(act.rawSpan ?? ''))
-    .filter((act) => !(hasDayAnchor && /\b(?:all\s+day|whole\s+day|on\s+the\s+tools|on\s+site|tied\s+up|flat\s+out)\b/i.test(act.rawSpan ?? '')))
+    .filter((act) => !isDayAnchorSource(act.rawSpan))
     .map((act) => contextualAnchorToCaptureProposal({
       sourceText: act.rawSpan ?? '',
       todayIso: input.todayIso,
@@ -113,7 +128,7 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
       !!segment &&
       !ACTION_LEAD_RE.test(segment) &&
       !representedSources.has(segment.toLocaleLowerCase()) &&
-      !(hasDayAnchor && /\b(?:all\s+day|whole\s+day|on\s+the\s+tools|on\s+site|tied\s+up|flat\s+out)\b/i.test(segment))
+      !isDayAnchorSource(segment)
     )
     .map(({ segment, index }) => contextualAnchorToCaptureProposal({
       sourceText: segment,
