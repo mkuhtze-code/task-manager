@@ -31,6 +31,16 @@ describe('Product parity — Today is the floor', () => {
     expect(page).toContain('data-state-action="retry"');
   });
 
+  it('date navigation is composed inside the same Meetings and Travel control cluster', () => {
+    for (const page of [meetings, travel]) {
+      const controls = page.indexOf('data-surface-controls=');
+      const datePicker = page.indexOf('<SurfaceDatePicker');
+      expect(controls).toBeGreaterThanOrEqual(0);
+      expect(datePicker).toBeGreaterThan(controls);
+    }
+    expect(surfaces).toContain('.surface-controls--instrument > .surface-date-picker-pill');
+  });
+
   it('all lists and details use the shared accessible skeleton owner', () => {
     for (const page of [jobs, meetings, travel, jobDetail, meetingDetail, tripDetail]) {
       expect(page).toContain('InstrumentLoadingState');
