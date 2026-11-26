@@ -78,7 +78,7 @@
     "test:today-travel": "NODE_ENV=test vitest run lib/today/__tests__/travelRegime.test.ts",
     "test:travel-plan": "NODE_ENV=test vitest run lib/travel/__tests__/planMutations.test.ts lib/travel/__tests__/travelOffline.test.ts",
     "test:instrument-objects": "NODE_ENV=test vitest run components/instrument/__tests__/objectPrimitives.test.tsx",
-    "test:css-foundation": "NODE_ENV=test vitest run components/instrument/__tests__/instrumentShellR0.test.ts components/instrument/__tests__/todayUnifiedScrollR10.test.ts components/today/__tests__/todayPeriodBoardVisualContract.test.ts components/jobs/__tests__/jobsMeetingsInstrumentR3.test.ts components/instrument/nav/__tests__/navigationPrimitives.test.tsx components/__tests__/actDetailInstrumentContract.test.ts components/__tests__/dayLoopC1Contract.test.ts components/__tests__/dayLoopC2Contract.test.ts components/__tests__/dayLoopActConstruction.test.ts"
+    "test:css-foundation": "NODE_ENV=test vitest run components/instrument/__tests__/productParityTodayBar.test.ts components/instrument/__tests__/instrumentShellR0.test.ts components/instrument/__tests__/todayUnifiedScrollR10.test.ts components/today/__tests__/todayPeriodBoardVisualContract.test.ts components/jobs/__tests__/jobsMeetingsInstrumentR3.test.ts components/instrument/nav/__tests__/navigationPrimitives.test.tsx components/__tests__/actDetailInstrumentContract.test.ts components/__tests__/dayLoopC1Contract.test.ts components/__tests__/dayLoopC2Contract.test.ts components/__tests__/dayLoopActConstruction.test.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0",
