@@ -135,24 +135,32 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
             <strong>All-day and long blocks</strong>
           </header>
           <div className="today-period-board__all-day-work-list">
-            {allDayWorkRows.map((row) => (
+            {allDayWorkRows.map((row) => {
+              const facets = [row.jobLabel, row.task.location_text]
+                .filter((value): value is string => typeof value === 'string' && value.trim().length > 0)
+                .filter((value, index, values) => values.findIndex((candidate) => candidate.toLocaleLowerCase() === value.toLocaleLowerCase()) === index)
+                .filter((value) => !row.task.text.toLocaleLowerCase().includes(value.toLocaleLowerCase()));
+              const meta = [...facets, taskDuration(row)].filter(Boolean).join(' · ');
+              const label = (row.task.estimate_mins ?? 0) >= 420 ? 'All-day' : 'Long-block';
+              return (
               <button
                 key={row.task.id}
                 type="button"
                 className="today-period-board__all-day-work-item"
                 data-role="event"
                 data-status={row.task.status}
-                aria-label={`All-day work: ${row.task.text}`}
+                aria-label={`${label} work: ${row.task.text}`}
                 onClick={() => openTask(row.task.id)}
               >
                 <span className="today-period-board__all-day-work-label">{(row.task.estimate_mins ?? 0) >= 420 ? "ALL DAY" : "LONG BLOCK"}</span>
                 <span className="today-period-board__all-day-work-copy">
                   <strong>{row.task.text}</strong>
-                  <small>{[row.jobLabel, row.task.location_text, taskDuration(row)].filter(Boolean).join(' · ')}</small>
+                  <small>{meta}</small>
                 </span>
                 <span className="today-period-board__all-day-work-chevron" aria-hidden="true">›</span>
               </button>
-            ))}
+              );
+            })}
           </div>
         </section>
       ) : null}

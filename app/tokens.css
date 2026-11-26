@@ -31,7 +31,8 @@
   --text-body: 0.9375rem;
   --text-md: 1rem;
   --text-lg: 1.25rem;
-  --text-title: clamp(1.5rem, 5vw, 2rem);
+  --text-title: clamp(1.5rem, 5vw, 2.25rem);
+  --elevation-paper: 0 1px 2px rgba(26, 41, 51, 0.055), 0 8px 18px rgba(26, 41, 51, 0.035);
 }
 
 :root[data-theme="dark"] {
@@ -41,4 +42,5 @@
   --line: rgba(237, 241, 243, 0.14);
   --steel: #8da8ff;
   --warning: #efb36f;
+  --elevation-paper: 0 1px 2px rgba(0, 0, 0, 0.35), 0 8px 18px rgba(0, 0, 0, 0.2);
 }
