@@ -679,6 +679,44 @@ function startCaptureProposalEnrichment(raw: string): Promise<CaptureProposalEnr
   }).then((suggestions) => {
     if (suggestions && draftTextRef.current.trim() === normalized) {
       proposalEnrichmentRef.current = { raw: normalized, suggestions };
+      const originalById = new Map(grounded.map((proposal) => [proposal.proposalId, proposal]));
+      // If the advisory finishes after Review opens, merge only fields the
+      // user has not changed since the deterministic review was staged.
+      setPendingCaptureBatch((current) => {
+        if (!current || current.rawText !== normalized) return current;
+        const currentInterpretation = {
+          rawText: current.rawText,
+          outcome: current.proposals.length > 1 ? 'multiple' as const : current.proposals.length ? 'single' as const : 'none' as const,
+          proposals: current.proposals,
+        };
+        const enriched = enrichCaptureInterpretation({
+          interpretation: currentInterpretation,
+          graph: captureGraphContext,
+          rawText: normalized,
+          suggestions,
+        });
+        return {
+          ...current,
+          proposals: enriched.proposals.map((proposal) => {
+            const previous = current.proposals.find((item) => item.proposalId === proposal.proposalId);
+            const original = originalById.get(proposal.proposalId);
+            if (!previous) return proposal;
+            return {
+              ...proposal,
+              summary: original && previous.summary !== original.summary ? previous.summary : proposal.summary,
+              estimateMins: original && previous.estimateMins !== original.estimateMins ? previous.estimateMins : proposal.estimateMins,
+              locationText: original && previous.locationText !== original.locationText ? previous.locationText : proposal.locationText,
+              jobId: previous.jobId ?? proposal.jobId,
+              existingTaskId: previous.existingTaskId ?? proposal.existingTaskId,
+              selected: previous.selected,
+              status: previous.status,
+              idempotencyTaskId: previous.idempotencyTaskId,
+              createdTaskId: previous.createdTaskId,
+              error: previous.error,
+            };
+          }),
+        };
+      });
     }
     return suggestions;
   });
