@@ -184,6 +184,24 @@ describe('Capture Dock UI authorization boundary', () => {
     expect(mocks.addTaskWithOverrides).not.toHaveBeenCalled();
   });
 
+  it('reinterprets the edited speech transcript without restarting Capture', async () => {
+    const view = renderCaptureSheet();
+    view.rerenderWithProps({ taskText: '' });
+    fireEvent.click(screen.getByRole('button', { name: 'Start test dictation' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Inject partial transcript' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Stop test dictation' }));
+    const input = screen.getByPlaceholderText('Dump the whole day — calls, jobs, places, timings, loose ends…');
+    fireEvent.change(input, { target: { value: 'Email Sarah Friday' } });
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Review day dump' }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole('button', { name: 'Review day dump' }));
+    await waitFor(() => {
+      expect(mocks.processCaptureSpeech).toHaveBeenCalledWith(expect.objectContaining({
+        text: 'Email Sarah Friday',
+      }));
+    });
+    expect(mocks.addTaskWithOverrides).not.toHaveBeenCalled();
+  });
+
   it('keeps microphone permission failures recoverable without removing the text editor', () => {
     const view = renderCaptureSheet();
     view.rerenderWithProps({ taskText: '' });
