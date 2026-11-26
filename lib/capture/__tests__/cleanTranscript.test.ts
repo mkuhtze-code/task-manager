@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyCaptureSpeechCorrections, applyCaptureSpokenCorrections, cleanCaptureTranscript, learnCaptureSpeechCorrection, normalizeCaptureWorkspaceLexicon } from '../cleanTranscript';
+import { applyCaptureSpeechCorrections, applyCaptureSpokenCorrections, cleanCaptureTranscript, learnCaptureSpeechCorrection, normalizeCaptureSpokenTimes, normalizeCaptureWorkspaceLexicon } from '../cleanTranscript';
 
 describe('cleanCaptureTranscript', () => {
   it('removes hesitation fillers without damaging action order or connectors', () => {
@@ -30,6 +30,12 @@ describe('cleanCaptureTranscript', () => {
       .toBe('Call Jordan Thursday at two pm.');
     expect(cleanCaptureTranscript('Call Jordan at 2pm, no sorry at 3pm'))
       .toBe('Call Jordan at 3pm.');
+  });
+
+  it('normalizes only unambiguous spoken hour and meridiem forms', () => {
+    expect(normalizeCaptureSpokenTimes('Call Jordan two pm and meet Sarah ten a.m.'))
+      .toBe('Call Jordan 2 pm and meet Sarah 10 am.');
+    expect(normalizeCaptureSpokenTimes('two o’clock tomorrow')).toBe('two o’clock tomorrow');
   });
 
   it('fuzzy-normalizes a unique multiword workspace name, including a short final token', () => {
