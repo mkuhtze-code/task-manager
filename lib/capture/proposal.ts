@@ -64,7 +64,7 @@ export type CaptureGeminiSuggestion = {
   baseValue: string | number | null;
   suggestedValue: string | number;
   reason: string;
-  status: 'pending' | 'accepted' | 'ignored';
+  status: 'pending' | 'accepted' | 'ignored' | 'superseded';
 };
 
 export function captureGeminiSuggestions(proposal: CaptureProposalItem): CaptureGeminiSuggestion[] {
@@ -74,7 +74,7 @@ export function captureGeminiSuggestions(proposal: CaptureProposalItem): Capture
     !!item &&
     typeof item === 'object' &&
     ['summary', 'estimateMins', 'locationText', 'jobId', 'existingTaskId'].includes((item as CaptureGeminiSuggestion).field) &&
-    ['pending', 'accepted', 'ignored'].includes((item as CaptureGeminiSuggestion).status) &&
+    ['pending', 'accepted', 'ignored', 'superseded'].includes((item as CaptureGeminiSuggestion).status) &&
     typeof (item as CaptureGeminiSuggestion).reason === 'string' &&
     (typeof (item as CaptureGeminiSuggestion).suggestedValue === 'string' ||
       typeof (item as CaptureGeminiSuggestion).suggestedValue === 'number')
@@ -92,7 +92,9 @@ export function decideCaptureGeminiSuggestion(
   if (!target) return proposal;
 
   const next: CaptureProposalItem = { ...proposal };
-  if (decision === 'accept') {
+  const currentValue = proposal[field] ?? null;
+  const canApply = currentValue === target.baseValue;
+  if (decision === 'accept' && canApply) {
     switch (field) {
       case 'summary':
         if (typeof target.suggestedValue === 'string') next.summary = target.suggestedValue;
@@ -118,7 +120,7 @@ export function decideCaptureGeminiSuggestion(
     ...(proposal.legacyFields ?? {}),
     geminiSuggestions: suggestions.map((item) =>
       item.field === field && item.status === 'pending'
-        ? { ...item, status: decision === 'accept' ? 'accepted' as const : 'ignored' as const }
+        ? { ...item, status: decision === 'ignore' ? 'ignored' as const : canApply ? 'accepted' as const : 'superseded' as const }
         : item
     ),
   };
