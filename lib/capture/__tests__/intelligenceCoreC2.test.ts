@@ -38,6 +38,8 @@ const GOLDEN_DUMPS: GoldenDump[] = [
   { label: 'site travel and timed call', text: 'Head to the office first before heading to site tomorrow morning; call the supplier at 11am.', acts: 3 },
   { label: 'three site-linked actions', text: 'At Riverside Apartments job, call Sarah this morning. Pick up keys from Hobson Street after lunch. Email James this evening.', acts: 3 },
   { label: 'mixed all-day anchor and call', text: "I'm on site all day tomorrow at Harbour View job. Call James today at 2pm.", acts: 2 },
+  { label: 'situational frame plus comma action', text: "I'm on the tools all day today at Mellons Bay job, then call James at 2pm.", acts: 2 },
+  { label: 'situational frame plus coordinated action', text: "I'm on site all morning at Harbour View and call Sarah at 10am.", acts: 2 },
   { label: 'four-stage travel day', text: 'Call Ben, then drive to Mellons Bay, then inspect the deck, then email the client.', acts: 4 },
   { label: 'work, order and client follow-up', text: 'Write up the deck quote 30 minutes. Order screws and washers for the job. Text the client at 4pm.', acts: 3 },
   { label: 'three deadline acts', text: 'Follow up with the engineer Friday; book the inspection Monday; send the report Tuesday.', acts: 3 },
@@ -100,6 +102,21 @@ describe('Capture intelligence core C2 — golden dump corpus', () => {
     if (/\b(?:morning|afternoon|evening|after smoko|after lunch|before lunch)\b/i.test(text)) {
       expect(resolved.some((proposal) => proposal.intendedTime || (proposal.timeRole === 'event' && proposal.estimateMins))) .toBe(true);
     }
+  });
+
+
+  it('keeps a situational day anchor and its following action as separate reviewable proposals', () => {
+    const comma = run("I'm on the tools all day today at Mellons Bay job, then call James at 2pm.");
+    const anchors = comma.proposals.filter((proposal) => proposal.legacyFields?.situationalDayAnchor === true);
+    const call = comma.proposals.find((proposal) => /Call James/i.test(proposal.summary));
+    expect(anchors).toHaveLength(1);
+    expect(anchors[0]).toMatchObject({ surfaceDate: TODAY, timeRole: 'event', estimateMins: 480 });
+    expect(call).toMatchObject({ intendedTime: '14:00', blocked: false });
+    expect(reviewable(comma)).toHaveLength(2);
+
+    const coordinated = run("I'm on site all morning at Harbour View and call Sarah at 10am.");
+    expect(coordinated.proposals.filter((proposal) => proposal.legacyFields?.situationalDayAnchor === true)).toHaveLength(1);
+    expect(reviewable(coordinated)).toHaveLength(2);
   });
 
   it('keeps the three comma-separated actions as three distinct proposal source spans', () => {
