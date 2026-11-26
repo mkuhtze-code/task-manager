@@ -155,6 +155,17 @@ describe('Capture maximum-intelligence golden dump battery', () => {
     expect(result.proposals.some((proposal) => proposal.summary.includes('Invoice James') && proposal.dueDate === '2026-11-27')).toBe(true);
   });
 
+  it('keeps multiple situational work frames and their dates as separate proposals', () => {
+    const result = run("I'm on the tools all day today at Mellons Bay job. I'm on site all day tomorrow at Riverside Apartments job.");
+    const anchors = result.proposals.filter((proposal) => proposal.legacyFields?.situationalDayAnchor === true);
+    expect(anchors).toHaveLength(2);
+    expect(anchors.map((proposal) => proposal.surfaceDate)).toEqual([TODAY, '2026-11-27']);
+    expect(anchors.map((proposal) => proposal.summary)).toEqual([
+      'Tools at Mellons Bay',
+      'On site at Riverside Apartments',
+    ]);
+  });
+
   it('keeps typed and speech-origin proposal facets identical for every substantive fixture', () => {
     const fixtures = [
       'Mellons Bay tomorrow',

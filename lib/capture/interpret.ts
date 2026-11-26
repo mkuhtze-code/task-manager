@@ -68,14 +68,18 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
   const interpretation = speechResultToCaptureInterpretation(result, input.todayIso);
   const semanticActs = result.pipeline?.interpretation?.semantic?.acts ?? [];
   const mappedActIds = new Set(interpretation.proposals.map((proposal) => proposal.actId).filter(Boolean));
-  const dayAnchor = situationalDayAnchorToCaptureProposal(compilerText, input.todayIso);
-  const canonicalProposals = dayAnchor
+  const dayAnchors = compilerText
+    .split(/(?<=[.!?])\s+|\r?\n+|\s*;\s*/)
+    .map((segment) => situationalDayAnchorToCaptureProposal(segment, input.todayIso))
+    .flatMap((proposal) => proposal ? [proposal] : []);
+  const hasDayAnchor = dayAnchors.length > 0;
+  const canonicalProposals = hasDayAnchor
     ? interpretation.proposals.filter((proposal) => !(proposal.timeRole === 'event' && /\b(?:all\s+day|whole\s+day|on\s+the\s+tools|on\s+site|tied\s+up|flat\s+out)\b/i.test(proposal.sourceText ?? '')))
     : interpretation.proposals;
   const contextualAnchors = semanticActs
     .filter((act) => !mappedActIds.has(act.id))
     .filter((act) => !/[.!?]\s+\S/.test(act.rawSpan ?? ''))
-    .filter((act) => !(dayAnchor && /\b(?:all\s+day|whole\s+day|on\s+the\s+tools|on\s+site|tied\s+up|flat\s+out)\b/i.test(act.rawSpan ?? '')))
+    .filter((act) => !(hasDayAnchor && /\b(?:all\s+day|whole\s+day|on\s+the\s+tools|on\s+site|tied\s+up|flat\s+out)\b/i.test(act.rawSpan ?? '')))
     .map((act) => contextualAnchorToCaptureProposal({
       sourceText: act.rawSpan ?? '',
       todayIso: input.todayIso,
@@ -106,7 +110,7 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
       !!segment &&
       !ACTION_LEAD_RE.test(segment) &&
       !representedSources.has(segment.toLocaleLowerCase()) &&
-      !(dayAnchor && /\b(?:all\s+day|whole\s+day|on\s+the\s+tools|on\s+site|tied\s+up|flat\s+out)\b/i.test(segment))
+      !(hasDayAnchor && /\b(?:all\s+day|whole\s+day|on\s+the\s+tools|on\s+site|tied\s+up|flat\s+out)\b/i.test(segment))
     )
     .map(({ segment, index }) => contextualAnchorToCaptureProposal({
       sourceText: segment,
@@ -120,7 +124,7 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
     ...canonicalProposals,
     ...contextualAnchors,
     ...rawContextAnchors,
-    ...(dayAnchor ? [dayAnchor] : []),
+    ...dayAnchors,
   ];
   if (proposals.length === 0 && interpretation.outcome === 'clarify') {
     return { ...interpretation, rawText };
