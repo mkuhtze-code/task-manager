@@ -983,6 +983,11 @@ export default function JobDetailPage() {
             </div>
           ) : (
             <div className="task-list ins-detail-section ins-detail-section--tasks">
+              <div className="ins-detail-section__header">
+                <h2 className="ins-detail-section__title">Tasks</h2>
+                <span className="ins-detail-section__meta">{tasks.filter((task) => task.status !== 'done').length} open</span>
+                <button type="button" className="btn btn-steel" onClick={openCapture}>Add task</button>
+              </div>
               {groups.map((group) => (
                 <div key={group.label}>
                   <div className="job-group-label">{group.label}</div>
