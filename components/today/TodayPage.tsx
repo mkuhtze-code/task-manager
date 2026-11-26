@@ -2444,7 +2444,7 @@ export function TodayPage() {
         }
     : null;
 
-  const usableMins = Math.max(taskCapacity, 0);
+  const usableMins = Math.max(minutesLeftToday, 0);
   const fixedMins = availability.blockedMinutes + untimedManualMins;
   const {
     fitsNow,
@@ -2460,7 +2460,7 @@ export function TodayPage() {
     isWorkDay,
     overloaded,
     remainingTaskMins,
-    plannedTaskMins: liveDayPlan.plannedTaskMins,
+    plannedTaskMins: remainingTaskMins,
     liveDayFitsIds: liveDayPlan.fitsIds,
     openVisible,
     usableMins,
@@ -2468,10 +2468,10 @@ export function TodayPage() {
     fixedMins,
     minutesLeftToday,
     routeDriveMins,
+    travelMins: routeDriveMins + travelBlockedMins,
     activeCommitments,
     workStartMinutes,
     workEndMinutes,
-    isDesktop,
   });
 
   const taskRowModels = deriveTodayTaskRowModels({
