@@ -66,7 +66,7 @@ import {
   type CaptureProposalItem,
 } from '@/lib/capture/proposal';
 import { interpretCapture } from '@/lib/capture/interpret';
-import { cleanCaptureTranscript } from '@/lib/capture/cleanTranscript';
+import { applyCaptureSpeechCorrections, cleanCaptureTranscript, learnCaptureSpeechCorrection } from '@/lib/capture/cleanTranscript';
 import { commitCaptureProposals, type CaptureCommitOverrides } from '@/lib/capture/commit';
 import { resolveCaptureProposals, type CaptureGraphTask } from '@/lib/capture/resolve';
 import type { EnrichedMeaning } from '@/lib/enrichment/types';
@@ -388,6 +388,7 @@ visitDurationMins = null,
 // truth for Dock/Enter while parent state receives only committed drafts.
 const draftTextRef = useRef(taskText);
 const speechBaseTextRef = useRef('');
+const speechCorrectionsRef = useRef<Record<string, string>>({});
 const speechOriginRef = useRef(false);
 const [speechUiState, setSpeechUiState] = useState<'idle' | 'listening' | 'processing' | 'error' | 'denied' | 'unsupported'>('idle');
 const draftControllerRef = useRef<CaptureDraftController | null>(null);
@@ -662,7 +663,7 @@ function onSpeechTranscript(partial: string) {
 }
 
 function onSpeechResult(spoken: string) {
-  const cleaned = cleanCaptureTranscript(spoken, captureSpeechLexicon);
+  const cleaned = applyCaptureSpeechCorrections(cleanCaptureTranscript(spoken, captureSpeechLexicon), speechCorrectionsRef.current);
   const merged = [speechBaseTextRef.current, cleaned].filter(Boolean).join(' ');
   draftTextRef.current = merged;
   setTaskText(merged);
@@ -1180,6 +1181,10 @@ onClick={(e) => e.stopPropagation()}
         error={error}
         onSubmit={tryDock}
         onDraftChange={(next) => {
+          if (speechOriginRef.current) {
+            const correction = learnCaptureSpeechCorrection(draftTextRef.current, next, captureSpeechLexicon);
+            if (correction) speechCorrectionsRef.current[correction.source] = correction.target;
+          }
           prefetchCaptureEnrichment(next);
           speechOriginRef.current = false;
           completedDraftRef.current = null;
