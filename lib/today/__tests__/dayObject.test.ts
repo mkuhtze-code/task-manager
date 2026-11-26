@@ -185,3 +185,33 @@ describe('Today day-object contextual follow-ups', () => {
     expect(segments.find((segment) => segment.id === 'unplaced')?.loadMins).toBe(20);
   });
 });
+
+
+describe('grounded work placement precedence', () => {
+  it('keeps job/place work in Flexible even when the live plan labels it carry, poor or blocked', () => {
+    const rows = [
+      { task: { id: 'job-carry', intended_time: null, job_id: 'job-1' }, remainingForThis: 30 },
+      { task: { id: 'place-poor', intended_time: null, location_text: 'Mellons Bay' }, remainingForThis: 30 },
+      { task: { id: 'job-blocked', intended_time: null, job_id: 'job-2', location_text: 'Harbour View' }, remainingForThis: 30 },
+      { task: { id: 'unknown', intended_time: null }, remainingForThis: 30 },
+    ];
+    const plan = {
+      fitsIds: [],
+      byId: {
+        'job-carry': { fit: 'carry_safe' },
+        'place-poor': { fit: 'poor' },
+        'job-blocked': { fit: 'blocked' },
+        unknown: { fit: 'unknown' },
+      },
+      sequence: { carryIds: ['job-carry'] },
+    } as unknown as LiveDayPlan;
+    const segments = deriveDayObjectSegments(rows, [], 0, plan, '2026-11-26');
+    expect(segments.find((segment) => segment.id === 'flexible')?.rows.map((row) => row.task.id)).toEqual([
+      'job-carry', 'place-poor', 'job-blocked',
+    ]);
+    expect(segments.find((segment) => segment.id === 'unplaced')?.rows.map((row) => row.task.id)).toEqual(['unknown']);
+    expect(segments.some((segment) => ['carry', 'later', 'blocked'].some((id) =>
+      segment.id === id && segment.rows.some((row) => row.task.id !== 'unknown')
+    ))).toBe(false);
+  });
+});
