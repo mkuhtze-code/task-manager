@@ -28,7 +28,8 @@ describe('Today period board structure contract', () => {
     expect(board).toContain('today-period-board__rest');
     expect(board).toContain('data-empty={itemCount(focusedPeriod) === 0}');
     expect(board).toContain('No other items');
-    expect(board).toContain('periodLoadLabel(period)}</span>');
+    expect(board).toContain('periodLoadLabel(period, allDayWorkRows.length > 0)}</span>');
+    expect(board).toContain("hasDayAnchor ? 'Day anchor'");
     expect(board).toContain('onClick={() => setFocusedPeriodId(period.id)}');
     expect(board).toContain('data-day-state=');
     expect(board).toContain('data-capacity-state={overloaded ?');

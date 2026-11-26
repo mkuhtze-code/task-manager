@@ -58,9 +58,9 @@ const rangeLabel = (range: readonly [number, number]) =>
   `${fmtClock(`${String(Math.floor(range[0] / 60)).padStart(2, '0')}:${String(range[0] % 60).padStart(2, '0')}`)} – ${range[1] === 1440 ? '12 am' : fmtClock(`${String(Math.floor(range[1] / 60)).padStart(2, '0')}:${String(range[1] % 60).padStart(2, '0')}`)}`;
 
 const itemCount = (period: Period) => period.rows.length + period.commitments.length;
-const periodLoadLabel = (period: Period) => {
+const periodLoadLabel = (period: Period, hasDayAnchor = false) => {
   const count = itemCount(period);
-  if (!count) return period.id === 'evening' ? 'Flexible' : 'Clear';
+  if (!count) return hasDayAnchor ? 'Day anchor' : period.id === 'evening' ? 'Flexible' : 'Clear';
   if (period.loadMins <= 60) return 'Light';
   if (period.loadMins <= 180) return 'Steady';
   return 'Busy';
@@ -183,7 +183,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
               const count = itemCount(period);
               const active = period.id === focusedPeriod.id;
               return <button key={period.id} type="button" className="today-period-board__selector-item" data-period={period.id} data-active={active} data-load={periodLoadLabel(period).toLowerCase()} data-count={count} aria-pressed={active} onClick={() => { setFocusedPeriodId(period.id); }}>
-                <strong>{period.label}</strong><span>{count ? `${count} ${count === 1 ? 'item' : 'items'}` : periodLoadLabel(period)}</span>
+                <strong>{period.label}</strong><span>{count ? `${count} ${count === 1 ? 'item' : 'items'}` : periodLoadLabel(period, allDayWorkRows.length > 0)}</span>
               </button>;
             })}
           </nav>
