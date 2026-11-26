@@ -1232,7 +1232,7 @@ aria-labelledby="capture-sheet-title"
 aria-describedby={error ? 'capture-error' : undefined}
 ref={dialogRef}
 onClick={(e) => e.stopPropagation()}
-> <header className="capture-sheet-header day-act-header"><div className="capture-sheet-heading day-act-heading"><span className="capture-sheet-kicker">DUMP · THE WHOLE DAY</span><h2 id="capture-sheet-title" className="capture-sheet-title">Capture the day</h2><p>Review each action before it reaches Today.</p></div>
+> <header className="capture-sheet-header day-act-header ins-day-act-header"><div className="capture-sheet-heading day-act-heading"><span className="capture-sheet-kicker">DUMP · THE WHOLE DAY</span><h2 id="capture-sheet-title" className="capture-sheet-title">Capture the day</h2><p>Review each action before it reaches Today.</p></div>
 
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <SheetDismiss onDismiss={requestClose} label="Close" />
@@ -1857,7 +1857,7 @@ onClick={(e) => e.stopPropagation()}
       )}
     </div>
     </div>
-    <footer className="capture-act-footer" data-testid="capture-commit-footer">
+    <footer className="capture-act-footer ins-day-act-footer" data-testid="capture-commit-footer">
     <button
       type="button"
       className="btn btn-steel capture-dock-btn"

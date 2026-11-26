@@ -14,7 +14,6 @@ import {
 } from 'react';
 
 import { PlusIcon } from '@/components/icons';
-import GearMenu from '@/components/GearMenu';
 
 import {
   getDesktopPrimaryAction,
@@ -437,8 +436,6 @@ export default function DesktopProductNav({ variant = 'top' }: { variant?: 'top'
             </span>
           </button>
         )}
-
-        <GearMenu />
       </div>
     </header>
   );

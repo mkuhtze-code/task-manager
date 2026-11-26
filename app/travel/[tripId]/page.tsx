@@ -1668,7 +1668,7 @@ export default function TripDayView() {
   }
 
   return (
-    <div className={`app-shell${isDesktop ? ' desk-trip-detail' : ''}`}>
+    <div className={`app-shell travel-detail-surface${isDesktop ? ' desk-trip-detail' : ''}`}>
       <div className="app-header travel-detail-header ins-detail-instrument ins-detail-instrument--travel">
         <div className="app-header-left">
           <UpLink href="/travel" label="Travel" />
@@ -1766,13 +1766,13 @@ export default function TripDayView() {
       )}
 
       {recalcError && (
-        <button className="recalc-error" onClick={() => recalculateDay()} disabled={recalculating}>
+        <button className="recalc-error ins-detail-state ins-detail-state--error" onClick={() => recalculateDay()} disabled={recalculating}>
           Drive times couldn't update — tap to retry
         </button>
       )}
 
             <div
-        className="task-list"
+        className="task-list ins-detail-section"
         onTouchStart={onDaySwipeStart}
         onTouchMove={onDaySwipeMove}
         onTouchEnd={onDaySwipeEnd}
@@ -1783,7 +1783,7 @@ export default function TripDayView() {
         )}
 
         {activities.length === 0 && (
-          <div className="empty-state">
+          <div className="empty-state ins-detail-empty">
             <div className="empty-state-title">
               Nothing planned for {selectedDay ? fmtDayLabel(selectedDay.date).weekday : 'this day'} yet
             </div>

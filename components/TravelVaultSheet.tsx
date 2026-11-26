@@ -452,7 +452,7 @@ export default function TravelVaultSheet({
         aria-modal="true"
         aria-label="Trip vault"
       >
-        <div className="task-detail-header">
+        <div className="task-detail-header ins-detail-sheet-header">
           <div className="settings-panel-title">Vault</div>
           <SheetDismiss onDismiss={onClose} label="Close" />
         </div>

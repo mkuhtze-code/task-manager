@@ -97,9 +97,9 @@ export default function MeetingObservations(props: {
   }
 
   return (
-    <section className="detail-section">
-      <div className="detail-section-title-row">
-        <div className="detail-section-title">Notes</div>
+    <section className="detail-section ins-detail-section">
+      <div className="detail-section-title-row ins-detail-section__header">
+        <div className="detail-section-title ins-detail-section__title">Notes</div>
         <div className="observation-header-actions">
           {count > 0 && (
             <button
@@ -139,7 +139,7 @@ export default function MeetingObservations(props: {
       )}
 
       {count === 0 && !capturing && (
-        <p className="meeting-empty">
+        <p className="meeting-empty ins-detail-empty">
           Notes, photos, and what was said. Use the capture bar above, or + Note here.
         </p>
       )}

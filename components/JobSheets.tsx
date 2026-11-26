@@ -96,7 +96,7 @@ export function NewJobSheet(props: {
   return (
     <div className="sheet-backdrop" onClick={onClose}>
       <div ref={dialogRef} className="capture-sheet new-job-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="New job">
-        <div className="task-detail-header" style={{ marginBottom: 0 }}>
+        <div className="task-detail-header ins-detail-sheet-header" style={{ marginBottom: 0 }}>
           <div className="settings-panel-title">New job</div>
           <SheetDismiss onDismiss={onClose} label="Close" />
         </div>
@@ -270,7 +270,7 @@ export function JobEditSheet(props: {
         aria-modal="true"
         aria-label="Job"
       >
-        <div className="task-detail-header" style={{ justifyContent: 'flex-end' }}>
+        <div className="task-detail-header ins-detail-sheet-header" style={{ justifyContent: 'flex-end' }}>
           <SheetDismiss onDismiss={() => { commit(); onClose(); }} label="Close" />
         </div>
 

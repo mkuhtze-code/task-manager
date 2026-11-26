@@ -50,7 +50,7 @@ export default function TripDayPanel({
     : `Day window · ${windowStart}–${windowEnd} · ${formatMins(dayAnchor.usableMins)} usable`;
 
   return (
-    <section className="trip-day-panel ins-travel-day-instrument" aria-label="Selected trip day" data-testid="travel-trip-day-instrument">
+    <section className="trip-day-panel ins-travel-day-instrument ins-detail-section" aria-label="Selected trip day" data-testid="travel-trip-day-instrument">
       <div className="ins-travel-day__identity">
         <div className="ins-travel-day__name">
           <p className="ins-travel-eyebrow">Trip day</p>

@@ -1085,3 +1085,4 @@ label,
 .today-tool-card { display: flex; min-width: 0; align-items: center; text-align: left; }
 .today-tool-card__copy { display: grid; flex: 1 1 auto; min-width: 0; }
 .today-tools-panel__settings { display: flex; align-items: center; justify-content: space-between; }
+

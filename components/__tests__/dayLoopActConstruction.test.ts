@@ -45,7 +45,7 @@ describe('Constructed day-loop acts', () => {
   it('keeps Capture proposal facets in a scroll region above a fixed safe-area commit footer', () => {
     expect(capture).toContain('data-testid="capture-review-scroll-region"');
     expect(capture).toContain('className="capture-act-body"');
-    expect(capture).toContain('className="capture-act-footer"');
+    expect(capture).toContain('className="capture-act-footer ins-day-act-footer"');
     expect(capture).toContain('<textarea');
     expect(capture).toContain('rows={2}');
     expect(capture).toContain('capture-review-item__header');

@@ -7,6 +7,7 @@ const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf8');
 describe('Today period board structure contract', () => {
   const board = read('components/today/TodayPeriodBoard.tsx');
   const dayObject = read('components/today/TodayDayObject.tsx');
+  const daySegments = read('lib/today/dayObject.ts');
   const page = read('components/today/TodayPage.tsx');
   const header = read('components/TodayHeader.tsx');
   const surfaces = read('app/surfaces.css');
@@ -27,7 +28,8 @@ describe('Today period board structure contract', () => {
     expect(board).toContain('today-period-board__rest');
     expect(board).toContain('data-empty={itemCount(focusedPeriod) === 0}');
     expect(board).toContain('No other items');
-    expect(board).toContain('periodLoadLabel(period)}</span>');
+    expect(board).toContain('periodLoadLabel(period, allDayWorkRows.length > 0)}</span>');
+    expect(board).toContain("hasDayAnchor ? 'Day anchor'");
     expect(board).toContain('onClick={() => setFocusedPeriodId(period.id)}');
     expect(board).toContain('data-day-state=');
     expect(board).toContain('data-capacity-state={overloaded ?');
@@ -40,6 +42,18 @@ describe('Today period board structure contract', () => {
     expect(board).toContain('data-load={periodLoadLabel(period).toLowerCase()}');
     expect(board).toContain('today-period-board__focus-loading');
     expect(board).not.toContain('today-period-board__period-card');
+  });
+
+  it('keeps long untimed event commitments visible in the dedicated all-day work lane', () => {
+    expect(daySegments).toContain('export function isDayAnchorWorkRow');
+    expect(daySegments).toContain("row.task.time_role === 'event'");
+    expect(board).toContain('allDayWorkRows');
+    expect(board).toContain('today-period-board__all-day-work');
+    expect(board).toContain("const label = (row.task.estimate_mins ?? 0) >= 420 ? 'All-day' : 'Long-block';");
+    expect(board).toContain('aria-label={`${label} work: ${row.task.text}`}');
+    expect(board).toContain('dayRows');
+    expect(board).toContain('All-day work is listed above.');
+    expect(surfaces).toContain('.today-period-board__all-day-work-item');
   });
 
   it('keeps Capture wired to the existing primary CTA and origin handoff', () => {
@@ -58,6 +72,10 @@ describe('Today period board structure contract', () => {
 
   it('keeps task actions in an accessible shared sheet and preserves single-fire handlers', () => {
     expect(board).toContain('createPortal(');
+    expect(board).toContain('useDialogA11y');
+    expect(board).toContain('SheetDismiss');
+    expect(board).not.toContain('priorFocusRef');
+    expect(board).not.toContain('document.addEventListener');
     expect(board).toContain('role="dialog"');
     expect(board).toContain('aria-modal="true"');
     expect(board).toContain('aria-label={`Actions for ${actions.text}`}');

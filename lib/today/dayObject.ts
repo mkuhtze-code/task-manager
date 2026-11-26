@@ -15,6 +15,7 @@ export type DayObjectRow = {
     drive_mins_to_next?: number;
     time_role?: string | null;
     trigger_condition?: string | null;
+    estimate_mins?: number;
   };
   remainingForThis: number;
   isLocated?: boolean;
@@ -40,6 +41,14 @@ export type DayObjectSegment<T extends DayObjectRow = DayObjectRow, C extends Da
   commitments: C[];
   loadMins: number;
 };
+
+/** A long, untimed event is a day anchor, not an unplaced flexible task. */
+export function isDayAnchorWorkRow<T extends DayObjectRow>(row: T): boolean {
+  return row.task.time_role === 'event' &&
+    taskMinute(row.task.intended_time) === null &&
+    typeof row.task.estimate_mins === 'number' &&
+    row.task.estimate_mins >= 240;
+}
 
 export function taskMinute(value: unknown): number | null {
   if (typeof value !== 'string' || !/^[0-9]{1,2}:[0-9]{2}$/.test(value)) return null;

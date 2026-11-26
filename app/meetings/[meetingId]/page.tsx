@@ -592,7 +592,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
         </div>
       </div>
 
-      <div className="content meeting-detail-content">
+      <div className="content meeting-detail-content ins-detail-content">
         {error && (
           <p className="meeting-capture-error" role="alert">
             {error}
@@ -659,9 +659,9 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
           }}
         />
 
-        <div className="detail-section">
-          <div className="detail-section-title-row">
-            <div className="detail-section-title">Attendees</div>
+        <div className="detail-section ins-detail-section">
+          <div className="detail-section-title-row ins-detail-section__header">
+            <div className="detail-section-title ins-detail-section__title">Attendees</div>
             <button
               type="button"
               className="meeting-pill"
@@ -689,7 +689,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
             </div>
           )}
           {participants.length === 0 && !addingPerson && (
-            <p className="meeting-empty">No one listed yet.</p>
+            <p className="meeting-empty ins-detail-empty">No one listed yet.</p>
           )}
           {participants.map((p) => (
             <div key={p.id} className="reminder-date-row">

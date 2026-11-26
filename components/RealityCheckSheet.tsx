@@ -8,7 +8,7 @@ import {
   type RealityUpdate,
   buildRealityPrefillMaps,
 } from '@/lib/realityCapture';
-import { CloseIcon } from '@/components/icons';
+import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { shouldShowRealityIntro, markRealityIntroSeen } from '@/lib/uxFlags';
 
@@ -84,15 +84,13 @@ export function RealityCheckSheet({ tasks, onClose, onReshape, busy }: Props) {
         aria-labelledby="reality-check-title"
         aria-describedby="reality-check-description"
       >
-        <header className="day-act-header reality-check-header">
+        <header className="day-act-header ins-day-act-header reality-check-header">
           <div className="day-act-heading">
             <span className="day-act-kicker">CLOSE · THE DAY</span>
             <h2 id="reality-check-title">Reality Check</h2>
             <p id="reality-check-description">Planned work beside recorded reality. The plan was a forecast; this is the record of what happened.</p>
           </div>
-          <button className="gear-btn" onClick={onClose} aria-label="Close Reality Check" type="button" disabled={busy}>
-            <CloseIcon />
-          </button>
+          <SheetDismiss onDismiss={onClose} label="Close Reality Check" disabled={busy} />
         </header>
 
         {showIntro ? <p className="day-act-note" role="note">No score. Just useful evidence for the next day.</p> : null}
@@ -188,7 +186,7 @@ export function RealityCheckSheet({ tasks, onClose, onReshape, busy }: Props) {
           </div>
         )}
 
-        <footer className="reality-footer day-act-footer">
+        <footer className="reality-footer day-act-footer ins-day-act-footer">
           {tasks.length ? <p>{decidedCount === tasks.length ? 'Every item has an explicit outcome.' : `${tasks.length - decidedCount} item${tasks.length - decidedCount === 1 ? '' : 's'} remain at the safe Carry default unless you choose otherwise.`}</p> : null}
           <button type="button" className="btn btn-steel" disabled={busy || tasks.length === 0} onClick={handleReshape}>
             <span className="sr-only">Save what happened. </span>{busy ? 'Closing day…' : `Commit close-out · ${tasks.length}`}
