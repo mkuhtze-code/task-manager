@@ -83,6 +83,20 @@ describe('enrichCaptureInterpretation', () => {
     });
     expect(alreadyResolved.proposals[0]).toMatchObject({ estimateMins: 20, locationText: 'Existing C4 place' });
   });
+  it('never lets a late accepted suggestion overwrite a manual review edit', () => {
+    const staged = enrichCaptureInterpretation({
+      interpretation: base,
+      graph,
+      rawText: base.rawText,
+      suggestions: { titleRevisions: [{ proposalId: 'p1', summary: 'Call Ben about the Riverside Apartments' }] },
+    }).proposals[0];
+    const manuallyEdited = { ...staged, summary: 'My own title' };
+    const accepted = decideCaptureGeminiSuggestion(manuallyEdited, 'summary', 'accept');
+    expect(accepted.summary).toBe('My own title');
+    expect(accepted.legacyFields?.geminiSuggestions).toMatchObject([
+      { field: 'summary', status: 'superseded' },
+    ]);
+  });
   it('does not guess between multiple mentioned jobs', () => {
     const ambiguous = { ...base, rawText: 'Call Ben for Riverside Apartments and Riverside Renovation', proposals: [{ ...base.proposals[0], sourceText: 'Call Ben for Riverside Apartments and Riverside Renovation' }] };
     const result = enrichCaptureInterpretation({ interpretation: ambiguous,
