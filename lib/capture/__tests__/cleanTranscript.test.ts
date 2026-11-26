@@ -12,8 +12,10 @@ describe('cleanCaptureTranscript', () => {
       .toBe('Pick up timber, then drop it at Hobson Street; call Ben.');
   });
 
-  it('prefers an explicit spoken temporal correction', () => {
+  it('prefers an explicit spoken temporal correction across Unicode and three-dot pauses', () => {
     expect(cleanCaptureTranscript('Call the supplier tomorrow… actually, Friday'))
+      .toBe('Call the supplier Friday.');
+    expect(cleanCaptureTranscript('Call the supplier tomorrow... actually, Friday'))
       .toBe('Call the supplier Friday.');
   });
 
