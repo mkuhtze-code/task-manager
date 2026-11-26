@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { interpretCapture } from '../interpret';
 import { resolveCaptureProposals } from '../resolve';
 import { isDayAnchorWorkRow, deriveDayObjectSegments } from '@/lib/today/dayObject';
+import { commitCaptureProposals } from '../commit';
 
 const TODAY = '2026-11-26';
 
