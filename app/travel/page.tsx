@@ -24,6 +24,7 @@ import {
   type TripLike,
 } from '@/lib/travel/travelSurface';
 import TravelInstrument from '@/components/travel/TravelInstrument';
+import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 
 type TravelListFilter = 'active' | 'upcoming' | 'past' | 'all';
 
@@ -410,7 +411,7 @@ export default function TravelHome() {
   if (session && (entLoading || !canTravel)) {
     return (
       <div className="app-shell">
-        <div className="empty-state ins-surface-state ins-surface-state--loading" role="status"><span className="ins-surface-state__mark" aria-hidden="true" />Loading</div>
+        <InstrumentLoadingState label="Loading travel" />
       </div>
     );
   }
@@ -458,7 +459,7 @@ export default function TravelHome() {
           {loadError}
         </button>
       ) : loading ? (
-        <div className="empty-state ins-surface-state ins-surface-state--loading" role="status"><span className="ins-surface-state__mark" aria-hidden="true" />Loading trips</div>
+        <InstrumentLoadingState label="Loading trips" />
       ) : trips.length === 0 ? (
         <div className="empty-state travel-empty ins-surface-state ins-surface-state--empty"><span className="ins-surface-state__mark" aria-hidden="true" />
           <div className="empty-state-title">No trips yet</div>
