@@ -29,6 +29,7 @@ import MeetingObservations from '@/components/MeetingObservations';
 import MeetingCaptureDock from '@/components/MeetingCaptureDock';
 import MeetingExport from '@/components/MeetingExport';
 import UpLink from '@/components/instrument/nav/UpLink';
+import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import { TrashIcon } from '@/components/icons';
 import { checkStorageQuota, STORAGE_FULL_MESSAGE, isQuotaErrorMessage } from '@/lib/assertStorageQuota';
 import { MeetingConnections } from '@/components/MeetingConnections';
@@ -540,7 +541,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
           <div className="app-title">Meeting</div>
         </div>
         <div className="content">
-          <p className="ins-detail-state ins-detail-state--loading" role="status">Loading…</p>
+          <InstrumentLoadingState label="Loading meeting" variant="detail" />
         </div>
       </div>
     );
