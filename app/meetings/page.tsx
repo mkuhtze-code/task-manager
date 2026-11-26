@@ -402,10 +402,9 @@ export default function MeetingsHome() {
     <div className="app-shell meetings-shell" data-surface-root="meetings">
       <MeetingsInstrument liveCount={surface.live.length} todayCount={surface.today.length} upcomingCount={surface.upcoming.length} flexibleCount={surface.flexible.length} pulseMeta={surface.pulseMeta || null} pulseAttention={surface.pulseAttention} canRecord={canMeetings} onRecord={() => setNewMeetingOpen(true)} />
 
-      {!loading ? <SurfaceDatePicker selectedDate={selectedDate} onChange={setSelectedDate} /> : null}
-
       <div className="surface-controls surface-controls--instrument" data-surface-controls="meetings">
-          <ExperienceFilterBar
+        {!loading ? <SurfaceDatePicker selectedDate={selectedDate} onChange={setSelectedDate} /> : null}
+        <ExperienceFilterBar
             ariaLabel="Meeting filters"
             value={listFilter}
             onChange={setListFilter}
