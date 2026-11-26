@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { commitCaptureProposals } from '../commit';
 import { enrichCaptureInterpretation } from '../enrich';
-import type { CaptureInterpretation } from '../proposal';
+import { decideCaptureGeminiSuggestion, type CaptureInterpretation } from '../proposal';
 import type { CaptureGraphContext } from '../resolve';
 const base: CaptureInterpretation = { rawText: 'Call Ben for Riverside Apartments', outcome: 'single', proposals: [{
   proposalId: 'p1', operation: 'create', summary: 'Call Ben', sourceText: 'Call Ben for Riverside Apartments', reason: 'positive_action', blocked: false,
@@ -28,16 +28,18 @@ describe('enrichCaptureInterpretation', () => {
     expect(result.proposals[1].timeRole).toBeUndefined();
     expect(result.outcome).toBe('multiple');
   });
-  it('applies valid graph job links only to empty links', () => {
+  it('stages valid graph job links as optional suggestions and never overwrites C4 links', () => {
     const result = enrichCaptureInterpretation({ interpretation: base, graph, rawText: base.rawText,
       suggestions: { jobSuggestions: [{ proposalId: 'p1', jobId: 'job-1', confidence: 0.92 }] } });
-    expect(result.proposals[0].jobId).toBe('job-1');
+    expect(result.proposals[0].jobId).toBeUndefined();
+    expect(result.proposals[0].legacyFields?.geminiSuggestions).toMatchObject([{ field: 'jobId', baseValue: null, suggestedValue: 'job-1', status: 'pending' }]);
+    expect(decideCaptureGeminiSuggestion(result.proposals[0], 'jobId', 'accept').jobId).toBe('job-1');
     const alreadyLinked = { ...base, proposals: [{ ...base.proposals[0], jobId: 'c4-job' }] };
     const untouched = enrichCaptureInterpretation({ interpretation: alreadyLinked, graph, rawText: base.rawText,
       suggestions: { jobSuggestions: [{ proposalId: 'p1', jobId: 'job-1', confidence: 0.99 }] } });
     expect(untouched.proposals[0].jobId).toBe('c4-job');
   });
-  it('adds only grounded missing duration and place hypotheses, never overwriting resolved fields', () => {
+  it('stages grounded duration and place hypotheses for explicit review, never overwriting resolved fields', () => {
     const rawText = 'Call Ben at Mellons Bay';
     const proposal = { ...base.proposals[0], sourceText: 'Call Ben at Mellons Bay', estimateMins: null, locationText: null };
     const context = { ...graph, places: [{ id: 'place-1', name: 'Mellons Bay', keywords: ['MBay'] }] };
@@ -51,10 +53,24 @@ describe('enrichCaptureInterpretation', () => {
       },
     });
     expect(result.proposals[0]).toMatchObject({
-      estimateMins: 35,
-      locationText: 'Mellons Bay',
-      legacyFields: { geminiSuggested: true },
+      estimateMins: null,
+      locationText: null,
+      legacyFields: {
+        geminiSuggested: true,
+        geminiSuggestions: [
+          { field: 'estimateMins', baseValue: null, suggestedValue: 35, status: 'pending' },
+          { field: 'locationText', baseValue: null, suggestedValue: 'Mellons Bay', status: 'pending' },
+        ],
+      },
     });
+    const acceptedDuration = decideCaptureGeminiSuggestion(result.proposals[0], 'estimateMins', 'accept');
+    expect(acceptedDuration.estimateMins).toBe(35);
+    const ignoredPlace = decideCaptureGeminiSuggestion(acceptedDuration, 'locationText', 'ignore');
+    expect(ignoredPlace.locationText).toBeNull();
+    expect(ignoredPlace.legacyFields?.geminiSuggestions).toMatchObject([
+      { field: 'estimateMins', status: 'accepted' },
+      { field: 'locationText', status: 'ignored' },
+    ]);
 
     const alreadyResolved = enrichCaptureInterpretation({
       interpretation: { ...base, rawText, proposals: [{ ...proposal, estimateMins: 20, locationText: 'Existing C4 place' }] },
@@ -92,7 +108,8 @@ describe('enrichCaptureInterpretation', () => {
   it('suggests updates only to open tasks in the graph', () => {
     const result = enrichCaptureInterpretation({ interpretation: base, graph, rawText: base.rawText,
       suggestions: { taskUpdateSuggestions: [{ proposalId: 'p1', existingTaskId: 'task-1', confidence: 0.9 }] } });
-    expect(result.proposals[0]).toMatchObject({ operation: 'update', existingTaskId: 'task-1', legacyFields: { geminiSuggested: true } });
+    expect(result.proposals[0]).toMatchObject({ operation: 'create', existingTaskId: undefined, legacyFields: { geminiSuggested: true, geminiSuggestions: [{ field: 'existingTaskId', suggestedValue: 'task-1', status: 'pending' }] } });
+    expect(decideCaptureGeminiSuggestion(result.proposals[0], 'existingTaskId', 'accept')).toMatchObject({ operation: 'update', existingTaskId: 'task-1' });
     const invalid = enrichCaptureInterpretation({ interpretation: base, graph: { ...graph, tasks: [{ id: 'closed', text: 'Call Ben', status: 'done' }] },
       rawText: base.rawText, suggestions: { taskUpdateSuggestions: [{ proposalId: 'p1', existingTaskId: 'closed', confidence: 0.99 }] } });
     expect(invalid.proposals[0].existingTaskId).toBeUndefined();
