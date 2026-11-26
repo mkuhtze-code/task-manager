@@ -44,6 +44,7 @@ export function useSpeechToText({
   const recognitionRef = useRef<any>(null);
   /** Committed finals only — never interim hypotheses. */
   const committedRef = useRef('');
+  const interimRef = useRef('');
   const maxTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // True while we intentionally called stop() — suppresses restart onend
   const stoppingRef = useRef(false);
@@ -85,8 +86,9 @@ export function useSpeechToText({
   const flushResult = useCallback(() => {
     if (flushedRef.current) return;
     flushedRef.current = true;
-    const text = committedRef.current.trim();
+    const text = [committedRef.current, interimRef.current].filter(Boolean).join(' ').trim();
     committedRef.current = '';
+    interimRef.current = '';
     if (text) onResultRef.current(text);
   }, []);
 
@@ -109,6 +111,7 @@ export function useSpeechToText({
     flushedRef.current = false;
     failedRef.current = false;
     committedRef.current = '';
+    interimRef.current = '';
     clearMaxTimer();
 
     if (recognitionRef.current) {
@@ -138,7 +141,8 @@ export function useSpeechToText({
           if (value) interim.push(value);
         }
       }
-      const liveText = [committedRef.current, interim.join(' ')].filter(Boolean).join(' ').trim();
+      interimRef.current = interim.join(' ');
+      const liveText = [committedRef.current, interimRef.current].filter(Boolean).join(' ').trim();
       onTranscriptRef.current?.(liveText);
     };
 
