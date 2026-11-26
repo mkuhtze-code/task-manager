@@ -12,8 +12,9 @@ import {
   type CaptureSpeechResult,
   type ProcessCaptureSpeechInput,
 } from '@/lib/speech/captureAdapter';
+import { cleanCaptureTranscript } from './cleanTranscript';
 import {
-  speechResultToCaptureInterpretation,
+  speechResultToCaptureInterpretation;
   situationalDayAnchorToCaptureProposal,
   contextualAnchorToCaptureProposal,
   createCaptureInterpretation,
@@ -36,19 +37,22 @@ export type InterpretCaptureInput = {
   profile?: ProcessCaptureSpeechInput['profile'];
   /** Reuse a speech artifact only when it represents this exact utterance. */
   speechResult?: CaptureSpeechResult | null;
+  /** Workspace names and aliases used by the shared typed/speech cleanup pass. */
+  lexicon?: string[];
 };
 
 export function interpretCapture(input: InterpretCaptureInput): CaptureInterpretation {
   const rawText = input.text.trim();
-  if (!rawText) {
+  const compilerText = cleanCaptureTranscript(rawText, input.lexicon ?? []);
+  if (!compilerText) {
     return { rawText: input.text, outcome: 'none', proposals: [], message: null };
   }
 
   const reusableSpeechResult =
-    input.speechResult?.rawText.trim() === rawText ? input.speechResult : null;
+    input.speechResult?.rawText.trim() === compilerText ? input.speechResult : null;
 
   const result = reusableSpeechResult ?? processCaptureSpeech({
-    text: rawText,
+    text: compilerText,
     todayIso: input.todayIso,
     userId: input.userId ?? undefined,
     understandingContext: input.understandingContext,
@@ -64,7 +68,7 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
   const interpretation = speechResultToCaptureInterpretation(result, input.todayIso);
   const semanticActs = result.pipeline?.interpretation?.semantic?.acts ?? [];
   const mappedActIds = new Set(interpretation.proposals.map((proposal) => proposal.actId).filter(Boolean));
-  const dayAnchor = situationalDayAnchorToCaptureProposal(rawText, input.todayIso);
+  const dayAnchor = situationalDayAnchorToCaptureProposal(compilerText, input.todayIso);
   const canonicalProposals = dayAnchor
     ? interpretation.proposals.filter((proposal) => !(proposal.timeRole === 'event' && /\b(?:all\s+day|whole\s+day|on\s+the\s+tools|on\s+site|tied\s+up|flat\s+out)\b/i.test(proposal.sourceText ?? '')))
     : interpretation.proposals;
@@ -95,7 +99,7 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
     ...canonicalProposals.map((proposal) => proposal.sourceText?.trim().toLocaleLowerCase()).filter(Boolean),
     ...contextualAnchors.map((proposal) => proposal.sourceText?.trim().toLocaleLowerCase()).filter(Boolean),
   ]);
-  const rawContextAnchors = rawText
+  const rawContextAnchors = compilerText
     .split(/(?<=[.!?])\s+|\r?\n+|\s*;\s*/)
     .map((segment, index) => ({ segment: segment.trim(), index }))
     .filter(({ segment }) =>
@@ -118,7 +122,9 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
     ...rawContextAnchors,
     ...(dayAnchor ? [dayAnchor] : []),
   ];
-  if (proposals.length === 0 && interpretation.outcome === 'clarify') return interpretation;
+  if (proposals.length === 0 && interpretation.outcome === 'clarify') {
+    return { ...interpretation, rawText };
+  }
 
   return createCaptureInterpretation(rawText, proposals, interpretation.message);
 }

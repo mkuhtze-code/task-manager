@@ -464,7 +464,12 @@ export function situationalDayAnchorToCaptureProposal(
   rawText: string,
   todayIso?: string,
 ): CaptureProposalItem | null {
-  const source = rawText.trim();
+  const dump = rawText.trim();
+  const sentences = dump.split(/(?<=[.!?])\s+|\r?\n+|\s*;\s*/).map((part) => part.trim()).filter(Boolean);
+  const situationalSentence = sentences.find((part) =>
+    /\b(?:all[\s-]+day|whole day|entire day|all[\s-]+morning|whole morning|all[\s-]+afternoon|whole afternoon|all[\s-]+evening|on the tools|on tools|on site|on-site|tied up|flat out|at the job|on the job)\b/i.test(part)
+  );
+  const source = situationalSentence ?? dump;
   if (!source) return null;
   if (
     /\?\s*$/.test(source) ||
