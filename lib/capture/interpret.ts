@@ -66,7 +66,7 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
   const mappedActIds = new Set(interpretation.proposals.map((proposal) => proposal.actId).filter(Boolean));
   const dayAnchor = situationalDayAnchorToCaptureProposal(rawText, input.todayIso);
   const canonicalProposals = dayAnchor
-    ? interpretation.proposals.filter((proposal) => !/\b(?:all\s+day|whole\s+day|on\s+the\s+tools|on\s+site|tied\s+up|flat\s+out)\b/i.test(proposal.sourceText ?? ''))
+    ? interpretation.proposals.filter((proposal) => !(proposal.timeRole === 'event' && /\b(?:all\s+day|whole\s+day|on\s+the\s+tools|on\s+site|tied\s+up|flat\s+out)\b/i.test(proposal.sourceText ?? '')))
     : interpretation.proposals;
   const contextualAnchors = semanticActs
     .filter((act) => !mappedActIds.has(act.id))
