@@ -13,8 +13,10 @@ import { deriveTodayCapacityProgress, formatTodayCapacity } from '@/lib/todayCap
 
 export type DeskDayDepth = {
   clockRemainingMins: number;
+  /** Remaining workday minutes; fixed commitments are counted in committedMins. */
   usableMins: number;
   fixedMins: number;
+  /** Full remaining task demand, including all-day anchors and overflow. */
   plannedTaskMins: number;
   travelMins: number;
   committedMins: number;
