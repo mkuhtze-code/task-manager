@@ -10,14 +10,14 @@ import {
 
 // Thin wrapper around the browser's native SpeechRecognition API. Chrome
 // (including Chrome for Android) supports this under the webkit-prefixed
-// name; there's no official cross-browser standard yet, so isSupported
-// gracefully hides the mic button anywhere it's missing (notably Safari)
-// rather than showing something broken.
+// name; there's no official cross-browser standard yet, so unsupported
+// browsers keep the text editor available and expose a recoverable mic state.
 //
 // continuous=true: keep listening until the user taps stop.
 // Final transcripts are assembled with *replacement* semantics for progressive
 // hypotheses so "check" → "check on" → "check on Monday" does not become
-// "check check on check on Monday". UI receives one coherent string on stop.
+// "check check on check on Monday". The UI receives live interim hypotheses
+// and one settled final string when the user stops.
 
 type SpeechToTextHandlers = {
   onResult: (text: string) => void;
