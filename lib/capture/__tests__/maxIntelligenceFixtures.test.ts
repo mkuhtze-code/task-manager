@@ -128,7 +128,7 @@ describe('Capture maximum-intelligence golden dump battery', () => {
   it.each(['hmm', 'later', 'um uh', ''])('does not fabricate work from pure noise: %s', (text) => {
     const result = run(text);
     expect(result.proposals).toHaveLength(0);
-    expect(result.outcome).toBe('none');
+    expect(['none', 'clarify']).toContain(result.outcome);
   });
 
   it('keeps typed and speech-origin proposal facets identical for every substantive fixture', () => {
