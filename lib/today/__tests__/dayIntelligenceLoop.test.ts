@@ -4,10 +4,13 @@ import { resolveCaptureProposals } from '@/lib/capture/resolve';
 import { enrichCaptureInterpretation } from '@/lib/capture/enrich';
 import { commitCaptureProposals, type CaptureCommitOverrides } from '@/lib/capture/commit';
 import type { Task } from '@/lib/taskTypes';
+import { buildClusters } from '@/lib/taskIntelligence';
 import { captureGeminiSuggestions, decideCaptureGeminiSuggestion } from '@/lib/capture/proposal';
 import { deriveDayObjectSegments, isDayAnchorWorkRow } from '@/lib/today/dayObject';
 import { deriveTodayCapacity, sumRemainingTaskDemand } from '@/lib/today/dayCapacity';
 import { buildRealityPrefillMaps, tasksForRealityCheck } from '@/lib/realityCapture';
+import { deriveTodayDayPresentation } from '@/lib/today/dayPresentation';
+import { deriveTodayCapacityProgress } from '@/lib/todayCapacityPresentation';
 
 const TODAY = '2026-11-26';
 const RAW_DUMP = "I'm on the tools all day today at Mellons Bay. Call Jordan today 9am. Email Sarah today 12pm. Invoice James today 3pm. Check the van stock at Mellons Bay.";
@@ -149,6 +152,38 @@ describe('Dokkit full day intelligence loop', () => {
     expect(committedTaskDemand).toBe(660);
     expect(remainingWorkMins).toBeGreaterThan(capacity.minutesLeftToday);
     expect(capacity.minutesLeftToday).toBe(480);
+
+    // The exact day-depth and capacity-progress selectors consumed by TodayHeader.
+    const day = deriveTodayDayPresentation({
+      ordered: capacity.visibleTasks,
+      history: [],
+      clusters: buildClusters([]),
+      now,
+      isWorkDay: true,
+      overloaded: remainingWorkMins > capacity.minutesLeftToday,
+      remainingTaskMins: committedTaskDemand,
+      plannedTaskMins: committedTaskDemand,
+      liveDayFitsIds: tasks.map((task) => task.id),
+      openVisible: capacity.visibleTasks,
+      usableMins: capacity.minutesLeftToday,
+      remainingWorkMins,
+      fixedMins: capacity.availability.blockedMinutes + capacity.untimedManualMins,
+      minutesLeftToday: capacity.minutesLeftToday,
+      routeDriveMins: 0,
+      travelMins: 0,
+      activeCommitments: [],
+      workStartMinutes: 480,
+      workEndMinutes: 960,
+    });
+    expect(day.dayDepth).toMatchObject({ plannedTaskMins: 660, committedMins: 660, usableMins: 480 });
+    const dial = deriveTodayCapacityProgress({
+      usableMins: day.dayDepth.usableMins,
+      plannedTaskMins: day.dayDepth.plannedTaskMins,
+      fixedMins: day.dayDepth.fixedMins,
+      travelMins: day.dayDepth.travelMins,
+      committedMins: day.dayDepth.committedMins,
+    });
+    expect(dial).toMatchObject({ committedMins: 660, usableMins: 480, progress01: 1 });
 
     // CLOSE → Reality Check receives those same committed task identities.
     const closeout = tasksForRealityCheck(capacity.visibleTasks, TODAY);
