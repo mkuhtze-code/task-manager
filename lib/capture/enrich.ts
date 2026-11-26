@@ -58,10 +58,11 @@ export function enrichCaptureInterpretation(input: {
       })
     );
     const unique = [...new Map(matches.map((place) => [normalize(place.name), place] as const)).values()];
-    const suggested = unique.length === 1 && [unique[0].name, ...(unique[0].keywords ?? [])]
+    const uniquePlace = unique.length === 1 ? unique[0] : null;
+    const suggested = uniquePlace != null && [uniquePlace.name, ...(uniquePlace.keywords ?? [])]
       .some((label) => normalize(label) === normalize(suggestion.locationText));
-    if (!suggested) continue;
-    Object.assign(item, mark({ ...item, locationText: unique[0].name }, 'Possible place link — confirm in review'));
+    if (!suggested || !uniquePlace) continue;
+    Object.assign(item, mark({ ...item, locationText: uniquePlace.name }, 'Possible place link — confirm in review'));
   }
   for (const suggestion of suggestions.taskUpdateSuggestions ?? []) {
     const item = byId.get(suggestion.proposalId);
