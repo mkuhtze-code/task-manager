@@ -32,6 +32,7 @@ import { useSurfaceReturnState } from '@/hooks/useSurfaceReturnState';
 import { registerDesktopPrimaryAction } from '@/lib/captureOpen';
 import ObjectRow from '@/components/instrument/ObjectRow';
 import { JobsInstrument } from '@/components/jobs/JobsInstrument';
+import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 
 type JobsListFilter = 'open' | 'done' | 'all';
 
@@ -541,7 +542,7 @@ export default function JobsHome() {
       )}
 
       {loading || entLoading ? (
-        <div className="empty-state ins-surface-state ins-surface-state--loading" role="status"><span className="ins-surface-state__mark" aria-hidden="true" />Loading jobs</div>
+        <InstrumentLoadingState label="Loading jobs" />
       ) : sorted.length === 0 ? (
         <div className="empty-state ins-surface-state ins-surface-state--empty"><span className="ins-surface-state__mark" aria-hidden="true" /><div className="empty-state-title">No jobs yet.
           </div>
