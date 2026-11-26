@@ -19,6 +19,7 @@ describe('Product parity — Today is the floor', () => {
   const captureSheet = read('components/CaptureSheet.tsx');
   const realitySheet = read('components/RealityCheckSheet.tsx');
   const travelVault = read('components/TravelVaultSheet.tsx');
+  const loadingState = read('components/instrument/InstrumentLoadingState.tsx');
 
   it.each([
     ['Jobs', jobs],
@@ -28,6 +29,17 @@ describe('Product parity — Today is the floor', () => {
     expect(page).toContain('ins-object-list');
     expect(page).toContain('ins-surface-state--retry');
     expect(page).toContain('data-state-action="retry"');
+  });
+
+  it('all lists and details use the shared accessible skeleton owner', () => {
+    for (const page of [jobs, meetings, travel, jobDetail, meetingDetail, tripDetail]) {
+      expect(page).toContain('InstrumentLoadingState');
+    }
+    expect(loadingState).toContain('aria-busy="true"');
+    expect(loadingState).toContain("variant = 'list'");
+    expect(loadingState).toContain("variant === 'list'");
+    expect(surfaces).toContain('.ins-loading-row');
+    expect(surfaces).toContain('@media (prefers-reduced-motion: reduce)');
   });
 
   it('Travel list exposes recoverable trip-load failures instead of rendering an empty list', () => {
