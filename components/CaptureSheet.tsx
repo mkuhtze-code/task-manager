@@ -1020,6 +1020,10 @@ async function tryDock() {
       graph: captureGraphContext, rawText: line, suggestions: proposalSuggestions,
     });
 
+    const canReview = (proposal: CaptureProposalItem) =>
+      !proposal.blocked && proposal.operation !== 'link' && !!proposal.summary.trim();
+    const reviewableCount = enrichedInterpretation.proposals.filter(canReview).length;
+
     // Enrichment is advisory: it may supply legacy collection context, but cannot authorize a write.
     const enrichment = await resolveCaptureEnrichment(line);
     const mergedEnrichment = mergeEnrichmentProposal({
@@ -1060,7 +1064,7 @@ async function tryDock() {
         collectionIntent.type === 'reopen_collection' ||
         collectionIntent.type === 'query_collection' ||
         collectionIntent.type === 'clarification_required');
-    if (isListIntent && collectionIntent) {
+    if (isListIntent && collectionIntent && reviewableCount === 0) {
       if (!listOps) {
         setCollectionFeedback('Sign in to use lists.');
         return;
@@ -1072,10 +1076,6 @@ async function tryDock() {
     // A concrete proposal is enough to enter review. Confidence, unresolved
     // place/job links and a blocked sibling are card-level facts, not reasons
     // to stop the entire dump before it reaches the review workspace.
-    const canReview = (proposal: CaptureProposalItem) =>
-      !proposal.blocked && proposal.operation !== 'link' && !!proposal.summary.trim();
-    const reviewableCount = enrichedInterpretation.proposals.filter(canReview).length;
-
     if (reviewableCount > 0) {
       const reviewedProposals = resolveCaptureProposals({
         rawText: line, proposals: enrichedInterpretation.proposals, context: captureGraphContext,
