@@ -47,6 +47,7 @@ export default function MicButton({
   const [modeError, setModeError] = useState<string | null>(null);
   const modeErrorRef = useRef<string | null>(null);
   const [status, setStatus] = useState<'idle' | 'recording' | 'transcribing'>('idle');
+  const [stopPending, setStopPending] = useState(false);
 
   const useCloud = useMemo(() => {
     if (preferCloudBlob() && isBlobSpeechCaptureAvailable()) return true;
@@ -62,7 +63,10 @@ export default function MicButton({
   const web = useSpeechToText({
     onResult,
     onTranscript,
-    onStopped: () => onStateChange?.('idle'),
+    onStopped: () => {
+      setStopPending(false);
+      onStateChange?.('idle');
+    },
     language: speechLanguage,
     onError: (err) => {
       if (err === 'not-allowed') {
@@ -70,6 +74,7 @@ export default function MicButton({
       }
       setModeError(err);
       modeErrorRef.current = err;
+      setStopPending(false);
       onStateChange?.(err === 'not-allowed' || err === 'service-not-allowed' ? 'denied' : 'error');
     },
   });
@@ -87,6 +92,7 @@ export default function MicButton({
     },
     onStatus: (next) => {
       setStatus(next);
+      if (next === 'idle') setStopPending(false);
       if (next === 'idle' && modeErrorRef.current) return;
       onStateChange?.(next === 'recording' ? 'listening' : next === 'transcribing' ? 'processing' : 'idle');
     },
@@ -127,9 +133,11 @@ export default function MicButton({
         setModeError(null);
         modeErrorRef.current = null;
         if (isListening) {
+          setStopPending(true);
           onStateChange?.('processing');
           stop();
         } else if (isSupported) {
+          setStopPending(false);
           onStart?.();
           onStateChange?.('listening');
           start();
@@ -140,7 +148,7 @@ export default function MicButton({
       aria-label={isListening ? 'Stop dictation' : isSupported ? 'Dictate by voice' : 'Voice dictation unavailable'}
       aria-pressed={isListening}
       title={modeError || (isSupported ? label : 'Voice dictation is unavailable in this browser. You can still type.')}
-      disabled={status === 'transcribing'}
+      disabled={status === 'transcribing' || stopPending}
     >
       <MicIcon />
       {isListening && status !== 'transcribing' && <span className="mic-btn-pulse" />}
