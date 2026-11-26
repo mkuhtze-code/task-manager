@@ -22,14 +22,6 @@ function specificityOf(t: TemporalReference): number {
   return s;
 }
 
-function findSpan(text: string, raw: string): { start: number; end: number } | null {
-  const lower = text.toLowerCase();
-  const needle = raw.toLowerCase();
-  const start = lower.indexOf(needle);
-  if (start < 0) return null;
-  return { start, end: start + needle.length };
-}
-
 export function resolveTemporalOverlaps(
   text: string,
   candidates: TemporalReference[]
@@ -37,13 +29,24 @@ export function resolveTemporalOverlaps(
   if (candidates.length <= 1) return candidates;
 
   const hits: SpanHit[] = [];
+  const occurrenceCursor = new Map<string, number>();
+  const lowerText = text.toLocaleLowerCase();
   for (const c of candidates) {
-    const span = findSpan(text, c.raw);
-    if (!span) {
+    const key = c.raw.toLocaleLowerCase();
+    const cursor = occurrenceCursor.get(key) ?? 0;
+    let start = lowerText.indexOf(key, cursor);
+    if (start < 0 && cursor > 0) {
+      // Duplicate detector hits for one source span still collide and are
+      // de-duplicated below; only actual repeated occurrences get new spans.
+      start = lowerText.indexOf(key);
+    } else if (start >= 0) {
+      occurrenceCursor.set(key, start + key.length);
+    }
+    if (start < 0) {
       hits.push({ ...c, start: 9999, end: 9999, specificity: specificityOf(c) - 50 });
       continue;
     }
-    hits.push({ ...c, ...span, specificity: specificityOf(c) });
+    hits.push({ ...c, start, end: start + key.length, specificity: specificityOf(c) });
   }
 
   hits.sort((a, b) => b.specificity - a.specificity || b.raw.length - a.raw.length);

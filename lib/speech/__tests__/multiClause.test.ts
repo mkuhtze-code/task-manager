@@ -45,3 +45,22 @@ describe('high-recall operational separators', () => {
     expect(clauses).toHaveLength(1);
   });
 });
+
+
+describe('adversarial polarity and commitment boundaries', () => {
+  it('isolates negated, already-completed and speculative siblings from committed acts', () => {
+    expect(extractActionClauses("Call Ben tomorrow, don't call Sarah, invoice James Friday.").map((x) => x.raw.trim())).toEqual([
+      'Call Ben tomorrow', "don't call Sarah", 'invoice James Friday.',
+    ]);
+    expect(extractActionClauses('Email the supplier today, I already called Ben, order the replacement tomorrow.').map((x) => x.raw.trim())).toEqual([
+      'Email the supplier today', 'I already called Ben', 'order the replacement tomorrow.',
+    ]);
+    expect(extractActionClauses('Call Ben at 10am, maybe email Sarah later, invoice James by Friday.')).toHaveLength(3);
+  });
+
+  it('keeps a 6-act paragraph split at every new commitment', () => {
+    expect(extractActionClauses(
+      'Call Ben, email Sarah, invoice James, book the plumber, order fittings, send the quote.',
+    )).toHaveLength(6);
+  });
+});

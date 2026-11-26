@@ -47,6 +47,9 @@ export type CaptureProposal = {
   temporalRaw?: string;
   temporalResolvedDate?: string | null;
   temporalRelation?: string;
+  /** Relative sequencing cue; not an absolute clock or date. */
+  dependencyRaw?: string;
+  dependencyKind?: string;
   entityLinks?: { entityId: string; label: string; kind: string }[];
   conditionRaw?: string;
   polarity: SemanticAct['polarity'];
@@ -168,6 +171,8 @@ function proposalsFrom(
         temporalRaw: act?.temporalRaw,
         temporalResolvedDate: act?.temporalResolvedDate ?? null,
         temporalRelation: act?.temporalRelation,
+        dependencyRaw: act?.dependency?.raw,
+        dependencyKind: act?.dependency?.kind,
         entityLinks: act?.entityLinks?.map((l) => ({
           entityId: l.entityId,
           label: l.label,

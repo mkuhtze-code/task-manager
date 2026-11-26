@@ -21,12 +21,24 @@ function verbsIn(text: string): string[] {
   );
 }
 
+const COMPLETED_ACTION_LEAD = /^(?:i\s+)?(?:already\s+)?(?:called|emailed|sent|spoke|met|texted|messaged|ordered|booked|finished|completed)\b/i;
+
 function beginsWithAction(text: string): boolean {
-  const candidate = text.trim().replace(/^(?:and|then|also)\s+/i, '');
+  // Polarity/completion/uncertainty belongs to the clause, not its neighbour.
+  // Strip only a narrow set of spoken lead-ins before checking for an action.
+  const candidate = text.trim().replace(
+    /^(?:(?:and|then|also)\s+)*(?:(?:maybe|perhaps|possibly|probably|don't|do not|never|not|i\s+(?:already|have already|did already|don't|do not|never))\s+)*/i,
+    '',
+  );
+  if (COMPLETED_ACTION_LEAD.test(candidate)) return true;
   ACTION_VERBS.lastIndex = 0;
   const match = ACTION_VERBS.exec(candidate);
   ACTION_VERBS.lastIndex = 0;
   return match?.index === 0;
+}
+
+function beginsWithIndependentFrame(text: string): boolean {
+  return verbsIn(text).length > 0 || COMPLETED_ACTION_LEAD.test(text.trim());
 }
 
 /**
@@ -41,7 +53,7 @@ function splitCommaActionFrames(text: string): string[] {
   const frames: string[] = [];
   let current = parts[0];
   for (const next of parts.slice(1)) {
-    if (verbsIn(current).length > 0 && beginsWithAction(next)) {
+    if (beginsWithIndependentFrame(current) && beginsWithAction(next)) {
       frames.push(current.trim());
       current = next;
     } else {
