@@ -135,7 +135,7 @@ function resolvePlace(
 
   const source = proposalEvidence(proposal);
   const matches = context.places.filter((place) =>
-    [place.name, ...(place.keywords ?? [])].some((label) => phraseOccurs(source, label))
+    [place.name, ...(place.keywords ?? [])].some((label) => phraseMatches(source, label))
   );
   const distinct = [
     ...new Map(matches.map((place) => [normalize(place.name), place] as const)).values(),
