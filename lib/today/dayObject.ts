@@ -192,7 +192,11 @@ export function deriveDayObjectSegments<
   const flexible = restAfterWaiting.filter(isJobOrPlaceLinked);
   const flexibleIds = new Set(flexible.map((row) => row.task.id));
   const needsPlacement = restAfterWaiting.filter((row) => !flexibleIds.has(row.task.id));
-  const invalidCommitments = commitments.filter((commitment) => !commitment.all_day && !isValidCommitmentRange(commitment));
+  const invalidCommitments = commitments.filter((commitment) => {
+    if (commitment.all_day || isValidCommitmentRange(commitment)) return false;
+    const start = new Date(commitment.start_at);
+    return Number.isNaN(start.getTime()) || localDateStr(start) === viewedDate;
+  });
   const extra = [
     disposition<T, C>('carry', 'Can move to another day', carry, [], driveFromBaseMins, plan),
     disposition<T, C>('later', 'Likely later', later, [], driveFromBaseMins, plan),

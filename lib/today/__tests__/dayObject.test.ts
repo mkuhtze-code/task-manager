@@ -105,6 +105,13 @@ describe('Today day-object segmentation', () => {
     expect(segments.flatMap((segment) => segment.rows).map((item) => item.task.id)).toEqual([]);
   });
 
+  it('keeps a cross-midnight commitment that overlaps the viewed day in Overnight', () => {
+    const commitment = { id: 'overnight-meeting', title: 'Late call', start_at: '2026-11-25T23:30:00', end_at: '2026-11-26T01:00:00', all_day: false };
+    const segments = deriveDayObjectSegments([], [commitment], 0, undefined, '2026-11-26');
+    expect(segments.find((segment) => segment.id === 'overnight')?.commitments.map((item) => item.id)).toEqual(['overnight-meeting']);
+    expect(segments.find((segment) => segment.id === 'overnight')?.loadMins).toBe(60);
+  });
+
   it('sends malformed commitment ranges to Needs placement instead of silently losing them', () => {
     const commitment = { id: 'bad-range', title: 'Broken meeting', start_at: '2026-11-26T10:00:00', end_at: '2026-11-26T09:00:00', all_day: false };
     const segments = deriveDayObjectSegments([], [commitment], 0, undefined, '2026-11-26');
