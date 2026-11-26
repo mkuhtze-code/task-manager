@@ -52,6 +52,79 @@ export type CaptureProposalItem = {
   legacyFields?: Record<string, unknown>;
 };
 
+export type CaptureGeminiSuggestionField =
+  | 'summary'
+  | 'estimateMins'
+  | 'locationText'
+  | 'jobId'
+  | 'existingTaskId';
+
+export type CaptureGeminiSuggestion = {
+  field: CaptureGeminiSuggestionField;
+  baseValue: string | number | null;
+  suggestedValue: string | number;
+  reason: string;
+  status: 'pending' | 'accepted' | 'ignored';
+};
+
+export function captureGeminiSuggestions(proposal: CaptureProposalItem): CaptureGeminiSuggestion[] {
+  const value = proposal.legacyFields?.geminiSuggestions;
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is CaptureGeminiSuggestion =>
+    !!item &&
+    typeof item === 'object' &&
+    ['summary', 'estimateMins', 'locationText', 'jobId', 'existingTaskId'].includes((item as CaptureGeminiSuggestion).field) &&
+    ['pending', 'accepted', 'ignored'].includes((item as CaptureGeminiSuggestion).status) &&
+    typeof (item as CaptureGeminiSuggestion).reason === 'string' &&
+    (typeof (item as CaptureGeminiSuggestion).suggestedValue === 'string' ||
+      typeof (item as CaptureGeminiSuggestion).suggestedValue === 'number')
+  );
+}
+
+/** Resolve one optional suggestion without changing any other proposal authority. */
+export function decideCaptureGeminiSuggestion(
+  proposal: CaptureProposalItem,
+  field: CaptureGeminiSuggestionField,
+  decision: 'accept' | 'ignore',
+): CaptureProposalItem {
+  const suggestions = captureGeminiSuggestions(proposal);
+  const target = suggestions.find((item) => item.field === field && item.status === 'pending');
+  if (!target) return proposal;
+
+  const next: CaptureProposalItem = { ...proposal };
+  if (decision === 'accept') {
+    switch (field) {
+      case 'summary':
+        if (typeof target.suggestedValue === 'string') next.summary = target.suggestedValue;
+        break;
+      case 'estimateMins':
+        if (typeof target.suggestedValue === 'number') next.estimateMins = target.suggestedValue;
+        break;
+      case 'locationText':
+        if (typeof target.suggestedValue === 'string') next.locationText = target.suggestedValue;
+        break;
+      case 'jobId':
+        if (typeof target.suggestedValue === 'string') next.jobId = target.suggestedValue;
+        break;
+      case 'existingTaskId':
+        if (typeof target.suggestedValue === 'string') {
+          next.existingTaskId = target.suggestedValue;
+          next.operation = 'update';
+        }
+        break;
+    }
+  }
+  next.legacyFields = {
+    ...(proposal.legacyFields ?? {}),
+    geminiSuggestions: suggestions.map((item) =>
+      item.field === field && item.status === 'pending'
+        ? { ...item, status: decision === 'accept' ? 'accepted' as const : 'ignored' as const }
+        : item
+    ),
+  };
+  return next;
+}
+
 export type CaptureInterpretation = {
   rawText: string;
   outcome: 'none' | 'single' | 'multiple' | 'clarify' | 'blocked';
