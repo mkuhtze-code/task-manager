@@ -4,52 +4,70 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { DEFAULT_SPEECH_LOCALE, normalizeSpeechLocale } from '@/lib/speech/locale';
 import {
   applySpeechRecognitionEvent,
+  mergeSpeechFinal,
   type SpeechRecognitionEventLike,
 } from '@/lib/speechCaptureAssembly';
 
 // Thin wrapper around the browser's native SpeechRecognition API. Chrome
 // (including Chrome for Android) supports this under the webkit-prefixed
-// name; there's no official cross-browser standard yet, so isSupported
-// gracefully hides the mic button anywhere it's missing (notably Safari)
-// rather than showing something broken.
+// name; there's no official cross-browser standard yet, so unsupported
+// browsers keep the text editor available and expose a recoverable mic state.
 //
 // continuous=true: keep listening until the user taps stop.
 // Final transcripts are assembled with *replacement* semantics for progressive
 // hypotheses so "check" → "check on" → "check on Monday" does not become
-// "check check on check on Monday". UI receives one coherent string on stop.
+// "check check on check on Monday". The UI receives live interim hypotheses
+// and one settled final string when the user stops.
 
 type SpeechToTextHandlers = {
   onResult: (text: string) => void;
+  /** Live committed + interim hypothesis for the editable Capture dump. */
+  onTranscript?: (text: string) => void;
+  onStopped?: () => void;
   onError?: (error: string) => void;
-  /** Soft ceiling so a forgotten mic does not run forever. Default 120s. */
+  /** Safety ceiling for a forgotten mic; explicit stop remains the normal endpoint. Default 10 minutes. */
   maxDurationMs?: number;
   language?: string;
 };
 
-const DEFAULT_MAX_DURATION_MS = 120_000;
+const DEFAULT_MAX_DURATION_MS = 10 * 60_000;
 
 export function useSpeechToText({
   onResult,
+  onTranscript,
+  onStopped,
   onError,
   maxDurationMs = DEFAULT_MAX_DURATION_MS,
   language = DEFAULT_SPEECH_LOCALE,
 }: SpeechToTextHandlers) {
   const [isListening, setIsListening] = useState(false);
-  const [isSupported, setIsSupported] = useState(false);
+  const [isSupported, setIsSupported] = useState(() =>
+    typeof window !== 'undefined' && !!((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition)
+  );
   const recognitionRef = useRef<any>(null);
   /** Committed finals only — never interim hypotheses. */
   const committedRef = useRef('');
+  const interimRef = useRef('');
   const maxTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // True while we intentionally called stop() — suppresses restart onend
   const stoppingRef = useRef(false);
   // Prevent double-flush if onend fires more than once after stop
   const flushedRef = useRef(false);
+  const failedRef = useRef(false);
 
   const onResultRef = useRef(onResult);
+  const onTranscriptRef = useRef(onTranscript);
+  const onStoppedRef = useRef(onStopped);
   const onErrorRef = useRef(onError);
   useEffect(() => {
     onResultRef.current = onResult;
   }, [onResult]);
+  useEffect(() => {
+    onTranscriptRef.current = onTranscript;
+  }, [onTranscript]);
+  useEffect(() => {
+    onStoppedRef.current = onStopped;
+  }, [onStopped]);
   useEffect(() => {
     onErrorRef.current = onError;
   }, [onError]);
@@ -71,8 +89,9 @@ export function useSpeechToText({
   const flushResult = useCallback(() => {
     if (flushedRef.current) return;
     flushedRef.current = true;
-    const text = committedRef.current.trim();
+    const text = [committedRef.current, interimRef.current].filter(Boolean).join(' ').trim();
     committedRef.current = '';
+    interimRef.current = '';
     if (text) onResultRef.current(text);
   }, []);
 
@@ -93,7 +112,9 @@ export function useSpeechToText({
 
     stoppingRef.current = false;
     flushedRef.current = false;
+    failedRef.current = false;
     committedRef.current = '';
+    interimRef.current = '';
     clearMaxTimer();
 
     if (recognitionRef.current) {
@@ -113,6 +134,19 @@ export function useSpeechToText({
 
     recognition.onresult = (event: SpeechRecognitionEventLike) => {
       committedRef.current = applySpeechRecognitionEvent(committedRef.current, event);
+      // Interim results are replacement hypotheses. Keep finals committed and
+      // publish only the current interim suffix; never append every hypothesis.
+      const interim: string[] = [];
+      for (let i = Math.max(0, event.resultIndex | 0); i < event.results.length; i += 1) {
+        const piece = event.results[i];
+        if (piece && !piece.isFinal) {
+          const value = piece[0]?.transcript?.trim();
+          if (value) interim.push(value);
+        }
+      }
+      interimRef.current = interim.join(' ');
+      const liveText = [committedRef.current, interimRef.current].filter(Boolean).join(' ').trim();
+      onTranscriptRef.current?.(liveText);
     };
 
     recognition.onerror = (event: any) => {
@@ -122,6 +156,7 @@ export function useSpeechToText({
       if (err === 'aborted' || err === 'no-speech') {
         return;
       }
+      failedRef.current = true;
       setIsListening(false);
       clearMaxTimer();
       if (err) onErrorRef.current?.(err);
@@ -131,7 +166,15 @@ export function useSpeechToText({
       // Chrome sometimes ends continuous sessions after network blips or
       // long silence. Restart unless the user explicitly stopped — committed
       // text is kept and merged with replacement semantics across restarts.
-      if (!stoppingRef.current && recognitionRef.current === recognition) {
+      if (!stoppingRef.current && !failedRef.current && recognitionRef.current === recognition) {
+        // A browser may end a segment on silence before marking its last
+        // hypothesis final. Promote it once, then overlap-merge the next
+        // recognition session so a long dump does not lose that phrase.
+        if (interimRef.current) {
+          committedRef.current = mergeSpeechFinal(committedRef.current, interimRef.current);
+          interimRef.current = '';
+          onTranscriptRef.current?.(committedRef.current);
+        }
         try {
           recognition.start();
           return;
@@ -144,6 +187,7 @@ export function useSpeechToText({
       clearMaxTimer();
       flushResult();
       stoppingRef.current = false;
+      if (!failedRef.current) onStoppedRef.current?.();
     };
 
     recognitionRef.current = recognition;

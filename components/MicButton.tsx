@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useSpeechToText } from '@/lib/useSpeechToText';
 import {
   isBlobSpeechCaptureAvailable,
@@ -34,12 +34,20 @@ function preferCloudBlob(): boolean {
 export default function MicButton({
   onResult,
   size = 'default',
+  onTranscript,
+  onStart,
+  onStateChange,
 }: {
   onResult: (text: string) => void;
+  onTranscript?: (text: string) => void;
+  onStart?: () => void;
+  onStateChange?: (state: 'idle' | 'listening' | 'processing' | 'error' | 'denied' | 'unsupported') => void;
   size?: 'default' | 'small';
 }) {
   const [modeError, setModeError] = useState<string | null>(null);
+  const modeErrorRef = useRef<string | null>(null);
   const [status, setStatus] = useState<'idle' | 'recording' | 'transcribing'>('idle');
+  const [stopPending, setStopPending] = useState(false);
 
   const useCloud = useMemo(() => {
     if (preferCloudBlob() && isBlobSpeechCaptureAvailable()) return true;
@@ -54,12 +62,20 @@ export default function MicButton({
 
   const web = useSpeechToText({
     onResult,
+    onTranscript,
+    onStopped: () => {
+      setStopPending(false);
+      onStateChange?.('idle');
+    },
     language: speechLanguage,
     onError: (err) => {
       if (err === 'not-allowed') {
         console.warn('Dokkit: microphone permission was denied.');
       }
       setModeError(err);
+      modeErrorRef.current = err;
+      setStopPending(false);
+      onStateChange?.(err === 'not-allowed' || err === 'service-not-allowed' ? 'denied' : 'error');
     },
   });
 
@@ -71,8 +87,16 @@ export default function MicButton({
         console.warn('Dokkit: microphone permission was denied.');
       }
       setModeError(err);
+      setStopPending(false);
+      modeErrorRef.current = err;
+      onStateChange?.(err === 'not-allowed' || err === 'service-not-allowed' ? 'denied' : 'error');
     },
-    onStatus: setStatus,
+    onStatus: (next) => {
+      setStatus(next);
+      if (next === 'idle') setStopPending(false);
+      if (next === 'idle' && modeErrorRef.current) return;
+      onStateChange?.(next === 'recording' ? 'listening' : next === 'transcribing' ? 'processing' : 'idle');
+    },
     endpoint:
       (typeof process !== 'undefined' &&
         process.env.NEXT_PUBLIC_DOKKIT_STT_ENDPOINT?.trim()) ||
@@ -85,8 +109,6 @@ export default function MicButton({
     : web.isListening;
   const start = useCloud ? blob.start : web.isSupported ? web.start : blob.start;
   const stop = useCloud ? blob.stop : web.isSupported ? web.stop : blob.stop;
-
-  if (!isSupported) return null;
 
   const classes = [
     'mic-btn',
@@ -108,11 +130,26 @@ export default function MicButton({
     <button
       type="button"
       className={classes}
-      onClick={() => (isListening ? stop() : start())}
-      aria-label={label}
+      onClick={() => {
+        setModeError(null);
+        modeErrorRef.current = null;
+        if (isListening) {
+          setStopPending(true);
+          onStateChange?.('processing');
+          stop();
+        } else if (isSupported) {
+          setStopPending(false);
+          onStart?.();
+          onStateChange?.('listening');
+          start();
+        } else {
+          onStateChange?.('unsupported');
+        }
+      }}
+      aria-label={isListening ? 'Stop dictation' : isSupported ? 'Dictate by voice' : 'Voice dictation unavailable'}
       aria-pressed={isListening}
-      title={modeError || label}
-      disabled={status === 'transcribing'}
+      title={modeError || (isSupported ? label : 'Voice dictation is unavailable in this browser. You can still type.')}
+      disabled={status === 'transcribing' || stopPending}
     >
       <MicIcon />
       {isListening && status !== 'transcribing' && <span className="mic-btn-pulse" />}

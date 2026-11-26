@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   onClose: vi.fn(),
   detectCaptureCollection: vi.fn(() => null),
   detectListIntent: vi.fn(() => null),
-  processCaptureSpeech: vi.fn(() => ({ outcome: 'CREATE_TASK', proposals: [], rawText: '', collection: null })),
+  processCaptureSpeech: vi.fn((input?: { text?: string }) => ({ outcome: 'CREATE_TASK' as string, proposals: [] as unknown[], rawText: input?.text ?? '', collection: null })),
   supabaseFrom: vi.fn(),
   supabaseQuery: { select: vi.fn(), eq: vi.fn(), order: vi.fn(), insert: vi.fn(), single: vi.fn() },
 }));
@@ -65,7 +65,21 @@ vi.mock('@/lib/unifiedInput/oneShot', () => ({
   oneShotGate: () => ({ ready: true }),
 }));
 vi.mock('@/components/LocationAutocomplete', () => ({ default: () => null }));
-vi.mock('@/components/MicButton', () => ({ default: () => null }));
+vi.mock('@/components/MicButton', () => ({
+  default: (props: {
+    onStart?: () => void;
+    onTranscript?: (text: string) => void;
+    onResult: (text: string) => void;
+    onStateChange?: (state: 'idle' | 'listening' | 'processing' | 'error' | 'denied' | 'unsupported') => void;
+  }) => (
+    <div>
+      <button type="button" onClick={() => { props.onStart?.(); props.onStateChange?.('listening'); }}>Start test dictation</button>
+      <button type="button" onClick={() => props.onTranscript?.('Call Ben before lunch and then email Sarah Friday')}>Inject partial transcript</button>
+      <button type="button" onClick={() => props.onStateChange?.('denied')}>Deny test mic</button>
+      <button type="button" onClick={() => { props.onStateChange?.('processing'); props.onResult('Call Ben before lunch and then email Sarah Friday'); props.onStateChange?.('idle'); }}>Stop test dictation</button>
+    </div>
+  ),
+}));
 vi.mock('@/components/icons', () => ({ MapPinIcon: () => null }));
 
 import { CaptureSheet } from '@/components/CaptureSheet';
@@ -151,6 +165,65 @@ beforeEach(() => {
 });
 
 describe('Capture Dock UI authorization boundary', () => {
+  it('streams speech into the editable dump and reviews the settled text through the shared compiler', async () => {
+    mocks.processCaptureSpeech.mockImplementationOnce((input?: { text?: string }) => ({
+      outcome: 'CREATE_MULTIPLE_TASKS',
+      rawText: input?.text ?? '',
+      collection: null,
+      proposals: [
+        { actId: 'voice-ben', kind: 'action', summary: 'Call Ben before lunch', blocked: false, reason: 'positive_action', actionConfidence: 'high' },
+        { actId: 'voice-sarah', kind: 'action', summary: 'Email Sarah Friday', blocked: false, reason: 'positive_action', actionConfidence: 'high' },
+      ],
+    }));
+    const view = renderCaptureSheet();
+    view.rerenderWithProps({ taskText: '' });
+    fireEvent.click(screen.getByRole('button', { name: 'Start test dictation' }));
+    expect(screen.getByTestId('capture-speech-state').textContent).toContain('Listening');
+    fireEvent.click(screen.getByRole('button', { name: 'Inject partial transcript' }));
+    expect(mocks.setTaskText).toHaveBeenCalledWith('Call Ben before lunch and then email Sarah Friday');
+    fireEvent.click(screen.getByRole('button', { name: 'Stop test dictation' }));
+    expect(mocks.setTaskText).toHaveBeenLastCalledWith('Call Ben before lunch and then email Sarah Friday.');
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Review day dump' }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole('button', { name: 'Review day dump' }));
+    await waitFor(() => {
+      expect(mocks.processCaptureSpeech).toHaveBeenCalledWith(expect.objectContaining({
+        text: 'Call Ben before lunch and then email Sarah Friday.',
+      }));
+    });
+    expect(await screen.findByRole('group', { name: 'Review actions to create or update' })).toBeTruthy();
+    expect(screen.getByRole('textbox', { name: 'Edit action: Call Ben before lunch' })).toBeTruthy();
+    expect(screen.getByRole('textbox', { name: 'Edit action: Email Sarah Friday' })).toBeTruthy();
+    expect(mocks.addTaskWithOverrides).not.toHaveBeenCalled();
+  });
+
+  it('reinterprets the edited speech transcript without restarting Capture', async () => {
+    const view = renderCaptureSheet();
+    view.rerenderWithProps({ taskText: '' });
+    fireEvent.click(screen.getByRole('button', { name: 'Start test dictation' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Inject partial transcript' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Stop test dictation' }));
+    const input = screen.getByPlaceholderText('Dump the whole day — calls, jobs, places, timings, loose ends…');
+    fireEvent.change(input, { target: { value: 'Email Sarah Friday' } });
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Review day dump' }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole('button', { name: 'Review day dump' }));
+    await waitFor(() => {
+      expect(mocks.processCaptureSpeech).toHaveBeenCalledWith(expect.objectContaining({
+        text: 'Email Sarah Friday',
+      }));
+    });
+    expect(mocks.addTaskWithOverrides).not.toHaveBeenCalled();
+  });
+
+  it('keeps microphone permission failures recoverable without removing the text editor', () => {
+    const view = renderCaptureSheet();
+    view.rerenderWithProps({ taskText: '' });
+    // The component-level status is driven by the same callback exposed to the
+    // real mic control; a denied device never disables the textarea.
+    fireEvent.click(screen.getByRole('button', { name: 'Deny test mic' }));
+    expect(screen.getByTestId('capture-speech-state').textContent).toContain('denied');
+    expect(screen.getByPlaceholderText('Dump the whole day — calls, jobs, places, timings, loose ends…')).toBeTruthy();
+  });
+
   it('does not execute or persist anything just because the capture sheet rendered', () => {
     renderCaptureSheet();
 

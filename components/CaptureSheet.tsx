@@ -29,7 +29,7 @@ type JobLocationCandidate,
 } from '@/lib/unifiedInput/resolve';
 import LocationAutocomplete from '@/components/LocationAutocomplete';
 import MicButton from '@/components/MicButton';
-import { useCaptureSpeech, textForCaptureField } from '@/hooks/useCaptureSpeech';
+import { useCaptureSpeech } from '@/hooks/useCaptureSpeech';
 import {
 detectCaptureCollection,
 type CaptureProposal,
@@ -58,7 +58,6 @@ import { canUseEnrichedItemSplit, extractCaptureEstimate, extractCapturePlaceCan
 import { extractEncounterConditionText } from '@/lib/speech/semantic/conditions';
 import { findSavedPlaceMatch, validateSavedPlaceDraft, type SavedPlace } from '@/lib/capture/savedPlaces';
 import { requestCaptureEnrichment } from '@/lib/enrichment/client';
-import { requestCaptureProposalEnrichment } from '@/lib/enrichment/client';
 import { enrichCaptureInterpretation } from '@/lib/capture/enrich';
 import { shouldBoost } from '@/lib/enrichment/shouldBoost';
 import {
@@ -67,6 +66,7 @@ import {
   type CaptureProposalItem,
 } from '@/lib/capture/proposal';
 import { interpretCapture } from '@/lib/capture/interpret';
+import { applyCaptureSpeechCorrections, cleanCaptureTranscript, learnCaptureSpeechCorrection } from '@/lib/capture/cleanTranscript';
 import { commitCaptureProposals, type CaptureCommitOverrides } from '@/lib/capture/commit';
 import { resolveCaptureProposals, type CaptureGraphTask } from '@/lib/capture/resolve';
 import type { EnrichedMeaning } from '@/lib/enrichment/types';
@@ -387,6 +387,10 @@ visitDurationMins = null,
 // The input owns its keystroke state; this ref is the synchronous source of
 // truth for Dock/Enter while parent state receives only committed drafts.
 const draftTextRef = useRef(taskText);
+const speechBaseTextRef = useRef('');
+const speechCorrectionsRef = useRef<Record<string, string>>({});
+const speechOriginRef = useRef(false);
+const [speechUiState, setSpeechUiState] = useState<'idle' | 'listening' | 'processing' | 'error' | 'denied' | 'unsupported'>('idle');
 const draftControllerRef = useRef<CaptureDraftController | null>(null);
 const enrichmentTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 const enrichmentRef = useRef<{ raw: string; proposal: EnrichedMeaning } | null>(null);
@@ -412,7 +416,11 @@ const [moreOpen, setMoreOpen] = useState(false);
 const [estimateHintVisible, setEstimateHintVisible] = useState(false);
 const [collectionFeedback, setCollectionFeedback] = useState<string | null>(null);
 const [savedPlaces, setSavedPlaces] = useState<SavedPlace[]>([]);
-const captureGraphContext = useMemo(() => ({ tasks: graphTasks, jobs: jobs.map((job) => ({ id: job.id, name: job.name, aliases: entityMemory.aliases.filter((alias) => alias.entityId === job.id && alias.entityType === 'job').map((alias) => alias.alias) })), places: savedPlaces.map((place) => ({ id: place.id, name: place.name, keywords: place.keywords ?? [] })), currentJobId: graphCurrentJobId ?? captureJobId }), [graphTasks, jobs, savedPlaces, graphCurrentJobId, captureJobId]);
+const captureGraphContext = useMemo(() => ({ tasks: graphTasks, jobs: jobs.map((job) => ({ id: job.id, name: job.name, aliases: entityMemory.aliases.filter((alias) => alias.entityId === job.id && alias.entityType === 'job').map((alias) => alias.alias) })), places: savedPlaces.map((place) => ({ id: place.id, name: place.name, keywords: place.keywords ?? [] })), currentJobId: graphCurrentJobId ?? captureJobId }), [graphTasks, jobs, savedPlaces, graphCurrentJobId, captureJobId, entityMemory.aliases]);
+const captureSpeechLexicon = useMemo(() => [
+  ...captureGraphContext.jobs.flatMap((job) => [job.name, ...(job.aliases ?? [])]),
+  ...captureGraphContext.places.flatMap((place) => [place.name, ...(place.keywords ?? [])]),
+], [captureGraphContext]);
 const [savePlaceName, setSavePlaceName] = useState('');
 const [savePlaceKeywords, setSavePlaceKeywords] = useState('');
 const [savePlaceNote, setSavePlaceNote] = useState('');
@@ -461,7 +469,7 @@ loadActiveRequestLocal(userId)
 const [engineHydratedUserId, setEngineHydratedUserId] = useState<string | null>(null);
 const engineStateReady = !userId || engineHydratedUserId === userId;
 const [engineExplain, setEngineExplain] = useState<string | null>(null);
-const { speechStatus, processSpokenText, clearSpeechStatus, confirmSpeechLearning } =
+const { clearSpeechStatus } =
 useCaptureSpeech({
 userId,
 });
@@ -639,47 +647,40 @@ function prefetchCaptureEnrichment(raw: string) {
   }, 220);
 }
 
-/** Dock waits for the current draft's in-flight proposal instead of racing it. */
-async function resolveCaptureEnrichment(raw: string): Promise<EnrichedMeaning | null> {
-  const normalized = raw.trim();
-  if (enrichmentRef.current?.raw === normalized) return enrichmentRef.current.proposal;
-  if (enrichmentTimerRef.current) {
-    clearTimeout(enrichmentTimerRef.current);
-    enrichmentTimerRef.current = null;
+function onSpeechStart() {
+  speechBaseTextRef.current = draftTextRef.current.trim();
+  setSpeechUiState('listening');
+  speechOriginRef.current = true;
+  clearSpeechStatus();
+}
+
+function onSpeechStateChange(state: 'idle' | 'listening' | 'processing' | 'error' | 'denied' | 'unsupported') {
+  setSpeechUiState(state);
+  if (state === 'denied' || state === 'unsupported' ||
+    (state === 'error' && draftTextRef.current === speechBaseTextRef.current)) {
+    speechOriginRef.current = false;
   }
-  return startCaptureEnrichment(normalized);
+}
+
+function onSpeechTranscript(partial: string) {
+  const merged = [speechBaseTextRef.current, partial.trim()].filter(Boolean).join(' ');
+  draftTextRef.current = merged;
+  setTaskText(merged);
+  setPendingCaptureBatch(null);
+  setCommitConfirmation(null);
 }
 
 function onSpeechResult(spoken: string) {
-const uid = userId ?? 'anon';
-const collectionContext = buildCollectionContext();
-
-const result = processSpokenText(spoken, {
-  understandingContext: buildSpeechContext(),
-  userId: uid,
-  collectionContext,
-});
-
-if (!result) {
-  const combined = [draftTextRef.current.trim(), spoken].filter(Boolean).join(' ');
-  prefetchCaptureEnrichment(combined);
-  setTaskText((prev) => (prev ? `${prev.trim()} ${spoken}` : spoken));
-  return;
-}
-
-const next = textForCaptureField(result);
-const existing = draftTextRef.current.trim();
-const combined = !existing || next.toLowerCase().includes(existing.toLowerCase())
-  ? next
-  : `${existing} ${next}`;
-prefetchCaptureEnrichment(combined);
-
-setTaskText((prev) => {
-  if (!prev.trim()) return next;
-  if (next.toLowerCase().includes(prev.trim().toLowerCase())) return next;
-  return `${prev.trim()} ${next}`;
-});
-
+  const cleaned = applyCaptureSpeechCorrections(cleanCaptureTranscript(spoken, captureSpeechLexicon), speechCorrectionsRef.current);
+  const merged = [speechBaseTextRef.current, cleaned].filter(Boolean).join(' ');
+  draftTextRef.current = merged;
+  setTaskText(merged);
+  setSpeechUiState('idle');
+  setPendingCaptureBatch(null);
+  setCommitConfirmation(null);
+  completedDraftRef.current = null;
+  speechOriginRef.current = true;
+  prefetchCaptureEnrichment(merged);
 }
 
 useEffect(() => {
@@ -804,7 +805,6 @@ setListBusy(true);
 try {
   const applied = await applyListIntent(intent, listOps);
 
-  confirmSpeechLearning();
   clearSpeechStatus();
   setPendingClarification(null);
 
@@ -892,7 +892,7 @@ async function executeReviewedCaptureBatch(batchOverride?: PendingCaptureBatch) 
   if (committed.completed) {
     const periodCounts = committed.proposals.filter((p)=>p.status==='created').reduce<Record<string,number>>((counts,p)=>{const m=(p.intendedTime??'').trim().match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i);let period='Unplaced';if(m){let h=Number(m[1]);const mer=m[3]?.toLowerCase();if(mer==='pm'&&h<12)h+=12;if(mer==='am'&&h===12)h=0;period=h<11?'Morning':h<14?'Midday':h<17?'Afternoon':'Evening';}counts[period]=(counts[period]??0)+1;return counts;},{});
     const where=Object.entries(periodCounts).map(([period,count])=>`${period} ${count}`).join(' · ');
-    confirmSpeechLearning(); clearSpeechStatus(); completedDraftRef.current=batch.rawText;
+    clearSpeechStatus(); completedDraftRef.current=batch.rawText;
     finishCaptureSuccess(batch.rawText,{userId,clearDraftText,setPendingCaptureBatch,setCollectionFeedback,setSavePlaceOpen,setPendingClarification,clearSpeechStatus,onClose:()=>{}});
     setCommitConfirmation(`${createdCount} ${createdCount===1?'item':'items'} added. ${where||'They are in Today’s matching periods.'}`);
     return;
@@ -968,53 +968,18 @@ async function tryDock() {
       currentResolution?.state === 'known'
         ? currentResolution.candidate.jobId
         : (currentConfirmedJobId ?? captureJobId);
-    const speechResult = speechStatus?.result ?? null;
-    const speechMatchesLine =
-      !!speechResult && textForCaptureField(speechResult).trim() === line;
-    const canonicalInterpretation =
-      speechMatchesLine && speechStatus?.interpretation
-        ? speechStatus.interpretation
-        : interpretCapture({
-            text: line,
-            source: speechMatchesLine ? 'speech_transcript' : 'text',
-            todayIso: captureSurfaceDate || undefined,
-            understandingContext: buildSpeechContext(),
-            userId: userId ?? 'anon',
-            collectionContext: buildCollectionContext(),
-            speechResult: speechResult && speechResult.rawText.trim() === line ? speechResult : null,
-          });
-    const resolvedCanonicalProposals = resolveCaptureProposals({ rawText: line, proposals: canonicalInterpretation.proposals, context: captureGraphContext });
-    const hasKnownJobMention = resolvedCanonicalProposals.some((proposal) =>
-      !proposal.blocked && !proposal.jobId && captureGraphContext.jobs.some((job) =>
-        [job.name, ...(job.aliases ?? [])].some((label) => line.toLocaleLowerCase().includes(label.toLocaleLowerCase()))
-      )
-    );
-    const hasPossibleTaskMatch = captureGraphContext.tasks.some((task) =>
-      !['done', 'completed', 'closed'].includes(task.status) &&
-      task.text.split(/\s+/).filter((word) => word.length > 3 && line.toLocaleLowerCase().includes(word.toLocaleLowerCase())).length >= 2
-    );
-    const isCollectionCommand = /\b(?:list|checklist)\b/i.test(line) && /\b(?:add|append|put|include|complete|remove|update|close|reopen)\b/i.test(line);
-    const shouldEnrichProposals = !isCollectionCommand && shouldBoost({ raw: line }, {
-      activeListExists: false,
-      listActionAmbiguous: false,
-      deterministicLocationOrJobWeak: hasKnownJobMention || hasPossibleTaskMatch ||
-        /\b(?:if there(?:'|’)s time|if time allows|if possible|when there is time)\b/i.test(line),
+    const canonicalInterpretation = interpretCapture({
+      text: line,
+      source: speechOriginRef.current ? 'speech_transcript' : 'text',
+      todayIso: captureSurfaceDate || undefined,
+      understandingContext: buildSpeechContext(),
+      userId: userId ?? 'anon',
+      collectionContext: buildCollectionContext(),
     });
-    const proposalSuggestions = shouldEnrichProposals
-      ? await requestCaptureProposalEnrichment({
-          rawText: line.slice(0, 900),
-          proposals: resolvedCanonicalProposals.map((proposal) => ({
-            proposalId: proposal.proposalId, summary: proposal.summary, sourceText: proposal.sourceText,
-            jobId: proposal.jobId ?? null, existingTaskId: proposal.existingTaskId ?? null,
-            blocked: proposal.blocked ?? false,
-          })),
-          graph: {
-            jobs: captureGraphContext.jobs.slice(0, 30),
-            tasks: captureGraphContext.tasks.filter((task) => !['done', 'completed', 'closed'].includes(task.status)).slice(0, 40),
-            places: captureGraphContext.places.slice(0, 20),
-          },
-        })
-      : null;
+    const resolvedCanonicalProposals = resolveCaptureProposals({ rawText: line, proposals: canonicalInterpretation.proposals, context: captureGraphContext });
+    // Optional proposal enhancement is deliberately excluded from the review hot path.
+    // The transcript and deterministic proposals are immediately reviewable.
+    const proposalSuggestions = null;
     const enrichedInterpretation = enrichCaptureInterpretation({
       interpretation: { ...canonicalInterpretation, proposals: resolvedCanonicalProposals },
       graph: captureGraphContext, rawText: line, suggestions: proposalSuggestions,
@@ -1055,7 +1020,8 @@ async function tryDock() {
     });
 
     // Enrichment is advisory: it may supply legacy collection context, but cannot authorize a write.
-    const enrichment = await resolveCaptureEnrichment(line);
+    // Use only enrichment already completed in the background; never await a network call before review.
+    const enrichment = enrichmentRef.current?.raw === line ? enrichmentRef.current.proposal : null;
     const mergedEnrichment = mergeEnrichmentProposal({
       title: currentThought?.intent || estimate.text,
       locationText: captureLocation.trim() || currentThought?.locationHint || null,
@@ -1216,14 +1182,19 @@ onClick={(e) => e.stopPropagation()}
         setTaskText={setTaskText}
         draftRef={draftTextRef}
         controllerRef={draftControllerRef}
-        speechStatusActive={!!speechStatus}
+        speechStatusActive={false}
         clearSpeechStatus={clearSpeechStatus}
         collectionFeedbackActive={!!collectionFeedback}
         clearCollectionFeedback={() => setCollectionFeedback(null)}
         error={error}
         onSubmit={tryDock}
         onDraftChange={(next) => {
+          if (speechOriginRef.current) {
+            const correction = learnCaptureSpeechCorrection(draftTextRef.current, next, captureSpeechLexicon);
+            if (correction) speechCorrectionsRef.current[correction.source] = correction.target;
+          }
           prefetchCaptureEnrichment(next);
+          speechOriginRef.current = false;
           completedDraftRef.current = null;
           // Preserve any unfinished batch in session storage for the original
           // dump, but detach it from the newly edited draft.
@@ -1232,40 +1203,13 @@ onClick={(e) => e.stopPropagation()}
         }}
       />
 
-      <MicButton onResult={onSpeechResult} />
+      <MicButton onResult={onSpeechResult} onStart={onSpeechStart} onTranscript={onSpeechTranscript} onStateChange={onSpeechStateChange} />
     </div>
+    {speechUiState !== 'idle' ? <div className={`capture-speech-live capture-speech-live--${speechUiState}`} role="status" aria-live="polite" data-testid="capture-speech-state"><span aria-hidden="true">{speechUiState === 'listening' ? '●' : speechUiState === 'processing' ? '···' : '!'}</span><span>{speechUiState === 'listening' ? 'Listening — your words appear here as you speak' : speechUiState === 'processing' ? 'Settling transcript…' : speechUiState === 'denied' ? 'Microphone access was denied. You can still type your day dump.' : speechUiState === 'unsupported' ? 'Live dictation is unavailable in this browser. You can still type your day dump.' : 'Dictation stopped unexpectedly. Your text is still editable; try again or keep typing.'}</span></div> : null}
     {!taskText.trim() && !pendingCaptureBatch ? <p className="capture-dump-empty">Nothing is added while you write. Review the whole dump before any change reaches Today.</p> : null}
     </section>
 
     {dockBusy ? <div className="capture-interpreting-state" role="status" aria-live="polite"><span className="capture-interpreting-state__mark" aria-hidden="true">···</span><div><strong>Reading the day dump</strong><p>Separating actions and checking their dates. Nothing is committed yet.</p></div></div> : null}
-
-    {speechStatus && speechStatus.message && !pendingCaptureBatch ? (
-      <div
-        className={`capture-speech-status capture-speech-status-${speechStatus.tone}`}
-        role="status"
-        aria-live="polite"
-      >
-        {speechStatus.tone !== 'neutral' ? (
-          <span className="capture-speech-status-label">
-            {speechStatus.tone === 'propose'
-              ? 'Suggestion'
-              : speechStatus.tone === 'ask'
-                ? 'Needs your input'
-                : 'No action taken'}
-          </span>
-        ) : null}
-        <span>{speechStatus.message}</span>
-
-        <button
-          type="button"
-          className="btn-text capture-speech-status-dismiss"
-          onClick={clearSpeechStatus}
-          aria-label="Dismiss"
-        >
-          Dismiss
-        </button>
-      </div>
-    ) : null}
 
     {pendingCaptureBatch ? (
       <section className="capture-batch-review capture-review-workspace" role="group" aria-label="Review actions to create or update" aria-busy={dockBusy}>
