@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { DEFAULT_SPEECH_LOCALE, normalizeSpeechLocale } from '@/lib/speech/locale';
 import {
   applySpeechRecognitionEvent,
+  mergeSpeechFinal,
   type SpeechRecognitionEventLike,
 } from '@/lib/speechCaptureAssembly';
 
@@ -166,6 +167,14 @@ export function useSpeechToText({
       // long silence. Restart unless the user explicitly stopped — committed
       // text is kept and merged with replacement semantics across restarts.
       if (!stoppingRef.current && !failedRef.current && recognitionRef.current === recognition) {
+        // A browser may end a segment on silence before marking its last
+        // hypothesis final. Promote it once, then overlap-merge the next
+        // recognition session so a long dump does not lose that phrase.
+        if (interimRef.current) {
+          committedRef.current = mergeSpeechFinal(committedRef.current, interimRef.current);
+          interimRef.current = '';
+          onTranscriptRef.current?.(committedRef.current);
+        }
         try {
           recognition.start();
           return;
