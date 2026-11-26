@@ -54,6 +54,7 @@ export default function TravelHome() {
     Record<string, number>
   >({});
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const { entitlements, loading: entLoading } = useEntitlements(
     session?.user?.id
@@ -130,10 +131,18 @@ export default function TravelHome() {
 
   const loadTrips = useCallback(async () => {
     setLoading(true);
-    const { data } = await supabase
+    setLoadError(null);
+    const { data, error: tripsError } = await supabase
       .from('trips')
       .select('*')
-      .order('start_date', { ascending: true });
+       .order('start_date', { ascending: true });
+
+    if (tripsError) {
+      console.error(tripsError);
+      setLoadError("Trips couldn't load — tap to retry");
+      setLoading(false);
+      return;
+    }
 
     const list = (data as Trip[]) || [];
     setTrips(list);
@@ -444,7 +453,11 @@ export default function TravelHome() {
       </div>
 
 
-      {loading ? (
+      {loadError ? (
+        <button type="button" className="ins-surface-state ins-surface-state--error ins-surface-state--retry" onClick={() => void loadTrips()} aria-live="assertive" data-state-action="retry">
+          {loadError}
+        </button>
+      ) : loading ? (
         <div className="empty-state ins-surface-state ins-surface-state--loading" role="status"><span className="ins-surface-state__mark" aria-hidden="true" />Loading trips</div>
       ) : trips.length === 0 ? (
         <div className="empty-state travel-empty ins-surface-state ins-surface-state--empty"><span className="ins-surface-state__mark" aria-hidden="true" />
@@ -458,12 +471,12 @@ export default function TravelHome() {
       ) : (
         <div className="travel-workspace">
           {sections.map((sec) => (
-            <section key={sec.key} className="trip-section">
+            <section key={sec.key} className="trip-section ins-list-section">
               <header className="trip-section-header">
                 <h2 className="trip-section-title">{sec.title}</h2>
                 {sec.lede ? <p className="trip-section-lede">{sec.lede}</p> : null}
               </header>
-              <div className="trip-list-maybach">{sec.items.map(renderRow)}</div>
+              <div className="trip-list-maybach ins-object-list">{sec.items.map(renderRow)}</div>
             </section>
           ))}
         </div>
