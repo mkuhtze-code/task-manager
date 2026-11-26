@@ -21,6 +21,37 @@ function verbsIn(text: string): string[] {
   );
 }
 
+function beginsWithAction(text: string): boolean {
+  const candidate = text.trim().replace(/^(?:and|then|also)\s+/i, '');
+  ACTION_VERBS.lastIndex = 0;
+  const match = ACTION_VERBS.exec(candidate);
+  ACTION_VERBS.lastIndex = 0;
+  return match?.index === 0;
+}
+
+/**
+ * A comma is a clause boundary only when the left side already contains an
+ * action and the right side begins a new action. This keeps prefixes such as
+ * "At Riverside Apartments job, call Sarah" attached to their action while
+ * splitting "Call Ben, email Sarah, invoice James".
+ */
+function splitCommaActionFrames(text: string): string[] {
+  const parts = text.split(/,\s*/);
+  if (parts.length < 2) return [text];
+  const frames: string[] = [];
+  let current = parts[0];
+  for (const next of parts.slice(1)) {
+    if (verbsIn(current).length > 0 && beginsWithAction(next)) {
+      frames.push(current.trim());
+      current = next;
+    } else {
+      current += ', ' + next;
+    }
+  }
+  frames.push(current.trim());
+  return frames.filter(Boolean);
+}
+
 /**
  * Split coordinated independent commitment frames. These boundaries are
  * intentionally linguistic (speaker/commitment reset), not every "and".
@@ -81,10 +112,10 @@ export function extractActionClauses(text: string): ActionClause[] {
   const trimmed = text.trim();
   if (!trimmed) return [];
 
-  const discourseParts = trimmed
-    // "Then" and "also" are strong act boundaries when followed by a fresh
-    // imperative. Keep the discourse marker on the following source span.
-    .split(/(?<=[.!?])\s+|\r?\n+|\s+—\s+|\s*,\s*wait,?[\s]+|\s+\bOh,?\s+and\b\s+|\s+\bSo\s+(?:let'?s|lets)\b\s+|\s+(?=(?:(?:and\s+)?then|also,?)\s+(?:call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|head|drive|travel|visit|stop|arrive|attend|return)\b)/i)
+  const discourseParts = splitCommaActionFrames(trimmed)
+    .flatMap((part) => part.split(
+      /(?<=[.!?])\s+|\r?\n+|\s+—\s+|\s*,\s*wait,?[\s]+|\s*;\s*(?=(?:call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|head|drive|travel|visit|stop|arrive|attend|return)\b)|\s+\bOh,?\s+and\b\s+|\s+\bSo\s+(?:let'?s|lets)\b\s+|\s+(?=(?:(?:and\s+)?then|also,?)\s+(?:call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|head|drive|travel|visit|stop|arrive|attend|return)\b)|\s+(?=(?:before|after)\s+(?:go|going|head|heading|drive|driving|travel|travelling|traveling|visit|visiting|stop|stopping|arrive|arriving|attend|attending)\b)/i
+    ))
     .map((p) => p.trim())
     .filter(Boolean);
 

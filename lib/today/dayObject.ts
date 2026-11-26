@@ -179,19 +179,22 @@ export function deriveDayObjectSegments<
   const waiting = unplaced.filter((row) => row.task.time_role === 'conditional');
   const waitingIds = new Set(waiting.map((row) => row.task.id));
   const schedulableUnplaced = unplaced.filter((row) => !waitingIds.has(row.task.id));
-  const carry = schedulableUnplaced.filter((row) => plan?.sequence.carryIds.includes(row.task.id) || plan?.byId[row.task.id]?.fit === 'carry_safe');
+  // Grounded job/place work has a reliable operational home even when the
+  // fit planner has no clock projection. Keep it on Today as Flexible rather
+  // than letting a generic carry/poor/blocked fit label bury that context.
+  const flexible = schedulableUnplaced.filter(isJobOrPlaceLinked);
+  const flexibleIds = new Set(flexible.map((row) => row.task.id));
+  const unresolved = schedulableUnplaced.filter((row) => !flexibleIds.has(row.task.id));
+  const carry = unresolved.filter((row) => plan?.sequence.carryIds.includes(row.task.id) || plan?.byId[row.task.id]?.fit === 'carry_safe');
   const carryIds = new Set(carry.map((row) => row.task.id));
-  const rest = schedulableUnplaced.filter((row) => !carryIds.has(row.task.id));
+  const rest = unresolved.filter((row) => !carryIds.has(row.task.id));
   const later = rest.filter((row) => plan?.byId[row.task.id]?.fit === 'poor');
   const laterIds = new Set(later.map((row) => row.task.id));
   const restAfterLater = rest.filter((row) => !laterIds.has(row.task.id));
   const blocked = restAfterLater.filter((row) => plan?.byId[row.task.id]?.fit === 'blocked');
   const blockedIds = new Set(blocked.map((row) => row.task.id));
   const restAfterFit = restAfterLater.filter((row) => !blockedIds.has(row.task.id));
-  const restAfterWaiting = restAfterFit;
-  const flexible = restAfterWaiting.filter(isJobOrPlaceLinked);
-  const flexibleIds = new Set(flexible.map((row) => row.task.id));
-  const needsPlacement = restAfterWaiting.filter((row) => !flexibleIds.has(row.task.id));
+  const needsPlacement = restAfterFit;
   const invalidCommitments = commitments.filter((commitment) => {
     if (commitment.all_day || isValidCommitmentRange(commitment)) return false;
     const start = new Date(commitment.start_at);
