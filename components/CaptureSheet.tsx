@@ -57,7 +57,8 @@ import { shouldShowEstimateHint, markEstimateHintSeen } from '@/lib/uxFlags';
 import { canUseEnrichedItemSplit, extractCaptureEstimate, extractCapturePlaceCandidate, stripCaptureReminderLead } from '@/lib/capture/captureSemantics';
 import { extractEncounterConditionText } from '@/lib/speech/semantic/conditions';
 import { findSavedPlaceMatch, validateSavedPlaceDraft, type SavedPlace } from '@/lib/capture/savedPlaces';
-import { requestCaptureEnrichment } from '@/lib/enrichment/client';
+import { requestCaptureEnrichment, requestCaptureProposalEnrichment } from '@/lib/enrichment/client';
+import type { CaptureProposalEnrichment } from '@/lib/enrichment/captureProposalSchema';
 import { enrichCaptureInterpretation } from '@/lib/capture/enrich';
 import { shouldBoost } from '@/lib/enrichment/shouldBoost';
 import {
@@ -395,6 +396,8 @@ const draftControllerRef = useRef<CaptureDraftController | null>(null);
 const enrichmentTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 const enrichmentRef = useRef<{ raw: string; proposal: EnrichedMeaning } | null>(null);
 const enrichmentRequestRef = useRef<{ raw: string; promise: Promise<EnrichedMeaning | null> } | null>(null);
+const proposalEnrichmentRef = useRef<{ raw: string; suggestions: CaptureProposalEnrichment } | null>(null);
+const proposalEnrichmentRequestRef = useRef<{ raw: string; promise: Promise<CaptureProposalEnrichment | null> } | null>(null);
 useEffect(() => () => {
   if (enrichmentTimerRef.current) clearTimeout(enrichmentTimerRef.current);
 }, []);
@@ -635,15 +638,66 @@ function startCaptureEnrichment(raw: string): Promise<EnrichedMeaning | null> {
   return promise;
 }
 
+function startCaptureProposalEnrichment(raw: string): Promise<CaptureProposalEnrichment | null> {
+  const normalized = raw.trim();
+  if (!normalized || normalized.length > 900) return Promise.resolve(null);
+  if (proposalEnrichmentRequestRef.current?.raw === normalized) return proposalEnrichmentRequestRef.current.promise;
+
+  // Compile and ground first. The model only receives the existing proposal set;
+  // it cannot become a source of actions or a gate to opening review.
+  const deterministic = interpretCapture({
+    text: normalized,
+    source: speechOriginRef.current ? 'speech_transcript' : 'text',
+    todayIso: captureSurfaceDate || undefined,
+    lexicon: captureSpeechLexicon,
+    understandingContext: buildSpeechContext(),
+    userId: userId ?? 'anon',
+    collectionContext: buildCollectionContext(),
+  });
+  const grounded = resolveCaptureProposals({
+    rawText: normalized,
+    proposals: deterministic.proposals,
+    context: captureGraphContext,
+  });
+  if (grounded.length === 0) return Promise.resolve(null);
+
+  const promise = requestCaptureProposalEnrichment({
+    rawText: normalized,
+    proposals: grounded.map((proposal) => ({
+      proposalId: proposal.proposalId,
+      summary: proposal.summary,
+      sourceText: proposal.sourceText,
+      jobId: proposal.jobId ?? null,
+      existingTaskId: proposal.existingTaskId ?? null,
+      blocked: proposal.blocked ?? false,
+    })),
+    graph: {
+      jobs: captureGraphContext.jobs,
+      tasks: captureGraphContext.tasks.map((task) => ({ id: task.id, text: task.text, status: task.status })),
+      places: captureGraphContext.places,
+    },
+  }).then((suggestions) => {
+    if (suggestions && draftTextRef.current.trim() === normalized) {
+      proposalEnrichmentRef.current = { raw: normalized, suggestions };
+    }
+    return suggestions;
+  });
+  proposalEnrichmentRequestRef.current = { raw: normalized, promise };
+  return promise;
+}
+
 function prefetchCaptureEnrichment(raw: string) {
   if (enrichmentTimerRef.current) clearTimeout(enrichmentTimerRef.current);
   enrichmentRef.current = null;
   enrichmentRequestRef.current = null;
+  proposalEnrichmentRef.current = null;
+  proposalEnrichmentRequestRef.current = null;
   const normalized = raw.trim();
   if (!normalized || normalized.length > 900) return;
   enrichmentTimerRef.current = setTimeout(() => {
     enrichmentTimerRef.current = null;
     void startCaptureEnrichment(normalized);
+    void startCaptureProposalEnrichment(normalized);
   }, 220);
 }
 
@@ -978,9 +1032,11 @@ async function tryDock() {
       collectionContext: buildCollectionContext(),
     });
     const resolvedCanonicalProposals = resolveCaptureProposals({ rawText: line, proposals: canonicalInterpretation.proposals, context: captureGraphContext });
-    // Optional proposal enhancement is deliberately excluded from the review hot path.
-    // The transcript and deterministic proposals are immediately reviewable.
-    const proposalSuggestions = null;
+    // Use only an already-completed proposal advisory. Never wait for Gemini:
+    // deterministic + C4 proposals are reviewable immediately and remain authoritative.
+    const proposalSuggestions = proposalEnrichmentRef.current?.raw === line
+      ? proposalEnrichmentRef.current.suggestions
+      : null;
     const enrichedInterpretation = enrichCaptureInterpretation({
       interpretation: { ...canonicalInterpretation, proposals: resolvedCanonicalProposals },
       graph: captureGraphContext, rawText: line, suggestions: proposalSuggestions,
