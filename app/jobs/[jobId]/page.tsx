@@ -897,7 +897,7 @@ export default function JobDetailPage() {
         <div className="ins-detail-state ins-detail-state--loading" role="status">Loading job…</div>
       ) : job ? (
         <>
-          <button className="job-head" onClick={() => setEditOpen(true)} aria-expanded={editOpen}>
+          <button className="job-head ins-detail-identity-panel" onClick={() => setEditOpen(true)} aria-expanded={editOpen}>
             <span className="job-head-left">
               {job.client && <span className="job-head-context">{job.client}</span>}
               {job.location_text && (
@@ -981,7 +981,7 @@ export default function JobDetailPage() {
               <button className="btn btn-steel" onClick={openCapture}>Add a task</button>
             </div>
           ) : (
-            <div className="task-list ins-detail-section">
+            <div className="task-list ins-detail-section ins-detail-section--tasks">
               {groups.map((group) => (
                 <div key={group.label}>
                   <div className="job-group-label">{group.label}</div>
