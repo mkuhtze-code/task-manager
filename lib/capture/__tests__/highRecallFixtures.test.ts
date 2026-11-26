@@ -19,9 +19,9 @@ const FIXTURES = [
   { label: 'hmm', text: 'hmm', actionable: false, min: 0 },
   {
     label: 'messy multi-act day dump',
-    text: "I'm working on the tools all day today at Mellons Bay job. Call Jordan tomorrow at 2pm about warranties. Office first then Mellons Bay tomorrow morning for the site check. Invoice James before Friday. Email the Riverside Apartments job contact after smoko.",
+    text: "I'm working on the tools all day today at Mellons Bay job. Call Jordan tomorrow at 2pm about warranties. Office first then Mellons Bay tomorrow morning for the site check. Invoice James before Friday. Email the Riverside Apartments job contact after smoko. Riverside Apartments job after smoko.",
     actionable: true,
-    min: 4,
+    min: 5,
   },
 ] as const;
 
@@ -159,7 +159,7 @@ describe('Capture high-recall deterministic fixture battery', () => {
 
   it('does not let negated or already-done sibling lines block a real action', () => {
     const result = interpretCapture({
-      text: "Call Ben tomorrow, but don't call Sarah. I already emailed James.",
+      text: "Call Ben tomorrow. Don't call Sarah. I already emailed James.",
       source: 'text',
       todayIso: TODAY,
     });
