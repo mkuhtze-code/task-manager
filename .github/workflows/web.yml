@@ -52,7 +52,7 @@ jobs:
         run: npx vitest run lib/__tests__/useSpeechToText.test.tsx lib/capture/__tests__/cleanTranscript.test.ts lib/capture/__tests__/speechTypedParity.test.ts lib/capture/__tests__/highRecallFixtures.test.ts lib/capture/__tests__/maxIntelligenceFixtures.test.ts lib/capture/__tests__/intelligenceCoreC2.test.ts lib/capture/__tests__/intelligenceCoreC3Adversarial.test.ts lib/speech/__tests__/temporalSpans.test.ts lib/capture/__tests__/resolve.test.ts lib/speech/__tests__/multiClause.test.ts components/__tests__/captureSheetDockAuthorization.test.tsx
 
       - name: Day intelligence product loop (review → board → capacity → close)
-        run: npx vitest run lib/capture/__tests__/enrich.test.ts lib/enrichment/__tests__/captureProposalSchema.test.ts lib/today/__tests__/dayIntelligenceLoop.test.ts lib/today/dayPresentation.test.ts lib/today/__tests__/dayCapacity.test.ts lib/todayCapacityProgress.test.ts components/__tests__/dayIntelligenceProductPath.test.ts
+        run: npx vitest run lib/capture/__tests__/enrich.test.ts lib/enrichment/__tests__/captureProposalSchema.test.ts lib/today/__tests__/dayIntelligenceLoop.test.ts lib/today/dayPresentation.test.ts lib/today/__tests__/dayCapacity.test.ts lib/todayCapacityProgress.test.ts components/__tests__/dayIntelligenceProductPath.test.ts components/__tests__/todayHeaderExperience.test.tsx components/__tests__/dayLoopActConstruction.test.ts components/today/__tests__/todayHeaderCompact.test.tsx
 
       - name: Typecheck
         run: npm run typecheck
