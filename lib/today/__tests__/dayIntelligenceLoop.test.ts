@@ -104,9 +104,13 @@ describe('Dokkit full day intelligence loop', () => {
       undefined,
       TODAY,
     );
-    expect(dayAnchors.map((row) => row.task.id)).toEqual(['task-1']);
+    const anchorWriteIndex = writes.findIndex((write) => write.timeRole === 'event');
+    const timedWriteIndex = writes.findIndex((write) => /Call Jordan/i.test(write.text));
+    expect(anchorWriteIndex).toBeGreaterThanOrEqual(0);
+    expect(timedWriteIndex).toBeGreaterThanOrEqual(0);
+    expect(dayAnchors.map((row) => row.task.id)).toEqual(['task-' + (anchorWriteIndex + 1)]);
     expect(segments.flatMap((segment) => segment.rows).map((row) => row.task.id)).toContain(
-      tasks.find((task) => /Call Jordan/i.test(task.text))?.id,
+      'task-' + (timedWriteIndex + 1),
     );
     expect(segments.find((segment) => segment.id === 'unplaced')?.rows).toHaveLength(0);
 
