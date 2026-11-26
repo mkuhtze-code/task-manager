@@ -26,14 +26,15 @@ const EXTRACTION_INSTRUCTION = [
 function empty() { return NextResponse.json({ proposal: null, suggestions: null }, { status: 200 }); }
 
 const PROPOSAL_INSTRUCTION = [
-  'You provide advisory enrichment for a deterministic task-capture system.',
-  'Return one JSON object with keys additionalProposals, jobSuggestions, taskUpdateSuggestions, titleRevisions.',
-  'Never create, update, or write anything. Never invent graph entities or identifiers.',
-  'Only use job/task IDs present in the supplied graph. Prefer recovering concrete hedged actions rather than dropping them.',
-  'Do not return dates or times. Never move dates between acts.',
-  'Additional proposals must quote an exact contiguous sourceText span from rawText and provide a concise grounded summary.',
+  'You provide advisory enrichment for an already compiled deterministic task-proposal set.',
+  'Return one JSON object with keys estimateSuggestions, placeSuggestions, jobSuggestions, taskUpdateSuggestions, titleRevisions.',
+  'Never add, remove, split, merge, or reinterpret actions. Never create, update, or write anything.',
+  'Never invent graph entities or identifiers. Only use job/task/place IDs and names present in the supplied graph.',
+  'Do not return dates or times. Never move dates, times, dependencies, or act boundaries between proposals.',
+  'Suggest minutes only when a proposal has no duration. Suggest a place/job only when that exact entity is named or uniquely aliased in rawText.',
   'Only suggest graph links when the proposal has no current link and the graph entity is clearly grounded in the utterance.',
-  'Do not override existing jobId or existingTaskId. Use empty arrays when there are no suggestions. JSON only.',
+  'Do not override existing jobId, locationText, existingTaskId, estimateMins, or a deterministic title that is already specific.',
+  'Use confidence from 0.7 to 1.0. Use empty arrays when there are no suggestions. JSON only.',
 ].join(' ');
 
 function readProposalInput(value: unknown) {
@@ -61,11 +62,12 @@ async function requestProposalSuggestions(input: NonNullable<ReturnType<typeof r
         contents: [{ role: 'user', parts: [{ text: JSON.stringify(input) }] }],
         generationConfig: { temperature: 0, maxOutputTokens: 900, responseMimeType: 'application/json', responseSchema: {
           type: 'OBJECT', properties: {
-            additionalProposals: { type: 'ARRAY', items: { type: 'OBJECT', properties: { summary: { type: 'STRING' }, sourceText: { type: 'STRING' }, reason: { type: 'STRING', nullable: true }, condition: { type: 'STRING', nullable: true } }, required: ['summary', 'sourceText'] } },
+            estimateSuggestions: { type: 'ARRAY', items: { type: 'OBJECT', properties: { proposalId: { type: 'STRING' }, estimateMins: { type: 'INTEGER', minimum: 1, maximum: 1440 }, confidence: { type: 'NUMBER' } }, required: ['proposalId', 'estimateMins', 'confidence'] } },
+            placeSuggestions: { type: 'ARRAY', items: { type: 'OBJECT', properties: { proposalId: { type: 'STRING' }, locationText: { type: 'STRING' }, confidence: { type: 'NUMBER' } }, required: ['proposalId', 'locationText', 'confidence'] } },
             jobSuggestions: { type: 'ARRAY', items: { type: 'OBJECT', properties: { proposalId: { type: 'STRING' }, jobId: { type: 'STRING' }, confidence: { type: 'NUMBER' } }, required: ['proposalId', 'jobId', 'confidence'] } },
             taskUpdateSuggestions: { type: 'ARRAY', items: { type: 'OBJECT', properties: { proposalId: { type: 'STRING' }, existingTaskId: { type: 'STRING' }, confidence: { type: 'NUMBER' } }, required: ['proposalId', 'existingTaskId', 'confidence'] } },
             titleRevisions: { type: 'ARRAY', items: { type: 'OBJECT', properties: { proposalId: { type: 'STRING' }, summary: { type: 'STRING' } }, required: ['proposalId', 'summary'] } },
-          }, required: ['additionalProposals', 'jobSuggestions', 'taskUpdateSuggestions', 'titleRevisions'],
+          }, required: ['estimateSuggestions', 'placeSuggestions', 'jobSuggestions', 'taskUpdateSuggestions', 'titleRevisions'],
         } },
       }),
     });
