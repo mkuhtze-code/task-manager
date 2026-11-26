@@ -75,6 +75,8 @@ describe('Product parity — Today is the floor', () => {
     expect(jobObservations).toContain('InstrumentLoadingState');
     expect(jobObservations).toContain('ins-detail-state--error');
     expect(jobObservations).toContain('onClick={() => void load()}');
+    expect(jobFiles).toContain('ins-detail-section');
+    expect(jobFiles).toContain('ins-detail-section__header');
     expect(jobFiles).toContain('InstrumentLoadingState');
     expect(jobFiles).toContain('ins-detail-empty');
   });
