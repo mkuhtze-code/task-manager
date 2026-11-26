@@ -42,6 +42,9 @@ export function normalizeCaptureWorkspaceLexicon(text: string, lexicon: string[]
   const replacements: Array<{ start: number; end: number; value: string }> = [];
 
   for (let index = 0; index < matches.length; index++) {
+    const exactEntry = entries.some((entry) => entry.tokens.length + index <= matches.length &&
+      matches.slice(index, index + entry.tokens.length).every((match, offset) => normalizeLexiconWord(match[0]) === entry.tokens[offset]));
+    if (exactEntry) continue;
     const candidates = entries.filter((entry) => {
       if (entry.tokens.length + index > matches.length) return false;
       const spoken = matches.slice(index, index + entry.tokens.length).map((m) => normalizeLexiconWord(m[0]));
@@ -71,12 +74,12 @@ export function normalizeCaptureWorkspaceLexicon(text: string, lexicon: string[]
   );
 }
 
-const TEMPORAL_ATOM = '(?:today|tomorrow|tonight|yesterday|(?:next|this)\\s+week|(?:next\\s+)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)(?:\\s+(?:morning|afternoon|evening))?|(?:this\\s+)?(?:morning|afternoon|evening)|after\\s+smoko|at\\s+\\d{1,2}(?::\\d{2})?\\s*(?:a\\.?m\\.?|p\\.?m\\.?))';
+const TEMPORAL_ATOM = '(?:today|tomorrow|tonight|yesterday|(?:next|this)\s+week|(?:next\s+)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)(?:\s+(?:morning|afternoon|evening))?|(?:this\s+)?(?:morning|afternoon|evening)|after\s+smoko|at\s+\\d{1,2}(?::\\d{2})?\s*(?:a\\.?m\\.?|p\\.?m\\.?))';
 
 /** Prefer the replacement after an explicit spoken correction marker. */
 export function applyCaptureSpokenCorrections(input: string): string {
   const temporalCorrection = new RegExp(
-    '\\\\b(' + TEMPORAL_ATOM + ')(?:\\\\s*[,;:.!?…—-]\\\\s*|\\\\s+)(?:actually|i\\\\s+mean|sorry|no|rather)\\\\s+(' + TEMPORAL_ATOM + ')\\\\b',
+    '\\b(' + TEMPORAL_ATOM + ')(?:\\\s*[,;:.!?…—-]\\\s*|\\\s+)(?:actually|i\\\s+mean|sorry|no|rather)\\\s+(' + TEMPORAL_ATOM + ')\\\\b',
     'gi',
   );
   let text = input.replace(temporalCorrection, '$2');
