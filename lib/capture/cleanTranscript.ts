@@ -79,7 +79,7 @@ const TEMPORAL_ATOM = String.raw`(?:today|tomorrow|tonight|yesterday|(?:next|thi
 /** Prefer the replacement after an explicit spoken correction marker. */
 export function applyCaptureSpokenCorrections(input: string): string {
   const temporalCorrection = new RegExp(
-    String.raw`\b(${TEMPORAL_ATOM})(?:\s*(?:…|\.{3,}|[,;:.!?—-])\s*|\s+)(?:actually|i\s+mean|sorry|no(?:\s+sorry)?|rather)\s*,?\s+(${TEMPORAL_ATOM}(?:\s+at\s+\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?))?)(?=\b|[,.!?;:]|$)\`,
+    String.raw`\b(${TEMPORAL_ATOM})(?:\s*(?:…|\.{3,}|[,;:.!?—-])\s*|\s+)(?:actually|i\s+mean|sorry|no(?:\s+sorry)?|rather)\s*,?\s+(${TEMPORAL_ATOM}(?:\s+at\s+\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?))?)(?=\b|[,.!?;:]|$)`,
     'gi',
   );
   let text = input.replace(temporalCorrection, '$2');
