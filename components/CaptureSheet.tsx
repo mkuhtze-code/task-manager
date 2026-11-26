@@ -58,9 +58,7 @@ import { canUseEnrichedItemSplit, extractCaptureEstimate, extractCapturePlaceCan
 import { extractEncounterConditionText } from '@/lib/speech/semantic/conditions';
 import { findSavedPlaceMatch, validateSavedPlaceDraft, type SavedPlace } from '@/lib/capture/savedPlaces';
 import { requestCaptureEnrichment } from '@/lib/enrichment/client';
-import { requestCaptureProposalEnrichment } from '@/lib/enrichment/client';
 import { enrichCaptureInterpretation } from '@/lib/capture/enrich';
-import { shouldBoost } from '@/lib/enrichment/shouldBoost';
 import {
   captureProposalToReviewed,
   reviewedProposalsToCaptureInterpretation,
@@ -980,37 +978,9 @@ async function tryDock() {
       collectionContext: buildCollectionContext(),
     });
     const resolvedCanonicalProposals = resolveCaptureProposals({ rawText: line, proposals: canonicalInterpretation.proposals, context: captureGraphContext });
-    const hasKnownJobMention = resolvedCanonicalProposals.some((proposal) =>
-      !proposal.blocked && !proposal.jobId && captureGraphContext.jobs.some((job) =>
-        [job.name, ...(job.aliases ?? [])].some((label) => line.toLocaleLowerCase().includes(label.toLocaleLowerCase()))
-      )
-    );
-    const hasPossibleTaskMatch = captureGraphContext.tasks.some((task) =>
-      !['done', 'completed', 'closed'].includes(task.status) &&
-      task.text.split(/\s+/).filter((word) => word.length > 3 && line.toLocaleLowerCase().includes(word.toLocaleLowerCase())).length >= 2
-    );
-    const isCollectionCommand = /\b(?:list|checklist)\b/i.test(line) && /\b(?:add|append|put|include|complete|remove|update|close|reopen)\b/i.test(line);
-    const shouldEnrichProposals = !isCollectionCommand && shouldBoost({ raw: line }, {
-      activeListExists: false,
-      listActionAmbiguous: false,
-      deterministicLocationOrJobWeak: hasKnownJobMention || hasPossibleTaskMatch ||
-        /\b(?:if there(?:'|’)s time|if time allows|if possible|when there is time)\b/i.test(line),
-    });
-    const proposalSuggestions = shouldEnrichProposals
-      ? await requestCaptureProposalEnrichment({
-          rawText: line.slice(0, 900),
-          proposals: resolvedCanonicalProposals.map((proposal) => ({
-            proposalId: proposal.proposalId, summary: proposal.summary, sourceText: proposal.sourceText,
-            jobId: proposal.jobId ?? null, existingTaskId: proposal.existingTaskId ?? null,
-            blocked: proposal.blocked ?? false,
-          })),
-          graph: {
-            jobs: captureGraphContext.jobs.slice(0, 30),
-            tasks: captureGraphContext.tasks.filter((task) => !['done', 'completed', 'closed'].includes(task.status)).slice(0, 40),
-            places: captureGraphContext.places.slice(0, 20),
-          },
-        })
-      : null;
+    // Optional proposal enhancement is deliberately excluded from the review hot path.
+    // The transcript and deterministic proposals are immediately reviewable.
+    const proposalSuggestions = null;
     const enrichedInterpretation = enrichCaptureInterpretation({
       interpretation: { ...canonicalInterpretation, proposals: resolvedCanonicalProposals },
       graph: captureGraphContext, rawText: line, suggestions: proposalSuggestions,
@@ -1051,7 +1021,8 @@ async function tryDock() {
     });
 
     // Enrichment is advisory: it may supply legacy collection context, but cannot authorize a write.
-    const enrichment = await resolveCaptureEnrichment(line);
+    // Use only enrichment already completed in the background; never await a network call before review.
+    const enrichment = enrichmentRef.current?.raw === line ? enrichmentRef.current.proposal : null;
     const mergedEnrichment = mergeEnrichmentProposal({
       title: currentThought?.intent || estimate.text,
       locationText: captureLocation.trim() || currentThought?.locationHint || null,
