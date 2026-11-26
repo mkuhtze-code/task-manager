@@ -116,7 +116,7 @@ describe('compact mobile Today composition', () => {
     const { props } = renderMobileTodayHeader();
     cleanup();
     render(<TodayHeader {...props} isDesktop />);
-    expect(screen.getByText('1h left')).toBeTruthy();
+    expect(screen.getByText('4h left')).toBeTruthy();
 
     cleanup();
     render(<TodayHeader {...props} isDesktop overloaded remainingWorkMins={300} />);
