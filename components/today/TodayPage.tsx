@@ -15,7 +15,7 @@ import ContextLine from '@/components/ContextLine';
 import { TaskDetailSheet } from '@/components/TaskDetailSheet';
 import { TodayLiveShell } from '@/components/today/TodayLiveShell';
 import type { DroppedEmail } from '@/lib/capture/parseDroppedEmail';
-import { deriveActiveCommitments, deriveTodayCapacity } from '@/lib/today/dayCapacity';
+import { deriveActiveCommitments, deriveTodayCapacity, sumRemainingTaskDemand } from '@/lib/today/dayCapacity';
 import { deriveTodayRoute } from '@/lib/today/dayRoute';
 import { useTodayRouteController } from '@/lib/today/useTodayRouteController';
 import { deriveTodayTaskRowModels } from '@/lib/today/taskRowModels';
@@ -2314,9 +2314,7 @@ export function TodayPage() {
     isRouteStop: (task) => isRouteStop(task, visitOpts),
   });
 
-  const remainingTaskMins = ordered
-    .filter((task) => task.time_role !== 'conditional')
-    .reduce((sum, task) => sum + effectiveRemainingForTask(task), 0);
+  const remainingTaskMins = sumRemainingTaskDemand(ordered, effectiveRemainingForTask);
   // Total demand remains the overload/status authority; the visible time bar
   // uses the placed timed subset from liveDayPlan below.
   const remainingWorkMins =
