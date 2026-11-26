@@ -116,6 +116,7 @@ export function cleanCaptureTranscript(input: string, lexicon: string[] = []): s
     .replace(/\s{2,}/g, ' ')
     .trim();
   text = normalizeCaptureWorkspaceLexicon(text, lexicon);
+  if (text) text = text.charAt(0).toLocaleUpperCase() + text.slice(1);
   if (text && !/[.!?]$/.test(text)) text += '.';
   return text;
 }
