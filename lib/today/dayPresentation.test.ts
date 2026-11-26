@@ -16,7 +16,7 @@ describe('deriveTodayDayPresentation fit summary', () => {
       clusters: buildClusters([]),
       now: new Date('2026-10-27T09:00:00'),
       isWorkDay: true,
-      overloaded: true,
+      overloaded: false,
       remainingTaskMins: 105,
       plannedTaskMins: 105,
       liveDayFitsIds: ['fits-later'],
