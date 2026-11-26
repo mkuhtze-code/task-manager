@@ -21,3 +21,27 @@ describe('deterministic multi-clause act boundaries', () => {
     expect(clauses[0].raw).toBe('Buy cable ties and markers for the van');
   });
 });
+
+
+describe('high-recall operational separators', () => {
+  it('splits independent comma-led acts but keeps a job prefix attached to its first action', () => {
+    expect(extractActionClauses('Call Ben, email Sarah, invoice James.').map((clause) => clause.raw.trim())).toEqual([
+      'Call Ben', 'email Sarah', 'invoice James.',
+    ]);
+    expect(extractActionClauses('At Riverside Apartments job, call Sarah this morning.')).toHaveLength(1);
+  });
+
+  it('splits semicolon-led actions and before/after travel verbs without dropping the dependency cue', () => {
+    const clauses = extractActionClauses(
+      'Head to the office first before heading to site tomorrow morning; call the supplier at 11am.',
+    );
+    expect(clauses).toHaveLength(3);
+    expect(clauses[1].raw.toLowerCase()).toContain('before heading');
+    expect(clauses[2].raw.toLowerCase()).toContain('call the supplier');
+  });
+
+  it('keeps compound object lists intact across commas and conjunctions', () => {
+    const clauses = extractActionClauses('Buy cable ties, markers and screws for the van.');
+    expect(clauses).toHaveLength(1);
+  });
+});
