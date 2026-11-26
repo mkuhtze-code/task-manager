@@ -981,7 +981,7 @@ export default function JobDetailPage() {
               <button className="btn btn-steel" onClick={openCapture}>Add a task</button>
             </div>
           ) : (
-            <div className="task-list">
+            <div className="task-list ins-detail-section">
               {groups.map((group) => (
                 <div key={group.label}>
                   <div className="job-group-label">{group.label}</div>

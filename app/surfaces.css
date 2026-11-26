@@ -2995,3 +2995,31 @@ button.ins-detail-state--error {
 .travel-detail-surface .trip-day-strip { padding:var(--space-2); border:1px solid var(--line); border-radius:var(--radius-md); background:var(--paper); }
 .travel-detail-surface>.task-list { gap:var(--space-3); padding-block:var(--space-3); }
 @media(max-width:420px) { .today-period-board__all-day-work { padding:var(--space-2); } .today-period-board__all-day-work-item { gap:var(--space-2); padding:var(--space-2); } .today-period-board__all-day-work-label { font-size:9px; } }
+
+
+/* Day-loop sheets share one header and commit/close footer rhythm. */
+.ins-day-act-header {
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+}
+.ins-day-act-header h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--text-lg);
+  font-weight: 740;
+  line-height: 1.15;
+}
+.ins-day-act-footer {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--line);
+  background: var(--paper);
+}
+.ins-day-act-footer > button:first-of-type { min-height: 48px; }

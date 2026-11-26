@@ -1772,7 +1772,7 @@ export default function TripDayView() {
       )}
 
             <div
-        className="task-list"
+        className="task-list ins-detail-section"
         onTouchStart={onDaySwipeStart}
         onTouchMove={onDaySwipeMove}
         onTouchEnd={onDaySwipeEnd}

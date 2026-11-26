@@ -1857,7 +1857,7 @@ onClick={(e) => e.stopPropagation()}
       )}
     </div>
     </div>
-    <footer className="capture-act-footer" data-testid="capture-commit-footer">
+    <footer className="capture-act-footer ins-day-act-footer" data-testid="capture-commit-footer">
     <button
       type="button"
       className="btn btn-steel capture-dock-btn"

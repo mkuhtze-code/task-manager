@@ -188,7 +188,7 @@ export function RealityCheckSheet({ tasks, onClose, onReshape, busy }: Props) {
           </div>
         )}
 
-        <footer className="reality-footer day-act-footer">
+        <footer className="reality-footer day-act-footer ins-day-act-footer">
           {tasks.length ? <p>{decidedCount === tasks.length ? 'Every item has an explicit outcome.' : `${tasks.length - decidedCount} item${tasks.length - decidedCount === 1 ? '' : 's'} remain at the safe Carry default unless you choose otherwise.`}</p> : null}
           <button type="button" className="btn btn-steel" disabled={busy || tasks.length === 0} onClick={handleReshape}>
             <span className="sr-only">Save what happened. </span>{busy ? 'Closing day…' : `Commit close-out · ${tasks.length}`}
