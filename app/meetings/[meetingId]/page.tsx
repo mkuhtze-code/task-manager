@@ -29,6 +29,7 @@ import MeetingObservations from '@/components/MeetingObservations';
 import MeetingCaptureDock from '@/components/MeetingCaptureDock';
 import MeetingExport from '@/components/MeetingExport';
 import UpLink from '@/components/instrument/nav/UpLink';
+import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import { TrashIcon } from '@/components/icons';
 import { checkStorageQuota, STORAGE_FULL_MESSAGE, isQuotaErrorMessage } from '@/lib/assertStorageQuota';
 import { MeetingConnections } from '@/components/MeetingConnections';
@@ -540,7 +541,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
           <div className="app-title">Meeting</div>
         </div>
         <div className="content">
-          <p className="ins-detail-state ins-detail-state--loading" role="status">Loading…</p>
+          <InstrumentLoadingState label="Loading meeting" variant="detail" />
         </div>
       </div>
     );
@@ -729,9 +730,9 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
           onPhotoInputChange={cap.onPhotoInputChange}
         />
 
-        <div className="detail-section">
-          <div className="detail-section-title-row">
-            <div className="detail-section-title">Decisions</div>
+        <div className="detail-section ins-detail-section">
+          <div className="detail-section-title-row ins-detail-section__header">
+            <div className="detail-section-title ins-detail-section__title">Decisions</div>
             <button
               type="button"
               className="meeting-pill"
@@ -759,7 +760,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
             </div>
           )}
           {decisions.length === 0 && !addingDecision && (
-            <p className="meeting-empty">No decisions recorded.</p>
+            <p className="meeting-empty ins-detail-empty">No decisions recorded.</p>
           )}
           {decisions.map((d) => (
             <div key={d.id} className="reminder-date-row">
@@ -776,9 +777,9 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
           ))}
         </div>
 
-        <div className="detail-section">
-          <div className="detail-section-title-row">
-            <div className="detail-section-title">Actions</div>
+        <div className="detail-section ins-detail-section">
+          <div className="detail-section-title-row ins-detail-section__header">
+            <div className="detail-section-title ins-detail-section__title">Actions</div>
             <button
               type="button"
               className="meeting-pill"
@@ -806,7 +807,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
             </div>
           )}
           {actions.length === 0 && !addingAction && (
-            <p className="meeting-empty">No actions yet.</p>
+            <p className="meeting-empty ins-detail-empty">No actions yet.</p>
           )}
           {actions.map((a) => (
             <div key={a.id} className="reminder-date-row">
@@ -823,7 +824,11 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
           ))}
         </div>
 
-        <PillReveal label="Notes">
+        <section className="ins-detail-section ins-detail-section--notes">
+          <div className="ins-detail-section__header">
+            <h2 className="ins-detail-section__title">Meeting notes</h2>
+          </div>
+          <PillReveal label="Notes">
           <textarea
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
@@ -832,7 +837,8 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
             rows={4}
             style={{ width: '100%', boxSizing: 'border-box' }}
           />
-        </PillReveal>
+          </PillReveal>
+        </section>
 
         {linkedJob && session?.user?.id && (
           <JobFilesPanel

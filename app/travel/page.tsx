@@ -24,6 +24,7 @@ import {
   type TripLike,
 } from '@/lib/travel/travelSurface';
 import TravelInstrument from '@/components/travel/TravelInstrument';
+import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 
 type TravelListFilter = 'active' | 'upcoming' | 'past' | 'all';
 
@@ -54,6 +55,7 @@ export default function TravelHome() {
     Record<string, number>
   >({});
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const { entitlements, loading: entLoading } = useEntitlements(
     session?.user?.id
@@ -130,10 +132,18 @@ export default function TravelHome() {
 
   const loadTrips = useCallback(async () => {
     setLoading(true);
-    const { data } = await supabase
+    setLoadError(null);
+    const { data, error: tripsError } = await supabase
       .from('trips')
       .select('*')
       .order('start_date', { ascending: true });
+
+    if (tripsError) {
+      console.error(tripsError);
+      setLoadError("Trips couldn't load — tap to retry");
+      setLoading(false);
+      return;
+    }
 
     const list = (data as Trip[]) || [];
     setTrips(list);
@@ -401,7 +411,7 @@ export default function TravelHome() {
   if (session && (entLoading || !canTravel)) {
     return (
       <div className="app-shell">
-        <div className="empty-state ins-surface-state ins-surface-state--loading" role="status"><span className="ins-surface-state__mark" aria-hidden="true" />Loading</div>
+        <InstrumentLoadingState label="Loading travel" />
       </div>
     );
   }
@@ -425,10 +435,9 @@ export default function TravelHome() {
         onPlanTrip={openCreate}
       />
 
-      {!loading ? <SurfaceDatePicker selectedDate={selectedDate} onChange={setSelectedDate} /> : null}
-
       <div className="surface-controls surface-controls--instrument" data-surface-controls="travel">
-          <ExperienceFilterBar
+        {!loading ? <SurfaceDatePicker selectedDate={selectedDate} onChange={setSelectedDate} /> : null}
+        <ExperienceFilterBar
             ariaLabel="Travel filters"
             value={listFilter}
             onChange={setListFilter}
@@ -444,8 +453,12 @@ export default function TravelHome() {
       </div>
 
 
-      {loading ? (
-        <div className="empty-state ins-surface-state ins-surface-state--loading" role="status"><span className="ins-surface-state__mark" aria-hidden="true" />Loading trips</div>
+      {loadError ? (
+        <button type="button" className="ins-surface-state ins-surface-state--error ins-surface-state--retry" onClick={() => void loadTrips()} aria-live="assertive" data-state-action="retry">
+          {loadError}
+        </button>
+      ) : loading ? (
+        <InstrumentLoadingState label="Loading trips" />
       ) : trips.length === 0 ? (
         <div className="empty-state travel-empty ins-surface-state ins-surface-state--empty"><span className="ins-surface-state__mark" aria-hidden="true" />
           <div className="empty-state-title">No trips yet</div>
@@ -458,12 +471,12 @@ export default function TravelHome() {
       ) : (
         <div className="travel-workspace">
           {sections.map((sec) => (
-            <section key={sec.key} className="trip-section">
+            <section key={sec.key} className="trip-section ins-list-section">
               <header className="trip-section-header">
                 <h2 className="trip-section-title">{sec.title}</h2>
                 {sec.lede ? <p className="trip-section-lede">{sec.lede}</p> : null}
               </header>
-              <div className="trip-list-maybach">{sec.items.map(renderRow)}</div>
+              <div className="trip-list-maybach ins-object-list">{sec.items.map(renderRow)}</div>
             </section>
           ))}
         </div>

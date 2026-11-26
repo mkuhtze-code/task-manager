@@ -27,6 +27,7 @@ import MeetingObjectLink from '@/components/MeetingObjectLink';
 import { useSurfaceReturnState } from '@/hooks/useSurfaceReturnState';
 import { registerDesktopPrimaryAction } from '@/lib/captureOpen';
 import { MeetingsInstrument } from '@/components/meetings/MeetingsInstrument';
+import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 
 type MeetingsListFilter = 'all' | 'upcoming' | 'past';
 
@@ -392,7 +393,7 @@ export default function MeetingsHome() {
   if (session && (entLoading || !canMeetings)) {
     return (
       <div className="app-shell">
-        <div className="empty-state ins-surface-state ins-surface-state--loading" role="status"><span className="ins-surface-state__mark" aria-hidden="true" />Loading</div>
+        <InstrumentLoadingState label="Loading meetings" />
       </div>
     );
   }
@@ -401,10 +402,9 @@ export default function MeetingsHome() {
     <div className="app-shell meetings-shell" data-surface-root="meetings">
       <MeetingsInstrument liveCount={surface.live.length} todayCount={surface.today.length} upcomingCount={surface.upcoming.length} flexibleCount={surface.flexible.length} pulseMeta={surface.pulseMeta || null} pulseAttention={surface.pulseAttention} canRecord={canMeetings} onRecord={() => setNewMeetingOpen(true)} />
 
-      {!loading ? <SurfaceDatePicker selectedDate={selectedDate} onChange={setSelectedDate} /> : null}
-
       <div className="surface-controls surface-controls--instrument" data-surface-controls="meetings">
-          <ExperienceFilterBar
+        {!loading ? <SurfaceDatePicker selectedDate={selectedDate} onChange={setSelectedDate} /> : null}
+        <ExperienceFilterBar
             ariaLabel="Meeting filters"
             value={listFilter}
             onChange={setListFilter}
@@ -421,15 +421,17 @@ export default function MeetingsHome() {
       {error ? (
         <button
           type="button"
-          className="recalc-error"
+          className="recalc-error ins-surface-state ins-surface-state--error ins-surface-state--retry"
           onClick={() => load()}
+          aria-live="assertive"
+          data-state-action="retry"
         >
           {error}
         </button>
       ) : null}
 
       {loading ? (
-        <div className="empty-state ins-surface-state ins-surface-state--loading" role="status"><span className="ins-surface-state__mark" aria-hidden="true" />Loading conversations</div>
+        <InstrumentLoadingState label="Loading conversations" />
       ) : meetings.length === 0 ? (
         <div className="empty-state meetings-empty ins-surface-state ins-surface-state--empty"><span className="ins-surface-state__mark" aria-hidden="true" />
           <div className="empty-state-title">No conversations yet</div>
@@ -446,14 +448,14 @@ export default function MeetingsHome() {
       ) : (
         <div className="meetings-workspace">
           {sections.map((sec) => (
-            <section key={sec.key} className="meeting-section">
+            <section key={sec.key} className="meeting-section ins-list-section">
               <header className="meeting-section-header">
                 <h2 className="meeting-section-title">{sec.title}</h2>
                 {sec.lede ? (
                   <p className="meeting-section-lede">{sec.lede}</p>
                 ) : null}
               </header>
-              <div className="meeting-list">{sec.items.map(renderRow)}</div>
+              <div className="meeting-list ins-object-list">{sec.items.map(renderRow)}</div>
             </section>
           ))}
         </div>

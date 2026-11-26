@@ -61,7 +61,7 @@ describe('Act C1 shared drill-in chrome', () => {
 
   it('uses the shared detail grammar for Job and Meeting routes', () => {
     expect(jobs).toContain('job-detail-surface');
-    expect(jobs).toContain('className="job-head"');
+    expect(jobs).toContain('className="job-head ins-detail-identity-panel"');
     expect(meetings).toContain('meeting-detail-surface');
     expect(meetings).toContain('meeting-detail-content');
     expect(surfaces).toContain('.job-detail-surface .job-head');

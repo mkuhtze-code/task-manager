@@ -34,6 +34,7 @@ import {
   TrashIcon,
 } from '@/components/icons';
 import UpLink from '@/components/instrument/nav/UpLink';
+import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import { useSurfaceMode } from '@/hooks/useSurfaceMode';
 import { useEntitlements } from '@/hooks/useEntitlements';
 import { useProRedirect } from '@/hooks/useProRedirect';
@@ -1643,9 +1644,11 @@ export default function TripDayView() {
           <UpLink href="/travel" label="Travel" />
           <h1 className="app-title">Trip</h1>
         </div>
-        <div className={error ? 'ins-detail-state ins-detail-state--error' : 'ins-detail-state ins-detail-state--loading'} role={error ? 'alert' : 'status'}>
-          {error || 'Loading trip…'}
-        </div>
+        {error ? (
+          <div className="ins-detail-state ins-detail-state--error" role="alert">{error}</div>
+        ) : (
+          <InstrumentLoadingState label="Loading trip" variant="detail" />
+        )}
         {error ? (
           <button type="button" className="btn-steel" onClick={() => void loadTrip()} disabled={!session}>
             Try again
@@ -1662,7 +1665,7 @@ export default function TripDayView() {
           <UpLink href="/travel" label="Travel" />
           <h1 className="app-title">Trip</h1>
         </div>
-        <div className="ins-detail-state ins-detail-state--loading" role="status">Loading trip…</div>
+        <InstrumentLoadingState label="Loading trip" variant="detail" />
       </div>
     );
   }
@@ -1772,11 +1775,16 @@ export default function TripDayView() {
       )}
 
             <div
-        className="task-list ins-detail-section"
+        className="task-list ins-detail-section ins-detail-section--travel-day"
         onTouchStart={onDaySwipeStart}
         onTouchMove={onDaySwipeMove}
         onTouchEnd={onDaySwipeEnd}
       >
+
+        <div className="ins-detail-section__header">
+          <h2 className="ins-detail-section__title">Day sequence</h2>
+          <span className="ins-detail-section__meta">{activities.length} {activities.length === 1 ? 'stop' : 'stops'}</span>
+        </div>
 
         {session?.user?.id && selectedDay && (
           <TripDayMeetings userId={session.user.id} dateStr={selectedDay.date} />
