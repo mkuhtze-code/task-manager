@@ -67,7 +67,7 @@ describe('Product parity — Today is the floor', () => {
 
   it('retains the five root stylesheet contract', () => {
     const layout = read('app/layout.tsx');
-    const imports = [...layout.matchAll(/import\\s+['"]([^'"]+\\.css)['"]/g)].map((match) => match[1]);
+    const imports = layout.split('\n').filter((line) => line.startsWith("import './") && line.endsWith(".css';")).map((line) => line.slice(8, -2));
     expect(imports).toEqual([
       './tokens.css',
       './reset/base.css',
