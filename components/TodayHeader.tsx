@@ -601,7 +601,6 @@ export function TodayHeader(props: {
             </div>
           ) : null}
 
-          {null}
         </div>
       ) : null}
     </header>

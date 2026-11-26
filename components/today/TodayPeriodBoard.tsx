@@ -139,10 +139,10 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
     <section className="today-period-board" aria-label="Today" data-day-state={taskLoadError ? 'error' : isLoading ? 'loading' : dayItemCount === 0 ? 'empty' : 'planned'} data-capacity-state={overloaded ? 'over' : 'within'} data-work-state={outsideWorkHours ? 'outside' : 'inside'} data-day-count={dayItemCount}>
       {taskLoadError ? <div className="empty-state" role="alert"><div className="empty-state-title">Couldn't load your tasks.</div><div className="empty-state-sub">{taskLoadError}</div></div> : null}
       {allDayWorkRows.length ? (
-        <section className="today-period-board__all-day-work" aria-label="All-day work" data-count={allDayWorkRows.length}>
+        <section className="today-period-board__all-day-work" aria-label="All-day and long-block work" data-count={allDayWorkRows.length}>
           <header className="today-period-board__all-day-work-heading">
             <span>DAY ANCHOR</span>
-            <strong>Work spanning the day</strong>
+            <strong>All-day and long blocks</strong>
           </header>
           <div className="today-period-board__all-day-work-list">
             {allDayWorkRows.map((row) => (
@@ -155,7 +155,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                 aria-label={`All-day work: ${row.task.text}`}
                 onClick={() => openTask(row.task.id)}
               >
-                <span className="today-period-board__all-day-work-label">ALL DAY</span>
+                <span className="today-period-board__all-day-work-label">{(row.task.estimate_mins ?? 0) >= 420 ? "ALL DAY" : "LONG BLOCK"}</span>
                 <span className="today-period-board__all-day-work-copy">
                   <strong>{row.task.text}</strong>
                   <small>{[row.jobLabel, row.task.location_text, taskDuration(row)].filter(Boolean).join(' · ')}</small>

@@ -49,7 +49,7 @@ This is a source-path audit of the authenticated production composition, not a p
 
 - Mobile dock active state is derived from the pathname's root lens in `AppChrome`; `SystemDock` renders the four root destinations and optional contextual primary action.
 - Today has its own persistent Capture FAB; peer surfaces use the dock's registered primary action. Safe-area clearance and no-overlap must be proven at 390px, including when a sheet is open.
-- Desktop uses `DesktopSidebar` and `DesktopProductNav` for primary destinations, settings, layout and logout. `DesktopProductNav` also renders `GearMenu`, while TodayHeader has its own GearMenu in its desktop tools. This creates two settings/menu entry points on desktop Today; the shell should have one clear owner.
+- Desktop uses `DesktopSidebar` and `DesktopProductNav` for primary destinations, settings, layout and logout. Before this construction, `DesktopProductNav` and TodayHeader both rendered GearMenu on desktop Today. The rail's explicit Settings group is now the single desktop owner; mobile retains its one contextual GearMenu.
 - Desktop detail pages retain more simultaneous content than mobile tabs, but some detail and task-depth styling still uses older `desk-detail` / `desk-pane-detail` conventions. Desktop must be the same instrument with more room, not a second visual system.
 
 ### Sheets and close-out
@@ -77,6 +77,12 @@ This is a source-path audit of the authenticated production composition, not a p
 - No Today IA/face rewrite. Preserve existing routes, mutations and domain behavior.
 - Exactly five root CSS files remain. Shared tokens and presentation stay in `tokens.css`, `components.css` and `surfaces.css`.
 - No proof-only routes or harnesses that bypass `AppChrome`.
+
+## Construction corrections in this PR
+
+- Long untimed event work (existing `time_role=event`, no intended time, estimate at least 240 minutes) is separated from flexible/unplaced segments and rendered in a first-class Today day-anchor lane. The card distinguishes **ALL DAY** from **LONG BLOCK** using the existing estimate only; it adds no persistence field and does not alter capacity calculations.
+- Job, Meeting and Travel detail bodies are moving onto shared section/state classes while retaining their domain sections and mobile navigation behavior.
+- Capture and Reality Check share a day-act header contract; desktop Settings has one owner in the rail.
 
 ## Proof status
 
