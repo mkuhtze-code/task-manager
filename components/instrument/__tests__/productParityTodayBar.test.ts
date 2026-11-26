@@ -20,6 +20,8 @@ describe('Product parity — Today is the floor', () => {
   const realitySheet = read('components/RealityCheckSheet.tsx');
   const travelVault = read('components/TravelVaultSheet.tsx');
   const loadingState = read('components/instrument/InstrumentLoadingState.tsx');
+  const jobObservations = read('components/JobObservationsPanel.tsx');
+  const jobFiles = read('components/JobFilesPanel.tsx');
 
   it.each([
     ['Jobs', jobs],
@@ -65,6 +67,15 @@ describe('Product parity — Today is the floor', () => {
     expect(jobDetail).toContain('onClick={openCapture}');
     expect(jobDetail).toContain('InstrumentLoadingState');
     expect(jobDetail).toContain('ins-detail-state--error');
+  });
+
+  it('Job evidence sections use the shared loading, empty and recoverable error grammar', () => {
+    expect(jobObservations).toContain('ins-detail-section');
+    expect(jobObservations).toContain('InstrumentLoadingState');
+    expect(jobObservations).toContain('ins-detail-state--error');
+    expect(jobObservations).toContain('onClick={() => void load()}');
+    expect(jobFiles).toContain('InstrumentLoadingState');
+    expect(jobFiles).toContain('ins-detail-empty');
   });
 
   it('Meeting decisions and actions use the same section and empty-state grammar as attendees and notes', () => {
