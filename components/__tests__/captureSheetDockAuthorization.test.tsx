@@ -192,7 +192,9 @@ describe('Capture Dock UI authorization boundary', () => {
     });
     expect(await screen.findByRole('group', { name: 'Review actions to create or update' })).toBeTruthy();
     expect(screen.getByRole('textbox', { name: 'Edit action: Call Ben before lunch' })).toBeTruthy();
-    expect(screen.getByRole('textbox', { name: 'Edit action: Email Sarah Friday' })).toBeTruthy();
+    // The canonical review model keeps the date in its Day facet, not in the title.
+    expect(screen.getByRole('textbox', { name: 'Edit action: Email Sarah' })).toBeTruthy();
+    expect(screen.getByLabelText('Day for Email Sarah')).toBeTruthy();
     expect(mocks.addTaskWithOverrides).not.toHaveBeenCalled();
   });
 
@@ -208,7 +210,7 @@ describe('Capture Dock UI authorization boundary', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Review day dump' }));
     await waitFor(() => {
       expect(mocks.processCaptureSpeech).toHaveBeenCalledWith(expect.objectContaining({
-        text: 'Email Sarah Friday',
+        text: 'Email Sarah Friday.',
       }));
     });
     expect(mocks.addTaskWithOverrides).not.toHaveBeenCalled();
@@ -681,7 +683,7 @@ describe('Capture Dock UI authorization boundary', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Add selected to Today (1)' }));
     await waitFor(() => expect(mocks.addTaskWithOverrides).toHaveBeenCalledTimes(1));
     expect(mocks.addTaskWithOverrides).toHaveBeenCalledWith(expect.objectContaining({
-      text: 'call Ben',
+      text: 'Call Ben',
       dueDate: expectedFridayDate,
       surfaceDate: null,
       originalInput: 'Remind me to call Ben on Friday',

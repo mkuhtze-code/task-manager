@@ -285,8 +285,13 @@ function canonicalTaskFields(input: {
       .trim(),
     triggerCondition ?? '',
   );
+  const summaryText = summary || input.title.trim() || cleanSource;
+  const sourceStartsCapitalized = /^[\p{Lu}]/u.test(source);
+  const preservedSummary = sourceStartsCapitalized
+    ? summaryText.charAt(0).toLocaleUpperCase() + summaryText.slice(1)
+    : summaryText;
   return {
-    summary: summary || input.title.trim() || cleanSource,
+    summary: preservedSummary,
     surfaceDate: conditional || bookingAsAct ? null : scheduling.surfaceDate,
     dueDate: conditional || bookingAsAct ? null : scheduling.dueDate,
     intendedTime: conditional || bookingAsAct ? null : (parsed.time?.label ?? inferredDayPartTime(itemText)),

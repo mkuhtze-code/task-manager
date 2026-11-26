@@ -109,7 +109,7 @@ describe('Today period board structure contract', () => {
   it('keeps capacity presentation on the shared Today surface foundation', () => {
     const capacity = read('lib/todayCapacityPresentation.ts');
     const gauge = read('components/today/TodayCapacityGauge.tsx');
-    expect(capacity).toContain('plannedTaskMins + fixedMins + travelMins');
+    expect(capacity).toContain('input.committedMins ?? (plannedTaskMins ?? 0) + (fixedMins ?? 0) + (travelMins ?? 0)');
     expect(capacity).toContain('Math.min(committedMins / usableMins, 1)');
     expect(gauge).toContain('strokeDashoffset');
     expect(gauge).toContain('validProgress != null');

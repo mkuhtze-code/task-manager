@@ -30,6 +30,7 @@ function suggest(
   const suggestion = { field, baseValue, suggestedValue, reason: reason.slice(0, 160), status: 'pending' as const };
   return {
     ...proposal,
+    [field]: proposal[field],
     legacyFields: {
       ...(proposal.legacyFields ?? {}),
       geminiSuggested: true,

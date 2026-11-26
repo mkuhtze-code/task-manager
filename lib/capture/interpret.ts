@@ -49,7 +49,10 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
   }
 
   const reusableSpeechResult =
-    input.speechResult?.rawText.trim() === compilerText ? input.speechResult : null;
+    input.speechResult &&
+    cleanCaptureTranscript(input.speechResult.rawText, input.lexicon ?? []) === compilerText
+      ? input.speechResult
+      : null;
 
   const result = reusableSpeechResult ?? processCaptureSpeech({
     text: compilerText,
@@ -65,21 +68,98 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
   // the same deterministic interpretation rules after transcript extraction.
   void input.source;
 
-  const interpretation = speechResultToCaptureInterpretation(result, input.todayIso);
+  // Proposal identity is anchored to the user's original dump, not the
+  // punctuation/filler-normalized compiler input.
+  const interpretation = speechResultToCaptureInterpretation({ ...result, rawText }, input.todayIso);
   const semanticActs = result.pipeline?.interpretation?.semantic?.acts ?? [];
   const mappedActIds = new Set(interpretation.proposals.map((proposal) => proposal.actId).filter(Boolean));
-  const dayAnchors = compilerText
+  const dayAnchorSegments = compilerText
     .split(/(?<=[.!?])\s+|\r?\n+|\s*;\s*/)
+    .map((segment) => segment.trim())
+    .filter(Boolean);
+  const dayAnchors = dayAnchorSegments
     .map((segment) => situationalDayAnchorToCaptureProposal(segment, input.todayIso))
     .flatMap((proposal) => proposal ? [proposal] : []);
   const hasDayAnchor = dayAnchors.length > 0;
+  const dayAnchorSources = new Set(
+    dayAnchors.flatMap((proposal) =>
+      proposal.sourceText ? [proposal.sourceText.trim().toLocaleLowerCase()] : []
+    )
+  );
+  const isDayAnchorSource = (source: string | null | undefined) =>
+    !!source && dayAnchorSources.has(source.trim().toLocaleLowerCase());
+  // Only suppress the speech projection of the exact standalone day-anchor
+  // span. A semantic act may cover the whole dump; substring matching would
+  // discard unrelated calls/invoices that happen to follow the work anchor.
   const canonicalProposals = hasDayAnchor
-    ? interpretation.proposals.filter((proposal) => !(proposal.timeRole === 'event' && /\b(?:all\s+day|whole\s+day|on\s+the\s+tools|on\s+site|tied\s+up|flat\s+out)\b/i.test(proposal.sourceText ?? '')))
+    ? interpretation.proposals.filter((proposal) => {
+        if (proposal.timeRole !== 'event' || !proposal.sourceText) return true;
+        const source = proposal.sourceText.trim().toLocaleLowerCase();
+        // A broad event projection spanning the anchor plus other acts is not
+        // a valid replacement for those acts; the standalone anchor below is
+        // authoritative for that one sentence only.
+        return ![...dayAnchorSources].some((anchor) => source.includes(anchor));
+      })
     : interpretation.proposals;
+
+  // If the speech composer swallowed adjacent action sentences into a
+  // situational work span, recover each explicit action-led sentence through
+  // the same deterministic speech compiler. Do not duplicate an action that
+  // already has its identifying object/person in a canonical proposal.
+  const recoveredActionProposals = hasDayAnchor
+    ? dayAnchorSegments
+        .filter((segment) => ACTION_LEAD_RE.test(segment))
+        .flatMap((segment) => {
+          const recovered = processCaptureSpeech({
+            text: segment,
+            todayIso: input.todayIso,
+            userId: input.userId ?? undefined,
+            understandingContext: input.understandingContext,
+            collectionContext: input.collectionContext,
+            languageModel: input.languageModel,
+            profile: input.profile,
+          });
+          return speechResultToCaptureInterpretation({ ...recovered, rawText: segment }, input.todayIso).proposals;
+        })
+    : [];
+
+  const actionProposals = [...canonicalProposals];
+  for (const recovered of recoveredActionProposals) {
+    const source = recovered.sourceText ?? recovered.summary;
+    const descriptorTokens = source
+      .replace(ACTION_LEAD_RE, '')
+      .replace(/\b(?:today|tomorrow|tonight|yesterday|monday|tuesday|wednesday|thursday|friday|saturday|sunday|morning|afternoon|evening|next|this|at|by|about|around|all|day|the|a|an)\b/gi, ' ')
+      .match(/[\p{L}]{3,}/gu) ?? [];
+    const existingIndex = actionProposals.findIndex((proposal) => {
+      const existingText = [
+        proposal.summary,
+        String(proposal.legacyFields?.objectText ?? ''),
+      ].join(' ').toLocaleLowerCase();
+      return descriptorTokens.some((token) => existingText.includes(token.toLocaleLowerCase()));
+    });
+    if (existingIndex < 0) {
+      actionProposals.push(recovered);
+      continue;
+    }
+    const existing = actionProposals[existingIndex];
+    // Keep the original proposal identity/content, but fill temporal facets
+    // from the sentence-local deterministic parse when the broad dump parse
+    // lost them.
+    actionProposals[existingIndex] = {
+      ...existing,
+      dueDate: recovered.dueDate ?? existing.dueDate,
+      surfaceDate: recovered.surfaceDate ?? existing.surfaceDate,
+      intendedTime: recovered.intendedTime ?? existing.intendedTime,
+      timeRole: recovered.timeRole ?? existing.timeRole,
+      estimateMins: recovered.estimateMins ?? existing.estimateMins,
+      legacyFields: { ...(recovered.legacyFields ?? {}), ...(existing.legacyFields ?? {}) },
+    };
+  }
+
   const contextualAnchors = semanticActs
     .filter((act) => !mappedActIds.has(act.id))
     .filter((act) => !/[.!?]\s+\S/.test(act.rawSpan ?? ''))
-    .filter((act) => !(hasDayAnchor && /\b(?:all\s+day|whole\s+day|on\s+the\s+tools|on\s+site|tied\s+up|flat\s+out)\b/i.test(act.rawSpan ?? '')))
+    .filter((act) => !isDayAnchorSource(act.rawSpan))
     .map((act) => contextualAnchorToCaptureProposal({
       sourceText: act.rawSpan ?? '',
       todayIso: input.todayIso,
@@ -110,7 +190,7 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
       !!segment &&
       !ACTION_LEAD_RE.test(segment) &&
       !representedSources.has(segment.toLocaleLowerCase()) &&
-      !(hasDayAnchor && /\b(?:all\s+day|whole\s+day|on\s+the\s+tools|on\s+site|tied\s+up|flat\s+out)\b/i.test(segment))
+      !isDayAnchorSource(segment)
     )
     .map(({ segment, index }) => contextualAnchorToCaptureProposal({
       sourceText: segment,
@@ -121,7 +201,7 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
     .flatMap((proposal) => proposal ? [proposal] : []);
 
   const proposals = [
-    ...canonicalProposals,
+    ...actionProposals,
     ...contextualAnchors,
     ...rawContextAnchors,
     ...dayAnchors,
