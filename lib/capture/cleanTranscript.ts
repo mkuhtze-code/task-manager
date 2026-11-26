@@ -51,11 +51,11 @@ export function normalizeCaptureWorkspaceLexicon(text: string, lexicon: string[]
       if (spoken.some((word, offset) => {
         const target = entry.tokens[offset];
         if (word === target) return false;
-        if (Math.min(word.length, target.length) < 5) return true;
+        if (Math.min(word.length, target.length) < 3) return true;
         if (!editDistanceAtMostOne(word, target)) return true;
         return Math.min(word.length, target.length) / Math.max(word.length, target.length) < 0.88;
       })) return false;
-      return spoken.some((word, offset) => word !== entry.tokens[offset]);
+      return entry.tokens.some((token) => token.length >= 5) && spoken.some((word, offset) => word !== entry.tokens[offset]);
     });
     if (candidates.length !== 1) continue;
     const entry = candidates[0];
