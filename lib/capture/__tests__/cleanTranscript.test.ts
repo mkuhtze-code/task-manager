@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanCaptureTranscript } from '../cleanTranscript';
+import { applyCaptureSpeechCorrections, cleanCaptureTranscript, learnCaptureSpeechCorrection } from '../cleanTranscript';
 
 describe('cleanCaptureTranscript', () => {
   it('removes hesitation fillers without damaging action order or connectors', () => {
@@ -22,6 +22,15 @@ describe('cleanCaptureTranscript', () => {
       .toBe('Meet at Hobson Street.');
     expect(cleanCaptureTranscript('Meet at Hobsen', ['Hobson', 'Hobsen']))
       .toBe('Meet at Hobsen.');
+  });
+
+  it('learns a single in-session correction only when the replacement is a workspace lexicon term', () => {
+    const correction = learnCaptureSpeechCorrection('Meet Hobsen Street', 'Meet Hobson Street', ['Hobson Street']);
+    expect(correction).toEqual({ source: 'hobsen', target: 'Hobson' });
+    expect(applyCaptureSpeechCorrections('Meet Hobsen tomorrow.', { hobsen: 'Hobson' }))
+      .toBe('Meet Hobson tomorrow.');
+    expect(learnCaptureSpeechCorrection('Meet Hobsen Street', 'Meet at Hobson Street', ['Hobson Street']))
+      .toBeNull();
   });
 
   it('does not rewrite ordinary operational wording', () => {
