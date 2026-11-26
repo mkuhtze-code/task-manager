@@ -22,6 +22,7 @@ import { CaptureSheet } from '@/components/CaptureSheet';
 import type { CaptureCommitOverrides } from '@/lib/capture/commit';
 import { JobEditSheet } from '@/components/JobSheets';
 import UpLink from '@/components/instrument/nav/UpLink';
+import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import { CheckIcon, ChevronIcon, MapPinIcon } from '@/components/icons';
 import JobFilesPanel from '@/components/JobFilesPanel';
 import JobObservationsPanel from '@/components/JobObservationsPanel';
@@ -836,7 +837,7 @@ export default function JobDetailPage() {
           <UpLink href="/jobs" label="Jobs" />
           <h1 className="app-title">Job</h1>
         </div>
-        <div className="ins-detail-state ins-detail-state--loading" role="status">Loading job…</div>
+        <InstrumentLoadingState label="Loading job" variant="detail" />
       </div>
     );
   }
@@ -894,7 +895,7 @@ export default function JobDetailPage() {
       )}
 
       {loading ? (
-        <div className="ins-detail-state ins-detail-state--loading" role="status">Loading job…</div>
+        <InstrumentLoadingState label="Loading job" variant="detail" />
       ) : job ? (
         <>
           <button className="job-head ins-detail-identity-panel" onClick={() => setEditOpen(true)} aria-expanded={editOpen}>
