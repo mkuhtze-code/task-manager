@@ -136,7 +136,11 @@ function proposalsFrom(
   const byId = new Map(acts.map((a) => [a.id, a]));
 
   return d.actDecisions
-    .filter((ad) => ad.action === 'create_task' || ad.action === 'update_task')
+    .filter((ad) =>
+      ad.action === 'create_task' ||
+      ad.action === 'update_task' ||
+      (ad.action === 'ask_user' && ad.reason === 'ambiguous_reference' && ad.actKind === 'action')
+    )
     .map((ad) => {
       const act = byId.get(ad.actId);
       const conditionRaw = act?.condition?.raw;
@@ -202,7 +206,9 @@ export function processCaptureSpeech(input: ProcessCaptureSpeechInput): CaptureS
     : ('DO_NOT_CREATE' as SemanticActionOutcome);
 
   let proposals = proposalsFrom(decision, interpretation).filter((p) => {
-    if (p.blocked && p.kind !== 'question' && !p.conditionRaw) return false;
+    // Ambiguous but concrete action phrases remain reviewable at low confidence.
+    // Pure negation/refusal/observation and speculative acts stay out.
+    if (p.blocked && p.reason !== 'ambiguous_reference' && p.kind !== 'question' && !p.conditionRaw) return false;
     if (
       outcome === 'DO_NOT_CREATE' ||
       outcome === 'RECORD_OBSERVATION' ||

@@ -131,10 +131,10 @@ function stableId(rawText: string, discriminator: string): string {
 function proposalsForCanonicalCardinality(
   proposals: CaptureProposalItem[],
 ): CaptureProposalItem[] {
-  const actionable = proposals.filter((proposal) => !proposal.blocked);
-  // When there is actionable work, blocked sibling clauses are not counted as
-  // proposal items. If nothing is actionable, retain blocked evidence/reasons.
-  return actionable.length > 0 ? actionable : proposals;
+  // Keep blocked sibling evidence on its own review card. Outcome/cardinality
+  // is still derived only from actionable proposals, so one blocked clause
+  // cannot turn a useful dump into a sheet-level clarification stop.
+  return proposals;
 }
 
 function outcomeFor(proposals: CaptureProposalItem[], clarify = false): CaptureInterpretation['outcome'] {
@@ -146,6 +146,15 @@ function outcomeFor(proposals: CaptureProposalItem[], clarify = false): CaptureI
 }
 
 /** Map the existing deterministic speech result into the shared contract. */
+function inferredDayPartTime(value: string): string | null {
+  if (/\bafter\s+smoko\b/i.test(value)) return '10:00';
+  if (/\b(?:this\s+)?morning\b/i.test(value)) return '09:00';
+  if (/\b(?:midday|lunchtime|lunch)\b/i.test(value)) return '12:00';
+  if (/\b(?:this\s+)?afternoon\b/i.test(value)) return '15:00';
+  if (/\b(?:this\s+)?evening\b|\btonight\b|\blater\s+today\b/i.test(value)) return '18:00';
+  return null;
+}
+
 function canonicalTaskFields(input: {
   title: string;
   sourceText?: string;
@@ -171,12 +180,14 @@ function canonicalTaskFields(input: {
     stripCaptureReminderLead(cleanSource),
     input.todayIso ?? localDateStr(new Date()),
   );
+  const today = input.todayIso ?? localDateStr(new Date());
+  const implicitToday = /\b(?:this\s+(?:morning|afternoon|evening)|later\s+today|after\s+smoko|all\s+day\s+today)\b/i.test(itemText);
   const resolvedDate = conditional || bookingAsAct
     ? null
     : resolveCaptureDueDate(
         itemText,
-        parsed.date ?? input.temporalResolvedDate ?? null,
-        input.todayIso ?? localDateStr(new Date()),
+        parsed.date ?? input.temporalResolvedDate ?? (implicitToday ? today : null),
+        today,
       );
   const scheduling = captureSchedulingFields({
     timeRole,
@@ -199,7 +210,7 @@ function canonicalTaskFields(input: {
     summary: summary || input.title.trim() || cleanSource,
     surfaceDate: conditional || bookingAsAct ? null : scheduling.surfaceDate,
     dueDate: conditional || bookingAsAct ? null : scheduling.dueDate,
-    intendedTime: conditional || bookingAsAct ? null : (parsed.time?.label ?? null),
+    intendedTime: conditional || bookingAsAct ? null : (parsed.time?.label ?? inferredDayPartTime(itemText)),
     timeRole,
     bookingAsAct,
     triggerCondition,
@@ -220,6 +231,12 @@ export function speechResultToCaptureInterpretation(
   const proposals = result.proposals.map((proposal, index): CaptureProposalItem => {
     const act = actById.get(proposal.actId);
     const decision = decisions.get(proposal.actId);
+    const softAmbiguousAction = proposal.blocked &&
+      proposal.reason === 'ambiguous_reference' &&
+      proposal.kind === 'action' &&
+      !!proposal.actionVerb &&
+      !!proposal.objectText &&
+      proposal.polarity !== 'negated';
     const operation: CaptureOperation =
       decision?.action === 'update_task' ? 'update' : 'create';
     const title = decision?.proposedSummary || proposal.summary;
@@ -239,10 +256,10 @@ export function speechResultToCaptureInterpretation(
       sourceText: act?.rawSpan,
       jobId: proposal.entityLinks?.find((link) => link.kind === 'job')?.entityId ?? null,
       locationText: proposal.entityLinks?.find((link) => link.kind === 'place')?.label ?? extractCapturePlaceCandidate(proposal.summary),
-      blocked: proposal.blocked,
-      blockReason: proposal.blocked ? proposal.reason : null,
-      confidence: null,
-      reason: proposal.reason,
+      blocked: softAmbiguousAction ? false : proposal.blocked,
+      blockReason: proposal.blocked && !softAmbiguousAction ? proposal.reason : null,
+      confidence: softAmbiguousAction ? 0.46 : null,
+      reason: softAmbiguousAction ? 'positive_action_low_confidence' : proposal.reason,
       legacyFields: {
         kind: proposal.kind,
         actionVerb: proposal.actionVerb,
@@ -251,7 +268,7 @@ export function speechResultToCaptureInterpretation(
         temporalRelation: proposal.temporalRelation,
         entityLinks: proposal.entityLinks,
         polarity: proposal.polarity,
-        actionConfidence: proposal.actionConfidence,
+        actionConfidence: softAmbiguousAction ? 'low' : proposal.actionConfidence,
       },
     };
   });
@@ -351,6 +368,96 @@ export function createCaptureInterpretation(
 
 
 /** Deterministic interpretation for day-level work commitments. */
+
+/**
+ * A date, clock, day-part, named place or job is enough evidence to stage a
+ * low-confidence contextual proposal. It is never a commit decision: the
+ * user edits the resulting card before the shared writer can run.
+ */
+export function contextualAnchorToCaptureProposal(input: {
+  sourceText: string;
+  todayIso?: string;
+  actId?: string;
+  kind?: string;
+  polarity?: string;
+  blocksTaskCreation?: boolean;
+  entityLinks?: Array<{ entityId: string; matchedSpan?: string; kind: string }>;
+}): CaptureProposalItem | null {
+  const source = input.sourceText.trim();
+  if (!source || input.blocksTaskCreation || input.polarity === 'negated') return null;
+  if (/^(?:hmm+|uh+|um+|erm+|stuff|things|later|maybe|perhaps|possibly)\.?$/i.test(source)) return null;
+  if (/^(?:what|why|when|where|who|how|could|should|would)\b/i.test(source) || /\?\s*$/.test(source)) return null;
+  if (/^(?:maybe|perhaps|possibly|i(?:'m| am) wondering|i wonder|i might|i may|i could|not sure|unsure)\b/i.test(source)) return null;
+  if (/\b(?:don't|do not|didn't|did not|won't|will not|never|already done|finished|completed|cancelled|canceled)\b/i.test(source)) return null;
+  if (/\b[A-Z][\p{L}'’-]+\s+(?:said|says|told|tells)\b/u.test(source)) return null;
+
+  const today = input.todayIso ?? localDateStr(new Date());
+  const parsed = parseThought(source, today);
+  const explicitTemporal = !!parsed.date || !!parsed.time ||
+    /\b(?:today|tomorrow|tonight|yesterday|this\s+(?:morning|afternoon|evening)|later\s+today|after\s+smoko|all\s+day|whole\s+day|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b/i.test(source);
+  const dayPart = source.match(/\b(?:this\s+morning|this\s+afternoon|this\s+evening|morning|afternoon|evening|later\s+today|after\s+smoko|all\s+day|whole\s+day)\b/i)?.[0] ?? null;
+  const placeLink = input.entityLinks?.find((link) => link.kind === 'place');
+  const jobLink = input.entityLinks?.find((link) => link.kind === 'job');
+  const explicitPlace = extractCapturePlaceCandidate(source);
+  const cleanedTemporal = explicitTemporal
+    ? stripAppliedCaptureTemporalPhrase(source, source, true)
+    : source;
+  const nakedPlaces = [...cleanedTemporal.matchAll(/\b[A-Z][\p{L}\p{N}'’&.-]*(?:\s+[A-Z][\p{L}\p{N}'’&.-]*){1,3}\b/gu)]
+    .map((match) => match[0])
+    .filter((value) => !/^(?:I|We|The|On Site|All Day|This Morning|This Afternoon)$/i.test(value));
+  const contextualPlace = explicitPlace ?? placeLink?.matchedSpan ?? nakedPlaces.at(-1) ?? null;
+  const jobSignal = !!jobLink || /\bjob\b/i.test(source);
+  const allDay = /\b(?:all\s+day|whole\s+day|entire\s+day)\b/i.test(source);
+  const onSite = /\b(?:on\s+site|on-site|on\s+the\s+tools|on\s+tools|at\s+the\s+job|tied\s+up|flat\s+out)\b/i.test(source);
+  // A bare weekday inside scene-setting ("Thursday is getting complicated")
+  // is not itself work. Require a place/job, day-part, clock or commitment frame.
+  if (!contextualPlace && !jobSignal && !onSite && !allDay && !dayPart && !parsed.time) return null;
+
+  const implicitToday = /\b(?:this\s+(?:morning|afternoon|evening)|later\s+today|after\s+smoko|all\s+day\s+today)\b/i.test(source);
+  const resolvedDate = parsed.date ?? (implicitToday ? today : null);
+  const scheduling = captureSchedulingFields({ timeRole: 'event', date: resolvedDate });
+  const intendedTime = parsed.time?.label ?? inferredDayPartTime(source);
+  const cleaned = cleanedTemporal.replace(/[.,;:!?]+$/g, '').trim();
+  const summary = cleaned || (
+    allDay ? 'Work all day'
+      : onSite ? 'On site'
+        : dayPart ? 'Work ' + dayPart.toLocaleLowerCase()
+          : intendedTime ? 'Work at ' + intendedTime
+            : resolvedDate ? 'Work'
+              : contextualPlace ?? 'Work');
+  const estimateMins = allDay ? 480
+    : /\ball\s+morning\b/i.test(source) ? 240
+      : /\ball\s+afternoon\b/i.test(source) ? 240
+        : null;
+  return {
+    proposalId: stableId(source, 'context-anchor:' + (input.actId ?? source.toLocaleLowerCase())),
+    ...(input.actId ? { actId: input.actId } : {}),
+    operation: 'create',
+    summary,
+    sourceText: source,
+    surfaceDate: scheduling.surfaceDate,
+    dueDate: null,
+    intendedTime,
+    timeRole: 'event',
+    estimateMins,
+    jobId: jobLink?.entityId ?? null,
+    locationText: contextualPlace,
+    blocked: false,
+    confidence: 0.46,
+    reason: 'context_anchor',
+    selected: true,
+    status: 'pending',
+    legacyFields: {
+      kind: 'commitment',
+      actionVerb: onSite ? 'work' : undefined,
+      temporalRaw: dayPart ?? (parsed.date ? 'date supplied' : parsed.time?.raw ?? null),
+      temporalRelation: 'on',
+      actionConfidence: 'low',
+      contextAnchor: true,
+    },
+  };
+}
+
 export function situationalDayAnchorToCaptureProposal(
   rawText: string,
   todayIso?: string,

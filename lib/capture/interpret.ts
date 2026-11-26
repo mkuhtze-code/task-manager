@@ -15,6 +15,7 @@ import {
 import {
   speechResultToCaptureInterpretation,
   situationalDayAnchorToCaptureProposal,
+  contextualAnchorToCaptureProposal,
   createCaptureInterpretation,
   type CaptureInterpretation,
 } from './proposal';
@@ -58,12 +59,33 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
   void input.source;
 
   const interpretation = speechResultToCaptureInterpretation(result, input.todayIso);
+  const semanticActs = result.pipeline.interpretation?.semantic?.acts ?? [];
+  const mappedActIds = new Set(interpretation.proposals.map((proposal) => proposal.actId).filter(Boolean));
   const dayAnchor = situationalDayAnchorToCaptureProposal(rawText, input.todayIso);
-  if (!dayAnchor) return interpretation;
+  const canonicalProposals = dayAnchor
+    ? interpretation.proposals.filter((proposal) => !/\b(?:all\s+day|whole\s+day|on\s+the\s+tools|on\s+site|tied\s+up|flat\s+out)\b/i.test(proposal.sourceText ?? ''))
+    : interpretation.proposals;
+  const contextualAnchors = semanticActs
+    .filter((act) => !mappedActIds.has(act.id))
+    .filter((act) => !(dayAnchor && /\b(?:all\s+day|whole\s+day|on\s+the\s+tools|on\s+site|tied\s+up|flat\s+out)\b/i.test(act.rawSpan ?? '')))
+    .map((act) => contextualAnchorToCaptureProposal({
+      sourceText: act.rawSpan ?? '',
+      todayIso: input.todayIso,
+      actId: act.id,
+      kind: act.kind,
+      polarity: act.polarity,
+      blocksTaskCreation: act.blocksTaskCreation,
+      entityLinks: act.entityLinks?.map((link) => ({
+        entityId: link.entityId,
+        matchedSpan: link.matchedSpan,
+        kind: link.kind,
+      })),
+    }))
+    .filter((proposal) => proposal !== null);
 
   return createCaptureInterpretation(
     rawText,
-    [...interpretation.proposals, dayAnchor],
+    [...canonicalProposals, ...contextualAnchors, ...(dayAnchor ? [dayAnchor] : [])],
     interpretation.message,
   );
 }

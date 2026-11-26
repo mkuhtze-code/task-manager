@@ -23,7 +23,13 @@ describe('Constructed day-loop acts', () => {
     expect(capture).toContain('capture-proposal-facets');
     expect(capture).toContain('capture-proposal-actions');
     expect(capture).toContain('Review day dump');
+    expect(capture).toContain('REVIEW / EDIT BEFORE ADDING');
+    expect(capture).toContain('Nothing is saved until you add the selected proposals.');
     expect(capture).toContain('Add selected to Today');
+    expect(capture).toContain('const canReview = (proposal: CaptureProposalItem)');
+    expect(capture).not.toContain('currentGate.ready');
+    expect(capture).not.toContain('unresolvedCurrentResolution');
+    expect(capture).toContain('positive_action_low_confidence');
     expect(capture).toContain('Back to Today');
     expect(capture).toContain('MicButton onResult={onSpeechResult}');
   });
