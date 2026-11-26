@@ -82,6 +82,7 @@ export default function MicButton({
         console.warn('Dokkit: microphone permission was denied.');
       }
       setModeError(err);
+      modeErrorRef.current = err;
       onStateChange?.(err === 'not-allowed' || err === 'service-not-allowed' ? 'denied' : 'error');
     },
     onStatus: (next) => {
