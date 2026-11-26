@@ -47,7 +47,7 @@ function normalize(value: string): string {
 
 function phraseOccurs(source: string, phrase: string): boolean {
   const normalizedPhrase = normalize(phrase);
-  return !!normalizedPhrase && \` \${normalize(source)} \`.includes(\` \${normalizedPhrase} \`);
+  return !!normalizedPhrase && (' ' + normalize(source) + ' ').includes(' ' + normalizedPhrase + ' ');
 }
 
 function editDistanceAtMostOne(a: string, b: string): boolean {
