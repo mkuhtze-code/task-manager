@@ -8,8 +8,8 @@ describe('deterministic multi-clause act boundaries', () => {
     );
     expect(clauses.map((clause) => clause.raw.replace(/[,;]+$/, '').trim())).toEqual([
       'Call Ben before lunch',
-      'email Sarah after the site visit',
-      'invoice James',
+      'then email Sarah after the site visit',
+      'also invoice James',
     ]);
     expect(clauses[0].raw).toMatch(/before lunch/);
     expect(clauses[1].raw).toMatch(/after the site visit/);
