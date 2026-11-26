@@ -163,7 +163,7 @@ export function useSpeechToText({
       // Chrome sometimes ends continuous sessions after network blips or
       // long silence. Restart unless the user explicitly stopped — committed
       // text is kept and merged with replacement semantics across restarts.
-      if (!stoppingRef.current && recognitionRef.current === recognition) {
+      if (!stoppingRef.current && !failedRef.current && recognitionRef.current === recognition) {
         try {
           recognition.start();
           return;
