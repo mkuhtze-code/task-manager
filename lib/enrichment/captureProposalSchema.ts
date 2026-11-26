@@ -26,21 +26,27 @@ export function parseCaptureProposalEnrichment(value: unknown): CaptureProposalE
   }
   if (input.estimateSuggestions !== undefined) {
     const items = input.estimateSuggestions as unknown[];
-    if (items.some((x) => !x || typeof x !== 'object' || Array.isArray(x) ||
-      !text((x as Record<string, unknown>).proposalId, 128) ||
-      typeof (x as Record<string, unknown>).estimateMins !== 'number' ||
-      !Number.isInteger((x as Record<string, unknown>).estimateMins) ||
-      (x as Record<string, unknown>).estimateMins < 1 ||
-      (x as Record<string, unknown>).estimateMins > 1440 ||
-      !confidence((x as Record<string, unknown>).confidence))) return null;
+    if (items.some((value) => {
+      if (!value || typeof value !== 'object' || Array.isArray(value)) return true;
+      const item = value as Record<string, unknown>;
+      return !text(item.proposalId, 128) ||
+        typeof item.estimateMins !== 'number' ||
+        !Number.isInteger(item.estimateMins) ||
+        item.estimateMins < 1 ||
+        item.estimateMins > 1440 ||
+        !confidence(item.confidence);
+    })) return null;
     result.estimateSuggestions = items as CaptureProposalEnrichment['estimateSuggestions'];
   }
   if (input.placeSuggestions !== undefined) {
     const items = input.placeSuggestions as unknown[];
-    if (items.some((x) => !x || typeof x !== 'object' || Array.isArray(x) ||
-      !text((x as Record<string, unknown>).proposalId, 128) ||
-      !text((x as Record<string, unknown>).locationText, 120) ||
-      !confidence((x as Record<string, unknown>).confidence))) return null;
+    if (items.some((value) => {
+      if (!value || typeof value !== 'object' || Array.isArray(value)) return true;
+      const item = value as Record<string, unknown>;
+      return !text(item.proposalId, 128) ||
+        !text(item.locationText, 120) ||
+        !confidence(item.confidence);
+    })) return null;
     result.placeSuggestions = items as CaptureProposalEnrichment['placeSuggestions'];
   }
   if (input.jobSuggestions !== undefined) {
