@@ -34,8 +34,14 @@ function preferCloudBlob(): boolean {
 export default function MicButton({
   onResult,
   size = 'default',
+  onTranscript,
+  onStart,
+  onStateChange,
 }: {
   onResult: (text: string) => void;
+  onTranscript?: (text: string) => void;
+  onStart?: () => void;
+  onStateChange?: (state: 'idle' | 'listening' | 'processing' | 'error' | 'denied' | 'unsupported') => void;
   size?: 'default' | 'small';
 }) {
   const [modeError, setModeError] = useState<string | null>(null);
@@ -54,12 +60,14 @@ export default function MicButton({
 
   const web = useSpeechToText({
     onResult,
+    onTranscript,
     language: speechLanguage,
     onError: (err) => {
       if (err === 'not-allowed') {
         console.warn('Dokkit: microphone permission was denied.');
       }
       setModeError(err);
+      onStateChange?.(err === 'not-allowed' || err === 'service-not-allowed' ? 'denied' : 'error');
     },
   });
 
@@ -71,8 +79,12 @@ export default function MicButton({
         console.warn('Dokkit: microphone permission was denied.');
       }
       setModeError(err);
+      onStateChange?.(err === 'not-allowed' || err === 'service-not-allowed' ? 'denied' : 'error');
     },
-    onStatus: setStatus,
+    onStatus: (next) => {
+      setStatus(next);
+      onStateChange?.(next === 'recording' ? 'listening' : next === 'transcribing' ? 'processing' : 'idle');
+    },
     endpoint:
       (typeof process !== 'undefined' &&
         process.env.NEXT_PUBLIC_DOKKIT_STT_ENDPOINT?.trim()) ||
@@ -85,8 +97,6 @@ export default function MicButton({
     : web.isListening;
   const start = useCloud ? blob.start : web.isSupported ? web.start : blob.start;
   const stop = useCloud ? blob.stop : web.isSupported ? web.stop : blob.stop;
-
-  if (!isSupported) return null;
 
   const classes = [
     'mic-btn',
@@ -108,11 +118,23 @@ export default function MicButton({
     <button
       type="button"
       className={classes}
-      onClick={() => (isListening ? stop() : start())}
-      aria-label={label}
+      onClick={() => {
+        setModeError(null);
+        if (isListening) {
+          onStateChange?.('processing');
+          stop();
+        } else if (isSupported) {
+          onStart?.();
+          onStateChange?.('listening');
+          start();
+        } else {
+          onStateChange?.('unsupported');
+        }
+      }}
+      aria-label={isListening ? 'Stop dictation' : isSupported ? 'Dictate by voice' : 'Voice dictation unavailable'}
       aria-pressed={isListening}
-      title={modeError || label}
-      disabled={status === 'transcribing'}
+      title={modeError || (isSupported ? label : 'Voice dictation is unavailable in this browser. You can still type.')}
+      disabled={status === 'transcribing' || (!isSupported && !isListening)}
     >
       <MicIcon />
       {isListening && status !== 'transcribing' && <span className="mic-btn-pulse" />}
