@@ -14,6 +14,7 @@ export type ActionClause = {
 
 const ACTION_VERBS =
   /\b(call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|serviced|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|going|head|heading|drive|driving|travel|travelling|traveling|visit|visiting|stop|stopping|arrive|arriving|attend|attending|return)\b/gi;
+const SITUATIONAL_WORK_RE = /\b(?:all\s+(?:day|morning|afternoon|evening)|whole\s+day|on\s+the\s+tools|on\s+tools|on\s+site|on-site|tied\s+up|flat\s+out)\b/i;
 
 function verbsIn(text: string): string[] {
   return [...text.matchAll(ACTION_VERBS)].map((m) =>
@@ -41,7 +42,7 @@ function splitCommaActionFrames(text: string): string[] {
   const frames: string[] = [];
   let current = parts[0];
   for (const next of parts.slice(1)) {
-    if (verbsIn(current).length > 0 && beginsWithAction(next)) {
+    if ((verbsIn(current).length > 0 || SITUATIONAL_WORK_RE.test(current)) && beginsWithAction(next)) {
       frames.push(current.trim());
       current = next;
     } else {
@@ -59,6 +60,22 @@ function splitCommaActionFrames(text: string): string[] {
  * remain intact.
  */
 function splitCommitmentFrames(part: string): string[] {
+  // A situational work frame is an act in its own right. If a fresh action
+  // follows it through "and", retain both the day anchor and the action.
+  const conjunctions = [...part.matchAll(/\s+and\s+/gi)];
+  const situationalBoundary = conjunctions.reverse().find((match) => {
+    const index = match.index ?? -1;
+    if (index < 0 || !SITUATIONAL_WORK_RE.test(part.slice(0, index))) return false;
+    return beginsWithAction(part.slice(index + match[0].length));
+  });
+  if (situationalBoundary) {
+    const index = situationalBoundary.index ?? -1;
+    return [
+      part.slice(0, index).trim(),
+      ...splitCommitmentFrames(part.slice(index + situationalBoundary[0].length)),
+    ].filter(Boolean);
+  }
+
   // A trailing priority instruction ("don't make that urgent") is a modifier,
   // not negation of the preceding task. Separate it so polarity stays scoped.
   const priorityScoped = part.split(
