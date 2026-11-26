@@ -75,6 +75,7 @@ vi.mock('@/components/MicButton', () => ({
     <div>
       <button type="button" onClick={() => { props.onStart?.(); props.onStateChange?.('listening'); }}>Start test dictation</button>
       <button type="button" onClick={() => props.onTranscript?.('Call Ben before lunch and then email Sarah Friday')}>Inject partial transcript</button>
+      <button type="button" onClick={() => props.onStateChange?.('denied')}>Deny test mic</button>
       <button type="button" onClick={() => { props.onStateChange?.('processing'); props.onResult('Call Ben before lunch and then email Sarah Friday'); props.onStateChange?.('idle'); }}>Stop test dictation</button>
     </div>
   ),
