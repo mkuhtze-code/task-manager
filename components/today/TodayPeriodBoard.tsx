@@ -8,6 +8,8 @@ import { commitmentDurationMins, deriveDayObjectSegments, isDayAnchorWorkRow } f
 import { fmtClock, fmtMins } from '@/lib/timeFormat';
 import type { LiveDayPlan } from '@/lib/thinking/v3/liveDay';
 import type { Task } from '@/lib/taskTypes';
+import { useDialogA11y } from '@/hooks/useDialogA11y';
+import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
 
 type Props = {
   taskLoadError: string | null;
@@ -100,22 +102,10 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
   const otherItemCount = otherPeriods.reduce((sum, period) => sum + itemCount(period), 0);
   const dayItemCount = periods.reduce((sum, period) => sum + itemCount(period), 0) + allDayCommitmentsCount(commitments) + allDayWorkRows.length;
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const actionLockRef = useRef(false);
   const captureLockRef = useRef(false);
-  const priorFocusRef = useRef<HTMLElement | null>(null);
-  useEffect(() => {
-    actionLockRef.current = false;
-    if (!selectedId) return;
-    priorFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    closeButtonRef.current?.focus();
-    const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') setSelectedId(null); };
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('keydown', onKeyDown);
-      priorFocusRef.current?.focus();
-    };
-  }, [selectedId]);
+  const actionDialogRef = useDialogA11y<HTMLElement>(() => setSelectedId(null));
+  useEffect(() => { actionLockRef.current = false; }, [selectedId]);
   const selected = rowProps.rows.find(row => row.task.id === selectedId) ?? null;
   const allDayCommitments = commitments.filter(item => item.all_day);
   const taskDuration = (row: TodayTaskRowModel) => {
@@ -229,7 +219,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
       {onCapture ? <div className="today-period-board__capture-float"><button type="button" data-testid="today-capture-primary" aria-label="Capture" onClick={(event) => { if (!captureLockRef.current) { captureLockRef.current = true; const rect = event.currentTarget.getBoundingClientRect(); onCapture({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }); } }} disabled={captureOpen} aria-busy={captureOpen}><span aria-hidden="true">＋</span><strong>{captureOpen ? 'Opening…' : 'Capture'}</strong></button></div> : null}
       {actions && typeof document !== 'undefined' ? createPortal(
         <div className="today-period-board__sheet-backdrop sheet-backdrop" onClick={closeSheet}>
-          <section role="dialog" aria-modal="true" aria-label={`Actions for ${actions.text}`} className="today-period-board__sheet sheet-panel" onClick={e => e.stopPropagation()} data-testid="today-task-action-sheet">
+          <section role="dialog" aria-modal="true" aria-label={`Actions for ${actions.text}`} className="today-period-board__sheet sheet-panel" ref={actionDialogRef} onClick={e => e.stopPropagation()} data-testid="today-task-action-sheet">
             <div className="today-period-board__sheet-handle" />
             <header className="today-task-sheet__header">
               <div className="today-task-sheet__identity">
@@ -237,7 +227,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                 <h2>{actions.text}</h2>
                 <p>{selected?.jobLabel || 'Independent task'}{actions.location_text ? ` · ${actions.location_text}` : ''}</p>
               </div>
-              <button ref={closeButtonRef} type="button" aria-label="Close task actions" onClick={closeSheet}>×</button>
+              <SheetDismiss onDismiss={closeSheet} label="Close task actions" autoFocus />
             </header>
             <section className="today-task-sheet__facets" aria-label="Task details">
               <div><span>DAY</span><strong>{actions.surface_date || actions.due_date ? new Date(`${actions.surface_date || actions.due_date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : 'Today'}</strong></div>

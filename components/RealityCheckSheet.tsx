@@ -8,7 +8,7 @@ import {
   type RealityUpdate,
   buildRealityPrefillMaps,
 } from '@/lib/realityCapture';
-import { CloseIcon } from '@/components/icons';
+import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { shouldShowRealityIntro, markRealityIntroSeen } from '@/lib/uxFlags';
 
@@ -90,9 +90,7 @@ export function RealityCheckSheet({ tasks, onClose, onReshape, busy }: Props) {
             <h2 id="reality-check-title">Reality Check</h2>
             <p id="reality-check-description">Planned work beside recorded reality. The plan was a forecast; this is the record of what happened.</p>
           </div>
-          <button className="gear-btn" onClick={onClose} aria-label="Close Reality Check" type="button" disabled={busy}>
-            <CloseIcon />
-          </button>
+          <SheetDismiss onDismiss={onClose} label="Close Reality Check" disabled={busy} />
         </header>
 
         {showIntro ? <p className="day-act-note" role="note">No score. Just useful evidence for the next day.</p> : null}

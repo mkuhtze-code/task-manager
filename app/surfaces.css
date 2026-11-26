@@ -3023,3 +3023,11 @@ button.ins-detail-state--error {
   background: var(--paper);
 }
 .ins-day-act-footer > button:first-of-type { min-height: 48px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .today-period-board__sheet-backdrop,
+  .today-period-board__sheet {
+    animation: none;
+    transition: none;
+  }
+}

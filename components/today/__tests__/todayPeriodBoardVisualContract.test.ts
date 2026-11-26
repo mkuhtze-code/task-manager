@@ -70,6 +70,10 @@ describe('Today period board structure contract', () => {
 
   it('keeps task actions in an accessible shared sheet and preserves single-fire handlers', () => {
     expect(board).toContain('createPortal(');
+    expect(board).toContain('useDialogA11y');
+    expect(board).toContain('SheetDismiss');
+    expect(board).not.toContain('priorFocusRef');
+    expect(board).not.toContain('document.addEventListener');
     expect(board).toContain('role="dialog"');
     expect(board).toContain('aria-modal="true"');
     expect(board).toContain('aria-label={`Actions for ${actions.text}`}');
