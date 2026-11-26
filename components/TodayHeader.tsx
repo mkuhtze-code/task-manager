@@ -11,7 +11,7 @@ import { TodayInstrument } from '@/components/today/TodayInstrument';
 import { TodayCapacityGauge } from '@/components/today/TodayCapacityGauge';
 import { deriveTodayCapacityProgress, formatTodayCapacity } from '@/lib/todayCapacityPresentation';
 
-export type DeskDayDepth = {
+export type TodayDayDepth = {
   clockRemainingMins: number;
   /** Remaining workday minutes; fixed commitments are counted in committedMins. */
   usableMins: number;
@@ -85,7 +85,7 @@ export function TodayHeader(props: {
     taskSubsDone?: number;
     taskSubsTotal?: number;
   } | null;
-  dayDepth?: DeskDayDepth | null;
+  dayDepth?: TodayDayDepth | null;
   patternInsight?: {
     taskText: string;
     patternLabel: string;
