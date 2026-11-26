@@ -12,8 +12,10 @@ describe('cleanCaptureTranscript', () => {
       .toBe('Pick up timber, then drop it at Hobson Street; call Ben.');
   });
 
-  it('prefers an explicit spoken temporal correction', () => {
+  it('prefers an explicit spoken temporal correction across Unicode and three-dot pauses', () => {
     expect(cleanCaptureTranscript('Call the supplier tomorrow… actually, Friday'))
+      .toBe('Call the supplier Friday.');
+    expect(cleanCaptureTranscript('Call the supplier tomorrow... actually, Friday'))
       .toBe('Call the supplier Friday.');
   });
 
@@ -27,6 +29,8 @@ describe('cleanCaptureTranscript', () => {
   it('resolves temporal corrections in either direction without losing the act', () => {
     expect(applyCaptureSpokenCorrections('Friday… actually Thursday')).toBe('Thursday');
     expect(cleanCaptureTranscript('Call Jordan Friday… actually Thursday at two pm'))
+      .toBe('Call Jordan Thursday at 2 pm.');
+    expect(cleanCaptureTranscript('Call Jordan Friday... actually Thursday at 2 pm'))
       .toBe('Call Jordan Thursday at 2 pm.');
     expect(cleanCaptureTranscript('Call Jordan at 2pm, no sorry at 3pm'))
       .toBe('Call Jordan at 3pm.');
