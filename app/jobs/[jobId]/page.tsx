@@ -894,7 +894,7 @@ export default function JobDetailPage() {
       )}
 
       {loading ? (
-        <div className="empty-state">Loading…</div>
+        <div className="ins-detail-state ins-detail-state--loading" role="status">Loading job…</div>
       ) : job ? (
         <>
           <button className="job-head" onClick={() => setEditOpen(true)} aria-expanded={editOpen}>
@@ -1072,7 +1072,7 @@ export default function JobDetailPage() {
 
           {(isDesktop || mobileTab === 'evidence') && (
             <div
-              className="job-library"
+              className="job-library ins-detail-section"
               style={{
                 marginTop: isDesktop ? 8 : 4,
                 paddingTop: isDesktop ? 8 : 4,
@@ -1098,14 +1098,14 @@ export default function JobDetailPage() {
           )}
 
           {(isDesktop || mobileTab === 'more') && (
-            <div className="job-more" style={{ marginTop: 4 }}>
+            <div className="job-more ins-detail-section" style={{ marginTop: 4 }}>
               {session?.user?.id && (
-                <section className="job-site-days-section" style={{ marginBottom: 16 }}>
+                <section className="job-site-days-section ins-detail-section" style={{ marginBottom: 16 }}>
                   <JobSiteDays jobId={jobId} userId={session.user.id} />
                 </section>
               )}
               {jobMeetings.length > 0 ? (
-                <section className="job-meetings-section" style={{ marginBottom: 12 }}>
+                <section className="job-meetings-section ins-detail-section" style={{ marginBottom: 12 }}>
                   <div className="job-group-label">Meetings · {jobMeetings.length}</div>
                   <div className="task-list" style={{ gap: 6 }}>
                     {jobMeetings.map((m) => {

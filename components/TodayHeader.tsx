@@ -333,7 +333,7 @@ export function TodayHeader(props: {
               </button>
             ) : null}
           </div>
-          <div className="today-tools-panel__settings"><span>Settings</span><GearMenu userId={userId} /></div>
+
           {!selectedDateView ? <button className="today-tools-panel__context-toggle" type="button" aria-expanded={depthOpen} onClick={() => setDepthOpen((value) => !value)}>{depthOpen ? 'Hide day context' : 'Day context'}</button> : null}
         </section> : null}
       </header>
@@ -601,7 +601,7 @@ export function TodayHeader(props: {
             </div>
           ) : null}
 
-          {isDesktop ? <GearMenu userId={userId} /> : null}
+          {null}
         </div>
       ) : null}
     </header>

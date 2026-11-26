@@ -1085,3 +1085,23 @@ label,
 .today-tool-card { display: flex; min-width: 0; align-items: center; text-align: left; }
 .today-tool-card__copy { display: grid; flex: 1 1 auto; min-width: 0; }
 .today-tools-panel__settings { display: flex; align-items: center; justify-content: space-between; }
+
+
+/* One day-act sheet header contract for Capture and Reality Check. */
+.ins-day-act-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+  border-bottom: 1px solid var(--line);
+}
+.ins-day-act-header h2 {
+  min-width: 0;
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--text-lg);
+  font-weight: 740;
+  line-height: 1.15;
+}
+.ins-day-act-header button { flex: 0 0 auto; }

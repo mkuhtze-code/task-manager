@@ -84,7 +84,7 @@ export function RealityCheckSheet({ tasks, onClose, onReshape, busy }: Props) {
         aria-labelledby="reality-check-title"
         aria-describedby="reality-check-description"
       >
-        <header className="day-act-header reality-check-header">
+        <header className="day-act-header ins-day-act-header reality-check-header">
           <div className="day-act-heading">
             <span className="day-act-kicker">CLOSE · THE DAY</span>
             <h2 id="reality-check-title">Reality Check</h2>
