@@ -3074,3 +3074,125 @@ button.ins-detail-state--error {
   border-color: color-mix(in srgb, var(--warning) 45%, var(--line));
   color: var(--ink);
 }
+
+
+/* Product parity — one responsive control, list and detail grammar across all surfaces. */
+.surface-controls--instrument { align-items: center; gap: var(--space-2); }
+.surface-controls--instrument .segmented-btn { min-height: 44px; }
+.surface-controls--instrument .surface-search { min-height: 44px; }
+.surface-date-picker-pill { min-height: 44px; }
+.ins-surface-instrument__action { min-height: 44px; }
+
+.ins-list-section {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: var(--space-4) 0 0;
+}
+.ins-list-section > header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--line);
+}
+.ins-list-section > header h2,
+.ins-list-section > header h3 {
+  min-width: 0;
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--text-kicker);
+  font-weight: 780;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+.ins-object-list {
+  display: grid;
+  min-width: 0;
+  gap: 0;
+}
+.jobs-shell .ins-object-list > .ins-object-row,
+.meetings-shell .ins-object-list > .ins-object-row,
+.travel-shell .ins-object-list > .ins-object-row {
+  min-height: 64px;
+  touch-action: manipulation;
+}
+.jobs-shell .ins-object-row:focus-visible,
+.meetings-shell .ins-object-row:focus-visible,
+.travel-shell .ins-object-row:focus-visible {
+  position: relative;
+  z-index: 1;
+  outline: 2px solid var(--steel);
+  outline-offset: -2px;
+}
+.ins-surface-state--retry {
+  display: flex;
+  width: 100%;
+  min-height: 48px;
+  align-items: center;
+  justify-content: flex-start;
+  margin: var(--space-3) 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--warning) 38%, var(--line));
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--warning) 5%, var(--paper));
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+}
+.ins-surface-state--retry:focus-visible {
+  outline: 2px solid var(--steel);
+  outline-offset: 2px;
+}
+.ins-surface-state--retry:disabled { opacity: .6; cursor: wait; }
+
+.job-detail-surface .ins-detail-identity-panel {
+  min-height: 68px;
+  margin: var(--space-3) var(--space-page, 16px);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  box-shadow: var(--elevation-paper);
+}
+.ins-detail-section__meta {
+  flex: 0 0 auto;
+  color: var(--ink-muted);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.ins-detail-section--travel-day { gap: var(--space-3); }
+.ins-detail-section--travel-day > .ins-detail-section__header {
+  margin-bottom: 0;
+}
+.meeting-detail-content .ins-detail-section__header {
+  min-height: 44px;
+}
+.meeting-detail-content .ins-detail-section__header > button,
+.meeting-detail-content .ins-detail-section__header .meeting-pill {
+  min-height: 44px;
+}
+.meeting-detail-content .reminder-date-row {
+  min-height: 44px;
+  align-items: center;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line);
+}
+.travel-detail-surface .trip-day-strip button { min-height: 44px; }
+
+@media (max-width: 479px) {
+  .surface-controls--instrument .segmented-btn { min-height: 44px; }
+  .jobs-shell .ins-object-row,
+  .meetings-shell .ins-object-row,
+  .travel-shell .trip-row-link { min-height: 64px; }
+  .job-detail-surface .ins-detail-identity-panel {
+    margin-inline: 0;
+    border-inline: 0;
+    border-radius: 0;
+  }
+}
