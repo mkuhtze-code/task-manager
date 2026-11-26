@@ -110,8 +110,8 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
         .filter((segment) => {
           const descriptorTokens = segment
             .replace(ACTION_LEAD_RE, '')
-            .replace(/\\b(?:today|tomorrow|tonight|yesterday|monday|tuesday|wednesday|thursday|friday|saturday|sunday|morning|afternoon|evening|next|this|at|by|about|around|all|day|the|a|an)\\b/gi, ' ')
-            .match(/[\\p{L}]{3,}/gu) ?? [];
+            .replace(/\b(?:today|tomorrow|tonight|yesterday|monday|tuesday|wednesday|thursday|friday|saturday|sunday|morning|afternoon|evening|next|this|at|by|about|around|all|day|the|a|an)\b/gi, ' ')
+            .match(/[\p{L}]{3,}/gu) ?? [];
           return !canonicalProposals.some((proposal) =>
             descriptorTokens.some((token) => proposal.summary.toLocaleLowerCase().includes(token.toLocaleLowerCase()))
           );
