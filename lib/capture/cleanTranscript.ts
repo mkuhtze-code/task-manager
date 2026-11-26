@@ -98,7 +98,7 @@ const SPOKEN_CLOCK_NUMBERS: Record<string, string> = {
 /** Convert unambiguous spoken hour + meridiem forms; leave ambiguous clocks literal. */
 export function normalizeCaptureSpokenTimes(input: string): string {
   return input.replace(
-    /\\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\\s+(a\\.?m\\.?|p\\.?m\\.?)(?=\\s|[,.!?;:]|$)/gi,
+    /\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(a\.?m\.?|p\.?m\.?)(?=\s|[,.!?;:]|$)/gi,
     (_match, hour: string, meridiem: string) => `${SPOKEN_CLOCK_NUMBERS[hour.toLowerCase()]} ${meridiem.replace(/\./g, '').toLowerCase()}`,
   );
 }
