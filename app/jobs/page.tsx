@@ -512,9 +512,12 @@ export default function JobsHome() {
 
       {error && (
         <button
-          className="recalc-error"
+          type="button"
+          className="recalc-error ins-surface-state ins-surface-state--error ins-surface-state--retry"
           onClick={() => void load()}
           disabled={loading}
+          aria-live="assertive"
+          data-state-action="retry"
         >
           {error}
         </button>
@@ -556,7 +559,7 @@ export default function JobsHome() {
           </div>
         </div>
       ) : (
-        <div className="job-list">
+        <div className="job-list ins-object-list">
           {filtered.map((job) => {
             const tasks = tasksByJob[job.id] || [];
             const done = isJobDone(tasks);
