@@ -1078,7 +1078,7 @@ export default function JobDetailPage() {
 
           {(isDesktop || mobileTab === 'evidence') && (
             <div
-              className="job-library ins-detail-section"
+              className="job-library"
               style={{
                 marginTop: isDesktop ? 8 : 4,
                 paddingTop: isDesktop ? 8 : 4,
