@@ -15,8 +15,28 @@ function groundedRewrite(candidate: string, source: string): boolean {
 function proposalEvidence(proposal: CaptureProposalItem): string {
   return [proposal.summary, proposal.sourceText].filter(Boolean).join(' ');
 }
-function mark(proposal: CaptureProposalItem, reason: string): CaptureProposalItem {
-  return { ...proposal, legacyFields: { ...(proposal.legacyFields ?? {}), geminiSuggested: true, geminiReason: reason.slice(0, 160) } };
+function suggest(
+  proposal: CaptureProposalItem,
+  field: 'summary' | 'estimateMins' | 'locationText' | 'jobId' | 'existingTaskId',
+  suggestedValue: string | number,
+  reason: string,
+): CaptureProposalItem {
+  const baseValue = proposal[field] ?? null;
+  if (baseValue === suggestedValue) return proposal;
+  const existing = Array.isArray(proposal.legacyFields?.geminiSuggestions)
+    ? proposal.legacyFields.geminiSuggestions as Array<{ field?: string; status?: string }>
+    : [];
+  if (existing.some((item) => item.field === field && item.status === 'pending')) return proposal;
+  const suggestion = { field, baseValue, suggestedValue, reason: reason.slice(0, 160), status: 'pending' as const };
+  return {
+    ...proposal,
+    legacyFields: {
+      ...(proposal.legacyFields ?? {}),
+      geminiSuggested: true,
+      geminiReason: reason.slice(0, 160),
+      geminiSuggestions: [...existing, suggestion],
+    },
+  };
 }
 
 /** Enriches existing deterministic proposals only. Gemini cannot create, drop, split, or re-date acts. */
@@ -39,12 +59,12 @@ export function enrichCaptureInterpretation(input: {
     );
     const job = mentionedJobs.length === 1 && mentionedJobs[0].id === suggestion.jobId ? mentionedJobs[0] : null;
     if (!item || item.blocked || item.jobId || suggestion.confidence < 0.7 || !job) continue;
-    Object.assign(item, mark({ ...item, jobId: suggestion.jobId }, 'Possible job link — confirm in review'));
+    Object.assign(item, suggest(item, 'jobId', suggestion.jobId, 'Possible job link — confirm in review'));
   }
   for (const suggestion of suggestions.estimateSuggestions ?? []) {
     const item = byId.get(suggestion.proposalId);
     if (!item || item.blocked || (item.estimateMins != null && item.estimateMins > 0) || suggestion.confidence < 0.7) continue;
-    Object.assign(item, mark({ ...item, estimateMins: suggestion.estimateMins }, 'Suggested duration — confirm in review'));
+    Object.assign(item, suggest(item, 'estimateMins', suggestion.estimateMins, 'Suggested duration — confirm in review'));
   }
   for (const suggestion of suggestions.placeSuggestions ?? []) {
     const item = byId.get(suggestion.proposalId);
@@ -62,7 +82,7 @@ export function enrichCaptureInterpretation(input: {
     const suggested = uniquePlace != null && [uniquePlace.name, ...(uniquePlace.keywords ?? [])]
       .some((label) => normalize(label) === normalize(suggestion.locationText));
     if (!suggested || !uniquePlace) continue;
-    Object.assign(item, mark({ ...item, locationText: uniquePlace.name }, 'Possible place link — confirm in review'));
+    Object.assign(item, suggest(item, 'locationText', uniquePlace.name, 'Possible place link — confirm in review'));
   }
   for (const suggestion of suggestions.taskUpdateSuggestions ?? []) {
     const item = byId.get(suggestion.proposalId);
@@ -73,14 +93,14 @@ export function enrichCaptureInterpretation(input: {
     const task = matchingTasks.length === 1 && matchingTasks[0].id === suggestion.existingTaskId
       ? matchingTasks[0] : null;
     if (!item || item.blocked || item.existingTaskId || !task || suggestion.confidence < 0.7) continue;
-    Object.assign(item, mark({ ...item, operation: 'update', existingTaskId: task.id },
+    Object.assign(item, suggest(item, 'existingTaskId', task.id,
       'Possible existing task match — confirm in review'));
   }
   for (const suggestion of suggestions.titleRevisions ?? []) {
     const item = byId.get(suggestion.proposalId);
     const source = item?.sourceText || item?.summary;
     if (!item || item.blocked || !groundedRewrite(suggestion.summary, source ?? '')) continue;
-    Object.assign(item, mark({ ...item, summary: suggestion.summary.trim() }, 'Suggested title wording — confirm in review'));
+    Object.assign(item, suggest(item, 'summary', suggestion.summary.trim(), 'Suggested title wording — confirm in review'));
   }
   const actionable = proposals.filter((item) => !item.blocked);
   const outcome: CaptureInterpretation['outcome'] = actionable.length > 1 ? 'multiple' :
