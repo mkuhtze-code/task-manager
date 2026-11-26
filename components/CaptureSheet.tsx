@@ -1387,6 +1387,10 @@ onClick={(e) => e.stopPropagation()}
                             : suggestion.field === 'estimateMins' ? 'Duration'
                               : suggestion.field === 'locationText' ? 'Place'
                                 : suggestion.field === 'jobId' ? 'Job link' : 'Existing task';
+                          const decisionLabel = proposal.status === 'created' && suggestion.status === 'pending'
+                            ? 'Not applied'
+                            : suggestion.status === 'accepted' ? 'Accepted'
+                              : suggestion.status === 'superseded' ? 'Your edit kept' : 'Ignored';
                           const suggestedText = suggestion.field === 'estimateMins'
                             ? `${suggestion.suggestedValue} min`
                             : suggestion.field === 'jobId'
@@ -1417,7 +1421,7 @@ onClick={(e) => e.stopPropagation()}
                                   }) : current)}>Ignore</button>
                                 </div>
                               ) : (
-                                <span className="capture-gemini-suggestion__decision">{suggestion.status === 'accepted' ? 'Accepted' : suggestion.status === 'superseded' ? 'Your edit kept' : 'Ignored'}</span>
+                                <span className="capture-gemini-suggestion__decision">{decisionLabel}</span>
                               )}
                             </div>
                           );
