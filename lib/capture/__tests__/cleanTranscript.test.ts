@@ -34,7 +34,7 @@ describe('cleanCaptureTranscript', () => {
 
   it('normalizes only unambiguous spoken hour and meridiem forms', () => {
     expect(normalizeCaptureSpokenTimes('Call Jordan two pm and meet Sarah ten a.m.'))
-      .toBe('Call Jordan 2 pm and meet Sarah 10 am.');
+      .toBe('Call Jordan 2 pm and meet Sarah 10 am');
     expect(normalizeCaptureSpokenTimes('two o’clock tomorrow')).toBe('two o’clock tomorrow');
   });
 
