@@ -125,6 +125,13 @@ describe('Capture maximum-intelligence golden dump battery', () => {
     expect(result.outcome).toBe('single');
   });
 
+  it('keeps a strong act reviewable beside a weak speculative sibling', () => {
+    const result = run('Call Ben tomorrow. Maybe email Sarah later.');
+    expect(result.proposals.some((proposal) => /Ben/i.test(proposal.summary) && !proposal.blocked)).toBe(true);
+    expect(result.proposals.some((proposal) => /Sarah/i.test(proposal.summary))).toBe(false);
+    expect(result.outcome).toBe('single');
+  });
+
   it.each(['hmm', 'later', 'um uh', ''])('does not fabricate work from pure noise: %s', (text) => {
     const result = run(text);
     expect(result.proposals).toHaveLength(0);
