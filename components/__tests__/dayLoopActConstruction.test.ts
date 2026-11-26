@@ -6,6 +6,7 @@ const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf8');
 
 describe('Constructed day-loop acts', () => {
   const capture = read('components/CaptureSheet.tsx');
+  const proposal = read('lib/capture/proposal.ts');
   const close = read('components/RealityCheckSheet.tsx');
   const surfaces = read('app/surfaces.css');
   const components = read('app/components.css');
@@ -23,7 +24,15 @@ describe('Constructed day-loop acts', () => {
     expect(capture).toContain('capture-proposal-facets');
     expect(capture).toContain('capture-proposal-actions');
     expect(capture).toContain('Review day dump');
+    expect(capture).toContain('REVIEW / EDIT BEFORE ADDING');
+    expect(capture).toContain('Nothing is saved until you add the selected proposals.');
     expect(capture).toContain('Add selected to Today');
+    expect(capture).toContain('const canReview = (proposal: CaptureProposalItem)');
+    expect(capture).not.toContain('currentGate.ready');
+    expect(capture).not.toContain('unresolvedCurrentResolution');
+    expect(proposal).toContain('positive_action_low_confidence');
+    expect(proposal).toContain('contextualAnchorToCaptureProposal');
+    expect(capture).toContain('isListIntent && collectionIntent && !hasIndependentTaskProposal');
     expect(capture).toContain('Back to Today');
     expect(capture).toContain('MicButton onResult={onSpeechResult}');
   });

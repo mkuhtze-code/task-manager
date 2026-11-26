@@ -131,8 +131,9 @@ describe('interpretCapture — one deterministic interpretation entry', () => {
       speechResult: mixedSpeech,
     });
     expect(mixed.outcome).toBe('single');
-    expect(mixed.proposals).toHaveLength(1);
+    expect(mixed.proposals).toHaveLength(2);
     expect(mixed.proposals[0].summary).toBe('Call Ben');
+    expect(mixed.proposals[1]).toMatchObject({ blocked: true });
   });
 
   it('produces deterministic proposal IDs for repeated identical input', () => {

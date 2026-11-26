@@ -27,7 +27,6 @@ type EntityRelationshipMemory,
 type JobLocationResolution,
 type JobLocationCandidate,
 } from '@/lib/unifiedInput/resolve';
-import { oneShotGate } from '@/lib/unifiedInput/oneShot';
 import LocationAutocomplete from '@/components/LocationAutocomplete';
 import MicButton from '@/components/MicButton';
 import { useCaptureSpeech, textForCaptureField } from '@/hooks/useCaptureSpeech';
@@ -965,14 +964,6 @@ async function tryDock() {
     const currentConfirmedJobId = draftChanged
       ? currentResolution?.state === 'known' ? currentResolution.candidate.jobId : null
       : (confirmedJobId ?? (currentResolution?.state === 'known' ? currentResolution.candidate.jobId : null));
-    const currentDeclinedResolution = draftChanged ? false : declinedResolution;
-    const currentGate = oneShotGate({
-      rawText: currentText,
-      thought: currentThought,
-      locationResolution: currentResolution,
-      declinedResolution: currentDeclinedResolution,
-      confirmedJobId: currentConfirmedJobId ?? null,
-    });
     const effectiveCaptureJobId =
       currentResolution?.state === 'known'
         ? currentResolution.candidate.jobId
@@ -992,10 +983,6 @@ async function tryDock() {
             collectionContext: buildCollectionContext(),
             speechResult: speechResult && speechResult.rawText.trim() === line ? speechResult : null,
           });
-    const hasSituationalDayAnchor = canonicalInterpretation.proposals.some(
-      (proposal) => proposal.legacyFields?.situationalDayAnchor === true,
-    );
-
     const resolvedCanonicalProposals = resolveCaptureProposals({ rawText: line, proposals: canonicalInterpretation.proposals, context: captureGraphContext });
     const hasKnownJobMention = resolvedCanonicalProposals.some((proposal) =>
       !proposal.blocked && !proposal.jobId && captureGraphContext.jobs.some((job) =>
@@ -1033,6 +1020,40 @@ async function tryDock() {
       graph: captureGraphContext, rawText: line, suggestions: proposalSuggestions,
     });
 
+    // List and collection mutations remain outside the task-proposal executor.
+    const detected = detectCaptureCollection(line, buildCollectionContext());
+    const collectionIntent = detected?.intent ?? detectListIntent(line, listTasks);
+    const isListIntent =
+      !!collectionIntent &&
+      (collectionIntent.type === 'create_collection' ||
+        collectionIntent.type === 'append_collection' ||
+        collectionIntent.type === 'complete_collection_items' ||
+        collectionIntent.type === 'remove_collection_items' ||
+        collectionIntent.type === 'update_collection_item' ||
+        collectionIntent.type === 'close_collection' ||
+        collectionIntent.type === 'reopen_collection' ||
+        collectionIntent.type === 'query_collection' ||
+        collectionIntent.type === 'clarification_required');
+
+    const canReview = (proposal: CaptureProposalItem) =>
+      !proposal.blocked && proposal.operation !== 'link' && !!proposal.summary.trim();
+    const reviewableCount = enrichedInterpretation.proposals.filter(canReview).length;
+    const collectionOnlyVerbs = new Set([
+      'add', 'put', 'create', 'start', 'make', 'remove', 'delete',
+      'mark', 'complete', 'check', 'close', 'reopen', 'update',
+    ]);
+    const collectionItems = detected?.previewItems ?? [];
+    const hasIndependentTaskProposal = enrichedInterpretation.proposals.some((proposal) => {
+      if (!canReview(proposal)) return false;
+      if (proposal.reason === 'context_anchor' || proposal.timeRole === 'event') return true;
+      const actionVerb = String(proposal.legacyFields?.actionVerb ?? '').toLocaleLowerCase();
+      const summary = proposal.summary.toLocaleLowerCase();
+      if (actionVerb && collectionOnlyVerbs.has(actionVerb)) return false;
+      if (/\b(?:create|start|make)\b.*\b(?:grocery|shopping|packing|materials|snag|question|idea|observation)?\s*list\b/i.test(summary)) return false;
+      if (collectionItems.some((item) => summary.includes(item.toLocaleLowerCase()))) return false;
+      return true;
+    });
+
     // Enrichment is advisory: it may supply legacy collection context, but cannot authorize a write.
     const enrichment = await resolveCaptureEnrichment(line);
     const mergedEnrichment = mergeEnrichmentProposal({
@@ -1059,21 +1080,7 @@ async function tryDock() {
       !captureLocation.trim() && !currentThought?.locationHint ? safeProposedLocation : null;
     const enrichedJobFallback = !effectiveCaptureJobId && proposedJob ? proposedJob.id : null;
 
-    // List and collection mutations remain outside the task-proposal executor.
-    const detected = detectCaptureCollection(line, buildCollectionContext());
-    const collectionIntent = detected?.intent ?? detectListIntent(line, listTasks);
-    const isListIntent =
-      !!collectionIntent &&
-      (collectionIntent.type === 'create_collection' ||
-        collectionIntent.type === 'append_collection' ||
-        collectionIntent.type === 'complete_collection_items' ||
-        collectionIntent.type === 'remove_collection_items' ||
-        collectionIntent.type === 'update_collection_item' ||
-        collectionIntent.type === 'close_collection' ||
-        collectionIntent.type === 'reopen_collection' ||
-        collectionIntent.type === 'query_collection' ||
-        collectionIntent.type === 'clarification_required');
-    if (isListIntent && collectionIntent) {
+    if (isListIntent && collectionIntent && !hasIndependentTaskProposal) {
       if (!listOps) {
         setCollectionFeedback('Sign in to use lists.');
         return;
@@ -1082,41 +1089,10 @@ async function tryDock() {
       return;
     }
 
-    if (!currentGate.ready && !hasSituationalDayAnchor) {
-      setCollectionFeedback(currentGate.blockReason || 'Confirm or skip the place first');
-      return;
-    }
-
-    const unresolvedCurrentResolution =
-      !!currentResolution &&
-      !currentDeclinedResolution &&
-      currentConfirmedJobId == null &&
-      (currentResolution.state === 'proposed' || currentResolution.state === 'choose');
-    if (unresolvedCurrentResolution && !hasSituationalDayAnchor) {
-      if (draftChanged) setTaskText(currentText);
-      setCollectionFeedback(
-        currentGate.blockReason ||
-          (currentResolution.state === 'choose'
-            ? 'Pick which place, or skip'
-            : 'Confirm or skip the place first')
-      );
-      return;
-    }
-
-    const canCommit = (proposal: CaptureProposalItem) =>
-      !proposal.blocked &&
-      (['positive_action', 'commitment_signal'].includes(proposal.reason ?? '') ||
-        proposal.operation === 'update');
-    const createableProposals = enrichedInterpretation.proposals.filter(canCommit);
-
-    if (enrichedInterpretation.outcome === 'multiple') {
-      if (createableProposals.length <= 1) {
-        setCollectionFeedback(
-          'This capture mixes actions that need different handling. Nothing was created; split or clarify the actions before trying again.'
-        );
-        return;
-      }
-
+    // A concrete proposal is enough to enter review. Confidence, unresolved
+    // place/job links and a blocked sibling are card-level facts, not reasons
+    // to stop the entire dump before it reaches the review workspace.
+    if (reviewableCount > 0) {
       const reviewedProposals = resolveCaptureProposals({
         rawText: line, proposals: enrichedInterpretation.proposals, context: captureGraphContext,
       });
@@ -1126,7 +1102,7 @@ async function tryDock() {
           jobId: proposal.jobId ?? effectiveCaptureJobId ?? enrichedJobFallback ?? null,
           locationText: proposal.locationText ?? (captureLocation.trim() || enrichedLocationFallback || null),
         };
-        const selectable = canCommit(contextualProposal);
+        const selectable = canReview(contextualProposal);
         return {
           ...contextualProposal,
           idempotencyTaskId: proposal.idempotencyTaskId ?? createBatchTaskId(),
@@ -1141,21 +1117,12 @@ async function tryDock() {
       };
       savePendingCaptureBatch(userId, review);
       setPendingCaptureBatch(review);
-      setCollectionFeedback('Review each action and its date before creating tasks.');
-      return;
-    }
-
-    if (enrichedInterpretation.outcome === 'single' && createableProposals.length === 1) {
-      const proposal = createableProposals[0];
-      const contextualProposal = { ...proposal, jobId: proposal.jobId ?? effectiveCaptureJobId ?? enrichedJobFallback ?? null, locationText: proposal.locationText ?? (captureLocation.trim() || enrichedLocationFallback || null) };
-      const review: PendingCaptureBatch = { ownerUserId: userId, rawText: line, proposals: [{ ...contextualProposal, idempotencyTaskId: proposal.idempotencyTaskId ?? createBatchTaskId(), selected: true, status: 'pending' }] };
-      savePendingCaptureBatch(userId, review);
-      setPendingCaptureBatch(review);
-      if (contextualProposal.operation === 'update' && contextualProposal.existingTaskId) {
-        setCollectionFeedback('Review the existing task match before applying this update.');
-        return;
-      }
-      setCollectionFeedback('Review this action, adjust its day or details, then add it to Today.');
+      const blockedCount = reviewedRows.filter((proposal) => proposal.blocked).length;
+      setCollectionFeedback(
+        blockedCount > 0
+          ? `Review ${reviewableCount} ready ${reviewableCount === 1 ? 'action' : 'actions'}; ${blockedCount} uncertain line(s) are kept separate.`
+          : 'Review the proposed actions, then add the selected ones to Today.'
+      );
       return;
     }
 
@@ -1232,7 +1199,7 @@ aria-labelledby="capture-sheet-title"
 aria-describedby={error ? 'capture-error' : undefined}
 ref={dialogRef}
 onClick={(e) => e.stopPropagation()}
-> <header className="capture-sheet-header day-act-header ins-day-act-header"><div className="capture-sheet-heading day-act-heading"><span className="capture-sheet-kicker">DUMP · THE WHOLE DAY</span><h2 id="capture-sheet-title" className="capture-sheet-title">Capture the day</h2><p>Review each action before it reaches Today.</p></div>
+> <header className="capture-sheet-header day-act-header ins-day-act-header"><div className="capture-sheet-heading day-act-heading"><span className="capture-sheet-kicker">DUMP · THE WHOLE DAY</span><h2 id="capture-sheet-title" className="capture-sheet-title">Capture the day</h2><p>Nothing is saved until you add the selected proposals.</p></div>
 
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <SheetDismiss onDismiss={requestClose} label="Close" />
@@ -1272,9 +1239,7 @@ onClick={(e) => e.stopPropagation()}
 
     {dockBusy ? <div className="capture-interpreting-state" role="status" aria-live="polite"><span className="capture-interpreting-state__mark" aria-hidden="true">···</span><div><strong>Reading the day dump</strong><p>Separating actions and checking their dates. Nothing is committed yet.</p></div></div> : null}
 
-    {speechStatus && speechStatus.message && !pendingCaptureBatch?.proposals.some(
-      (proposal) => proposal.legacyFields?.situationalDayAnchor === true,
-    ) ? (
+    {speechStatus && speechStatus.message && !pendingCaptureBatch ? (
       <div
         className={`capture-speech-status capture-speech-status-${speechStatus.tone}`}
         role="status"
@@ -1304,7 +1269,7 @@ onClick={(e) => e.stopPropagation()}
 
     {pendingCaptureBatch ? (
       <section className="capture-batch-review capture-review-workspace" role="group" aria-label="Review actions to create or update" aria-busy={dockBusy}>
-        <header className="capture-review-workspace__header"><div><span className="day-act-kicker">REVIEW / CHECK EACH ACT</span><h3>{pendingCaptureBatch.proposals.length === 1 ? '1 proposed action' : `${pendingCaptureBatch.proposals.length} proposed actions`}</h3></div><span className="capture-review-workspace__count">{pendingCaptureBatch.proposals.filter((item) => item.selected !== false && item.status !== "created" && item.status !== "excluded").length} selected</span></header>
+        <header className="capture-review-workspace__header"><div><span className="day-act-kicker">REVIEW / EDIT BEFORE ADDING</span><h3>{pendingCaptureBatch.proposals.length === 1 ? '1 proposed action' : `${pendingCaptureBatch.proposals.length} proposed actions`}</h3></div><span className="capture-review-workspace__count">{pendingCaptureBatch.proposals.filter((item) => item.selected !== false && item.status !== "created" && item.status !== "excluded").length} selected</span></header>
                         <ul className="capture-batch-review-list">
           {pendingCaptureBatch.proposals.map((proposal) => {
             const review = captureProposalToReviewed<ReviewedCaptureProposal>(proposal);
@@ -1483,6 +1448,7 @@ onClick={(e) => e.stopPropagation()}
     )}
 
     {resolutionNeedsAttention &&
+      !pendingCaptureBatch &&
       !isLiveListIntent &&
       locationResolution?.state === 'proposed' && (
         <div
@@ -1527,7 +1493,8 @@ onClick={(e) => e.stopPropagation()}
 
     {resolutionNeedsAttention &&
       !isLiveListIntent &&
-      locationResolution?.state === 'choose' && (
+      locationResolution?.state === 'choose' &&
+      !pendingCaptureBatch && (
         <div className="unified-thought-choose">
           <span className="unified-thought-prompt">Job</span>
 
