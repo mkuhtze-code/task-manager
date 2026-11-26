@@ -27,6 +27,24 @@ type DeriveTodayCapacityInput = {
   clampToWorkStart?: boolean;
 };
 
+/**
+ * Sum real remaining task demand for the day. Callers supply the same
+ * evidence-aware remaining-duration function used by Today (subtasks,
+ * recorded time and learned estimates); all-day anchors remain demand,
+ * while conditional work is intentionally excluded until its trigger exists.
+ */
+export function sumRemainingTaskDemand<T extends Pick<Task, 'status' | 'time_role'>>(
+  tasks: T[],
+  remainingForTask: (task: T) => number,
+): number {
+  return tasks
+    .filter((task) => task.status !== 'done' && task.time_role !== 'conditional')
+    .reduce((total, task) => {
+      const minutes = remainingForTask(task);
+      return total + (Number.isFinite(minutes) ? Math.max(0, minutes) : 0);
+    }, 0);
+}
+
 export function deriveTodayCapacity({
   tasks,
   meetings,
