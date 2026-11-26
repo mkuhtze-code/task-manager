@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyCaptureSpeechCorrections, cleanCaptureTranscript, learnCaptureSpeechCorrection } from '../cleanTranscript';
+import { applyCaptureSpeechCorrections, applyCaptureSpokenCorrections, cleanCaptureTranscript, learnCaptureSpeechCorrection, normalizeCaptureWorkspaceLexicon } from '../cleanTranscript';
 
 describe('cleanCaptureTranscript', () => {
   it('removes hesitation fillers without damaging action order or connectors', () => {
@@ -22,6 +22,28 @@ describe('cleanCaptureTranscript', () => {
       .toBe('Meet at Hobson Street.');
     expect(cleanCaptureTranscript('Meet at Hobsen', ['Hobson', 'Hobsen']))
       .toBe('Meet at Hobsen.');
+  });
+
+  it('resolves temporal corrections in either direction without losing the act', () => {
+    expect(applyCaptureSpokenCorrections('Friday… actually Thursday')).toBe('Thursday');
+    expect(cleanCaptureTranscript('Call Jordan Friday… actually Thursday at two pm'))
+      .toBe('Call Jordan Thursday at two pm.');
+    expect(cleanCaptureTranscript('Call Jordan at 2pm, no sorry at 3pm'))
+      .toBe('Call Jordan at 3pm.');
+  });
+
+  it('fuzzy-normalizes a unique multiword workspace name, including a short final token', () => {
+    expect(normalizeCaptureWorkspaceLexicon('Drive to Mellons Bae tomorrow', ['Mellons Bay']))
+      .toBe('Drive to Mellons Bay tomorrow');
+    expect(normalizeCaptureWorkspaceLexicon('Meet Hobsen Street', ['Hobson Street']))
+      .toBe('Meet Hobson Street');
+    expect(normalizeCaptureWorkspaceLexicon('Meet Hobsen Street', ['Hobson Street', 'Hobsen Street']))
+      .toBe('Meet Hobsen Street');
+  });
+
+  it('keeps discourse boundaries and all act-order words through cleanup', () => {
+    expect(cleanCaptureTranscript('Um call Ben, then also email Sarah before lunch, after the site visit'))
+      .toBe('call Ben, then also email Sarah before lunch, after the site visit.');
   });
 
   it('learns a single in-session correction only when the replacement is a workspace lexicon term', () => {
