@@ -173,6 +173,7 @@ describe('Capture Dock UI authorization boundary', () => {
     expect(mocks.setTaskText).toHaveBeenCalledWith('Call Ben before lunch and then email Sarah Friday');
     fireEvent.click(screen.getByRole('button', { name: 'Stop test dictation' }));
     expect(mocks.setTaskText).toHaveBeenLastCalledWith('Call Ben before lunch and then email Sarah Friday.');
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Review day dump' }) as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(screen.getByRole('button', { name: 'Review day dump' }));
     await waitFor(() => {
       expect(mocks.processCaptureSpeech).toHaveBeenCalledWith(expect.objectContaining({
