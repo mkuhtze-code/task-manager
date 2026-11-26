@@ -654,6 +654,14 @@ function onSpeechStart() {
   clearSpeechStatus();
 }
 
+function onSpeechStateChange(state: 'idle' | 'listening' | 'processing' | 'error' | 'denied' | 'unsupported') {
+  setSpeechUiState(state);
+  if (state === 'denied' || state === 'unsupported' ||
+    (state === 'error' && draftTextRef.current === speechBaseTextRef.current)) {
+    speechOriginRef.current = false;
+  }
+}
+
 function onSpeechTranscript(partial: string) {
   const merged = [speechBaseTextRef.current, partial.trim()].filter(Boolean).join(' ');
   draftTextRef.current = merged;
@@ -1195,7 +1203,7 @@ onClick={(e) => e.stopPropagation()}
         }}
       />
 
-      <MicButton onResult={onSpeechResult} onStart={onSpeechStart} onTranscript={onSpeechTranscript} onStateChange={setSpeechUiState} />
+      <MicButton onResult={onSpeechResult} onStart={onSpeechStart} onTranscript={onSpeechTranscript} onStateChange={onSpeechStateChange} />
     </div>
     {speechUiState !== 'idle' ? <div className={`capture-speech-live capture-speech-live--${speechUiState}`} role="status" aria-live="polite" data-testid="capture-speech-state"><span aria-hidden="true">{speechUiState === 'listening' ? '●' : speechUiState === 'processing' ? '···' : '!'}</span><span>{speechUiState === 'listening' ? 'Listening — your words appear here as you speak' : speechUiState === 'processing' ? 'Settling transcript…' : speechUiState === 'denied' ? 'Microphone access was denied. You can still type your day dump.' : speechUiState === 'unsupported' ? 'Live dictation is unavailable in this browser. You can still type your day dump.' : 'Dictation stopped unexpectedly. Your text is still editable; try again or keep typing.'}</span></div> : null}
     {!taskText.trim() && !pendingCaptureBatch ? <p className="capture-dump-empty">Nothing is added while you write. Review the whole dump before any change reaches Today.</p> : null}
