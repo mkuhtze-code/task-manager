@@ -12,6 +12,9 @@ function groundedRewrite(candidate: string, source: string): boolean {
   const overlap = [...words].filter((word) => sourceWords.has(word)).length;
   return overlap >= Math.max(2, Math.ceil(words.size * 0.5));
 }
+function proposalEvidence(proposal: CaptureProposalItem): string {
+  return [proposal.summary, proposal.sourceText].filter(Boolean).join(' ');
+}
 function mark(proposal: CaptureProposalItem, reason: string): CaptureProposalItem {
   return { ...proposal, legacyFields: { ...(proposal.legacyFields ?? {}), geminiSuggested: true, geminiReason: reason.slice(0, 160) } };
 }
