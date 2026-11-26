@@ -12,19 +12,11 @@ function groundedRewrite(candidate: string, source: string): boolean {
   const overlap = [...words].filter((word) => sourceWords.has(word)).length;
   return overlap >= Math.max(2, Math.ceil(words.size * 0.5));
 }
-function stableId(raw: string, span: string): string {
-  let hash = 2166136261;
-  for (const char of `${raw}::gemini:${span}`) {
-    hash ^= char.charCodeAt(0);
-    hash = Math.imul(hash, 16777619);
-  }
-  return `gemini-${(hash >>> 0).toString(36)}`;
-}
 function mark(proposal: CaptureProposalItem, reason: string): CaptureProposalItem {
   return { ...proposal, legacyFields: { ...(proposal.legacyFields ?? {}), geminiSuggested: true, geminiReason: reason.slice(0, 160) } };
 }
 
-/** Merge only grounded advisory fields. It never interprets dates or writes. */
+/** Enriches existing deterministic proposals only. Gemini cannot create, drop, split, or re-date acts. */
 export function enrichCaptureInterpretation(input: {
   interpretation: CaptureInterpretation; graph: CaptureGraphContext; rawText: string;
   suggestions: CaptureProposalEnrichment | null;
@@ -62,34 +54,6 @@ export function enrichCaptureInterpretation(input: {
     const source = item?.sourceText || item?.summary;
     if (!item || item.blocked || !groundedRewrite(suggestion.summary, source ?? '')) continue;
     Object.assign(item, mark({ ...item, summary: suggestion.summary.trim() }, 'Suggested title wording — confirm in review'));
-  }
-  for (const suggestion of suggestions.additionalProposals ?? []) {
-    const sourceText = suggestion.sourceText.trim();
-    const summary = suggestion.summary.trim();
-    const hasActLocalTemporal = /\b(?:today|tomorrow|tonight|yesterday|monday|tuesday|wednesday|thursday|friday|saturday|sunday|next week|this week)\b|\b\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?\b|\b\d{1,2}(?::\d{2})?\s*(?:am|pm)\b/i.test(sourceText);
-    if (!sourceText || hasActLocalTemporal || !rawText.includes(sourceText) ||
-      (suggestion.condition && !sourceText.toLocaleLowerCase().includes(suggestion.condition.toLocaleLowerCase())) ||
-      !groundedRewrite(summary, sourceText) ||
-      proposals.some((item) => {
-        if (item.sourceText === sourceText || item.summary.toLocaleLowerCase() === summary.toLocaleLowerCase()) return true;
-        const existingSpan = item.sourceText ? rawText.indexOf(item.sourceText) : -1;
-        const proposedSpan = rawText.indexOf(sourceText);
-        return existingSpan >= 0 && proposedSpan >= 0 &&
-          proposedSpan < existingSpan + item.sourceText!.length && existingSpan < proposedSpan + sourceText.length;
-      })) continue;
-    const id = stableId(rawText, sourceText);
-    if (byId.has(id)) continue;
-    const proposal = mark({
-      proposalId: id, operation: 'create', summary, sourceText,
-      surfaceDate: null, dueDate: null, intendedTime: null,
-      timeRole: suggestion.condition ? 'conditional' : 'unknown',
-      triggerCondition: suggestion.condition?.trim() || null,
-      estimateMins: null, jobId: null, existingTaskId: null,
-      blocked: false, reason: 'positive_action', confidence: null,
-      selected: true, status: 'pending',
-    }, suggestion.reason || 'Additional concrete action — confirm in review');
-    proposals.push(proposal);
-    byId.set(id, proposal);
   }
   const actionable = proposals.filter((item) => !item.blocked);
   const outcome: CaptureInterpretation['outcome'] = actionable.length > 1 ? 'multiple' :
