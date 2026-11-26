@@ -1020,6 +1020,21 @@ async function tryDock() {
       graph: captureGraphContext, rawText: line, suggestions: proposalSuggestions,
     });
 
+    // List and collection mutations remain outside the task-proposal executor.
+    const detected = detectCaptureCollection(line, buildCollectionContext());
+    const collectionIntent = detected?.intent ?? detectListIntent(line, listTasks);
+    const isListIntent =
+      !!collectionIntent &&
+      (collectionIntent.type === 'create_collection' ||
+        collectionIntent.type === 'append_collection' ||
+        collectionIntent.type === 'complete_collection_items' ||
+        collectionIntent.type === 'remove_collection_items' ||
+        collectionIntent.type === 'update_collection_item' ||
+        collectionIntent.type === 'close_collection' ||
+        collectionIntent.type === 'reopen_collection' ||
+        collectionIntent.type === 'query_collection' ||
+        collectionIntent.type === 'clarification_required');
+
     const canReview = (proposal: CaptureProposalItem) =>
       !proposal.blocked && proposal.operation !== 'link' && !!proposal.summary.trim();
     const reviewableCount = enrichedInterpretation.proposals.filter(canReview).length;
@@ -1027,7 +1042,7 @@ async function tryDock() {
       'add', 'put', 'create', 'start', 'make', 'remove', 'delete',
       'mark', 'complete', 'check', 'close', 'reopen', 'update',
     ]);
-    const collectionItems = collectionIntent?.previewItems ?? [];
+    const collectionItems = detected?.previewItems ?? [];
     const hasIndependentTaskProposal = enrichedInterpretation.proposals.some((proposal) => {
       if (!canReview(proposal)) return false;
       if (proposal.reason === 'context_anchor' || proposal.timeRole === 'event') return true;
@@ -1065,20 +1080,6 @@ async function tryDock() {
       !captureLocation.trim() && !currentThought?.locationHint ? safeProposedLocation : null;
     const enrichedJobFallback = !effectiveCaptureJobId && proposedJob ? proposedJob.id : null;
 
-    // List and collection mutations remain outside the task-proposal executor.
-    const detected = detectCaptureCollection(line, buildCollectionContext());
-    const collectionIntent = detected?.intent ?? detectListIntent(line, listTasks);
-    const isListIntent =
-      !!collectionIntent &&
-      (collectionIntent.type === 'create_collection' ||
-        collectionIntent.type === 'append_collection' ||
-        collectionIntent.type === 'complete_collection_items' ||
-        collectionIntent.type === 'remove_collection_items' ||
-        collectionIntent.type === 'update_collection_item' ||
-        collectionIntent.type === 'close_collection' ||
-        collectionIntent.type === 'reopen_collection' ||
-        collectionIntent.type === 'query_collection' ||
-        collectionIntent.type === 'clarification_required');
     if (isListIntent && collectionIntent && !hasIndependentTaskProposal) {
       if (!listOps) {
         setCollectionFeedback('Sign in to use lists.');
