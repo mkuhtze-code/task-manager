@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   onClose: vi.fn(),
   detectCaptureCollection: vi.fn(() => null),
   detectListIntent: vi.fn(() => null),
-  processCaptureSpeech: vi.fn(() => ({ outcome: 'CREATE_TASK', proposals: [], rawText: '', collection: null })),
+  processCaptureSpeech: vi.fn((input?: { text?: string }) => ({ outcome: 'CREATE_TASK' as string, proposals: [] as unknown[], rawText: input?.text ?? '', collection: null })),
   supabaseFrom: vi.fn(),
   supabaseQuery: { select: vi.fn(), eq: vi.fn(), order: vi.fn(), insert: vi.fn(), single: vi.fn() },
 }));
@@ -166,9 +166,10 @@ beforeEach(() => {
 
 describe('Capture Dock UI authorization boundary', () => {
   it('streams speech into the editable dump and reviews the settled text through the shared compiler', async () => {
-    mocks.processCaptureSpeech.mockImplementationOnce(({ text }: { text: string }) => ({
+    mocks.processCaptureSpeech.mockImplementationOnce((input?: { text?: string }) => ({
       outcome: 'CREATE_MULTIPLE_TASKS',
-      rawText: text,
+      rawText: input?.text ?? '',
+      collection: null,
       proposals: [
         { actId: 'voice-ben', kind: 'action', summary: 'Call Ben before lunch', blocked: false, reason: 'positive_action', actionConfidence: 'high' },
         { actId: 'voice-sarah', kind: 'action', summary: 'Email Sarah Friday', blocked: false, reason: 'positive_action', actionConfidence: 'high' },
