@@ -51,6 +51,8 @@ describe('Product parity — Today is the floor', () => {
   it('Job identity and task body use the shared detail section grammar', () => {
     expect(jobDetail).toContain('job-head ins-detail-identity-panel');
     expect(jobDetail).toContain('ins-detail-section--tasks');
+    expect(jobDetail).toContain('Tasks</h2>');
+    expect(jobDetail).toContain('onClick={openCapture}');
     expect(jobDetail).toContain('ins-detail-state--loading');
     expect(jobDetail).toContain('ins-detail-state--error');
   });
@@ -59,6 +61,7 @@ describe('Product parity — Today is the floor', () => {
     expect(meetingDetail).toContain('detail-section ins-detail-section');
     expect(meetingDetail).toContain('detail-section-title-row ins-detail-section__header');
     expect(meetingDetail).toContain('meeting-empty ins-detail-empty');
+    expect(meetingDetail).toContain('ins-detail-section--notes');
   });
 
   it('Trip detail has an explicit day-sequence section and keeps the existing trip-day instrument', () => {
