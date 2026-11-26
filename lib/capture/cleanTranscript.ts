@@ -78,7 +78,7 @@ export function learnCaptureSpeechCorrection(
   correctedText: string,
   lexicon: string[],
 ): { source: string; target: string } | null {
-  const tokens = (value: string) => value.match(/[\\p{L}\\p{N}][\\p{L}\\p{N}'’-]*/gu) ?? [];
+  const tokens = (value: string) => value.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) ?? [];
   const before = tokens(previousText);
   const after = tokens(correctedText);
   if (!before.length || before.length !== after.length) return null;
@@ -91,7 +91,7 @@ export function learnCaptureSpeechCorrection(
   const change = changes[0];
   if (change.source.length < 4 || normalizeLexiconWord(change.target).length < 4) return null;
   const known = new Set(lexicon.flatMap((entry) =>
-    entry.split(/[^\\p{L}\\p{N}]+/u).map(normalizeLexiconWord)
+    entry.split(/[^\p{L}\p{N}]+/u).map(normalizeLexiconWord)
   ));
   if (!known.has(normalizeLexiconWord(change.target))) return null;
   return change;
@@ -101,7 +101,7 @@ export function applyCaptureSpeechCorrections(
   text: string,
   corrections: Record<string, string>,
 ): string {
-  return text.replace(/[\\p{L}\\p{N}][\\p{L}\\p{N}'’-]*/gu, (word) => {
+  return text.replace(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu, (word) => {
     const replacement = corrections[normalizeLexiconWord(word)];
     if (!replacement) return word;
     return word[0] === word[0].toUpperCase()
