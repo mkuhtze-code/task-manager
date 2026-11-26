@@ -67,6 +67,7 @@ import {
   type CaptureProposalItem,
 } from '@/lib/capture/proposal';
 import { interpretCapture } from '@/lib/capture/interpret';
+import { cleanCaptureTranscript } from '@/lib/capture/cleanTranscript';
 import { commitCaptureProposals, type CaptureCommitOverrides } from '@/lib/capture/commit';
 import { resolveCaptureProposals, type CaptureGraphTask } from '@/lib/capture/resolve';
 import type { EnrichedMeaning } from '@/lib/enrichment/types';
@@ -387,6 +388,8 @@ visitDurationMins = null,
 // The input owns its keystroke state; this ref is the synchronous source of
 // truth for Dock/Enter while parent state receives only committed drafts.
 const draftTextRef = useRef(taskText);
+const speechBaseTextRef = useRef('');
+const [speechUiState, setSpeechUiState] = useState<'idle' | 'listening' | 'processing' | 'error' | 'denied' | 'unsupported'>('idle');
 const draftControllerRef = useRef<CaptureDraftController | null>(null);
 const enrichmentTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 const enrichmentRef = useRef<{ raw: string; proposal: EnrichedMeaning } | null>(null);
@@ -413,6 +416,10 @@ const [estimateHintVisible, setEstimateHintVisible] = useState(false);
 const [collectionFeedback, setCollectionFeedback] = useState<string | null>(null);
 const [savedPlaces, setSavedPlaces] = useState<SavedPlace[]>([]);
 const captureGraphContext = useMemo(() => ({ tasks: graphTasks, jobs: jobs.map((job) => ({ id: job.id, name: job.name, aliases: entityMemory.aliases.filter((alias) => alias.entityId === job.id && alias.entityType === 'job').map((alias) => alias.alias) })), places: savedPlaces.map((place) => ({ id: place.id, name: place.name, keywords: place.keywords ?? [] })), currentJobId: graphCurrentJobId ?? captureJobId }), [graphTasks, jobs, savedPlaces, graphCurrentJobId, captureJobId]);
+const captureSpeechLexicon = useMemo(() => [
+  ...captureGraphContext.jobs.flatMap((job) => [job.name, ...(job.aliases ?? [])]),
+  ...captureGraphContext.places.flatMap((place) => [place.name, ...(place.keywords ?? [])]),
+], [captureGraphContext]);
 const [savePlaceName, setSavePlaceName] = useState('');
 const [savePlaceKeywords, setSavePlaceKeywords] = useState('');
 const [savePlaceNote, setSavePlaceNote] = useState('');
@@ -650,36 +657,37 @@ async function resolveCaptureEnrichment(raw: string): Promise<EnrichedMeaning | 
   return startCaptureEnrichment(normalized);
 }
 
-function onSpeechResult(spoken: string) {
-const uid = userId ?? 'anon';
-const collectionContext = buildCollectionContext();
-
-const result = processSpokenText(spoken, {
-  understandingContext: buildSpeechContext(),
-  userId: uid,
-  collectionContext,
-});
-
-if (!result) {
-  const combined = [draftTextRef.current.trim(), spoken].filter(Boolean).join(' ');
-  prefetchCaptureEnrichment(combined);
-  setTaskText((prev) => (prev ? `${prev.trim()} ${spoken}` : spoken));
-  return;
+function onSpeechStart() {
+  speechBaseTextRef.current = draftTextRef.current.trim();
+  setSpeechUiState('listening');
+  clearSpeechStatus();
 }
 
-const next = textForCaptureField(result);
-const existing = draftTextRef.current.trim();
-const combined = !existing || next.toLowerCase().includes(existing.toLowerCase())
-  ? next
-  : `${existing} ${next}`;
-prefetchCaptureEnrichment(combined);
+function onSpeechTranscript(partial: string) {
+  const merged = [speechBaseTextRef.current, partial.trim()].filter(Boolean).join(' ');
+  draftTextRef.current = merged;
+  setTaskText(merged);
+  setPendingCaptureBatch(null);
+  setCommitConfirmation(null);
+}
 
-setTaskText((prev) => {
-  if (!prev.trim()) return next;
-  if (next.toLowerCase().includes(prev.trim().toLowerCase())) return next;
-  return `${prev.trim()} ${next}`;
-});
-
+function onSpeechResult(spoken: string) {
+  const uid = userId ?? 'anon';
+  const result = processSpokenText(spoken, {
+    understandingContext: buildSpeechContext(),
+    userId: uid,
+    collectionContext: buildCollectionContext(),
+  });
+  const transcript = result ? textForCaptureField(result) : spoken;
+  const cleaned = cleanCaptureTranscript(transcript, captureSpeechLexicon);
+  const merged = [speechBaseTextRef.current, cleaned].filter(Boolean).join(' ');
+  draftTextRef.current = merged;
+  setTaskText(merged);
+  setSpeechUiState('idle');
+  setPendingCaptureBatch(null);
+  setCommitConfirmation(null);
+  completedDraftRef.current = null;
+  prefetchCaptureEnrichment(merged);
 }
 
 useEffect(() => {
@@ -1232,8 +1240,9 @@ onClick={(e) => e.stopPropagation()}
         }}
       />
 
-      <MicButton onResult={onSpeechResult} />
+      <MicButton onStart={onSpeechStart} onTranscript={onSpeechTranscript} onResult={onSpeechResult} onStateChange={setSpeechUiState} />
     </div>
+    {speechUiState !== 'idle' ? <div className={`capture-speech-live capture-speech-live--${speechUiState}`} role="status" aria-live="polite" data-testid="capture-speech-state"><span aria-hidden="true">{speechUiState === 'listening' ? '●' : speechUiState === 'processing' ? '···' : '!'}</span><span>{speechUiState === 'listening' ? 'Listening — your words appear here as you speak' : speechUiState === 'processing' ? 'Settling transcript…' : speechUiState === 'denied' ? 'Microphone access was denied. You can still type your day dump.' : speechUiState === 'unsupported' ? 'Live dictation is unavailable in this browser. You can still type your day dump.' : 'Dictation stopped unexpectedly. Your text is still editable; try again or keep typing.'}</span></div> : null}
     {!taskText.trim() && !pendingCaptureBatch ? <p className="capture-dump-empty">Nothing is added while you write. Review the whole dump before any change reaches Today.</p> : null}
     </section>
 
