@@ -31,10 +31,10 @@ export function enrichCaptureInterpretation(input: {
   for (const suggestion of suggestions.jobSuggestions ?? []) {
     const item = byId.get(suggestion.proposalId);
     const evidence = item ? proposalEvidence(item) : '';
-    const normalizedEvidence = ` ${evidence.normalize('NFKC').toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, ' ').trim()} `;
+    const normalizedEvidence = ` ${evidence.normalize('NFKC').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
     const mentionedJobs = graph.jobs.filter((job) =>
       [job.name, ...(job.aliases ?? [])].some((label) =>
-        normalizedEvidence.includes(` ${label.normalize('NFKC').toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, ' ').trim()} `)
+        normalizedEvidence.includes(` ${label.normalize('NFKC').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `)
       )
     );
     const job = mentionedJobs.length === 1 && mentionedJobs[0].id === suggestion.jobId ? mentionedJobs[0] : null;
@@ -49,7 +49,7 @@ export function enrichCaptureInterpretation(input: {
   for (const suggestion of suggestions.placeSuggestions ?? []) {
     const item = byId.get(suggestion.proposalId);
     if (!item || item.blocked || item.locationText?.trim() || suggestion.confidence < 0.7) continue;
-    const normalize = (value: string) => value.normalize('NFKC').toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, ' ').trim().replace(/\\s+/g, ' ');
+    const normalize = (value: string) => value.normalize('NFKC').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/\s+/g, ' ');
     const raw = ' ' + normalize(proposalEvidence(item)) + ' ';
     const matches = graph.places.filter((place) =>
       [place.name, ...(place.keywords ?? [])].some((label) => {
@@ -58,10 +58,11 @@ export function enrichCaptureInterpretation(input: {
       })
     );
     const unique = [...new Map(matches.map((place) => [normalize(place.name), place] as const)).values()];
-    const suggested = unique.length === 1 && [unique[0].name, ...(unique[0].keywords ?? [])]
+    const uniquePlace = unique.length === 1 ? unique[0] : null;
+    const suggested = uniquePlace != null && [uniquePlace.name, ...(uniquePlace.keywords ?? [])]
       .some((label) => normalize(label) === normalize(suggestion.locationText));
-    if (!suggested) continue;
-    Object.assign(item, mark({ ...item, locationText: unique[0].name }, 'Possible place link — confirm in review'));
+    if (!suggested || !uniquePlace) continue;
+    Object.assign(item, mark({ ...item, locationText: uniquePlace.name }, 'Possible place link — confirm in review'));
   }
   for (const suggestion of suggestions.taskUpdateSuggestions ?? []) {
     const item = byId.get(suggestion.proposalId);
