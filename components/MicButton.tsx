@@ -61,6 +61,7 @@ export default function MicButton({
   const web = useSpeechToText({
     onResult,
     onTranscript,
+    onStopped: () => onStateChange?.('idle'),
     language: speechLanguage,
     onError: (err) => {
       if (err === 'not-allowed') {
@@ -134,7 +135,7 @@ export default function MicButton({
       aria-label={isListening ? 'Stop dictation' : isSupported ? 'Dictate by voice' : 'Voice dictation unavailable'}
       aria-pressed={isListening}
       title={modeError || (isSupported ? label : 'Voice dictation is unavailable in this browser. You can still type.')}
-      disabled={status === 'transcribing' || (!isSupported && !isListening)}
+      disabled={status === 'transcribing'}
     >
       <MicIcon />
       {isListening && status !== 'transcribing' && <span className="mic-btn-pulse" />}
