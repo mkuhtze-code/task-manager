@@ -96,10 +96,16 @@ describe('Day intelligence product path', () => {
 
   it('keeps the live UI wired to those same selectors instead of parallel display models', () => {
     const today = read('components/today/TodayPage.tsx');
+    const capture = read('components/CaptureSheet.tsx');
     const header = read('components/TodayHeader.tsx');
     const instrument = read('components/today/TodayInstrument.tsx');
     const board = read('components/today/TodayPeriodBoard.tsx');
 
+    expect(capture).toContain('DETERMINISTIC BASE');
+    expect(capture).toContain('Optional suggestions');
+    expect(capture).toContain('decideCaptureGeminiSuggestion');
+    expect(capture).toContain('>Accept<');
+    expect(capture).toContain('>Ignore<');
     expect(today).toContain('sumRemainingTaskDemand(ordered, effectiveRemainingForTask)');
     expect(today).toContain('plannedTaskMins: remainingTaskMins');
     expect(today).toContain('dayDepth={dayDepth}');
