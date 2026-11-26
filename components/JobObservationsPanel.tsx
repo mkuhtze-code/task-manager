@@ -10,6 +10,7 @@ import type {
 } from '@/lib/meetingTypes';
 import { fmtCapturedAt } from '@/lib/meetingCapture';
 import { PhotoImage, AudioNote } from '@/components/MediaRender';
+import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 
 type RolledObservation = MeetingObservation & {
   meeting_title: string;
@@ -180,12 +181,12 @@ export default function JobObservationsPanel(props: {
 
   return (
     <section
-      className="job-observations-panel"
+      className="job-observations-panel ins-detail-section"
       style={{ marginBottom: 12 }}
     >
       <button
         type="button"
-        className="job-group-label"
+        className="job-group-label ins-detail-section__header"
         style={{
           background: 'none',
           border: 'none',
@@ -220,45 +221,19 @@ export default function JobObservationsPanel(props: {
       {!collapsed && (
         <>
           {error && (
-            <p className="meeting-capture-error">
-              {error}
-            </p>
+            <button type="button" className="ins-detail-state ins-detail-state--error" onClick={() => void load()} aria-live="assertive">
+              {error} · Retry
+            </button>
           )}
 
-          {loading && (
-            <p
-              style={{
-                fontSize: 13,
-                color: 'var(--ink-muted)',
-                marginTop: 8,
-              }}
-            >
-              Loading…
-            </p>
-          )}
+          {loading && <InstrumentLoadingState label="Loading job observations" rows={2} />}
 
-          {!loading && items.length === 0 && (
-            <p
-              style={{
-                fontSize: 13,
-                color: 'var(--ink-muted)',
-                margin: '8px 0 0',
-              }}
-            >
-              Nothing captured in meetings on
-              this job yet.
-            </p>
+          {!loading && !error && items.length === 0 && (
+            <p className="ins-detail-empty">Nothing captured in meetings on this job yet.</p>
           )}
 
           {!loading && items.length > 0 && (
-            <div
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 8,
-                marginTop: 8,
-              }}
-            >
+            <div className="ins-detail-observations-list">
               {items.map((observation) => {
                 const photos =
                   observation.media.filter(
