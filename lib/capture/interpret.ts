@@ -59,7 +59,7 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
   void input.source;
 
   const interpretation = speechResultToCaptureInterpretation(result, input.todayIso);
-  const semanticActs = result.pipeline.interpretation?.semantic?.acts ?? [];
+  const semanticActs = result.pipeline?.interpretation?.semantic?.acts ?? [];
   const mappedActIds = new Set(interpretation.proposals.map((proposal) => proposal.actId).filter(Boolean));
   const dayAnchor = situationalDayAnchorToCaptureProposal(rawText, input.todayIso);
   const canonicalProposals = dayAnchor
