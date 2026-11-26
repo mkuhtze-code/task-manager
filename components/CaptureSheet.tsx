@@ -50,7 +50,6 @@ loadActiveRequestLocal,
 type EngineRequest,
 } from '@/lib/engine';
 import { runCaptureDock, loadPriorForDock } from '@/lib/engine/captureDock';
-import { canonicalMeaningFromSpeech } from '@/lib/engine/canonicalFromSpeech';
 import { MapPinIcon } from '@/components/icons';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { shouldShowEstimateHint, markEstimateHintSeen } from '@/lib/uxFlags';
@@ -1213,11 +1212,7 @@ async function tryDock() {
       captureSurfaceDate,
       remainingMinsToday,
       openTaskCount: listTasks.length,
-      inputType: speechMatchesLine ? 'speech_transcript' : 'text',
-      canonicalMeaning:
-        speechMatchesLine && speechResult?.pipeline.interpretation
-          ? canonicalMeaningFromSpeech(speechResult.pipeline.interpretation, line)
-          : undefined,
+      inputType: speechOriginRef.current ? 'speech_transcript' : 'text',
       meetings: dockMeetings,
       travelMins,
       visitDurationMins,
