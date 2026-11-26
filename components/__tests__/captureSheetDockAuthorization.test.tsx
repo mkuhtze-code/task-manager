@@ -188,7 +188,8 @@ describe('Capture Dock UI authorization boundary', () => {
     view.rerenderWithProps({ taskText: '' });
     // The component-level status is driven by the same callback exposed to the
     // real mic control; a denied device never disables the textarea.
-    fireEvent.click(screen.getByRole('button', { name: 'Start test dictation' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Deny test mic' }));
+    expect(screen.getByTestId('capture-speech-state').textContent).toContain('denied');
     expect(screen.getByPlaceholderText('Dump the whole day — calls, jobs, places, timings, loose ends…')).toBeTruthy();
   });
 
