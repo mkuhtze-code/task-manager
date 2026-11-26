@@ -645,17 +645,6 @@ function prefetchCaptureEnrichment(raw: string) {
   }, 220);
 }
 
-/** Dock waits for the current draft's in-flight proposal instead of racing it. */
-async function resolveCaptureEnrichment(raw: string): Promise<EnrichedMeaning | null> {
-  const normalized = raw.trim();
-  if (enrichmentRef.current?.raw === normalized) return enrichmentRef.current.proposal;
-  if (enrichmentTimerRef.current) {
-    clearTimeout(enrichmentTimerRef.current);
-    enrichmentTimerRef.current = null;
-  }
-  return startCaptureEnrichment(normalized);
-}
-
 function onSpeechStart() {
   speechBaseTextRef.current = draftTextRef.current.trim();
   setSpeechUiState('listening');
