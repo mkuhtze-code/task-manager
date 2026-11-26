@@ -151,7 +151,6 @@ describe('Capture maximum-intelligence golden dump battery', () => {
   it('keeps a situational all-day anchor on its own date when later acts mention other dates', () => {
     const result = run("I'm on the tools all day today at Mellons Bay job. Call Jordan tomorrow 2pm. Invoice James Friday.");
     const anchor = result.proposals.find((proposal) => proposal.legacyFields?.situationalDayAnchor === true);
-    console.log('DAY_ANCHOR_DEBUG', JSON.stringify(result.proposals.map(({ summary, sourceText, dueDate, intendedTime, timeRole }) => ({ summary, sourceText, dueDate, intendedTime, timeRole }))));
     expect(anchor).toMatchObject({ surfaceDate: TODAY, timeRole: 'event', estimateMins: 480 });
     expect(result.proposals.some((proposal) => proposal.summary.includes('Call Jordan') && proposal.dueDate === '2026-11-27' && proposal.intendedTime === '14:00')).toBe(true);
     expect(result.proposals.some((proposal) => proposal.summary.includes('Invoice James') && proposal.dueDate === '2026-11-27')).toBe(true);
