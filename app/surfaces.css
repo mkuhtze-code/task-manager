@@ -3309,3 +3309,8 @@ button.ins-detail-state--error {
 @media (prefers-reduced-motion: reduce) {
   .ins-loading-bar { animation: none; }
 }
+
+.surface-controls--instrument > .surface-date-picker-pill {
+  flex: 0 0 auto;
+  align-self: flex-start;
+}
