@@ -90,11 +90,25 @@ export function applyCaptureSpokenCorrections(input: string): string {
   return text;
 }
 
+const SPOKEN_CLOCK_NUMBERS: Record<string, string> = {
+  one: '1', two: '2', three: '3', four: '4', five: '5', six: '6',
+  seven: '7', eight: '8', nine: '9', ten: '10', eleven: '11', twelve: '12',
+};
+
+/** Convert unambiguous spoken hour + meridiem forms; leave ambiguous clocks literal. */
+export function normalizeCaptureSpokenTimes(input: string): string {
+  return input.replace(
+    /\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(a\.?m\.?|p\.?m\.?)\b/gi,
+    (_match, hour: string, meridiem: string) => `${SPOKEN_CLOCK_NUMBERS[hour.toLowerCase()]} ${meridiem.replace(/\./g, '').toLowerCase()}`,
+  );
+}
+
 /** Remove only common hesitations; retain discourse and dependency cues. */
 export function cleanCaptureTranscript(input: string, lexicon: string[] = []): string {
   if (!input.trim()) return '';
   let text = input.normalize('NFKC').replace(/\s+/g, ' ').trim();
   text = applyCaptureSpokenCorrections(text);
+  text = normalizeCaptureSpokenTimes(text);
   text = text.replace(/(?:[,;]\s*)you know(?=[,;]\s|$)/gi, ' ');
   text = text.replace(/\b(?:um+|uh+|erm+|er+)\b[,;:]?/gi, ' ');
   text = text.replace(/\s+([,;:.!?])/g, '$1')
