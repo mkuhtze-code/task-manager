@@ -405,7 +405,7 @@ export function contextualAnchorToCaptureProposal(input: {
   const nakedPlaces = [...cleanedTemporal.matchAll(/\b[A-Z][\p{L}\p{N}'’&.-]*(?:\s+[A-Z][\p{L}\p{N}'’&.-]*){1,3}\b/gu)]
     .map((match) => match[0])
     .filter((value) => !/^(?:I|We|The|On Site|All Day|This Morning|This Afternoon)$/i.test(value));
-  const contextualPlace = explicitPlace ?? placeLink?.matchedSpan ?? nakedPlaces.at(-1) ?? null;
+  const contextualPlace = explicitPlace ?? placeLink?.matchedSpan ?? nakedPlaces[nakedPlaces.length - 1] ?? null;
   const jobSignal = !!jobLink || /\bjob\b/i.test(source);
   const allDay = /\b(?:all\s+day|whole\s+day|entire\s+day)\b/i.test(source);
   const onSite = /\b(?:on\s+site|on-site|on\s+the\s+tools|on\s+tools|at\s+the\s+job|tied\s+up|flat\s+out)\b/i.test(source);
