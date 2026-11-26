@@ -416,7 +416,7 @@ const [moreOpen, setMoreOpen] = useState(false);
 const [estimateHintVisible, setEstimateHintVisible] = useState(false);
 const [collectionFeedback, setCollectionFeedback] = useState<string | null>(null);
 const [savedPlaces, setSavedPlaces] = useState<SavedPlace[]>([]);
-const captureGraphContext = useMemo(() => ({ tasks: graphTasks, jobs: jobs.map((job) => ({ id: job.id, name: job.name, aliases: entityMemory.aliases.filter((alias) => alias.entityId === job.id && alias.entityType === 'job').map((alias) => alias.alias) })), places: savedPlaces.map((place) => ({ id: place.id, name: place.name, keywords: place.keywords ?? [] })), currentJobId: graphCurrentJobId ?? captureJobId }), [graphTasks, jobs, savedPlaces, graphCurrentJobId, captureJobId]);
+const captureGraphContext = useMemo(() => ({ tasks: graphTasks, jobs: jobs.map((job) => ({ id: job.id, name: job.name, aliases: entityMemory.aliases.filter((alias) => alias.entityId === job.id && alias.entityType === 'job').map((alias) => alias.alias) })), places: savedPlaces.map((place) => ({ id: place.id, name: place.name, keywords: place.keywords ?? [] })), currentJobId: graphCurrentJobId ?? captureJobId }), [graphTasks, jobs, savedPlaces, graphCurrentJobId, captureJobId, entityMemory.aliases]);
 const captureSpeechLexicon = useMemo(() => [
   ...captureGraphContext.jobs.flatMap((job) => [job.name, ...(job.aliases ?? [])]),
   ...captureGraphContext.places.flatMap((place) => [place.name, ...(place.keywords ?? [])]),
