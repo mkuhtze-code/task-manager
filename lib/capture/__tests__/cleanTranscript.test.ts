@@ -13,7 +13,7 @@ describe('cleanCaptureTranscript', () => {
   });
 
   it('prefers an explicit spoken temporal correction', () => {
-    expect(cleanCaptureTranscript('Call the supplier tomorrow, actually Friday'))
+    expect(cleanCaptureTranscript('Call the supplier tomorrow… actually, Friday'))
       .toBe('Call the supplier Friday.');
   });
 
