@@ -49,7 +49,10 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
   }
 
   const reusableSpeechResult =
-    input.speechResult?.rawText.trim() === compilerText ? input.speechResult : null;
+    input.speechResult &&
+    cleanCaptureTranscript(input.speechResult.rawText, input.lexicon ?? []) === compilerText
+      ? input.speechResult
+      : null;
 
   const result = reusableSpeechResult ?? processCaptureSpeech({
     text: compilerText,
