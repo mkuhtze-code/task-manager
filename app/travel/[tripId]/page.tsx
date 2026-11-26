@@ -1772,11 +1772,16 @@ export default function TripDayView() {
       )}
 
             <div
-        className="task-list ins-detail-section"
+        className="task-list ins-detail-section ins-detail-section--travel-day"
         onTouchStart={onDaySwipeStart}
         onTouchMove={onDaySwipeMove}
         onTouchEnd={onDaySwipeEnd}
       >
+
+        <div className="ins-detail-section__header">
+          <h2 className="ins-detail-section__title">Day sequence</h2>
+          <span className="ins-detail-section__meta">{activities.length} {activities.length === 1 ? 'stop' : 'stops'}</span>
+        </div>
 
         {session?.user?.id && selectedDay && (
           <TripDayMeetings userId={session.user.id} dateStr={selectedDay.date} />
