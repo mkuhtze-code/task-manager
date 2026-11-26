@@ -107,6 +107,8 @@ describe('Day intelligence product path', () => {
 
     expect(capture).toContain('DETERMINISTIC BASE');
     expect(capture).toContain('Optional suggestions');
+    expect(capture).toContain('void startCaptureProposalEnrichment(normalized)');
+    expect(capture).toContain('it cannot become a source of actions or a gate to opening review');
     expect(capture).toContain('decideCaptureGeminiSuggestion');
     expect(capture).toContain('>Accept<');
     expect(capture).toContain('>Ignore<');
