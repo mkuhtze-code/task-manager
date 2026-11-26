@@ -210,7 +210,7 @@ describe('Capture Dock UI authorization boundary', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Review day dump' }));
     await waitFor(() => {
       expect(mocks.processCaptureSpeech).toHaveBeenCalledWith(expect.objectContaining({
-        text: 'Email Sarah Friday',
+        text: 'Email Sarah Friday.',
       }));
     });
     expect(mocks.addTaskWithOverrides).not.toHaveBeenCalled();
