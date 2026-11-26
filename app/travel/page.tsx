@@ -435,10 +435,9 @@ export default function TravelHome() {
         onPlanTrip={openCreate}
       />
 
-      {!loading ? <SurfaceDatePicker selectedDate={selectedDate} onChange={setSelectedDate} /> : null}
-
       <div className="surface-controls surface-controls--instrument" data-surface-controls="travel">
-          <ExperienceFilterBar
+        {!loading ? <SurfaceDatePicker selectedDate={selectedDate} onChange={setSelectedDate} /> : null}
+        <ExperienceFilterBar
             ariaLabel="Travel filters"
             value={listFilter}
             onChange={setListFilter}
