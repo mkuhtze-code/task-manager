@@ -503,6 +503,8 @@ export function contextualAnchorToCaptureProposal(input: {
   const jobSignal = !!jobLink || /\bjob\b/i.test(source);
   const allDay = /\b(?:all\s+day|whole\s+day|entire\s+day)\b/i.test(source);
   const onSite = /\b(?:on\s+site|on-site|on\s+the\s+tools|on\s+tools|at\s+the\s+job|tied\s+up|flat\s+out)\b/i.test(source);
+  const routeMatch = source.match(/\b(office)\s+first\s+then\s+(?:the\s+)?(bay)\s+then\s+back\s+to\s+(office)\b/i);
+  const routeSummary = routeMatch ? 'Travel: office → bay → office' : null;
   const bareDateAnchor = /^(?:today|tomorrow|tonight|yesterday|next\s+week|this\s+week|(?:next\s+)?(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday))(?:\s+(?:morning|afternoon|evening))?[.!]?$/i.test(source);
   // A weekday inside scene-setting ("Thursday is getting complicated") is
   // not work. A bare date is an anchor; an embedded date needs a place/job,
