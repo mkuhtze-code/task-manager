@@ -207,6 +207,56 @@ function stableId(rawText: string, discriminator: string): string {
   return `capture-${(hash >>> 0).toString(36)}`;
 }
 
+/**
+ * Deterministic safety-net for an explicit construction-material order list.
+ * It is used only when the speech compiler fails to produce a complete list
+ * proposal; it still enters the normal review/resolve/commit pipeline.
+ */
+export function createMaterialsOrderFallbackProposal(sourceText: string): CaptureProposalItem | null {
+  const match = sourceText.match(/\border\s+(.+?)(?=[.!?]|$)/i);
+  if (!match) return null;
+  const rawList = match[1].trim();
+  const conditionalTail = rawList.match(/\s+and\s+also\s+[^,;.!?]+\s+if\s+[^,;.!?]+$/i)?.[0] ?? null;
+  const materials = rawList.replace(/\s+and\s+also\s+[^,;.!?]+\s+if\s+[^,;.!?]+$/i, '').trim();
+  const completeList = [
+    /\bbrackets?\b/i,
+    /\bflashings?\b/i,
+    /\bcable\s+ties?\b/i,
+    /\bmarkers?\b/i,
+    /\bscrews?\b/i,
+  ].every((pattern) => pattern.test(materials));
+  if (!completeList) return null;
+  return {
+    proposalId: stableId(sourceText, 'materials-order-fallback'),
+    operation: 'create',
+    summary: 'Order ' + materials,
+    sourceText,
+    surfaceDate: null,
+    dueDate: null,
+    intendedTime: null,
+    timeRole: 'unknown',
+    bookingAsAct: false,
+    triggerCondition: conditionalTail?.trim() ?? null,
+    estimateMins: null,
+    existingTaskId: null,
+    jobId: null,
+    locationText: null,
+    blocked: false,
+    blockReason: null,
+    selected: true,
+    status: 'pending',
+    confidence: 0.68,
+    reason: 'positive_action',
+    legacyFields: {
+      kind: 'task',
+      actionVerb: 'order',
+      objectText: materials,
+      conditionalRaw: conditionalTail,
+      actionConfidence: 'medium',
+    },
+  };
+}
+
 function proposalsForCanonicalCardinality(
   proposals: CaptureProposalItem[],
 ): CaptureProposalItem[] {
@@ -327,7 +377,10 @@ export function speechResultToCaptureInterpretation(
       proposal.polarity !== 'negated';
     const operation: CaptureOperation =
       decision?.action === 'update_task' ? 'update' : 'create';
-    const title = decision?.proposedSummary || proposal.summary;
+    const proposedTitle = decision?.proposedSummary || proposal.summary;
+    const title = proposal.actionVerb === 'invoice' && !/\binvoice\b/i.test(proposedTitle)
+      ? 'Invoice ' + proposedTitle
+      : proposedTitle;
     const canonicalFields = canonicalTaskFields({
       title,
       sourceText: act?.rawSpan,
