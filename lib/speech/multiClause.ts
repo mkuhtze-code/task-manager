@@ -130,7 +130,7 @@ export function extractActionClauses(text: string): ActionClause[] {
   const actionLead = '(?:call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|head|drive|travel|visit|stop|arrive|attend|return)';
   const discourseParts = splitCommaActionFrames(trimmed)
     .flatMap((part) => part.split(new RegExp('\\s+(?:after\\s+that|then(?:\\s+also)?|also|no\\s+wait)\\s+(?=' + actionLead + '\\b)', 'i')))
-    .flatMap((part) => part.split(new RegExp('\\s+and\\s+(?=' + actionLead + '\\b)', 'i')))
+    .flatMap((part) => part.split(/\s+and\s+(?=invoice\b)/i))
     // Keep a scene-setting dependency ("when I'm done on tools tomorrow")
     // separate from the action it qualifies ("can you remind me to...").
     .flatMap((part) => part.split(/\s+(?=(?:can|could|would)\s+you\s+remind\s+me\b)/i))
