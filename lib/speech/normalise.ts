@@ -98,7 +98,7 @@ export function detectCorrections(text: string): { text: string; corrections: Co
   let working = text;
   // A speaker can explicitly retract a speculative framing and restate the
   // same act as definite. Keep only the corrected positive span.
-  const scratchMaybe = /\\bmaybe\\s+(.{1,100}?)\\s+(?:later\\s+)?if\\s+there['’]s\\s+time\\s*,?\\s*(?:um\\s+)?actually\\s+scratch\\s+the\\s+maybe\\s*,?\\s*(definitely\\s+.+?)(?=\\s+(?:then(?:\\s+also)?|no\\s+wait|while\\s+i(?:'m| am)\\s+on\\s+(?:the\\s+)?tools)\\b|[.!?…]|$)/gi;
+  const scratchMaybe = /\bmaybe\s+(.{1,100}?)\s+(?:later\s+)?if\s+there['’]s\s+time\s*,?\s*(?:um\s+)?actually\s+scratch\s+the\s+maybe\s*,?\s*(definitely\s+.+?)(?=\s+(?:then(?:\s+also)?|no\s+wait|while\s+i(?:'m| am)\s+on\s+(?:the\s+)?tools)\b|[.!?…]|$)/gi;
   working = working.replace(scratchMaybe, (full, tentative, corrected) => {
     corrections.push({
       marker: 'actually',
