@@ -20,6 +20,7 @@ import {
   contextualAnchorToCaptureProposal,
   createCaptureInterpretation,
   type CaptureInterpretation,
+  type CaptureProposalItem,
 } from './proposal';
 
 const ACTION_LEAD_RE = /^(?:(?:today|tomorrow\s+(?:morning|afternoon|evening)|tomorrow|tonight|this\s+(?:morning|afternoon|evening)|next\s+week)\s+)?(?:(?:after|following)\s+(?:the\s+)?meeting(?:\s+with\s+[^—,;]+)?(?:—if\s+[^—]+—)?[,\s:;—-]*)?(?:(?:can|could|would)\s+you\s+)?(?:(?:i|we)(?:'m|’m|'re|’re| am| are)?\s+(?:(?:need\s+to|have\s+to|should|must|will|'ll|’ll|going\s+to)\s+)?)?(?:call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|going|head|heading|drive|driving|travel|travelling|traveling|visit|visiting|stop|stopping|arrive|arriving|attend|attending|return)\b/i;
@@ -41,6 +42,14 @@ export type InterpretCaptureInput = {
   /** Workspace names and aliases used by the shared typed/speech cleanup pass. */
   lexicon?: string[];
 };
+
+function hasCompleteMaterialsList(proposal: Pick<CaptureProposalItem, 'summary'>): boolean {
+  return /brackets?/i.test(proposal.summary) &&
+    /flashings?/i.test(proposal.summary) &&
+    /\bcable\s+ties?/i.test(proposal.summary) &&
+    /markers?/i.test(proposal.summary) &&
+    /screws?/i.test(proposal.summary);
+}
 
 export function interpretCapture(input: InterpretCaptureInput): CaptureInterpretation {
   const rawText = input.text.trim();
@@ -147,14 +156,15 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
           const projected = speechResultToCaptureInterpretation({ ...recovered, rawText: actionText }, input.todayIso).proposals;
           const materialsFallback = createMaterialsOrderFallbackProposal(segment);
           if (materialsFallback) {
-            const completeProjection = projected.some((proposal) =>
-              /brackets?/i.test(proposal.summary) &&
-              /flashings?/i.test(proposal.summary) &&
-              /\bcable\s+ties?/i.test(proposal.summary) &&
-              /markers?/i.test(proposal.summary) &&
-              /screws?/i.test(proposal.summary)
+            // A complete list is not recovered if the speech projection is
+            // still blocked by its conditional meeting preamble. Keep the
+            // positive order in review and retain that condition as evidence.
+            const completeActionableProjection = projected.some((proposal) =>
+              !proposal.blocked && hasCompleteMaterialsList(proposal)
             );
-            if (!completeProjection) return [materialsFallback];
+            if (!completeActionableProjection) {
+              return [{ ...materialsFallback, sourceText: segment }];
+            }
           }
           return hasContextPreamble
             ? projected.map((proposal) => ({ ...proposal, sourceText: segment }))
@@ -164,14 +174,10 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
 
   const recoveredMaterialsList = createMaterialsOrderFallbackProposal(compilerText);
   if (recoveredMaterialsList) {
-    const hasCompleteMaterialsList = [...canonicalProposals, ...recoveredActionProposals].some((proposal) =>
-      /brackets?/i.test(proposal.summary) &&
-      /flashings?/i.test(proposal.summary) &&
-      /\bcable\s+ties?/i.test(proposal.summary) &&
-      /markers?/i.test(proposal.summary) &&
-      /screws?/i.test(proposal.summary)
+    const hasCompleteMaterialsListAlready = [...canonicalProposals, ...recoveredActionProposals].some((proposal) =>
+      !proposal.blocked && hasCompleteMaterialsList(proposal)
     );
-    if (!hasCompleteMaterialsList) recoveredActionProposals.push(recoveredMaterialsList);
+    if (!hasCompleteMaterialsListAlready) recoveredActionProposals.push(recoveredMaterialsList);
   }
 
   const actionProposals = [...canonicalProposals];
@@ -193,6 +199,41 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
       continue;
     }
     const existing = actionProposals[existingIndex];
+    // A blocked semantic projection can contain the whole materials list but
+    // still be unusable because it inherited a conditional meeting wrapper.
+    // The deterministic fallback is an explicit positive order: retain the
+    // local clause/condition evidence, but stage the complete list as a
+    // reviewable proposal instead of allowing the blocked sibling to swallow it.
+    if (
+      existing.blocked &&
+      recovered.reason === 'positive_action' &&
+      recovered.legacyFields?.actionVerb === 'order' &&
+      hasCompleteMaterialsList(existing) &&
+      hasCompleteMaterialsList(recovered)
+    ) {
+      const conditions = [...new Set([existing.triggerCondition, recovered.triggerCondition]
+        .filter((value): value is string => typeof value === 'string' && !!value.trim()))];
+      const conditionalRaw = [...new Set([
+        existing.legacyFields?.conditionalRaw,
+        recovered.legacyFields?.conditionalRaw,
+      ].filter((value): value is string => typeof value === 'string' && !!value.trim()))].join('; ');
+      actionProposals[existingIndex] = {
+        ...existing,
+        ...recovered,
+        proposalId: existing.proposalId,
+        ...(existing.actId ? { actId: existing.actId } : {}),
+        sourceText: recovered.sourceText ?? existing.sourceText,
+        triggerCondition: conditions.join('; ') || null,
+        blocked: false,
+        blockReason: null,
+        legacyFields: {
+          ...(existing.legacyFields ?? {}),
+          ...(recovered.legacyFields ?? {}),
+          ...(conditionalRaw ? { conditionalRaw } : {}),
+        },
+      };
+      continue;
+    }
     // Keep the original proposal identity/content, but fill temporal facets
     // from the sentence-local deterministic parse when the broad dump parse
     // lost them.
