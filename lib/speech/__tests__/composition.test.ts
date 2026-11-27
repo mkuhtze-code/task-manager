@@ -160,3 +160,28 @@ describe('composition — encounter-triggered actions', () => {
     }
   });
 });
+
+describe('composition — day-planning context', () => {
+  it('does not turn broad day-organisation framing into a discrete task', () => {
+    const raw = "I need to get tomorrow sorted because it's getting messy.";
+    const utterance = composeSemanticUtterance(raw);
+    expect(utterance.acts).toHaveLength(1);
+    expect(utterance.acts[0]).toMatchObject({
+      kind: 'observation',
+      blocksTaskCreation: true,
+    });
+    expect(utterance.acts[0].evidence.some((item) => item.signal === 'day_planning_context')).toBe(true);
+    expect(canProposeTask(utterance)).toBe(false);
+  });
+
+  it('keeps real commitments after day-planning framing as independent acts', () => {
+    const raw = "I need to get tomorrow sorted because it's getting messy, then call Mark about the supplier delivery at 2:30.";
+    const utterance = composeSemanticUtterance(raw);
+    const framing = utterance.acts.find((act) => act.evidence.some((item) => item.signal === 'day_planning_context'));
+    const call = utterance.acts.find((act) => act.actionVerb === 'call');
+    expect(framing?.blocksTaskCreation).toBe(true);
+    expect(call).toMatchObject({ kind: 'action', blocksTaskCreation: false });
+    expect(call?.rawSpan).toMatch(/Mark.*2:30/i);
+    expect(utterance.acts.filter((act) => act.kind === 'action' && !act.blocksTaskCreation)).toHaveLength(1);
+  });
+});
