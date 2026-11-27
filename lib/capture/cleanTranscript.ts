@@ -83,6 +83,12 @@ export function applyCaptureSpokenCorrections(input: string): string {
     'gi',
   );
   let text = input.replace(temporalCorrection, '$2');
+  // Explicitly scratch a speculative act when the speaker immediately restates
+  // it as definite; the corrected positive span becomes the compiler input.
+  const scratchMaybe = /\bmaybe\s+(.{1,100}?)\s+(?:later\s+)?if\s+there['’]s\s+time\s*,?\s*(?:um\s+)?actually\s+scratch\s+the\s+maybe\s*,?\s*(definitely\s+.+?)(?=\s+(?:then(?:\s+also)?|no\s+wait|while\s+i(?:'m| am)\s+on\s+(?:the\s+)?tools)\b|[.!?…]|$)/gi;
+  text = text.replace(scratchMaybe, (_full, _tentative, corrected) =>
+    String(corrected).trim().replace(/^definitely\s+/i, '')
+  );
   text = text.replace(
     /\b([A-Z][\p{L}'’-]{2,})(?:\s*[,;:.!?…—-]\s*|\s+)(?:actually|i mean|sorry|no,?\s+i mean)\s+([A-Z][\p{L}'’-]{2,})\b/gu,
     '$2',
