@@ -274,7 +274,11 @@ function canonicalTaskFields(input: {
     bookingAsAct,
   });
   const dateWasApplied = !!(scheduling.dueDate || scheduling.surfaceDate);
-  const titleWithoutReminderLead = stripCaptureReminderLead(input.title.trim());
+  const titleWithoutReminderLead = stripCaptureReminderLead(input.title.trim())
+    .replace(/^(?:definitely|certainly)\\s+/i, '')
+    .replace(/\\bnot\\s+today\\b/gi, '')
+    .replace(/\\s{2,}/g, ' ')
+    .trim();
   // Effort is a structured proposal field, not part of the task's identity.
   // Extract it from the semantic title too, because the title may retain the
   // estimate even when the source-span estimate was already projected above.
