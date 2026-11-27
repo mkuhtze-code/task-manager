@@ -41,7 +41,7 @@ const INDEPENDENT_COMMITMENT_START_RE =
 // "get" task. Keep the target bounded to temporal scopes so concrete work
 // such as "get the materials sorted" remains an action.
 const DAY_PLANNING_FRAME_RE =
-  /^\s*(?:(?:i|we)\s+)?(?:(?:really\s+)?(?:need|want|have)\s+to\s+)?get\s+(?:today|tomorrow|tonight|(?:the|my)\s+day|(?:the|my)\s+week|week\s+ahead|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\s+(?:sorted|organised|organized|planned|straight|under\s+control|back\s+on\s+track)\b/i;
+  /^\s*(?:(?:i|we)\s+)?(?:(?:really\s+)?(?:need|want|have|should)\s+to\s+)?get\s+(?:today|tomorrow|tonight|(?:the|my)\s+day|(?:the|my)\s+week|week\s+ahead|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\s+(?:sorted|organised|organized|planned|straight|under\s+control|back\s+on\s+track)\b/i;
 
 const REPORTED_RE = /\b([A-Z][a-z]+)\s+(?:said|says|told|tells)\b/;
 
