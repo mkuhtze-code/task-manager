@@ -213,9 +213,11 @@ function stableId(rawText: string, discriminator: string): string {
  * proposal; it still enters the normal review/resolve/commit pipeline.
  */
 export function createMaterialsOrderFallbackProposal(sourceText: string): CaptureProposalItem | null {
-  const match = sourceText.match(/\border\s+(.+?)(?=[.!?]|$)/i);
+  const match = sourceText.match(/\border\s+(.+?)(?=[;.!?]|$)/i);
   if (!match) return null;
   const rawList = match[1].trim();
+  const actionStart = sourceText.lastIndexOf(';', match.index ?? 0) + 1;
+  const actionSource = sourceText.slice(actionStart, (match.index ?? 0) + match[0].length).trim();
   const conditionalTail = rawList.match(/\s+and\s+also\s+[^,;.!?]+\s+if\s+[^,;.!?]+$/i)?.[0] ?? null;
   const materials = rawList.replace(/\s+and\s+also\s+[^,;.!?]+\s+if\s+[^,;.!?]+$/i, '').trim();
   const completeList = [
@@ -227,10 +229,10 @@ export function createMaterialsOrderFallbackProposal(sourceText: string): Captur
   ].every((pattern) => pattern.test(materials));
   if (!completeList) return null;
   return {
-    proposalId: stableId(sourceText, 'materials-order-fallback'),
+    proposalId: stableId(actionSource, 'materials-order-fallback'),
     operation: 'create',
     summary: 'Order ' + materials,
-    sourceText,
+    sourceText: actionSource,
     surfaceDate: null,
     dueDate: null,
     intendedTime: null,
