@@ -275,8 +275,8 @@ function canonicalTaskFields(input: {
   });
   const dateWasApplied = !!(scheduling.dueDate || scheduling.surfaceDate);
   const titleWithoutReminderLead = stripCaptureReminderLead(input.title.trim())
-    .replace(/^(?:definitely|certainly)\\s+/i, '')
-    .replace(/\\bnot\\s+today\\b/gi, '')
+    .replace(/^(?:definitely|certainly)\s+/i, '')
+    .replace(/\bnot\s+today\b/gi, '')
     .replace(/\\s{2,}/g, ' ')
     .trim();
   // Effort is a structured proposal field, not part of the task's identity.
