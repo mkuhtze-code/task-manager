@@ -107,6 +107,11 @@ function resolveJob(
   // occurs inside this proposal's own source span. Utterance-level semantic
   // links must never leak an earlier job into a later act.
   const source = proposal.sourceText?.trim() || proposal.summary.trim();
+  const locallyMentionedJobs = context.jobs.filter((job) =>
+    [job.name, ...(job.aliases ?? [])].some((label) => jobLabelMatches(source, label))
+  );
+  if (locallyMentionedJobs.length > 1) return { id: null, ambiguous: true };
+
   const evidence = proposal.legacyFields?.entityLinks;
   const localSemanticJob = Array.isArray(evidence)
     ? evidence.find((item) => {
