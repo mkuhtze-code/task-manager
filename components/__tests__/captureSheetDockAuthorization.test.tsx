@@ -172,7 +172,7 @@ beforeEach(() => {
 });
 
 describe('Capture Dock UI authorization boundary', () => {
-  it('makes the MediaRecorder fallback honest about final-only transcription', () => {
+  it('makes the MediaRecorder fallback honest about final-only transcription', async () => {
     const view = renderCaptureSheet();
     view.rerenderWithProps({ taskText: '' });
     expect(screen.getByTestId('capture-speech-state').textContent).toContain('Ready');

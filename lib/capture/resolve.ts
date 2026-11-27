@@ -99,53 +99,87 @@ function jobLabelMatches(source: string, label: string): boolean {
   return !!distinctive && normalize(source).split(' ').includes(distinctive);
 }
 
-function resolveJob(
-  proposal: CaptureProposalItem,
-  context: CaptureGraphContext,
-): JobResolution {
-  // Entity links and prefilled IDs are trusted only when their evidence
-  // occurs inside this proposal's own source span. Utterance-level semantic
-  // links must never leak an earlier job into a later act.
-  const source = proposal.sourceText?.trim() || proposal.summary.trim();
-  const locallyMentionedJobs = context.jobs.filter((job) =>
-    [job.name, ...(job.aliases ?? [])].some((label) => jobLabelMatches(source, label))
-  );
-  if (locallyMentionedJobs.length > 1) return { id: null, ambiguous: true };
-
-  const evidence = proposal.legacyFields?.entityLinks;
-  const localSemanticJob = Array.isArray(evidence)
-    ? evidence.find((item) => {
-        if (!item || typeof item !== 'object') return false;
-        const link = item as { kind?: unknown; entityId?: unknown; matchedSpan?: unknown };
-        return link.kind === 'job' &&
-          typeof link.entityId === 'string' &&
-          typeof link.matchedSpan === 'string' &&
-          phraseOccurs(source, link.matchedSpan);
-      }) as { entityId: string } | undefined
-    : undefined;
-
-  if (localSemanticJob && context.jobs.some((job) => job.id === localSemanticJob.entityId)) {
-    return { id: localSemanticJob.entityId, ambiguous: false };
-  }
-
-  const explicitIdIsLocal = !!proposal.jobId && context.jobs.some((job) =>
-    job.id === proposal.jobId &&
-    [job.name, ...(job.aliases ?? [])].some((label) => jobLabelMatches(source, label))
-  );
-  if (explicitIdIsLocal) return { id: proposal.jobId!, ambiguous: false };
-
-  const matches = [
+function jobsMentionedIn(text: string, context: CaptureGraphContext): CaptureGraphJob[] {
+  return [
     ...new Map(
       context.jobs
         .filter((job) =>
-          [job.name, ...(job.aliases ?? [])].some((label) => jobLabelMatches(source, label))
+          [job.name, ...(job.aliases ?? [])].some((label) => jobLabelMatches(text, label))
         )
         .map((job) => [job.id, job] as const),
     ).values(),
   ];
+}
 
-  if (matches.length > 1) return { id: null, ambiguous: true };
-  return { id: matches[0]?.id ?? null, ambiguous: false };
+function resolveJob(
+  proposal: CaptureProposalItem,
+  context: CaptureGraphContext,
+): JobResolution {
+  // The source span is the primary evidence, but a broad semantic span can
+  // occasionally retain neighbouring acts. The proposal summary is a second,
+  // narrower piece of proposal-local evidence; use it only to disambiguate
+  // that broad span, never to override a conflicting explicit local mention.
+  const source = proposal.sourceText?.trim() || proposal.summary.trim();
+  const summary = proposal.summary.trim();
+
+  const evidence = proposal.legacyFields?.entityLinks;
+  const localSemanticJobs = Array.isArray(evidence)
+    ? evidence.flatMap((item) => {
+        if (!item || typeof item !== 'object') return [];
+        const link = item as { kind?: unknown; entityId?: unknown; matchedSpan?: unknown };
+        if (
+          link.kind !== 'job' ||
+          typeof link.entityId !== 'string' ||
+          typeof link.matchedSpan !== 'string' ||
+          !phraseOccurs(source, link.matchedSpan) ||
+          !context.jobs.some((job) => job.id === link.entityId)
+        ) return [];
+        return [link.entityId];
+      }).filter((id, index, all) => all.indexOf(id) === index)
+    : [];
+
+  if (localSemanticJobs.length === 1) {
+    return { id: localSemanticJobs[0], ambiguous: false };
+  }
+  if (localSemanticJobs.length > 1) return { id: null, ambiguous: true };
+
+  const sourceMatches = jobsMentionedIn(source, context);
+  const summaryMatches = summary && summary !== source
+    ? jobsMentionedIn(summary, context)
+    : [];
+  const rawObjectText = proposal.legacyFields?.objectText;
+  const objectText = typeof rawObjectText === 'string' ? rawObjectText.trim() : '';
+  const objectMatches = objectText ? jobsMentionedIn(objectText, context) : [];
+
+  const conflictingNarrowEvidence =
+    summaryMatches.length > 1 ||
+    objectMatches.length > 1 ||
+    (summaryMatches.length === 1 && objectMatches.length === 1 &&
+      summaryMatches[0].id !== objectMatches[0].id);
+
+  // An exact prefilled ID is trusted only when narrower proposal-local
+  // evidence independently names that same job and does not conflict.
+  const explicitIdIsLocal = !!proposal.jobId && !conflictingNarrowEvidence && (
+    summaryMatches.some((job) => job.id === proposal.jobId) ||
+    objectMatches.some((job) => job.id === proposal.jobId) ||
+    (sourceMatches.length === 1 && sourceMatches[0].id === proposal.jobId)
+  );
+  if (explicitIdIsLocal) return { id: proposal.jobId!, ambiguous: false };
+
+  if (sourceMatches.length === 1) return { id: sourceMatches[0].id, ambiguous: false };
+  if (!conflictingNarrowEvidence && summaryMatches.length === 1) {
+    return { id: summaryMatches[0].id, ambiguous: false };
+  }
+  if (!conflictingNarrowEvidence && summaryMatches.length === 0 && objectMatches.length === 1) {
+    return { id: objectMatches[0].id, ambiguous: false };
+  }
+
+  // Multiple jobs in a single proposal remain deliberately unassigned. A
+  // focused parent Job must not silently resolve a genuinely multi-job act.
+  if (sourceMatches.length > 1 || conflictingNarrowEvidence) {
+    return { id: null, ambiguous: true };
+  }
+  return { id: null, ambiguous: false };
 }
 
 function resolvePlace(
@@ -241,9 +275,10 @@ export function resolveCaptureProposals(
     const existingTaskId = resolveExistingTask(proposal, jobId, input.context);
     const resolved: CaptureProposalItem = { ...proposal };
 
-    if (proposal.jobId && !input.context.jobs.some((job) => job.id === proposal.jobId)) {
-      resolved.jobId = jobId;
-    } else if (!proposal.jobId && jobId) {
+    // Replace stale or utterance-wide IDs unless the proposal-local resolver
+    // independently validates them. A valid ID in the database is not proof
+    // that this particular act belongs to that Job.
+    if ((proposal.jobId ?? null) !== jobId) {
       resolved.jobId = jobId;
     }
     if (!proposal.locationText && locationText) resolved.locationText = locationText;
