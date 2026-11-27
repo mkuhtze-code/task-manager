@@ -96,6 +96,19 @@ export function applySpokenPunctuation(text: string): { text: string; hits: Spok
 export function detectCorrections(text: string): { text: string; corrections: CorrectionSpan[] } {
   const corrections: CorrectionSpan[] = [];
   let working = text;
+  // A speaker can explicitly retract a speculative framing and restate the
+  // same act as definite. Keep only the corrected positive span.
+  const scratchMaybe = /\\bmaybe\\s+(.{1,100}?)\\s+(?:later\\s+)?if\\s+there['’]s\\s+time\\s*,?\\s*(?:um\\s+)?actually\\s+scratch\\s+the\\s+maybe\\s*,?\\s*(definitely\\s+.+?)(?=\\s+(?:then(?:\\s+also)?|no\\s+wait|while\\s+i(?:'m| am)\\s+on\\s+(?:the\\s+)?tools)\\b|[.!?…]|$)/gi;
+  working = working.replace(scratchMaybe, (full, tentative, corrected) => {
+    corrections.push({
+      marker: 'actually',
+      originalRaw: String(tentative).trim(),
+      correctedRaw: String(corrected).trim(),
+      facet: 'action',
+      confidence: 'high',
+    });
+    return String(corrected).trim();
+  });
   // Bare "wait" is discourse (plan revision), not a mid-span correction marker.
   // Only "wait no / wait actually / wait I mean" count as correction.
   const midCorrection =
