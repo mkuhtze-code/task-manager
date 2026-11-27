@@ -182,11 +182,11 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
       .replace(/\b(?:today|tomorrow|tonight|yesterday|monday|tuesday|wednesday|thursday|friday|saturday|sunday|morning|afternoon|evening|next|this|at|by|about|around|all|day|the|a|an)\b/gi, ' ')
       .match(/[\p{L}]{3,}/gu) ?? [];
     const recoveredIsCompleteMaterialsList = [
-      /\\bbrackets?\\b/i,
-      /\\bflashings?\\b/i,
-      /\\bcable\\s+ties?\\b/i,
-      /\\bmarkers?\\b/i,
-      /\\bscrews?\\b/i,
+      /\bbrackets?\b/i,
+      /\bflashings?\b/i,
+      /\bcable\s+ties?\b/i,
+      /\bmarkers?\b/i,
+      /\bscrews?\b/i,
     ].every((pattern) => pattern.test(recovered.summary));
 
     const existingIndex = actionProposals.findIndex((proposal) => {
@@ -202,11 +202,11 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
       // fallback when an existing proposal contains the entire list.
       if (recoveredIsCompleteMaterialsList) {
         return [
-          /\\bbrackets?\\b/i,
-          /\\bflashings?\\b/i,
-          /\\bcable\\s+ties?\\b/i,
-          /\\bmarkers?\\b/i,
-          /\\bscrews?\\b/i,
+          /\bbrackets?\b/i,
+          /\bflashings?\b/i,
+          /\bcable\s+ties?\b/i,
+          /\bmarkers?\b/i,
+          /\bscrews?\b/i,
         ].every((pattern) => pattern.test(existingText));
       }
 
