@@ -86,6 +86,19 @@ function phraseMatches(source: string, phrase: string): boolean {
 
 type JobResolution = { id: string | null; ambiguous: boolean };
 
+function jobLabelMatches(source: string, label: string): boolean {
+  if (phraseMatches(source, label)) return true;
+
+  // Speakers often use the distinctive first word of a saved job name
+  // ("Mellons" for "Mellons Bay", "Riverside" for "Riverside Apartments").
+  // Treat that as a local mention so two jobs in one act remain ambiguous
+  // instead of silently assigning the act to whichever full name matched.
+  const distinctive = normalize(label).split(' ').find((token) =>
+    token.length >= 5 && !['project', 'service', 'works'].includes(token)
+  );
+  return !!distinctive && normalize(source).split(' ').includes(distinctive);
+}
+
 function resolveJob(
   proposal: CaptureProposalItem,
   context: CaptureGraphContext,
@@ -94,6 +107,11 @@ function resolveJob(
   // occurs inside this proposal's own source span. Utterance-level semantic
   // links must never leak an earlier job into a later act.
   const source = proposal.sourceText?.trim() || proposal.summary.trim();
+  const locallyMentionedJobs = context.jobs.filter((job) =>
+    [job.name, ...(job.aliases ?? [])].some((label) => jobLabelMatches(source, label))
+  );
+  if (locallyMentionedJobs.length > 1) return { id: null, ambiguous: true };
+
   const evidence = proposal.legacyFields?.entityLinks;
   const localSemanticJob = Array.isArray(evidence)
     ? evidence.find((item) => {
@@ -112,7 +130,7 @@ function resolveJob(
 
   const explicitIdIsLocal = !!proposal.jobId && context.jobs.some((job) =>
     job.id === proposal.jobId &&
-    [job.name, ...(job.aliases ?? [])].some((label) => phraseMatches(source, label))
+    [job.name, ...(job.aliases ?? [])].some((label) => jobLabelMatches(source, label))
   );
   if (explicitIdIsLocal) return { id: proposal.jobId!, ambiguous: false };
 
@@ -120,7 +138,7 @@ function resolveJob(
     ...new Map(
       context.jobs
         .filter((job) =>
-          [job.name, ...(job.aliases ?? [])].some((label) => phraseMatches(source, label))
+          [job.name, ...(job.aliases ?? [])].some((label) => jobLabelMatches(source, label))
         )
         .map((job) => [job.id, job] as const),
     ).values(),

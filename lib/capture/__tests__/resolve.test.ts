@@ -68,6 +68,22 @@ describe('resolveCaptureProposals', () => {
     expect(ambiguous.jobId ?? null).toBeNull();
   });
 
+  it('leaves an act unassigned when it mentions two jobs by shortened names', () => {
+    const [resolved] = resolveCaptureProposals({
+      rawText: 'Order brackets for Hobson and also Mellons if they are short',
+      proposals: [proposal({
+        summary: 'Order brackets for Hobson and also Mellons if they are short',
+      })],
+      context: context({
+        jobs: [
+          { id: 'job-hobson', name: 'Hobson Street', aliases: ['Hobsen Street', 'Hobsen'] },
+          { id: 'job-mellons', name: 'Mellons Bay' },
+        ],
+      }),
+    });
+    expect(resolved.jobId ?? null).toBeNull();
+  });
+
   it('links a unique fuzzy saved-place phrase and leaves unmatched places editable', () => {
     const [resolved] = resolveCaptureProposals({
       rawText: 'Drive to Hobson Strret tomorrow',
