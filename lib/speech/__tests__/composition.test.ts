@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { normaliseSpeech, extractTemporals } from '../normalise';
-import { composeSemanticUtterance } from '../semantic/compose';
+import { composeSemanticUtterance, canProposeTask } from '../semantic/compose';
 import { interpretSpeech } from '../interpret';
 import { decideSpeechActions, decisionWouldCreateTask, semanticOutcome } from '../decision';
 
