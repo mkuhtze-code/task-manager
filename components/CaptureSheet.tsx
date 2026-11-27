@@ -1024,14 +1024,19 @@ async function executeReviewedCaptureBatch(batchOverride?: PendingCaptureBatch) 
       target_token: entry.target_token,
     }));
     // Promotion is post-acceptance and non-blocking; it never delays commit or Today refresh.
-    void supabase.from('capture_speech_dictionary')
-      .upsert(rows, { onConflict: 'user_id,source_token,target_token', ignoreDuplicates: true })
-      .then(({ error: dictionaryError }) => {
+    // Supabase returns a PromiseLike here, so handle rejection inside an async task
+    // rather than chaining Promise.prototype.catch().
+    void (async () => {
+      try {
+        const { error: dictionaryError } = await supabase.from('capture_speech_dictionary')
+          .upsert(rows, { onConflict: 'user_id,source_token,target_token', ignoreDuplicates: true });
         if (dictionaryError) {
           console.warn('Dokkit: accepted speech correction could not be saved to the workspace dictionary.');
         }
-      })
-      .catch(() => console.warn('Dokkit: accepted speech correction could not be saved to the workspace dictionary.'));
+      } catch {
+        console.warn('Dokkit: accepted speech correction could not be saved to the workspace dictionary.');
+      }
+    })();
   }
   const nextBatch: PendingCaptureBatch = {
     ...batch,
