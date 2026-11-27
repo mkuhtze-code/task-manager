@@ -86,7 +86,10 @@ export function applyCaptureSpokenCorrections(input: string): string {
   // A pronoun-based no-wait correction revises the preceding call's date.
   // Collapse it before clause compilation so the corrected date stays on the
   // merchant call and does not contaminate the following invoice act.
-  const noWaitDateCorrection = /\bno\s+wait\s+(?:call|email|message|text)\s+(?:them|him|her|it)\s+(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|tomorrow|today)\s+not\s+today\b/gi;
+  const noWaitDateCorrection = new RegExp(
+    String.raw`(?:\s+${TEMPORAL_ATOM})?(?:\s*[,;:.!?…—-]\s*|\s+)no,?\s+wait\s+(?:call|email|message|text)\s+(?:them|him|her|it)\s+(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|tomorrow|today)\s+not\s+today\b`,
+    'gi',
+  );
   text = text.replace(noWaitDateCorrection, '$1');
   // Explicitly scratch a speculative act when the speaker immediately restates
   // it as definite; the corrected positive span becomes the compiler input.

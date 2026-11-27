@@ -36,6 +36,15 @@ describe('cleanCaptureTranscript', () => {
       .toBe('Call Jordan at 3pm.');
   });
 
+  it('removes the superseded date and no-wait residue from a corrected action', () => {
+    expect(cleanCaptureTranscript(
+      'Call the merchant about the order today, no wait call them Monday not today'
+    )).toBe('Call the merchant about the order Monday.');
+    expect(cleanCaptureTranscript(
+      'Call the merchant about the order, no wait call them Monday not today'
+    )).toBe('Call the merchant about the order Monday.');
+  });
+
   it('normalizes only unambiguous spoken hour and meridiem forms', () => {
     expect(normalizeCaptureSpokenTimes('Call Jordan two pm and meet Sarah ten a.m.'))
       .toBe('Call Jordan 2 pm and meet Sarah 10 am');
