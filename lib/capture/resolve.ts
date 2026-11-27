@@ -115,13 +115,38 @@ function resolveJob(
   proposal: CaptureProposalItem,
   context: CaptureGraphContext,
 ): JobResolution {
-  // The source span is the primary evidence, but a broad semantic span can
-  // occasionally retain neighbouring acts. The proposal summary is a second,
-  // narrower piece of proposal-local evidence; use it only to disambiguate
-  // that broad span, never to override a conflicting explicit local mention.
+  // Source spans can contain adjacent acts. Prefer the proposal's own summary
+  // and semantic object text before considering the broader source span.
   const source = proposal.sourceText?.trim() || proposal.summary.trim();
   const summary = proposal.summary.trim();
+  const sourceMatches = jobsMentionedIn(source, context);
+  const summaryMatches = summary && summary !== source
+    ? jobsMentionedIn(summary, context)
+    : [];
+  const rawObjectText = proposal.legacyFields?.objectText;
+  const objectText = typeof rawObjectText === 'string' ? rawObjectText.trim() : '';
+  const objectMatches = objectText ? jobsMentionedIn(objectText, context) : [];
 
+  const conflictingNarrowEvidence =
+    summaryMatches.length > 1 ||
+    objectMatches.length > 1 ||
+    (summaryMatches.length === 1 && objectMatches.length === 1 &&
+      summaryMatches[0].id !== objectMatches[0].id);
+
+  if (conflictingNarrowEvidence) return { id: null, ambiguous: true };
+
+  // A single Job in the proposal summary is the strongest available signal.
+  // Do not let a neighbouring Job in a broad source span or an upstream
+  // semantic projection override what this individual proposal says.
+  if (summaryMatches.length === 1) {
+    return { id: summaryMatches[0].id, ambiguous: false };
+  }
+  if (objectMatches.length === 1) {
+    return { id: objectMatches[0].id, ambiguous: false };
+  }
+
+  // Semantic links are useful only when independently corroborated by the
+  // proposal's narrow text or by a source span containing exactly one Job.
   const evidence = proposal.legacyFields?.entityLinks;
   const localSemanticJobs = Array.isArray(evidence)
     ? evidence.flatMap((item) => {
@@ -138,50 +163,32 @@ function resolveJob(
       }).filter((id, index, all) => all.indexOf(id) === index)
     : [];
 
-  if (localSemanticJobs.length === 1) {
-    return { id: localSemanticJobs[0], ambiguous: false };
-  }
   if (localSemanticJobs.length > 1) return { id: null, ambiguous: true };
-
-  const sourceMatches = jobsMentionedIn(source, context);
-  const summaryMatches = summary && summary !== source
-    ? jobsMentionedIn(summary, context)
-    : [];
-  const rawObjectText = proposal.legacyFields?.objectText;
-  const objectText = typeof rawObjectText === 'string' ? rawObjectText.trim() : '';
-  const objectMatches = objectText ? jobsMentionedIn(objectText, context) : [];
-
-  const conflictingNarrowEvidence =
-    summaryMatches.length > 1 ||
-    objectMatches.length > 1 ||
-    (summaryMatches.length === 1 && objectMatches.length === 1 &&
-      summaryMatches[0].id !== objectMatches[0].id);
-
-  // An exact prefilled ID is trusted only when narrower proposal-local
-  // evidence independently names that same job and does not conflict.
-  const explicitIdIsLocal = !!proposal.jobId && !conflictingNarrowEvidence && (
-    summaryMatches.some((job) => job.id === proposal.jobId) ||
-    objectMatches.some((job) => job.id === proposal.jobId) ||
-    (sourceMatches.length === 1 && sourceMatches[0].id === proposal.jobId)
-  );
-  if (explicitIdIsLocal) return { id: proposal.jobId!, ambiguous: false };
-
-  if (sourceMatches.length === 1) return { id: sourceMatches[0].id, ambiguous: false };
-  if (!conflictingNarrowEvidence && summaryMatches.length === 1) {
-    return { id: summaryMatches[0].id, ambiguous: false };
+  if (sourceMatches.length === 1) {
+    return { id: sourceMatches[0].id, ambiguous: false };
   }
-  if (!conflictingNarrowEvidence && summaryMatches.length === 0 && objectMatches.length === 1) {
-    return { id: objectMatches[0].id, ambiguous: false };
+  if (sourceMatches.length > 1) return { id: null, ambiguous: true };
+
+  // A semantic-only match is accepted only if its matched span itself is
+  // present in the proposal summary or object text. A broad source span alone
+  // cannot establish which act the link belongs to.
+  if (localSemanticJobs.length === 1) {
+    const semanticId = localSemanticJobs[0];
+    const narrowText = [summary, objectText].filter(Boolean).join(' ');
+    const corroborated = !!narrowText && evidence && Array.isArray(evidence) &&
+      evidence.some((item) => {
+        if (!item || typeof item !== 'object') return false;
+        const link = item as { kind?: unknown; entityId?: unknown; matchedSpan?: unknown };
+        return link.kind === 'job' && link.entityId === semanticId &&
+          typeof link.matchedSpan === 'string' && phraseOccurs(narrowText, link.matchedSpan);
+      });
+    if (corroborated) return { id: semanticId, ambiguous: false };
   }
 
-  // Multiple jobs in a single proposal remain deliberately unassigned. A
-  // focused parent Job must not silently resolve a genuinely multi-job act.
-  if (sourceMatches.length > 1 || conflictingNarrowEvidence) {
-    return { id: null, ambiguous: true };
-  }
+  // A prefilled ID is not evidence. If it is not supported by this proposal's
+  // own words, leave it unresolved rather than inheriting stale context.
   return { id: null, ambiguous: false };
 }
-
 function resolvePlace(
   proposal: CaptureProposalItem,
   context: CaptureGraphContext,
@@ -278,8 +285,18 @@ export function resolveCaptureProposals(
     // Replace stale or utterance-wide IDs unless the proposal-local resolver
     // independently validates them. A valid ID in the database is not proof
     // that this particular act belongs to that Job.
-    if ((proposal.jobId ?? null) !== jobId) {
+    if (jobMatch.ambiguous) {
+      resolved.jobId = null;
+      resolved.legacyFields = {
+        ...(proposal.legacyFields ?? {}),
+        jobResolutionAmbiguous: true,
+      };
+    } else if ((proposal.jobId ?? null) !== jobId) {
       resolved.jobId = jobId;
+      if (proposal.legacyFields?.jobResolutionAmbiguous === true) {
+        resolved.legacyFields = { ...(proposal.legacyFields ?? {}) };
+        delete resolved.legacyFields.jobResolutionAmbiguous;
+      }
     }
     if (!proposal.locationText && locationText) resolved.locationText = locationText;
     if (!proposal.existingTaskId && existingTaskId) resolved.existingTaskId = existingTaskId;
