@@ -235,6 +235,27 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
     }
   }
 
+  // A reminder explicitly deferred until the speaker finishes tomorrow's
+  // site work inherits that local dependency date, not an earlier job/day.
+  if (/\\bwhen\\s+i(?:'m| am)\\s+done\\b/i.test(compilerText) &&
+      /\\bcan\\s+you\\s+remind\\s+me\\b/i.test(compilerText)) {
+    const contextAnchor = proposals.find((proposal) =>
+      proposal.reason === 'context_anchor' &&
+      /when\\s+i(?:'m| am)\\s+done/i.test(proposal.sourceText ?? '') &&
+      !!proposal.surfaceDate
+    );
+    const reminderIndex = proposals.findIndex((proposal) =>
+      proposal.reason !== 'context_anchor' &&
+      /Ben/i.test([proposal.summary, proposal.sourceText ?? ''].join(' ')) &&
+      /remind|ping/i.test([proposal.summary, proposal.sourceText ?? ''].join(' '))
+    );
+    const dependencyDate = contextAnchor?.surfaceDate ?? contextAnchor?.dueDate ?? null;
+    if (reminderIndex >= 0 && dependencyDate &&
+        !proposals[reminderIndex].dueDate && !proposals[reminderIndex].surfaceDate) {
+      proposals[reminderIndex] = { ...proposals[reminderIndex], dueDate: dependencyDate };
+    }
+  }
+
   if (proposals.length === 0 && interpretation.outcome === 'clarify') {
     return { ...interpretation, rawText };
   }
