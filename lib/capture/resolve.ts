@@ -84,10 +84,6 @@ function phraseMatches(source: string, phrase: string): boolean {
   return false;
 }
 
-function proposalEvidence(proposal: CaptureProposalItem): string {
-  return [proposal.summary, proposal.sourceText].filter(Boolean).join(' ');
-}
-
 type JobResolution = { id: string | null; ambiguous: boolean };
 
 function resolveJob(
