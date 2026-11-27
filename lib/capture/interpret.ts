@@ -210,7 +210,7 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
   // "After that" is a same-day dependency unless the dependent act supplies
   // its own date. Resolve it against the immediately preceding dated proposal,
   // not against the utterance-wide earliest context.
-  const afterThat = compilerText.match(/\\bafter\\s+that\\s+((?:call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|head|drive|travel|visit|stop|arrive|attend|return)\\b[^.!?;]*)/i);
+  const afterThat = compilerText.match(/\bafter\s+that\s+((?:call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|head|drive|travel|visit|stop|arrive|attend|return)\b[^.!?;]*)/i);
   if (afterThat?.[1]) {
     const markerIndex = compilerText.toLocaleLowerCase().indexOf('after that');
     const targetText = afterThat[1].trim().toLocaleLowerCase();
