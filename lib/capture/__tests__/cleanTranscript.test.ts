@@ -45,6 +45,22 @@ describe('cleanCaptureTranscript', () => {
     )).toBe('Call the merchant about the order Monday.');
   });
 
+  it('removes no-wait date residue without consuming the following act', () => {
+    expect(cleanCaptureTranscript('Call the merchant about the order today, no wait Monday not today, then invoice Hobson Street Thursday'))
+      .toBe('Call the merchant about the order Monday, then invoice Hobson Street Thursday.');
+    expect(cleanCaptureTranscript('Call the merchant about the order, no wait call them Monday not today'))
+      .toBe('Call the merchant about the order Monday.');
+  });
+
+  it('removes speculative scratch-maybe residue and duplicated action leads', () => {
+    expect(cleanCaptureTranscript("Maybe inspect the flashing later if there's time, scratch the maybe, definitely inspect the flashing"))
+      .toBe('inspect the flashing.');
+    expect(cleanCaptureTranscript('Remind ping Ben about the warranties'))
+      .toBe('ping Ben about the warranties.');
+    expect(cleanCaptureTranscript('Remind me to ping Ben about the warranties'))
+      .toBe('Remind me to ping Ben about the warranties.');
+  });
+
   it('normalizes only unambiguous spoken hour and meridiem forms', () => {
     expect(normalizeCaptureSpokenTimes('Call Jordan two pm and meet Sarah ten a.m.'))
       .toBe('Call Jordan 2 pm and meet Sarah 10 am');

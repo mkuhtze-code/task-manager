@@ -11,9 +11,10 @@ const mocks = vi.hoisted(() => ({
   onClose: vi.fn(),
   detectCaptureCollection: vi.fn(() => null),
   detectListIntent: vi.fn(() => null),
+  applyListIntent: vi.fn(),
   processCaptureSpeech: vi.fn((input?: { text?: string }) => ({ outcome: 'CREATE_TASK' as string, proposals: [] as unknown[], rawText: input?.text ?? '', collection: null })),
   supabaseFrom: vi.fn(),
-  supabaseQuery: { select: vi.fn(), eq: vi.fn(), order: vi.fn(), insert: vi.fn(), single: vi.fn() },
+  supabaseQuery: { select: vi.fn(), eq: vi.fn(), order: vi.fn(), insert: vi.fn(), single: vi.fn(), upsert: vi.fn() },
 }));
 
 vi.mock('@/lib/supabaseClient', () => ({ supabase: { from: mocks.supabaseFrom } }));
@@ -56,7 +57,7 @@ vi.mock('@/lib/speech/captureAdapter', () => ({
   processCaptureSpeech: mocks.processCaptureSpeech,
 }));
 vi.mock('@/lib/speech/taskListBridge', () => ({
-  applyListIntent: vi.fn(),
+  applyListIntent: mocks.applyListIntent,
   detectListIntent: mocks.detectListIntent,
   loadActiveListState: () => ({ taskId: null, title: null, lastInteractionAt: null }),
   canUseActiveList: () => false,
@@ -76,9 +77,12 @@ vi.mock('@/components/MicButton', () => ({
     <div>
       <button type="button" onClick={() => { props.onStart?.(); props.onModeChange?.('live'); props.onStateChange?.('listening'); }}>Start test dictation</button>
       <button type="button" onClick={() => { props.onStart?.(); props.onModeChange?.('after-stop'); props.onStateChange?.('listening'); }}>Start after-stop test dictation</button>
+      <button type="button" onClick={() => props.onStateChange?.('processing')}>Transcribing after-stop test</button>
       <button type="button" onClick={() => props.onTranscript?.('Call Ben before lunch and then email Sarah Friday')}>Inject partial transcript</button>
+      <button type="button" onClick={() => props.onTranscript?.('Meet Hobzun Street')}>Inject correction transcript</button>
       <button type="button" onClick={() => props.onStateChange?.('denied')}>Deny test mic</button>
       <button type="button" onClick={() => { props.onStateChange?.('processing'); props.onResult('Call Ben before lunch and then email Sarah Friday'); props.onStateChange?.('idle'); }}>Stop test dictation</button>
+      <button type="button" onClick={() => { props.onStateChange?.('processing'); props.onResult('Add milk to the shopping list'); props.onStateChange?.('idle'); }}>Stop list test dictation</button>
     </div>
   ),
 }));
@@ -158,6 +162,7 @@ beforeEach(() => {
   mocks.supabaseQuery.order.mockResolvedValue({ data: [], error: null });
   mocks.supabaseQuery.insert.mockImplementation(() => mocks.supabaseQuery);
   mocks.supabaseQuery.single.mockResolvedValue({ data: { id: 'place-1', user_id: 'user-1', name: 'Church', keywords: ['Sunday'], note: null, created_at: '2026-10-25T00:00:00Z', updated_at: '2026-10-25T00:00:00Z' }, error: null });
+  mocks.supabaseQuery.upsert.mockResolvedValue({ error: null });
   mocks.supabaseFrom.mockReturnValue(mocks.supabaseQuery);
   mocks.runCaptureDock.mockReturnValue({ kind: 'answer', message: 'No task proposal.', request: {} });
 
@@ -173,9 +178,32 @@ describe('Capture Dock UI authorization boundary', () => {
     expect(screen.getByTestId('capture-speech-state').textContent).toContain('Ready');
     fireEvent.click(screen.getByRole('button', { name: 'Start after-stop test dictation' }));
     expect(screen.getByTestId('capture-speech-state').textContent).toContain('full text appears when you stop');
+    fireEvent.click(screen.getByRole('button', { name: 'Transcribing after-stop test' }));
+    expect(screen.getByTestId('capture-speech-state').textContent).toContain('full text will appear here when ready');
     fireEvent.click(screen.getByRole('button', { name: 'Stop test dictation' }));
     expect(screen.getByTestId('capture-speech-state').textContent).toContain('Ready');
     expect(mocks.setTaskText).toHaveBeenLastCalledWith('Call Ben before lunch and then email Sarah Friday.');
+    await waitFor(() => expect(screen.getByRole('group', { name: 'Review actions to create or update' })).toBeTruthy());
+  });
+
+  it('never applies a list-only mutation during automatic speech review', async () => {
+    mocks.processCaptureSpeech.mockReturnValueOnce({
+      outcome: 'NONE',
+      rawText: 'Add milk to the shopping list',
+      collection: null,
+      proposals: [],
+    } as never);
+    mocks.detectCaptureCollection.mockReturnValue({
+      intent: { type: 'create_collection', title: 'Groceries' },
+      previewItems: ['milk'],
+    } as never);
+    const view = renderCaptureSheet();
+    view.rerenderWithProps({ taskText: '' });
+    fireEvent.click(screen.getByRole('button', { name: 'Start test dictation' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Stop list test dictation' }));
+    await waitFor(() => expect(screen.getByText(/has not been applied/i)).toBeTruthy());
+    expect(mocks.applyListIntent).not.toHaveBeenCalled();
+    expect(mocks.addTaskWithOverrides).not.toHaveBeenCalled();
   });
 
   it('streams speech into the editable dump and reviews the settled text through the shared compiler', async () => {
@@ -196,8 +224,7 @@ describe('Capture Dock UI authorization boundary', () => {
     expect(mocks.setTaskText).toHaveBeenCalledWith('Call Ben before lunch and then email Sarah Friday');
     fireEvent.click(screen.getByRole('button', { name: 'Stop test dictation' }));
     expect(mocks.setTaskText).toHaveBeenLastCalledWith('Call Ben before lunch and then email Sarah Friday.');
-    await waitFor(() => expect((screen.getByRole('button', { name: 'Review day dump' }) as HTMLButtonElement).disabled).toBe(false));
-    fireEvent.click(screen.getByRole('button', { name: 'Review day dump' }));
+    await waitFor(() => expect(screen.getByRole('group', { name: 'Review actions to create or update' })).toBeTruthy());
     await waitFor(() => {
       expect(mocks.processCaptureSpeech).toHaveBeenCalledWith(expect.objectContaining({
         text: 'Call Ben before lunch and then email Sarah Friday.',
@@ -219,14 +246,32 @@ describe('Capture Dock UI authorization boundary', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Stop test dictation' }));
     const input = screen.getByPlaceholderText('Dump the whole day — calls, jobs, places, timings, loose ends…');
     fireEvent.change(input, { target: { value: 'Email Sarah Friday' } });
-    await waitFor(() => expect((screen.getByRole('button', { name: 'Review day dump' }) as HTMLButtonElement).disabled).toBe(false));
-    fireEvent.click(screen.getByRole('button', { name: 'Review day dump' }));
+    expect(screen.getByRole('group', { name: 'Review actions to create or update' }).getAttribute('data-stale')).toBe('true');
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Re-interpret day' }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole('button', { name: 'Re-interpret day' }));
     await waitFor(() => {
       expect(mocks.processCaptureSpeech).toHaveBeenCalledWith(expect.objectContaining({
         text: 'Email Sarah Friday.',
       }));
     });
+    expect(screen.getByRole('group', { name: 'Review actions to create or update' }).getAttribute('data-stale')).toBe(null);
     expect(mocks.addTaskWithOverrides).not.toHaveBeenCalled();
+  });
+
+  it('promotes a corrected workspace name only after the matching proposal is accepted', async () => {
+    const view = renderCaptureSheet();
+    view.rerenderWithProps({ taskText: '', jobs: [{ id: 'job-hobson', name: 'Hobson Street' } as never] });
+    fireEvent.click(screen.getByRole('button', { name: 'Start test dictation' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Inject correction transcript' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Stop test dictation' }));
+    const input = screen.getByPlaceholderText('Dump the whole day — calls, jobs, places, timings, loose ends…');
+    fireEvent.change(input, { target: { value: 'Meet Hobson Street' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Re-interpret day' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add selected to Today (1)' }));
+    await waitFor(() => expect(mocks.supabaseQuery.upsert).toHaveBeenCalledWith(
+      [expect.objectContaining({ user_id: 'user-1', source_token: 'hobsen', target_token: 'Hobson' })],
+      expect.objectContaining({ onConflict: 'user_id,source_token,target_token', ignoreDuplicates: true }),
+    ));
   });
 
   it('keeps microphone permission failures recoverable without removing the text editor', () => {
@@ -730,6 +775,21 @@ describe('Capture Dock UI authorization boundary', () => {
     }));
   });
 
+});
+
+describe('Capture durable speech dictionary loading', () => {
+  it('queries the account dictionary on each Capture mount', async () => {
+    const first = renderCaptureSheet();
+    await waitFor(() => expect(mocks.supabaseFrom).toHaveBeenCalledWith('capture_speech_dictionary'));
+    expect(mocks.supabaseQuery.select).toHaveBeenCalledWith('source_token,target_token');
+    first.unmount();
+
+    vi.clearAllMocks();
+    const second = renderCaptureSheet();
+    await waitFor(() => expect(mocks.supabaseFrom).toHaveBeenCalledWith('capture_speech_dictionary'));
+    expect(mocks.supabaseQuery.select).toHaveBeenCalledWith('source_token,target_token');
+    second.unmount();
+  });
 });
 
 describe('Capture saved places confirmation', () => {

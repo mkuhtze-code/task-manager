@@ -11,6 +11,9 @@ const TOMORROW = '2026-11-28';
 const F1 = "I'm on the tools all day today at Mellons Bay job. Call Jordan today at 2pm about the warranty. After that email Sarah the quote. Tomorrow morning head to Riverside Apartments before the inspection.";
 const F2 = "Don't bother calling James he's already sorted, maybe inspect the flashing later if there's time, um actually scratch the maybe, definitely inspect the flashing at Mellons Bay this afternoon before I leave site then also call the merchant about the order no wait call them Monday not today and invoice Hobsen Street job Friday… actually Thursday at two pm while I'm on tools all day tomorrow at Riverside.";
 const F1_VARIANT = "On the tools all day today at Mellons Bay job. Call Jordan at 2pm today about warranty. Then email Sarah the quote. Head to Riverside Apartments tomorrow morning before inspection.";
+const F1_VARIANT_2 = "I'm on the tools all day today at Mellons Bay job. Call Jordan today at two pm about the warranty, then email Sarah the quote. Tomorrow morning head to Riverside Apartments before the inspection.";
+const F2_VARIANT_1 = "James is already sorted, don't call him. Maybe inspect the flashing at Mellons Bay later if there's time, actually scratch the maybe, definitely inspect the flashing at Mellons Bay this afternoon before leaving site. Call the merchant about the order today, no wait call them Monday not today. Invoice the Hobsen Street job Friday… actually Thursday at 2pm. I'm on the tools all day tomorrow at Riverside Apartments.";
+const F2_VARIANT_2 = "James has already been dealt with, so don't call him. Maybe inspect the flashing at Mellons Bay if there's time, scratch the maybe, definitely inspect the flashing at Mellons Bay this afternoon before leaving site. Call the merchant about the order today; no wait, call them Monday, not today. Invoice the Hobson Street job Thursday at two pm. Tomorrow I'm on the tools all day at Riverside Apartments.";
 const F3 = "Same as last time but the other unit; office first then the bay then back to office; after the meeting with the engineer—if he shows—order the brackets and the long flashings, cable ties, markers and screws for Hobson and also Mellons if they're short; don't schedule the scaffold until the consent is back; when I'm done on tools at the apartments tomorrow can you remind me to ping Ben about warranties and also that thing with the invoice we talked about for the place near the roundabout not the one by the school.";
 
 function run(text: string, source: 'text' | 'speech_transcript' = 'text') {
@@ -100,6 +103,33 @@ describe('Capture live-dump corpus — proposal-local grounding and multi-act re
     expect(riverside?.jobId).not.toBe('job-mellons');
     expect(jordan?.intendedTime).toBe('14:00');
     expect(riverside?.surfaceDate ?? riverside?.dueDate).toBe(TOMORROW);
+  });
+
+  it('F1 second wording variant: preserves all four actions and proposal-local job homes', () => {
+    const proposals = ground(F1_VARIANT_2).filter((proposal) => !proposal.blocked);
+    expect(proposals).toHaveLength(4);
+    expect(proposals.find((proposal) => /tools/i.test(proposal.summary))?.jobId).toBe('job-mellons');
+    expect(proposals.find((proposal) => /Jordan/i.test(proposal.summary))?.intendedTime).toBe('14:00');
+    expect(proposals.find((proposal) => /Riverside/i.test(proposal.summary))?.jobId).toBe('job-riverside');
+  });
+
+  it.each([F2_VARIANT_1, F2_VARIANT_2])('F2 wording variant keeps corrected acts and strips residue: %s', (text) => {
+    const proposals = ground(text).filter((proposal) => !proposal.blocked);
+    const flashing = proposals.find((proposal) => /flashing/i.test(proposal.summary));
+    const merchant = proposals.find((proposal) => /merchant/i.test(proposal.summary));
+    const invoice = proposals.find((proposal) => /invoice/i.test(proposal.summary));
+    const tools = proposals.find((proposal) => /tools/i.test(proposal.summary) && /Riverside/i.test(proposal.sourceText ?? proposal.summary));
+    expect(flashing).toBeDefined();
+    expect(merchant).toBeDefined();
+    expect(invoice).toBeDefined();
+    expect(tools).toBeDefined();
+    expect(flashing?.summary).not.toMatch(/maybe|scratch|no wait|not today/i);
+    expect(merchant?.summary).not.toMatch(/no wait|not today/i);
+    expect(invoice?.summary).not.toMatch(/no wait|not today/i);
+    expect(flashing?.jobId).toBe('job-mellons');
+    expect(invoice?.jobId).toBe('job-hobson');
+    expect(tools?.jobId).toBe('job-riverside');
+    expect(proposals.some((proposal) => /James/i.test(proposal.summary))).toBe(false);
   });
 
   it.each([F1, F2, F3])('keeps typed and speech interpretation identical for live dump: %s', (text) => {

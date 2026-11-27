@@ -69,6 +69,7 @@ import {
 } from '@/lib/capture/proposal';
 import { interpretCapture } from '@/lib/capture/interpret';
 import { applyCaptureSpeechCorrections, cleanCaptureTranscript, learnCaptureSpeechCorrection } from '@/lib/capture/cleanTranscript';
+import { buildCaptureSpeechCorrectionMap, promoteAcceptedCaptureCorrections, type CaptureSpeechCorrectionEntry } from '@/lib/capture/speechDictionary';
 import { commitCaptureProposals, type CaptureCommitOverrides } from '@/lib/capture/commit';
 import { resolveCaptureProposals, type CaptureGraphTask } from '@/lib/capture/resolve';
 import type { EnrichedMeaning } from '@/lib/enrichment/types';
@@ -391,6 +392,10 @@ visitDurationMins = null,
 const draftTextRef = useRef(taskText);
 const speechBaseTextRef = useRef('');
 const speechCorrectionsRef = useRef<Record<string, string>>({});
+const pendingAutoReviewRef = useRef<string | null>(null);
+const [settledSpeechRevision, setSettledSpeechRevision] = useState(0);
+const [durableSpeechDictionary, setDurableSpeechDictionary] = useState<CaptureSpeechCorrectionEntry[]>([]);
+const [transcriptNeedsInterpretation, setTranscriptNeedsInterpretation] = useState(false);
 const speechOriginRef = useRef(false);
 const [speechUiState, setSpeechUiState] = useState<'idle' | 'listening' | 'processing' | 'error' | 'denied' | 'unsupported'>('idle');
 const [speechMode, setSpeechMode] = useState<'live' | 'after-stop'>('live');
@@ -515,6 +520,25 @@ useEffect(() => {
       if (!cancelled && !loadError) setSavedPlaces((data ?? []) as SavedPlace[]);
     } catch {
       // Missing/unapplied migration must not block ordinary capture.
+    }
+  })();
+  return () => { cancelled = true; };
+}, [userId]);
+
+// Load account-confirmed speech corrections alongside jobs and saved places.
+useEffect(() => {
+  let cancelled = false;
+  if (!userId) { setDurableSpeechDictionary([]); return () => { cancelled = true; }; }
+  void (async () => {
+    try {
+      const { data, error: loadError } = await supabase.from('capture_speech_dictionary')
+        .select('source_token,target_token')
+        .eq('user_id', userId);
+      if (!cancelled && !loadError) {
+        setDurableSpeechDictionary((data ?? []) as CaptureSpeechCorrectionEntry[]);
+      }
+    } catch {
+      // An unapplied dictionary migration must not block ordinary Capture.
     }
   })();
   return () => { cancelled = true; };
@@ -743,6 +767,8 @@ function prefetchCaptureEnrichment(raw: string) {
 
 function onSpeechStart() {
   speechBaseTextRef.current = draftTextRef.current.trim();
+  pendingAutoReviewRef.current = null;
+  setTranscriptNeedsInterpretation(false);
   setSpeechUiState('listening');
   speechOriginRef.current = true;
   clearSpeechStatus();
@@ -761,11 +787,15 @@ function onSpeechTranscript(partial: string) {
   draftTextRef.current = merged;
   setTaskText(merged);
   setPendingCaptureBatch(null);
+  setTranscriptNeedsInterpretation(false);
   setCommitConfirmation(null);
 }
 
 function onSpeechResult(spoken: string) {
-  const cleaned = applyCaptureSpeechCorrections(cleanCaptureTranscript(spoken, captureSpeechLexicon), speechCorrectionsRef.current);
+  const cleaned = applyCaptureSpeechCorrections(
+    cleanCaptureTranscript(spoken, captureSpeechLexicon),
+    { ...buildCaptureSpeechCorrectionMap(durableSpeechDictionary, captureSpeechLexicon), ...speechCorrectionsRef.current },
+  );
   const merged = [speechBaseTextRef.current, cleaned].filter(Boolean).join(' ');
   draftTextRef.current = merged;
   setTaskText(merged);
@@ -774,7 +804,12 @@ function onSpeechResult(spoken: string) {
   setCommitConfirmation(null);
   completedDraftRef.current = null;
   speechOriginRef.current = true;
+  setTranscriptNeedsInterpretation(false);
   prefetchCaptureEnrichment(merged);
+  // Stop is the hand-off: compile and stage review as soon as text settles.
+  // This opens cards only; commit still requires an explicit user action.
+  pendingAutoReviewRef.current = merged.trim() ? merged : null;
+  setSettledSpeechRevision((revision) => revision + 1);
 }
 
 useEffect(() => {
@@ -974,6 +1009,30 @@ async function executeReviewedCaptureBatch(batchOverride?: PendingCaptureBatch) 
       defaultEstimateMins: parseMins(taskTime) ?? 0,
     },
   });
+  const acceptedEvidence = committed.proposals
+    .filter((proposal) => proposal.status === 'created' && proposal.selected !== false)
+    .map((proposal) => ({ summary: proposal.summary, sourceText: proposal.sourceText ?? '' }));
+  const dictionaryPromotions = promoteAcceptedCaptureCorrections(
+    speechCorrectionsRef.current,
+    acceptedEvidence,
+    captureSpeechLexicon,
+  );
+  if (userId && dictionaryPromotions.length > 0) {
+    const rows = dictionaryPromotions.map((entry) => ({
+      user_id: userId,
+      source_token: entry.source_token,
+      target_token: entry.target_token,
+    }));
+    // Promotion is post-acceptance and non-blocking; it never delays commit or Today refresh.
+    void supabase.from('capture_speech_dictionary')
+      .upsert(rows, { onConflict: 'user_id,source_token,target_token', ignoreDuplicates: true })
+      .then(({ error: dictionaryError }) => {
+        if (dictionaryError) {
+          console.warn('Dokkit: accepted speech correction could not be saved to the workspace dictionary.');
+        }
+      })
+      .catch(() => console.warn('Dokkit: accepted speech correction could not be saved to the workspace dictionary.'));
+  }
   const nextBatch: PendingCaptureBatch = {
     ...batch,
     proposals: committed.proposals,
@@ -999,7 +1058,7 @@ async function executeReviewedCaptureBatch(batchOverride?: PendingCaptureBatch) 
       : 'Nothing was created. Review the selected proposals before retrying.'
   );
 }
-async function tryDock() {
+async function tryDock(options: { reviewOnly?: boolean } = {}) {
   if (!engineStateReady || dockBusyRef.current) return;
   const draftToDock = draftTextRef.current.trim();
   if (!draftToDock) return;
@@ -1016,7 +1075,8 @@ async function tryDock() {
       return;
     }
   }
-  if (pendingCaptureBatch && pendingCaptureBatch.rawText === draftToDock) {
+  if (pendingCaptureBatch && pendingCaptureBatch.rawText === draftToDock && !transcriptNeedsInterpretation) {
+    if (options.reviewOnly) return;
     if (pendingCaptureBatch.completed) {
       setCollectionFeedback('This capture was already processed. Edit the text to start another capture.');
       return;
@@ -1028,6 +1088,9 @@ async function tryDock() {
     } finally {
       dockBusyRef.current = false;
       setDockBusy(false);
+      if (pendingAutoReviewRef.current && engineStateReady) {
+        setSettledSpeechRevision((revision) => revision + 1);
+      }
     }
     return;
   }
@@ -1144,6 +1207,10 @@ async function tryDock() {
     const enrichedJobFallback = !effectiveCaptureJobId && proposedJob ? proposedJob.id : null;
 
     if (isListIntent && collectionIntent && !hasIndependentTaskProposal) {
+      if (options.reviewOnly) {
+        setCollectionFeedback('A list action was detected but has not been applied. Use the explicit list action path to continue.');
+        return;
+      }
       if (!listOps) {
         setCollectionFeedback('Sign in to use lists.');
         return;
@@ -1180,6 +1247,7 @@ async function tryDock() {
       };
       savePendingCaptureBatch(userId, review);
       setPendingCaptureBatch(review);
+      setTranscriptNeedsInterpretation(false);
       const blockedCount = reviewedRows.filter((proposal) => proposal.blocked).length;
       setCollectionFeedback(
         blockedCount > 0
@@ -1231,8 +1299,21 @@ async function tryDock() {
   } finally {
     dockBusyRef.current = false;
     setDockBusy(false);
+    if (pendingAutoReviewRef.current && engineStateReady) {
+      setSettledSpeechRevision((revision) => revision + 1);
+    }
   }
 }
+useEffect(() => {
+  const pendingText = pendingAutoReviewRef.current;
+  if (!pendingText || !engineStateReady || dockBusyRef.current) return;
+  if (draftTextRef.current.trim() !== pendingText.trim()) {
+    pendingAutoReviewRef.current = null;
+    return;
+  }
+  pendingAutoReviewRef.current = null;
+  void tryDock({ reviewOnly: true });
+}, [engineStateReady, settledSpeechRevision]);
 function applySuggestedMins() {
 if (!captureSuggestion) return;
 
@@ -1286,12 +1367,12 @@ onClick={(e) => e.stopPropagation()}
             const correction = learnCaptureSpeechCorrection(draftTextRef.current, next, captureSpeechLexicon);
             if (correction) speechCorrectionsRef.current[correction.source] = correction.target;
           }
+          if (pendingCaptureBatch || speechOriginRef.current) setTranscriptNeedsInterpretation(true);
           prefetchCaptureEnrichment(next);
           speechOriginRef.current = false;
           completedDraftRef.current = null;
-          // Preserve any unfinished batch in session storage for the original
-          // dump, but detach it from the newly edited draft.
-          setPendingCaptureBatch(null);
+          // Keep previous cards visible but stale until this explicit
+          // re-interpret replaces them. The footer cannot commit stale cards.
           setCommitConfirmation(null);
         }}
       />
@@ -1305,7 +1386,8 @@ onClick={(e) => e.stopPropagation()}
     {dockBusy ? <div className="capture-interpreting-state" role="status" aria-live="polite"><span className="capture-interpreting-state__mark" aria-hidden="true">···</span><div><strong>Reading the day dump</strong><p>Separating actions and checking their dates. Nothing is committed yet.</p></div></div> : null}
 
     {pendingCaptureBatch ? (
-      <section className="capture-batch-review capture-review-workspace" role="group" aria-label="Review actions to create or update" aria-busy={dockBusy}>
+      <section className="capture-batch-review capture-review-workspace" role="group" aria-label="Review actions to create or update" aria-busy={dockBusy} data-stale={transcriptNeedsInterpretation ? 'true' : undefined}>
+        {transcriptNeedsInterpretation ? <p className="settings-help" role="status">The day dump changed. Re-interpret to replace these cards before adding anything.</p> : null}
         <header className="capture-review-workspace__header"><div><span className="day-act-kicker">REVIEW / EDIT BEFORE ADDING</span><h3>{pendingCaptureBatch.proposals.length === 1 ? '1 proposed action' : `${pendingCaptureBatch.proposals.length} proposed actions`}</h3></div><span className="capture-review-workspace__count">{pendingCaptureBatch.proposals.filter((item) => item.selected !== false && item.status !== "created" && item.status !== "excluded").length} selected</span></header>
                         <ul className="capture-batch-review-list">
           {pendingCaptureBatch.proposals.map((proposal) => {
@@ -1920,11 +2002,11 @@ onClick={(e) => e.stopPropagation()}
         !engineStateReady ||
         listBusy ||
         dockBusy ||
-        !!pendingCaptureBatch?.completed
+        (!!pendingCaptureBatch?.completed && !transcriptNeedsInterpretation)
       }
-      onClick={commitConfirmation ? onClose : tryDock}
+      onClick={() => commitConfirmation ? onClose() : tryDock()}
     >
-      {commitConfirmation ? 'Back to Today' : dockBusy ? (pendingCaptureBatch ? 'Saving…' : 'Interpreting…') : pendingCaptureBatch?.completed ? 'Processed' : pendingCaptureBatch ? `${pendingCaptureBatch.proposals.some((item) => item.selected !== false && item.operation === 'update' && item.existingTaskId) ? 'Apply selected' : 'Add selected to Today'} (${pendingCaptureBatch.proposals.filter((item) => item.selected !== false && (item.status === 'pending' || item.status === 'failed')).length})` : 'Review day dump'}
+      {commitConfirmation ? 'Back to Today' : dockBusy ? (pendingCaptureBatch ? 'Saving…' : 'Interpreting…') : transcriptNeedsInterpretation ? 'Re-interpret day' : pendingCaptureBatch?.completed ? 'Processed' : pendingCaptureBatch ? `${pendingCaptureBatch.proposals.some((item) => item.selected !== false && item.operation === 'update' && item.existingTaskId) ? 'Apply selected' : 'Add selected to Today'} (${pendingCaptureBatch.proposals.filter((item) => item.selected !== false && (item.status === 'pending' || item.status === 'failed')).length})` : 'Review day dump'}
     </button>
     </footer>
   </div>
