@@ -76,6 +76,18 @@ describe('composition — corrections', () => {
     expect(hasCorr).toBe(true);
   });
 
+  it('does not supersede an earlier action when actually introduces an additive act', () => {
+    const utterance = composeSemanticUtterance(
+      'Call Mark tomorrow. Actually, email Sarah too.'
+    );
+    const actions = utterance.acts.filter(
+      (act) => act.kind === 'action' && !act.blocksTaskCreation
+    );
+
+    expect(actions.some((act) => act.actionVerb === 'call' && /Mark/i.test(act.rawSpan))).toBe(true);
+    expect(actions.some((act) => act.actionVerb === 'email' && /Sarah/i.test(act.rawSpan))).toBe(true);
+  });
+
   it('I actually need to call John is NOT a correction', () => {
     const raw = 'I actually need to call John.';
     const u = composeSemanticUtterance(raw);
