@@ -71,9 +71,11 @@ vi.mock('@/components/MicButton', () => ({
     onTranscript?: (text: string) => void;
     onResult: (text: string) => void;
     onStateChange?: (state: 'idle' | 'listening' | 'processing' | 'error' | 'denied' | 'unsupported') => void;
+    onModeChange?: (mode: 'live' | 'after-stop') => void;
   }) => (
     <div>
-      <button type="button" onClick={() => { props.onStart?.(); props.onStateChange?.('listening'); }}>Start test dictation</button>
+      <button type="button" onClick={() => { props.onStart?.(); props.onModeChange?.('live'); props.onStateChange?.('listening'); }}>Start test dictation</button>
+      <button type="button" onClick={() => { props.onStart?.(); props.onModeChange?.('after-stop'); props.onStateChange?.('listening'); }}>Start after-stop test dictation</button>
       <button type="button" onClick={() => props.onTranscript?.('Call Ben before lunch and then email Sarah Friday')}>Inject partial transcript</button>
       <button type="button" onClick={() => props.onStateChange?.('denied')}>Deny test mic</button>
       <button type="button" onClick={() => { props.onStateChange?.('processing'); props.onResult('Call Ben before lunch and then email Sarah Friday'); props.onStateChange?.('idle'); }}>Stop test dictation</button>
@@ -165,6 +167,17 @@ beforeEach(() => {
 });
 
 describe('Capture Dock UI authorization boundary', () => {
+  it('makes the MediaRecorder fallback honest about final-only transcription', () => {
+    const view = renderCaptureSheet();
+    view.rerenderWithProps({ taskText: '' });
+    expect(screen.getByTestId('capture-speech-state').textContent).toContain('Ready');
+    fireEvent.click(screen.getByRole('button', { name: 'Start after-stop test dictation' }));
+    expect(screen.getByTestId('capture-speech-state').textContent).toContain('full text appears when you stop');
+    fireEvent.click(screen.getByRole('button', { name: 'Stop test dictation' }));
+    expect(screen.getByTestId('capture-speech-state').textContent).toContain('Ready');
+    expect(mocks.setTaskText).toHaveBeenLastCalledWith('Call Ben before lunch and then email Sarah Friday.');
+  });
+
   it('streams speech into the editable dump and reviews the settled text through the shared compiler', async () => {
     mocks.processCaptureSpeech.mockImplementationOnce((input?: { text?: string }) => ({
       outcome: 'CREATE_MULTIPLE_TASKS',
