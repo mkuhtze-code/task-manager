@@ -7,14 +7,15 @@ const TOMORROW = '2026-11-28';
 
 const F1 = "I'm on the tools all day today at Mellons Bay job. Call Jordan today at 2pm about the warranty. After that email Sarah the quote. Tomorrow morning head to Riverside Apartments before the inspection.";
 const F2 = "Don't bother calling James he's already sorted, maybe inspect the flashing later if there's time, um actually scratch the maybe, definitely inspect the flashing at Mellons Bay this afternoon before I leave site then also call the merchant about the order no wait call them Monday not today and invoice Hobsen Street job Friday… actually Thursday at two pm while I'm on tools all day tomorrow at Riverside.";
+const F1_VARIANT = "On the tools all day today at Mellons Bay job. Call Jordan at 2pm today about warranty. Then email Sarah the quote. Head to Riverside Apartments tomorrow morning before inspection.";
 const F3 = "Same as last time but the other unit; office first then the bay then back to office; after the meeting with the engineer—if he shows—order the brackets and the long flashings, cable ties, markers and screws for Hobson and also Mellons if they're short; don't schedule the scaffold until the consent is back; when I'm done on tools at the apartments tomorrow can you remind me to ping Ben about warranties and also that thing with the invoice we talked about for the place near the roundabout not the one by the school.";
 
-function run(text: string) {
-  return interpretCapture({ text, source: 'text', todayIso: TODAY });
+function run(text: string, source: 'text' | 'speech_transcript' = 'text') {
+  return interpretCapture({ text, source, todayIso: TODAY });
 }
 
-function ground(text: string) {
-  const result = run(text);
+function ground(text: string, source: 'text' | 'speech_transcript' = 'text') {
+  const result = run(text, source);
   return resolveCaptureProposals({
     rawText: text,
     proposals: result.proposals,
@@ -77,6 +78,37 @@ describe('Capture live-dump corpus — proposal-local grounding and multi-act re
     expect(tools).toMatchObject({ surfaceDate: TOMORROW, timeRole: 'event', estimateMins: 480 });
     expect(tools?.locationText).toMatch(/Riverside/i);
     expect(proposals.some((proposal) => /James/i.test(proposal.summary))).toBe(false);
+  });
+
+  it('F1 wording variant: keeps the same four proposal homes and local grounding', () => {
+    const proposals = ground(F1_VARIANT).filter((proposal) => !proposal.blocked);
+    expect(proposals).toHaveLength(4);
+    const tools = proposals.find((proposal) => /tools/i.test(proposal.summary));
+    const jordan = proposals.find((proposal) => /Jordan/i.test(proposal.summary));
+    const sarah = proposals.find((proposal) => /Sarah/i.test(proposal.summary));
+    const riverside = proposals.find((proposal) => /Riverside/i.test(proposal.summary));
+    expect(tools?.jobId).toBe('job-mellons');
+    expect(jordan?.jobId).not.toBe('job-mellons');
+    expect(sarah?.jobId).not.toBe('job-mellons');
+    expect(riverside?.jobId).not.toBe('job-mellons');
+    expect(jordan?.intendedTime).toBe('14:00');
+    expect(riverside?.surfaceDate ?? riverside?.dueDate).toBe(TOMORROW);
+  });
+
+  it.each([F1, F2, F3])('keeps typed and speech interpretation identical for live dump: %s', (text) => {
+    const shape = (source: 'text' | 'speech_transcript') => run(text, source).proposals.map((proposal) => ({
+      summary: proposal.summary,
+      sourceText: proposal.sourceText,
+      surfaceDate: proposal.surfaceDate,
+      dueDate: proposal.dueDate,
+      intendedTime: proposal.intendedTime,
+      timeRole: proposal.timeRole,
+      estimateMins: proposal.estimateMins,
+      jobId: proposal.jobId,
+      locationText: proposal.locationText,
+      blocked: proposal.blocked,
+    }));
+    expect(shape('speech_transcript')).toEqual(shape('text'));
   });
 
   it('F3: retains route, one materials list act and the tomorrow Ben reminder', () => {
