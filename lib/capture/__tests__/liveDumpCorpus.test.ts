@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { interpretCapture } from '../interpret';
 import { resolveCaptureProposals } from '../resolve';
+import { cleanCaptureTranscript } from '../cleanTranscript';
+import { createMaterialsOrderFallbackProposal } from '../proposal';
 import { processCaptureSpeech } from '@/lib/speech/captureAdapter';
 
 const TODAY = '2026-11-27';
@@ -137,11 +139,15 @@ describe('Capture live-dump corpus — proposal-local grounding and multi-act re
       todayIso: TODAY,
       text: 'order the brackets and the long flashings, cable ties, markers and screws for Hobson',
     });
+    const cleanedDump = cleanCaptureTranscript(F3);
+    const fallbackProbe = createMaterialsOrderFallbackProposal(cleanedDump);
 
     expect(route).toBeDefined();
     expect(materials, JSON.stringify({
       proposals: proposals.map(({ summary, sourceText, dueDate, surfaceDate, jobId }) => ({ summary, sourceText, dueDate, surfaceDate, jobId })),
       directOrder: directOrder.proposals.map(({ summary, sourceText }) => ({ summary, sourceText })),
+      cleanedDump,
+      fallbackProbe,
     })).toBeDefined();
     expect(ben).toBeDefined();
     expect(ben?.surfaceDate ?? ben?.dueDate).toBe(TOMORROW);
