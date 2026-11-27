@@ -119,7 +119,12 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
           // A conditional meeting preamble is context, not part of the action
           // title. Compile the imperative itself while retaining the full
           // original span for proposal-local evidence and review.
-          const actionText = segment.replace(/^(?:(?:after|following)\s+(?:the\s+)?meeting(?:\s+with\s+[^—,;]+)?(?:—if\s+[^—]+—)?[,:;\s—-]*)/i, '').trim();
+          const actionText = segment
+            .replace(/^(?:(?:after|following)\s+(?:the\s+)?meeting(?:\s+with\s+[^—,;]+)?(?:—if\s+[^—]+—)?[,:;\s—-]*)/i, '')
+            // Keep the order imperative, but don't let its optional second-job
+            // condition make the entire materials list look non-actionable.
+            .replace(/\s+and\s+also\s+[^,;.!?]+\s+if\s+[^,;.!?]+$/i, '')
+            .trim();
           const hasContextPreamble = actionText !== segment;
           const recovered = processCaptureSpeech({
             text: actionText,
