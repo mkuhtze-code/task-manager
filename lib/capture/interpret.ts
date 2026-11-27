@@ -93,12 +93,18 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
   // discard unrelated calls/invoices that happen to follow the work anchor.
   const canonicalProposals = hasDayAnchor
     ? interpretation.proposals.filter((proposal) => {
-        if (proposal.timeRole !== 'event' || !proposal.sourceText) return true;
+        if (!proposal.sourceText) return true;
         const source = proposal.sourceText.trim().toLocaleLowerCase();
         // A broad event projection spanning the anchor plus other acts is not
         // a valid replacement for those acts; the standalone anchor below is
         // authoritative for that one sentence only.
-        return ![...dayAnchorSources].some((anchor) => source.includes(anchor));
+        if (proposal.timeRole === 'event' &&
+            [...dayAnchorSources].some((anchor) => source.includes(anchor))) return false;
+        // Invoice is a valid imperative boundary in a spoken dump. When the
+        // broad compiler fuses it with the preceding call, discard that fused
+        // projection and recover the two local clauses below.
+        if (/\\band\\s+invoice\\b/i.test(source)) return false;
+        return true;
       })
     : interpretation.proposals;
 
