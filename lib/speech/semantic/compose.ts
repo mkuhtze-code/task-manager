@@ -37,7 +37,7 @@ const INDEPENDENT_COMMITMENT_START_RE =
   /^i\s+(?:(?:also|probably|should|need\s+to|have\s+to|must|have\s+got\s+to|promised|said\s+i['’]d|told)\s+)/i;
 
 
-const REPORTED_RE = /\b([A-Z][a-z]+)\s+(?:said|says|told|tells)\b/;
+const DAY_PLANNING_FRAME_RE = /^\\s*(?:(?:i|we)\\s+)?(?:(?:really\\s+)?(?:need|want|have)\\s+to\\s+)?get\\s+(?:today|tomorrow|tonight|the\\s+day|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\\s+(?:sorted|organised|organized|planned|straight)\\b/i;\n\nconst REPORTED_RE = /\b([A-Z][a-z]+)\s+(?:said|says|told|tells)\b/;
 
 function splitClauses(text: string): string[] {
   const multi = extractActionClauses(text);
@@ -75,10 +75,15 @@ function classifyClause(span: string, temporals: TemporalReference[], sourceSpan
   let confidence: SemanticAct['confidence'] = 'medium';
 
   const hasActionVerb = ACTION_VERB_RE.test(correctedSpan);
+  const isDayPlanningFrame = DAY_PLANNING_FRAME_RE.test(correctedSpan.trim());
   const condition = extractCondition(correctedSpan);
   const dependency = extractDependency(correctedSpan);
 
-  if (
+  if (isDayPlanningFrame) {
+    kind = 'observation';
+    blocksTaskCreation = true;
+    evidence.push({ signal: 'day_planning_context', source: 'compose' });
+  } else if (
     /^\s*(?:do|does|did|can|could|should|would|what|when|where|who|why|how|is|are)\b/i.test(
       correctedSpan
     ) ||
