@@ -484,8 +484,14 @@ export function contextualAnchorToCaptureProposal(input: {
   const explicitTemporal = !!parsed.date || !!parsed.time ||
     /\b(?:today|tomorrow|tonight|yesterday|this\s+(?:morning|afternoon|evening)|later\s+today|after\s+smoko|all\s+day|whole\s+day|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b/i.test(source);
   const dayPart = source.match(/\b(?:this\s+morning|this\s+afternoon|this\s+evening|morning|afternoon|evening|later\s+today|after\s+smoko|all\s+day|whole\s+day)\b/i)?.[0] ?? null;
-  const placeLink = input.entityLinks?.find((link) => link.kind === 'place');
-  const jobLink = input.entityLinks?.find((link) => link.kind === 'job');
+  // Semantic entity links are local only when their matched evidence is
+  // present in this act's own source span.
+  const placeLink = input.entityLinks?.find((link) =>
+    link.kind === 'place' && !!link.matchedSpan && source.toLocaleLowerCase().includes(link.matchedSpan.toLocaleLowerCase())
+  );
+  const jobLink = input.entityLinks?.find((link) =>
+    link.kind === 'job' && !!link.matchedSpan && source.toLocaleLowerCase().includes(link.matchedSpan.toLocaleLowerCase())
+  );
   const explicitPlace = extractCapturePlaceCandidate(source);
   const cleanedTemporal = explicitTemporal
     ? stripAppliedCaptureTemporalPhrase(source, source, true)
@@ -501,20 +507,20 @@ export function contextualAnchorToCaptureProposal(input: {
   // A weekday inside scene-setting ("Thursday is getting complicated") is
   // not work. A bare date is an anchor; an embedded date needs a place/job,
   // day-part, clock or commitment frame.
-  if (!contextualPlace && !jobSignal && !onSite && !allDay && !dayPart && !parsed.time && !bareDateAnchor) return null;
+  if (!routeSummary && !contextualPlace && !jobSignal && !onSite && !allDay && !dayPart && !parsed.time && !bareDateAnchor) return null;
 
   const implicitToday = /\b(?:this\s+(?:morning|afternoon|evening)|later\s+today|after\s+smoko|all\s+day\s+today)\b/i.test(source);
   const resolvedDate = parsed.date ?? (implicitToday ? today : null);
   const scheduling = captureSchedulingFields({ timeRole: 'event', date: resolvedDate });
   const intendedTime = parsed.time?.label ?? inferredDayPartTime(source);
   const cleaned = cleanedTemporal.replace(/[.,;:!?]+$/g, '').trim();
-  const summary = cleaned || (
+  const summary = routeSummary ?? (cleaned || (
     allDay ? 'Work all day'
       : onSite ? 'On site'
         : dayPart ? 'Work ' + dayPart.toLocaleLowerCase()
           : intendedTime ? 'Work at ' + intendedTime
             : resolvedDate ? 'Work'
-              : contextualPlace ?? 'Work');
+              : contextualPlace ?? 'Work'));
   const estimateMins = allDay ? 480
     : /\ball\s+morning\b/i.test(source) ? 240
       : /\ball\s+afternoon\b/i.test(source) ? 240
