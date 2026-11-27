@@ -98,7 +98,7 @@ export function detectCorrections(text: string): { text: string; corrections: Co
   let working = text;
   // "No wait, call them Monday not today" revises the temporal facet of
   // the immediately preceding call; it is not a second call action.
-  const pronounDateCorrection = /\\bno\\s+wait\\s+(?:call|email|message|text)\\s+(?:them|him|her|it)\\s+(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|tomorrow|today)\\s+not\\s+today\\b/gi;
+  const pronounDateCorrection = /\bno\s+wait\s+(?:call|email|message|text)\s+(?:them|him|her|it)\s+(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|tomorrow|today)\s+not\s+today\b/gi;
   working = working.replace(pronounDateCorrection, (full, correctedDate) => {
     corrections.push({
       marker: 'no',
