@@ -393,6 +393,7 @@ const speechBaseTextRef = useRef('');
 const speechCorrectionsRef = useRef<Record<string, string>>({});
 const speechOriginRef = useRef(false);
 const [speechUiState, setSpeechUiState] = useState<'idle' | 'listening' | 'processing' | 'error' | 'denied' | 'unsupported'>('idle');
+const [speechMode, setSpeechMode] = useState<'live' | 'after-stop'>('live');
 const draftControllerRef = useRef<CaptureDraftController | null>(null);
 const enrichmentTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 const enrichmentRef = useRef<{ raw: string; proposal: EnrichedMeaning } | null>(null);
@@ -1295,9 +1296,9 @@ onClick={(e) => e.stopPropagation()}
         }}
       />
 
-      <MicButton onResult={onSpeechResult} onStart={onSpeechStart} onTranscript={onSpeechTranscript} onStateChange={onSpeechStateChange} />
+      <MicButton onResult={onSpeechResult} onStart={onSpeechStart} onTranscript={onSpeechTranscript} onStateChange={onSpeechStateChange} onModeChange={setSpeechMode} />
     </div>
-    {speechUiState !== 'idle' ? <div className={`capture-speech-live capture-speech-live--${speechUiState}`} role="status" aria-live="polite" data-testid="capture-speech-state"><span aria-hidden="true">{speechUiState === 'listening' ? '●' : speechUiState === 'processing' ? '···' : '!'}</span><span>{speechUiState === 'listening' ? 'Listening — your words appear here as you speak' : speechUiState === 'processing' ? 'Settling transcript…' : speechUiState === 'denied' ? 'Microphone access was denied. You can still type your day dump.' : speechUiState === 'unsupported' ? 'Live dictation is unavailable in this browser. You can still type your day dump.' : 'Dictation stopped unexpectedly. Your text is still editable; try again or keep typing.'}</span></div> : null}
+    <div className={`capture-speech-live capture-speech-live--${speechUiState}`} role="status" aria-live="polite" data-testid="capture-speech-state"><span aria-hidden="true">{speechUiState === 'listening' ? '●' : speechUiState === 'processing' ? '···' : speechUiState === 'idle' ? '○' : '!'}</span><span>{speechUiState === 'idle' ? 'Ready — speak naturally or type your day dump. Nothing is added until review.' : speechUiState === 'listening' ? speechMode === 'after-stop' ? 'Recording — full text appears when you stop' : 'Listening — your words appear here as you speak' : speechUiState === 'processing' ? speechMode === 'after-stop' ? 'Transcribing recording — full text will appear here when ready' : 'Settling transcript…' : speechUiState === 'denied' ? 'Microphone access was denied. You can still type your day dump.' : speechUiState === 'unsupported' ? 'Live dictation is unavailable in this browser. You can still type your day dump.' : 'Dictation stopped unexpectedly. Your text is still editable; try again or keep typing.'}</span></div>
     {!taskText.trim() && !pendingCaptureBatch ? <p className="capture-dump-empty">Nothing is added while you write. Review the whole dump before any change reaches Today.</p> : null}
     </section>
 

@@ -37,11 +37,14 @@ export default function MicButton({
   onTranscript,
   onStart,
   onStateChange,
+  onModeChange,
 }: {
   onResult: (text: string) => void;
   onTranscript?: (text: string) => void;
   onStart?: () => void;
   onStateChange?: (state: 'idle' | 'listening' | 'processing' | 'error' | 'denied' | 'unsupported') => void;
+  /** Identifies whether this browser streams interim text or transcribes after stop. */
+  onModeChange?: (mode: 'live' | 'after-stop') => void;
   size?: 'default' | 'small';
 }) {
   const [modeError, setModeError] = useState<string | null>(null);
@@ -140,6 +143,7 @@ export default function MicButton({
         } else if (isSupported) {
           setStopPending(false);
           onStart?.();
+          onModeChange?.(useCloud ? 'after-stop' : 'live');
           onStateChange?.('listening');
           start();
         } else {
