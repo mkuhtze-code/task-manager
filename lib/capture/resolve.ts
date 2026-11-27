@@ -138,7 +138,7 @@ function resolveJob(
     ...new Map(
       context.jobs
         .filter((job) =>
-          [job.name, ...(job.aliases ?? [])].some((label) => phraseMatches(source, label))
+          [job.name, ...(job.aliases ?? [])].some((label) => jobLabelMatches(source, label))
         )
         .map((job) => [job.id, job] as const),
     ).values(),
