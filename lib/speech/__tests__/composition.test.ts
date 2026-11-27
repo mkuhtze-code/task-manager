@@ -88,6 +88,17 @@ describe('composition — corrections', () => {
     expect(actions.some((act) => act.actionVerb === 'email' && /Sarah/i.test(act.rawSpan))).toBe(true);
   });
 
+  it('preserves additive repeats from same-person same-verb supersession', () => {
+    const utterance = composeSemanticUtterance(
+      'Call Mark tomorrow. Also call Mark about the supplier delivery too.'
+    );
+    const calls = utterance.acts.filter(
+      (act) => act.kind === 'action' && act.actionVerb === 'call' && !act.blocksTaskCreation
+    );
+
+    expect(calls).toHaveLength(2);
+  });
+
   it('I actually need to call John is NOT a correction', () => {
     const raw = 'I actually need to call John.';
     const u = composeSemanticUtterance(raw);
