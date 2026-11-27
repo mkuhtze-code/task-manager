@@ -118,7 +118,9 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
   // already has its identifying object/person in a canonical proposal.
   const recoveredActionProposals = hasDayAnchor
     ? dayAnchorSegments
-        .filter((segment) => ACTION_LEAD_RE.test(segment))
+        .filter((segment) =>
+          ACTION_LEAD_RE.test(segment) || createMaterialsOrderFallbackProposal(segment) !== null
+        )
         .flatMap((segment) => {
           // A conditional meeting preamble is context, not part of the action
           // title. Compile the imperative itself while retaining the full
