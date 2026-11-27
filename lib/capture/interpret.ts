@@ -15,6 +15,7 @@ import {
 import { cleanCaptureTranscript } from './cleanTranscript';
 import {
   speechResultToCaptureInterpretation,
+  createMaterialsOrderFallbackProposal,
   situationalDayAnchorToCaptureProposal,
   contextualAnchorToCaptureProposal,
   createCaptureInterpretation,
@@ -139,6 +140,17 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
             profile: input.profile,
           });
           const projected = speechResultToCaptureInterpretation({ ...recovered, rawText: actionText }, input.todayIso).proposals;
+          const materialsFallback = createMaterialsOrderFallbackProposal(segment);
+          if (materialsFallback) {
+            const completeProjection = projected.some((proposal) =>
+              /brackets?/i.test(proposal.summary) &&
+              /flashings?/i.test(proposal.summary) &&
+              /cable\\s+ties?/i.test(proposal.summary) &&
+              /markers?/i.test(proposal.summary) &&
+              /screws?/i.test(proposal.summary)
+            );
+            if (!completeProjection) return [materialsFallback];
+          }
           return hasContextPreamble
             ? projected.map((proposal) => ({ ...proposal, sourceText: segment }))
             : projected;
