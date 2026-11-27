@@ -61,6 +61,13 @@ export function applyDiscourseSupersession(acts: SemanticAct[]): SemanticAct[] {
       isDiscourseActually(later.rawSpan) || DISCOURSE_REPLACE.test(later.rawSpan);
     if (!discourse) continue;
 
+    // Additive language is not a correction. "Actually, email Sarah too"
+    // adds an act; it must not erase an earlier call to Mark merely because
+    // the sentence begins with "actually".
+    const explicitReplacement = /\b(?:instead|scratch\s+that|never\s+mind|no,?\s+wait)\b/i.test(later.rawSpan);
+    const additiveContinuation = /\b(?:too|also|as\s+well|in\s+addition)\b/i.test(later.rawSpan);
+    if (additiveContinuation && !explicitReplacement) continue;
+
     for (let j = 0; j < i; j++) {
       const earlier = next[j];
       if (earlier.kind !== 'action' || earlier.blocksTaskCreation) continue;
@@ -244,6 +251,9 @@ export function applyDiscourseSupersession(acts: SemanticAct[]): SemanticAct[] {
     const later = next[i];
     if (later.kind !== 'action' || later.blocksTaskCreation || later.polarity === 'negated') continue;
     if (!later.actionVerb) continue;
+    // The same-person/same-verb heuristic below handles implicit revisions,
+    // but must not collapse an explicitly additive repeat ("call Mark too").
+    if (/\b(?:too|also|as\s+well|in\s+addition)\b/i.test(later.rawSpan)) continue;
     const laterKey = objectKey(later);
     if (!laterKey) continue;
     for (let j = 0; j < i; j++) {

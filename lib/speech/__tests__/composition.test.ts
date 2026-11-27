@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { normaliseSpeech, extractTemporals } from '../normalise';
-import { composeSemanticUtterance } from '../semantic/compose';
+import { composeSemanticUtterance, canProposeTask } from '../semantic/compose';
 import { interpretSpeech } from '../interpret';
 import { decideSpeechActions, decisionWouldCreateTask, semanticOutcome } from '../decision';
 
@@ -76,6 +76,29 @@ describe('composition — corrections', () => {
     expect(hasCorr).toBe(true);
   });
 
+  it('does not supersede an earlier action when actually introduces an additive act', () => {
+    const utterance = composeSemanticUtterance(
+      'Call Mark tomorrow. Actually, email Sarah too.'
+    );
+    const actions = utterance.acts.filter(
+      (act) => act.kind === 'action' && !act.blocksTaskCreation
+    );
+
+    expect(actions.some((act) => act.actionVerb === 'call' && /Mark/i.test(act.rawSpan))).toBe(true);
+    expect(actions.some((act) => act.actionVerb === 'email' && /Sarah/i.test(act.rawSpan))).toBe(true);
+  });
+
+  it('preserves additive repeats from same-person same-verb supersession', () => {
+    const utterance = composeSemanticUtterance(
+      'Call Mark tomorrow. Also call Mark about the supplier delivery too.'
+    );
+    const calls = utterance.acts.filter(
+      (act) => act.kind === 'action' && act.actionVerb === 'call' && !act.blocksTaskCreation
+    );
+
+    expect(calls).toHaveLength(2);
+  });
+
   it('I actually need to call John is NOT a correction', () => {
     const raw = 'I actually need to call John.';
     const u = composeSemanticUtterance(raw);
@@ -104,6 +127,16 @@ describe('composition — references', () => {
     expect(second).toBeTruthy();
     const him = second?.references?.find((r) => r.pronoun === 'him');
     expect(him?.resolvedTo).toBe('John');
+    expect(him?.requiresClarification).toBe(false);
+  });
+
+  it('resolves a personal pronoun to the nearest preceding person, not any earlier name', () => {
+    const raw = 'Call John tomorrow. Email Sarah Friday. Ask him about the delivery.';
+    const utterance = composeSemanticUtterance(raw);
+    const ask = utterance.acts.find((act) => /ask/i.test(act.rawSpan));
+    const him = ask?.references?.find((reference) => reference.pronoun === 'him');
+
+    expect(him?.resolvedTo).toBe('Sarah');
     expect(him?.requiresClarification).toBe(false);
   });
 
@@ -158,5 +191,46 @@ describe('composition — encounter-triggered actions', () => {
       expect(action?.blocksTaskCreation).toBe(true);
       expect(action?.evidence.some((item) => item.signal === 'conditional_blocks_auto')).toBe(true);
     }
+  });
+});
+
+describe('composition — day-planning context', () => {
+  it('does not turn broad day-organisation framing into a discrete task', () => {
+    const raw = "I need to get tomorrow sorted because it's getting messy.";
+    const utterance = composeSemanticUtterance(raw);
+    expect(utterance.acts).toHaveLength(1);
+    expect(utterance.acts[0]).toMatchObject({
+      kind: 'observation',
+      blocksTaskCreation: true,
+    });
+    expect(utterance.acts[0].evidence.some((item) => item.signal === 'day_planning_context')).toBe(true);
+    expect(canProposeTask(utterance)).toBe(false);
+  });
+
+  it('recognises broader day and week planning frames without swallowing concrete work', () => {
+    for (const raw of [
+      'I need to get my week organised.',
+      'We should get the day back on track.',
+      'I want to get tomorrow under control.',
+    ]) {
+      const utterance = composeSemanticUtterance(raw);
+      expect(utterance.acts[0]).toMatchObject({ kind: 'observation', blocksTaskCreation: true });
+      expect(utterance.acts[0].evidence.some((item) => item.signal === 'day_planning_context')).toBe(true);
+      expect(canProposeTask(utterance)).toBe(false);
+    }
+
+    const concrete = composeSemanticUtterance('Get the materials sorted for Riverside.');
+    expect(concrete.acts.some((act) => act.kind === 'action' && !act.blocksTaskCreation)).toBe(true);
+  });
+
+  it('keeps real commitments after day-planning framing as independent acts', () => {
+    const raw = "I need to get tomorrow sorted because it's getting messy, then call Mark about the supplier delivery at 2:30.";
+    const utterance = composeSemanticUtterance(raw);
+    const framing = utterance.acts.find((act) => act.evidence.some((item) => item.signal === 'day_planning_context'));
+    const call = utterance.acts.find((act) => act.actionVerb === 'call');
+    expect(framing?.blocksTaskCreation).toBe(true);
+    expect(call).toMatchObject({ kind: 'action', blocksTaskCreation: false });
+    expect(call?.rawSpan).toMatch(/Mark.*2:30/i);
+    expect(utterance.acts.filter((act) => act.kind === 'action' && !act.blocksTaskCreation)).toHaveLength(1);
   });
 });
