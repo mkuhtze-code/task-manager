@@ -123,7 +123,6 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
           // title. Compile the imperative itself while retaining the full
           // original span for proposal-local evidence and review.
           const actionText = segment
-            .replace(/^(?:today|tomorrow\s+(?:morning|afternoon|evening)|tomorrow|tonight|this\s+(?:morning|afternoon|evening)|next\s+week)\s+/i, '')
             .replace(/^(?:(?:after|following)\s+(?:the\s+)?meeting(?:\s+with\s+[^—,;]+)?(?:—if\s+[^—]+—)?[,:;\s—-]*)/i, '')
             // Keep the order imperative, but don't let its optional second-job
             // condition make the entire materials list look non-actionable.
