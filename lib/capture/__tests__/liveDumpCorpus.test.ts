@@ -77,9 +77,10 @@ describe('Capture live-dump corpus — proposal-local grounding and multi-act re
     expect(invoice, JSON.stringify(proposals.map(({ summary, sourceText, dueDate, surfaceDate, intendedTime, jobId }) => ({ summary, sourceText, dueDate, surfaceDate, intendedTime, jobId })))).toBeDefined();
     expect(invoice?.dueDate).toBe('2026-12-03');
     expect(invoice?.intendedTime).toBe('14:00');
-    expect(invoice?.jobId).not.toBe('job-mellons');
-    expect(invoice?.jobId).not.toBe('job-riverside');
-    expect(tools).toMatchObject({ surfaceDate: TOMORROW, timeRole: 'event', estimateMins: 480 });
+    expect(invoice?.jobId).toBe('job-hobson');
+    expect(flashing?.jobId).toBe('job-mellons');
+    expect(merchant?.jobId).not.toBe('job-mellons');
+    expect(tools).toMatchObject({ surfaceDate: TOMORROW, timeRole: 'event', estimateMins: 480, jobId: 'job-riverside' });
     expect(tools?.locationText).toMatch(/Riverside/i);
     expect(proposals.some((proposal) => /James/i.test(proposal.summary))).toBe(false);
   });
@@ -144,6 +145,10 @@ describe('Capture live-dump corpus — proposal-local grounding and multi-act re
     })).toBeDefined();
     expect(ben).toBeDefined();
     expect(ben?.surfaceDate ?? ben?.dueDate).toBe(TOMORROW);
+    expect(ben?.jobId).not.toBe('job-mellons');
+    expect(ben?.summary).not.toMatch(/invoice/i);
+    expect(materials?.jobId).toBeNull();
+    expect(proposals.some((proposal) => /scaffold/i.test(proposal.summary))).toBe(false);
     expect(proposals.filter((proposal) => /bracket|flashings|cable ties|markers|screws/i.test(proposal.summary))).toHaveLength(1);
   });
 });
