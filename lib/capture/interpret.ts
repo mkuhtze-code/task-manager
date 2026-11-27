@@ -81,7 +81,10 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
   const dayAnchors = dayAnchorSegments
     .map((segment) => situationalDayAnchorToCaptureProposal(segment, input.todayIso))
     .flatMap((proposal) => proposal ? [proposal] : []);
-  const hasDayAnchor = dayAnchors.length > 0;
+  const hasWorkDayContext =
+    /\bon\s+(?:the\s+)?tools\b/i.test(compilerText) &&
+    /\b(?:today|tomorrow|tonight|yesterday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b/i.test(compilerText);
+  const hasDayAnchor = dayAnchors.length > 0 || hasWorkDayContext;
   const dayAnchorSources = new Set(
     dayAnchors.flatMap((proposal) =>
       proposal.sourceText ? [proposal.sourceText.trim().toLocaleLowerCase()] : []
