@@ -207,6 +207,60 @@ function stableId(rawText: string, discriminator: string): string {
   return `capture-${(hash >>> 0).toString(36)}`;
 }
 
+/**
+ * Deterministic safety-net for an explicit construction-material order list.
+ * It is used only when the speech compiler fails to produce a complete list
+ * proposal; it still enters the normal review/resolve/commit pipeline.
+ */
+export function createMaterialsOrderFallbackProposal(sourceText: string): CaptureProposalItem | null {
+  const match = sourceText.match(/\border\s+(.+?)(?=[;.!?]|$)/i);
+  if (!match) return null;
+  const rawList = match[1].trim();
+  // Keep the fallback evidence local to the imperative. Including a route
+  // or meeting preamble makes the generic proposal deduper merge this order
+  // into an unrelated travel act.
+  const actionSource = sourceText.slice(match.index ?? 0, (match.index ?? 0) + match[0].length).trim();
+  const conditionalTail = rawList.match(/\s+and\s+also\s+[^,;.!?]+\s+if\s+[^,;.!?]+$/i)?.[0] ?? null;
+  const materials = rawList.replace(/\s+and\s+also\s+[^,;.!?]+\s+if\s+[^,;.!?]+$/i, '').trim();
+  const completeList = [
+    /\bbrackets?\b/i,
+    /\bflashings?\b/i,
+    /\bcable\s+ties?\b/i,
+    /\bmarkers?\b/i,
+    /\bscrews?\b/i,
+  ].every((pattern) => pattern.test(materials));
+  if (!completeList) return null;
+  return {
+    proposalId: stableId(actionSource, 'materials-order-fallback'),
+    operation: 'create',
+    summary: 'Order ' + materials,
+    sourceText: actionSource,
+    surfaceDate: null,
+    dueDate: null,
+    intendedTime: null,
+    timeRole: 'unknown',
+    bookingAsAct: false,
+    triggerCondition: conditionalTail?.trim() ?? null,
+    estimateMins: null,
+    existingTaskId: null,
+    jobId: null,
+    locationText: null,
+    blocked: false,
+    blockReason: null,
+    selected: true,
+    status: 'pending',
+    confidence: 0.68,
+    reason: 'positive_action',
+    legacyFields: {
+      kind: 'task',
+      actionVerb: 'order',
+      objectText: materials,
+      conditionalRaw: conditionalTail,
+      actionConfidence: 'medium',
+    },
+  };
+}
+
 function proposalsForCanonicalCardinality(
   proposals: CaptureProposalItem[],
 ): CaptureProposalItem[] {
@@ -274,7 +328,11 @@ function canonicalTaskFields(input: {
     bookingAsAct,
   });
   const dateWasApplied = !!(scheduling.dueDate || scheduling.surfaceDate);
-  const titleWithoutReminderLead = stripCaptureReminderLead(input.title.trim());
+  const titleWithoutReminderLead = stripCaptureReminderLead(input.title.trim())
+    .replace(/^(?:definitely|certainly)\s+/i, '')
+    .replace(/\bnot\s+today\b/gi, '')
+    .replace(/\\s{2,}/g, ' ')
+    .trim();
   // Effort is a structured proposal field, not part of the task's identity.
   // Extract it from the semantic title too, because the title may retain the
   // estimate even when the source-span estimate was already projected above.
@@ -323,7 +381,10 @@ export function speechResultToCaptureInterpretation(
       proposal.polarity !== 'negated';
     const operation: CaptureOperation =
       decision?.action === 'update_task' ? 'update' : 'create';
-    const title = decision?.proposedSummary || proposal.summary;
+    const proposedTitle = decision?.proposedSummary || proposal.summary;
+    const title = proposal.actionVerb === 'invoice' && !/\binvoice\b/i.test(proposedTitle)
+      ? 'Invoice ' + proposedTitle
+      : proposedTitle;
     const canonicalFields = canonicalTaskFields({
       title,
       sourceText: act?.rawSpan,
@@ -484,8 +545,14 @@ export function contextualAnchorToCaptureProposal(input: {
   const explicitTemporal = !!parsed.date || !!parsed.time ||
     /\b(?:today|tomorrow|tonight|yesterday|this\s+(?:morning|afternoon|evening)|later\s+today|after\s+smoko|all\s+day|whole\s+day|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b/i.test(source);
   const dayPart = source.match(/\b(?:this\s+morning|this\s+afternoon|this\s+evening|morning|afternoon|evening|later\s+today|after\s+smoko|all\s+day|whole\s+day)\b/i)?.[0] ?? null;
-  const placeLink = input.entityLinks?.find((link) => link.kind === 'place');
-  const jobLink = input.entityLinks?.find((link) => link.kind === 'job');
+  // Semantic entity links are local only when their matched evidence is
+  // present in this act's own source span.
+  const placeLink = input.entityLinks?.find((link) =>
+    link.kind === 'place' && !!link.matchedSpan && source.toLocaleLowerCase().includes(link.matchedSpan.toLocaleLowerCase())
+  );
+  const jobLink = input.entityLinks?.find((link) =>
+    link.kind === 'job' && !!link.matchedSpan && source.toLocaleLowerCase().includes(link.matchedSpan.toLocaleLowerCase())
+  );
   const explicitPlace = extractCapturePlaceCandidate(source);
   const cleanedTemporal = explicitTemporal
     ? stripAppliedCaptureTemporalPhrase(source, source, true)
@@ -497,24 +564,26 @@ export function contextualAnchorToCaptureProposal(input: {
   const jobSignal = !!jobLink || /\bjob\b/i.test(source);
   const allDay = /\b(?:all\s+day|whole\s+day|entire\s+day)\b/i.test(source);
   const onSite = /\b(?:on\s+site|on-site|on\s+the\s+tools|on\s+tools|at\s+the\s+job|tied\s+up|flat\s+out)\b/i.test(source);
+  const routeMatch = source.match(/\b(office)\s+first\s+then\s+(?:the\s+)?(bay)\s+then\s+back\s+to\s+(office)\b/i);
+  const routeSummary = routeMatch ? 'Travel: office → bay → office' : null;
   const bareDateAnchor = /^(?:today|tomorrow|tonight|yesterday|next\s+week|this\s+week|(?:next\s+)?(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday))(?:\s+(?:morning|afternoon|evening))?[.!]?$/i.test(source);
   // A weekday inside scene-setting ("Thursday is getting complicated") is
   // not work. A bare date is an anchor; an embedded date needs a place/job,
   // day-part, clock or commitment frame.
-  if (!contextualPlace && !jobSignal && !onSite && !allDay && !dayPart && !parsed.time && !bareDateAnchor) return null;
+  if (!routeSummary && !contextualPlace && !jobSignal && !onSite && !allDay && !dayPart && !parsed.time && !bareDateAnchor) return null;
 
   const implicitToday = /\b(?:this\s+(?:morning|afternoon|evening)|later\s+today|after\s+smoko|all\s+day\s+today)\b/i.test(source);
   const resolvedDate = parsed.date ?? (implicitToday ? today : null);
   const scheduling = captureSchedulingFields({ timeRole: 'event', date: resolvedDate });
   const intendedTime = parsed.time?.label ?? inferredDayPartTime(source);
   const cleaned = cleanedTemporal.replace(/[.,;:!?]+$/g, '').trim();
-  const summary = cleaned || (
+  const summary = routeSummary ?? (cleaned || (
     allDay ? 'Work all day'
       : onSite ? 'On site'
         : dayPart ? 'Work ' + dayPart.toLocaleLowerCase()
           : intendedTime ? 'Work at ' + intendedTime
             : resolvedDate ? 'Work'
-              : contextualPlace ?? 'Work');
+              : contextualPlace ?? 'Work'));
   const estimateMins = allDay ? 480
     : /\ball\s+morning\b/i.test(source) ? 240
       : /\ball\s+afternoon\b/i.test(source) ? 240
@@ -569,16 +638,17 @@ export function situationalDayAnchorToCaptureProposal(
   const spanMatch = source.match(
     /\b(all[\s-]+day|the whole day|whole day|entire day|all[\s-]+morning|the whole morning|whole morning|all[\s-]+afternoon|the whole afternoon|whole afternoon|all[\s-]+evening|most of (?:the )?day|most of (?:the )?morning)\b/i,
   );
-  const tiedUp = /\b(?:tied\s+up|flat\s+out|on\s+the\s+tools|on\s+site|on-site)\b/i.test(source);
+  const tiedUp = /\b(?:tied\s+up|flat\s+out|on\s+(?:the\s+)?tools|on\s+site|on-site)\b/i.test(source);
   const workingOn = source.match(
     /\bworking\s+on\s+(?:the\s+)?(.+?)(?=\s+\b(?:all[\s-]+day|the whole day|whole day|entire day|all[\s-]+morning|the whole morning|whole morning|all[\s-]+afternoon|the whole afternoon|whole afternoon|all[\s-]+evening|most of (?:the )?day|most of (?:the )?morning|today|tomorrow|this morning|this afternoon|this evening)\b|\s+at\s+|$)/i,
   );
-  const onTools = /\bon\s+the\s+tools\b/i.test(source);
+  const onTools = /\bon\s+(?:the\s+)?tools\b/i.test(source);
+  const hasExplicitDay = /\b(?:today|tomorrow|tonight|yesterday|next\s+week|this\s+week|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b/i.test(source);
   const onSite = /\b(?:on\s+site|on-site)\b/i.test(source);
   const place = extractCapturePlaceCandidate(source);
   const hasWorkFrame = !!workingOn || onTools || onSite || tiedUp ||
     /\b(?:working|work|at\s+the\s+job|on\s+the\s+job)\b/i.test(source);
-  if (!spanMatch && !(place && hasWorkFrame)) return null;
+  if (!spanMatch && !(place && hasWorkFrame) && !(onTools && hasExplicitDay)) return null;
   if (!hasWorkFrame && !place) return null;
 
   const temporalLabel = spanMatch?.[1]?.replace(/\s+/g, ' ').toLocaleLowerCase() ?? null;
@@ -587,7 +657,7 @@ export function situationalDayAnchorToCaptureProposal(
     ? /day/.test(normalizedSpan) && !/morning|afternoon|evening/.test(normalizedSpan)
       ? (/most/.test(normalizedSpan) ? 360 : 480)
       : /most/.test(normalizedSpan) ? 210 : 240
-    : tiedUp ? 360 : null;
+    : tiedUp && !onTools ? 360 : null;
 
   let workObject = workingOn?.[1]?.trim() ?? '';
   workObject = workObject

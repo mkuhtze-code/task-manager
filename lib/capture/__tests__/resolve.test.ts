@@ -10,6 +10,9 @@ const proposal = (overrides: Partial<CaptureProposalItem> = {}): CaptureProposal
   sourceText: 'Call Ben about the revised quote',
   blocked: false,
   ...overrides,
+  // In these unit tests, a summary override represents the proposal's own
+  // source span unless a distinct sourceText is supplied explicitly.
+  sourceText: overrides.sourceText ?? overrides.summary ?? 'Call Ben about the revised quote',
 });
 
 const context = (overrides: Partial<CaptureGraphContext> = {}): CaptureGraphContext => ({

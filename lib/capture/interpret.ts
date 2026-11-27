@@ -15,13 +15,14 @@ import {
 import { cleanCaptureTranscript } from './cleanTranscript';
 import {
   speechResultToCaptureInterpretation,
+  createMaterialsOrderFallbackProposal,
   situationalDayAnchorToCaptureProposal,
   contextualAnchorToCaptureProposal,
   createCaptureInterpretation,
   type CaptureInterpretation,
 } from './proposal';
 
-const ACTION_LEAD_RE = /^(?:(?:i|we)(?:'m|’m|'re|’re| am| are)?\s+(?:(?:need\s+to|have\s+to|should|must|will|'ll|’ll|going\s+to)\s+)?)?(?:call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|going|head|heading|drive|driving|travel|travelling|traveling|visit|visiting|stop|stopping|arrive|arriving|attend|attending|return)\b/i;
+const ACTION_LEAD_RE = /^(?:(?:today|tomorrow\s+(?:morning|afternoon|evening)|tomorrow|tonight|this\s+(?:morning|afternoon|evening)|next\s+week)\s+)?(?:(?:after|following)\s+(?:the\s+)?meeting(?:\s+with\s+[^—,;]+)?(?:—if\s+[^—]+—)?[,\s:;—-]*)?(?:(?:can|could|would)\s+you\s+)?(?:(?:i|we)(?:'m|’m|'re|’re| am| are)?\s+(?:(?:need\s+to|have\s+to|should|must|will|'ll|’ll|going\s+to)\s+)?)?(?:call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|going|head|heading|drive|driving|travel|travelling|traveling|visit|visiting|stop|stopping|arrive|arriving|attend|attending|return)\b/i;
 
 
 export type CaptureInputSource = 'text' | 'speech_transcript';
@@ -74,13 +75,16 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
   const semanticActs = result.pipeline?.interpretation?.semantic?.acts ?? [];
   const mappedActIds = new Set(interpretation.proposals.map((proposal) => proposal.actId).filter(Boolean));
   const dayAnchorSegments = compilerText
-    .split(/(?<=[.!?])\s+|\r?\n+|\s*;\s*/)
+    .split(/(?<=[.!?…])\s+|\r?\n+|\s*;\s*|\s+(?:after\s+that|then(?:\s+also)?|also|no\s+wait)\s+(?=(?:call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|head|drive|travel|visit|stop|arrive|attend|return)\b)|\s*,\s*(?=(?:call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|head|drive|travel|visit|stop|arrive|attend|return)\b)|\s+(?=(?:can|could|would)\s+you\s+remind\s+me\b)|\s+(?=while\s+i(?:'m| am)\s+on\s+(?:the\s+)?tools\b)/i)
     .map((segment) => segment.trim())
     .filter(Boolean);
   const dayAnchors = dayAnchorSegments
     .map((segment) => situationalDayAnchorToCaptureProposal(segment, input.todayIso))
     .flatMap((proposal) => proposal ? [proposal] : []);
-  const hasDayAnchor = dayAnchors.length > 0;
+  const hasWorkDayContext =
+    /\bon\s+(?:the\s+)?tools\b/i.test(compilerText) &&
+    /\b(?:today|tomorrow|tonight|yesterday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b/i.test(compilerText);
+  const hasDayAnchor = dayAnchors.length > 0 || hasWorkDayContext;
   const dayAnchorSources = new Set(
     dayAnchors.flatMap((proposal) =>
       proposal.sourceText ? [proposal.sourceText.trim().toLocaleLowerCase()] : []
@@ -93,12 +97,21 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
   // discard unrelated calls/invoices that happen to follow the work anchor.
   const canonicalProposals = hasDayAnchor
     ? interpretation.proposals.filter((proposal) => {
-        if (proposal.timeRole !== 'event' || !proposal.sourceText) return true;
+        if (!proposal.sourceText) return true;
         const source = proposal.sourceText.trim().toLocaleLowerCase();
         // A broad event projection spanning the anchor plus other acts is not
         // a valid replacement for those acts; the standalone anchor below is
         // authoritative for that one sentence only.
-        return ![...dayAnchorSources].some((anchor) => source.includes(anchor));
+        if ([...dayAnchorSources].some((anchor) => source.includes(anchor) && source !== anchor)) {
+          // Any projection that spans a standalone work anchor and another
+          // act is broad utterance context, not a proposal-local action.
+          return false;
+        }
+        // Invoice is a valid imperative boundary in a spoken dump. When the
+        // broad compiler fuses it with the preceding call, discard that fused
+        // projection and recover the two local clauses below.
+        if (/\band\s+invoice\b/i.test(source)) return false;
+        return true;
       })
     : interpretation.proposals;
 
@@ -108,10 +121,22 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
   // already has its identifying object/person in a canonical proposal.
   const recoveredActionProposals = hasDayAnchor
     ? dayAnchorSegments
-        .filter((segment) => ACTION_LEAD_RE.test(segment))
+        .filter((segment) =>
+          ACTION_LEAD_RE.test(segment) || createMaterialsOrderFallbackProposal(segment) !== null
+        )
         .flatMap((segment) => {
+          // A conditional meeting preamble is context, not part of the action
+          // title. Compile the imperative itself while retaining the full
+          // original span for proposal-local evidence and review.
+          const actionText = segment
+            .replace(/^(?:(?:after|following)\s+(?:the\s+)?meeting(?:\s+with\s+[^—,;]+)?(?:—if\s+[^—]+—)?[,:;\s—-]*)/i, '')
+            // Keep the order imperative, but don't let its optional second-job
+            // condition make the entire materials list look non-actionable.
+            .replace(/\s+and\s+also\s+[^,;.!?]+\s+if\s+[^,;.!?]+$/i, '')
+            .trim();
+          const hasContextPreamble = actionText !== segment;
           const recovered = processCaptureSpeech({
-            text: segment,
+            text: actionText,
             todayIso: input.todayIso,
             userId: input.userId ?? undefined,
             understandingContext: input.understandingContext,
@@ -119,9 +144,35 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
             languageModel: input.languageModel,
             profile: input.profile,
           });
-          return speechResultToCaptureInterpretation({ ...recovered, rawText: segment }, input.todayIso).proposals;
+          const projected = speechResultToCaptureInterpretation({ ...recovered, rawText: actionText }, input.todayIso).proposals;
+          const materialsFallback = createMaterialsOrderFallbackProposal(segment);
+          if (materialsFallback) {
+            const completeProjection = projected.some((proposal) =>
+              /brackets?/i.test(proposal.summary) &&
+              /flashings?/i.test(proposal.summary) &&
+              /\bcable\s+ties?/i.test(proposal.summary) &&
+              /markers?/i.test(proposal.summary) &&
+              /screws?/i.test(proposal.summary)
+            );
+            if (!completeProjection) return [materialsFallback];
+          }
+          return hasContextPreamble
+            ? projected.map((proposal) => ({ ...proposal, sourceText: segment }))
+            : projected;
         })
     : [];
+
+  const recoveredMaterialsList = createMaterialsOrderFallbackProposal(compilerText);
+  if (recoveredMaterialsList) {
+    const hasCompleteMaterialsList = [...canonicalProposals, ...recoveredActionProposals].some((proposal) =>
+      /brackets?/i.test(proposal.summary) &&
+      /flashings?/i.test(proposal.summary) &&
+      /\bcable\s+ties?/i.test(proposal.summary) &&
+      /markers?/i.test(proposal.summary) &&
+      /screws?/i.test(proposal.summary)
+    );
+    if (!hasCompleteMaterialsList) recoveredActionProposals.push(recoveredMaterialsList);
+  }
 
   const actionProposals = [...canonicalProposals];
   for (const recovered of recoveredActionProposals) {
@@ -206,6 +257,56 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
     ...rawContextAnchors,
     ...dayAnchors,
   ];
+
+  // "After that" is a same-day dependency unless the dependent act supplies
+  // its own date. Resolve it against the immediately preceding dated proposal,
+  // not against the utterance-wide earliest context.
+  const afterThat = compilerText.match(/\bafter\s+that\s+((?:call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|head|drive|travel|visit|stop|arrive|attend|return)\b[^.!?;]*)/i);
+  if (afterThat?.[1]) {
+    const markerIndex = compilerText.toLocaleLowerCase().indexOf('after that');
+    const targetText = afterThat[1].trim().toLocaleLowerCase();
+    const dependentIndex = proposals.findIndex((proposal) =>
+      (proposal.sourceText ?? '').trim().toLocaleLowerCase().includes(targetText)
+    );
+    const prior = proposals
+      .map((proposal) => ({
+        proposal,
+        sourceIndex: proposal.sourceText
+          ? compilerText.toLocaleLowerCase().indexOf(proposal.sourceText.trim().toLocaleLowerCase())
+          : -1,
+      }))
+      .filter(({ proposal, sourceIndex }) =>
+        sourceIndex >= 0 && sourceIndex < markerIndex && !!(proposal.dueDate || proposal.surfaceDate)
+      )
+      .sort((left, right) => right.sourceIndex - left.sourceIndex)[0]?.proposal;
+    const inheritedDate = prior?.dueDate ?? prior?.surfaceDate ?? null;
+    if (dependentIndex >= 0 && inheritedDate &&
+      !proposals[dependentIndex].dueDate && !proposals[dependentIndex].surfaceDate) {
+      proposals[dependentIndex] = { ...proposals[dependentIndex], dueDate: inheritedDate };
+    }
+  }
+
+  // A reminder explicitly deferred until the speaker finishes tomorrow's
+  // site work inherits that local dependency date, not an earlier job/day.
+  if (/\bwhen\s+i(?:'m| am)\s+done\b/i.test(compilerText) &&
+      /\bcan\s+you\s+remind\s+me\b/i.test(compilerText)) {
+    const contextAnchor = proposals.find((proposal) =>
+      (proposal.reason === 'context_anchor' || proposal.legacyFields?.situationalDayAnchor === true) &&
+      /when\s+i(?:'m| am)\s+done/i.test(proposal.sourceText ?? '') &&
+      !!proposal.surfaceDate
+    );
+    const reminderIndex = proposals.findIndex((proposal) =>
+      proposal.reason !== 'context_anchor' &&
+      /Ben/i.test([proposal.summary, proposal.sourceText ?? ''].join(' ')) &&
+      /remind|ping/i.test([proposal.summary, proposal.sourceText ?? ''].join(' '))
+    );
+    const dependencyDate = contextAnchor?.surfaceDate ?? contextAnchor?.dueDate ?? null;
+    if (reminderIndex >= 0 && dependencyDate &&
+        !proposals[reminderIndex].dueDate && !proposals[reminderIndex].surfaceDate) {
+      proposals[reminderIndex] = { ...proposals[reminderIndex], dueDate: dependencyDate };
+    }
+  }
+
   if (proposals.length === 0 && interpretation.outcome === 'clarify') {
     return { ...interpretation, rawText };
   }

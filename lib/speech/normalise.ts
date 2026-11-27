@@ -96,9 +96,52 @@ export function applySpokenPunctuation(text: string): { text: string; hits: Spok
 export function detectCorrections(text: string): { text: string; corrections: CorrectionSpan[] } {
   const corrections: CorrectionSpan[] = [];
   let working = text;
+  // "No wait, call them Monday not today" revises the temporal facet of
+  // the immediately preceding call; it is not a second call action.
+  const pronounDateCorrection = /\bno\s+wait\s+(?:call|email|message|text)\s+(?:them|him|her|it)\s+(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|tomorrow|today)\s+not\s+today\b/gi;
+  working = working.replace(pronounDateCorrection, (full, correctedDate) => {
+    corrections.push({
+      marker: 'no',
+      originalRaw: 'today',
+      correctedRaw: String(correctedDate),
+      facet: 'date',
+      confidence: 'high',
+    });
+    return String(correctedDate);
+  });
+  // A speaker can explicitly retract a speculative framing and restate the
+  // same act as definite. Keep only the corrected positive span.
+  const scratchMaybe = /\bmaybe\s+(.{1,100}?)\s+(?:later\s+)?if\s+there['’]s\s+time\s*,?\s*(?:um\s+)?actually\s+scratch\s+the\s+maybe\s*,?\s*(definitely\s+.+?)(?=\s+(?:then(?:\s+also)?|no\s+wait|while\s+i(?:'m| am)\s+on\s+(?:the\s+)?tools)\b|[.!?…]|$)/gi;
+  working = working.replace(scratchMaybe, (full, tentative, corrected) => {
+    corrections.push({
+      marker: 'actually',
+      originalRaw: String(tentative).trim(),
+      correctedRaw: String(corrected).trim(),
+      facet: 'action',
+      confidence: 'high',
+    });
+    return String(corrected).trim().replace(/^definitely\s+/i, '');
+  });
   // Bare "wait" is discourse (plan revision), not a mid-span correction marker.
   // Only "wait no / wait actually / wait I mean" count as correction.
+  // Temporal corrections replace only the superseded date/time facet.
+  // Preserve the surrounding action and its proposal-local entity evidence.
+  const temporalCorrection = /\b(?:on\s+)?(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|today|tomorrow|this\s+afternoon|this\s+morning|tonight)(?:\s+(?:morning|afternoon|evening))?\s*(?:…|\.{3})?\s*(?:actually|sorry|i\s+mean)\s+(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|today|tomorrow|this\s+afternoon|this\s+morning|tonight)(?:(?:\s+at\s+)(?:\d{1,2}(?::\d{2})?\s*(?:am|pm)|noon|midnight|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?:\s*(?:am|pm))?)?/gi;
+  working = working.replace(temporalCorrection, (full) => {
+    const parts = full.match(/(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|today|tomorrow|this\s+afternoon|this\s+morning|tonight)/gi) ?? [];
+    const corrected = parts[parts.length - 1] ?? full;
+    const time = full.match(/\s+at\s+(?:\d{1,2}(?::\d{2})?\s*(?:am|pm)|noon|midnight|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?:\s*(?:am|pm))?/i)?.[0] ?? '';
+    corrections.push({
+      marker: 'actually',
+      originalRaw: parts[0] ?? '',
+      correctedRaw: corrected + time,
+      facet: 'date',
+      confidence: 'high',
+    });
+    return corrected + time;
+  });
   const midCorrection =
+    /\b(.{2,40}?)\s*[,—-]?\s*(?:actually|sorry|i\s+mean|rather|instead|wait,?\s+(?:no|actually|i\s+mean)|(?<!don['’]t\s)make\s+that|change\s+that)\s+[,—-]?\s*(.{2,40}?)(?=[.!?…]|\s+while\b|$)/gi;
     /\b(.{2,40}?)\s*[,—-]?\s*(?:actually|sorry|i\s+mean|rather|instead|wait,?\s+(?:no|actually|i\s+mean)|(?<!don['’]t\s)make\s+that|change\s+that)\s+[,—-]?\s*(.{2,40}?)(?=[.!?]|$)/gi;
   working = working.replace(midCorrection, (full, original, corrected) => {
     const o = String(original).trim();
