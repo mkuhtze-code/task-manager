@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { interpretCapture } from '../interpret';
 import { resolveCaptureProposals } from '../resolve';
+import { processCaptureSpeech } from '@/lib/speech/captureAdapter';
 
 const TODAY = '2026-11-27';
 const TOMORROW = '2026-11-28';
@@ -131,9 +132,16 @@ describe('Capture live-dump corpus — proposal-local grounding and multi-act re
       /screws/i.test(proposal.summary)
     );
     const ben = proposals.find((proposal) => /Ben/i.test(proposal.summary) && /warrant/i.test(proposal.summary));
+    const directOrder = processCaptureSpeech({
+      todayIso: TODAY,
+      text: 'order the brackets and the long flashings, cable ties, markers and screws for Hobson',
+    });
 
     expect(route).toBeDefined();
-    expect(materials, JSON.stringify(proposals.map(({ summary, sourceText, dueDate, surfaceDate, jobId }) => ({ summary, sourceText, dueDate, surfaceDate, jobId })))).toBeDefined();
+    expect(materials, JSON.stringify({
+      proposals: proposals.map(({ summary, sourceText, dueDate, surfaceDate, jobId }) => ({ summary, sourceText, dueDate, surfaceDate, jobId })),
+      directOrder: directOrder.proposals.map(({ summary, sourceText }) => ({ summary, sourceText })),
+    })).toBeDefined();
     expect(ben).toBeDefined();
     expect(ben?.surfaceDate ?? ben?.dueDate).toBe(TOMORROW);
     expect(proposals.filter((proposal) => /bracket|flashings|cable ties|markers|screws/i.test(proposal.summary))).toHaveLength(1);
