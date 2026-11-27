@@ -93,7 +93,7 @@ function resolveJob(
   // Entity links and prefilled IDs are trusted only when their evidence
   // occurs inside this proposal's own source span. Utterance-level semantic
   // links must never leak an earlier job into a later act.
-  const source = proposal.sourceText?.trim() ?? '';
+  const source = proposal.sourceText?.trim() || proposal.summary.trim();
   const evidence = proposal.legacyFields?.entityLinks;
   const localSemanticJob = Array.isArray(evidence)
     ? evidence.find((item) => {
@@ -136,7 +136,7 @@ function resolvePlace(
 ): string | null {
   // A location carried by an upstream semantic projection is not enough:
   // it must be named in this act's own source span.
-  const source = proposal.sourceText?.trim() ?? '';
+  const source = proposal.sourceText?.trim() || proposal.summary.trim();
   if (proposal.locationText?.trim() && phraseMatches(source, proposal.locationText)) {
     return proposal.locationText;
   }
