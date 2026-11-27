@@ -57,6 +57,7 @@ describe('Capture live-dump corpus — proposal-local grounding and multi-act re
 
   it('F2: separates correction, merchant, invoice and tomorrow work; strips negation and residue', () => {
     const proposals = ground(F2).filter((proposal) => !proposal.blocked);
+    console.log('LIVE_F2_PROPOSALS', proposals.map(({ summary, sourceText, dueDate, surfaceDate, intendedTime, jobId, locationText }) => ({ summary, sourceText, dueDate, surfaceDate, intendedTime, jobId, locationText })));
     expect(proposals.length).toBeGreaterThanOrEqual(4);
 
     const flashing = proposals.find((proposal) => /inspect.*flashing|flashing.*inspect/i.test(proposal.summary));
@@ -113,6 +114,7 @@ describe('Capture live-dump corpus — proposal-local grounding and multi-act re
 
   it('F3: retains route, one materials list act and the tomorrow Ben reminder', () => {
     const proposals = ground(F3).filter((proposal) => !proposal.blocked);
+    console.log('LIVE_F3_PROPOSALS', proposals.map(({ summary, sourceText, dueDate, surfaceDate, intendedTime, jobId, locationText, reason }) => ({ summary, sourceText, dueDate, surfaceDate, intendedTime, jobId, locationText, reason })));
     expect(proposals.length).toBeGreaterThanOrEqual(3);
 
     const route = proposals.find((proposal) => /office/i.test(proposal.summary) && /bay/i.test(proposal.summary));
