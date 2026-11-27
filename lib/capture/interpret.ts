@@ -167,7 +167,7 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
     const hasCompleteMaterialsList = [...canonicalProposals, ...recoveredActionProposals].some((proposal) =>
       /brackets?/i.test(proposal.summary) &&
       /flashings?/i.test(proposal.summary) &&
-      /cable\\s+ties?/i.test(proposal.summary) &&
+      /\bcable\s+ties?/i.test(proposal.summary) &&
       /markers?/i.test(proposal.summary) &&
       /screws?/i.test(proposal.summary)
     );
