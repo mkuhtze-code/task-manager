@@ -251,6 +251,9 @@ export function applyDiscourseSupersession(acts: SemanticAct[]): SemanticAct[] {
     const later = next[i];
     if (later.kind !== 'action' || later.blocksTaskCreation || later.polarity === 'negated') continue;
     if (!later.actionVerb) continue;
+    // The same-person/same-verb heuristic below handles implicit revisions,
+    // but must not collapse an explicitly additive repeat ("call Mark too").
+    if (/\b(?:too|also|as\s+well|in\s+addition)\b/i.test(later.rawSpan)) continue;
     const laterKey = objectKey(later);
     if (!laterKey) continue;
     for (let j = 0; j < i; j++) {
