@@ -49,6 +49,78 @@ describe('resolveCaptureProposals', () => {
     expect(resolved.jobId ?? null).toBeNull();
   });
 
+  it('uses a proposal summary to disambiguate a broad source span without leaking neighbouring jobs', () => {
+    const [resolved] = resolveCaptureProposals({
+      rawText: 'Inspect Mellons Bay. Invoice Hobson Street. Tomorrow at Riverside Apartments.',
+      proposals: [proposal({
+        summary: 'Invoice Hobson Street job',
+        sourceText: 'Inspect Mellons Bay. Invoice Hobson Street. Tomorrow at Riverside Apartments.',
+      })],
+      context: context({
+        jobs: [
+          { id: 'job-mellons', name: 'Mellons Bay' },
+          { id: 'job-hobson', name: 'Hobson Street', aliases: ['Hobsen Street', 'Hobsen'] },
+          { id: 'job-riverside', name: 'Riverside Apartments', aliases: ['Riverside'] },
+        ],
+      }),
+    });
+    expect(resolved.jobId).toBe('job-hobson');
+  });
+
+  it('uses the semantic object span when the proposal title omits the named Job', () => {
+    const [resolved] = resolveCaptureProposals({
+      rawText: 'Inspect Mellons Bay. Invoice Hobson Street. Tomorrow at Riverside Apartments.',
+      proposals: [proposal({
+        summary: 'Invoice the job',
+        sourceText: 'Inspect Mellons Bay. Invoice Hobson Street. Tomorrow at Riverside Apartments.',
+        legacyFields: { objectText: 'Hobson Street job' },
+      })],
+      context: context({
+        jobs: [
+          { id: 'job-mellons', name: 'Mellons Bay' },
+          { id: 'job-hobson', name: 'Hobson Street' },
+          { id: 'job-riverside', name: 'Riverside Apartments' },
+        ],
+      }),
+    });
+    expect(resolved.jobId).toBe('job-hobson');
+  });
+
+  it('does not guess when a broad source and proposal summary both contain multiple jobs', () => {
+    const [resolved] = resolveCaptureProposals({
+      rawText: 'Order materials for Hobson and Mellons.',
+      proposals: [proposal({
+        summary: 'Order materials for Hobson and Mellons',
+        sourceText: 'Order materials for Hobson and Mellons',
+      })],
+      context: context({
+        jobs: [
+          { id: 'job-hobson', name: 'Hobson Street' },
+          { id: 'job-mellons', name: 'Mellons Bay' },
+        ],
+      }),
+    });
+    expect(resolved.jobId ?? null).toBeNull();
+  });
+
+  it('replaces a valid but ungrounded prefilled Job ID with the locally supported Job', () => {
+    const [resolved] = resolveCaptureProposals({
+      rawText: 'Invoice Hobson Street',
+      proposals: [proposal({
+        summary: 'Invoice Hobson Street',
+        sourceText: 'Invoice Hobson Street',
+        jobId: 'job-mellons',
+      })],
+      context: context({
+        jobs: [
+          { id: 'job-mellons', name: 'Mellons Bay' },
+          { id: 'job-hobson', name: 'Hobson Street' },
+        ],
+      }),
+    });
+    expect(resolved.jobId).toBe('job-hobson');
+  });
+
   it('links a unique fuzzy job-name match without weakening ambiguous matches', () => {
     const [resolved] = resolveCaptureProposals({
       rawText: 'Call Ben for Riverside Apartmants',
