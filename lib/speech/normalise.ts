@@ -120,7 +120,7 @@ export function detectCorrections(text: string): { text: string; corrections: Co
       facet: 'action',
       confidence: 'high',
     });
-    return String(corrected).trim();
+    return String(corrected).trim().replace(/^definitely\\s+/i, '');
   });
   // Bare "wait" is discourse (plan revision), not a mid-span correction marker.
   // Only "wait no / wait actually / wait I mean" count as correction.
