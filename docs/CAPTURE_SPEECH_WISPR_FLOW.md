@@ -53,5 +53,6 @@ No device/browser performance trace was available in the repository-editing envi
 - Unit fixtures cover filler removal, temporal correction, lexicon ambiguity, in-session correction learning and preservation of sequencing/list cues.
 - Capture UI integration injects a spoken-style multi-act transcript through the mic callbacks, verifies two editable proposal cards, checks edit-and-reinterpret without sheet restart, and asserts no commit occurs before review.
 - `speechTypedParity.test.ts` compares canonical typed and speech-origin proposal results for representative day-dump strings.
+- The `lib/speech/__tests__/composition.test.ts` discourse regression suite is included in `test:stt`, so the #491 planning-frame, nearest-antecedent and additive-act cases run with the speech gate.
 - Existing `test:capture-ui` covers review-first proposal execution and explicit commit; `test:stt` now includes transcript cleanup fixtures.
 - CI/typecheck/build and a real 390px device/browser capture recording must still be run on the PR head. No screenshot/video is claimed from this source-editing session.
