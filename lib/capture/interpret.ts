@@ -162,6 +162,18 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
         })
     : [];
 
+  const recoveredMaterialsList = createMaterialsOrderFallbackProposal(compilerText);
+  if (recoveredMaterialsList) {
+    const hasCompleteMaterialsList = [...canonicalProposals, ...recoveredActionProposals].some((proposal) =>
+      /brackets?/i.test(proposal.summary) &&
+      /flashings?/i.test(proposal.summary) &&
+      /cable\\s+ties?/i.test(proposal.summary) &&
+      /markers?/i.test(proposal.summary) &&
+      /screws?/i.test(proposal.summary)
+    );
+    if (!hasCompleteMaterialsList) recoveredActionProposals.push(recoveredMaterialsList);
+  }
+
   const actionProposals = [...canonicalProposals];
   for (const recovered of recoveredActionProposals) {
     const source = recovered.sourceText ?? recovered.summary;
