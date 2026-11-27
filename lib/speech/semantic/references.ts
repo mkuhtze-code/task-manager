@@ -172,6 +172,37 @@ function peopleNamedInCurrentAct(act: SemanticAct): PriorEntity[] {
   return [{ label: [...named][0], kind: 'person', actId: act.id }];
 }
 
+/**
+ * Resolve conversational pronouns against the nearest preceding act that
+ * actually names a person. A whole-utterance bag of names is not a discourse
+ * model: "Call John. Email Sarah. Ask him..." normally means Sarah.
+ *
+ * Multiple people introduced together remain ambiguous; recency must never
+ * turn a genuinely plural antecedent into a guessed singular one.
+ */
+function nearestPriorPeople(acts: SemanticAct[]): PriorEntity[] {
+  for (let i = acts.length - 1; i >= 0; i--) {
+    const act = acts[i];
+    const fromAct = [
+      ...peopleNamedInCurrentAct(act),
+      ...(act.entityLinks ?? [])
+        .filter((link) => link.kind === 'person')
+        .map((link) => ({
+          label: link.label,
+          kind: 'person' as const,
+          actId: act.id,
+          entityId: link.entityId,
+        })),
+    ];
+    const unique = fromAct.filter(
+      (person, index, all) =>
+        all.findIndex((candidate) => candidate.label.toLowerCase() === person.label.toLowerCase()) === index
+    );
+    if (unique.length > 0) return unique;
+  }
+  return [];
+}
+
 export function resolveReferencesInActs(
   acts: SemanticAct[],
   ctx?: SpeechUnderstandingContext | null
@@ -183,7 +214,13 @@ export function resolveReferencesInActs(
     const localPeople = peopleNamedInCurrentAct(act).filter(
       (person) => !priors.some((prior) => prior.kind === 'person' && prior.label.toLowerCase() === person.label.toLowerCase())
     );
-    const referencePriors = [...priors, ...localPeople];
+    const nearestPeople = localPeople.length ? localPeople : nearestPriorPeople(resolved);
+    // Preserve non-person context for "it/that", but scope personal pronouns
+    // to the nearest local antecedent instead of every person ever mentioned.
+    const referencePriors = [
+      ...priors.filter((prior) => prior.kind !== 'person'),
+      ...(nearestPeople.length ? nearestPeople : priors.filter((prior) => prior.kind === 'person')),
+    ];
     const refs: ReferenceResolution[] = [];
     for (const m of act.rawSpan.matchAll(PRONOUN_RE)) {
       const pronoun = m[1];
