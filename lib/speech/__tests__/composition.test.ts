@@ -107,6 +107,16 @@ describe('composition — references', () => {
     expect(him?.requiresClarification).toBe(false);
   });
 
+  it('resolves a personal pronoun to the nearest preceding person, not any earlier name', () => {
+    const raw = 'Call John tomorrow. Email Sarah Friday. Ask him about the delivery.';
+    const utterance = composeSemanticUtterance(raw);
+    const ask = utterance.acts.find((act) => /ask/i.test(act.rawSpan));
+    const him = ask?.references?.find((reference) => reference.pronoun === 'him');
+
+    expect(him?.resolvedTo).toBe('Sarah');
+    expect(him?.requiresClarification).toBe(false);
+  });
+
   it('ambiguous that requires clarification', () => {
     const raw = 'Move that to Friday.';
     const u = composeSemanticUtterance(raw);
@@ -172,6 +182,22 @@ describe('composition — day-planning context', () => {
     });
     expect(utterance.acts[0].evidence.some((item) => item.signal === 'day_planning_context')).toBe(true);
     expect(canProposeTask(utterance)).toBe(false);
+  });
+
+  it('recognises broader day and week planning frames without swallowing concrete work', () => {
+    for (const raw of [
+      'I need to get my week organised.',
+      'We should get the day back on track.',
+      'I want to get tomorrow under control.',
+    ]) {
+      const utterance = composeSemanticUtterance(raw);
+      expect(utterance.acts[0]).toMatchObject({ kind: 'observation', blocksTaskCreation: true });
+      expect(utterance.acts[0].evidence.some((item) => item.signal === 'day_planning_context')).toBe(true);
+      expect(canProposeTask(utterance)).toBe(false);
+    }
+
+    const concrete = composeSemanticUtterance('Get the materials sorted for Riverside.');
+    expect(concrete.acts.some((act) => act.kind === 'action' && !act.blocksTaskCreation)).toBe(true);
   });
 
   it('keeps real commitments after day-planning framing as independent acts', () => {
