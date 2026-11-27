@@ -74,7 +74,7 @@ describe('Capture live-dump corpus — proposal-local grounding and multi-act re
     expect(merchant).toBeDefined();
     expect(merchant?.dueDate ?? merchant?.surfaceDate).toBe('2026-11-30');
     expect(merchant?.summary).not.toMatch(/no wait|not today/i);
-    expect(invoice).toBeDefined();
+    expect(invoice, JSON.stringify(proposals.map(({ summary, sourceText, dueDate, surfaceDate, intendedTime, jobId }) => ({ summary, sourceText, dueDate, surfaceDate, intendedTime, jobId })))).toBeDefined();
     expect(invoice?.dueDate).toBe('2026-12-03');
     expect(invoice?.intendedTime).toBe('14:00');
     expect(invoice?.jobId).not.toBe('job-mellons');
