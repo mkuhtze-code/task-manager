@@ -21,7 +21,7 @@ import {
   type CaptureInterpretation,
 } from './proposal';
 
-const ACTION_LEAD_RE = /^(?:(?:can|could|would)\s+you\s+)?(?:(?:i|we)(?:'m|’m|'re|’re| am| are)?\s+(?:(?:need\s+to|have\s+to|should|must|will|'ll|’ll|going\s+to)\s+)?)?(?:call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|going|head|heading|drive|driving|travel|travelling|traveling|visit|visiting|stop|stopping|arrive|arriving|attend|attending|return)\b/i;
+const ACTION_LEAD_RE = /^(?:(?:after|following)\s+(?:the\s+)?meeting(?:\s+with\s+[^—,;]+)?(?:—if\s+[^—]+—)?[,\s:;—-]*)?(?:(?:can|could|would)\s+you\s+)?(?:(?:i|we)(?:'m|’m|'re|’re| am| are)?\s+(?:(?:need\s+to|have\s+to|should|must|will|'ll|’ll|going\s+to)\s+)?)?(?:call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|going|head|heading|drive|driving|travel|travelling|traveling|visit|visiting|stop|stopping|arrive|arriving|attend|attending|return)\b/i;
 
 
 export type CaptureInputSource = 'text' | 'speech_transcript';
@@ -110,8 +110,13 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
     ? dayAnchorSegments
         .filter((segment) => ACTION_LEAD_RE.test(segment))
         .flatMap((segment) => {
+          // A conditional meeting preamble is context, not part of the action
+          // title. Compile the imperative itself while retaining the full
+          // original span for proposal-local evidence and review.
+          const actionText = segment.replace(/^(?:(?:after|following)\s+(?:the\s+)?meeting(?:\s+with\s+[^—,;]+)?(?:—if\s+[^—]+—)?[,:;\s—-]*)/i, '').trim();
+          const hasContextPreamble = actionText !== segment;
           const recovered = processCaptureSpeech({
-            text: segment,
+            text: actionText,
             todayIso: input.todayIso,
             userId: input.userId ?? undefined,
             understandingContext: input.understandingContext,
@@ -119,7 +124,10 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
             languageModel: input.languageModel,
             profile: input.profile,
           });
-          return speechResultToCaptureInterpretation({ ...recovered, rawText: segment }, input.todayIso).proposals;
+          const projected = speechResultToCaptureInterpretation({ ...recovered, rawText: actionText }, input.todayIso).proposals;
+          return hasContextPreamble
+            ? projected.map((proposal) => ({ ...proposal, sourceText: segment }))
+            : projected;
         })
     : [];
 
