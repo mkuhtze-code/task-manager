@@ -244,6 +244,9 @@ describe('Capture Dock UI authorization boundary', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Start test dictation' }));
     fireEvent.click(screen.getByRole('button', { name: 'Inject partial transcript' }));
     fireEvent.click(screen.getByRole('button', { name: 'Stop test dictation' }));
+    // Wait for speech's automatic review to settle before editing. Otherwise
+    // the test races the post-stop compiler and can observe a transient batch.
+    expect(await screen.findByRole('group', { name: 'Review actions to create or update' })).toBeTruthy();
     const input = screen.getByPlaceholderText('Dump the whole day — calls, jobs, places, timings, loose ends…');
     fireEvent.change(input, { target: { value: 'Email Sarah Friday' } });
     expect(screen.getByRole('group', { name: 'Review actions to create or update' }).getAttribute('data-stale')).toBe('true');
@@ -264,6 +267,9 @@ describe('Capture Dock UI authorization boundary', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Start test dictation' }));
     fireEvent.click(screen.getByRole('button', { name: 'Inject correction transcript' }));
     fireEvent.click(screen.getByRole('button', { name: 'Stop test dictation' }));
+    // The final transcript is cleaned before review; wait for that review
+    // before simulating the user's manual spelling correction.
+    expect(await screen.findByRole('group', { name: 'Review actions to create or update' })).toBeTruthy();
     const input = screen.getByPlaceholderText('Dump the whole day — calls, jobs, places, timings, loose ends…');
     fireEvent.change(input, { target: { value: 'Meet Hobson Street' } });
     fireEvent.click(await screen.findByRole('button', { name: 'Re-interpret day' }));
