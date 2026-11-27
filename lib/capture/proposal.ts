@@ -581,16 +581,17 @@ export function situationalDayAnchorToCaptureProposal(
   const spanMatch = source.match(
     /\b(all[\s-]+day|the whole day|whole day|entire day|all[\s-]+morning|the whole morning|whole morning|all[\s-]+afternoon|the whole afternoon|whole afternoon|all[\s-]+evening|most of (?:the )?day|most of (?:the )?morning)\b/i,
   );
-  const tiedUp = /\b(?:tied\s+up|flat\s+out|on\s+the\s+tools|on\s+site|on-site)\b/i.test(source);
+  const tiedUp = /\b(?:tied\s+up|flat\s+out|on\s+(?:the\s+)?tools|on\s+site|on-site)\b/i.test(source);
   const workingOn = source.match(
     /\bworking\s+on\s+(?:the\s+)?(.+?)(?=\s+\b(?:all[\s-]+day|the whole day|whole day|entire day|all[\s-]+morning|the whole morning|whole morning|all[\s-]+afternoon|the whole afternoon|whole afternoon|all[\s-]+evening|most of (?:the )?day|most of (?:the )?morning|today|tomorrow|this morning|this afternoon|this evening)\b|\s+at\s+|$)/i,
   );
-  const onTools = /\bon\s+the\s+tools\b/i.test(source);
+  const onTools = /\bon\s+(?:the\s+)?tools\b/i.test(source);
+  const hasExplicitDay = /\b(?:today|tomorrow|tonight|yesterday|next\s+week|this\s+week|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b/i.test(source);
   const onSite = /\b(?:on\s+site|on-site)\b/i.test(source);
   const place = extractCapturePlaceCandidate(source);
   const hasWorkFrame = !!workingOn || onTools || onSite || tiedUp ||
     /\b(?:working|work|at\s+the\s+job|on\s+the\s+job)\b/i.test(source);
-  if (!spanMatch && !(place && hasWorkFrame)) return null;
+  if (!spanMatch && !(place && hasWorkFrame) && !(onTools && hasExplicitDay)) return null;
   if (!hasWorkFrame && !place) return null;
 
   const temporalLabel = spanMatch?.[1]?.replace(/\s+/g, ' ').toLocaleLowerCase() ?? null;
