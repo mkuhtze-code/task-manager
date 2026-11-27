@@ -600,7 +600,7 @@ export function situationalDayAnchorToCaptureProposal(
     ? /day/.test(normalizedSpan) && !/morning|afternoon|evening/.test(normalizedSpan)
       ? (/most/.test(normalizedSpan) ? 360 : 480)
       : /most/.test(normalizedSpan) ? 210 : 240
-    : tiedUp ? 360 : null;
+    : tiedUp && !onTools ? 360 : null;
 
   let workObject = workingOn?.[1]?.trim() ?? '';
   workObject = workObject
