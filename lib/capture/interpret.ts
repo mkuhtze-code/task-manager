@@ -187,11 +187,24 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
       .replace(ACTION_LEAD_RE, '')
       .replace(/\b(?:today|tomorrow|tonight|yesterday|monday|tuesday|wednesday|thursday|friday|saturday|sunday|morning|afternoon|evening|next|this|at|by|about|around|all|day|the|a|an)\b/gi, ' ')
       .match(/[\p{L}]{3,}/gu) ?? [];
+    const recoveredIsCompleteMaterialsList = hasCompleteMaterialsList(recovered);
+
     const existingIndex = actionProposals.findIndex((proposal) => {
       const existingText = [
         proposal.summary,
         String(proposal.legacyFields?.objectText ?? ''),
+        proposal.sourceText ?? '',
       ].join(' ').toLocaleLowerCase();
+
+      // A complete materials order is one indivisible act. A shared noun in
+      // a broader day/job proposal is not evidence that the order was captured.
+      // Suppress this fallback only when the existing proposal contains the
+      // complete list; ordinary actions retain descriptor-based deduplication.
+      if (recoveredIsCompleteMaterialsList) {
+        return hasCompleteMaterialsList(proposal) ||
+          hasCompleteMaterialsList({ ...proposal, summary: existingText });
+      }
+
       return descriptorTokens.some((token) => existingText.includes(token.toLocaleLowerCase()));
     });
     if (existingIndex < 0) {
