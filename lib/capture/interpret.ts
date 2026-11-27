@@ -240,7 +240,7 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
   if (/\bwhen\s+i(?:'m| am)\s+done\b/i.test(compilerText) &&
       /\bcan\s+you\s+remind\s+me\b/i.test(compilerText)) {
     const contextAnchor = proposals.find((proposal) =>
-      proposal.reason === 'context_anchor' &&
+      (proposal.reason === 'context_anchor' || proposal.legacyFields?.situationalDayAnchor === true) &&
       /when\s+i(?:'m| am)\s+done/i.test(proposal.sourceText ?? '') &&
       !!proposal.surfaceDate
     );
