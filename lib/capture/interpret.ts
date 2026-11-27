@@ -181,11 +181,35 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
       .replace(ACTION_LEAD_RE, '')
       .replace(/\b(?:today|tomorrow|tonight|yesterday|monday|tuesday|wednesday|thursday|friday|saturday|sunday|morning|afternoon|evening|next|this|at|by|about|around|all|day|the|a|an)\b/gi, ' ')
       .match(/[\p{L}]{3,}/gu) ?? [];
+    const recoveredIsCompleteMaterialsList = [
+      /\\bbrackets?\\b/i,
+      /\\bflashings?\\b/i,
+      /\\bcable\\s+ties?\\b/i,
+      /\\bmarkers?\\b/i,
+      /\\bscrews?\\b/i,
+    ].every((pattern) => pattern.test(recovered.summary));
+
     const existingIndex = actionProposals.findIndex((proposal) => {
       const existingText = [
         proposal.summary,
         String(proposal.legacyFields?.objectText ?? ''),
+        proposal.sourceText ?? '',
       ].join(' ').toLocaleLowerCase();
+
+      // A complete materials order is one indivisible act. A single shared
+      // noun (for example "brackets") in a broad route/day proposal is not
+      // evidence that the list was already captured; only suppress the
+      // fallback when an existing proposal contains the entire list.
+      if (recoveredIsCompleteMaterialsList) {
+        return [
+          /\\bbrackets?\\b/i,
+          /\\bflashings?\\b/i,
+          /\\bcable\\s+ties?\\b/i,
+          /\\bmarkers?\\b/i,
+          /\\bscrews?\\b/i,
+        ].every((pattern) => pattern.test(existingText));
+      }
+
       return descriptorTokens.some((token) => existingText.includes(token.toLocaleLowerCase()));
     });
     if (existingIndex < 0) {
