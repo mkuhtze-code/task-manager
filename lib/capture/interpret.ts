@@ -74,7 +74,7 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
   const semanticActs = result.pipeline?.interpretation?.semantic?.acts ?? [];
   const mappedActIds = new Set(interpretation.proposals.map((proposal) => proposal.actId).filter(Boolean));
   const dayAnchorSegments = compilerText
-    .split(/(?<=[.!?])\s+|\r?\n+|\s*;\s*/)
+    .split(/(?<=[.!?…])\s+|\r?\n+|\s*;\s*|\s+(?:after\s+that|then(?:\s+also)?|also|no\s+wait)\s+(?=(?:call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|head|drive|travel|visit|stop|arrive|attend|return)\b)|\s+(?=while\s+i(?:'m| am)\s+on\s+(?:the\s+)?tools\b)/i)
     .map((segment) => segment.trim())
     .filter(Boolean);
   const dayAnchors = dayAnchorSegments
