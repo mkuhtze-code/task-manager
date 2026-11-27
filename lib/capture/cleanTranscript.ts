@@ -83,6 +83,11 @@ export function applyCaptureSpokenCorrections(input: string): string {
     'gi',
   );
   let text = input.replace(temporalCorrection, '$2');
+  // A pronoun-based no-wait correction revises the preceding call's date.
+  // Collapse it before clause compilation so the corrected date stays on the
+  // merchant call and does not contaminate the following invoice act.
+  const noWaitDateCorrection = /\bno\s+wait\s+(?:call|email|message|text)\s+(?:them|him|her|it)\s+(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|tomorrow|today)\s+not\s+today\b/gi;
+  text = text.replace(noWaitDateCorrection, '$1');
   // Explicitly scratch a speculative act when the speaker immediately restates
   // it as definite; the corrected positive span becomes the compiler input.
   const scratchMaybe = /\bmaybe\s+(.{1,100}?)\s+(?:later\s+)?if\s+there['’]s\s+time\s*,?\s*(?:um\s+)?actually\s+scratch\s+the\s+maybe\s*,?\s*(definitely\s+.+?)(?=\s+(?:then(?:\s+also)?|no\s+wait|while\s+i(?:'m| am)\s+on\s+(?:the\s+)?tools)\b|[.!?…]|$)/gi;
