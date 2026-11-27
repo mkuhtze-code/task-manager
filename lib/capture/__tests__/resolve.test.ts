@@ -127,6 +127,7 @@ describe('resolveCaptureProposals', () => {
       proposals: [proposal({
         summary: 'Invoice Hobson Street job',
         sourceText: 'Inspect Mellons Bay. Invoice Hobson Street.',
+        jobId: 'job-mellons',
         legacyFields: {
           entityLinks: [{ kind: 'job', entityId: 'job-mellons', matchedSpan: 'Mellons Bay' }],
         },
