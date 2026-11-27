@@ -103,7 +103,7 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
         // Invoice is a valid imperative boundary in a spoken dump. When the
         // broad compiler fuses it with the preceding call, discard that fused
         // projection and recover the two local clauses below.
-        if (/\\band\\s+invoice\\b/i.test(source)) return false;
+        if (/\band\s+invoice\b/i.test(source)) return false;
         return true;
       })
     : interpretation.proposals;
