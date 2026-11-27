@@ -216,8 +216,10 @@ export function createMaterialsOrderFallbackProposal(sourceText: string): Captur
   const match = sourceText.match(/\border\s+(.+?)(?=[;.!?]|$)/i);
   if (!match) return null;
   const rawList = match[1].trim();
-  const actionStart = sourceText.lastIndexOf(';', match.index ?? 0) + 1;
-  const actionSource = sourceText.slice(actionStart, (match.index ?? 0) + match[0].length).trim();
+  // Keep the fallback evidence local to the imperative. Including a route
+  // or meeting preamble makes the generic proposal deduper merge this order
+  // into an unrelated travel act.
+  const actionSource = sourceText.slice(match.index ?? 0, (match.index ?? 0) + match[0].length).trim();
   const conditionalTail = rawList.match(/\s+and\s+also\s+[^,;.!?]+\s+if\s+[^,;.!?]+$/i)?.[0] ?? null;
   const materials = rawList.replace(/\s+and\s+also\s+[^,;.!?]+\s+if\s+[^,;.!?]+$/i, '').trim();
   const completeList = [
