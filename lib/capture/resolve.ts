@@ -94,25 +94,32 @@ function resolveJob(
   proposal: CaptureProposalItem,
   context: CaptureGraphContext,
 ): JobResolution {
-  if (proposal.jobId && context.jobs.some((job) => job.id === proposal.jobId)) {
-    return { id: proposal.jobId, ambiguous: false };
-  }
-
+  // Entity links and prefilled IDs are trusted only when their evidence
+  // occurs inside this proposal's own source span. Utterance-level semantic
+  // links must never leak an earlier job into a later act.
+  const source = proposal.sourceText?.trim() ?? '';
   const evidence = proposal.legacyFields?.entityLinks;
-  const semanticJob = Array.isArray(evidence)
-    ? evidence.find((item) =>
-        !!item &&
-        typeof item === 'object' &&
-        (item as { kind?: unknown }).kind === 'job' &&
-        typeof (item as { entityId?: unknown }).entityId === 'string'
-      ) as { entityId: string } | undefined
+  const localSemanticJob = Array.isArray(evidence)
+    ? evidence.find((item) => {
+        if (!item || typeof item !== 'object') return false;
+        const link = item as { kind?: unknown; entityId?: unknown; matchedSpan?: unknown };
+        return link.kind === 'job' &&
+          typeof link.entityId === 'string' &&
+          typeof link.matchedSpan === 'string' &&
+          phraseOccurs(source, link.matchedSpan);
+      }) as { entityId: string } | undefined
     : undefined;
 
-  if (semanticJob && context.jobs.some((job) => job.id === semanticJob.entityId)) {
-    return { id: semanticJob.entityId, ambiguous: false };
+  if (localSemanticJob && context.jobs.some((job) => job.id === localSemanticJob.entityId)) {
+    return { id: localSemanticJob.entityId, ambiguous: false };
   }
 
-  const source = proposalEvidence(proposal);
+  const explicitIdIsLocal = !!proposal.jobId && context.jobs.some((job) =>
+    job.id === proposal.jobId &&
+    [job.name, ...(job.aliases ?? [])].some((label) => phraseMatches(source, label))
+  );
+  if (explicitIdIsLocal) return { id: proposal.jobId!, ambiguous: false };
+
   const matches = [
     ...new Map(
       context.jobs
@@ -131,9 +138,13 @@ function resolvePlace(
   proposal: CaptureProposalItem,
   context: CaptureGraphContext,
 ): string | null {
-  if (proposal.locationText?.trim()) return proposal.locationText;
+  // A location carried by an upstream semantic projection is not enough:
+  // it must be named in this act's own source span.
+  const source = proposal.sourceText?.trim() ?? '';
+  if (proposal.locationText?.trim() && phraseMatches(source, proposal.locationText)) {
+    return proposal.locationText;
+  }
 
-  const source = proposalEvidence(proposal);
   const matches = context.places.filter((place) =>
     [place.name, ...(place.keywords ?? [])].some((label) => phraseMatches(source, label))
   );
