@@ -124,6 +124,22 @@ export function detectCorrections(text: string): { text: string; corrections: Co
   });
   // Bare "wait" is discourse (plan revision), not a mid-span correction marker.
   // Only "wait no / wait actually / wait I mean" count as correction.
+  // Temporal corrections replace only the superseded date/time facet.
+  // Preserve the surrounding action and its proposal-local entity evidence.
+  const temporalCorrection = /\b(?:on\s+)?(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|today|tomorrow|this\s+afternoon|this\s+morning|tonight)(?:\s+(?:morning|afternoon|evening))?\s*(?:…|\.{3})?\s*(?:actually|sorry|i\s+mean)\s+(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|today|tomorrow|this\s+afternoon|this\s+morning|tonight)(?:(?:\s+at\s+)(?:\d{1,2}(?::\d{2})?\s*(?:am|pm)|noon|midnight|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?:\s*(?:am|pm))?)?/gi;
+  working = working.replace(temporalCorrection, (full) => {
+    const parts = full.match(/(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|today|tomorrow|this\s+afternoon|this\s+morning|tonight)/gi) ?? [];
+    const corrected = parts[parts.length - 1] ?? full;
+    const time = full.match(/\s+at\s+(?:\d{1,2}(?::\d{2})?\s*(?:am|pm)|noon|midnight|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?:\s*(?:am|pm))?/i)?.[0] ?? '';
+    corrections.push({
+      marker: 'actually',
+      originalRaw: parts[0] ?? '',
+      correctedRaw: corrected + time,
+      facet: 'date',
+      confidence: 'high',
+    });
+    return corrected + time;
+  });
   const midCorrection =
     /\b(.{2,40}?)\s*[,—-]?\s*(?:actually|sorry|i\s+mean|rather|instead|wait,?\s+(?:no|actually|i\s+mean)|(?<!don['’]t\s)make\s+that|change\s+that)\s+[,—-]?\s*(.{2,40}?)(?=[.!?…]|\s+while\b|$)/gi;
     /\b(.{2,40}?)\s*[,—-]?\s*(?:actually|sorry|i\s+mean|rather|instead|wait,?\s+(?:no|actually|i\s+mean)|(?<!don['’]t\s)make\s+that|change\s+that)\s+[,—-]?\s*(.{2,40}?)(?=[.!?]|$)/gi;
