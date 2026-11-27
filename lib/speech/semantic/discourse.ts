@@ -61,6 +61,13 @@ export function applyDiscourseSupersession(acts: SemanticAct[]): SemanticAct[] {
       isDiscourseActually(later.rawSpan) || DISCOURSE_REPLACE.test(later.rawSpan);
     if (!discourse) continue;
 
+    // Additive language is not a correction. "Actually, email Sarah too"
+    // adds an act; it must not erase an earlier call to Mark merely because
+    // the sentence begins with "actually".
+    const explicitReplacement = /\\b(?:instead|scratch\\s+that|never\\s+mind|no,?\\s+wait)\\b/i.test(later.rawSpan);
+    const additiveContinuation = /\\b(?:too|also|as\\s+well|in\\s+addition)\\b/i.test(later.rawSpan);
+    if (additiveContinuation && !explicitReplacement) continue;
+
     for (let j = 0; j < i; j++) {
       const earlier = next[j];
       if (earlier.kind !== 'action' || earlier.blocksTaskCreation) continue;
