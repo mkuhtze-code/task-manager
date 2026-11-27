@@ -57,8 +57,10 @@ describe('Capture live-dump corpus — proposal-local grounding and multi-act re
 
   it('F2: separates correction, merchant, invoice and tomorrow work; strips negation and residue', () => {
     const proposals = ground(F2).filter((proposal) => !proposal.blocked);
-    console.log('LIVE_F2_PROPOSALS', proposals.map(({ summary, sourceText, dueDate, surfaceDate, intendedTime, jobId, locationText }) => ({ summary, sourceText, dueDate, surfaceDate, intendedTime, jobId, locationText })));
-    expect(proposals.length).toBeGreaterThanOrEqual(4);
+    expect(
+      proposals.length,
+      JSON.stringify(proposals.map(({ summary, sourceText, dueDate, surfaceDate, intendedTime, jobId, locationText }) => ({ summary, sourceText, dueDate, surfaceDate, intendedTime, jobId, locationText }))),
+    ).toBeGreaterThanOrEqual(4);
 
     const flashing = proposals.find((proposal) => /inspect.*flashing|flashing.*inspect/i.test(proposal.summary));
     const merchant = proposals.find((proposal) => /merchant/i.test(proposal.summary));
@@ -114,8 +116,10 @@ describe('Capture live-dump corpus — proposal-local grounding and multi-act re
 
   it('F3: retains route, one materials list act and the tomorrow Ben reminder', () => {
     const proposals = ground(F3).filter((proposal) => !proposal.blocked);
-    console.log('LIVE_F3_PROPOSALS', proposals.map(({ summary, sourceText, dueDate, surfaceDate, intendedTime, jobId, locationText, reason }) => ({ summary, sourceText, dueDate, surfaceDate, intendedTime, jobId, locationText, reason })));
-    expect(proposals.length).toBeGreaterThanOrEqual(3);
+    expect(
+      proposals.length,
+      JSON.stringify(proposals.map(({ summary, sourceText, dueDate, surfaceDate, intendedTime, jobId, locationText, reason }) => ({ summary, sourceText, dueDate, surfaceDate, intendedTime, jobId, locationText, reason }))),
+    ).toBeGreaterThanOrEqual(3);
 
     const route = proposals.find((proposal) => /office/i.test(proposal.summary) && /bay/i.test(proposal.summary));
     const materials = proposals.find((proposal) =>
@@ -129,7 +133,7 @@ describe('Capture live-dump corpus — proposal-local grounding and multi-act re
     const ben = proposals.find((proposal) => /Ben/i.test(proposal.summary) && /warrant/i.test(proposal.summary));
 
     expect(route).toBeDefined();
-    expect(materials).toBeDefined();
+    expect(materials, JSON.stringify(proposals.map(({ summary, sourceText, dueDate, surfaceDate, jobId }) => ({ summary, sourceText, dueDate, surfaceDate, jobId })))).toBeDefined();
     expect(ben).toBeDefined();
     expect(ben?.surfaceDate ?? ben?.dueDate).toBe(TOMORROW);
     expect(proposals.filter((proposal) => /bracket|flashings|cable ties|markers|screws/i.test(proposal.summary))).toHaveLength(1);
