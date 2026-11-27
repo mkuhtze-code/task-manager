@@ -157,6 +157,15 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
         })
     : [];
 
+  if (/office first then the bay/i.test(compilerText)) {
+    console.log('CAPTURE_F3_DEBUG', {
+      dayAnchorSegments,
+      actionSegments: dayAnchorSegments.filter((segment) => ACTION_LEAD_RE.test(segment)),
+      dayAnchors: dayAnchors.map((proposal) => ({ summary: proposal.summary, sourceText: proposal.sourceText })),
+      recovered: recoveredActionProposals.map((proposal) => ({ summary: proposal.summary, sourceText: proposal.sourceText })),
+    });
+  }
+
   const actionProposals = [...canonicalProposals];
   for (const recovered of recoveredActionProposals) {
     const source = recovered.sourceText ?? recovered.summary;
