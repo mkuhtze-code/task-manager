@@ -128,7 +128,10 @@ describe('Capture live-dump corpus — proposal-local grounding and multi-act re
     expect(invoice?.summary).not.toMatch(/no wait|not today/i);
     expect(flashing?.jobId).toBe('job-mellons');
     expect(invoice?.jobId).toBe('job-hobson');
-    expect(tools?.jobId).toBe('job-riverside');
+    expect(
+      tools?.jobId,
+      JSON.stringify(proposals.map(({ summary, sourceText, jobId, actId }) => ({ summary, sourceText, jobId, actId }))),
+    ).toBe('job-riverside');
     expect(proposals.some((proposal) => /James/i.test(proposal.summary))).toBe(false);
   });
 

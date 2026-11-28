@@ -91,7 +91,7 @@ vi.mock('@/components/icons', () => ({ MapPinIcon: () => null }));
 
 import { CaptureSheet } from '@/components/CaptureSheet';
 
-function renderCaptureSheet() {
+function renderCaptureSheet(initialOverrides: Partial<Parameters<typeof CaptureSheet>[0]> = {}) {
   const props: Parameters<typeof CaptureSheet>[0] = {
     taskText: "Call the client tomorrow",
     setTaskText: mocks.setTaskText,
@@ -130,6 +130,7 @@ function renderCaptureSheet() {
     listTasks: [],
     addTaskWithOverrides: mocks.addTaskWithOverrides,
   };
+  Object.assign(props, initialOverrides);
   const view = render(<CaptureSheet {...props} />);
   return Object.assign(view, {
     rerenderWithProps: (overrides: Partial<typeof props>) =>
@@ -263,8 +264,7 @@ describe('Capture Dock UI authorization boundary', () => {
   });
 
   it('promotes a corrected workspace name only after the matching proposal is accepted', async () => {
-    const view = renderCaptureSheet();
-    view.rerenderWithProps({ taskText: '', jobs: [{ id: 'job-hobson', name: 'Hobson Street' } as never] });
+    renderCaptureSheet({ taskText: '', jobs: [{ id: 'job-hobson', name: 'Hobson Street' } as never] });
     fireEvent.click(screen.getByRole('button', { name: 'Start test dictation' }));
     fireEvent.click(screen.getByRole('button', { name: 'Inject correction transcript' }));
     fireEvent.click(screen.getByRole('button', { name: 'Stop correction test dictation' }));
