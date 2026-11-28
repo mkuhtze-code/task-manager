@@ -130,9 +130,7 @@ function resolveJob(
 
   const conflictingNarrowEvidence =
     summaryMatches.length > 1 ||
-    objectMatches.length > 1 ||
-    (summaryMatches.length === 1 && objectMatches.length === 1 &&
-      summaryMatches[0].id !== objectMatches[0].id);
+    (summaryMatches.length === 0 && objectMatches.length > 1);
 
   if (conflictingNarrowEvidence) return { id: null, ambiguous: true };
 
@@ -145,16 +143,18 @@ function resolveJob(
   // A stale semantic object can name a neighbouring Job even when the
   // proposal's own source span identifies a different single Job. Prefer the
   // source-local match in that case; never let objectText override it.
+  const objectIsPresentInSource = !!objectText && phraseOccurs(source, objectText);
   if (
     objectMatches.length === 1 &&
     sourceMatches.length === 1 &&
-    objectMatches[0].id !== sourceMatches[0].id
+    objectMatches[0].id !== sourceMatches[0].id &&
+    !objectIsPresentInSource
   ) {
     return { id: sourceMatches[0].id, ambiguous: false };
   }
-  // If the source span itself contains several Jobs, an object-only match may
-  // have leaked across fused acts. Keep the proposal unassigned for review.
-  if (objectMatches.length === 1 && sourceMatches.length > 1) {
+  // If the source spans several Jobs, an object-only match is accepted only
+  // when that exact object span is also present in the proposal source.
+  if (objectMatches.length === 1 && sourceMatches.length > 1 && !objectIsPresentInSource) {
     return { id: null, ambiguous: true };
   }
   if (objectMatches.length === 1) {
