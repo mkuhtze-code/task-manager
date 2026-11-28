@@ -24,6 +24,9 @@ describe('cleanCaptureTranscript', () => {
       .toBe('Meet at Hobson Street.');
     expect(cleanCaptureTranscript('Meet at Hobsen', ['Hobson', 'Hobsen']))
       .toBe('Meet at Hobsen.');
+    // A non-trivial ASR error must survive cleanup for explicit user correction.
+    expect(cleanCaptureTranscript('Meet Hobzun Street', ['Hobson Street']))
+      .toBe('Meet Hobzun Street.');
   });
 
   it('resolves temporal corrections in either direction without losing the act', () => {

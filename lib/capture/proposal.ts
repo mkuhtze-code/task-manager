@@ -626,7 +626,13 @@ export function situationalDayAnchorToCaptureProposal(
   const situationalSentence = sentences.find((part) =>
     /\b(?:all[\s-]+day|whole day|entire day|all[\s-]+morning|whole morning|all[\s-]+afternoon|whole afternoon|all[\s-]+evening|on the tools|on tools|on site|on-site|tied up|flat out|at the job|on the job)\b/i.test(part)
   );
-  const source = situationalSentence ?? dump;
+  // A sentence can contain an invoice followed immediately by "Tomorrow I'm
+  // on the tools..." without punctuation. Keep the day anchor local rather
+  // than attaching the preceding action and its Job to this commitment.
+  const localWorkSpan = situationalSentence?.match(
+    /\b(?:(?:today|tomorrow|tonight|yesterday|next\s+week|this\s+week|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)(?:\s+(?:morning|afternoon|evening))?\s+)?(?:(?:(?:while|when|after)\s+)?(?:i|we)(?:'m| am| are|'re)?\s+)?(?:on\s+(?:the\s+)?tools|on\s+site|on-site|tied\s+up|flat\s+out|working(?:\s+on)?|at\s+the\s+job|on\s+the\s+job|all[\s-]+day|whole day|entire day|all[\s-]+morning|whole morning|all[\s-]+afternoon|whole afternoon|all[\s-]+evening)\b[^.!?;]*[.!?]?/i,
+  );
+  const source = localWorkSpan?.[0]?.trim() || situationalSentence || dump;
   if (!source) return null;
   if (
     /\?\s*$/.test(source) ||

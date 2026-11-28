@@ -92,9 +92,25 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
   const semanticActs = result.pipeline?.interpretation?.semantic?.acts ?? [];
   const mappedActIds = new Set(interpretation.proposals.map((proposal) => proposal.actId).filter(Boolean));
   const dayAnchorSegments = compilerText
-    .split(/(?<=[.!?…])\s+|\r?\n+|\s*;\s*|\s+(?:after\s+that|then(?:\s+also)?|also|no\s+wait)\s+(?=(?:call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|head|drive|travel|visit|stop|arrive|attend|return)\b)|\s*,\s*(?=(?:call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|head|drive|travel|visit|stop|arrive|attend|return)\b)|\s+(?=(?:can|could|would)\s+you\s+remind\s+me\b)|\s+(?=while\s+i(?:'m| am)\s+on\s+(?:the\s+)?tools\b)/i)
+    .split(/(?<=[.!?…])\s+|\r?\n+|\s*;\s*|\s+(?:after\s+that|then(?:\s+also)?|also|no\s+wait)\s+(?=(?:call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|head|drive|travel|visit|stop|arrive|attend|return)\b)|\s*,\s*(?=(?:call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|head|drive|travel|visit|stop|arrive|attend|return)\b)|\s+(?=(?:can|could|would)\s+you\s+remind\s+me\b)|\s+(?=(?:(?:today|tomorrow|tonight|yesterday|next\s+week|this\s+week|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)(?:\s+(?:morning|afternoon|evening))?\s+(?:(?:i|we)(?:'m| am| are|'re)?\s+)?(?:on\s+(?:the\s+)?tools|on\s+site|on-site|tied\s+up|flat\s+out|working(?:\s+on)?|at\s+the\s+job|on\s+the\s+job)\b|(?:(?:while|when|after)\s+)(?:i|we)(?:'m| am| are|'re)?\s+(?:on\s+(?:the\s+)?tools|on\s+site|on-site|tied\s+up|flat\s+out|working(?:\s+on)?|at\s+the\s+job|on\s+the\s+job)\b))/i)
     .map((segment) => segment.trim())
-    .filter(Boolean);
+    .filter(Boolean)
+    .flatMap((segment) => {
+      // Also split a subjectless form such as "...invoice Thursday, on
+      // tools all day tomorrow at Riverside". The date may follow the work
+      // phrase, so it cannot be handled by a date-led lookahead alone.
+      const workStart = segment.match(
+        /\b(?:(?:today|tomorrow|tonight|yesterday|next\s+week|this\s+week|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)(?:\s+(?:morning|afternoon|evening))?\s+)?(?:(?:(?:while|when|after)\s+)?(?:i|we)(?:'m| am| are|'re)?\s+)?(?:on\s+(?:the\s+)?tools|on\s+site|on-site|tied\s+up|flat\s+out|working(?:\s+on)?|at\s+the\s+job|on\s+the\s+job)\b/i,
+      );
+      const workTail = workStart?.index === undefined
+        ? ''
+        : segment.slice(workStart.index);
+      const hasDaySignal = /\b(?:all[\s-]+day|whole day|entire day|all[\s-]+morning|whole morning|all[\s-]+afternoon|whole afternoon|all[\s-]+evening|today|tomorrow|tonight|yesterday|next\s+week|this\s+week|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b/i.test(workTail);
+      if (!workStart || workStart.index === undefined || workStart.index === 0 || !hasDaySignal) {
+        return [segment];
+      }
+      return [segment.slice(0, workStart.index).trim(), workTail.trim()].filter(Boolean);
+    });
   const dayAnchors = dayAnchorSegments
     .map((segment) => situationalDayAnchorToCaptureProposal(segment, input.todayIso))
     .flatMap((proposal) => proposal ? [proposal] : []);
