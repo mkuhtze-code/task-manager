@@ -121,6 +121,44 @@ describe('resolveCaptureProposals', () => {
     expect(resolved.jobId).toBe('job-hobson');
   });
 
+  it('prefers the proposal summary over a neighbouring semantic Job link in a broad source span', () => {
+    const [resolved] = resolveCaptureProposals({
+      rawText: 'Inspect Mellons Bay. Invoice Hobson Street.',
+      proposals: [proposal({
+        summary: 'Invoice Hobson Street job',
+        sourceText: 'Inspect Mellons Bay. Invoice Hobson Street.',
+        jobId: 'job-mellons',
+        legacyFields: {
+          entityLinks: [{ kind: 'job', entityId: 'job-mellons', matchedSpan: 'Mellons Bay' }],
+        },
+      })],
+      context: context({ jobs: [
+        { id: 'job-mellons', name: 'Mellons Bay' },
+        { id: 'job-hobson', name: 'Hobson Street' },
+      ] }),
+    });
+    expect(resolved.jobId).toBe('job-hobson');
+  });
+
+  it('materializes an explicit null and ambiguity marker for a multi-Job act', () => {
+    const [resolved] = resolveCaptureProposals({
+      rawText: 'Order materials for Hobson and Mellons.',
+      proposals: [proposal({
+        summary: 'Order materials for Hobson and Mellons',
+        sourceText: 'Order materials for Hobson and Mellons',
+      })],
+      context: context({
+        jobs: [
+          { id: 'job-hobson', name: 'Hobson Street' },
+          { id: 'job-mellons', name: 'Mellons Bay' },
+        ],
+        currentJobId: 'job-hobson',
+      }),
+    });
+    expect(resolved.jobId).toBeNull();
+    expect(resolved.legacyFields?.jobResolutionAmbiguous).toBe(true);
+  });
+
   it('links a unique fuzzy job-name match without weakening ambiguous matches', () => {
     const [resolved] = resolveCaptureProposals({
       rawText: 'Call Ben for Riverside Apartmants',

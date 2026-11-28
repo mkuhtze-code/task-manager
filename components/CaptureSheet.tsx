@@ -1234,7 +1234,11 @@ async function tryDock(options: { reviewOnly?: boolean } = {}) {
       const reviewedRows = reviewedProposals.map((proposal) => {
         const contextualProposal = {
           ...proposal,
-          jobId: proposal.jobId ?? effectiveCaptureJobId ?? enrichedJobFallback ?? null,
+          // An unresolved multi-Job act is an explicit decision, not a
+          // missing value. Never reattach the sheet's focused Job to it.
+          jobId: proposal.legacyFields?.jobResolutionAmbiguous === true
+            ? null
+            : proposal.jobId ?? effectiveCaptureJobId ?? enrichedJobFallback ?? null,
           locationText: proposal.locationText ?? (captureLocation.trim() || enrichedLocationFallback || null),
         };
         const selectable = canReview(contextualProposal);
