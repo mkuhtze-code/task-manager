@@ -82,6 +82,7 @@ vi.mock('@/components/MicButton', () => ({
       <button type="button" onClick={() => props.onTranscript?.('Meet Hobzun Street')}>Inject correction transcript</button>
       <button type="button" onClick={() => props.onStateChange?.('denied')}>Deny test mic</button>
       <button type="button" onClick={() => { props.onStateChange?.('processing'); props.onResult('Call Ben before lunch and then email Sarah Friday'); props.onStateChange?.('idle'); }}>Stop test dictation</button>
+      <button type="button" onClick={() => { props.onStateChange?.('processing'); props.onResult('Meet Hobzun Street'); props.onStateChange?.('idle'); }}>Stop correction test dictation</button>
       <button type="button" onClick={() => { props.onStateChange?.('processing'); props.onResult('Add milk to the shopping list'); props.onStateChange?.('idle'); }}>Stop list test dictation</button>
     </div>
   ),
@@ -266,7 +267,7 @@ describe('Capture Dock UI authorization boundary', () => {
     view.rerenderWithProps({ taskText: '', jobs: [{ id: 'job-hobson', name: 'Hobson Street' } as never] });
     fireEvent.click(screen.getByRole('button', { name: 'Start test dictation' }));
     fireEvent.click(screen.getByRole('button', { name: 'Inject correction transcript' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Stop test dictation' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Stop correction test dictation' }));
     // The final transcript is cleaned before review; wait for that review
     // before simulating the user's manual spelling correction.
     expect(await screen.findByRole('group', { name: 'Review actions to create or update' })).toBeTruthy();

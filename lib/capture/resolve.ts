@@ -114,6 +114,7 @@ function jobsMentionedIn(text: string, context: CaptureGraphContext): CaptureGra
 function resolveJob(
   proposal: CaptureProposalItem,
   context: CaptureGraphContext,
+  rawText: string,
 ): JobResolution {
   // Source spans can contain adjacent acts. Prefer the proposal's own summary
   // and semantic object text before considering the broader source span.
@@ -129,9 +130,7 @@ function resolveJob(
 
   const conflictingNarrowEvidence =
     summaryMatches.length > 1 ||
-    objectMatches.length > 1 ||
-    (summaryMatches.length === 1 && objectMatches.length === 1 &&
-      summaryMatches[0].id !== objectMatches[0].id);
+    (summaryMatches.length === 0 && objectMatches.length > 1);
 
   if (conflictingNarrowEvidence) return { id: null, ambiguous: true };
 
@@ -141,8 +140,36 @@ function resolveJob(
   if (summaryMatches.length === 1) {
     return { id: summaryMatches[0].id, ambiguous: false };
   }
+  // A stale semantic object can name a neighbouring Job even when the
+  // proposal's own source span identifies a different single Job. Prefer the
+  // source-local match in that case; never let objectText override it.
+  const objectIsPresentInSource = !!objectText && phraseOccurs(source, objectText);
+  if (
+    objectMatches.length === 1 &&
+    sourceMatches.length === 1 &&
+    objectMatches[0].id !== sourceMatches[0].id &&
+    !objectIsPresentInSource
+  ) {
+    return { id: sourceMatches[0].id, ambiguous: false };
+  }
+  // If the source spans several Jobs, an object-only match is accepted only
+  // when that exact object span is also present in the proposal source.
+  if (objectMatches.length === 1 && sourceMatches.length > 1 && !objectIsPresentInSource) {
+    return { id: null, ambiguous: true };
+  }
   if (objectMatches.length === 1) {
     return { id: objectMatches[0].id, ambiguous: false };
+  }
+  // A clipped source span may mention only one Job even though the original
+  // utterance names several. Without proposal-local summary/object evidence,
+  // do not turn that partial span into a confident Job assignment.
+  if (
+    summaryMatches.length === 0 &&
+    objectMatches.length === 0 &&
+    jobsMentionedIn(rawText, context).length > 1 &&
+    sourceMatches.length <= 1
+  ) {
+    return { id: null, ambiguous: true };
   }
 
   // Semantic links are useful only when independently corroborated by the
@@ -270,7 +297,7 @@ export function resolveCaptureProposals(
   return input.proposals.map((proposal) => {
     if (proposal.blocked) return { ...proposal };
 
-    const jobMatch = resolveJob(proposal, input.context);
+    const jobMatch = resolveJob(proposal, input.context, input.rawText);
     const focusedJobId =
       !jobMatch.ambiguous &&
       input.context.currentJobId &&
