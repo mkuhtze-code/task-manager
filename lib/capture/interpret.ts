@@ -23,6 +23,14 @@ import {
   type CaptureProposalItem,
 } from './proposal';
 
+function normalizeCaptureSourceSpan(value: string): string {
+  return value.normalize('NFKC')
+    .toLocaleLowerCase()
+    .replace(/[^\\p{L}\\p{N}]+/gu, ' ')
+    .trim()
+    .replace(/\\s+/g, ' ');
+}
+
 const ACTION_LEAD_RE = /^(?:(?:today|tomorrow\s+(?:morning|afternoon|evening)|tomorrow|tonight|this\s+(?:morning|afternoon|evening)|next\s+week)\s+)?(?:(?:after|following)\s+(?:the\s+)?meeting(?:\s+with\s+[^—,;]+)?(?:—if\s+[^—]+—)?[,\s:;—-]*)?(?:(?:can|could|would)\s+you\s+)?(?:(?:i|we)(?:'m|’m|'re|’re| am| are)?\s+(?:(?:need\s+to|have\s+to|should|must|will|'ll|’ll|going\s+to)\s+)?)?(?:call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|going|head|heading|drive|driving|travel|travelling|traveling|visit|visiting|stop|stopping|arrive|arriving|attend|attending|return)\b/i;
 
 
@@ -96,11 +104,11 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
   const hasDayAnchor = dayAnchors.length > 0 || hasWorkDayContext;
   const dayAnchorSources = new Set(
     dayAnchors.flatMap((proposal) =>
-      proposal.sourceText ? [proposal.sourceText.trim().toLocaleLowerCase()] : []
+      proposal.sourceText ? [normalizeCaptureSourceSpan(proposal.sourceText)] : []
     )
   );
   const isDayAnchorSource = (source: string | null | undefined) =>
-    !!source && dayAnchorSources.has(source.trim().toLocaleLowerCase());
+    !!source && dayAnchorSources.has(normalizeCaptureSourceSpan(source));
   // Only suppress the speech projection of the exact standalone day-anchor
   // span. A semantic act may cover the whole dump; substring matching would
   // discard unrelated calls/invoices that happen to follow the work anchor.
@@ -111,9 +119,12 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
         // A broad event projection spanning the anchor plus other acts is not
         // a valid replacement for those acts; the standalone anchor below is
         // authoritative for that one sentence only.
-        if ([...dayAnchorSources].some((anchor) => source.includes(anchor) && source !== anchor)) {
-          // Any projection that spans a standalone work anchor and another
-          // act is broad utterance context, not a proposal-local action.
+        const normalizedSource = normalizeCaptureSourceSpan(source);
+        if ([...dayAnchorSources].some((anchor) =>
+          normalizedSource.includes(anchor) && normalizedSource !== anchor
+        )) {
+          // Compare normalized spans so punctuation differences in semantic
+          // raw spans cannot let a neighbouring act swallow a day anchor.
           return false;
         }
         // Invoice is a valid imperative boundary in a spoken dump. When the
@@ -285,8 +296,8 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
   // place/day-only span. Recover those contextual spans without re-proposing
   // ordinary action clauses already handled by the semantic interpreter.
   const representedSources = new Set([
-    ...canonicalProposals.map((proposal) => proposal.sourceText?.trim().toLocaleLowerCase()).filter(Boolean),
-    ...contextualAnchors.map((proposal) => proposal.sourceText?.trim().toLocaleLowerCase()).filter(Boolean),
+    ...canonicalProposals.map((proposal) => proposal.sourceText ? normalizeCaptureSourceSpan(proposal.sourceText) : '').filter(Boolean),
+    ...contextualAnchors.map((proposal) => proposal.sourceText ? normalizeCaptureSourceSpan(proposal.sourceText) : '').filter(Boolean),
   ]);
   const rawContextAnchors = compilerText
     .split(/(?<=[.!?])\s+|\r?\n+|\s*;\s*/)
@@ -294,7 +305,7 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
     .filter(({ segment }) =>
       !!segment &&
       !ACTION_LEAD_RE.test(segment) &&
-      !representedSources.has(segment.toLocaleLowerCase()) &&
+      !representedSources.has(normalizeCaptureSourceSpan(segment)) &&
       !isDayAnchorSource(segment)
     )
     .map(({ segment, index }) => contextualAnchorToCaptureProposal({
