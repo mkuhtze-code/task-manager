@@ -79,7 +79,7 @@ vi.mock('@/components/MicButton', () => ({
       <button type="button" onClick={() => { props.onStart?.(); props.onModeChange?.('after-stop'); props.onStateChange?.('listening'); }}>Start after-stop test dictation</button>
       <button type="button" onClick={() => props.onStateChange?.('processing')}>Transcribing after-stop test</button>
       <button type="button" onClick={() => props.onTranscript?.('Call Ben before lunch and then email Sarah Friday')}>Inject partial transcript</button>
-      <button type="button" onClick={() => props.onTranscript?.('Meet Hobsen Street')}>Inject correction transcript</button>
+      <button type="button" onClick={() => props.onTranscript?.('Meet Hobzun Street')}>Inject correction transcript</button>
       <button type="button" onClick={() => props.onStateChange?.('denied')}>Deny test mic</button>
       <button type="button" onClick={() => { props.onStateChange?.('processing'); props.onResult('Call Ben before lunch and then email Sarah Friday'); props.onStateChange?.('idle'); }}>Stop test dictation</button>
       <button type="button" onClick={() => { props.onStateChange?.('processing'); props.onResult('Meet Hobzun Street'); props.onStateChange?.('idle'); }}>Stop correction test dictation</button>
@@ -274,9 +274,10 @@ describe('Capture Dock UI authorization boundary', () => {
     const input = screen.getByPlaceholderText('Dump the whole day — calls, jobs, places, timings, loose ends…');
     fireEvent.change(input, { target: { value: 'Meet Hobson Street' } });
     fireEvent.click(await screen.findByRole('button', { name: 'Re-interpret day' }));
+    expect(mocks.supabaseQuery.upsert).not.toHaveBeenCalled();
     fireEvent.click(await screen.findByRole('button', { name: 'Add selected to Today (1)' }));
     await waitFor(() => expect(mocks.supabaseQuery.upsert).toHaveBeenCalledWith(
-      [expect.objectContaining({ user_id: 'user-1', source_token: 'hobsen', target_token: 'Hobson' })],
+      [expect.objectContaining({ user_id: 'user-1', source_token: 'hobzun', target_token: 'Hobson' })],
       expect.objectContaining({ onConflict: 'user_id,source_token,target_token', ignoreDuplicates: true }),
     ));
   });

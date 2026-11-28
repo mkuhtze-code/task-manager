@@ -391,6 +391,9 @@ visitDurationMins = null,
 // truth for Dock/Enter while parent state receives only committed drafts.
 const draftTextRef = useRef(taskText);
 const speechBaseTextRef = useRef('');
+// Preserve the exact settled ASR text until the user's first edit so correction
+// learning does not depend on unrelated draft state or render timing.
+const pendingSpeechCorrectionSourceRef = useRef('');
 const speechCorrectionsRef = useRef<Record<string, string>>({});
 const pendingAutoReviewRef = useRef<string | null>(null);
 const [settledSpeechRevision, setSettledSpeechRevision] = useState(0);
@@ -767,6 +770,7 @@ function prefetchCaptureEnrichment(raw: string) {
 
 function onSpeechStart() {
   speechBaseTextRef.current = draftTextRef.current.trim();
+  pendingSpeechCorrectionSourceRef.current = '';
   pendingAutoReviewRef.current = null;
   setTranscriptNeedsInterpretation(false);
   setSpeechUiState('listening');
@@ -797,6 +801,7 @@ function onSpeechResult(spoken: string) {
     { ...buildCaptureSpeechCorrectionMap(durableSpeechDictionary, captureSpeechLexicon), ...speechCorrectionsRef.current },
   );
   const merged = [speechBaseTextRef.current, cleaned].filter(Boolean).join(' ');
+  pendingSpeechCorrectionSourceRef.current = merged;
   draftTextRef.current = merged;
   setTaskText(merged);
   setSpeechUiState('idle');
@@ -1009,6 +1014,9 @@ async function executeReviewedCaptureBatch(batchOverride?: PendingCaptureBatch) 
       defaultEstimateMins: parseMins(taskTime) ?? 0,
     },
   });
+  // Once this review has been committed, no later draft edit belongs to this
+  // speech result's one-time correction-learning window.
+  pendingSpeechCorrectionSourceRef.current = '';
   const acceptedEvidence = committed.proposals
     .filter((proposal) => proposal.status === 'created' && proposal.selected !== false)
     .map((proposal) => ({ summary: proposal.summary, sourceText: proposal.sourceText ?? '' }));
@@ -1372,9 +1380,15 @@ onClick={(e) => e.stopPropagation()}
         error={error}
         onSubmit={tryDock}
         onDraftChange={(next) => {
-          if (speechOriginRef.current) {
-            const correction = learnCaptureSpeechCorrection(draftTextRef.current, next, captureSpeechLexicon);
-            if (correction) speechCorrectionsRef.current[correction.source] = correction.target;
+          const speechSource = pendingSpeechCorrectionSourceRef.current;
+          if (speechSource) {
+            const correction = learnCaptureSpeechCorrection(speechSource, next, captureSpeechLexicon);
+            if (correction) {
+              speechCorrectionsRef.current[correction.source] = correction.target;
+              // Close the learning window only after a valid one-token
+              // correction is identified; unrelated edits must not consume it.
+              pendingSpeechCorrectionSourceRef.current = '';
+            }
           }
           if (pendingCaptureBatch || speechOriginRef.current) setTranscriptNeedsInterpretation(true);
           prefetchCaptureEnrichment(next);

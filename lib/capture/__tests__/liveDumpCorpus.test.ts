@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { interpretCapture } from '../interpret';
 import { resolveCaptureProposals } from '../resolve';
 import { cleanCaptureTranscript } from '../cleanTranscript';
-import { createMaterialsOrderFallbackProposal } from '../proposal';
+import { createMaterialsOrderFallbackProposal, situationalDayAnchorToCaptureProposal } from '../proposal';
 import { processCaptureSpeech } from '@/lib/speech/captureAdapter';
 
 const TODAY = '2026-11-27';
@@ -42,6 +42,39 @@ function ground(text: string, source: 'text' | 'speech_transcript' = 'text') {
 }
 
 describe('Capture live-dump corpus — proposal-local grounding and multi-act recall', () => {
+  it('isolates a dated workday anchor when punctuation is missing before it', () => {
+    const proposal = situationalDayAnchorToCaptureProposal(
+      "Invoice the Hobson Street job Thursday at 2 pm Tomorrow I'm on the tools all day at Riverside Apartments.",
+      TODAY,
+    );
+    expect(proposal).toMatchObject({
+      summary: 'Tools at Riverside Apartments',
+      sourceText: "Tomorrow I'm on the tools all day at Riverside Apartments.",
+      surfaceDate: TOMORROW,
+    });
+    expect(proposal?.sourceText).not.toMatch(/invoice|Hobson/i);
+
+    const dayPart = situationalDayAnchorToCaptureProposal(
+      "Invoice the Hobson Street job Thursday at 2 pm Tomorrow morning I'm on tools all day at Riverside Apartments.",
+      TODAY,
+    );
+    expect(dayPart).toMatchObject({
+      sourceText: "Tomorrow morning I'm on tools all day at Riverside Apartments.",
+      surfaceDate: TOMORROW,
+    });
+
+    const subjectless = interpretCapture({
+      text: 'Invoice the Hobson Street job Thursday at 2 pm on tools all day tomorrow at Riverside Apartments.',
+      source: 'text',
+      todayIso: TODAY,
+    }).proposals;
+    const invoice = subjectless.find((item) => /invoice/i.test(item.summary));
+    const tools = subjectless.find((item) => /^Tools at Riverside Apartments$/i.test(item.summary));
+    expect(invoice).toBeDefined();
+    expect(tools).toBeDefined();
+    expect(invoice?.sourceText).not.toMatch(/on tools|Riverside/i);
+    expect(tools).toMatchObject({ surfaceDate: TOMORROW, sourceText: 'on tools all day tomorrow at Riverside Apartments.' });
+  });
   it('F1: recovers four acts, carries after-that date, and confines Mellons to the tools span', () => {
     const proposals = ground(F1).filter((proposal) => !proposal.blocked);
     expect(proposals).toHaveLength(4);
@@ -71,7 +104,7 @@ describe('Capture live-dump corpus — proposal-local grounding and multi-act re
     const flashing = proposals.find((proposal) => /inspect.*flashing|flashing.*inspect/i.test(proposal.summary));
     const merchant = proposals.find((proposal) => /merchant/i.test(proposal.summary));
     const invoice = proposals.find((proposal) => /invoice/i.test(proposal.summary));
-    const tools = proposals.find((proposal) => /tools/i.test(proposal.summary) && /Riverside/i.test(proposal.sourceText ?? proposal.summary));
+    const tools = proposals.find((proposal) => /^Tools at Riverside Apartments$/i.test(proposal.summary));
 
     expect(flashing).toBeDefined();
     expect(flashing?.surfaceDate ?? flashing?.dueDate).toBe(TODAY);
@@ -86,6 +119,8 @@ describe('Capture live-dump corpus — proposal-local grounding and multi-act re
     expect(flashing?.jobId).toBe('job-mellons');
     expect(merchant?.jobId).not.toBe('job-mellons');
     expect(tools).toMatchObject({ surfaceDate: TOMORROW, timeRole: 'event', estimateMins: 480, jobId: 'job-riverside' });
+    expect(tools?.sourceText).toMatch(/^Tomorrow I'm on the tools all day at Riverside Apartments\.?$/i);
+    expect(tools?.sourceText).not.toMatch(/invoice|Hobson/i);
     expect(tools?.locationText).toMatch(/Riverside/i);
     expect(proposals.some((proposal) => /James/i.test(proposal.summary))).toBe(false);
   });
@@ -118,7 +153,7 @@ describe('Capture live-dump corpus — proposal-local grounding and multi-act re
     const flashing = proposals.find((proposal) => /flashing/i.test(proposal.summary));
     const merchant = proposals.find((proposal) => /merchant/i.test(proposal.summary));
     const invoice = proposals.find((proposal) => /invoice/i.test(proposal.summary));
-    const tools = proposals.find((proposal) => /tools/i.test(proposal.summary) && /Riverside/i.test(proposal.sourceText ?? proposal.summary));
+    const tools = proposals.find((proposal) => /^Tools at Riverside Apartments$/i.test(proposal.summary));
     expect(flashing).toBeDefined();
     expect(merchant).toBeDefined();
     expect(invoice).toBeDefined();
@@ -132,6 +167,7 @@ describe('Capture live-dump corpus — proposal-local grounding and multi-act re
       tools?.jobId,
       JSON.stringify(proposals.map(({ summary, sourceText, jobId, actId }) => ({ summary, sourceText, jobId, actId }))),
     ).toBe('job-riverside');
+    expect(tools?.sourceText).not.toMatch(/invoice|Hobson/i);
     expect(proposals.some((proposal) => /James/i.test(proposal.summary))).toBe(false);
   });
 
