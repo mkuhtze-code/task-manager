@@ -111,6 +111,34 @@ function jobsMentionedIn(text: string, context: CaptureGraphContext): CaptureGra
   ];
 }
 
+// A proposal can inherit a source span covering the whole spoken dump. Narrow
+// that span to the clause most strongly represented by the proposal summary
+// before resolving its Job. Action boundaries are included because dictation
+// frequently omits punctuation between adjacent acts.
+function proposalLocalSource(source: string, summary: string): string {
+  const clauses = source
+    .split(/(?<=[.!?;])\s+|\s+(?=(?:call|email|send|message|text|inspect|invoice|order|buy|purchase|prepare|print|schedule|book|meet|remind|ping|follow\s+up|drive|head|travel|visit|tomorrow|today|yesterday)\b)/i)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (clauses.length < 2) return source;
+
+  const summaryTokens = [...new Set(normalize(summary).split(' ').filter((token) =>
+    token.length >= 4 && !['with', 'from', 'that', 'this', 'them', 'they', 'your', 'about'].includes(token)
+  ))];
+  if (summaryTokens.length === 0) return source;
+
+  const scored = clauses.map((clause) => ({
+    clause,
+    score: summaryTokens.reduce((total, token) =>
+      total + (normalize(clause).split(' ').includes(token) ? 1 : 0), 0
+    ),
+  }));
+  const best = Math.max(...scored.map((item) => item.score));
+  if (best === 0) return source;
+  const winners = scored.filter((item) => item.score === best);
+  return winners.length === 1 ? winners[0].clause : winners.map((item) => item.clause).join(' ');
+}
+
 function resolveJob(
   proposal: CaptureProposalItem,
   context: CaptureGraphContext,
@@ -121,6 +149,8 @@ function resolveJob(
   const source = proposal.sourceText?.trim() || proposal.summary.trim();
   const summary = proposal.summary.trim();
   const sourceMatches = jobsMentionedIn(source, context);
+  const localSource = proposalLocalSource(source, summary);
+  const localSourceMatches = jobsMentionedIn(localSource, context);
   const summaryMatches = summary && summary !== source
     ? jobsMentionedIn(summary, context)
     : [];
@@ -130,15 +160,20 @@ function resolveJob(
 
   const conflictingNarrowEvidence =
     summaryMatches.length > 1 ||
-    (summaryMatches.length === 0 && objectMatches.length > 1);
+    (summaryMatches.length === 0 && localSourceMatches.length > 1) ||
+    (summaryMatches.length === 0 && localSourceMatches.length === 0 && objectMatches.length > 1);
 
   if (conflictingNarrowEvidence) return { id: null, ambiguous: true };
 
   // A single Job in the proposal summary is the strongest available signal.
-  // Do not let a neighbouring Job in a broad source span or an upstream
-  // semantic projection override what this individual proposal says.
   if (summaryMatches.length === 1) {
     return { id: summaryMatches[0].id, ambiguous: false };
+  }
+  // When the upstream source span covers multiple acts, resolve against the
+  // clause whose action/content best matches this proposal, not another act's
+  // semantic object projection.
+  if (localSourceMatches.length === 1) {
+    return { id: localSourceMatches[0].id, ambiguous: false };
   }
   // A stale semantic object can name a neighbouring Job even when the
   // proposal's own source span identifies a different single Job. Prefer the
@@ -152,9 +187,10 @@ function resolveJob(
   ) {
     return { id: sourceMatches[0].id, ambiguous: false };
   }
-  // If the source spans several Jobs, an object-only match is accepted only
-  // when that exact object span is also present in the proposal source.
-  if (objectMatches.length === 1 && sourceMatches.length > 1 && !objectIsPresentInSource) {
+  // A semantic object is valid only when its matching Job belongs to the
+  // proposal-local clause. A matching name elsewhere in a broad utterance is
+  // not enough to attach an unrelated act to that Job.
+  if (objectMatches.length === 1 && sourceMatches.length > 1) {
     return { id: null, ambiguous: true };
   }
   if (objectMatches.length === 1) {
