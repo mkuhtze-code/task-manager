@@ -178,6 +178,38 @@ describe('resolveCaptureProposals', () => {
     expect(ambiguous.jobId ?? null).toBeNull();
   });
 
+  it('prefers the proposal source Job over a stale neighbouring object span', () => {
+    const [resolved] = resolveCaptureProposals({
+      rawText: 'Invoice Hobson Street. Tomorrow I am on tools all day at Riverside Apartments.',
+      proposals: [proposal({
+        summary: 'Be on tools all day tomorrow at Riverside Apartments',
+        sourceText: 'Tomorrow I am on tools all day at Riverside Apartments',
+        legacyFields: { objectText: 'Hobson Street job' },
+      })],
+      context: context({ jobs: [
+        { id: 'job-hobson', name: 'Hobson Street' },
+        { id: 'job-riverside', name: 'Riverside Apartments' },
+      ] }),
+    });
+    expect(resolved.jobId).toBe('job-riverside');
+  });
+
+  it('does not assign a clipped single-Job span when the full utterance names multiple Jobs', () => {
+    const [resolved] = resolveCaptureProposals({
+      rawText: 'Order brackets for Hobson and also Mellons if they are short',
+      proposals: [proposal({
+        summary: 'Order brackets, flashings, cable ties, markers and screws',
+        sourceText: 'Order brackets, flashings, cable ties, markers and screws for Hobson',
+      })],
+      context: context({ jobs: [
+        { id: 'job-hobson', name: 'Hobson Street' },
+        { id: 'job-mellons', name: 'Mellons Bay' },
+      ] }),
+    });
+    expect(resolved.jobId).toBeNull();
+    expect(resolved.legacyFields?.jobResolutionAmbiguous).toBe(true);
+  });
+
   it('leaves an act unassigned when it mentions two jobs by shortened names', () => {
     const [resolved] = resolveCaptureProposals({
       rawText: 'Order brackets for Hobson and also Mellons if they are short',
