@@ -158,12 +158,25 @@ function resolveJob(
   const objectText = typeof rawObjectText === 'string' ? rawObjectText.trim() : '';
   const objectMatches = objectText ? jobsMentionedIn(objectText, context) : [];
 
+  const rawMatches = jobsMentionedIn(rawText, context);
   const conflictingNarrowEvidence =
     summaryMatches.length > 1 ||
-    (summaryMatches.length === 0 && localSourceMatches.length > 1) ||
-    (summaryMatches.length === 0 && localSourceMatches.length === 0 && objectMatches.length > 1);
+    localSourceMatches.length > 1 ||
+    objectMatches.length > 1;
 
   if (conflictingNarrowEvidence) return { id: null, ambiguous: true };
+
+  // A clipped proposal span cannot turn one locally visible Job into a
+  // confident assignment when the original utterance names multiple Jobs.
+  // Run this before accepting a local single-Job match or semantic object.
+  if (
+    summaryMatches.length === 0 &&
+    objectMatches.length === 0 &&
+    rawMatches.length > 1 &&
+    sourceMatches.length <= 1
+  ) {
+    return { id: null, ambiguous: true };
+  }
 
   // A single Job in the proposal summary is the strongest available signal.
   if (summaryMatches.length === 1) {
@@ -196,18 +209,6 @@ function resolveJob(
   if (objectMatches.length === 1) {
     return { id: objectMatches[0].id, ambiguous: false };
   }
-  // A clipped source span may mention only one Job even though the original
-  // utterance names several. Without proposal-local summary/object evidence,
-  // do not turn that partial span into a confident Job assignment.
-  if (
-    summaryMatches.length === 0 &&
-    objectMatches.length === 0 &&
-    jobsMentionedIn(rawText, context).length > 1 &&
-    sourceMatches.length <= 1
-  ) {
-    return { id: null, ambiguous: true };
-  }
-
   // Semantic links are useful only when independently corroborated by the
   // proposal's narrow text or by a source span containing exactly one Job.
   const evidence = proposal.legacyFields?.entityLinks;
