@@ -10,17 +10,11 @@ import type { Task } from '@/lib/taskTypes';
 
 import {
   isJobDone,
+  jobNextTask,
   sortJobsForOverview,
 } from '@/lib/jobUtils';
 
-import {
-  buildClusters,
-  type HistoricalTask,
-} from '@/lib/taskIntelligence';
-
 import { NewJobSheet } from '@/components/JobSheets';
-import { CheckIcon, MapPinIcon } from '@/components/icons';
-
 import type { JobEvidenceSummary } from '@/components/DesktopJobCard';
 
 import { useEntitlements } from '@/hooks/useEntitlements';
@@ -55,7 +49,6 @@ export default function JobsHome() {
 
   const [jobs, setJobs] = useState<Job[]>([]);
   const [tasksByJob, setTasksByJob] = useState<Record<string, Task[]>>({});
-  const [history, setHistory] = useState<HistoricalTask[]>([]);
   const [evidenceByJob, setEvidenceByJob] = useState<EvidenceCounts>({});
 
   const [newJobOpen, setNewJobOpen] = useState(false);
@@ -105,11 +98,6 @@ export default function JobsHome() {
   );
 
 
-  const clusters = useMemo(
-    () => buildClusters(history),
-    [history]
-  );
-
   useEffect(() => {
     const {
       data: listener,
@@ -149,7 +137,6 @@ export default function JobsHome() {
     const [
       jobsResult,
       tasksResult,
-      historyResult,
       jobMediaResult,
       meetingsResult,
       observationsResult,
@@ -167,17 +154,6 @@ export default function JobsHome() {
         .eq('user_id', userId)
         .not('job_id', 'is', null)
         .order('order_index', { ascending: true }),
-
-      supabase
-        .from('tasks')
-        .select(
-          'text, actual_mins, location_text, lat, lng, job_id, created_at, completed_at'
-        )
-        .eq('user_id', userId)
-        .eq('status', 'done')
-        .not('actual_mins', 'is', null)
-        .order('completed_at', { ascending: false })
-        .limit(500),
 
       supabase
         .from('job_media')
@@ -349,20 +325,6 @@ export default function JobsHome() {
     setTasksByJob(byJob);
 
     setEvidenceByJob(counts);
-
-    setHistory(
-      (historyResult.data || []).map((row: any) => ({
-        text: row.text,
-        actual_mins: row.actual_mins,
-        location_text: row.location_text,
-        lat: row.lat,
-        lng: row.lng,
-        job_id: row.job_id,
-        created_at: row.created_at,
-        completed_at: row.completed_at,
-      }))
-    );
-
     setLoading(false);
   }
 
@@ -485,7 +447,7 @@ export default function JobsHome() {
 
   const todayKey = localDateStr(new Date());
   let activeTodayCount = 0;
-  let attentionCount = 0;
+  let unstartedCount = 0;
   let spotlightJobName: string | null = null;
   for (const job of sorted) {
     const jobTasks = tasksByJob[job.id] || [];
@@ -501,15 +463,78 @@ export default function JobsHome() {
       if (!spotlightJobName) spotlightJobName = job.name;
     }
     if (openTasks.length === 0) {
-      attentionCount += 1;
+      unstartedCount += 1;
     }
+  }
+
+  const openJobsInView = filtered.filter((job) => !isJobDone(tasksByJob[job.id] || []));
+  const completedJobsInView = filtered.filter((job) => isJobDone(tasksByJob[job.id] || []));
+
+  function renderJobRow(job: Job) {
+    const tasks = tasksByJob[job.id] || [];
+    const done = isJobDone(tasks);
+    const onToday = tasks.filter((task) =>
+      task.status !== 'done' && (
+        task.due_today ||
+        task.surface_date === todayStr ||
+        (task.due_date === todayStr && (!task.surface_date || task.surface_date <= todayStr))
+      )
+    ).length;
+    const nextTask = jobNextTask(tasks, todayStr);
+    const openTasks = tasks.filter((task) => task.status !== 'done').length;
+    const evidence = evidenceByJob[job.id] || EMPTY_EVIDENCE;
+    const evidenceSummary = [
+      evidence.files > 0 ? evidence.files + (evidence.files === 1 ? ' file' : ' files') : '',
+      evidence.photos > 0 ? evidence.photos + (evidence.photos === 1 ? ' photo' : ' photos') : '',
+      evidence.observations > 0 ? evidence.observations + (evidence.observations === 1 ? ' observation' : ' observations') : '',
+      evidence.meetings > 0 ? evidence.meetings + (evidence.meetings === 1 ? ' meeting' : ' meetings') : '',
+      evidence.siteDays > 0 ? evidence.siteDays + (evidence.siteDays === 1 ? ' site day' : ' site days') : '',
+    ].filter(Boolean).join(' · ');
+    const primaryContext = [
+      job.client,
+      job.location_text,
+      !done && nextTask ? 'Next: ' + nextTask.text : null,
+    ].filter(Boolean).join(' · ');
+
+    return (
+      <ObjectRow
+        key={job.id}
+        href={'/jobs/' + job.id}
+        ariaLabel={job.name + ', ' + (done ? 'complete' : openTasks + ' open tasks')}
+        className={done ? 'job-row completed experience-job-stream__item' : 'job-row experience-job-stream__item'}
+        objectType="job"
+        entityId={job.id}
+        state={done ? 'complete' : 'open'}
+        identity={job.name}
+        glance={<span data-experience-part="state" data-object-state-label>{done ? 'Complete' : openTasks + ' open' + (onToday > 0 ? ' · ' + (onToday === 1 ? '1 today' : onToday + ' today') : '')}</span>}
+        context={primaryContext || evidenceSummary ? (
+          <span className="jobs-row-context">
+            {primaryContext ? <span className="jobs-row-context__primary">{primaryContext}</span> : null}
+            {evidenceSummary ? <span className="jobs-row-context__evidence" data-experience-part="evidence" aria-label={'Evidence and activity: ' + evidenceSummary}>{evidenceSummary}</span> : null}
+          </span>
+        ) : null}
+      />
+    );
+  }
+
+  function renderJobGroup(title: string, groupJobs: Job[]) {
+    if (groupJobs.length === 0) return null;
+    return (
+      <section className="jobs-list-group" aria-label={title + ' jobs'}>
+        <header className="jobs-list-group__header">
+          <h2>{title}</h2>
+          <span>{groupJobs.length} {groupJobs.length === 1 ? 'job' : 'jobs'}</span>
+        </header>
+        <div className="job-list ins-object-list">
+          {groupJobs.map(renderJobRow)}
+        </div>
+      </section>
+    );
   }
 
   return (
     <div className="app-shell jobs-shell" data-surface-root="jobs">
-      <JobsInstrument activeTodayCount={activeTodayCount} openCount={openCount} attentionCount={attentionCount} doneCount={doneCount} spotlightJobName={spotlightJobName} canCreate={canJobs} onCreate={() => setNewJobOpen(true)} />
-
-      {!loading && <SurfaceDatePicker selectedDate={selectedDate} onChange={setSelectedDate} />}
+      <JobsInstrument activeTodayCount={activeTodayCount} openCount={openCount} unstartedCount={unstartedCount} doneCount={doneCount} spotlightJobName={spotlightJobName} canCreate={canJobs} loading={loading || entLoading} onCreate={() => setNewJobOpen(true)} />
 
       {error && (
         <button
@@ -524,26 +549,29 @@ export default function JobsHome() {
         </button>
       )}
 
-      {!loading && (
-        <div className="surface-controls surface-controls--instrument" data-surface-controls="jobs">
-        <ExperienceFilterBar
-          ariaLabel="Job filters"
-          value={listFilter}
-          onChange={setListFilter}
-          className="jobs-filter-row job-list-filter-sticky"
-          options={[
-            { key: 'open', label: 'Open', count: openCount },
-            { key: 'done', label: 'Done', count: doneCount },
-            { key: 'all', label: 'All' },
-          ]}
-        />
-        <input className="surface-search" type="search" aria-label="Search jobs" placeholder="Search jobs" value={search} onChange={(event) => setSearch(event.target.value)} />
+      {!loading && !entLoading && (
+        <div className="surface-controls surface-controls--instrument jobs-controls" data-surface-controls="jobs">
+          <ExperienceFilterBar
+            ariaLabel="Job filters"
+            value={listFilter}
+            onChange={setListFilter}
+            className="jobs-filter-row job-list-filter-sticky"
+            options={[
+              { key: 'open', label: 'Open', count: openCount },
+              { key: 'done', label: 'Done', count: doneCount },
+              { key: 'all', label: 'All', count: sorted.length },
+            ]}
+          />
+          <div className="jobs-controls__utility">
+            <SurfaceDatePicker selectedDate={selectedDate} onChange={setSelectedDate} label="Choose date to filter jobs" />
+            <input className="surface-search" type="search" aria-label="Search jobs, tasks and evidence" placeholder="Search work, tasks or evidence" value={search} onChange={(event) => setSearch(event.target.value)} />
+          </div>
         </div>
       )}
 
       {loading || entLoading ? (
         <InstrumentLoadingState label="Loading jobs" />
-      ) : sorted.length === 0 ? (
+      ) : error && sorted.length === 0 ? null : sorted.length === 0 ? (
         <div className="empty-state ins-surface-state ins-surface-state--empty"><span className="ins-surface-state__mark" aria-hidden="true" /><div className="empty-state-title">No jobs yet.
           </div>
 
@@ -560,44 +588,15 @@ export default function JobsHome() {
           </div>
         </div>
       ) : (
-        <div className="job-list ins-object-list">
-          {filtered.map((job) => {
-            const tasks = tasksByJob[job.id] || [];
-            const done = isJobDone(tasks);
-
-            const onToday = tasks.filter(
-              (task) => task.surface_date === todayStr
-            ).length;
-
-            const nextTask =
-              tasks.find((task) => task.status !== 'done') ||
-              null;
-            const openTasks = tasks.filter((task) => task.status !== 'done').length;
-            const evidence = evidenceByJob[job.id] || EMPTY_EVIDENCE;
-            const evidenceSummary = [
-              evidence.files > 0 ? evidence.files + (evidence.files === 1 ? ' file' : ' files') : '',
-              evidence.photos > 0 ? evidence.photos + (evidence.photos === 1 ? ' photo' : ' photos') : '',
-              evidence.observations > 0 ? evidence.observations + (evidence.observations === 1 ? ' observation' : ' observations') : '',
-              evidence.meetings > 0 ? evidence.meetings + (evidence.meetings === 1 ? ' meeting' : ' meetings') : '',
-              evidence.siteDays > 0 ? evidence.siteDays + (evidence.siteDays === 1 ? ' site day' : ' site days') : '',
-            ].filter(Boolean).join(' · ');
-
-            return (
-              <ObjectRow
-                key={job.id}
-                href={'/jobs/' + job.id}
-                ariaLabel={job.name + ', ' + (done ? 'complete' : openTasks + ' open tasks')}
-                className={done ? 'job-row completed experience-job-stream__item' : 'job-row experience-job-stream__item'}
-                objectType="job"
-                entityId={job.id}
-                state={done ? 'complete' : 'open'}
-                identity={job.name}
-                glance={<span data-experience-part="state" data-object-state-label>{done ? 'Complete' : openTasks + ' open' + (onToday > 0 ? ' · ' + (onToday === 1 ? '1 today' : onToday + ' today') : '')}</span>}
-                context={[job.client, job.location_text, !done && nextTask ? 'Next: ' + nextTask.text : null].filter(Boolean).join(' · ') || null}
-                trailing={evidenceSummary ? <span className="desk-job-card-summary mono" data-experience-part="evidence" title={evidenceSummary} aria-label={'Evidence and activity: ' + evidenceSummary}>{evidenceSummary}</span> : null}
-              />
-            );
-          })}
+        <div className="jobs-workspace">
+          {listFilter === 'all' ? (
+            <>
+              {renderJobGroup('Open work', openJobsInView)}
+              {renderJobGroup('Completed', completedJobsInView)}
+            </>
+          ) : (
+            renderJobGroup(listFilter === 'done' ? 'Completed' : 'Open work', filtered)
+          )}
         </div>
       )}
 
