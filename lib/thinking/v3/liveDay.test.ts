@@ -218,6 +218,10 @@ describe('history-backed day brain under stress', () => {
     expect(plan.overflowIds.length).toBeGreaterThan(plan.fitsIds.length);
     expect(plan.tasks.every((task) => task.fit !== 'poor')).toBe(true);
     expect(plan.tasks.every((task) => task.fit === 'strong')).toBe(true);
+    expect(plan.tasks.filter((task) => !task.inWindow).every((task) =>
+      task.behaviourReason?.includes('usually finished same day') &&
+      task.geometryReason !== null
+    )).toBe(true);
     expect(plan.tasks.every((task) => task.reason.includes('afternoon') || task.inWindow)).toBe(true);
 
     const segments = deriveDayObjectSegments(
