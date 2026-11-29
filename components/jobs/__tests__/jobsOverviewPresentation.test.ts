@@ -21,10 +21,13 @@ describe('Jobs overview presentation contract', () => {
     expect(page).toContain('jobs-list-group__header');
   });
 
-  it('keeps connected evidence visible in the job row context', () => {
-    expect(page).toContain('jobs-row-context__evidence');
-    expect(page).toContain('data-experience-part="evidence"');
-    expect(surfaces).toContain('.jobs-row-context__evidence');
+  it('renders jobs as structured work objects rather than plain text rows', () => {
+    expect(page).toContain('jobs-card-grid');
+    expect(page).toContain('jobs-card__next');
+    expect(page).toContain('jobs-card__progress-track');
+    expect(page).toContain('jobs-card__evidence');
+    expect(surfaces).toContain('.jobs-card-grid');
+    expect(surfaces).toContain('.jobs-card__progress-track');
   });
 
   it('does not present loading as a zero-work result', () => {
