@@ -53,7 +53,7 @@ describe('read-only day ledger context', () => {
         { id: 'tomorrow', text: 'Future task', status: 'pending', estimate_mins: 30, surface_date: '2026-11-30', due_date: null, intended_time: null, time_role: 'act', job_id: null, location_text: null },
       ],
       plan,
-      commitments: [{ id: 'meet-1', title: 'Site inspection', start_at: '2026-11-29T10:00:00', end_at: '2026-11-29T11:00:00', all_day: false, job_id: 'job-1' }],
+      commitments: [{ id: 'meet-1', title: 'Site inspection', start_at: '2026-11-29T10:00:00', end_at: '2026-11-29T11:00:00', all_day: false, job_id: 'job-1', location_text: 'Mellons Bay' }],
       jobs: [{ id: 'job-1', name: 'Mellons Bay renovation' }],
       places: [{ id: 'place-1', name: 'Mellons Bay' }],
     });
@@ -77,6 +77,7 @@ describe('read-only day ledger context', () => {
       behaviourReason: 'usually finished same day (8 completions)',
       geometryReason: 'No room left in the remaining free blocks.',
     });
+    expect(context.commitments[0]).toMatchObject({ jobId: 'job-1', placeId: 'place-1', place: 'Mellons Bay' });
     expect(context.openWork[1].behaviouralDisposition).toBe('waiting');
     expect(context.writeContract).toEqual({
       reviewRequired: true,
