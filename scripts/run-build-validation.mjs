@@ -47,12 +47,12 @@ if (failures.length) {
     if (failure.error) console.error(failure.error);
     const output = (failure.stdout + '\n' + failure.stderr).trim();
     const diagnosticLines = output.split(/\r?\n/).filter((line) =>
-      /FAIL|AssertionError|expected|Received|Expected|Test Files|Tests |\bError:|❯|Number of calls|Timed out|Unable to find/i.test(line)
+      /FAIL|AssertionError|expected|Received|Expected|Test Files|Tests |\bError:|error TS\d+|TS\d+:|Found \d+ errors?|❯|Number of calls|Timed out|Unable to find/i.test(line)
     );
     console.error('--- failure diagnostics ---');
     console.error(diagnosticLines.join('\n').slice(-60000));
     const limit = 12000;
-    if (output.length > limit) {
+    if (diagnosticLines.length === 0 || output.length > limit) {
       console.error('--- output tail ---');
       console.error(output.slice(-limit));
     }
