@@ -18,7 +18,7 @@ describe('Jobs overview presentation contract', () => {
   it('separates open and completed work when All is selected', () => {
     expect(page).toContain("renderJobGroup('Open work', openJobsInView)");
     expect(page).toContain("renderJobGroup('Completed', completedJobsInView)");
-    expect(page).toContain('jobs-list-group__header');
+    expect(page).toContain('jobs-stage__heading');
   });
 
   it('renders jobs as structured work objects rather than plain text rows', () => {
