@@ -128,7 +128,7 @@ export function buildDayLedgerContext(input: {
       return {
         id: task.id,
         title: task.text,
-        status: task.status === 'active' ? 'active' : 'pending',
+        status: task.status === 'active' ? ('active' as const) : ('pending' as const),
         remainingMins: Math.max(0, Math.round(planned?.estimatedRemainingMins ?? 0)),
         durationKnown: planned?.durationKnown ?? task.estimate_mins > 0,
         dueDate: task.due_date ?? null,
