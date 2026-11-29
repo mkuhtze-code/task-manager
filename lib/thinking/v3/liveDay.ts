@@ -455,7 +455,8 @@ export function buildLiveDayPlan(params: {
     if (carrySet.has(id) && !profile.protectFromCarry) {
       presentFit = 'carry_safe';
     } else {
-      if (durationKnown && !inWindow && (fit === 'strong' || fit === 'possible') && !profile.protectFromCarry) presentFit = 'poor';
+      // First-fit is a projection, not a same-day/defer verdict. Preserve
+      // learned fit semantics when geometry cannot place an otherwise relevant task.
       if (fit === 'blocked') presentFit = 'blocked';
       if (fit === 'protect') presentFit = 'protect';
     }
