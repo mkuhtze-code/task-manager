@@ -81,6 +81,7 @@ export type LiveTaskPlan = {
   /** Projected start within a free window (ms since epoch), if packed. */
   projectedStartMs: number | null;
   projectedEndMs: number | null;
+  preferredDayPart: 'morning' | 'midday' | 'afternoon' | 'evening' | null;
 };
 
 export type LiveDayPlan = {
@@ -142,14 +143,17 @@ function humanReason(
   largestMins: number,
   cost: number
 ): string {
+  const learnedPeriod = profile.learnedDayPart
+    ? `Usually planned in the ${profile.learnedDayPart} from ${profile.learnedDayPartSamples ?? 0} similar completions.`
+    : '';
   if (packFail === 'fragmented' && cost > 0) {
-    if (largestMins <= 0) {
-      return 'No free block left in the working day.';
-    }
-    return `Needs about ${cost}m uninterrupted; largest free block is ${largestMins}m.`;
+    const geometry = largestMins <= 0
+      ? 'No free block left in the working day.'
+      : `Needs about ${cost}m uninterrupted; largest free block is ${largestMins}m.`;
+    return [geometry, learnedPeriod].filter(Boolean).join(' ');
   }
   if (packFail === 'no_window' && cost > 0) {
-    return 'No room left in the remaining free blocks.';
+    return ['No room left in the remaining free blocks.', learnedPeriod].filter(Boolean).join(' ');
   }
 
   const fit = profile.fit?.fit ?? 'unknown';
@@ -429,6 +433,7 @@ export function buildLiveDayPlan(params: {
         inWindow: false,
         projectedStartMs: null,
         projectedEndMs: null,
+        preferredDayPart: null,
       };
       tasks.push(plan);
       byId[id] = plan;
@@ -449,13 +454,13 @@ export function buildLiveDayPlan(params: {
         largest > 0 && cap > largest + 5 ? 'fragmented' : 'no_window';
     }
 
-    // Presentation fit: keep engine protect/blocked; demote strong/possible
-    // when packing failed due to fragmentation.
+    // Presentation fit preserves behavioural evidence; packing is reported separately.
     let presentFit = fit;
     if (carrySet.has(id) && !profile.protectFromCarry) {
       presentFit = 'carry_safe';
     } else {
-      if (durationKnown && !inWindow && (fit === 'strong' || fit === 'possible') && !profile.protectFromCarry) presentFit = 'poor';
+      // First-fit is a projection, not a same-day/defer verdict. Preserve
+      // learned fit semantics when geometry cannot place an otherwise relevant task.
       if (fit === 'blocked') presentFit = 'blocked';
       if (fit === 'protect') presentFit = 'protect';
     }
@@ -497,6 +502,7 @@ export function buildLiveDayPlan(params: {
       inWindow,
       projectedStartMs: placement && inWindow ? placement.startMs : null,
       projectedEndMs: placement && inWindow ? placement.endMs : null,
+      preferredDayPart: profile.learnedDayPart ?? null,
     };
     tasks.push(plan);
     byId[id] = plan;

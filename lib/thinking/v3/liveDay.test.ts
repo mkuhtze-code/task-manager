@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { Task } from '@/lib/taskTypes';
+import { buildRuntimeObservations } from '@/lib/thinking/runtimeObservations';
+import { deriveDayObjectSegments } from '@/lib/today/dayObject';
 import {
   buildLiveDayPlan,
   freeWindows,
@@ -182,6 +184,53 @@ describe('buildLiveDayPlan contextual fit selection', () => {
     expect(plan.overflowIds).not.toContain('unknown');
     expect(plan.plannedTaskMins).toBe(15);
     expect(plan.byId.unknown).toBeDefined();
+  });
+});
+
+describe('history-backed day brain under stress', () => {
+  it('keeps a high same-day class actionable across a tight 24-task afternoon', () => {
+    const now = at(15);
+    const history = Array.from({ length: 8 }, (_, index) => ({
+      text: 'Supplier follow up',
+      actual_mins: 35 + index,
+      created_at: new Date(now.getFullYear(), now.getMonth(), now.getDate(), 9, index).toISOString(),
+      completed_at: new Date(now.getFullYear(), now.getMonth(), now.getDate(), 14, index).toISOString(),
+      intended_time: '14:00',
+      job_id: null,
+      location_text: null,
+    }));
+    const runtime = buildRuntimeObservations(history);
+    const tasks = Array.from({ length: 24 }, (_, index) =>
+      timedTask(`supplier-${index}`, 45, index)
+    );
+    for (const task of tasks) task.text = 'Supplier follow up';
+
+    const plan = buildLiveDayPlan({
+      now,
+      openTasks: tasks,
+      history,
+      runtime,
+      remainingWindowMins: 120,
+      workEndMins: 17 * 60,
+      remainingWorkMins: 24 * 45,
+    });
+
+    expect(plan.overflowIds.length).toBeGreaterThan(plan.fitsIds.length);
+    expect(plan.tasks.every((task) => task.fit !== 'poor')).toBe(true);
+    expect(plan.tasks.every((task) => task.fit === 'strong')).toBe(true);
+    expect(plan.tasks.every((task) => task.reason.includes('afternoon') || task.inWindow)).toBe(true);
+
+    const segments = deriveDayObjectSegments(
+      tasks.map((task) => ({
+        task: { ...task, intended_time: null },
+        remainingForThis: 45,
+      })),
+      [],
+      0,
+      plan,
+    );
+    expect(segments.find((segment) => segment.id === 'afternoon')?.rows).toHaveLength(24);
+    expect(segments.some((segment) => segment.id === 'later' || segment.id === 'unplaced')).toBe(false);
   });
 });
 

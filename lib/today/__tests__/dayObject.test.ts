@@ -45,6 +45,41 @@ describe('Today day-object segmentation', () => {
     expect(segments.some((segment) => segment.id === 'unplaced')).toBe(false);
   });
 
+  it('uses a learned day-part when geometry cannot pack the task', () => {
+    const plan = {
+      fitsIds: [],
+      byId: {
+        learned: {
+          fit: 'strong',
+          preferredDayPart: 'morning',
+          projectedStartMs: null,
+        },
+      },
+      sequence: { carryIds: [] },
+    } as unknown as LiveDayPlan;
+    const segments = deriveDayObjectSegments([row(null, 45, 'learned')], [], 0, plan, '2026-11-26');
+    expect(segments.find((segment) => segment.id === 'morning')?.rows.map((item) => item.task.id)).toEqual(['learned']);
+    expect(segments.some((segment) => segment.id === 'later')).toBe(false);
+  });
+
+  it('keeps high same-day-fit work actionable when no free block can be projected', () => {
+    const plan = {
+      fitsIds: [],
+      byId: {
+        sameDay: {
+          fit: 'strong',
+          preferredDayPart: null,
+          inWindow: false,
+          projectedStartMs: null,
+        },
+      },
+      sequence: { carryIds: [] },
+    } as unknown as LiveDayPlan;
+    const segments = deriveDayObjectSegments([row(null, 75, 'sameDay')], [], 0, plan, '2026-11-26');
+    expect(segments.find((segment) => segment.id === 'flexible')?.rows.map((item) => item.task.id)).toEqual(['sameDay']);
+    expect(segments.some((segment) => segment.id === 'later')).toBe(false);
+  });
+
   it('keeps carry, likely-later, blocked and unplaced work distinct', () => {
     const plan = {
       fitsIds: [],

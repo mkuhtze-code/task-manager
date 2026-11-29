@@ -97,8 +97,19 @@ function travelLoad<T extends DayObjectRow>(items: T[], driveFromBaseMins: numbe
 }
 
 function projectedMinute<T extends DayObjectRow>(row: T, plan?: LiveDayPlan): number | null {
-  if (row.task.time_role === 'conditional' || !plan || !plan.fitsIds.includes(row.task.id)) return null;
-  const ms = plan.byId[row.task.id]?.projectedStartMs;
+  if (row.task.time_role === 'conditional' || !plan) return null;
+  const taskPlan = plan.byId[row.task.id];
+  // A stable learned period is a placement hint, not a fabricated clock time.
+  // It remains useful when today's remaining geometry cannot pack the task.
+  if (!plan.fitsIds.includes(row.task.id)) {
+    const learned = taskPlan?.preferredDayPart;
+    if (learned === 'morning') return 540;
+    if (learned === 'midday') return 750;
+    if (learned === 'afternoon') return 900;
+    if (learned === 'evening') return 1080;
+    return null;
+  }
+  const ms = taskPlan?.projectedStartMs;
   if (ms == null || !Number.isFinite(ms)) return null;
   const date = new Date(ms);
   return Number.isNaN(date.getTime()) ? null : date.getHours() * 60 + date.getMinutes();
@@ -182,7 +193,11 @@ export function deriveDayObjectSegments<
   // Grounded job/place work has a reliable operational home even when the
   // fit planner has no clock projection. Keep it on Today as Flexible rather
   // than letting a generic carry/poor/blocked fit label bury that context.
-  const flexible = schedulableUnplaced.filter(isJobOrPlaceLinked);
+  const flexible = schedulableUnplaced.filter((row) =>
+    isJobOrPlaceLinked(row) ||
+    plan?.byId[row.task.id]?.fit === 'strong' ||
+    plan?.byId[row.task.id]?.fit === 'possible'
+  );
   const flexibleIds = new Set(flexible.map((row) => row.task.id));
   const unresolved = schedulableUnplaced.filter((row) => !flexibleIds.has(row.task.id));
   const carry = unresolved.filter((row) => plan?.sequence.carryIds.includes(row.task.id) || plan?.byId[row.task.id]?.fit === 'carry_safe');
@@ -205,7 +220,7 @@ export function deriveDayObjectSegments<
     disposition<T, C>('later', 'Likely later', later, [], driveFromBaseMins, plan),
     disposition<T, C>('blocked', 'Blocked by today plan', blocked, [], driveFromBaseMins, plan),
     disposition<T, C>('waiting', 'Waiting for a trigger', waiting, [], driveFromBaseMins, plan),
-    disposition<T, C>('flexible', 'Flexible job and place work', flexible, [], driveFromBaseMins, plan),
+    disposition<T, C>('flexible', 'Flexible and same-day work', flexible, [], driveFromBaseMins, plan),
     disposition<T, C>('unplaced', 'Needs placement', needsPlacement, invalidCommitments, driveFromBaseMins, plan),
   ].filter((item): item is DayObjectSegment<T, C> => item !== null);
   return [...segments, ...extra];

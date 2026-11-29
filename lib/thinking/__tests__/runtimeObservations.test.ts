@@ -15,6 +15,7 @@ function hist(partial: Partial<HistoricalTask> & { text: string }): HistoricalTa
     job_id: partial.job_id ?? null,
     created_at: partial.created_at ?? '2026-03-01T09:00:00.000Z',
     completed_at: partial.completed_at ?? '2026-03-01T10:00:00.000Z',
+    intended_time: partial.intended_time ?? null,
   };
 }
 
@@ -41,6 +42,60 @@ describe('runtimeObservations', () => {
     expect(signals.sameDayRate!).toBeLessThan(0.4);
     expect(signals.explainBehaviour).toMatch(/moves forward|carried/i);
     expect(signals.explainDuration).toMatch(/≈/);
+  });
+
+  it('learns a stable day-part from repeated explicit intended times', () => {
+    const history = [
+      hist({ text: 'Prepare supplier quote', intended_time: '09:00' }),
+      hist({ text: 'Prepare supplier quote', intended_time: '09:30' }),
+      hist({ text: 'Prepare supplier quote', intended_time: '10:00' }),
+      hist({ text: 'Prepare supplier quote', intended_time: '10:30' }),
+      hist({ text: 'Prepare supplier quote', intended_time: '15:00' }),
+    ];
+    const runtime = buildRuntimeObservations(history);
+    const signals = lookupTaskSignals('Prepare supplier quote', runtime);
+    expect(signals.preferredDayPart).toBe('morning');
+    expect(signals.dayPartSamples).toBe(5);
+  });
+
+  it('caps runtime evidence to the newest 200 completions regardless of input order', () => {
+    const history = Array.from({ length: 205 }, (_, index) =>
+      hist({
+        text: 'Repeated service follow-up',
+        actual_mins: 20 + index,
+        created_at: new Date(Date.UTC(2026, 0, 1 + index)).toISOString(),
+        completed_at: new Date(Date.UTC(2026, 0, 1 + index, 1)).toISOString(),
+      })
+    );
+    const runtime = buildRuntimeObservations(history);
+    expect(runtime.history).toHaveLength(200);
+    expect(runtime.history[0].actual_mins).toBe(224);
+    expect(runtime.history[199].actual_mins).toBe(25);
+  });
+
+  it('prefers qualified job history for same-day and day-part affinity', () => {
+    const history: HistoricalTask[] = [
+      ...Array.from({ length: 4 }, (_, index) => hist({
+        text: 'Site inspection',
+        job_id: 'job-current',
+        intended_time: '15:00',
+        created_at: `2026-04-0${index + 1}T09:00:00.000Z`,
+        completed_at: `2026-04-0${index + 1}T15:00:00.000Z`,
+      })),
+      ...Array.from({ length: 4 }, (_, index) => hist({
+        text: 'Site inspection',
+        job_id: 'job-other',
+        intended_time: '09:00',
+        created_at: `2026-04-0${index + 1}T09:00:00.000Z`,
+        completed_at: `2026-04-1${index + 1}T09:00:00.000Z`,
+      })),
+    ];
+    const runtime = buildRuntimeObservations(history);
+    const signals = lookupTaskSignals('Site inspection', runtime, { jobId: 'job-current' });
+    expect(signals.sameDayRate).toBe(1);
+    expect(signals.sameDaySamples).toBe(4);
+    expect(signals.preferredDayPart).toBe('afternoon');
+    expect(signals.dayPartSamples).toBe(4);
   });
 
   it('returns empty signals for blank text', () => {

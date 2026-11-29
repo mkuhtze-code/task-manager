@@ -88,6 +88,8 @@ export type TaskSignals = {
   /** S1 matched work identity leaf. */
   workLeaf: WorkLeaf | null;
   workKey: string | null;
+  preferredDayPart: 'morning' | 'midday' | 'afternoon' | 'evening' | null;
+  dayPartSamples: number;
 };
 
 function tokenize(text: string): Set<string> {
@@ -176,10 +178,14 @@ export function buildRuntimeObservations(
     timezone?: string;
   }
 ): RuntimeObservations {
-  const capped =
-    history.length > RUNTIME_HISTORY_CAP
-      ? history.slice(0, RUNTIME_HISTORY_CAP)
-      : history;
+  // Normalize ordering before applying the runtime cap. Callers usually
+  // fetch newest-first, but tests and other consumers may supply any order.
+  const newestFirst = [...history].sort((a, b) => {
+    const aTime = Date.parse(a.completed_at ?? a.created_at ?? '') || 0;
+    const bTime = Date.parse(b.completed_at ?? b.created_at ?? '') || 0;
+    return bTime - aTime;
+  });
+  const capped = newestFirst.slice(0, RUNTIME_HISTORY_CAP);
 
   const clusters = buildClusters(capped);
   const behaviourByLabel: Record<string, ClusterBehaviour> = {};
@@ -320,6 +326,8 @@ export function lookupTaskSignals(
     hierarchicalDuration: null,
     workLeaf: null,
     workKey: null,
+    preferredDayPart: null,
+    dayPartSamples: 0,
   };
 
   const trimmed = text.trim();
@@ -329,6 +337,40 @@ export function lookupTaskSignals(
   const match = findBestCluster(tokenize(trimmed), runtime.clusters);
   const matchedLabel = match?.cluster.label ?? estimate?.matchedLabel ?? null;
   const location = match?.cluster.location ?? null;
+
+  // Infer a preferred period only from repeated explicit intended-time history.
+  // Completion timestamps are not a proxy for when work should be scheduled.
+  const periodCounts: Record<'morning' | 'midday' | 'afternoon' | 'evening', number> = {
+    morning: 0, midday: 0, afternoon: 0, evening: 0,
+  };
+  const normalizedPlace = (value?: string | null) => (value ?? '').trim().toLocaleLowerCase();
+  const contextHistory = runtime.history.filter((sample) =>
+    Boolean(context?.jobId && sample.job_id === context.jobId) ||
+    Boolean(context?.locationText && normalizedPlace(sample.location_text) === normalizedPlace(context.locationText))
+  );
+  const textHistory = match
+    ? runtime.history.filter((sample) =>
+        jaccard(tokenize(trimmed), tokenize(sample.text)) >= MATCH_THRESHOLD
+      )
+    : [];
+  const periodHistory = contextHistory.length >= 3 ? contextHistory : textHistory;
+  for (const sample of periodHistory) {
+      const clock = typeof sample.intended_time === 'string' ? /^(\d{1,2}):(\d{2})$/.exec(sample.intended_time) : null;
+      if (!clock) continue;
+      const hour = Number(clock[1]);
+      const minute = Number(clock[2]);
+      if (hour > 23 || minute > 59) continue;
+      const mins = hour * 60 + minute;
+      const part = mins < 720 ? 'morning' : mins < 900 ? 'midday' : mins < 1080 ? 'afternoon' : 'evening';
+      periodCounts[part] += 1;
+  }
+  const periodEntries = Object.entries(periodCounts) as Array<[keyof typeof periodCounts, number]>;
+  periodEntries.sort((a, b) => b[1] - a[1]);
+  const dayPartSamples = periodEntries.reduce((sum, [, count]) => sum + count, 0);
+  const preferredDayPart =
+    dayPartSamples >= 3 && periodEntries[0][1] / dayPartSamples >= 0.6
+      ? periodEntries[0][0]
+      : null;
 
   let sameDayRate: number | null = null;
   let sameDaySamples = 0;
@@ -342,8 +384,17 @@ export function lookupTaskSignals(
     ? lookupClusterBehaviour(trimmed, runtime.behaviour)
     : null;
 
+  const contextSameDaySamples = contextHistory.filter((sample) => sample.created_at && sample.completed_at);
+  if (contextSameDaySamples.length >= 3) {
+    sameDaySamples = contextSameDaySamples.length;
+    sameDayRate = contextSameDaySamples.filter((sample) =>
+      sameCalendarDay(sample.created_at!, sample.completed_at!)
+    ).length / contextSameDaySamples.length;
+  }
+
   if (
     clusterBehaviour &&
+    contextSameDaySamples.length < 3 &&
     clusterBehaviour.sameDayRate != null &&
     clusterBehaviour.sampleCount >= MIN_BEHAVIOUR_SAMPLES
   ) {
@@ -491,5 +542,7 @@ export function lookupTaskSignals(
     hierarchicalDuration,
     workLeaf,
     workKey,
+    preferredDayPart,
+    dayPartSamples,
   };
 }
