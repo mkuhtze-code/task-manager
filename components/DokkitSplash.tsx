@@ -1,31 +1,19 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useAuth } from '@/lib/auth/AuthContext';
 
 /**
- * Dokkit launch splash — a direct port of the standalone HTML demo that
- * was verified working in a real browser. Two scenes (logo mark, then
- * wordmark) sit inside a single persistent backdrop. The backdrop is the
- * only element that ever covers the real app and it stays fully opaque
- * for the whole logo-then-word sequence, so there is never a moment
- * where two overlapping semi-transparent layers let the app bleed
- * through. It fades exactly once, at the very end.
+ * First-open brand reveal.
  *
- * The splash is shown once per browser session, not whenever the user
- * navigates back to Today. sessionStorage is intentionally used rather
- * than localStorage so a genuinely new app session gets a fresh launch.
- *
- * Timing:
- *   t = 1050ms  scene 1 exits (breathes in), scene 2 enters (breathes out) — right after the shake ends
- *   t = 3050ms  the backdrop itself fades out — the one and only reveal
- *   t = 4000ms  the whole backdrop is removed from the DOM entirely
+ * The splash is server-rendered so it is present on the very first paint.
+ * A tiny root-layout head script suppresses it before paint on repeat opens
+ * in the same browser session. The reveal hands off only after auth resolves.
  */
 export default function DokkitSplash() {
-  // Keep the splash hidden until the client has established whether this
-  // browser session has already seen it. This prevents a splash flash on
-  // every client navigation while keeping the launch behaviour deterministic.
-  const [visible, setVisible] = useState(false);
+  const { authReady } = useAuth();
   const [phase, setPhase] = useState(0);
+  const [sequenceDone, setSequenceDone] = useState(false);
   const [gone, setGone] = useState(false);
 
   useEffect(() => {
@@ -36,55 +24,63 @@ export default function DokkitSplash() {
       }
       sessionStorage.setItem('dokkit-splash-seen', '1');
     } catch {
-      // If storage is unavailable, still show the launch splash.
+      // Storage can be unavailable in private/restricted browsing contexts.
     }
 
-    setVisible(true);
+    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reducedMotion) {
+      setSequenceDone(true);
+      return;
+    }
 
-    // The CSS entrance animations are anchored to first paint — the
-    // server-rendered markup + stylesheet paint before React hydrates —
-    // while plain timers would start at hydration, drifting the crossfade
-    // later than the shake it is meant to follow on slow loads. Re-anchor
-    // the schedule to the CSS clock so the crossfade fires right after the
-    // shake ends regardless of how long hydration took. The logo-land
-    // animation keeps `forwards` fill, so it stays queryable after it
-    // finishes (the shake, with no fill, does not).
+    // Keep this in sync with the 80ms CSS animation delay below.
+    const logoAnimationDelayMs = 80;
     const img = document.getElementById('dokkitLogoImg');
-    const land =
-      img && typeof img.getAnimations === 'function'
-        ? img
-            .getAnimations()
-            .find((a) => (a as { animationName?: string }).animationName === 'dokkit-logo-land')
-        : undefined;
+    const land = img && typeof img.getAnimations === 'function'
+      ? img.getAnimations().find(
+          (animation) =>
+            (animation as { animationName?: string }).animationName === 'dokkit-logo-land'
+        )
+      : undefined;
     let cssStart = performance.now();
-    if (land && land.startTime != null && land.effect) {
-      cssStart = (land.startTime as number) - (land.effect.getTiming().delay ?? 0);
+    if (land?.startTime != null) {
+      // Animation.startTime is CSSNumberish (number | string) in current DOM typings.
+      const animationStart = Number(land.startTime);
+      if (Number.isFinite(animationStart)) {
+        cssStart = animationStart - logoAnimationDelayMs;
+      }
     }
     const at = (target: number) => Math.max(0, cssStart + target - performance.now());
-    const t1 = setTimeout(() => setPhase(1), at(1050));
-    const t2 = setTimeout(() => setPhase(2), at(3050));
-    const t3 = setTimeout(() => setGone(true), at(4000));
+
+    const wordmark = window.setTimeout(() => setPhase(1), at(1120));
+    const finishSequence = window.setTimeout(() => setSequenceDone(true), at(2700));
+
     return () => {
-      clearTimeout(t1);
-      clearTimeout(t2);
-      clearTimeout(t3);
+      window.clearTimeout(wordmark);
+      window.clearTimeout(finishSequence);
     };
   }, []);
 
-  if (!visible || gone) return null;
+  useEffect(() => {
+    if (!authReady || !sequenceDone || gone) return;
 
-  const backdropClass =
-    phase >= 2 ? 'dokkit-splash-backdrop exit' : 'dokkit-splash-backdrop';
-  const logoClass =
-    phase >= 1 ? 'dokkit-splash-scene exit' : 'dokkit-splash-scene';
-  const wordClass =
-    phase >= 1 ? 'dokkit-splash-scene in' : 'dokkit-splash-scene';
+    setPhase(2);
+    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const remove = window.setTimeout(() => setGone(true), reducedMotion ? 80 : 820);
+    return () => window.clearTimeout(remove);
+  }, [authReady, sequenceDone, gone]);
+
+  if (gone) return null;
+
+  const backdropClass = phase >= 2 ? 'dokkit-splash-backdrop exit' : 'dokkit-splash-backdrop';
+  const logoClass = phase >= 1 ? 'dokkit-splash-scene dokkit-splash-scene--logo exit' : 'dokkit-splash-scene dokkit-splash-scene--logo';
+  const wordClass = phase >= 1 ? 'dokkit-splash-scene dokkit-splash-scene--word in' : 'dokkit-splash-scene dokkit-splash-scene--word';
 
   return (
-    <div className={backdropClass}>
-      <div className={logoClass} id="dokkitLogoScene">
+    <div className={backdropClass} role="status" aria-label="Dokkit loading" aria-live="polite">
+      <div className={logoClass} id="dokkitLogoScene" aria-hidden="true">
         <div className="dokkit-impact" />
-        <img id="dokkitLogoImg" src="/app/android-chrome-512.png" alt="Dokkit logo" />
+        <img id="dokkitLogoImg" src="/app/android-chrome-512.png" alt="" />
       </div>
 
       <div className={wordClass} id="dokkitWordScene">

@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 
 import ErrorBoundary from '@/components/ErrorBoundary';
+import DokkitSplash from '@/components/DokkitSplash';
 import { AuthProvider } from '@/lib/auth/AuthContext';
 import { TodayHeaderProvider } from '@/components/today/TodayHeaderState';
 
@@ -20,6 +21,7 @@ export default function AppProviders({
   return (
     <ErrorBoundary>
       <AuthProvider>
+        <DokkitSplash />
         <TodayHeaderProvider>{children}</TodayHeaderProvider>
       </AuthProvider>
     </ErrorBoundary>
