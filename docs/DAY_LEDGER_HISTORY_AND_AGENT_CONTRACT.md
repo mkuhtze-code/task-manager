@@ -17,6 +17,8 @@ A pack failure is not a defer observation. LiveDayPlan.pack and inWindow continu
 
 ### Evidence admission
 
+Runtime observations retain the **300 most recent completions** (newest-first) for duration, same-day, carry, and contextual priors. This is a bounded working history, not a lifetime aggregate.
+
 - In Today placement, a same-day or defer disposition based on text-matched completion history requires at least **three** matched completions. Shared fit callers that do not opt into history-backed placement retain their legacy contract.
 - Same-day protection requires a same-day completion rate of at least 55%.
 - A moderate defer signal (same-day rate at or below the user's flexible threshold, or cluster carry rate at least 50%) with at least three samples produces Can move. Likely later is narrower: at least five matched completions and a same-day rate at or below 25%, or a cluster carry rate at least 75% with five samples.
