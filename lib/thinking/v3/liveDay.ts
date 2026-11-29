@@ -81,6 +81,7 @@ export type LiveTaskPlan = {
   /** Projected start within a free window (ms since epoch), if packed. */
   projectedStartMs: number | null;
   projectedEndMs: number | null;
+  preferredDayPart: 'morning' | 'midday' | 'afternoon' | 'evening' | null;
 };
 
 export type LiveDayPlan = {
@@ -429,6 +430,7 @@ export function buildLiveDayPlan(params: {
         inWindow: false,
         projectedStartMs: null,
         projectedEndMs: null,
+        preferredDayPart: null,
       };
       tasks.push(plan);
       byId[id] = plan;
@@ -498,6 +500,7 @@ export function buildLiveDayPlan(params: {
       inWindow,
       projectedStartMs: placement && inWindow ? placement.startMs : null,
       projectedEndMs: placement && inWindow ? placement.endMs : null,
+      preferredDayPart: profile.learnedDayPart ?? null,
     };
     tasks.push(plan);
     byId[id] = plan;
