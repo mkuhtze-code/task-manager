@@ -97,8 +97,19 @@ function travelLoad<T extends DayObjectRow>(items: T[], driveFromBaseMins: numbe
 }
 
 function projectedMinute<T extends DayObjectRow>(row: T, plan?: LiveDayPlan): number | null {
-  if (row.task.time_role === 'conditional' || !plan || !plan.fitsIds.includes(row.task.id)) return null;
-  const ms = plan.byId[row.task.id]?.projectedStartMs;
+  if (row.task.time_role === 'conditional' || !plan) return null;
+  const taskPlan = plan.byId[row.task.id];
+  // A stable learned period is a placement hint, not a fabricated clock time.
+  // It remains useful when today's remaining geometry cannot pack the task.
+  if (!plan.fitsIds.includes(row.task.id)) {
+    const learned = taskPlan?.preferredDayPart;
+    if (learned === 'morning') return 540;
+    if (learned === 'midday') return 750;
+    if (learned === 'afternoon') return 900;
+    if (learned === 'evening') return 1080;
+    return null;
+  }
+  const ms = taskPlan?.projectedStartMs;
   if (ms == null || !Number.isFinite(ms)) return null;
   const date = new Date(ms);
   return Number.isNaN(date.getTime()) ? null : date.getHours() * 60 + date.getMinutes();
