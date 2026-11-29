@@ -385,7 +385,7 @@ export function lookupTaskSignals(
     : null;
 
   const contextSameDaySamples = contextHistory.filter((sample) => sample.created_at && sample.completed_at);
-  if (contextSameDaySamples.length >= 3 && contextSameDaySamples.length >= sameDaySamples) {
+  if (contextSameDaySamples.length >= 3) {
     sameDaySamples = contextSameDaySamples.length;
     sameDayRate = contextSameDaySamples.filter((sample) =>
       sameCalendarDay(sample.created_at!, sample.completed_at!)
