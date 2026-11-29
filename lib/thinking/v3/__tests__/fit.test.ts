@@ -56,7 +56,7 @@ describe('decideTaskFit', () => {
       protectFromCarry: true, dueToday: true, hasIntendedTime: false,
       isActive: false, behaviour: null, clusterBehaviour: null, duration: null,
     });
-    expect(d.fit).toBe('poor');
+    expect(d.fit).toBe('uncertain');
     expect(d.protectFromCarry).toBe(true);
   });
 
@@ -84,6 +84,34 @@ describe('decideTaskFit', () => {
       duration: null,
     });
     expect(d.fit).toBe('carry_safe');
+  });
+
+  it('keeps a well-established same-day class active when the remaining window is too small', () => {
+    const d = decideTaskFit({
+      capacityMins: 95,
+      remainingWindowMins: 25,
+      sameDayRate: 0.82,
+      protectFromCarry: true,
+      dueToday: false,
+      hasIntendedTime: false,
+      isActive: false,
+      behaviour: null,
+      clusterBehaviour: {
+        clusterId: 'c2',
+        label: 'supplier follow-up',
+        sampleCount: 11,
+        sameDayRate: 0.82,
+        carryRate: 0.18,
+        durationDispersionMins: 12,
+        consistency: 0.8,
+        estimationLogBias: 0,
+        highVariance: false,
+      },
+      duration: null,
+    });
+    expect(d.fit).toBe('strong');
+    expect(d.protectFromCarry).toBe(true);
+    expect(d.reasons).toContain('usually finished same day (11 completions)');
   });
 
   it('marks strong when comfortably within window', () => {
