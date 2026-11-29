@@ -46,6 +46,10 @@ function isProposal(value: unknown): value is CaptureProposalItem {
   ) return false;
   if (value.blocked !== undefined && typeof value.blocked !== 'boolean') return false;
   if (value.selected !== undefined && typeof value.selected !== 'boolean') return false;
+  if (value.bookingAsAct !== undefined && typeof value.bookingAsAct !== 'boolean') return false;
+  if (value.confidence !== undefined && value.confidence !== null && (typeof value.confidence !== 'number' || !Number.isFinite(value.confidence))) return false;
+  if (value.status !== undefined && !['pending', 'created', 'failed', 'excluded'].includes(String(value.status))) return false;
+  if (value.legacyFields !== undefined && !isRecord(value.legacyFields)) return false;
   return true;
 }
 
