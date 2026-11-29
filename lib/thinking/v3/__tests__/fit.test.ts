@@ -56,7 +56,7 @@ describe('decideTaskFit', () => {
       protectFromCarry: true, dueToday: true, hasIntendedTime: false,
       isActive: false, behaviour: null, clusterBehaviour: null, duration: null,
     });
-    expect(d.fit).toBe('uncertain');
+    expect(d.fit).toBe('poor');
     expect(d.protectFromCarry).toBe(true);
   });
 
@@ -91,6 +91,7 @@ describe('decideTaskFit', () => {
       capacityMins: 95,
       remainingWindowMins: 25,
       sameDayRate: 0.82,
+      historyBackedPlacement: true,
       protectFromCarry: true,
       dueToday: false,
       hasIntendedTime: false,
