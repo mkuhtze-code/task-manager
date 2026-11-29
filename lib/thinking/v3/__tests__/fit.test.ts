@@ -86,6 +86,23 @@ describe('decideTaskFit', () => {
     expect(d.fit).toBe('carry_safe');
   });
 
+  it('preserves legacy non-Today carry behaviour when history sample counts are not supplied', () => {
+    const d = decideTaskFit({
+      capacityMins: 90,
+      remainingWindowMins: 30,
+      sameDayRate: 0.2,
+      sameDaySamples: 2,
+      protectFromCarry: false,
+      dueToday: false,
+      hasIntendedTime: false,
+      isActive: false,
+      behaviour: null,
+      clusterBehaviour: null,
+      duration: null,
+    });
+    expect(d.fit).toBe('carry_safe');
+  });
+
   it('does not infer a defer pattern from fewer than three matched completions', () => {
     const d = decideTaskFit({
       capacityMins: 90,
