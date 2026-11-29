@@ -238,6 +238,7 @@ export function urgencyForTask(
       : similarSameDayRate(task.text, history);
 
   const carryHeavy =
+    (signals?.sameDaySamples ?? 0) < MIN_DEFER_SAMPLES &&
     signals?.clusterBehaviour?.carryRate != null &&
     signals.clusterBehaviour.carryRate >= 0.5 &&
     signals.clusterBehaviour.sampleCount >= MIN_DEFER_SAMPLES;
