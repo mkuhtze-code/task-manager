@@ -41,6 +41,8 @@ export { decideTaskFit } from '@/lib/thinking/v3/fit';
 export const SOFT_DEFAULT_MINS = 30;
 
 const MIN_BEHAVIOUR_SAMPLES = 2;
+// A defer decision changes day placement; require stronger evidence than a duration hint.
+const MIN_DEFER_SAMPLES = 3;
 const DEFAULT_ANCHOR_SAME_DAY_RATE = 0.55;
 const DEFAULT_FLEXIBLE_SAME_DAY_RATE = 0.4;
 
@@ -238,7 +240,7 @@ export function urgencyForTask(
   const carryHeavy =
     signals?.clusterBehaviour?.carryRate != null &&
     signals.clusterBehaviour.carryRate >= 0.5 &&
-    signals.clusterBehaviour.sampleCount >= MIN_BEHAVIOUR_SAMPLES;
+    signals.clusterBehaviour.sampleCount >= MIN_DEFER_SAMPLES;
 
   if (behaviour && behaviour.rate >= anchorRate) {
     return {
