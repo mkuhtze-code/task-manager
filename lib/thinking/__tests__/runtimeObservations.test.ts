@@ -39,6 +39,7 @@ describe('runtimeObservations', () => {
     expect(signals.estimate).not.toBeNull();
     expect(signals.estimate!.suggestedMins).toBeGreaterThan(0);
     expect(signals.sameDayRate).not.toBeNull();
+    expect(signals.sameDayEvidenceSource).toBe('text');
     expect(signals.sameDayRate!).toBeLessThan(0.4);
     expect(signals.explainBehaviour).toMatch(/moves forward|carried/i);
     expect(signals.explainDuration).toMatch(/≈/);
@@ -94,8 +95,24 @@ describe('runtimeObservations', () => {
     const signals = lookupTaskSignals('Site inspection', runtime, { jobId: 'job-current' });
     expect(signals.sameDayRate).toBe(1);
     expect(signals.sameDaySamples).toBe(4);
+    expect(signals.sameDayEvidenceSource).toBe('context');
     expect(signals.preferredDayPart).toBe('afternoon');
     expect(signals.dayPartSamples).toBe(4);
+  });
+
+  it('uses saved-place history as contextual evidence when a job is absent', () => {
+    const history = Array.from({ length: 4 }, (_, index) => hist({
+      text: 'Site inspection',
+      location_text: 'Mellons Bay',
+      intended_time: '15:00',
+      created_at: `2026-05-0${index + 1}T09:00:00.000Z`,
+      completed_at: `2026-05-0${index + 1}T15:00:00.000Z`,
+    }));
+    const runtime = buildRuntimeObservations(history);
+    const signals = lookupTaskSignals('Site inspection', runtime, { locationText: 'Mellons Bay' });
+    expect(signals.sameDayEvidenceSource).toBe('context');
+    expect(signals.sameDayRate).toBe(1);
+    expect(signals.sameDaySamples).toBe(4);
   });
 
   it('returns empty signals for blank text', () => {
