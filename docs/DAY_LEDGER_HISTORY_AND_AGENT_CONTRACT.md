@@ -37,7 +37,7 @@ The UI may separately expose Can move, Blocked, Waiting, and Needs placement. No
 
 ## Working-day read-back contract
 
-lib/dayLedger.ts builds a versioned, read-only DayLedgerContext from the same LiveDayPlan used by Today. It includes:
+lib/dayLedger.ts builds a versioned, read-only DayLedgerContext from the same LiveDayPlan used by Today. It includes the viewed day, caller-supplied timezone, generation timestamp, and:
 - available minutes, remaining work, placed task minutes, day status, and exact free-window start/end/lengths (never a fabricated percentage);
 - fixed commitments;
 - open work, status, fit reason, behavioural disposition, pack geometry, projected times, intended time, due date, and conditional/waiting state;
