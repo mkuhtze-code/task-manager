@@ -72,6 +72,12 @@ describe('dayFit',
         created_at: '2026-01-11T08:00:00',
         completed_at: '2026-01-11T10:00:00',
       },
+      {
+        text: 'Send Lee quote',
+        actual_mins: 30,
+        created_at: '2026-01-12T08:00:00',
+        completed_at: '2026-01-12T10:00:00',
+      },
     ];
     const u = urgencyForTask({ text: 'Send Jordan quote', due_today: false, intended_time: null, estimate_mins: 0 }, history);
     expect(u.urgency).toBe('anchor');
@@ -91,6 +97,12 @@ describe('dayFit',
         actual_mins: 45,
         created_at: '2026-01-11T08:00:00',
         completed_at: '2026-01-18T10:00:00',
+      },
+      {
+        text: 'Update website footer',
+        actual_mins: 50,
+        created_at: '2026-01-12T08:00:00',
+        completed_at: '2026-01-19T10:00:00',
       },
     ];
     const u = urgencyForTask({ text: 'Update website', due_today: false, intended_time: null, estimate_mins: 0 }, history);
