@@ -46,8 +46,16 @@ if (failures.length) {
     console.error('\n===== FAILED: ' + failure.command + ' =====');
     if (failure.error) console.error(failure.error);
     const output = (failure.stdout + '\n' + failure.stderr).trim();
-    const limit = 30000;
-    console.error(output.length > limit ? output.slice(-limit) : output);
+    const diagnosticLines = output.split(/\r?\n/).filter((line) =>
+      /FAIL|AssertionError|expected|Received|Expected|Test Files|Tests |\bError:|❯|Number of calls|Timed out|Unable to find/i.test(line)
+    );
+    console.error('--- failure diagnostics ---');
+    console.error(diagnosticLines.join('\n').slice(-60000));
+    const limit = 12000;
+    if (output.length > limit) {
+      console.error('--- output tail ---');
+      console.error(output.slice(-limit));
+    }
   }
   process.exit(1);
 }

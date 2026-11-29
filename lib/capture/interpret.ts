@@ -128,7 +128,21 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
   // Only suppress the speech projection of the exact standalone day-anchor
   // span. A semantic act may cover the whole dump; substring matching would
   // discard unrelated calls/invoices that happen to follow the work anchor.
-  const canonicalProposals = hasDayAnchor
+  const speculativeWorkSegments = dayAnchorSegments.filter((segment) =>
+    /^(?:maybe|perhaps|possibly)\b/i.test(segment) &&
+    /\b(?:on\s+(?:the\s+)?tools|on\s+site|on-site|tied\s+up|flat\s+out|all[\s-]+day|whole day|entire day)\b/i.test(segment)
+  );
+  const isSpeculativeWorkProposal = (proposal: CaptureProposalItem) => {
+    if (!/\b(?:on\s+(?:the\s+)?tools|on\s+site|on-site|tied\s+up|flat\s+out|work all day|all[\s-]+day|whole day|entire day)\b/i.test(proposal.summary)) {
+      return false;
+    }
+    const source = normalizeCaptureSourceSpan(proposal.sourceText ?? '');
+    return speculativeWorkSegments.some((segment) => {
+      const speculative = normalizeCaptureSourceSpan(segment);
+      return !source || source.includes(speculative) || speculative.includes(source);
+    });
+  };
+  const canonicalProposals = (hasDayAnchor
     ? interpretation.proposals.filter((proposal) => {
         if (!proposal.sourceText) return true;
         const source = proposal.sourceText.trim().toLocaleLowerCase();
@@ -149,7 +163,7 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
         if (/\band\s+invoice\b/i.test(source)) return false;
         return true;
       })
-    : interpretation.proposals;
+    : interpretation.proposals).filter((proposal) => !isSpeculativeWorkProposal(proposal));
 
   // If the speech composer swallowed adjacent action sentences into a
   // situational work span, recover each explicit action-led sentence through
@@ -337,7 +351,7 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
     ...contextualAnchors,
     ...rawContextAnchors,
     ...dayAnchors,
-  ];
+  ].filter((proposal) => !isSpeculativeWorkProposal(proposal));
 
   // "After that" is a same-day dependency unless the dependent act supplies
   // its own date. Resolve it against the immediately preceding dated proposal,

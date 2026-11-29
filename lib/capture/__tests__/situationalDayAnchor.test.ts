@@ -55,4 +55,13 @@ describe('situational day-anchor capture', () => {
     const interpreted = interpretCapture({ text, source: 'text', todayIso: TODAY });
     expect(interpreted.proposals).toHaveLength(0);
   });
+
+  it('keeps unrelated positive actions while discarding a speculative site anchor', () => {
+    const interpreted = interpretCapture({
+      text: 'Maybe I will be on site all day at Harbour View. Call Ben tomorrow.',
+      source: 'text', todayIso: TODAY,
+    });
+    expect(interpreted.proposals.some((proposal) => /Ben/i.test(proposal.summary))).toBe(true);
+    expect(interpreted.proposals.some((proposal) => /Harbour View|on site/i.test(proposal.summary))).toBe(false);
+  });
 });

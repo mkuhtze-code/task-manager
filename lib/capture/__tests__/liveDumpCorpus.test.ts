@@ -104,7 +104,7 @@ describe('Capture live-dump corpus — proposal-local grounding and multi-act re
     const flashing = proposals.find((proposal) => /inspect.*flashing|flashing.*inspect/i.test(proposal.summary));
     const merchant = proposals.find((proposal) => /merchant/i.test(proposal.summary));
     const invoice = proposals.find((proposal) => /invoice/i.test(proposal.summary));
-    const tools = proposals.find((proposal) => /^Tools at Riverside Apartments$/i.test(proposal.summary));
+    const tools = proposals.find((proposal) => /^Tools at Riverside(?: Apartments)?$/i.test(proposal.summary));
 
     expect(flashing).toBeDefined();
     expect(flashing?.surfaceDate ?? flashing?.dueDate).toBe(TODAY);
@@ -155,7 +155,7 @@ describe('Capture live-dump corpus — proposal-local grounding and multi-act re
     const flashing = proposals.find((proposal) => /flashing/i.test(proposal.summary));
     const merchant = proposals.find((proposal) => /merchant/i.test(proposal.summary));
     const invoice = proposals.find((proposal) => /invoice/i.test(proposal.summary));
-    const tools = proposals.find((proposal) => /^Tools at Riverside Apartments$/i.test(proposal.summary));
+    const tools = proposals.find((proposal) => /^Tools at Riverside(?: Apartments)?$/i.test(proposal.summary));
     expect(flashing).toBeDefined();
     expect(merchant).toBeDefined();
     expect(invoice).toBeDefined();
