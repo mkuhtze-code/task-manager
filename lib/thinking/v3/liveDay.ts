@@ -143,14 +143,17 @@ function humanReason(
   largestMins: number,
   cost: number
 ): string {
+  const learnedPeriod = profile.learnedDayPart
+    ? `Usually planned in the ${profile.learnedDayPart} from ${profile.learnedDayPartSamples ?? 0} similar completions.`
+    : '';
   if (packFail === 'fragmented' && cost > 0) {
-    if (largestMins <= 0) {
-      return 'No free block left in the working day.';
-    }
-    return `Needs about ${cost}m uninterrupted; largest free block is ${largestMins}m.`;
+    const geometry = largestMins <= 0
+      ? 'No free block left in the working day.'
+      : `Needs about ${cost}m uninterrupted; largest free block is ${largestMins}m.`;
+    return [geometry, learnedPeriod].filter(Boolean).join(' ');
   }
   if (packFail === 'no_window' && cost > 0) {
-    return 'No room left in the remaining free blocks.';
+    return ['No room left in the remaining free blocks.', learnedPeriod].filter(Boolean).join(' ');
   }
 
   const fit = profile.fit?.fit ?? 'unknown';
