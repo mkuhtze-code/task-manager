@@ -304,6 +304,7 @@ export function profileTask(
         remainingWindowMins: window,
         sameDayRate: signals?.sameDayRate ?? null,
         sameDaySamples: signals?.sameDaySamples ?? 0,
+        historyBackedPlacement: true,
         protectFromCarry: urg.protectFromCarry,
         dueToday,
         hasIntendedTime: Boolean(
