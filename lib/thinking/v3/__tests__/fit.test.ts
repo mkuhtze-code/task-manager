@@ -86,11 +86,31 @@ describe('decideTaskFit', () => {
     expect(d.fit).toBe('carry_safe');
   });
 
+  it('does not infer a defer pattern from fewer than three matched completions', () => {
+    const d = decideTaskFit({
+      capacityMins: 90,
+      remainingWindowMins: 30,
+      sameDayRate: 0,
+      sameDaySamples: 2,
+      historyBackedPlacement: true,
+      protectFromCarry: true,
+      dueToday: false,
+      hasIntendedTime: false,
+      isActive: false,
+      behaviour: null,
+      clusterBehaviour: null,
+      duration: null,
+    });
+    expect(d.fit).toBe('uncertain');
+    expect(d.reasons).toContain('exceeds remaining window; no learned defer pattern');
+  });
+
   it('keeps a well-established same-day class active when the remaining window is too small', () => {
     const d = decideTaskFit({
       capacityMins: 95,
       remainingWindowMins: 25,
       sameDayRate: 0.82,
+      sameDaySamples: 11,
       historyBackedPlacement: true,
       protectFromCarry: true,
       dueToday: false,
