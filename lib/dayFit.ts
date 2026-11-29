@@ -251,7 +251,7 @@ export function urgencyForTask(
       protectFromCarry: true,
     };
   }
-  if (carryHeavy || (behaviour && behaviour.rate <= flexibleRate)) {
+  if (carryHeavy || (behaviour && behaviour.samples >= MIN_DEFER_SAMPLES && behaviour.rate <= flexibleRate)) {
     return {
       urgency: 'flexible',
       behaviourHint:
