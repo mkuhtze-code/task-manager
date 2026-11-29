@@ -44,7 +44,11 @@ export default function DokkitSplash() {
       : undefined;
     let cssStart = performance.now();
     if (land?.startTime != null) {
-      cssStart = land.startTime - logoAnimationDelayMs;
+      // Animation.startTime is CSSNumberish (number | string) in current DOM typings.
+      const animationStart = Number(land.startTime);
+      if (Number.isFinite(animationStart)) {
+        cssStart = animationStart - logoAnimationDelayMs;
+      }
     }
     const at = (target: number) => Math.max(0, cssStart + target - performance.now());
 
