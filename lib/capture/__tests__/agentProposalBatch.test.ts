@@ -46,6 +46,7 @@ describe('agent proposal review adapter', () => {
       rawText: 'Call Jordan at Mellons Bay job',
       proposals: [{
         ...proposal,
+        sourceText: 'Call Jordan at Mellons Bay job',
         jobId: 'untrusted-job',
         locationText: 'Unverified remote site',
       }],
