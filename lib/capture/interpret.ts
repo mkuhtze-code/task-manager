@@ -133,9 +133,11 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
     /\b(?:on\s+(?:the\s+)?tools|on\s+site|on-site|tied\s+up|flat\s+out|all[\s-]+day|whole day|entire day)\b/i.test(segment)
   );
   const isSpeculativeWorkProposal = (proposal: CaptureProposalItem) => {
-    if (!/\b(?:on\s+(?:the\s+)?tools|on\s+site|on-site|tied\s+up|flat\s+out|work all day|all[\s-]+day|whole day|entire day)\b/i.test(proposal.summary)) {
-      return false;
-    }
+    const isCommitment = proposal.reason === 'context_anchor' ||
+      proposal.reason === 'commitment_signal' ||
+      proposal.legacyFields?.kind === 'commitment' ||
+      /\b(?:on\s+(?:the\s+)?tools|on\s+site|on-site|tied\s+up|flat\s+out|work(?:ing)?(?:\s+all\s+day|\s+at)?|all[\s-]+day|whole day|entire day)\b/i.test(proposal.summary);
+    if (!isCommitment) return false;
     const source = normalizeCaptureSourceSpan(proposal.sourceText ?? '');
     return speculativeWorkSegments.some((segment) => {
       const speculative = normalizeCaptureSourceSpan(segment);

@@ -1014,6 +1014,14 @@ async function executeReviewedCaptureBatch(batchOverride?: PendingCaptureBatch) 
       defaultEstimateMins: parseMins(taskTime) ?? 0,
     },
   });
+  // Learn from the immutable settled transcript at acceptance as a fallback
+  // for input-event timing. This remains in-memory until the user accepts a
+  // proposal containing the corrected workspace token.
+  const pendingSpeechSource = pendingSpeechCorrectionSourceRef.current;
+  if (pendingSpeechSource) {
+    const correction = learnCaptureSpeechCorrection(pendingSpeechSource, batch.rawText, captureSpeechLexicon);
+    if (correction) speechCorrectionsRef.current[correction.source] = correction.target;
+  }
   // Once this review has been committed, no later draft edit belongs to this
   // speech result's one-time correction-learning window.
   pendingSpeechCorrectionSourceRef.current = '';
