@@ -46,6 +46,7 @@ describe('read-only day ledger context', () => {
       plan,
       commitments: [{ id: 'meet-1', title: 'Site inspection', start_at: '2026-11-29T10:00:00', end_at: '2026-11-29T11:00:00', all_day: false, job_id: 'job-1' }],
       jobs: [{ id: 'job-1', name: 'Mellons Bay renovation' }],
+      places: [{ id: 'place-1', name: 'Mellons Bay' }],
     });
 
     expect(context.authority).toBe('read_only');
@@ -56,6 +57,7 @@ describe('read-only day ledger context', () => {
       geometry: 'pack_overflow',
       jobId: 'job-1',
       jobName: 'Mellons Bay renovation',
+      placeId: 'place-1',
       place: 'Mellons Bay',
       preferredDayPart: 'afternoon',
       behaviourReason: 'usually finished same day (8 completions)',
