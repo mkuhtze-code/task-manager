@@ -343,9 +343,18 @@ export function lookupTaskSignals(
   const periodCounts: Record<'morning' | 'midday' | 'afternoon' | 'evening', number> = {
     morning: 0, midday: 0, afternoon: 0, evening: 0,
   };
-  if (match) {
-    for (const sample of runtime.history) {
-      if (jaccard(tokenize(trimmed), tokenize(sample.text)) < MATCH_THRESHOLD) continue;
+  const normalizedPlace = (value?: string | null) => (value ?? '').trim().toLocaleLowerCase();
+  const contextHistory = runtime.history.filter((sample) =>
+    Boolean(context?.jobId && sample.job_id === context.jobId) ||
+    Boolean(context?.locationText && normalizedPlace(sample.location_text) === normalizedPlace(context.locationText))
+  );
+  const textHistory = match
+    ? runtime.history.filter((sample) =>
+        jaccard(tokenize(trimmed), tokenize(sample.text)) >= MATCH_THRESHOLD
+      )
+    : [];
+  const periodHistory = contextHistory.length >= 3 ? contextHistory : textHistory;
+  for (const sample of periodHistory) {
       const clock = typeof sample.intended_time === 'string' ? /^(\d{1,2}):(\d{2})$/.exec(sample.intended_time) : null;
       if (!clock) continue;
       const hour = Number(clock[1]);
@@ -354,7 +363,6 @@ export function lookupTaskSignals(
       const mins = hour * 60 + minute;
       const part = mins < 720 ? 'morning' : mins < 900 ? 'midday' : mins < 1080 ? 'afternoon' : 'evening';
       periodCounts[part] += 1;
-    }
   }
   const periodEntries = Object.entries(periodCounts) as Array<[keyof typeof periodCounts, number]>;
   periodEntries.sort((a, b) => b[1] - a[1]);
@@ -375,6 +383,16 @@ export function lookupTaskSignals(
   const clusterBehaviour = runtime.behaviour
     ? lookupClusterBehaviour(trimmed, runtime.behaviour)
     : null;
+
+  if (contextHistory.length >= 3) {
+    const contextSamples = contextHistory.filter((sample) => sample.created_at && sample.completed_at);
+    if (contextSamples.length >= 3 && contextSamples.length >= sameDaySamples) {
+      sameDaySamples = contextSamples.length;
+      sameDayRate = contextSamples.filter((sample) =>
+        sameCalendarDay(sample.created_at!, sample.completed_at!)
+      ).length / contextSamples.length;
+    }
+  }
 
   if (
     clusterBehaviour &&
