@@ -24,7 +24,6 @@ import SurfaceDatePicker from '@/components/SurfaceDatePicker';
 import { ExperienceFilterBar } from '@/components/ExperienceFilterBar';
 import { useSurfaceReturnState } from '@/hooks/useSurfaceReturnState';
 import { registerDesktopPrimaryAction } from '@/lib/captureOpen';
-import ObjectRow from '@/components/instrument/ObjectRow';
 import { JobsInstrument } from '@/components/jobs/JobsInstrument';
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 
@@ -470,63 +469,90 @@ export default function JobsHome() {
   const openJobsInView = filtered.filter((job) => !isJobDone(tasksByJob[job.id] || []));
   const completedJobsInView = filtered.filter((job) => isJobDone(tasksByJob[job.id] || []));
 
-  function renderJobRow(job: Job) {
+  function renderJobCard(job: Job) {
     const tasks = tasksByJob[job.id] || [];
     const done = isJobDone(tasks);
-    const onToday = tasks.filter((task) =>
-      task.status !== 'done' && (
-        task.due_today ||
-        task.surface_date === todayStr ||
-        (task.due_date === todayStr && (!task.surface_date || task.surface_date <= todayStr))
-      )
+    const openTasks = tasks.filter((task) => task.status !== 'done');
+    const completedTasks = tasks.length - openTasks.length;
+    const onToday = openTasks.filter((task) =>
+      task.due_today ||
+      task.surface_date === todayStr ||
+      (task.due_date === todayStr && (!task.surface_date || task.surface_date <= todayStr))
     ).length;
     const nextTask = jobNextTask(tasks, todayStr);
-    const openTasks = tasks.filter((task) => task.status !== 'done').length;
     const evidence = evidenceByJob[job.id] || EMPTY_EVIDENCE;
-    const evidenceSummary = [
-      evidence.files > 0 ? evidence.files + (evidence.files === 1 ? ' file' : ' files') : '',
-      evidence.photos > 0 ? evidence.photos + (evidence.photos === 1 ? ' photo' : ' photos') : '',
-      evidence.observations > 0 ? evidence.observations + (evidence.observations === 1 ? ' observation' : ' observations') : '',
-      evidence.meetings > 0 ? evidence.meetings + (evidence.meetings === 1 ? ' meeting' : ' meetings') : '',
-      evidence.siteDays > 0 ? evidence.siteDays + (evidence.siteDays === 1 ? ' site day' : ' site days') : '',
-    ].filter(Boolean).join(' · ');
-    const primaryContext = [
-      job.client,
-      job.location_text,
-      !done && nextTask ? 'Next: ' + nextTask.text : null,
-    ].filter(Boolean).join(' · ');
+    const evidenceItems = [
+      evidence.photos ? { label: 'Photos', count: evidence.photos } : null,
+      evidence.files ? { label: 'Files', count: evidence.files } : null,
+      evidence.observations ? { label: 'Notes', count: evidence.observations } : null,
+      evidence.meetings ? { label: 'Meetings', count: evidence.meetings } : null,
+      evidence.siteDays ? { label: 'Site days', count: evidence.siteDays } : null,
+    ].filter((item): item is { label: string; count: number } => item !== null);
+    const progress = tasks.length ? Math.round((completedTasks / tasks.length) * 100) : 0;
+    const status = done ? 'Complete' : tasks.length === 0 ? 'Ready to start' : 'In progress';
+    const scheduledLabel = job.scheduled_date
+      ? new Date(job.scheduled_date + 'T12:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+      : null;
+    const context = [job.client, job.location_text].filter(Boolean).join(' · ');
 
     return (
-      <ObjectRow
+      <a
         key={job.id}
         href={'/jobs/' + job.id}
-        ariaLabel={job.name + ', ' + (done ? 'complete' : openTasks + ' open tasks')}
-        className={done ? 'job-row completed experience-job-stream__item' : 'job-row experience-job-stream__item'}
-        objectType="job"
-        entityId={job.id}
-        state={done ? 'complete' : 'open'}
-        identity={job.name}
-        glance={<span data-experience-part="state" data-object-state-label>{done ? 'Complete' : openTasks + ' open' + (onToday > 0 ? ' · ' + (onToday === 1 ? '1 today' : onToday + ' today') : '')}</span>}
-        context={primaryContext || evidenceSummary ? (
-          <span className="jobs-row-context">
-            {primaryContext ? <span className="jobs-row-context__primary">{primaryContext}</span> : null}
-            {evidenceSummary ? <span className="jobs-row-context__evidence" data-experience-part="evidence" aria-label={'Evidence and activity: ' + evidenceSummary}>{evidenceSummary}</span> : null}
+        className="jobs-card"
+        data-testid="jobs-card"
+        data-state={done ? 'complete' : tasks.length === 0 ? 'unstarted' : 'active'}
+        aria-label={job.name + ', ' + status + ', ' + openTasks.length + ' open tasks'}
+      >
+        <span className="jobs-card__topline">
+          <span className={'jobs-card__status' + (done ? ' is-complete' : onToday ? ' is-today' : '')}>
+            <span aria-hidden="true" />
+            {onToday && !done ? (onToday === 1 ? '1 action today' : onToday + ' actions today') : status}
           </span>
-        ) : null}
-      />
+          {scheduledLabel ? <span className="jobs-card__scheduled">SCHEDULED · {scheduledLabel}</span> : null}
+        </span>
+        <span className="jobs-card__identity">
+          <strong>{job.name}</strong>
+          {context ? <span>{context}</span> : <span className="jobs-card__context-empty">Job workspace</span>}
+        </span>
+        <span className="jobs-card__next">
+          <span className="jobs-card__next-label">{done ? 'WORK CLOSED' : nextTask ? 'NEXT ACTION' : 'WORK TO DEFINE'}</span>
+          <strong>{done ? 'All tasks complete' : nextTask ? nextTask.text : 'Add the first task to this job'}</strong>
+          {!done && nextTask?.location_text ? <small>{nextTask.location_text}</small> : null}
+        </span>
+        <span className="jobs-card__progress">
+          <span className="jobs-card__progress-track" aria-hidden="true">
+            <span style={{ width: progress + '%' }} />
+          </span>
+          <span className="jobs-card__progress-copy">{completedTasks} of {tasks.length} tasks complete</span>
+        </span>
+        <span className="jobs-card__footer">
+          <span className="jobs-card__task-counts">
+            <strong>{openTasks.length}</strong><small>OPEN</small>
+            {onToday > 0 ? <><i aria-hidden="true" /><strong>{onToday}</strong><small>TODAY</small></> : null}
+          </span>
+          {evidenceItems.length ? (
+            <span className="jobs-card__evidence" aria-label={'Connected evidence: ' + evidenceItems.map((item) => item.count + ' ' + item.label.toLowerCase()).join(', ')}>
+              {evidenceItems.slice(0, 3).map((item) => <span key={item.label}><strong>{item.count}</strong> {item.label}</span>)}
+              {evidenceItems.length > 3 ? <span>+{evidenceItems.length - 3}</span> : null}
+            </span>
+          ) : <span className="jobs-card__evidence jobs-card__evidence--empty">No linked evidence yet</span>}
+          <span className="jobs-card__open" aria-hidden="true">↗</span>
+        </span>
+      </a>
     );
   }
 
   function renderJobGroup(title: string, groupJobs: Job[]) {
     if (groupJobs.length === 0) return null;
     return (
-      <section className="jobs-list-group" aria-label={title + ' jobs'}>
-        <header className="jobs-list-group__header">
-          <h2>{title}</h2>
-          <span>{groupJobs.length} {groupJobs.length === 1 ? 'job' : 'jobs'}</span>
+      <section className="jobs-stage" aria-label={title + ' jobs'}>
+        <header className="jobs-stage__heading">
+          <div><span>{title === 'Open work' ? 'CURRENT REGISTER' : 'CLOSED REGISTER'}</span><h2>{title}</h2></div>
+          <strong>{String(groupJobs.length).padStart(2, '0')} <small>{groupJobs.length === 1 ? 'JOB' : 'JOBS'}</small></strong>
         </header>
-        <div className="job-list ins-object-list">
-          {groupJobs.map(renderJobRow)}
+        <div className="jobs-card-grid">
+          {groupJobs.map(renderJobCard)}
         </div>
       </section>
     );

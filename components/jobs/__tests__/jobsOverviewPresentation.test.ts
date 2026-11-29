@@ -18,13 +18,16 @@ describe('Jobs overview presentation contract', () => {
   it('separates open and completed work when All is selected', () => {
     expect(page).toContain("renderJobGroup('Open work', openJobsInView)");
     expect(page).toContain("renderJobGroup('Completed', completedJobsInView)");
-    expect(page).toContain('jobs-list-group__header');
+    expect(page).toContain('jobs-stage__heading');
   });
 
-  it('keeps connected evidence visible in the job row context', () => {
-    expect(page).toContain('jobs-row-context__evidence');
-    expect(page).toContain('data-experience-part="evidence"');
-    expect(surfaces).toContain('.jobs-row-context__evidence');
+  it('renders jobs as structured work objects rather than plain text rows', () => {
+    expect(page).toContain('jobs-card-grid');
+    expect(page).toContain('jobs-card__next');
+    expect(page).toContain('jobs-card__progress-track');
+    expect(page).toContain('jobs-card__evidence');
+    expect(surfaces).toContain('.jobs-card-grid');
+    expect(surfaces).toContain('.jobs-card__progress-track');
   });
 
   it('does not present loading as a zero-work result', () => {
