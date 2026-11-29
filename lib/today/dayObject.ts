@@ -193,11 +193,13 @@ export function deriveDayObjectSegments<
   // Grounded job/place work has a reliable operational home even when the
   // fit planner has no clock projection. Keep it on Today as Flexible rather
   // than letting a generic carry/poor/blocked fit label bury that context.
-  const flexible = schedulableUnplaced.filter((row) =>
-    isJobOrPlaceLinked(row) ||
-    plan?.byId[row.task.id]?.fit === 'strong' ||
-    plan?.byId[row.task.id]?.fit === 'possible'
-  );
+  const flexible = schedulableUnplaced.filter((row) => {
+    const fit = plan?.byId[row.task.id]?.fit;
+    // Grounding is useful, but must not mask an explicit learned defer,
+    // carry candidate, or fixed-time block.
+    if (fit === 'poor' || fit === 'carry_safe' || fit === 'blocked') return false;
+    return isJobOrPlaceLinked(row) || fit === 'strong' || fit === 'possible';
+  });
   const flexibleIds = new Set(flexible.map((row) => row.task.id));
   const unresolved = schedulableUnplaced.filter((row) => !flexibleIds.has(row.task.id));
   // Strong learned defer is admitted to Likely later before the broader
