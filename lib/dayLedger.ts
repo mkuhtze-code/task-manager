@@ -9,6 +9,8 @@ export type DayLedgerContext = {
   schemaVersion: 1;
   authority: 'read_only';
   day: string;
+  timeZone: string | null;
+  generatedAt: string;
   capacity: {
     availableMins: number;
     remainingWorkMins: number;
@@ -71,6 +73,7 @@ type LedgerTask = Pick<
 
 export function buildDayLedgerContext(input: {
   day: string;
+  timeZone?: string | null;
   tasks: LedgerTask[];
   plan: LiveDayPlan;
   commitments?: Array<{
@@ -148,6 +151,8 @@ export function buildDayLedgerContext(input: {
     schemaVersion: 1,
     authority: 'read_only',
     day: input.day,
+    timeZone: input.timeZone ?? null,
+    generatedAt: input.plan.now.toISOString(),
     capacity: {
       availableMins: Math.max(0, Math.round(input.plan.availableMins)),
       remainingWorkMins: Math.max(0, Math.round(input.plan.remainingWorkMins)),
