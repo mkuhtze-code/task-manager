@@ -313,13 +313,13 @@ function matchDateWord(
   today: string,
 ): { date: string; matchLength: number } | null {
   // today / tomorrow / tonight
-  if (/^tomorrow\b/.test(lowerFrom)) {
+  if (/^tomorrow\b/i.test(lowerFrom)) {
     return { date: addDays(today, 1), matchLength: 'tomorrow'.length };
   }
-  if (/^today\b/.test(lowerFrom)) {
+  if (/^today\b/i.test(lowerFrom)) {
     return { date: today, matchLength: 'today'.length };
   }
-  if (/^tonight\b/.test(lowerFrom)) {
+  if (/^tonight\b/i.test(lowerFrom)) {
     return { date: today, matchLength: 'tonight'.length };
   }
 

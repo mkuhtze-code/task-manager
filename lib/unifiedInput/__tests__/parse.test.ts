@@ -44,10 +44,13 @@ describe('parseThought', () => {
     expect(parseThought('lunch at 12pm', TODAY).time?.hour).toBe(12);
   });
 
-  it('parses tomorrow / today / tonight', () => {
+  it('parses tomorrow / today / tonight regardless of sentence casing', () => {
     expect(parseThought('do it tomorrow', TODAY).date).toBe('2026-09-05');
     expect(parseThought('do it today', TODAY).date).toBe('2026-09-04');
     expect(parseThought('do it tonight', TODAY).date).toBe('2026-09-04');
+    expect(parseThought('Tomorrow', TODAY).date).toBe('2026-09-05');
+    expect(parseThought('Today', TODAY).date).toBe('2026-09-04');
+    expect(parseThought('Tonight', TODAY).date).toBe('2026-09-04');
   });
 
   it('parses a future weekday name', () => {
