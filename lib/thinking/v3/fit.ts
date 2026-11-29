@@ -182,6 +182,25 @@ export function decideTaskFit(input: FitInput): FitDecision {
   // still decide whether this work is protected or can move.
   if (input.dueToday) reasons.push('due today');
 
+  // Behaviour is an independent same-day signal, not a side effect of
+  // remaining clock geometry. A well-established same-day class stays in
+  // today's active work even when atomic packing cannot project a start.
+  if (
+    input.sameDayRate != null &&
+    input.sameDayRate >= 0.55 &&
+    (input.clusterBehaviour?.sampleCount ?? 0) >= 3
+  ) {
+    reasons.push(`usually finished same day (${input.clusterBehaviour?.sampleCount ?? 0} completions)`);
+    return {
+      fit: 'strong',
+      confidence: input.sameDayRate >= 0.7 ? 'high' : 'medium',
+      protectFromCarry: true,
+      reasons,
+      effectiveCapacityMins: cost,
+      durationLevel,
+    };
+  }
+
   const window =
     input.calendar?.remainingWindowMins ?? input.remainingWindowMins;
   const minsToNext = input.calendar?.minsToNextCommitment ?? null;
@@ -224,10 +243,12 @@ export function decideTaskFit(input: FitInput): FitDecision {
       };
     }
 
-    reasons.push('exceeds remaining window');
+    // Geometry alone cannot establish that a task belongs later.
+    // Keep it actionable and let liveDay report the pack constraint separately.
+    reasons.push('exceeds remaining window; no learned defer pattern');
     return {
-      fit: 'poor',
-      confidence: 'medium',
+      fit: 'uncertain',
+      confidence: 'low',
       protectFromCarry: input.protectFromCarry,
       reasons,
       effectiveCapacityMins: cost,
