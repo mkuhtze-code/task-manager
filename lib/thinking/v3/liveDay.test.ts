@@ -195,7 +195,7 @@ describe('history-backed day brain under stress', () => {
       actual_mins: 35 + index,
       created_at: new Date(now.getFullYear(), now.getMonth(), now.getDate(), 9, index).toISOString(),
       completed_at: new Date(now.getFullYear(), now.getMonth(), now.getDate(), 14, index).toISOString(),
-      intended_time: '14:00',
+      intended_time: '15:00',
       job_id: null,
       location_text: null,
     }));
