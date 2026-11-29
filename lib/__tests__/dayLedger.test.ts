@@ -22,8 +22,6 @@ describe('read-only day ledger context', () => {
           behaviourReason: 'usually finished same day (8 completions)',
           geometryReason: 'No room left in the remaining free blocks.',
           preferredDayPart: 'afternoon',
-      behaviourReason: 'usually finished same day (8 completions)',
-      geometryReason: 'No room left in the remaining free blocks.',
         },
         waiting: {
           fitLabel: 'Not enough evidence',
@@ -60,6 +58,8 @@ describe('read-only day ledger context', () => {
       jobName: 'Mellons Bay renovation',
       place: 'Mellons Bay',
       preferredDayPart: 'afternoon',
+      behaviourReason: 'usually finished same day (8 completions)',
+      geometryReason: 'No room left in the remaining free blocks.',
     });
     expect(context.openWork[1].behaviouralDisposition).toBe('waiting');
     expect(context.writeContract).toEqual({
