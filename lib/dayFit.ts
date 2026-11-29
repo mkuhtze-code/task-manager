@@ -238,7 +238,7 @@ export function urgencyForTask(
       : similarSameDayRate(task.text, history);
 
   const carryHeavy =
-    (signals?.sameDaySamples ?? 0) < MIN_DEFER_SAMPLES &&
+    signals?.sameDayEvidenceSource !== 'context' &&
     signals?.clusterBehaviour?.carryRate != null &&
     signals.clusterBehaviour.carryRate >= 0.5 &&
     signals.clusterBehaviour.sampleCount >= MIN_DEFER_SAMPLES;
@@ -307,6 +307,7 @@ export function profileTask(
         remainingWindowMins: window,
         sameDayRate: signals?.sameDayRate ?? null,
         sameDaySamples: signals?.sameDaySamples ?? 0,
+        sameDayEvidenceSource: signals?.sameDayEvidenceSource ?? 'none',
         historyBackedPlacement: true,
         protectFromCarry: urg.protectFromCarry,
         dueToday,
