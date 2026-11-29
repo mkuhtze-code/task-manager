@@ -45,7 +45,7 @@ import { shrinkTowardPrior } from '@/lib/thinking/v3/stats';
 const MATCH_THRESHOLD = 0.4;
 const MIN_BEHAVIOUR_SAMPLES = 2;
 /** Cap history fed into behaviour + clusters for runtime cost. */
-const RUNTIME_HISTORY_CAP = 200;
+const RUNTIME_HISTORY_CAP = 300;
 
 export type ClusterBehaviour = {
   sameDayRate: number;
