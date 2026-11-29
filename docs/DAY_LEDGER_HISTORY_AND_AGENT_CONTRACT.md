@@ -41,7 +41,7 @@ lib/dayLedger.ts builds a versioned, read-only DayLedgerContext from the same Li
 - available minutes, remaining work, placed task minutes, day status, and free-window lengths (never a fabricated percentage);
 - fixed commitments;
 - open work, status, fit reason, behavioural disposition, pack geometry, intended time, due date, and conditional/waiting state;
-- job IDs/names and place text where already grounded.
+- job IDs/names and saved-place IDs resolved by exact name/keyword match (ambiguous or unmatched place text remains text-only).
 
 The builder is deliberately pure. A future authenticated endpoint can load the user's current records and call it without duplicating capacity or fit logic. This change does not add an unauthenticated data endpoint.
 
