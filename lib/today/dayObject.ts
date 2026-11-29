@@ -200,12 +200,15 @@ export function deriveDayObjectSegments<
   );
   const flexibleIds = new Set(flexible.map((row) => row.task.id));
   const unresolved = schedulableUnplaced.filter((row) => !flexibleIds.has(row.task.id));
-  const carry = unresolved.filter((row) => plan?.sequence.carryIds.includes(row.task.id) || plan?.byId[row.task.id]?.fit === 'carry_safe');
-  const carryIds = new Set(carry.map((row) => row.task.id));
-  const rest = unresolved.filter((row) => !carryIds.has(row.task.id));
-  const later = rest.filter((row) => plan?.byId[row.task.id]?.fit === 'poor');
+  // Strong learned defer is admitted to Likely later before the broader
+  // sequence carry set; otherwise the sequence can swallow the stronger signal.
+  const later = unresolved.filter((row) => plan?.byId[row.task.id]?.fit === 'poor');
   const laterIds = new Set(later.map((row) => row.task.id));
-  const restAfterLater = rest.filter((row) => !laterIds.has(row.task.id));
+  const notLater = unresolved.filter((row) => !laterIds.has(row.task.id));
+  const carry = notLater.filter((row) => plan?.sequence.carryIds.includes(row.task.id) || plan?.byId[row.task.id]?.fit === 'carry_safe');
+  const carryIds = new Set(carry.map((row) => row.task.id));
+  const rest = notLater.filter((row) => !carryIds.has(row.task.id));
+  const restAfterLater = rest;
   const blocked = restAfterLater.filter((row) => plan?.byId[row.task.id]?.fit === 'blocked');
   const blockedIds = new Set(blocked.map((row) => row.task.id));
   const restAfterFit = restAfterLater.filter((row) => !blockedIds.has(row.task.id));
