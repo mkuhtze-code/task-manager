@@ -142,10 +142,10 @@ function formatClock(ms: number): string {
 
 function learnedBehaviourReason(profile: DayFitProfile): string | null {
   const evidence = profile.fit?.reasons?.find((reason) =>
-    /usually finished same day|often moves forward/i.test(reason)
+    /usually finished same day|often moves forward|repeatedly completed on a later day/i.test(reason)
   );
   if (evidence) return evidence;
-  if (/usually finished same day|often moves forward/i.test(profile.behaviourHint ?? '')) {
+  if (/usually finished same day|often moves forward|repeatedly completed on a later day/i.test(profile.behaviourHint ?? '')) {
     return profile.behaviourHint;
   }
   return null;
@@ -178,7 +178,7 @@ function humanReason(
     ? `Usually planned in the ${profile.learnedDayPart} from ${profile.learnedDayPartSamples ?? 0} similar completions.`
     : '';
   const behaviour = learnedBehaviourReason(profile);
-  const geometry = packGeometryReason(packFail, largestMins, cost);
+  const geometry = profile.fit?.fit === 'poor' ? null : packGeometryReason(packFail, largestMins, cost);
   if (geometry) return [behaviour, geometry, learnedPeriod].filter(Boolean).join(' ');
   const fit = profile.fit?.fit ?? 'unknown';
   const fromEngine = behaviour ?? profile.fit?.reasons?.[0];
@@ -482,7 +482,7 @@ export function buildLiveDayPlan(params: {
 
     // Presentation fit preserves behavioural evidence; packing is reported separately.
     let presentFit = fit;
-    if (carrySet.has(id) && !profile.protectFromCarry) {
+    if (carrySet.has(id) && !profile.protectFromCarry && fit !== 'poor') {
       presentFit = 'carry_safe';
     } else {
       // First-fit is a projection, not a same-day/defer verdict. Preserve
@@ -495,7 +495,7 @@ export function buildLiveDayPlan(params: {
     cumulative += cap;
 
     const behaviourReason = learnedBehaviourReason(profile);
-    const taskGeometryReason = carrySet.has(id) ? null : packGeometryReason(packFail, largest, cap);
+    const taskGeometryReason = carrySet.has(id) || fit === 'poor' ? null : packGeometryReason(packFail, largest, cap);
     const reason = carrySet.has(id) && !profile.protectFromCarry
       ? 'Your learned work pattern suggests this is a safe candidate to move out of today.'
       : humanReason(profile, inWindow, packFail, largest, cap);
