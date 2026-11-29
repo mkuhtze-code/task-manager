@@ -84,7 +84,7 @@ describe('Today day-object segmentation', () => {
     const plan = {
       fitsIds: [],
       byId: { later: { fit: 'poor' }, blocked: { fit: 'blocked' }, unresolved: { fit: 'unknown' } },
-      sequence: { carryIds: ['carry'] },
+      sequence: { carryIds: ['carry', 'later'] },
     } as unknown as LiveDayPlan;
     const segments = deriveDayObjectSegments([
       row(null, 45, 'carry'), row(null, 30, 'later'),
