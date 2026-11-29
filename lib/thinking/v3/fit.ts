@@ -30,6 +30,7 @@ export type FitInput = {
   remainingWindowMins: number | null;
   sameDayRate: number | null;
   sameDaySamples?: number;
+  sameDayEvidenceSource?: 'context' | 'text' | 'none';
   /** Enables Today-only separation of behavioural disposition from pack geometry. */
   historyBackedPlacement?: boolean;
   protectFromCarry: boolean;
@@ -98,7 +99,7 @@ function mayCarry(input: FitInput): boolean {
     (input.historyBackedPlacement !== true || (input.sameDaySamples ?? 0) >= 3)
   ) return true;
   if (
-    (input.historyBackedPlacement !== true || (input.sameDaySamples ?? 0) < 3) &&
+    (input.historyBackedPlacement !== true || input.sameDayEvidenceSource !== 'context') &&
     input.clusterBehaviour?.carryRate != null &&
     input.clusterBehaviour.carryRate >= 0.5 &&
     (input.historyBackedPlacement !== true || input.clusterBehaviour.sampleCount >= 3)
@@ -126,7 +127,7 @@ function strongDeferEvidence(input: FitInput): { samples: number; sameDayRate: n
     return { samples: input.sameDaySamples, sameDayRate: input.sameDayRate };
   }
   if (
-    (input.sameDaySamples ?? 0) < 3 &&
+    input.sameDayEvidenceSource !== 'context' &&
     input.clusterBehaviour?.carryRate != null &&
     input.clusterBehaviour.carryRate >= 0.75 &&
     input.clusterBehaviour.sampleCount >= 5
