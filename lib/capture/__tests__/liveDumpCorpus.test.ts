@@ -119,7 +119,9 @@ describe('Capture live-dump corpus — proposal-local grounding and multi-act re
     expect(flashing?.jobId).toBe('job-mellons');
     expect(merchant?.jobId).not.toBe('job-mellons');
     expect(tools).toMatchObject({ surfaceDate: TOMORROW, timeRole: 'event', estimateMins: 480, jobId: 'job-riverside' });
-    expect(tools?.sourceText).toMatch(/^Tomorrow I'm on the tools all day at Riverside Apartments\.?$/i);
+    // Preserve the utterance's actual discourse marker; do not rewrite
+    // "while I'm" into a canonicalized "Tomorrow I'm" source span.
+    expect(tools?.sourceText).toMatch(/^while I'm on tools all day tomorrow at Riverside\.?$/i);
     expect(tools?.sourceText).not.toMatch(/invoice|Hobson/i);
     expect(tools?.locationText).toMatch(/Riverside/i);
     expect(proposals.some((proposal) => /James/i.test(proposal.summary))).toBe(false);

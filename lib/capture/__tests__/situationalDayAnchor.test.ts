@@ -47,11 +47,12 @@ describe('situational day-anchor capture', () => {
     expect(['none', 'clarify']).toContain(interpreted.outcome);
   });
 
-  it('keeps speculative day language out of the review queue', () => {
-    const interpreted = interpretCapture({
-      text: 'Maybe I will be on site all day at Harbour View',
-      source: 'text', todayIso: TODAY,
-    });
+  it.each([
+    'Maybe I will be on site all day at Harbour View',
+    "Perhaps I'll be on the tools all day at Harbour View tomorrow",
+    'Possibly I am tied up all day at Harbour View',
+  ])('keeps speculative day language out of the review queue: %s', (text) => {
+    const interpreted = interpretCapture({ text, source: 'text', todayIso: TODAY });
     expect(interpreted.proposals).toHaveLength(0);
   });
 });
