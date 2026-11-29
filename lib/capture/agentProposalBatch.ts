@@ -86,17 +86,20 @@ export function createAgentCaptureInterpretation(
   // Agent-provided IDs for jobs/places are hints, not grounding. Clear them
   // and run the same deterministic resolver as Capture against authorised
   // graph context before any proposal reaches the review surface.
-  const ungrounded = proposals.map((proposal) => ({
-    ...proposal,
-    jobId: null,
-    locationText: null,
-    blocked: proposal.blocked === true || proposal.operation === 'link',
-    blockReason: proposal.operation === 'link'
-      ? 'Link proposals are not supported by the shared commit path yet.'
-      : proposal.blockReason ?? null,
-    idempotencyTaskId: undefined,
-    createdTaskId: null,
-  }));
+  const ungrounded = proposals.map((proposal) => {
+    const clean = { ...proposal };
+    delete clean.idempotencyTaskId;
+    return {
+      ...clean,
+      jobId: null,
+      locationText: null,
+      blocked: proposal.blocked === true || proposal.operation === 'link',
+      blockReason: proposal.operation === 'link'
+        ? 'Link proposals are not supported by the shared commit path yet.'
+        : proposal.blockReason ?? null,
+      createdTaskId: null,
+    };
+  });
   const resolved = resolveCaptureProposals({
     rawText: input.rawText,
     proposals: ungrounded,
@@ -105,14 +108,17 @@ export function createAgentCaptureInterpretation(
 
   // Agent selection/status flags are not authority. Every item enters review
   // as pending and selected; the person decides what is actually committed.
-  const staged = resolved.map((proposal) => ({
-    ...proposal,
-    selected: true,
-    status: 'pending' as const,
-    error: null,
-    createdTaskId: null,
-    idempotencyTaskId: undefined,
-  }));
+  const staged = resolved.map((proposal) => {
+    const clean = { ...proposal };
+    delete clean.idempotencyTaskId;
+    return {
+      ...clean,
+      selected: true,
+      status: 'pending' as const,
+      error: null,
+      createdTaskId: null,
+    };
+  });
   const actionable = staged.filter((proposal) => !proposal.blocked).length;
   return {
     rawText: input.rawText,
