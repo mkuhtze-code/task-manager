@@ -38,9 +38,9 @@ The UI may separately expose Can move, Blocked, Waiting, and Needs placement. No
 ## Working-day read-back contract
 
 lib/dayLedger.ts builds a versioned, read-only DayLedgerContext from the same LiveDayPlan used by Today. It includes:
-- available minutes, remaining work, placed task minutes, day status, and free-window lengths (never a fabricated percentage);
+- available minutes, remaining work, placed task minutes, day status, and exact free-window start/end/lengths (never a fabricated percentage);
 - fixed commitments;
-- open work, status, fit reason, behavioural disposition, pack geometry, intended time, due date, and conditional/waiting state;
+- open work, status, fit reason, behavioural disposition, pack geometry, projected times, intended time, due date, and conditional/waiting state;
 - job IDs/names and saved-place IDs resolved by exact name/keyword match (ambiguous or unmatched place text remains text-only).
 
 The builder is deliberately pure. A future authenticated endpoint can load the user's current records and call it without duplicating capacity or fit logic. This change does not add an unauthenticated data endpoint.
