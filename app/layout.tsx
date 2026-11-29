@@ -3,7 +3,6 @@ import './reset/base.css';
 import './shell.css';
 import './components.css';
 import './surfaces.css';
-import DokkitSplash from '@/components/DokkitSplash';
 import AppChrome from '@/components/AppChrome';
 import AppProviders from '@/components/providers/AppProviders';
 
@@ -68,7 +67,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body>
-        <DokkitSplash />
         <AppProviders>
           <AppChrome>{children}</AppChrome>
         </AppProviders>
