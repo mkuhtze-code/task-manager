@@ -74,6 +74,10 @@ export type LiveTaskPlan = {
   cumulativeStartMins: number;
   cumulativeEndMins: number;
   reason: string;
+  /** History-backed behavioural signal, independent of free-window geometry. */
+  behaviourReason: string | null;
+  /** Contiguous-window constraint, independent of learned disposition. */
+  geometryReason: string | null;
   protected: boolean;
   movable: boolean;
   /** True when ordered first-fit found a contiguous free window. */
@@ -136,6 +140,33 @@ function formatClock(ms: number): string {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
+function learnedBehaviourReason(profile: DayFitProfile): string | null {
+  const evidence = profile.fit?.reasons?.find((reason) =>
+    /usually finished same day|often moves forward/i.test(reason)
+  );
+  if (evidence) return evidence;
+  if (/usually finished same day|often moves forward/i.test(profile.behaviourHint ?? '')) {
+    return profile.behaviourHint;
+  }
+  return null;
+}
+
+function packGeometryReason(
+  packFail: 'none' | 'no_window' | 'fragmented',
+  largestMins: number,
+  cost: number
+): string | null {
+  if (packFail === 'fragmented' && cost > 0) {
+    return largestMins <= 0
+      ? 'No free block left in the working day.'
+      : `Needs about ${cost}m uninterrupted; largest free block is ${largestMins}m.`;
+  }
+  if (packFail === 'no_window' && cost > 0) {
+    return 'No room left in the remaining free blocks.';
+  }
+  return null;
+}
+
 function humanReason(
   profile: DayFitProfile,
   inWindow: boolean,
@@ -146,19 +177,12 @@ function humanReason(
   const learnedPeriod = profile.learnedDayPart
     ? `Usually planned in the ${profile.learnedDayPart} from ${profile.learnedDayPartSamples ?? 0} similar completions.`
     : '';
-  if (packFail === 'fragmented' && cost > 0) {
-    const geometry = largestMins <= 0
-      ? 'No free block left in the working day.'
-      : `Needs about ${cost}m uninterrupted; largest free block is ${largestMins}m.`;
-    return [geometry, learnedPeriod].filter(Boolean).join(' ');
-  }
-  if (packFail === 'no_window' && cost > 0) {
-    return ['No room left in the remaining free blocks.', learnedPeriod].filter(Boolean).join(' ');
-  }
-
+  const behaviour = learnedBehaviourReason(profile);
+  const geometry = packGeometryReason(packFail, largestMins, cost);
+  if (geometry) return [behaviour, geometry, learnedPeriod].filter(Boolean).join(' ');
   const fit = profile.fit?.fit ?? 'unknown';
-  const fromEngine = profile.fit?.reasons?.[0];
-  if (fromEngine && fromEngine.length < 100) {
+  const fromEngine = behaviour ?? profile.fit?.reasons?.[0];
+  if (fromEngine && fromEngine.length < 120) {
     const r = softenEngineReason(fromEngine);
     if (r) return r;
   }
@@ -174,7 +198,7 @@ function humanReason(
       : 'May fit if earlier work finishes on time.';
   }
   if (fit === 'uncertain') return 'Not enough evidence yet to be sure.';
-  if (fit === 'poor') return 'Likely later — not enough uninterrupted room from here.';
+  if (fit === 'poor') return 'Likely later — learned completion history supports moving this work.';
   if (fit === 'blocked') return 'Blocked by fixed time or missing context.';
   if (fit === 'carry_safe') return 'Flexible — can move if the day tightens.';
   return 'Not enough evidence yet.';
@@ -428,6 +452,8 @@ export function buildLiveDayPlan(params: {
         reason: task.trigger_condition
           ? `Waiting for: ${task.trigger_condition}`
           : 'Waiting for its contextual trigger before it can be placed.',
+        behaviourReason: null,
+        geometryReason: null,
         protected: true,
         movable: false,
         inWindow: false,
@@ -468,6 +494,8 @@ export function buildLiveDayPlan(params: {
     const start = cumulative;
     cumulative += cap;
 
+    const behaviourReason = learnedBehaviourReason(profile);
+    const taskGeometryReason = carrySet.has(id) ? null : packGeometryReason(packFail, largest, cap);
     const reason = carrySet.has(id) && !profile.protectFromCarry
       ? 'Your learned work pattern suggests this is a safe candidate to move out of today.'
       : humanReason(profile, inWindow, packFail, largest, cap);
@@ -494,6 +522,8 @@ export function buildLiveDayPlan(params: {
       cumulativeStartMins: start,
       cumulativeEndMins: cumulative,
       reason: finalReason,
+      behaviourReason,
+      geometryReason: taskGeometryReason,
       protected: profile.protectFromCarry || fit === 'protect',
       movable:
         carrySet.has(id) ||
