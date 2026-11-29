@@ -176,9 +176,11 @@ export function buildRuntimeObservations(
     timezone?: string;
   }
 ): RuntimeObservations {
+  // Keep the newest evidence. A fixed first-N slice makes a mature
+  // account permanently cold to its own later completions.
   const capped =
     history.length > RUNTIME_HISTORY_CAP
-      ? history.slice(0, RUNTIME_HISTORY_CAP)
+      ? history.slice(-RUNTIME_HISTORY_CAP)
       : history;
 
   const clusters = buildClusters(capped);
