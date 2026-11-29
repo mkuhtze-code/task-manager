@@ -17,7 +17,7 @@ A pack failure is not a defer observation. LiveDayPlan.pack and inWindow continu
 
 ### Evidence admission
 
-- A same-day or defer disposition based on text-matched completion history requires at least **three** matched completions.
+- In Today placement, a same-day or defer disposition based on text-matched completion history requires at least **three** matched completions. Shared fit callers that do not opt into history-backed placement retain their legacy contract.
 - Same-day protection requires a same-day completion rate of at least 55%.
 - Learned defer requires a same-day completion rate at or below the user's flexible threshold, or a cluster carry rate of at least 50%, with at least three samples.
 - A job/place context with at least three matching completions is more specific than a generic text cluster and takes precedence over that generic cluster's carry signal.
