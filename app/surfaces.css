@@ -3429,6 +3429,13 @@ button.ins-detail-state--error {
   overflow-wrap: anywhere;
 }
 @media (max-width: 699px) {
+  .jobs-controls {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .jobs-controls .jobs-filter-row {
+    width: 100%;
+  }
   .jobs-controls__utility {
     width: 100%;
     flex: 0 0 auto;
