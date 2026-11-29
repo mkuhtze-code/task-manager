@@ -122,6 +122,43 @@ describe('decideTaskFit', () => {
     expect(d.reasons).toContain('exceeds remaining window; no learned defer pattern');
   });
 
+  it('reserves Likely later for a repeated, strongly deferred work pattern', () => {
+    const d = decideTaskFit({
+      capacityMins: 90,
+      remainingWindowMins: 30,
+      sameDayRate: 0.2,
+      sameDaySamples: 8,
+      historyBackedPlacement: true,
+      protectFromCarry: false,
+      dueToday: false,
+      hasIntendedTime: false,
+      isActive: false,
+      behaviour: null,
+      clusterBehaviour: null,
+      duration: null,
+    });
+    expect(d.fit).toBe('poor');
+    expect(d.reasons).toContain('repeatedly completed on a later day (8 completions; 20% same-day)');
+  });
+
+  it('keeps moderate defer evidence as Can move, not Likely later', () => {
+    const d = decideTaskFit({
+      capacityMins: 90,
+      remainingWindowMins: 30,
+      sameDayRate: 0.35,
+      sameDaySamples: 3,
+      historyBackedPlacement: true,
+      protectFromCarry: false,
+      dueToday: false,
+      hasIntendedTime: false,
+      isActive: false,
+      behaviour: null,
+      clusterBehaviour: null,
+      duration: null,
+    });
+    expect(d.fit).toBe('carry_safe');
+  });
+
   it('keeps a well-established same-day class active when the remaining window is too small', () => {
     const d = decideTaskFit({
       capacityMins: 95,
