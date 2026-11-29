@@ -9,7 +9,10 @@ describe('read-only day ledger context', () => {
       remainingWorkMins: 240,
       plannedTaskMins: 60,
       status: 'overloaded',
-      freeWindows: [{ startMs: 0, endMs: 60_000, mins: 1 }],
+      freeWindows: [
+        { startMs: new Date('2026-11-29T09:00:00Z').getTime(), endMs: new Date('2026-11-29T10:00:00Z').getTime(), mins: 60 },
+        { startMs: new Date('2026-11-29T11:00:00Z').getTime(), endMs: new Date('2026-11-29T11:30:00Z').getTime(), mins: 30 },
+      ],
       pack: { overflowIds: ['same-day'] },
       byId: {
         'same-day': {
@@ -18,6 +21,8 @@ describe('read-only day ledger context', () => {
           durationKnown: true,
           estimatedRemainingMins: 60,
           inWindow: false,
+          projectedStartMs: null,
+          projectedEndMs: null,
           reason: 'Usually finished same day (8 completions). No room left in the remaining free blocks.',
           behaviourReason: 'usually finished same day (8 completions)',
           geometryReason: 'No room left in the remaining free blocks.',
@@ -29,6 +34,8 @@ describe('read-only day ledger context', () => {
           durationKnown: false,
           estimatedRemainingMins: 0,
           inWindow: false,
+          projectedStartMs: null,
+          projectedEndMs: null,
           reason: 'Waiting for: when I next see James',
           behaviourReason: null,
           geometryReason: null,
@@ -51,6 +58,10 @@ describe('read-only day ledger context', () => {
 
     expect(context.authority).toBe('read_only');
     expect(context.capacity).toMatchObject({ availableMins: 90, remainingWorkMins: 240, status: 'overloaded' });
+    expect(context.capacity.freeWindows).toEqual([
+      { startAt: '2026-11-29T09:00:00.000Z', endAt: '2026-11-29T10:00:00.000Z', minutes: 60 },
+      { startAt: '2026-11-29T11:00:00.000Z', endAt: '2026-11-29T11:30:00.000Z', minutes: 30 },
+    ]);
     expect(context.openWork.map((item) => item.id)).toEqual(['same-day', 'waiting']);
     expect(context.openWork[0]).toMatchObject({
       behaviouralDisposition: 'same_day',
