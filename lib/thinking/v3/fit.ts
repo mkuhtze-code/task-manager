@@ -332,7 +332,11 @@ export function decideTaskFit(input: FitInput): FitDecision {
     };
   }
 
-  if (input.sameDayRate != null && input.sameDayRate >= 0.55) {
+  if (
+    input.sameDayRate != null &&
+    input.sameDayRate >= 0.55 &&
+    (input.sameDaySamples ?? 0) >= 3
+  ) {
     reasons.push('usually finished same day');
     return demoteStrongIfCold({
       fit: 'strong',
