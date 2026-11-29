@@ -30,6 +30,8 @@ export type FitInput = {
   remainingWindowMins: number | null;
   sameDayRate: number | null;
   sameDaySamples?: number;
+  /** Enables Today-only separation of behavioural disposition from pack geometry. */
+  historyBackedPlacement?: boolean;
   protectFromCarry: boolean;
   dueToday: boolean;
   hasIntendedTime: boolean;
@@ -187,6 +189,7 @@ export function decideTaskFit(input: FitInput): FitDecision {
   // remaining clock geometry. A well-established same-day class stays in
   // today's active work even when atomic packing cannot project a start.
   if (
+    input.historyBackedPlacement === true &&
     input.sameDayRate != null &&
     input.sameDayRate >= 0.55 &&
     Math.max(input.clusterBehaviour?.sampleCount ?? 0, input.sameDaySamples ?? 0) >= 3
@@ -244,12 +247,24 @@ export function decideTaskFit(input: FitInput): FitDecision {
       };
     }
 
-    // Geometry alone cannot establish that a task belongs later.
-    // Keep it actionable and let liveDay report the pack constraint separately.
-    reasons.push('exceeds remaining window; no learned defer pattern');
+    if (input.historyBackedPlacement === true) {
+      // Today treats pack overflow as geometry, not as evidence of defer.
+      reasons.push('exceeds remaining window; no learned defer pattern');
+      return {
+        fit: 'uncertain',
+        confidence: 'low',
+        protectFromCarry: input.protectFromCarry,
+        reasons,
+        effectiveCapacityMins: cost,
+        durationLevel,
+      };
+    }
+
+    // Preserve the legacy shared fit contract for Capture and non-Today callers.
+    reasons.push('exceeds remaining window');
     return {
-      fit: 'uncertain',
-      confidence: 'low',
+      fit: 'poor',
+      confidence: 'medium',
       protectFromCarry: input.protectFromCarry,
       reasons,
       effectiveCapacityMins: cost,
