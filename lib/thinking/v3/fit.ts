@@ -30,6 +30,7 @@ export type FitInput = {
   remainingWindowMins: number | null;
   sameDayRate: number | null;
   sameDaySamples?: number;
+  sameDayEvidenceSource?: 'context' | 'text' | 'none';
   /** Enables Today-only separation of behavioural disposition from pack geometry. */
   historyBackedPlacement?: boolean;
   protectFromCarry: boolean;
@@ -92,10 +93,16 @@ function demoteStrongIfCold(
 
 function mayCarry(input: FitInput): boolean {
   if (input.protectFromCarry) return false;
-  if (input.sameDayRate != null && input.sameDayRate < 0.45) return true;
   if (
+    input.sameDayRate != null &&
+    input.sameDayRate < 0.45 &&
+    (input.historyBackedPlacement !== true || (input.sameDaySamples ?? 0) >= 3)
+  ) return true;
+  if (
+    (input.historyBackedPlacement !== true || input.sameDayEvidenceSource !== 'context') &&
     input.clusterBehaviour?.carryRate != null &&
-    input.clusterBehaviour.carryRate >= 0.5
+    input.clusterBehaviour.carryRate >= 0.5 &&
+    (input.historyBackedPlacement !== true || input.clusterBehaviour.sampleCount >= 3)
   ) {
     return true;
   }
@@ -107,6 +114,30 @@ function mayCarry(input: FitInput): boolean {
     return true;
   }
   return false;
+}
+
+function strongDeferEvidence(input: FitInput): { samples: number; sameDayRate: number } | null {
+  if (input.historyBackedPlacement !== true) return null;
+  if (
+    input.sameDayRate != null &&
+    input.sameDaySamples != null &&
+    input.sameDaySamples >= 5 &&
+    input.sameDayRate <= 0.25
+  ) {
+    return { samples: input.sameDaySamples, sameDayRate: input.sameDayRate };
+  }
+  if (
+    input.sameDayEvidenceSource !== 'context' &&
+    input.clusterBehaviour?.carryRate != null &&
+    input.clusterBehaviour.carryRate >= 0.75 &&
+    input.clusterBehaviour.sampleCount >= 5
+  ) {
+    return {
+      samples: input.clusterBehaviour.sampleCount,
+      sameDayRate: 1 - input.clusterBehaviour.carryRate,
+    };
+  }
+  return null;
 }
 
 function beliefAuthority(input: FitInput): BeliefAuthority | null {
@@ -185,6 +216,10 @@ export function decideTaskFit(input: FitInput): FitDecision {
   // still decide whether this work is protected or can move.
   if (input.dueToday) reasons.push('due today');
 
+  const sameDayEvidenceSamples = (input.sameDaySamples ?? 0) > 0
+    ? input.sameDaySamples!
+    : input.clusterBehaviour?.sampleCount ?? 0;
+
   // Behaviour is an independent same-day signal, not a side effect of
   // remaining clock geometry. A well-established same-day class stays in
   // today's active work even when atomic packing cannot project a start.
@@ -192,9 +227,9 @@ export function decideTaskFit(input: FitInput): FitDecision {
     input.historyBackedPlacement === true &&
     input.sameDayRate != null &&
     input.sameDayRate >= 0.55 &&
-    Math.max(input.clusterBehaviour?.sampleCount ?? 0, input.sameDaySamples ?? 0) >= 3
+    sameDayEvidenceSamples >= 3
   ) {
-    reasons.push(`usually finished same day (${Math.max(input.clusterBehaviour?.sampleCount ?? 0, input.sameDaySamples ?? 0)} completions)`);
+    reasons.push(`usually finished same day (${sameDayEvidenceSamples} completions)`);
     return {
       fit: 'strong',
       confidence: input.sameDayRate >= 0.7 ? 'high' : 'medium',
@@ -236,6 +271,20 @@ export function decideTaskFit(input: FitInput): FitDecision {
     const carryOk = mayCarry(input);
 
     if (carryOk) {
+      const defer = strongDeferEvidence(input);
+      if (defer) {
+        reasons.push(
+          `repeatedly completed on a later day (${defer.samples} completions; ${Math.round(defer.sameDayRate * 100)}% same-day)`
+        );
+        return {
+          fit: 'poor',
+          confidence: defer.samples >= 8 ? 'high' : 'medium',
+          protectFromCarry: false,
+          reasons,
+          effectiveCapacityMins: cost,
+          durationLevel,
+        };
+      }
       reasons.push('exceeds remaining window; often moves forward');
       return {
         fit: 'carry_safe',
@@ -327,7 +376,11 @@ export function decideTaskFit(input: FitInput): FitDecision {
     };
   }
 
-  if (input.sameDayRate != null && input.sameDayRate >= 0.55) {
+  if (
+    input.sameDayRate != null &&
+    input.sameDayRate >= 0.55 &&
+    (input.historyBackedPlacement !== true || (input.sameDaySamples ?? 0) >= 3)
+  ) {
     reasons.push('usually finished same day');
     return demoteStrongIfCold({
       fit: 'strong',
@@ -339,7 +392,11 @@ export function decideTaskFit(input: FitInput): FitDecision {
     }, cold);
   }
 
-  if (input.sameDayRate != null && input.sameDayRate < 0.4) {
+  if (
+    input.sameDayRate != null &&
+    input.sameDayRate < 0.4 &&
+    (input.historyBackedPlacement !== true || (input.sameDaySamples ?? 0) >= 3)
+  ) {
     reasons.push('often moves forward');
     return {
       fit: 'carry_safe',

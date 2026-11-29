@@ -195,7 +195,7 @@ describe('history-backed day brain under stress', () => {
       actual_mins: 35 + index,
       created_at: new Date(now.getFullYear(), now.getMonth(), now.getDate(), 9, index).toISOString(),
       completed_at: new Date(now.getFullYear(), now.getMonth(), now.getDate(), 14, index).toISOString(),
-      intended_time: '14:00',
+      intended_time: '15:00',
       job_id: null,
       location_text: null,
     }));
@@ -218,6 +218,10 @@ describe('history-backed day brain under stress', () => {
     expect(plan.overflowIds.length).toBeGreaterThan(plan.fitsIds.length);
     expect(plan.tasks.every((task) => task.fit !== 'poor')).toBe(true);
     expect(plan.tasks.every((task) => task.fit === 'strong')).toBe(true);
+    expect(plan.tasks.filter((task) => !task.inWindow).every((task) =>
+      task.behaviourReason?.includes('usually finished same day') &&
+      task.geometryReason !== null
+    )).toBe(true);
     expect(plan.tasks.every((task) => task.reason.includes('afternoon') || task.inWindow)).toBe(true);
 
     const segments = deriveDayObjectSegments(

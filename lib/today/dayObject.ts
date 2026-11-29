@@ -190,22 +190,27 @@ export function deriveDayObjectSegments<
   const waiting = unplaced.filter((row) => row.task.time_role === 'conditional');
   const waitingIds = new Set(waiting.map((row) => row.task.id));
   const schedulableUnplaced = unplaced.filter((row) => !waitingIds.has(row.task.id));
-  // Grounded job/place work has a reliable operational home even when the
-  // fit planner has no clock projection. Keep it on Today as Flexible rather
-  // than letting a generic carry/poor/blocked fit label bury that context.
-  const flexible = schedulableUnplaced.filter((row) =>
-    isJobOrPlaceLinked(row) ||
-    plan?.byId[row.task.id]?.fit === 'strong' ||
-    plan?.byId[row.task.id]?.fit === 'possible'
-  );
+  // Grounding gives work an operational home when no stronger disposition
+  // exists. Learned defer, carry and blocked states take precedence over
+  // the generic job/place Flexible fallback.
+  const flexible = schedulableUnplaced.filter((row) => {
+    const fit = plan?.byId[row.task.id]?.fit;
+    // Grounding is useful, but must not mask an explicit learned defer,
+    // carry candidate, or fixed-time block.
+    if (fit === 'poor' || fit === 'carry_safe' || fit === 'blocked') return false;
+    return isJobOrPlaceLinked(row) || fit === 'strong' || fit === 'possible';
+  });
   const flexibleIds = new Set(flexible.map((row) => row.task.id));
   const unresolved = schedulableUnplaced.filter((row) => !flexibleIds.has(row.task.id));
-  const carry = unresolved.filter((row) => plan?.sequence.carryIds.includes(row.task.id) || plan?.byId[row.task.id]?.fit === 'carry_safe');
-  const carryIds = new Set(carry.map((row) => row.task.id));
-  const rest = unresolved.filter((row) => !carryIds.has(row.task.id));
-  const later = rest.filter((row) => plan?.byId[row.task.id]?.fit === 'poor');
+  // Strong learned defer is admitted to Likely later before the broader
+  // sequence carry set; otherwise the sequence can swallow the stronger signal.
+  const later = unresolved.filter((row) => plan?.byId[row.task.id]?.fit === 'poor');
   const laterIds = new Set(later.map((row) => row.task.id));
-  const restAfterLater = rest.filter((row) => !laterIds.has(row.task.id));
+  const notLater = unresolved.filter((row) => !laterIds.has(row.task.id));
+  const carry = notLater.filter((row) => plan?.sequence.carryIds.includes(row.task.id) || plan?.byId[row.task.id]?.fit === 'carry_safe');
+  const carryIds = new Set(carry.map((row) => row.task.id));
+  const rest = notLater.filter((row) => !carryIds.has(row.task.id));
+  const restAfterLater = rest;
   const blocked = restAfterLater.filter((row) => plan?.byId[row.task.id]?.fit === 'blocked');
   const blockedIds = new Set(blocked.map((row) => row.task.id));
   const restAfterFit = restAfterLater.filter((row) => !blockedIds.has(row.task.id));

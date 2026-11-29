@@ -41,6 +41,8 @@ export { decideTaskFit } from '@/lib/thinking/v3/fit';
 export const SOFT_DEFAULT_MINS = 30;
 
 const MIN_BEHAVIOUR_SAMPLES = 2;
+// A defer decision changes day placement; require stronger evidence than a duration hint.
+const MIN_DEFER_SAMPLES = 3;
 const DEFAULT_ANCHOR_SAME_DAY_RATE = 0.55;
 const DEFAULT_FLEXIBLE_SAME_DAY_RATE = 0.4;
 
@@ -236,11 +238,12 @@ export function urgencyForTask(
       : similarSameDayRate(task.text, history);
 
   const carryHeavy =
+    signals?.sameDayEvidenceSource !== 'context' &&
     signals?.clusterBehaviour?.carryRate != null &&
     signals.clusterBehaviour.carryRate >= 0.5 &&
-    signals.clusterBehaviour.sampleCount >= MIN_BEHAVIOUR_SAMPLES;
+    signals.clusterBehaviour.sampleCount >= MIN_DEFER_SAMPLES;
 
-  if (behaviour && behaviour.rate >= anchorRate) {
+  if (behaviour && behaviour.samples >= MIN_DEFER_SAMPLES && behaviour.rate >= anchorRate) {
     return {
       urgency: 'anchor',
       behaviourHint:
@@ -304,6 +307,7 @@ export function profileTask(
         remainingWindowMins: window,
         sameDayRate: signals?.sameDayRate ?? null,
         sameDaySamples: signals?.sameDaySamples ?? 0,
+        sameDayEvidenceSource: signals?.sameDayEvidenceSource ?? 'none',
         historyBackedPlacement: true,
         protectFromCarry: urg.protectFromCarry,
         dueToday,

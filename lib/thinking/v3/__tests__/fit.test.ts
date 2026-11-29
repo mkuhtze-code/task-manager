@@ -86,11 +86,155 @@ describe('decideTaskFit', () => {
     expect(d.fit).toBe('carry_safe');
   });
 
+  it('preserves legacy non-Today carry behaviour when history sample counts are not supplied', () => {
+    const d = decideTaskFit({
+      capacityMins: 90,
+      remainingWindowMins: 30,
+      sameDayRate: 0.2,
+      sameDaySamples: 2,
+      protectFromCarry: false,
+      dueToday: false,
+      hasIntendedTime: false,
+      isActive: false,
+      behaviour: null,
+      clusterBehaviour: null,
+      duration: null,
+    });
+    expect(d.fit).toBe('carry_safe');
+  });
+
+  it('does not infer a defer pattern from fewer than three matched completions', () => {
+    const d = decideTaskFit({
+      capacityMins: 90,
+      remainingWindowMins: 30,
+      sameDayRate: 0,
+      sameDaySamples: 2,
+      historyBackedPlacement: true,
+      protectFromCarry: true,
+      dueToday: false,
+      hasIntendedTime: false,
+      isActive: false,
+      behaviour: null,
+      clusterBehaviour: null,
+      duration: null,
+    });
+    expect(d.fit).toBe('uncertain');
+    expect(d.reasons).toContain('exceeds remaining window; no learned defer pattern');
+  });
+
+  it('allows text-cluster carry evidence when no specific job/place evidence exists', () => {
+    const d = decideTaskFit({
+      capacityMins: 90,
+      remainingWindowMins: 30,
+      sameDayRate: 0.5,
+      sameDaySamples: 5,
+      sameDayEvidenceSource: 'text',
+      historyBackedPlacement: true,
+      protectFromCarry: false,
+      dueToday: false,
+      hasIntendedTime: false,
+      isActive: false,
+      behaviour: null,
+      clusterBehaviour: {
+        clusterId: 'c-text', label: 'supplier calls', sampleCount: 5,
+        sameDayRate: 0.5, carryRate: 0.5, durationDispersionMins: 10,
+        consistency: 0.7, estimationLogBias: 0, highVariance: false,
+      },
+      duration: null,
+    });
+    expect(d.fit).toBe('carry_safe');
+  });
+
+  it('does not let a generic cluster override three or more contextual job/place samples', () => {
+    const d = decideTaskFit({
+      capacityMins: 90,
+      remainingWindowMins: 30,
+      sameDayRate: 0.5,
+      sameDaySamples: 5,
+      sameDayEvidenceSource: 'context',
+      historyBackedPlacement: true,
+      protectFromCarry: true,
+      dueToday: false,
+      hasIntendedTime: false,
+      isActive: false,
+      behaviour: null,
+      clusterBehaviour: {
+        clusterId: 'c-generic', label: 'supplier calls', sampleCount: 12,
+        sameDayRate: 0.2, carryRate: 0.8, durationDispersionMins: 10,
+        consistency: 0.7, estimationLogBias: 0, highVariance: false,
+      },
+      duration: null,
+    });
+    expect(d.fit).toBe('uncertain');
+  });
+
+  it('reports the sample count from the selected job/place context, not a generic cluster', () => {
+    const d = decideTaskFit({
+      capacityMins: 90,
+      remainingWindowMins: 30,
+      sameDayRate: 0.6,
+      sameDaySamples: 3,
+      sameDayEvidenceSource: 'context',
+      historyBackedPlacement: true,
+      protectFromCarry: true,
+      dueToday: false,
+      hasIntendedTime: false,
+      isActive: false,
+      behaviour: null,
+      clusterBehaviour: {
+        clusterId: 'c-generic', label: 'supplier calls', sampleCount: 12,
+        sameDayRate: 0.2, carryRate: 0.8, durationDispersionMins: 10,
+        consistency: 0.7, estimationLogBias: 0, highVariance: false,
+      },
+      duration: null,
+    });
+    expect(d.fit).toBe('strong');
+    expect(d.reasons).toContain('usually finished same day (3 completions)');
+  });
+
+  it('reserves Likely later for a repeated, strongly deferred work pattern', () => {
+    const d = decideTaskFit({
+      capacityMins: 90,
+      remainingWindowMins: 30,
+      sameDayRate: 0.2,
+      sameDaySamples: 8,
+      historyBackedPlacement: true,
+      protectFromCarry: false,
+      dueToday: false,
+      hasIntendedTime: false,
+      isActive: false,
+      behaviour: null,
+      clusterBehaviour: null,
+      duration: null,
+    });
+    expect(d.fit).toBe('poor');
+    expect(d.reasons).toContain('repeatedly completed on a later day (8 completions; 20% same-day)');
+  });
+
+  it('keeps moderate defer evidence as Can move, not Likely later', () => {
+    const d = decideTaskFit({
+      capacityMins: 90,
+      remainingWindowMins: 30,
+      sameDayRate: 0.35,
+      sameDaySamples: 3,
+      historyBackedPlacement: true,
+      protectFromCarry: false,
+      dueToday: false,
+      hasIntendedTime: false,
+      isActive: false,
+      behaviour: null,
+      clusterBehaviour: null,
+      duration: null,
+    });
+    expect(d.fit).toBe('carry_safe');
+  });
+
   it('keeps a well-established same-day class active when the remaining window is too small', () => {
     const d = decideTaskFit({
       capacityMins: 95,
       remainingWindowMins: 25,
       sameDayRate: 0.82,
+      sameDaySamples: 11,
       historyBackedPlacement: true,
       protectFromCarry: true,
       dueToday: false,
