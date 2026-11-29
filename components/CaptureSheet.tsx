@@ -1025,8 +1025,10 @@ async function executeReviewedCaptureBatch(batchOverride?: PendingCaptureBatch) 
   // Once this review has been committed, no later draft edit belongs to this
   // speech result's one-time correction-learning window.
   pendingSpeechCorrectionSourceRef.current = '';
+  // commitCaptureProposals sets selected=false after a successful write.
+  // Acceptance is represented by status=created, not the post-commit selection.
   const acceptedEvidence = committed.proposals
-    .filter((proposal) => proposal.status === 'created' && proposal.selected !== false)
+    .filter((proposal) => proposal.status === 'created')
     .map((proposal) => ({ summary: proposal.summary, sourceText: proposal.sourceText ?? '' }));
   const dictionaryPromotions = promoteAcceptedCaptureCorrections(
     speechCorrectionsRef.current,

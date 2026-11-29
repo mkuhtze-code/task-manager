@@ -688,7 +688,12 @@ export function situationalDayAnchorToCaptureProposal(
 
   const today = todayIso ?? localDateStr(new Date());
   const parsed = parseThought(source, today);
-  const date = parsed.date ?? today;
+  // parseThought may fall back to the supplied "today" when a work anchor
+  // has no task-like title. Resolve an explicit date token independently so
+  // "Tomorrow I'm on the tools..." cannot silently land on today's surface.
+  const explicitDateToken = source.match(/\b(?:today|tomorrow|tonight|yesterday|next\s+week|this\s+week|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b/i)?.[0];
+  const explicitDate = explicitDateToken ? parseThought(explicitDateToken, today).date : null;
+  const date = explicitDate ?? parsed.date ?? today;
   return {
     proposalId: stableId(source, 'situational-day-anchor:' + source.toLocaleLowerCase()),
     operation: 'create',
