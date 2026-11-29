@@ -35,6 +35,7 @@ export type DayLedgerContext = {
     timeRole: Task['time_role'] | null;
     jobId: string | null;
     jobName: string | null;
+    placeId: string | null;
     place: string | null;
     fit: LiveFitLabel;
     fitReason: string;
@@ -79,8 +80,20 @@ export function buildDayLedgerContext(input: {
     job_id?: string | null;
   }>;
   jobs?: Array<{ id: string; name: string }>;
+  places?: Array<{ id: string; name: string; keywords?: string[] }>;
 }): DayLedgerContext {
   const jobs = new Map((input.jobs ?? []).map((job) => [job.id, job.name]));
+  const normalizePlace = (value: string) => value.trim().toLocaleLowerCase();
+  const placeIdFor = (value: string | null | undefined): string | null => {
+    if (!value?.trim()) return null;
+    const key = normalizePlace(value);
+    const matches = (input.places ?? []).filter((place) =>
+      [place.name, ...(place.keywords ?? [])].some((candidate) =>
+        normalizePlace(candidate) === key
+      )
+    );
+    return matches.length === 1 ? matches[0].id : null;
+  };
   const openWork = input.tasks
     .filter((task) => task.status !== 'done')
     .filter((task) => {
@@ -115,6 +128,7 @@ export function buildDayLedgerContext(input: {
         timeRole: task.time_role ?? null,
         jobId: task.job_id ?? null,
         jobName: task.job_id ? jobs.get(task.job_id) ?? null : null,
+        placeId: placeIdFor(task.location_text),
         place: task.location_text ?? null,
         fit,
         fitReason: planned?.reason ?? 'No live fit decision is available.',
