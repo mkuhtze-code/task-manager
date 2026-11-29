@@ -144,6 +144,12 @@ describe('dayFit',
         completed_at: '2026-01-18T10:00:00',
       },
       {
+        text: 'Update website footer',
+        actual_mins: 50,
+        created_at: '2026-01-12T08:00:00',
+        completed_at: '2026-01-19T10:00:00',
+      },
+      {
         text: 'Revise contract for Smith',
         actual_mins: 50,
         created_at: '2026-01-10T08:00:00',
