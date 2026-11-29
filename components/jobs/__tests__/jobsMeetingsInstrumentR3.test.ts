@@ -10,7 +10,8 @@ describe('R3 Jobs and Meetings composition contract',()=>{
     expect(ji).toContain('p.canCreate ?');
     expect(ji).toContain('activeTodayCount');
     expect(ji).toContain('openCount');
-    expect(ji).toContain('attentionCount');
+    expect(ji).toContain('unstartedCount');
+    expect(ji).toContain('LOADING WORK');
     expect(jp).toContain('<JobsInstrument');
     expect(jp).toContain('canCreate={canJobs}');
     expect(jp).toContain("registerDesktopPrimaryAction('New job'");

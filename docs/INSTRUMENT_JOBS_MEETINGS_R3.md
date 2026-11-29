@@ -5,7 +5,7 @@ Both mobile work lenses follow Identity → Instrument pulse → one primary →
 
 ## First-paint audit (R3.1)
 - Jobs identity: Jobs / Work / Field.
-- Jobs pulse: active-today count, else existing open count, else Clear; secondary line preserves spotlight job, attention count, or completed count.
+- Jobs pulse: active-today count, else existing open count, else Clear; secondary line preserves the active spotlight job, unstarted-job count, or completed count.
 - Jobs primary: New job, rendered only when canJobs is true. Existing Pro redirect remains authoritative.
 - Jobs noise demoted: gear is separated from the orient region; filters and date carousel remain secondary below it. Empty state has no second create action.
 - Meetings identity: Meetings / People / Time.
@@ -18,7 +18,7 @@ Both mobile work lenses follow Identity → Instrument pulse → one primary →
 |---|---|
 | Jobs active | activeTodayCount in app/jobs/page.tsx |
 | Jobs open | openCount from sorted and isJobDone |
-| Jobs attention | attentionCount from the existing open-task loop |
+| Jobs unstarted | unstartedCount from Jobs with no Tasks yet |
 | Jobs complete | doneCount = sorted.length - openCount |
 | Jobs focus | spotlightJobName from the existing active-today loop |
 | Meetings live | surface.live.length from buildMeetingsSurfaceModel |
