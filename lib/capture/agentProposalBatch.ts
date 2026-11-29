@@ -90,6 +90,10 @@ export function createAgentCaptureInterpretation(
     ...proposal,
     jobId: null,
     locationText: null,
+    blocked: proposal.blocked === true || proposal.operation === 'link',
+    blockReason: proposal.operation === 'link'
+      ? 'Link proposals are not supported by the shared commit path yet.'
+      : proposal.blockReason ?? null,
     idempotencyTaskId: undefined,
     createdTaskId: null,
   }));
@@ -103,9 +107,6 @@ export function createAgentCaptureInterpretation(
   // as pending and selected; the person decides what is actually committed.
   const staged = resolved.map((proposal) => ({
     ...proposal,
-    ...(proposal.operation === 'link' && !proposal.blocked
-      ? { blocked: true, blockReason: 'Link proposals are not supported by the shared commit path yet.' }
-      : {}),
     selected: true,
     status: 'pending' as const,
     error: null,
