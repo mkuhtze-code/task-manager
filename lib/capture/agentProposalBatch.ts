@@ -24,9 +24,9 @@ function isProposal(value: unknown): value is CaptureProposalItem {
   if (!isRecord(value)) return false;
   if (
     typeof value.proposalId !== 'string' ||
-    !value.proposalId.trim() ||
+    !value.proposalId.trim() || value.proposalId.length > 128 ||
     typeof value.summary !== 'string' ||
-    !value.summary.trim() ||
+    !value.summary.trim() || value.summary.length > 1000 ||
     !['create', 'update', 'link'].includes(String(value.operation))
   ) return false;
 
@@ -64,8 +64,9 @@ export function createAgentCaptureInterpretation(
     typeof input.batchId !== 'string' ||
     !input.batchId.trim() ||
     typeof input.rawText !== 'string' ||
+    input.rawText.length > 20_000 ||
     !Array.isArray(input.proposals) ||
-    input.proposals.length === 0 ||
+    input.proposals.length === 0 || input.proposals.length > 100 ||
     !input.proposals.every(isProposal)
   ) return null;
 
