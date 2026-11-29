@@ -15,6 +15,7 @@ function hist(partial: Partial<HistoricalTask> & { text: string }): HistoricalTa
     job_id: partial.job_id ?? null,
     created_at: partial.created_at ?? '2026-03-01T09:00:00.000Z',
     completed_at: partial.completed_at ?? '2026-03-01T10:00:00.000Z',
+    intended_time: partial.intended_time ?? null,
   };
 }
 
@@ -41,6 +42,20 @@ describe('runtimeObservations', () => {
     expect(signals.sameDayRate!).toBeLessThan(0.4);
     expect(signals.explainBehaviour).toMatch(/moves forward|carried/i);
     expect(signals.explainDuration).toMatch(/≈/);
+  });
+
+  it('learns a stable day-part from repeated explicit intended times', () => {
+    const history = [
+      hist({ text: 'Prepare supplier quote', intended_time: '09:00' }),
+      hist({ text: 'Prepare supplier quote', intended_time: '09:30' }),
+      hist({ text: 'Prepare supplier quote', intended_time: '10:00' }),
+      hist({ text: 'Prepare supplier quote', intended_time: '10:30' }),
+      hist({ text: 'Prepare supplier quote', intended_time: '15:00' }),
+    ];
+    const runtime = buildRuntimeObservations(history);
+    const signals = lookupTaskSignals('Prepare supplier quote', runtime);
+    expect(signals.preferredDayPart).toBe('morning');
+    expect(signals.dayPartSamples).toBe(5);
   });
 
   it('returns empty signals for blank text', () => {
