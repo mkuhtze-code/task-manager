@@ -58,6 +58,21 @@ describe('runtimeObservations', () => {
     expect(signals.dayPartSamples).toBe(5);
   });
 
+  it('caps runtime evidence to the newest 200 completions regardless of input order', () => {
+    const history = Array.from({ length: 205 }, (_, index) =>
+      hist({
+        text: 'Repeated service follow-up',
+        actual_mins: 20 + index,
+        created_at: new Date(Date.UTC(2026, 0, 1 + index)).toISOString(),
+        completed_at: new Date(Date.UTC(2026, 0, 1 + index, 1)).toISOString(),
+      })
+    );
+    const runtime = buildRuntimeObservations(history);
+    expect(runtime.history).toHaveLength(200);
+    expect(runtime.history[0].actual_mins).toBe(224);
+    expect(runtime.history[199].actual_mins).toBe(25);
+  });
+
   it('returns empty signals for blank text', () => {
     const runtime = buildRuntimeObservations([]);
     const signals = lookupTaskSignals('   ', runtime);
