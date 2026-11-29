@@ -1,0 +1,86 @@
+import type { CaptureInterpretation, CaptureProposalItem } from './proposal';
+
+/**
+ * External planners submit the same canonical proposal item shape as Capture.
+ * This adapter only stages a review batch; it never calls a task writer.
+ */
+export type AgentProposalBatch = {
+  batchId: string;
+  source: 'agent';
+  rawText: string;
+  proposals: CaptureProposalItem[];
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function optionalString(value: unknown): boolean {
+  return value === undefined || value === null || typeof value === 'string';
+}
+
+function isProposal(value: unknown): value is CaptureProposalItem {
+  if (!isRecord(value)) return false;
+  if (
+    typeof value.proposalId !== 'string' ||
+    !value.proposalId.trim() ||
+    typeof value.summary !== 'string' ||
+    !value.summary.trim() ||
+    !['create', 'update', 'link'].includes(String(value.operation))
+  ) return false;
+
+  const stringFields = [
+    'actId', 'sourceText', 'surfaceDate', 'dueDate', 'intendedTime',
+    'triggerCondition', 'existingTaskId', 'jobId', 'locationText',
+    'blockReason', 'error', 'idempotencyTaskId', 'createdTaskId', 'reason',
+  ];
+  if (!stringFields.every((field) => optionalString(value[field]))) return false;
+  if (
+    value.estimateMins !== undefined &&
+    value.estimateMins !== null &&
+    (typeof value.estimateMins !== 'number' || !Number.isFinite(value.estimateMins) || value.estimateMins < 0)
+  ) return false;
+  if (
+    value.timeRole !== undefined &&
+    !['act', 'event', 'deadline', 'arrival', 'conditional', 'unknown'].includes(String(value.timeRole))
+  ) return false;
+  if (value.blocked !== undefined && typeof value.blocked !== 'boolean') return false;
+  if (value.selected !== undefined && typeof value.selected !== 'boolean') return false;
+  return true;
+}
+
+/** Convert untrusted agent output into the existing editable Capture review shape. */
+export function createAgentCaptureInterpretation(
+  input: unknown,
+): CaptureInterpretation | null {
+  if (!isRecord(input) || input.source !== 'agent') return null;
+  if (
+    typeof input.batchId !== 'string' ||
+    !input.batchId.trim() ||
+    typeof input.rawText !== 'string' ||
+    !Array.isArray(input.proposals) ||
+    input.proposals.length === 0 ||
+    !input.proposals.every(isProposal)
+  ) return null;
+
+  const proposals = input.proposals as CaptureProposalItem[];
+  const ids = new Set(proposals.map((proposal) => proposal.proposalId));
+  if (ids.size !== proposals.length) return null;
+
+  // Agent selection/status flags are not authority. Every item enters review
+  // as pending and selected; the person decides what is actually committed.
+  const staged = proposals.map((proposal) => ({
+    ...proposal,
+    selected: true,
+    status: 'pending' as const,
+    error: null,
+    createdTaskId: null,
+  }));
+  const actionable = staged.filter((proposal) => !proposal.blocked).length;
+  return {
+    rawText: input.rawText,
+    outcome: actionable > 1 ? 'multiple' : actionable === 1 ? 'single' : 'blocked',
+    proposals: staged,
+    message: 'Agent suggestions are ready for review. Nothing has been saved.',
+  };
+}
