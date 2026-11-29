@@ -115,6 +115,30 @@ function mayCarry(input: FitInput): boolean {
   return false;
 }
 
+function strongDeferEvidence(input: FitInput): { samples: number; sameDayRate: number } | null {
+  if (input.historyBackedPlacement !== true) return null;
+  if (
+    input.sameDayRate != null &&
+    input.sameDaySamples != null &&
+    input.sameDaySamples >= 5 &&
+    input.sameDayRate <= 0.25
+  ) {
+    return { samples: input.sameDaySamples, sameDayRate: input.sameDayRate };
+  }
+  if (
+    (input.sameDaySamples ?? 0) < 3 &&
+    input.clusterBehaviour?.carryRate != null &&
+    input.clusterBehaviour.carryRate >= 0.75 &&
+    input.clusterBehaviour.sampleCount >= 5
+  ) {
+    return {
+      samples: input.clusterBehaviour.sampleCount,
+      sameDayRate: 1 - input.clusterBehaviour.carryRate,
+    };
+  }
+  return null;
+}
+
 function beliefAuthority(input: FitInput): BeliefAuthority | null {
   return input.multiChannel?.authority ?? null;
 }
@@ -242,6 +266,20 @@ export function decideTaskFit(input: FitInput): FitDecision {
     const carryOk = mayCarry(input);
 
     if (carryOk) {
+      const defer = strongDeferEvidence(input);
+      if (defer) {
+        reasons.push(
+          `repeatedly completed on a later day (${defer.samples} completions; ${Math.round(defer.sameDayRate * 100)}% same-day)`
+        );
+        return {
+          fit: 'poor',
+          confidence: defer.samples >= 8 ? 'high' : 'medium',
+          protectFromCarry: false,
+          reasons,
+          effectiveCapacityMins: cost,
+          durationLevel,
+        };
+      }
       reasons.push('exceeds remaining window; often moves forward');
       return {
         fit: 'carry_safe',
