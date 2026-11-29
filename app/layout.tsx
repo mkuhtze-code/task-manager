@@ -37,6 +37,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             __html: `
               (function () {
                 try {
+                  if (sessionStorage.getItem('dokkit-splash-seen') === '1') {
+                    document.documentElement.setAttribute('data-dokkit-splash-seen', '1');
+                  }
+                } catch (e) {}
+              })();
+              (function () {
+                try {
                   var stored = localStorage.getItem('dokkit-theme');
                   var resolved = stored;
                   if (!resolved || resolved === 'system') {
