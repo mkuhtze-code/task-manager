@@ -303,6 +303,7 @@ export function profileTask(
         capacityMins: cap.mins,
         remainingWindowMins: window,
         sameDayRate: signals?.sameDayRate ?? null,
+        sameDaySamples: signals?.sameDaySamples ?? 0,
         protectFromCarry: urg.protectFromCarry,
         dueToday,
         hasIntendedTime: Boolean(
