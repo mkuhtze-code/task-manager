@@ -29,6 +29,7 @@ export type FitInput = {
   /** Remaining window in the day (mins). */
   remainingWindowMins: number | null;
   sameDayRate: number | null;
+  sameDaySamples?: number;
   protectFromCarry: boolean;
   dueToday: boolean;
   hasIntendedTime: boolean;
@@ -188,9 +189,9 @@ export function decideTaskFit(input: FitInput): FitDecision {
   if (
     input.sameDayRate != null &&
     input.sameDayRate >= 0.55 &&
-    (input.clusterBehaviour?.sampleCount ?? 0) >= 3
+    Math.max(input.clusterBehaviour?.sampleCount ?? 0, input.sameDaySamples ?? 0) >= 3
   ) {
-    reasons.push(`usually finished same day (${input.clusterBehaviour?.sampleCount ?? 0} completions)`);
+    reasons.push(`usually finished same day (${Math.max(input.clusterBehaviour?.sampleCount ?? 0, input.sameDaySamples ?? 0)} completions)`);
     return {
       fit: 'strong',
       confidence: input.sameDayRate >= 0.7 ? 'high' : 'medium',
