@@ -95,13 +95,13 @@ function mayCarry(input: FitInput): boolean {
   if (
     input.sameDayRate != null &&
     input.sameDayRate < 0.45 &&
-    (input.sameDaySamples ?? 0) >= 3
+    (input.historyBackedPlacement !== true || (input.sameDaySamples ?? 0) >= 3)
   ) return true;
   if (
-    (input.sameDaySamples ?? 0) < 3 &&
+    (input.historyBackedPlacement !== true || (input.sameDaySamples ?? 0) < 3) &&
     input.clusterBehaviour?.carryRate != null &&
     input.clusterBehaviour.carryRate >= 0.5 &&
-    input.clusterBehaviour.sampleCount >= 3
+    (input.historyBackedPlacement !== true || input.clusterBehaviour.sampleCount >= 3)
   ) {
     return true;
   }
@@ -336,7 +336,7 @@ export function decideTaskFit(input: FitInput): FitDecision {
   if (
     input.sameDayRate != null &&
     input.sameDayRate >= 0.55 &&
-    (input.sameDaySamples ?? 0) >= 3
+    (input.historyBackedPlacement !== true || (input.sameDaySamples ?? 0) >= 3)
   ) {
     reasons.push('usually finished same day');
     return demoteStrongIfCold({
@@ -352,7 +352,7 @@ export function decideTaskFit(input: FitInput): FitDecision {
   if (
     input.sameDayRate != null &&
     input.sameDayRate < 0.4 &&
-    (input.sameDaySamples ?? 0) >= 3
+    (input.historyBackedPlacement !== true || (input.sameDaySamples ?? 0) >= 3)
   ) {
     reasons.push('often moves forward');
     return {
