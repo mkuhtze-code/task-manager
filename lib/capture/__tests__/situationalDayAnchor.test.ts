@@ -47,11 +47,24 @@ describe('situational day-anchor capture', () => {
     expect(['none', 'clarify']).toContain(interpreted.outcome);
   });
 
-  it('keeps speculative day language out of the review queue', () => {
+  it.each([
+    'Maybe I will be on site all day at Harbour View',
+    "Perhaps I'll be on the tools all day at Harbour View tomorrow",
+    'Possibly I am tied up all day at Harbour View',
+  ])('keeps speculative day language out of the review queue: %s', (text) => {
+    const interpreted = interpretCapture({ text, source: 'text', todayIso: TODAY });
+    if (interpreted.proposals.length) {
+      throw new Error('Unexpected speculative proposals: ' + JSON.stringify(interpreted.proposals.map(({ summary, sourceText, reason, legacyFields }) => ({ summary, sourceText, reason, legacyFields }))));
+    }
+    expect(interpreted.proposals).toHaveLength(0);
+  });
+
+  it('keeps unrelated positive actions while discarding a speculative site anchor', () => {
     const interpreted = interpretCapture({
-      text: 'Maybe I will be on site all day at Harbour View',
+      text: 'Maybe I will be on site all day at Harbour View. Call Ben tomorrow.',
       source: 'text', todayIso: TODAY,
     });
-    expect(interpreted.proposals).toHaveLength(0);
+    expect(interpreted.proposals.some((proposal) => /Ben/i.test(proposal.summary))).toBe(true);
+    expect(interpreted.proposals.some((proposal) => /Harbour View|on site/i.test(proposal.summary))).toBe(false);
   });
 });

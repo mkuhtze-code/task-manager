@@ -92,15 +92,19 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
   const semanticActs = result.pipeline?.interpretation?.semantic?.acts ?? [];
   const mappedActIds = new Set(interpretation.proposals.map((proposal) => proposal.actId).filter(Boolean));
   const dayAnchorSegments = compilerText
-    .split(/(?<=[.!?…])\s+|\r?\n+|\s*;\s*|\s+(?:after\s+that|then(?:\s+also)?|also|no\s+wait)\s+(?=(?:call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|head|drive|travel|visit|stop|arrive|attend|return)\b)|\s*,\s*(?=(?:call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|head|drive|travel|visit|stop|arrive|attend|return)\b)|\s+(?=(?:can|could|would)\s+you\s+remind\s+me\b)|\s+(?=(?:(?:today|tomorrow|tonight|yesterday|next\s+week|this\s+week|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)(?:\s+(?:morning|afternoon|evening))?\s+(?:(?:i|we)(?:'m| am| are|'re)?\s+)?(?:on\s+(?:the\s+)?tools|on\s+site|on-site|tied\s+up|flat\s+out|working(?:\s+on)?|at\s+the\s+job|on\s+the\s+job)\b|(?:(?:while|when|after)\s+)(?:i|we)(?:'m| am| are|'re)?\s+(?:on\s+(?:the\s+)?tools|on\s+site|on-site|tied\s+up|flat\s+out|working(?:\s+on)?|at\s+the\s+job|on\s+the\s+job)\b))/i)
+    .split(/(?<=[.!?…])\s+|\r?\n+|\s*;\s*|\s+(?:after\s+that|then(?:\s+also)?|also|no\s+wait)\s+(?=(?:call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|head|drive|travel|visit|stop|arrive|attend|return)\b)|\s*,\s*(?=(?:call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|head|drive|travel|visit|stop|arrive|attend|return)\b)|\s+(?=(?:can|could|would)\s+you\s+remind\s+me\b)|\s+(?=(?:(?:today|tomorrow|tonight|yesterday|next\s+week|this\s+week|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)(?:\s+(?:morning|afternoon|evening))?\s+(?:(?:i|we)(?:'m| am| are|'re)?\s+(?:done\s+)?)?(?:on\s+(?:the\s+)?tools|on\s+site|on-site|tied\s+up|flat\s+out|working(?:\s+on)?|at\s+the\s+job|on\s+the\s+job)\b|(?:(?:while|when|after)\s+)(?:i|we)(?:'m| am| are|'re)?\s+(?:done\s+)?(?:on\s+(?:the\s+)?tools|on\s+site|on-site|tied\s+up|flat\s+out|working(?:\s+on)?|at\s+the\s+job|on\s+the\s+job)\b))/i)
     .map((segment) => segment.trim())
     .filter(Boolean)
     .flatMap((segment) => {
       // Also split a subjectless form such as "...invoice Thursday, on
       // tools all day tomorrow at Riverside". The date may follow the work
       // phrase, so it cannot be handled by a date-led lookahead alone.
+      // Never split a speculative hedge away from its work phrase. Doing so
+      // turns "Maybe I will be on site..." into a bare, definite "on site..."
+      // span before the commitment guard can see the speaker's uncertainty.
+      if (/^(?:maybe|perhaps|possibly)\b/i.test(segment)) return [segment];
       const workStart = segment.match(
-        /\b(?:(?:today|tomorrow|tonight|yesterday|next\s+week|this\s+week|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)(?:\s+(?:morning|afternoon|evening))?\s+)?(?:(?:(?:while|when|after)\s+)?(?:i|we)(?:'m| am| are|'re)?\s+)?(?:on\s+(?:the\s+)?tools|on\s+site|on-site|tied\s+up|flat\s+out|working(?:\s+on)?|at\s+the\s+job|on\s+the\s+job)\b/i,
+        /\b(?:(?:today|tomorrow|tonight|yesterday|next\s+week|this\s+week|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)(?:\s+(?:morning|afternoon|evening))?\s+)?(?:(?:(?:while|when|after)\s+)?(?:i|we)(?:'m| am| are|'re)?\s+(?:done\s+)?)?(?:on\s+(?:the\s+)?tools|on\s+site|on-site|tied\s+up|flat\s+out|working(?:\s+on)?|at\s+the\s+job|on\s+the\s+job)\b/i,
       );
       const workTail = workStart?.index === undefined
         ? ''
@@ -125,10 +129,32 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
   );
   const isDayAnchorSource = (source: string | null | undefined) =>
     !!source && dayAnchorSources.has(normalizeCaptureSourceSpan(source));
+  const overlapsDayAnchorSource = (source: string | null | undefined) => {
+    if (!source || ACTION_LEAD_RE.test(source)) return false;
+    if (!/\b(?:on\s+(?:the\s+)?tools|on\s+site|on-site|tied\s+up|flat\s+out|all[\s-]+day|whole day|entire day)\b/i.test(source)) return false;
+    const normalized = normalizeCaptureSourceSpan(source);
+    return [...dayAnchorSources].some((anchor) => normalized.includes(anchor) || anchor.includes(normalized));
+  };
   // Only suppress the speech projection of the exact standalone day-anchor
   // span. A semantic act may cover the whole dump; substring matching would
   // discard unrelated calls/invoices that happen to follow the work anchor.
-  const canonicalProposals = hasDayAnchor
+  const speculativeWorkSegments = dayAnchorSegments.filter((segment) =>
+    /^(?:maybe|perhaps|possibly)\b/i.test(segment) &&
+    /\b(?:on\s+(?:the\s+)?tools|on\s+site|on-site|tied\s+up|flat\s+out|all[\s-]+day|whole day|entire day)\b/i.test(segment)
+  );
+  const isSpeculativeWorkProposal = (proposal: CaptureProposalItem) => {
+    const source = normalizeCaptureSourceSpan(proposal.sourceText ?? '');
+    const summary = normalizeCaptureSourceSpan(proposal.summary);
+    const matchesSpeculativeSpan = speculativeWorkSegments.some((segment) => {
+      const speculative = normalizeCaptureSourceSpan(segment);
+      return !source || source.includes(speculative) || speculative.includes(source) ||
+        speculative.includes(summary) || summary.includes(speculative);
+    });
+    // A real imperative can share a dump with a speculative work sentence.
+    // Keep that action; only remove the non-action projection of the hedge.
+    return matchesSpeculativeSpan && !ACTION_LEAD_RE.test(proposal.summary);
+  };
+  const canonicalProposals = (hasDayAnchor
     ? interpretation.proposals.filter((proposal) => {
         if (!proposal.sourceText) return true;
         const source = proposal.sourceText.trim().toLocaleLowerCase();
@@ -149,7 +175,7 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
         if (/\band\s+invoice\b/i.test(source)) return false;
         return true;
       })
-    : interpretation.proposals;
+    : interpretation.proposals).filter((proposal) => !isSpeculativeWorkProposal(proposal));
 
   // If the speech composer swallowed adjacent action sentences into a
   // situational work span, recover each explicit action-led sentence through
@@ -292,6 +318,7 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
     .filter((act) => !mappedActIds.has(act.id))
     .filter((act) => !/[.!?]\s+\S/.test(act.rawSpan ?? ''))
     .filter((act) => !isDayAnchorSource(act.rawSpan))
+    .filter((act) => !overlapsDayAnchorSource(act.rawSpan))
     .map((act) => contextualAnchorToCaptureProposal({
       sourceText: act.rawSpan ?? '',
       todayIso: input.todayIso,
@@ -322,7 +349,8 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
       !!segment &&
       !ACTION_LEAD_RE.test(segment) &&
       !representedSources.has(normalizeCaptureSourceSpan(segment)) &&
-      !isDayAnchorSource(segment)
+      !isDayAnchorSource(segment) &&
+      !overlapsDayAnchorSource(segment)
     )
     .map(({ segment, index }) => contextualAnchorToCaptureProposal({
       sourceText: segment,
@@ -337,7 +365,7 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
     ...contextualAnchors,
     ...rawContextAnchors,
     ...dayAnchors,
-  ];
+  ].filter((proposal) => !isSpeculativeWorkProposal(proposal));
 
   // "After that" is a same-day dependency unless the dependent act supplies
   // its own date. Resolve it against the immediately preceding dated proposal,

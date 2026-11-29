@@ -626,11 +626,16 @@ export function situationalDayAnchorToCaptureProposal(
   const situationalSentence = sentences.find((part) =>
     /\b(?:all[\s-]+day|whole day|entire day|all[\s-]+morning|whole morning|all[\s-]+afternoon|whole afternoon|all[\s-]+evening|on the tools|on tools|on site|on-site|tied up|flat out|at the job|on the job)\b/i.test(part)
   );
+  // Reject speculative framing before narrowing the source span. Otherwise
+  // "Maybe I will be on site..." loses its hedge when the matcher starts at
+  // "on site" and is incorrectly promoted to a commitment.
+  if (situationalSentence && /^(?:maybe|perhaps|possibly)\b/i.test(situationalSentence)) return null;
+
   // A sentence can contain an invoice followed immediately by "Tomorrow I'm
   // on the tools..." without punctuation. Keep the day anchor local rather
   // than attaching the preceding action and its Job to this commitment.
   const localWorkSpan = situationalSentence?.match(
-    /\b(?:(?:today|tomorrow|tonight|yesterday|next\s+week|this\s+week|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)(?:\s+(?:morning|afternoon|evening))?\s+)?(?:(?:(?:while|when|after)\s+)?(?:i|we)(?:'m| am| are|'re)?\s+)?(?:on\s+(?:the\s+)?tools|on\s+site|on-site|tied\s+up|flat\s+out|working(?:\s+on)?|at\s+the\s+job|on\s+the\s+job|all[\s-]+day|whole day|entire day|all[\s-]+morning|whole morning|all[\s-]+afternoon|whole afternoon|all[\s-]+evening)\b[^.!?;]*[.!?]?/i,
+    /\b(?:(?:today|tomorrow|tonight|yesterday|next\s+week|this\s+week|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)(?:\s+(?:morning|afternoon|evening))?\s+(?:(?:i|we)(?:'m| am| are|'re)?\s+)?(?:done\s+)?(?:on\s+(?:the\s+)?tools|on\s+site|on-site|tied\s+up|flat\s+out|working(?:\s+on)?|at\s+the\s+job|on\s+the\s+job|all[\s-]+day|whole day|entire day|all[\s-]+morning|whole morning|all[\s-]+afternoon|whole afternoon|all[\s-]+evening)|(?:(?:while|when|after)\s+)(?:i|we)(?:'m| am| are|'re)?\s+(?:done\s+)?(?:on\s+(?:the\s+)?tools|on\s+site|on-site|tied\s+up|flat\s+out|working(?:\s+on)?|at\s+the\s+job|on\s+the\s+job)|(?:on\s+(?:the\s+)?tools|on\s+site|on-site|tied\s+up|flat\s+out|working(?:\s+on)?|at\s+the\s+job|on\s+the\s+job|all[\s-]+day|whole day|entire day|all[\s-]+morning|whole morning|all[\s-]+afternoon|whole afternoon|all[\s-]+evening))\b[^.!?;]*[.!?]?/i,
   );
   const source = localWorkSpan?.[0]?.trim() || situationalSentence || dump;
   if (!source) return null;
@@ -683,7 +688,12 @@ export function situationalDayAnchorToCaptureProposal(
 
   const today = todayIso ?? localDateStr(new Date());
   const parsed = parseThought(source, today);
-  const date = parsed.date ?? today;
+  // parseThought may fall back to the supplied "today" when a work anchor
+  // has no task-like title. Resolve an explicit date token independently so
+  // "Tomorrow I'm on the tools..." cannot silently land on today's surface.
+  const explicitDateToken = source.match(/\b(?:today|tomorrow|tonight|yesterday|next\s+week|this\s+week|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b/i)?.[0];
+  const explicitDate = explicitDateToken ? parseThought(explicitDateToken, today).date : null;
+  const date = explicitDate ?? parsed.date ?? today;
   return {
     proposalId: stableId(source, 'situational-day-anchor:' + source.toLocaleLowerCase()),
     operation: 'create',

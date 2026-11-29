@@ -275,7 +275,13 @@ describe('Capture Dock UI authorization boundary', () => {
     fireEvent.change(input, { target: { value: 'Meet Hobson Street' } });
     fireEvent.click(await screen.findByRole('button', { name: 'Re-interpret day' }));
     expect(mocks.supabaseQuery.upsert).not.toHaveBeenCalled();
-    fireEvent.click(await screen.findByRole('button', { name: 'Add selected to Today (1)' }));
+    // Re-interpretation is asynchronous. Wait for the edited proposal batch,
+    // not the stale review button from the preceding speech transcript.
+    await waitFor(() => {
+      expect(screen.getByRole('group', { name: 'Review actions to create or update' }).getAttribute('data-stale')).toBe(null);
+      expect((screen.getByRole('button', { name: 'Add selected to Today (1)' }) as HTMLButtonElement).disabled).toBe(false);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add selected to Today (1)' }));
     await waitFor(() => expect(mocks.supabaseQuery.upsert).toHaveBeenCalledWith(
       [expect.objectContaining({ user_id: 'user-1', source_token: 'hobzun', target_token: 'Hobson' })],
       expect.objectContaining({ onConflict: 'user_id,source_token,target_token', ignoreDuplicates: true }),
