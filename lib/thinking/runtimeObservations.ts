@@ -75,6 +75,7 @@ export type TaskSignals = {
   estimate: EstimateSuggestion | null;
   sameDayRate: number | null;
   sameDaySamples: number;
+  sameDayEvidenceSource: 'context' | 'text' | 'none';
   location: ClusterLocation | null;
   matchedLabel: string | null;
   explainDuration: string | null;
@@ -317,6 +318,7 @@ export function lookupTaskSignals(
     estimate: null,
     sameDayRate: null,
     sameDaySamples: 0,
+    sameDayEvidenceSource: 'none',
     location: null,
     matchedLabel: null,
     explainDuration: null,
@@ -374,10 +376,12 @@ export function lookupTaskSignals(
 
   let sameDayRate: number | null = null;
   let sameDaySamples = 0;
+  let sameDayEvidenceSource: TaskSignals['sameDayEvidenceSource'] = 'none';
   if (matchedLabel && runtime.behaviourByLabel[matchedLabel]) {
     const b = runtime.behaviourByLabel[matchedLabel];
     sameDayRate = b.sameDayRate;
     sameDaySamples = b.samples;
+    sameDayEvidenceSource = 'text';
   }
 
   const clusterBehaviour = runtime.behaviour
@@ -390,6 +394,7 @@ export function lookupTaskSignals(
     sameDayRate = contextSameDaySamples.filter((sample) =>
       sameCalendarDay(sample.created_at!, sample.completed_at!)
     ).length / contextSameDaySamples.length;
+    sameDayEvidenceSource = 'context';
   }
 
   if (
@@ -404,6 +409,7 @@ export function lookupTaskSignals(
     ) {
       sameDayRate = clusterBehaviour.sameDayRate;
       sameDaySamples = clusterBehaviour.sampleCount;
+      sameDayEvidenceSource = 'text';
     }
   }
 
@@ -533,6 +539,7 @@ export function lookupTaskSignals(
     estimate,
     sameDayRate,
     sameDaySamples,
+    sameDayEvidenceSource,
     location,
     matchedLabel,
     explainDuration,
