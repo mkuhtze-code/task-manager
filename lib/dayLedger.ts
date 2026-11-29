@@ -25,6 +25,8 @@ export type DayLedgerContext = {
     endAt: string;
     allDay: boolean;
     jobId: string | null;
+    placeId: string | null;
+    place: string | null;
   }>;
   openWork: Array<{
     id: string;
@@ -83,6 +85,7 @@ export function buildDayLedgerContext(input: {
     end_at: string;
     all_day: boolean;
     job_id?: string | null;
+    location_text?: string | null;
   }>;
   jobs?: Array<{ id: string; name: string }>;
   places?: Array<{ id: string; name: string; keywords?: string[] }>;
@@ -171,6 +174,8 @@ export function buildDayLedgerContext(input: {
       endAt: commitment.end_at,
       allDay: commitment.all_day,
       jobId: commitment.job_id ?? null,
+      placeId: placeIdFor(commitment.location_text),
+      place: commitment.location_text ?? null,
     })),
     openWork,
     writeContract: {
