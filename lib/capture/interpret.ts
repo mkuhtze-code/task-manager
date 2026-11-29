@@ -125,6 +125,12 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
   );
   const isDayAnchorSource = (source: string | null | undefined) =>
     !!source && dayAnchorSources.has(normalizeCaptureSourceSpan(source));
+  const overlapsDayAnchorSource = (source: string | null | undefined) => {
+    if (!source || ACTION_LEAD_RE.test(source)) return false;
+    if (!/\b(?:on\s+(?:the\s+)?tools|on\s+site|on-site|tied\s+up|flat\s+out|all[\s-]+day|whole day|entire day)\b/i.test(source)) return false;
+    const normalized = normalizeCaptureSourceSpan(source);
+    return [...dayAnchorSources].some((anchor) => normalized.includes(anchor) || anchor.includes(normalized));
+  };
   // Only suppress the speech projection of the exact standalone day-anchor
   // span. A semantic act may cover the whole dump; substring matching would
   // discard unrelated calls/invoices that happen to follow the work anchor.
@@ -133,16 +139,16 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
     /\b(?:on\s+(?:the\s+)?tools|on\s+site|on-site|tied\s+up|flat\s+out|all[\s-]+day|whole day|entire day)\b/i.test(segment)
   );
   const isSpeculativeWorkProposal = (proposal: CaptureProposalItem) => {
-    const isCommitment = proposal.reason === 'context_anchor' ||
-      proposal.reason === 'commitment_signal' ||
-      proposal.legacyFields?.kind === 'commitment' ||
-      /\b(?:on\s+(?:the\s+)?tools|on\s+site|on-site|tied\s+up|flat\s+out|work(?:ing)?(?:\s+all\s+day|\s+at)?|all[\s-]+day|whole day|entire day)\b/i.test(proposal.summary);
-    if (!isCommitment) return false;
     const source = normalizeCaptureSourceSpan(proposal.sourceText ?? '');
-    return speculativeWorkSegments.some((segment) => {
+    const summary = normalizeCaptureSourceSpan(proposal.summary);
+    const matchesSpeculativeSpan = speculativeWorkSegments.some((segment) => {
       const speculative = normalizeCaptureSourceSpan(segment);
-      return !source || source.includes(speculative) || speculative.includes(source);
+      return !source || source.includes(speculative) || speculative.includes(source) ||
+        speculative.includes(summary) || summary.includes(speculative);
     });
+    // A real imperative can share a dump with a speculative work sentence.
+    // Keep that action; only remove the non-action projection of the hedge.
+    return matchesSpeculativeSpan && !ACTION_LEAD_RE.test(proposal.summary);
   };
   const canonicalProposals = (hasDayAnchor
     ? interpretation.proposals.filter((proposal) => {
@@ -308,6 +314,7 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
     .filter((act) => !mappedActIds.has(act.id))
     .filter((act) => !/[.!?]\s+\S/.test(act.rawSpan ?? ''))
     .filter((act) => !isDayAnchorSource(act.rawSpan))
+    .filter((act) => !overlapsDayAnchorSource(act.rawSpan))
     .map((act) => contextualAnchorToCaptureProposal({
       sourceText: act.rawSpan ?? '',
       todayIso: input.todayIso,
@@ -338,7 +345,8 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
       !!segment &&
       !ACTION_LEAD_RE.test(segment) &&
       !representedSources.has(normalizeCaptureSourceSpan(segment)) &&
-      !isDayAnchorSource(segment)
+      !isDayAnchorSource(segment) &&
+      !overlapsDayAnchorSource(segment)
     )
     .map(({ segment, index }) => contextualAnchorToCaptureProposal({
       sourceText: segment,

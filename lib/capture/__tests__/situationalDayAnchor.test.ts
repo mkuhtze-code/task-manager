@@ -53,6 +53,9 @@ describe('situational day-anchor capture', () => {
     'Possibly I am tied up all day at Harbour View',
   ])('keeps speculative day language out of the review queue: %s', (text) => {
     const interpreted = interpretCapture({ text, source: 'text', todayIso: TODAY });
+    if (interpreted.proposals.length) {
+      throw new Error('Unexpected speculative proposals: ' + JSON.stringify(interpreted.proposals.map(({ summary, sourceText, reason, legacyFields }) => ({ summary, sourceText, reason, legacyFields }))));
+    }
     expect(interpreted.proposals).toHaveLength(0);
   });
 
