@@ -47,6 +47,11 @@ describe('Capture live-dump corpus — proposal-local grounding and multi-act re
       "Invoice the Hobson Street job Thursday at 2 pm Tomorrow I'm on the tools all day at Riverside Apartments.",
       TODAY,
     );
+    if (!proposal || proposal.summary !== 'Tools at Riverside Apartments' ||
+      proposal.sourceText !== "Tomorrow I'm on the tools all day at Riverside Apartments." ||
+      proposal.surfaceDate !== TOMORROW) {
+      throw new Error('F2 isolated work-anchor result: ' + JSON.stringify(proposal));
+    }
     expect(proposal).toMatchObject({
       summary: 'Tools at Riverside Apartments',
       sourceText: "Tomorrow I'm on the tools all day at Riverside Apartments.",

@@ -99,6 +99,10 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
       // Also split a subjectless form such as "...invoice Thursday, on
       // tools all day tomorrow at Riverside". The date may follow the work
       // phrase, so it cannot be handled by a date-led lookahead alone.
+      // Never split a speculative hedge away from its work phrase. Doing so
+      // turns "Maybe I will be on site..." into a bare, definite "on site..."
+      // span before the commitment guard can see the speaker's uncertainty.
+      if (/^(?:maybe|perhaps|possibly)\b/i.test(segment)) return [segment];
       const workStart = segment.match(
         /\b(?:(?:today|tomorrow|tonight|yesterday|next\s+week|this\s+week|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)(?:\s+(?:morning|afternoon|evening))?\s+)?(?:(?:(?:while|when|after)\s+)?(?:i|we)(?:'m| am| are|'re)?\s+(?:done\s+)?)?(?:on\s+(?:the\s+)?tools|on\s+site|on-site|tied\s+up|flat\s+out|working(?:\s+on)?|at\s+the\s+job|on\s+the\s+job)\b/i,
       );
