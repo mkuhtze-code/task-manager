@@ -216,6 +216,10 @@ export function decideTaskFit(input: FitInput): FitDecision {
   // still decide whether this work is protected or can move.
   if (input.dueToday) reasons.push('due today');
 
+  const sameDayEvidenceSamples = (input.sameDaySamples ?? 0) > 0
+    ? input.sameDaySamples!
+    : input.clusterBehaviour?.sampleCount ?? 0;
+
   // Behaviour is an independent same-day signal, not a side effect of
   // remaining clock geometry. A well-established same-day class stays in
   // today's active work even when atomic packing cannot project a start.
@@ -223,9 +227,9 @@ export function decideTaskFit(input: FitInput): FitDecision {
     input.historyBackedPlacement === true &&
     input.sameDayRate != null &&
     input.sameDayRate >= 0.55 &&
-    Math.max(input.clusterBehaviour?.sampleCount ?? 0, input.sameDaySamples ?? 0) >= 3
+    sameDayEvidenceSamples >= 3
   ) {
-    reasons.push(`usually finished same day (${Math.max(input.clusterBehaviour?.sampleCount ?? 0, input.sameDaySamples ?? 0)} completions)`);
+    reasons.push(`usually finished same day (${sameDayEvidenceSamples} completions)`);
     return {
       fit: 'strong',
       confidence: input.sameDayRate >= 0.7 ? 'high' : 'medium',
