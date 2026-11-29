@@ -193,7 +193,11 @@ export function deriveDayObjectSegments<
   // Grounded job/place work has a reliable operational home even when the
   // fit planner has no clock projection. Keep it on Today as Flexible rather
   // than letting a generic carry/poor/blocked fit label bury that context.
-  const flexible = schedulableUnplaced.filter(isJobOrPlaceLinked);
+  const flexible = schedulableUnplaced.filter((row) =>
+    isJobOrPlaceLinked(row) ||
+    plan?.byId[row.task.id]?.fit === 'strong' ||
+    plan?.byId[row.task.id]?.fit === 'possible'
+  );
   const flexibleIds = new Set(flexible.map((row) => row.task.id));
   const unresolved = schedulableUnplaced.filter((row) => !flexibleIds.has(row.task.id));
   const carry = unresolved.filter((row) => plan?.sequence.carryIds.includes(row.task.id) || plan?.byId[row.task.id]?.fit === 'carry_safe');
@@ -216,7 +220,7 @@ export function deriveDayObjectSegments<
     disposition<T, C>('later', 'Likely later', later, [], driveFromBaseMins, plan),
     disposition<T, C>('blocked', 'Blocked by today plan', blocked, [], driveFromBaseMins, plan),
     disposition<T, C>('waiting', 'Waiting for a trigger', waiting, [], driveFromBaseMins, plan),
-    disposition<T, C>('flexible', 'Flexible job and place work', flexible, [], driveFromBaseMins, plan),
+    disposition<T, C>('flexible', 'Flexible and same-day work', flexible, [], driveFromBaseMins, plan),
     disposition<T, C>('unplaced', 'Needs placement', needsPlacement, invalidCommitments, driveFromBaseMins, plan),
   ].filter((item): item is DayObjectSegment<T, C> => item !== null);
   return [...segments, ...extra];
