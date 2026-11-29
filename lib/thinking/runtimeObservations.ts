@@ -178,12 +178,14 @@ export function buildRuntimeObservations(
     timezone?: string;
   }
 ): RuntimeObservations {
-  // Keep the newest evidence. A fixed first-N slice makes a mature
-  // account permanently cold to its own later completions.
-  const capped =
-    history.length > RUNTIME_HISTORY_CAP
-      ? history.slice(-RUNTIME_HISTORY_CAP)
-      : history;
+  // Normalize ordering before applying the runtime cap. Callers usually
+  // fetch newest-first, but tests and other consumers may supply any order.
+  const newestFirst = [...history].sort((a, b) => {
+    const aTime = Date.parse(a.completed_at ?? a.created_at ?? '') || 0;
+    const bTime = Date.parse(b.completed_at ?? b.created_at ?? '') || 0;
+    return bTime - aTime;
+  });
+  const capped = newestFirst.slice(0, RUNTIME_HISTORY_CAP);
 
   const clusters = buildClusters(capped);
   const behaviourByLabel: Record<string, ClusterBehaviour> = {};
