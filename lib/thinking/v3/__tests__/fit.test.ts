@@ -168,6 +168,30 @@ describe('decideTaskFit', () => {
     expect(d.fit).toBe('uncertain');
   });
 
+  it('reports the sample count from the selected job/place context, not a generic cluster', () => {
+    const d = decideTaskFit({
+      capacityMins: 90,
+      remainingWindowMins: 30,
+      sameDayRate: 0.6,
+      sameDaySamples: 3,
+      sameDayEvidenceSource: 'context',
+      historyBackedPlacement: true,
+      protectFromCarry: true,
+      dueToday: false,
+      hasIntendedTime: false,
+      isActive: false,
+      behaviour: null,
+      clusterBehaviour: {
+        clusterId: 'c-generic', label: 'supplier calls', sampleCount: 12,
+        sameDayRate: 0.2, carryRate: 0.8, durationDispersionMins: 10,
+        consistency: 0.7, estimationLogBias: 0, highVariance: false,
+      },
+      duration: null,
+    });
+    expect(d.fit).toBe('strong');
+    expect(d.reasons).toContain('usually finished same day (3 completions)');
+  });
+
   it('reserves Likely later for a repeated, strongly deferred work pattern', () => {
     const d = decideTaskFit({
       capacityMins: 90,
