@@ -114,7 +114,8 @@ describe('C0 foundation ownership', () => {
     const meetings = read('components/MeetingObjectLink.tsx');
     const travel = read('components/TripObjectLink.tsx');
     expect(task).toContain("data-object-state={running ? 'active' : t.status}");
-    expect(jobs).toContain("state={done ? 'complete' : 'open'}");
+    expect(jobs).toContain("data-state={done ? 'complete' : tasks.length === 0 ? 'unstarted' : 'active'}");
+    expect(jobs).toContain("aria-label={job.name + ', ' + status + ', ' + openTasks.length + ' open tasks'}");
     expect(meetings).toContain('objectType="meeting"');
     expect(meetings).toContain('state={stateLabel}');
     expect(travel).toContain('objectType="trip"');
