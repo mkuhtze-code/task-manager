@@ -190,9 +190,9 @@ export function deriveDayObjectSegments<
   const waiting = unplaced.filter((row) => row.task.time_role === 'conditional');
   const waitingIds = new Set(waiting.map((row) => row.task.id));
   const schedulableUnplaced = unplaced.filter((row) => !waitingIds.has(row.task.id));
-  // Grounded job/place work has a reliable operational home even when the
-  // fit planner has no clock projection. Keep it on Today as Flexible rather
-  // than letting a generic carry/poor/blocked fit label bury that context.
+  // Grounding gives work an operational home when no stronger disposition
+  // exists. Learned defer, carry and blocked states take precedence over
+  // the generic job/place Flexible fallback.
   const flexible = schedulableUnplaced.filter((row) => {
     const fit = plan?.byId[row.task.id]?.fit;
     // Grounding is useful, but must not mask an explicit learned defer,
