@@ -98,6 +98,7 @@ function mayCarry(input: FitInput): boolean {
     (input.sameDaySamples ?? 0) >= 3
   ) return true;
   if (
+    (input.sameDaySamples ?? 0) < 3 &&
     input.clusterBehaviour?.carryRate != null &&
     input.clusterBehaviour.carryRate >= 0.5 &&
     input.clusterBehaviour.sampleCount >= 3
