@@ -1,16 +1,19 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useAuth } from '@/lib/auth/AuthContext';
 
 /**
  * First-open brand reveal.
  *
- * The splash is server-rendered so it is present on the very first paint,
- * rather than appearing after React hydration. The root-layout head script
- * hides it before paint on repeat opens in the same browser session.
+ * The splash is server-rendered so it is present on the very first paint.
+ * A tiny root-layout head script suppresses it before paint on repeat opens
+ * in the same browser session. The reveal hands off only after auth resolves.
  */
 export default function DokkitSplash() {
+  const { authReady } = useAuth();
   const [phase, setPhase] = useState(0);
+  const [sequenceDone, setSequenceDone] = useState(false);
   const [gone, setGone] = useState(false);
 
   useEffect(() => {
@@ -22,17 +25,15 @@ export default function DokkitSplash() {
       sessionStorage.setItem('dokkit-splash-seen', '1');
     } catch {
       // Storage can be unavailable in private/restricted browsing contexts.
-      // The first-open reveal should still work in that case.
     }
 
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     if (reducedMotion) {
-      const finish = window.setTimeout(() => setGone(true), 350);
-      return () => window.clearTimeout(finish);
+      setSequenceDone(true);
+      return;
     }
 
-    // Align the scene hand-off to the logo's CSS animation start, not
-    // hydration time. This keeps the wordmark reveal attached to the mark.
+    // Align the wordmark hand-off to the CSS logo landing animation.
     const img = document.getElementById('dokkitLogoImg');
     const land = img && typeof img.getAnimations === 'function'
       ? img.getAnimations().find(
@@ -47,15 +48,22 @@ export default function DokkitSplash() {
     const at = (target: number) => Math.max(0, cssStart + target - performance.now());
 
     const wordmark = window.setTimeout(() => setPhase(1), at(1120));
-    const fade = window.setTimeout(() => setPhase(2), at(2850));
-    const remove = window.setTimeout(() => setGone(true), at(3650));
+    const finishSequence = window.setTimeout(() => setSequenceDone(true), at(2700));
 
     return () => {
       window.clearTimeout(wordmark);
-      window.clearTimeout(fade);
-      window.clearTimeout(remove);
+      window.clearTimeout(finishSequence);
     };
   }, []);
+
+  useEffect(() => {
+    if (!authReady || !sequenceDone || gone) return;
+
+    setPhase(2);
+    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const remove = window.setTimeout(() => setGone(true), reducedMotion ? 80 : 820);
+    return () => window.clearTimeout(remove);
+  }, [authReady, sequenceDone, gone]);
 
   if (gone) return null;
 
