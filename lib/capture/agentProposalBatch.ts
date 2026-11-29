@@ -1,4 +1,5 @@
 import type { CaptureInterpretation, CaptureProposalItem } from './proposal';
+import { resolveCaptureProposals, type CaptureGraphContext } from './resolve';
 
 /**
  * External planners submit the same canonical proposal item shape as Capture.
@@ -56,6 +57,7 @@ function isProposal(value: unknown): value is CaptureProposalItem {
 /** Convert untrusted agent output into the existing editable Capture review shape. */
 export function createAgentCaptureInterpretation(
   input: unknown,
+  context: CaptureGraphContext = { tasks: [], jobs: [], places: [] },
 ): CaptureInterpretation | null {
   if (!isRecord(input) || input.source !== 'agent') return null;
   if (
@@ -71,14 +73,44 @@ export function createAgentCaptureInterpretation(
   const ids = new Set(proposals.map((proposal) => proposal.proposalId));
   if (ids.size !== proposals.length) return null;
 
+  const openTaskIds = new Set(context.tasks
+    .filter((task) => !['done', 'completed', 'closed'].includes(task.status))
+    .map((task) => task.id));
+  // An agent cannot target an arbitrary or closed task. Existing-task writes
+  // must point to a task already present in the caller's authorised graph.
+  if (proposals.some((proposal) =>
+    (proposal.operation === 'update' && !proposal.existingTaskId) ||
+    (proposal.existingTaskId != null && !openTaskIds.has(proposal.existingTaskId))
+  )) return null;
+
+  // Agent-provided IDs for jobs/places are hints, not grounding. Clear them
+  // and run the same deterministic resolver as Capture against authorised
+  // graph context before any proposal reaches the review surface.
+  const ungrounded = proposals.map((proposal) => ({
+    ...proposal,
+    jobId: null,
+    locationText: null,
+    idempotencyTaskId: undefined,
+    createdTaskId: null,
+  }));
+  const resolved = resolveCaptureProposals({
+    rawText: input.rawText,
+    proposals: ungrounded,
+    context,
+  });
+
   // Agent selection/status flags are not authority. Every item enters review
   // as pending and selected; the person decides what is actually committed.
-  const staged = proposals.map((proposal) => ({
+  const staged = resolved.map((proposal) => ({
     ...proposal,
+    ...(proposal.operation === 'link' && !proposal.blocked
+      ? { blocked: true, blockReason: 'Link proposals are not supported by the shared commit path yet.' }
+      : {}),
     selected: true,
     status: 'pending' as const,
     error: null,
     createdTaskId: null,
+    idempotencyTaskId: undefined,
   }));
   const actionable = staged.filter((proposal) => !proposal.blocked).length;
   return {
