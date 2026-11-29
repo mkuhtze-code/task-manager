@@ -384,18 +384,17 @@ export function lookupTaskSignals(
     ? lookupClusterBehaviour(trimmed, runtime.behaviour)
     : null;
 
-  if (contextHistory.length >= 3) {
-    const contextSamples = contextHistory.filter((sample) => sample.created_at && sample.completed_at);
-    if (contextSamples.length >= 3 && contextSamples.length >= sameDaySamples) {
-      sameDaySamples = contextSamples.length;
-      sameDayRate = contextSamples.filter((sample) =>
-        sameCalendarDay(sample.created_at!, sample.completed_at!)
-      ).length / contextSamples.length;
-    }
+  const contextSameDaySamples = contextHistory.filter((sample) => sample.created_at && sample.completed_at);
+  if (contextSameDaySamples.length >= 3 && contextSameDaySamples.length >= sameDaySamples) {
+    sameDaySamples = contextSameDaySamples.length;
+    sameDayRate = contextSameDaySamples.filter((sample) =>
+      sameCalendarDay(sample.created_at!, sample.completed_at!)
+    ).length / contextSameDaySamples.length;
   }
 
   if (
     clusterBehaviour &&
+    contextSameDaySamples.length < 3 &&
     clusterBehaviour.sameDayRate != null &&
     clusterBehaviour.sampleCount >= MIN_BEHAVIOUR_SAMPLES
   ) {
