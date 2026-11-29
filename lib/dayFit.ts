@@ -55,6 +55,7 @@ export type DayFitProfile = {
   /** Phase 7+ — optional fit decision. */
   fit?: FitDecision | null;
   learnedDayPart?: 'morning' | 'midday' | 'afternoon' | 'evening' | null;
+  learnedDayPartSamples?: number;
 };
 
 export type OverflowCarryPlan = {
@@ -341,6 +342,7 @@ export function profileTask(
     protectFromCarry: urg.protectFromCarry,
     fit,
     learnedDayPart: signals?.preferredDayPart ?? null,
+    learnedDayPartSamples: signals?.dayPartSamples ?? 0,
   };
 }
 
