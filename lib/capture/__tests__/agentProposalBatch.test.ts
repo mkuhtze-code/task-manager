@@ -39,6 +39,64 @@ describe('agent proposal review adapter', () => {
     })).toBeNull();
   });
 
+  it('re-resolves job and place links against the authorised graph, not agent-supplied IDs', () => {
+    const result = createAgentCaptureInterpretation({
+      source: 'agent',
+      batchId: 'batch-grounded',
+      rawText: 'Call Jordan at Mellons Bay job',
+      proposals: [{
+        ...proposal,
+        jobId: 'untrusted-job',
+        locationText: 'Unverified remote site',
+      }],
+    }, {
+      tasks: [],
+      jobs: [{ id: 'job-1', name: 'Mellons Bay renovation' }],
+      places: [{ id: 'place-1', name: 'Mellons Bay' }],
+    });
+    expect(result?.proposals[0]).toMatchObject({
+      jobId: 'job-1',
+      locationText: 'Mellons Bay',
+    });
+  });
+
+  it('accepts updates only for open tasks in the authorised graph', () => {
+    const update = {
+      ...proposal,
+      operation: 'update' as const,
+      existingTaskId: 'task-1',
+    };
+    const context = {
+      tasks: [{ id: 'task-1', text: 'Call Jordan about warranty', status: 'pending' }],
+      jobs: [],
+      places: [],
+    };
+    const result = createAgentCaptureInterpretation({
+      source: 'agent', batchId: 'batch-update', rawText: 'Call Jordan about warranty', proposals: [update],
+    }, context);
+    expect(result?.proposals[0]).toMatchObject({ operation: 'update', existingTaskId: 'task-1' });
+    expect(createAgentCaptureInterpretation({
+      source: 'agent', batchId: 'batch-update-invalid', rawText: 'Call Jordan about warranty',
+      proposals: [{ ...update, existingTaskId: 'other-user-task' }],
+    }, context)).toBeNull();
+  });
+
+  it('stages unsupported link proposals as blocked, never as a write', () => {
+    const result = createAgentCaptureInterpretation({
+      source: 'agent',
+      batchId: 'batch-link',
+      rawText: 'Link this task',
+      proposals: [{ ...proposal, operation: 'link' }],
+    });
+    expect(result?.proposals[0]).toMatchObject({
+      operation: 'link',
+      blocked: true,
+      selected: true,
+      status: 'pending',
+    });
+    expect(result?.outcome).toBe('blocked');
+  });
+
   it('preserves deterministic blocks rather than allowing the agent to clear them', () => {
     const result = createAgentCaptureInterpretation({
       source: 'agent',
