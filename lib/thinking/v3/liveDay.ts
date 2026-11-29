@@ -454,8 +454,7 @@ export function buildLiveDayPlan(params: {
         largest > 0 && cap > largest + 5 ? 'fragmented' : 'no_window';
     }
 
-    // Presentation fit: keep engine protect/blocked; demote strong/possible
-    // when packing failed due to fragmentation.
+    // Presentation fit preserves behavioural evidence; packing is reported separately.
     let presentFit = fit;
     if (carrySet.has(id) && !profile.protectFromCarry) {
       presentFit = 'carry_safe';
