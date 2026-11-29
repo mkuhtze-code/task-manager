@@ -13,6 +13,8 @@ A failed geometric projection is a capacity fact. It is not evidence that the ta
 
 - A same-day pattern may protect work from carry when at least three matched completions exist and the same-day rate is at least 55%.
 - A stable learned day-part requires at least three explicit historical intended times and at least 60% agreement on one period.
+- When a task is linked to a job or place, at least three matching contextual completions can provide a stronger same-day and day-part prior than the generic text cluster.
+- Weekday affinity is not inferred from completion weekdays: the current history contract does not reliably distinguish the intended workday from the day the task happened to be completed. Add it only when explicit scheduled-day evidence is available.
 - Sparse or contradictory history produces no learned day-part; deterministic text/clock placement remains available.
 - Chronic defer evidence remains a move candidate; it does not silently mutate task dates or status.
 
