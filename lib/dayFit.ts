@@ -242,7 +242,7 @@ export function urgencyForTask(
     signals.clusterBehaviour.carryRate >= 0.5 &&
     signals.clusterBehaviour.sampleCount >= MIN_DEFER_SAMPLES;
 
-  if (behaviour && behaviour.rate >= anchorRate) {
+  if (behaviour && behaviour.samples >= MIN_DEFER_SAMPLES && behaviour.rate >= anchorRate) {
     return {
       urgency: 'anchor',
       behaviourHint:
