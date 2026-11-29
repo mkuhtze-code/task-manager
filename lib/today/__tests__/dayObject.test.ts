@@ -45,6 +45,23 @@ describe('Today day-object segmentation', () => {
     expect(segments.some((segment) => segment.id === 'unplaced')).toBe(false);
   });
 
+  it('uses a learned day-part when geometry cannot pack the task', () => {
+    const plan = {
+      fitsIds: [],
+      byId: {
+        learned: {
+          fit: 'strong',
+          preferredDayPart: 'morning',
+          projectedStartMs: null,
+        },
+      },
+      sequence: { carryIds: [] },
+    } as unknown as LiveDayPlan;
+    const segments = deriveDayObjectSegments([row(null, 45, 'learned')], [], 0, plan, '2026-11-26');
+    expect(segments.find((segment) => segment.id === 'morning')?.rows.map((item) => item.task.id)).toEqual(['learned']);
+    expect(segments.some((segment) => segment.id === 'later')).toBe(false);
+  });
+
   it('keeps carry, likely-later, blocked and unplaced work distinct', () => {
     const plan = {
       fitsIds: [],
