@@ -73,6 +73,31 @@ describe('runtimeObservations', () => {
     expect(runtime.history[199].actual_mins).toBe(25);
   });
 
+  it('prefers qualified job history for same-day and day-part affinity', () => {
+    const history: HistoricalTask[] = [
+      ...Array.from({ length: 4 }, (_, index) => hist({
+        text: 'Site inspection',
+        job_id: 'job-current',
+        intended_time: '15:00',
+        created_at: `2026-04-0${index + 1}T09:00:00.000Z`,
+        completed_at: `2026-04-0${index + 1}T15:00:00.000Z`,
+      })),
+      ...Array.from({ length: 4 }, (_, index) => hist({
+        text: 'Site inspection',
+        job_id: 'job-other',
+        intended_time: '09:00',
+        created_at: `2026-04-0${index + 1}T09:00:00.000Z`,
+        completed_at: `2026-04-1${index + 1}T09:00:00.000Z`,
+      })),
+    ];
+    const runtime = buildRuntimeObservations(history);
+    const signals = lookupTaskSignals('Site inspection', runtime, { jobId: 'job-current' });
+    expect(signals.sameDayRate).toBe(1);
+    expect(signals.sameDaySamples).toBe(4);
+    expect(signals.preferredDayPart).toBe('afternoon');
+    expect(signals.dayPartSamples).toBe(4);
+  });
+
   it('returns empty signals for blank text', () => {
     const runtime = buildRuntimeObservations([]);
     const signals = lookupTaskSignals('   ', runtime);
