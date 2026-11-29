@@ -38,6 +38,8 @@ export type DayLedgerContext = {
     place: string | null;
     fit: LiveFitLabel;
     fitReason: string;
+    behaviourReason: string | null;
+    geometryReason: string | null;
     behaviouralDisposition: 'protected' | 'same_day' | 'defer_candidate' | 'blocked' | 'waiting' | 'unresolved';
     geometry: 'packed' | 'pack_overflow' | 'blocked' | 'not_projected';
     preferredDayPart: 'morning' | 'midday' | 'afternoon' | 'evening' | null;
@@ -116,6 +118,8 @@ export function buildDayLedgerContext(input: {
         place: task.location_text ?? null,
         fit,
         fitReason: planned?.reason ?? 'No live fit decision is available.',
+        behaviourReason: planned?.behaviourReason ?? null,
+        geometryReason: planned?.geometryReason ?? null,
         behaviouralDisposition,
         geometry,
         preferredDayPart: planned?.preferredDayPart ?? null,
