@@ -33,7 +33,8 @@ export default function DokkitSplash() {
       return;
     }
 
-    // Align the wordmark hand-off to the CSS logo landing animation.
+    // Keep this in sync with the 80ms CSS animation delay below.
+    const logoAnimationDelayMs = 80;
     const img = document.getElementById('dokkitLogoImg');
     const land = img && typeof img.getAnimations === 'function'
       ? img.getAnimations().find(
@@ -42,8 +43,8 @@ export default function DokkitSplash() {
         )
       : undefined;
     let cssStart = performance.now();
-    if (land?.startTime != null && land.effect) {
-      cssStart = land.startTime - (land.effect.getTiming().delay ?? 0);
+    if (land?.startTime != null) {
+      cssStart = land.startTime - logoAnimationDelayMs;
     }
     const at = (target: number) => Math.max(0, cssStart + target - performance.now());
 
