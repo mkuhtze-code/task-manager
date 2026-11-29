@@ -51,6 +51,8 @@ lib/capture/agentProposalBatch.ts accepts an external source: 'agent' batch cont
 
 The adapter:
 - validates required proposal identity, operation, summary, and supported optional field types;
+- runs the existing deterministic resolveCaptureProposals resolver against the caller's authorised task/job/place graph; agent-supplied job/place IDs are not trusted;
+- permits an update target only when its ID is present among the authorised open tasks; unsupported link operations are staged blocked;
 - rejects duplicate proposal IDs;
 - ignores agent-provided selection/status as authority and stages every item as selected + pending for human review;
 - preserves deterministic blocked flags;
