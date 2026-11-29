@@ -14,7 +14,7 @@ export type DayLedgerContext = {
     remainingWorkMins: number;
     placedTaskMins: number;
     status: LiveDayPlan['status'];
-    freeWindowsMins: number[];
+    freeWindows: Array<{ startAt: string; endAt: string; minutes: number }>;
   };
   commitments: Array<{
     id: string;
@@ -44,6 +44,8 @@ export type DayLedgerContext = {
     behaviouralDisposition: 'protected' | 'same_day' | 'defer_candidate' | 'blocked' | 'waiting' | 'unresolved';
     geometry: 'packed' | 'pack_overflow' | 'blocked' | 'not_projected';
     preferredDayPart: 'morning' | 'midday' | 'afternoon' | 'evening' | null;
+    projectedStartAt: string | null;
+    projectedEndAt: string | null;
   }>;
   writeContract: {
     reviewRequired: true;
@@ -83,7 +85,7 @@ export function buildDayLedgerContext(input: {
   places?: Array<{ id: string; name: string; keywords?: string[] }>;
 }): DayLedgerContext {
   const jobs = new Map((input.jobs ?? []).map((job) => [job.id, job.name]));
-  const normalizePlace = (value: string) => value.trim().toLocaleLowerCase();
+  const normalizePlace = (value: string) => value.trim().toLowerCase();
   const placeIdFor = (value: string | null | undefined): string | null => {
     if (!value?.trim()) return null;
     const key = normalizePlace(value);
@@ -137,6 +139,8 @@ export function buildDayLedgerContext(input: {
         behaviouralDisposition,
         geometry,
         preferredDayPart: planned?.preferredDayPart ?? null,
+        projectedStartAt: planned?.projectedStartMs != null ? new Date(planned.projectedStartMs).toISOString() : null,
+        projectedEndAt: planned?.projectedEndMs != null ? new Date(planned.projectedEndMs).toISOString() : null,
       };
     });
 
@@ -149,7 +153,11 @@ export function buildDayLedgerContext(input: {
       remainingWorkMins: Math.max(0, Math.round(input.plan.remainingWorkMins)),
       placedTaskMins: Math.max(0, Math.round(input.plan.plannedTaskMins)),
       status: input.plan.status,
-      freeWindowsMins: input.plan.freeWindows.map((window) => Math.max(0, Math.round(window.mins))),
+      freeWindows: input.plan.freeWindows.map((window) => ({
+        startAt: new Date(window.startMs).toISOString(),
+        endAt: new Date(window.endMs).toISOString(),
+        minutes: Math.max(0, Math.round(window.mins)),
+      })),
     },
     commitments: (input.commitments ?? []).map((commitment) => ({
       id: commitment.id,
