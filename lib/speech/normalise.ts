@@ -99,7 +99,7 @@ export function detectCorrections(text: string): { text: string; corrections: Co
   // A compact self-correction such as "Wednesday, no wait, Thursday"
   // revises only the date facet. Resolve it before the broader "no" swap
   // heuristic so the discourse marker is not absorbed into the replacement.
-  const noWaitWeekdayCorrection = /\\b(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\\s*,?\\s*no\\s+wait\\s*,?\\s*(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\\b/gi;
+  const noWaitWeekdayCorrection = /\b(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\s*,?\s*no\s+wait\s*,?\s*(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b/gi;
   working = working.replace(noWaitWeekdayCorrection, (_full, originalDay, correctedDay) => {
     corrections.push({
       marker: 'no',
