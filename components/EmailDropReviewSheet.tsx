@@ -33,7 +33,7 @@ export function EmailDropReviewSheet(props: {
     /\b(?:meeting|meet|appointment|inspection|site visit|call with|catch up with)\b/i.test(sourceText));
   const jobCue = hasBody && /\b(?:new job|work order|work package|project start|start the project|job at|site work|new site|contract for|scope of works)\b/i.test(sourceText) &&
     !/\b(?:newsletter|unsubscribe|marketing|promotion|weekly update)\b/i.test(sourceText);
-  const recommendation = jobCue ? 'new job' : meetingCue ? 'meeting' : 'task';
+  const recommendation = !hasBody ? 'message body needed' : jobCue ? 'new job' : meetingCue ? 'meeting' : 'task';
 
   return (
     <div className="sheet-backdrop email-drop-review-backdrop" onClick={onClose}>
@@ -73,24 +73,26 @@ export function EmailDropReviewSheet(props: {
             <strong>Task or actions</strong>
             <span>{hasBody ? 'Interpret the actual message with Capture and review each proposed action' : 'Add the message body to interpret the requested work'}</span>
           </button>
-          <button type="button" className="email-drop-review__choice" onClick={() => onMeeting({
-            text: meeting.title,
-            notes: email.notes,
-            participants: email.attendees,
-            date: meeting.date || '',
-            time: meeting.clock ? String(meeting.clock.hour).padStart(2, '0') + ':' + String(meeting.clock.minute).padStart(2, '0') : '',
-            locationText: meeting.locationHint || '',
-            jobId: meeting.resolution.state === 'known' ? meeting.resolution.candidate.jobId : null,
-          })}>
-            <strong>Meeting</strong>
-            <span>{meeting.title}{meeting.date ? ' · ' + meeting.date : ''}{meeting.clock ? ' · ' + meeting.clock.label : ''}</span>
-          </button>
+          {meetingCue ? (
+            <button type="button" className="email-drop-review__choice" onClick={() => onMeeting({
+              text: meeting.title,
+              notes: [email.notes, effectiveBody ? 'Body: ' + effectiveBody : null].filter(Boolean).join('\\n'),
+              participants: email.attendees,
+              date: meeting.date || '',
+              time: meeting.clock ? String(meeting.clock.hour).padStart(2, '0') + ':' + String(meeting.clock.minute).padStart(2, '0') : '',
+              locationText: meeting.locationHint || '',
+              jobId: meeting.resolution.state === 'known' ? meeting.resolution.candidate.jobId : null,
+            })}>
+              <strong>Meeting</strong>
+              <span>{meeting.title}{meeting.date ? ' · ' + meeting.date : ''}{meeting.clock ? ' · ' + meeting.clock.label : ''}</span>
+            </button>
+          ) : null}
           {jobCue ? (
             <button type="button" className="email-drop-review__choice" onClick={() => onJob({
               name: email.subject || email.title,
               locationText: meeting.locationHint || '',
               scheduledDate: '',
-              rawText: email.rawText,
+              rawText: captureText,
             })}>
               <strong>New job / work order</strong>
               <span>Explicit project or work-order language detected. Confirm the job identity and site.</span>
