@@ -109,6 +109,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
   const [dragPeriodId, setDragPeriodId] = useState<PeriodId | null>(null);
   const [dragPointer, setDragPointer] = useState({ x: 0, y: 0 });
   const [dropStatus, setDropStatus] = useState('');
+  const [settledTaskId, setSettledTaskId] = useState<string | null>(null);
   const draggedTask = dragTaskId ? rowProps.rows.find((row) => row.task.id === dragTaskId)?.task ?? null : null;
   const startTaskDrag = (event: React.DragEvent<HTMLButtonElement>, taskId: string) => {
     if (!isDesktop || !onMoveTaskPeriod) { event.preventDefault(); return; }
@@ -139,6 +140,10 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
     setFocusedPeriodId(periodId);
     setDropStatus('Moving task to ' + PERIODS.find((period) => period.id === periodId)?.label + '…');
     const saved = await onMoveTaskPeriod(taskId, periodId);
+    if (saved) {
+      setSettledTaskId(taskId);
+      window.setTimeout(() => setSettledTaskId((current) => current === taskId ? null : current), 650);
+    }
     setDropStatus(saved
       ? 'Task placed in ' + PERIODS.find((period) => period.id === periodId)?.label
       : 'Could not move that task. Its previous placement was kept.');
@@ -252,7 +257,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
               {focusedPeriod.rows.map(row => {
                 const metadata = [row.jobLabel, taskDuration(row), row.task.location_text].filter(Boolean);
                 return <Fragment key={row.task.id}>
-                  <button type="button" draggable={isDesktop && !!onMoveTaskPeriod && row.task.status !== 'done'} className={`today-period-board__task-row${dragTaskId === row.task.id ? ' is-dragging' : ''}`} data-status={row.task.status} data-role={row.task.time_role ?? 'task'} aria-label={`Open task actions: ${row.task.text}. On desktop, drag to a period or press Alt+1 through Alt+4 to move it.`} title={isDesktop ? 'Drag to a period · Alt+1 Morning · Alt+2 Midday · Alt+3 Afternoon · Alt+4 Evening' : undefined} onDragStart={(event) => startTaskDrag(event, row.task.id)} onDrag={trackTaskDrag} onDragEnd={clearTaskDrag} onKeyDown={(event) => keyboardMoveTask(event, row.task.id)} onClick={() => openTask(row.task.id)}>
+                  <button type="button" draggable={isDesktop && !!onMoveTaskPeriod && row.task.status !== 'done'} className={`today-period-board__task-row${dragTaskId === row.task.id ? ' is-dragging' : ''}`} data-status={row.task.status} data-role={row.task.time_role ?? 'task'} data-drop-settled={settledTaskId === row.task.id} aria-label={`Open task actions: ${row.task.text}. On desktop, drag to a period or press Alt+1 through Alt+4 to move it.`} title={isDesktop ? 'Drag to a period · Alt+1 Morning · Alt+2 Midday · Alt+3 Afternoon · Alt+4 Evening' : undefined} onDragStart={(event) => startTaskDrag(event, row.task.id)} onDrag={trackTaskDrag} onDragEnd={clearTaskDrag} onKeyDown={(event) => keyboardMoveTask(event, row.task.id)} onClick={() => openTask(row.task.id)}>
                     <span className={`today-period-board__task-state is-${row.task.status}`} aria-hidden="true" />
                     <span className="today-period-board__task-copy"><strong>{row.task.text}</strong><small>{metadata.join(' · ')}</small></span>
                     <span className="today-period-board__task-chevron" aria-hidden="true">›</span>
