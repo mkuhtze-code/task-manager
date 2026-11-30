@@ -154,9 +154,21 @@ export function detectCorrections(text: string): { text: string; corrections: Co
     });
     return corrected + time;
   });
+  // Correct a named job/task entity without dropping the action that introduces it.
+  // Example: "Create a job for Henderson roof — sorry, Henderson extension."
+  const entityCorrection = /\b((?:create|open|update|find)\s+(?:(?:a|the)\s+)?(?:new\s+)?(?:job|task)\s+for\s+)([A-Z][\w'’-]*(?:\s+[\w'’-]+){0,2})\s*[,—-]?\s*(actually|sorry|i\s+mean)\s*[,—-]?\s*([A-Z][\w'’-]*(?:\s+[\w'’-]+){0,2}?)(?=\s+(?:today|tomorrow|yesterday|monday|tuesday|wednesday|thursday|friday|saturday|sunday|this|next|at|on|for|by|before|after|with|then|and|while)\b|[.!?,;]|$)/gi;
+  working = working.replace(entityCorrection, (_full, prefix, originalEntity, marker, correctedEntity) => {
+    corrections.push({
+      marker: String(marker).toLowerCase(),
+      originalRaw: String(originalEntity).trim(),
+      correctedRaw: String(correctedEntity).trim(),
+      facet: 'entity',
+      confidence: 'high',
+    });
+    return String(prefix) + String(correctedEntity).trim();
+  });
   const midCorrection =
-    /\b(.{2,40}?)\s*[,—-]?\s*(?:actually|sorry|i\s+mean|rather|instead|wait,?\s+(?:no|actually|i\s+mean)|(?<!don['’]t\s)make\s+that|change\s+that)\s+[,—-]?\s*(.{2,40}?)(?=[.!?…]|\s+while\b|$)/gi;
-    /\b(.{2,40}?)\s*[,—-]?\s*(?:actually|sorry|i\s+mean|rather|instead|wait,?\s+(?:no|actually|i\s+mean)|(?<!don['’]t\s)make\s+that|change\s+that)\s+[,—-]?\s*(.{2,40}?)(?=[.!?]|$)/gi;
+    /\b(.{2,40}?)\s*(?:[,—-]\s*)?(?:actually|sorry|i\s+mean|rather|instead|wait,?\s+(?:no|actually|i\s+mean)|(?<!don['’]t\s)make\s+that|change\s+that)(?:\s*[,—-]\s*|\s+)(.{2,40}?)(?=[.!?…]|\s+while\b|$)/gi;
   working = working.replace(midCorrection, (full, original, corrected) => {
     const o = String(original).trim();
     const c = String(corrected).trim();
@@ -336,7 +348,9 @@ export function extractTemporals(text: string, todayIso?: string): TemporalRefer
     d.setDate(d.getDate() + 2);
     push('the day after tomorrow', 'relative_day', d, 'high');
   }
-  if (/\bnext\s+week\b/.test(lower)) {
+  // A vague modifier owns the whole phrase; do not also emit a more precise
+  // "next week" anchor that would suppress it during overlap deduplication.
+  if (/\bnext\s+week\b/.test(lower) && !/\bsometime\s+next\s+week\b/.test(lower)) {
     const d = new Date(today);
     d.setDate(d.getDate() + 7);
     push('next week', 'relative_week', d, 'medium');

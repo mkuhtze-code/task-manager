@@ -65,8 +65,31 @@ describe('corrections / backtracking', () => {
     const { text, corrections } = detectCorrections(
       'Create a job for Henderson roof — sorry, Henderson extension.'
     );
-    expect(corrections.length).toBeGreaterThanOrEqual(1);
-    expect(text.toLowerCase()).toContain('extension');
+    expect(corrections).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        originalRaw: 'Henderson roof',
+        correctedRaw: 'Henderson extension',
+        facet: 'entity',
+        confidence: 'high',
+      }),
+    ]));
+    expect(text).toBe('Create a job for Henderson extension.');
+  });
+
+  it('keeps following temporal language outside the corrected entity', () => {
+    const { text, corrections } = detectCorrections(
+      'Create a new job for Henderson roof — sorry, Henderson extension tomorrow.'
+    );
+    expect(corrections).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        marker: 'sorry',
+        originalRaw: 'Henderson roof',
+        correctedRaw: 'Henderson extension',
+        facet: 'entity',
+        confidence: 'high',
+      }),
+    ]));
+    expect(text).toBe('Create a new job for Henderson extension tomorrow.');
   });
 });
 
@@ -98,7 +121,15 @@ describe('temporals', () => {
 
   it('vague sometime next week stays low confidence', () => {
     const refs = extractTemporals('Maybe sometime next week.', today);
-    expect(refs.some((r) => r.kind === 'vague' && r.confidence === 'low')).toBe(true);
+    expect(refs).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        kind: 'vague',
+        raw: 'sometime next week',
+        resolvedDate: null,
+        confidence: 'low',
+      }),
+    ]));
+    expect(refs.some((r) => r.kind === 'relative_week')).toBe(false);
   });
 });
 
@@ -114,6 +145,31 @@ describe('normaliseSpeech pipeline', () => {
     expect(r.fillersRemoved.length).toBeGreaterThan(0);
     expect(r.corrections.length).toBeGreaterThan(0);
     expect(r.normalisedText.toLowerCase()).toContain('friday');
+  });
+
+  it('preserves corrected job identity and its date through the full pipeline', () => {
+    const r = normaliseSpeech(
+      'Create a new job for Henderson roof — sorry, Henderson extension tomorrow.',
+      { todayIso: '2026-10-02' }
+    );
+    expect(r.normalisedText).toBe(
+      'Create a new job for Henderson extension tomorrow.'
+    );
+    expect(r.corrections).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        originalRaw: 'Henderson roof',
+        correctedRaw: 'Henderson extension',
+        facet: 'entity',
+        confidence: 'high',
+      }),
+    ]));
+    expect(r.temporals).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        raw: 'tomorrow',
+        kind: 'tomorrow',
+        resolvedDate: '2026-10-03',
+      }),
+    ]));
   });
 
   it('empty speech', () => {
