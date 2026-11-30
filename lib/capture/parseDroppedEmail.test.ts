@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseDroppedEmailText } from './parseDroppedEmail';
+import { buildEmailCaptureInput, parseDroppedEmailText } from './parseDroppedEmail';
 
 describe('dropped email parsing', () => {
   it('preserves subject, sender, date and body as Capture source text', () => {
@@ -104,6 +104,21 @@ describe('dropped email parsing', () => {
     });
     expect(email?.contentStatus).toBe('metadata_only');
     expect(email?.body).toBe('');
+  });
+
+  it('keeps the message body first and appends sender/subject as context for Capture', () => {
+    const email = parseDroppedEmailText({
+      plain: [
+        'From: Keagan Schelin',
+        'Subject: Re: 12 Munstead Flashing',
+        '',
+        'Could you please send through the material warranty documents for 12 Munstead Flashing to Keagan by Friday?',
+      ].join('\\n'),
+    });
+    const captureText = email ? buildEmailCaptureInput(email) : '';
+    expect(captureText.startsWith('Could you please send through')).toBe(true);
+    expect(captureText).toContain('Email subject: Re: 12 Munstead Flashing');
+    expect(captureText).toContain('Email sender: Keagan Schelin');
   });
 
   it('returns null for an empty drag payload', () => {
