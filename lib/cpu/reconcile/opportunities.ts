@@ -23,7 +23,7 @@ function requestDateMatches(dateHint: string | null, iso: string | null | undefi
 function requestTimeMatches(timeHint: string | null, iso: string | null | undefined): boolean {
   if (!timeHint || !iso) return false;
 
-  const match = timeHint.match(/(?:^|\\s)(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)?/i);
+  const match = timeHint.match(/(?:^|\s)(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i);
   if (!match) return false;
 
   let hour = Number(match[1]);
