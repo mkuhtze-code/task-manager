@@ -99,17 +99,29 @@ function temporalMatch(act: SemanticEnvelopeAct, startAt: string | null | undefi
     evidence.push(`resolved_date_match:${date}`);
   }
   const raw = act.temporalRaw ?? '';
+  if (!date) return { score: 0, evidence: [] };
+  const meeting = new Date(startAt);
+  if (Number.isNaN(meeting.getTime())) return { score: 0, evidence: [] };
+  const period = raw.match(/\b(morning|afternoon|evening|night)\b/i)?.[1]?.toLowerCase();
+  if (period) {
+    const hour = meeting.getHours();
+    const inPeriod = period === 'morning' ? hour >= 5 && hour < 12
+      : period === 'afternoon' ? hour >= 12 && hour < 17
+        : hour >= 17 && hour < 23;
+    if (!inPeriod) {
+      evidence.push('time_of_day_conflict');
+      return { score: 0, evidence };
+    }
+    score = Math.max(score, 0.82);
+    evidence.push(`time_of_day_match:${period}`);
+  }
   const clock = raw.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i);
   if (clock) {
-    // A clock time without a resolved date is not enough to bind an act to a
-    // meeting; otherwise any same-clock meeting on another day could match.
-    if (!date) return { score: 0, evidence: [] };
     let hour = Number(clock[1]);
     const minute = Number(clock[2] ?? 0);
     if (clock[3].toLowerCase() === 'pm' && hour < 12) hour += 12;
     if (clock[3].toLowerCase() === 'am' && hour === 12) hour = 0;
-    const meeting = new Date(startAt);
-    if (!Number.isNaN(meeting.getTime()) && meeting.getHours() === hour && meeting.getMinutes() === minute) {
+    if (meeting.getHours() === hour && meeting.getMinutes() === minute) {
       score = Math.max(score, 0.96);
       evidence.push(`exact_clock_match:${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`);
     } else if (score > 0) {
@@ -119,6 +131,7 @@ function temporalMatch(act: SemanticEnvelopeAct, startAt: string | null | undefi
       return { score: 0, evidence: [] };
     }
   }
+  if (!clock && !period) return { score: 0, evidence: [] };
   return { score, evidence };
 }
 
@@ -252,7 +265,7 @@ export function reasonAcrossSemanticActs(
       for (const meeting of meetings) {
         const textScore = lexicalScore(text, meeting.text);
         const time = temporalMatch(act, meeting.startAt);
-        if (time.evidence.includes('clock_time_conflict')) frame.constraints.push(`meeting_time_conflict:${meeting.id}`);
+        if (time.evidence.includes('clock_time_conflict') || time.evidence.includes('time_of_day_conflict')) frame.constraints.push(`meeting_time_conflict:${meeting.id}`);
         const score = Math.max(textScore, time.score);
         if (score >= 0.58) {
           addMatch(frame, time.score >= textScore && time.score > 0 ? 'temporal' : 'meeting',
