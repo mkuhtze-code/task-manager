@@ -25,9 +25,7 @@ export function EmailDropReviewSheet(props: {
   const effectiveBody = email.body.trim() || pastedBody.trim();
   const hasBody = effectiveBody.length > 0;
   const sourceText = [email.subject || email.title, effectiveBody].filter(Boolean).join('\n');
-  const captureText = email.body.trim()
-    ? email.rawText
-    : [email.rawText, 'Message body:', pastedBody.trim()].filter(Boolean).join('\n');
+  const captureText = buildEmailCaptureInput(email, effectiveBody);
   const meeting = useMemo(() => parseMeetingInput(sourceText, jobs, localDateStr(new Date())), [sourceText, jobs]);
   const meetingCue = hasBody && (meeting.date != null || meeting.clock != null ||
     /\b(?:meeting|meet|appointment|inspection|site visit|call with|catch up with)\b/i.test(sourceText));
@@ -76,7 +74,7 @@ export function EmailDropReviewSheet(props: {
           {meetingCue ? (
             <button type="button" className="email-drop-review__choice" onClick={() => onMeeting({
               text: meeting.title,
-              notes: [email.notes, effectiveBody ? 'Body: ' + effectiveBody : null].filter(Boolean).join('\\n'),
+              notes: [email.notes, effectiveBody ? 'Body: ' + effectiveBody : null].filter(Boolean).join('\n'),
               participants: email.attendees,
               date: meeting.date || '',
               time: meeting.clock ? String(meeting.clock.hour).padStart(2, '0') + ':' + String(meeting.clock.minute).padStart(2, '0') : '',
