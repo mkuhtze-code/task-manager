@@ -136,7 +136,6 @@ Use these as the three tools in a Claude API/Claude Code tool adapter. The adapt
       "required": ["date", "timeZone"],
       "additionalProperties": false
     },
-    "http": {"method": "GET", "path": "/api/claude/v1/day"}
   },
   {
     "name": "dokkit_stage_proposals",
@@ -150,7 +149,6 @@ Use these as the three tools in a Claude API/Claude Code tool adapter. The adapt
       },
       "additionalProperties": false
     },
-    "http": {"method": "POST", "path": "/api/claude/v1/proposals"}
   },
   {
     "name": "dokkit_commit_approved_proposals",
@@ -164,10 +162,19 @@ Use these as the three tools in a Claude API/Claude Code tool adapter. The adapt
       "required": ["proposalId", "confirmed"],
       "additionalProperties": false
     },
-    "http": {"method": "POST", "path": "/api/claude/v1/proposals/{proposalId}/commit"}
   }
 ]
 ```
+
+The JSON above uses Anthropic's standard tool-definition shape. Your trusted adapter performs the HTTP mapping:
+
+| Tool | Dokkit request |
+|---|---|
+| `dokkit_read_day` | `GET /api/claude/v1/day?date={date}&timeZone={timeZone}` |
+| `dokkit_stage_proposals` | `POST /api/claude/v1/proposals` with the tool input as JSON |
+| `dokkit_commit_approved_proposals` | `POST /api/claude/v1/proposals/{proposalId}/commit` with `{"confirmed":true}` |
+
+The adapter attaches the integration token as a bearer credential. Do not put the token in the tool input schema or conversation transcript.
 
 ## Example prompts
 
