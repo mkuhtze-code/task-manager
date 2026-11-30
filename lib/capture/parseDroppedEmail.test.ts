@@ -77,6 +77,35 @@ describe('dropped email parsing', () => {
     expect(email?.attendees).toContain('Mörgan Smith <morgan@example.com>');
   });
 
+  it('recognizes Outlook message-list metadata without treating it as a message body', () => {
+    const email = parseDroppedEmailText({
+      plain: [
+        'From\\tSubject\\tReceived\\tSize\\tCategories\\t',
+        'Keagan Schelin\\tRe: 12 Munstead Flashing\\tWed 25/11\\t244 KB\\t\\t',
+      ].join('\\n'),
+    });
+    expect(email).not.toBeNull();
+    expect(email?.sender).toBe('Keagan Schelin');
+    expect(email?.subject).toBe('Re: 12 Munstead Flashing');
+    expect(email?.sentAt).toBe('Wed 25/11');
+    expect(email?.body).toBe('');
+    expect(email?.contentStatus).toBe('metadata_only');
+    expect(email?.rawText).not.toContain('Categories');
+    expect(email?.rawText).not.toContain('244 KB');
+  });
+
+  it('marks header-only text as metadata-only so it cannot become a Capture task', () => {
+    const email = parseDroppedEmailText({
+      plain: [
+        'From: Keagan Schelin',
+        'Subject: Re: 12 Munstead Flashing',
+        'Date: Wed, 25 Nov 2026 09:15:00 +1300',
+      ].join('\\n'),
+    });
+    expect(email?.contentStatus).toBe('metadata_only');
+    expect(email?.body).toBe('');
+  });
+
   it('returns null for an empty drag payload', () => {
     expect(parseDroppedEmailText({})).toBeNull();
   });
