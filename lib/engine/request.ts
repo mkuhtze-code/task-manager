@@ -166,6 +166,7 @@ function normaliseSpeechLead(text: string): string {
     .replace(/^(\s*(?:i\s+need\s+to|i\s+have\s+to|i\s+got\s+to))\s*,?\s*(?:um+|uh+|er+|erm+)\b[,:-]?\s*/i, '$1 ')
     .replace(/^(\s*(?:i\s+need\s+to|i\s+have\s+to|i\s+got\s+to))\s*,\s*/i, '$1 ')
     .replace(/^(?:\s*(?:actually|okay|ok|right|well))\s*[,:-]?\s*/i, '')
+    .replace(/^(?:can|could|would)\s+you\s+(?:please\s+)?(?=(?:call|ring|phone|email|text|message|contact|check|inspect|fix|repair|send|write|quote|book|pay|finish|review|confirm|ask|tell|meet|visit|order|clean|measure|install|remove|replace|update|change|chase|follow\s*up|bill\s+out|bill|pick\s*up|pickup|grab|collect|fetch|get|buy|purchase|drop\s+off|dropoff|drop|deliver|take|leave|remind|schedule|go|head|drive|travel|walk|return)\b)/i, '')
     .replace(/^\s*(?:please)\s+/i, '');
 }
 
