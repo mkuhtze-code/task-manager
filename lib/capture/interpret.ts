@@ -417,16 +417,16 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
     }
   }
 
-  if (proposals.length === 0 && interpretation.outcome === 'clarify') {
-    return { ...interpretation, rawText };
-  }
-
   const semanticEnvelope = result.pipeline.interpretation
     ? fromSpeechInterpretation(
         result.pipeline.interpretation,
         input.source === 'speech_transcript' ? 'speech' : 'typed'
       )
     : undefined;
+
+  if (proposals.length === 0 && interpretation.outcome === 'clarify') {
+    return { ...interpretation, rawText, ...(semanticEnvelope ? { semanticEnvelope } : {}) };
+  }
 
   return {
     ...createCaptureInterpretation(rawText, proposals, interpretation.message),
