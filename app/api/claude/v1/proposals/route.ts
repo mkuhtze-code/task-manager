@@ -14,7 +14,7 @@ async function loadGraph(userId: string): Promise<{ graph: CaptureGraphContext; 
     supabaseAdmin.from('tasks')
       .select('id,text,status,job_id,surface_date,due_date')
       .eq('user_id', userId).neq('status', 'done'),
-    supabaseAdmin.from('jobs').select('id,name').eq('user_id', userId),
+    supabaseAdmin.from('jobs').select('id,name,location_text').eq('user_id', userId),
   ]);
   if (tasks.error || jobs.error) return { graph: { tasks: [], jobs: [], places: [] }, error: 'Could not load the authorised task and job context.' };
   return {
@@ -23,8 +23,8 @@ async function loadGraph(userId: string): Promise<{ graph: CaptureGraphContext; 
         id: task.id, text: task.text, status: task.status,
         jobId: task.job_id, surfaceDate: task.surface_date, dueDate: task.due_date,
       })),
-      jobs: jobs.data ?? [],
-      places: [],
+      jobs: (jobs.data ?? []).map((job) => ({ id: job.id, name: job.name, aliases: job.location_text ? [job.location_text] : [] })),
+      places: [...new Map((jobs.data ?? []).filter((job) => !!job.location_text).map((job) => [String(job.location_text).toLowerCase(), { id: job.id, name: job.location_text as string }] as const)).values()],
     },
     error: null,
   };
@@ -38,6 +38,7 @@ export async function POST(request: NextRequest) {
     rawText?: unknown;
     batch?: unknown;
     source?: unknown;
+    timeZone?: unknown;
   } = {};
   try { body = await request.json(); } catch {
     return NextResponse.json({ error: 'Invalid JSON body.' }, { status: 400 });
@@ -52,10 +53,14 @@ export async function POST(request: NextRequest) {
 
   if (typeof body.rawText === 'string' && body.rawText.trim()) {
     rawText = body.rawText.trim().slice(0, 20_000);
+    const timeZone = typeof body.timeZone === 'string' ? body.timeZone : 'UTC';
+    let todayIso: string;
+    try { todayIso = new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date()); }
+    catch { return NextResponse.json({ error: 'timeZone must be a valid IANA time-zone name.' }, { status: 400 }); }
     const interpretation = interpretCapture({
       text: rawText,
       source: 'text',
-      todayIso: new Date().toISOString().slice(0, 10),
+      todayIso,
       userId: auth.userId,
       lexicon: graph.jobs.flatMap((job) => [job.name, ...(job.aliases ?? [])]),
     });
