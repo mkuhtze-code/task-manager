@@ -99,6 +99,8 @@ describe('Dokkit CPU — act-level situational reasoning', () => {
     expect(result.decision.actReasoning[0].matches).toEqual(expect.arrayContaining([
       expect.objectContaining({ kind: 'job', targetId: 'job-riverside', confidence: 'high' }),
     ]));
+    expect(result.decision.actReasoning[0].matches.some(match => match.kind === 'temporal')).toBe(false);
+    expect(result.decision.actReasoning[0].constraints).toContain('meeting_time_conflict:meeting-warranty');
     expect(result.decision.actReasoning[1].matches).toEqual(expect.arrayContaining([
       expect.objectContaining({ kind: 'meeting', targetId: 'meeting-warranty' }),
     ]));
@@ -127,6 +129,16 @@ describe('Dokkit CPU — act-level situational reasoning', () => {
     expect(frame.matches[0]?.priorityScore).toBeGreaterThan(frame.matches[0]?.confidenceScore ?? 0);
     expect(result.decision.rankedOpportunities[0]?.confidenceScore).toBeGreaterThanOrEqual(0.95);
     expect(result.decision.rankedOpportunities[0]?.score).toBeGreaterThan(50);
+  });
+
+  it('does not join a bare clock time to a meeting on an unknown date', () => {
+    const text = 'Call Jordan at 2pm.';
+    const semanticEnvelope = makeEnvelope(text, [
+      makeAct({ id: 'act-call', rawSpan: text, actionVerb: 'call', objectText: 'Jordan', temporalRaw: '2pm' }),
+    ]);
+    const result = processCpuInteraction({ ...base, input: { type: 'text', text }, semanticEnvelope });
+
+    expect(result.decision.actReasoning[0].matches.some(match => match.kind === 'temporal')).toBe(false);
   });
 
   it('requires both resolved date and exact clock time for a temporal meeting match', () => {
