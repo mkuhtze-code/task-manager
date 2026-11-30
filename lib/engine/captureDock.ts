@@ -7,6 +7,7 @@ import { processCpuInteraction } from '@/lib/cpu';
 import type { CpuCycleResult } from '@/lib/cpu';
 import { loadWorkingMemoryLocal, loadActiveRequestLocal } from './persist';
 import type { CanonicalUtteranceMeaning } from './canonicalMeaning';
+import type { SemanticEnvelope } from '@/lib/semantic-contract/envelope';
 import type {
   EngineRequest,
   LearningEvidence,
@@ -80,6 +81,8 @@ export type CaptureDockInput = {
   inputType?: 'text' | 'speech_transcript';
   /** Pre-interpreted meaning, only supplied when it matches the current line. */
   canonicalMeaning?: CanonicalUtteranceMeaning;
+  /** Full multi-act Capture interpretation; advisory only, never execution authority. */
+  semanticEnvelope?: SemanticEnvelope;
   /** Optional calendar / travel context for ANSWER feasibility. */
   meetings?: Array<{
     id: string;
@@ -123,6 +126,7 @@ export function runCaptureDock(input: CaptureDockInput): CaptureDockResult {
       text: input.line,
     },
     canonicalMeaning: input.canonicalMeaning,
+    semanticEnvelope: input.semanticEnvelope,
     priorRequest: input.priorRequest,
     workingMemory: loadWorkingMemoryLocal(input.userId),
     context: {
