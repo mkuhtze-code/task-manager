@@ -228,6 +228,17 @@ export function parseDroppedEmailText(input: { plain?: string; html?: string; ur
   };
 }
 
+/** Build Capture input from the message body first, with headers as context only. */
+export function buildEmailCaptureInput(email: DroppedEmail, bodyOverride = email.body): string {
+  const body = bodyOverride.trim();
+  if (!body) return '';
+  return [
+    body,
+    email.subject ? 'Email subject: ' + email.subject : null,
+    email.sender ? 'Email sender: ' + email.sender : null,
+  ].filter(Boolean).join('\\n').slice(0, 20_000);
+}
+
 export function parseDroppedEmail(data: DataTransfer): DroppedEmail | null {
   return parseDroppedEmailText({
     plain: data.getData('text/plain') || '',
