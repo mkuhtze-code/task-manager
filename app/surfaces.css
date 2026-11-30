@@ -3916,3 +3916,104 @@ button.ins-detail-state--error {
 }
 .account-key-row > div { display: grid; min-width: 0; gap: 4px; }
 .account-key-row small { color: var(--ink-muted); font-size: 11px; overflow-wrap: anywhere; }
+
+
+/* Email review reuses Capture's sheet and presents structured record choices. */
+.capture-email-review {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 16px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--steel);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--steel) 4%, var(--paper));
+}
+.capture-email-review > header {
+  display: grid;
+  gap: 5px;
+}
+.capture-email-review > header > span {
+  color: var(--steel);
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: .15em;
+}
+.capture-email-review > header > strong {
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.25;
+}
+.capture-email-review > header > small {
+  color: var(--ink-muted);
+  font-size: 11px;
+}
+.capture-email-review__evidence {
+  max-height: 150px;
+  overflow: auto;
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+.capture-email-review > a {
+  width: fit-content;
+  color: var(--steel);
+  font-size: 11px;
+  font-weight: 750;
+}
+.capture-email-review__kind,
+.capture-email-review__fields > label,
+.capture-email-review__field-pair > label {
+  display: grid;
+  gap: 6px;
+  color: var(--ink-muted);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .04em;
+}
+.capture-email-review__kind select,
+.capture-email-review__fields input,
+.capture-email-review__fields select,
+.capture-email-review__fields textarea {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 550;
+  letter-spacing: 0;
+}
+.capture-email-review__fields {
+  display: grid;
+  gap: 10px;
+  padding-top: 4px;
+}
+.capture-email-review__field-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.capture-email-review__fields .btn {
+  min-height: 44px;
+}
+.capture-email-review__error {
+  margin: 0;
+  color: var(--hazard);
+  font-size: 12px;
+  font-weight: 700;
+}
+.capture-email-review__footer-note {
+  color: var(--ink-muted);
+  font-size: 11px;
+  font-weight: 650;
+}
+@media (max-width: 560px) {
+  .capture-email-review { padding: 12px; }
+  .capture-email-review__field-pair { grid-template-columns: 1fr; }
+}
