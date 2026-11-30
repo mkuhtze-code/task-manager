@@ -134,6 +134,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
       return;
     }
     event.preventDefault();
+    event.stopPropagation();
     setFocusedPeriodId(periodId);
     setDropStatus('Moving task to ' + PERIODS.find((period) => period.id === periodId)?.label + '…');
     const saved = await onMoveTaskPeriod(taskId, periodId);
