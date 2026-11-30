@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { TodayPeriodBoard } from '@/components/today/TodayPeriodBoard';
 import type { TodayFigureMarksProps } from '@/components/today/TodayFigureMarks';
-import { parseDroppedEmail, type DroppedEmail } from '@/lib/capture/parseDroppedEmail';
+import { parseDroppedEmailTransfer, type DroppedEmail } from '@/lib/capture/parseDroppedEmail';
 import type { DayObjectCommitment } from '@/lib/today/dayObject';
 import type { LiveDayPlan } from '@/lib/thinking/v3/liveDay';
 import type { Task } from '@/lib/taskTypes';
@@ -54,7 +54,7 @@ export function TodayDayObject({
   onDismissMetadata,
 }: TodayDayObjectProps) {
   const [emailDragActive, setEmailDragActive] = useState(false);
-  const acceptsEmail = (types: readonly string[]) => types.some(type => ['text/plain', 'text/html', 'text/uri-list'].includes(type));
+  const acceptsEmail = (types: readonly string[]) => types.some(type => ['text/plain', 'text/html', 'text/uri-list', 'Files', 'message/rfc822'].includes(type));
 
   return (
     <div className="today-day-object today-day-object--period-board">
@@ -64,7 +64,7 @@ export function TodayDayObject({
         onDragEnter={isDesktop && onEmailDrop ? event => { if (acceptsEmail(Array.from(event.dataTransfer.types))) { event.preventDefault(); setEmailDragActive(true); } } : undefined}
         onDragOver={isDesktop && onEmailDrop ? event => { if (acceptsEmail(Array.from(event.dataTransfer.types))) { event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; } } : undefined}
         onDragLeave={isDesktop && onEmailDrop ? event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setEmailDragActive(false); } : undefined}
-        onDrop={isDesktop && onEmailDrop ? event => { event.preventDefault(); setEmailDragActive(false); const parsed = parseDroppedEmail(event.dataTransfer); if (parsed) onEmailDrop(parsed); } : undefined}
+        onDrop={isDesktop && onEmailDrop ? event => { event.preventDefault(); setEmailDragActive(false); void parseDroppedEmailTransfer(event.dataTransfer).then((parsed) => { if (parsed) onEmailDrop(parsed); }); } : undefined}
       >
         {emailDragActive ? <div className="today-email-drop-hint" role="status">Add email to Today</div> : null}
         <TodayPeriodBoard
