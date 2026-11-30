@@ -4033,3 +4033,5 @@ button.ins-detail-state--error {
   .claude-settings-page__create { grid-template-columns: 1fr; }
   .claude-settings-page__key { align-items: flex-start; flex-direction: column; }
 }
+
+.claude-review-page__evidence { margin: -2px 0 12px; color: var(--ink-muted); font-size: 10px; line-height: 1.45; }
