@@ -14,7 +14,9 @@ The token is shown once at creation. Dokkit stores only a SHA-256 hash. Revoke i
 
 ### Create a token
 
-From an authenticated Dokkit session, call:
+In Dokkit, open **Preferences → Integrations → Anthropic Claude** (`/app/integrations/claude`) and create a key. The page lists active keys and supports revocation. You can also use the authenticated API directly:
+
+
 
 ```http
 POST /api/integrations/claude/keys
