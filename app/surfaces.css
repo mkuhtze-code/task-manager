@@ -3476,7 +3476,7 @@ button.ins-detail-state--error {
 .jobs-stage { display: grid; gap: 11px; min-width: 0; }
 .jobs-stage__heading {
   display: flex;
-  align-items: end;
+  align-items: flex-end;
   justify-content: space-between;
   gap: 12px;
   min-width: 0;
