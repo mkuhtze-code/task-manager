@@ -125,8 +125,10 @@ describe('Today period board structure contract', () => {
     expect(board).toContain('setDragPeriodId((current) => current === periodId ? current : periodId)');
     expect(board).toContain('dropStartedRef.current = true');
     expect(surfaces).toContain('outline-offset: 2px;');
-    expect(surfaces).not.toContain('min-height: 76px;');
-    expect(surfaces).not.toContain('transform: translateY(-4px) scale(1.035);');
+    const dropTargetRule = surfaces.match(/\.today-period-board__selector-item\[data-drop-active="true"\]\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(dropTargetRule).toContain('outline-offset: 2px;');
+    expect(dropTargetRule).not.toContain('min-height');
+    expect(dropTargetRule).not.toContain('transform');
   });
 
   it('keeps capacity presentation on the shared Today surface foundation', () => {

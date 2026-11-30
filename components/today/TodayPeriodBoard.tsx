@@ -109,7 +109,6 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
   const [settledTaskId, setSettledTaskId] = useState<string | null>(null);
   const [failedTaskId, setFailedTaskId] = useState<string | null>(null);
   const dropStartedRef = useRef(false);
-  const draggedTask = dragTaskId ? rowProps.rows.find((row) => row.task.id === dragTaskId)?.task ?? null : null;
   const startTaskDrag = (event: React.DragEvent<HTMLButtonElement>, taskId: string) => {
     if (!isDesktop || !onMoveTaskPeriod) { event.preventDefault(); return; }
     dropStartedRef.current = false;
