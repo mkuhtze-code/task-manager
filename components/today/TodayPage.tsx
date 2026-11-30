@@ -2710,18 +2710,11 @@ export function TodayPage() {
               const createdAt = new Date().toISOString();
               setMeetings((current) => [{
                 id: result.id,
-                user_id: session.user.id,
                 text: payload.text,
                 duration_mins: payload.durationMins,
                 start_time: payload.startTime,
                 source: 'manual',
-                created_at: createdAt,
                 job_id: payload.jobId,
-                location_text: payload.locationText,
-                lat: payload.lat,
-                lng: payload.lng,
-                notes: payload.notes,
-                summary: null,
               }, ...current]);
               setEmailMeetingSeed(null);
               refreshDayModel();
