@@ -2680,6 +2680,7 @@ export function TodayPage() {
             setCaptureOrigin(null);
             setCaptureOpen(true);
           }}
+          onReplaceEmail={(email) => setDroppedEmail(email)}
           onMeeting={(seed) => {
             setDroppedEmail(null);
             setEmailMeetingSeed(seed);
