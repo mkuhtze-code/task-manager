@@ -211,10 +211,16 @@ export function assembleUniversalContext(input: CpuInput, interaction?: Interact
     references,
   };
 
+  const normalizeUtterance = (value: string) => value.normalize('NFKC').replace(/\s+/g, ' ').trim().toLocaleLowerCase();
+  const semanticEnvelope = input.semanticEnvelope &&
+    normalizeUtterance(input.semanticEnvelope.source.rawText) === normalizeUtterance(input.input.text)
+    ? input.semanticEnvelope
+    : undefined;
+
   const context: UniversalContext = {
     ...contextBase,
     situation,
-    semanticEnvelope: input.semanticEnvelope,
+    semanticEnvelope,
     beliefs,
     references,
   };
