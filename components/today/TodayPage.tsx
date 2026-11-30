@@ -1057,22 +1057,30 @@ export function TodayPage() {
     if (!patch) return false;
     const previous = current;
     setTasks((items) => items.map((task) => task.id === taskId ? { ...task, ...patch } : task));
-    refreshDayModel();
-    if (!queueTaskPatch(taskId, patch)) {
-      const { data, error } = await supabase
-        .from('tasks')
-        .update(patch)
-        .eq('id', taskId)
-        .eq('user_id', session.user.id)
-        .select('id')
-        .maybeSingle();
-      if (error || !data) {
+    if (!isOnline()) {
+      if (!queueTaskPatch(taskId, patch)) {
         setTasks((items) => items.map((task) => task.id === taskId ? previous : task));
         refreshDayModel();
-        console.error('[today] period placement failed', { taskId, message: error?.message ?? 'No task row matched' });
         return false;
       }
+      refreshDayModel();
+      return true;
     }
+    const { data, error } = await supabase
+      .from('tasks')
+      .update(patch)
+      .eq('id', taskId)
+      .eq('user_id', session.user.id)
+      .select('id')
+      .maybeSingle();
+    if (error || !data) {
+      setTasks((items) => items.map((task) => task.id === taskId ? previous : task));
+      refreshDayModel();
+      console.error('[today] period placement failed', { taskId, message: error?.message ?? 'No task row matched' });
+      return false;
+    }
+    localUpsertTask(session.user.id, { ...previous, ...patch } as Task);
+    refreshDayModel();
     return true;
   }
 
