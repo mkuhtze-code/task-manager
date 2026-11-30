@@ -24,6 +24,7 @@ import type { BeliefGraph } from './beliefs';
 import type { BehaviorObservation } from './behavior';
 import type { ContextReferenceResolution } from './referenceResolver';
 import type { SemanticEnvelope } from '@/lib/semantic-contract/envelope';
+import type { ActReasoningFrame } from './reconcile/actReasoning';
 
 export type CpuBrainId =
   | 'semantics'
@@ -97,6 +98,8 @@ export type SituationModel = {
 export type UniversalContext = {
   /** Canonical cognitive state. Specialist brains should prefer this over parallel slices. */
   situation: SituationModel;
+  /** Exact semantic evidence shared with act-level CPU reasoning. */
+  semanticEnvelope?: SemanticEnvelope;
   beliefs: BeliefGraph;
   references: ContextReferenceResolution;
   nowIso: string;
@@ -194,6 +197,7 @@ export type CpuRelationshipCandidate = {
 export type CpuBrainContribution = {
   brain: CpuBrainId;
   observations: CpuObservation[];
+  actReasoning: ActReasoningFrame[];
   relationships: CpuRelationshipCandidate[];
   evidence: LearningEvidence[];
 };
