@@ -6,7 +6,7 @@ describe('dropped email parsing', () => {
     const email = parseDroppedEmailText({
       plain: [
         'From: Morgan Smith <morgan@example.com>',
-        'To: me@example.com',
+        'To: me@example.com, Alex Lee <alex@example.com>',
         'Date: Mon, 30 Nov 2026 09:15:00 +1300',
         'Subject: Riverside inspection',
         '',
@@ -17,6 +17,7 @@ describe('dropped email parsing', () => {
     expect(email).not.toBeNull();
     expect(email?.subject).toBe('Riverside inspection');
     expect(email?.sender).toContain('Morgan Smith');
+    expect(email?.attendees).toContain('Alex Lee <alex@example.com>');
     expect(email?.rawText).toContain('Subject: Riverside inspection');
     expect(email?.rawText).toContain('tomorrow at 10am');
     expect(email?.notes).toContain('morgan@example.com');
