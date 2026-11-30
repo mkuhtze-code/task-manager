@@ -70,7 +70,7 @@ describe('dropped email parsing', () => {
         ' =?UTF-8?Q?Riverside_=E2=80=94_Inspection?=',
         '',
         'Please meet tomorrow at 10am.',
-      ].join('\\n'),
+      ].join('\n'),
     });
     expect(email?.subject).toBe('Riverside — Inspection');
     expect(email?.sender).toBe('Mörgan Smith <morgan@example.com>');
