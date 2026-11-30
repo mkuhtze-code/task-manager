@@ -68,6 +68,7 @@ export default function JobDetailPage() {
   useProRedirect(!entLoading && Boolean(session), canJobs, 'jobs');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const loadSequenceRef = useRef(0);
   const [job, setJob] = useState<Job | null>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [jobMeetings, setJobMeetings] = useState<Meeting[]>([]);
@@ -215,117 +216,109 @@ export default function JobDetailPage() {
 
   useEffect(() => {
     if (session) load();
-  }, [session]);
+    return () => {
+      loadSequenceRef.current += 1;
+    };
+  }, [session, jobId]);
 
   async function load() {
+    const requestId = ++loadSequenceRef.current;
     setLoading(true);
     setError(null);
     const userId = session.user.id;
 
-    const { data: jobRow, error: jobErr } = await supabase
-      .from('jobs')
-      .select('*')
-      .eq('id', jobId)
-      .eq('user_id', userId)
-      .maybeSingle();
+    // Independent job context reads run together. The old waterfall made a
+    // Job feel sluggish because each Supabase round-trip waited for the last.
+    const [
+      jobResult,
+      jobsResult,
+      tasksResult,
+      meetingsResult,
+      historyResult,
+      eventsResult,
+      aliasesResult,
+    ] = await Promise.all([
+      supabase.from('jobs').select('*').eq('id', jobId).eq('user_id', userId).maybeSingle(),
+      supabase.from('jobs').select('*').eq('user_id', userId).neq('id', jobId).order('created_at', { ascending: false }),
+      supabase.from('tasks').select('*').eq('job_id', jobId).eq('user_id', userId).order('order_index', { ascending: true }),
+      supabase.from('meetings').select('*').eq('job_id', jobId).eq('user_id', userId).order('start_time', { ascending: false }).limit(30),
+      supabase.from('tasks').select('text, actual_mins, location_text, lat, lng, job_id, created_at, completed_at').eq('user_id', userId).eq('status', 'done').not('actual_mins', 'is', null).order('completed_at', { ascending: false }).limit(500),
+      supabase.from('surface_events').select('id, user_id, surface, active, created_at').eq('user_id', userId).order('created_at', { ascending: false }).limit(200),
+      supabase.from('entity_aliases').select('id, user_id, alias, entity_type, entity_id, source, active, created_at, updated_at').eq('user_id', userId),
+    ]);
+
+    if (requestId !== loadSequenceRef.current) return;
+
+    const { data: jobRow, error: jobErr } = jobResult;
     if (jobErr || !jobRow) {
       console.error(jobErr);
       setError("This job couldn't load — tap to retry");
       setLoading(false);
       return;
     }
+    if (jobsResult.error || tasksResult.error) {
+      console.error(jobsResult.error || tasksResult.error);
+      setError("This job couldn't load — tap to retry");
+      setLoading(false);
+      return;
+    }
+
+    const taskList = (tasksResult.data || []) as Task[];
     setJob(jobRow as Job);
-
-    const { data: jobRows, error: jobsErr } = await supabase
-      .from('jobs')
-      .select('*')
-      .eq('user_id', userId)
-      .neq('id', jobId)
-      .order('created_at', { ascending: false });
-    if (jobsErr) {
-      console.error(jobsErr);
-      setError("This job couldn't load — tap to retry");
-      setLoading(false);
-      return;
-    }
-    setJobs([jobRow as Job, ...((jobRows as Job[]) || [])]);
-
-    const { data: taskRows, error: taskErr } = await supabase
-      .from('tasks')
-      .select('*')
-      .eq('job_id', jobId)
-      .order('order_index', { ascending: true });
-    if (taskErr) {
-      console.error(taskErr);
-      setError("This job couldn't load — tap to retry");
-      setLoading(false);
-      return;
-    }
-    const taskList = (taskRows as Task[]) || [];
+    setJobs([jobRow as Job, ...((jobsResult.data as Job[]) || [])]);
     setTasks(taskList);
+    setJobMeetings((meetingsResult.data as Meeting[]) || []);
 
-    const { data: meetingRows } = await supabase
-      .from('meetings')
-      .select('*')
-      .eq('job_id', jobId)
-      .order('start_time', { ascending: false })
-      .limit(30);
-    setJobMeetings((meetingRows as Meeting[]) || []);
-
+    // Subtasks are the only dependent read: their task IDs come from the
+    // scoped Job task result. Clear stale state when the Job has no tasks.
     if (taskList.length > 0) {
-      const ids = taskList.map((t) => t.id);
-      const { data: subRows } = await supabase.from('subtasks').select('*').in('task_id', ids).order('order_index', { ascending: true });
+      const ids = taskList.map((task) => task.id);
+      const { data: subRows, error: subtaskError } = await supabase
+        .from('subtasks')
+        .select('*')
+        .eq('user_id', userId)
+        .in('task_id', ids)
+        .order('order_index', { ascending: true });
+      if (requestId !== loadSequenceRef.current) return;
+      if (subtaskError) {
+        console.error(subtaskError);
+        setError("Some job task details couldn't load — tap to retry");
+        setLoading(false);
+        return;
+      }
       const grouped: Record<string, Subtask[]> = {};
-      (subRows || []).forEach((s: Subtask) => {
-        if (!grouped[s.task_id]) grouped[s.task_id] = [];
-        grouped[s.task_id].push(s);
+      (subRows || []).forEach((subtask: Subtask) => {
+        if (!grouped[subtask.task_id]) grouped[subtask.task_id] = [];
+        grouped[subtask.task_id].push(subtask);
       });
       setSubtasksByTask(grouped);
+    } else {
+      setSubtasksByTask({});
     }
 
-    // User-wide history so job remaining mins share the same runtime
-    // observations as Today and the Jobs overview (not only this job's tasks).
-    const { data: historyRows } = await supabase
-      .from('tasks')
-      .select('text, actual_mins, location_text, lat, lng, job_id, created_at, completed_at')
-      .eq('user_id', userId)
-      .eq('status', 'done')
-      .not('actual_mins', 'is', null)
-      .order('completed_at', { ascending: false })
-      .limit(500);
+    // Keep the same user-wide runtime history used by Today and the Jobs register.
     setHistory(
-      (historyRows || []).map((r: any) => ({
-        text: r.text,
-        actual_mins: r.actual_mins,
-        location_text: r.location_text,
-        lat: r.lat,
-        lng: r.lng,
-        job_id: r.job_id,
-        created_at: r.created_at,
-        completed_at: r.completed_at,
+      (historyResult.data || []).map((row: any) => ({
+        text: row.text,
+        actual_mins: row.actual_mins,
+        location_text: row.location_text,
+        lat: row.lat,
+        lng: row.lng,
+        job_id: row.job_id,
+        created_at: row.created_at,
+        completed_at: row.completed_at,
       }))
     );
-
-    const { data: eventRows } = await supabase
-      .from('surface_events')
-      .select('id, user_id, surface, active, created_at')
-      .eq('user_id', userId)
-      .order('created_at', { ascending: false })
-      .limit(200);
-    if (eventRows) setSurfaceEvents(eventRows as SurfaceEvent[]);
-
-    const { data: aliasRows } = await supabase
-      .from('entity_aliases')
-      .select('id, user_id, alias, entity_type, entity_id, source, active, created_at, updated_at');
-    if (aliasRows) {
+    if (eventsResult.data) setSurfaceEvents(eventsResult.data as SurfaceEvent[]);
+    if (aliasesResult.data) {
       setEntityAliases(
-        (aliasRows as any[])
-          .filter((r) => r.active !== false)
-          .map((r) => ({
-            alias: r.alias,
-            entityType: r.entity_type,
-            entityId: r.entity_id,
-            active: r.active !== false,
+        (aliasesResult.data as any[])
+          .filter((row) => row.active !== false)
+          .map((row) => ({
+            alias: row.alias,
+            entityType: row.entity_type,
+            entityId: row.entity_id,
+            active: row.active !== false,
           }))
       );
     }
@@ -338,7 +331,8 @@ export default function JobDetailPage() {
     const { error: err } = await supabase
       .from('jobs')
       .update({ name, client: client || null, location_text: locationText || null, lat, lng, scheduled_date: scheduledDate })
-      .eq('id', jobId);
+      .eq('id', jobId)
+      .eq('user_id', session.user.id);
     setSaving(false);
     if (err) {
       console.error(err);
@@ -349,10 +343,25 @@ export default function JobDetailPage() {
   }
 
   async function deleteJob() {
-    await supabase.from('tasks').update({ job_id: null }).eq('job_id', jobId);
-    const { error: err } = await supabase.from('jobs').delete().eq('id', jobId);
-    if (err) {
-      console.error(err);
+    const userId = session.user.id;
+    const { error: detachError } = await supabase
+      .from('tasks')
+      .update({ job_id: null })
+      .eq('job_id', jobId)
+      .eq('user_id', userId);
+    if (detachError) {
+      console.error('[job] task detach failed', detachError);
+      setError("The job couldn't be removed because its tasks could not be detached");
+      return;
+    }
+    const { error: deleteError } = await supabase
+      .from('jobs')
+      .delete()
+      .eq('id', jobId)
+      .eq('user_id', userId);
+    if (deleteError) {
+      console.error('[job] delete failed', deleteError);
+      setError("The job couldn't be removed — tap to retry");
       return;
     }
     router.replace('/jobs');
@@ -898,27 +907,37 @@ export default function JobDetailPage() {
         <InstrumentLoadingState label="Loading job" variant="detail" />
       ) : job ? (
         <>
-          <button className="job-head ins-detail-identity-panel" onClick={() => setEditOpen(true)} aria-expanded={editOpen}>
-            <span className="job-head-left">
-              {job.client && <span className="job-head-context">{job.client}</span>}
-              {job.location_text && (
-                <span className="job-head-location">
-                  <MapPinIcon size={12} />
-                  <span className="activity-meta-loc-text">{job.location_text}</span>
-                </span>
-              )}
-            </span>
-            <span className="job-head-right">
-              {tasks.length > 0 && (
-                <span className={done ? 'job-head-progress done' : 'job-head-progress'}>
-                  {done
-                    ? `Complete · ${progress.done} of ${progress.total}`
-                    : `${progress.done} of ${progress.total} · ${fmtMins(progress.remainingMins)} left`}
-                </span>
-              )}
-              <span className="job-head-chev"><ChevronIcon size={16} /></span>
-            </span>
-          </button>
+          <section className="job-head ins-detail-identity-panel" aria-label="Job overview">
+            <div className="job-head__identity">
+              <div className="job-head-left">
+                <span className="job-head__eyebrow">{done ? 'WORK COMPLETE' : tasks.length === 0 ? 'READY TO START' : 'ACTIVE WORKSPACE'}</span>
+                {job.client && <span className="job-head-context">{job.client}</span>}
+                {job.location_text && (
+                  <span className="job-head-location">
+                    <MapPinIcon size={12} />
+                    <span className="activity-meta-loc-text">{job.location_text}</span>
+                  </span>
+                )}
+              </div>
+              <button type="button" className="job-head-edit" onClick={() => setEditOpen(true)} aria-expanded={editOpen}>
+                Edit job <ChevronIcon size={14} />
+              </button>
+            </div>
+            <div className="job-head__metrics" aria-label="Job progress">
+              <div><strong>{progress.total}</strong><span>TASKS</span></div>
+              <div><strong>{progress.done}</strong><span>COMPLETE</span></div>
+              <div><strong>{tasks.filter((task) => task.status !== 'done').length}</strong><span>OPEN</span></div>
+              <div className="job-head__metric--focus">
+                <strong>{done ? 'Closed' : tasks.length ? fmtMins(progress.remainingMins) : '—'}</strong>
+                <span>{done ? 'STATUS' : tasks.length ? 'REMAINING' : 'ESTIMATE'}</span>
+              </div>
+            </div>
+            {tasks.length > 0 && (
+              <div className="job-head__progress" role="progressbar" aria-label="Job task completion" aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.done}>
+                <span style={{ width: (progress.total > 0 ? (progress.done / progress.total) * 100 : 0) + '%' }} />
+              </div>
+            )}
+          </section>
 
           {!done && tasks.length > 0 && (
             <div style={{ padding: '0 var(--space-page, 16px) var(--space-3)', display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -975,6 +994,7 @@ export default function JobDetailPage() {
             </div>
           )}
 
+          <div className="job-workspace-layout">
           {(isDesktop || mobileTab === 'tasks') && (tasks.length === 0 ? (
             <div className="empty-state ins-detail-empty">
               <div className="empty-state-title">Nothing here yet.</div>
@@ -1153,6 +1173,8 @@ export default function JobDetailPage() {
               )}
             </div>
           )}
+
+          </div>
 
           {openTask && (
             <TaskDetailSheet
