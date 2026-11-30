@@ -25,7 +25,7 @@ export function EmailDropReviewSheet(props: {
   const meeting = useMemo(() => parseMeetingInput(sourceText, jobs, localDateStr(new Date())), [sourceText, jobs]);
   const meetingCue = meeting.date != null || meeting.clock != null ||
     /\b(?:meeting|meet|appointment|inspection|site visit|call with|catch up with)\b/i.test(sourceText);
-  const jobCue = /\b(?:new job|work order|work package|project start|start the project|quote for|job at|site work|new site|contract for|scope of works)\b/i.test(sourceText) &&
+  const jobCue = /\b(?:new job|work order|work package|project start|start the project|job at|site work|new site|contract for|scope of works)\b/i.test(sourceText) &&
     !/\b(?:newsletter|unsubscribe|marketing|promotion|weekly update)\b/i.test(sourceText);
   const recommendation = jobCue ? 'new job' : meetingCue ? 'meeting' : 'task';
 
@@ -58,7 +58,7 @@ export function EmailDropReviewSheet(props: {
             notes: email.notes,
             participants: email.attendees,
             date: meeting.date || '',
-            time: meeting.clock?.label || '',
+            time: meeting.clock ? String(meeting.clock.hour).padStart(2, '0') + ':' + String(meeting.clock.minute).padStart(2, '0') : '',
             locationText: meeting.locationHint || '',
             jobId: meeting.resolution.state === 'known' ? meeting.resolution.candidate.jobId : null,
           })}>
