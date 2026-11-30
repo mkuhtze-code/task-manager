@@ -14,13 +14,14 @@ import {
 } from '@/lib/storageQuota';
 import type { AccountTier, BillingSummary } from '@/lib/billing';
 
-type Section = 'profile' | 'plan' | 'security' | 'storage' | 'data';
+type Section = 'profile' | 'plan' | 'security' | 'storage' | 'claude' | 'data';
 
 const SECTIONS: { id: Section; label: string }[] = [
   { id: 'profile', label: 'Profile' },
   { id: 'plan', label: 'Plan & billing' },
   { id: 'security', label: 'Security' },
   { id: 'storage', label: 'Storage' },
+  { id: 'claude', label: 'Claude access' },
   { id: 'data', label: 'Data' },
 ];
 
@@ -41,6 +42,12 @@ export default function AccountPage() {
   const [storageQuota, setStorageQuota] = useState<StorageQuota | null>(null);
   const [billingSummary, setBillingSummary] = useState<BillingSummary | null>(null);
   const [billingLoading, setBillingLoading] = useState(false);
+  const [claudeKeys, setClaudeKeys] = useState<Array<{ id: string; label: string; scopes: string[]; created_at: string; last_used_at: string | null }>>([]);
+  const [claudeKeyLabel, setClaudeKeyLabel] = useState('Claude');
+  const [claudeAccessMode, setClaudeAccessMode] = useState<'read' | 'read_write'>('read_write');
+  const [claudeOneTimeToken, setClaudeOneTimeToken] = useState('');
+  const [claudeMessage, setClaudeMessage] = useState('');
+  const [claudeBusy, setClaudeBusy] = useState(false);
 
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
   const [isStandalone, setIsStandalone] = useState(false);
@@ -70,6 +77,73 @@ export default function AccountPage() {
       }
     })();
   }, [session]);
+
+  useEffect(() => {
+    if (!session || section !== 'claude') return;
+    let cancelled = false;
+    setClaudeBusy(true);
+    fetch(apiUrl('/api/claude/keys'), {
+      headers: { Authorization: 'Bearer ' + session.access_token },
+    }).then(async (response) => {
+      const payload = await response.json().catch(() => ({}));
+      if (cancelled) return;
+      if (!response.ok) throw new Error(payload.error || 'Could not load Claude credentials');
+      setClaudeKeys(Array.isArray(payload.keys) ? payload.keys : []);
+      setClaudeMessage('');
+    }).catch((error) => {
+      if (!cancelled) setClaudeMessage(error instanceof Error ? error.message : 'Could not load Claude credentials');
+    }).finally(() => {
+      if (!cancelled) setClaudeBusy(false);
+    });
+    return () => { cancelled = true; };
+  }, [session, section]);
+
+  async function createClaudeKey() {
+    if (!session || claudeBusy) return;
+    setClaudeBusy(true);
+    setClaudeMessage('');
+    setClaudeOneTimeToken('');
+    const scopes = claudeAccessMode === 'read_write'
+      ? ['read:day', 'read:jobs', 'write:proposals', 'write:commit']
+      : ['read:day', 'read:jobs'];
+    try {
+      const response = await fetch(apiUrl('/api/claude/keys'), {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + session.access_token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ label: claudeKeyLabel, scopes }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || 'Could not create Claude credential');
+      setClaudeOneTimeToken(payload.token || '');
+      setClaudeKeys((current) => [payload.key, ...current]);
+      setClaudeMessage('Credential created. Copy it now; Dokkit will not show the secret again.');
+    } catch (error) {
+      setClaudeMessage(error instanceof Error ? error.message : 'Could not create Claude credential');
+    } finally {
+      setClaudeBusy(false);
+    }
+  }
+
+  async function revokeClaudeKey(keyId: string) {
+    if (!session || claudeBusy) return;
+    setClaudeBusy(true);
+    setClaudeMessage('');
+    try {
+      const response = await fetch(apiUrl('/api/claude/keys'), {
+        method: 'DELETE',
+        headers: { Authorization: 'Bearer ' + session.access_token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ keyId }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || 'Could not revoke credential');
+      setClaudeKeys((current) => current.filter((key) => key.id !== keyId));
+      setClaudeMessage('Credential revoked.');
+    } catch (error) {
+      setClaudeMessage(error instanceof Error ? error.message : 'Could not revoke credential');
+    } finally {
+      setClaudeBusy(false);
+    }
+  }
 
   useEffect(() => {
     if (!session || section !== 'plan') return;
@@ -395,6 +469,58 @@ export default function AccountPage() {
                 <p className="account-muted">Storage details unavailable.</p>
               )}
             </section>
+          )}
+
+          {section === 'claude' && (
+            <>
+              <section className="account-card">
+                <p className="account-card-kicker">MACHINE ACCESS / CLAUDE</p>
+                <h2 className="account-card-heading">Claude reads and writes through Dokkit</h2>
+                <p className="account-muted">
+                  Each credential belongs to this account. Secrets are shown once and stored only as hashes.
+                  Claude can read the day ledger and submit Capture proposals; task commits require an explicit approval step.
+                </p>
+                <label className="account-field">
+                  <span>Credential label</span>
+                  <input value={claudeKeyLabel} onChange={(event) => setClaudeKeyLabel(event.target.value)} maxLength={80} />
+                </label>
+                <label className="account-field">
+                  <span>Access</span>
+                  <select value={claudeAccessMode} onChange={(event) => setClaudeAccessMode(event.target.value as 'read' | 'read_write')}>
+                    <option value="read">Read day and jobs only</option>
+                    <option value="read_write">Read, propose and commit after approval</option>
+                  </select>
+                </label>
+                <div className="account-actions">
+                  <button type="button" className="btn btn-steel" onClick={() => void createClaudeKey()} disabled={claudeBusy || !claudeKeyLabel.trim()}>
+                    {claudeBusy ? 'Working…' : 'Create Claude credential'}
+                  </button>
+                </div>
+                {claudeOneTimeToken ? (
+                  <div className="account-key-reveal">
+                    <strong>Copy this secret now</strong>
+                    <code>{claudeOneTimeToken}</code>
+                    <button type="button" className="btn btn-ghost" onClick={() => void navigator.clipboard.writeText(claudeOneTimeToken)}>Copy credential</button>
+                  </div>
+                ) : null}
+                {claudeMessage ? <p className="account-muted" role="status">{claudeMessage}</p> : null}
+              </section>
+              <section className="account-card">
+                <h2 className="account-card-heading">Active credentials</h2>
+                {claudeBusy && claudeKeys.length === 0 ? <p className="account-muted">Loading…</p> : null}
+                {!claudeKeys.length && !claudeBusy ? <p className="account-muted">No active Claude credentials.</p> : null}
+                {claudeKeys.map((key) => (
+                  <div className="account-key-row" key={key.id}>
+                    <div>
+                      <strong>{key.label}</strong>
+                      <small>{key.scopes.join(' · ')}</small>
+                      <small>Created {new Date(key.created_at).toLocaleDateString()} · {key.last_used_at ? 'Last used ' + new Date(key.last_used_at).toLocaleString() : 'Not used yet'}</small>
+                    </div>
+                    <button type="button" className="btn btn-ghost" disabled={claudeBusy} onClick={() => void revokeClaudeKey(key.id)}>Revoke</button>
+                  </div>
+                ))}
+              </section>
+            </>
           )}
 
           {section === 'data' && (
