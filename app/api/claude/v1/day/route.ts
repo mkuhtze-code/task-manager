@@ -225,5 +225,5 @@ async function supabaseQueryJobs(userId: string) {
   return supabaseAdmin.from('jobs').select('id,name,location_text').eq('user_id', userId);
 }
 async function supabaseQuerySettings(userId: string) {
-  return supabaseAdmin.from('user_settings').select('work_start,work_end,work_days,timezone').eq('user_id', userId).maybeSingle();
+  return supabaseAdmin.from('user_settings').select('work_start,work_end,work_days').eq('user_id', userId).maybeSingle();
 }
