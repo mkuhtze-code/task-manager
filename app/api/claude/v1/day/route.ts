@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { authenticateClaudeRequest } from '@/lib/claudeAuth';
 import { deriveTodayCapacity } from '@/lib/today/dayCapacity';
+import { DAY_SEGMENTS } from '@/lib/today/dayObject';
 
 export const runtime = 'nodejs';
 
@@ -166,12 +167,14 @@ export async function GET(request: NextRequest) {
     };
   }
 
-  const periods = [
-    { id: 'morning', start: 360, end: 720 },
-    { id: 'midday', start: 720, end: 900 },
-    { id: 'afternoon', start: 900, end: 1080 },
-    { id: 'evening', start: 1080, end: 1440 },
-  ];
+  const periods = DAY_SEGMENTS
+    .filter((segment) => segment.id !== 'overnight')
+    .map((segment) => ({
+      id: segment.id,
+      label: segment.label,
+      start: segment.range[0],
+      end: segment.range[1],
+    }));
   const openWork = tasks.filter((task) => task.status !== 'done').map((task) => {
     const minute = typeof task.intended_time === 'string' && /^\d{1,2}:\d{2}$/.test(task.intended_time)
       ? Number(task.intended_time.slice(0, 2)) * 60 + Number(task.intended_time.slice(3, 5)) : null;
@@ -208,7 +211,7 @@ export async function GET(request: NextRequest) {
     timeZone,
     generatedAt: new Date().toISOString(),
     capacity,
-    periods: periods.map((period) => ({ ...period, label: period.id[0].toUpperCase() + period.id.slice(1) })),
+    periods,
     commitments,
     openWork,
     jobs: jobsSummary,
