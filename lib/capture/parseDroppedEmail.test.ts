@@ -31,6 +31,7 @@ describe('dropped email parsing', () => {
     expect(email?.title).toBe('Work order');
     expect(email?.rawText).toContain('Please inspect the pump room.');
     expect(email?.messageUrl).toBe('https://mail.example.com/message/123');
+    expect(email?.links).toContain('https://mail.example.com/message/123');
   });
 
   it('decodes multipart RFC822 bodies before Capture sees the email', () => {
