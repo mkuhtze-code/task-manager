@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 import { supabase } from '@/lib/supabaseClient';
+import { authedFetch } from '@/lib/authedFetch';
 
 import type { Job } from '@/lib/jobTypes';
 import type { Task } from '@/lib/taskTypes';
@@ -336,40 +337,30 @@ export default function JobsHome() {
     scheduledDate: string | null
   ) {
     if (!canJobs) return;
-
     setSaving(true);
     setError(null);
-
-    const userId = session.user.id;
-
-    const {
-      data,
-      error: err,
-    } = await supabase
-      .from('jobs')
-      .insert({
-        user_id: userId,
+    try {
+      const result = await authedFetch('/api/jobs', {
         name,
         client: client || null,
-        location_text: locationText || null,
+        locationText: locationText || null,
         lat,
         lng,
-        scheduled_date: scheduledDate,
-      })
-      .select('id')
-      .single();
-
-    setSaving(false);
-
-    if (err) {
-      console.error(err);
+        scheduledDate,
+        origin: 'ui',
+      });
+      if (!result.id) {
+        setError(result.error || "Couldn't create the job");
+        return;
+      }
+      setNewJobOpen(false);
+      router.push(`/jobs/${result.id}`);
+    } catch (error) {
+      console.error('[Jobs] create failed', error);
       setError("Couldn't create the job");
-      return;
+    } finally {
+      setSaving(false);
     }
-
-    setNewJobOpen(false);
-
-    router.push(`/jobs/${data.id}`);
   }
 
   const todayStr = localDateStr(new Date());
