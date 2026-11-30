@@ -222,110 +222,95 @@ export default function JobDetailPage() {
     setError(null);
     const userId = session.user.id;
 
-    const { data: jobRow, error: jobErr } = await supabase
-      .from('jobs')
-      .select('*')
-      .eq('id', jobId)
-      .eq('user_id', userId)
-      .maybeSingle();
+    // Independent job context reads run together. The old waterfall made a
+    // Job feel sluggish because each Supabase round-trip waited for the last.
+    const [
+      jobResult,
+      jobsResult,
+      tasksResult,
+      meetingsResult,
+      historyResult,
+      eventsResult,
+      aliasesResult,
+    ] = await Promise.all([
+      supabase.from('jobs').select('*').eq('id', jobId).eq('user_id', userId).maybeSingle(),
+      supabase.from('jobs').select('*').eq('user_id', userId).neq('id', jobId).order('created_at', { ascending: false }),
+      supabase.from('tasks').select('*').eq('job_id', jobId).eq('user_id', userId).order('order_index', { ascending: true }),
+      supabase.from('meetings').select('*').eq('job_id', jobId).eq('user_id', userId).order('start_time', { ascending: false }).limit(30),
+      supabase.from('tasks').select('text, actual_mins, location_text, lat, lng, job_id, created_at, completed_at').eq('user_id', userId).eq('status', 'done').not('actual_mins', 'is', null).order('completed_at', { ascending: false }).limit(500),
+      supabase.from('surface_events').select('id, user_id, surface, active, created_at').eq('user_id', userId).order('created_at', { ascending: false }).limit(200),
+      supabase.from('entity_aliases').select('id, user_id, alias, entity_type, entity_id, source, active, created_at, updated_at').eq('user_id', userId),
+    ]);
+
+    const { data: jobRow, error: jobErr } = jobResult;
     if (jobErr || !jobRow) {
       console.error(jobErr);
       setError("This job couldn't load — tap to retry");
       setLoading(false);
       return;
     }
+    if (jobsResult.error || tasksResult.error) {
+      console.error(jobsResult.error || tasksResult.error);
+      setError("This job couldn't load — tap to retry");
+      setLoading(false);
+      return;
+    }
+
+    const taskList = (tasksResult.data || []) as Task[];
     setJob(jobRow as Job);
-
-    const { data: jobRows, error: jobsErr } = await supabase
-      .from('jobs')
-      .select('*')
-      .eq('user_id', userId)
-      .neq('id', jobId)
-      .order('created_at', { ascending: false });
-    if (jobsErr) {
-      console.error(jobsErr);
-      setError("This job couldn't load — tap to retry");
-      setLoading(false);
-      return;
-    }
-    setJobs([jobRow as Job, ...((jobRows as Job[]) || [])]);
-
-    const { data: taskRows, error: taskErr } = await supabase
-      .from('tasks')
-      .select('*')
-      .eq('job_id', jobId)
-      .order('order_index', { ascending: true });
-    if (taskErr) {
-      console.error(taskErr);
-      setError("This job couldn't load — tap to retry");
-      setLoading(false);
-      return;
-    }
-    const taskList = (taskRows as Task[]) || [];
+    setJobs([jobRow as Job, ...((jobsResult.data as Job[]) || [])]);
     setTasks(taskList);
+    setJobMeetings((meetingsResult.data as Meeting[]) || []);
 
-    const { data: meetingRows } = await supabase
-      .from('meetings')
-      .select('*')
-      .eq('job_id', jobId)
-      .order('start_time', { ascending: false })
-      .limit(30);
-    setJobMeetings((meetingRows as Meeting[]) || []);
-
+    // Subtasks are the only dependent read: their task IDs come from the
+    // scoped Job task result. Clear stale state when the Job has no tasks.
     if (taskList.length > 0) {
-      const ids = taskList.map((t) => t.id);
-      const { data: subRows } = await supabase.from('subtasks').select('*').in('task_id', ids).order('order_index', { ascending: true });
+      const ids = taskList.map((task) => task.id);
+      const { data: subRows, error: subtaskError } = await supabase
+        .from('subtasks')
+        .select('*')
+        .eq('user_id', userId)
+        .in('task_id', ids)
+        .order('order_index', { ascending: true });
+      if (subtaskError) {
+        console.error(subtaskError);
+        setError("Some job task details couldn't load — tap to retry");
+        setLoading(false);
+        return;
+      }
       const grouped: Record<string, Subtask[]> = {};
-      (subRows || []).forEach((s: Subtask) => {
-        if (!grouped[s.task_id]) grouped[s.task_id] = [];
-        grouped[s.task_id].push(s);
+      (subRows || []).forEach((subtask: Subtask) => {
+        if (!grouped[subtask.task_id]) grouped[subtask.task_id] = [];
+        grouped[subtask.task_id].push(subtask);
       });
       setSubtasksByTask(grouped);
+    } else {
+      setSubtasksByTask({});
     }
 
-    // User-wide history so job remaining mins share the same runtime
-    // observations as Today and the Jobs overview (not only this job's tasks).
-    const { data: historyRows } = await supabase
-      .from('tasks')
-      .select('text, actual_mins, location_text, lat, lng, job_id, created_at, completed_at')
-      .eq('user_id', userId)
-      .eq('status', 'done')
-      .not('actual_mins', 'is', null)
-      .order('completed_at', { ascending: false })
-      .limit(500);
+    // Keep the same user-wide runtime history used by Today and the Jobs register.
     setHistory(
-      (historyRows || []).map((r: any) => ({
-        text: r.text,
-        actual_mins: r.actual_mins,
-        location_text: r.location_text,
-        lat: r.lat,
-        lng: r.lng,
-        job_id: r.job_id,
-        created_at: r.created_at,
-        completed_at: r.completed_at,
+      (historyResult.data || []).map((row: any) => ({
+        text: row.text,
+        actual_mins: row.actual_mins,
+        location_text: row.location_text,
+        lat: row.lat,
+        lng: row.lng,
+        job_id: row.job_id,
+        created_at: row.created_at,
+        completed_at: row.completed_at,
       }))
     );
-
-    const { data: eventRows } = await supabase
-      .from('surface_events')
-      .select('id, user_id, surface, active, created_at')
-      .eq('user_id', userId)
-      .order('created_at', { ascending: false })
-      .limit(200);
-    if (eventRows) setSurfaceEvents(eventRows as SurfaceEvent[]);
-
-    const { data: aliasRows } = await supabase
-      .from('entity_aliases')
-      .select('id, user_id, alias, entity_type, entity_id, source, active, created_at, updated_at');
-    if (aliasRows) {
+    if (eventsResult.data) setSurfaceEvents(eventsResult.data as SurfaceEvent[]);
+    if (aliasesResult.data) {
       setEntityAliases(
-        (aliasRows as any[])
-          .filter((r) => r.active !== false)
-          .map((r) => ({
-            alias: r.alias,
-            entityType: r.entity_type,
-            entityId: r.entity_id,
-            active: r.active !== false,
+        (aliasesResult.data as any[])
+          .filter((row) => row.active !== false)
+          .map((row) => ({
+            alias: row.alias,
+            entityType: row.entity_type,
+            entityId: row.entity_id,
+            active: row.active !== false,
           }))
       );
     }
@@ -338,7 +323,8 @@ export default function JobDetailPage() {
     const { error: err } = await supabase
       .from('jobs')
       .update({ name, client: client || null, location_text: locationText || null, lat, lng, scheduled_date: scheduledDate })
-      .eq('id', jobId);
+      .eq('id', jobId)
+      .eq('user_id', session.user.id);
     setSaving(false);
     if (err) {
       console.error(err);
@@ -349,10 +335,25 @@ export default function JobDetailPage() {
   }
 
   async function deleteJob() {
-    await supabase.from('tasks').update({ job_id: null }).eq('job_id', jobId);
-    const { error: err } = await supabase.from('jobs').delete().eq('id', jobId);
-    if (err) {
-      console.error(err);
+    const userId = session.user.id;
+    const { error: detachError } = await supabase
+      .from('tasks')
+      .update({ job_id: null })
+      .eq('job_id', jobId)
+      .eq('user_id', userId);
+    if (detachError) {
+      console.error('[job] task detach failed', detachError);
+      setError("The job couldn't be removed because its tasks could not be detached");
+      return;
+    }
+    const { error: deleteError } = await supabase
+      .from('jobs')
+      .delete()
+      .eq('id', jobId)
+      .eq('user_id', userId);
+    if (deleteError) {
+      console.error('[job] delete failed', deleteError);
+      setError("The job couldn't be removed — tap to retry");
       return;
     }
     router.replace('/jobs');
