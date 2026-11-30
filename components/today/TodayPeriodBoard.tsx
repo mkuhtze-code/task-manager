@@ -1,6 +1,7 @@
 'use client';
 
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { createPortal } from 'react-dom';
 import type { TodayFigureMarksProps, TodayTaskRowModel } from '@/components/today/TodayFigureMarks';
 import { DAY_SEGMENTS, type DayObjectCommitment } from '@/lib/today/dayObject';
@@ -339,7 +340,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
               {dragTaskId === row.task.id ? <div className="today-period-board__task-placeholder" aria-hidden="true"><span>Move into a period</span></div> : null}
             </Fragment>)}
             {segment.commitments.map((item) => item.href
-              ? <a key={item.id} className="today-period-board__commitment" href={item.href}><strong>{item.title}</strong></a>
+              ? <Link key={item.id} className="today-period-board__commitment" href={item.href}><strong>{item.title}</strong></Link>
               : <div key={item.id} className="today-period-board__commitment"><strong>{item.title}</strong></div>)}
           </div>
         </section>;
