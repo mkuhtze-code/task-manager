@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import type { Job } from '@/lib/jobTypes';
-import { buildEmailCaptureInput, type DroppedEmail } from '@/lib/capture/parseDroppedEmail';
+import { buildEmailCaptureInput, readDroppedEmailFile, type DroppedEmail } from '@/lib/capture/parseDroppedEmail';
 import { parseMeetingInput } from '@/lib/meetingUtils';
 import { localDateStr } from '@/lib/timeFormat';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
@@ -16,12 +16,14 @@ export function EmailDropReviewSheet(props: {
   jobs: Job[];
   onClose: () => void;
   onTask: (captureText: string) => void;
+  onReplaceEmail: (email: DroppedEmail) => void;
   onMeeting: (seed: EmailMeetingSeed) => void;
   onJob: (seed: EmailJobSeed) => void;
 }) {
-  const { email, jobs, onClose, onTask, onMeeting, onJob } = props;
+  const { email, jobs, onClose, onTask, onReplaceEmail, onMeeting, onJob } = props;
   const dialogRef = useDialogA11y(onClose);
   const [pastedBody, setPastedBody] = useState('');
+  const [fileError, setFileError] = useState('');
   const effectiveBody = email.body.trim() || pastedBody.trim();
   const hasBody = effectiveBody.length > 0;
   const sourceText = [email.subject || email.title, effectiveBody].filter(Boolean).join('\n');
@@ -61,7 +63,24 @@ export function EmailDropReviewSheet(props: {
                 rows={7}
                 placeholder="Open the email in Outlook, copy the message body (including the request and any due date), then paste it here…"
               />
-              <small>Alternatively, close this review and drop a saved .eml or .msg message file.</small>
+              <label className="email-drop-review__file-picker">
+                <span>Choose an .eml or .msg file</span>
+                <input
+                  type="file"
+                  accept=".eml,.msg,message/rfc822,application/vnd.ms-outlook"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (!file) return;
+                    setFileError('');
+                    void readDroppedEmailFile(file).then((parsed) => {
+                      if (parsed?.body) onReplaceEmail(parsed);
+                      else setFileError('That file did not contain a readable email body. Paste the message body above instead.');
+                    }).catch(() => setFileError('Dokkit could not read that email file. Paste the message body above instead.'));
+                  }}
+                />
+              </label>
+              {fileError ? <small role="alert">{fileError}</small> : null}
+              <small>Paste the message body or load the original Outlook message file. Metadata alone is not enough to create work.</small>
             </div>
           )}
           {email.links.map((link, index) => <a key={link} href={link} target="_blank" rel="noreferrer">{index === 0 ? 'Open original message' : 'Open link ' + (index + 1)}</a>)}
