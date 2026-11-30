@@ -14,6 +14,7 @@ export type CaptureCommitOverrides = {
   surfaceDate: string | null;
   dueDate: string | null;
   estimateMins: number;
+  origin?: 'ui' | 'email' | 'claude' | 'agent';
   updateTaskId?: string;
 };
 
