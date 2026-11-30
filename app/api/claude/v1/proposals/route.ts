@@ -119,6 +119,7 @@ export async function POST(request: NextRequest) {
   return NextResponse.json({
     status: 'needs_review',
     proposalId: data.id,
+    reviewUrl: '/app/integrations/claude/review/' + data.id,
     createdAt: data.created_at,
     expiresAt: data.expires_at,
     reviewRequired: true,
