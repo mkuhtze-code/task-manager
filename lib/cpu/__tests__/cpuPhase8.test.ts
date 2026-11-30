@@ -196,6 +196,16 @@ describe('Dokkit CPU Phase 8 — cross-world reasoning', () => {
       ]));
     expect(result.decision.authority).toEqual(result.decision.interaction.authority);
     expect(result.decision.action).toEqual(result.decision.interaction.action);
+
+    const staleEnvelope = processCpuInteraction({
+      ...base,
+      semanticEnvelope,
+      input: { type: 'text', text: 'hmm' },
+    });
+    expect(staleEnvelope.contributions.find(item => item.brain === 'semantics')?.observations)
+      .toEqual(expect.arrayContaining([
+        expect.objectContaining({ kind: 'no_signal', value: 'no_shared_semantic_envelope' }),
+      ]));
   });
 
   it('uses working memory as a bridge between worlds without inventing state', () => {
