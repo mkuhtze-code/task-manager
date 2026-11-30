@@ -224,7 +224,6 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                 data-status={row.task.status}
                 aria-label={`${label} work: ${row.task.text}. On desktop, drag to a period or press Alt+1 through Alt+4 to move it.`}
                 onDragStart={(event) => startTaskDrag(event, row.task.id)}
-               
                 onDragEnd={endTaskDrag}
                 onKeyDown={(event) => keyboardMoveTask(event, row.task.id)}
                 onClick={() => openTask(row.task.id)}

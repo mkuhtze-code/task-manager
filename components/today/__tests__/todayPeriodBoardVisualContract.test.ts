@@ -121,6 +121,8 @@ describe('Today period board structure contract', () => {
   it('keeps desktop period dragging free of pointer-driven board rerenders and target layout shifts', () => {
     expect(board).not.toContain('dragPointer');
     expect(board).not.toContain('trackTaskDrag');
+    expect(board).not.toContain('onDrag={');
+    expect(board).not.toContain('today-task-drag-layer');
     expect(board).not.toContain('onDragLeave=');
     expect(board).toContain('setDragPeriodId((current) => current === periodId ? current : periodId)');
     expect(board).toContain('dropStartedRef.current = true');
