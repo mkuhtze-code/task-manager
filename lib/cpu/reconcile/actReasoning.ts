@@ -90,11 +90,11 @@ function actPriority(act: SemanticEnvelopeAct, interaction: InteractionResult): 
 function temporalMatch(act: SemanticEnvelopeAct, startAt: string | null | undefined): { score: number; evidence: string[] } {
   if (!startAt) return { score: 0, evidence: [] };
   const date = act.temporalResolvedDate;
-  const hasResolvedDate = Boolean(date && /^\\d{4}-\\d{2}-\\d{2}$/.test(date));
+    const hasResolvedDate = Boolean(date && /^\d{4}-\d{2}-\d{2}$/.test(date));
   const meetingDate = startAt.slice(0, 10);
   const evidence: string[] = [];
   let score = 0;
-  if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
+  if (hasResolvedDate && date) {
     if (date !== meetingDate) return { score: 0, evidence: [] };
     score = 0.9;
     evidence.push(`resolved_date_match:${date}`);
