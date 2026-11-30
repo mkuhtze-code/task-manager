@@ -898,27 +898,37 @@ export default function JobDetailPage() {
         <InstrumentLoadingState label="Loading job" variant="detail" />
       ) : job ? (
         <>
-          <button className="job-head ins-detail-identity-panel" onClick={() => setEditOpen(true)} aria-expanded={editOpen}>
-            <span className="job-head-left">
-              {job.client && <span className="job-head-context">{job.client}</span>}
-              {job.location_text && (
-                <span className="job-head-location">
-                  <MapPinIcon size={12} />
-                  <span className="activity-meta-loc-text">{job.location_text}</span>
-                </span>
-              )}
-            </span>
-            <span className="job-head-right">
-              {tasks.length > 0 && (
-                <span className={done ? 'job-head-progress done' : 'job-head-progress'}>
-                  {done
-                    ? `Complete · ${progress.done} of ${progress.total}`
-                    : `${progress.done} of ${progress.total} · ${fmtMins(progress.remainingMins)} left`}
-                </span>
-              )}
-              <span className="job-head-chev"><ChevronIcon size={16} /></span>
-            </span>
-          </button>
+          <section className="job-head ins-detail-identity-panel" aria-label="Job overview">
+            <div className="job-head__identity">
+              <div className="job-head-left">
+                <span className="job-head__eyebrow">{done ? 'WORK COMPLETE' : tasks.length === 0 ? 'READY TO START' : 'ACTIVE WORKSPACE'}</span>
+                {job.client && <span className="job-head-context">{job.client}</span>}
+                {job.location_text && (
+                  <span className="job-head-location">
+                    <MapPinIcon size={12} />
+                    <span className="activity-meta-loc-text">{job.location_text}</span>
+                  </span>
+                )}
+              </div>
+              <button type="button" className="job-head-edit" onClick={() => setEditOpen(true)} aria-expanded={editOpen}>
+                Edit job <ChevronIcon size={14} />
+              </button>
+            </div>
+            <div className="job-head__metrics" aria-label="Job progress">
+              <div><strong>{progress.total}</strong><span>TASKS</span></div>
+              <div><strong>{progress.done}</strong><span>COMPLETE</span></div>
+              <div><strong>{tasks.filter((task) => task.status !== 'done').length}</strong><span>OPEN</span></div>
+              <div className="job-head__metric--focus">
+                <strong>{done ? 'Closed' : tasks.length ? fmtMins(progress.remainingMins) : '—'}</strong>
+                <span>{done ? 'STATUS' : tasks.length ? 'REMAINING' : 'ESTIMATE'}</span>
+              </div>
+            </div>
+            {tasks.length > 0 && (
+              <div className="job-head__progress" role="progressbar" aria-label="Job task completion" aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.done}>
+                <span style={{ width: (progress.total > 0 ? (progress.done / progress.total) * 100 : 0) + '%' }} />
+              </div>
+            )}
+          </section>
 
           {!done && tasks.length > 0 && (
             <div style={{ padding: '0 var(--space-page, 16px) var(--space-3)', display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -975,6 +985,7 @@ export default function JobDetailPage() {
             </div>
           )}
 
+          <div className="job-workspace-layout">
           {(isDesktop || mobileTab === 'tasks') && (tasks.length === 0 ? (
             <div className="empty-state ins-detail-empty">
               <div className="empty-state-title">Nothing here yet.</div>
@@ -1153,6 +1164,8 @@ export default function JobDetailPage() {
               )}
             </div>
           )}
+
+          </div>
 
           {openTask && (
             <TaskDetailSheet
