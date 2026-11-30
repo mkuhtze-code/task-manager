@@ -116,7 +116,7 @@ describe('dropped email parsing', () => {
     expect(email?.body).toBe('');
   });
 
-  it('keeps the message body first and appends sender/subject as context for Capture', () => {
+  it('keeps the actual email body as the Capture source', () => {
     const email = parseDroppedEmailText({
       plain: [
         'From: Keagan Schelin',
@@ -126,7 +126,7 @@ describe('dropped email parsing', () => {
       ].join('\n'),
     });
     const captureText = email ? buildEmailCaptureInput(email) : '';
-    expect(captureText.startsWith('Could you please send through')).toBe(true);
+    expect(captureText.startsWith('send through')).toBe(true);
     expect(captureText).toBe('send through the material warranty documents for 12 Munstead Flashing to Keagan by Friday');
     expect(captureText).not.toContain('Email subject:');
     expect(captureText).not.toContain('Email sender:');
@@ -138,7 +138,7 @@ describe('dropped email parsing', () => {
     )).toBe('send through the material warranty documents for 12 Munstead Flashing to Keagan by Friday');
     expect(normalizePoliteEmailRequests(
       'Could you please explain what the material warranty covers?'
-    )).toBe('Could you please explain what the material warranty covers');
+    )).toBe('Could you please explain what the material warranty covers?');
   });
 
   it('returns null for an empty drag payload', () => {
