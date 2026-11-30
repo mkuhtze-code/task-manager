@@ -87,6 +87,27 @@ describe('Phase N semantic envelope adapters', () => {
     expect(envelope.provenance.lossyProjection).toBe(false);
   });
 
+  it('recovers the envelope correction chain from act-level corrections', () => {
+    const interpretation: SpeechInterpretation = {
+      ...speechFixture,
+      corrections: [],
+      semantic: {
+        ...speechFixture.semantic!,
+        correctionChain: [],
+      },
+    };
+    const envelope = fromSpeechInterpretation(interpretation);
+    expect(envelope.correctionChain).toEqual([
+      expect.objectContaining({
+        from: 'Wednesday',
+        to: 'Thursday',
+        marker: 'no wait',
+        facet: 'date',
+        order: 0,
+      }),
+    ]);
+  });
+
   it('marks the engine adapter as lossy instead of claiming parity', () => {
     const interpretation = interpretSemanticInput('Call Jordan to ask about the measurements tomorrow.', {
       workingMemory: emptyWorkingMemory('2026-10-12'),
