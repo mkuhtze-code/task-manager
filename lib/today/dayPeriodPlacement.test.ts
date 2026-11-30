@@ -19,5 +19,6 @@ describe('desktop day period placement', () => {
     expect(taskPeriodPatch({ id: 'task-1', status: 'done' }, 'morning', '2026-11-30')).toBeNull();
     expect(taskPeriodPatch({ id: 'task-1', status: 'pending' }, 'overnight', '2026-11-30')).toBeNull();
     expect(taskPeriodPatch({ id: 'task-1', status: 'pending' }, 'evening', 'not-a-date')).toBeNull();
+    expect(taskPeriodPatch({ id: 'task-1', status: 'pending' }, 'evening', '2026-02-31')).toBeNull();
   });
 });
