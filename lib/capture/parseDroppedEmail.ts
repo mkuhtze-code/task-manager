@@ -272,12 +272,30 @@ export function parseDroppedEmailText(input: { plain?: string; html?: string; ur
 }
 
 /** Build Capture input from the message body first, with headers as context only. */
+const POLITE_EMAIL_ACTION_VERBS =
+  '(?:call|ring|phone|email|text|message|contact|check|inspect|fix|repair|send|write|quote|book|pay|finish|review|confirm|ask|tell|meet|visit|order|clean|measure|install|remove|replace|update|change|chase|follow\\s*up|bill\\s+out|bill|pick\\s*up|pickup|grab|collect|fetch|get|buy|purchase|drop\\s+off|dropoff|drop|deliver|take|leave|remind|schedule|go|head|drive|travel|walk|return)';
+
+export function normalizePoliteEmailRequests(body: string): string {
+  return body
+    .replace(
+      new RegExp('(^|[.!?\\\\n]\\\\s*)(?:could|can|would)\\\\s+you\\\\s+(?:please\\\\s+)?(?=' + POLITE_EMAIL_ACTION_VERBS + '\\\\b)', 'gi'),
+      (_match, boundary: string) => boundary + ''
+    )
+    .replace(
+      new RegExp('(^|[.!?\\\\n]\\\\s*)please\\\\s+(?=' + POLITE_EMAIL_ACTION_VERBS + '\\\\b)', 'gi'),
+      (_match, boundary: string) => boundary + ''
+    )
+    .replace(/\\?([\\t ]*)$/gm, '$1')
+    .trim();
+}
+
+/** Build Capture input from the message body first, with email headers as context only. */
 export function buildEmailCaptureInput(email: DroppedEmail, bodyOverride = email.body): string {
-  const body = bodyOverride.trim();
+  const body = normalizePoliteEmailRequests(bodyOverride.trim());
   if (!body) return '';
-  // The message headers are already visible in the email review surface.
-  // Capture receives the message content only so an "Email subject:" line
-  // cannot itself be interpreted as a separate email/send action.
+  // Headers remain visible in the review surface, not as independent Capture
+  // clauses. Clear polite imperatives become equivalent action-led statements
+  // so semantic question safety does not mistake them for questions.
   return body.slice(0, 20_000);
 }
 
