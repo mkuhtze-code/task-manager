@@ -56,6 +56,15 @@ describe('dropped email intake', () => {
     expect(email?.captureText).toContain('Attendees:');
   });
 
+  it('classifies a clearly framed work order as a job proposal', () => {
+    const email = parseDroppedEmail(transfer({
+      'text/plain': 'From: BuildCo <ops@buildco.example>\nSubject: Work order #44 — Riverside Apartments\n\nPlease schedule the new job at Site address: 12 Riverside Road. Scope of works attached.',
+    }));
+    expect(email?.suggestedKind).toBe('job');
+    expect(email?.jobName).toBe('Riverside Apartments');
+    expect(email?.locationHint).toContain('12 Riverside Road');
+  });
+
   it('does not turn an unrelated file into a task title', async () => {
     const file = { name: 'invoice.pdf', type: 'application/pdf', size: 10, text: async () => 'binary' } as unknown as File;
     expect(await parseDroppedEmailTransfer(transfer({}, [file]))).toBeNull();
