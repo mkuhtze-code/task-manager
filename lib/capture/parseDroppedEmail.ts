@@ -236,7 +236,7 @@ export function buildEmailCaptureInput(email: DroppedEmail, bodyOverride = email
     body,
     email.subject ? 'Email subject: ' + email.subject : null,
     email.sender ? 'Email sender: ' + email.sender : null,
-  ].filter(Boolean).join('\\n').slice(0, 20_000);
+  ].filter(Boolean).join('\n').slice(0, 20_000);
 }
 
 export function parseDroppedEmail(data: DataTransfer): DroppedEmail | null {
