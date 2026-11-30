@@ -64,7 +64,7 @@ export async function POST(req: NextRequest) {
       notes: body.notes ?? null,
       origin: body.origin ?? 'ui',
     })
-    .select('id')
+    .select('*')
     .single();
 
   if (error || !data) {
@@ -89,6 +89,6 @@ export async function POST(req: NextRequest) {
       console.error('[api/meetings] participant insert', participantError.message);
     }
   }
-  return NextResponse.json({ id: data.id, participantsSaved });
+  return NextResponse.json({ id: data.id, meeting: data, participantsSaved });
 }
 
