@@ -197,7 +197,6 @@ export type CpuRelationshipCandidate = {
 export type CpuBrainContribution = {
   brain: CpuBrainId;
   observations: CpuObservation[];
-  actReasoning: ActReasoningFrame[];
   relationships: CpuRelationshipCandidate[];
   evidence: LearningEvidence[];
 };
@@ -210,6 +209,7 @@ export type CpuDecision = {
   request: EngineRequest;
   confidence: Confidence;
   observations: CpuObservation[];
+  actReasoning: ActReasoningFrame[];
   relationships: CpuRelationshipCandidate[];
   opportunities: ReconciledOpportunity[];
   rankedOpportunities: import('./reconcile/opportunityRanker').RankedOpportunity[];
