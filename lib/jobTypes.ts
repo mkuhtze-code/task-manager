@@ -11,4 +11,5 @@ export type Job = {
   lng: number | null;
   created_at: string;
   scheduled_date?: string | null;
+  origin?: 'ui' | 'email' | 'claude' | 'agent' | null;
 };
