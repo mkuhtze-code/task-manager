@@ -101,7 +101,7 @@ export function ClaudeIntegrationSettings() {
   }
 
   return (
-    <main className="claude-settings-page">
+    <section className="claude-settings-page">
       <header className="claude-settings-page__header">
         <span>EXTERNAL ACCESS · ANTHROPIC CLAUDE</span>
         <h1>Claude reads the ledger. Dokkit keeps authority.</h1>
@@ -154,6 +154,6 @@ export function ClaudeIntegrationSettings() {
       </section>
       {notice ? <p className="claude-settings-page__notice" role="status">{notice}</p> : null}
       {error ? <p className="claude-settings-page__error" role="alert">{error}</p> : null}
-    </main>
+    </section>
   );
 }
