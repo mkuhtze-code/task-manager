@@ -113,12 +113,12 @@ function extractAttendees(calendar: string, headers: string): string[] {
 }
 
 function inferEmailKind(subject: string, body: string, calendar: string): DroppedEmailKind {
-  const source = (subject + '\\n' + body).toLocaleLowerCase();
-  if (/begin:vcalendar|text\\/calendar/i.test(calendar) ||
-      /\\b(?:meeting invitation|calendar invite|appointment confirmation|meeting request|site meeting|invite you to a meeting)\\b/i.test(source)) {
+  const source = (subject + '\n' + body).toLocaleLowerCase();
+  if (/begin:vcalendar|text\/calendar/i.test(calendar) ||
+      /\b(?:meeting invitation|calendar invite|appointment confirmation|meeting request|site meeting|invite you to a meeting)\b/i.test(source)) {
     return 'meeting';
   }
-  if (/\\b(?:work order|new job|job number|scope of works|project brief|site works|quote request|request for quotation|purchase order|contract award)\\b/i.test(source)) {
+  if (/\b(?:work order|new job|job number|scope of works|project brief|site works|quote request|request for quotation|purchase order|contract award)\b/i.test(source)) {
     return 'job';
   }
   return 'task';
@@ -126,12 +126,12 @@ function inferEmailKind(subject: string, body: string, calendar: string): Droppe
 
 function senderDisplayName(sender: string | null): string {
   if (!sender) return '';
-  const display = sender.match(/^\\s*([^<]+?)\\s*</)?.[1];
+  const display = sender.match(/^\s*([^<]+?)\s*</)?.[1];
   return clean((display || sender).replace(/^["']|["']$/g, ''));
 }
 
 function extractEmailLocation(body: string): string | null {
-  const match = body.match(/(?:site|work|job|delivery)?\\s*(?:address|location)\\s*[:：-]\\s*([^\\r\\n]{5,180})/i);
+  const match = body.match(/(?:site|work|job|delivery)?\s*(?:address|location)\s*[:：-]\s*([^\r\n]{5,180})/i);
   return match ? clean(match[1]) : null;
 }
 
