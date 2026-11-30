@@ -7,6 +7,8 @@ type ProposalItem = {
   proposalId: string;
   operation: string;
   summary: string;
+  sourceText?: string | null;
+  jobName?: string | null;
   surfaceDate?: string | null;
   dueDate?: string | null;
   intendedTime?: string | null;
@@ -92,12 +94,13 @@ export function ClaudeProposalReview({ proposalId }: { proposalId: string }) {
               {item.blocked ? <strong>Needs clarification</strong> : <strong>Proposed</strong>}
             </div>
             <h2>{item.summary}</h2>
+            {item.sourceText ? <p className="claude-review-page__evidence">From: {item.sourceText}</p> : null}
             <dl>
               {item.surfaceDate ? <div><dt>Day</dt><dd>{item.surfaceDate}</dd></div> : null}
               {item.dueDate ? <div><dt>Due</dt><dd>{item.dueDate}</dd></div> : null}
               {item.intendedTime ? <div><dt>Intended time</dt><dd>{item.intendedTime}</dd></div> : null}
               {item.locationText ? <div><dt>Place</dt><dd>{item.locationText}</dd></div> : null}
-              {item.jobId ? <div><dt>Job</dt><dd>Linked job {item.jobId}</dd></div> : null}
+              {item.jobId ? <div><dt>Job</dt><dd>{item.jobName || 'Linked job'}</dd></div> : null}
               {item.estimateMins != null && item.estimateMins > 0 ? <div><dt>Estimate</dt><dd>{item.estimateMins} min</dd></div> : null}
               {item.confidence != null ? <div><dt>Interpreter confidence</dt><dd>{Math.round(item.confidence * 100)}%</dd></div> : null}
             </dl>
