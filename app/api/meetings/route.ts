@@ -14,6 +14,7 @@ type CreateBody = {
   lat?: number | null;
   lng?: number | null;
   notes?: string | null;
+  participants?: string[];
 };
 
 /**
@@ -70,6 +71,19 @@ export async function POST(req: NextRequest) {
       { error: "Couldn't record the meeting" },
       { status: 500 }
     );
+  }
+
+  const participants = Array.isArray(body.participants)
+    ? [...new Set(body.participants.filter((name): name is string => typeof name === 'string').map((name) => name.trim()).filter(Boolean))].slice(0, 30)
+    : [];
+  if (participants.length) {
+    const { error: participantError } = await supabaseAdmin.from('meeting_participants').insert(
+      participants.map((name) => ({ user_id: auth.userId, meeting_id: data.id, name }))
+    );
+    if (participantError) {
+      console.error('[api/meetings] participant insert', participantError.message);
+      return NextResponse.json({ id: data.id, warning: 'The meeting was saved, but one or more attendees could not be attached.' }, { status: 201 });
+    }
   }
 
   return NextResponse.json({ id: data.id });
