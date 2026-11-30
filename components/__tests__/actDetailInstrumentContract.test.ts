@@ -16,6 +16,7 @@ describe('Act C1 shared drill-in chrome', () => {
   const jobWorkspace = read('lib/jobs/loadJobWorkspace.ts');
   const jobSiteDays = read('components/JobSiteDays.tsx');
   const jobObservations = read('components/JobObservationsPanel.tsx');
+  const jobWorkPlan = read('components/jobs/JobWorkPlan.tsx');
   const meetings = read('app/meetings/[meetingId]/page.tsx');
 
   it('keeps the five-file root CSS foundation', () => {
@@ -90,6 +91,17 @@ describe('Act C1 shared drill-in chrome', () => {
     expect(jobWorkspace).toContain("warnings.push(\"Task history couldn't load; duration context may be incomplete\")");
     expect(jobs).toContain(".update({ job_id: null })");
     expect(jobs).toContain(".eq('id', jobId)\n      .eq('user_id', userId)");
+  });
+
+  it('keeps the canonical task plan as a dedicated Job workspace section', () => {
+    expect(jobs).toContain('<JobWorkPlan');
+    expect(jobWorkPlan).toContain('<TaskCard');
+    expect(jobWorkPlan).toContain('onComplete={onComplete}');
+    expect(jobWorkPlan).toContain('onStart={onStart}');
+    expect(jobWorkPlan).toContain('onStop={onStop}');
+    expect(jobWorkPlan).toContain('onToggleSubtaskDone={onToggleSubtaskDone}');
+    expect(jobWorkPlan).toContain('onSaveInfo={onSaveInfo}');
+    expect(jobWorkPlan).toContain('isDesktop ? openTaskId === task.id : expandedId === task.id');
   });
 
   it('does not collapse Job supporting-data failures into successful empty states', () => {
