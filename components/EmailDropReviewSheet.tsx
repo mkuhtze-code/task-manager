@@ -29,8 +29,9 @@ export function EmailDropReviewSheet(props: {
   const meeting = useMemo(() => parseMeetingInput(sourceText, jobs, localDateStr(new Date())), [sourceText, jobs]);
   const meetingCue = hasBody && (meeting.date != null || meeting.clock != null ||
     /\b(?:meeting|meet|appointment|inspection|site visit|call with|catch up with)\b/i.test(sourceText));
-  const jobCue = hasBody && /\b(?:new job|work order|work package|project start|start the project|job at|site work|new site|contract for|scope of works)\b/i.test(sourceText) &&
-    !/\b(?:newsletter|unsubscribe|marketing|promotion|weekly update)\b/i.test(sourceText);
+  const jobCue = hasBody &&
+    /\\b(?:new job|new work order|create (?:a )?work order|new work package|project start|start the project|new site|new contract|scope of works)\\b/i.test(sourceText) &&
+    !/\\b(?:newsletter|unsubscribe|marketing|promotion|weekly update)\\b/i.test(sourceText);
   const recommendation = !hasBody ? 'message body needed' : jobCue ? 'new job' : meetingCue ? 'meeting' : 'task';
 
   return (
