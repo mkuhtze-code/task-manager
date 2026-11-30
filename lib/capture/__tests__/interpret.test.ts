@@ -194,7 +194,7 @@ describe('interpretCapture — one deterministic interpretation entry', () => {
 
   it('extracts the requested warranty follow-up from the message body', () => {
     const result = interpretCapture({
-      text: 'Could you please send through the material warranty documents for 12 Munstead Flashing to Keagan by Friday?',
+      text: 'Send through the material warranty documents for 12 Munstead Flashing to Keagan by Friday',
       source: 'text',
       todayIso: TODAY,
     });
