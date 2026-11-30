@@ -156,10 +156,10 @@ export function detectCorrections(text: string): { text: string; corrections: Co
   });
   // Correct a named job/task entity without dropping the action that introduces it.
   // Example: "Create a job for Henderson roof — sorry, Henderson extension."
-  const entityCorrection = /\b((?:create|open|update|find)\s+(?:a\s+)?(?:job|task)\s+for\s+)([A-Z][\w'’-]*(?:\s+[\w'’-]+){0,2})\s*[,—-]?\s*(?:actually|sorry|i\s+mean)\s*[,—-]?\s*([A-Z][\w'’-]*(?:\s+[\w'’-]+){0,2})/gi;
-  working = working.replace(entityCorrection, (_full, prefix, originalEntity, correctedEntity) => {
+  const entityCorrection = /\b((?:create|open|update|find)\s+(?:(?:a|the)\s+)?(?:new\s+)?(?:job|task)\s+for\s+)([A-Z][\w'’-]*(?:\s+[\w'’-]+){0,2})\s*[,—-]?\s*(actually|sorry|i\s+mean)\s*[,—-]?\s*([A-Z][\w'’-]*(?:\s+[\w'’-]+){0,2}?)(?=\s+(?:today|tomorrow|yesterday|monday|tuesday|wednesday|thursday|friday|saturday|sunday|this|next|at|on|for|by|before|after|with|then|and|while)\b|[.!?,;]|$)/gi;
+  working = working.replace(entityCorrection, (_full, prefix, originalEntity, marker, correctedEntity) => {
     corrections.push({
-      marker: 'actually',
+      marker: String(marker).toLowerCase(),
       originalRaw: String(originalEntity).trim(),
       correctedRaw: String(correctedEntity).trim(),
       facet: 'entity',
