@@ -101,6 +101,9 @@ function temporalMatch(act: SemanticEnvelopeAct, startAt: string | null | undefi
   const raw = act.temporalRaw ?? '';
   const clock = raw.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i);
   if (clock) {
+    // A clock time without a resolved date is not enough to bind an act to a
+    // meeting; otherwise any same-clock meeting on another day could match.
+    if (!date) return { score: 0, evidence: [] };
     let hour = Number(clock[1]);
     const minute = Number(clock[2] ?? 0);
     if (clock[3].toLowerCase() === 'pm' && hour < 12) hour += 12;
