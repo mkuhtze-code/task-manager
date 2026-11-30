@@ -11,6 +11,16 @@ describe('desktop day period placement', () => {
     expect(taskPeriodPatch({ id: 'task-1', status: 'pending' }, period, '2026-11-30')).toEqual({
       surface_date: '2026-11-30',
       intended_time: intendedTime,
+      ...(period === 'evening' ? {} : {}),
+    });
+  });
+
+  it('turns a conditional item into an explicit act when the user places it', () => {
+    expect(taskPeriodPatch({ id: 'task-conditional', status: 'pending', time_role: 'conditional' }, 'afternoon', '2026-11-30')).toEqual({
+      surface_date: '2026-11-30',
+      intended_time: '15:00',
+      time_role: 'act',
+      trigger_condition: null,
     });
   });
 
