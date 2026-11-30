@@ -35,18 +35,20 @@ export type NewMeetingPayload = {
 export function NewMeetingSheet(props: {
   saving: boolean;
   jobs: Job[];
+  initialText?: string;
+  initialNotes?: string;
   onClose: () => void;
   onCreate: (payload: NewMeetingPayload) => void;
 }) {
-  const { saving, jobs, onClose, onCreate } = props;
+  const { saving, jobs, initialText = '', initialNotes = '', onClose, onCreate } = props;
   const dialogRef = useDialogA11y(onClose);
   const today = localDateStr(new Date());
 
-  const [text, setText] = useState('');
+  const [text, setText] = useState(initialText);
   const [durationInput, setDurationInput] = useState('30m');
   const [dateInput, setDateInput] = useState(today);
   const [timeInput, setTimeInput] = useState('');
-  const [notes, setNotes] = useState('');
+  const [notes, setNotes] = useState(initialNotes);
   const [locationText, setLocationText] = useState('');
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [jobId, setJobId] = useState<string | null>(null);
