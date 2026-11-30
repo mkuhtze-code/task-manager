@@ -1198,6 +1198,7 @@ export function TodayPage() {
     preserveCaptureState?: boolean;
     idempotencyTaskId?: string;
     estimateMins?: number;
+    origin?: 'ui' | 'email' | 'claude' | 'agent';
     originalInput?: string;
     explanation?: string;
     updateTaskId?: string;
@@ -1428,6 +1429,7 @@ export function TodayPage() {
       original_input: originalInput,
       time_role: engineOverrides?.timeRole ?? null,
       trigger_condition: engineOverrides?.triggerCondition ?? null,
+      origin: engineOverrides?.origin ?? 'ui',
     };
 
     if (!isOnline()) {
@@ -1460,6 +1462,7 @@ export function TodayPage() {
           info: engineOverrides?.info ?? '',
           time_role: engineOverrides?.timeRole ?? null,
           trigger_condition: engineOverrides?.triggerCondition ?? null,
+          origin: engineOverrides?.origin ?? 'ui',
         })
         .select()
         .single();
