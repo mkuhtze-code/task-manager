@@ -114,7 +114,7 @@ Content-Type: application/json
 {"confirmed":true}
 ```
 
-Dokkit requires the proposal's server-recorded `approved` state, reloads the authorised task/job graph, revalidates the proposal, then calls the existing `commitCaptureProposals` authority. Task inserts/updates are user-scoped, idempotent, and audited with `created_via = 'claude'`. There is no raw SQL, table-write tool, or alternate task store exposed to Claude.
+Dokkit requires the proposal's server-recorded `approved` state, reloads the authorised task/job graph, revalidates the proposal, then calls the existing `commitCaptureProposals` authority. Task inserts/updates are user-scoped, idempotent, and audited with `created_via = 'claude'` or `agent`, according to the proposal source. There is no raw SQL, table-write tool, or alternate task store exposed to Claude.
 
 The owner-only review page is `GET /api/integrations/claude/proposals/{proposalId}` and `POST /api/integrations/claude/proposals/{proposalId}/approve` is called only by the Dokkit review button using the user's session. A proposal expires after 24 hours. If the graph changes and the proposal no longer resolves safely, the commit endpoint returns `409` and requires a fresh proposal/review. Partial failures are returned per proposal; retry only the remaining review items.
 
@@ -161,7 +161,7 @@ Use these as the three tools in a Claude API/Claude Code tool adapter. The adapt
       },
       "required": ["proposalId", "confirmed"],
       "additionalProperties": false
-    },
+    }
   }
 ]
 ```
