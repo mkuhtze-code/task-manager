@@ -80,14 +80,16 @@ const semanticBrain: CpuBrain = {
       observation('semantics', 'fact', `semantic_contract=${envelope.contract}:v${envelope.version}`, 'high'),
       observation('semantics', 'fact', `semantic_producer=${envelope.source.system};input=${envelope.source.kind}`, 'high'),
       observation('semantics', 'fact', `semantic_act_count=${envelope.acts.length}`, envelope.context.confidence),
-      observation('semantics', 'fact', `semantic_lossy_projection=${envelope.provenance.lossyProjection}`, 'high'),
+      observation('semantics', 'fact', `semantic_lossy_projection=${envelope.provenance.lossyProjection};transcription_confidence=${envelope.source.transcriptionConfidence ?? 'not_applicable'}`, 'high'),
+      observation('semantics', 'fact', `semantic_entities=${envelope.entities.map(entity => `${entity.kind}:${entity.raw}->${entity.resolvedId ?? 'unresolved'}`).join(';') || 'none'}`, envelope.context.confidence),
+      observation('semantics', 'fact', `semantic_temporals=${envelope.temporalExpressions.map(item => `${item.kind}:${item.raw}->${item.resolvedDate ?? item.resolvedTime ?? 'unresolved'}`).join(';') || 'none'}`, envelope.context.confidence),
     ];
 
     for (const act of envelope.acts) {
       observations.push(observation(
         'semantics',
         act.blocksTaskCreation ? 'constraint' : act.requiresClarification ? 'suggestion' : 'fact',
-        `act=${act.id};kind=${act.kind};verb=${act.actionVerb ?? 'none'};object=${act.objectText ?? 'none'};polarity=${act.polarity};date=${act.temporalResolvedDate ?? 'unresolved'};entities=${act.entityLinks.map(link => link.label).join(',') || 'none'}`,
+        `act=${act.id};kind=${act.kind};span=${act.rawSpan.slice(0, 160)};verb=${act.actionVerb ?? 'none'};object=${act.objectText ?? 'none'};polarity=${act.polarity};date=${act.temporalResolvedDate ?? 'unresolved'};condition=${act.condition?.raw ?? 'none'};dependency=${act.dependency?.raw ?? 'none'};references=${act.references.map(reference => `${reference.pronoun}->${reference.resolvedTo ?? 'unresolved'}`).join(',') || 'none'};entities=${act.entityLinks.map(link => link.label).join(',') || 'none'}`,
         act.confidence,
         act.evidence.map(item => item.signal),
       ));
@@ -110,6 +112,7 @@ const semanticBrain: CpuBrain = {
     const relationships: CpuBrainContribution['relationships'] = [];
     for (const act of envelope.acts) {
       for (const link of act.entityLinks) {
+        if (link.kind !== 'job') continue;
         const job = context.work.jobs.items.find(item =>
           item.id === link.entityId ||
           item.name.toLocaleLowerCase() === link.label.toLocaleLowerCase()
