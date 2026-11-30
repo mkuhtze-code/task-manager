@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { TodayPeriodBoard } from '@/components/today/TodayPeriodBoard';
 import type { TodayFigureMarksProps } from '@/components/today/TodayFigureMarks';
 import { readDroppedEmail, type DroppedEmail } from '@/lib/capture/parseDroppedEmail';
@@ -54,8 +54,50 @@ export function TodayDayObject({
   onDismissMetadata,
 }: TodayDayObjectProps) {
   const [emailDragActive, setEmailDragActive] = useState(false);
+  const dragDepth = useRef(0);
   const isInternalTaskDrag = (types: readonly string[]) => types.includes('application/x-dokkit-task');
   const acceptsEmail = (types: readonly string[]) => !isInternalTaskDrag(types) && types.some(type => ['text/plain', 'text/html', 'text/uri-list', 'message/rfc822', 'Files'].includes(type));
+
+  useEffect(() => {
+    if (!isDesktop || !onEmailDrop) return;
+    const handleEnter = (event: DragEvent) => {
+      if (!event.dataTransfer || !acceptsEmail(Array.from(event.dataTransfer.types))) return;
+      event.preventDefault();
+      dragDepth.current += 1;
+      setEmailDragActive(true);
+    };
+    const handleOver = (event: DragEvent) => {
+      if (!event.dataTransfer || !acceptsEmail(Array.from(event.dataTransfer.types))) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'copy';
+    };
+    const handleLeave = (event: DragEvent) => {
+      if (!event.dataTransfer || !acceptsEmail(Array.from(event.dataTransfer.types))) return;
+      dragDepth.current = Math.max(0, dragDepth.current - 1);
+      if (dragDepth.current === 0 && !event.relatedTarget) setEmailDragActive(false);
+    };
+    const handleDrop = (event: DragEvent) => {
+      if (!event.dataTransfer || !acceptsEmail(Array.from(event.dataTransfer.types))) return;
+      event.preventDefault();
+      event.stopPropagation();
+      dragDepth.current = 0;
+      setEmailDragActive(false);
+      void readDroppedEmail(event.dataTransfer).then((parsed) => {
+        if (parsed) onEmailDrop(parsed);
+      });
+    };
+    document.addEventListener('dragenter', handleEnter);
+    document.addEventListener('dragover', handleOver);
+    document.addEventListener('dragleave', handleLeave);
+    document.addEventListener('drop', handleDrop);
+    return () => {
+      document.removeEventListener('dragenter', handleEnter);
+      document.removeEventListener('dragover', handleOver);
+      document.removeEventListener('dragleave', handleLeave);
+      document.removeEventListener('drop', handleDrop);
+      dragDepth.current = 0;
+    };
+  }, [isDesktop, onEmailDrop]);
 
   return (
     <div className="today-day-object today-day-object--period-board">
@@ -72,7 +114,7 @@ export function TodayDayObject({
         onDragEnter={isDesktop && onEmailDrop ? event => { if (acceptsEmail(Array.from(event.dataTransfer.types))) { event.preventDefault(); setEmailDragActive(true); } } : undefined}
         onDragOver={isDesktop && onEmailDrop ? event => { if (acceptsEmail(Array.from(event.dataTransfer.types))) { event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; } } : undefined}
         onDragLeave={isDesktop && onEmailDrop ? event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setEmailDragActive(false); } : undefined}
-        onDrop={isDesktop && onEmailDrop ? event => { if (isInternalTaskDrag(Array.from(event.dataTransfer.types))) { event.stopPropagation(); return; } event.preventDefault(); setEmailDragActive(false); void readDroppedEmail(event.dataTransfer).then(parsed => { if (parsed) onEmailDrop(parsed); }); } : undefined}
+        onDrop={isDesktop && onEmailDrop ? event => { if (isInternalTaskDrag(Array.from(event.dataTransfer.types))) { event.stopPropagation(); return; } event.preventDefault(); event.stopPropagation(); dragDepth.current = 0; setEmailDragActive(false); void readDroppedEmail(event.dataTransfer).then(parsed => { if (parsed) onEmailDrop(parsed); }); } : undefined}
       >
         {emailDragActive ? <div className="today-email-drop-veil" role="status"><span className="today-email-drop-veil__mark">＋</span><strong>Add to Dokkit</strong><span>Release to interpret the email and review what belongs in your day</span></div> : null}
         <TodayPeriodBoard
