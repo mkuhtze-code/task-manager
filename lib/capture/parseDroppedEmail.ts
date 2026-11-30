@@ -1,3 +1,5 @@
+export type DroppedEmailKind = 'task' | 'meeting' | 'job';
+
 export type DroppedEmail = {
   title: string;
   notes: string;
@@ -9,6 +11,10 @@ export type DroppedEmail = {
   attendees: string[];
   body: string;
   captureText: string;
+  suggestedKind: DroppedEmailKind;
+  jobName: string;
+  clientName: string;
+  locationHint: string | null;
 };
 
 function clean(value: string): string {
@@ -106,6 +112,29 @@ function extractAttendees(calendar: string, headers: string): string[] {
   return [...new Set([...fromCalendar, ...fromHeaders])];
 }
 
+function inferEmailKind(subject: string, body: string, calendar: string): DroppedEmailKind {
+  const source = (subject + '\\n' + body).toLocaleLowerCase();
+  if (/begin:vcalendar|text\\/calendar/i.test(calendar) ||
+      /\\b(?:meeting invitation|calendar invite|appointment confirmation|meeting request|site meeting|invite you to a meeting)\\b/i.test(source)) {
+    return 'meeting';
+  }
+  if (/\\b(?:work order|new job|job number|scope of works|project brief|site works|quote request|request for quotation|purchase order|contract award)\\b/i.test(source)) {
+    return 'job';
+  }
+  return 'task';
+}
+
+function senderDisplayName(sender: string | null): string {
+  if (!sender) return '';
+  const display = sender.match(/^\\s*([^<]+?)\\s*</)?.[1];
+  return clean((display || sender).replace(/^["']|["']$/g, ''));
+}
+
+function extractEmailLocation(body: string): string | null {
+  const match = body.match(/(?:site|work|job|delivery)?\\s*(?:address|location)\\s*[:：-]\\s*([^\\r\\n]{5,180})/i);
+  return match ? clean(match[1]) : null;
+}
+
 function buildEmail(headers: string, body: string, messageUrl: string | null, calendar = ''): DroppedEmail {
   const subject = pickHeader(headers, ['Subject']) || 'Email';
   const sender = pickHeader(headers, ['From', 'Sender']);
@@ -115,6 +144,10 @@ function buildEmail(headers: string, body: string, messageUrl: string | null, ca
     .flatMap((value) => value.split(/[,;]/).map(clean))
     .filter(Boolean);
   const attendees = extractAttendees(calendar, headers);
+  const suggestedKind = inferEmailKind(subject, body, calendar);
+  const clientName = senderDisplayName(sender);
+  const locationHint = extractEmailLocation(body);
+  const jobName = clean(subject.replace(/^(?:work order|job|project|purchase order)\\s*[:#-]\\s*/i, '')) || subject;
   const safeBody = clean(body).slice(0, 12000);
   const title = clean(subject).slice(0, 240);
   const captureText = [
@@ -136,7 +169,7 @@ function buildEmail(headers: string, body: string, messageUrl: string | null, ca
     safeBody ? 'Body: ' + safeBody.slice(0, 1800) : null,
     messageUrl ? 'Message: ' + messageUrl : null,
   ].filter(Boolean).join('\n');
-  return { title, notes, messageUrl, subject: title, sender, sentAt, recipients, attendees, body: safeBody, captureText };
+  return { title, notes, messageUrl, subject: title, sender, sentAt, recipients, attendees, body: safeBody, captureText, suggestedKind, jobName, clientName, locationHint };
 }
 
 export function parseDroppedEmail(data: DataTransfer): DroppedEmail | null {
