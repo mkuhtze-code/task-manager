@@ -2673,14 +2673,14 @@ export function TodayPage() {
           email={droppedEmail}
           jobs={jobs}
           onClose={() => setDroppedEmail(null)}
-          onTask={() => {
-            const email = droppedEmail;
+          onTask={(captureText) => {
             setDroppedEmail(null);
-            setTaskText(email.rawText);
+            setTaskText(captureText);
             setCaptureJobId(null);
             setCaptureOrigin(null);
             setCaptureOpen(true);
           }}
+          onReplaceEmail={(email) => setDroppedEmail(email)}
           onMeeting={(seed) => {
             setDroppedEmail(null);
             setEmailMeetingSeed(seed);

@@ -22,6 +22,18 @@ describe('information-gathering versus pickup semantics', () => {
     );
   });
 
+  it('recognizes a polite email request with "could you please" as committed work', () => {
+    const parsed = interpretRequestUtterance(
+      'Could you please send through the material warranty documents for 12 Munstead Flashing to Keagan by Friday?'
+    );
+
+    expect(parsed.action).toBe('create_task');
+    expect(parsed.primaryVerb).toMatch(/send/i);
+    expect(parsed.objectText).toMatch(/material warranty/i);
+    expect(parsed.objectText).toContain('12 Munstead Flashing');
+    expect(parsed.objectText).toContain('Keagan');
+  });
+
   it('still treats "get screws" as a pickup', () => {
     const parsed = interpretRequestUtterance(
       'I need to go to Bunnings to get 2 boxes of screws'

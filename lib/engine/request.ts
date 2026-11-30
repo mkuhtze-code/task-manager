@@ -166,6 +166,7 @@ function normaliseSpeechLead(text: string): string {
     .replace(/^(\s*(?:i\s+need\s+to|i\s+have\s+to|i\s+got\s+to))\s*,?\s*(?:um+|uh+|er+|erm+)\b[,:-]?\s*/i, '$1 ')
     .replace(/^(\s*(?:i\s+need\s+to|i\s+have\s+to|i\s+got\s+to))\s*,\s*/i, '$1 ')
     .replace(/^(?:\s*(?:actually|okay|ok|right|well))\s*[,:-]?\s*/i, '')
+    .replace(/^(?:can|could|would)\s+you\s+(?:please\s+)?(?=(?:call|ring|phone|email|text|message|contact|check|inspect|fix|repair|send|write|quote|book|pay|finish|review|confirm|ask|tell|meet|visit|order|clean|measure|install|remove|replace|update|change|chase|follow\s*up|bill\s+out|bill|pick\s*up|pickup|grab|collect|fetch|get|buy|purchase|drop\s+off|dropoff|drop|deliver|take|leave|remind|schedule|go|head|drive|travel|walk|return)\b)/i, '')
     .replace(/^\s*(?:please)\s+/i, '');
 }
 
@@ -826,11 +827,15 @@ export function interpretRequestUtterance(raw: string): Partial<EngineRequest> &
   const lower = text.toLowerCase();
   const isReminderRequest =
     /\b(?:remind\s+me|can\s+you\s+remind\s+me|could\s+you\s+remind\s+me|would\s+you\s+remind\s+me|don(?:'t|’t)\s+let\s+me\s+forget)\b/i.test(lower);
+  const isPoliteActionRequest =
+    /^(?:please|can\s+you|could\s+you|would\s+you)\s+(?:please\s+)?(?:call|ring|phone|email|text|message|contact|check|inspect|fix|repair|send|write|quote|book|pay|finish|review|confirm|ask|tell|meet|visit|order|clean|measure|install|remove|replace|update|change|chase|follow\s*up|deliver|drop\s+off|collect|prepare|draft|create|submit)\b/i.test(lower);
 
   const isQuestion =
     !isReminderRequest &&
+    !isPoliteActionRequest &&
     (/\?\s*$/.test(text) ||
       /^(?:can|could|do|does|should|is|are|will|what|when|where|why|how)\b/i.test(lower));
+
   const isNegatedCommitment =
     /\b(?:i\s+)?(?:do\s+not|don't|do\s+n[o’]t|never)\s+(?:need|have|got)\s+to\b/i.test(lower) ||
     /\bnot\s+(?:need|have|got)\s+to\b/i.test(lower);
@@ -976,7 +981,7 @@ export function interpretRequestUtterance(raw: string): Partial<EngineRequest> &
     /^(?:\s*(?:i\s+)?(?:need|have|got)\s+to\s+)?(?:go|head|drive|travel|walk|return)(?:\s+over)?\s+to\s+(.+?)(?=\s+\b(?:today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b|\s+\b\d{1,2}(?::\d{2})?\s*(?:am|pm)\b|$)/i,
 
     // Polite imperative forms are still requests, not observations.
-    /^(?:please|can\s+you|could\s+you|would\s+you)\s+(.+?)(?=\s+\b(?:today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b|\s+\b\d{1,2}(?::\d{2})?\s*(?:am|pm)\b|$)/i,
+    /^(?:please|can\s+you|could\s+you|would\s+you)\s+(?:please\s+)?(.+?)(?=\s+\b(?:today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b|\s+\b\d{1,2}(?::\d{2})?\s*(?:am|pm)\b|$)/i,
     /*
      * PRIMARY ACTION FIRST.
      *
