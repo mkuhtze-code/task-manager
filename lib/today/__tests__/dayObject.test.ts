@@ -16,6 +16,14 @@ describe('Today day-object segmentation', () => {
     expect(isDayAnchorWorkRow(row(null, 480, 'flexible-task', 'act', 480))).toBe(false);
     expect(deriveDayObjectSegments([anchor], [], 0, undefined, '2026-11-26').some((segment) => segment.id === 'unplaced')).toBe(false);
   });
+  it('honours an explicit user-selected period before inferred placement', () => {
+    const explicit = { task: { ...row(null, 35, 'explicit').task, day_period: 'afternoon' }, remainingForThis: 35 };
+    const segments = deriveDayObjectSegments([explicit], [], 0, undefined, '2026-11-30');
+    expect(segments.find((segment) => segment.id === 'afternoon')?.rows.map((item) => item.task.id)).toEqual(['explicit']);
+    expect(segments.some((segment) => segment.id === 'morning' && segment.rows.length > 0)).toBe(false);
+    expect(segments.some((segment) => segment.id === 'unplaced')).toBe(false);
+  });
+
   it('parses only valid 24-hour clock times', () => {
     expect(taskMinute('00:00')).toBe(0);
     expect(taskMinute('06:00')).toBe(360);
