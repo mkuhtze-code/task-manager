@@ -3793,18 +3793,18 @@ button.ins-detail-state--error {
   .today-email-drop-prompt small { margin-left: auto; color: var(--ink-muted); font-size: 10px; }
   .today-day-object__stream { position: relative; }
   .today-email-drop-veil {
-    position: absolute;
-    z-index: 120;
+    position: fixed;
+    z-index: 12000;
     inset: 0;
     display: flex;
-    min-height: 420px;
+    min-height: 100vh;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 13px;
     padding: 36px;
     border: 3px dashed var(--steel);
-    border-radius: 14px;
+    border-radius: 0;
     background: rgba(241,239,230,.94);
     color: var(--ink);
     text-align: center;
