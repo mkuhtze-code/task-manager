@@ -3760,6 +3760,31 @@ button.ins-detail-state--error {
   .today-task-drag-layer strong { font-size: 14px; line-height: 1.35; }
   .today-task-drag-layer small { color: var(--ink-muted); font-size: 10px; }
   .today-period-board__drop-status { color: var(--steel); font-size: 11px; font-weight: 750; }
+  .today-email-drop-prompt {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 42px;
+    margin: 0 0 12px;
+    padding: 8px 12px;
+    border: 1px dashed var(--line);
+    border-radius: var(--radius-sm);
+    color: var(--ink-muted);
+    background: rgba(255,255,255,.34);
+  }
+  .today-email-drop-prompt > span {
+    display: grid;
+    width: 24px;
+    height: 24px;
+    place-items: center;
+    border-radius: 5px;
+    background: rgba(36,81,212,.1);
+    color: var(--steel);
+    font-size: 19px;
+    font-weight: 800;
+  }
+  .today-email-drop-prompt strong { color: var(--ink); font-size: 11px; font-weight: 800; }
+  .today-email-drop-prompt small { margin-left: auto; color: var(--ink-muted); font-size: 10px; }
   .today-day-object__stream { position: relative; }
   .today-email-drop-veil {
     position: absolute;
