@@ -8,7 +8,7 @@ import { localDateStr } from '@/lib/timeFormat';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
 
-export type EmailMeetingSeed = { text: string; notes: string; participants: string[] };
+export type EmailMeetingSeed = { text: string; notes: string; participants: string[]; date: string; time: string; locationText: string; jobId: string | null };
 export type EmailJobSeed = { name: string; locationText: string; scheduledDate: string; rawText: string };
 
 export function EmailDropReviewSheet(props: {
@@ -57,6 +57,10 @@ export function EmailDropReviewSheet(props: {
             text: meeting.title,
             notes: email.notes,
             participants: email.attendees,
+            date: meeting.date || '',
+            time: meeting.clock?.label || '',
+            locationText: meeting.locationHint || '',
+            jobId: meeting.jobId || null,
           })}>
             <strong>Meeting</strong>
             <span>{meeting.title}{meeting.date ? ' · ' + meeting.date : ''}{meeting.clock ? ' · ' + meeting.clock.label : ''}</span>
