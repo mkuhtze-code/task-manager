@@ -214,6 +214,7 @@ export function assembleUniversalContext(input: CpuInput, interaction?: Interact
   const context: UniversalContext = {
     ...contextBase,
     situation,
+    semanticEnvelope: input.semanticEnvelope,
     beliefs,
     references,
   };
