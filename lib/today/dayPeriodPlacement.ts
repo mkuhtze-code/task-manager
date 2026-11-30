@@ -1,4 +1,5 @@
 import type { Task } from '@/lib/taskTypes';
+import { DAY_SEGMENTS } from '@/lib/today/dayObject';
 
 export type DayPeriodId = 'morning' | 'midday' | 'afternoon' | 'evening';
 
@@ -16,7 +17,7 @@ export function taskPeriodPatch(
   day: string,
 ): Pick<Task, 'surface_date' | 'intended_time'> | null {
   if (!task || !task.id || task.status === 'done') return null;
-  if (!Object.prototype.hasOwnProperty.call(PERIOD_START, period)) return null;
+  if (!DAY_SEGMENTS.some((segment) => segment.id === period) || !Object.prototype.hasOwnProperty.call(PERIOD_START, period)) return null;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(new Date(day + 'T00:00:00Z').getTime())) return null;
   return { surface_date: day, intended_time: PERIOD_START[period as DayPeriodId] };
 }
