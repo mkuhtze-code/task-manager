@@ -37,7 +37,7 @@ function localizeInstant(value: string, timeZone: string): Date {
 }
 
 function validDay(value: string | null): value is string {
-  return !!value && /^\\d{4}-\\d{2}-\\d{2}$/.test(value) &&
+  return !!value && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
     !Number.isNaN(new Date(value + 'T00:00:00Z').getTime());
 }
 
@@ -162,7 +162,7 @@ export async function GET(request: NextRequest) {
     { id: 'evening', start: 1080, end: 1440 },
   ];
   const openWork = tasks.filter((task) => task.status !== 'done').map((task) => {
-    const minute = typeof task.intended_time === 'string' && /^\\d{1,2}:\\d{2}$/.test(task.intended_time)
+    const minute = typeof task.intended_time === 'string' && /^\d{1,2}:\d{2}$/.test(task.intended_time)
       ? Number(task.intended_time.slice(0, 2)) * 60 + Number(task.intended_time.slice(3, 5)) : null;
     const period = minute == null ? null : periods.find((item) => minute >= item.start && minute < item.end)?.id ?? null;
     return {
