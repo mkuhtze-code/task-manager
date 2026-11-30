@@ -215,7 +215,7 @@ export default function JobDetailPage() {
 
   useEffect(() => {
     if (session) load();
-  }, [session]);
+  }, [session, jobId]);
 
   async function load() {
     setLoading(true);
