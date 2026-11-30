@@ -1,0 +1,77 @@
+'use client';
+
+import { useMemo } from 'react';
+import type { Job } from '@/lib/jobTypes';
+import type { DroppedEmail } from '@/lib/capture/parseDroppedEmail';
+import { parseMeetingInput } from '@/lib/meetingUtils';
+import { localDateStr } from '@/lib/timeFormat';
+import { useDialogA11y } from '@/hooks/useDialogA11y';
+import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
+
+export type EmailMeetingSeed = { text: string; notes: string };
+export type EmailJobSeed = { name: string; locationText: string; scheduledDate: string };
+
+export function EmailDropReviewSheet(props: {
+  email: DroppedEmail;
+  jobs: Job[];
+  onClose: () => void;
+  onTask: () => void;
+  onMeeting: (seed: EmailMeetingSeed) => void;
+  onJob: (seed: EmailJobSeed) => void;
+}) {
+  const { email, jobs, onClose, onTask, onMeeting, onJob } = props;
+  const dialogRef = useDialogA11y(onClose);
+  const sourceText = [email.subject || email.title, email.body].filter(Boolean).join('\n');
+  const meeting = useMemo(() => parseMeetingInput(sourceText, jobs, localDateStr(new Date())), [sourceText, jobs]);
+  const meetingCue = meeting.date != null || meeting.clock != null ||
+    /\b(?:meeting|meet|appointment|inspection|site visit|call with|catch up with)\b/i.test(sourceText);
+  const jobCue = /\b(?:new job|work order|work package|project start|start the project|quote for|job at|site work|new site|contract for|scope of works)\b/i.test(sourceText) &&
+    !/\b(?:newsletter|unsubscribe|marketing|promotion|weekly update)\b/i.test(sourceText);
+  const recommendation = jobCue ? 'new job' : meetingCue ? 'meeting' : 'task';
+
+  return (
+    <div className="sheet-backdrop email-drop-review-backdrop" onClick={onClose}>
+      <section ref={dialogRef} className="capture-sheet email-drop-review" role="dialog" aria-modal="true" aria-label="Review dropped email" onClick={(event) => event.stopPropagation()}>
+        <div className="task-detail-header ins-detail-sheet-header">
+          <div>
+            <p className="job-detail-kicker">INBOUND EMAIL</p>
+            <h2>Bring this into Dokkit</h2>
+          </div>
+          <SheetDismiss onDismiss={onClose} label="Close" />
+        </div>
+        <div className="email-drop-review__evidence">
+          <span className="email-drop-review__recommendation">Suggested: {recommendation}</span>
+          <strong>{email.subject || email.title}</strong>
+          {email.sender ? <small>From {email.sender}</small> : null}
+          {email.sentAt ? <small>{email.sentAt}</small> : null}
+          <p>{email.body || 'No message body was supplied by this mail client. The message link is retained as evidence.'}</p>
+          {email.messageUrl ? <a href={email.messageUrl} target="_blank" rel="noreferrer">Open original message</a> : null}
+        </div>
+        <p className="email-drop-review__instruction">Choose what this email actually represents. Dokkit will open the matching review form; nothing is saved by this choice.</p>
+        <div className="email-drop-review__choices">
+          <button type="button" className="email-drop-review__choice email-drop-review__choice--primary" onClick={onTask}>
+            <strong>Task or actions</strong>
+            <span>Interpret the message with Capture and review each proposed action</span>
+          </button>
+          <button type="button" className="email-drop-review__choice" onClick={() => onMeeting({
+            text: sourceText,
+            notes: email.notes,
+          })}>
+            <strong>Meeting</strong>
+            <span>{meeting.title}{meeting.date ? ' · ' + meeting.date : ''}{meeting.clock ? ' · ' + meeting.clock.label : ''}</span>
+          </button>
+          {jobCue ? (
+            <button type="button" className="email-drop-review__choice" onClick={() => onJob({
+              name: email.subject || email.title,
+              locationText: meeting.locationHint || '',
+              scheduledDate: meeting.date || '',
+            })}>
+              <strong>New job / work order</strong>
+              <span>Explicit project or work-order language detected. Confirm the job identity and site.</span>
+            </button>
+          ) : null}
+        </div>
+      </section>
+    </div>
+  );
+}
