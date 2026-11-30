@@ -110,8 +110,8 @@ function temporalMatch(act: SemanticEnvelopeAct, startAt: string | null | undefi
       score = Math.max(score, 0.96);
       evidence.push(`exact_clock_match:${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`);
     } else if (score > 0) {
-      score -= 0.2;
-      evidence.push('clock_time_differs');
+      evidence.push('clock_time_conflict');
+      return { score: 0, evidence };
     } else {
       return { score: 0, evidence: [] };
     }
@@ -170,7 +170,10 @@ export function reasonAcrossSemanticActs(
   context: UniversalContext,
   interaction: InteractionResult,
 ): ActReasoningResult {
-  if (!envelope?.acts.length) return { frames: [], opportunities: [] };
+  const normalizeUtterance = (value: string) => value.normalize('NFKC').replace(/\\s+/g, ' ').trim().toLocaleLowerCase();
+  if (!envelope?.acts.length || normalizeUtterance(envelope.source.rawText) !== normalizeUtterance(interaction.request.rawUtterances[0] ?? '')) {
+    return { frames: [], opportunities: [] };
+  }
 
   const frames: ActReasoningFrame[] = envelope.acts.map(act => {
     const constraints: string[] = [];
@@ -213,7 +216,7 @@ export function reasonAcrossSemanticActs(
         if (link.kind === 'job') {
           const job = jobs.find(item => item.id === link.entityId || normalize(item.name) === normalize(link.label));
           if (job) {
-            addMatch(frame, 'job', job.id, job.name, link.confidence === 'high' ? 0.97 : link.confidence === 'medium' ? 0.82 : 0.68,
+            addMatch(frame, 'job', job.id, job.name, link.confidence === 'high' ? 0.97 : link.confidence === 'medium' ? 0.82 : 0.62,
               [`explicit_entity_link:${link.label}`, `source_act:${act.id}`], 'belongs_to', priority);
           }
         }
@@ -233,6 +236,7 @@ export function reasonAcrossSemanticActs(
       for (const meeting of meetings) {
         const textScore = lexicalScore(text, meeting.text);
         const time = temporalMatch(act, meeting.startAt);
+        if (time.evidence.includes('clock_time_conflict')) frame.constraints.push(`meeting_time_conflict:${meeting.id}`);
         const score = Math.max(textScore, time.score);
         if (score >= 0.58) {
           addMatch(frame, time.score >= textScore && time.score > 0 ? 'temporal' : 'meeting',
