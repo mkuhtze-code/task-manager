@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildEmailCaptureInput, parseDroppedEmailText } from './parseDroppedEmail';
+import { buildEmailCaptureInput, normalizePoliteEmailRequests, parseDroppedEmailText } from './parseDroppedEmail';
 
 describe('dropped email parsing', () => {
   it('preserves subject, sender, date and body as Capture source text', () => {
@@ -127,9 +127,18 @@ describe('dropped email parsing', () => {
     });
     const captureText = email ? buildEmailCaptureInput(email) : '';
     expect(captureText.startsWith('Could you please send through')).toBe(true);
-    expect(captureText).toBe('Could you please send through the material warranty documents for 12 Munstead Flashing to Keagan by Friday?');
+    expect(captureText).toBe('send through the material warranty documents for 12 Munstead Flashing to Keagan by Friday');
     expect(captureText).not.toContain('Email subject:');
     expect(captureText).not.toContain('Email sender:');
+  });
+
+  it('normalizes clear polite email directives but leaves genuine questions intact', () => {
+    expect(normalizePoliteEmailRequests(
+      'Could you please send through the material warranty documents for 12 Munstead Flashing to Keagan by Friday?'
+    )).toBe('send through the material warranty documents for 12 Munstead Flashing to Keagan by Friday');
+    expect(normalizePoliteEmailRequests(
+      'Could you please explain what the material warranty covers?'
+    )).toBe('Could you please explain what the material warranty covers');
   });
 
   it('returns null for an empty drag payload', () => {
