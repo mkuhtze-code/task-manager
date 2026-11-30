@@ -9,7 +9,7 @@ import { useDialogA11y } from '@/hooks/useDialogA11y';
 import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
 
 export type EmailMeetingSeed = { text: string; notes: string };
-export type EmailJobSeed = { name: string; locationText: string; scheduledDate: string };
+export type EmailJobSeed = { name: string; locationText: string; scheduledDate: string; rawText: string };
 
 export function EmailDropReviewSheet(props: {
   email: DroppedEmail;
@@ -54,7 +54,7 @@ export function EmailDropReviewSheet(props: {
             <span>Interpret the message with Capture and review each proposed action</span>
           </button>
           <button type="button" className="email-drop-review__choice" onClick={() => onMeeting({
-            text: sourceText,
+            text: meeting.title,
             notes: email.notes,
           })}>
             <strong>Meeting</strong>
@@ -64,7 +64,8 @@ export function EmailDropReviewSheet(props: {
             <button type="button" className="email-drop-review__choice" onClick={() => onJob({
               name: email.subject || email.title,
               locationText: meeting.locationHint || '',
-              scheduledDate: meeting.date || '',
+              scheduledDate: '',
+              rawText: email.rawText,
             })}>
               <strong>New job / work order</strong>
               <span>Explicit project or work-order language detected. Confirm the job identity and site.</span>
