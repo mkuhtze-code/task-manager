@@ -197,6 +197,7 @@ export async function GET(request: NextRequest) {
     timeZone,
     generatedAt: new Date().toISOString(),
     capacity,
+    periods: periods.map((period) => ({ ...period, label: period.id[0].toUpperCase() + period.id.slice(1) })),
     commitments,
     openWork,
     jobs: jobsSummary,
