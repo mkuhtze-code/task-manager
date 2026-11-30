@@ -18,6 +18,7 @@ describe('dropped email parsing', () => {
     expect(email?.subject).toBe('Riverside inspection');
     expect(email?.sender).toContain('Morgan Smith');
     expect(email?.attendees).toContain('Alex Lee <alex@example.com>');
+    expect(email?.attendees).toContain('Morgan Smith <morgan@example.com>');
     expect(email?.rawText).toContain('Subject: Riverside inspection');
     expect(email?.rawText).toContain('tomorrow at 10am');
     expect(email?.notes).toContain('morgan@example.com');
