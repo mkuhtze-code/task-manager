@@ -98,8 +98,8 @@ function pickHeader(text: string, names: string[]): string | null {
 }
 
 export function parseDroppedEmailText(input: { plain?: string; html?: string; uriList?: string }): DroppedEmail | null {
-  let plain = input.plain || '';
-  let html = input.html || '';
+  let plain = (input.plain || '').slice(0, 100_000);
+  let html = (input.html || '').slice(0, 100_000);
   const uriList = input.uriList || '';
   let headers = '';
   if (/^MIME-Version\s*:/im.test(plain) || /^Content-Type\s*:/im.test(plain)) {
@@ -162,7 +162,7 @@ export async function readDroppedEmail(data: DataTransfer): Promise<DroppedEmail
   const file = Array.from(data.files ?? []).find((candidate) =>
     candidate.type.toLowerCase() === 'message/rfc822' || candidate.name.toLowerCase().endsWith('.eml')
   );
-  if (file) {
+  if (file && file.size <= 5_000_000) {
     const raw = await file.text();
     const parsed = parseDroppedEmailText({ plain: raw });
     if (parsed) return parsed;
