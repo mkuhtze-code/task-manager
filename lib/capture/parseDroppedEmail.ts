@@ -43,6 +43,19 @@ function decodeQuotedPrintable(value: string, charset: string): string {
   catch { return new TextDecoder().decode(new Uint8Array(bytes)); }
 }
 
+function decodeMimeHeader(value: string): string {
+  return value.replace(/=\\?([^?]+)\\?([bq])\\?([^?]+)\\?=/gi, (_match, charset: string, encoding: string, payload: string) => {
+    if (encoding.toLowerCase() === 'q') return decodeQuotedPrintable(payload.replace(/_/g, ' '), charset);
+    try {
+      const binary = atob(payload);
+      const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+      return new TextDecoder(charset).decode(bytes);
+    } catch {
+      return payload;
+    }
+  });
+}
+
 function decodeMimePart(body: string, transfer: string, charset: string): string {
   if (transfer.toLowerCase() === 'base64') {
     try {
@@ -62,7 +75,7 @@ function extractRfc822(raw: string): { headers: string; plain: string; html: str
   const contentType = top.headers.match(/^Content-Type\s*:\s*([^\n]+)/im)?.[1] ?? 'text/plain';
   const boundary = contentType.match(/boundary\s*=\s*"?([^";]+)"?/i)?.[1];
   if (!boundary) {
-    const transfer = top.headers.match(/^Content-Transfer-Encoding\s*:\s*([^\n]+)/im)?.[1]?.trim() ?? '';
+    const transfer = unfoldedHeaders.match(/^Content-Transfer-Encoding\s*:\s*([^\n]+)/im)?.[1]?.trim() ?? '';
     const charset = contentType.match(/charset\s*=\s*"?([^";]+)"?/i)?.[1] ?? 'utf-8';
     const decoded = decodeMimePart(top.body, transfer, charset);
     return {
@@ -112,11 +125,13 @@ export function parseDroppedEmailText(input: { plain?: string; html?: string; ur
   if (!raw && !headers.trim() && !html.trim() && !uriList.trim()) return null;
 
   const titleFromHtml = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1];
-  const headerSource = headers || raw;
-  const subject = pickHeader(headerSource, ['Subject']) || (titleFromHtml ? clean(plainFromHtml(titleFromHtml)) : null);
-  const sender = pickHeader(headerSource, ['From', 'Sender']);
+  const headerSource = (headers || raw).replace(/\\r?\\n[ \\t]+/g, ' ');
+  const subjectHeader = pickHeader(headerSource, ['Subject']);
+  const subject = subjectHeader ? decodeMimeHeader(subjectHeader) : (titleFromHtml ? clean(plainFromHtml(titleFromHtml)) : null);
+  const senderHeader = pickHeader(headerSource, ['From', 'Sender']);
+  const sender = senderHeader ? decodeMimeHeader(senderHeader) : null;
   const sentAt = pickHeader(headerSource, ['Date', 'Sent']);
-  const recipients = [sender, pickHeader(headerSource, ['To']), pickHeader(headerSource, ['Cc'])].filter((value): value is string => !!value);
+  const recipients = [sender, pickHeader(headerSource, ['To']), pickHeader(headerSource, ['Cc'])].filter((value): value is string => !!value).map(decodeMimeHeader);
   const attendees = [...new Set(recipients.flatMap((value) => value.split(/[;,]/).map((name) => clean(name)).filter(Boolean)))];
   const links = [...new Set([
     ...uriList.split(/\r?\n/).map((line) => line.trim()).filter((line) => /^https?:\/\//i.test(line)),
