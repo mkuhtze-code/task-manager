@@ -29,6 +29,7 @@ type TodayDayObjectProps = {
   commitments?: DayObjectCommitment[];
   liveDayPlan?: LiveDayPlan;
   onEmailDrop?: (email: DroppedEmail) => void;
+  onMoveTaskToPeriod?: (taskId: string, period: 'morning' | 'midday' | 'afternoon' | 'evening') => Promise<boolean>;
   onCapture?: (origin: { x: number; y: number }) => void;
   captureOpen?: boolean;
   isLoading?: boolean;
@@ -45,6 +46,7 @@ export function TodayDayObject({
   commitments = [],
   liveDayPlan,
   onEmailDrop,
+  onMoveTaskToPeriod,
   onCapture,
   captureOpen,
   isLoading,
@@ -73,6 +75,7 @@ export function TodayDayObject({
           rowProps={rowProps}
           commitments={commitments}
           liveDayPlan={liveDayPlan}
+          onMoveTaskToPeriod={onMoveTaskToPeriod}
           onCapture={onCapture}
           captureOpen={captureOpen}
           isLoading={isLoading}
