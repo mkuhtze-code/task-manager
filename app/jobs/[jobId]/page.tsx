@@ -233,6 +233,14 @@ export default function JobDetailPage() {
     if (requestId !== loadSequenceRef.current) return;
 
     if (!result.ok) {
+      setJob(null);
+      setJobs([]);
+      setTasks([]);
+      setJobMeetings([]);
+      setSubtasksByTask({});
+      setHistory([]);
+      setSurfaceEvents([]);
+      setEntityAliases([]);
       setError(result.error);
       setLoading(false);
       return;
