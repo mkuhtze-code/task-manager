@@ -127,8 +127,9 @@ describe('dropped email parsing', () => {
     });
     const captureText = email ? buildEmailCaptureInput(email) : '';
     expect(captureText.startsWith('Could you please send through')).toBe(true);
-    expect(captureText).toContain('Email subject: Re: 12 Munstead Flashing');
-    expect(captureText).toContain('Email sender: Keagan Schelin');
+    expect(captureText).toBe('Could you please send through the material warranty documents for 12 Munstead Flashing to Keagan by Friday?');
+    expect(captureText).not.toContain('Email subject:');
+    expect(captureText).not.toContain('Email sender:');
   });
 
   it('returns null for an empty drag payload', () => {
