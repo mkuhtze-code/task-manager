@@ -108,6 +108,27 @@ describe('Today period board structure contract', () => {
     expect(board).toContain('rowProps.onOpenDetails(actions.id)');
   });
 
+  it('uses Next Link for internal day-object destinations under the app basePath', () => {
+    const allDay = read('components/today/TodayDayAllDayCommitments.tsx');
+    const segment = read('components/today/TodayDaySegment.tsx');
+    const liveShell = read('components/today/TodayLiveShell.tsx');
+    for (const source of [board, allDay, segment, liveShell]) {
+      expect(source).toContain("import Link from 'next/link'");
+      expect(source).not.toContain('<a');
+    }
+  });
+
+  it('keeps desktop period dragging free of pointer-driven board rerenders and target layout shifts', () => {
+    expect(board).not.toContain('dragPointer');
+    expect(board).not.toContain('trackTaskDrag');
+    expect(board).not.toContain('onDragLeave=');
+    expect(board).toContain('setDragPeriodId((current) => current === periodId ? current : periodId)');
+    expect(board).toContain('dropStartedRef.current = true');
+    expect(surfaces).toContain('outline-offset: 2px;');
+    expect(surfaces).not.toContain('min-height: 76px;');
+    expect(surfaces).not.toContain('transform: translateY(-4px) scale(1.035);');
+  });
+
   it('keeps capacity presentation on the shared Today surface foundation', () => {
     const capacity = read('lib/todayCapacityPresentation.ts');
     const gauge = read('components/today/TodayCapacityGauge.tsx');
