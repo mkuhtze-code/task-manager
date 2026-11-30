@@ -2559,9 +2559,46 @@ export function TodayPage() {
         captureOpen={captureOpen}
         isDesktop={isDesktop}
         onCapture={(origin) => { setCaptureOrigin(origin); setCaptureOpen(true); }}
-        onEmailDrop={async (email: DroppedEmail) => {
-          const createdId = await addTask({ text: email.title, originalInput: email.title, info: email.notes, estimateMins: 15 });
-          if (createdId) refreshDayModel();
+        onEmailDrop={(email: DroppedEmail) => {
+          // Email is evidence, not a pre-approved task. Hand its subject/body to
+          // the same Capture interpreter and review surface as typed or spoken input.
+          setTaskText(email.rawText);
+          setCaptureOrigin(null);
+          setCaptureOpen(true);
+        }}
+        onMoveTaskPeriod={async (taskId, period) => {
+          if (!session?.user?.id) return false;
+          const task = tasksRef.current.find((item) => item.id === taskId);
+          if (!task || task.status === 'done') return false;
+          const intendedTimeByPeriod = {
+            morning: '09:00',
+            midday: '12:00',
+            afternoon: '15:00',
+            evening: '18:00',
+          } as const;
+          const patch: Partial<Task> = {
+            surface_date: localDateStr(new Date()),
+            intended_time: intendedTimeByPeriod[period],
+          };
+          const previous = task;
+          tasksRef.current = tasksRef.current.map((item) => item.id === taskId ? { ...item, ...patch } : item);
+          setTasks(tasksRef.current);
+          if (!queueTaskPatch(taskId, patch)) {
+            const { data, error } = await supabase
+              .from('tasks')
+              .update(patch)
+              .eq('id', taskId)
+              .eq('user_id', session.user.id)
+              .select('id')
+              .maybeSingle();
+            if (error || !data) {
+              tasksRef.current = tasksRef.current.map((item) => item.id === taskId ? previous : item);
+              setTasks(tasksRef.current);
+              return false;
+            }
+          }
+          refreshDayModel();
+          return true;
         }}
         onCarry={async (taskId) => {
           if (!session?.user?.id) return;
