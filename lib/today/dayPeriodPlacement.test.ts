@@ -11,7 +11,6 @@ describe('desktop day period placement', () => {
     expect(taskPeriodPatch({ id: 'task-1', status: 'pending' }, period, '2026-11-30')).toEqual({
       surface_date: '2026-11-30',
       intended_time: intendedTime,
-      ...(period === 'evening' ? {} : {}),
     });
   });
 
