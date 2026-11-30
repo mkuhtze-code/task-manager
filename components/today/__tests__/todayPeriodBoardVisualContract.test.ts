@@ -16,8 +16,9 @@ describe('Today period board structure contract', () => {
 
   it('keeps four periods in a selector, one focus stage, and a switchable rest-of-day list', () => {
     for (const period of ['morning', 'midday', 'afternoon', 'evening']) {
-      expect(board).toContain(`id: '${period}'`);
+      expect(daySegments).toContain(`id: '${period}'`);
     }
+    expect(board).toContain("DAY_SEGMENTS.filter((segment) => segment.id !== 'overnight')");
     expect(board).toContain('aria-label="Choose a period"');
     expect(board).toContain('aria-pressed={active}');
     expect(board).toContain('setFocusedPeriodId(period.id)');
