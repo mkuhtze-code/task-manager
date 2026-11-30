@@ -17,17 +17,17 @@ import type { Job } from '@/lib/jobTypes';
 import type { Subtask, Task } from '@/lib/taskTypes';
 import { fmtMins, localDateStr, parseMins, isScheduledForLater } from '@/lib/timeFormat';
 import { doneTasksOf, groupJobTasks, isJobDone, jobProgress, jobNextTask, onTodayCount } from '@/lib/jobUtils';
-import { TaskCard } from '@/components/TaskCard';
 import { TaskDetailSheet } from '@/components/TaskDetailSheet';
 import { CaptureSheet } from '@/components/CaptureSheet';
 import type { CaptureCommitOverrides } from '@/lib/capture/commit';
 import { JobEditSheet } from '@/components/JobSheets';
 import UpLink from '@/components/instrument/nav/UpLink';
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
-import { CheckIcon, ChevronIcon, MapPinIcon } from '@/components/icons';
+import { ChevronIcon, MapPinIcon } from '@/components/icons';
 import JobFilesPanel from '@/components/JobFilesPanel';
 import JobObservationsPanel from '@/components/JobObservationsPanel';
 import JobSwitcher from '@/components/JobSwitcher';
+import JobWorkPlan from '@/components/jobs/JobWorkPlan';
 import PillReveal from '@/components/PillReveal';
 import JobTripPill from '@/components/JobTripPill';
 import JobSiteDays from '@/components/JobSiteDays';
@@ -928,73 +928,27 @@ export default function JobDetailPage() {
           )}
 
           <div className="job-workspace-layout">
-          {(isDesktop || mobileTab === 'tasks') && (tasks.length === 0 ? (
-            <div className="empty-state ins-detail-empty">
-              <div className="empty-state-title">Nothing here yet.</div>
-              <div className="empty-state-sub">Add a task to start the job — it will show up on Today when it is due.</div>
-              <button className="btn btn-steel" onClick={openCapture}>Add a task</button>
-            </div>
-          ) : (
-            <div className="task-list ins-detail-section ins-detail-section--tasks">
-              <div className="ins-detail-section__header">
-                <h2 className="ins-detail-section__title">Tasks</h2>
-                <span className="ins-detail-section__meta">{tasks.filter((task) => task.status !== 'done').length} open</span>
-                <button type="button" className="btn btn-steel" onClick={openCapture}>Add task</button>
-              </div>
-              {groups.map((group) => (
-                <div key={group.label}>
-                  <div className="job-group-label">{group.label}</div>
-                  {group.tasks.map((t) => (
-                    <TaskCard
-                      key={t.id}
-                      task={t}
-                      remainingForThis={remainingForTask(t)}
-                      liveLogged={
-                        t.status === 'active' && t.started_at
-                          ? t.logged_mins + (Date.now() - new Date(t.started_at).getTime()) / 60000
-                          : t.logged_mins
-                      }
-                      overCap={false}
-                      anyActive={anyActive}
-                      subs={subtasksByTask[t.id] || []}
-                      learnedHint={null}
-                      jobLabel={null}
-                      expanded={isDesktop ? openTaskId === t.id : expandedId === t.id}
-                      onToggleExpand={() => {
-                      if (isDesktop) {
-                        setExpandedId(null);
-                        setOpenTaskId((cur) => (cur === t.id ? null : t.id));
-                      } else {
-                        setExpandedId((cur) => (cur === t.id ? null : t.id));
-                      }
-                    }}
-                      onOpenDetails={() => { setExpandedId(null); setOpenTaskId(t.id); }}
-                      onComplete={completeTask}
-                      onStart={startTask}
-                      onStop={stopTask}
-                      onToggleSubtaskDone={toggleSubtaskDone}
-                      onSaveInfo={saveTaskInfo}
-                    />
-                  ))}
-                </div>
-              ))}
-              {doneTasks.length > 0 && (
-                <div>
-                  <button type="button" className="job-group-label" style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', width: '100%', textAlign: 'left' }} onClick={() => setDoneOpen((v) => !v)}>
-                    Done · {doneTasks.length}
-                  </button>
-                  {doneOpen && doneTasks.map((t) => (
-                    <div key={t.id} className="job-row completed" style={{ opacity: 0.7 }}>
-                      <div className="job-row-top">
-                        <span className="job-row-name">{t.text}</span>
-                        <span className="job-row-done-mark" aria-label="Complete"><CheckIcon done /></span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          ))}
+          <JobWorkPlan
+            isDesktop={isDesktop}
+            tasks={tasks}
+            groups={groups}
+            doneTasks={doneTasks}
+            subtasksByTask={subtasksByTask}
+            anyActive={anyActive}
+            openTaskId={openTaskId}
+            expandedId={expandedId}
+            doneOpen={doneOpen}
+            onToggleDone={() => setDoneOpen((value) => !value)}
+            onAddTask={openCapture}
+            onSetExpandedId={setExpandedId}
+            onSetOpenTaskId={setOpenTaskId}
+            remainingForTask={remainingForTask}
+            onComplete={completeTask}
+            onStart={startTask}
+            onStop={stopTask}
+            onToggleSubtaskDone={toggleSubtaskDone}
+            onSaveInfo={saveTaskInfo}
+          />
 
           {editOpen && (
             <JobEditSheet
