@@ -53,9 +53,9 @@ The date is a workspace-local `YYYY-MM-DD`; `timeZone` is an IANA name. The resp
 
 - `periods`: the canonical Morning, Midday, Afternoon and Evening ranges.
 - `commitments`: timed meetings and calendar events with their real start/end instants.
-- `openWork`: task IDs, titles, status, recorded estimate demand and whether any visible tasks lack stored estimates, period (only when an intended time exists), job and place.
+- `openWork`: task IDs, titles, status, per-task remaining estimate from stored estimate/logged fields, whether that estimate is known, period (only when an intended time exists), job and place.
 - `jobs`: job summary and open/today task counts.
-- `capacity`: available only for the actual current workspace day when saved work hours are present. It is `null` for historical/future days or when the work window is unavailable. Do not infer a capacity number from task counts.
+- `capacity`: available only for the actual current workspace day when saved work hours are present. It is `null` for historical/future days or when the work window is unavailable. When present, it includes `availableMins`, `recordedEstimateDemandMins`, `placedTaskEstimateMins`, `unestimatedTaskCount`, `workStart` and `workEnd`. `status` is `null` if any visible act has no stored estimate; it is not labelled clear or overloaded based on missing estimates. Do not infer a capacity number from task counts.
 
 This endpoint is read-only. It does not expose other users' records or internal engine state.
 
