@@ -27,6 +27,7 @@ describe('Dokkit CPU Phase 6 brain activation', () => {
 
     expect(ids).toEqual([
       'thinking',
+      'semantics',
       'speech',
       'tasks',
       'jobs',

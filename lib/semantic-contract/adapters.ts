@@ -83,12 +83,24 @@ export function fromSpeechInterpretation(
     transcriptionConfidence: interpretation.transcriptionConfidence,
   };
   const acts = (semantic?.acts ?? []).map((act) => speechActToEnvelope(act, source));
+  // The speech normaliser can retain an explicit correction even when the
+  // semantic act composer has not attached it to the utterance correction
+  // chain. Preserve that source evidence rather than emitting an empty chain.
+  const correctionChain = semantic?.correctionChain.length
+    ? semantic.correctionChain.map((correction) => ({ ...correction }))
+    : interpretation.corrections.map((correction, order) => ({
+        from: correction.originalRaw,
+        to: correction.correctedRaw,
+        marker: correction.marker,
+        facet: correction.facet,
+        order,
+      }));
   return {
     contract: 'dokkit.semantic-envelope',
     version: 1,
     source,
     acts,
-    correctionChain: (semantic?.correctionChain ?? []).map((correction) => ({ ...correction })),
+    correctionChain,
     entities: interpretation.entities.map((entity) => ({
       raw: entity.raw,
       kind: entity.kind,

@@ -113,7 +113,7 @@ const semanticBrain: CpuBrain = {
     for (const act of envelope.acts) {
       for (const link of act.entityLinks) {
         if (link.kind !== 'job') continue;
-        const job = context.work.jobs.items.find(item =>
+        const job = (context.work.jobs.items ?? []).find(item =>
           item.id === link.entityId ||
           item.name.toLocaleLowerCase() === link.label.toLocaleLowerCase()
         );
