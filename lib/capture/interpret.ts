@@ -12,7 +12,7 @@ import {
   type CaptureSpeechResult,
   type ProcessCaptureSpeechInput,
 } from '@/lib/speech/captureAdapter';
-import { cleanCaptureTranscript } from './cleanTranscript';
+import { cleanCaptureTranscript, normalizeCaptureWorkspaceLexicon } from './cleanTranscript';
 import { fromSpeechInterpretation } from '@/lib/semantic-contract/adapters';
 import {
   speechResultToCaptureInterpretation,
@@ -73,8 +73,12 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
       ? input.speechResult
       : null;
 
+  // Keep the original correction wording for the speech normaliser so it can
+  // emit correction evidence into the semantic envelope. The cleaned compiler
+  // text remains the proposal/day-anchor projection below; only workspace
+  // lexicon normalisation is applied before the evidence-preserving pipeline.
   const result = reusableSpeechResult ?? processCaptureSpeech({
-    text: compilerText,
+    text: normalizeCaptureWorkspaceLexicon(rawText, input.lexicon ?? []),
     todayIso: input.todayIso,
     userId: input.userId ?? undefined,
     understandingContext: input.understandingContext,
