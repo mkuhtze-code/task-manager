@@ -14,7 +14,7 @@ async function loadGraph(userId: string): Promise<CaptureGraphContext | null> {
   const [tasks, jobs] = await Promise.all([
     supabaseAdmin.from('tasks').select('id,text,status,job_id,surface_date,due_date')
       .eq('user_id', userId).neq('status', 'done'),
-    supabaseAdmin.from('jobs').select('id,name').eq('user_id', userId),
+    supabaseAdmin.from('jobs').select('id,name,location_text').eq('user_id', userId),
   ]);
   if (tasks.error || jobs.error) return null;
   return {
@@ -22,8 +22,8 @@ async function loadGraph(userId: string): Promise<CaptureGraphContext | null> {
       id: task.id, text: task.text, status: task.status,
       jobId: task.job_id, surfaceDate: task.surface_date, dueDate: task.due_date,
     })),
-    jobs: jobs.data ?? [],
-    places: [],
+    jobs: (jobs.data ?? []).map((job) => ({ id: job.id, name: job.name, aliases: job.location_text ? [job.location_text] : [] })),
+    places: [...new Map((jobs.data ?? []).filter((job) => !!job.location_text).map((job) => [String(job.location_text).toLowerCase(), { id: job.id, name: job.location_text as string }] as const)).values()],
   };
 }
 
