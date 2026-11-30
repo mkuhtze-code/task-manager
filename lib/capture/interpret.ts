@@ -417,9 +417,10 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
     }
   }
 
-  const semanticEnvelope = result.pipeline.interpretation
+  const semanticInterpretation = result.pipeline?.interpretation;
+  const semanticEnvelope = semanticInterpretation
     ? fromSpeechInterpretation(
-        result.pipeline.interpretation,
+        semanticInterpretation,
         input.source === 'speech_transcript' ? 'speech' : 'typed'
       )
     : undefined;

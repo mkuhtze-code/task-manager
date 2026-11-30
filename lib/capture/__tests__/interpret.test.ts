@@ -108,7 +108,10 @@ describe('interpretCapture — one deterministic interpretation entry', () => {
       speechResult: blockedSpeech,
     });
 
-    expect(clarify).toMatchObject({ outcome: 'clarify', proposals: [] });
+    // Older/mock speech artifacts may not carry the optional pipeline object.
+    // Capture must still preserve clarification rather than crashing while
+    // attempting to construct an advisory semantic envelope.
+    expect(clarify).toMatchObject({ outcome: 'clarify', proposals: [], semanticEnvelope: undefined });
     expect(blocked.outcome).toBe('blocked');
     expect(blocked.proposals).toHaveLength(1);
     expect(blocked.proposals[0]).toMatchObject({
