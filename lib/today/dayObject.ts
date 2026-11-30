@@ -15,6 +15,7 @@ export type DayObjectRow = {
     text?: string;
     original_input?: string | null;
     intended_time: string | null;
+    day_period?: 'morning' | 'midday' | 'afternoon' | 'evening' | null;
     surface_date?: string | null;
     due_date?: string | null;
     location_text?: string | null;
@@ -176,6 +177,7 @@ export function deriveDayObjectSegments<
   });
   const segments: DayObjectSegment<T, C>[] = DAY_SEGMENTS.map((segment) => {
     const items = dateRows.filter((row) => {
+      if (row.task.day_period) return row.task.day_period === segment.id;
       const minute = rowMinute(row, plan);
       return minute !== null && minute >= segment.range[0] && minute < segment.range[1];
     });
@@ -186,7 +188,7 @@ export function deriveDayObjectSegments<
     });
     return { ...segment, rows: items, commitments: fixedItems, loadMins: plannedLoad(items, plan) + travelLoad(items, driveFromBaseMins) + fixedItems.reduce((total, c) => total + (commitmentOverlapOnDate(c, viewedDate)?.minutes ?? 0), 0) };
   });
-  const unplaced = dateRows.filter((row) => row.task.time_role === 'conditional' || (taskMinute(row.task.intended_time) === null && projectedMinute(row, plan) === null && inferredDayPartMinute(row) === null));
+  const unplaced = dateRows.filter((row) => !row.task.day_period && (row.task.time_role === 'conditional' || (taskMinute(row.task.intended_time) === null && projectedMinute(row, plan) === null && inferredDayPartMinute(row) === null)));
   const waiting = unplaced.filter((row) => row.task.time_role === 'conditional');
   const waitingIds = new Set(waiting.map((row) => row.task.id));
   const schedulableUnplaced = unplaced.filter((row) => !waitingIds.has(row.task.id));
