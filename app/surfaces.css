@@ -3839,3 +3839,80 @@ button.ins-detail-state--error {
   .today-period-board__task-row[draggable="true"],
   .today-period-board__selector-item[data-drop-active="true"] { transition: none; transform: none; }
 }
+
+
+.email-drop-review {
+  width: min(680px, calc(100vw - 40px));
+  max-height: min(86vh, 820px);
+  overflow: auto;
+  gap: 16px;
+}
+.email-drop-review .task-detail-header { align-items: flex-start; }
+.email-drop-review .task-detail-header h2 {
+  margin: 3px 0 0;
+  color: var(--ink);
+  font-size: 24px;
+  letter-spacing: -.035em;
+}
+.email-drop-review__evidence {
+  display: grid;
+  gap: 7px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--steel);
+  border-radius: var(--radius-md);
+  background: #fffefa;
+}
+.email-drop-review__recommendation {
+  justify-self: start;
+  padding: 4px 7px;
+  border-radius: 3px;
+  background: rgba(36,81,212,.09);
+  color: var(--steel);
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.email-drop-review__evidence > strong { color: var(--ink); font-size: 17px; line-height: 1.3; }
+.email-drop-review__evidence > small { color: var(--ink-muted); font-size: 10px; }
+.email-drop-review__evidence > p {
+  max-height: 180px;
+  overflow: auto;
+  margin: 5px 0 0;
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+.email-drop-review__evidence > a { color: var(--steel); font-size: 11px; font-weight: 750; }
+.email-drop-review__instruction { margin: 0; color: var(--ink-muted); font-size: 11px; line-height: 1.5; }
+.email-drop-review__choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.email-drop-review__choice {
+  display: grid;
+  min-height: 92px;
+  align-content: start;
+  gap: 7px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, transform 140ms ease, background 140ms ease;
+}
+.email-drop-review__choice:hover,
+.email-drop-review__choice:focus-visible { border-color: var(--steel); background: rgba(36,81,212,.045); transform: translateY(-2px); }
+.email-drop-review__choice strong { font-size: 13px; }
+.email-drop-review__choice span { color: var(--ink-muted); font-size: 10px; line-height: 1.45; }
+.email-drop-review__choice--primary { border-color: var(--steel); background: rgba(36,81,212,.055); }
+@media (max-width: 560px) {
+  .email-drop-review__choices { grid-template-columns: minmax(0, 1fr); }
+  .email-drop-review__choice { min-height: 72px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .email-drop-review__choice { transition: none; }
+  .email-drop-review__choice:hover,
+  .email-drop-review__choice:focus-visible { transform: none; }
+}
