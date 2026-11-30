@@ -52,6 +52,29 @@ export function parseOutlookListRow(value: string): OutlookListMetadata | null {
   return { sender, subject, received };
 }
 
+export function parseOutlookListHtml(html: string): OutlookListMetadata | null {
+  if (!html.trim() || typeof DOMParser === 'undefined') return null;
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const rows = Array.from(doc.querySelectorAll('tr')).map((row) =>
+    Array.from(row.querySelectorAll('th,td')).map((cell) => (cell.textContent ?? '').trim())
+  );
+  for (let index = 0; index < rows.length - 1; index += 1) {
+    const headers = rows[index].map((cell) => cell.toLocaleLowerCase());
+    const values = rows[index + 1];
+    if (!headers.includes('from') || !headers.includes('subject') || !headers.includes('received') ||
+        (!headers.includes('size') && !headers.includes('categories'))) continue;
+    const valueFor = (name: string) => {
+      const position = headers.indexOf(name);
+      return position >= 0 ? values[position] || null : null;
+    };
+    const sender = valueFor('from');
+    const subject = valueFor('subject');
+    const received = valueFor('received');
+    if (sender || subject) return { sender, subject, received };
+  }
+  return null;
+}
+
 function emailLinks(raw: string, html: string, uriList: string): string[] {
   return [...new Set([
     ...uriList.split(/\r?\n/).map((line) => line.trim()).filter((line) => /^https?:\/\//i.test(line)),
@@ -155,7 +178,7 @@ export function parseDroppedEmailText(input: { plain?: string; html?: string; ur
   let html = (input.html || '').slice(0, 100_000);
   const uriList = input.uriList || '';
 
-  const outlookRow = parseOutlookListRow(plain);
+  const outlookRow = parseOutlookListRow(plain) ?? parseOutlookListHtml(html);
   if (outlookRow) {
     const links = emailLinks('', html, uriList);
     const rawText = [
