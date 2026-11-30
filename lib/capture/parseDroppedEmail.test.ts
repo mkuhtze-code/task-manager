@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest';
+import { parseDroppedEmailText } from './parseDroppedEmail';
+
+describe('dropped email parsing', () => {
+  it('preserves subject, sender, date and body as Capture source text', () => {
+    const email = parseDroppedEmailText({
+      plain: [
+        'From: Morgan Smith <morgan@example.com>',
+        'To: me@example.com, Alex Lee <alex@example.com>',
+        'Date: Mon, 30 Nov 2026 09:15:00 +1300',
+        'Subject: Riverside inspection',
+        '',
+        'Can we meet at Riverside Apartments tomorrow at 10am?',
+        'Please bring the revised quote.',
+      ].join('\n'),
+    });
+    expect(email).not.toBeNull();
+    expect(email?.subject).toBe('Riverside inspection');
+    expect(email?.sender).toContain('Morgan Smith');
+    expect(email?.attendees).toContain('Alex Lee <alex@example.com>');
+    expect(email?.attendees).toContain('Morgan Smith <morgan@example.com>');
+    expect(email?.rawText).toContain('Subject: Riverside inspection');
+    expect(email?.rawText).toContain('tomorrow at 10am');
+    expect(email?.notes).toContain('morgan@example.com');
+  });
+
+  it('extracts useful text from HTML and retains a message link', () => {
+    const email = parseDroppedEmailText({
+      html: '<html><head><title>Work order</title></head><body><p>Please inspect the pump room.</p></body></html>',
+      uriList: 'https://mail.example.com/message/123',
+    });
+    expect(email?.title).toBe('Work order');
+    expect(email?.rawText).toContain('Please inspect the pump room.');
+    expect(email?.messageUrl).toBe('https://mail.example.com/message/123');
+    expect(email?.links).toContain('https://mail.example.com/message/123');
+  });
+
+  it('decodes multipart RFC822 bodies before Capture sees the email', () => {
+    const email = parseDroppedEmailText({
+      plain: [
+        'MIME-Version: 1.0',
+        'From: Morgan <morgan@example.com>',
+        'To: Alex <alex@example.com>',
+        'Subject: Riverside site meeting',
+        'Content-Type: multipart/alternative; boundary="dokkit-boundary"',
+        '',
+        '--dokkit-boundary',
+        'Content-Type: text/plain; charset=UTF-8',
+        'Content-Transfer-Encoding: quoted-printable',
+        '',
+        'Can we meet tomorrow at 10am? =E2=80=94 bring the revised quote.',
+        '--dokkit-boundary',
+        'Content-Type: text/html; charset=UTF-8',
+        '',
+        '<p>Can we meet tomorrow at 10am?</p>',
+        '--dokkit-boundary--',
+      ].join('\n'),
+    });
+    expect(email?.body).toContain('Can we meet tomorrow at 10am? — bring the revised quote.');
+    expect(email?.attendees).toContain('Alex <alex@example.com>');
+    expect(email?.rawText).toContain('Subject: Riverside site meeting');
+  });
+
+  it('decodes encoded MIME subject and sender headers, including folded fields', () => {
+    const email = parseDroppedEmailText({
+      plain: [
+        'From: =?UTF-8?Q?M=C3=B6rgan_Smith?= <morgan@example.com>',
+        'To: Alex <alex@example.com>',
+        'Subject:',
+        ' =?UTF-8?Q?Riverside_=E2=80=94_Inspection?=',
+        '',
+        'Please meet tomorrow at 10am.',
+      ].join('\n'),
+    });
+    expect(email?.subject).toBe('Riverside — Inspection');
+    expect(email?.sender).toBe('Mörgan Smith <morgan@example.com>');
+    expect(email?.attendees).toContain('Mörgan Smith <morgan@example.com>');
+  });
+
+  it('returns null for an empty drag payload', () => {
+    expect(parseDroppedEmailText({})).toBeNull();
+  });
+});

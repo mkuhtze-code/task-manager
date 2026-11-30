@@ -16,8 +16,10 @@ describe('Today period board structure contract', () => {
 
   it('keeps four periods in a selector, one focus stage, and a switchable rest-of-day list', () => {
     for (const period of ['morning', 'midday', 'afternoon', 'evening']) {
-      expect(board).toContain(`id: '${period}'`);
+      expect(daySegments).toContain(`id: '${period}'`);
     }
+    expect(board).toContain('DAY_SEGMENTS');
+    expect(board).toContain(".filter((segment) => segment.id !== 'overnight')");
     expect(board).toContain('aria-label="Choose a period"');
     expect(board).toContain('aria-pressed={active}');
     expect(board).toContain('setFocusedPeriodId(period.id)');
@@ -50,7 +52,7 @@ describe('Today period board structure contract', () => {
     expect(board).toContain('allDayWorkRows');
     expect(board).toContain('today-period-board__all-day-work');
     expect(board).toContain("const label = (row.task.estimate_mins ?? 0) >= 420 ? 'All-day' : 'Long-block';");
-    expect(board).toContain('aria-label={`${label} work: ${row.task.text}`}');
+    expect(board).toContain('aria-label={`${label} work: ${row.task.text}. On desktop, drag to a period or press Alt+1 through Alt+4 to move it.`}');
     expect(board).toContain('dayRows');
     expect(board).toContain('All-day work is listed above.');
     expect(surfaces).toContain('.today-period-board__all-day-work-item');
