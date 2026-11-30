@@ -74,6 +74,7 @@ create table if not exists tasks (
   due_date date,
   time_role text check (time_role is null or time_role in ('act', 'event', 'deadline', 'arrival', 'conditional', 'unknown')),
   day_period text check (day_period is null or day_period in ('morning', 'midday', 'afternoon', 'evening')),
+  origin text not null default 'ui' check (origin in ('ui', 'email', 'claude', 'agent')),
   trigger_condition text,
   location_text text,
   lat double precision,
