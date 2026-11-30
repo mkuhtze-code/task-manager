@@ -5,6 +5,7 @@ export type DroppedEmail = {
   subject: string | null;
   sender: string | null;
   sentAt: string | null;
+  attendees: string[];
   body: string;
   rawText: string;
 };
@@ -39,6 +40,8 @@ export function parseDroppedEmailText(input: { plain?: string; html?: string; ur
   const subject = pickHeader(raw, ['Subject']) || (titleFromHtml ? clean(plainFromHtml(titleFromHtml)) : null);
   const sender = pickHeader(raw, ['From', 'Sender']);
   const sentAt = pickHeader(raw, ['Date', 'Sent']);
+  const recipients = [pickHeader(raw, ['To']), pickHeader(raw, ['Cc'])].filter((value): value is string => !!value);
+  const attendees = [...new Set(recipients.flatMap((value) => value.split(/[;,]/).map((name) => clean(name)).filter(Boolean)))];
   const messageUrl = (uriList.split(/\r?\n/).find((line) => /^https?:\/\//i.test(line.trim())) || '').trim() ||
     (raw.match(/https?:\/\/[^\s<>]+/i)?.[0] ?? null);
   const body = raw
@@ -52,6 +55,7 @@ export function parseDroppedEmailText(input: { plain?: string; html?: string; ur
     subject ? 'Subject: ' + subject : null,
     sender ? 'From: ' + sender : null,
     sentAt ? 'Date: ' + sentAt : null,
+    attendees.length ? 'To: ' + attendees.join(', ') : null,
     body || null,
     messageUrl ? 'Message link: ' + messageUrl : null,
   ].filter(Boolean).join('\n').slice(0, 20_000);
@@ -59,10 +63,11 @@ export function parseDroppedEmailText(input: { plain?: string; html?: string; ur
     '[Email evidence]',
     sender ? 'From: ' + sender : null,
     sentAt ? 'Date: ' + sentAt : null,
+    attendees.length ? 'Attendees: ' + attendees.join(', ') : null,
     body ? 'Body: ' + body.slice(0, 5000) : null,
     messageUrl ? 'Message: ' + messageUrl : null,
   ].filter(Boolean).join('\n');
-  return { title: title.slice(0, 240), notes, messageUrl, subject, sender, sentAt, body: body.slice(0, 10_000), rawText };
+  return { title: title.slice(0, 240), notes, messageUrl, subject, sender, sentAt, attendees, body: body.slice(0, 10_000), rawText };
 }
 
 export function parseDroppedEmail(data: DataTransfer): DroppedEmail | null {
