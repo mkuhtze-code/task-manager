@@ -16,10 +16,12 @@ export function reconcile(
   const relationships = reconcileRelationships(contributions);
   const conflicts = detectConflicts(contributions);
   const actReasoning = reasonAcrossSemanticActs(context.semanticEnvelope, context, interaction);
-  const opportunities = [
-    ...detectOpportunities(context, interaction),
-    ...actReasoning.opportunities,
-  ];
+  // When a valid multi-act envelope exists, it replaces the flattened
+  // utterance-level matcher for this cycle. Never mix act-specific evidence
+  // with broad request-level matches that could leak one act's entities.
+  const opportunities = actReasoning.frames.length
+    ? actReasoning.opportunities
+    : detectOpportunities(context, interaction);
   const rankedOpportunities = rankOpportunities(opportunities, { context, interaction });
   const surfaceOpportunity = selectSurfaceOpportunity(rankedOpportunities, interaction);
 
