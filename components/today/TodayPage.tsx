@@ -2698,6 +2698,10 @@ export function TodayPage() {
           initialText={emailMeetingSeed.text}
           initialNotes={emailMeetingSeed.notes}
           initialParticipants={emailMeetingSeed.participants}
+          initialDate={emailMeetingSeed.date}
+          initialTime={emailMeetingSeed.time}
+          initialLocationText={emailMeetingSeed.locationText}
+          initialJobId={emailMeetingSeed.jobId}
           onClose={() => { if (!emailSaveBusy) setEmailMeetingSeed(null); }}
           onCreate={async (payload: NewMeetingPayload) => {
             if (emailSaveBusy) return;
