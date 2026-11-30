@@ -3866,3 +3866,53 @@ button.ins-detail-state--error {
     box-shadow: none;
   }
 }
+
+
+/* Account / Claude machine access controls. */
+.account-field {
+  display: grid;
+  gap: 6px;
+  margin-top: 14px;
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.account-field input,
+.account-field select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 550;
+}
+.account-key-reveal {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 14px;
+  border: 1px solid var(--steel);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--steel) 7%, var(--paper));
+}
+.account-key-reveal code {
+  display: block;
+  overflow-wrap: anywhere;
+  padding: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 12px;
+}
+.account-key-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.account-key-row > div { display: grid; min-width: 0; gap: 4px; }
+.account-key-row small { color: var(--ink-muted); font-size: 11px; overflow-wrap: anywhere; }
