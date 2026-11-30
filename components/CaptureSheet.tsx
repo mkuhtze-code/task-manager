@@ -412,6 +412,7 @@ const [emailJobDate, setEmailJobDate] = useState('');
 const [emailCreateBusy, setEmailCreateBusy] = useState(false);
 const [emailCreateError, setEmailCreateError] = useState('');
 const [emailMeetingCreated, setEmailMeetingCreated] = useState(false);
+const [emailJobCreatedState, setEmailJobCreatedState] = useState(false);
 
 useEffect(() => {
   if (!emailContext) return;
@@ -434,8 +435,6 @@ useEffect(() => {
   setEmailMeetingCreated(false);
   setEmailJobCreatedState(false);
 }, [emailContext?.captureText]);
-
-const [emailJobCreatedState, setEmailJobCreatedState] = useState(false);
 
 async function createEmailMeeting() {
   if (!emailContext || !onCreateEmailMeeting || emailCreateBusy || !emailMeetingTitle.trim()) return;
@@ -494,7 +493,6 @@ async function createEmailJob() {
 function switchEmailToTaskReview() {
   if (!emailContext) return;
   setEmailKind('task');
-  draftTextRef.current = emailContext.captureText;
   setTaskText(emailContext.captureText);
   setTranscriptNeedsInterpretation(true);
   setCollectionFeedback('Review the task proposals from this email. Nothing is saved until you add them.');
