@@ -112,9 +112,10 @@ export async function GET(request: NextRequest) {
 
   let capacity: null | {
     availableMins: number;
-    remainingTaskEstimateMins: number;
+    recordedEstimateDemandMins: number;
     placedTaskEstimateMins: number;
-    status: 'clear' | 'comfortable' | 'tight' | 'overloaded';
+    unestimatedTaskCount: number;
+    status: 'clear' | 'comfortable' | 'tight' | 'overloaded' | null;
     workStart: string;
     workEnd: string;
   } = null;
@@ -142,20 +143,24 @@ export async function GET(request: NextRequest) {
       workStart: settings.work_start,
       workEnd: settings.work_end,
     });
-    const remainingTaskEstimateMins = tasks
-      .filter((task) => task.time_role !== 'conditional')
+    const dayTasks = derived.visibleTasks.filter((task) => task.status !== 'done' && task.time_role !== 'conditional');
+    const recordedEstimateDemandMins = dayTasks
       .reduce((sum, task) => sum + Math.max(0, Number(task.estimate_mins || 0) - Number(task.logged_mins || 0)), 0);
-    const placedTaskEstimateMins = tasks
-      .filter((task) => !!task.intended_time && task.time_role !== 'conditional')
+    const placedTaskEstimateMins = dayTasks
+      .filter((task) => !!task.intended_time)
       .reduce((sum, task) => sum + Math.max(0, Number(task.estimate_mins || 0) - Number(task.logged_mins || 0)), 0);
+    const unestimatedTaskCount = dayTasks.filter((task) => Number(task.estimate_mins || 0) <= 0).length;
     const availableMins = Math.max(0, Math.round(derived.taskCapacity));
+    const status = unestimatedTaskCount > 0 ? null :
+      recordedEstimateDemandMins === 0 ? 'clear' :
+      recordedEstimateDemandMins > availableMins ? 'overloaded' :
+      recordedEstimateDemandMins >= availableMins * 0.8 ? 'tight' : 'comfortable';
     capacity = {
       availableMins,
-      remainingTaskEstimateMins,
+      recordedEstimateDemandMins,
       placedTaskEstimateMins,
-      status: remainingTaskEstimateMins === 0 ? 'clear' :
-        remainingTaskEstimateMins > availableMins ? 'overloaded' :
-        remainingTaskEstimateMins >= availableMins * 0.8 ? 'tight' : 'comfortable',
+      unestimatedTaskCount,
+      status,
       workStart: settings.work_start,
       workEnd: settings.work_end,
     };
