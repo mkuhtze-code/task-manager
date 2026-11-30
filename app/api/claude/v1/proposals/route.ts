@@ -91,6 +91,7 @@ export async function POST(request: NextRequest) {
   // confidence score can improve ordering, never remove the review boundary.
   const safeProposals = proposals.map((proposal) => ({
     ...proposal,
+    jobName: proposal.jobId ? graph.jobs.find((job) => job.id === proposal.jobId)?.name ?? null : null,
     selected: true,
     status: 'pending' as const,
     idempotencyTaskId: proposal.idempotencyTaskId ?? randomUUID(),
@@ -135,6 +136,7 @@ export async function POST(request: NextRequest) {
       intendedTime: proposal.intendedTime ?? null,
       timeRole: proposal.timeRole ?? null,
       jobId: proposal.jobId ?? null,
+      jobName: proposal.jobName ?? null,
       locationText: proposal.locationText ?? null,
       estimateMins: proposal.estimateMins ?? null,
       confidence: proposal.confidence ?? null,
