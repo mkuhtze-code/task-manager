@@ -22,6 +22,7 @@ export { observeBehavior, updateBehaviorBeliefs, activeBehaviorBelief } from './
 export { resolveContextReference } from './referenceResolver';
 export type { ContextReferenceResolution, ContextReferenceCandidate, ContextReferenceStatus } from './referenceResolver';
 export type * from './reconcile/types';
+export type { ActReasoningFrame, ActReasoningMatch, ActReasoningResult, ActMatchKind } from './reconcile/actReasoning';
 export type { RankedOpportunity, OpportunityDisposition } from './reconcile/opportunityRanker';
 export {
   selectTodayContext,

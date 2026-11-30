@@ -12,7 +12,10 @@ export type OpportunityRankingContext = {
 };
 
 export type RankedOpportunity = ReconciledOpportunity & {
+  /** Priority is a usefulness estimate, not a probability. */
   score: number;
+  /** Evidence-derived confidence estimate, kept separate from priority. */
+  confidenceScore: number;
   disposition: OpportunityDisposition;
   reasons: string[];
 };
@@ -201,11 +204,12 @@ export function rankOpportunities(
     .map((opportunity) => {
       const value = practicalValue(opportunity, ranking);
       const behavior = behavioralFit(ranking);
+      const confidenceScore = opportunity.confidenceScore ?? (opportunity.confidence === 'high' ? 0.85 : opportunity.confidence === 'medium' ? 0.68 : 0.48);
       const score = Math.max(
         0,
         Math.min(
           100,
-          confidenceWeight[opportunity.confidence] +
+          (opportunity.priorityScore ?? confidenceWeight[opportunity.confidence]) +
             kindWeight[opportunity.kind] +
             value.points +
             behavior.points,
@@ -214,9 +218,10 @@ export function rankOpportunities(
 
       return {
         ...opportunity,
+        confidenceScore,
         score,
         disposition: dispositionFor(score),
-        reasons: [...value.reasons, ...behavior.reasons],
+        reasons: [...(opportunity.evidence ?? []), ...value.reasons, ...behavior.reasons],
       };
     })
     .filter((opportunity) => opportunity.disposition !== 'ignore')

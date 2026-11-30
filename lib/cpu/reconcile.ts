@@ -26,6 +26,7 @@ export function reconcileCpuDecision(
     request: interaction.request,
     confidence: reconciled?.confidence ?? interaction.confidence,
     observations,
+    actReasoning: reconciled?.actReasoning ?? [],
     relationships: reconciled?.relationships ?? relationships,
     opportunities: reconciled?.opportunities ?? [],
     rankedOpportunities: reconciled?.rankedOpportunities ?? [],
