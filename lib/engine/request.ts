@@ -826,11 +826,15 @@ export function interpretRequestUtterance(raw: string): Partial<EngineRequest> &
   const lower = text.toLowerCase();
   const isReminderRequest =
     /\b(?:remind\s+me|can\s+you\s+remind\s+me|could\s+you\s+remind\s+me|would\s+you\s+remind\s+me|don(?:'t|’t)\s+let\s+me\s+forget)\b/i.test(lower);
+  const isPoliteActionRequest =
+    /^(?:please|can\s+you|could\s+you|would\s+you)\s+(?:please\s+)?(?:call|ring|phone|email|text|message|contact|check|inspect|fix|repair|send|write|quote|book|pay|finish|review|confirm|ask|tell|meet|visit|order|clean|measure|install|remove|replace|update|change|chase|follow\s*up|deliver|drop\s+off|collect|prepare|draft|create|submit)\b/i.test(lower);
 
   const isQuestion =
     !isReminderRequest &&
+    !isPoliteActionRequest &&
     (/\?\s*$/.test(text) ||
       /^(?:can|could|do|does|should|is|are|will|what|when|where|why|how)\b/i.test(lower));
+
   const isNegatedCommitment =
     /\b(?:i\s+)?(?:do\s+not|don't|do\s+n[o’]t|never)\s+(?:need|have|got)\s+to\b/i.test(lower) ||
     /\bnot\s+(?:need|have|got)\s+to\b/i.test(lower);
