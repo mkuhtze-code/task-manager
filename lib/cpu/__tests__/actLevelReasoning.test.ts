@@ -81,6 +81,7 @@ describe('Dokkit CPU — act-level situational reasoning', () => {
         id: 'act-call', rawSpan: 'Call Jordan at 2pm about the warranty',
         actionVerb: 'call', objectText: 'Jordan about the warranty', temporalRaw: '2pm',
         temporalRelation: 'on',
+        entityLinks: [{ entityId: 'meeting-warranty', label: 'Warranty inspection', kind: 'meeting', confidence: 'high' }],
       }),
       makeAct({
         id: 'act-email', rawSpan: 'Email Sarah the quote',
@@ -99,7 +100,7 @@ describe('Dokkit CPU — act-level situational reasoning', () => {
       expect.objectContaining({ kind: 'job', targetId: 'job-riverside', confidence: 'high' }),
     ]));
     expect(result.decision.actReasoning[1].matches).toEqual(expect.arrayContaining([
-      expect.objectContaining({ kind: 'temporal', targetId: 'meeting-warranty' }),
+      expect.objectContaining({ kind: 'meeting', targetId: 'meeting-warranty' }),
     ]));
     expect(result.decision.actReasoning[2].matches).toHaveLength(0);
 
@@ -126,6 +127,21 @@ describe('Dokkit CPU — act-level situational reasoning', () => {
       item.confidenceScore >= 0 && item.confidenceScore <= 1 &&
       item.score >= 0 && item.score <= 100
     )).toBe(true);
+  });
+
+  it('requires both resolved date and exact clock time for a temporal meeting match', () => {
+    const text = 'Call Jordan at 2pm tomorrow about the warranty.';
+    const semanticEnvelope = makeEnvelope(text, [
+      makeAct({
+        id: 'act-call', rawSpan: text, actionVerb: 'call', objectText: 'Jordan about the warranty',
+        temporalRaw: '2pm tomorrow', temporalResolvedDate: '2026-10-08',
+      }),
+    ]);
+    const result = processCpuInteraction({ ...base, input: { type: 'text', text }, semanticEnvelope });
+
+    expect(result.decision.actReasoning[0].matches).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: 'temporal', targetId: 'meeting-warranty', confidence: 'high' }),
+    ]));
   });
 
   it('records a same-day meeting time conflict instead of claiming a temporal match', () => {
