@@ -57,8 +57,10 @@ export async function POST(request: NextRequest, context: Context) {
     console.error('[claude-commit] proposal lookup failed', batchError.message);
     return NextResponse.json({ error: 'Could not load the pending proposal.' }, { status: 500 });
   }
-  if (!batch || batch.status !== 'needs_review') {
-    return NextResponse.json({ error: 'Pending proposal not found for this workspace.' }, { status: 404 });
+  if (!batch) return NextResponse.json({ error: 'Proposal not found for this workspace.' }, { status: 404 });
+  if (batch.status === 'committed') return NextResponse.json({ status: 'committed', committed: true, message: 'This proposal was already committed.' });
+  if (batch.status !== 'approved') {
+    return NextResponse.json({ status: 'needs_review', error: 'The workspace owner must approve this proposal in Dokkit before Claude can commit it.', committed: false }, { status: 409 });
   }
   if (new Date(batch.expires_at).getTime() <= Date.now()) {
     await supabaseAdmin.from('integration_proposals').update({ status: 'expired' }).eq('id', proposalId).eq('user_id', auth.userId);
