@@ -412,7 +412,6 @@ const [emailJobDate, setEmailJobDate] = useState('');
 const [emailCreateBusy, setEmailCreateBusy] = useState(false);
 const [emailCreateError, setEmailCreateError] = useState('');
 const [emailMeetingCreated, setEmailMeetingCreated] = useState(false);
-const [emailCreatedJobId, setEmailCreatedJobId] = useState<string | null>(null);
 
 useEffect(() => {
   if (!emailContext) return;
@@ -433,7 +432,6 @@ useEffect(() => {
   setEmailJobDate(preview.date || '');
   setEmailCreateError('');
   setEmailMeetingCreated(false);
-  setEmailCreatedJobId(null);
   setEmailJobCreatedState(false);
 }, [emailContext?.captureText]);
 
@@ -481,7 +479,6 @@ async function createEmailJob() {
       scheduledDate: emailJobDate || null,
     });
     if (jobId) {
-      setEmailCreatedJobId(jobId);
       setEmailJobCreatedState(true);
       setCaptureJobId(jobId);
     } else {
