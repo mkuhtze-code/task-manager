@@ -13,6 +13,7 @@ import {
   type ProcessCaptureSpeechInput,
 } from '@/lib/speech/captureAdapter';
 import { cleanCaptureTranscript } from './cleanTranscript';
+import { fromSpeechInterpretation } from '@/lib/semantic-contract/adapters';
 import {
   speechResultToCaptureInterpretation,
   createMaterialsOrderFallbackProposal,
@@ -416,9 +417,19 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
     }
   }
 
+  const semanticEnvelope = result.pipeline.interpretation
+    ? fromSpeechInterpretation(
+        result.pipeline.interpretation,
+        input.source === 'speech_transcript' ? 'speech' : 'typed'
+      )
+    : undefined;
+
   if (proposals.length === 0 && interpretation.outcome === 'clarify') {
-    return { ...interpretation, rawText };
+    return { ...interpretation, rawText, ...(semanticEnvelope ? { semanticEnvelope } : {}) };
   }
 
-  return createCaptureInterpretation(rawText, proposals, interpretation.message);
+  return {
+    ...createCaptureInterpretation(rawText, proposals, interpretation.message),
+    ...(semanticEnvelope ? { semanticEnvelope } : {}),
+  };
 }

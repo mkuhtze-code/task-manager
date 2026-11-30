@@ -125,6 +125,89 @@ describe('Dokkit CPU Phase 8 — cross-world reasoning', () => {
     )).toBe(false);
   });
 
+  it('hands the full semantic envelope to the CPU semantic brain without granting authority', () => {
+    const semanticEnvelope = {
+      contract: 'dokkit.semantic-envelope' as const,
+      version: 1 as const,
+      source: {
+        kind: 'typed' as const,
+        system: 'speech-pipeline' as const,
+        rawText: 'Email Alex and call Sam.',
+        normalizedText: 'Email Alex and call Sam.',
+      },
+      acts: [{
+        id: 'act-email-alex',
+        kind: 'action' as const,
+        rawSpan: 'Email Alex',
+        polarity: 'positive' as const,
+        actionVerb: 'email',
+        objectText: 'Alex',
+        subjectText: null,
+        sourceSpeaker: null,
+        temporalRaw: null,
+        temporalRelation: null,
+        temporalResolvedDate: null,
+        certainty: null,
+        commitment: null,
+        condition: null,
+        dependency: null,
+        references: [],
+        entityLinks: [{ entityId: 'job-alex', label: 'Alex', kind: 'job', confidence: 'high' as const }],
+        corrections: [],
+        evidence: [{ signal: 'explicit_action', source: 'fixture' }],
+        confidence: 'high' as const,
+        blocksTaskCreation: false,
+        requiresClarification: false,
+        targetsExistingContext: false,
+        provenance: { system: 'speech-pipeline' as const, sourceActId: 'act-email-alex' },
+      }],
+      correctionChain: [],
+      entities: [],
+      temporalExpressions: [],
+      relations: [],
+      constraints: [],
+      context: {
+        speechAct: 'REQUEST', intent: 'create', certainty: 'definite', commitment: 'strong',
+        urgency: null, dateHint: null, timeHint: null, relatedJobText: null, relatedMeetingText: null,
+        isRefinement: false, isCorrection: false, mustNotCreateTask: false, requiresConfirmation: true,
+        confidence: 'high' as const, evidence: [],
+      },
+      provenance: { semanticProducer: 'speech-pipeline' as const, adapterVersion: 1 as const, lossyProjection: false, lossNotes: [] },
+    };
+
+    const result = processCpuInteraction({
+      ...base,
+      semanticEnvelope,
+      input: { type: 'text', text: 'Email Alex and call Sam.' },
+      context: {
+        ...base.context,
+        jobs: [{ id: 'job-alex', name: 'Alex', locationText: null }],
+      },
+    });
+
+    expect(result.contributions.find(item => item.brain === 'semantics')?.observations)
+      .toEqual(expect.arrayContaining([
+        expect.objectContaining({ value: 'semantic_act_count=1' }),
+        expect.objectContaining({ value: expect.stringContaining('act=act-email-alex') }),
+      ]));
+    expect(result.contributions.find(item => item.brain === 'semantics')?.relationships)
+      .toEqual(expect.arrayContaining([
+        expect.objectContaining({ sourceId: 'act-email-alex', targetId: 'job-alex', relation: 'belongs_to' }),
+      ]));
+    expect(result.decision.authority).toEqual(result.decision.interaction.authority);
+    expect(result.decision.action).toEqual(result.decision.interaction.action);
+
+    const staleEnvelope = processCpuInteraction({
+      ...base,
+      semanticEnvelope,
+      input: { type: 'text', text: 'hmm' },
+    });
+    expect(staleEnvelope.contributions.find(item => item.brain === 'semantics')?.observations)
+      .toEqual(expect.arrayContaining([
+        expect.objectContaining({ kind: 'no_signal', value: 'no_shared_semantic_envelope' }),
+      ]));
+  });
+
   it('uses working memory as a bridge between worlds without inventing state', () => {
     let memory = emptyWorkingMemory('today');
     memory = remember(

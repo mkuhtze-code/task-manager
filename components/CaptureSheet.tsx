@@ -1309,6 +1309,7 @@ async function tryDock(options: { reviewOnly?: boolean } = {}) {
       remainingMinsToday,
       openTaskCount: listTasks.length,
       inputType: speechOriginRef.current ? 'speech_transcript' : 'text',
+      semanticEnvelope: canonicalInterpretation.semanticEnvelope,
       meetings: dockMeetings,
       travelMins,
       visitDurationMins,
