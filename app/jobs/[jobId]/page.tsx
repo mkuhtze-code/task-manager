@@ -928,6 +928,7 @@ export default function JobDetailPage() {
           )}
 
           <div className="job-workspace-layout">
+          {(isDesktop || mobileTab === 'tasks') && (
           <JobWorkPlan
             isDesktop={isDesktop}
             tasks={tasks}
@@ -949,6 +950,7 @@ export default function JobDetailPage() {
             onToggleSubtaskDone={toggleSubtaskDone}
             onSaveInfo={saveTaskInfo}
           />
+          )}
 
           {editOpen && (
             <JobEditSheet
