@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { TodayFigureMarksProps, TodayTaskRowModel } from '@/components/today/TodayFigureMarks';
-import type { DayObjectCommitment } from '@/lib/today/dayObject';
+import { DAY_SEGMENTS, type DayObjectCommitment } from '@/lib/today/dayObject';
 import { commitmentDurationMins, deriveDayObjectSegments, isDayAnchorWorkRow } from '@/lib/today/dayObject';
 import { fmtClock, fmtMins, localDateStr } from '@/lib/timeFormat';
 import type { LiveDayPlan } from '@/lib/thinking/v3/liveDay';
@@ -31,6 +31,7 @@ type Props = {
   };
   commitments?: DayObjectCommitment[];
   liveDayPlan?: LiveDayPlan;
+  onMoveTaskPeriod?: (taskId: string, period: PeriodId) => Promise<boolean>;
   onCapture?: (origin: { x: number; y: number }) => void;
   captureOpen?: boolean;
   isLoading?: boolean;
@@ -48,12 +49,9 @@ type Period = {
   loadMins: number;
 };
 
-const PERIODS: { id: PeriodId; label: string; range: readonly [number, number] }[] = [
-  { id: 'morning', label: 'Morning', range: [360, 720] },
-  { id: 'midday', label: 'Midday', range: [720, 900] },
-  { id: 'afternoon', label: 'Afternoon', range: [900, 1080] },
-  { id: 'evening', label: 'Evening', range: [1080, 1440] },
-];
+const PERIODS: { id: PeriodId; label: string; range: readonly [number, number] }[] = DAY_SEGMENTS
+  .filter((segment) => segment.id !== 'overnight')
+  .map((segment) => ({ id: segment.id as PeriodId, label: segment.label, range: segment.range }));
 const rangeLabel = (range: readonly [number, number]) =>
   `${fmtClock(`${String(Math.floor(range[0] / 60)).padStart(2, '0')}:${String(range[0] % 60).padStart(2, '0')}`)} – ${range[1] === 1440 ? '12 am' : fmtClock(`${String(Math.floor(range[1] / 60)).padStart(2, '0')}:${String(range[1] % 60).padStart(2, '0')}`)}`;
 
@@ -70,7 +68,7 @@ const clockLabel = (value: string) => {
   return fmtClock(`${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`);
 };
 
-export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWorkHours = false, rowProps, commitments = [], liveDayPlan, onCapture, captureOpen = false, isLoading = false, onCarry, onDismissMetadata }: Props) {
+export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWorkHours = false, isDesktop, rowProps, commitments = [], liveDayPlan, onMoveTaskPeriod, onCapture, captureOpen = false, isLoading = false, onCarry, onDismissMetadata }: Props) {
   const viewedDate = localDateStr(new Date());
   const belongsOnViewedDay = (row: TodayTaskRowModel) => !row.task.surface_date || row.task.surface_date.slice(0, 10) <= viewedDate;
   const allDayWorkRows = useMemo(() => rowProps.rows.filter((row) => belongsOnViewedDay(row) && isDayAnchorWorkRow(row)), [rowProps.rows, viewedDate]);
@@ -104,6 +102,60 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
   const otherItemCount = otherPeriods.reduce((sum, period) => sum + itemCount(period), 0);
   const dayItemCount = periods.reduce((sum, period) => sum + itemCount(period), 0) + allDayCommitments.length + allDayWorkRows.length + placementItemCount;
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [dragTaskId, setDragTaskId] = useState<string | null>(null);
+  const [dragPeriodId, setDragPeriodId] = useState<PeriodId | null>(null);
+  const [dragPointer, setDragPointer] = useState({ x: 0, y: 0 });
+  const [dropStatus, setDropStatus] = useState('');
+  const [settledTaskId, setSettledTaskId] = useState<string | null>(null);
+  const draggedTask = dragTaskId ? rowProps.rows.find((row) => row.task.id === dragTaskId)?.task ?? null : null;
+  const startTaskDrag = (event: React.DragEvent<HTMLButtonElement>, taskId: string) => {
+    if (!isDesktop || !onMoveTaskPeriod) { event.preventDefault(); return; }
+    setDragTaskId(taskId);
+    setDragPointer({ x: event.clientX, y: event.clientY });
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('application/x-dokkit-task', taskId);
+    event.dataTransfer.setData('text/plain', taskId);
+  };
+  const trackTaskDrag = (event: React.DragEvent<HTMLButtonElement>) => {
+    if (dragTaskId) setDragPointer({ x: event.clientX, y: event.clientY });
+  };
+  const clearTaskDrag = () => { setDragTaskId(null); setDragPeriodId(null); };
+  const acceptPeriodDrop = (event: React.DragEvent<HTMLElement>, periodId: PeriodId) => {
+    const taskId = dragTaskId || event.dataTransfer.getData('application/x-dokkit-task');
+    if (!isDesktop || !taskId || !rowProps.rows.some((row) => row.task.id === taskId) || !onMoveTaskPeriod) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    setDragPeriodId(periodId);
+  };
+  const commitPeriodDrop = async (event: React.DragEvent<HTMLElement>, periodId: PeriodId) => {
+    const taskId = dragTaskId || event.dataTransfer.getData('application/x-dokkit-task');
+    if (!isDesktop || !taskId || !rowProps.rows.some((row) => row.task.id === taskId) || !onMoveTaskPeriod) {
+      clearTaskDrag();
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    setFocusedPeriodId(periodId);
+    setDropStatus('Moving task to ' + PERIODS.find((period) => period.id === periodId)?.label + '…');
+    const saved = await onMoveTaskPeriod(taskId, periodId);
+    if (saved) {
+      setSettledTaskId(taskId);
+      window.setTimeout(() => setSettledTaskId((current) => current === taskId ? null : current), 650);
+    }
+    setDropStatus(saved
+      ? 'Task placed in ' + PERIODS.find((period) => period.id === periodId)?.label
+      : 'Could not move that task. Its previous placement was kept.');
+    clearTaskDrag();
+  };
+  const keyboardMoveTask = (event: React.KeyboardEvent<HTMLButtonElement>, taskId: string) => {
+    if (!isDesktop || !onMoveTaskPeriod || !event.altKey || !['1', '2', '3', '4'].includes(event.key)) return;
+    event.preventDefault();
+    const period = PERIODS[Number(event.key) - 1];
+    setFocusedPeriodId(period.id);
+    void onMoveTaskPeriod(taskId, period.id).then((saved) => setDropStatus(saved
+      ? 'Task placed in ' + period.label
+      : 'Could not move that task. Its previous placement was kept.'));
+  };
   const actionLockRef = useRef(false);
   const captureLockRef = useRef(false);
   const actionDialogRef = useDialogA11y<HTMLElement>(() => setSelectedId(null));
@@ -148,9 +200,16 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                 key={row.task.id}
                 type="button"
                 className="today-period-board__all-day-work-item"
+                draggable={isDesktop && !!onMoveTaskPeriod && row.task.status !== "done"}
+                data-dragging={dragTaskId === row.task.id}
+                data-drop-settled={settledTaskId === row.task.id}
                 data-role="event"
                 data-status={row.task.status}
-                aria-label={`${label} work: ${row.task.text}`}
+                aria-label={`${label} work: ${row.task.text}. On desktop, drag to a period or press Alt+1 through Alt+4 to move it.`}
+                onDragStart={(event) => startTaskDrag(event, row.task.id)}
+                onDrag={trackTaskDrag}
+                onDragEnd={clearTaskDrag}
+                onKeyDown={(event) => keyboardMoveTask(event, row.task.id)}
                 onClick={() => openTask(row.task.id)}
               >
                 <span className="today-period-board__all-day-work-label">{(row.task.estimate_mins ?? 0) >= 420 ? "ALL DAY" : "LONG BLOCK"}</span>
@@ -183,29 +242,33 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
             {periods.map(period => {
               const count = itemCount(period);
               const active = period.id === focusedPeriod.id;
-              return <button key={period.id} type="button" className="today-period-board__selector-item" data-period={period.id} data-active={active} data-load={periodLoadLabel(period).toLowerCase()} data-count={count} aria-pressed={active} onClick={() => { setFocusedPeriodId(period.id); }}>
-                <strong>{period.label}</strong><span>{count ? `${count} ${count === 1 ? 'item' : 'items'}` : periodLoadLabel(period, allDayWorkRows.length > 0)}</span>
+              return <button key={period.id} type="button" className="today-period-board__selector-item" data-period={period.id} data-active={active} data-drop-active={dragPeriodId === period.id} data-load={periodLoadLabel(period).toLowerCase()} data-count={count} aria-pressed={active} onDragOver={isDesktop ? (event) => acceptPeriodDrop(event, period.id) : undefined} onDragLeave={() => setDragPeriodId((current) => current === period.id ? null : current)} onDrop={isDesktop ? (event) => void commitPeriodDrop(event, period.id) : undefined} onClick={() => { setFocusedPeriodId(period.id); }}>
+                <strong>{period.label}</strong><span>{dragPeriodId === period.id ? "Release to place" : count ? `${count} ${count === 1 ? 'item' : 'items'}` : periodLoadLabel(period, allDayWorkRows.length > 0)}</span>
               </button>;
             })}
           </nav>
-          <section key={focusedPeriod.id} className="today-period-board__focus-stage" data-period={focusedPeriod.id} data-empty={itemCount(focusedPeriod) === 0} data-density={itemCount(focusedPeriod) === 0 ? 'empty' : itemCount(focusedPeriod) <= 2 ? 'light' : itemCount(focusedPeriod) <= 5 ? 'steady' : 'full'} aria-label={`${focusedPeriod.label} in focus`}>
+          <section key={focusedPeriod.id} className="today-period-board__focus-stage" data-period={focusedPeriod.id} data-empty={itemCount(focusedPeriod) === 0} data-density={itemCount(focusedPeriod) === 0 ? 'empty' : itemCount(focusedPeriod) <= 2 ? 'light' : itemCount(focusedPeriod) <= 5 ? 'steady' : 'full'} data-drop-active={dragPeriodId === focusedPeriod.id} onDragOver={isDesktop ? (event) => acceptPeriodDrop(event, focusedPeriod.id) : undefined} onDragLeave={() => setDragPeriodId((current) => current === focusedPeriod.id ? null : current)} onDrop={isDesktop ? (event) => void commitPeriodDrop(event, focusedPeriod.id) : undefined} aria-label={`${focusedPeriod.label} in focus`}>
             <header className="today-period-board__focus-heading">
               <div><span className="today-period-board__focus-kicker">IN FOCUS</span><h2>{focusedPeriod.label}</h2><p>{rangeLabel(focusedPeriod.range)} <span aria-hidden="true">·</span> {periodLoadLabel(focusedPeriod)}</p></div>
               <span className="today-period-board__focus-count">{itemCount(focusedPeriod) ? `${itemCount(focusedPeriod)} ${itemCount(focusedPeriod) === 1 ? 'item' : 'items'}` : 'Open period'}</span>
             </header>
             {focusedPeriod.loadMins > 0 ? <div className="today-period-board__focus-load" role="img" aria-label={`${fmtMins(focusedPeriod.loadMins)} planned in this period`}><span style={{ width: `${Math.min(focusedPeriod.loadMins / Math.max(1, focusedPeriod.range[1] - focusedPeriod.range[0]) * 100, 100)}%` }} /></div> : null}
             <div className="today-period-board__focus-content">
+              {dragPeriodId === focusedPeriod.id ? <div className="today-period-board__drop-insertion" aria-hidden="true">DROP HERE</div> : null}
               {focusedPeriod.commitments.map(item => {
                 const content = <><span>{clockLabel(item.start_at)}</span><strong>{item.title}</strong><small>{fmtMins(commitmentDurationMins(item))}</small></>;
                 return item.href ? <a key={item.id} className="today-period-board__commitment" data-kind={item.kind ?? 'calendar'} href={item.href}>{content}</a> : <div key={item.id} className="today-period-board__commitment" data-kind={item.kind ?? 'calendar'}>{content}</div>;
               })}
               {focusedPeriod.rows.map(row => {
                 const metadata = [row.jobLabel, taskDuration(row), row.task.location_text].filter(Boolean);
-                return <button key={row.task.id} type="button" className="today-period-board__task-row" data-status={row.task.status} data-role={row.task.time_role ?? 'task'} aria-label={`Open task actions: ${row.task.text}`} onClick={() => openTask(row.task.id)}>
-                  <span className={`today-period-board__task-state is-${row.task.status}`} aria-hidden="true" />
-                  <span className="today-period-board__task-copy"><strong>{row.task.text}</strong><small>{metadata.join(' · ')}</small></span>
-                  <span className="today-period-board__task-chevron" aria-hidden="true">›</span>
-                </button>;
+                return <Fragment key={row.task.id}>
+                  <button type="button" draggable={isDesktop && !!onMoveTaskPeriod && row.task.status !== 'done'} className={`today-period-board__task-row${dragTaskId === row.task.id ? ' is-dragging' : ''}`} data-status={row.task.status} data-role={row.task.time_role ?? 'task'} data-drop-settled={settledTaskId === row.task.id} aria-label={`Open task actions: ${row.task.text}. On desktop, drag to a period or press Alt+1 through Alt+4 to move it.`} title={isDesktop ? 'Drag to a period · Alt+1 Morning · Alt+2 Midday · Alt+3 Afternoon · Alt+4 Evening' : undefined} onDragStart={(event) => startTaskDrag(event, row.task.id)} onDrag={trackTaskDrag} onDragEnd={clearTaskDrag} onKeyDown={(event) => keyboardMoveTask(event, row.task.id)} onClick={() => openTask(row.task.id)}>
+                    <span className={`today-period-board__task-state is-${row.task.status}`} aria-hidden="true" />
+                    <span className="today-period-board__task-copy"><strong>{row.task.text}</strong><small>{metadata.join(' · ')}</small></span>
+                    <span className="today-period-board__task-chevron" aria-hidden="true">›</span>
+                  </button>
+                  {dragTaskId === row.task.id ? <div className="today-period-board__task-placeholder" aria-hidden="true"><span>Move into a period</span></div> : null}
+                </Fragment>;
               })}
               {!itemCount(focusedPeriod) ? <p className="today-period-board__empty-period">{dayItemCount === 0 ? 'Your day is clear. Keep this period open for what comes up.' : allDayWorkRows.length ? 'All-day work is listed above. Keep this period open for the rest.' : focusedPeriod.id === 'evening' ? 'Keep this period open for whatever the day brings.' : 'Nothing planned for this period.'}</p> : null}
             </div>
@@ -224,6 +287,13 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
           </section>
         </>
       )}
+      {dropStatus ? <p className="today-period-board__drop-status" role="status" aria-live="polite">{dropStatus}</p> : null}
+      {isDesktop && draggedTask && typeof document !== 'undefined' ? createPortal(
+        <div className="today-task-drag-layer" style={{ left: dragPointer.x + 16, top: dragPointer.y + 12 }} aria-hidden="true">
+          <span>MOVE WORK</span><strong>{draggedTask.text}</strong><small>Choose a period on the day board</small>
+        </div>,
+        document.body
+      ) : null}
       {!isLoading ? placementSegments.map((segment) => {
         const count = segment.rows.length + segment.commitments.length;
         const explanation = segment.id === 'unplaced'
@@ -241,7 +311,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
           <header className="today-placement-review__heading"><strong>{segment.label}</strong><span>{count} {count === 1 ? 'item' : 'items'}</span></header>
           <p>{explanation}</p>
           <div className="today-placement-review__items">
-            {segment.rows.map((row) => <button key={row.task.id} type="button" className="today-period-board__task-row" data-status={row.task.status} aria-label={`Open task placement: ${row.task.text}`} onClick={() => openTask(row.task.id)}>
+            {segment.rows.map((row) => <button key={row.task.id} type="button" draggable={isDesktop && !!onMoveTaskPeriod && row.task.status !== "done"} className="today-period-board__task-row" data-dragging={dragTaskId === row.task.id} data-drop-settled={settledTaskId === row.task.id} data-status={row.task.status} aria-label={`Open task placement: ${row.task.text}. On desktop, drag to a period or press Alt+1 through Alt+4 to move it.`} title={isDesktop ? "Drag to a period · Alt+1 Morning · Alt+2 Midday · Alt+3 Afternoon · Alt+4 Evening" : undefined} onDragStart={(event) => startTaskDrag(event, row.task.id)} onDrag={trackTaskDrag} onDragEnd={clearTaskDrag} onKeyDown={(event) => keyboardMoveTask(event, row.task.id)} onClick={() => openTask(row.task.id)}>
               <span className={`today-period-board__task-state is-${row.task.status}`} aria-hidden="true" />
               <span className="today-period-board__task-copy"><strong>{row.task.text}</strong><small>{[row.jobLabel, taskDuration(row), row.task.location_text].filter(Boolean).join(' · ')}</small></span>
               <span className="today-period-board__task-chevron" aria-hidden="true">›</span>

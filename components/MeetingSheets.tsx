@@ -25,6 +25,7 @@ export type NewMeetingPayload = {
   lat: number | null;
   lng: number | null;
   notes: string;
+  participants: string[];
 };
 
 // Record a meeting the way the user thinks: one thought in, facets out.
@@ -35,21 +36,29 @@ export type NewMeetingPayload = {
 export function NewMeetingSheet(props: {
   saving: boolean;
   jobs: Job[];
+  initialText?: string;
+  initialNotes?: string;
+  initialParticipants?: string[];
+  initialDate?: string;
+  initialTime?: string;
+  initialLocationText?: string;
+  initialJobId?: string | null;
   onClose: () => void;
   onCreate: (payload: NewMeetingPayload) => void;
 }) {
-  const { saving, jobs, onClose, onCreate } = props;
+  const { saving, jobs, initialText = '', initialNotes = '', initialParticipants = [], initialDate = '', initialTime = '', initialLocationText = '', initialJobId = null, onClose, onCreate } = props;
   const dialogRef = useDialogA11y(onClose);
   const today = localDateStr(new Date());
 
-  const [text, setText] = useState('');
+  const [text, setText] = useState(initialText);
   const [durationInput, setDurationInput] = useState('30m');
-  const [dateInput, setDateInput] = useState(today);
-  const [timeInput, setTimeInput] = useState('');
-  const [notes, setNotes] = useState('');
-  const [locationText, setLocationText] = useState('');
+  const [dateInput, setDateInput] = useState(initialDate || today);
+  const [timeInput, setTimeInput] = useState(initialTime);
+  const [notes, setNotes] = useState(initialNotes);
+  const [participantsInput, setParticipantsInput] = useState(initialParticipants.join(', '));
+  const [locationText, setLocationText] = useState(initialLocationText);
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
-  const [jobId, setJobId] = useState<string | null>(null);
+  const [jobId, setJobId] = useState<string | null>(initialJobId);
   const [showJobField, setShowJobField] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [declinedResolution, setDeclinedResolution] = useState(false);
@@ -57,7 +66,7 @@ export function NewMeetingSheet(props: {
 
   const preview = useMemo(() => parseMeetingInput(text, jobs, today), [text, jobs, today]);
 
-  const prefilled = useRef({ date: false, time: false });
+  const prefilled = useRef({ date: !!initialDate, time: !!initialTime });
   useEffect(() => {
     if (!preview.date || prefilled.current.date) return;
     prefilled.current.date = true;
@@ -106,6 +115,7 @@ export function NewMeetingSheet(props: {
       lat: coords?.lat ?? null,
       lng: coords?.lng ?? null,
       notes: notes.trim(),
+      participants: participantsInput.split(/[;,]/).map((name) => name.trim()).filter(Boolean).slice(0, 30),
     });
   }
 
@@ -207,6 +217,17 @@ export function NewMeetingSheet(props: {
             )}
           </div>
         )}
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <label className="settings-label" htmlFor="new-meeting-participants">Attendees</label>
+          <input
+            id="new-meeting-participants"
+            type="text"
+            value={participantsInput}
+            onChange={(event) => setParticipantsInput(event.target.value)}
+            placeholder="Names or email addresses, separated by commas"
+          />
+        </div>
 
         <div className="stop-context-strip" style={{ marginTop: 4 }}>
           <div className="stop-context-line">

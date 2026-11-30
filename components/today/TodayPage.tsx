@@ -21,8 +21,12 @@ import { useTodayRouteController } from '@/lib/today/useTodayRouteController';
 import { deriveTodayTaskRowModels } from '@/lib/today/taskRowModels';
 import type { SequentialFitEodPolicy } from '@/lib/today/sequentialFit';
 import { createTodayTaskActions } from '@/lib/today/taskActions';
+import { taskPeriodPatch } from '@/lib/today/dayPeriodPlacement';
 import { deriveTodayDayPresentation } from '@/lib/today/dayPresentation';
 import { CaptureSheet } from '@/components/CaptureSheet';
+import { EmailDropReviewSheet, type EmailMeetingSeed, type EmailJobSeed } from '@/components/EmailDropReviewSheet';
+import { NewMeetingSheet, type NewMeetingPayload } from '@/components/MeetingSheets';
+import { NewJobSheet } from '@/components/JobSheets';
 import {
   LIST_TASK_MARKER,
   matchSubtaskRefs,
@@ -311,6 +315,10 @@ export function TodayPage() {
     };
   }, [session?.user?.id]);
   const [captureOpen, setCaptureOpen] = useState(false);
+  const [droppedEmail, setDroppedEmail] = useState<DroppedEmail | null>(null);
+  const [emailMeetingSeed, setEmailMeetingSeed] = useState<EmailMeetingSeed | null>(null);
+  const [emailJobSeed, setEmailJobSeed] = useState<EmailJobSeed | null>(null);
+  const [emailSaveBusy, setEmailSaveBusy] = useState(false);
   const [captureOrigin, setCaptureOrigin] = useState<{ x: number; y: number } | null>(null);
 
   // Desktop sidebar Dock it opens without a board-origin transition.
@@ -2559,9 +2567,36 @@ export function TodayPage() {
         captureOpen={captureOpen}
         isDesktop={isDesktop}
         onCapture={(origin) => { setCaptureOrigin(origin); setCaptureOpen(true); }}
-        onEmailDrop={async (email: DroppedEmail) => {
-          const createdId = await addTask({ text: email.title, originalInput: email.title, info: email.notes, estimateMins: 15 });
-          if (createdId) refreshDayModel();
+        onEmailDrop={(email: DroppedEmail) => {
+          // First classify the inbound evidence. The user chooses task, meeting
+          // or an explicitly signalled work order before any domain write.
+          setDroppedEmail(email);
+        }}
+        onMoveTaskPeriod={async (taskId, period) => {
+          if (!session?.user?.id) return false;
+          const task = tasksRef.current.find((item) => item.id === taskId);
+          if (!task || task.status === 'done') return false;
+          const patch = taskPeriodPatch(task, period, localDateStr(new Date()));
+          if (!patch) return false;
+          const previous = task;
+          tasksRef.current = tasksRef.current.map((item) => item.id === taskId ? { ...item, ...patch } : item);
+          setTasks(tasksRef.current);
+          if (!queueTaskPatch(taskId, patch)) {
+            const { data, error } = await supabase
+              .from('tasks')
+              .update(patch)
+              .eq('id', taskId)
+              .eq('user_id', session.user.id)
+              .select('id')
+              .maybeSingle();
+            if (error || !data) {
+              tasksRef.current = tasksRef.current.map((item) => item.id === taskId ? previous : item);
+              setTasks(tasksRef.current);
+              return false;
+            }
+          }
+          refreshDayModel();
+          return true;
         }}
         onCarry={async (taskId) => {
           if (!session?.user?.id) return;
@@ -2632,6 +2667,102 @@ export function TodayPage() {
 
       </>
       )}
+
+      {droppedEmail ? (
+        <EmailDropReviewSheet
+          email={droppedEmail}
+          jobs={jobs}
+          onClose={() => setDroppedEmail(null)}
+          onTask={() => {
+            const email = droppedEmail;
+            setDroppedEmail(null);
+            setTaskText(email.rawText);
+            setCaptureJobId(null);
+            setCaptureOrigin(null);
+            setCaptureOpen(true);
+          }}
+          onMeeting={(seed) => {
+            setDroppedEmail(null);
+            setEmailMeetingSeed(seed);
+          }}
+          onJob={(seed) => {
+            setDroppedEmail(null);
+            setEmailJobSeed(seed);
+          }}
+        />
+      ) : null}
+
+      {emailMeetingSeed ? (
+        <NewMeetingSheet
+          saving={emailSaveBusy}
+          jobs={jobs}
+          initialText={emailMeetingSeed.text}
+          initialNotes={emailMeetingSeed.notes}
+          initialParticipants={emailMeetingSeed.participants}
+          initialDate={emailMeetingSeed.date}
+          initialTime={emailMeetingSeed.time}
+          initialLocationText={emailMeetingSeed.locationText}
+          initialJobId={emailMeetingSeed.jobId}
+          onClose={() => { if (!emailSaveBusy) setEmailMeetingSeed(null); }}
+          onCreate={async (payload: NewMeetingPayload) => {
+            if (emailSaveBusy) return;
+            setEmailSaveBusy(true);
+            try {
+              const result = await authedFetch('/api/meetings', payload);
+              if (!result?.id) {
+                alert(result?.error || 'Could not record this meeting.');
+                return;
+              }
+              setMeetings((current) => [{
+                id: result.id,
+                text: payload.text,
+                duration_mins: payload.durationMins,
+                start_time: payload.startTime,
+                source: 'manual',
+                job_id: payload.jobId,
+              }, ...current]);
+              setEmailMeetingSeed(null);
+              refreshDayModel();
+            } finally {
+              setEmailSaveBusy(false);
+            }
+          }}
+        />
+      ) : null}
+
+      {emailJobSeed ? (
+        <NewJobSheet
+          saving={emailSaveBusy}
+          initialName={emailJobSeed.name}
+          initialLocationText={emailJobSeed.locationText}
+          initialScheduledDate={emailJobSeed.scheduledDate}
+          onClose={() => { if (!emailSaveBusy) setEmailJobSeed(null); }}
+          onCreate={async (name, client, locationText, lat, lng, scheduledDate) => {
+            if (emailSaveBusy) return;
+            setEmailSaveBusy(true);
+            try {
+              const result = await authedFetch('/api/jobs', { name, client, locationText, lat, lng, scheduledDate });
+              if (!result?.job?.id) {
+                alert(result?.error || 'Could not create this job.');
+                return;
+              }
+              const createdJob = result.job as Job;
+              setJobs((current) => [createdJob, ...current]);
+              setEmailJobSeed(null);
+              // Re-run the same Capture pipeline on the original message so its
+              // actionable work can be reviewed against the newly created job.
+              setCaptureJobId(null);
+              const emailText = emailJobSeed.rawText;
+              setTaskText(emailText);
+              setCaptureOrigin(null);
+              setCaptureOpen(true);
+              refreshDayModel();
+            } finally {
+              setEmailSaveBusy(false);
+            }
+          }}
+        />
+      ) : null}
 
       {realityCheckOpen && (
         <RealityCheckSheet
