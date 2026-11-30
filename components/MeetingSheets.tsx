@@ -39,22 +39,26 @@ export function NewMeetingSheet(props: {
   initialText?: string;
   initialNotes?: string;
   initialParticipants?: string[];
+  initialDate?: string;
+  initialTime?: string;
+  initialLocationText?: string;
+  initialJobId?: string | null;
   onClose: () => void;
   onCreate: (payload: NewMeetingPayload) => void;
 }) {
-  const { saving, jobs, initialText = '', initialNotes = '', initialParticipants = [], onClose, onCreate } = props;
+  const { saving, jobs, initialText = '', initialNotes = '', initialParticipants = [], initialDate = '', initialTime = '', initialLocationText = '', initialJobId = null, onClose, onCreate } = props;
   const dialogRef = useDialogA11y(onClose);
   const today = localDateStr(new Date());
 
   const [text, setText] = useState(initialText);
   const [durationInput, setDurationInput] = useState('30m');
-  const [dateInput, setDateInput] = useState(today);
-  const [timeInput, setTimeInput] = useState('');
+  const [dateInput, setDateInput] = useState(initialDate || today);
+  const [timeInput, setTimeInput] = useState(initialTime);
   const [notes, setNotes] = useState(initialNotes);
   const [participantsInput, setParticipantsInput] = useState(initialParticipants.join(', '));
-  const [locationText, setLocationText] = useState('');
+  const [locationText, setLocationText] = useState(initialLocationText);
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
-  const [jobId, setJobId] = useState<string | null>(null);
+  const [jobId, setJobId] = useState<string | null>(initialJobId);
   const [showJobField, setShowJobField] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [declinedResolution, setDeclinedResolution] = useState(false);
@@ -62,7 +66,7 @@ export function NewMeetingSheet(props: {
 
   const preview = useMemo(() => parseMeetingInput(text, jobs, today), [text, jobs, today]);
 
-  const prefilled = useRef({ date: false, time: false });
+  const prefilled = useRef({ date: !!initialDate, time: !!initialTime });
   useEffect(() => {
     if (!preview.date || prefilled.current.date) return;
     prefilled.current.date = true;
