@@ -116,7 +116,7 @@ export function parseDroppedEmailText(input: { plain?: string; html?: string; ur
   const subject = pickHeader(headerSource, ['Subject']) || (titleFromHtml ? clean(plainFromHtml(titleFromHtml)) : null);
   const sender = pickHeader(headerSource, ['From', 'Sender']);
   const sentAt = pickHeader(headerSource, ['Date', 'Sent']);
-  const recipients = [pickHeader(headerSource, ['To']), pickHeader(headerSource, ['Cc'])].filter((value): value is string => !!value);
+  const recipients = [sender, pickHeader(headerSource, ['To']), pickHeader(headerSource, ['Cc'])].filter((value): value is string => !!value);
   const attendees = [...new Set(recipients.flatMap((value) => value.split(/[;,]/).map((name) => clean(name)).filter(Boolean)))];
   const links = [...new Set([
     ...uriList.split(/\r?\n/).map((line) => line.trim()).filter((line) => /^https?:\/\//i.test(line)),
