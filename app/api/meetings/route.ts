@@ -14,6 +14,8 @@ type CreateBody = {
   lat?: number | null;
   lng?: number | null;
   notes?: string | null;
+  participants?: string[];
+  origin?: 'ui' | 'email' | 'claude' | 'agent';
 };
 
 /**
@@ -60,6 +62,7 @@ export async function POST(req: NextRequest) {
       lat: body.lat ?? null,
       lng: body.lng ?? null,
       notes: body.notes ?? null,
+      origin: body.origin ?? 'ui',
     })
     .select('id')
     .single();
@@ -72,6 +75,20 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  return NextResponse.json({ id: data.id });
+  const participants = [...new Set((Array.isArray(body.participants) ? body.participants : [])
+    .filter((name): name is string => typeof name === 'string')
+    .map((name) => name.trim().slice(0, 120))
+    .filter(Boolean))].slice(0, 30);
+  let participantsSaved = true;
+  if (participants.length) {
+    const { error: participantError } = await supabaseAdmin.from('meeting_participants').insert(
+      participants.map((name) => ({ user_id: auth.userId, meeting_id: data.id, name }))
+    );
+    if (participantError) {
+      participantsSaved = false;
+      console.error('[api/meetings] participant insert', participantError.message);
+    }
+  }
+  return NextResponse.json({ id: data.id, participantsSaved });
 }
 
