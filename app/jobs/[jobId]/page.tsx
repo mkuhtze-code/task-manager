@@ -68,6 +68,7 @@ export default function JobDetailPage() {
   useProRedirect(!entLoading && Boolean(session), canJobs, 'jobs');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const loadSequenceRef = useRef(0);
   const [job, setJob] = useState<Job | null>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [jobMeetings, setJobMeetings] = useState<Meeting[]>([]);
@@ -215,9 +216,13 @@ export default function JobDetailPage() {
 
   useEffect(() => {
     if (session) load();
+    return () => {
+      loadSequenceRef.current += 1;
+    };
   }, [session, jobId]);
 
   async function load() {
+    const requestId = ++loadSequenceRef.current;
     setLoading(true);
     setError(null);
     const userId = session.user.id;
@@ -241,6 +246,8 @@ export default function JobDetailPage() {
       supabase.from('surface_events').select('id, user_id, surface, active, created_at').eq('user_id', userId).order('created_at', { ascending: false }).limit(200),
       supabase.from('entity_aliases').select('id, user_id, alias, entity_type, entity_id, source, active, created_at, updated_at').eq('user_id', userId),
     ]);
+
+    if (requestId !== loadSequenceRef.current) return;
 
     const { data: jobRow, error: jobErr } = jobResult;
     if (jobErr || !jobRow) {
@@ -272,6 +279,7 @@ export default function JobDetailPage() {
         .eq('user_id', userId)
         .in('task_id', ids)
         .order('order_index', { ascending: true });
+      if (requestId !== loadSequenceRef.current) return;
       if (subtaskError) {
         console.error(subtaskError);
         setError("Some job task details couldn't load — tap to retry");
