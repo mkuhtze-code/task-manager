@@ -129,6 +129,8 @@ export function decideCaptureGeminiSuggestion(
 
 export type CaptureInterpretation = {
   rawText: string;
+  /** Full, evidence-preserving meaning passed to the CPU as advisory context. */
+  semanticEnvelope?: import('@/lib/semantic-contract/envelope').SemanticEnvelope;
   outcome: 'none' | 'single' | 'multiple' | 'clarify' | 'blocked';
   proposals: CaptureProposalItem[];
   message?: string | null;
