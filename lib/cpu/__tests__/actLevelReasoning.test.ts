@@ -171,7 +171,7 @@ describe('Dokkit CPU — act-level situational reasoning', () => {
       semanticEnvelope,
     });
 
-    expect(result.decision.actReasoning).toHaveLength(1);
-    expect(result.decision.actReasoning[0].actId).toBe('stale-act');
+    expect(result.decision.actReasoning).toHaveLength(0);
+    expect(result.decision.opportunities.some(item => item.actId === 'stale-act')).toBe(false);
   });
 });
