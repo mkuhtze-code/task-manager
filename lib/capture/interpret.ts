@@ -426,11 +426,11 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
     : undefined;
 
   if (proposals.length === 0 && interpretation.outcome === 'clarify') {
-    return { ...interpretation, rawText, ...(semanticEnvelope ? { semanticEnvelope } : {}) };
+    return { ...interpretation, rawText, semanticEnvelope };
   }
 
   return {
     ...createCaptureInterpretation(rawText, proposals, interpretation.message),
-    ...(semanticEnvelope ? { semanticEnvelope } : {}),
+    semanticEnvelope,
   };
 }
