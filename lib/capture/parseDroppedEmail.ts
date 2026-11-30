@@ -53,11 +53,31 @@ export function parseOutlookListRow(value: string): OutlookListMetadata | null {
 }
 
 export function parseOutlookListHtml(html: string): OutlookListMetadata | null {
-  if (!html.trim() || typeof DOMParser === 'undefined') return null;
-  const doc = new DOMParser().parseFromString(html, 'text/html');
-  const rows = Array.from(doc.querySelectorAll('tr')).map((row) =>
-    Array.from(row.querySelectorAll('th,td')).map((cell) => (cell.textContent ?? '').trim())
-  );
+  if (!html.trim()) return null;
+  let rows: string[][];
+  if (typeof DOMParser !== 'undefined') {
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    rows = Array.from(doc.querySelectorAll('tr')).map((row) =>
+      Array.from(row.querySelectorAll('th,td')).map((cell) => (cell.textContent ?? '').trim())
+    );
+  } else {
+    const decode = (value: string) => value
+      .replace(/<br\s*\/?>/gi, ' ')
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/&amp;/gi, '&')
+      .replace(/&quot;/gi, '"')
+      .replace(/&#39;|&apos;/gi, "'")
+      .replace(/&lt;/gi, '<')
+      .replace(/&gt;/gi, '>')
+      .replace(/&#(\d+);/g, (_match, code: string) => String.fromCodePoint(Number(code)))
+      .replace(/\s+/g, ' ')
+      .trim();
+    rows = Array.from(html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi), (row) =>
+      Array.from(row[1].matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/gi), (cell) => decode(cell[1]))
+    );
+  }
+
   for (let index = 0; index < rows.length - 1; index += 1) {
     const headers = rows[index].map((cell) => cell.toLocaleLowerCase());
     const values = rows[index + 1];
@@ -255,11 +275,10 @@ export function parseDroppedEmailText(input: { plain?: string; html?: string; ur
 export function buildEmailCaptureInput(email: DroppedEmail, bodyOverride = email.body): string {
   const body = bodyOverride.trim();
   if (!body) return '';
-  return [
-    body,
-    email.subject ? 'Email subject: ' + email.subject : null,
-    email.sender ? 'Email sender: ' + email.sender : null,
-  ].filter(Boolean).join('\n').slice(0, 20_000);
+  // The message headers are already visible in the email review surface.
+  // Capture receives the message content only so an "Email subject:" line
+  // cannot itself be interpreted as a separate email/send action.
+  return body.slice(0, 20_000);
 }
 
 export function parseDroppedEmail(data: DataTransfer): DroppedEmail | null {
