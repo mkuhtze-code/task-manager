@@ -99,6 +99,32 @@ describe('Dokkit CPU Phase 8 — cross-world reasoning', () => {
     expect(opportunity?.entityIds).toContain('meeting-supplier');
   });
 
+  it('matches minute-precision clock times and rejects a different meeting time', () => {
+    const matching = processCpuInteraction({
+      ...base,
+      input: { type: 'text', text: 'I need to call the supplier at 3:30pm' },
+      context: {
+        ...base.context,
+        meetings: [{ id: 'meeting-330', text: 'Supplier meeting', startAt: '2026-10-07T15:30:00' }],
+      },
+    });
+    expect(matching.decision.opportunities.some(
+      (item) => item.reason === 'meeting_time_convergence' && item.entityIds.includes('meeting-330'),
+    )).toBe(true);
+
+    const different = processCpuInteraction({
+      ...base,
+      input: { type: 'text', text: 'I need to call the supplier at 4pm' },
+      context: {
+        ...base.context,
+        meetings: [{ id: 'meeting-330', text: 'Supplier meeting', startAt: '2026-10-07T15:30:00' }],
+      },
+    });
+    expect(different.decision.opportunities.some(
+      (item) => item.reason === 'meeting_time_convergence',
+    )).toBe(false);
+  });
+
   it('uses working memory as a bridge between worlds without inventing state', () => {
     let memory = emptyWorkingMemory('today');
     memory = remember(
