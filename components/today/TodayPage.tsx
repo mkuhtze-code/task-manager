@@ -2697,6 +2697,7 @@ export function TodayPage() {
           jobs={jobs}
           initialText={emailMeetingSeed.text}
           initialNotes={emailMeetingSeed.notes}
+          initialParticipants={emailMeetingSeed.participants}
           onClose={() => { if (!emailSaveBusy) setEmailMeetingSeed(null); }}
           onCreate={async (payload: NewMeetingPayload) => {
             if (emailSaveBusy) return;
