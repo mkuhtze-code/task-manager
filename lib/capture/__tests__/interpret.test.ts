@@ -190,4 +190,22 @@ describe('interpretCapture — one deterministic interpretation entry', () => {
     expect(result.proposals).toHaveLength(1);
     expect(result.proposals[0].operation).toBe('create');
   });
+  it('extracts the requested document follow-up from an incoming email body', () => {
+    const result = interpretCapture({
+      text: [
+        'Subject: Re: 12 Munstead Flashing',
+        'From: Keagan Schelin',
+        'Could you please send through the material warranty documents for 12 Munstead Flashing to Keagan by Friday?',
+      ].join('\\n'),
+      source: 'text',
+      todayIso: TODAY,
+    });
+
+    expect(result.outcome).toBe('single');
+    expect(result.proposals).toHaveLength(1);
+    expect(result.proposals[0].summary).toMatch(/send.*material warranty/i);
+    expect(result.proposals[0].summary).toContain('12 Munstead Flashing');
+    expect(result.proposals[0].summary).toContain('Keagan');
+  });
+
 });
