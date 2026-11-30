@@ -312,10 +312,11 @@ export function TodayPage() {
     };
   }, [session?.user?.id]);
   const [captureOpen, setCaptureOpen] = useState(false);
+  const [captureSource, setCaptureSource] = useState<'ui' | 'email'>('ui');
   const [captureOrigin, setCaptureOrigin] = useState<{ x: number; y: number } | null>(null);
 
   // Desktop sidebar Dock it opens without a board-origin transition.
-  useEffect(() => registerCaptureOpen(() => { setCaptureOrigin(null); setCaptureOpen(true); }), []);
+  useEffect(() => registerCaptureOpen(() => { setCaptureSource('ui'); setCaptureOrigin(null); setCaptureOpen(true); }), []);
   const recordEvent = useRecordSurfaceEvent();
   const { isDesktop } = useSurfaceMode();
 
@@ -2555,7 +2556,7 @@ export function TodayPage() {
         realityCheckMessage={realityCheckMessage}
         isDesktop={isDesktop}
         compactDayObject
-        onDockIt={() => { setCaptureOrigin(null); setCaptureOpen(true); }}
+        onDockIt={() => { setCaptureSource('ui'); setCaptureOrigin(null); setCaptureOpen(true); }}
         orderHint={dayOrderHint({
           sortMode,
           personalEvidenceCount: history.filter(
@@ -2589,11 +2590,13 @@ export function TodayPage() {
         isLoading={!taskDataReady && tasks.length === 0 && !taskLoadError}
         captureOpen={captureOpen}
         isDesktop={isDesktop}
-        onCapture={(origin) => { setCaptureOrigin(origin); setCaptureOpen(true); }}
+        onCapture={(origin) => { setCaptureSource('ui'); setCaptureOrigin(origin); setCaptureOpen(true); }}
         onMoveTaskToPeriod={moveTaskToPeriod}
-        onEmailDrop={async (email: DroppedEmail) => {
-          const createdId = await addTask({ text: email.title, originalInput: email.title, info: email.notes, estimateMins: 15 });
-          if (createdId) refreshDayModel();
+        onEmailDrop={(email: DroppedEmail) => {
+          setCaptureSource('email');
+          setCaptureOrigin(null);
+          setTaskText(email.captureText);
+          setCaptureOpen(true);
         }}
         onCarry={async (taskId) => {
           if (!session?.user?.id) return;
@@ -2709,8 +2712,9 @@ export function TodayPage() {
           confirmedJobId={confirmedJobId}
           durationExplain={captureDurationExplain}
           error={error}
-          onClose={() => { setCaptureOpen(false); setCaptureOrigin(null); }}
+          onClose={() => { setCaptureOpen(false); setCaptureOrigin(null); setCaptureSource('ui'); }}
           captureOrigin={captureOrigin}
+          captureSource={captureSource}
           userId={session?.user?.id ?? null}
           listOps={listOps}
           graphTasks={tasks.map((t) => ({ id: t.id, text: t.text, status: t.status, jobId: t.job_id, surfaceDate: t.surface_date, dueDate: t.due_date ?? null }))}
