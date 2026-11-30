@@ -40,12 +40,11 @@ export async function GET(req: NextRequest) {
     .eq('user_id', auth.userId)
     .maybeSingle();
   if (settingsError) return NextResponse.json({ error: 'Could not read day settings' }, { status: 503 });
-  const timezone = typeof settings?.timezone === 'string' && settings.timezone
-    ? settings.timezone
-    : 'UTC';
+  let timezone = typeof settings?.timezone === 'string' && settings.timezone ? settings.timezone : 'UTC';
+  try { new Intl.DateTimeFormat('en-NZ', { timeZone: timezone }); } catch { timezone = 'UTC'; }
   const queryDate = req.nextUrl.searchParams.get('date');
   const date = queryDate || localDateInTimezone(new Date(), timezone);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(new Date(date + 'T12:00:00Z').getTime())) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(new Date(date + 'T12:00:00Z').getTime()) || new Date(date + 'T12:00:00Z').toISOString().slice(0, 10) !== date) {
     return NextResponse.json({ error: 'date must be a valid YYYY-MM-DD calendar date' }, { status: 400 });
   }
   const bounds = zonedDayBounds(date, timezone);
@@ -175,7 +174,8 @@ export async function GET(req: NextRequest) {
       startAt: meeting.start_time, source: meeting.source, jobId: meeting.job_id,
     })),
     calendarCommitments: calendarEvents,
-    jobs: jobSummary,
+    jobs: auth.scopes.includes('read:jobs') ? jobSummary : [],
+    jobsScopeIncluded: auth.scopes.includes('read:jobs'),
     capacitySnapshot,
   });
 }
