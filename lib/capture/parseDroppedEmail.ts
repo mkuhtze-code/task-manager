@@ -9,6 +9,7 @@ export type DroppedEmail = {
   attendees: string[];
   body: string;
   rawText: string;
+  contentStatus: 'complete' | 'metadata_only';
 };
 
 function clean(value: string): string {
@@ -20,6 +21,43 @@ function plainFromHtml(html: string): string {
   const doc = new DOMParser().parseFromString(html, 'text/html');
   doc.querySelectorAll('script,style,head').forEach((node) => node.remove());
   return doc.body.textContent ?? '';
+}
+
+type OutlookListMetadata = {
+  sender: string | null;
+  subject: string | null;
+  received: string | null;
+};
+
+/** Outlook can expose a message-list row as TSV instead of the message itself. */
+export function parseOutlookListRow(value: string): OutlookListMetadata | null {
+  const lines = value.replace(/\r/g, '').split('\n').filter((line) => line.trim().length > 0);
+  if (lines.length < 2) return null;
+  const headerIndex = lines.findIndex((line) => {
+    const cells = line.split('\t').map((cell) => cell.trim().toLocaleLowerCase());
+    return cells.includes('from') && cells.includes('subject') &&
+      cells.includes('received') && (cells.includes('size') || cells.includes('categories'));
+  });
+  if (headerIndex < 0 || !lines[headerIndex + 1]) return null;
+  const headers = lines[headerIndex].split('\t').map((cell) => cell.trim().toLocaleLowerCase());
+  const values = lines[headerIndex + 1].split('\t').map((cell) => cell.trim());
+  const valueFor = (name: string) => {
+    const index = headers.indexOf(name);
+    return index >= 0 ? values[index] || null : null;
+  };
+  const sender = valueFor('from');
+  const subject = valueFor('subject');
+  const received = valueFor('received');
+  if (!sender && !subject) return null;
+  return { sender, subject, received };
+}
+
+function emailLinks(raw: string, html: string, uriList: string): string[] {
+  return [...new Set([
+    ...uriList.split(/\r?\n/).map((line) => line.trim()).filter((line) => /^https?:\/\//i.test(line)),
+    ...Array.from(raw.matchAll(/https?:\/\/[^\s<>]+/gi), (match) => match[0].replace(/[),.;]+$/, '')),
+    ...Array.from(html.matchAll(/href\s*=\s*["'](https?:\/\/[^"']+)["']/gi), (match) => match[1]),
+  ])].slice(0, 20);
 }
 
 function splitHeaderBody(raw: string): { headers: string; body: string } {
@@ -116,6 +154,30 @@ export function parseDroppedEmailText(input: { plain?: string; html?: string; ur
   let plain = (input.plain || '').slice(0, 100_000);
   let html = (input.html || '').slice(0, 100_000);
   const uriList = input.uriList || '';
+
+  const outlookRow = parseOutlookListRow(plain);
+  if (outlookRow) {
+    const links = emailLinks('', html, uriList);
+    const rawText = [
+      outlookRow.subject ? 'Subject: ' + outlookRow.subject : null,
+      outlookRow.sender ? 'From: ' + outlookRow.sender : null,
+      outlookRow.received ? 'Received: ' + outlookRow.received : null,
+    ].filter(Boolean).join('\n');
+    return {
+      title: outlookRow.subject || 'Outlook email',
+      notes: '[Email metadata only] The mail client supplied the message-list row, not the message body.',
+      messageUrl: links[0] ?? null,
+      links,
+      subject: outlookRow.subject,
+      sender: outlookRow.sender,
+      sentAt: outlookRow.received,
+      attendees: outlookRow.sender ? [outlookRow.sender] : [],
+      body: '',
+      rawText,
+      contentStatus: 'metadata_only',
+    };
+  }
+
   let headers = '';
   if (/^MIME-Version\s*:/im.test(plain) || /^Content-Type\s*:/im.test(plain)) {
     const parsed = extractRfc822(plain);
@@ -135,12 +197,7 @@ export function parseDroppedEmailText(input: { plain?: string; html?: string; ur
   const sentAt = pickHeader(headerSource, ['Date', 'Sent']);
   const recipients = [sender, pickHeader(headerSource, ['To']), pickHeader(headerSource, ['Cc'])].filter((value): value is string => !!value).map(decodeMimeHeader);
   const attendees = [...new Set(recipients.flatMap((value) => value.split(/[;,]/).map((name) => clean(name)).filter(Boolean)))];
-  const links = [...new Set([
-    ...uriList.split(/\r?\n/).map((line) => line.trim()).filter((line) => /^https?:\/\//i.test(line)),
-    ...Array.from(raw.matchAll(/https?:\/\/[^\s<>]+/gi), (match) => match[0].replace(/[),.;]+$/, '')),
-    ...Array.from(html.matchAll(/href\s*=\s*["'](https?:\/\/[^"']+)["']/gi), (match) => match[1]),
-  ])].slice(0, 20);
-  const messageUrl = links[0] ?? null;
+  const links = emailLinks(raw, html, uriList);
   const body = raw
     .replace(/^(?:From|Sender|To|Cc|Date|Sent|Subject|Reply-To|Message-ID)\s*:[^\n]*\n?/gim, '')
     .replace(/^--+\s*Original Message\s*--+$/gim, '')
@@ -154,7 +211,7 @@ export function parseDroppedEmailText(input: { plain?: string; html?: string; ur
     sentAt ? 'Date: ' + sentAt : null,
     attendees.length ? 'To: ' + attendees.join(', ') : null,
     body || null,
-    links.length ? 'Links:\\n' + links.join('\\n') : null,
+    links.length ? 'Links:\n' + links.join('\n') : null,
   ].filter(Boolean).join('\n').slice(0, 20_000);
   const notes = [
     '[Email evidence]',
@@ -164,7 +221,11 @@ export function parseDroppedEmailText(input: { plain?: string; html?: string; ur
     body ? 'Body: ' + body.slice(0, 5000) : null,
     links.length ? 'Links: ' + links.join(', ') : null,
   ].filter(Boolean).join('\n');
-  return { title: title.slice(0, 240), notes, messageUrl, links, subject, sender, sentAt, attendees, body: body.slice(0, 10_000), rawText };
+  return {
+    title: title.slice(0, 240), notes, messageUrl: links[0] ?? null, links,
+    subject, sender, sentAt, attendees, body: body.slice(0, 10_000), rawText,
+    contentStatus: body.trim() ? 'complete' : 'metadata_only',
+  };
 }
 
 export function parseDroppedEmail(data: DataTransfer): DroppedEmail | null {
@@ -175,13 +236,78 @@ export function parseDroppedEmail(data: DataTransfer): DroppedEmail | null {
   });
 }
 
+export async function readDroppedEmailFile(file: File): Promise<DroppedEmail | null> {
+  if (file.size <= 0 || file.size > 5_000_000) return null;
+  const name = file.name.toLocaleLowerCase();
+  const type = file.type.toLocaleLowerCase();
+  if (name.endsWith('.eml') || type === 'message/rfc822') {
+    return parseDroppedEmailText({ plain: await file.text() });
+  }
+  if (name.endsWith('.msg') || type === 'application/vnd.ms-outlook') {
+    const input = await file.arrayBuffer();
+    const { default: MsgReader } = await import('@npeersab/msgreader');
+    if (!MsgReader.isMsgFile(input)) return null;
+    const reader = new MsgReader(input);
+    const info = reader.getFileData() as unknown as Record<string, unknown>;
+    const html = reader.getHtmlBody() || '';
+    const plainBody = typeof info.body === 'string' ? info.body : '';
+    const body = plainBody.trim() || plainFromHtml(html).trim();
+    const senderName = typeof info.senderName === 'string' ? info.senderName : '';
+    const senderEmail = typeof info.senderSmtpAddress === 'string'
+      ? info.senderSmtpAddress
+      : typeof info.senderEmail === 'string' ? info.senderEmail : '';
+    const sender = senderName && senderEmail ? senderName + ' <' + senderEmail + '>'
+      : senderName || senderEmail || null;
+    const subject = typeof info.subject === 'string' ? info.subject : null;
+    const dateValue = info.deliverTime ?? info.clientSubmitTime ?? info.creationTime;
+    const sentAt = dateValue instanceof Date ? dateValue.toISOString()
+      : typeof dateValue === 'string' ? dateValue : null;
+    const recipients = Array.isArray(info.recipients) ? info.recipients as Array<Record<string, unknown>> : [];
+    const attendees = [...new Set([
+      ...(sender ? [sender] : []),
+      ...recipients.map((recipient) => {
+        const name = typeof recipient.name === 'string' ? recipient.name : '';
+        const email = typeof recipient.smtpAddress === 'string'
+          ? recipient.smtpAddress
+          : typeof recipient.email === 'string' ? recipient.email : '';
+        return name && email ? name + ' <' + email + '>' : name || email;
+      }).filter((value): value is string => !!value),
+    ])];
+    const links = emailLinks(body, html, '');
+    const rawText = [
+      subject ? 'Subject: ' + subject : null,
+      sender ? 'From: ' + sender : null,
+      sentAt ? 'Date: ' + sentAt : null,
+      attendees.length ? 'To: ' + attendees.join(', ') : null,
+      body || null,
+      links.length ? 'Links:\n' + links.join('\n') : null,
+    ].filter(Boolean).join('\n').slice(0, 20_000);
+    return {
+      title: subject || 'Outlook email',
+      notes: ['[Email evidence]', sender ? 'From: ' + sender : null, sentAt ? 'Date: ' + sentAt : null, body ? 'Body: ' + body.slice(0, 5000) : null].filter(Boolean).join('\n'),
+      messageUrl: links[0] ?? null,
+      links,
+      subject,
+      sender,
+      sentAt,
+      attendees,
+      body: body.slice(0, 10_000),
+      rawText,
+      contentStatus: body.trim() ? 'complete' : 'metadata_only',
+    };
+  }
+  return null;
+}
+
 export async function readDroppedEmail(data: DataTransfer): Promise<DroppedEmail | null> {
   const file = Array.from(data.files ?? []).find((candidate) =>
-    candidate.type.toLowerCase() === 'message/rfc822' || candidate.name.toLowerCase().endsWith('.eml')
+    candidate.type.toLowerCase() === 'message/rfc822' ||
+    candidate.type.toLowerCase() === 'application/vnd.ms-outlook' ||
+    candidate.name.toLowerCase().endsWith('.eml') ||
+    candidate.name.toLowerCase().endsWith('.msg')
   );
-  if (file && file.size <= 5_000_000) {
-    const raw = await file.text();
-    const parsed = parseDroppedEmailText({ plain: raw });
+  if (file) {
+    const parsed = await readDroppedEmailFile(file);
     if (parsed) return parsed;
   }
   return parseDroppedEmail(data);
