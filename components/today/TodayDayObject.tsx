@@ -12,6 +12,12 @@ import type { TodayFigureMarksProps } from '@/components/today/TodayFigureMarks'
 import { readDroppedEmail, type DroppedEmail } from '@/lib/capture/parseDroppedEmail';
 import type { DayObjectCommitment } from '@/lib/today/dayObject';
 import type { LiveDayPlan } from '@/lib/thinking/v3/liveDay';
+
+const isInternalTaskDrag = (types: readonly string[]) => types.includes('application/x-dokkit-task');
+const acceptsDroppedEmail = (types: readonly string[]) =>
+  !isInternalTaskDrag(types) && types.some((type) =>
+    ['text/plain', 'text/html', 'text/uri-list', 'message/rfc822', 'Files'].includes(type)
+  );
 import type { Task } from '@/lib/taskTypes';
 
 type TodayDayObjectProps = {
@@ -65,7 +71,7 @@ export function TodayDayObject({
   useEffect(() => { onEmailDropRef.current = onEmailDrop; }, [onEmailDrop]);
 
   useEffect(() => {
-    if (!isDesktop || !onEmailDrop) return;
+    if (!isDesktop) return;
     const handleEnter = (event: DragEvent) => {
       if (!event.dataTransfer || !acceptsDroppedEmail(Array.from(event.dataTransfer.types))) return;
       event.preventDefault();
