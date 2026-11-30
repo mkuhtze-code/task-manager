@@ -2751,7 +2751,7 @@ export function TodayPage() {
               setEmailJobSeed(null);
               // Re-run the same Capture pipeline on the original message so its
               // actionable work can be reviewed against the newly created job.
-              setCaptureJobId(createdJob.id);
+              setCaptureJobId(null);
               const emailText = emailJobSeed.rawText;
               setTaskText(emailText);
               setCaptureOrigin(null);
