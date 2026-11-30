@@ -13,6 +13,7 @@ export type Meeting = {
   duration_mins: number;
   start_time: string | null;
   source: MeetingSource;
+  origin?: 'ui' | 'email' | 'claude' | 'agent' | null;
   created_at: string;
   // Optional relationship to the Job the meeting was about. Same contract as
   // tasks.job_id: context, never a constraint; detaches (not deletes) when
