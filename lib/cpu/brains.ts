@@ -65,6 +65,81 @@ export const coreBrain: CpuBrain = {
   contribute: coreBrainContribution,
 };
 
+const semanticBrain: CpuBrain = {
+  id: 'semantics',
+  contribute(input, context) {
+    const envelope = input.semanticEnvelope;
+    if (!envelope) {
+      return contribution('semantics', [
+        observation('semantics', 'no_signal', 'no_shared_semantic_envelope', 'high'),
+      ]);
+    }
+
+    const observations: CpuObservation[] = [
+      observation('semantics', 'fact', `semantic_contract=${envelope.contract}:v${envelope.version}`, 'high'),
+      observation('semantics', 'fact', `semantic_producer=${envelope.source.system};input=${envelope.source.kind}`, 'high'),
+      observation('semantics', 'fact', `semantic_act_count=${envelope.acts.length}`, envelope.context.confidence),
+      observation('semantics', 'fact', `semantic_lossy_projection=${envelope.provenance.lossyProjection}`, 'high'),
+    ];
+
+    for (const act of envelope.acts) {
+      observations.push(observation(
+        'semantics',
+        act.blocksTaskCreation ? 'constraint' : act.requiresClarification ? 'suggestion' : 'fact',
+        `act=${act.id};kind=${act.kind};verb=${act.actionVerb ?? 'none'};object=${act.objectText ?? 'none'};polarity=${act.polarity};date=${act.temporalResolvedDate ?? 'unresolved'};entities=${act.entityLinks.map(link => link.label).join(',') || 'none'}`,
+        act.confidence,
+        act.evidence.map(item => item.signal),
+      ));
+    }
+
+    if (envelope.correctionChain.length) {
+      observations.push(observation(
+        'semantics', 'fact',
+        `correction_chain=${envelope.correctionChain.map(item => `${item.from}->${item.to}(${item.facet})`).join(';')}`,
+        envelope.context.confidence,
+      ));
+    }
+    if (envelope.context.mustNotCreateTask) {
+      observations.push(observation('semantics', 'constraint', 'semantic_policy=must_not_create_task', envelope.context.confidence));
+    }
+    if (envelope.context.requiresConfirmation) {
+      observations.push(observation('semantics', 'constraint', 'semantic_policy=requires_confirmation', envelope.context.confidence));
+    }
+
+    const relationships: CpuBrainContribution['relationships'] = [];
+    for (const act of envelope.acts) {
+      for (const link of act.entityLinks) {
+        const job = context.work.jobs.items.find(item =>
+          item.id === link.entityId ||
+          item.name.toLocaleLowerCase() === link.label.toLocaleLowerCase()
+        );
+        if (job) {
+          relationships.push({
+            sourceId: act.id,
+            targetId: job.id,
+            relation: 'belongs_to',
+            confidence: link.confidence ?? act.confidence,
+            reason: `semantic_entity_link:${link.label}`,
+          });
+        }
+      }
+      for (const reference of act.references) {
+        if (reference.resolvedTo && !reference.requiresClarification) {
+          relationships.push({
+            sourceId: act.id,
+            targetId: reference.resolvedTo,
+            relation: 'associated_with',
+            confidence: reference.confidence,
+            reason: `semantic_reference:${reference.pronoun}`,
+          });
+        }
+      }
+    }
+
+    return contribution('semantics', observations, relationships);
+  },
+};
+
 const speechBrain: CpuBrain = {
   id: 'speech',
   contribute(input, _context, interaction) {
@@ -224,6 +299,7 @@ const authorityBrain: CpuBrain = {
  */
 export const DEFAULT_BRAINS: CpuBrain[] = [
   coreBrain,
+  semanticBrain,
   speechBrain,
   tasksBrain,
   jobsBrain,
