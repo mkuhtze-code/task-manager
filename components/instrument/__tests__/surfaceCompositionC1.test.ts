@@ -6,7 +6,7 @@ describe('Surfaces C1 production composition',()=>{
  const chrome=read('components/AppChrome.tsx'),shared=read('components/instrument/SurfaceInstrument.tsx');
  const jobs=read('components/jobs/JobsInstrument.tsx'),meetings=read('components/meetings/MeetingsInstrument.tsx'),travel=read('components/travel/TravelInstrument.tsx');
  it('mounts TodayHeader only on Today in desktop AppChrome',()=>{
-  expect(chrome).toMatch(/pathname === '\\/' && session\\?\\.user\\?\\.id && headerProps/);
+  expect(chrome).toMatch(/pathname === '\/' && session\?\.user\?\.id && headerProps/);
   expect(chrome).toContain('<TodayHeader {...headerProps} />');
  });
  it('keeps Jobs purpose-built while Meetings and Travel share the common instrument owner',()=>{
