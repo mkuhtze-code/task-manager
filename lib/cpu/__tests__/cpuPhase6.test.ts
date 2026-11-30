@@ -55,6 +55,19 @@ describe('Dokkit CPU Phase 6 brain activation', () => {
     expect(byBrain.get('authority')?.observations.some(o => o.value.includes('mayAct=true'))).toBe(true);
   });
 
+  it('does not promote weak interpretation confidence using unrelated high-confidence context observations', () => {
+    const result = processCpuInteraction({
+      ...base,
+      input: { type: 'text', text: 'hmm' },
+    });
+
+    expect(result.decision.interaction.confidence).toBe('low');
+    expect(result.contributions.some(contribution =>
+      contribution.observations.some(observation => observation.confidence === 'high')
+    )).toBe(true);
+    expect(result.decision.confidence).toBe('low');
+  });
+
   it('promotes working memory into universal context without inventing lists or calendar state', () => {
     let memory = emptyWorkingMemory('today');
     memory = remember(memory, makeMemoryItem({
