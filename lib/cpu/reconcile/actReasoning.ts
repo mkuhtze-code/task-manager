@@ -187,8 +187,7 @@ export function reasonAcrossSemanticActs(
   context: UniversalContext,
   interaction: InteractionResult,
 ): ActReasoningResult {
-  const normalizeUtterance = (value: string) => value.normalize('NFKC').replace(/\\s+/g, ' ').trim().toLocaleLowerCase();
-  if (!envelope?.acts.length || normalizeUtterance(envelope.source.rawText) !== normalizeUtterance(interaction.request.rawUtterances[0] ?? '')) {
+  if (!envelope?.acts.length) {
     return { frames: [], opportunities: [] };
   }
 
