@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { TodayPeriodBoard } from '@/components/today/TodayPeriodBoard';
 import type { TodayFigureMarksProps } from '@/components/today/TodayFigureMarks';
-import { parseDroppedEmail, type DroppedEmail } from '@/lib/capture/parseDroppedEmail';
+import { readDroppedEmail, type DroppedEmail } from '@/lib/capture/parseDroppedEmail';
 import type { DayObjectCommitment } from '@/lib/today/dayObject';
 import type { LiveDayPlan } from '@/lib/thinking/v3/liveDay';
 import type { Task } from '@/lib/taskTypes';
@@ -29,6 +29,7 @@ type TodayDayObjectProps = {
   commitments?: DayObjectCommitment[];
   liveDayPlan?: LiveDayPlan;
   onEmailDrop?: (email: DroppedEmail) => void;
+  onMoveTaskPeriod?: (taskId: string, period: 'morning' | 'midday' | 'afternoon' | 'evening') => Promise<boolean>;
   onCapture?: (origin: { x: number; y: number }) => void;
   captureOpen?: boolean;
   isLoading?: boolean;
@@ -45,6 +46,7 @@ export function TodayDayObject({
   commitments = [],
   liveDayPlan,
   onEmailDrop,
+  onMoveTaskPeriod,
   onCapture,
   captureOpen,
   isLoading,
@@ -52,7 +54,7 @@ export function TodayDayObject({
   onDismissMetadata,
 }: TodayDayObjectProps) {
   const [emailDragActive, setEmailDragActive] = useState(false);
-  const acceptsEmail = (types: readonly string[]) => types.some(type => ['text/plain', 'text/html', 'text/uri-list'].includes(type));
+  const acceptsEmail = (types: readonly string[]) => types.some(type => ['text/plain', 'text/html', 'text/uri-list', 'message/rfc822', 'Files'].includes(type));
 
   return (
     <div className="today-day-object today-day-object--period-board">
@@ -62,9 +64,9 @@ export function TodayDayObject({
         onDragEnter={isDesktop && onEmailDrop ? event => { if (acceptsEmail(Array.from(event.dataTransfer.types))) { event.preventDefault(); setEmailDragActive(true); } } : undefined}
         onDragOver={isDesktop && onEmailDrop ? event => { if (acceptsEmail(Array.from(event.dataTransfer.types))) { event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; } } : undefined}
         onDragLeave={isDesktop && onEmailDrop ? event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setEmailDragActive(false); } : undefined}
-        onDrop={isDesktop && onEmailDrop ? event => { event.preventDefault(); setEmailDragActive(false); const parsed = parseDroppedEmail(event.dataTransfer); if (parsed) onEmailDrop(parsed); } : undefined}
+        onDrop={isDesktop && onEmailDrop ? event => { event.preventDefault(); setEmailDragActive(false); void readDroppedEmail(event.dataTransfer).then(parsed => { if (parsed) onEmailDrop(parsed); }); } : undefined}
       >
-        {emailDragActive ? <div className="today-email-drop-hint" role="status">Add email to Today</div> : null}
+        {emailDragActive ? <div className="today-email-drop-veil" role="status"><span className="today-email-drop-veil__mark">＋</span><strong>Add to Dokkit</strong><span>Release to interpret the email and review what belongs in your day</span></div> : null}
         <TodayPeriodBoard
           taskLoadError={taskLoadError}
           overloaded={overloaded}
@@ -73,6 +75,7 @@ export function TodayDayObject({
           rowProps={rowProps}
           commitments={commitments}
           liveDayPlan={liveDayPlan}
+          onMoveTaskPeriod={onMoveTaskPeriod}
           onCapture={onCapture}
           captureOpen={captureOpen}
           isLoading={isLoading}
