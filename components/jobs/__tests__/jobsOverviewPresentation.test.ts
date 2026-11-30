@@ -49,11 +49,11 @@ describe('Jobs overview presentation contract', () => {
     expect(page).toContain("import Link from 'next/link'");
     expect(page).toContain("<Link");
     expect(page).toContain("href={'/jobs/' + job.id}");
-    expect(page).not.toMatch(/<a\\s+[\\s\\S]*?href=\\{['"]\\/jobs\\//);
+    expect(page).not.toContain('<a');
 
     for (const source of [liveShell, allDay, daySegment, periodBoard]) {
       expect(source).toContain("import Link from 'next/link'");
-      expect(source).not.toMatch(/<a\\s+[\\s\\S]*?href=\\{/);
+      expect(source).not.toContain('<a');
     }
   });
 
