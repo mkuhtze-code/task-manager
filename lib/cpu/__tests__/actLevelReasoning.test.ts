@@ -128,6 +128,29 @@ describe('Dokkit CPU — act-level situational reasoning', () => {
     )).toBe(true);
   });
 
+  it('records a same-day meeting time conflict instead of claiming a temporal match', () => {
+    const text = 'Call Jordan at 3pm tomorrow.';
+    const semanticEnvelope = makeEnvelope(text, [
+      makeAct({
+        id: 'act-call', rawSpan: text, actionVerb: 'call', objectText: 'Jordan',
+        temporalRaw: '3pm tomorrow', temporalResolvedDate: '2026-10-08',
+      }),
+    ]);
+    const result = processCpuInteraction({
+      ...base,
+      input: { type: 'text', text },
+      semanticEnvelope,
+      context: {
+        ...base.context,
+        meetings: [{ id: 'meeting-warranty', text: 'Warranty inspection', startAt: '2026-10-08T14:00:00' }],
+      },
+    });
+
+    const frame = result.decision.actReasoning[0];
+    expect(frame.constraints).toContain('meeting_time_conflict:meeting-warranty');
+    expect(frame.matches.some(match => match.kind === 'temporal')).toBe(false);
+  });
+
   it('retains conditional and dependency constraints without inventing an entity match', () => {
     const text = 'Confirm access, then start the repair once that is done.';
     const semanticEnvelope = makeEnvelope(text, [
