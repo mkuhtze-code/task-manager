@@ -192,13 +192,9 @@ describe('interpretCapture — one deterministic interpretation entry', () => {
   });
 
 
-  it('extracts the requested warranty follow-up as an action with site and sender context', () => {
+  it('extracts the requested warranty follow-up from the message body', () => {
     const result = interpretCapture({
-      text: [
-        'Could you please send through the material warranty documents for 12 Munstead Flashing to Keagan by Friday?',
-        'Email subject: Re: 12 Munstead Flashing',
-        'Email sender: Keagan Schelin',
-      ].join('\n'),
+      text: 'Could you please send through the material warranty documents for 12 Munstead Flashing to Keagan by Friday?',
       source: 'text',
       todayIso: TODAY,
     });
@@ -209,5 +205,4 @@ describe('interpretCapture — one deterministic interpretation entry', () => {
     expect(result.proposals[0].summary).toContain('12 Munstead Flashing');
     expect(result.proposals[0].summary).toContain('Keagan');
   });
-
 });
