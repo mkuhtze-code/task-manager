@@ -1,6 +1,12 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+
+const isInternalTaskDrag = (types: readonly string[]) => types.includes('application/x-dokkit-task');
+const acceptsDroppedEmail = (types: readonly string[]) =>
+  !isInternalTaskDrag(types) && types.some((type) =>
+    ['text/plain', 'text/html', 'text/uri-list', 'message/rfc822', 'Files'].includes(type)
+  );
 import { TodayPeriodBoard } from '@/components/today/TodayPeriodBoard';
 import type { TodayFigureMarksProps } from '@/components/today/TodayFigureMarks';
 import { readDroppedEmail, type DroppedEmail } from '@/lib/capture/parseDroppedEmail';
@@ -55,35 +61,35 @@ export function TodayDayObject({
 }: TodayDayObjectProps) {
   const [emailDragActive, setEmailDragActive] = useState(false);
   const dragDepth = useRef(0);
-  const isInternalTaskDrag = (types: readonly string[]) => types.includes('application/x-dokkit-task');
-  const acceptsEmail = (types: readonly string[]) => !isInternalTaskDrag(types) && types.some(type => ['text/plain', 'text/html', 'text/uri-list', 'message/rfc822', 'Files'].includes(type));
+  const onEmailDropRef = useRef(onEmailDrop);
+  useEffect(() => { onEmailDropRef.current = onEmailDrop; }, [onEmailDrop]);
 
   useEffect(() => {
     if (!isDesktop || !onEmailDrop) return;
     const handleEnter = (event: DragEvent) => {
-      if (!event.dataTransfer || !acceptsEmail(Array.from(event.dataTransfer.types))) return;
+      if (!event.dataTransfer || !acceptsDroppedEmail(Array.from(event.dataTransfer.types))) return;
       event.preventDefault();
       dragDepth.current += 1;
       setEmailDragActive(true);
     };
     const handleOver = (event: DragEvent) => {
-      if (!event.dataTransfer || !acceptsEmail(Array.from(event.dataTransfer.types))) return;
+      if (!event.dataTransfer || !acceptsDroppedEmail(Array.from(event.dataTransfer.types))) return;
       event.preventDefault();
       event.dataTransfer.dropEffect = 'copy';
     };
     const handleLeave = (event: DragEvent) => {
-      if (!event.dataTransfer || !acceptsEmail(Array.from(event.dataTransfer.types))) return;
+      if (!event.dataTransfer || !acceptsDroppedEmail(Array.from(event.dataTransfer.types))) return;
       dragDepth.current = Math.max(0, dragDepth.current - 1);
       if (dragDepth.current === 0 && !event.relatedTarget) setEmailDragActive(false);
     };
     const handleDrop = (event: DragEvent) => {
-      if (!event.dataTransfer || !acceptsEmail(Array.from(event.dataTransfer.types))) return;
+      if (!event.dataTransfer || !acceptsDroppedEmail(Array.from(event.dataTransfer.types))) return;
       event.preventDefault();
       event.stopPropagation();
       dragDepth.current = 0;
       setEmailDragActive(false);
       void readDroppedEmail(event.dataTransfer).then((parsed) => {
-        if (parsed) onEmailDrop(parsed);
+        if (parsed) onEmailDropRef.current?.(parsed);
       });
     };
     document.addEventListener('dragenter', handleEnter);
@@ -97,7 +103,7 @@ export function TodayDayObject({
       document.removeEventListener('drop', handleDrop);
       dragDepth.current = 0;
     };
-  }, [isDesktop, onEmailDrop]);
+  }, [isDesktop]);
 
   return (
     <div className="today-day-object today-day-object--period-board">
@@ -111,10 +117,10 @@ export function TodayDayObject({
       <div
         className="today-day-object__stream"
         data-email-drag-active={emailDragActive ? 'true' : undefined}
-        onDragEnter={isDesktop && onEmailDrop ? event => { if (acceptsEmail(Array.from(event.dataTransfer.types))) { event.preventDefault(); setEmailDragActive(true); } } : undefined}
-        onDragOver={isDesktop && onEmailDrop ? event => { if (acceptsEmail(Array.from(event.dataTransfer.types))) { event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; } } : undefined}
+        onDragEnter={isDesktop && onEmailDrop ? event => { if (acceptsDroppedEmail(Array.from(event.dataTransfer.types))) { event.preventDefault(); setEmailDragActive(true); } } : undefined}
+        onDragOver={isDesktop && onEmailDrop ? event => { if (acceptsDroppedEmail(Array.from(event.dataTransfer.types))) { event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; } } : undefined}
         onDragLeave={isDesktop && onEmailDrop ? event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setEmailDragActive(false); } : undefined}
-        onDrop={isDesktop && onEmailDrop ? event => { if (isInternalTaskDrag(Array.from(event.dataTransfer.types))) { event.stopPropagation(); return; } event.preventDefault(); event.stopPropagation(); dragDepth.current = 0; setEmailDragActive(false); void readDroppedEmail(event.dataTransfer).then(parsed => { if (parsed) onEmailDrop(parsed); }); } : undefined}
+        onDrop={isDesktop && onEmailDrop ? event => { if (isInternalTaskDrag(Array.from(event.dataTransfer.types))) { event.stopPropagation(); return; } event.preventDefault(); event.stopPropagation(); dragDepth.current = 0; setEmailDragActive(false); void readDroppedEmail(event.dataTransfer).then(parsed => { if (parsed) onEmailDropRef.current?.(parsed); }); } : undefined}
       >
         {emailDragActive ? <div className="today-email-drop-veil" role="status"><span className="today-email-drop-veil__mark">＋</span><strong>Add to Dokkit</strong><span>Release to interpret the email and review what belongs in your day</span></div> : null}
         <TodayPeriodBoard
