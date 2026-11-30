@@ -2707,7 +2707,6 @@ export function TodayPage() {
                 alert(result?.error || 'Could not record this meeting.');
                 return;
               }
-              const createdAt = new Date().toISOString();
               setMeetings((current) => [{
                 id: result.id,
                 text: payload.text,
