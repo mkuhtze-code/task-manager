@@ -50,7 +50,7 @@ describe('Today period board structure contract', () => {
     expect(board).toContain('allDayWorkRows');
     expect(board).toContain('today-period-board__all-day-work');
     expect(board).toContain("const label = (row.task.estimate_mins ?? 0) >= 420 ? 'All-day' : 'Long-block';");
-    expect(board).toContain('aria-label={`${label} work: ${row.task.text}`}');
+    expect(board).toContain('aria-label={`${label} work: ${row.task.text}. On desktop, drag to a period or press Alt+1 through Alt+4 to move it.`}');
     expect(board).toContain('dayRows');
     expect(board).toContain('All-day work is listed above.');
     expect(surfaces).toContain('.today-period-board__all-day-work-item');
