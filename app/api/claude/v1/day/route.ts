@@ -37,8 +37,9 @@ function localizeInstant(value: string, timeZone: string): Date {
 }
 
 function validDay(value: string | null): value is string {
-  return !!value && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
-    !Number.isNaN(new Date(value + 'T00:00:00Z').getTime());
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(value + 'T00:00:00Z');
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 
 export async function GET(request: NextRequest) {
