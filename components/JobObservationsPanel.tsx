@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabaseClient';
 import type {
@@ -44,8 +44,10 @@ export default function JobObservationsPanel(props: {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState(defaultCollapsed);
+  const requestRef = useRef(0);
 
   const load = useCallback(async () => {
+    const requestId = ++requestRef.current;
     setLoading(true);
     setError(null);
 
@@ -58,6 +60,7 @@ export default function JobObservationsPanel(props: {
       .eq('job_id', jobId)
       .eq('user_id', userId);
 
+    if (requestId !== requestRef.current) return;
     if (mErr) {
       setError(mErr.message);
       setLoading(false);
@@ -92,6 +95,7 @@ export default function JobObservationsPanel(props: {
       .in('meeting_id', meetingIds)
       .order('captured_at', { ascending: false });
 
+    if (requestId !== requestRef.current) return;
     if (oErr) {
       setError(oErr.message);
       setLoading(false);
@@ -109,12 +113,19 @@ export default function JobObservationsPanel(props: {
     >();
 
     if (obsIds.length > 0) {
-      const { data: media } = await supabase
+      const { data: media, error: mediaError } = await supabase
         .from('meeting_media')
         .select('*')
         .eq('user_id', userId)
         .in('observation_id', obsIds)
         .order('captured_at', { ascending: true });
+
+      if (requestId !== requestRef.current) return;
+      if (mediaError) {
+        setError(mediaError.message);
+        setLoading(false);
+        return;
+      }
 
       for (const row of (media || []) as MeetingMedia[]) {
         if (!row.observation_id) continue;
@@ -147,6 +158,9 @@ export default function JobObservationsPanel(props: {
 
   useEffect(() => {
     void load();
+    return () => {
+      requestRef.current += 1;
+    };
   }, [load]);
 
   function previewLabel(
