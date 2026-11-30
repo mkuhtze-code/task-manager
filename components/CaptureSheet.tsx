@@ -18,7 +18,9 @@ JobSuggestion,
 LocationMemorySuggestion,
 } from '@/lib/taskIntelligence';
 import type { CaptureContextDecision } from '@/lib/thinking/types';
-import { fmtMins, minsToInput, fmtClock, parseMins } from '@/lib/timeFormat';
+import { fmtMins, minsToInput, fmtClock, parseMins, localDateStr } from '@/lib/timeFormat';
+import { parseMeetingInput, parseTimeInput, combineDateAndTime } from '@/lib/meetingUtils';
+import type { DroppedEmail } from '@/lib/capture/parseDroppedEmail';
 import type { Job } from '@/lib/jobTypes';
 import { parseThought, type ThoughtParts } from '@/lib/unifiedInput/parse';
 import {
@@ -320,6 +322,9 @@ durationExplain?: string | null;
 error: string;
 onClose: () => void;
 captureSource?: 'ui' | 'email' | 'claude' | 'agent';
+emailContext?: DroppedEmail | null;
+onCreateEmailMeeting?: (payload: { text: string; durationMins: number; startTime: string | null; jobId: string | null; locationText: string | null; notes: string; participants: string[] }) => Promise<boolean>;
+onCreateEmailJob?: (payload: { name: string; client: string; locationText: string; lat: number | null; lng: number | null; scheduledDate: string | null }) => Promise<string | null>;
 captureOrigin?: { x: number; y: number } | null;
 userId?: string | null;
 listOps?: TaskListOps | null;
@@ -375,6 +380,9 @@ durationExplain = null,
 error,
 onClose,
 captureSource = 'ui',
+emailContext = null,
+onCreateEmailMeeting,
+onCreateEmailJob,
 captureOrigin = null,
 userId = null,
 listOps = null,
@@ -388,6 +396,112 @@ dockMeetings = [],
 travelMins = null,
 visitDurationMins = null,
 } = props;
+
+const [emailKind, setEmailKind] = useState<'task' | 'meeting' | 'job'>(emailContext?.suggestedKind ?? 'task');
+const [emailMeetingTitle, setEmailMeetingTitle] = useState('');
+const [emailMeetingDate, setEmailMeetingDate] = useState('');
+const [emailMeetingTime, setEmailMeetingTime] = useState('');
+const [emailMeetingDuration, setEmailMeetingDuration] = useState('30m');
+const [emailMeetingLocation, setEmailMeetingLocation] = useState('');
+const [emailMeetingJobId, setEmailMeetingJobId] = useState<string | null>(null);
+const [emailAttendees, setEmailAttendees] = useState('');
+const [emailJobName, setEmailJobName] = useState('');
+const [emailJobClient, setEmailJobClient] = useState('');
+const [emailJobLocation, setEmailJobLocation] = useState('');
+const [emailJobDate, setEmailJobDate] = useState('');
+const [emailCreateBusy, setEmailCreateBusy] = useState(false);
+const [emailCreateError, setEmailCreateError] = useState('');
+const [emailMeetingCreated, setEmailMeetingCreated] = useState(false);
+const [emailCreatedJobId, setEmailCreatedJobId] = useState<string | null>(null);
+
+useEffect(() => {
+  if (!emailContext) return;
+  const preview = parseMeetingInput(emailContext.subject + ' ' + emailContext.body, jobs, localDateStr(new Date()));
+  setEmailKind(emailContext.suggestedKind);
+  setEmailMeetingTitle(preview.title || emailContext.subject);
+  setEmailMeetingDate(preview.date || '');
+  setEmailMeetingTime(preview.clock
+    ? String(preview.clock.hour).padStart(2, '0') + ':' + String(preview.clock.minute).padStart(2, '0')
+    : '');
+  setEmailMeetingDuration('30m');
+  setEmailMeetingLocation(emailContext.locationHint || preview.locationHint || '');
+  setEmailMeetingJobId(captureJobId || (preview.resolution.state === 'proposed' ? preview.resolution.candidate.jobId : null));
+  setEmailAttendees(emailContext.attendees.join(', '));
+  setEmailJobName(emailContext.jobName || emailContext.subject);
+  setEmailJobClient(emailContext.clientName || '');
+  setEmailJobLocation(emailContext.locationHint || '');
+  setEmailJobDate(preview.date || '');
+  setEmailCreateError('');
+  setEmailMeetingCreated(false);
+  setEmailCreatedJobId(null);
+  setEmailJobCreatedState(false);
+}, [emailContext?.captureText]);
+
+const [emailJobCreatedState, setEmailJobCreatedState] = useState(false);
+
+async function createEmailMeeting() {
+  if (!emailContext || !onCreateEmailMeeting || emailCreateBusy || !emailMeetingTitle.trim()) return;
+  setEmailCreateBusy(true);
+  setEmailCreateError('');
+  try {
+    const clock = parseTimeInput(emailMeetingTime);
+    const ok = await onCreateEmailMeeting({
+      text: emailMeetingTitle.trim(),
+      durationMins: parseMins(emailMeetingDuration) ?? 30,
+      startTime: emailMeetingDate ? combineDateAndTime(emailMeetingDate, clock) : null,
+      jobId: emailMeetingJobId,
+      locationText: emailMeetingLocation.trim() || null,
+      notes: emailContext.notes,
+      participants: emailAttendees.split(/[,;\n]/).map((name) => name.trim()).filter(Boolean),
+    });
+    if (ok) {
+      setEmailMeetingCreated(true);
+      if (emailMeetingJobId) setCaptureJobId(emailMeetingJobId);
+    } else {
+      setEmailCreateError('The meeting was not recorded. Check the details and try again.');
+    }
+  } catch (error) {
+    setEmailCreateError(error instanceof Error ? error.message : 'The meeting was not recorded.');
+  } finally {
+    setEmailCreateBusy(false);
+  }
+}
+
+async function createEmailJob() {
+  if (!emailContext || !onCreateEmailJob || emailCreateBusy || !emailJobName.trim()) return;
+  setEmailCreateBusy(true);
+  setEmailCreateError('');
+  try {
+    const jobId = await onCreateEmailJob({
+      name: emailJobName.trim(),
+      client: emailJobClient.trim(),
+      locationText: emailJobLocation.trim(),
+      lat: null,
+      lng: null,
+      scheduledDate: emailJobDate || null,
+    });
+    if (jobId) {
+      setEmailCreatedJobId(jobId);
+      setEmailJobCreatedState(true);
+      setCaptureJobId(jobId);
+    } else {
+      setEmailCreateError('The job was not created. Check the details and try again.');
+    }
+  } catch (error) {
+    setEmailCreateError(error instanceof Error ? error.message : 'The job was not created.');
+  } finally {
+    setEmailCreateBusy(false);
+  }
+}
+
+function switchEmailToTaskReview() {
+  if (!emailContext) return;
+  setEmailKind('task');
+  draftTextRef.current = emailContext.captureText;
+  setTaskText(emailContext.captureText);
+  setTranscriptNeedsInterpretation(true);
+  setCollectionFeedback('Review the task proposals from this email. Nothing is saved until you add them.');
+}
 
 // The input owns its keystroke state; this ref is the synchronous source of
 // truth for Dock/Enter while parent state receives only committed drafts.
@@ -1377,6 +1491,55 @@ onClick={(e) => e.stopPropagation()}
     </header>
 
     <div className="capture-act-body" data-testid="capture-review-scroll-region">
+    {captureSource === 'email' && emailContext ? (
+      <section className="capture-email-review" aria-label="Review inbound email">
+        <header>
+          <span>INBOUND / EMAIL</span>
+          <strong>{emailContext.subject}</strong>
+          <small>{emailContext.sender || 'Sender not supplied'}{emailContext.sentAt ? ' · ' + emailContext.sentAt : ''}</small>
+        </header>
+        <p className="capture-email-review__evidence">{emailContext.body.slice(0, 900)}{emailContext.body.length > 900 ? '…' : ''}</p>
+        {emailContext.messageUrl ? <a href={emailContext.messageUrl} target="_blank" rel="noopener noreferrer">Open source message</a> : null}
+        <label className="capture-email-review__kind">Create as
+          <select aria-label="Email record type" value={emailKind} onChange={(event) => { setEmailKind(event.target.value as 'task' | 'meeting' | 'job'); setEmailCreateError(''); }}>
+            <option value="task">Task / actions</option>
+            <option value="meeting">Meeting</option>
+            <option value="job">New job / work order</option>
+          </select>
+        </label>
+        {emailKind === 'meeting' ? (
+          <div className="capture-email-review__fields">
+            <label>Meeting title<input value={emailMeetingTitle} onChange={(event) => setEmailMeetingTitle(event.target.value)} /></label>
+            <div className="capture-email-review__field-pair">
+              <label>Date<input type="date" value={emailMeetingDate} onChange={(event) => setEmailMeetingDate(event.target.value)} /></label>
+              <label>Time<input type="time" value={emailMeetingTime} onChange={(event) => setEmailMeetingTime(event.target.value)} /></label>
+            </div>
+            <div className="capture-email-review__field-pair">
+              <label>Duration<input value={emailMeetingDuration} onChange={(event) => setEmailMeetingDuration(event.target.value)} placeholder="30m" /></label>
+              <label>Job link<select value={emailMeetingJobId ?? ''} onChange={(event) => setEmailMeetingJobId(event.target.value || null)}>
+                <option value="">No job link</option>
+                {jobs.map((job) => <option key={job.id} value={job.id}>{job.name}</option>)}
+              </select></label>
+            </div>
+            <label>Location<input value={emailMeetingLocation} onChange={(event) => setEmailMeetingLocation(event.target.value)} /></label>
+            <label>Attendees / recipients (confirm)<textarea rows={2} value={emailAttendees} onChange={(event) => setEmailAttendees(event.target.value)} /></label>
+            <button type="button" className="btn btn-steel" disabled={emailCreateBusy || !emailMeetingTitle.trim()} onClick={() => void createEmailMeeting()}>{emailCreateBusy ? 'Recording…' : 'Create meeting'}</button>
+            {emailMeetingCreated ? <button type="button" className="btn btn-ghost" onClick={switchEmailToTaskReview}>Also review tasks from this email</button> : null}
+          </div>
+        ) : null}
+        {emailKind === 'job' ? (
+          <div className="capture-email-review__fields">
+            <label>Job / work order name<input value={emailJobName} onChange={(event) => setEmailJobName(event.target.value)} /></label>
+            <label>Client<input value={emailJobClient} onChange={(event) => setEmailJobClient(event.target.value)} /></label>
+            <label>Site / location<input value={emailJobLocation} onChange={(event) => setEmailJobLocation(event.target.value)} /></label>
+            <label>Scheduled date<input type="date" value={emailJobDate} onChange={(event) => setEmailJobDate(event.target.value)} /></label>
+            <button type="button" className="btn btn-steel" disabled={emailCreateBusy || !emailJobName.trim()} onClick={() => void createEmailJob()}>{emailCreateBusy ? 'Creating…' : 'Create job'}</button>
+            {emailJobCreatedState ? <button type="button" className="btn btn-ghost" onClick={switchEmailToTaskReview}>Review optional tasks for this job</button> : null}
+          </div>
+        ) : null}
+        {emailCreateError ? <p className="capture-email-review__error" role="alert">{emailCreateError}</p> : null}
+      </section>
+    ) : null}
     {commitConfirmation ? <div className="capture-commit-confirmation" role="status" aria-live="polite"><strong>{commitConfirmation}</strong><p>Today has been refreshed with the accepted work.</p></div> : null}
     <section className="capture-dump-workspace" aria-label="Day dump" aria-busy={dockBusy} data-review-open={pendingCaptureBatch ? "true" : "false"}>
       <div className="capture-dump-workspace__heading"><span className="day-act-kicker">{pendingCaptureBatch ? "SOURCE" : "DUMP"}</span><strong>{pendingCaptureBatch ? "Original day dump" : "Your day, unfiltered"}</strong></div>
@@ -2031,7 +2194,7 @@ onClick={(e) => e.stopPropagation()}
     </div>
     </div>
     <footer className="capture-act-footer ins-day-act-footer" data-testid="capture-commit-footer">
-    <button
+    {captureSource !== 'email' || emailKind === 'task' ? <button
       type="button"
       className="btn btn-steel capture-dock-btn"
       disabled={
@@ -2043,7 +2206,7 @@ onClick={(e) => e.stopPropagation()}
       onClick={() => commitConfirmation ? onClose() : tryDock()}
     >
       {commitConfirmation ? 'Back to Today' : dockBusy ? (pendingCaptureBatch ? 'Saving…' : 'Interpreting…') : transcriptNeedsInterpretation ? 'Re-interpret day' : pendingCaptureBatch?.completed ? 'Processed' : pendingCaptureBatch ? `${pendingCaptureBatch.proposals.some((item) => item.selected !== false && item.operation === 'update' && item.existingTaskId) ? 'Apply selected' : 'Add selected to Today'} (${pendingCaptureBatch.proposals.filter((item) => item.selected !== false && (item.status === 'pending' || item.status === 'failed')).length})` : 'Review day dump'}
-    </button>
+    </button> : <span className="capture-email-review__footer-note">Review the email record above before creating it.</span>}
     </footer>
   </div>
 </div>
