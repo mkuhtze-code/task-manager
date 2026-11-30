@@ -75,7 +75,7 @@ export async function GET(req: NextRequest) {
   }>;
   const jobs = jobsResult.data ?? [];
 
-  const commitments = [
+  const actualCommitments = [
     ...calendarEvents.map((event) => ({
       id: event.id,
       title: event.title,
@@ -100,11 +100,17 @@ export async function GET(req: NextRequest) {
     }),
   ];
 
+  const projectionCommitments = actualCommitments.map((commitment) => ({
+    ...commitment,
+    start_at: wallClockIso(commitment.start_at, timezone),
+    end_at: wallClockIso(commitment.end_at, timezone),
+  }));
+
   const dayRows = tasks.map((task) => ({
     task,
     remainingForThis: Math.max(0, (task.estimate_mins || 0) - (task.logged_mins || 0)),
   }));
-  const segments = deriveDayObjectSegments(dayRows, commitments, 0, undefined, date);
+  const segments = deriveDayObjectSegments(dayRows, projectionCommitments, 0, undefined, date);
   const segmentById = new Map(segments.map((segment) => [segment.id, segment]));
   const periods = ['morning', 'midday', 'afternoon', 'evening'].map((id) => {
     const segment = segmentById.get(id);
@@ -113,7 +119,17 @@ export async function GET(req: NextRequest) {
       id,
       label: id[0].toUpperCase() + id.slice(1),
       taskIds: [...(overnight?.rows ?? []), ...(segment?.rows ?? [])].map((row) => row.task.id),
-      commitments: [...(overnight?.commitments ?? []), ...(segment?.commitments ?? [])],
+      commitments: [...(overnight?.commitments ?? []), ...(segment?.commitments ?? [])].map((commitment) => {
+        const actual = actualCommitments.find((item) => item.id === commitment.id);
+        return {
+          id: commitment.id,
+          title: commitment.title,
+          startAt: actual?.start_at ?? null,
+          endAt: actual?.end_at ?? null,
+          allDay: actual?.all_day ?? false,
+          kind: commitment.kind,
+        };
+      }),
       estimatedMinutes: (overnight?.loadMins ?? 0) + (segment?.loadMins ?? 0),
     };
   });
