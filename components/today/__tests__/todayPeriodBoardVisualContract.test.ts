@@ -114,7 +114,7 @@ describe('Today period board structure contract', () => {
     const liveShell = read('components/today/TodayLiveShell.tsx');
     for (const source of [board, allDay, segment, liveShell]) {
       expect(source).toContain("import Link from 'next/link'");
-      expect(source).not.toContain('<a');
+      expect(source).not.toMatch(/<a(?:\s|>)/);
     }
   });
 
