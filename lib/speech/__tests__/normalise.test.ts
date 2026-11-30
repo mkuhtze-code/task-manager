@@ -75,6 +75,22 @@ describe('corrections / backtracking', () => {
     ]));
     expect(text).toBe('Create a job for Henderson extension.');
   });
+
+  it('keeps following temporal language outside the corrected entity', () => {
+    const { text, corrections } = detectCorrections(
+      'Create a new job for Henderson roof — sorry, Henderson extension tomorrow.'
+    );
+    expect(corrections).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        marker: 'sorry',
+        originalRaw: 'Henderson roof',
+        correctedRaw: 'Henderson extension',
+        facet: 'entity',
+        confidence: 'high',
+      }),
+    ]));
+    expect(text).toBe('Create a new job for Henderson extension tomorrow.');
+  });
 });
 
 describe('spoken numbers', () => {
