@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { authedFetch, authedGet, apiUrl } from '@/lib/authedFetch';
 import { supabase } from '@/lib/supabaseClient';
 
@@ -24,7 +24,7 @@ export function ClaudeIntegrationSettings() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
-  async function loadKeys() {
+  const loadKeys = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
@@ -36,9 +36,9 @@ export function ClaudeIntegrationSettings() {
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
 
-  useEffect(() => { void loadKeys(); }, []);
+  useEffect(() => { void loadKeys(); }, [loadKeys]);
 
   async function createKey(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
