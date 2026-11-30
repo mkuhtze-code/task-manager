@@ -10,6 +10,7 @@ import { useDesktopWorkspaceKeys } from '@/hooks/useDesktopWorkspaceKeys';
 import { registerDesktopPrimaryAction } from '@/lib/captureOpen';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabaseClient';
+import { loadJobWorkspace } from '@/lib/jobs/loadJobWorkspace';
 import type { Meeting } from '@/lib/meetingTypes';
 import { fmtMeetingWindow } from '@/lib/meetingUtils';
 import type { Job } from '@/lib/jobTypes';
@@ -68,6 +69,7 @@ export default function JobDetailPage() {
   useProRedirect(!entLoading && Boolean(session), canJobs, 'jobs');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [loadWarnings, setLoadWarnings] = useState<string[]>([]);
   const loadSequenceRef = useRef(0);
   const [job, setJob] = useState<Job | null>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -225,104 +227,26 @@ export default function JobDetailPage() {
     const requestId = ++loadSequenceRef.current;
     setLoading(true);
     setError(null);
-    const userId = session.user.id;
+    setLoadWarnings([]);
 
-    // Independent job context reads run together. The old waterfall made a
-    // Job feel sluggish because each Supabase round-trip waited for the last.
-    const [
-      jobResult,
-      jobsResult,
-      tasksResult,
-      meetingsResult,
-      historyResult,
-      eventsResult,
-      aliasesResult,
-    ] = await Promise.all([
-      supabase.from('jobs').select('*').eq('id', jobId).eq('user_id', userId).maybeSingle(),
-      supabase.from('jobs').select('*').eq('user_id', userId).neq('id', jobId).order('created_at', { ascending: false }),
-      supabase.from('tasks').select('*').eq('job_id', jobId).eq('user_id', userId).order('order_index', { ascending: true }),
-      supabase.from('meetings').select('*').eq('job_id', jobId).eq('user_id', userId).order('start_time', { ascending: false }).limit(30),
-      supabase.from('tasks').select('text, actual_mins, location_text, lat, lng, job_id, created_at, completed_at').eq('user_id', userId).eq('status', 'done').not('actual_mins', 'is', null).order('completed_at', { ascending: false }).limit(500),
-      supabase.from('surface_events').select('id, user_id, surface, active, created_at').eq('user_id', userId).order('created_at', { ascending: false }).limit(200),
-      supabase.from('entity_aliases').select('id, user_id, alias, entity_type, entity_id, source, active, created_at, updated_at').eq('user_id', userId),
-    ]);
-
+    const result = await loadJobWorkspace(jobId, session.user.id);
     if (requestId !== loadSequenceRef.current) return;
 
-    const { data: jobRow, error: jobErr } = jobResult;
-    if (jobErr || !jobRow) {
-      console.error(jobErr);
-      setError("This job couldn't load — tap to retry");
-      setLoading(false);
-      return;
-    }
-    if (jobsResult.error || tasksResult.error) {
-      console.error(jobsResult.error || tasksResult.error);
-      setError("This job couldn't load — tap to retry");
+    if (!result.ok) {
+      setError(result.error);
       setLoading(false);
       return;
     }
 
-    const taskList = (tasksResult.data || []) as Task[];
-    setJob(jobRow as Job);
-    setJobs([jobRow as Job, ...((jobsResult.data as Job[]) || [])]);
-    setTasks(taskList);
-    setJobMeetings((meetingsResult.data as Meeting[]) || []);
-
-    // Subtasks are the only dependent read: their task IDs come from the
-    // scoped Job task result. Clear stale state when the Job has no tasks.
-    if (taskList.length > 0) {
-      const ids = taskList.map((task) => task.id);
-      const { data: subRows, error: subtaskError } = await supabase
-        .from('subtasks')
-        .select('*')
-        .eq('user_id', userId)
-        .in('task_id', ids)
-        .order('order_index', { ascending: true });
-      if (requestId !== loadSequenceRef.current) return;
-      if (subtaskError) {
-        console.error(subtaskError);
-        setError("Some job task details couldn't load — tap to retry");
-        setLoading(false);
-        return;
-      }
-      const grouped: Record<string, Subtask[]> = {};
-      (subRows || []).forEach((subtask: Subtask) => {
-        if (!grouped[subtask.task_id]) grouped[subtask.task_id] = [];
-        grouped[subtask.task_id].push(subtask);
-      });
-      setSubtasksByTask(grouped);
-    } else {
-      setSubtasksByTask({});
-    }
-
-    // Keep the same user-wide runtime history used by Today and the Jobs register.
-    setHistory(
-      (historyResult.data || []).map((row: any) => ({
-        text: row.text,
-        actual_mins: row.actual_mins,
-        location_text: row.location_text,
-        lat: row.lat,
-        lng: row.lng,
-        job_id: row.job_id,
-        created_at: row.created_at,
-        completed_at: row.completed_at,
-      }))
-    );
-    if (eventsResult.data) setSurfaceEvents(eventsResult.data as SurfaceEvent[]);
-    if (aliasesResult.data) {
-      setEntityAliases(
-        (aliasesResult.data as any[])
-          .filter((row) => row.active !== false)
-          .map((row) => ({
-            alias: row.alias,
-            entityType: row.entity_type,
-            entityId: row.entity_id,
-            active: row.active !== false,
-          }))
-      );
-    }
-
+    setJob(result.job);
+    setJobs(result.jobs);
+    setTasks(result.tasks);
+    setJobMeetings(result.meetings);
+    setSubtasksByTask(result.subtasksByTask);
+    setHistory(result.history);
+    setSurfaceEvents(result.surfaceEvents);
+    setEntityAliases(result.entityAliases);
+    setLoadWarnings(result.warnings);
     setLoading(false);
   }
 
@@ -901,6 +825,15 @@ export default function JobDetailPage() {
         <button className="recalc-error ins-detail-state ins-detail-state--error" onClick={load} disabled={loading}>
           {error}
         </button>
+      )}
+
+      {loadWarnings.length > 0 && !loading && (
+        <div className="ins-detail-state" role="status" aria-live="polite">
+          <span>{loadWarnings.join(' · ')}</span>
+          <button type="button" className="meeting-pill meeting-pill--quiet" onClick={load}>
+            Retry supporting data
+          </button>
+        </div>
       )}
 
       {loading ? (
