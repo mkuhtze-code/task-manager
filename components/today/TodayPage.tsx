@@ -313,10 +313,11 @@ export function TodayPage() {
   }, [session?.user?.id]);
   const [captureOpen, setCaptureOpen] = useState(false);
   const [captureSource, setCaptureSource] = useState<'ui' | 'email'>('ui');
+  const [droppedEmail, setDroppedEmail] = useState<DroppedEmail | null>(null);
   const [captureOrigin, setCaptureOrigin] = useState<{ x: number; y: number } | null>(null);
 
   // Desktop sidebar Dock it opens without a board-origin transition.
-  useEffect(() => registerCaptureOpen(() => { setCaptureSource('ui'); setCaptureOrigin(null); setCaptureOpen(true); }), []);
+  useEffect(() => registerCaptureOpen(() => { setCaptureSource('ui'); setDroppedEmail(null); setCaptureOrigin(null); setCaptureOpen(true); }), []);
   const recordEvent = useRecordSurfaceEvent();
   const { isDesktop } = useSurfaceMode();
 
@@ -2590,10 +2591,11 @@ export function TodayPage() {
         isLoading={!taskDataReady && tasks.length === 0 && !taskLoadError}
         captureOpen={captureOpen}
         isDesktop={isDesktop}
-        onCapture={(origin) => { setCaptureSource('ui'); setCaptureOrigin(origin); setCaptureOpen(true); }}
+        onCapture={(origin) => { setCaptureSource('ui'); setDroppedEmail(null); setCaptureOrigin(origin); setCaptureOpen(true); }}
         onMoveTaskToPeriod={moveTaskToPeriod}
         onEmailDrop={(email: DroppedEmail) => {
           setCaptureSource('email');
+          setDroppedEmail(email);
           setCaptureOrigin(null);
           setTaskText(email.captureText);
           setCaptureOpen(true);
@@ -2712,9 +2714,31 @@ export function TodayPage() {
           confirmedJobId={confirmedJobId}
           durationExplain={captureDurationExplain}
           error={error}
-          onClose={() => { setCaptureOpen(false); setCaptureOrigin(null); setCaptureSource('ui'); }}
+          onClose={() => { setCaptureOpen(false); setCaptureOrigin(null); setCaptureSource('ui'); setDroppedEmail(null); }}
           captureOrigin={captureOrigin}
           captureSource={captureSource}
+          emailContext={droppedEmail}
+          onCreateEmailMeeting={async (payload) => {
+            const result = await authedFetch('/api/meetings', {
+              ...payload,
+              origin: 'email',
+            });
+            if (!result.id) return false;
+            await loadEverything();
+            refreshDayModel();
+            return true;
+          }}
+          onCreateEmailJob={async (payload) => {
+            const result = await authedFetch('/api/jobs', {
+              ...payload,
+              origin: 'email',
+            });
+            if (!result.id) return null;
+            if (result.job) setJobs((current) => [result.job as Job, ...current.filter((job) => job.id !== result.id)]);
+            setCaptureJobId(result.id);
+            refreshDayModel();
+            return result.id as string;
+          }}
           userId={session?.user?.id ?? null}
           listOps={listOps}
           graphTasks={tasks.map((t) => ({ id: t.id, text: t.text, status: t.status, jobId: t.job_id, surfaceDate: t.surface_date, dueDate: t.due_date ?? null }))}
