@@ -156,7 +156,7 @@ export function detectCorrections(text: string): { text: string; corrections: Co
   });
   // Correct a named job/task entity without dropping the action that introduces it.
   // Example: "Create a job for Henderson roof — sorry, Henderson extension."
-  const entityCorrection = /\b((?:create|open|update|find)\s+(?:a\s+)?(?:job|task)\s+for\s+)([A-Z][\w'’-]*(?:\s+[\w'’-]+){0,2})\s*[,—-]?\s*(?:actually|sorry|i\s+mean)\s*[,—-]?\s*([A-Z][\w'’-]*(?:\s+[\w'’-]+){0,2})/g;
+  const entityCorrection = /\b((?:create|open|update|find)\s+(?:a\s+)?(?:job|task)\s+for\s+)([A-Z][\w'’-]*(?:\s+[\w'’-]+){0,2})\s*[,—-]?\s*(?:actually|sorry|i\s+mean)\s*[,—-]?\s*([A-Z][\w'’-]*(?:\s+[\w'’-]+){0,2})/gi;
   working = working.replace(entityCorrection, (_full, prefix, originalEntity, correctedEntity) => {
     corrections.push({
       marker: 'actually',
