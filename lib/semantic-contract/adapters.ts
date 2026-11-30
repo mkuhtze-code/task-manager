@@ -86,15 +86,21 @@ export function fromSpeechInterpretation(
   // The speech normaliser can retain an explicit correction even when the
   // semantic act composer has not attached it to the utterance correction
   // chain. Preserve that source evidence rather than emitting an empty chain.
+  // Corrections can be attached to the individual semantic act even when
+  // the utterance-level chain is empty. Preserve that richer act evidence
+  // before falling back to the speech normaliser's correction spans.
+  const actCorrections = (semantic?.acts ?? []).flatMap((act) => act.corrections ?? []);
   const correctionChain = semantic?.correctionChain.length
     ? semantic.correctionChain.map((correction) => ({ ...correction }))
-    : interpretation.corrections.map((correction, order) => ({
-        from: correction.originalRaw,
-        to: correction.correctedRaw,
-        marker: correction.marker,
-        facet: correction.facet,
-        order,
-      }));
+    : actCorrections.length
+      ? actCorrections.map((correction, order) => ({ ...correction, order }))
+      : interpretation.corrections.map((correction, order) => ({
+          from: correction.originalRaw,
+          to: correction.correctedRaw,
+          marker: correction.marker,
+          facet: correction.facet,
+          order,
+        }));
   return {
     contract: 'dokkit.semantic-envelope',
     version: 1,
