@@ -76,7 +76,7 @@ export async function GET(request: NextRequest) {
   }
 
   const tasks = (taskResult.data ?? []).filter((task) => !task.surface_date || task.surface_date.slice(0, 10) <= day);
-  const meetings = meetingResult.data ?? [];
+  const meetings = (meetingResult.data ?? []).filter((meeting) => meeting.source !== 'outlook');
   const events = (eventResult.data ?? []).filter((event) => event.status !== 'cancelled');
   const jobs = jobResult.data ?? [];
   const settings = settingsResult.data;
@@ -221,7 +221,7 @@ async function supabaseQueryEvents(userId: string, start: string, end: string) {
     .lt('start_at', end).gt('end_at', start);
 }
 async function supabaseQueryJobs(userId: string) {
-  return supabaseAdmin.from('jobs').select('id,name').eq('user_id', userId);
+  return supabaseAdmin.from('jobs').select('id,name,location_text').eq('user_id', userId);
 }
 async function supabaseQuerySettings(userId: string) {
   return supabaseAdmin.from('user_settings').select('work_start,work_end,work_days,timezone').eq('user_id', userId).maybeSingle();
