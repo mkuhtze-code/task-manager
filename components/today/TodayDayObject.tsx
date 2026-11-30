@@ -2,11 +2,6 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-const isInternalTaskDrag = (types: readonly string[]) => types.includes('application/x-dokkit-task');
-const acceptsDroppedEmail = (types: readonly string[]) =>
-  !isInternalTaskDrag(types) && types.some((type) =>
-    ['text/plain', 'text/html', 'text/uri-list', 'message/rfc822', 'Files'].includes(type)
-  );
 import { TodayPeriodBoard } from '@/components/today/TodayPeriodBoard';
 import type { TodayFigureMarksProps } from '@/components/today/TodayFigureMarks';
 import { readDroppedEmail, type DroppedEmail } from '@/lib/capture/parseDroppedEmail';
