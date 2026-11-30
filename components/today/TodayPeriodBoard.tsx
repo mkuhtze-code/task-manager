@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { TodayFigureMarksProps, TodayTaskRowModel } from '@/components/today/TodayFigureMarks';
-import type { DayObjectCommitment } from '@/lib/today/dayObject';
+import { DAY_SEGMENTS, type DayObjectCommitment } from '@/lib/today/dayObject';
 import { commitmentDurationMins, deriveDayObjectSegments, isDayAnchorWorkRow } from '@/lib/today/dayObject';
 import { fmtClock, fmtMins, localDateStr } from '@/lib/timeFormat';
 import type { LiveDayPlan } from '@/lib/thinking/v3/liveDay';
@@ -49,12 +49,9 @@ type Period = {
   loadMins: number;
 };
 
-const PERIODS: { id: PeriodId; label: string; range: readonly [number, number] }[] = [
-  { id: 'morning', label: 'Morning', range: [360, 720] },
-  { id: 'midday', label: 'Midday', range: [720, 900] },
-  { id: 'afternoon', label: 'Afternoon', range: [900, 1080] },
-  { id: 'evening', label: 'Evening', range: [1080, 1440] },
-];
+const PERIODS: { id: PeriodId; label: string; range: readonly [number, number] }[] = DAY_SEGMENTS
+  .filter((segment) => segment.id !== 'overnight')
+  .map((segment) => ({ id: segment.id as PeriodId, label: segment.label, range: segment.range }));
 const rangeLabel = (range: readonly [number, number]) =>
   `${fmtClock(`${String(Math.floor(range[0] / 60)).padStart(2, '0')}:${String(range[0] % 60).padStart(2, '0')}`)} – ${range[1] === 1440 ? '12 am' : fmtClock(`${String(Math.floor(range[1] / 60)).padStart(2, '0')}:${String(range[1] % 60).padStart(2, '0')}`)}`;
 
