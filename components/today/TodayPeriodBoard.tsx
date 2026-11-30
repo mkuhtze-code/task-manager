@@ -242,7 +242,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
               const count = itemCount(period);
               const active = period.id === focusedPeriod.id;
               return <button key={period.id} type="button" className="today-period-board__selector-item" data-period={period.id} data-active={active} data-drop-active={dragPeriodId === period.id} data-load={periodLoadLabel(period).toLowerCase()} data-count={count} aria-pressed={active} onDragOver={isDesktop ? (event) => acceptPeriodDrop(event, period.id) : undefined} onDragLeave={() => setDragPeriodId((current) => current === period.id ? null : current)} onDrop={isDesktop ? (event) => void commitPeriodDrop(event, period.id) : undefined} onClick={() => { setFocusedPeriodId(period.id); }}>
-                <strong>{period.label}</strong><span>{count ? `${count} ${count === 1 ? 'item' : 'items'}` : periodLoadLabel(period, allDayWorkRows.length > 0)}</span>
+                <strong>{period.label}</strong><span>{dragPeriodId === period.id ? "Release to place" : count ? `${count} ${count === 1 ? 'item' : 'items'}` : periodLoadLabel(period, allDayWorkRows.length > 0)}</span>
               </button>;
             })}
           </nav>
