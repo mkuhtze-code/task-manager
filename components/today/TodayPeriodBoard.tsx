@@ -247,7 +247,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
       {allDayCommitments.length ? (
         <div className="today-period-board__all-day" aria-label="All-day commitments" data-count={allDayCommitments.length}>
           {allDayCommitments.map(item => item.href
-            ? <a key={item.id} className="today-period-board__all-day-item" href={item.href}>{item.title}</a>
+            ? <Link key={item.id} className="today-period-board__all-day-item" href={item.href}>{item.title}</Link>
             : <span key={item.id} className="today-period-board__all-day-item">{item.title}</span>)}
         </div>
       ) : null}
@@ -277,7 +277,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
               {dragPeriodId === focusedPeriod.id ? <div className="today-period-board__drop-insertion" aria-hidden="true">DROP HERE</div> : null}
               {focusedPeriod.commitments.map(item => {
                 const content = <><span>{clockLabel(item.start_at)}</span><strong>{item.title}</strong><small>{fmtMins(commitmentDurationMins(item))}</small></>;
-                return item.href ? <a key={item.id} className="today-period-board__commitment" data-kind={item.kind ?? 'calendar'} href={item.href}>{content}</a> : <div key={item.id} className="today-period-board__commitment" data-kind={item.kind ?? 'calendar'}>{content}</div>;
+                return item.href ? <Link key={item.id} className="today-period-board__commitment" data-kind={item.kind ?? 'calendar'} href={item.href}>{content}</Link> : <div key={item.id} className="today-period-board__commitment" data-kind={item.kind ?? 'calendar'}>{content}</div>;
               })}
               {focusedPeriod.rows.map(row => {
                 const metadata = [row.jobLabel, taskDuration(row), row.task.location_text].filter(Boolean);
