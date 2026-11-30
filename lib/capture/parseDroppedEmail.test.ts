@@ -80,9 +80,9 @@ describe('dropped email parsing', () => {
   it('recognizes Outlook message-list metadata without treating it as a message body', () => {
     const email = parseDroppedEmailText({
       plain: [
-        'From\\tSubject\\tReceived\\tSize\\tCategories\\t',
-        'Keagan Schelin\\tRe: 12 Munstead Flashing\\tWed 25/11\\t244 KB\\t\\t',
-      ].join('\\n'),
+        'From\tSubject\tReceived\tSize\tCategories\t',
+        'Keagan Schelin\tRe: 12 Munstead Flashing\tWed 25/11\t244 KB\t\t',
+      ].join('\n'),
     });
     expect(email).not.toBeNull();
     expect(email?.sender).toBe('Keagan Schelin');
@@ -100,7 +100,7 @@ describe('dropped email parsing', () => {
         'From: Keagan Schelin',
         'Subject: Re: 12 Munstead Flashing',
         'Date: Wed, 25 Nov 2026 09:15:00 +1300',
-      ].join('\\n'),
+      ].join('\n'),
     });
     expect(email?.contentStatus).toBe('metadata_only');
     expect(email?.body).toBe('');
@@ -113,7 +113,7 @@ describe('dropped email parsing', () => {
         'Subject: Re: 12 Munstead Flashing',
         '',
         'Could you please send through the material warranty documents for 12 Munstead Flashing to Keagan by Friday?',
-      ].join('\\n'),
+      ].join('\n'),
     });
     const captureText = email ? buildEmailCaptureInput(email) : '';
     expect(captureText.startsWith('Could you please send through')).toBe(true);
