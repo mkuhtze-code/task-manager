@@ -10,13 +10,14 @@ import type { CaptureProposalItem } from '@/lib/capture/proposal';
 export const runtime = 'nodejs';
 
 async function loadGraph(userId: string): Promise<{ graph: CaptureGraphContext; error: string | null }> {
-  const [tasks, jobs] = await Promise.all([
+  const [tasks, jobs, savedPlaces] = await Promise.all([
     supabaseAdmin.from('tasks')
       .select('id,text,status,job_id,surface_date,due_date')
       .eq('user_id', userId).neq('status', 'done'),
     supabaseAdmin.from('jobs').select('id,name,location_text').eq('user_id', userId),
+    supabaseAdmin.from('saved_places').select('id,name,keywords').eq('user_id', userId),
   ]);
-  if (tasks.error || jobs.error) return { graph: { tasks: [], jobs: [], places: [] }, error: 'Could not load the authorised task and job context.' };
+  if (tasks.error || jobs.error || savedPlaces.error) return { graph: { tasks: [], jobs: [], places: [] }, error: 'Could not load the authorised task and job context.' };
   return {
     graph: {
       tasks: (tasks.data ?? []).map((task) => ({
@@ -24,7 +25,10 @@ async function loadGraph(userId: string): Promise<{ graph: CaptureGraphContext; 
         jobId: task.job_id, surfaceDate: task.surface_date, dueDate: task.due_date,
       })),
       jobs: (jobs.data ?? []).map((job) => ({ id: job.id, name: job.name, aliases: job.location_text ? [job.location_text] : [] })),
-      places: [...new Map((jobs.data ?? []).filter((job) => !!job.location_text).map((job) => [String(job.location_text).toLowerCase(), { id: job.id, name: job.location_text as string }] as const)).values()],
+      places: [
+        ...(savedPlaces.data ?? []).map((place) => ({ id: place.id, name: place.name, keywords: place.keywords ?? [] })),
+        ...(jobs.data ?? []).filter((job) => !!job.location_text).map((job) => ({ id: job.id, name: job.location_text as string })),
+      ],
     },
     error: null,
   };
