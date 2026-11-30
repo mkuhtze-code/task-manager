@@ -58,6 +58,13 @@ export function TodayDayObject({
 
   return (
     <div className="today-day-object today-day-object--period-board">
+      {isDesktop && onEmailDrop ? (
+        <div className="today-email-drop-prompt" data-testid="today-email-drop-prompt">
+          <span aria-hidden="true">↳</span>
+          <strong>Drop email to add to Dokkit</strong>
+          <small>Message files, mail links or copied email text</small>
+        </div>
+      ) : null}
       <div
         className="today-day-object__stream"
         data-email-drag-active={emailDragActive ? 'true' : undefined}
