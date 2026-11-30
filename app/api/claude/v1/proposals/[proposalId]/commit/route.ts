@@ -89,9 +89,8 @@ export async function POST(
     proposals,
     context: { surfaceDate: saved.context_date, supportsUpdates: true, origin: 'claude' },
     write: async (overrides) => {
-      const commonPatch = {
+      const commonPatch: Record<string, unknown> = {
         text: overrides.text,
-        estimate_mins: overrides.estimateMins,
         surface_date: overrides.surfaceDate,
         due_date: overrides.dueDate,
         intended_time: overrides.intendedTime,
@@ -100,6 +99,7 @@ export async function POST(
         time_role: overrides.timeRole,
         trigger_condition: overrides.triggerCondition,
       };
+      if (overrides.estimateMins > 0) commonPatch.estimate_mins = overrides.estimateMins;
       if (overrides.updateTaskId) {
         const { data, error } = await supabaseAdmin.from('tasks')
           .update(commonPatch)
