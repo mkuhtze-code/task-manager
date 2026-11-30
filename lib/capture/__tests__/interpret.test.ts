@@ -136,6 +136,26 @@ describe('interpretCapture — one deterministic interpretation entry', () => {
     expect(mixed.proposals[1]).toMatchObject({ blocked: true });
   });
 
+  it('emits a full semantic envelope alongside the canonical proposal projection', () => {
+    const result = interpretCapture({
+      text: 'Email Alex on Wednesday, no wait, Thursday. Call Sam at 3pm.',
+      source: 'text',
+      todayIso: TODAY,
+    });
+
+    expect(result.semanticEnvelope).toMatchObject({
+      contract: 'dokkit.semantic-envelope',
+      version: 1,
+      source: { kind: 'typed', system: 'speech-pipeline' },
+      provenance: { lossyProjection: false },
+    });
+    expect(result.semanticEnvelope?.acts.length).toBeGreaterThan(1);
+    expect(result.semanticEnvelope?.correctionChain).toEqual(
+      expect.arrayContaining([expect.objectContaining({ from: 'Wednesday', to: 'Thursday', facet: 'date' })]),
+    );
+    expect(result.proposals.length).toBeGreaterThan(0);
+  });
+
   it('produces deterministic proposal IDs for repeated identical input', () => {
     const input = {
       text: 'Email Sarah the revised proposal tomorrow.',
