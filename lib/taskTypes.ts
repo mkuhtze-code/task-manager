@@ -31,6 +31,8 @@ export type Task = {
   intended_time: string | null;
   /** Explicit user-placed day segment; never converted into an invented clock time. */
   day_period?: 'morning' | 'midday' | 'afternoon' | 'evening' | null;
+  /** Provenance for work received from an external source. */
+  origin?: 'ui' | 'email' | 'claude' | 'agent' | null;
   // Optional location — mirrors activities in Travel. drive_mins_to_next
   // and route_polyline are only meaningful in geo_aware sort mode; each
   // located task carries the leg to whichever located task comes next in
