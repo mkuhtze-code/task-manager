@@ -52,7 +52,7 @@ describe('dropped email parsing', () => {
         '',
         '<p>Can we meet tomorrow at 10am?</p>',
         '--dokkit-boundary--',
-      ].join('\\n'),
+      ].join('\n'),
     });
     expect(email?.body).toContain('Can we meet tomorrow at 10am? — bring the revised quote.');
     expect(email?.attendees).toContain('Alex <alex@example.com>');
