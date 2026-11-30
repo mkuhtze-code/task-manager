@@ -4047,3 +4047,32 @@ button.ins-detail-state--error {
 }
 
 .claude-review-page__evidence { margin: -2px 0 12px; color: var(--ink-muted); font-size: 10px; line-height: 1.45; }
+
+.email-drop-review__missing-body {
+  display: grid;
+  gap: 8px;
+  margin-top: 5px;
+  padding: 14px;
+  border: 1px solid rgba(36,81,212,.3);
+  border-left: 4px solid var(--steel);
+  border-radius: var(--radius-sm);
+  background: rgba(36,81,212,.045);
+}
+.email-drop-review__missing-body strong { color: var(--ink); font-size: 12px; line-height: 1.4; }
+.email-drop-review__missing-body span { color: var(--ink-muted); font-size: 10px; line-height: 1.45; }
+.email-drop-review__missing-body label { margin-top: 4px; color: var(--ink); font-size: 10px; font-weight: 800; }
+.email-drop-review__missing-body textarea {
+  width: 100%;
+  min-height: 150px;
+  resize: vertical;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: #fffefa;
+  color: var(--ink);
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.email-drop-review__missing-body small { color: var(--ink-muted); font-size: 9px; line-height: 1.4; }
+.email-drop-review__choice:disabled { opacity: .55; cursor: not-allowed; transform: none; }
