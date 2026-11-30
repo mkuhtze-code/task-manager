@@ -25,6 +25,7 @@ export type NewMeetingPayload = {
   lat: number | null;
   lng: number | null;
   notes: string;
+  participants: string[];
 };
 
 // Record a meeting the way the user thinks: one thought in, facets out.
@@ -37,10 +38,11 @@ export function NewMeetingSheet(props: {
   jobs: Job[];
   initialText?: string;
   initialNotes?: string;
+  initialParticipants?: string[];
   onClose: () => void;
   onCreate: (payload: NewMeetingPayload) => void;
 }) {
-  const { saving, jobs, initialText = '', initialNotes = '', onClose, onCreate } = props;
+  const { saving, jobs, initialText = '', initialNotes = '', initialParticipants = [], onClose, onCreate } = props;
   const dialogRef = useDialogA11y(onClose);
   const today = localDateStr(new Date());
 
@@ -49,6 +51,7 @@ export function NewMeetingSheet(props: {
   const [dateInput, setDateInput] = useState(today);
   const [timeInput, setTimeInput] = useState('');
   const [notes, setNotes] = useState(initialNotes);
+  const [participantsInput, setParticipantsInput] = useState(initialParticipants.join(', '));
   const [locationText, setLocationText] = useState('');
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [jobId, setJobId] = useState<string | null>(null);
@@ -108,6 +111,7 @@ export function NewMeetingSheet(props: {
       lat: coords?.lat ?? null,
       lng: coords?.lng ?? null,
       notes: notes.trim(),
+      participants: participantsInput.split(/[;,]/).map((name) => name.trim()).filter(Boolean).slice(0, 30),
     });
   }
 
@@ -209,6 +213,17 @@ export function NewMeetingSheet(props: {
             )}
           </div>
         )}
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <label className="settings-label" htmlFor="new-meeting-participants">Attendees</label>
+          <input
+            id="new-meeting-participants"
+            type="text"
+            value={participantsInput}
+            onChange={(event) => setParticipantsInput(event.target.value)}
+            placeholder="Names or email addresses, separated by commas"
+          />
+        </div>
 
         <div className="stop-context-strip" style={{ marginTop: 4 }}>
           <div className="stop-context-line">
