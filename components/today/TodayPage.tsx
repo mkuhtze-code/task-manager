@@ -2677,6 +2677,7 @@ export function TodayPage() {
             const email = droppedEmail;
             setDroppedEmail(null);
             setTaskText(email.rawText);
+            setCaptureJobId(null);
             setCaptureOrigin(null);
             setCaptureOpen(true);
           }}
