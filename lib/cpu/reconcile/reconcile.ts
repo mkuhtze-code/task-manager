@@ -1,7 +1,6 @@
 import type { UniversalContext, CpuBrainContribution } from '../types';
 import type { InteractionResult } from '@/lib/engine/interactionTypes';
 import { detectConflicts } from './conflicts';
-import { maxConfidence } from './confidence';
 import { detectOpportunities } from './opportunities';
 import { rankOpportunities, selectSurfaceOpportunity } from './opportunityRanker';
 import { reconcileRelationships } from './relationships';
@@ -26,12 +25,13 @@ export function reconcile(
   const authority = interaction.authority;
   const recommendedAction = authority.mayAct ? interaction.action : null;
 
-  const confidence = maxConfidence([
-    interaction.confidence,
-    ...observations.map((o) => o.confidence),
-    ...relationships.map((r) => r.confidence),
-    ...opportunities.map((o) => o.confidence),
-  ]);
+  // Confidence describes the correctness of the primary interpretation and
+  // resulting interaction decision. Specialist observations often report
+  // high-confidence context facts (for example, task counts or memory
+  // availability); those facts must not inflate confidence in an unrelated
+  // or ambiguous user request. Relationship/opportunity confidence remains
+  // available on those signals themselves.
+  const confidence = interaction.confidence;
 
   const opportunityText = surfaceOpportunity?.message ?? '';
   const explanation = opportunityText
