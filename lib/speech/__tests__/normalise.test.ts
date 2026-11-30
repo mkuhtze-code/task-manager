@@ -147,6 +147,31 @@ describe('normaliseSpeech pipeline', () => {
     expect(r.normalisedText.toLowerCase()).toContain('friday');
   });
 
+  it('preserves corrected job identity and its date through the full pipeline', () => {
+    const r = normaliseSpeech(
+      'Create a new job for Henderson roof — sorry, Henderson extension tomorrow.',
+      { todayIso: '2026-10-02' }
+    );
+    expect(r.normalisedText).toBe(
+      'Create a new job for Henderson extension tomorrow.'
+    );
+    expect(r.corrections).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        originalRaw: 'Henderson roof',
+        correctedRaw: 'Henderson extension',
+        facet: 'entity',
+        confidence: 'high',
+      }),
+    ]));
+    expect(r.temporals).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        raw: 'tomorrow',
+        kind: 'tomorrow',
+        resolvedDate: '2026-10-03',
+      }),
+    ]));
+  });
+
   it('empty speech', () => {
     const r = normaliseSpeech('   ');
     expect(r.normalisedText).toBe('');
