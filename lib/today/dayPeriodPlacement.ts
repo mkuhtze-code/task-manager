@@ -18,6 +18,8 @@ export function taskPeriodPatch(
 ): Pick<Task, 'surface_date' | 'intended_time'> | null {
   if (!task || !task.id || task.status === 'done') return null;
   if (!DAY_SEGMENTS.some((segment) => segment.id === period) || !Object.prototype.hasOwnProperty.call(PERIOD_START, period)) return null;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(new Date(day + 'T00:00:00Z').getTime())) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+  const parsedDay = new Date(day + 'T00:00:00Z');
+  if (Number.isNaN(parsedDay.getTime()) || parsedDay.toISOString().slice(0, 10) !== day) return null;
   return { surface_date: day, intended_time: PERIOD_START[period as DayPeriodId] };
 }
