@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { authenticateClaudeRequest } from '@/lib/claudeAuth';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { commitCaptureProposals } from '@/lib/capture/commit';
-import { createAgentCaptureInterpretation } from '@/lib/capture/agentProposalBatch';
+import { resolveCaptureProposals } from '@/lib/capture/resolve';
+import type { CaptureProposalItem } from '@/lib/capture/proposal';
 import type { CaptureCommitOverrides } from '@/lib/capture/commit';
 import type { CaptureGraphContext } from '@/lib/capture/resolve';
 
@@ -69,19 +70,35 @@ export async function POST(request: NextRequest, context: Context) {
 
   const graph = await loadGraph(auth.userId);
   if (!graph) return NextResponse.json({ error: 'Could not refresh authorised task context.' }, { status: 503 });
-  const staged = createAgentCaptureInterpretation({
-    batchId: batch.id,
-    source: 'agent',
-    rawText: batch.raw_text,
-    proposals: batch.proposals,
-  }, graph);
-  if (!staged) {
-    return NextResponse.json({
-      status: 'needs_review',
-      committed: false,
-      error: 'The proposal no longer resolves safely against the current workspace. Stage and review a fresh proposal.',
-    }, { status: 409 });
+  if (!Array.isArray(batch.proposals)) {
+    return NextResponse.json({ error: 'Stored proposal data is invalid.' }, { status: 500 });
   }
+  const storedProposals = batch.proposals as CaptureProposalItem[];
+  const alreadyCreated = storedProposals.filter((proposal) => proposal.status === 'created');
+  const pending = storedProposals.filter((proposal) => proposal.status !== 'created' && proposal.status !== 'excluded');
+  const openTaskIds = new Set(graph.tasks
+    .filter((task) => !['done', 'completed', 'closed'].includes(task.status))
+    .map((task) => task.id));
+  const groundedPending = pending.map((proposal) => {
+    const clean = { ...proposal };
+    if (clean.jobId && !graph.jobs.some((job) => job.id === clean.jobId)) clean.jobId = null;
+    if (clean.locationText && !graph.places.some((place) =>
+      [place.name, ...(place.keywords ?? [])].some((candidate) =>
+        candidate.trim().toLocaleLowerCase() === clean.locationText?.trim().toLocaleLowerCase()
+      )
+    )) clean.locationText = null;
+    if (clean.operation === 'update' && (!clean.existingTaskId || !openTaskIds.has(clean.existingTaskId))) {
+      clean.blocked = true;
+      clean.blockReason = 'The task this proposal targeted is no longer open in this workspace. Stage a fresh proposal.';
+    }
+    return clean;
+  });
+  const resolvedPending = resolveCaptureProposals({
+    rawText: batch.raw_text,
+    proposals: groundedPending,
+    context: graph,
+  });
+  const stagedProposals = [...alreadyCreated, ...resolvedPending];
 
   const { data: orderRow } = await supabaseAdmin.from('tasks')
     .select('order_index').eq('user_id', auth.userId)
@@ -90,7 +107,7 @@ export async function POST(request: NextRequest, context: Context) {
 
   const result = await commitCaptureProposals({
     rawText: batch.raw_text,
-    proposals: staged.proposals,
+    proposals: stagedProposals,
     context: { supportsUpdates: true, defaultEstimateMins: 0 },
     write: async (overrides: CaptureCommitOverrides) => {
       if (overrides.updateTaskId) {
@@ -162,7 +179,7 @@ export async function POST(request: NextRequest, context: Context) {
   const { error: persistError } = await supabaseAdmin.from('integration_proposals')
     .update({
       proposals: result.proposals,
-      status: result.completed ? 'committed' : 'needs_review',
+      status: result.completed ? 'committed' : 'approved',
       committed_at: result.completed ? new Date().toISOString() : null,
     })
     .eq('id', proposalId).eq('user_id', auth.userId);
