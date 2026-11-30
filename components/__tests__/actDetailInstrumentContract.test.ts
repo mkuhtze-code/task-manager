@@ -14,6 +14,8 @@ describe('Act C1 shared drill-in chrome', () => {
   const depth = read('components/instrument/DepthSheet.tsx');
   const jobs = read('app/jobs/[jobId]/page.tsx');
   const jobWorkspace = read('lib/jobs/loadJobWorkspace.ts');
+  const jobSiteDays = read('components/JobSiteDays.tsx');
+  const jobObservations = read('components/JobObservationsPanel.tsx');
   const meetings = read('app/meetings/[meetingId]/page.tsx');
 
   it('keeps the five-file root CSS foundation', () => {
@@ -88,6 +90,18 @@ describe('Act C1 shared drill-in chrome', () => {
     expect(jobWorkspace).toContain("warnings.push(\"Task history couldn't load; duration context may be incomplete\")");
     expect(jobs).toContain(".update({ job_id: null })");
     expect(jobs).toContain(".eq('id', jobId)\n      .eq('user_id', userId)");
+  });
+
+  it('does not collapse Job supporting-data failures into successful empty states', () => {
+    expect(jobs).toContain('loadWarnings.length > 0');
+    expect(jobWorkspace).toContain("warnings.push(\"Linked meetings couldn't load\")");
+    expect(jobWorkspace).toContain("warnings.push(\"Some task subtasks couldn't load\")");
+    expect(jobSiteDays).toContain('if (activityError)');
+    expect(jobSiteDays).toContain('if (daysError)');
+    expect(jobSiteDays).toContain('if (tripsError)');
+    expect(jobSiteDays).toContain('onClick={() => void load()}');
+    expect(jobObservations).toContain('if (mediaError)');
+    expect(jobObservations).toContain('requestId !== requestRef.current');
   });
 
   it('keeps DepthSheet on the shared paper/ink/steel tokens', () => {
