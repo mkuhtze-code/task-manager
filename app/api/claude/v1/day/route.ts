@@ -57,7 +57,6 @@ export async function GET(request: NextRequest) {
   if (!validDay(day)) return NextResponse.json({ error: 'date must be YYYY-MM-DD.' }, { status: 400 });
 
   const dayStart = zonedBoundary(day, '00:00', timeZone);
-  const nextDay = new Date(zonedBoundary(day, '00:00', timeZone).getTime() + 36 * 60 * 60 * 1000);
   // Find the next local midnight rather than assuming a 24-hour DST day.
   const nextDayLabel = new Date(day + 'T12:00:00Z');
   nextDayLabel.setUTCDate(nextDayLabel.getUTCDate() + 1);
@@ -187,7 +186,7 @@ export async function GET(request: NextRequest) {
       id: job.id,
       name: job.name,
       openTaskCount: jobTasks.filter((task) => task.status !== 'done').length,
-      todayTaskCount: jobTasks.filter((task) => task.surface_date?.slice(0, 10) === day || task.intended_time).length,
+      todayTaskCount: jobTasks.filter((task) => task.surface_date?.slice(0, 10) === day || (!task.surface_date && day === today && !!task.intended_time)).length,
     };
   });
 
@@ -219,7 +218,7 @@ async function supabaseQueryEvents(userId: string, start: string, end: string) {
   return supabaseAdmin.from('calendar_events')
     .select('id,title,start_at,end_at,all_day,location,status')
     .eq('user_id', userId).neq('status', 'cancelled')
-    .or('start_at.lt.' + end + ',end_at.gt.' + start);
+    .lt('start_at', end).gt('end_at', start);
 }
 async function supabaseQueryJobs(userId: string) {
   return supabaseAdmin.from('jobs').select('id,name').eq('user_id', userId);
