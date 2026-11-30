@@ -46,6 +46,21 @@ describe('corrections / backtracking', () => {
     expect(text.toLowerCase()).toMatch(/four/);
   });
 
+  it('preserves a weekday correction expressed as no wait', () => {
+    const { text, corrections } = detectCorrections(
+      'Email Alex on Wednesday, no wait, Thursday. Call Sam at 3pm.'
+    );
+    expect(text).toBe('Email Alex on Thursday. Call Sam at 3pm.');
+    expect(corrections).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        marker: 'no',
+        originalRaw: 'Wednesday',
+        correctedRaw: 'Thursday',
+        facet: 'date',
+      }),
+    ]));
+  });
+
   it('entity correction Henderson roof → extension', () => {
     const { text, corrections } = detectCorrections(
       'Create a job for Henderson roof — sorry, Henderson extension.'

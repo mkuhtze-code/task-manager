@@ -96,6 +96,20 @@ export function applySpokenPunctuation(text: string): { text: string; hits: Spok
 export function detectCorrections(text: string): { text: string; corrections: CorrectionSpan[] } {
   const corrections: CorrectionSpan[] = [];
   let working = text;
+  // A compact self-correction such as "Wednesday, no wait, Thursday"
+  // revises only the date facet. Resolve it before the broader "no" swap
+  // heuristic so the discourse marker is not absorbed into the replacement.
+  const noWaitWeekdayCorrection = /\\b(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\\s*,?\\s*no\\s+wait\\s*,?\\s*(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\\b/gi;
+  working = working.replace(noWaitWeekdayCorrection, (_full, originalDay, correctedDay) => {
+    corrections.push({
+      marker: 'no',
+      originalRaw: String(originalDay),
+      correctedRaw: String(correctedDay),
+      facet: 'date',
+      confidence: 'high',
+    });
+    return String(correctedDay);
+  });
   // "No wait, call them Monday not today" revises the temporal facet of
   // the immediately preceding call; it is not a second call action.
   const pronounDateCorrection = /\bno\s+wait\s+(?:call|email|message|text)\s+(?:them|him|her|it)\s+(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|tomorrow|today)\s+not\s+today\b/gi;
