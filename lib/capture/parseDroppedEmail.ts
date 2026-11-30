@@ -255,11 +255,12 @@ export async function readDroppedEmailFile(file: File): Promise<DroppedEmail | n
     return parseDroppedEmailText({ plain: await file.text() });
   }
   if (name.endsWith('.msg') || type === 'application/vnd.ms-outlook') {
-    const input = await file.arrayBuffer();
-    const { default: MsgReader } = await import('@npeersab/msgreader');
-    if (!MsgReader.isMsgFile(input)) return null;
-    const reader = new MsgReader(input);
-    const info = reader.getFileData() as unknown as Record<string, unknown>;
+    try {
+      const input = await file.arrayBuffer();
+      const { default: MsgReader } = await import('@npeersab/msgreader');
+      if (!MsgReader.isMsgFile(input)) return null;
+      const reader = new MsgReader(input);
+      const info = reader.getFileData() as unknown as Record<string, unknown>;
     const html = reader.getHtmlBody() || '';
     const plainBody = typeof info.body === 'string' ? info.body : '';
     const body = plainBody.trim() || plainFromHtml(html).trim();
@@ -305,7 +306,10 @@ export async function readDroppedEmailFile(file: File): Promise<DroppedEmail | n
       body: body.slice(0, 10_000),
       rawText,
       contentStatus: body.trim() ? 'complete' : 'metadata_only',
-    };
+      };
+    } catch {
+      return null;
+    }
   }
   return null;
 }
