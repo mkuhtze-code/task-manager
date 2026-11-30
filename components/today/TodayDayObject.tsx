@@ -13,7 +13,7 @@ import type { Task } from '@/lib/taskTypes';
 const isInternalTaskDrag = (types: readonly string[]) => types.includes('application/x-dokkit-task');
 const acceptsDroppedEmail = (types: readonly string[]) =>
   !isInternalTaskDrag(types) && types.some((type) =>
-    ['text/plain', 'text/html', 'text/uri-list', 'message/rfc822', 'Files'].includes(type)
+    ['text/plain', 'text/html', 'text/uri-list', 'message/rfc822', 'application/vnd.ms-outlook', 'Files'].includes(type)
   );
 
 type TodayDayObjectProps = {
@@ -113,7 +113,7 @@ export function TodayDayObject({
         <div className="today-email-drop-prompt" data-testid="today-email-drop-prompt">
           <span aria-hidden="true">↳</span>
           <strong>Drop email to add to Dokkit</strong>
-          <small>Message files, mail links or copied email text</small>
+          <small>Outlook .msg / .eml files, mail links or copied email text</small>
         </div>
       ) : null}
       <div
