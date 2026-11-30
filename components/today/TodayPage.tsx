@@ -21,6 +21,7 @@ import { useTodayRouteController } from '@/lib/today/useTodayRouteController';
 import { deriveTodayTaskRowModels } from '@/lib/today/taskRowModels';
 import type { SequentialFitEodPolicy } from '@/lib/today/sequentialFit';
 import { createTodayTaskActions } from '@/lib/today/taskActions';
+import { taskPeriodPatch } from '@/lib/today/dayPeriodPlacement';
 import { deriveTodayDayPresentation } from '@/lib/today/dayPresentation';
 import { CaptureSheet } from '@/components/CaptureSheet';
 import {
@@ -2570,16 +2571,8 @@ export function TodayPage() {
           if (!session?.user?.id) return false;
           const task = tasksRef.current.find((item) => item.id === taskId);
           if (!task || task.status === 'done') return false;
-          const intendedTimeByPeriod = {
-            morning: '09:00',
-            midday: '12:00',
-            afternoon: '15:00',
-            evening: '18:00',
-          } as const;
-          const patch: Partial<Task> = {
-            surface_date: localDateStr(new Date()),
-            intended_time: intendedTimeByPeriod[period],
-          };
+          const patch = taskPeriodPatch(task, period, localDateStr(new Date()));
+          if (!patch) return false;
           const previous = task;
           tasksRef.current = tasksRef.current.map((item) => item.id === taskId ? { ...item, ...patch } : item);
           setTasks(tasksRef.current);
