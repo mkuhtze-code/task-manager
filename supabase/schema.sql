@@ -73,6 +73,7 @@ create table if not exists tasks (
   surface_date date,
   due_date date,
   time_role text check (time_role is null or time_role in ('act', 'event', 'deadline', 'arrival', 'conditional', 'unknown')),
+  day_period text check (day_period is null or day_period in ('morning', 'midday', 'afternoon', 'evening')),
   trigger_condition text,
   location_text text,
   lat double precision,
