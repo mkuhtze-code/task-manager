@@ -72,11 +72,11 @@ export function ClaudeProposalReview({ proposalId }: { proposalId: string }) {
     }
   }
 
-  if (loading) return <main className="claude-review-page"><p>Loading proposal…</p></main>;
-  if (!record) return <main className="claude-review-page"><h1>Proposal unavailable</h1><p role="alert">{error || 'This proposal is not available in your workspace.'}</p></main>;
+  if (loading) return <section className="claude-review-page"><p>Loading proposal…</p></section>;
+  if (!record) return <section className="claude-review-page"><h1>Proposal unavailable</h1><p role="alert">{error || 'This proposal is not available in your workspace.'}</p></section>;
 
   return (
-    <main className="claude-review-page">
+    <section className="claude-review-page">
       <header className="claude-review-page__header">
         <span>INTEGRATION REVIEW · {record.source.toUpperCase()}</span>
         <h1>Review work proposed for Dokkit</h1>
@@ -121,6 +121,6 @@ export function ClaudeProposalReview({ proposalId }: { proposalId: string }) {
         <p className="claude-review-page__state" role="status">This proposal is {record.status} and can no longer be committed.</p>
       )}
       <p className="claude-review-page__expiry">Expires {new Date(record.expires_at).toLocaleString()}</p>
-    </main>
+    </section>
   );
 }
