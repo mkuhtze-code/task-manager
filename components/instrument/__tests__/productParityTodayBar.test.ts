@@ -24,14 +24,22 @@ describe('Product parity — Today is the floor', () => {
   const jobFiles = read('components/JobFilesPanel.tsx');
   const tripDayMeetings = read('components/TripDayMeetings.tsx');
 
-  it.each([
-    ['Jobs', jobs],
-    ['Meetings', meetings],
-    ['Travel', travel],
-  ])('%s list has shared object rows and an explicit retry state', (_name, page) => {
-    expect(page).toContain('ins-object-list');
-    expect(page).toContain('ins-surface-state--retry');
-    expect(page).toContain('data-state-action="retry"');
+  it('Jobs uses its purpose-built card register and an explicit retry state', () => {
+    expect(jobs).toContain('jobs-card-grid');
+    expect(jobs).toContain('className="jobs-card"');
+    expect(jobs).toContain('data-state={done ? \'complete\' : tasks.length === 0 ? \'unstarted\' : \'active\'}');
+    expect(jobs).toContain('className="recalc-error ins-surface-state ins-surface-state--error ins-surface-state--retry"');
+    expect(jobs).toContain('data-state-action="retry"');
+    expect(surfaces).toContain('.jobs-card-grid');
+    expect(surfaces).toContain('.jobs-card__progress-track');
+  });
+
+  it('Meetings and Travel retain shared object rows and explicit retry states', () => {
+    for (const page of [meetings, travel]) {
+      expect(page).toContain('ins-object-list');
+      expect(page).toContain('ins-surface-state--retry');
+      expect(page).toContain('data-state-action="retry"');
+    }
   });
 
   it('date navigation is composed inside the same Meetings and Travel control cluster', () => {

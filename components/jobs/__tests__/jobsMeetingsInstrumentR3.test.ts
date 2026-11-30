@@ -11,7 +11,7 @@ describe('R3 Jobs and Meetings composition contract',()=>{
     expect(ji).toContain('activeTodayCount');
     expect(ji).toContain('openCount');
     expect(ji).toContain('unstartedCount');
-    expect(ji).toContain('LOADING WORK');
+    expect(ji).toContain('READING THE REGISTER');
     expect(jp).toContain('<JobsInstrument');
     expect(jp).toContain('canCreate={canJobs}');
     expect(jp).toContain("registerDesktopPrimaryAction('New job'");
@@ -48,7 +48,7 @@ describe('R3 Jobs and Meetings composition contract',()=>{
 describe('R6 Jobs continuity pulse',()=>{
   const ji=read('components/jobs/JobsInstrument.tsx'),css=read('app/surfaces.css');
   it('labels each count by the state its existing selectors represent',()=>{
-    expect(ji).toContain("'ACTIVE TODAY'");
+    expect(ji).toContain("'JOBS WITH WORK TODAY'");
     expect(ji).toContain("'OPEN JOBS'");
     expect(ji).toContain("'NO OPEN WORK'");
     expect(ji).toContain('jobs-pulse-value');
