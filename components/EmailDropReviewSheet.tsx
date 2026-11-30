@@ -60,7 +60,7 @@ export function EmailDropReviewSheet(props: {
             date: meeting.date || '',
             time: meeting.clock?.label || '',
             locationText: meeting.locationHint || '',
-            jobId: meeting.jobId || null,
+            jobId: meeting.resolution.state === 'known' ? meeting.resolution.candidate.jobId : null,
           })}>
             <strong>Meeting</strong>
             <span>{meeting.title}{meeting.date ? ' · ' + meeting.date : ''}{meeting.clock ? ' · ' + meeting.clock.label : ''}</span>
