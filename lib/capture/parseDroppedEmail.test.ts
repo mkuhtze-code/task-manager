@@ -12,7 +12,7 @@ describe('dropped email parsing', () => {
         '',
         'Can we meet at Riverside Apartments tomorrow at 10am?',
         'Please bring the revised quote.',
-      ].join('\\n'),
+      ].join('\n'),
     });
     expect(email).not.toBeNull();
     expect(email?.subject).toBe('Riverside inspection');
