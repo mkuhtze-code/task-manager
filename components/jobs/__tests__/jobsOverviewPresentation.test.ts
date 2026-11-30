@@ -40,4 +40,21 @@ describe('Jobs overview presentation contract', () => {
     expect(page).not.toContain('historyResult');
     expect(page).not.toContain('buildClusters(history)');
   });
+  it('keeps internal job and day-object destinations inside the configured Next basePath', () => {
+    const liveShell = read('components/today/TodayLiveShell.tsx');
+    const allDay = read('components/today/TodayDayAllDayCommitments.tsx');
+    const daySegment = read('components/today/TodayDaySegment.tsx');
+    const periodBoard = read('components/today/TodayPeriodBoard.tsx');
+
+    expect(page).toContain("import Link from 'next/link'");
+    expect(page).toContain("<Link");
+    expect(page).toContain("href={'/jobs/' + job.id}");
+    expect(page).not.toMatch(/<a\\s+[\\s\\S]*?href=\\{['"]\\/jobs\\//);
+
+    for (const source of [liveShell, allDay, daySegment, periodBoard]) {
+      expect(source).toContain("import Link from 'next/link'");
+      expect(source).not.toMatch(/<a\\s+[\\s\\S]*?href=\\{/);
+    }
+  });
+
 });
