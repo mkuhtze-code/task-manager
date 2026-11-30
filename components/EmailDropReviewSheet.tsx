@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import type { Job } from '@/lib/jobTypes';
-import type { DroppedEmail } from '@/lib/capture/parseDroppedEmail';
+import { buildEmailCaptureInput, type DroppedEmail } from '@/lib/capture/parseDroppedEmail';
 import { parseMeetingInput } from '@/lib/meetingUtils';
 import { localDateStr } from '@/lib/timeFormat';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
