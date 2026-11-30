@@ -4,7 +4,7 @@ Dokkit is the system of record. Claude is an authenticated reader and proposal w
 
 ## Connection model
 
-Apply the migration `supabase/migrations/20261130120000_claude_ledger_integrations.sql` before enabling this integration. With Dokkit's `/app` base path, the API base URL is `https://dokkit.space/app`. Use a user-scoped Dokkit integration token. Each token belongs to one Dokkit user/workspace and has these scopes:
+Apply the migration `supabase/migrations/20261130011350_claude_ledger_integrations.sql` before enabling this integration. With Dokkit's `/app` base path, the API base URL is `https://dokkit.space/app`. Use a user-scoped Dokkit integration token. Each token belongs to one Dokkit user/workspace and has these scopes:
 
 - `day:read` — read one day, its commitments, open work, job summary and any available capacity snapshot.
 - `proposals:write` — submit source text or canonical Capture proposals for review.
