@@ -93,7 +93,7 @@ export async function POST(request: NextRequest) {
     ...proposal,
     selected: true,
     status: 'pending' as const,
-    idempotencyTaskId: undefined,
+    idempotencyTaskId: proposal.idempotencyTaskId ?? randomUUID(),
     createdTaskId: null,
   }));
   const batchId = randomUUID();
