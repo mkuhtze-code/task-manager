@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
 import { supabase } from '@/lib/supabaseClient';
@@ -496,7 +497,7 @@ export default function JobsHome() {
     const context = [job.client, job.location_text].filter(Boolean).join(' · ');
 
     return (
-      <a
+      <Link
         key={job.id}
         href={'/jobs/' + job.id}
         className="jobs-card"
@@ -539,7 +540,7 @@ export default function JobsHome() {
           ) : <span className="jobs-card__evidence jobs-card__evidence--empty">No linked evidence yet</span>}
           <span className="jobs-card__open" aria-hidden="true">↗</span>
         </span>
-      </a>
+      </Link>
     );
   }
 
