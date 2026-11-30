@@ -54,6 +54,7 @@ create table if not exists jobs (
   lat double precision,
   lng double precision,
   scheduled_date date,
+  origin text not null default 'ui' check (origin in ('ui', 'email', 'claude', 'agent')),
   created_at timestamptz not null default now()
 );
 
@@ -119,6 +120,7 @@ create table if not exists meetings (
   duration_mins int not null,
   start_time timestamptz,
   source text not null default 'manual' check (source in ('manual', 'outlook')),
+  origin text not null default 'ui' check (origin in ('ui', 'email', 'claude', 'agent')),
   created_at timestamptz not null default now()
 );
 
