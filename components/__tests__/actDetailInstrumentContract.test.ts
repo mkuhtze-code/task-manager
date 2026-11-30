@@ -78,6 +78,8 @@ describe('Act C1 shared drill-in chrome', () => {
 
   it('loads Job context concurrently and scopes linked records to the owner', () => {
     expect(jobs).toContain('Promise.all([');
+    expect(jobs).toContain('loadSequenceRef.current += 1');
+    expect(jobs).toContain('requestId !== loadSequenceRef.current');
     expect(jobs).toContain(".from('tasks').select('*').eq('job_id', jobId).eq('user_id', userId)");
     expect(jobs).toContain(".from('meetings').select('*').eq('job_id', jobId).eq('user_id', userId)");
     expect(jobs).toContain(".from('entity_aliases').select('id, user_id, alias, entity_type, entity_id, source, active, created_at, updated_at').eq('user_id', userId)");
