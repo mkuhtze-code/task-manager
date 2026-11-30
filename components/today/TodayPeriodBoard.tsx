@@ -202,9 +202,16 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                 key={row.task.id}
                 type="button"
                 className="today-period-board__all-day-work-item"
+                draggable={isDesktop && !!onMoveTaskPeriod && row.task.status !== "done"}
+                data-dragging={dragTaskId === row.task.id}
+                data-drop-settled={settledTaskId === row.task.id}
                 data-role="event"
                 data-status={row.task.status}
-                aria-label={`${label} work: ${row.task.text}`}
+                aria-label={`${label} work: ${row.task.text}. On desktop, drag to a period or press Alt+1 through Alt+4 to move it.`}
+                onDragStart={(event) => startTaskDrag(event, row.task.id)}
+                onDrag={trackTaskDrag}
+                onDragEnd={clearTaskDrag}
+                onKeyDown={(event) => keyboardMoveTask(event, row.task.id)}
                 onClick={() => openTask(row.task.id)}
               >
                 <span className="today-period-board__all-day-work-label">{(row.task.estimate_mins ?? 0) >= 420 ? "ALL DAY" : "LONG BLOCK"}</span>
@@ -306,7 +313,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
           <header className="today-placement-review__heading"><strong>{segment.label}</strong><span>{count} {count === 1 ? 'item' : 'items'}</span></header>
           <p>{explanation}</p>
           <div className="today-placement-review__items">
-            {segment.rows.map((row) => <button key={row.task.id} type="button" className="today-period-board__task-row" data-status={row.task.status} aria-label={`Open task placement: ${row.task.text}`} onClick={() => openTask(row.task.id)}>
+            {segment.rows.map((row) => <button key={row.task.id} type="button" draggable={isDesktop && !!onMoveTaskPeriod && row.task.status !== "done"} className="today-period-board__task-row" data-dragging={dragTaskId === row.task.id} data-drop-settled={settledTaskId === row.task.id} data-status={row.task.status} aria-label={`Open task placement: ${row.task.text}. On desktop, drag to a period or press Alt+1 through Alt+4 to move it.`} title={isDesktop ? "Drag to a period · Alt+1 Morning · Alt+2 Midday · Alt+3 Afternoon · Alt+4 Evening" : undefined} onDragStart={(event) => startTaskDrag(event, row.task.id)} onDrag={trackTaskDrag} onDragEnd={clearTaskDrag} onKeyDown={(event) => keyboardMoveTask(event, row.task.id)} onClick={() => openTask(row.task.id)}>
               <span className={`today-period-board__task-state is-${row.task.status}`} aria-hidden="true" />
               <span className="today-period-board__task-copy"><strong>{row.task.text}</strong><small>{[row.jobLabel, taskDuration(row), row.task.location_text].filter(Boolean).join(' · ')}</small></span>
               <span className="today-period-board__task-chevron" aria-hidden="true">›</span>
