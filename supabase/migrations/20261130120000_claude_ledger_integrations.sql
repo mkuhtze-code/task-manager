@@ -40,5 +40,11 @@ alter table public.tasks
 alter table public.integration_tokens enable row level security;
 alter table public.integration_proposals enable row level security;
 
+-- New public-schema tables are deliberately not granted to anon/authenticated.
+-- Supabase no longer auto-exposes new public tables on newer projects; explicitly
+-- grant only the server role used by supabaseAdmin.
+revoke all on table public.integration_tokens, public.integration_proposals from anon, authenticated;
+grant select, insert, update, delete on table public.integration_tokens, public.integration_proposals to service_role;
+
 -- Deliberately no authenticated policies. Only the server's service-role client
 -- may inspect credentials or proposal batches; service-role keys never reach clients.
