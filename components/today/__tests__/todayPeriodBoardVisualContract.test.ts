@@ -85,6 +85,31 @@ describe('Today period board structure contract', () => {
     expect(globalStyles).toContain('.sheet-backdrop');
   });
 
+  it('makes desktop period placement a persistent, accessible drag action', () => {
+    expect(board).toContain('draggable={isDesktop && !!onMoveTaskToPeriod');
+    expect(board).toContain('application/x-dokkit-task');
+    expect(board).toContain('onDrop={(event) => void dropOnPeriod(event, period.id)}');
+    expect(board).toContain('today-period-board__drag-layer');
+    expect(board).toContain('today-period-board__drop-slot');
+    expect(board).toContain('Move task to period');
+    expect(board).toContain('aria-label="Move task to period"');
+    expect(page).toContain('periodPlacementPatch');
+    expect(page).toContain('onMoveTaskToPeriod={moveTaskToPeriod}');
+    expect(daySegments).toContain('row.task.day_period === segment.id');
+    expect(surfaces).toContain('.today-period-board__drag-layer');
+    expect(surfaces).toContain('prefers-reduced-motion: reduce');
+  });
+
+  it('routes dropped email into the Capture review instead of direct task creation', () => {
+    expect(dayObject).toContain('parseDroppedEmailTransfer');
+    expect(dayObject).toContain("'Files'");
+    expect(page).toContain('setCaptureSource(\'email\')');
+    expect(page).toContain('setTaskText(email.captureText)');
+    expect(page).not.toContain('addTask({ text: email.title');
+    expect(capture).toContain("origin: captureSource");
+    expect(capture).toContain('Review email work');
+  });
+
   it('keeps task actions in an accessible shared sheet and preserves single-fire handlers', () => {
     expect(board).toContain('createPortal(');
     expect(board).toContain('useDialogA11y');
