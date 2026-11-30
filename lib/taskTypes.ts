@@ -29,6 +29,8 @@ export type Task = {
   // scheduled-time behaviour tied to it in V1; it records the intended time
   // of day so the facet isn't lost. Null when no time was captured.
   intended_time: string | null;
+  /** Explicit user-placed day segment; never converted into an invented clock time. */
+  day_period?: 'morning' | 'midday' | 'afternoon' | 'evening' | null;
   // Optional location — mirrors activities in Travel. drive_mins_to_next
   // and route_polyline are only meaningful in geo_aware sort mode; each
   // located task carries the leg to whichever located task comes next in
