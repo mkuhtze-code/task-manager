@@ -111,22 +111,22 @@ describe('Dokkit CPU — act-level situational reasoning', () => {
   });
 
   it('keeps evidence confidence separate from opportunity priority', () => {
-    const text = 'Email Sarah the quote by Friday.';
+    const text = 'Email Riverside Apartments the quote by Friday.';
     const semanticEnvelope = makeEnvelope(text, [
       makeAct({
-        id: 'act-email', rawSpan: text, actionVerb: 'email', objectText: 'Sarah the quote',
+        id: 'act-email', rawSpan: text, actionVerb: 'email', objectText: 'Riverside Apartments the quote',
         temporalRaw: 'by Friday', temporalRelation: 'by', confidence: 'high',
+        entityLinks: [{ entityId: 'job-riverside', label: 'Riverside Apartments', kind: 'job', confidence: 'high' }],
       }),
     ]);
     const result = processCpuInteraction({ ...base, input: { type: 'text', text }, semanticEnvelope });
     const frame = result.decision.actReasoning[0];
 
     expect(frame.confidenceScore).toBeGreaterThanOrEqual(0.85);
-    expect(frame.matches).toHaveLength(0);
-    expect(result.decision.rankedOpportunities.every(item =>
-      item.confidenceScore >= 0 && item.confidenceScore <= 1 &&
-      item.score >= 0 && item.score <= 100
-    )).toBe(true);
+    expect(frame.matches[0]?.confidenceScore).toBeGreaterThanOrEqual(0.95);
+    expect(frame.matches[0]?.priorityScore).toBeGreaterThan(frame.matches[0]?.confidenceScore ?? 0);
+    expect(result.decision.rankedOpportunities[0]?.confidenceScore).toBeGreaterThanOrEqual(0.95);
+    expect(result.decision.rankedOpportunities[0]?.score).toBeGreaterThan(50);
   });
 
   it('requires both resolved date and exact clock time for a temporal meeting match', () => {
