@@ -90,6 +90,7 @@ function actPriority(act: SemanticEnvelopeAct, interaction: InteractionResult): 
 function temporalMatch(act: SemanticEnvelopeAct, startAt: string | null | undefined): { score: number; evidence: string[] } {
   if (!startAt) return { score: 0, evidence: [] };
   const date = act.temporalResolvedDate;
+  const hasResolvedDate = Boolean(date && /^\\d{4}-\\d{2}-\\d{2}$/.test(date));
   const meetingDate = startAt.slice(0, 10);
   const evidence: string[] = [];
   let score = 0;
@@ -99,7 +100,7 @@ function temporalMatch(act: SemanticEnvelopeAct, startAt: string | null | undefi
     evidence.push(`resolved_date_match:${date}`);
   }
   const raw = act.temporalRaw ?? '';
-  if (!date) return { score: 0, evidence: [] };
+  if (!hasResolvedDate) return { score: 0, evidence: [] };
   const meeting = new Date(startAt);
   if (Number.isNaN(meeting.getTime())) return { score: 0, evidence: [] };
   const period = raw.match(/\b(morning|afternoon|evening|night)\b/i)?.[1]?.toLowerCase();
