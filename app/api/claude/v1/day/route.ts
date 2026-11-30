@@ -46,7 +46,13 @@ export async function GET(request: NextRequest) {
   const auth = await authenticateClaudeRequest(request, 'day:read');
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
-  const timeZone = request.nextUrl.searchParams.get('timeZone') || 'UTC';
+  const { data: savedSettings, error: settingsLookupError } = await supabaseAdmin
+    .from('user_settings').select('timezone,work_start,work_end,work_days').eq('user_id', auth.userId).maybeSingle();
+  if (settingsLookupError) {
+    console.error('[claude-day] settings lookup failed', settingsLookupError.message);
+    return NextResponse.json({ error: 'Could not read workspace settings.' }, { status: 500 });
+  }
+  const timeZone = request.nextUrl.searchParams.get('timeZone') || savedSettings?.timezone || 'UTC';
   try { new Intl.DateTimeFormat('en', { timeZone }); } catch {
     return NextResponse.json({ error: 'timeZone must be a valid IANA time-zone name.' }, { status: 400 });
   }
@@ -63,14 +69,13 @@ export async function GET(request: NextRequest) {
   nextDayLabel.setUTCDate(nextDayLabel.getUTCDate() + 1);
   const dayEnd = zonedBoundary(nextDayLabel.toISOString().slice(0, 10), '00:00', timeZone);
 
-  const [taskResult, meetingResult, eventResult, jobResult, settingsResult] = await Promise.all([
+  const [taskResult, meetingResult, eventResult, jobResult] = await Promise.all([
     supabaseQueryTasks(auth.userId),
     supabaseQueryMeetings(auth.userId, dayStart.toISOString(), dayEnd.toISOString()),
     supabaseQueryEvents(auth.userId, dayStart.toISOString(), dayEnd.toISOString()),
     supabaseQueryJobs(auth.userId),
-    supabaseQuerySettings(auth.userId),
   ]);
-  const failure = [taskResult, meetingResult, eventResult, jobResult, settingsResult].find((result) => result.error);
+  const failure = [taskResult, meetingResult, eventResult, jobResult].find((result) => result.error);
   if (failure?.error) {
     console.error('[claude-day] ledger read failed', failure.error);
     return NextResponse.json({ error: 'Could not read the day ledger.' }, { status: 500 });
@@ -80,7 +85,7 @@ export async function GET(request: NextRequest) {
   const meetings = (meetingResult.data ?? []).filter((meeting) => meeting.source !== 'outlook');
   const events = (eventResult.data ?? []).filter((event) => event.status !== 'cancelled');
   const jobs = jobResult.data ?? [];
-  const settings = settingsResult.data;
+  const settings = savedSettings;
   const jobById = new Map(jobs.map((job) => [job.id, job]));
   const commitments = [
     ...meetings.filter((meeting) => meeting.start_time).map((meeting) => ({
@@ -224,7 +229,4 @@ async function supabaseQueryEvents(userId: string, start: string, end: string) {
 }
 async function supabaseQueryJobs(userId: string) {
   return supabaseAdmin.from('jobs').select('id,name,location_text').eq('user_id', userId);
-}
-async function supabaseQuerySettings(userId: string) {
-  return supabaseAdmin.from('user_settings').select('work_start,work_end,work_days').eq('user_id', userId).maybeSingle();
 }
