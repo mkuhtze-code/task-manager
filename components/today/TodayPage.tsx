@@ -128,6 +128,7 @@ import {
   isOnline,
 } from '@/lib/offline';
 import { useSurfaceReturnState } from '@/hooks/useSurfaceReturnState';
+import { periodPlacementPatch, type DayPeriodId } from '@/lib/today/periodPlacement';
 
 /** Authenticated Today surface — mounted only after authReady && session. */
 
@@ -1046,6 +1047,33 @@ export function TodayPage() {
   // routing was in flight is never clobbered by a stale snapshot; it
   // simply keeps its current values until whatever triggered that
   // mutation runs its own recalc.
+  async function moveTaskToPeriod(taskId: string, period: DayPeriodId): Promise<boolean> {
+    if (!session?.user?.id) return false;
+    const current = tasksRef.current.find((task) => task.id === taskId);
+    if (!current) return false;
+    const patch = periodPlacementPatch(current, period, localDateStr(new Date()));
+    if (!patch) return false;
+    const previous = current;
+    setTasks((items) => items.map((task) => task.id === taskId ? { ...task, ...patch } : task));
+    refreshDayModel();
+    if (!queueTaskPatch(taskId, patch)) {
+      const { data, error } = await supabase
+        .from('tasks')
+        .update(patch)
+        .eq('id', taskId)
+        .eq('user_id', session.user.id)
+        .select('id')
+        .maybeSingle();
+      if (error || !data) {
+        setTasks((items) => items.map((task) => task.id === taskId ? previous : task));
+        refreshDayModel();
+        console.error('[today] period placement failed', { taskId, message: error?.message ?? 'No task row matched' });
+        return false;
+      }
+    }
+    return true;
+  }
+
   function applyRouteLegs(legs: unknown) {
     if (!Array.isArray(legs)) return;
     const legById = new Map<string, { drive_mins_to_next: number; route_polyline: string | null }>();
@@ -2559,6 +2587,7 @@ export function TodayPage() {
         captureOpen={captureOpen}
         isDesktop={isDesktop}
         onCapture={(origin) => { setCaptureOrigin(origin); setCaptureOpen(true); }}
+        onMoveTaskToPeriod={moveTaskToPeriod}
         onEmailDrop={async (email: DroppedEmail) => {
           const createdId = await addTask({ text: email.title, originalInput: email.title, info: email.notes, estimateMins: 15 });
           if (createdId) refreshDayModel();
