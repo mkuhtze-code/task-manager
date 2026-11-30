@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { verifyClaudeApiKey, auditClaudeApi } from '@/lib/claude/apiAuth';
@@ -52,9 +53,6 @@ export async function POST(req: NextRequest) {
     source: 'text',
     todayIso: requestedDate,
     userId: auth.userId,
-    collectionContext: {
-      jobs: (jobsResult.data ?? []).map((job) => ({ id: job.id, name: job.name })),
-    },
   });
   const proposals = resolveCaptureProposals({
     rawText: text,
@@ -69,6 +67,7 @@ export async function POST(req: NextRequest) {
     },
   }).map((proposal) => ({
     ...proposal,
+    idempotencyTaskId: proposal.idempotencyTaskId ?? randomUUID(),
     selected: proposal.blocked ? false : true,
     status: proposal.blocked ? 'excluded' : 'pending',
   }));
