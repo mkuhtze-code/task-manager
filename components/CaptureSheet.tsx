@@ -319,6 +319,7 @@ confirmedJobId?: string | null;
 durationExplain?: string | null;
 error: string;
 onClose: () => void;
+captureSource?: 'ui' | 'email' | 'claude' | 'agent';
 captureOrigin?: { x: number; y: number } | null;
 userId?: string | null;
 listOps?: TaskListOps | null;
@@ -373,6 +374,7 @@ confirmedJobId = null,
 durationExplain = null,
 error,
 onClose,
+captureSource = 'ui',
 captureOrigin = null,
 userId = null,
 listOps = null,
@@ -1012,6 +1014,7 @@ async function executeReviewedCaptureBatch(batchOverride?: PendingCaptureBatch) 
       locationText: captureLocation.trim() || null,
       supportsUpdates: supportsCaptureUpdates,
       defaultEstimateMins: parseMins(taskTime) ?? 0,
+      origin: captureSource,
     },
   });
   // Learn from the immutable settled transcript at acceptance as a fallback
@@ -1366,7 +1369,7 @@ aria-labelledby="capture-sheet-title"
 aria-describedby={error ? 'capture-error' : undefined}
 ref={dialogRef}
 onClick={(e) => e.stopPropagation()}
-> <header className="capture-sheet-header day-act-header ins-day-act-header"><div className="capture-sheet-heading day-act-heading"><span className="capture-sheet-kicker">DUMP · THE WHOLE DAY</span><h2 id="capture-sheet-title" className="capture-sheet-title">Capture the day</h2><p>Nothing is saved until you add the selected proposals.</p></div>
+> <header className="capture-sheet-header day-act-header ins-day-act-header"><div className="capture-sheet-heading day-act-heading"><span className="capture-sheet-kicker">{captureSource === 'email' ? 'INBOUND EMAIL / CAPTURE' : 'DUMP · THE WHOLE DAY'}</span><h2 id="capture-sheet-title" className="capture-sheet-title">{captureSource === 'email' ? 'Review email work' : 'Capture the day'}</h2><p>Nothing is saved until you add the selected proposals.</p></div>
 
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <SheetDismiss onDismiss={requestClose} label="Close" />
