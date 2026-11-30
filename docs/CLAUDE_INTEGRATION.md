@@ -135,7 +135,7 @@ Use these as the three tools in a Claude API/Claude Code tool adapter. The adapt
       },
       "required": ["date", "timeZone"],
       "additionalProperties": false
-    },
+    }
   },
   {
     "name": "dokkit_stage_proposals",
@@ -148,7 +148,7 @@ Use these as the three tools in a Claude API/Claude Code tool adapter. The adapt
         "source": {"type": "string", "enum": ["agent"]}
       },
       "additionalProperties": false
-    },
+    }
   },
   {
     "name": "dokkit_commit_approved_proposals",
