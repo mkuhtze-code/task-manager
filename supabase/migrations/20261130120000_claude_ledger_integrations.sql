@@ -23,9 +23,10 @@ create table if not exists public.integration_proposals (
   source text not null check (source in ('claude','agent')),
   raw_text text not null,
   proposals jsonb not null,
-  status text not null default 'needs_review' check (status in ('needs_review','committed','expired','cancelled')),
+  status text not null default 'needs_review' check (status in ('needs_review','approved','committed','expired','cancelled')),
   created_at timestamptz not null default now(),
   expires_at timestamptz not null default (now() + interval '24 hours'),
+  approved_at timestamptz,
   committed_at timestamptz
 );
 
