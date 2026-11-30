@@ -46,10 +46,10 @@ export async function POST(req: NextRequest) {
     lng,
     scheduled_date: scheduledDate,
     origin,
-  }).select('id').single();
+  }).select('*').single();
   if (error || !data) {
     console.error('[api/jobs] create failed', error?.message);
     return NextResponse.json({ error: "Couldn't create the job" }, { status: 500 });
   }
-  return NextResponse.json({ id: data.id }, { status: 201 });
+  return NextResponse.json({ id: data.id, job: data }, { status: 201 });
 }
