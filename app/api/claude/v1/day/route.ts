@@ -119,7 +119,7 @@ export async function GET(req: NextRequest) {
   });
   const placements = segments.filter((segment) => !['overnight', 'morning', 'midday', 'afternoon', 'evening'].includes(segment.id))
     .map((segment) => ({ id: segment.id, label: segment.label, taskIds: segment.rows.map((row) => row.task.id) }));
-  const allDayWork = tasks.filter((task) => isDayAnchorWorkRow({ task, remainingForThis: Math.max(0, (task.estimate_mins || 0) - (task.logged_mins || 0)) }))
+  const allDayWork = tasks.filter((task) => !task.day_period && isDayAnchorWorkRow({ task, remainingForThis: Math.max(0, (task.estimate_mins || 0) - (task.logged_mins || 0)) }))
     .map((task) => task.id);
 
   const jobSummary = jobs.map((job) => {
