@@ -121,7 +121,7 @@ export async function POST(request: NextRequest, context: Context) {
           trigger_condition: overrides.triggerCondition,
           location_text: overrides.locationText,
           job_id: overrides.jobId,
-          created_via: 'claude',
+          created_via: batch.source === 'agent' ? 'agent' : 'claude',
         };
         const { data, error } = await supabaseAdmin.from('tasks')
           .update(patch).eq('id', overrides.updateTaskId).eq('user_id', auth.userId)
