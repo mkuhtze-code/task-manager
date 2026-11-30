@@ -19,7 +19,7 @@ export type JobWorkspaceReadModel = {
 };
 
 export type JobWorkspaceLoadResult =
-  | { ok: true; data: JobWorkspaceReadModel }
+  | ({ ok: true } & JobWorkspaceReadModel)
   | { ok: false; error: string };
 
 /**
@@ -108,17 +108,15 @@ export async function loadJobWorkspace(
 
     return {
       ok: true,
-      data: {
-        job: jobResult.data as Job,
-        jobs: [jobResult.data as Job, ...((jobsResult.data || []) as Job[])],
-        tasks,
-        meetings: (meetingsResult.data || []) as Meeting[],
-        subtasksByTask,
-        history,
-        surfaceEvents: (eventsResult.data || []) as SurfaceEvent[],
-        entityAliases,
-        warnings,
-      },
+      job: jobResult.data as Job,
+      jobs: [jobResult.data as Job, ...((jobsResult.data || []) as Job[])],
+      tasks,
+      meetings: (meetingsResult.data || []) as Meeting[],
+      subtasksByTask,
+      history,
+      surfaceEvents: (eventsResult.data || []) as SurfaceEvent[],
+      entityAliases,
+      warnings,
     };
   } catch {
     return { ok: false, error: "This job couldn't load — tap to retry" };
