@@ -4,7 +4,7 @@ Dokkit is the system of record. Claude is an authenticated reader and proposal w
 
 ## Connection model
 
-Apply the migration `supabase/migrations/20261130120000_claude_ledger_integrations.sql` before enabling this integration. Use a user-scoped Dokkit integration token. Each token belongs to one Dokkit user/workspace and has these scopes:
+Apply the migration `supabase/migrations/20261130120000_claude_ledger_integrations.sql` before enabling this integration. With Dokkit's `/app` base path, the API base URL is `https://dokkit.space/app`. Use a user-scoped Dokkit integration token. Each token belongs to one Dokkit user/workspace and has these scopes:
 
 - `day:read` — read one day, its commitments, open work, job summary and any available capacity snapshot.
 - `proposals:write` — submit source text or canonical Capture proposals for review.
@@ -16,10 +16,8 @@ The token is shown once at creation. Dokkit stores only a SHA-256 hash. Revoke i
 
 In Dokkit, open **Preferences → Integrations → Anthropic Claude** (`/app/integrations/claude`) and create a key. The page lists active keys and supports revocation. You can also use the authenticated API directly:
 
-
-
 ```http
-POST /api/integrations/claude/keys
+POST /app/api/integrations/claude/keys
 Authorization: Bearer <DOKKIT_SUPABASE_USER_ACCESS_TOKEN>
 Content-Type: application/json
 
@@ -30,8 +28,8 @@ The response contains `token` once. Save it in Claude's secure connector/secret 
 
 List and revoke keys with:
 
-- `GET /api/integrations/claude/keys`
-- `DELETE /api/integrations/claude/keys` with `{"id":"<key-id>"}`
+- `GET /app/api/integrations/claude/keys`
+- `DELETE /app/api/integrations/claude/keys` with `{"id":"<key-id>"}`
 
 ### Request authentication
 
@@ -47,7 +45,7 @@ Never use `SUPABASE_SERVICE_ROLE_KEY` or a Supabase anon key as the Claude crede
 ## Read the day
 
 ```http
-GET /api/claude/v1/day?date=2026-11-30&timeZone=Pacific/Auckland
+GET /app/api/claude/v1/day?date=2026-11-30&timeZone=Pacific/Auckland
 Authorization: Bearer dkt_live_<secret>
 ```
 
@@ -66,7 +64,7 @@ This endpoint is read-only. It does not expose other users' records or internal 
 Preferred input: send natural language so Dokkit's deterministic Capture interpreter can split and resolve the work:
 
 ```http
-POST /api/claude/v1/proposals
+POST /app/api/claude/v1/proposals
 Authorization: Bearer dkt_live_<secret>
 Content-Type: application/json
 
@@ -109,7 +107,7 @@ Agent selection/status flags and idempotency IDs are ignored. Proposals are reva
 Open the returned `reviewUrl` in Dokkit and present the full proposal (title, date/time, job/place and any ambiguity). The signed-in workspace owner must press **Approve these exact changes** on that page. Claude cannot cross this approval boundary with its machine token. Only after the page reports Approved, call:
 
 ```http
-POST /api/claude/v1/proposals/<proposalId>/commit
+POST /app/api/claude/v1/proposals/<proposalId>/commit
 Authorization: Bearer dkt_live_<secret>
 Content-Type: application/json
 
@@ -118,7 +116,7 @@ Content-Type: application/json
 
 Dokkit requires the proposal's server-recorded `approved` state, reloads the authorised task/job graph, revalidates the proposal, then calls the existing `commitCaptureProposals` authority. Task inserts/updates are user-scoped, idempotent, and audited with `created_via = 'claude'` or `agent`, according to the proposal source. There is no raw SQL, table-write tool, or alternate task store exposed to Claude.
 
-The owner-only review page is `GET /api/integrations/claude/proposals/{proposalId}` and `POST /api/integrations/claude/proposals/{proposalId}/approve` is called only by the Dokkit review button using the user's session. A proposal expires after 24 hours. If the graph changes and the proposal no longer resolves safely, the commit endpoint returns `409` and requires a fresh proposal/review. Partial failures are returned per proposal; retry only the remaining review items.
+The owner-only review page is `GET /app/api/integrations/claude/proposals/{proposalId}` and `POST /app/api/integrations/claude/proposals/{proposalId}/approve` is called only by the Dokkit review button using the user's session. A proposal expires after 24 hours. If the graph changes and the proposal no longer resolves safely, the commit endpoint returns `409` and requires a fresh proposal/review. Partial failures are returned per proposal; retry only the remaining review items.
 
 ## Claude tool definitions
 
@@ -172,9 +170,9 @@ The JSON above uses Anthropic's standard tool-definition shape. Your trusted ada
 
 | Tool | Dokkit request |
 |---|---|
-| `dokkit_read_day` | `GET /api/claude/v1/day?date={date}&timeZone={timeZone}` |
-| `dokkit_stage_proposals` | `POST /api/claude/v1/proposals` with the tool input as JSON |
-| `dokkit_commit_approved_proposals` | `POST /api/claude/v1/proposals/{proposalId}/commit` with `{"confirmed":true}` |
+| `dokkit_read_day` | `GET /app/api/claude/v1/day?date={date}&timeZone={timeZone}` |
+| `dokkit_stage_proposals` | `POST /app/api/claude/v1/proposals` with the tool input as JSON |
+| `dokkit_commit_approved_proposals` | `POST /app/api/claude/v1/proposals/{proposalId}/commit` with `{"confirmed":true}` |
 
 The adapter attaches the integration token as a bearer credential. Do not put the token in the tool input schema or conversation transcript.
 
