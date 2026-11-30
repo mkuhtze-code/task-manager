@@ -272,21 +272,20 @@ export function parseDroppedEmailText(input: { plain?: string; html?: string; ur
 }
 
 /** Build Capture input from the message body first, with headers as context only. */
-const POLITE_EMAIL_ACTION_VERBS =
-  '(?:call|ring|phone|email|text|message|contact|check|inspect|fix|repair|send|write|quote|book|pay|finish|review|confirm|ask|tell|meet|visit|order|clean|measure|install|remove|replace|update|change|chase|follow\\s*up|bill\\s+out|bill|pick\\s*up|pickup|grab|collect|fetch|get|buy|purchase|drop\\s+off|dropoff|drop|deliver|take|leave|remind|schedule|go|head|drive|travel|walk|return)';
+const POLITE_EMAIL_ACTION_VERB =
+  /^(?:call|ring|phone|email|text|message|contact|check|inspect|fix|repair|send|write|quote|book|pay|finish|review|confirm|ask|tell|meet|visit|order|clean|measure|install|remove|replace|update|change|chase|follow\s*up|bill\s+out|bill|pick\s*up|pickup|grab|collect|fetch|get|buy|purchase|drop\s+off|dropoff|drop|deliver|take|leave|remind|schedule|go|head|drive|travel|walk|return)\b/i;
 
 export function normalizePoliteEmailRequests(body: string): string {
-  return body
+  const normalized = body
     .replace(
-      new RegExp('(^|[.!?\\\\n]\\\\s*)(?:could|can|would)\\\\s+you\\\\s+(?:please\\\\s+)?(?=' + POLITE_EMAIL_ACTION_VERBS + '\\\\b)', 'gi'),
-      (_match, boundary: string) => boundary + ''
+      /(^|[.!?\n]\s*)(?:could|can|would)\s+you\s+(?:please\s+)?(?=(?:call|ring|phone|email|text|message|contact|check|inspect|fix|repair|send|write|quote|book|pay|finish|review|confirm|ask|tell|meet|visit|order|clean|measure|install|remove|replace|update|change|chase|follow\s*up|bill\s+out|bill|pick\s*up|pickup|grab|collect|fetch|get|buy|purchase|drop\s+off|dropoff|drop|deliver|take|leave|remind|schedule|go|head|drive|travel|walk|return)\b)/gi,
+      '$1'
     )
     .replace(
-      new RegExp('(^|[.!?\\\\n]\\\\s*)please\\\\s+(?=' + POLITE_EMAIL_ACTION_VERBS + '\\\\b)', 'gi'),
-      (_match, boundary: string) => boundary + ''
-    )
-    .replace(/\\?([\\t ]*)$/gm, '$1')
-    .trim();
+      /(^|[.!?\n]\s*)please\s+(?=(?:call|ring|phone|email|text|message|contact|check|inspect|fix|repair|send|write|quote|book|pay|finish|review|confirm|ask|tell|meet|visit|order|clean|measure|install|remove|replace|update|change|chase|follow\s*up|bill\s+out|bill|pick\s*up|pickup|grab|collect|fetch|get|buy|purchase|drop\s+off|dropoff|drop|deliver|take|leave|remind|schedule|go|head|drive|travel|walk|return)\b)/gi,
+      '$1'
+    );
+  return normalized.replace(/^(\s*(?:call|ring|phone|email|text|message|contact|check|inspect|fix|repair|send|write|quote|book|pay|finish|review|confirm|ask|tell|meet|visit|order|clean|measure|install|remove|replace|update|change|chase|follow\s*up|bill\s+out|bill|pick\s*up|pickup|grab|collect|fetch|get|buy|purchase|drop\s+off|dropoff|drop|deliver|take|leave|remind|schedule|go|head|drive|travel|walk|return)\b[^\n?]*)\?([ \t]*)$/gim, '$1$2').trim();
 }
 
 /** Build Capture input from the message body first, with email headers as context only. */
