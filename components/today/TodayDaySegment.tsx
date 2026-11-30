@@ -1,6 +1,7 @@
 'use client';
 
 import type { CSSProperties, ReactNode } from 'react';
+import Link from 'next/link';
 import { fmtClock, fmtMins } from '@/lib/timeFormat';
 import { commitmentDurationMins, type DayObjectCommitment, type DayObjectSegment } from '@/lib/today/dayObject';
 import type { TodayTaskRowModel } from '@/components/today/TodayFigureMarks';
@@ -92,7 +93,7 @@ export function TodayDaySegment({
               </>
             );
             return commitment.href
-              ? <a key={commitment.id} className="today-day-object__commitment" style={style} href={commitment.href}>{content}</a>
+              ? <Link key={commitment.id} className="today-day-object__commitment" style={style} href={commitment.href}>{content}</Link>
               : <div key={commitment.id} className="today-day-object__commitment" style={style}>{content}</div>;
           })}
           {segment.rows.length ? <div className="today-day-object__task-marks">{renderRows(segment.rows)}</div> : null}

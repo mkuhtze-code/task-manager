@@ -30,6 +30,13 @@ describe('Jobs overview presentation contract', () => {
     expect(surfaces).toContain('.jobs-card__progress-track');
   });
 
+  it('routes job cards through Next Link so the configured app basePath is preserved', () => {
+    expect(page).toContain("import Link from 'next/link'");
+    expect(page).toContain('<Link');
+    expect(page).toContain("href={'/jobs/' + job.id}");
+    expect(page).not.toMatch(/<a(?:\s|>)/);
+  });
+
   it('does not present loading as a zero-work result', () => {
     expect(instrument).toContain("'LOADING WORK'");
     expect(instrument).toContain("'Reading the work register'");

@@ -1,6 +1,7 @@
 'use client';
 
 import type { ComponentProps } from 'react';
+import Link from 'next/link';
 import { TodayDayObject } from '@/components/today/TodayDayObject';
 
 type TodayLiveShellProps = ComponentProps<typeof TodayDayObject> & {
@@ -25,9 +26,9 @@ export function TodayLiveShell({
       {travelRegimeLabel && travelTripId && travelTripName ? (
         <div className="today-travel-regime ins-today-instrument__regime" role="status">
           <span>{travelRegimeLabel}</span>
-          <a href={`/travel/${travelTripId}`} aria-label={`Open trip: ${travelTripName}`}>
+          <Link href={`/travel/${travelTripId}`} aria-label={`Open trip: ${travelTripName}`}>
             {travelTripName} →
-          </a>
+          </Link>
         </div>
       ) : null}
       <TodayDayObject {...dayObjectProps} />

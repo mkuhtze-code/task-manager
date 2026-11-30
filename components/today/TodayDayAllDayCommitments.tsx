@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import type { DayObjectCommitment } from '@/lib/today/dayObject';
 
 export function TodayDayAllDayCommitments({ commitments }: { commitments: DayObjectCommitment[] }) {
@@ -10,7 +11,7 @@ export function TodayDayAllDayCommitments({ commitments }: { commitments: DayObj
       <span className="today-day-object__all-day-label">All day</span>
       <div className="today-day-object__all-day-items">
         {commitments.map((commitment) => commitment.href
-          ? <a key={commitment.id} href={commitment.href}>{commitment.title}</a>
+          ? <Link key={commitment.id} href={commitment.href}>{commitment.title}</Link>
           : <strong key={commitment.id}>{commitment.title}</strong>)}
       </div>
     </section>
