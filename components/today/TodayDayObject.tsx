@@ -54,7 +54,8 @@ export function TodayDayObject({
   onDismissMetadata,
 }: TodayDayObjectProps) {
   const [emailDragActive, setEmailDragActive] = useState(false);
-  const acceptsEmail = (types: readonly string[]) => types.some(type => ['text/plain', 'text/html', 'text/uri-list', 'message/rfc822', 'Files'].includes(type));
+  const isInternalTaskDrag = (types: readonly string[]) => types.includes('application/x-dokkit-task');
+  const acceptsEmail = (types: readonly string[]) => !isInternalTaskDrag(types) && types.some(type => ['text/plain', 'text/html', 'text/uri-list', 'message/rfc822', 'Files'].includes(type));
 
   return (
     <div className="today-day-object today-day-object--period-board">
@@ -71,7 +72,7 @@ export function TodayDayObject({
         onDragEnter={isDesktop && onEmailDrop ? event => { if (acceptsEmail(Array.from(event.dataTransfer.types))) { event.preventDefault(); setEmailDragActive(true); } } : undefined}
         onDragOver={isDesktop && onEmailDrop ? event => { if (acceptsEmail(Array.from(event.dataTransfer.types))) { event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; } } : undefined}
         onDragLeave={isDesktop && onEmailDrop ? event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setEmailDragActive(false); } : undefined}
-        onDrop={isDesktop && onEmailDrop ? event => { event.preventDefault(); setEmailDragActive(false); void readDroppedEmail(event.dataTransfer).then(parsed => { if (parsed) onEmailDrop(parsed); }); } : undefined}
+        onDrop={isDesktop && onEmailDrop ? event => { if (isInternalTaskDrag(Array.from(event.dataTransfer.types))) { event.stopPropagation(); return; } event.preventDefault(); setEmailDragActive(false); void readDroppedEmail(event.dataTransfer).then(parsed => { if (parsed) onEmailDrop(parsed); }); } : undefined}
       >
         {emailDragActive ? <div className="today-email-drop-veil" role="status"><span className="today-email-drop-veil__mark">＋</span><strong>Add to Dokkit</strong><span>Release to interpret the email and review what belongs in your day</span></div> : null}
         <TodayPeriodBoard
