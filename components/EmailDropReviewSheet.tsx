@@ -45,7 +45,7 @@ export function EmailDropReviewSheet(props: {
           {email.sender ? <small>From {email.sender}</small> : null}
           {email.sentAt ? <small>{email.sentAt}</small> : null}
           <p>{email.body || 'No message body was supplied by this mail client. The message link is retained as evidence.'}</p>
-          {email.messageUrl ? <a href={email.messageUrl} target="_blank" rel="noreferrer">Open original message</a> : null}
+          {email.links.map((link, index) => <a key={link} href={link} target="_blank" rel="noreferrer">{index === 0 ? 'Open original message' : 'Open link ' + (index + 1)}</a>)}
         </div>
         <p className="email-drop-review__instruction">Choose what this email actually represents. Dokkit will open the matching review form; nothing is saved by this choice.</p>
         <div className="email-drop-review__choices">
