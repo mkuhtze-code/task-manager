@@ -61,6 +61,22 @@ describe('dropped email parsing', () => {
     expect(email?.rawText).toContain('Subject: Riverside site meeting');
   });
 
+  it('decodes encoded MIME subject and sender headers, including folded fields', () => {
+    const email = parseDroppedEmailText({
+      plain: [
+        'From: =?UTF-8?Q?M=C3=B6rgan_Smith?= <morgan@example.com>',
+        'To: Alex <alex@example.com>',
+        'Subject:',
+        ' =?UTF-8?Q?Riverside_=E2=80=94_Inspection?=',
+        '',
+        'Please meet tomorrow at 10am.',
+      ].join('\\n'),
+    });
+    expect(email?.subject).toBe('Riverside — Inspection');
+    expect(email?.sender).toBe('Mörgan Smith <morgan@example.com>');
+    expect(email?.attendees).toContain('Mörgan Smith <morgan@example.com>');
+  });
+
   it('returns null for an empty drag payload', () => {
     expect(parseDroppedEmailText({})).toBeNull();
   });
