@@ -44,7 +44,7 @@ function decodeQuotedPrintable(value: string, charset: string): string {
 }
 
 function decodeMimeHeader(value: string): string {
-  return value.replace(/=\\?([^?]+)\\?([bq])\\?([^?]+)\\?=/gi, (_match, charset: string, encoding: string, payload: string) => {
+  return value.replace(/=\?([^?]+)\?([bq])\?([^?]+)\?=/gi, (_match, charset: string, encoding: string, payload: string) => {
     if (encoding.toLowerCase() === 'q') return decodeQuotedPrintable(payload.replace(/_/g, ' '), charset);
     try {
       const binary = atob(payload);
@@ -72,7 +72,8 @@ function decodeMimePart(body: string, transfer: string, charset: string): string
 /** Extract the best human-readable body from a basic RFC822/MIME message. */
 function extractRfc822(raw: string): { headers: string; plain: string; html: string } {
   const top = splitHeaderBody(raw);
-  const contentType = top.headers.match(/^Content-Type\s*:\s*([^\n]+)/im)?.[1] ?? 'text/plain';
+  const unfoldedHeaders = top.headers.replace(/\r?\n[ \t]+/g, ' ');
+  const contentType = unfoldedHeaders.match(/^Content-Type\s*:\s*([^\n]+)/im)?.[1] ?? 'text/plain';
   const boundary = contentType.match(/boundary\s*=\s*"?([^";]+)"?/i)?.[1];
   if (!boundary) {
     const transfer = unfoldedHeaders.match(/^Content-Transfer-Encoding\s*:\s*([^\n]+)/im)?.[1]?.trim() ?? '';
@@ -91,10 +92,11 @@ function extractRfc822(raw: string): { headers: string; plain: string; html: str
     const trimmed = part.replace(/^\r?\n|\r?\n$/g, '').replace(/--$/, '').trim();
     if (!trimmed) continue;
     const split = splitHeaderBody(trimmed);
-    const partType = split.headers.match(/^Content-Type\s*:\s*([^;\n]+)/im)?.[1]?.trim().toLowerCase() ?? '';
+    const unfoldedPartHeaders = split.headers.replace(/\r?\n[ \t]+/g, ' ');
+    const partType = unfoldedPartHeaders.match(/^Content-Type\s*:\s*([^;\n]+)/im)?.[1]?.trim().toLowerCase() ?? '';
     if (partType !== 'text/plain' && partType !== 'text/html') continue;
-    const transfer = split.headers.match(/^Content-Transfer-Encoding\s*:\s*([^\n]+)/im)?.[1]?.trim() ?? '';
-    const charset = split.headers.match(/^Content-Type[^\n]*charset\s*=\s*"?([^";]+)"?/im)?.[1] ?? 'utf-8';
+    const transfer = unfoldedPartHeaders.match(/^Content-Transfer-Encoding\s*:\s*([^\n]+)/im)?.[1]?.trim() ?? '';
+    const charset = unfoldedPartHeaders.match(/^Content-Type[^\n]*charset\s*=\s*"?([^";]+)"?/im)?.[1] ?? 'utf-8';
     const decoded = decodeMimePart(split.body, transfer, charset);
     if (partType === 'text/plain') plainParts.push(decoded);
     else htmlParts.push(decoded);
@@ -125,7 +127,7 @@ export function parseDroppedEmailText(input: { plain?: string; html?: string; ur
   if (!raw && !headers.trim() && !html.trim() && !uriList.trim()) return null;
 
   const titleFromHtml = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1];
-  const headerSource = (headers || raw).replace(/\\r?\\n[ \\t]+/g, ' ');
+  const headerSource = (headers || raw).replace(/\r?\n[ \t]+/g, ' ');
   const subjectHeader = pickHeader(headerSource, ['Subject']);
   const subject = subjectHeader ? decodeMimeHeader(subjectHeader) : (titleFromHtml ? clean(plainFromHtml(titleFromHtml)) : null);
   const senderHeader = pickHeader(headerSource, ['From', 'Sender']);
