@@ -65,8 +65,15 @@ describe('corrections / backtracking', () => {
     const { text, corrections } = detectCorrections(
       'Create a job for Henderson roof — sorry, Henderson extension.'
     );
-    expect(corrections.length).toBeGreaterThanOrEqual(1);
-    expect(text.toLowerCase()).toContain('extension');
+    expect(corrections).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        originalRaw: 'Henderson roof',
+        correctedRaw: 'Henderson extension',
+        facet: 'entity',
+        confidence: 'high',
+      }),
+    ]));
+    expect(text).toBe('Create a job for Henderson extension.');
   });
 });
 
@@ -98,7 +105,15 @@ describe('temporals', () => {
 
   it('vague sometime next week stays low confidence', () => {
     const refs = extractTemporals('Maybe sometime next week.', today);
-    expect(refs.some((r) => r.kind === 'vague' && r.confidence === 'low')).toBe(true);
+    expect(refs).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        kind: 'vague',
+        raw: 'sometime next week',
+        resolvedDate: null,
+        confidence: 'low',
+      }),
+    ]));
+    expect(refs.some((r) => r.kind === 'relative_week')).toBe(false);
   });
 });
 
