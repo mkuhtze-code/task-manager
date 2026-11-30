@@ -35,6 +35,7 @@ export type CaptureCommitInput = {
     locationText?: string | null;
     supportsUpdates?: boolean;
     defaultEstimateMins?: number;
+    origin?: 'ui' | 'email' | 'claude' | 'agent';
   };
   createId?: () => string;
 };
@@ -81,6 +82,7 @@ function overridesFor(
     surfaceDate: conditional ? null : proposal.surfaceDate ?? contextSchedule.surfaceDate,
     dueDate: conditional ? null : proposal.dueDate ?? contextSchedule.dueDate,
     estimateMins: proposal.estimateMins ?? context.defaultEstimateMins ?? 0,
+    ...(context.origin ? { origin: context.origin } : {}),
     ...(proposal.operation === 'update' && proposal.existingTaskId
       ? { updateTaskId: proposal.existingTaskId }
       : {}),
