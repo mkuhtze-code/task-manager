@@ -23,8 +23,10 @@ import type { ReconciledConflict, ReconciledOpportunity } from './reconcile/type
 import type { BeliefGraph } from './beliefs';
 import type { BehaviorObservation } from './behavior';
 import type { ContextReferenceResolution } from './referenceResolver';
+import type { SemanticEnvelope } from '@/lib/semantic-contract/envelope';
 
 export type CpuBrainId =
+  | 'semantics'
   | 'speech'
   | 'tasks'
   | 'jobs'
@@ -49,6 +51,8 @@ export type CpuInterface =
   | 'unknown';
 
 export type CpuInput = InteractionInput & {
+  /** Multi-act semantic evidence from Capture; advisory and non-authoritative. */
+  semanticEnvelope?: SemanticEnvelope;
   /** Real user behaviour observed after or around an interaction. */
   behavior?: BehaviorObservation[];
   /**
