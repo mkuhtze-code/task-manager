@@ -3,13 +3,12 @@ import { authenticateClaudeRequest } from '@/lib/claudeAuth';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { commitCaptureProposals } from '@/lib/capture/commit';
 import { createAgentCaptureInterpretation } from '@/lib/capture/agentProposalBatch';
-import type { CaptureProposalItem } from '@/lib/capture/proposal';
 import type { CaptureCommitOverrides } from '@/lib/capture/commit';
 import type { CaptureGraphContext } from '@/lib/capture/resolve';
 
 export const runtime = 'nodejs';
 
-type Context = { params: Promise<{ proposalId: string }> };
+type Context = { params: { proposalId: string } };
 
 async function loadGraph(userId: string): Promise<CaptureGraphContext | null> {
   const [tasks, jobs] = await Promise.all([
@@ -44,7 +43,7 @@ export async function POST(request: NextRequest, context: Context) {
     }, { status: 428 });
   }
 
-  const { proposalId } = await context.params;
+  const { proposalId } = context.params;
   if (!/^[0-9a-f-]{36}$/i.test(proposalId)) return NextResponse.json({ error: 'Invalid proposal id.' }, { status: 400 });
 
   const { data: batch, error: batchError } = await supabaseAdmin
@@ -110,7 +109,8 @@ export async function POST(request: NextRequest, context: Context) {
           .neq('status', 'done').select('id').maybeSingle();
         if (error) throw new Error(error.message);
         if (!data) throw new Error('The target task is no longer open in this workspace.');
-        return data.id;
+        if (!data) throw new Error('The task insert was not confirmed.');
+      return data.id;
       }
 
       const { data: existing, error: lookupError } = await supabaseAdmin.from('tasks')
