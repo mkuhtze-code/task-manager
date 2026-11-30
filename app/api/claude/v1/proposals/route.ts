@@ -33,9 +33,10 @@ export async function POST(req: NextRequest) {
   const { data: settings, error: settingsError } = await supabaseAdmin
     .from('user_settings').select('timezone').eq('user_id', auth.userId).maybeSingle();
   if (settingsError) return NextResponse.json({ error: 'Could not load workspace settings' }, { status: 503 });
-  const timezone = settings?.timezone || 'UTC';
+  let timezone = settings?.timezone || 'UTC';
+  try { new Intl.DateTimeFormat('en-NZ', { timeZone: timezone }); } catch { timezone = 'UTC'; }
   const requestedDate = typeof body.date === 'string' ? body.date : localDateInTimezone(new Date(), timezone);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(requestedDate) || Number.isNaN(new Date(requestedDate + 'T12:00:00Z').getTime())) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(requestedDate) || Number.isNaN(new Date(requestedDate + 'T12:00:00Z').getTime()) || new Date(requestedDate + 'T12:00:00Z').toISOString().slice(0, 10) !== requestedDate) {
     return NextResponse.json({ error: 'date must be a valid YYYY-MM-DD calendar date' }, { status: 400 });
   }
 
