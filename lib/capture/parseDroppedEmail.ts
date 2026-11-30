@@ -2,6 +2,7 @@ export type DroppedEmail = {
   title: string;
   notes: string;
   messageUrl: string | null;
+  links: string[];
   subject: string | null;
   sender: string | null;
   sentAt: string | null;
@@ -117,8 +118,12 @@ export function parseDroppedEmailText(input: { plain?: string; html?: string; ur
   const sentAt = pickHeader(headerSource, ['Date', 'Sent']);
   const recipients = [pickHeader(headerSource, ['To']), pickHeader(headerSource, ['Cc'])].filter((value): value is string => !!value);
   const attendees = [...new Set(recipients.flatMap((value) => value.split(/[;,]/).map((name) => clean(name)).filter(Boolean)))];
-  const messageUrl = (uriList.split(/\r?\n/).find((line) => /^https?:\/\//i.test(line.trim())) || '').trim() ||
-    (raw.match(/https?:\/\/[^\s<>]+/i)?.[0] ?? null);
+  const links = [...new Set([
+    ...uriList.split(/\r?\n/).map((line) => line.trim()).filter((line) => /^https?:\/\//i.test(line)),
+    ...Array.from(raw.matchAll(/https?:\/\/[^\s<>]+/gi), (match) => match[0].replace(/[),.;]+$/, '')),
+    ...Array.from(html.matchAll(/href\s*=\s*["'](https?:\/\/[^"']+)["']/gi), (match) => match[1]),
+  ])].slice(0, 20);
+  const messageUrl = links[0] ?? null;
   const body = raw
     .replace(/^(?:From|Sender|To|Cc|Date|Sent|Subject|Reply-To|Message-ID)\s*:[^\n]*\n?/gim, '')
     .replace(/^--+\s*Original Message\s*--+$/gim, '')
@@ -132,7 +137,7 @@ export function parseDroppedEmailText(input: { plain?: string; html?: string; ur
     sentAt ? 'Date: ' + sentAt : null,
     attendees.length ? 'To: ' + attendees.join(', ') : null,
     body || null,
-    messageUrl ? 'Message link: ' + messageUrl : null,
+    links.length ? 'Links:\\n' + links.join('\\n') : null,
   ].filter(Boolean).join('\n').slice(0, 20_000);
   const notes = [
     '[Email evidence]',
@@ -140,9 +145,9 @@ export function parseDroppedEmailText(input: { plain?: string; html?: string; ur
     sentAt ? 'Date: ' + sentAt : null,
     attendees.length ? 'Attendees: ' + attendees.join(', ') : null,
     body ? 'Body: ' + body.slice(0, 5000) : null,
-    messageUrl ? 'Message: ' + messageUrl : null,
+    links.length ? 'Links: ' + links.join(', ') : null,
   ].filter(Boolean).join('\n');
-  return { title: title.slice(0, 240), notes, messageUrl, subject, sender, sentAt, attendees, body: body.slice(0, 10_000), rawText };
+  return { title: title.slice(0, 240), notes, messageUrl, links, subject, sender, sentAt, attendees, body: body.slice(0, 10_000), rawText };
 }
 
 export function parseDroppedEmail(data: DataTransfer): DroppedEmail | null {
