@@ -4,7 +4,7 @@ Dokkit is the system of record. Claude is an authenticated reader and proposal w
 
 ## Connection model
 
-Use a user-scoped Dokkit integration token. Each token belongs to one Dokkit user/workspace and has these scopes:
+Apply the migration `supabase/migrations/20261130120000_claude_ledger_integrations.sql` before enabling this integration. Use a user-scoped Dokkit integration token. Each token belongs to one Dokkit user/workspace and has these scopes:
 
 - `day:read` — read one day, its commitments, open work, job summary and any available capacity snapshot.
 - `proposals:write` — submit source text or canonical Capture proposals for review.
@@ -51,6 +51,7 @@ Authorization: Bearer dkt_live_<secret>
 
 The date is a workspace-local `YYYY-MM-DD`; `timeZone` is an IANA name. The response contains:
 
+- `periods`: the canonical Morning, Midday, Afternoon and Evening ranges.
 - `commitments`: timed meetings and calendar events with their real start/end instants.
 - `openWork`: task IDs, titles, status, estimate remaining from recorded task fields, period (only when an intended time exists), job and place.
 - `jobs`: job summary and open/today task counts.
@@ -180,5 +181,5 @@ Use these as the three tools in a Claude API/Claude Code tool adapter. The adapt
 - Read requests are scoped to the token owner.
 - Writes are proposals first; there is no silent commit or arbitrary database access.
 - The app's task mutation and Capture commit paths remain authoritative.
-- Claude cannot create a job or meeting through this task proposal endpoint. Those require their own typed review and existing domain-specific commit paths; do not disguise them as ordinary tasks.
+- Claude's task proposal endpoint does not create a meeting or job; those require their own reviewed domain workflow. Desktop email drop supports task, meeting and explicit new-job review through the matching Capture/Meeting/Job flows. Those require their own typed review and existing domain-specific commit paths; do not disguise them as ordinary tasks.
 - Never fabricate estimates, time windows, capacity, job links or place links. Missing evidence remains missing and must be reviewed.
