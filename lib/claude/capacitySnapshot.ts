@@ -88,10 +88,11 @@ export function buildClaudeCapacitySnapshot(input: CapacityInput) {
       ? fullWindow
       : Math.max(0, end - Math.max(start, nowParts.hour * 60 + nowParts.minute));
 
+  const horizonStart = input.date === nowParts.date ? Math.max(start, nowParts.hour * 60 + nowParts.minute) : start;
   const intervals: Array<[number, number]> = [];
   for (const event of input.calendarEvents) {
     const interval = intervalForDate(event.start_at, event.end_at, input.date, input.timezone);
-    if (interval) intervals.push([Math.max(start, interval[0]), Math.min(end, interval[1])]);
+    if (interval) intervals.push([Math.max(horizonStart, interval[0]), Math.min(end, interval[1])]);
   }
   for (const meeting of input.meetings) {
     if (meeting.source === 'outlook' || !meeting.start_time || meeting.duration_mins <= 0) continue;
