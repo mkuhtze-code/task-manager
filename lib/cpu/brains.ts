@@ -69,7 +69,7 @@ const semanticBrain: CpuBrain = {
   id: 'semantics',
   contribute(input, context) {
     const envelope = input.semanticEnvelope;
-    const normalized = (value: string) => value.normalize('NFKC').replace(/\\s+/g, ' ').trim().toLocaleLowerCase();
+    const normalized = (value: string) => value.normalize('NFKC').replace(/\s+/g, ' ').trim().toLocaleLowerCase();
     if (!envelope || normalized(envelope.source.rawText) !== normalized(input.input.text)) {
       return contribution('semantics', [
         observation('semantics', 'no_signal', 'no_shared_semantic_envelope', 'high'),
