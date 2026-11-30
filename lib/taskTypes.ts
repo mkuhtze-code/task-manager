@@ -80,6 +80,7 @@ export type Meeting = {
   duration_mins: number;
   start_time: string | null;
   source: string;
+  origin?: 'ui' | 'email' | 'claude' | 'agent' | null;
   /** Present when loaded for cross-surface context (desktop connections). */
   job_id?: string | null;
 };
