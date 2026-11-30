@@ -24,7 +24,7 @@ function plainFromHtml(html: string): string {
 
 function pickHeader(text: string, names: string[]): string | null {
   for (const name of names) {
-    const match = text.match(new RegExp('(?:^|\n)\s*' + name + '\s*:\s*([^\n]+)', 'i'));
+    const match = text.match(new RegExp('(?:^|\\n)\\s*' + name + '\\s*:\\s*([^\\n]+)', 'i'));
     if (match?.[1]) return clean(match[1]);
   }
   return null;
@@ -70,7 +70,7 @@ function parseMimeMessage(raw: string): { headers: string; body: string; calenda
   const boundary = contentType.match(/boundary="?([^";]+)"?/i)?.[1];
   const escapedBoundary = boundary?.replace(/[|\\{}()[\]^$+*?.-]/g, '\\$&');
   const parts = escapedBoundary
-    ? body.split(new RegExp('--' + escapedBoundary + '(?:--)?\s*'))
+    ? body.split(new RegExp('--' + escapedBoundary + '(?:--)?\\s*'))
     : [body];
   let plain = '';
   let html = '';
