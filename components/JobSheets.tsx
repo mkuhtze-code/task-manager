@@ -61,6 +61,9 @@ function useJobForm(job: Job | null): {
 
 export function NewJobSheet(props: {
   saving: boolean;
+  initialName?: string;
+  initialLocationText?: string;
+  initialScheduledDate?: string;
   onClose: () => void;
   onCreate: (
     name: string,
@@ -71,10 +74,18 @@ export function NewJobSheet(props: {
     scheduledDate: string | null
   ) => void;
 }) {
-  const { saving, onClose, onCreate } = props;
+  const { saving, initialName = '', initialLocationText = '', initialScheduledDate = '', onClose, onCreate } = props;
   const dialogRef = useDialogA11y(onClose);
   const { form, setForm } = useJobForm(null);
   const [error, setError] = useState('');
+  useEffect(() => {
+    setForm((current) => ({
+      ...current,
+      name: initialName,
+      locationText: initialLocationText,
+      scheduledDate: initialScheduledDate,
+    }));
+  }, [initialName, initialLocationText, initialScheduledDate, setForm]);
 
   function submit() {
     const trimmed = form.name.trim();
