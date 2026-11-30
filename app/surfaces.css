@@ -4156,3 +4156,134 @@ button.ins-detail-state--error {
   .jobs-card, .job-detail-surface .job-head__progress > span { transition: none; }
   .jobs-card:hover { transform: none; }
 }
+
+
+/* Jobs motion system — controlled depth, immediate press response, and stable transitions. */
+.jobs-shell .jobs-instrument__action,
+.jobs-shell .jobs-controls button,
+.jobs-shell .jobs-controls input,
+.job-detail-surface :is(button, a),
+.job-detail-surface .job-mobile-tab {
+  transition:
+    color 150ms ease,
+    background-color 150ms ease,
+    border-color 150ms ease,
+    box-shadow 180ms cubic-bezier(.2,.75,.25,1),
+    transform 180ms cubic-bezier(.2,.75,.25,1);
+}
+.jobs-shell .jobs-instrument__action,
+.job-detail-surface .job-head-edit,
+.job-detail-surface .ins-detail-section__header .btn,
+.job-detail-surface .job-mobile-tab {
+  -webkit-tap-highlight-color: transparent;
+}
+.jobs-shell .jobs-instrument__action:active,
+.job-detail-surface :is(button, a):active {
+  transform: translateY(1px) scale(.985);
+  box-shadow: inset 0 1px 2px rgba(26,41,51,.12);
+}
+.jobs-shell .jobs-instrument__action:focus-visible,
+.jobs-shell .jobs-controls :is(button, input):focus-visible,
+.job-detail-surface :is(button, a):focus-visible {
+  outline: 2px solid var(--steel);
+  outline-offset: 3px;
+}
+.jobs-shell .jobs-instrument__hero,
+.jobs-shell .jobs-instrument__lower,
+.jobs-shell .jobs-controls,
+.jobs-shell .jobs-stage {
+  animation: jobs-surface-arrive 360ms cubic-bezier(.2,.8,.2,1) both;
+}
+.jobs-shell .jobs-instrument__lower { animation-delay: 35ms; }
+.jobs-shell .jobs-controls { animation-delay: 65ms; }
+.jobs-shell .jobs-stage { animation-delay: 90ms; }
+.jobs-card {
+  transform: translateZ(0);
+  backface-visibility: hidden;
+  transition:
+    border-color 180ms ease,
+    transform 220ms cubic-bezier(.2,.8,.2,1),
+    box-shadow 220ms cubic-bezier(.2,.8,.2,1),
+    background-color 180ms ease;
+}
+.jobs-card::before {
+  transition: width 180ms cubic-bezier(.2,.8,.2,1), background-color 180ms ease;
+}
+.jobs-card__progress-track > span {
+  transition: width 420ms cubic-bezier(.2,.8,.2,1);
+}
+.jobs-card__open {
+  display: inline-block;
+  transition: transform 220ms cubic-bezier(.2,.8,.2,1);
+}
+@media (hover: hover) and (pointer: fine) {
+  .jobs-card:hover {
+    z-index: 1;
+    border-color: color-mix(in srgb, var(--steel) 58%, var(--line));
+    background: color-mix(in srgb, white 28%, var(--paper));
+    transform: translateY(-3px);
+    box-shadow: 0 10px 24px rgba(26,41,51,.10), 0 2px 5px rgba(26,41,51,.06);
+  }
+  .jobs-card:hover::before { width: 4px; }
+  .jobs-card:hover .jobs-card__open { transform: translate(2px,-2px); }
+  .jobs-card:active {
+    transform: translateY(-1px) scale(.995);
+    box-shadow: 0 3px 9px rgba(26,41,51,.09);
+  }
+  .job-detail-surface .job-head-edit:hover,
+  .job-detail-surface .job-mobile-tab:hover {
+    background: color-mix(in srgb, var(--steel) 7%, var(--paper));
+  }
+}
+.job-detail-surface .job-head__progress > span {
+  transition: width 520ms cubic-bezier(.2,.8,.2,1);
+}
+.job-detail-surface .job-mobile-tab {
+  position: relative;
+  transform: translateZ(0);
+}
+.job-detail-surface .job-mobile-tab:active { transform: scale(.97); }
+.job-detail-surface .job-mobile-tab.is-active {
+  box-shadow: 0 1px 4px rgba(26,41,51,.09);
+}
+.job-detail-surface .job-workspace-layout > * {
+  animation: job-panel-arrive 260ms cubic-bezier(.2,.8,.2,1) both;
+}
+.job-detail-surface .job-workspace-layout > :nth-child(2) { animation-delay: 35ms; }
+.job-detail-surface .job-workspace-layout > :nth-child(3) { animation-delay: 65ms; }
+.job-detail-surface .job-group-label[style] { transition: color 150ms ease; }
+@keyframes jobs-surface-arrive {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes job-panel-arrive {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .jobs-shell .jobs-instrument__hero,
+  .jobs-shell .jobs-instrument__lower,
+  .jobs-shell .jobs-controls,
+  .jobs-shell .jobs-stage,
+  .job-detail-surface .job-workspace-layout > * {
+    animation: none;
+  }
+  .jobs-card,
+  .jobs-card::before,
+  .jobs-card__progress-track > span,
+  .jobs-card__open,
+  .job-detail-surface .job-head__progress > span,
+  .jobs-shell .jobs-instrument__action,
+  .jobs-shell .jobs-controls button,
+  .jobs-shell .jobs-controls input,
+  .job-detail-surface :is(button, a),
+  .job-detail-surface .job-mobile-tab {
+    transition: none;
+  }
+  .jobs-card:hover,
+  .jobs-card:active,
+  .job-detail-surface :is(button, a):active,
+  .job-detail-surface .job-mobile-tab:active {
+    transform: none;
+  }
+}

@@ -59,3 +59,22 @@ describe('R6 Jobs continuity pulse',()=>{
     expect(read('app/reset/base.css')).toContain(':focus-visible');
   });
 });
+
+
+describe('Jobs tactile motion contract', () => {
+  const css = read('app/surfaces.css');
+  it('provides deliberate press, hover, focus and progress feedback', () => {
+    expect(css).toContain('.jobs-card:active');
+    expect(css).toContain('.jobs-card:hover::before');
+    expect(css).toContain('.jobs-card__progress-track > span');
+    expect(css).toContain('.jobs-shell .jobs-instrument__action:active');
+    expect(css).toContain('.job-detail-surface .job-mobile-tab:active');
+    expect(css).toContain('outline-offset: 3px');
+  });
+  it('keeps workspace movement restrained and honours reduced motion', () => {
+    expect(css).toContain('@keyframes jobs-surface-arrive');
+    expect(css).toContain('@keyframes job-panel-arrive');
+    expect(css).toContain('@media (prefers-reduced-motion: reduce)');
+    expect(css).toContain('.job-detail-surface .job-workspace-layout > *');
+  });
+});
