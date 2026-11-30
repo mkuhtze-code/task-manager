@@ -4,6 +4,7 @@ import { detectConflicts } from './conflicts';
 import { detectOpportunities } from './opportunities';
 import { rankOpportunities, selectSurfaceOpportunity } from './opportunityRanker';
 import { reconcileRelationships } from './relationships';
+import { reasonAcrossSemanticActs } from './actReasoning';
 import type { ReconciledDecision } from './types';
 
 export function reconcile(
@@ -14,7 +15,11 @@ export function reconcile(
   const observations = contributions.flatMap((c) => c.observations);
   const relationships = reconcileRelationships(contributions);
   const conflicts = detectConflicts(contributions);
-  const opportunities = detectOpportunities(context, interaction);
+  const actReasoning = reasonAcrossSemanticActs(context.semanticEnvelope, context, interaction);
+  const opportunities = [
+    ...detectOpportunities(context, interaction),
+    ...actReasoning.opportunities,
+  ];
   const rankedOpportunities = rankOpportunities(opportunities, { context, interaction });
   const surfaceOpportunity = selectSurfaceOpportunity(rankedOpportunities, interaction);
 
@@ -43,6 +48,7 @@ export function reconcile(
     relevantEntities: relationships.flatMap((r) => [r.sourceId, r.targetId]),
     relationships,
     opportunities,
+    actReasoning: actReasoning.frames,
     rankedOpportunities,
     surfaceOpportunity,
     conflicts,
