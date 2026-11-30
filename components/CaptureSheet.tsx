@@ -414,28 +414,6 @@ const [emailCreateError, setEmailCreateError] = useState('');
 const [emailMeetingCreated, setEmailMeetingCreated] = useState(false);
 const [emailJobCreatedState, setEmailJobCreatedState] = useState(false);
 
-useEffect(() => {
-  if (!emailContext) return;
-  const preview = parseMeetingInput(emailContext.subject + ' ' + emailContext.body, jobs, localDateStr(new Date()));
-  setEmailKind(emailContext.suggestedKind);
-  setEmailMeetingTitle(preview.title || emailContext.subject);
-  setEmailMeetingDate(preview.date || '');
-  setEmailMeetingTime(preview.clock
-    ? String(preview.clock.hour).padStart(2, '0') + ':' + String(preview.clock.minute).padStart(2, '0')
-    : '');
-  setEmailMeetingDuration('30m');
-  setEmailMeetingLocation(emailContext.locationHint || preview.locationHint || '');
-  setEmailMeetingJobId(captureJobId || (preview.resolution.state === 'proposed' ? preview.resolution.candidate.jobId : null));
-  setEmailAttendees(emailContext.attendees.join(', '));
-  setEmailJobName(emailContext.jobName || emailContext.subject);
-  setEmailJobClient(emailContext.clientName || '');
-  setEmailJobLocation(emailContext.locationHint || '');
-  setEmailJobDate(preview.date || '');
-  setEmailCreateError('');
-  setEmailMeetingCreated(false);
-  setEmailJobCreatedState(false);
-}, [emailContext?.captureText]);
-
 async function createEmailMeeting() {
   if (!emailContext || !onCreateEmailMeeting || emailCreateBusy || !emailMeetingTitle.trim()) return;
   setEmailCreateBusy(true);
@@ -490,18 +468,42 @@ async function createEmailJob() {
   }
 }
 
-function switchEmailToTaskReview() {
-  if (!emailContext) return;
-  setEmailKind('task');
-  setTaskText(emailContext.captureText);
-  setTranscriptNeedsInterpretation(true);
-  setCollectionFeedback('Review the task proposals from this email. Nothing is saved until you add them.');
-}
-
 // The input owns its keystroke state; this ref is the synchronous source of
 // truth for Dock/Enter while parent state receives only committed drafts.
 const draftTextRef = useRef(taskText);
 const speechBaseTextRef = useRef('');
+
+useEffect(() => {
+  if (!emailContext) return;
+  draftTextRef.current = emailContext.captureText;
+  setTaskText(emailContext.captureText);
+  const preview = parseMeetingInput(emailContext.subject + ' ' + emailContext.body, jobs, localDateStr(new Date()));
+  setEmailKind(emailContext.suggestedKind);
+  setEmailMeetingTitle(preview.title || emailContext.subject);
+  setEmailMeetingDate(preview.date || '');
+  setEmailMeetingTime(preview.clock
+    ? String(preview.clock.hour).padStart(2, '0') + ':' + String(preview.clock.minute).padStart(2, '0')
+    : '');
+  setEmailMeetingDuration('30m');
+  setEmailMeetingLocation(emailContext.locationHint || preview.locationHint || '');
+  setEmailMeetingJobId(captureJobId || (preview.resolution.state === 'proposed' ? preview.resolution.candidate.jobId : null));
+  setEmailAttendees(emailContext.attendees.join(', '));
+  setEmailJobName(emailContext.jobName || emailContext.subject);
+  setEmailJobClient(emailContext.clientName || '');
+  setEmailJobLocation(emailContext.locationHint || '');
+  setEmailJobDate(preview.date || '');
+  setEmailCreateError('');
+  setEmailMeetingCreated(false);
+  setEmailJobCreatedState(false);
+}, [emailContext?.captureText]);
+
+function switchEmailToTaskReview() {
+  if (!emailContext) return;
+  setEmailKind('task');
+  draftTextRef.current = emailContext.captureText;
+  setTaskText(emailContext.captureText);
+  setCollectionFeedback('Review the task proposals from this email. Nothing is saved until you add them.');
+}
 // Preserve the exact settled ASR text until the user's first edit so correction
 // learning does not depend on unrelated draft state or render timing.
 const pendingSpeechCorrectionSourceRef = useRef('');
