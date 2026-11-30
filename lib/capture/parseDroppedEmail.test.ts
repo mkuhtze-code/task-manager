@@ -94,6 +94,16 @@ describe('dropped email parsing', () => {
     expect(email?.rawText).not.toContain('244 KB');
   });
 
+  it('recognizes an Outlook message-list HTML table as metadata only', () => {
+    const email = parseDroppedEmailText({
+      html: '<table><thead><tr><th>From</th><th>Subject</th><th>Received</th><th>Size</th><th>Categories</th></tr></thead><tbody><tr><td>Keagan Schelin</td><td>Re: 12 Munstead Flashing</td><td>Wed 25/11</td><td>244 KB</td><td></td></tr></tbody></table>',
+    });
+    expect(email?.contentStatus).toBe('metadata_only');
+    expect(email?.sender).toBe('Keagan Schelin');
+    expect(email?.subject).toBe('Re: 12 Munstead Flashing');
+    expect(email?.body).toBe('');
+  });
+
   it('marks header-only text as metadata-only so it cannot become a Capture task', () => {
     const email = parseDroppedEmailText({
       plain: [
