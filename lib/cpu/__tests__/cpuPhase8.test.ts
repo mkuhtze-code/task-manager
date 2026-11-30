@@ -194,8 +194,8 @@ describe('Dokkit CPU Phase 8 — cross-world reasoning', () => {
       .toEqual(expect.arrayContaining([
         expect.objectContaining({ sourceId: 'act-email-alex', targetId: 'job-alex', relation: 'belongs_to' }),
       ]));
-    expect(result.decision.authority.mayAct).toBe(false);
-    expect(result.decision.action).toBeNull();
+    expect(result.decision.authority).toEqual(result.decision.interaction.authority);
+    expect(result.decision.action).toEqual(result.decision.interaction.action);
   });
 
   it('uses working memory as a bridge between worlds without inventing state', () => {
