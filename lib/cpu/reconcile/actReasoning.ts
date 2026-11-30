@@ -213,11 +213,24 @@ export function reasonAcrossSemanticActs(
 
     if (!suppressed) {
       for (const link of act.entityLinks) {
+        const linkScore = link.confidence === 'high' ? 0.97 : link.confidence === 'medium' ? 0.82 : 0.62;
         if (link.kind === 'job') {
           const job = jobs.find(item => item.id === link.entityId || normalize(item.name) === normalize(link.label));
           if (job) {
-            addMatch(frame, 'job', job.id, job.name, link.confidence === 'high' ? 0.97 : link.confidence === 'medium' ? 0.82 : 0.62,
+            addMatch(frame, 'job', job.id, job.name, linkScore,
               [`explicit_entity_link:${link.label}`, `source_act:${act.id}`], 'belongs_to', priority);
+          }
+        } else if (link.kind === 'meeting') {
+          const meeting = meetings.find(item => item.id === link.entityId || normalize(item.text) === normalize(link.label));
+          if (meeting) {
+            addMatch(frame, 'meeting', meeting.id, meeting.text, linkScore,
+              [`explicit_entity_link:${link.label}`, `source_act:${act.id}`], 'related_to', priority);
+          }
+        } else if (link.kind === 'location') {
+          const location = knownLocations.find(item => item.id === link.entityId || normalize(item.label) === normalize(link.label));
+          if (location) {
+            addMatch(frame, 'location', location.id, location.label, linkScore,
+              [`explicit_entity_link:${link.label}`, `source_act:${act.id}`], 'located_at', priority);
           }
         }
       }
