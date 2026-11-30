@@ -33,6 +33,32 @@ describe('dropped email parsing', () => {
     expect(email?.messageUrl).toBe('https://mail.example.com/message/123');
   });
 
+  it('decodes multipart RFC822 bodies before Capture sees the email', () => {
+    const email = parseDroppedEmailText({
+      plain: [
+        'MIME-Version: 1.0',
+        'From: Morgan <morgan@example.com>',
+        'To: Alex <alex@example.com>',
+        'Subject: Riverside site meeting',
+        'Content-Type: multipart/alternative; boundary="dokkit-boundary"',
+        '',
+        '--dokkit-boundary',
+        'Content-Type: text/plain; charset=UTF-8',
+        'Content-Transfer-Encoding: quoted-printable',
+        '',
+        'Can we meet tomorrow at 10am? =E2=80=94 bring the revised quote.',
+        '--dokkit-boundary',
+        'Content-Type: text/html; charset=UTF-8',
+        '',
+        '<p>Can we meet tomorrow at 10am?</p>',
+        '--dokkit-boundary--',
+      ].join('\\n'),
+    });
+    expect(email?.body).toContain('Can we meet tomorrow at 10am? — bring the revised quote.');
+    expect(email?.attendees).toContain('Alex <alex@example.com>');
+    expect(email?.rawText).toContain('Subject: Riverside site meeting');
+  });
+
   it('returns null for an empty drag payload', () => {
     expect(parseDroppedEmailText({})).toBeNull();
   });
