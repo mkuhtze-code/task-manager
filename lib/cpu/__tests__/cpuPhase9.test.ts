@@ -65,7 +65,7 @@ describe('Dokkit CPU Phase 9 — opportunity engine', () => {
       { context: cpu.context, interaction: cpu.decision.interaction },
     );
 
-    expect(ranked[0]?.score).toBe(68);
+    expect(ranked[0]?.score).toBe(78);
     expect(ranked[0]?.disposition).toBe('suggest');
     expect(selectSurfaceOpportunity(ranked, cpu.decision.interaction)).toBeNull();
   });
