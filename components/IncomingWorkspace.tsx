@@ -30,24 +30,17 @@ type ProposalBatch = {
 
 export default function IncomingWorkspace() {
   const [batches, setBatches] = useState<ProposalBatch[]>([]);
+  const [selectionByBatch, setSelectionByBatch] = useState<Record<string, string[]>>({});
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState('');
   const [error, setError] = useState('');
   const [batchErrors, setBatchErrors] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState('');
-  const [selectedByBatch, setSelectedByBatch] = useState<Record<string, string[]>>({});
 
   const loadBatches = useCallback(async () => {
     const result = await authedGet<{ proposals?: ProposalBatch[]; error?: string }>('/api/incoming/proposals');
     if (!result.ok) throw new Error(result.data.error || 'Could not load incoming work.');
     setBatches(result.data.proposals ?? []);
-    setSelectedByBatch((current) => {
-      const next = { ...current };
-      for (const batch of result.data.proposals ?? []) {
-        if (!next[batch.id]) next[batch.id] = (batch.proposals ?? []).filter((item: ProposalItem) => item.status !== 'created' && item.status !== 'excluded' && !item.blocked && item.selected !== false).map((item: ProposalItem) => item.proposalId);
-      }
-      return next;
-    });
   }, []);
 
 
@@ -61,25 +54,32 @@ export default function IncomingWorkspace() {
 
   useEffect(() => { void refresh(); }, [refresh]);
 
-  function toggleProposal(batchId: string, proposalId: string, checked: boolean) {
-    setSelectedByBatch((current) => {
-      const selected = new Set(current[batchId] ?? []);
-      if (checked) selected.add(proposalId); else selected.delete(proposalId);
-      return { ...current, [batchId]: Array.from(selected) };
-    });
+  function selectedProposalIds(batch: ProposalBatch) {
+    return selectionByBatch[batch.id] ?? (batch.proposals ?? [])
+      .filter((item) => item.status !== 'created' && item.status !== 'excluded' && item.selected !== false && !item.blocked)
+      .map((item) => item.proposalId);
+  }
+
+  function toggleProposal(batch: ProposalBatch, proposalId: string, checked: boolean) {
+    const current = selectedProposalIds(batch);
+    setSelectionByBatch((previous) => ({
+      ...previous,
+      [batch.id]: checked ? [...current, proposalId] : current.filter((id) => id !== proposalId),
+    }));
   }
 
   async function approveAndCommit(batch: ProposalBatch) {
     if (busyId) return;
+    const selectedIds = selectedProposalIds(batch);
+    if (selectedIds.length === 0) {
+      setError('Select at least one proposal before adding work to Dokkit.');
+      return;
+    }
     setBusyId(batch.id); setError(''); setNotice('');
     setBatchErrors((current) => ({ ...current, [batch.id]: '' }));
     try {
-      const selectedProposalIds = selectedByBatch[batch.id] ?? [];
-      if (selectedProposalIds.length === 0) throw new Error('Select at least one proposal to approve.');
-      if (batch.status === 'needs_review' || batch.status === 'approved') {
-        const approval = await authedFetch('/api/incoming/proposals/' + batch.id + '/approve', { selectedProposalIds });
-        if (!approval?.approved) throw new Error(approval?.error || 'Approval could not be recorded.');
-      }
+      const approval = await authedFetch('/api/incoming/proposals/' + batch.id + '/approve', { selectedProposalIds: selectedIds });
+      if (!approval?.approved) throw new Error(approval?.error || 'Approval could not be recorded.');
       const result = await authedFetch('/api/incoming/proposals/' + batch.id + '/commit', { confirmed: true });
       if (result?.status === 'committed') {
         setNotice('Approved work has been added to Dokkit.');
@@ -116,7 +116,8 @@ export default function IncomingWorkspace() {
           <div className="incoming-page__list">
             {batches.map((batch) => {
               const proposals = batch.proposals ?? [];
-              const selectedIds = selectedByBatch[batch.id] ?? [];
+              const selectedIds = selectedProposalIds(batch);
+              const actionable = proposals.filter((item) => selectedIds.includes(item.proposalId));
               return (
                 <article className="incoming-page__item" key={batch.id}>
                   <div className="incoming-page__item-top">
@@ -128,7 +129,16 @@ export default function IncomingWorkspace() {
                   <ul className="incoming-page__proposals">
                     {proposals.map((item) => (
                       <li key={item.proposalId} data-blocked={item.blocked ? 'true' : 'false'}>
-                        {item.status !== 'created' && item.status !== 'excluded' ? <label className="incoming-page__proposal-select"><input type="checkbox" checked={selectedIds.includes(item.proposalId)} disabled={!!item.blocked || !!busyId} onChange={(event) => toggleProposal(batch.id, item.proposalId, event.target.checked)} /><span>{item.summary || 'Unlabelled proposal'}</span></label> : <span>{item.summary || 'Unlabelled proposal'}</span>}
+                        <label className="incoming-page__proposal-select">
+                          <input
+                            type="checkbox"
+                            checked={selectedIds.includes(item.proposalId)}
+                            disabled={!!busyId || item.status === 'created' || item.status === 'excluded' || !!item.blocked}
+                            onChange={(event) => toggleProposal(batch, item.proposalId, event.target.checked)}
+                            aria-label={`Include ${item.summary || 'proposal'} in Dokkit`}
+                          />
+                          <span>{item.summary || 'Unlabelled proposal'}</span>
+                        </label>
                         {item.jobName ? <small>{item.jobName}</small> : null}
                         {item.surfaceDate ? <small>{item.surfaceDate}</small> : null}
                         {item.dueDate ? <small>Due {item.dueDate}</small> : null}
@@ -141,9 +151,9 @@ export default function IncomingWorkspace() {
                   </ul>
                   {batchErrors[batch.id] ? <p className="incoming-page__error" role="alert">{batchErrors[batch.id]}</p> : null}
                   <div className="incoming-page__item-footer">
-                    <span className="incoming-page__count">{selectedIds.length} selected · {proposals.filter((item) => item.blocked).length} need clarification · Expires {new Date(batch.expires_at).toLocaleDateString()}</span>
+                    <span className="incoming-page__count">{actionable.length} selected · {proposals.filter((item) => item.blocked && item.selected !== false).length} need clarification · Expires {new Date(batch.expires_at).toLocaleDateString()}</span>
                     <button type="button" className="btn btn-steel" disabled={!!busyId || selectedIds.length === 0 || batch.status === 'expired' || batch.status === 'cancelled'} onClick={() => void approveAndCommit(batch)}>
-                      {busyId === batch.id ? 'Adding approved work…' : batch.status === 'approved' ? 'Add selected work to Dokkit' : 'Approve & add selected work'}
+                      {busyId === batch.id ? 'Adding approved work…' : batch.status === 'approved' ? 'Add approved work to Dokkit' : 'Approve & add to Dokkit'}
                     </button>
                   </div>
                 </article>
