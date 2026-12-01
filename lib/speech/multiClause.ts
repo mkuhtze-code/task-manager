@@ -189,10 +189,9 @@ export function extractActionClauses(text: string): ActionClause[] {
     .filter((frame) => !/^also,?$/i.test(frame.trim()));
   if (frames.length >= 2) {
     return frames.map((raw) => {
-      const normalizedRaw = raw.replace(/^oh\s+and\s+/i, '').trim();
-      const verbs = verbsIn(normalizedRaw);
+      const verbs = verbsIn(raw);
       return {
-        raw: normalizedRaw,
+        raw,
         verbs,
         confidence: verbs.length ? ('medium' as const) : ('low' as const),
       };
