@@ -87,3 +87,40 @@
   line-height: 1.3;
   color: var(--ink-muted);
 }
+
+
+/* Preferences — a navigable control plane, not an appended settings list. */
+.prefs-page { width: 100%; min-width: 0; }
+.prefs-page > .prefs-body { width: min(1180px, 100%); margin-inline: auto; padding-inline: clamp(16px, 3vw, 36px); }
+.prefs-page .prefs-intro { max-width: 720px; margin-bottom: 0; font-size: 14px; line-height: 1.6; }
+.prefs-layout { display: grid; grid-template-columns: 196px minmax(0,1fr); align-items: start; gap: clamp(22px,4vw,48px); min-width: 0; }
+.prefs-nav { position: sticky; top: 20px; display: grid; gap: 4px; padding: 8px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
+.prefs-nav__label { padding: 7px 9px 9px; color: var(--ink-muted); font-size: 10px; font-weight: 750; letter-spacing: .09em; text-transform: uppercase; }
+.prefs-nav a { display: flex; min-height: 40px; align-items: center; padding: 0 10px; border-radius: 6px; color: var(--ink-muted); font-size: 13px; font-weight: 600; text-decoration: none; transition: color 140ms ease,background-color 140ms ease; }
+.prefs-nav a:hover,.prefs-nav a:focus-visible { background: color-mix(in srgb,var(--steel) 8%,var(--surface)); color: var(--steel); }
+.prefs-content { display: grid; gap: var(--space-6); min-width: 0; }
+.prefs-content .prefs-section { scroll-margin-top: 24px; gap: 12px; }
+.prefs-content .prefs-section-label { padding: 0 2px 5px; border-bottom: 1px solid var(--line); color: var(--ink); font-size: 11px; letter-spacing: .11em; }
+.prefs-content .settings-panel { display: grid; gap: 13px; padding: clamp(15px,2vw,21px); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); box-shadow: var(--elevation-paper); }
+.prefs-content .settings-panel-title { font-size: 15px; font-weight: 700; letter-spacing: -.02em; }
+.prefs-content .settings-help { line-height: 1.55; }
+.prefs-content .settings-row { flex-wrap: wrap; align-items: center; }
+.prefs-content :is(input:not([type="checkbox"]):not([type="radio"]),select,textarea) { border-color: var(--line); border-radius: var(--radius-sm); background: var(--paper); color: var(--ink); color-scheme: light dark; }
+.prefs-content :is(input,select,textarea)::placeholder { color: var(--ink-muted); opacity: .8; }
+.prefs-content .segmented { display: flex; flex-wrap: wrap; gap: 4px; width: fit-content; max-width: 100%; padding: 4px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: color-mix(in srgb,var(--paper) 78%,var(--surface)); }
+.prefs-content .segmented-btn { min-height: 36px; padding: 0 12px; border: 1px solid transparent; border-radius: 5px; background: transparent; color: var(--ink-muted); font-size: 12px; font-weight: 650; }
+.prefs-content .segmented-btn.active { border-color: var(--line); background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.prefs-content .sort-option-btn,.prefs-content .settings-check-row { min-width: 0; border-color: var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); }
+.prefs-content .sort-option-btn.active { border-color: color-mix(in srgb,var(--steel) 62%,var(--line)); background: color-mix(in srgb,var(--steel) 8%,var(--surface)); }
+.prefs-content .day-toggle-btn { border-color: var(--line); background: var(--surface); color: var(--ink-muted); }
+.prefs-content .day-toggle-btn.active { border-color: var(--steel); background: color-mix(in srgb,var(--steel) 10%,var(--surface)); color: var(--steel); }
+@media (max-width:760px) {
+  .prefs-page > .prefs-body { padding-inline: 12px; }
+  .prefs-layout { grid-template-columns: minmax(0,1fr); gap: 18px; }
+  .prefs-nav { position: sticky; z-index: 10; top: 0; display: flex; gap: 4px; overflow-x: auto; padding: 6px; border-radius: var(--radius-sm); box-shadow: 0 5px 14px rgba(0,0,0,.07); scrollbar-width: none; }
+  .prefs-nav::-webkit-scrollbar { display: none; }
+  .prefs-nav__label { display: none; }
+  .prefs-nav a { flex: 0 0 auto; min-height: 36px; padding-inline: 11px; white-space: nowrap; font-size: 12px; }
+  .prefs-content { gap: 22px; }
+  .prefs-content .settings-panel { padding: 14px; }
+}

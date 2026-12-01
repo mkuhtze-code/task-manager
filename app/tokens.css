@@ -1,6 +1,8 @@
 /* C0 foundation tokens — one shared palette, spacing, type and layer scale. */
 :root {
   --paper: #f1efe6;
+  --surface: #fffefa;
+  --surface-strong: #ffffff;
   --ink: #1a2933;
   --ink-muted: #5b646b;
   --line: rgba(26, 41, 51, 0.15);
@@ -37,6 +39,8 @@
 
 :root[data-theme="dark"] {
   --paper: #151b20;
+  --surface: #202a31;
+  --surface-strong: #26323a;
   --ink: #edf1f3;
   --ink-muted: #bac4ca;
   --line: rgba(237, 241, 243, 0.14);

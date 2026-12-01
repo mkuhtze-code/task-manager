@@ -1186,3 +1186,36 @@ html[data-dokkit-splash-seen="1"] .dokkit-splash-backdrop {
 .today-tool-card__copy { display: grid; flex: 1 1 auto; min-width: 0; }
 .today-tools-panel__settings { display: flex; align-items: center; justify-content: space-between; }
 
+
+
+/* Shared menu control — globally styled because the dropdown is body-ported. */
+.gear-menu-wrap { position: relative; display: inline-flex; flex: 0 0 auto; }
+.gear-menu-wrap > .gear-btn {
+  width: 44px; height: 44px; min-width: 44px; border: 1px solid var(--line);
+  border-radius: var(--radius-sm); background: var(--surface); color: var(--ink);
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+.gear-menu-wrap > .gear-btn:hover, .gear-menu-wrap > .gear-btn[aria-expanded="true"] {
+  border-color: color-mix(in srgb, var(--steel) 48%, var(--line));
+  background: color-mix(in srgb, var(--steel) 7%, var(--surface)); color: var(--steel);
+}
+.gear-dropdown {
+  box-sizing: border-box; width: min(248px, calc(100vw - 16px)); padding: 6px;
+  border: 1px solid var(--line); border-radius: var(--radius-md);
+  background: var(--surface); color: var(--ink);
+  box-shadow: 0 16px 42px rgba(8,17,23,.24), 0 2px 8px rgba(8,17,23,.12);
+  font-family: var(--font-sans); isolation: isolate;
+}
+.gear-dropdown:popover-open { display: flex; flex-direction: column; gap: 2px; }
+.gear-dropdown-item {
+  display: flex; width: 100%; min-height: 42px; align-items: center; padding: 0 11px;
+  border: 0; border-radius: 6px; background: transparent; color: var(--ink);
+  font: inherit; font-size: 13px; font-weight: 550; text-align: left; text-decoration: none; cursor: pointer;
+}
+.gear-dropdown-item:hover, .gear-dropdown-item:focus-visible {
+  background: color-mix(in srgb, var(--steel) 9%, var(--surface)); color: var(--steel);
+}
+.gear-dropdown-item.destructive { color: #b0443c; }
+:root[data-theme="dark"] .gear-dropdown-item.destructive { color: #ff9b91; }
+.gear-dropdown-divider { height: 1px; margin: 5px 4px; background: var(--line); }
+.gear-dropdown-item:focus-visible { outline: 2px solid var(--steel); outline-offset: -2px; }
