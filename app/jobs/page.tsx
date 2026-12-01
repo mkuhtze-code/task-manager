@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
 import { supabase } from '@/lib/supabaseClient';
+import { buildJobPortfolioReadModel } from '@/lib/jobs/portfolioReadModel';
 
 import type { Job } from '@/lib/jobTypes';
 import type { Task } from '@/lib/taskTypes';
@@ -228,102 +229,16 @@ export default function JobsHome() {
     const jobsList = (jobsResult.data || []) as Job[];
     const tasks = (tasksResult.data || []) as Task[];
 
-    const byJob: Record<string, Task[]> = {};
-
-    for (const task of tasks) {
-      if (!task.job_id) continue;
-
-      if (!byJob[task.job_id]) {
-        byJob[task.job_id] = [];
-      }
-
-      byJob[task.job_id].push(task);
-    }
-
-    const counts: EvidenceCounts = {};
-
-    function ensure(jobId: string) {
-      if (!counts[jobId]) {
-        counts[jobId] = {
-          ...EMPTY_EVIDENCE,
-        };
-      }
-
-      return counts[jobId];
-    }
-
-    /*
-     * Job media:
-     * Every media record is already directly attached to a Job.
-     *
-     * media_type values currently include photo/audio/file-style records.
-     * Files means everything other than photos.
-     */
-    for (const media of jobMediaResult.data || []) {
-      if (!media.job_id) continue;
-
-      const count = ensure(media.job_id);
-
-      if (media.media_type === 'photo') {
-        count.photos += 1;
-      } else {
-        count.files += 1;
-      }
-    }
-
-    const meetingsById = new Map<string, string>();
-
-    for (const meeting of meetingsResult.data || []) {
-      if (!meeting.id || !meeting.job_id) continue;
-
-      meetingsById.set(meeting.id, meeting.job_id);
-
-      const count = ensure(meeting.job_id);
-      count.meetings += 1;
-    }
-
-    /*
-     * Meeting observations are evidence belonging to the Job through
-     * their Meeting.
-     */
-    for (const observation of observationsResult.data || []) {
-      const jobId = meetingsById.get(observation.meeting_id);
-
-      if (!jobId) continue;
-
-      const count = ensure(jobId);
-      count.observations += 1;
-    }
-
-    /*
-     * Travel activities are the source of Job site days.
-     *
-     * Multiple activities can exist on one day, so we count distinct
-     * trip-day relationships rather than raw activities.
-     */
-    const siteDaysByJob = new Map<string, Set<string>>();
-
-    for (const activity of activitiesResult.data || []) {
-      if (!activity.job_id || !activity.trip_day_id) continue;
-
-      let days = siteDaysByJob.get(activity.job_id);
-
-      if (!days) {
-        days = new Set<string>();
-        siteDaysByJob.set(activity.job_id, days);
-      }
-
-      days.add(activity.trip_day_id);
-    }
-
-    for (const [jobId, days] of siteDaysByJob) {
-      const count = ensure(jobId);
-      count.siteDays = days.size;
-    }
+    const { tasksByJob: byJob, evidenceByJob: counts } = buildJobPortfolioReadModel({
+      tasks,
+      jobMedia: jobMediaResult.data || [],
+      meetings: meetingsResult.data || [],
+      observations: observationsResult.data || [],
+      activities: activitiesResult.data || [],
+    });
 
     setJobs(jobsList);
     setTasksByJob(byJob);
-
     setEvidenceByJob(counts);
     setLoading(false);
   }
