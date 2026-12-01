@@ -184,6 +184,7 @@ export async function POST(request: NextRequest) {
       return toolResult(rpc.id, { dismissed: [...ids], batchStatus: remaining ? 'needs_review' : 'cancelled' });
     }
     if (name === 'dokkit_approve_inbox_proposals') {
+      if (!auth.scopes.includes('proposals:commit')) return toolError(rpc.id, 'This connection also requires proposals:commit to approve and write Incoming tasks.');
       if (!hasOnlyKeys(args, ['batchId','proposalIds','confirmed']) || typeof args.batchId !== 'string' ||
           !/^[0-9a-f-]{36}$/i.test(args.batchId) || !Array.isArray(args.proposalIds) || !args.proposalIds.length ||
           args.proposalIds.length > 50 || args.proposalIds.some((id: unknown) => typeof id !== 'string' || !id.trim()) ||
