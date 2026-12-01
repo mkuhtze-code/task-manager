@@ -46,6 +46,7 @@ describe('stageInboundEmail',()=>{
   await stageInboundEmail('user-1',raw);
   expect(mocks.interpret).toHaveBeenCalledWith(expect.objectContaining({text:expect.stringContaining('Please send the revised quote by Friday.')}));
   expect(mocks.interpret.mock.calls[0][0].text).not.toContain('Call Ben tomorrow');
+  expect(mocks.interpret.mock.calls[0][0].text).not.toContain('Subject: Quote');
   expect(mocks.insert.mock.calls[0][1].raw_text).toBe(raw);
  });
  it('keeps sender commitments visible but not preselected as user work',async()=>{
