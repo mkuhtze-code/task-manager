@@ -1,6 +1,6 @@
 # Claude ↔ Dokkit day ledger
 
-Dokkit is the system of record. Claude is an authenticated reader and proposal writer; it is not a second task database and it does not receive Supabase credentials.
+Dokkit is the system of record. Claude is an authenticated operational interface; it is not a second task database and it does not receive Supabase credentials.
 
 ## Connection model
 
@@ -8,7 +8,7 @@ Apply the migration `supabase/migrations/20261130011350_claude_ledger_integratio
 
 - `day:read` — read one day, its commitments, open work, job summary and any available capacity snapshot.
 - `proposals:write` — submit source text or canonical Capture proposals for review.
-- `proposals:commit` — commit a staged proposal only after the user explicitly approves the exact proposal.
+- `proposals:commit` — commit Claude-originated task proposals only after explicit conversational confirmation; external sources such as email still require owner approval in Dokkit Incoming.
 
 The token is shown once at creation. Dokkit stores only a SHA-256 hash. Revoke it immediately if it is exposed.
 
@@ -251,9 +251,9 @@ Supabase currently supports standard OIDC scopes rather than custom API scopes. 
 - `dokkit_list_meetings` — read meetings and attendees in a bounded date range (`meetings:read`).
 - `dokkit_list_travel` — read trips, days and stops in a bounded date range (`travel:read`).
 - `dokkit_stage_proposals` — stage Capture proposals; no task writes occur (`proposals:write`).
-- `dokkit_commit_approved_proposals` — commit only after the workspace owner approved the exact proposal inside Dokkit.
+- `dokkit_commit_approved_proposals` — commit Claude-originated task proposals after explicit conversational confirmation; email and other external proposals remain gated by owner approval in Dokkit Incoming.
 
-All data access is owner-scoped. The server never accepts a user ID, SQL, or credential as a tool argument. The MCP registry is an explicit allow-list: account/profile, authentication, security, preferences, notifications, billing, entitlements, and connection administration are intentionally not registered. Unknown tool names fail closed. The current deployment does not yet include direct create/update/scheduling tools for the four operational surfaces; those must be added as individually authorised domain operations rather than opening a generic API proxy. Proposal commit remains gated by the persisted owner-approved state. Existing `dkt_live_` integration keys remain supported for legacy non-OAuth clients and can be revoked independently. Migration `20261201110000_restrict_oauth_tokens_to_mcp.sql` adds restrictive RLS policies to every existing public table and `storage.objects`, denying direct Data API and Storage API access to JWTs carrying `client_id`. It also closes direct `SECURITY DEFINER` RPC paths and makes RLS entitlement predicates return false for OAuth clients. Ordinary Dokkit API guards reject OAuth tokens. Normal first-party sessions have no `client_id` and are unaffected; Dokkit's MCP server uses service-role access only after validating the OAuth token and resolving its owner. New public tables and new `SECURITY DEFINER` functions must preserve this restriction when added.
+All data access is owner-scoped. The server never accepts a user ID, SQL, or credential as a tool argument. The MCP registry is an explicit allow-list: account/profile, authentication, security, preferences, notifications, billing, entitlements, and connection administration are intentionally not registered. Unknown tool names fail closed. The current deployment supports direct task creation and updates through the shared Capture engine after explicit conversational confirmation. This exception is limited to batches with source `claude` and valid OAuth credentials; email and other external sources remain gated by the persisted owner-approved state. Direct job, meeting and travel mutations are not yet enabled and must be added as individually authorised domain operations rather than opening a generic API proxy. Existing `dkt_live_` integration keys remain supported for legacy non-OAuth clients and can be revoked independently. Migration `20261201110000_restrict_oauth_tokens_to_mcp.sql` adds restrictive RLS policies to every existing public table and `storage.objects`, denying direct Data API and Storage API access to JWTs carrying `client_id`. It also closes direct `SECURITY DEFINER` RPC paths and makes RLS entitlement predicates return false for OAuth clients. Ordinary Dokkit API guards reject OAuth tokens. Normal first-party sessions have no `client_id` and are unaffected; Dokkit's MCP server uses service-role access only after validating the OAuth token and resolving its owner. New public tables and new `SECURITY DEFINER` functions must preserve this restriction when added.
 
 ### Discovery and challenge
 
