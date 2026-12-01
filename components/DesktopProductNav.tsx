@@ -33,6 +33,13 @@ const PRODUCTS = [
       pathname === '/' || pathname === '',
   },
   {
+    key: 'incoming' as const,
+    label: 'Incoming',
+    path: '/incoming',
+    pro: false,
+    match: (pathname: string) => pathname === '/incoming' || pathname.startsWith('/incoming/'),
+  },
+  {
     key: 'jobs' as const,
     label: 'Jobs',
     path: '/jobs',
@@ -194,7 +201,8 @@ export default function DesktopProductNav({ variant = 'top' }: { variant?: 'top'
     pathname === '' ||
     pathname === '/jobs' ||
     pathname === '/meetings' ||
-    pathname === '/travel';
+    pathname === '/travel' ||
+    pathname === '/incoming';
   const showPrimary = Boolean(primary) && !surfaceOwnsPrimary;
 
   const order =
@@ -241,7 +249,12 @@ export default function DesktopProductNav({ variant = 'top' }: { variant?: 'top'
 
     for (const product of PRODUCTS) {
       if (!sorted.includes(product)) {
-        sorted.push(product);
+        if (product.key === 'incoming') {
+          const todayIndex = sorted.findIndex((item) => item.key === 'today');
+          sorted.splice(todayIndex >= 0 ? todayIndex + 1 : 0, 0, product);
+        } else {
+          sorted.push(product);
+        }
       }
     }
 

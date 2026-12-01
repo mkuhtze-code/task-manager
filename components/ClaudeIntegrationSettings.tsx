@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { authedFetch, authedGet, apiUrl } from '@/lib/authedFetch';
 import { supabase } from '@/lib/supabaseClient';
 
@@ -23,10 +24,6 @@ export function ClaudeIntegrationSettings() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [mailbox, setMailbox] = useState<{address:string;allow_from:string[]|null;created_at:string}|null>(null);
-  const [mailFrom, setMailFrom] = useState('');
-  const [mailLoading, setMailLoading] = useState(true);
-  const [mailBusy, setMailBusy] = useState(false);
 
   const loadKeys = useCallback(async () => {
     setLoading(true);
@@ -42,41 +39,9 @@ export function ClaudeIntegrationSettings() {
     }
   }, []);
 
-  const loadMailbox = useCallback(async () => {
-    setMailLoading(true);
-    try {
-      const result = await authedGet<{mailbox?:{address:string;allow_from:string[]|null;created_at:string}|null;error?:string}>('/api/integrations/email/mailbox');
-      if (result.ok) { setMailbox(result.data.mailbox ?? null); setMailFrom((result.data.mailbox?.allow_from ?? []).join(', ')); }
-    } catch { setError('Could not load the inbound email address.'); }
-    finally { setMailLoading(false); }
-  }, []);
 
-  useEffect(() => { void loadKeys(); void loadMailbox(); }, [loadKeys, loadMailbox]);
 
-  async function createMailbox() {
-    setMailBusy(true); setError('');
-    try { const result=await authedFetch('/api/integrations/email/mailbox',{}); if(!result?.address) setError(result?.error||'Could not create mailbox.'); else { setNotice('Inbound address created.'); await loadMailbox(); } }
-    catch { setError('Could not create mailbox.'); } finally { setMailBusy(false); }
-  }
-
-  async function rotateMailbox() {
-    if(!window.confirm('Rotate this address? The old address will stop accepting email.')) return;
-    setMailBusy(true); setError('');
-    try { const result=await authedFetch('/api/integrations/email/mailbox/rotate',{}); if(!result?.address) setError(result?.error||'Could not rotate mailbox.'); else { setNotice('Inbound address rotated.'); await loadMailbox(); } }
-    catch { setError('Could not rotate mailbox.'); } finally { setMailBusy(false); }
-  }
-
-  async function saveAllowFrom() {
-    setMailBusy(true); setError('');
-    const allowFrom=mailFrom.trim()?mailFrom.split(',').map((v)=>v.trim()).filter(Boolean):null;
-    try {
-      const {data}=await supabase.auth.getSession();
-      const response=await fetch(apiUrl('/api/integrations/email/mailbox'),{method:'PATCH',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(data.session?.access_token??'')},body:JSON.stringify({allowFrom})});
-      const result=await response.json();
-      if(!response.ok) setError(result?.error||'Could not save sender rule.'); else { setNotice('Email sender rule saved.'); await loadMailbox(); }
-    }
-    catch { setError('Could not save sender rule.'); } finally { setMailBusy(false); }
-  }
+  useEffect(() => { void loadKeys(); }, [loadKeys]);
 
   async function createKey(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -146,6 +111,8 @@ export function ClaudeIntegrationSettings() {
         <p>Create a scoped credential for Claude or a Claude-driven work system. Read access is direct; writes are proposals first and require your approval inside Dokkit.</p>
       </header>
 
+      <p className="claude-settings-page__notice">Incoming email and proposal review now live in Dokkit itself. <Link href="/incoming">Open Incoming →</Link></p>
+
       <section className="claude-settings-page__panel">
         <div className="claude-settings-page__panel-heading">
           <div><span>01 / ACCESS</span><h2>Create an integration key</h2></div>
@@ -185,31 +152,17 @@ export function ClaudeIntegrationSettings() {
         ) : <p>No Claude keys yet.</p>}
       </section>
 
-      <section className="claude-settings-page__panel">
-        <div className="claude-settings-page__panel-heading"><div><span>03 / INBOUND</span><h2>Email into Dokkit</h2></div></div>
-        <p>Forward or BCC work email here. Dokkit turns it into proposals you approve. Nothing is saved until you approve.</p>
-        {mailLoading ? <p>Loading inbound address…</p> : mailbox ? <>
-          <div className="claude-settings-page__token"><strong>Your Dokkit email address</strong><code>{mailbox.address}</code>
-            <button type="button" className="btn btn-secondary" onClick={()=>void navigator.clipboard.writeText(mailbox.address).then(()=>setNotice('Address copied.')).catch(()=>setError('Clipboard access failed.'))}>Copy address</button>
-            <button type="button" className="btn btn-secondary" disabled={mailBusy} onClick={()=>void rotateMailbox()}>Rotate address</button>
-          </div>
-          <label>Only accept mail from (comma-separated email addresses)
-            <input value={mailFrom} onChange={(event)=>setMailFrom(event.target.value)} placeholder="person@example.com, team@example.com" />
-          </label>
-          <button type="button" className="btn btn-secondary" disabled={mailBusy} onClick={()=>void saveAllowFrom()}>Save sender rule</button>
-          <small>Leave blank to accept mail from any sender. Attachments are ignored.</small>
-        </> : <button type="button" className="btn btn-steel" disabled={mailBusy} onClick={()=>void createMailbox()}>{mailBusy?'Creating…':'Create inbound email address'}</button>}
-      </section>
+
 
       <section className="claude-settings-page__boundary">
         <strong>Remote MCP</strong>
         <p>MCP URL: <code>https://dokkit.space/app/api/mcp</code></p>
         <p>Tools: <code>dokkit_read_day</code>, <code>dokkit_stage_proposals</code>, <code>dokkit_commit_approved_proposals</code>.</p>
-        <p>Use the key you just created. The key is not displayed again here.</p>
+        <p>Create a scoped integration key above, then store it in your Claude connector's secure settings. The key is shown once.</p>
       </section>
       <section className="claude-settings-page__boundary">
         <strong>Write boundary</strong>
-        <p>Claude can stage task proposals through Capture and resolve them against your jobs and places. A proposal is not a task until you open its Dokkit review page and approve the exact changes. Claude cannot approve on your behalf or access the database directly.</p>
+        <p>Claude can stage task proposals through Capture and resolve them against your jobs and places. A proposal is not a task until you review and approve it in Dokkit Incoming. Claude cannot approve on your behalf or access the database directly.</p>
         <p>Capacity is returned only when Dokkit has a trustworthy current-day work-window snapshot. Missing capacity is returned as unavailable, never guessed.</p>
       </section>
       {notice ? <p className="claude-settings-page__notice" role="status">{notice}</p> : null}

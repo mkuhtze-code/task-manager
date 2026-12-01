@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticateClaudeRequest } from '@/lib/claudeAuth';
+import { verifyUser } from '@/lib/verifyUser';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { commitCaptureProposals } from '@/lib/capture/commit';
 import { resolveCaptureProposals } from '@/lib/capture/resolve';
@@ -33,8 +34,17 @@ async function loadGraph(userId: string): Promise<CaptureGraphContext | null> {
 }
 
 export async function POST(request: NextRequest, context: Context) {
-  const auth = await authenticateClaudeRequest(request, 'proposals:commit');
-  if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+  const machineAuth = await authenticateClaudeRequest(request, 'proposals:commit');
+  let userId: string;
+  if (machineAuth.ok) {
+    userId = machineAuth.userId;
+  } else {
+    // The workspace owner can commit an already-approved batch from Dokkit.
+    // Machine callers still require their scoped integration credential.
+    const sessionAuth = await verifyUser(request);
+    if (!sessionAuth.ok) return NextResponse.json({ error: sessionAuth.error }, { status: sessionAuth.status });
+    userId = sessionAuth.userId;
+  }
 
   let body: { confirmed?: unknown } = {};
   try { body = await request.json(); } catch {
@@ -55,24 +65,24 @@ export async function POST(request: NextRequest, context: Context) {
     .from('integration_proposals')
     .select('id,user_id,raw_text,proposals,status,expires_at,source')
     .eq('id', proposalId)
-    .eq('user_id', auth.userId)
+    .eq('user_id', userId)
     .maybeSingle();
 
   if (batchError) {
-    console.error('[claude-commit] proposal lookup failed', batchError.message);
+    console.error('[proposal-commit] proposal lookup failed', batchError.message);
     return NextResponse.json({ error: 'Could not load the pending proposal.' }, { status: 500 });
   }
   if (!batch) return NextResponse.json({ error: 'Proposal not found for this workspace.' }, { status: 404 });
   if (batch.status === 'committed') return NextResponse.json({ status: 'committed', committed: true, message: 'This proposal was already committed.' });
   if (batch.status !== 'approved') {
-    return NextResponse.json({ status: 'needs_review', error: 'The workspace owner must approve this proposal in Dokkit before Claude can commit it.', committed: false }, { status: 409 });
+    return NextResponse.json({ status: 'needs_review', error: 'The workspace owner must approve this proposal in Dokkit Incoming before it can be committed.', committed: false }, { status: 409 });
   }
   if (new Date(batch.expires_at).getTime() <= Date.now()) {
-    await supabaseAdmin.from('integration_proposals').update({ status: 'expired' }).eq('id', proposalId).eq('user_id', auth.userId);
+    await supabaseAdmin.from('integration_proposals').update({ status: 'expired' }).eq('id', proposalId).eq('user_id', userId);
     return NextResponse.json({ error: 'This proposal expired. Stage a fresh proposal before committing.' }, { status: 410 });
   }
 
-  const graph = await loadGraph(auth.userId);
+  const graph = await loadGraph(userId);
   if (!graph) return NextResponse.json({ error: 'Could not refresh authorised task context.' }, { status: 503 });
   if (!Array.isArray(batch.proposals)) {
     return NextResponse.json({ error: 'Stored proposal data is invalid.' }, { status: 500 });
@@ -105,7 +115,7 @@ export async function POST(request: NextRequest, context: Context) {
   const stagedProposals = [...alreadyCreated, ...resolvedPending];
 
   const { data: orderRow } = await supabaseAdmin.from('tasks')
-    .select('order_index').eq('user_id', auth.userId)
+    .select('order_index').eq('user_id', userId)
     .order('order_index', { ascending: false }).limit(1).maybeSingle();
   let nextOrder = Number(orderRow?.order_index ?? 0) + 1;
 
@@ -127,22 +137,21 @@ export async function POST(request: NextRequest, context: Context) {
           job_id: overrides.jobId,
         };
         const { data, error } = await supabaseAdmin.from('tasks')
-          .update(patch).eq('id', overrides.updateTaskId).eq('user_id', auth.userId)
+          .update(patch).eq('id', overrides.updateTaskId).eq('user_id', userId)
           .neq('status', 'done').select('id').maybeSingle();
         if (error) throw new Error(error.message);
         if (!data) throw new Error('The target task is no longer open in this workspace.');
-        if (!data) throw new Error('The task insert was not confirmed.');
-      return data.id;
+        return data.id;
       }
 
       const { data: existing, error: lookupError } = await supabaseAdmin.from('tasks')
-        .select('id').eq('id', overrides.idempotencyTaskId).eq('user_id', auth.userId).maybeSingle();
+        .select('id').eq('id', overrides.idempotencyTaskId).eq('user_id', userId).maybeSingle();
       if (lookupError) throw new Error(lookupError.message);
       if (existing) return existing.id;
 
       const { data, error } = await supabaseAdmin.from('tasks').insert({
         id: overrides.idempotencyTaskId,
-        user_id: auth.userId,
+        user_id: userId,
         text: overrides.text,
         status: 'pending',
         source: 'came_up',
@@ -170,7 +179,7 @@ export async function POST(request: NextRequest, context: Context) {
       if (error) {
         if (error.code === '23505') {
           const { data: retry } = await supabaseAdmin.from('tasks')
-            .select('id').eq('id', overrides.idempotencyTaskId).eq('user_id', auth.userId).maybeSingle();
+            .select('id').eq('id', overrides.idempotencyTaskId).eq('user_id', userId).maybeSingle();
           if (retry) return retry.id;
         }
         throw new Error(error.message);
@@ -185,8 +194,8 @@ export async function POST(request: NextRequest, context: Context) {
       status: result.completed ? 'committed' : 'approved',
       committed_at: result.completed ? new Date().toISOString() : null,
     })
-    .eq('id', proposalId).eq('user_id', auth.userId);
-  if (persistError) console.error('[claude-commit] outcome could not be persisted', persistError.message);
+    .eq('id', proposalId).eq('user_id', userId);
+  if (persistError) console.error('[proposal-commit] outcome could not be persisted', persistError.message);
 
   return NextResponse.json({
     status: result.completed ? 'committed' : 'partially_committed',
