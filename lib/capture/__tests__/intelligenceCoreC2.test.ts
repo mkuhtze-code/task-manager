@@ -66,7 +66,10 @@ describe('Capture intelligence core C2 — golden dump corpus', () => {
   it.each(GOLDEN_DUMPS)('$label → at least $acts reviewable act(s)', ({ text, acts }) => {
     const result = run(text);
     const ready = reviewable(result);
-    expect(ready.length).toBeGreaterThanOrEqual(acts);
+    expect(
+      ready.length,
+      JSON.stringify(result.proposals.map(({ summary, sourceText, blocked, blockReason, dueDate, surfaceDate }) => ({ summary, sourceText, blocked, blockReason, dueDate, surfaceDate }))),
+    ).toBeGreaterThanOrEqual(acts);
     expect(result.outcome).not.toBe('none');
     expect(result.outcome).not.toBe('clarify');
 
