@@ -451,10 +451,19 @@ function dedupeTemporalRefs(text: string, refs: TemporalReference[]): TemporalRe
 }
 
 function nextWeekday(from: Date, targetDow: number, forceNext: boolean): Date {
+  if (forceNext) {
+    // "Next Friday" means the following calendar week, not tomorrow merely
+    // because tomorrow happens to be Friday. Weeks are Monday–Sunday.
+    const mondayOffset = (from.getDay() + 6) % 7;
+    const nextMonday = new Date(from);
+    nextMonday.setDate(nextMonday.getDate() - mondayOffset + 7);
+    const targetOffset = (targetDow + 6) % 7;
+    nextMonday.setDate(nextMonday.getDate() + targetOffset);
+    return nextMonday;
+  }
   const d = new Date(from);
   const current = d.getDay();
-  let delta = (targetDow - current + 7) % 7;
-  if (delta === 0) delta = forceNext ? 7 : 0;
+  const delta = (targetDow - current + 7) % 7;
   d.setDate(d.getDate() + delta);
   return d;
 }
