@@ -7,6 +7,7 @@ Dokkit is the system of record. Claude is an authenticated operational interface
 Apply the migration `supabase/migrations/20261130011350_claude_ledger_integrations.sql` before enabling this integration. With Dokkit's `/app` base path, the API base URL is `https://dokkit.space/app`. Use a user-scoped Dokkit integration token. Each token belongs to one Dokkit user/workspace and has these scopes:
 
 - `day:read` — read one day, its commitments, open work, job summary and any available capacity snapshot.
+- `inbox:read` — read active Incoming batches and linked email metadata; no approval or mutation.
 - `proposals:write` — submit source text or canonical Capture proposals for review.
 - `proposals:commit` — commit Claude-originated task proposals only after explicit conversational confirmation; external sources such as email still require owner approval in Dokkit Incoming.
 
@@ -248,7 +249,6 @@ Supabase currently supports standard OIDC scopes rather than custom API scopes. 
 
 - `dokkit_read_day` — read the authenticated user's day, commitments, open work and supported capacity (`day:read`).
 - `dokkit_list_jobs` — read the authenticated user's jobs (`jobs:read`).
-- `dokkit_list_inbox` — read the exact count and active Incoming proposal batches, with linked inbound email sender/subject metadata (`inbox:read`). This is read-only.
 - `dokkit_list_inbox` — read the exact count and active Incoming proposal batches, with linked inbound email sender/subject metadata (`inbox:read`). This is read-only: it cannot approve, dismiss or commit incoming work.
 - `dokkit_list_meetings` — read meetings and attendees in a bounded date range (`meetings:read`).
 - `dokkit_list_travel` — read trips, days and stops in a bounded date range (`travel:read`).
