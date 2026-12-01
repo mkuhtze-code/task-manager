@@ -54,6 +54,6 @@ describe('hard commitment authority', () => {
 
     expect(authority.mayAct).toBe(true);
     expect(authority.autonomy).toBe('act');
-    expect(authority.reason).toBe('explicit_hard_commitment');
+    expect(authority.reason).toBe('explicit_schedule_commitment');
   });
 });
