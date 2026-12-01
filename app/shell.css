@@ -415,7 +415,7 @@
 }
 .incoming-attention__glyph { display: inline-flex; color: var(--steel); }
 .incoming-attention__count { display: inline-grid; min-width: 20px; height: 20px; place-items: center; padding: 0 5px; border-radius: 10px; background: var(--steel); color: #fff; font-size: 10px; font-variant-numeric: tabular-nums; }
-@keyframes incoming-attention-arrive { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes incoming-attention-arrive { from { opacity: 0; } to { opacity: 1; } }
 @keyframes incoming-attention-pulse { 0%, 100% { box-shadow: 0 4px 18px rgba(26, 41, 51, .12); } 50% { box-shadow: 0 4px 20px rgba(36, 81, 212, .24); } }
 @media (prefers-reduced-motion: reduce) { .incoming-attention { animation: none; } }
 @media (min-width: 768px) { .incoming-attention { display: none; } }
