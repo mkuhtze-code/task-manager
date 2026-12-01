@@ -6,6 +6,10 @@ alter table public.inbound_messages
   add constraint inbound_messages_status_check
   check (status in ('received','staged','informational','ignored','failed'));
 
+create index if not exists inbound_messages_user_informational_idx
+  on public.inbound_messages(user_id, received_at desc)
+  where status = 'informational';
+
 -- Attachments are private evidence owned by the receiving workspace.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (
