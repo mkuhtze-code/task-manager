@@ -96,7 +96,8 @@ export default function OAuthConsentPage() {
           {details.client?.uri ? <p>Publisher: {details.client.uri}</p> : null}
           <h2 style={{ fontSize: 16, marginTop: 24 }}>Current MCP capabilities</h2>
           <ul style={{ paddingLeft: 22, lineHeight: 1.8 }}>
-            <li>Read Today, including commitments, open tasks, capacity and job summaries.</li>\n            <li>Read your Jobs, Meetings and Travel records, including associated job and stop details.</li>
+            <li>Read Today, including commitments, open tasks, capacity and job summaries.</li>
+            <li>Read your Jobs, Meetings and Travel records, including associated job and stop details.</li>
             <li>Submit natural-language work to Dokkit Capture as reviewable proposals.</li>
             <li>Commit a proposal only after you approve those exact changes inside Dokkit.</li>
           </ul>
