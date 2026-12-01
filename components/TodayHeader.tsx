@@ -1,0 +1,612 @@
+'use client';
+
+/**
+ * Today banner — a focused command surface for the shape and pace of the day.
+ */
+
+import { useState, type ReactNode } from 'react';
+import { fmtClock, fmtMins } from '@/lib/timeFormat';
+import GearMenu from '@/components/GearMenu';
+import { TodayInstrument } from '@/components/today/TodayInstrument';
+import { TodayCapacityGauge } from '@/components/today/TodayCapacityGauge';
+import { deriveTodayCapacityProgress, formatTodayCapacity } from '@/lib/todayCapacityPresentation';
+
+export type TodayDayDepth = {
+  clockRemainingMins: number;
+  /** Remaining workday minutes; fixed commitments are counted in committedMins. */
+  usableMins: number;
+  fixedMins: number;
+  /** Full remaining task demand, including all-day anchors and overflow. */
+  plannedTaskMins: number;
+  travelMins: number;
+  committedMins: number;
+  fitsNow: string[];
+  dayRead: string | null;
+  commitmentMarkers?: Array<{
+    startPct: number;
+    endPct: number;
+    label: string;
+  }>;
+};
+
+export function TodayHeader(props: {
+  overloaded: boolean;
+  weekdayLabel: string;
+  dateOnlyLabel: string;
+  isWorkDay: boolean;
+  minutesLeftToday: number;
+  remainingWorkMins: number;
+  nowPercent: number;
+  planWidthPercent: number;
+  workStart: string;
+  workEnd: string;
+  geoAware: boolean;
+  recalculatingRoute: boolean;
+  currentBaseLabel: string | null;
+  onRecalcRoute: () => void;
+  routeError: string | null;
+  hasRoute: boolean;
+  routeDriveMins?: number;
+  onViewMap: () => void;
+  datePickerControl?: ReactNode;
+  selectedDateView?: boolean;
+  userId: string;
+  commitments: Array<{
+    id: string;
+    title: string;
+    start_at: string;
+    end_at: string;
+    all_day: boolean;
+    href?: string;
+    kind?: 'meeting' | 'calendar';
+    jobLabel?: string | null;
+  }>;
+  onRealityCheck?: () => void;
+  showRealityCheck?: boolean;
+  realityCheckMessage?: string | null;
+  isDesktop?: boolean;
+  compactDayObject?: boolean;
+  onDockIt?: () => void;
+  orderHint?: string | null;
+  deskContext?: {
+    mode: 'day' | 'task';
+    openCount: number;
+    timedCount: number;
+    nextCommitment?: { title: string; when: string } | null;
+    jobsWithOpen?: number;
+    meetingsToday?: number;
+    travelSummary?: string | null;
+    sortModeLabel?: string | null;
+    taskRemainingMins?: number;
+    taskEstimateMins?: number;
+    taskJobName?: string | null;
+    taskPlace?: string | null;
+    taskActive?: boolean;
+    taskSubsDone?: number;
+    taskSubsTotal?: number;
+  } | null;
+  dayDepth?: TodayDayDepth | null;
+  patternInsight?: {
+    taskText: string;
+    patternLabel: string;
+    sampleCount: number;
+    plannedMins: number;
+    learnedMins: number;
+    deltaMins: number;
+  } | null;
+}) {
+  const {
+    overloaded,
+    weekdayLabel,
+    dateOnlyLabel,
+    isWorkDay,
+    minutesLeftToday,
+    remainingWorkMins,
+    workStart,
+    workEnd,
+    geoAware,
+    recalculatingRoute,
+    onRecalcRoute,
+    routeError,
+    hasRoute,
+    routeDriveMins = 0,
+    onViewMap,
+    datePickerControl,
+    selectedDateView = false,
+    userId,
+    commitments,
+    onRealityCheck,
+    showRealityCheck,
+    realityCheckMessage,
+    isDesktop = false,
+    compactDayObject = true,
+    onDockIt,
+    deskContext = null,
+    dayDepth = null,
+    patternInsight = null,
+  } = props;
+
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const [depthOpen, setDepthOpen] = useState(false);
+  const [headerCollapsed, setHeaderCollapsed] = useState(false);
+  const [timelineOpen, setTimelineOpen] = useState(false);
+
+  const depth = dayDepth;
+  const usable = depth?.usableMins ?? minutesLeftToday;
+  const committed = depth?.committedMins ?? remainingWorkMins;
+  const overBy = Math.max(committed - usable, 0);
+  const planned =
+    depth?.plannedTaskMins ??
+    Math.max(
+      remainingWorkMins - (depth?.fixedMins ?? 0) - (depth?.travelMins ?? 0),
+      0
+    );
+  const fixed = depth?.fixedMins ?? 0;
+  const travel = depth?.travelMins ?? (geoAware ? routeDriveMins : 0);
+  const capacityTotal = Math.max(usable, planned + fixed + travel, 1);
+  const capacityPresentation = formatTodayCapacity({ overloaded, isWorkDay, minutesLeftToday: Math.max(usable, 0), remainingWorkMins: committed });
+  const capacityProgress = deriveTodayCapacityProgress({
+    usableMins: depth?.usableMins,
+    plannedTaskMins: depth?.plannedTaskMins,
+    fixedMins: depth?.fixedMins,
+    travelMins: depth?.travelMins,
+    committedMins: depth?.committedMins,
+  });
+  const plannedPct = Math.min((planned / capacityTotal) * 100, 100);
+  const fixedPct = Math.min((fixed / capacityTotal) * 100, Math.max(100 - plannedPct, 0));
+  const travelPct = Math.min((travel / capacityTotal) * 100, Math.max(100 - plannedPct - fixedPct, 0));
+  const committedPct = Math.min(plannedPct + fixedPct + travelPct, 100);
+  const freePct = Math.max(100 - committedPct, 0);
+
+  const dayRead =
+    depth?.dayRead ??
+    (!isWorkDay
+      ? 'Outside your usual work hours.'
+      : overloaded
+        ? 'This no longer fits today.'
+        : remainingWorkMins <= 0
+          ? 'Your day is clear.'
+          : usable > remainingWorkMins + 30
+            ? `About ${fmtMins(usable)} clear.`
+            : usable < remainingWorkMins
+              ? 'The afternoon is tight.'
+              : 'Your day is on track.');
+
+  const nextCommitment = deskContext?.nextCommitment;
+  const clockPct = Math.max(0, Math.min(props.nowPercent * 100, 100));
+  const planPct = Math.max(0, Math.min(props.planWidthPercent * 100, 100 - clockPct));
+  const workStartMinutes = (() => {
+    const [h, m] = workStart.split(':').map(Number);
+    return (Number.isFinite(h) ? h : 0) * 60 + (Number.isFinite(m) ? m : 0);
+  })();
+  const workEndMinutes = (() => {
+    const [h, m] = workEnd.split(':').map(Number);
+    return (Number.isFinite(h) ? h : 0) * 60 + (Number.isFinite(m) ? m : 0);
+  })();
+  const workSpan = Math.max(workEndMinutes - workStartMinutes, 1);
+  const timeMarkers = commitments
+    .filter((c) => !c.all_day)
+    .map((c) => {
+      const start = new Date(c.start_at);
+      const end = new Date(c.end_at);
+      const startMins = start.getHours() * 60 + start.getMinutes();
+      const endMins = end.getHours() * 60 + end.getMinutes();
+      const left = Math.max(0, Math.min(((startMins - workStartMinutes) / workSpan) * 100, 100));
+      const right = Math.max(left, Math.min(((endMins - workStartMinutes) / workSpan) * 100, 100));
+      return { ...c, left, width: Math.max(right - left, 1.2), time: fmtClock(`${String(start.getHours()).padStart(2, '0')}:${String(start.getMinutes()).padStart(2, '0')}`) };
+    })
+    .filter((c) => c.left < 100 && c.left + c.width > 0)
+    .slice(0, 8);
+  const dayReadWithCommitment =
+    nextCommitment && !overloaded
+      ? `${dayRead.replace(/\.$/, '')} · ${nextCommitment.when}.`
+      : dayRead;
+
+  function commitmentWindow(c: {
+    start_at: string;
+    end_at: string;
+    all_day: boolean;
+  }): string {
+    if (c.all_day) return 'All day';
+    const start = new Date(c.start_at);
+    const end = new Date(c.end_at);
+    const startLabel = fmtClock(
+      `${String(start.getHours()).padStart(2, '0')}:${String(start.getMinutes()).padStart(2, '0')}`
+    );
+    const endLabel = fmtClock(
+      `${String(end.getHours()).padStart(2, '0')}:${String(end.getMinutes()).padStart(2, '0')}`
+    );
+    return `${startLabel} – ${endLabel}`;
+  }
+
+  if (!isDesktop) {
+    return (
+      <div className={`today-redesign-mobile${overloaded && !selectedDateView ? ' is-over' : ''}`} data-testid="today-redesign-mobile">
+        <TodayInstrument
+          weekdayLabel={weekdayLabel}
+          dateOnlyLabel={dateOnlyLabel}
+          isWorkDay={isWorkDay}
+          minutesLeftToday={Math.max(usable, 0)}
+          remainingWorkMins={committed}
+          overloaded={overloaded}
+          fixedLoadMins={fixed}
+          capacityProgress01={capacityProgress?.progress01 ?? null}
+          datePickerControl={datePickerControl}
+          selectedDateView={selectedDateView}
+          secondary={
+            <div className="today-redesign-mobile__controls" data-testid="today-header-utility-row">
+              {showRealityCheck && onRealityCheck ? <button type="button" className="today-closeout-primary" onClick={onRealityCheck}><strong>Close the day</strong><span>Planned vs actual</span></button> : null}
+              <div className="today-redesign-mobile__quick-actions">
+                <button type="button" aria-expanded={toolsOpen} aria-controls="today-mobile-overflow" onClick={() => setToolsOpen(value => !value)}>
+                  {toolsOpen ? 'Close' : 'More'}
+                </button>
+              </div>
+              {toolsOpen ? (
+                <section id="today-mobile-overflow" className="today-redesign-mobile__tools today-tools-panel" aria-label="Today tools" data-testid="today-tools-panel">
+                  <div className="today-tools-panel__heading"><strong>Day tools</strong><span>Places, route and close-out</span></div>
+                  <div className="today-tools-panel__grid">
+                    <button className="today-tool-card" type="button" aria-label="Open map" onClick={() => { onViewMap(); setToolsOpen(false); }}>
+                      <span className="today-tool-card__icon" aria-hidden="true">⌖</span>
+                      <span className="today-tool-card__copy"><strong>Map</strong><small>{travel > 0 ? `About ${fmtMins(travel)} driving` : hasRoute ? 'Stops ordered by place' : 'View places and route'}</small></span>
+                      <span className="today-tool-card__action">Open</span>
+                    </button>
+                    {showRealityCheck && onRealityCheck ? (
+                      <button className="today-tool-card" type="button" onClick={() => { onRealityCheck(); setToolsOpen(false); }}>
+                        <span className="today-tool-card__icon" aria-hidden="true">✓</span>
+                        <span className="today-tool-card__copy"><strong>Close the loop</strong><small>{realityCheckMessage || 'Planned vs what happened'}</small></span>
+                        <span className="today-tool-card__action">Reconcile</span>
+                      </button>
+                    ) : null}
+                    {geoAware ? (
+                      <button className="today-tool-card" type="button" aria-label={recalculatingRoute ? "Updating route" : "Refresh route"} onClick={onRecalcRoute} disabled={recalculatingRoute}>
+                        <span className="today-tool-card__icon" aria-hidden="true">↻</span>
+                        <span className="today-tool-card__copy"><strong>Update route</strong><small>{recalculatingRoute ? 'Updating route…' : routeError || (hasRoute ? 'Refresh drive times and order' : 'Calculate route details')}</small></span>
+                        <span className="today-tool-card__action">{recalculatingRoute ? 'Working' : 'Update'}</span>
+                      </button>
+                    ) : null}
+                  </div>
+                  <div className="today-tools-panel__settings"><span>Settings</span><GearMenu userId={userId} /></div>
+                </section>
+              ) : null}
+            </div>
+          }
+        />
+      </div>
+    );
+  }
+
+  if (compactDayObject) {
+    return (
+      <header className={`today-day-object-header today-day-object-header--desktop${overloaded ? ' is-over' : ''}`} aria-label="Today context" data-testid="today-day-object-header">
+        <div className="today-day-object-header__hero">
+          <div className="today-day-object-header__date">
+            <span className="today-day-object-header__eyebrow">{selectedDateView ? 'SELECTED DAY' : 'TODAY'}</span>
+            <h1>{selectedDateView ? 'Selected day' : 'Today'}</h1>
+            <div className="today-day-object-header__date-line">
+              <p>{weekdayLabel}, {dateOnlyLabel}</p>
+              {datePickerControl ? <div className="ins-today-instrument__date-control">{datePickerControl}</div> : null}
+            </div>
+          </div>
+          <TodayCapacityGauge capacity={capacityPresentation} progress01={capacityProgress?.progress01 ?? null} hidden={selectedDateView} className="today-day-object-header__capacity" />
+        </div>
+        <div className="today-day-object-header__controls" data-testid="today-header-utility-row">
+          {showRealityCheck && onRealityCheck ? <button type="button" className="today-closeout-primary today-closeout-primary--desktop" onClick={onRealityCheck}><strong>Close the day</strong><span>Planned vs actual</span></button> : null}
+          <div className="today-day-object-header__actions">
+            <button type="button" aria-expanded={toolsOpen} aria-controls="today-desktop-overflow" onClick={() => setToolsOpen((value) => !value)}>{toolsOpen ? 'Close' : 'More'}</button>
+          </div>
+        </div>
+        {depthOpen && !selectedDateView ? (
+          <section className="today-day-object-header__context" aria-label="Day context">
+            <div className="today-day-object-header__context-heading">
+              <strong>{dayRead}</strong><span>{isWorkDay ? `${fmtClock(workStart)}–${fmtClock(workEnd)} workday` : 'Outside usual work hours'}</span>
+            </div>
+            {patternInsight ? (
+              <div className="today-day-object-header__pattern">
+                <span>LEARNED PATTERN · {patternInsight.sampleCount} examples</span>
+                <strong>{patternInsight.deltaMins > Math.max(10, patternInsight.plannedMins * 0.15)
+                  ? `Plan is short by ${fmtMins(patternInsight.deltaMins)}`
+                  : patternInsight.deltaMins < -Math.max(10, patternInsight.plannedMins * 0.15)
+                    ? `Plan allows ${fmtMins(Math.abs(patternInsight.deltaMins))} extra`
+                    : 'Plan matches your usual pace'}</strong>
+                <p>{patternInsight.patternLabel}: planned {fmtMins(patternInsight.plannedMins)}, learned {fmtMins(patternInsight.learnedMins)}.</p>
+              </div>
+            ) : <p>No reliable repeat-work signal yet.</p>}
+            {depth?.fitsNow.length ? <div className="today-day-object-header__fits"><span>Could fit in the remaining time</span><ul>{depth.fitsNow.slice(0, 3).map((item, index) => <li key={index}>{item}</li>)}</ul></div> : null}
+          </section>
+        ) : null}
+        {toolsOpen ? <section id="today-desktop-overflow" className="today-day-object-header__tools today-tools-panel" aria-label="Today tools" data-testid="today-tools-panel">
+          <div className="today-tools-panel__heading"><strong>Tools</strong><span>Map, day and route</span></div>
+          <div className="today-tools-panel__grid">
+            <button className="today-tool-card" type="button" onClick={() => { onViewMap(); setToolsOpen(false); }}>
+              <span className="today-tool-card__icon" aria-hidden="true">⌖</span>
+              <span className="today-tool-card__copy"><strong>Map</strong><small>{travel > 0 ? `About ${fmtMins(travel)} driving` : hasRoute ? 'Stops ordered by place' : 'View places and route'}</small></span>
+              <span className="today-tool-card__action">Open</span>
+            </button>
+            {showRealityCheck && onRealityCheck ? (
+              <button className="today-tool-card" type="button" onClick={() => { onRealityCheck(); setToolsOpen(false); }}>
+                <span className="today-tool-card__icon" aria-hidden="true">✓</span>
+                <span className="today-tool-card__copy"><strong>Close the loop</strong><small>{realityCheckMessage || 'Planned vs what happened'}</small></span>
+                <span className="today-tool-card__action">Reconcile</span>
+              </button>
+            ) : null}
+            {geoAware ? (
+              <button className="today-tool-card" type="button" onClick={onRecalcRoute} disabled={recalculatingRoute}>
+                <span className="today-tool-card__icon" aria-hidden="true">↻</span>
+                <span className="today-tool-card__copy"><strong>Update route</strong><small>{recalculatingRoute ? 'Updating route…' : routeError || (hasRoute ? 'Refresh drive times and order' : 'Calculate route details')}</small></span>
+                <span className="today-tool-card__action">{recalculatingRoute ? 'Working' : 'Update'}</span>
+              </button>
+            ) : null}
+          </div>
+
+          {!selectedDateView ? <button className="today-tools-panel__context-toggle" type="button" aria-expanded={depthOpen} onClick={() => setDepthOpen((value) => !value)}>{depthOpen ? 'Hide day context' : 'Day context'}</button> : null}
+        </section> : null}
+      </header>
+    );
+  }
+
+  return (
+    <header
+      className={[
+        'today-header-card',
+        'today-day-header',
+        isDesktop ? 'today-day-header-desk' : 'today-day-header-mobile',
+        overloaded ? 'is-over' : '',
+        headerCollapsed ? 'today-header-collapsed' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    >
+      <section className="today-banner-core" aria-label="Today's plan">
+        <div className="today-banner-hero">
+          <div className="today-banner-date">
+            <span className="today-banner-overline">{selectedDateView ? "SELECTED DAY" : "YOUR DAY, IN VIEW"}</span>
+            <h1 className="today-banner-title">{weekdayLabel}<span>{dateOnlyLabel}</span></h1>
+            <p className="today-banner-read">{selectedDateView ? "Everything assigned to this day." : dayReadWithCommitment}</p>
+          </div>
+          <div className="today-banner-side">
+            <div className="today-banner-clock" hidden={selectedDateView}>
+              <span className="today-banner-clock-label">TIME REMAINING</span>
+              <strong>{fmtMins(Math.max(minutesLeftToday, 0))}</strong>
+              <span className="today-banner-clock-caption">{isWorkDay ? `of your ${fmtClock(workStart)}–${fmtClock(workEnd)} workday` : 'outside your usual workday'}</span>
+            </div>
+            <div className="today-banner-actions">
+              {isDesktop && onDockIt ? <button type="button" className="today-banner-add" onClick={onDockIt}>+ Add</button> : null}
+              <button type="button" className="today-depth-toggle" hidden={selectedDateView} aria-expanded={depthOpen} aria-controls="today-day-depth" onClick={() => setDepthOpen((v) => !v)}>{depthOpen ? "Hide day depth" : "Day depth"}</button>
+              {isDesktop ? (
+                <>
+                  {datePickerControl}
+                  <button type="button" className="experience-icon-action" aria-label="Open map" title="Open map" onClick={onViewMap}>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3.5 6.5 5-2 7 2 5-2v13l-5 2-7-2-5 2z"/><path d="M8.5 4.5v13M15.5 6.5v13"/></svg>
+                  </button>
+                  <button type="button" className="today-tools-btn" aria-label="Tools" aria-expanded={toolsOpen} onClick={() => setToolsOpen((v) => !v)}><span className="today-tools-dots" aria-hidden /></button>
+                </>
+              ) : (
+                <>
+                  {datePickerControl}
+                  <button type="button" className="today-map-btn" aria-label="Open map" title="Open map" onClick={() => { onViewMap(); setToolsOpen(false); }}>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3.5 6.5 5-2 7 2 5-2v13l-5 2-7-2-5 2z" /><path d="M8.5 4.5v13M15.5 6.5v13" /></svg>
+                  </button>
+                  {showRealityCheck && onRealityCheck ? (
+                    <button type="button" className="today-reality-note-btn" aria-label="Close the loop" title="Close the loop" onClick={() => onRealityCheck()}>
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h8l4 4V20a1.5 1.5 0 0 1-1.5 1.5h-10A1.5 1.5 0 0 1 6 20V5A1.5 1.5 0 0 1 7.5 3.5Z" /><path d="M14.5 3.8V8H19M9 13l2 2 4-4" /></svg>
+                      <span>Close the loop</span>
+                    </button>
+                  ) : null}
+                </>
+              )}
+              {!isDesktop ? <GearMenu userId={userId} /> : null}
+            </div>
+          </div>
+        </div>
+        <div className="today-capacity-summary" aria-label="Work capacity" hidden={selectedDateView}>
+          <div className="today-capacity-summary-item">
+            <span>Task demand</span>
+            <strong>{planned > 0 ? fmtMins(planned) : 'No estimated demand'}</strong>
+          </div>
+          <div className="today-capacity-summary-item">
+            <span>Workday left</span>
+            <strong>{fmtMins(Math.max(usable, 0))}</strong>
+          </div>
+          {overloaded ? (
+            <p className="today-capacity-summary-read is-over">
+              Over capacity by {fmtMins(overBy)}
+            </p>
+          ) : null}
+        </div>
+        <div className="today-timebar-wrap" hidden={selectedDateView}>
+          <div className="today-timebar-topline">
+            <span className="today-timebar-title">DAY TIMELINE</span>
+            <span className="today-timebar-state">{overloaded ? `Over capacity by ${fmtMins(overBy)}` : `${fmtMins(Math.max(usable, 0))} workday left`}</span>
+            <button type="button" className="today-timeline-toggle" aria-expanded={timelineOpen} aria-controls="today-timebar-details" onClick={() => setTimelineOpen((value) => !value)}>
+              {timelineOpen ? 'Hide' : 'Timeline'}
+            </button>
+          </div>
+          <div id="today-timebar-details" className="today-timebar-details" hidden={!timelineOpen}>
+          <div className="today-timebar" role="img" aria-label={`Workday from ${fmtClock(workStart)} to ${fmtClock(workEnd)}, current time position ${Math.round(clockPct)} percent`}>
+            <span className="today-timebar-elapsed" style={{ width: `${clockPct}%` }} />
+            <span className="today-timebar-plan" style={{ left: `${clockPct}%`, width: `${planPct}%` }} />
+            {timeMarkers.map((marker) => (
+              <span key={marker.id} className={`today-timebar-event ${marker.kind === 'meeting' ? 'is-meeting' : 'is-calendar'}`} style={{ left: `${marker.left}%`, width: `${marker.width}%` }} title={`${marker.time} · ${marker.title}`} />
+            ))}
+            <span className="today-timebar-now" style={{ left: `${clockPct}%` }}><i /></span>
+          </div>
+          <div className="today-timebar-axis"><span>{fmtClock(workStart)}</span><span>NOW</span><span>{fmtClock(workEnd)}</span></div>
+          {timeMarkers.length > 0 ? (
+            <div className="today-timebar-events">
+              {timeMarkers.slice(0, 3).map((marker) => (
+                <div className="today-timebar-event-label" key={marker.id}>
+                  <i className={marker.kind === 'meeting' ? 'is-meeting' : 'is-calendar'} />
+                  <span>{marker.time}</span>
+                  <strong>{marker.title}</strong>
+                </div>
+              ))}
+              {timeMarkers.length > 3 ? <span className="today-timebar-more">+{timeMarkers.length - 3} more</span> : null}
+            </div>
+          ) : (
+            <p className="today-timebar-empty">No fixed commitments on your timeline</p>
+          )}
+          </div>
+        </div>
+        <button
+          type="button"
+          className="today-header-collapse-toggle"
+          aria-expanded={!headerCollapsed}
+          aria-label={headerCollapsed ? 'Expand day header' : 'Collapse day header'}
+          title={headerCollapsed ? 'Expand header' : 'Collapse header'}
+          onClick={() => setHeaderCollapsed((value) => !value)}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d={headerCollapsed ? "m6 14 6-6 6 6" : "m6 10 6 6 6-6"} /></svg>
+        </button>
+      </section>
+
+      <div className="today-glance" aria-label="Day at a glance" hidden={selectedDateView}>
+        <div className="today-glance-item">
+          <span className="today-glance-label">Task demand</span>
+          <strong className="today-glance-value">{planned > 0 ? fmtMins(planned) : 'No estimated demand'}</strong>
+        </div>
+        <div className="today-glance-item">
+          <span className="today-glance-label">Commitments</span>
+          <strong className="today-glance-value">{commitments.length}</strong>
+        </div>
+        {travel > 0 ? (
+          <div className="today-glance-item">
+            <span className="today-glance-label">Travel</span>
+            <strong className="today-glance-value">~{fmtMins(travel)}</strong>
+          </div>
+        ) : null}
+        {deskContext ? (
+          <div className="today-glance-item">
+            <span className="today-glance-label">Open tasks</span>
+            <strong className="today-glance-value">{deskContext.openCount}</strong>
+          </div>
+        ) : null}
+        {nextCommitment ? (
+          <div className="today-glance-next">
+            <span className="today-glance-label">Next up</span>
+            <strong className="today-glance-value">{nextCommitment.title}</strong>
+            <span className="today-glance-note">{nextCommitment.when}</span>
+          </div>
+        ) : null}
+      </div>
+
+      <div id="today-day-depth" className="today-day-depth-panel" hidden={!depthOpen || selectedDateView}>
+          <section className="today-day-shape" aria-label="Day depth">
+            <div className="today-depth-heading">
+              <div className="today-depth-heading-copy">
+                <strong>What your history says</strong>
+                <span>{isWorkDay ? `${fmtClock(workStart)}–${fmtClock(workEnd)} workday` : 'Outside usual work hours'}</span>
+              </div>
+              <button type="button" className="today-overlay-close" aria-label="Close day depth" title="Close" onClick={() => setDepthOpen(false)}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" /></svg>
+              </button>
+            </div>
+            {patternInsight ? (
+              <aside className="today-pattern-insight" aria-label="Learned work pattern">
+                <div className="today-pattern-insight-top">
+                  <span className="today-pattern-eyebrow">A pattern worth noticing</span>
+                  <span className="today-pattern-sample">{patternInsight.sampleCount} timed examples</span>
+                </div>
+                <strong className="today-pattern-headline">
+                  {patternInsight.deltaMins > Math.max(10, patternInsight.plannedMins * 0.15)
+                    ? `Plan is short by ${fmtMins(patternInsight.deltaMins)}`
+                    : patternInsight.deltaMins < -Math.max(10, patternInsight.plannedMins * 0.15)
+                      ? `Plan allows ${fmtMins(Math.abs(patternInsight.deltaMins))} extra`
+                      : 'Plan matches your usual pace'}
+                </strong>
+                <p>
+                  Across {patternInsight.sampleCount} measured examples of <b>{patternInsight.patternLabel}</b>,
+                  Dokkit expects about <b>{fmtMins(patternInsight.learnedMins)}</b> for “{patternInsight.taskText}”.
+                  Today’s plan allows <b>{fmtMins(patternInsight.plannedMins)}</b>.
+                </p>
+                <div className="today-pattern-comparison" aria-label="Planned and learned duration comparison">
+                  <div>
+                    <span>Planned</span>
+                    <div className="today-pattern-track"><i style={{ width: `${Math.min(100, (patternInsight.plannedMins / Math.max(patternInsight.plannedMins, patternInsight.learnedMins, 1)) * 100)}%` }} /></div>
+                    <b>{fmtMins(patternInsight.plannedMins)}</b>
+                  </div>
+                  <div>
+                    <span>Learned</span>
+                    <div className="today-pattern-track learned"><i style={{ width: `${Math.min(100, (patternInsight.learnedMins / Math.max(patternInsight.plannedMins, patternInsight.learnedMins, 1)) * 100)}%` }} /></div>
+                    <b>{fmtMins(patternInsight.learnedMins)}</b>
+                  </div>
+                </div>
+                <span className="today-pattern-footnote">Based on repeated completed work, not a generic productivity rule.</span>
+              </aside>
+            ) : null}
+
+            {!patternInsight ? (
+              <div className="today-pattern-empty">
+                <strong>No reliable repeat-work signal yet</strong>
+                <p>As Dokkit records more completed work, this space will surface a specific pattern—not another capacity summary.</p>
+              </div>
+            ) : null}
+
+            {depth?.fitsNow.length ? (
+              <div className="today-depth-fits">
+                <span className="today-depth-label">Good fits for the time left</span>
+                <ul>
+                  {depth.fitsNow.slice(0, 3).map((item, index) => (
+                    <li key={`${index}-${item}`}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </section>
+      </div>
+
+      {toolsOpen ? (
+        <div className="today-tools-panel" role="region" aria-label="Today tools">
+          {showRealityCheck && onRealityCheck ? (
+            <button
+              type="button"
+              className="today-tools-item"
+              onClick={() => {
+                onRealityCheck();
+                setToolsOpen(false);
+              }}
+            >
+              Close the loop
+              {realityCheckMessage ? (
+                <span className="today-tools-quiet">{realityCheckMessage}</span>
+              ) : null}
+            </button>
+          ) : null}
+
+
+
+          {geoAware ? (
+            <div className="today-tools-geo">
+              <span>
+                {recalculatingRoute
+                  ? 'Updating route…'
+                  : routeError
+                    ? routeError
+                    : travel > 0
+                      ? `About ${fmtMins(travel)} driving`
+                      : hasRoute
+                        ? 'Stops ordered by place'
+                        : 'No route yet'}
+              </span>
+              <div className="today-tools-geo-actions">
+                {hasRoute ? (
+                  <button type="button" className="today-text-action" onClick={onViewMap}>
+                    Map
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  className="today-text-action"
+                  onClick={onRecalcRoute}
+                  disabled={recalculatingRoute}
+                >
+                  Refresh
+                </button>
+              </div>
+            </div>
+          ) : null}
+
+        </div>
+      ) : null}
+    </header>
+  );
+}

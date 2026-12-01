@@ -1,0 +1,22 @@
+/* Cut-line caution: warm and scannable, without reading as an error. */
+.cut-line-badge {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  padding: 2px 7px;
+  border: 1px solid rgba(217, 119, 6, 0.16);
+  border-radius: 999px;
+  background: #FFFBEB;
+  color: #D97706;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+html[data-theme="dark"] .cut-line-badge {
+  border-color: rgba(251, 191, 36, 0.24);
+  background: rgba(120, 53, 15, 0.28);
+  color: #FBBF24;
+}

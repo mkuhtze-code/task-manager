@@ -1,0 +1,376 @@
+import type { CaptureProposalItem } from './proposal';
+
+export type CaptureGraphTask = {
+  id: string;
+  text: string;
+  status: string;
+  jobId?: string | null;
+  surfaceDate?: string | null;
+  dueDate?: string | null;
+};
+
+export type CaptureGraphJob = {
+  id: string;
+  name: string;
+  aliases?: string[];
+};
+
+export type CaptureGraphPlace = {
+  id?: string;
+  name: string;
+  keywords?: string[];
+};
+
+export type CaptureGraphContext = {
+  tasks: CaptureGraphTask[];
+  jobs: CaptureGraphJob[];
+  places: CaptureGraphPlace[];
+  /** Explicit parent-surface focus, e.g. the Job currently being viewed. */
+  currentJobId?: string | null;
+};
+
+export type ResolveCaptureProposalsInput = {
+  rawText: string;
+  proposals: CaptureProposalItem[];
+  context: CaptureGraphContext;
+};
+
+function normalize(value: string): string {
+  return value
+    .normalize('NFKC')
+    .toLocaleLowerCase()
+    .replace(/[’']/g, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+    .replace(/\s+/g, ' ');
+}
+
+function phraseOccurs(source: string, phrase: string): boolean {
+  const normalizedPhrase = normalize(phrase);
+  return !!normalizedPhrase && (' ' + normalize(source) + ' ').includes(' ' + normalizedPhrase + ' ');
+}
+
+function editDistanceAtMostOne(a: string, b: string): boolean {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0, j = 0, edits = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { i++; j++; continue; }
+    if (++edits > 1) return false;
+    if (a.length > b.length) i++;
+    else if (b.length > a.length) j++;
+    else { i++; j++; }
+  }
+  if (i < a.length || j < b.length) edits++;
+  return edits <= 1;
+}
+
+/** Exact phrase first; otherwise a unique high-similarity workspace phrase. */
+function phraseMatches(source: string, phrase: string): boolean {
+  if (phraseOccurs(source, phrase)) return true;
+  const sourceTokens = normalize(source).split(' ').filter(Boolean);
+  const phraseTokens = normalize(phrase).split(' ').filter(Boolean);
+  if (!phraseTokens.length || phraseTokens.length > sourceTokens.length) return false;
+  if (!phraseTokens.some((token) => token.length >= 5)) return false;
+  for (let start = 0; start <= sourceTokens.length - phraseTokens.length; start++) {
+    const window = sourceTokens.slice(start, start + phraseTokens.length);
+    if (window.every((token, index) => {
+      const target = phraseTokens[index];
+      if (token === target) return true;
+      if (Math.min(token.length, target.length) < 3) return false;
+      if (!editDistanceAtMostOne(token, target)) return false;
+      return Math.min(token.length, target.length) / Math.max(token.length, target.length) >= 0.85;
+    })) return true;
+  }
+  return false;
+}
+
+type JobResolution = { id: string | null; ambiguous: boolean };
+
+function jobLabelMatches(source: string, label: string): boolean {
+  if (phraseMatches(source, label)) return true;
+
+  // Speakers often use the distinctive first word of a saved job name
+  // ("Mellons" for "Mellons Bay", "Riverside" for "Riverside Apartments").
+  // Treat that as a local mention so two jobs in one act remain ambiguous
+  // instead of silently assigning the act to whichever full name matched.
+  const distinctive = normalize(label).split(' ').find((token) =>
+    token.length >= 5 && !['project', 'service', 'works'].includes(token)
+  );
+  return !!distinctive && normalize(source).split(' ').includes(distinctive);
+}
+
+function jobsMentionedIn(text: string, context: CaptureGraphContext): CaptureGraphJob[] {
+  return [
+    ...new Map(
+      context.jobs
+        .filter((job) =>
+          [job.name, ...(job.aliases ?? [])].some((label) => jobLabelMatches(text, label))
+        )
+        .map((job) => [job.id, job] as const),
+    ).values(),
+  ];
+}
+
+// A proposal can inherit a source span covering the whole spoken dump. Narrow
+// that span to the clause most strongly represented by the proposal summary
+// before resolving its Job. Action boundaries are included because dictation
+// frequently omits punctuation between adjacent acts.
+function proposalLocalSource(source: string, summary: string): string {
+  const clauses = source
+    .split(/(?<=[.!?;])\s+|\s+(?=(?:call|email|send|message|text|inspect|invoice|order|buy|purchase|prepare|print|schedule|book|meet|remind|ping|follow\s+up|drive|head|travel|visit|tomorrow|today|yesterday)\b)/i)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (clauses.length < 2) return source;
+
+  const summaryTokens = [...new Set(normalize(summary).split(' ').filter((token) =>
+    token.length >= 4 && !['with', 'from', 'that', 'this', 'them', 'they', 'your', 'about'].includes(token)
+  ))];
+  if (summaryTokens.length === 0) return source;
+
+  const scored = clauses.map((clause) => ({
+    clause,
+    score: summaryTokens.reduce((total, token) =>
+      total + (normalize(clause).split(' ').includes(token) ? 1 : 0), 0
+    ),
+  }));
+  const best = Math.max(...scored.map((item) => item.score));
+  if (best === 0) return source;
+  const winners = scored.filter((item) => item.score === best);
+  return winners.length === 1 ? winners[0].clause : winners.map((item) => item.clause).join(' ');
+}
+
+function resolveJob(
+  proposal: CaptureProposalItem,
+  context: CaptureGraphContext,
+  rawText: string,
+): JobResolution {
+  // Source spans can contain adjacent acts. Prefer the proposal's own summary
+  // and semantic object text before considering the broader source span.
+  const source = proposal.sourceText?.trim() || proposal.summary.trim();
+  const summary = proposal.summary.trim();
+  const sourceMatches = jobsMentionedIn(source, context);
+  const localSource = proposalLocalSource(source, summary);
+  const localSourceMatches = jobsMentionedIn(localSource, context);
+  const summaryMatches = summary && summary !== source
+    ? jobsMentionedIn(summary, context)
+    : [];
+  const rawObjectText = proposal.legacyFields?.objectText;
+  const objectText = typeof rawObjectText === 'string' ? rawObjectText.trim() : '';
+  const objectMatches = objectText ? jobsMentionedIn(objectText, context) : [];
+
+  const rawMatches = jobsMentionedIn(rawText, context);
+  const conflictingNarrowEvidence =
+    summaryMatches.length > 1 ||
+    localSourceMatches.length > 1 ||
+    objectMatches.length > 1;
+
+  if (conflictingNarrowEvidence) return { id: null, ambiguous: true };
+
+  // A clipped proposal span cannot turn one locally visible Job into a
+  // confident assignment when the original utterance names multiple Jobs.
+  // Run this before accepting a local single-Job match or semantic object.
+  if (
+    summaryMatches.length === 0 &&
+    objectMatches.length === 0 &&
+    rawMatches.length > 1 &&
+    sourceMatches.length <= 1
+  ) {
+    return { id: null, ambiguous: true };
+  }
+
+  // A single Job in the proposal summary is the strongest available signal.
+  if (summaryMatches.length === 1) {
+    return { id: summaryMatches[0].id, ambiguous: false };
+  }
+  // When the upstream source span covers multiple acts, resolve against the
+  // clause whose action/content best matches this proposal, not another act's
+  // semantic object projection.
+  if (localSourceMatches.length === 1) {
+    return { id: localSourceMatches[0].id, ambiguous: false };
+  }
+  // A stale semantic object can name a neighbouring Job even when the
+  // proposal's own source span identifies a different single Job. Prefer the
+  // source-local match in that case; never let objectText override it.
+  const objectIsPresentInSource = !!objectText && phraseOccurs(source, objectText);
+  if (
+    objectMatches.length === 1 &&
+    sourceMatches.length === 1 &&
+    objectMatches[0].id !== sourceMatches[0].id &&
+    !objectIsPresentInSource
+  ) {
+    return { id: sourceMatches[0].id, ambiguous: false };
+  }
+  // A semantic object is valid only when its matching Job belongs to the
+  // proposal-local clause. A matching name elsewhere in a broad utterance is
+  // not enough to attach an unrelated act to that Job.
+  if (objectMatches.length === 1 && sourceMatches.length > 1) {
+    return { id: null, ambiguous: true };
+  }
+  if (objectMatches.length === 1) {
+    return { id: objectMatches[0].id, ambiguous: false };
+  }
+  // Semantic links are useful only when independently corroborated by the
+  // proposal's narrow text or by a source span containing exactly one Job.
+  const evidence = proposal.legacyFields?.entityLinks;
+  const localSemanticJobs = Array.isArray(evidence)
+    ? evidence.flatMap((item) => {
+        if (!item || typeof item !== 'object') return [];
+        const link = item as { kind?: unknown; entityId?: unknown; matchedSpan?: unknown };
+        if (
+          link.kind !== 'job' ||
+          typeof link.entityId !== 'string' ||
+          typeof link.matchedSpan !== 'string' ||
+          !phraseOccurs(source, link.matchedSpan) ||
+          !context.jobs.some((job) => job.id === link.entityId)
+        ) return [];
+        return [link.entityId];
+      }).filter((id, index, all) => all.indexOf(id) === index)
+    : [];
+
+  if (localSemanticJobs.length > 1) return { id: null, ambiguous: true };
+  if (sourceMatches.length === 1) {
+    return { id: sourceMatches[0].id, ambiguous: false };
+  }
+  if (sourceMatches.length > 1) return { id: null, ambiguous: true };
+
+  // A semantic-only match is accepted only if its matched span itself is
+  // present in the proposal summary or object text. A broad source span alone
+  // cannot establish which act the link belongs to.
+  if (localSemanticJobs.length === 1) {
+    const semanticId = localSemanticJobs[0];
+    const narrowText = [summary, objectText].filter(Boolean).join(' ');
+    const corroborated = !!narrowText && evidence && Array.isArray(evidence) &&
+      evidence.some((item) => {
+        if (!item || typeof item !== 'object') return false;
+        const link = item as { kind?: unknown; entityId?: unknown; matchedSpan?: unknown };
+        return link.kind === 'job' && link.entityId === semanticId &&
+          typeof link.matchedSpan === 'string' && phraseOccurs(narrowText, link.matchedSpan);
+      });
+    if (corroborated) return { id: semanticId, ambiguous: false };
+  }
+
+  // A prefilled ID is not evidence. If it is not supported by this proposal's
+  // own words, leave it unresolved rather than inheriting stale context.
+  return { id: null, ambiguous: false };
+}
+function resolvePlace(
+  proposal: CaptureProposalItem,
+  context: CaptureGraphContext,
+): string | null {
+  // A location carried by an upstream semantic projection is not enough:
+  // it must be named in this act's own source span.
+  const source = proposal.sourceText?.trim() || proposal.summary.trim();
+  if (proposal.locationText?.trim() && phraseMatches(source, proposal.locationText)) {
+    return proposal.locationText;
+  }
+
+  const matches = context.places.filter((place) =>
+    [place.name, ...(place.keywords ?? [])].some((label) => phraseMatches(source, label))
+  );
+  const distinct = [
+    ...new Map(matches.map((place) => [normalize(place.name), place] as const)).values(),
+  ];
+  return distinct.length === 1 ? distinct[0].name : null;
+}
+
+const FILLER = new Set([
+  'a', 'an', 'and', 'at', 'by', 'for', 'from', 'i', 'me', 'my', 'of', 'on',
+  'please', 'remind', 'remember', 'the', 'to', 'tomorrow', 'today', 'tonight',
+  'this', 'next', 'about', 'with', 're', 'regarding',
+]);
+
+function taskTokens(value: string): Set<string> {
+  return new Set(normalize(value).split(' ').filter((token) => token && !FILLER.has(token)));
+}
+
+function taskSimilarity(left: string, right: string): number {
+  const leftTokens = taskTokens(left);
+  const rightTokens = taskTokens(right);
+  if (!leftTokens.size || !rightTokens.size) return 0;
+
+  const overlap = [...leftTokens].filter((token) => rightTokens.has(token)).length;
+  if (leftTokens.size === rightTokens.size && overlap === leftTokens.size) return 1;
+
+  // A one-word overlap is not enough to join unrelated work.
+  if (Math.min(leftTokens.size, rightTokens.size) < 2) return 0;
+  return overlap / Math.max(leftTokens.size, rightTokens.size);
+}
+
+function resolveExistingTask(
+  proposal: CaptureProposalItem,
+  jobId: string | null,
+  context: CaptureGraphContext,
+): string | null {
+  if (proposal.existingTaskId) return proposal.existingTaskId;
+
+  const candidates = context.tasks
+    .filter((task) => !['done', 'completed', 'closed'].includes(task.status))
+    .map((task) => {
+      const similarity = taskSimilarity(proposal.summary, task.text);
+      const sameJob = !!jobId && !!task.jobId && jobId === task.jobId;
+      return {
+        task,
+        similarity,
+        score: similarity + (sameJob && similarity >= 0.8 ? 0.1 : 0),
+      };
+    })
+    .filter((candidate) => candidate.similarity >= 0.8)
+    .sort((left, right) => right.score - left.score);
+
+  if (!candidates.length) return null;
+  if (candidates.length > 1 && candidates[0].score - candidates[1].score < 0.08) {
+    return null;
+  }
+  return candidates[0].task.id;
+}
+
+/**
+ * Pure, conservative enrichment. It does not fetch, write, reorder, add,
+ * remove, or reinterpret proposals. Ambiguity is represented as no link.
+ */
+export function resolveCaptureProposals(
+  input: ResolveCaptureProposalsInput,
+): CaptureProposalItem[] {
+  return input.proposals.map((proposal) => {
+    if (proposal.blocked) return { ...proposal };
+
+    const jobMatch = resolveJob(proposal, input.context, input.rawText);
+    const focusedJobId =
+      !jobMatch.ambiguous &&
+      input.context.currentJobId &&
+      input.context.jobs.some((job) => job.id === input.context.currentJobId)
+        ? input.context.currentJobId
+        : null;
+    const jobId = jobMatch.id ?? focusedJobId;
+    const locationText = resolvePlace(proposal, input.context);
+    const existingTaskId = resolveExistingTask(proposal, jobId, input.context);
+    const resolved: CaptureProposalItem = { ...proposal };
+
+    // Replace stale or utterance-wide IDs unless the proposal-local resolver
+    // independently validates them. A valid ID in the database is not proof
+    // that this particular act belongs to that Job.
+    if (jobMatch.ambiguous) {
+      resolved.jobId = null;
+      resolved.legacyFields = {
+        ...(proposal.legacyFields ?? {}),
+        jobResolutionAmbiguous: true,
+      };
+    } else if ((proposal.jobId ?? null) !== jobId) {
+      resolved.jobId = jobId;
+      if (proposal.legacyFields?.jobResolutionAmbiguous === true) {
+        resolved.legacyFields = { ...(proposal.legacyFields ?? {}) };
+        delete resolved.legacyFields.jobResolutionAmbiguous;
+      }
+    }
+    if (!proposal.locationText && locationText) resolved.locationText = locationText;
+    if (!proposal.existingTaskId && existingTaskId) resolved.existingTaskId = existingTaskId;
+
+    // C4 never invents link semantics. An unresolved update is a create; a
+    // pre-existing link operation remains a link for C3's explicit skip path.
+    resolved.operation = (proposal.existingTaskId || existingTaskId)
+      ? 'update'
+      : proposal.operation === 'link' ? 'link' : 'create';
+
+    return resolved;
+  });
+}

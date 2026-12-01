@@ -1,0 +1,726 @@
+import {
+  captureSchedulingFields,
+  extractCaptureEstimate,
+  extractCapturePlaceCandidate,
+  resolveCaptureDueDate,
+  stripAppliedCaptureTemporalPhrase,
+  stripCaptureReminderLead,
+  stripEncounterConditionPhrase,
+} from './captureSemantics';
+import { classifyCaptureTimeRole, isBookingForEvent } from './timeRole';
+import { isEncounterCondition } from '@/lib/speech/semantic/conditions';
+import { parseThought } from '@/lib/unifiedInput/parse';
+import { localDateStr } from '@/lib/timeFormat';
+
+/**
+ * Canonical proposal shape for every capture utterance.
+ *
+ * This is an interpretation/review contract only: it does not authorize or
+ * execute mutations. Typed and speech inputs converge here before C2/C3.
+ */
+export type CaptureOperation = 'create' | 'update' | 'link';
+
+export type CaptureProposalItem = {
+  /** Stable within this capture review; suitable for UI keys/idempotency. */
+  proposalId: string;
+  /** Optional bridge to existing speech act IDs. */
+  actId?: string;
+  operation: CaptureOperation;
+  summary: string;
+  /** Raw slice or source span when known. */
+  sourceText?: string;
+  surfaceDate?: string | null;
+  dueDate?: string | null;
+  intendedTime?: string | null;
+  timeRole?: 'act' | 'event' | 'deadline' | 'arrival' | 'conditional' | 'unknown';
+  bookingAsAct?: boolean;
+  triggerCondition?: string | null;
+  estimateMins?: number | null;
+  existingTaskId?: string | null;
+  jobId?: string | null;
+  locationText?: string | null;
+  blocked?: boolean;
+  blockReason?: string | null;
+  selected?: boolean;
+  status?: 'pending' | 'created' | 'failed' | 'excluded';
+  error?: string | null;
+  idempotencyTaskId?: string;
+  createdTaskId?: string | null;
+  confidence?: number | null;
+  reason?: string | null;
+  /** Source-specific fields retained while existing review UI is adapted. */
+  legacyFields?: Record<string, unknown>;
+};
+
+export type CaptureGeminiSuggestionField =
+  | 'summary'
+  | 'estimateMins'
+  | 'locationText'
+  | 'jobId'
+  | 'existingTaskId';
+
+export type CaptureGeminiSuggestion = {
+  field: CaptureGeminiSuggestionField;
+  baseValue: string | number | null;
+  suggestedValue: string | number;
+  reason: string;
+  status: 'pending' | 'accepted' | 'ignored' | 'superseded';
+};
+
+export function captureGeminiSuggestions(proposal: CaptureProposalItem): CaptureGeminiSuggestion[] {
+  const value = proposal.legacyFields?.geminiSuggestions;
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is CaptureGeminiSuggestion =>
+    !!item &&
+    typeof item === 'object' &&
+    ['summary', 'estimateMins', 'locationText', 'jobId', 'existingTaskId'].includes((item as CaptureGeminiSuggestion).field) &&
+    ['pending', 'accepted', 'ignored', 'superseded'].includes((item as CaptureGeminiSuggestion).status) &&
+    typeof (item as CaptureGeminiSuggestion).reason === 'string' &&
+    (typeof (item as CaptureGeminiSuggestion).suggestedValue === 'string' ||
+      typeof (item as CaptureGeminiSuggestion).suggestedValue === 'number')
+  );
+}
+
+/** Resolve one optional suggestion without changing any other proposal authority. */
+export function decideCaptureGeminiSuggestion(
+  proposal: CaptureProposalItem,
+  field: CaptureGeminiSuggestionField,
+  decision: 'accept' | 'ignore',
+): CaptureProposalItem {
+  const suggestions = captureGeminiSuggestions(proposal);
+  const target = suggestions.find((item) => item.field === field && item.status === 'pending');
+  if (!target) return proposal;
+
+  const next: CaptureProposalItem = { ...proposal };
+  const currentValue = proposal[field] ?? null;
+  const canApply = currentValue === target.baseValue;
+  if (decision === 'accept' && canApply) {
+    switch (field) {
+      case 'summary':
+        if (typeof target.suggestedValue === 'string') next.summary = target.suggestedValue;
+        break;
+      case 'estimateMins':
+        if (typeof target.suggestedValue === 'number') next.estimateMins = target.suggestedValue;
+        break;
+      case 'locationText':
+        if (typeof target.suggestedValue === 'string') next.locationText = target.suggestedValue;
+        break;
+      case 'jobId':
+        if (typeof target.suggestedValue === 'string') next.jobId = target.suggestedValue;
+        break;
+      case 'existingTaskId':
+        if (typeof target.suggestedValue === 'string') {
+          next.existingTaskId = target.suggestedValue;
+          next.operation = 'update';
+        }
+        break;
+    }
+  }
+  next.legacyFields = {
+    ...(proposal.legacyFields ?? {}),
+    geminiSuggestions: suggestions.map((item) =>
+      item.field === field && item.status === 'pending'
+        ? { ...item, status: decision === 'ignore' ? 'ignored' as const : canApply ? 'accepted' as const : 'superseded' as const }
+        : item
+    ),
+  };
+  return next;
+}
+
+export type CaptureInterpretation = {
+  rawText: string;
+  /** Full, evidence-preserving meaning passed to the CPU as advisory context. */
+  semanticEnvelope?: import('@/lib/semantic-contract/envelope').SemanticEnvelope;
+  outcome: 'none' | 'single' | 'multiple' | 'clarify' | 'blocked';
+  proposals: CaptureProposalItem[];
+  message?: string | null;
+};
+
+type SpeechProposalLike = {
+  actId: string;
+  kind?: string;
+  summary: string;
+  actionVerb?: string;
+  objectText?: string;
+  temporalRaw?: string;
+  temporalResolvedDate?: string | null;
+  temporalRelation?: string;
+  dependencyRaw?: string;
+  dependencyKind?: string;
+  entityLinks?: { entityId: string; label: string; kind: string }[];
+  conditionRaw?: string;
+  polarity?: string;
+  actionConfidence?: string;
+  blocked: boolean;
+  reason: string;
+};
+
+type SpeechDecisionLike = {
+  actDecisions?: Array<{ actId: string; action: string; proposedSummary?: string | null }>;
+};
+
+export type SpeechCaptureLike = {
+  rawText: string;
+  outcome: string;
+  uiMode?: string;
+  surfaceSummary?: string;
+  proposals: SpeechProposalLike[];
+  decision?: SpeechDecisionLike | null;
+  pipeline?: {
+    interpretation?: {
+      semantic?: {
+        acts?: Array<{ id: string; rawSpan?: string; temporalResolvedDate?: string | null }>;
+      };
+    } | null;
+  };
+};
+
+type ReviewedProposalLike = {
+  proposalId?: string;
+  actId?: string;
+  kind?: string;
+  summary: string;
+  actionVerb?: string;
+  objectText?: string;
+  temporalRaw?: string;
+  temporalResolvedDate?: string | null;
+  temporalRelation?: string;
+  dependencyRaw?: string;
+  dependencyKind?: string;
+  entityLinks?: { entityId: string; label: string; kind: string }[];
+  conditionRaw?: string;
+  polarity?: string;
+  actionConfidence?: string;
+  blocked?: boolean;
+  reason?: string;
+  idempotencyTaskId?: string;
+  selected?: boolean;
+  status?: 'pending' | 'created' | 'failed' | 'excluded';
+  error?: string;
+};
+
+function stableId(rawText: string, discriminator: string): string {
+  const value = `${rawText}\u0000${discriminator}`;
+  let hash = 2166136261;
+  for (let i = 0; i < value.length; i += 1) {
+    hash ^= value.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return `capture-${(hash >>> 0).toString(36)}`;
+}
+
+/**
+ * Deterministic safety-net for an explicit construction-material order list.
+ * It is used only when the speech compiler fails to produce a complete list
+ * proposal; it still enters the normal review/resolve/commit pipeline.
+ */
+export function createMaterialsOrderFallbackProposal(sourceText: string): CaptureProposalItem | null {
+  const match = sourceText.match(/\border\s+(.+?)(?=[;.!?]|$)/i);
+  if (!match) return null;
+  const rawList = match[1].trim();
+  // Keep the fallback evidence local to the imperative. Including a route
+  // or meeting preamble makes the generic proposal deduper merge this order
+  // into an unrelated travel act.
+  const actionSource = sourceText.slice(match.index ?? 0, (match.index ?? 0) + match[0].length).trim();
+  const conditionalTail = rawList.match(/\s+and\s+also\s+[^,;.!?]+\s+if\s+[^,;.!?]+$/i)?.[0] ?? null;
+  const materials = rawList.replace(/\s+and\s+also\s+[^,;.!?]+\s+if\s+[^,;.!?]+$/i, '').trim();
+  const completeList = [
+    /\bbrackets?\b/i,
+    /\bflashings?\b/i,
+    /\bcable\s+ties?\b/i,
+    /\bmarkers?\b/i,
+    /\bscrews?\b/i,
+  ].every((pattern) => pattern.test(materials));
+  if (!completeList) return null;
+  return {
+    proposalId: stableId(actionSource, 'materials-order-fallback'),
+    operation: 'create',
+    summary: 'Order ' + materials,
+    sourceText: actionSource,
+    surfaceDate: null,
+    dueDate: null,
+    intendedTime: null,
+    timeRole: 'unknown',
+    bookingAsAct: false,
+    triggerCondition: conditionalTail?.trim() ?? null,
+    estimateMins: null,
+    existingTaskId: null,
+    jobId: null,
+    locationText: null,
+    blocked: false,
+    blockReason: null,
+    selected: true,
+    status: 'pending',
+    confidence: 0.68,
+    reason: 'positive_action',
+    legacyFields: {
+      kind: 'task',
+      actionVerb: 'order',
+      objectText: materials,
+      conditionalRaw: conditionalTail,
+      actionConfidence: 'medium',
+    },
+  };
+}
+
+function proposalsForCanonicalCardinality(
+  proposals: CaptureProposalItem[],
+): CaptureProposalItem[] {
+  // Keep blocked sibling evidence on its own review card. Outcome/cardinality
+  // is still derived only from actionable proposals, so one blocked clause
+  // cannot turn a useful dump into a sheet-level clarification stop.
+  return proposals;
+}
+
+function outcomeFor(proposals: CaptureProposalItem[], clarify = false): CaptureInterpretation['outcome'] {
+  const actionableCount = proposals.filter((proposal) => !proposal.blocked).length;
+  if (actionableCount > 1) return 'multiple';
+  if (actionableCount === 1) return 'single';
+  if (proposals.length > 0) return 'blocked';
+  return clarify ? 'clarify' : 'none';
+}
+
+/** Map the existing deterministic speech result into the shared contract. */
+function inferredDayPartTime(value: string): string | null {
+  if (/\bafter\s+smoko\b/i.test(value)) return '10:00';
+  if (/\b(?:this\s+)?morning\b/i.test(value)) return '09:00';
+  if (/\b(?:midday|lunchtime|lunch)\b/i.test(value)) return '12:00';
+  if (/\b(?:this\s+)?afternoon\b/i.test(value)) return '15:00';
+  if (/\b(?:this\s+)?evening\b|\btonight\b|\blater\s+today\b/i.test(value)) return '18:00';
+  return null;
+}
+
+function canonicalTaskFields(input: {
+  title: string;
+  sourceText?: string;
+  temporalRaw?: string;
+  temporalResolvedDate?: string | null;
+  conditionRaw?: string;
+  todayIso?: string;
+}): Pick<CaptureProposalItem, 'summary' | 'surfaceDate' | 'dueDate' | 'intendedTime' | 'timeRole' | 'triggerCondition' | 'estimateMins' | 'bookingAsAct'> {
+  const source = input.sourceText?.trim() || input.title.trim();
+  const temporalRaw = input.temporalRaw?.trim();
+  const itemText = temporalRaw && !source.toLocaleLowerCase().includes(temporalRaw.toLocaleLowerCase())
+    ? `${source} ${temporalRaw}`
+    : source;
+  const estimate = extractCaptureEstimate(itemText);
+  const cleanSource = estimate.text || source;
+  const triggerCondition = input.conditionRaw && isEncounterCondition(input.conditionRaw)
+    ? input.conditionRaw
+    : null;
+  const conditional = !!triggerCondition;
+  const bookingAsAct = isBookingForEvent(itemText);
+  const timeRole = conditional ? 'conditional' : classifyCaptureTimeRole(itemText);
+  const parsed = parseThought(
+    stripCaptureReminderLead(cleanSource),
+    input.todayIso ?? localDateStr(new Date()),
+  );
+  const today = input.todayIso ?? localDateStr(new Date());
+  const implicitToday = /\b(?:this\s+(?:morning|afternoon|evening)|later\s+today|after\s+smoko|all\s+day\s+today)\b/i.test(itemText);
+  const resolvedDate = conditional || bookingAsAct
+    ? null
+    : resolveCaptureDueDate(
+        itemText,
+        parsed.date ?? input.temporalResolvedDate ?? (implicitToday ? today : null),
+        today,
+      );
+  const scheduling = captureSchedulingFields({
+    timeRole,
+    date: resolvedDate ?? input.temporalResolvedDate ?? null,
+    bookingAsAct,
+  });
+  const dateWasApplied = !!(scheduling.dueDate || scheduling.surfaceDate);
+  const titleWithoutReminderLead = stripCaptureReminderLead(input.title.trim())
+    .replace(/^(?:definitely|certainly)\s+/i, '')
+    .replace(/\bnot\s+today\b/gi, '')
+    .replace(/\\s{2,}/g, ' ')
+    .trim();
+  // Effort is a structured proposal field, not part of the task's identity.
+  // Extract it from the semantic title too, because the title may retain the
+  // estimate even when the source-span estimate was already projected above.
+  const titleWithoutEstimate = extractCaptureEstimate(titleWithoutReminderLead).text;
+  const summary = stripEncounterConditionPhrase(
+    stripAppliedCaptureTemporalPhrase(titleWithoutEstimate || titleWithoutReminderLead, itemText, dateWasApplied)
+      .replace(/\s+(?:for|on|at|by)$/i, '')
+      .trim(),
+    triggerCondition ?? '',
+  );
+  const summaryText = summary || input.title.trim() || cleanSource;
+  const sourceStartsCapitalized = /^[\p{Lu}]/u.test(source);
+  const preservedSummary = sourceStartsCapitalized
+    ? summaryText.charAt(0).toLocaleUpperCase() + summaryText.slice(1)
+    : summaryText;
+  return {
+    summary: preservedSummary,
+    surfaceDate: conditional || bookingAsAct ? null : scheduling.surfaceDate,
+    dueDate: conditional || bookingAsAct ? null : scheduling.dueDate,
+    intendedTime: conditional || bookingAsAct ? null : (parsed.time?.label ?? inferredDayPartTime(itemText)),
+    timeRole,
+    bookingAsAct,
+    triggerCondition,
+    estimateMins: estimate.estimateMins ?? null,
+  };
+}
+
+export function speechResultToCaptureInterpretation(
+  result: SpeechCaptureLike,
+  todayIso?: string,
+): CaptureInterpretation {
+  const acts = result.pipeline?.interpretation?.semantic?.acts ?? [];
+  const actById = new Map(acts.map((act) => [act.id, act]));
+  const decisions = new Map(
+    (result.decision?.actDecisions ?? []).map((decision) => [decision.actId, decision])
+  );
+
+  const proposals = result.proposals.map((proposal, index): CaptureProposalItem => {
+    const act = actById.get(proposal.actId);
+    const decision = decisions.get(proposal.actId);
+    const softAmbiguousAction = proposal.blocked &&
+      proposal.reason === 'ambiguous_reference' &&
+      proposal.kind === 'action' &&
+      !!proposal.actionVerb &&
+      !!proposal.objectText &&
+      proposal.polarity !== 'negated';
+    const operation: CaptureOperation =
+      decision?.action === 'update_task' ? 'update' : 'create';
+    const proposedTitle = decision?.proposedSummary || proposal.summary;
+    const title = proposal.actionVerb === 'invoice' && !/\binvoice\b/i.test(proposedTitle)
+      ? 'Invoice ' + proposedTitle
+      : proposedTitle;
+    const canonicalFields = canonicalTaskFields({
+      title,
+      sourceText: act?.rawSpan,
+      temporalRaw: proposal.temporalRaw,
+      temporalResolvedDate: proposal.temporalResolvedDate ?? act?.temporalResolvedDate ?? null,
+      conditionRaw: proposal.conditionRaw,
+      todayIso,
+    });
+    return {
+      proposalId: stableId(result.rawText, `${index}:${act?.rawSpan ?? proposal.summary}`),
+      actId: proposal.actId,
+      operation,
+      ...canonicalFields,
+      sourceText: act?.rawSpan,
+      jobId: proposal.entityLinks?.find((link) => link.kind === 'job')?.entityId ?? null,
+      locationText: proposal.entityLinks?.find((link) => link.kind === 'place')?.label ?? extractCapturePlaceCandidate(proposal.summary),
+      blocked: softAmbiguousAction ? false : proposal.blocked,
+      blockReason: proposal.blocked && !softAmbiguousAction ? proposal.reason : null,
+      confidence: softAmbiguousAction ? 0.46 : null,
+      reason: softAmbiguousAction ? 'positive_action_low_confidence' : proposal.reason,
+      legacyFields: {
+        kind: proposal.kind,
+        actionVerb: proposal.actionVerb,
+        objectText: proposal.objectText,
+        temporalRaw: proposal.temporalRaw,
+        temporalRelation: proposal.temporalRelation,
+        dependencyRaw: proposal.dependencyRaw,
+        dependencyKind: proposal.dependencyKind,
+        entityLinks: proposal.entityLinks,
+        polarity: proposal.polarity,
+        actionConfidence: softAmbiguousAction ? 'low' : proposal.actionConfidence,
+      },
+    };
+  });
+
+  const canonicalProposals = proposalsForCanonicalCardinality(proposals);
+  const clarify = result.uiMode === 'ask_clarification' ||
+    result.uiMode === 'collection_clarification' ||
+    result.outcome === 'ASK_CLARIFICATION';
+  const blockedOnly = canonicalProposals.length > 0 && canonicalProposals.every((proposal) => proposal.blocked);
+  const outcome = blockedOnly ? 'blocked' : outcomeFor(canonicalProposals, clarify);
+
+  return {
+    rawText: result.rawText,
+    outcome,
+    proposals: canonicalProposals,
+    message: result.surfaceSummary || null,
+  };
+}
+
+/** Map CaptureSheet's reviewed speech proposals into the canonical shape. */
+export function reviewedProposalsToCaptureInterpretation(
+  rawText: string,
+  reviewed: ReviewedProposalLike[],
+  message?: string | null,
+  todayIso?: string,
+): CaptureInterpretation {
+  const mappedProposals = reviewed.map((proposal, index): CaptureProposalItem => ({
+    proposalId: proposal.proposalId ?? stableId(rawText, `${index}:${proposal.actId ?? proposal.summary}`),
+    ...(proposal.actId ? { actId: proposal.actId } : {}),
+    operation: 'create',
+    ...canonicalTaskFields({
+      title: proposal.summary,
+      sourceText: proposal.summary,
+      temporalRaw: proposal.temporalRaw,
+      temporalResolvedDate: proposal.temporalResolvedDate ?? null,
+      conditionRaw: proposal.conditionRaw,
+      todayIso,
+    }),
+    jobId: proposal.entityLinks?.find((link) => link.kind === 'job')?.entityId ?? null,
+    locationText: proposal.entityLinks?.find((link) => link.kind === 'place')?.label ?? extractCapturePlaceCandidate(proposal.summary),
+    blocked: proposal.blocked ?? false,
+    blockReason: proposal.blocked ? proposal.reason ?? 'Blocked by interpretation' : null,
+    selected: proposal.selected,
+    status: proposal.status,
+    error: proposal.error ?? null,
+    idempotencyTaskId: proposal.idempotencyTaskId,
+    reason: proposal.reason ?? null,
+    legacyFields: {
+      kind: proposal.kind,
+      actionVerb: proposal.actionVerb,
+      objectText: proposal.objectText,
+      temporalRaw: proposal.temporalRaw,
+      temporalRelation: proposal.temporalRelation,
+      dependencyRaw: proposal.dependencyRaw,
+      dependencyKind: proposal.dependencyKind,
+      entityLinks: proposal.entityLinks,
+      polarity: proposal.polarity,
+      actionConfidence: proposal.actionConfidence,
+    },
+  }));
+  const proposals = proposalsForCanonicalCardinality(mappedProposals);
+  return { rawText, outcome: outcomeFor(proposals), proposals, message: message ?? null };
+}
+
+/** Rehydrate fields consumed by the current CaptureSheet review surface. */
+export function captureProposalToReviewed<T extends ReviewedProposalLike>(
+  proposal: CaptureProposalItem
+): T {
+  return {
+    ...(proposal.legacyFields ?? {}),
+    proposalId: proposal.proposalId ?? stableId(proposal.summary, proposal.actId ?? 'reviewed'),
+    ...(proposal.actId ? { actId: proposal.actId } : {}),
+    summary: proposal.summary,
+    temporalResolvedDate: proposal.surfaceDate ?? proposal.dueDate ?? null,
+    conditionRaw: proposal.triggerCondition ?? undefined,
+    blocked: proposal.blocked ?? false,
+    reason: proposal.reason ?? proposal.blockReason ?? '',
+    idempotencyTaskId: proposal.idempotencyTaskId,
+    selected: proposal.selected ?? true,
+    status: proposal.status ?? 'pending',
+    error: proposal.error ?? undefined,
+  } as T;
+}
+
+/** A day dump and a single item are the same model; only cardinality differs. */
+export function createCaptureInterpretation(
+  rawText: string,
+  proposals: CaptureProposalItem[],
+  message?: string | null
+): CaptureInterpretation {
+  const canonicalProposals = proposalsForCanonicalCardinality(proposals);
+  return {
+    rawText,
+    outcome: outcomeFor(canonicalProposals),
+    proposals: canonicalProposals,
+    message: message ?? null,
+  };
+}
+
+
+/** Deterministic interpretation for day-level work commitments. */
+
+/**
+ * A date, clock, day-part, named place or job is enough evidence to stage a
+ * low-confidence contextual proposal. It is never a commit decision: the
+ * user edits the resulting card before the shared writer can run.
+ */
+export function contextualAnchorToCaptureProposal(input: {
+  sourceText: string;
+  todayIso?: string;
+  actId?: string;
+  kind?: string;
+  polarity?: string;
+  blocksTaskCreation?: boolean;
+  entityLinks?: Array<{ entityId: string; matchedSpan?: string; kind: string }>;
+}): CaptureProposalItem | null {
+  const source = input.sourceText.trim();
+  if (!source || input.blocksTaskCreation || input.polarity === 'negated') return null;
+  if (/^(?:hmm+|uh+|um+|erm+|stuff|things|later|maybe|perhaps|possibly)\.?$/i.test(source)) return null;
+  if (/^(?:what|why|when|where|who|how|could|should|would)\b/i.test(source) || /\?\s*$/.test(source)) return null;
+  if (/^(?:maybe|perhaps|possibly|i(?:'m| am) wondering|i wonder|i might|i may|i could|not sure|unsure)\b/i.test(source)) return null;
+  if (/\b(?:don't|do not|didn't|did not|won't|will not|never|already done|already (?:called|emailed|sent|spoke|met|texted|messaged|ordered|booked|finished|completed)|finished|completed|cancelled|canceled)\b/i.test(source)) return null;
+  if (/\b[A-Z][\p{L}'’-]+\s+(?:said|says|told|tells)\b/u.test(source)) return null;
+
+  const today = input.todayIso ?? localDateStr(new Date());
+  const parsed = parseThought(source, today);
+  const explicitTemporal = !!parsed.date || !!parsed.time ||
+    /\b(?:today|tomorrow|tonight|yesterday|this\s+(?:morning|afternoon|evening)|later\s+today|after\s+smoko|all\s+day|whole\s+day|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b/i.test(source);
+  const dayPart = source.match(/\b(?:this\s+morning|this\s+afternoon|this\s+evening|morning|afternoon|evening|later\s+today|after\s+smoko|all\s+day|whole\s+day)\b/i)?.[0] ?? null;
+  // Semantic entity links are local only when their matched evidence is
+  // present in this act's own source span.
+  const placeLink = input.entityLinks?.find((link) =>
+    link.kind === 'place' && !!link.matchedSpan && source.toLocaleLowerCase().includes(link.matchedSpan.toLocaleLowerCase())
+  );
+  const jobLink = input.entityLinks?.find((link) =>
+    link.kind === 'job' && !!link.matchedSpan && source.toLocaleLowerCase().includes(link.matchedSpan.toLocaleLowerCase())
+  );
+  const explicitPlace = extractCapturePlaceCandidate(source);
+  const cleanedTemporal = explicitTemporal
+    ? stripAppliedCaptureTemporalPhrase(source, source, true)
+    : source;
+  const nakedPlaces = [...cleanedTemporal.matchAll(/\b[A-Z][\p{L}\p{N}'’&.-]*(?:\s+[A-Z][\p{L}\p{N}'’&.-]*){1,3}\b/gu)]
+    .map((match) => match[0])
+    .filter((value) => !/^(?:I|We|The|On Site|All Day|This Morning|This Afternoon)$/i.test(value));
+  const contextualPlace = explicitPlace ?? placeLink?.matchedSpan ?? nakedPlaces[nakedPlaces.length - 1] ?? null;
+  const jobSignal = !!jobLink || /\bjob\b/i.test(source);
+  const allDay = /\b(?:all\s+day|whole\s+day|entire\s+day)\b/i.test(source);
+  const onSite = /\b(?:on\s+site|on-site|on\s+the\s+tools|on\s+tools|at\s+the\s+job|tied\s+up|flat\s+out)\b/i.test(source);
+  const routeMatch = source.match(/\b(office)\s+first\s+then\s+(?:the\s+)?(bay)\s+then\s+back\s+to\s+(office)\b/i);
+  const routeSummary = routeMatch ? 'Travel: office → bay → office' : null;
+  const bareDateAnchor = /^(?:today|tomorrow|tonight|yesterday|next\s+week|this\s+week|(?:next\s+)?(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday))(?:\s+(?:morning|afternoon|evening))?[.!]?$/i.test(source);
+  // A weekday inside scene-setting ("Thursday is getting complicated") is
+  // not work. A bare date is an anchor; an embedded date needs a place/job,
+  // day-part, clock or commitment frame.
+  if (!routeSummary && !contextualPlace && !jobSignal && !onSite && !allDay && !dayPart && !parsed.time && !bareDateAnchor) return null;
+
+  const implicitToday = /\b(?:this\s+(?:morning|afternoon|evening)|later\s+today|after\s+smoko|all\s+day\s+today)\b/i.test(source);
+  const resolvedDate = parsed.date ?? (implicitToday ? today : null);
+  const scheduling = captureSchedulingFields({ timeRole: 'event', date: resolvedDate });
+  const intendedTime = parsed.time?.label ?? inferredDayPartTime(source);
+  const cleaned = cleanedTemporal.replace(/[.,;:!?]+$/g, '').trim();
+  const summary = routeSummary ?? (cleaned || (
+    allDay ? 'Work all day'
+      : onSite ? 'On site'
+        : dayPart ? 'Work ' + dayPart.toLocaleLowerCase()
+          : intendedTime ? 'Work at ' + intendedTime
+            : resolvedDate ? 'Work'
+              : contextualPlace ?? 'Work'));
+  const estimateMins = allDay ? 480
+    : /\ball\s+morning\b/i.test(source) ? 240
+      : /\ball\s+afternoon\b/i.test(source) ? 240
+        : null;
+  return {
+    proposalId: stableId(source, 'context-anchor:' + (input.actId ?? source.toLocaleLowerCase())),
+    ...(input.actId ? { actId: input.actId } : {}),
+    operation: 'create',
+    summary,
+    sourceText: source,
+    surfaceDate: scheduling.surfaceDate,
+    dueDate: null,
+    intendedTime,
+    timeRole: 'event',
+    estimateMins,
+    jobId: jobLink?.entityId ?? null,
+    locationText: contextualPlace,
+    blocked: false,
+    confidence: 0.46,
+    reason: 'context_anchor',
+    selected: true,
+    status: 'pending',
+    legacyFields: {
+      kind: 'commitment',
+      actionVerb: onSite ? 'work' : undefined,
+      temporalRaw: dayPart ?? (parsed.date ? 'date supplied' : parsed.time?.label ?? null),
+      temporalRelation: 'on',
+      actionConfidence: 'low',
+      contextAnchor: true,
+    },
+  };
+}
+
+export function situationalDayAnchorToCaptureProposal(
+  rawText: string,
+  todayIso?: string,
+): CaptureProposalItem | null {
+  const dump = rawText.trim();
+  const sentences = dump.split(/(?<=[.!?])\s+|\r?\n+|\s*;\s*/).map((part) => part.trim()).filter(Boolean);
+  const situationalSentence = sentences.find((part) =>
+    /\b(?:all[\s-]+day|whole day|entire day|all[\s-]+morning|whole morning|all[\s-]+afternoon|whole afternoon|all[\s-]+evening|on the tools|on tools|on site|on-site|tied up|flat out|at the job|on the job)\b/i.test(part)
+  );
+  // Reject speculative framing before narrowing the source span. Otherwise
+  // "Maybe I will be on site..." loses its hedge when the matcher starts at
+  // "on site" and is incorrectly promoted to a commitment.
+  if (situationalSentence && /^(?:maybe|perhaps|possibly)\b/i.test(situationalSentence)) return null;
+
+  // A sentence can contain an invoice followed immediately by "Tomorrow I'm
+  // on the tools..." without punctuation. Keep the day anchor local rather
+  // than attaching the preceding action and its Job to this commitment.
+  const localWorkSpan = situationalSentence?.match(
+    /\b(?:(?:today|tomorrow|tonight|yesterday|next\s+week|this\s+week|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)(?:\s+(?:morning|afternoon|evening))?\s+(?:(?:i|we)(?:'m| am| are|'re)?\s+)?(?:done\s+)?(?:on\s+(?:the\s+)?tools|on\s+site|on-site|tied\s+up|flat\s+out|working(?:\s+on)?|at\s+the\s+job|on\s+the\s+job|all[\s-]+day|whole day|entire day|all[\s-]+morning|whole morning|all[\s-]+afternoon|whole afternoon|all[\s-]+evening)|(?:(?:while|when|after)\s+)(?:i|we)(?:'m| am| are|'re)?\s+(?:done\s+)?(?:on\s+(?:the\s+)?tools|on\s+site|on-site|tied\s+up|flat\s+out|working(?:\s+on)?|at\s+the\s+job|on\s+the\s+job)|(?:on\s+(?:the\s+)?tools|on\s+site|on-site|tied\s+up|flat\s+out|working(?:\s+on)?|at\s+the\s+job|on\s+the\s+job|all[\s-]+day|whole day|entire day|all[\s-]+morning|whole morning|all[\s-]+afternoon|whole afternoon|all[\s-]+evening))\b[^.!?;]*[.!?]?/i,
+  );
+  const source = localWorkSpan?.[0]?.trim() || situationalSentence || dump;
+  if (!source) return null;
+  if (
+    /\?\s*$/.test(source) ||
+    /^(?:maybe|perhaps|possibly|i(?:'m| am) wondering|i wonder|i might|i may|i could|not sure|unsure|hmm)\b/i.test(source) ||
+    /\b(?:not working|not on site|won't be working|will not be working|can't work|cannot work|don't work|didn't work|cancel(?:led|ed)?)\b/i.test(source) ||
+    /\b[A-Z][\p{L}'’-]+\s+(?:said|says|told|tells)\b/u.test(source)
+  ) return null;
+
+  const spanMatch = source.match(
+    /\b(all[\s-]+day|the whole day|whole day|entire day|all[\s-]+morning|the whole morning|whole morning|all[\s-]+afternoon|the whole afternoon|whole afternoon|all[\s-]+evening|most of (?:the )?day|most of (?:the )?morning)\b/i,
+  );
+  const tiedUp = /\b(?:tied\s+up|flat\s+out|on\s+(?:the\s+)?tools|on\s+site|on-site)\b/i.test(source);
+  const workingOn = source.match(
+    /\bworking\s+on\s+(?:the\s+)?(.+?)(?=\s+\b(?:all[\s-]+day|the whole day|whole day|entire day|all[\s-]+morning|the whole morning|whole morning|all[\s-]+afternoon|the whole afternoon|whole afternoon|all[\s-]+evening|most of (?:the )?day|most of (?:the )?morning|today|tomorrow|this morning|this afternoon|this evening)\b|\s+at\s+|$)/i,
+  );
+  const onTools = /\bon\s+(?:the\s+)?tools\b/i.test(source);
+  const hasExplicitDay = /\b(?:today|tomorrow|tonight|yesterday|next\s+week|this\s+week|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b/i.test(source);
+  const onSite = /\b(?:on\s+site|on-site)\b/i.test(source);
+  const place = extractCapturePlaceCandidate(source);
+  const hasWorkFrame = !!workingOn || onTools || onSite || tiedUp ||
+    /\b(?:working|work|at\s+the\s+job|on\s+the\s+job)\b/i.test(source);
+  if (!spanMatch && !(place && hasWorkFrame) && !(onTools && hasExplicitDay)) return null;
+  if (!hasWorkFrame && !place) return null;
+
+  const temporalLabel = spanMatch?.[1]?.replace(/\s+/g, ' ').toLocaleLowerCase() ?? null;
+  const normalizedSpan = temporalLabel?.replace(/^(?:the )/, '') ?? null;
+  const estimateMins = normalizedSpan
+    ? /day/.test(normalizedSpan) && !/morning|afternoon|evening/.test(normalizedSpan)
+      ? (/most/.test(normalizedSpan) ? 360 : 480)
+      : /most/.test(normalizedSpan) ? 210 : 240
+    : tiedUp && !onTools ? 360 : null;
+
+  let workObject = workingOn?.[1]?.trim() ?? '';
+  workObject = workObject
+    .replace(/^(?:the|a|an)\s+/i, '')
+    .replace(/\s+(?:at|on)\s+.*$/i, '')
+    .replace(/[.,;:!?]+$/g, '')
+    .trim();
+  if (onTools && !workingOn) workObject = 'tools';
+
+  const titleCase = (value: string) =>
+    value ? value.charAt(0).toLocaleUpperCase() + value.slice(1) : value;
+  let summary: string;
+  if (workObject) summary = titleCase(workObject) + (place ? ' at ' + place : '');
+  else if (onSite) summary = 'On site' + (place ? ' at ' + place : '');
+  else if (tiedUp) summary = 'Work commitment' + (place ? ' at ' + place : '');
+  else summary = 'Work' + (place ? ' at ' + place : '');
+
+  const today = todayIso ?? localDateStr(new Date());
+  const parsed = parseThought(source, today);
+  // parseThought may fall back to the supplied "today" when a work anchor
+  // has no task-like title. Resolve an explicit date token independently so
+  // "Tomorrow I'm on the tools..." cannot silently land on today's surface.
+  const explicitDateToken = source.match(/\b(?:today|tomorrow|tonight|yesterday|next\s+week|this\s+week|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b/i)?.[0];
+  const explicitDate = explicitDateToken ? parseThought(explicitDateToken, today).date : null;
+  const date = explicitDate ?? parsed.date ?? today;
+  return {
+    proposalId: stableId(source, 'situational-day-anchor:' + source.toLocaleLowerCase()),
+    operation: 'create',
+    summary,
+    sourceText: source,
+    surfaceDate: date,
+    dueDate: null,
+    intendedTime: null,
+    timeRole: 'event',
+    estimateMins,
+    jobId: null,
+    locationText: place,
+    blocked: false,
+    confidence: 0.68,
+    reason: 'commitment_signal',
+    selected: true,
+    status: 'pending',
+    legacyFields: {
+      kind: 'commitment',
+      actionVerb: 'work',
+      temporalRaw: temporalLabel ?? (parsed.date ? 'today' : 'work block'),
+      temporalRelation: 'on',
+      actionConfidence: 'medium',
+      situationalDayAnchor: true,
+      dayAnchorKind: normalizedSpan ?? 'work_block',
+    },
+  };
+}

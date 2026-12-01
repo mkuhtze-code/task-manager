@@ -1,0 +1,89 @@
+/* ── Preferences page ─────────────────────────────────────────── */
+
+.prefs-page .prefs-body {
+  margin-top: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding-bottom: var(--space-6);
+}
+
+.prefs-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.prefs-section-label {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  padding: 0 2px;
+}
+
+.prefs-page .settings-panel {
+  margin-bottom: 0;
+}
+
+.prefs-page .settings-panel-title {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.prefs-page .settings-help {
+  font-size: var(--text-sm);
+  line-height: 1.3;
+  color: var(--ink-muted);
+}
+
+.prefs-to {
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+}
+
+.prefs-signin {
+  margin-top: var(--space-5);
+}
+
+.prefs-page .sort-option-desc {
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+  line-height: 1.3;
+}
+
+.prefs-page .settings-label {
+  margin-top: 2px;
+  color: var(--ink-muted);
+}
+
+.prefs-intro {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+.prefs-account-link {
+  display: inline-flex;
+  margin-top: 4px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink-muted);
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.prefs-account-link:hover {
+  color: var(--ink);
+}
+
+.prefs-plan-note {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.3;
+  color: var(--ink-muted);
+}

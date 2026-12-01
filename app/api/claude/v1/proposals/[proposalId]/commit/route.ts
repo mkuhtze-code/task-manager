@@ -1,0 +1,215 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { authenticateClaudeRequest } from '@/lib/claudeAuth';
+import { verifyUser } from '@/lib/verifyUser';
+import { supabaseAdmin } from '@/lib/supabaseAdmin';
+import { commitCaptureProposals } from '@/lib/capture/commit';
+import { resolveCaptureProposals } from '@/lib/capture/resolve';
+import type { CaptureProposalItem } from '@/lib/capture/proposal';
+import type { CaptureCommitOverrides } from '@/lib/capture/commit';
+import type { CaptureGraphContext } from '@/lib/capture/resolve';
+
+export const runtime = 'nodejs';
+
+type Context = { params: { proposalId: string } };
+
+async function loadGraph(userId: string): Promise<CaptureGraphContext | null> {
+  const [tasks, jobs, savedPlaces] = await Promise.all([
+    supabaseAdmin.from('tasks').select('id,text,status,job_id,surface_date,due_date')
+      .eq('user_id', userId).neq('status', 'done'),
+    supabaseAdmin.from('jobs').select('id,name,location_text').eq('user_id', userId),
+    supabaseAdmin.from('saved_places').select('id,name,keywords').eq('user_id', userId),
+  ]);
+  if (tasks.error || jobs.error) return null;
+  return {
+    tasks: (tasks.data ?? []).map((task) => ({
+      id: task.id, text: task.text, status: task.status,
+      jobId: task.job_id, surfaceDate: task.surface_date, dueDate: task.due_date,
+    })),
+    jobs: (jobs.data ?? []).map((job) => ({ id: job.id, name: job.name, aliases: job.location_text ? [job.location_text] : [] })),
+    places: [
+        ...(savedPlaces.data ?? []).map((place) => ({ id: place.id, name: place.name, keywords: place.keywords ?? [] })),
+        ...(jobs.data ?? []).filter((job) => !!job.location_text).map((job) => ({ id: job.id, name: job.location_text as string })),
+      ],
+  };
+}
+
+export async function POST(request: NextRequest, context: Context) {
+  const machineAuth = await authenticateClaudeRequest(request, 'proposals:commit');
+  let userId: string;
+  if (machineAuth.ok) {
+    userId = machineAuth.userId;
+  } else {
+    // The workspace owner can commit an already-approved batch from Dokkit.
+    // Machine callers still require their scoped integration credential.
+    const sessionAuth = await verifyUser(request);
+    if (!sessionAuth.ok) return NextResponse.json({ error: sessionAuth.error }, { status: sessionAuth.status });
+    userId = sessionAuth.userId;
+  }
+
+  let body: { confirmed?: unknown } = {};
+  try { body = await request.json(); } catch {
+    return NextResponse.json({ error: 'Invalid JSON body.' }, { status: 400 });
+  }
+  if (body.confirmed !== true) {
+    return NextResponse.json({
+      status: 'needs_review',
+      error: 'Commit requires confirmed: true after the user has explicitly approved the displayed proposal.',
+      committed: false,
+    }, { status: 428 });
+  }
+
+  const { proposalId } = context.params;
+  if (!/^[0-9a-f-]{36}$/i.test(proposalId)) return NextResponse.json({ error: 'Invalid proposal id.' }, { status: 400 });
+
+  const { data: batch, error: batchError } = await supabaseAdmin
+    .from('integration_proposals')
+    .select('id,user_id,raw_text,proposals,status,expires_at,source')
+    .eq('id', proposalId)
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  if (batchError) {
+    console.error('[proposal-commit] proposal lookup failed', batchError.message);
+    return NextResponse.json({ error: 'Could not load the pending proposal.' }, { status: 500 });
+  }
+  if (!batch) return NextResponse.json({ error: 'Proposal not found for this workspace.' }, { status: 404 });
+  if (batch.status === 'committed') return NextResponse.json({ status: 'committed', committed: true, message: 'This proposal was already committed.' });
+  // A Claude-originated proposal may be committed directly after the user
+  // explicitly confirms the exact proposed changes in the conversation.
+  // Email and every other external source retain the owner-only Incoming gate.
+  const conversationallyConfirmed = machineAuth.ok &&
+    machineAuth.authMethod === 'oauth' &&
+    batch.source === 'claude' &&
+    batch.status === 'needs_review' &&
+    body.confirmed === true;
+  if (batch.status !== 'approved' && !conversationallyConfirmed) {
+    return NextResponse.json({ status: 'needs_review', error: 'This source requires owner approval in Dokkit Incoming before it can be committed.', committed: false }, { status: 409 });
+  }
+  if (new Date(batch.expires_at).getTime() <= Date.now()) {
+    await supabaseAdmin.from('integration_proposals').update({ status: 'expired' }).eq('id', proposalId).eq('user_id', userId);
+    return NextResponse.json({ error: 'This proposal expired. Stage a fresh proposal before committing.' }, { status: 410 });
+  }
+
+  const graph = await loadGraph(userId);
+  if (!graph) return NextResponse.json({ error: 'Could not refresh authorised task context.' }, { status: 503 });
+  if (!Array.isArray(batch.proposals)) {
+    return NextResponse.json({ error: 'Stored proposal data is invalid.' }, { status: 500 });
+  }
+  const storedProposals = batch.proposals as CaptureProposalItem[];
+  const alreadyCreated = storedProposals.filter((proposal) => proposal.status === 'created');
+  const pending = storedProposals.filter((proposal) => proposal.status !== 'created' && proposal.status !== 'excluded');
+  const openTaskIds = new Set(graph.tasks
+    .filter((task) => !['done', 'completed', 'closed'].includes(task.status))
+    .map((task) => task.id));
+  const groundedPending = pending.map((proposal) => {
+    const clean = { ...proposal };
+    if (clean.jobId && !graph.jobs.some((job) => job.id === clean.jobId)) clean.jobId = null;
+    if (clean.locationText && !graph.places.some((place) =>
+      [place.name, ...(place.keywords ?? [])].some((candidate) =>
+        candidate.trim().toLocaleLowerCase() === clean.locationText?.trim().toLocaleLowerCase()
+      )
+    )) clean.locationText = null;
+    if (clean.operation === 'update' && (!clean.existingTaskId || !openTaskIds.has(clean.existingTaskId))) {
+      clean.blocked = true;
+      clean.blockReason = 'The task this proposal targeted is no longer open in this workspace. Stage a fresh proposal.';
+    }
+    return clean;
+  });
+  const resolvedPending = resolveCaptureProposals({
+    rawText: batch.raw_text,
+    proposals: groundedPending,
+    context: graph,
+  });
+  const stagedProposals = [...alreadyCreated, ...resolvedPending];
+
+  const { data: orderRow } = await supabaseAdmin.from('tasks')
+    .select('order_index').eq('user_id', userId)
+    .order('order_index', { ascending: false }).limit(1).maybeSingle();
+  let nextOrder = Number(orderRow?.order_index ?? 0) + 1;
+
+  const result = await commitCaptureProposals({
+    rawText: batch.raw_text,
+    proposals: stagedProposals,
+    context: { supportsUpdates: true, defaultEstimateMins: 0 },
+    write: async (overrides: CaptureCommitOverrides) => {
+      if (overrides.updateTaskId) {
+        const patch = {
+          text: overrides.text,
+          estimate_mins: overrides.estimateMins,
+          surface_date: overrides.surfaceDate,
+          due_date: overrides.dueDate,
+          intended_time: overrides.intendedTime,
+          time_role: overrides.timeRole,
+          trigger_condition: overrides.triggerCondition,
+          location_text: overrides.locationText,
+          job_id: overrides.jobId,
+        };
+        const { data, error } = await supabaseAdmin.from('tasks')
+          .update(patch).eq('id', overrides.updateTaskId).eq('user_id', userId)
+          .neq('status', 'done').select('id').maybeSingle();
+        if (error) throw new Error(error.message);
+        if (!data) throw new Error('The target task is no longer open in this workspace.');
+        return data.id;
+      }
+
+      const { data: existing, error: lookupError } = await supabaseAdmin.from('tasks')
+        .select('id').eq('id', overrides.idempotencyTaskId).eq('user_id', userId).maybeSingle();
+      if (lookupError) throw new Error(lookupError.message);
+      if (existing) return existing.id;
+
+      const { data, error } = await supabaseAdmin.from('tasks').insert({
+        id: overrides.idempotencyTaskId,
+        user_id: userId,
+        text: overrides.text,
+        status: 'pending',
+        source: 'came_up',
+        estimate_mins: overrides.estimateMins,
+        logged_mins: 0,
+        started_at: null,
+        due_today: false,
+        order_index: nextOrder++,
+        surface_date: overrides.surfaceDate,
+        due_date: overrides.dueDate,
+        intended_time: overrides.intendedTime,
+        location_text: overrides.locationText,
+        lat: null,
+        lng: null,
+        requires_visit: null,
+        drive_mins_to_next: 0,
+        route_polyline: null,
+        info: '',
+        job_id: overrides.jobId,
+        original_input: overrides.originalInput,
+        time_role: overrides.timeRole,
+        trigger_condition: overrides.triggerCondition,
+        created_via: batch.source === 'email' ? 'email' : batch.source === 'agent' ? 'agent' : 'claude',
+      }).select('id').single();
+      if (error) {
+        if (error.code === '23505') {
+          const { data: retry } = await supabaseAdmin.from('tasks')
+            .select('id').eq('id', overrides.idempotencyTaskId).eq('user_id', userId).maybeSingle();
+          if (retry) return retry.id;
+        }
+        throw new Error(error.message);
+      }
+      return data.id;
+    },
+  });
+
+  const { error: persistError } = await supabaseAdmin.from('integration_proposals')
+    .update({
+      proposals: result.proposals,
+      status: result.completed ? 'committed' : 'approved',
+      committed_at: result.completed ? new Date().toISOString() : null,
+    })
+    .eq('id', proposalId).eq('user_id', userId);
+  if (persistError) console.error('[proposal-commit] outcome could not be persisted', persistError.message);
+
+  return NextResponse.json({
+    status: result.completed ? 'committed' : 'partially_committed',
+    committed: result.results.filter((item) => item.status === 'created').length,
+    results: result.results,
+    remainingReview: result.proposals.filter((proposal) => proposal.status !== 'created' && proposal.selected !== false),
+    message: result.completed ? 'Approved proposals were written to the Dokkit task ledger.' : 'Some proposals remain in review; no further writes were attempted for them.',
+  }, { status: result.completed ? 200 : 207 });
+}

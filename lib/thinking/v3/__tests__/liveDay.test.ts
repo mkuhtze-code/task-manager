@@ -1,0 +1,41 @@
+import { describe, expect, it } from 'vitest';
+import { buildLiveDayPlan } from '../liveDay';
+import type { Task } from '@/lib/taskTypes';
+import type { HistoricalTask } from '@/lib/taskIntelligence';
+
+function task(id: string, text: string, estimate: number, dueToday = false): Task {
+  return {
+    id, text, status: 'pending', source: 'planned',
+    estimate_mins: estimate, logged_mins: 0, started_at: null,
+    due_today: dueToday, order_index: id === 'carry' ? 0 : 1,
+    created_at: '2026-11-01T08:00:00.000Z', due_date: null,
+    surface_date: null, intended_time: null, location_text: null,
+    lat: null, lng: null, requires_visit: null, drive_mins_to_next: 0,
+    route_polyline: null, info: '', job_id: null, original_input: null,
+  };
+}
+
+describe('buildLiveDayPlan carry projection', () => {
+  it('does not also place a learned carry candidate into today time windows', () => {
+    const history = [
+      { text: 'Prepare site report', actual_mins: 60, created_at: '2026-10-20T09:00:00.000Z', completed_at: '2026-10-21T09:00:00.000Z' },
+      { text: 'Prepare site report', actual_mins: 55, created_at: '2026-10-22T09:00:00.000Z', completed_at: '2026-10-23T09:00:00.000Z' },
+    ] as HistoricalTask[];
+    const plan = buildLiveDayPlan({
+      now: new Date(2026, 10, 5, 9, 0),
+      openTasks: [
+        task('carry', 'Prepare site report', 60, true),
+        task('anchor', 'Pay supplier', 30),
+      ],
+      history,
+      remainingWindowMins: 60,
+    });
+
+    expect(plan.sequence.carryIds).toContain('carry');
+    expect(plan.pack.placedIds).not.toContain('carry');
+    expect(plan.fitsIds).not.toContain('carry');
+    expect(plan.byId.carry.fitLabel).toBe('Can move');
+    expect(plan.byId.carry.movable).toBe(true);
+    expect(plan.fitsIds).toContain('anchor');
+  });
+});
