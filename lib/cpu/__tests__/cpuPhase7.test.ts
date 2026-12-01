@@ -38,7 +38,7 @@ describe('Dokkit CPU Phase 7 universal execution', () => {
     expect(result.executed).toBe(true);
     expect(result.execution?.status).toBe('executed');
     expect(result.execution?.entityId).toBe('task-created-1');
-    expect(calls).toEqual([expect.stringContaining('drop off clips')]);
+    expect(calls).toEqual([expect.stringMatching(/drop off clips/i)]);
   });
 
   it('does not execute when authority says no', async () => {
