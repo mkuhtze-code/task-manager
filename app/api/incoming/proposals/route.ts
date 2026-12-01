@@ -48,7 +48,7 @@ export async function GET(request: NextRequest) {
           .eq('user_id', auth.userId).in('proposal_batch_id', ids)
       : Promise.resolve({ data: [], error: null }),
     supabaseAdmin.from('inbound_messages')
-      .select('id,from_address,subject,body_text,received_at,status,error')
+      .select('id,proposal_batch_id,from_address,subject,body_text,received_at,status,error')
       .eq('user_id', auth.userId).eq('status', 'informational')
       .order('received_at', { ascending: false }).limit(50),
   ]);
