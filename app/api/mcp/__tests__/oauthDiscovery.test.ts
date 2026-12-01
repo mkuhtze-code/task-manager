@@ -7,7 +7,7 @@ vi.mock('@/lib/claudeAuth', () => ({
 
 import { authenticateClaudeRequest } from '@/lib/claudeAuth';
 import { POST } from '../route';
-import { GET as getProtectedResourceMetadata } from '@/.well-known/oauth-protected-resource/api/mcp/route';
+import { GET as getProtectedResourceMetadata } from '@/app/.well-known/oauth-protected-resource/api/mcp/route';
 
 const authenticate = vi.mocked(authenticateClaudeRequest);
 
