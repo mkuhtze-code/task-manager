@@ -46,9 +46,8 @@ export async function stageInboundEmail(userId: string, rawText: string, timeZon
   const todayIso = localDateInZone(workspaceTimeZone);
   // Keep the stored source untouched for audit, but run the newest email body
   // through the same polite-request normalisation used by dragged email.
-  const headerBody = /\r?\n\r?\n/.exec(rawText);
   const newestText = prepareEmailInterpretationText(rawText);
-  const newestBoundary = /\\r?\\n\\r?\\n/.exec(newestText);
+  const newestBoundary = /\r?\n\r?\n/.exec(newestText);
   const captureText = newestBoundary?.index != null
     ? newestText.slice(0, newestBoundary.index + newestBoundary[0].length) + normalizePoliteEmailRequests(newestText.slice(newestBoundary.index + newestBoundary[0].length))
     : normalizePoliteEmailRequests(newestText);
@@ -59,15 +58,15 @@ export async function stageInboundEmail(userId: string, rawText: string, timeZon
   if (!interpretation.proposals.length) return null;
   const resolved = resolveCaptureProposals({ rawText, proposals:interpretation.proposals, context:graph });
   const suggestions = await requestCaptureProposalSuggestions({
-    rawText: resolved.map((proposal) => proposal.sourceText || proposal.summary).join('\\n').slice(0, 900),
+    rawText: resolved.map((proposal) => proposal.sourceText || proposal.summary).join('\n').slice(0, 900),
     proposals: resolved.map((proposal) => ({
       proposalId: proposal.proposalId, summary: proposal.summary, sourceText: proposal.sourceText,
       jobId: proposal.jobId, existingTaskId: proposal.existingTaskId, blocked: proposal.blocked,
     })),
     graph: {
-      jobs: graph.jobs.map((job) => ({ id: job.id, name: job.name, aliases: job.aliases ?? [] })),
-      tasks: graph.tasks.map((task) => ({ id: task.id, text: task.text, status: task.status })),
-      places: graph.places.map((place) => ({ id: place.id, name: place.name, keywords: place.keywords ?? [] })),
+      jobs: graph.jobs.slice(0, 30).map((job) => ({ id: job.id, name: job.name, aliases: job.aliases ?? [] })),
+      tasks: graph.tasks.slice(0, 40).map((task) => ({ id: task.id, text: task.text, status: task.status })),
+      places: graph.places.slice(0, 20).map((place) => ({ id: place.id, name: place.name, keywords: place.keywords ?? [] })),
     },
   });
   const enriched = enrichCaptureInterpretation({ interpretation: { ...interpretation, proposals: resolved }, graph, rawText, suggestions });
@@ -78,7 +77,7 @@ export async function stageInboundEmail(userId: string, rawText: string, timeZon
       jobName:p.jobId ? graph.jobs.find((j) => j.id === p.jobId)?.name ?? null : null,
       // External commitments, completed updates, questions and FYI content are
       // visible for context but are never preselected as work owned by the user.
-      selected:emailTriage.intent === 'user_request', status:'pending' as const,
+      selected:!['sender_commitment','completed_update','question','information'].includes(emailTriage.intent), status:'pending' as const,
       idempotencyTaskId:p.idempotencyTaskId ?? randomUUID(), createdTaskId:null,
       legacyFields:{ ...(p.legacyFields ?? {}), emailTriage },
     };
