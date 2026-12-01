@@ -4,6 +4,25 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { authedFetch, authedGet } from '@/lib/authedFetch';
 
+type InboundAttachment = {
+  id: string;
+  filename: string;
+  content_type: string;
+  size_bytes: number;
+  extraction_status: 'extracted' | 'unsupported' | 'failed';
+  extracted_text?: string;
+  url: string | null;
+};
+type EmailRecord = {
+  id: string;
+  from_address?: string | null;
+  subject?: string | null;
+  body_text?: string | null;
+  received_at?: string | null;
+  status?: string;
+  error?: string | null;
+  attachments?: InboundAttachment[];
+};
 type ProposalItem = {
   proposalId: string;
   status?: string;
@@ -28,11 +47,32 @@ type ProposalBatch = {
   status: 'needs_review' | 'approved' | 'committed' | 'expired' | 'cancelled';
   created_at: string;
   expires_at: string;
-  email?: { from_address?: string | null; subject?: string | null; received_at?: string | null } | null;
+  email?: EmailRecord | null;
 };
+
+function AttachmentList({ attachments }: { attachments?: InboundAttachment[] }) {
+  if (!attachments?.length) return null;
+  return (
+    <div className="incoming-page__attachments" aria-label="Email attachments">
+      <strong>Attachments · {attachments.length}</strong>
+      <ul>
+        {attachments.map((attachment) => (
+          <li key={attachment.id}>
+            {attachment.url ? (
+              <a href={attachment.url} target="_blank" rel="noreferrer">{attachment.filename}</a>
+            ) : <span>{attachment.filename}</span>}
+            <small>{Math.max(1, Math.round(attachment.size_bytes / 1024))} KB · {attachment.extraction_status === 'extracted' ? 'Text extracted' : 'Original retained for review'}</small>
+            {attachment.extracted_text ? <p className="incoming-page__attachment-text">{attachment.extracted_text.slice(0, 1200)}{attachment.extracted_text.length > 1200 ? '…' : ''}</p> : null}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 export default function IncomingWorkspace() {
   const [batches, setBatches] = useState<ProposalBatch[]>([]);
+  const [informationalEmails, setInformationalEmails] = useState<EmailRecord[]>([]);
   const [selectionByBatch, setSelectionByBatch] = useState<Record<string, string[]>>({});
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState('');
@@ -41,11 +81,15 @@ export default function IncomingWorkspace() {
   const [notice, setNotice] = useState('');
 
   const loadBatches = useCallback(async () => {
-    const result = await authedGet<{ proposals?: ProposalBatch[]; error?: string }>('/api/incoming/proposals');
+    const result = await authedGet<{
+      proposals?: ProposalBatch[];
+      informationalEmails?: EmailRecord[];
+      error?: string;
+    }>('/api/incoming/proposals');
     if (!result.ok) throw new Error(result.data.error || 'Could not load incoming work.');
     setBatches(result.data.proposals ?? []);
+    setInformationalEmails(result.data.informationalEmails ?? []);
   }, []);
-
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -131,6 +175,7 @@ export default function IncomingWorkspace() {
                   <time dateTime={batch.created_at}>{new Date(batch.created_at).toLocaleString()}</time>
                   {batch.email ? <p className="incoming-page__email-meta">{batch.email.from_address || 'Unknown sender'}{batch.email.subject ? ' · ' + batch.email.subject : ''}</p> : null}
                   <p className="incoming-page__raw">{batch.raw_text}</p>
+                  <AttachmentList attachments={batch.email?.attachments} />
                   <ul className="incoming-page__proposals">
                     {proposals.map((item) => (
                       <li key={item.proposalId} data-blocked={item.blocked ? 'true' : 'false'}>
@@ -173,6 +218,31 @@ export default function IncomingWorkspace() {
           </div>
         )}
       </section>
+
+      <section aria-labelledby="incoming-information-heading">
+        <div className="incoming-page__section-heading">
+          <h2 id="incoming-information-heading">Information</h2>
+          <span className="incoming-page__count">{informationalEmails.length} {informationalEmails.length === 1 ? 'email' : 'emails'}</span>
+        </div>
+        {informationalEmails.length ? (
+          <div className="incoming-page__list">
+            {informationalEmails.map((email) => (
+              <article className="incoming-page__item" key={email.id}>
+                <div className="incoming-page__item-top">
+                  <span className="incoming-page__source">Email · Information only</span>
+                  <span className="incoming-page__status">Not converted to work</span>
+                </div>
+                {email.received_at ? <time dateTime={email.received_at}>{new Date(email.received_at).toLocaleString()}</time> : null}
+                <p className="incoming-page__email-meta">{email.from_address || 'Unknown sender'}{email.subject ? ' · ' + email.subject : ''}</p>
+                {email.body_text ? <p className="incoming-page__raw">{email.body_text}</p> : <p className="incoming-page__raw">No readable email body was supplied. The sender and subject are retained as message evidence.</p>}
+                <AttachmentList attachments={email.attachments} />
+                {email.error ? <small>Attachment processing note: {email.error}</small> : null}
+              </article>
+            ))}
+          </div>
+        ) : <p className="incoming-page__empty">Non-actionable emails will appear here rather than being discarded.</p>}
+      </section>
+
       {notice ? <p className="incoming-page__notice" role="status">{notice}</p> : null}
       {error ? <p className="incoming-page__error" role="alert">{error}</p> : null}
     </section>
