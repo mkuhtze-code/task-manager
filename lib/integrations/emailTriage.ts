@@ -1,0 +1,46 @@
+export type EmailActIntent = 'user_request' | 'sender_commitment' | 'completed_update' | 'question' | 'information' | 'unclear';
+export type EmailActTriage = {
+  intent: EmailActIntent;
+  responsibility: 'user' | 'sender' | 'none' | 'unclear';
+  confidence: number;
+  explanation: string;
+};
+
+export function extractNewestEmailBody(rawText: string): string {
+  const boundary = /\r?\n\r?\n/.exec(rawText);
+  const body = boundary?.index != null ? rawText.slice(boundary.index + boundary[0].length) : rawText;
+  const lines = body.replace(/\r\n?/g, '\n').split('\n');
+  const kept: string[] = [];
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (/^(?:-{2,}\s*(?:original message|forwarded message)\s*-{2,}|begin forwarded message:|on .{3,}wrote:|from:\s|sent:\s|to:\s|subject:\s)/i.test(trimmed)) break;
+    if (/^>/.test(trimmed)) break;
+    if (/^--\s*$/.test(trimmed)) break;
+    kept.push(line);
+  }
+  return kept.join('\n').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+const ACTION = '(?:send|email|call|message|text|prepare|draft|write|create|make|finish|complete|check|inspect|measure|quote|invoice|order|book|schedule|confirm|chase|follow up|reply|respond|review|arrange|deliver|collect|pick up|pay|repair|replace|update|provide|supply|organise|organize|install|attend|meet|visit|bring|forward|return)';
+const SENDER_COMMITMENT = new RegExp('^(?:(?:i|we)\\s+)?(?:i[’\\']ll|we[’\\']ll|i will|we will|i am going to|we are going to|i[’\\']m going to|we[’\\']re going to)\\s+' + ACTION + '\\b', 'i');
+const COMPLETED = /^(?:(?:i|we)\s+)?(?:i have|we have|i've|we've|i just|we just|this has been|we've now)\s+(?:sent|completed|finished|done|provided|attached|forwarded|paid|booked|confirmed|updated|repaired|installed)\b/i;
+const REQUEST = /^(?:(?:please\s+)?(?:could|can|would|will)\s+you\b|(?:i|we)\s+need\s+you\s+to\b|please\s+(?:send|email|call|prepare|draft|write|provide|supply|confirm|check|review|arrange|book|schedule|pay|complete|finish|forward|reply|respond|quote|invoice|order|install|repair|replace|update|deliver|collect|attend|visit)\b|(?:send|email|call|message|text|prepare|draft|write|create|make|finish|complete|check|inspect|measure|quote|invoice|order|book|schedule|confirm|chase|follow up|reply|respond|review|arrange|deliver|collect|pick up|pay|repair|replace|update|provide|supply|organise|organize|install|attend|meet|visit|bring|forward|return)\b)/i;
+const QUESTION = /^(?:have you|has the|did you|do you know|are you|is the|when can|when will|what is|what's|where is|who is|could you tell me|can you confirm whether|do we have)\b/i;
+const INFORMATION = /^(?:fyi\b|for your information\b|just to let you know\b|please find attached\b|attached (?:is|are)\b|here (?:is|are)\b|following up with the information\b|the (?:work|job|quote|invoice|documents?) (?:is|are|has been|have been)\b)/i;
+
+export function classifyEmailAct(value: string): EmailActTriage {
+  const text = value.trim().replace(/^[-*•\s]+/, '');
+  if (!text) return { intent: 'unclear', responsibility: 'unclear', confidence: 0, explanation: 'No authored email text was available.' };
+  if (SENDER_COMMITMENT.test(text)) return { intent: 'sender_commitment', responsibility: 'sender', confidence: 0.94, explanation: 'The sender describes an action they intend to perform.' };
+  if (COMPLETED.test(text)) return { intent: 'completed_update', responsibility: 'none', confidence: 0.92, explanation: 'The sender reports work already completed.' };
+  if (REQUEST.test(text)) return { intent: 'user_request', responsibility: 'user', confidence: 0.88, explanation: 'The sender makes a direct request or gives an actionable instruction.' };
+  if (QUESTION.test(text) || /\?\s*$/.test(text)) return { intent: 'question', responsibility: 'unclear', confidence: 0.82, explanation: 'The sender asks for information; this is not automatically a task.' };
+  if (INFORMATION.test(text)) return { intent: 'information', responsibility: 'none', confidence: 0.86, explanation: 'The sender is providing information or documents.' };
+  return { intent: 'unclear', responsibility: 'unclear', confidence: 0.45, explanation: 'The sender intent or action owner is not explicit.' };
+}
+
+export function prepareEmailInterpretationText(rawText: string): string {
+  const body = extractNewestEmailBody(rawText);
+  const subject = rawText.match(/^Subject:\s*(.*)$/im)?.[1]?.trim();
+  return [subject ? 'Subject: ' + subject : '', body].filter(Boolean).join('\n\n');
+}

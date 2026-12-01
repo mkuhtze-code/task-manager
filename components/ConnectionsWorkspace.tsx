@@ -5,11 +5,12 @@ import Link from 'next/link';
 import { authedFetch, authedGet, apiUrl } from '@/lib/authedFetch';
 import { supabase } from '@/lib/supabaseClient';
 
-type Mailbox = { address: string; allow_from?: string[] | null; created_at: string } | null;
+type Mailbox = { address: string; local_part?: string; allow_from?: string[] | null; created_at: string } | null;
 
 export default function ConnectionsWorkspace() {
   const [mailbox, setMailbox] = useState<Mailbox>(null);
   const [mailFrom, setMailFrom] = useState('');
+  const [mailboxAlias, setMailboxAlias] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -22,6 +23,7 @@ export default function ConnectionsWorkspace() {
       if (!result.ok) throw new Error(result.data.error || 'Could not load the inbound address.');
       setMailbox(result.data.mailbox ?? null);
       setMailFrom((result.data.mailbox?.allow_from ?? []).join(', '));
+      setMailboxAlias(result.data.mailbox?.local_part ?? result.data.mailbox?.address?.split('@')[0] ?? '');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not load the inbound address.');
     } finally { setLoading(false); }
@@ -32,9 +34,10 @@ export default function ConnectionsWorkspace() {
   async function createMailbox() {
     setBusy(true); setError(''); setNotice('');
     try {
-      const result = await authedFetch('/api/integrations/email/mailbox', {});
+      const result = await authedFetch('/api/integrations/email/mailbox', mailboxAlias.trim() ? { localPart: mailboxAlias.trim() } : {});
       if (!result?.address) throw new Error(result?.error || 'Could not create the inbound address.');
-      setMailbox({ address: result.address, allow_from: null, created_at: new Date().toISOString() });
+      setMailbox({ address: result.address, local_part: result.address.split('@')[0], allow_from: null, created_at: new Date().toISOString() });
+      setMailboxAlias(result.address.split('@')[0]);
       setMailFrom('');
       setNotice('Your Dokkit inbound address is ready.');
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not create the inbound address.'); }
@@ -47,10 +50,24 @@ export default function ConnectionsWorkspace() {
     try {
       const result = await authedFetch('/api/integrations/email/mailbox/rotate', {});
       if (!result?.address) throw new Error(result?.error || 'Could not rotate the inbound address.');
-      setMailbox((current) => current ? { ...current, address: result.address, allow_from: null, created_at: new Date().toISOString() } : current);
+      setMailbox((current) => current ? { ...current, address: result.address, local_part: result.address.split('@')[0], allow_from: null, created_at: new Date().toISOString() } : current);
+      setMailboxAlias(result.address.split('@')[0]);
       setMailFrom('');
       setNotice('Inbound address rotated. The previous address is no longer active.');
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not rotate the inbound address.'); }
+    finally { setBusy(false); }
+  }
+
+  async function saveMailboxAlias() {
+    if (!mailboxAlias.trim()) { setError('Enter an address name first.'); return; }
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const result = await authedFetch('/api/integrations/email/mailbox', { localPart: mailboxAlias.trim() });
+      if (!result?.address) throw new Error(result?.error || 'Could not update the inbound address.');
+      setMailbox((current) => current ? { ...current, address: result.address, local_part: result.address.split('@')[0] } : current);
+      setMailboxAlias(result.address.split('@')[0]);
+      setNotice('Your Dokkit address has been updated.');
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not update the inbound address.'); }
     finally { setBusy(false); }
   }
 
@@ -86,11 +103,12 @@ export default function ConnectionsWorkspace() {
       <section className="incoming-page__mailbox" aria-label="Inbound email connection">
         <div className="incoming-page__mailbox-copy">
           <span>EMAIL INTAKE</span>
-          {loading ? <small>Checking your address…</small> : mailbox ? <><strong>{mailbox.address}</strong><small>Forward or BCC work email here. Messages appear in Incoming for your review.</small></> : <><strong>No inbound address yet</strong><small>Create a private address to send work directly into Incoming.</small></>}
+          {loading ? <small>Checking your address…</small> : mailbox ? <><strong>{mailbox.address}</strong><small>Forward or BCC work email here. Messages appear in Incoming for your review.</small></> : <><strong>No inbound address yet</strong><small>Create a personal address such as milesk@inbox.dokkit.space.</small></>}
         </div>
         <div className="incoming-page__mailbox-actions">
-          {mailbox ? <><button type="button" className="btn btn-steel" onClick={() => void copyAddress()}>Copy address</button><button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void rotateMailbox()}>Rotate address</button></> : <button type="button" className="btn btn-steel" disabled={busy || loading} onClick={() => void createMailbox()}>{busy ? 'Creating…' : 'Create email address'}</button>}
+          {mailbox ? <><button type="button" className="btn btn-steel" onClick={() => void copyAddress()}>Copy address</button><button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void rotateMailbox()}>Rotate address</button></> : null}
         </div>
+        {!loading ? <div className="incoming-page__sender-rules"><label htmlFor="connections-mailbox-alias">Personal address <span>(letters, numbers, dots or hyphens)</span></label><div className="incoming-page__sender-row"><input id="connections-mailbox-alias" value={mailboxAlias} onChange={(event) => setMailboxAlias(event.target.value)} placeholder="milesk" maxLength={30} /><button type="button" className="btn btn-secondary" disabled={busy || !mailboxAlias.trim()} onClick={() => void (mailbox ? saveMailboxAlias() : createMailbox())}>{mailbox ? 'Save address' : 'Create address'}</button></div><small>Your address will end in @inbox.dokkit.space. Address names must be unique.</small></div> : null}
         {mailbox ? <div className="incoming-page__sender-rules"><label htmlFor="connections-allow-from">Accepted senders <span>(comma-separated email addresses)</span></label><div className="incoming-page__sender-row"><input id="connections-allow-from" value={mailFrom} onChange={(event) => setMailFrom(event.target.value)} placeholder="Leave blank to accept any sender" /><button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void saveAllowFrom()}>Save sender rule</button></div><small>{mailbox.allow_from?.length ? 'Only these senders can submit work to this address.' : 'Any sender can submit work to this private address. Attachments are not processed.'}</small></div> : null}
       </section>
       <section className="incoming-page__mailbox">
