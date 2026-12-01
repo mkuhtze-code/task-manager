@@ -195,12 +195,12 @@ export function ClaudeIntegrationSettings() {
       <section className="claude-settings-page__boundary">
         <strong>Claude OAuth connection</strong>
         <p>MCP URL: <code>https://www.dokkit.space/app/api/mcp</code></p>
-        <p>Tools include <code>dokkit_read_day</code>, <code>dokkit_list_tasks</code>, <code>dokkit_create_tasks</code>, <code>dokkit_create_job</code>, <code>dokkit_create_meeting</code>, read-only travel and Incoming operations.</p>
+        <p>Tools include <code>dokkit_read_day</code>, <code>dokkit_list_tasks</code>, <code>dokkit_create_tasks</code>, <code>dokkit_create_job</code>, <code>dokkit_create_meeting</code>, travel trip creation and Incoming operations.</p>
         <p>For Claude, choose Sign in now and use OAuth discovery. You should not need to create or paste an API key. Legacy keys remain available for other clients that cannot use OAuth.</p>
       </section>
       <section className="claude-settings-page__boundary">
         <strong>Write boundary</strong>
-        <p>When you directly ask Claude to create tasks, it sends the request through Dokkit Capture, resolves it against your live jobs and places, and commits the resulting tasks in the same operation. Direct job and meeting requests use Dokkit's existing domain APIs and entitlement checks. Claude must not create records merely because it is reviewing or summarising information. Email and other external proposals still require your Incoming approval. Claude cannot access the database directly, and permanent deletion is not available through this connection.</p>
+        <p>When you directly ask Claude to create tasks, it sends the request through Dokkit Capture, resolves it against your live jobs and places, and commits the resulting tasks in the same operation. Direct job and meeting requests use Dokkit's existing domain APIs and entitlement checks. Trip creation creates the trip and its calendar days atomically, with retry protection. Claude must not create records merely because it is reviewing or summarising information. Email and other external proposals still require your Incoming approval. Claude cannot access the database directly, and permanent deletion is not available through this connection.</p>
         <p>Capacity is returned only when Dokkit has a trustworthy current-day work-window snapshot. Missing capacity is returned as unavailable, never guessed.</p>
       </section>
       {notice ? <p className="claude-settings-page__notice" role="status">{notice}</p> : null}
