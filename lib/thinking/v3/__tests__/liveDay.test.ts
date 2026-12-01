@@ -24,7 +24,7 @@ describe('buildLiveDayPlan carry projection', () => {
     const plan = buildLiveDayPlan({
       now: new Date(2026, 10, 5, 9, 0),
       openTasks: [
-        task('carry', 'Prepare site report', 60, true),
+        task('carry', 'Prepare site report', 60, false),
         task('anchor', 'Pay supplier', 30),
       ],
       history,
