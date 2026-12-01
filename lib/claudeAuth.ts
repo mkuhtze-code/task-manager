@@ -2,12 +2,12 @@ import { createHash } from 'node:crypto';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { hasOAuthClientIdClaim } from '@/lib/oauthAccessToken';
 
-export type ClaudeScope = 'day:read' | 'jobs:read' | 'meetings:read' | 'travel:read' | 'proposals:write' | 'proposals:commit';
+export type ClaudeScope = 'day:read' | 'jobs:read' | 'meetings:read' | 'travel:read' | 'inbox:read' | 'proposals:write' | 'proposals:commit';
 export type ClaudeAuthResult =
   | { ok: true; userId: string; tokenId: string | null; scopes: ClaudeScope[]; authMethod: 'integration_token' | 'oauth' }
   | { ok: false; error: string; status: number };
 
-const ALL_SCOPES: ClaudeScope[] = ['day:read', 'jobs:read', 'meetings:read', 'travel:read', 'proposals:write', 'proposals:commit'];
+const ALL_SCOPES: ClaudeScope[] = ['day:read', 'jobs:read', 'meetings:read', 'travel:read', 'inbox:read', 'proposals:write', 'proposals:commit'];
 
 export function hashIntegrationToken(token: string): string {
   return createHash('sha256').update(token, 'utf8').digest('hex');
