@@ -4,7 +4,7 @@ Dokkit is the system of record. Claude is an authenticated operational interface
 
 ## Connection model
 
-Apply the migration `supabase/migrations/20261130011350_claude_ledger_integrations.sql` before enabling this integration. With Dokkit's `/app` base path, the API base URL is `https://dokkit.space/app`. Use a user-scoped Dokkit integration token. Each token belongs to one Dokkit user/workspace and has these scopes:
+Apply the migrations `supabase/migrations/20261130011350_claude_ledger_integrations.sql` and `supabase/migrations/20261202090000_claude_operational_scopes.sql` before enabling this integration. With Dokkit's `/app` base path, the API base URL is `https://dokkit.space/app`. Use a user-scoped Dokkit integration token. Each token belongs to one Dokkit user/workspace and has these scopes:
 
 - `today:read` — read Today, its commitments, open work and any trustworthy capacity snapshot.
 - `tasks:read` — list tasks and their stored scheduling/status fields.
@@ -77,135 +77,37 @@ Claude should distinguish review language ("show me", "check", "summarise", "wha
 
 OAuth MCP sessions receive the current server allow-list. New legacy keys receive the operational read scopes plus `tasks:manage` and `inbox:manage`. Existing legacy keys are migrated to `today:read` where they previously had `day:read`; the retired proposal scopes are removed. Existing keys do not receive `tasks:manage` automatically and must be recreated to gain direct task authority.
 
-## Write proposals
+## Direct task execution
 
-Preferred input: send natural language so Dokkit's deterministic Capture interpreter can split and resolve the work:
+Use the MCP tool `dokkit_create_tasks` when the user directly instructs Claude to create or update tasks. This is the authorisation boundary: a request to review, extract, summarise, or suggest work is not permission to write.
 
-```http
-POST /app/api/claude/v1/proposals
-Authorization: Bearer dkt_live_<secret>
-Content-Type: application/json
-
-{
-  "rawText": "Call Morgan tomorrow at 10 about the Riverside inspection. Email the supplier for the revised quote."
-}
-```
-
-For assistant-originated work that is not a direct user-authorised creation request, do not use `dokkit_create_tasks`; keep it in the appropriate Incoming/review workflow. `dokkit_create_tasks` internally stages a short-lived Capture batch, resolves against the live task/job/place graph, then commits that batch immediately. The user’s direct instruction is the authorisation; Claude must not call this tool for mere review, extraction or suggestions. If Capture cannot resolve an item safely, it remains uncommitted and Claude must ask the user to clarify.
-
-For an agent that already has Capture-shaped output, submit:
+The tool accepts:
 
 ```json
 {
-  "source": "agent",
-  "batch": {
-    "batchId": "caller-generated-id",
-    "source": "agent",
-    "rawText": "The source note...",
-    "proposals": [
-      {
-        "proposalId": "p1",
-        "operation": "create",
-        "summary": "Call Morgan",
-        "sourceText": "Call Morgan tomorrow at 10",
-        "surfaceDate": "2026-12-01",
-        "intendedTime": "10:00",
-        "timeRole": "act",
-        "confidence": 0.91
-      }
-    ]
-  }
+  "rawText": "Call Morgan tomorrow at 10 about the Riverside inspection. Email the supplier for the revised quote.",
+  "timeZone": "Pacific/Auckland",
+  "confirmed": true
 }
 ```
 
-Agent selection/status flags and idempotency IDs are ignored. Proposals are revalidated and resolved against the user's current graph. Updates must target an open task in that workspace. Unsupported link operations remain blocked.
+Dokkit runs the same deterministic Capture interpreter and resolver used by typed and speech Capture, loads the authenticated workspace graph, grounds job/place/task links, and commits the Claude-originated batch through `commitCaptureProposals` in the same MCP operation. A successful response includes commit status and per-proposal results. Claude must report the actual created task IDs and any unresolved items.
 
-### Incoming approval remains separate
+If Capture cannot resolve a proposal safely, if it is blocked, or if a proposed update no longer targets an open task, Dokkit must not force the write. Claude should explain the exact ambiguity and ask the user to clarify. A transient failure returns the staged batch ID so the operation can be investigated or retried without inventing a second task.
 
-External email and other inbound proposals still require owner review in Dokkit Incoming. `inbox:manage` can revise/dismiss/approve selected external items. It does not authorise Claude to create unrelated tasks directly.
+This path does not require the user to open Incoming and manually approve work they explicitly asked Claude to create. The generic `dokkit_stage_proposals` and `dokkit_commit_approved_proposals` MCP tools are retired.
 
-### Direct task creation
+## Incoming remains the external-information boundary
 
-Use `dokkit_create_tasks` with `rawText`, optional `timeZone`, and `confirmed: true` only after the user has directly asked for the tasks to be created. Dokkit runs the deterministic Capture interpreter and resolver, then commits the Claude-originated batch through `commitCaptureProposals`. Claude should report created task IDs and any blocked/ambiguous proposals. No manual Incoming triage is required for successfully resolved direct requests.
+Email and other externally sourced proposals remain in Dokkit Incoming. Claude may read, revise, dismiss, and approve selected proposal IDs through the scoped Inbox tools. Approval must follow an explicit instruction to add/approve those exact items; reviewing or summarising an email is not consent. Inbox approval is a separate authority from direct task creation.
 
-### Legacy proposal endpoints
+## Available task tools
 
-The generic `dokkit_stage_proposals` and `dokkit_commit_approved_proposals` MCP tools are retired. The server does not expose a generic table/API proxy, and no permanent-delete tool exists.
+- `dokkit_list_tasks` (`tasks:read`) — read owner-scoped task records and their stored scheduling/status fields.
+- `dokkit_create_tasks` (`tasks:manage`) — run explicitly requested task creation through Capture and commit in one operation.
+- `dokkit_read_day` (`today:read`) — read Today and the supported capacity snapshot.
 
-<!-- Legacy proposal endpoint documentation retained below for migration history. -->
-### Commit only after approval
-
-Open the returned `reviewUrl` in Dokkit and present the full proposal (title, date/time, job/place and any ambiguity). The signed-in workspace owner must press **Approve these exact changes** on that page. Claude cannot cross this approval boundary with its machine token. Only after the page reports Approved, call:
-
-```http
-POST /app/api/claude/v1/proposals/<proposalId>/commit
-Authorization: Bearer dkt_live_<secret>
-Content-Type: application/json
-
-{"confirmed":true}
-```
-
-Dokkit requires the proposal's server-recorded `approved` state, reloads the authorised task/job graph, revalidates the proposal, then calls the existing `commitCaptureProposals` authority. Task inserts/updates are user-scoped, idempotent, and audited with `created_via = 'claude'` or `agent`, according to the proposal source. There is no raw SQL, table-write tool, or alternate task store exposed to Claude.
-
-The owner-only review page is `GET /app/api/integrations/claude/proposals/{proposalId}` and `POST /app/api/integrations/claude/proposals/{proposalId}/approve` is called only by the Dokkit review button using the user's session. A proposal expires after 24 hours. If the graph changes and the proposal no longer resolves safely, the commit endpoint returns `409` and requires a fresh proposal/review. Partial failures are returned per proposal; retry only the remaining review items.
-
-## Claude tool definitions
-
-Use these as the three tools in a Claude API/Claude Code tool adapter. The adapter should inject the bearer token from secure configuration and must not ask the model to repeat it.
-
-```json
-[
-  {
-    "name": "dokkit_read_day",
-    "description": "Read the authenticated user's Dokkit day ledger for a local date. Capacity may be null when no trustworthy current-day snapshot is available.",
-    "input_schema": {
-      "type": "object",
-      "properties": {
-        "date": {"type": "string", "description": "YYYY-MM-DD in the workspace time zone"},
-        "timeZone": {"type": "string", "description": "IANA time zone, e.g. Pacific/Auckland"}
-      },
-      "required": ["date", "timeZone"],
-      "additionalProperties": false
-    }
-  },
-  {
-    "name": "dokkit_stage_proposals",
-    "description": "Turn natural language or Capture-shaped agent output into a reviewable Dokkit proposal batch. This never writes tasks.",
-    "input_schema": {
-      "type": "object",
-      "properties": {
-        "rawText": {"type": "string"},
-        "batch": {"type": "object"},
-        "source": {"type": "string", "enum": ["agent"]}
-      },
-      "additionalProperties": false
-    }
-  },
-  {
-    "name": "dokkit_commit_approved_proposals",
-    "description": "Commit a staged Dokkit proposal only after the user explicitly approves the exact proposal shown to them.",
-    "input_schema": {
-      "type": "object",
-      "properties": {
-        "proposalId": {"type": "string"},
-        "confirmed": {"type": "boolean", "const": true}
-      },
-      "required": ["proposalId", "confirmed"],
-      "additionalProperties": false
-    }
-  }
-]
-```
-
-The JSON above uses Anthropic's standard tool-definition shape. Your trusted adapter performs the HTTP mapping:
-
-| Tool | Dokkit request |
-|---|---|
-| `dokkit_read_day` | `GET /app/api/claude/v1/day?date={date}&timeZone={timeZone}` |
-| `dokkit_stage_proposals` | `POST /app/api/claude/v1/proposals` with the tool input as JSON |
-| `dokkit_commit_approved_proposals` | `POST /app/api/claude/v1/proposals/{proposalId}/commit` with `{"confirmed":true}` |
-
-The adapter attaches the integration token as a bearer credential. Do not put the token in the tool input schema or conversation transcript.
+There is no generic table/API proxy, arbitrary SQL interface, credential-management tool, or permanent-delete tool. Task updates are only available when Capture resolves them to a valid open task and the shared commit engine supports the operation.
 
 ## Example prompts
 
@@ -277,15 +179,16 @@ Supabase issues OAuth access tokens using authorization-code flow with PKCE and 
 
 Supabase currently supports standard OIDC scopes rather than custom API scopes. OAuth consent is therefore a connection-level grant; Dokkit enforces the actual API boundary in its MCP server. Legacy `dkt_live_` credentials are additionally filtered by their stored API scopes: `tools/list` only advertises tools covered by the credential, and `tools/call` checks the required scope again before dispatch. OAuth tokens receive only the fixed MCP allow-list below, never general Dokkit API or database access. The current server exposes these bounded operations:
 
-- `dokkit_read_day` — read the authenticated user's day, commitments, open work and supported capacity (`day:read`).
-- `dokkit_list_jobs` — read the authenticated user's jobs (`jobs:read`).
-- `dokkit_list_inbox` — read the exact count and active Incoming proposal batches, with linked inbound email sender/subject metadata (`inbox:read`). This is read-only: it cannot approve, dismiss or commit incoming work.
-- `dokkit_list_meetings` — read meetings and attendees in a bounded date range (`meetings:read`).
-- `dokkit_list_travel` — read trips, days and stops in a bounded date range (`travel:read`).
-- `dokkit_stage_proposals` — stage Capture proposals; no task writes occur (`proposals:write`).
-- `dokkit_commit_approved_proposals` — commit Claude-originated task proposals after explicit conversational confirmation; email and other external proposals remain gated by owner approval in Dokkit Incoming.
+- `dokkit_read_day` (`today:read`) — read Today, commitments, open work and supported capacity.
+- `dokkit_list_tasks` (`tasks:read`) — read owner-scoped tasks.
+- `dokkit_create_tasks` (`tasks:manage`) — directly create user-requested tasks through Capture and commit in one operation.
+- `dokkit_list_jobs` (`jobs:read`) — read jobs.
+- `dokkit_list_meetings` (`meetings:read`) — read meetings and attendees in a bounded date range.
+- `dokkit_list_travel` (`travel:read`) — read trips, days and stops in a bounded date range.
+- `dokkit_list_inbox` (`inbox:read`) — read Incoming batches and linked email metadata.
+- `dokkit_revise_inbox_proposal`, `dokkit_dismiss_inbox_proposals`, and `dokkit_approve_inbox_proposals` (`inbox:manage`) — manage selected external proposals. Approval is a real task write and requires the user's explicit instruction.
 
-All data access is owner-scoped. The server never accepts a user ID, SQL, or credential as a tool argument. The MCP registry is an explicit allow-list: account/profile, authentication, security, preferences, notifications, billing, entitlements, and connection administration are intentionally not registered. Unknown tool names fail closed. The current deployment supports direct task creation and updates through the shared Capture engine after explicit conversational confirmation. This exception is limited to batches with source `claude` and valid OAuth credentials; email and other external sources remain gated by the persisted owner-approved state. Direct job, meeting and travel mutations are not yet enabled and must be added as individually authorised domain operations rather than opening a generic API proxy. Existing `dkt_live_` integration keys remain supported for legacy non-OAuth clients and can be revoked independently. Migration `20261201110000_restrict_oauth_tokens_to_mcp.sql` adds restrictive RLS policies to every existing public table and `storage.objects`, denying direct Data API and Storage API access to JWTs carrying `client_id`. It also closes direct `SECURITY DEFINER` RPC paths and makes RLS entitlement predicates return false for OAuth clients. Ordinary Dokkit API guards reject OAuth tokens. Normal first-party sessions have no `client_id` and are unaffected; Dokkit's MCP server uses service-role access only after validating the OAuth token and resolving its owner. New public tables and new `SECURITY DEFINER` functions must preserve this restriction when added.
+All data access is owner-scoped. The server never accepts a user ID, SQL, or credential as a tool argument. The MCP registry is an explicit allow-list: account/profile, authentication, security, preferences, notifications, billing, entitlements, and connection administration are intentionally not registered. Unknown tool names fail closed. The current deployment supports direct task creation and updates through the shared Capture engine after explicit conversational confirmation. Direct task creation is available to OAuth sessions and legacy keys that hold `tasks:manage`; external sources remain gated by the persisted owner-approved state. Direct job, meeting and travel mutations are not yet enabled and must be added as individually authorised domain operations rather than opening a generic API proxy. Existing `dkt_live_` integration keys remain supported for legacy non-OAuth clients and can be revoked independently. Migration `20261201110000_restrict_oauth_tokens_to_mcp.sql` adds restrictive RLS policies to every existing public table and `storage.objects`, denying direct Data API and Storage API access to JWTs carrying `client_id`. It also closes direct `SECURITY DEFINER` RPC paths and makes RLS entitlement predicates return false for OAuth clients. Ordinary Dokkit API guards reject OAuth tokens. Normal first-party sessions have no `client_id` and are unaffected; Dokkit's MCP server uses service-role access only after validating the OAuth token and resolving its owner. New public tables and new `SECURITY DEFINER` functions must preserve this restriction when added.
 
 ### Discovery and challenge
 
