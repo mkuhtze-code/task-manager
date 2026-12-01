@@ -7,13 +7,14 @@ import { POST as commitProposals } from '@/app/api/claude/v1/proposals/[proposal
 
 export const runtime = 'nodejs';
 const RESOURCE_METADATA_URL = 'https://www.dokkit.space/app/.well-known/oauth-protected-resource/api/mcp';
-type McpScope = 'day:read' | 'jobs:read' | 'meetings:read' | 'travel:read' | 'proposals:write' | 'proposals:commit';
+type McpScope = 'day:read' | 'jobs:read' | 'meetings:read' | 'travel:read' | 'inbox:read' | 'proposals:write' | 'proposals:commit';
 type McpTool = { name: string; requiredScope: McpScope; description: string; inputSchema: Record<string, unknown> };
 
 // Explicit allow-list. Administrative, account, security and preference APIs are never proxied.
 const tools: McpTool[] = [
   { name: 'dokkit_read_day', requiredScope: 'day:read', description: 'Read Today, open work, commitments and supported capacity.', inputSchema: { type: 'object', properties: { date: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' }, timeZone: { type: 'string' } }, required: ['date', 'timeZone'], additionalProperties: false } },
   { name: 'dokkit_list_jobs', requiredScope: 'jobs:read', description: 'List the authenticated user’s jobs with client, location and scheduled date.', inputSchema: { type: 'object', properties: { limit: { type: 'integer', minimum: 1, maximum: 100 } }, additionalProperties: false } },
+  { name: 'dokkit_list_inbox', requiredScope: 'inbox:read', description: 'Read the exact count and contents of unexpired Incoming proposal batches awaiting review or already approved. Includes source and linked inbound email metadata; read-only and never approves or commits.', inputSchema: { type: 'object', properties: { limit: { type: 'integer', minimum: 1, maximum: 50 } }, additionalProperties: false } },
   { name: 'dokkit_list_meetings', requiredScope: 'meetings:read', description: 'List meetings and attendees for an inclusive date range.', inputSchema: { type: 'object', properties: { startDate: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' }, endDate: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' } }, required: ['startDate', 'endDate'], additionalProperties: false } },
   { name: 'dokkit_list_travel', requiredScope: 'travel:read', description: 'List trips, trip days and stops for an inclusive date range.', inputSchema: { type: 'object', properties: { startDate: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' }, endDate: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' } }, required: ['startDate', 'endDate'], additionalProperties: false } },
   { name: 'dokkit_stage_proposals', requiredScope: 'proposals:write', description: 'Stage natural-language work as reviewable Capture proposals. No task is written until approved in Dokkit Incoming.', inputSchema: { type: 'object', properties: { rawText: { type: 'string' }, timeZone: { type: 'string' } }, required: ['rawText'], additionalProperties: false } },
@@ -21,7 +22,7 @@ const tools: McpTool[] = [
 ];
 
 async function authenticateAnyScope(request: NextRequest) {
-  for (const scope of ['day:read', 'jobs:read', 'meetings:read', 'travel:read', 'proposals:write', 'proposals:commit'] as const) {
+  for (const scope of ['day:read', 'jobs:read', 'meetings:read', 'travel:read', 'inbox:read', 'proposals:write', 'proposals:commit'] as const) {
     const result = await authenticateClaudeRequest(request, scope);
     if (result.ok || result.status !== 403) return result;
   }
@@ -77,6 +78,34 @@ export async function POST(request: NextRequest) {
   if (containsForbidden(args)) return toolError(rpc.id, 'Arguments must not include credentials, SQL, or user identifiers.');
 
   try {
+    if (name === 'dokkit_list_inbox') {
+      if (!hasOnlyKeys(args, ['limit'])) return toolError(rpc.id, 'Only limit is accepted.');
+      const limit = args.limit === undefined ? 50 : args.limit;
+      if (!Number.isInteger(limit) || limit < 1 || limit > 50) return toolError(rpc.id, 'limit must be an integer from 1 to 50.');
+      const { data, error, count } = await supabaseAdmin.from('integration_proposals')
+        .select('id,source,raw_text,proposals,status,created_at,expires_at,approved_at', { count: 'exact' })
+        .eq('user_id', auth.userId)
+        .in('status', ['needs_review', 'approved'])
+        .gt('expires_at', new Date().toISOString())
+        .order('created_at', { ascending: false })
+        .limit(limit);
+      if (error) throw error;
+      const batches = data ?? [];
+      const batchIds = batches.map((batch) => batch.id);
+      const { data: emailMessages, error: emailError } = batchIds.length
+        ? await supabaseAdmin.from('inbound_messages')
+            .select('id,proposal_batch_id,from_address,subject,received_at,status')
+            .eq('user_id', auth.userId).in('proposal_batch_id', batchIds)
+        : { data: [], error: null };
+      if (emailError) throw emailError;
+      return toolResult(rpc.id, {
+        inboxCount: count ?? batches.length,
+        returnedCount: batches.length,
+        truncated: (count ?? batches.length) > batches.length,
+        batches,
+        emailMessages: emailMessages ?? [],
+      });
+    }
     if (name === 'dokkit_list_jobs') {
       if (!hasOnlyKeys(args, ['limit'])) return toolError(rpc.id, 'Only limit is accepted.');
       const limit = args.limit === undefined ? 50 : args.limit;
