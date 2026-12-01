@@ -7,7 +7,8 @@ Dokkit is the system of record. Claude is an authenticated operational interface
 Apply the migration `supabase/migrations/20261130011350_claude_ledger_integrations.sql` before enabling this integration. With Dokkit's `/app` base path, the API base URL is `https://dokkit.space/app`. Use a user-scoped Dokkit integration token. Each token belongs to one Dokkit user/workspace and has these scopes:
 
 - `day:read` — read one day, its commitments, open work, job summary and any available capacity snapshot.
-- `inbox:read` — read active Incoming batches and linked email metadata; no approval or mutation.
+- `inbox:read` — read active Incoming batches and linked email metadata.
+- `inbox:manage` — revise, dismiss, and explicitly approve/commit selected Incoming proposals. This is a write permission; Claude must only call approval or dismissal tools when the user explicitly instructs that action.
 - `proposals:write` — submit source text or canonical Capture proposals for review.
 - `proposals:commit` — commit Claude-originated task proposals only after explicit conversational confirmation; external sources such as email still require owner approval in Dokkit Incoming.
 
@@ -59,6 +60,19 @@ The date is a workspace-local `YYYY-MM-DD`; `timeZone` is an IANA name. The resp
 - `capacity`: available only for the actual current workspace day when saved work hours are present. It is `null` for historical/future days or when the work window is unavailable. When present, it includes `availableMins`, `recordedEstimateDemandMins`, `placedTaskEstimateMins`, `unestimatedTaskCount`, `workStart` and `workEnd`. `status` is `null` if any visible act has no stored estimate; it is not labelled clear or overloaded based on missing estimates. Do not infer a capacity number from task counts.
 
 This endpoint is read-only. It does not expose other users' records or internal engine state.
+
+## Manage Dokkit Incoming through MCP
+
+The MCP server exposes these scoped Inbox operations:
+
+- `dokkit_list_inbox` (`inbox:read`) — read the exact active batch count, proposal details, and linked email sender/subject metadata.
+- `dokkit_revise_inbox_proposal` (`inbox:manage`) — revise a proposal's summary, surface/due date, intended time, estimate, job, location, or existing-task link. A revision returns the batch to `needs_review`; it does not write a task.
+- `dokkit_dismiss_inbox_proposals` (`inbox:manage`) — exclude selected proposals. Dismissed proposals cannot be committed.
+- `dokkit_approve_inbox_proposals` (`inbox:manage`) — approve the selected proposals and commit them to the task ledger in one operation. This is a real task write and must only be called after an explicit user instruction to approve/add those exact items.
+
+Claude should distinguish review language ("show me", "check", "summarise", "what is this?") from authorisation ("approve these", "add these to Dokkit", "dismiss these test emails"). Reviewing alone never grants permission to mutate. If a proposal is ambiguous, blocked, or appears to duplicate existing work, Claude should explain the issue and ask before approval rather than guessing. After a successful operation, it must report the exact committed/dismissed/revised items and any failures. Approval is scoped to explicit proposal IDs in one batch; it does not approve the whole Inbox by default.
+
+OAuth MCP sessions receive the current scope allow-list. Newly created legacy integration keys include `inbox:manage`; existing legacy keys retain their original scopes and must be recreated to gain Inbox management.
 
 ## Write proposals
 
