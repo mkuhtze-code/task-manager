@@ -74,8 +74,16 @@ export async function POST(request: NextRequest, context: Context) {
   }
   if (!batch) return NextResponse.json({ error: 'Proposal not found for this workspace.' }, { status: 404 });
   if (batch.status === 'committed') return NextResponse.json({ status: 'committed', committed: true, message: 'This proposal was already committed.' });
-  if (batch.status !== 'approved') {
-    return NextResponse.json({ status: 'needs_review', error: 'The workspace owner must approve this proposal in Dokkit Incoming before it can be committed.', committed: false }, { status: 409 });
+  // A Claude-originated proposal may be committed directly after the user
+  // explicitly confirms the exact proposed changes in the conversation.
+  // Email and every other external source retain the owner-only Incoming gate.
+  const conversationallyConfirmed = machineAuth.ok &&
+    machineAuth.authMethod === 'oauth' &&
+    batch.source === 'claude' &&
+    batch.status === 'needs_review' &&
+    body.confirmed === true;
+  if (batch.status !== 'approved' && !conversationallyConfirmed) {
+    return NextResponse.json({ status: 'needs_review', error: 'This source requires owner approval in Dokkit Incoming before it can be committed.', committed: false }, { status: 409 });
   }
   if (new Date(batch.expires_at).getTime() <= Date.now()) {
     await supabaseAdmin.from('integration_proposals').update({ status: 'expired' }).eq('id', proposalId).eq('user_id', userId);

@@ -92,15 +92,18 @@ export default function OAuthConsentPage() {
       {error ? <p role="alert" style={{ color: '#b42318' }}>{error}</p> : null}
       {details ? (
         <section style={{ border: '1px solid var(--line, #d8d6ce)', borderRadius: 8, padding: 20, marginTop: 24 }}>
-          <p><strong>{details.client?.name || 'An external assistant'}</strong> is requesting access to your Dokkit account.</p>
+          <p><strong>{details.client?.name || 'An external assistant'}</strong> is requesting access to your Dokkit operational workspace.</p>
           {details.client?.uri ? <p>Publisher: {details.client.uri}</p> : null}
-          <h2 style={{ fontSize: 16, marginTop: 24 }}>What this connection can do</h2>
+          <h2 style={{ fontSize: 16, marginTop: 24 }}>Current MCP capabilities</h2>
           <ul style={{ paddingLeft: 22, lineHeight: 1.8 }}>
-            <li>Read your day, commitments, open tasks and job summaries.</li>
-            <li>Stage work as Capture proposals for your review.</li>
-            <li>Commit a proposal only after you approve it inside Dokkit.</li>
+            <li>Read Today, including commitments, open tasks, capacity and job summaries.</li>
+            <li>Read your Jobs, Meetings and Travel records, including associated job and stop details.</li>
+            <li>Create and update tasks through Dokkit Capture after you explicitly confirm the exact changes in conversation with Claude.</li>
+            <li>Inspect and organise incoming email proposals; email-originated work still requires your approval inside Dokkit.</li>
           </ul>
-          <p style={{ fontSize: 13, color: 'var(--muted, #626b70)' }}>Claude cannot directly create or change tasks without your approval in Dokkit. You can revoke this connection at any time from Dokkit Settings → Integrations.</p>
+          <h2 style={{ fontSize: 16, marginTop: 24 }}>Access restrictions</h2>
+          <p>Claude has no MCP tools for account or profile management, authentication, security, preferences, notifications, billing, entitlements, or connection administration. It cannot change its own access or call Dokkit's general database or storage APIs.</p>
+          <p style={{ fontSize: 13, color: 'var(--muted, #626b70)' }}>The current MCP release can read all four surfaces and create/update tasks through the Capture engine after explicit conversational confirmation. Direct job, meeting and travel mutations are not enabled yet. Email-originated proposals still require owner approval in Dokkit Incoming. We are keeping this consent description aligned with the tools that are actually deployed. You can revoke this connection from Dokkit's Claude & MCP connection settings.</p>
           <div style={{ display: 'flex', gap: 12, marginTop: 24, flexWrap: 'wrap' }}>
             <button type="button" className="btn btn-steel" disabled={busy} onClick={() => void decide('approve')}>{busy ? 'Working…' : 'Approve connection'}</button>
             <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void decide('deny')}>Deny</button>
