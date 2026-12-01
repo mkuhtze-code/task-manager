@@ -58,6 +58,13 @@ export function extractReferencePhrase(text: string): string | null {
   if (isTemporalMeetingDependency(text)) return null;
   const strong = text.match(STRONG_REF_RE);
   if (strong) return strong[1].toLowerCase();
+  // A locative in "do it there" is a second, stronger spatial reference.
+  // Resolve it before the task demonstrative; the active request/focus carries
+  // the task identity while this pass recovers the destination.
+  if (isAnaphoricLocative(text)) {
+    const loc = LOCATIVE_REF_RE.exec(text);
+    if (loc) return loc[1].toLowerCase();
+  }
   const demo = DEMONSTRATIVE_REF_RE.exec(text);
   if (demo && demo.index != null) {
     const tail = text.slice(demo.index + demo[0].length).trimStart();

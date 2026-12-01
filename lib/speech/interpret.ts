@@ -335,7 +335,7 @@ function deriveEntities(
   const personAction = /\b(?:call|ring|phone|email|text|message|send|meet|ask|tell|contact|chase|speak\s+to|talk\s+to)\s+([A-Z][\p{L}'’\-]*(?:\s+[A-Z][\p{L}'’\-]*)?)/gu;
   const temporalNames = new Set([
     'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday',
-    'sunday', 'january', 'february', 'march', 'april', 'may', 'june',
+    'sunday', 'today', 'tomorrow', 'tonight', 'yesterday', 'morning', 'afternoon', 'evening', 'noon', 'midnight', 'january', 'february', 'march', 'april', 'may', 'june',
     'july', 'august', 'september', 'october', 'november', 'december',
   ]);
   for (const act of semantic.acts) {

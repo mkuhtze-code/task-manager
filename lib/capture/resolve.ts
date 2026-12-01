@@ -219,12 +219,12 @@ function resolveJob(
     localSourceMatches.length > 1 ||
     objectMatches.length > 1;
 
-  if (conflictingNarrowEvidence) return { id: null, ambiguous: true };
-
-  // A single Job in the proposal summary is the strongest available signal.
+  // An explicit Job in the proposal's own summary is stronger than
+  // broader source-span matches from neighbouring acts.
   if (summaryMatches.length === 1) {
     return { id: summaryMatches[0].id, ambiguous: false };
   }
+  if (conflictingNarrowEvidence) return { id: null, ambiguous: true };
   // Prefer the clause-local span recovered from the complete utterance.
   // This prevents clipped proposal spans from losing their own job anchor
   // while keeping sibling job scopes independent.

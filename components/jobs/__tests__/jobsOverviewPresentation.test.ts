@@ -38,8 +38,9 @@ describe('Jobs overview presentation contract', () => {
   });
 
   it('does not present loading as a zero-work result', () => {
-    expect(instrument).toContain("'LOADING WORK'");
-    expect(instrument).toContain("'Reading the work register'");
+    expect(instrument).toContain("'READING THE REGISTER'");
+    expect(instrument).toContain("'Synchronising job and task records'");
+    expect(instrument).toContain("data-loading={p.loading ? 'true' : 'false'}");
   });
 
   it('uses the established next-task ordering and removes unused history work', () => {
