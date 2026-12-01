@@ -61,6 +61,22 @@ describe('remote MCP transport',()=>{
   const body=await response.json();
   expect(body.result.isError).toBe(true);
  });
+ it('accepts a valid calendar date and forwards the requested date and time zone',async()=>{
+  const response=await POST(request({jsonrpc:'2.0',id:9,method:'tools/call',params:{name:'dokkit_read_day',arguments:{date:'2026-12-01',timeZone:'Pacific/Auckland'}}}));
+  const body=await response.json();
+  expect(body.result.isError).toBe(false);
+  expect(readDay).toHaveBeenCalledOnce();
+  const forwarded=readDay.mock.calls[0][0] as NextRequest;
+  expect(forwarded.nextUrl.searchParams.get('date')).toBe('2026-12-01');
+  expect(forwarded.nextUrl.searchParams.get('timeZone')).toBe('Pacific/Auckland');
+ });
+ it('rejects impossible calendar dates before calling the day route',async()=>{
+  const response=await POST(request({jsonrpc:'2.0',id:10,method:'tools/call',params:{name:'dokkit_read_day',arguments:{date:'2026-02-30',timeZone:'Pacific/Auckland'}}}));
+  const body=await response.json();
+  expect(body.result.isError).toBe(true);
+  expect(body.result.content[0].text).toContain('valid date');
+  expect(readDay).not.toHaveBeenCalled();
+ });
  it('rejects user identifiers and unrecognised arguments',async()=>{
   const response=await POST(request({jsonrpc:'2.0',id:6,method:'tools/call',params:{name:'dokkit_read_day',arguments:{date:'2026-12-01',timeZone:'Pacific/Auckland',userId:'other'}}}));
   const body=await response.json();
