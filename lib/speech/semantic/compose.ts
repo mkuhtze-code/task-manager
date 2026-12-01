@@ -141,7 +141,12 @@ function classifyClause(span: string, temporals: TemporalReference[], sourceSpan
     }
     if (condition && isActionWithCondition(correctedSpan, true)) {
       evidence.push({ signal: 'condition_attached', source: 'conditions', span: condition.raw });
-      if (condition.kind === 'when' && isEncounterCondition(condition.raw)) {
+      if (condition.kind === 'because') {
+        // A causal explanation is useful context, not a gate on the user's
+        // action. Preserve it without converting the commitment into a
+        // conditional proposal (e.g. "move groceries to Friday because...").
+        evidence.push({ signal: 'causal_context_attached', source: 'conditions', span: condition.raw });
+      } else if (condition.kind === 'when' && isEncounterCondition(condition.raw)) {
         evidence.push({ signal: 'event_trigger_attached', source: 'conditions', span: condition.raw });
       } else {
         blocksTaskCreation = true;
