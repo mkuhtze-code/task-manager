@@ -224,8 +224,8 @@ export function detectOpportunities(
     if (!meeting.startAt) return false;
 
     const rawRequest = (request.rawUtterances ?? []).join(' ');
-    const rawTimeHint = rawRequest.match(/\\b\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)\\b/i)?.[0] ?? null;
-    const rawDateHint = rawRequest.match(/\\b(?:today|tomorrow|yesterday)\\b/i)?.[0] ?? null;
+    const rawTimeHint = rawRequest.match(/\b\d{1,2}(?::\d{2})?\s*(?:am|pm)\b/i)?.[0] ?? null;
+    const rawDateHint = rawRequest.match(/\b(?:today|tomorrow|yesterday)\b/i)?.[0] ?? null;
     const sameDate = requestDateMatches(
       request.dateHint ?? rawDateHint,
       meeting.startAt,
