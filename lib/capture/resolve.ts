@@ -216,6 +216,12 @@ function resolveJob(
   if (summaryMatches.length === 1) {
     return { id: summaryMatches[0].id, ambiguous: false };
   }
+  // When the upstream source span covers multiple acts, resolve against the
+  // clause whose action/content best matches this proposal, not another act's
+  // semantic object projection.
+  if (localSourceMatches.length === 1) {
+    return { id: localSourceMatches[0].id, ambiguous: false };
+  }
   // When the proposal span omits a preceding "At [Job]" anchor, carry the
   // nearest explicit job scope forward to this act. A later job anchor resets
   // that scope, so sibling acts in one dump do not share a global job ID.
@@ -229,13 +235,6 @@ function resolveJob(
     rawMatches.length > 1
   ) {
     return { id: null, ambiguous: true };
-  }
-
-  // When the upstream source span covers multiple acts, resolve against the
-  // clause whose action/content best matches this proposal, not another act's
-  // semantic object projection.
-  if (localSourceMatches.length === 1) {
-    return { id: localSourceMatches[0].id, ambiguous: false };
   }
   // A stale semantic object can name a neighbouring Job even when the
   // proposal's own source span identifies a different single Job. Prefer the
