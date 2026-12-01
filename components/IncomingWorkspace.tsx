@@ -114,7 +114,6 @@ export default function IncomingWorkspace() {
             {batches.map((batch) => {
               const proposals = batch.proposals ?? [];
               const selectedIds = selectedByBatch[batch.id] ?? [];
-              const actionable = proposals.filter((item) => item.status !== 'created' && item.status !== 'excluded' && !item.blocked);
               return (
                 <article className="incoming-page__item" key={batch.id}>
                   <div className="incoming-page__item-top">
