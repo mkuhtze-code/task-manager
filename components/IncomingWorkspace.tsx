@@ -33,6 +33,7 @@ export default function IncomingWorkspace() {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState('');
   const [error, setError] = useState('');
+  const [batchErrors, setBatchErrors] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState('');
   const [selectedByBatch, setSelectedByBatch] = useState<Record<string, string[]>>({});
 
@@ -71,6 +72,7 @@ export default function IncomingWorkspace() {
   async function approveAndCommit(batch: ProposalBatch) {
     if (busyId) return;
     setBusyId(batch.id); setError(''); setNotice('');
+    setBatchErrors((current) => ({ ...current, [batch.id]: '' }));
     try {
       const selectedProposalIds = selectedByBatch[batch.id] ?? [];
       if (selectedProposalIds.length === 0) throw new Error('Select at least one proposal to approve.');
@@ -88,7 +90,8 @@ export default function IncomingWorkspace() {
       }
       await loadBatches();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not complete this incoming batch.');
+      const message = cause instanceof Error ? cause.message : 'Could not complete this incoming batch.';
+      setBatchErrors((current) => ({ ...current, [batch.id]: message }));
       await loadBatches().catch(() => undefined);
     } finally { setBusyId(''); }
   }
@@ -136,6 +139,7 @@ export default function IncomingWorkspace() {
                       </li>
                     ))}
                   </ul>
+                  {batchErrors[batch.id] ? <p className="incoming-page__error" role="alert">{batchErrors[batch.id]}</p> : null}
                   <div className="incoming-page__item-footer">
                     <span className="incoming-page__count">{selectedIds.length} selected · {proposals.filter((item) => item.blocked).length} need clarification · Expires {new Date(batch.expires_at).toLocaleDateString()}</span>
                     <button type="button" className="btn btn-steel" disabled={!!busyId || selectedIds.length === 0 || batch.status === 'expired' || batch.status === 'cancelled'} onClick={() => void approveAndCommit(batch)}>
