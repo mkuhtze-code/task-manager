@@ -35,7 +35,14 @@ describe('stageInboundEmail',()=>{
   expect(mocks.interpret).toHaveBeenCalledWith(expect.objectContaining({todayIso:expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/)}));
   expect(mocks.from).toHaveBeenCalledWith('user_settings');
  });
- it('normalises clear polite email requests before shared Capture interpretation',async()=>{\n  const raw='Subject: Warranty\\nFrom: sender@example.com\\n\\nCould you please send through the material warranty documents by Friday?';\n  await stageInboundEmail('user-1',raw);\n  expect(mocks.interpret).toHaveBeenCalledWith(expect.objectContaining({\n   text:expect.stringContaining('send through the material warranty documents by Friday'),\n  }));\n  expect(mocks.insert.mock.calls[0][1].raw_text).toBe(raw);\n });\n it('uses an explicit valid timezone when supplied',async()=>{
+ it('normalises clear polite email requests before shared Capture interpretation',async()=>{
+  const raw='Subject: Warranty\\nFrom: sender@example.com\\n\\nCould you please send through the material warranty documents by Friday?';
+  await stageInboundEmail('user-1',raw);
+  expect(mocks.interpret).toHaveBeenCalledWith(expect.objectContaining({
+   text:expect.stringContaining('send through the material warranty documents by Friday'),
+  }));
+  expect(mocks.insert.mock.calls[0][1].raw_text).toBe(raw);
+ });\n it('uses an explicit valid timezone when supplied',async()=>{
   await stageInboundEmail('user-1','Call Ben tomorrow','Pacific/Auckland');
   expect(mocks.interpret).toHaveBeenCalledWith(expect.objectContaining({todayIso:expect.any(String)}));
  });
