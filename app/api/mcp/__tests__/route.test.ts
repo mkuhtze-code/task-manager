@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
-const {auth,readDay,stage,commit}=vi.hoisted(()=>({auth:vi.fn(),readDay:vi.fn(),stage:vi.fn(),commit:vi.fn()}));
+const {auth,readDay,stage,commit,dbFrom}=vi.hoisted(()=>({auth:vi.fn(),readDay:vi.fn(),stage:vi.fn(),commit:vi.fn(),dbFrom:vi.fn()}));
+vi.mock('@/lib/supabaseAdmin',()=>({supabaseAdmin:{from:(...args:unknown[])=>dbFrom(...args)}}));
 vi.mock('@/lib/claudeAuth',()=>({authenticateClaudeRequest:(...args:unknown[])=>auth(...args)}));
 vi.mock('@/app/api/claude/v1/day/route',()=>({GET:(...args:unknown[])=>readDay(...args)}));
 vi.mock('@/app/api/claude/v1/proposals/route',()=>({POST:(...args:unknown[])=>stage(...args)}));
@@ -16,10 +17,14 @@ function request(body:unknown) {
 describe('remote MCP transport',()=>{
  beforeEach(()=>{
   vi.clearAllMocks();
-  auth.mockResolvedValue({ok:true,userId:'user-1',tokenId:'token-1',scopes:['day:read','jobs:read','meetings:read','travel:read','proposals:write','proposals:commit']});
+  auth.mockResolvedValue({ok:true,userId:'user-1',tokenId:'token-1',scopes:['day:read','jobs:read','meetings:read','travel:read','inbox:read','inbox:manage','proposals:write','proposals:commit']});
   readDay.mockResolvedValue(new Response(JSON.stringify({day:'ok'}),{headers:{'content-type':'application/json'}}));
   stage.mockResolvedValue(new Response(JSON.stringify({proposalId:'p-1',reviewUrl:'/app/review/p-1',proposals:[],message:'Nothing has been written.'}),{status:201,headers:{'content-type':'application/json'}}));
   commit.mockResolvedValue(new Response(JSON.stringify({error:'Owner approval required'}),{status:409,headers:{'content-type':'application/json'}}));
+  dbFrom.mockImplementation((table:string)=>{
+   const query:any={select:vi.fn(()=>query),eq:vi.fn(()=>query),gt:vi.fn(()=>query),order:vi.fn(()=>query),limit:vi.fn(()=>Promise.resolve({data:[{id:'batch-1',source:'email',raw_text:'Subject: Quote',proposals:[],status:'needs_review'}],count:1,error:null})),in:vi.fn(()=>table==='inbound_messages'?Promise.resolve({data:[{id:'mail-1',proposal_batch_id:'batch-1',subject:'Quote',from_address:'builder@example.com',status:'staged'}],error:null}):query)};
+   return query;
+  });
  });
  it('lists only tools covered by the credential scopes',async()=>{
   auth.mockResolvedValue({ok:true,userId:'user-1',tokenId:'token-1',scopes:['day:read']});
@@ -39,7 +44,7 @@ describe('remote MCP transport',()=>{
   const response=await POST(request({jsonrpc:'2.0',id:3,method:'tools/list'}));
   const body=await response.json();
   expect(body.result.tools.map((tool:{name:string})=>tool.name)).toEqual([
-   'dokkit_read_day','dokkit_list_jobs','dokkit_list_meetings','dokkit_list_travel','dokkit_stage_proposals','dokkit_commit_approved_proposals',
+   'dokkit_read_day','dokkit_list_jobs','dokkit_list_inbox','dokkit_revise_inbox_proposal','dokkit_dismiss_inbox_proposals','dokkit_approve_inbox_proposals','dokkit_list_meetings','dokkit_list_travel','dokkit_stage_proposals','dokkit_commit_approved_proposals',
   ]);
   expect(body.result.tools.every((tool:{name:string})=>!/(account|profile|preference|security|billing|entitlement|connection)/i.test(tool.name))).toBe(true);
  });
@@ -48,6 +53,16 @@ describe('remote MCP transport',()=>{
   const response=await POST(request({jsonrpc:'2.0',id:8,method:'tools/call',params:{name:'dokkit_list_jobs',arguments:{}}}));
   const body=await response.json();
   expect(body.result.isError).toBe(true);
+ });
+ it('returns the exact active Inbox count and linked email metadata without mutation',async()=>{
+  const response=await POST(request({jsonrpc:'2.0',id:11,method:'tools/call',params:{name:'dokkit_list_inbox',arguments:{}}}));
+  const body=await response.json();
+  expect(body.result.isError).toBe(false);
+  expect(body.result.structuredContent.inboxCount).toBe(1);
+  expect(body.result.structuredContent.batches[0].source).toBe('email');
+  expect(body.result.structuredContent.emailMessages[0].subject).toBe('Quote');
+  expect(dbFrom).toHaveBeenCalledWith('integration_proposals');
+  expect(dbFrom).toHaveBeenCalledWith('inbound_messages');
  });
  it('stages through the existing proposals route',async()=>{
   const response=await POST(request({jsonrpc:'2.0',id:4,method:'tools/call',params:{name:'dokkit_stage_proposals',arguments:{rawText:'Call Ben tomorrow at 9'}}}));

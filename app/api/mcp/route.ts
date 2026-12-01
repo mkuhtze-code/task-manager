@@ -4,16 +4,21 @@ import { authenticateClaudeRequest } from '@/lib/claudeAuth';
 import { GET as readDay } from '@/app/api/claude/v1/day/route';
 import { POST as stageProposals } from '@/app/api/claude/v1/proposals/route';
 import { POST as commitProposals } from '@/app/api/claude/v1/proposals/[proposalId]/commit/route';
+import type { CaptureProposalItem } from '@/lib/capture/proposal';
 
 export const runtime = 'nodejs';
 const RESOURCE_METADATA_URL = 'https://www.dokkit.space/app/.well-known/oauth-protected-resource/api/mcp';
-type McpScope = 'day:read' | 'jobs:read' | 'meetings:read' | 'travel:read' | 'proposals:write' | 'proposals:commit';
+type McpScope = 'day:read' | 'jobs:read' | 'meetings:read' | 'travel:read' | 'inbox:read' | 'inbox:manage' | 'proposals:write' | 'proposals:commit';
 type McpTool = { name: string; requiredScope: McpScope; description: string; inputSchema: Record<string, unknown> };
 
 // Explicit allow-list. Administrative, account, security and preference APIs are never proxied.
 const tools: McpTool[] = [
   { name: 'dokkit_read_day', requiredScope: 'day:read', description: 'Read Today, open work, commitments and supported capacity.', inputSchema: { type: 'object', properties: { date: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' }, timeZone: { type: 'string' } }, required: ['date', 'timeZone'], additionalProperties: false } },
   { name: 'dokkit_list_jobs', requiredScope: 'jobs:read', description: 'List the authenticated user’s jobs with client, location and scheduled date.', inputSchema: { type: 'object', properties: { limit: { type: 'integer', minimum: 1, maximum: 100 } }, additionalProperties: false } },
+  { name: 'dokkit_list_inbox', requiredScope: 'inbox:read', description: 'Read the exact count and contents of unexpired Incoming proposal batches awaiting review or already approved, with linked inbound email metadata.', inputSchema: { type: 'object', properties: { limit: { type: 'integer', minimum: 1, maximum: 50 } }, additionalProperties: false } },
+  { name: 'dokkit_revise_inbox_proposal', requiredScope: 'inbox:manage', description: 'Revise one proposal in an unexpired Incoming batch before approval. Changes return the batch to needs_review; this never creates or updates tasks.', inputSchema: { type: 'object', properties: { batchId: { type: 'string' }, proposalId: { type: 'string' }, changes: { type: 'object', properties: { summary: { type: 'string' }, surfaceDate: { type: ['string','null'] }, dueDate: { type: ['string','null'] }, intendedTime: { type: ['string','null'] }, estimateMins: { type: ['integer','null'], minimum: 0, maximum: 1440 }, jobId: { type: ['string','null'] }, locationText: { type: ['string','null'] }, existingTaskId: { type: ['string','null'] } }, additionalProperties: false } }, required: ['batchId','proposalId','changes'], additionalProperties: false } },
+  { name: 'dokkit_dismiss_inbox_proposals', requiredScope: 'inbox:manage', description: 'Dismiss selected proposals in an unexpired Incoming batch. Dismissed items are excluded and cannot be committed.', inputSchema: { type: 'object', properties: { batchId: { type: 'string' }, proposalIds: { type: 'array', minItems: 1, maxItems: 50, items: { type: 'string' } } }, required: ['batchId','proposalIds'], additionalProperties: false } },
+  { name: 'dokkit_approve_inbox_proposals', requiredScope: 'inbox:manage', description: 'Approve selected proposals in an unexpired Incoming batch and immediately commit them to the Dokkit task ledger. Use only when the user explicitly instructs you to approve/add these items. This is a real write.', inputSchema: { type: 'object', properties: { batchId: { type: 'string' }, proposalIds: { type: 'array', minItems: 1, maxItems: 50, items: { type: 'string' } }, confirmed: { type: 'boolean', const: true } }, required: ['batchId','proposalIds','confirmed'], additionalProperties: false } },
   { name: 'dokkit_list_meetings', requiredScope: 'meetings:read', description: 'List meetings and attendees for an inclusive date range.', inputSchema: { type: 'object', properties: { startDate: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' }, endDate: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' } }, required: ['startDate', 'endDate'], additionalProperties: false } },
   { name: 'dokkit_list_travel', requiredScope: 'travel:read', description: 'List trips, trip days and stops for an inclusive date range.', inputSchema: { type: 'object', properties: { startDate: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' }, endDate: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' } }, required: ['startDate', 'endDate'], additionalProperties: false } },
   { name: 'dokkit_stage_proposals', requiredScope: 'proposals:write', description: 'Stage natural-language work as reviewable Capture proposals. No task is written until approved in Dokkit Incoming.', inputSchema: { type: 'object', properties: { rawText: { type: 'string' }, timeZone: { type: 'string' } }, required: ['rawText'], additionalProperties: false } },
@@ -21,7 +26,7 @@ const tools: McpTool[] = [
 ];
 
 async function authenticateAnyScope(request: NextRequest) {
-  for (const scope of ['day:read', 'jobs:read', 'meetings:read', 'travel:read', 'proposals:write', 'proposals:commit'] as const) {
+  for (const scope of ['day:read', 'jobs:read', 'meetings:read', 'travel:read', 'inbox:read', 'inbox:manage', 'proposals:write', 'proposals:commit'] as const) {
     const result = await authenticateClaudeRequest(request, scope);
     if (result.ok || result.status !== 403) return result;
   }
@@ -62,7 +67,7 @@ export async function POST(request: NextRequest) {
   try { rpc = await request.json(); } catch { return errorRpc(null, -32700, 'Parse error'); }
   if (rpc?.jsonrpc !== '2.0' || typeof rpc.method !== 'string') return errorRpc(rpc?.id ?? null, -32600, 'Invalid request');
   if (rpc.method === 'notifications/initialized') return new NextResponse(null, { status: 202 });
-  if (rpc.method === 'initialize') return jsonRpc(rpc.id, { protocolVersion: '2025-03-26', capabilities: { tools: {} }, serverInfo: { name: 'dokkit', version: '1.3.0' } });
+  if (rpc.method === 'initialize') return jsonRpc(rpc.id, { protocolVersion: '2025-03-26', capabilities: { tools: {} }, serverInfo: { name: 'dokkit', version: '1.4.0' } });
   if (rpc.method === 'ping') return jsonRpc(rpc.id, {});
   if (rpc.method === 'tools/list') {
     const grantedTools = tools.filter((tool) => auth.scopes.includes(tool.requiredScope)).map((tool) => ({ name: tool.name, description: tool.description, inputSchema: tool.inputSchema }));
@@ -77,6 +82,140 @@ export async function POST(request: NextRequest) {
   if (containsForbidden(args)) return toolError(rpc.id, 'Arguments must not include credentials, SQL, or user identifiers.');
 
   try {
+    if (name === 'dokkit_list_inbox') {
+      if (!hasOnlyKeys(args, ['limit'])) return toolError(rpc.id, 'Only limit is accepted.');
+      const limit = args.limit === undefined ? 50 : args.limit;
+      if (!Number.isInteger(limit) || limit < 1 || limit > 50) return toolError(rpc.id, 'limit must be an integer from 1 to 50.');
+      const { data, error, count } = await supabaseAdmin.from('integration_proposals')
+        .select('id,source,raw_text,proposals,status,created_at,expires_at,approved_at', { count: 'exact' })
+        .eq('user_id', auth.userId)
+        .in('status', ['needs_review', 'approved'])
+        .gt('expires_at', new Date().toISOString())
+        .order('created_at', { ascending: false })
+        .limit(limit);
+      if (error) throw error;
+      const batches = data ?? [];
+      const batchIds = batches.map((batch) => batch.id);
+      const { data: emailMessages, error: emailError } = batchIds.length
+        ? await supabaseAdmin.from('inbound_messages')
+            .select('id,proposal_batch_id,from_address,subject,received_at,status')
+            .eq('user_id', auth.userId).in('proposal_batch_id', batchIds)
+        : { data: [], error: null };
+      if (emailError) throw emailError;
+      return toolResult(rpc.id, {
+        inboxCount: count ?? batches.length,
+        returnedCount: batches.length,
+        truncated: (count ?? batches.length) > batches.length,
+        batches,
+        emailMessages: emailMessages ?? [],
+      });
+    }
+    if (name === 'dokkit_revise_inbox_proposal') {
+      if (!hasOnlyKeys(args, ['batchId', 'proposalId', 'changes']) ||
+          typeof args.batchId !== 'string' || !/^[0-9a-f-]{36}$/i.test(args.batchId) ||
+          typeof args.proposalId !== 'string' || !args.proposalId.trim() ||
+          !args.changes || typeof args.changes !== 'object' || Array.isArray(args.changes)) {
+        return toolError(rpc.id, 'Provide batchId, proposalId and a valid changes object.');
+      }
+      const changes = args.changes as Record<string, unknown>;
+      const allowed = ['summary','surfaceDate','dueDate','intendedTime','estimateMins','jobId','locationText','existingTaskId'];
+      if (!hasOnlyKeys(changes, allowed) || Object.keys(changes).length === 0) return toolError(rpc.id, 'Changes must contain only supported proposal fields.');
+      if ('summary' in changes && (typeof changes.summary !== 'string' || !changes.summary.trim() || changes.summary.length > 500)) return toolError(rpc.id, 'summary must contain 1–500 characters.');
+      for (const field of ['surfaceDate','dueDate'] as const) if (field in changes && changes[field] !== null && !validDate(changes[field])) return toolError(rpc.id, field + ' must be a valid YYYY-MM-DD date or null.');
+      if ('intendedTime' in changes && changes.intendedTime !== null && (typeof changes.intendedTime !== 'string' || !/^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(changes.intendedTime))) return toolError(rpc.id, 'intendedTime must be HH:mm or null.');
+      if ('estimateMins' in changes && changes.estimateMins !== null && (!Number.isInteger(changes.estimateMins) || (changes.estimateMins as number) < 0 || (changes.estimateMins as number) > 1440)) return toolError(rpc.id, 'estimateMins must be 0–1440 or null.');
+      if ('locationText' in changes && changes.locationText !== null && (typeof changes.locationText !== 'string' || changes.locationText.length > 500)) return toolError(rpc.id, 'locationText must be at most 500 characters or null.');
+      for (const field of ['jobId','existingTaskId'] as const) if (field in changes && changes[field] !== null && (typeof changes[field] !== 'string' || !(changes[field] as string).trim())) return toolError(rpc.id, field + ' must be a valid id or null.');
+      if (typeof changes.jobId === 'string') {
+        const { data, error } = await supabaseAdmin.from('jobs').select('id').eq('id', changes.jobId).eq('user_id', auth.userId).maybeSingle();
+        if (error) throw error;
+        if (!data) return toolError(rpc.id, 'jobId does not belong to this Dokkit workspace.');
+      }
+      if (typeof changes.existingTaskId === 'string') {
+        const { data, error } = await supabaseAdmin.from('tasks').select('id').eq('id', changes.existingTaskId).eq('user_id', auth.userId).neq('status', 'done').maybeSingle();
+        if (error) throw error;
+        if (!data) return toolError(rpc.id, 'existingTaskId is not an open task in this Dokkit workspace.');
+      }
+      const { data: batch, error } = await supabaseAdmin.from('integration_proposals').select('id,status,expires_at,proposals')
+        .eq('id', args.batchId).eq('user_id', auth.userId).in('status', ['needs_review','approved']).maybeSingle();
+      if (error) throw error;
+      if (!batch) return toolError(rpc.id, 'Incoming batch not found or no longer editable.');
+      if (new Date(batch.expires_at).getTime() <= Date.now()) return toolError(rpc.id, 'This Incoming batch has expired.');
+      if (!Array.isArray(batch.proposals)) return toolError(rpc.id, 'Stored proposal data is invalid.');
+      let found = false;
+      const proposals = (batch.proposals as CaptureProposalItem[]).map((proposal) => {
+        if (proposal.proposalId !== args.proposalId) return proposal;
+        found = true;
+        if (proposal.status === 'created' || proposal.status === 'excluded') return proposal;
+        const revised = { ...proposal, ...changes, status: 'pending' as const, error: null } as CaptureProposalItem;
+        if (typeof changes.existingTaskId === 'string') revised.operation = 'update';
+        return revised;
+      });
+      if (!found) return toolError(rpc.id, 'proposalId does not belong to this batch.');
+      if (proposals.find((p) => p.proposalId === args.proposalId)?.status !== 'pending') return toolError(rpc.id, 'Created or dismissed proposals cannot be revised.');
+      const { data: saved, error: saveError } = await supabaseAdmin.from('integration_proposals')
+        .update({ proposals, status: 'needs_review', approved_at: null })
+        .eq('id', args.batchId).eq('user_id', auth.userId).eq('status', batch.status).select('id').maybeSingle();
+      if (saveError) throw saveError;
+      if (!saved) return toolError(rpc.id, 'The batch changed while it was being revised. Refresh the Inbox.');
+      return toolResult(rpc.id, { revised: true, batchId: saved.id, proposalId: args.proposalId, status: 'needs_review', changes });
+    }
+    if (name === 'dokkit_dismiss_inbox_proposals') {
+      if (!hasOnlyKeys(args, ['batchId','proposalIds']) || typeof args.batchId !== 'string' || !/^[0-9a-f-]{36}$/i.test(args.batchId) ||
+          !Array.isArray(args.proposalIds) || !args.proposalIds.length || args.proposalIds.length > 50 ||
+          args.proposalIds.some((id: unknown) => typeof id !== 'string' || !id.trim())) return toolError(rpc.id, 'Provide a batchId and 1–50 proposalIds.');
+      const { data: batch, error } = await supabaseAdmin.from('integration_proposals').select('id,status,expires_at,proposals')
+        .eq('id', args.batchId).eq('user_id', auth.userId).in('status', ['needs_review','approved']).maybeSingle();
+      if (error) throw error;
+      if (!batch) return toolError(rpc.id, 'Incoming batch not found or no longer dismissible.');
+      if (new Date(batch.expires_at).getTime() <= Date.now()) return toolError(rpc.id, 'This Incoming batch has expired.');
+      if (!Array.isArray(batch.proposals)) return toolError(rpc.id, 'Stored proposal data is invalid.');
+      const ids = new Set(args.proposalIds as string[]);
+      const known = new Set((batch.proposals as CaptureProposalItem[]).map((p) => p.proposalId));
+      if ([...ids].some((id) => !known.has(id))) return toolError(rpc.id, 'A proposalId does not belong to this batch.');
+      const proposals = (batch.proposals as CaptureProposalItem[]).map((p) =>
+        ids.has(p.proposalId) && p.status !== 'created' ? { ...p, selected: false, status: 'excluded' as const } : p);
+      const remaining = proposals.some((p) => p.status !== 'created' && p.status !== 'excluded');
+      const { data: saved, error: saveError } = await supabaseAdmin.from('integration_proposals')
+        .update({ proposals, status: remaining ? 'needs_review' : 'cancelled', approved_at: null })
+        .eq('id', args.batchId).eq('user_id', auth.userId).eq('status', batch.status).select('id').maybeSingle();
+      if (saveError) throw saveError;
+      if (!saved) return toolError(rpc.id, 'The batch changed while it was being dismissed. Refresh the Inbox.');
+      return toolResult(rpc.id, { dismissed: [...ids], batchStatus: remaining ? 'needs_review' : 'cancelled' });
+    }
+    if (name === 'dokkit_approve_inbox_proposals') {
+      if (!auth.scopes.includes('proposals:commit')) return toolError(rpc.id, 'This connection also requires proposals:commit to approve and write Incoming tasks.');
+      if (!hasOnlyKeys(args, ['batchId','proposalIds','confirmed']) || typeof args.batchId !== 'string' ||
+          !/^[0-9a-f-]{36}$/i.test(args.batchId) || !Array.isArray(args.proposalIds) || !args.proposalIds.length ||
+          args.proposalIds.length > 50 || args.proposalIds.some((id: unknown) => typeof id !== 'string' || !id.trim()) ||
+          args.confirmed !== true) return toolError(rpc.id, 'Approval requires batchId, 1–50 proposalIds and confirmed:true after an explicit user instruction.');
+      const { data: batch, error } = await supabaseAdmin.from('integration_proposals')
+        .select('id,status,expires_at,proposals').eq('id', args.batchId).eq('user_id', auth.userId)
+        .in('status', ['needs_review','approved']).maybeSingle();
+      if (error) throw error;
+      if (!batch) return toolError(rpc.id, 'Incoming batch not found or no longer approvable.');
+      if (new Date(batch.expires_at).getTime() <= Date.now()) return toolError(rpc.id, 'This Incoming batch has expired.');
+      if (!Array.isArray(batch.proposals)) return toolError(rpc.id, 'Stored proposal data is invalid.');
+      const ids = new Set(args.proposalIds as string[]);
+      const known = new Map((batch.proposals as CaptureProposalItem[]).map((p) => [p.proposalId, p]));
+      if ([...ids].some((id) => !known.has(id))) return toolError(rpc.id, 'A proposalId does not belong to this batch.');
+      const blocked = [...ids].some((id) => known.get(id)?.blocked || known.get(id)?.status === 'excluded' || known.get(id)?.status === 'created');
+      if (blocked) return toolError(rpc.id, 'Blocked, dismissed or already-created proposals cannot be approved. Revise or select eligible proposals.');
+      const proposals = (batch.proposals as CaptureProposalItem[]).map((p) => p.status === 'created' || p.status === 'excluded'
+        ? { ...p, selected: false } : { ...p, selected: ids.has(p.proposalId) });
+      const { data: saved, error: saveError } = await supabaseAdmin.from('integration_proposals')
+        .update({ proposals, status: 'approved', approved_at: new Date().toISOString() })
+        .eq('id', args.batchId).eq('user_id', auth.userId).eq('status', batch.status).select('id').maybeSingle();
+      if (saveError) throw saveError;
+      if (!saved) return toolError(rpc.id, 'The batch changed before approval. Refresh the Inbox and try again.');
+      const authorization = request.headers.get('authorization') || '';
+      const headers = new Headers({ authorization, 'content-type': 'application/json' });
+      const response = await commitProposals(new NextRequest(new URL('/app/api/claude/v1/proposals/' + encodeURIComponent(saved.id) + '/commit', request.url), {
+        method: 'POST', headers, body: JSON.stringify({ confirmed: true }),
+      }), { params: { proposalId: saved.id } });
+      const result = await response.json();
+      return jsonRpc(rpc.id, { isError: !response.ok, structuredContent: { approved: true, batchId: saved.id, ...result }, content: [{ type: 'text', text: JSON.stringify({ approved: true, batchId: saved.id, ...result }) }] });
+    }
     if (name === 'dokkit_list_jobs') {
       if (!hasOnlyKeys(args, ['limit'])) return toolError(rpc.id, 'Only limit is accepted.');
       const limit = args.limit === undefined ? 50 : args.limit;
