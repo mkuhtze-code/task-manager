@@ -4,7 +4,7 @@ Dokkit is the system of record. Claude is an authenticated operational interface
 
 ## Connection model
 
-Apply the migrations `supabase/migrations/20261130011350_claude_ledger_integrations.sql` and `supabase/migrations/20261202090000_claude_operational_scopes.sql` before enabling this integration. With Dokkit's `/app` base path, the API base URL is `https://dokkit.space/app`. Use a user-scoped Dokkit integration token. Each token belongs to one Dokkit user/workspace and has these scopes:
+Apply the migrations `supabase/migrations/20261130011350_claude_ledger_integrations.sql`, `supabase/migrations/20261202090000_claude_operational_scopes.sql`, and `supabase/migrations/20261202120000_claude_travel_creation.sql` before enabling this integration. With Dokkit's `/app` base path, the API base URL is `https://dokkit.space/app`. Use a user-scoped Dokkit integration token. Each token belongs to one Dokkit user/workspace and has these scopes:
 
 - `today:read` — read Today, its commitments, open work and any trustworthy capacity snapshot.
 - `tasks:read` — list tasks and their stored scheduling/status fields.
