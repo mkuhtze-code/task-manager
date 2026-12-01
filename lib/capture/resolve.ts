@@ -301,9 +301,52 @@ function resolveJob(
   // own words, leave it unresolved rather than inheriting stale context.
   return { id: null, ambiguous: false };
 }
+function nearestScopedPlace(
+  rawText: string,
+  proposal: CaptureProposalItem,
+  context: CaptureGraphContext,
+): string | null {
+  const source = proposal.sourceText?.trim() || proposal.summary.trim();
+  const localSource = proposalLocalSource(source, proposal.summary);
+  const rawLower = rawText.toLocaleLowerCase();
+  const lookupPhrase = [localSource, proposal.summary, source]
+    .map((value) => value.trim())
+    .find((value) => value && rawLower.includes(value.toLocaleLowerCase()));
+  if (!lookupPhrase) return null;
+  const proposalStart = rawLower.indexOf(lookupPhrase.toLocaleLowerCase());
+  if (proposalStart < 0) return null;
+
+  const anchors: Array<{ name: string; index: number }> = [];
+  for (const place of context.places) {
+    for (const label of [place.name, ...(place.keywords ?? [])]) {
+      const needle = label.toLocaleLowerCase();
+      if (!needle) continue;
+      let index = rawLower.indexOf(needle);
+      while (index >= 0 && index < proposalStart) {
+        anchors.push({ name: place.name, index });
+        index = rawLower.indexOf(needle, index + needle.length);
+      }
+    }
+  }
+  if (!anchors.length) return null;
+
+  const sentenceStart = Math.max(
+    rawLower.lastIndexOf('.', proposalStart),
+    rawLower.lastIndexOf(';', proposalStart),
+    rawLower.lastIndexOf('\\n', proposalStart),
+  ) + 1;
+  const sentenceAnchors = anchors.filter((anchor) => anchor.index >= sentenceStart);
+  const scope = sentenceAnchors.length
+    ? sentenceAnchors
+    : [anchors.reduce((latest, anchor) => anchor.index > latest.index ? anchor : latest)];
+  const names = [...new Set(scope.map((anchor) => normalize(anchor.name)))];
+  return names.length === 1 ? scope[0].name : null;
+}
+
 function resolvePlace(
   proposal: CaptureProposalItem,
   context: CaptureGraphContext,
+  rawText: string,
 ): string | null {
   // A location carried by an upstream semantic projection is not enough:
   // it must be named in this act's own source span.
@@ -318,7 +361,8 @@ function resolvePlace(
   const distinct = [
     ...new Map(matches.map((place) => [normalize(place.name), place] as const)).values(),
   ];
-  return distinct.length === 1 ? distinct[0].name : null;
+  if (distinct.length === 1) return distinct[0].name;
+  return distinct.length === 0 ? nearestScopedPlace(rawText, proposal, context) : null;
 }
 
 const FILLER = new Set([
@@ -390,7 +434,7 @@ export function resolveCaptureProposals(
         ? input.context.currentJobId
         : null;
     const jobId = jobMatch.id ?? focusedJobId;
-    const locationText = resolvePlace(proposal, input.context);
+    const locationText = resolvePlace(proposal, input.context, input.rawText);
     const existingTaskId = resolveExistingTask(proposal, jobId, input.context);
     const resolved: CaptureProposalItem = { ...proposal };
 
