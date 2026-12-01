@@ -21,7 +21,7 @@ function loadDevelopmentCorpus(): CorpusRecord[] {
   const files = readdirSync(directory).filter((file) => file.endsWith('.jsonl')).sort();
   return files.flatMap((file) =>
     readFileSync(join(directory, file), 'utf8')
-      .split(/\\r?\\n/)
+      .split(/\r?\n/)
       .map((line) => line.trim())
       .filter(Boolean)
       .map((line, index) => {
