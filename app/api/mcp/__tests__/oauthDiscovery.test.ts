@@ -45,7 +45,7 @@ describe('Dokkit MCP OAuth discovery', () => {
       ok: true,
       userId: 'user-1',
       tokenId: null,
-      scopes: ['day:read', 'proposals:write', 'proposals:commit'],
+      scopes: ['today:read', 'tasks:read', 'tasks:manage', 'jobs:read', 'meetings:read', 'travel:read', 'inbox:read', 'inbox:manage'],
       authMethod: 'oauth',
     });
     const request = new NextRequest('https://www.dokkit.space/app/api/mcp', {
