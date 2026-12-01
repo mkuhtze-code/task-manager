@@ -54,13 +54,16 @@ export async function stageInboundEmail(userId: string, rawText: string, timeZon
   const resolved = resolveCaptureProposals({ rawText, proposals:interpretation.proposals, context:graph });
   // Keep the webhook's deterministic path fast; advisory enrichment must not delay review.
   const proposals = resolved.map((p) => {
-    const emailTriage = classifyEmailAct(p.sourceText || p.summary);
+    const emailTriage = p.sourceText?.trim() ? classifyEmailAct(p.sourceText) : {
+      intent: 'unclear' as const, responsibility: 'unclear' as const, confidence: 0.2,
+      explanation: 'The original action text is unavailable, so responsibility cannot be established.',
+    };
     return {
       ...p,
       jobName:p.jobId ? graph.jobs.find((j) => j.id === p.jobId)?.name ?? null : null,
       // External commitments, completed updates, questions and FYI content are
       // visible for context but are never preselected as work owned by the user.
-      selected:!['sender_commitment','completed_update','question','information'].includes(emailTriage.intent), status:'pending' as const,
+      selected:!!p.sourceText?.trim() && !['sender_commitment','completed_update','question','information'].includes(emailTriage.intent), status:'pending' as const,
       idempotencyTaskId:p.idempotencyTaskId ?? randomUUID(), createdTaskId:null,
       legacyFields:{ ...(p.legacyFields ?? {}), emailTriage },
     };
