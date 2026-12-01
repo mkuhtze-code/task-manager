@@ -85,4 +85,29 @@ describe('inbound email webhook gates',()=>{
   expect(mocks.stage).not.toHaveBeenCalled();
   expect(mocks.insert).not.toHaveBeenCalled();
  });
+ it('keeps a message in Information when Capture finds no actionable proposal',async()=>{
+  mocks.mailbox={id:'mailbox-1',user_id:'user-1',allow_from:null};
+  mocks.stage.mockResolvedValueOnce(null);
+  vi.stubGlobal('fetch',vi.fn(async()=>new Response(JSON.stringify({data:{subject:'Monthly update',text:'For your records, the inspection is complete.'}}),{status:200,headers:{'content-type':'application/json'}})));
+  const response=await POST(request());
+  expect(response.status).toBe(200);
+  expect(mocks.update).toHaveBeenCalledWith('inbound_messages',expect.objectContaining({status:'informational',body_text:'For your records, the inspection is complete.'}));
+  vi.unstubAllGlobals();
+ });
+ it('stores a supported text attachment privately and links its extracted text to the email',async()=>{
+  mocks.mailbox={id:'mailbox-1',user_id:'user-1',allow_from:null};
+  const responses=[
+   new Response(JSON.stringify({data:{subject:'Invoice',text:'Please see the attached invoice.'}}),{status:200,headers:{'content-type':'application/json'}}),
+   new Response(JSON.stringify({data:[{id:'att-1',filename:'invoice.txt',content_type:'text/plain',size:13,download_url:'https://files.resend.com/invoice.txt'}]}),{status:200,headers:{'content-type':'application/json'}}),
+   new Response('Invoice 12345',{status:200}),
+  ];
+  vi.stubGlobal('fetch',vi.fn(async()=>responses.shift()!));
+  const response=await POST(request());
+  expect(response.status).toBe(200);
+  expect(mocks.upload).toHaveBeenCalledOnce();
+  expect(mocks.insert).toHaveBeenCalledWith('inbound_email_attachments',expect.objectContaining({
+   inbound_message_id:'message-1',filename:'invoice.txt',extraction_status:'extracted',extracted_text:'Invoice 12345',
+  }));
+  vi.unstubAllGlobals();
+ });
 });
