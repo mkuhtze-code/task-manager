@@ -124,6 +124,7 @@ There is no generic table/API proxy, arbitrary SQL interface, credential-managem
 
 - Read requests are scoped to the token owner.
 - Direct task writes require an explicit user instruction and `tasks:manage`; Dokkit Capture and the shared commit engine remain authoritative.
+- Direct job creation requires an explicit user instruction and `jobs:manage`; direct meeting creation requires an explicit user instruction and `meetings:manage`. Both use the existing server-side domain APIs and entitlement checks.
 - External email and other inbound information remains in Incoming and requires explicit owner approval through `inbox:manage`.
 - No permanent-delete operation is exposed; there is no arbitrary database access.
 - The app's task mutation and Capture commit paths remain authoritative.
