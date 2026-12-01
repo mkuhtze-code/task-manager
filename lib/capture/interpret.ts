@@ -308,19 +308,12 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
     // Keep the original proposal identity/content, but fill temporal facets
     // from the sentence-local deterministic parse when the broad dump parse
     // lost them.
-    const preserveSemanticCorrection = /\b(?:actually|sorry|i\s+mean|no\s+wait)\b/i.test(existing.sourceText ?? '');
     actionProposals[existingIndex] = {
       ...existing,
-      dueDate: preserveSemanticCorrection
-        ? existing.dueDate ?? recovered.dueDate
-        : recovered.dueDate ?? existing.dueDate,
-      surfaceDate: preserveSemanticCorrection
-        ? existing.surfaceDate ?? recovered.surfaceDate
-        : recovered.surfaceDate ?? existing.surfaceDate,
-      intendedTime: preserveSemanticCorrection
-        ? existing.intendedTime ?? recovered.intendedTime
-        : recovered.intendedTime ?? existing.intendedTime,
-      timeRole: existing.timeRole ?? recovered.timeRole,
+      dueDate: recovered.dueDate ?? existing.dueDate,
+      surfaceDate: recovered.surfaceDate ?? existing.surfaceDate,
+      intendedTime: recovered.intendedTime ?? existing.intendedTime,
+      timeRole: recovered.timeRole ?? existing.timeRole,
       estimateMins: recovered.estimateMins ?? existing.estimateMins,
       legacyFields: { ...(recovered.legacyFields ?? {}), ...(existing.legacyFields ?? {}) },
     };
