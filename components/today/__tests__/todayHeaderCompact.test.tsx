@@ -42,7 +42,8 @@ describe('TodayHeader compact day-object mode', () => {
     );
 
     expect(screen.getByTestId('today-day-object-header')).toBeTruthy();
-    expect(screen.getByRole('heading', { name: /Monday/ })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Today' })).toBeTruthy();
+    expect(screen.getByText(/Monday, Nov 4/)).toBeTruthy();
     expect(screen.getByRole('button', { name: /Capture/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Map' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Reality check' })).toBeTruthy();
