@@ -151,10 +151,10 @@ describe('feedback, replies and errors', () => {
     expect(errs[0].href).toBe('/admin/errors');
   });
 
-  it('truncates long details to 120 characters', () => {
+  it('truncates feedback details to 80 characters', () => {
     const long = 'x'.repeat(1000);
     const events = feedbackEvents([{ id: 'f-long', message: long, is_anonymous: true, submitter_email: null, created_at: T0 }]);
-    expect(events[0].detail).toHaveLength(120);
+    expect(events[0].detail).toHaveLength(80);
   });
 });
 
