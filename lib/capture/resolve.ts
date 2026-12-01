@@ -87,28 +87,33 @@ function phraseMatches(source: string, phrase: string): boolean {
 type JobResolution = { id: string | null; ambiguous: boolean };
 
 function jobLabelMatches(source: string, label: string): boolean {
-  // Exact full names and explicit aliases are authoritative.
-  if (phraseOccurs(source, label)) return true;
+  if (phraseMatches(source, label)) return true;
 
-  const sourceTokens = normalize(source).split(' ');
+  // Speakers often use the distinctive first word of a saved job name
+  // ("Mellons" for "Mellons Bay", "Riverside" for "Riverside Apartments").
   const distinctive = normalize(label).split(' ').find((token) =>
     token.length >= 5 && !['project', 'service', 'works'].includes(token)
   );
-  // A bare "for Hobson" may refer to a supplier/client/place. Apply this
-  // guard before edit-distance matching so "Hobson" cannot fuzzy-match the
-  // saved alias "Hobsen" and silently attach a materials order to a Job.
-  const forIndex = sourceTokens.indexOf('for');
-  if (distinctive && forIndex >= 0 && sourceTokens[forIndex + 1] === distinctive && !sourceTokens.includes('job')) {
-    return false;
-  }
-
-  if (phraseMatches(source, label)) return true;
-  // Speakers often use the distinctive first word of a saved job name
-  // ("Mellons" for "Mellons Bay", "Riverside" for "Riverside Apartments").
-  // Treat that as a local mention so two jobs in one act remain ambiguous.
-  return !!distinctive && sourceTokens.includes(distinctive);
+  return !!distinctive && normalize(source).split(' ').includes(distinctive);
 }
 
+function weakForJobMatches(source: string, context: CaptureGraphContext): CaptureGraphJob[] {
+  const tokens = normalize(source).split(' ');
+  const forIndexes = tokens.flatMap((token, index) => token === 'for' ? [index] : []);
+  if (!forIndexes.length || tokens.includes('job')) return [];
+  return context.jobs.filter((job) =>
+    [job.name, ...(job.aliases ?? [])].some((label) => {
+      if (phraseOccurs(source, label)) return false;
+      const distinctive = normalize(label).split(' ').find((token) =>
+        token.length >= 5 && !['project', 'service', 'works'].includes(token)
+      );
+      return !!distinctive && forIndexes.some((index) => {
+        const mention = tokens[index + 1] ?? '';
+        return mention === distinctive || editDistanceAtMostOne(mention, distinctive);
+      });
+    })
+  );
+}
 function jobsMentionedIn(text: string, context: CaptureGraphContext): CaptureGraphJob[] {
   return [
     ...new Map(
@@ -212,9 +217,17 @@ function resolveJob(
   const sourceMatches = jobsMentionedIn(source, context);
   const localSource = proposalLocalSource(source, summary);
   const localSourceMatches = jobsMentionedIn(localSource, context);
-  const summaryMatches = summary && summary !== source
-    ? jobsMentionedIn(summary, context)
+  // Only a full multi-word Job name/alias can override a broader source
+  // span. A single distinctive word is useful for local recall, but is not
+  // enough to silently assign a Job when several are present in the dump.
+  const summaryMatches = summary
+    ? context.jobs.filter((job) =>
+        [job.name, ...(job.aliases ?? [])].some((label) =>
+          normalize(label).split(' ').length >= 2 && phraseMatches(summary, label)
+        )
+      )
     : [];
+  const weakForMatches = weakForJobMatches(source, context);
   const rawObjectText = proposal.legacyFields?.objectText;
   const objectText = typeof rawObjectText === 'string' ? rawObjectText.trim() : '';
   const objectMatches = objectText ? jobsMentionedIn(objectText, context) : [];
@@ -229,7 +242,16 @@ function resolveJob(
     localSourceMatches.length > 1 ||
     objectMatches.length > 1;
 
-  // An explicit Job in the proposal's own summary is stronger than
+  if (weakForMatches.length) {
+    const weakIds = new Set(weakForMatches.map((job) => job.id));
+    const otherRawMentions = rawMatches.filter((job) => !weakIds.has(job.id));
+    if (otherRawMentions.length || rawMatches.length > weakForMatches.length) {
+      return { id: null, ambiguous: true };
+    }
+    if (summaryMatches.length === 0) return { id: null, ambiguous: false };
+  }
+
+  // An explicit full Job name in the proposal's own summary is stronger than
   // broader source-span matches from neighbouring acts.
   if (summaryMatches.length === 1) {
     return { id: summaryMatches[0].id, ambiguous: false };
