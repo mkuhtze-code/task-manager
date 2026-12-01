@@ -453,10 +453,7 @@ function scoreCandidate(
     );
   }
 
-  if (
-    word === "you're" ||
-    word === 'youre'
-  ) {
+  if (word === "you're") {
     if (
       [
         'checking',

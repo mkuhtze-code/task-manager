@@ -32,6 +32,8 @@ describe('meeting creation API', () => {
     const query: any = {
       insert: vi.fn(() => query),
       select: vi.fn(() => query),
+      eq: vi.fn(() => query),
+      maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
       single: vi.fn().mockResolvedValue({ data: { id: 'meeting-1' }, error: null }),
     };
     from.mockReturnValue(query);

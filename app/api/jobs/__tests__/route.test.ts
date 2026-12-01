@@ -32,6 +32,8 @@ describe('job creation API', () => {
     const query: any = {
       insert: vi.fn(() => query),
       select: vi.fn(() => query),
+      eq: vi.fn(() => query),
+      maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
       single: vi.fn().mockResolvedValue({ data: { id: 'job-1', name: 'Riverside' }, error: null }),
     };
     from.mockReturnValue(query);
