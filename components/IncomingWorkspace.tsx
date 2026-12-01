@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { authedFetch, authedGet } from '@/lib/authedFetch';
 
 type ProposalItem = {
@@ -99,7 +100,8 @@ export default function IncomingWorkspace() {
   return (
     <section className="incoming-page" aria-labelledby="incoming-title">
       <header className="incoming-page__header">
-        <div>
+        <div className="incoming-page__identity">
+          <Link href="/" className="incoming-page__back" aria-label="Return to Today"><span aria-hidden="true">←</span><span>Today</span></Link>
           <span className="incoming-page__eyebrow">DOKKIT WORKSPACE · INBOUND</span>
           <h1 id="incoming-title">Incoming</h1>
           <p>Work arriving from email and connected tools lands here first. Review what Dokkit understood, then approve what should become part of your day. Nothing is added without your approval.</p>
