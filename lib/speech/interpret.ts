@@ -840,8 +840,8 @@ export function interpretSpeech(
                   : 'UNKNOWN';
 
   const semanticCertainty = semantic.acts.find((act) => act.certainty)?.certainty;
-  const hasExplicitHedge = /\\b(?:maybe|perhaps|possibly|sometime|not\\s+sure|might)\\b/i.test(text);
-  const hasExplicitCertainty = /\\b(?:absolutely|definitely|certainly|without\\s+doubt)\\b/i.test(text);
+  const hasExplicitHedge = /\b(?:maybe|perhaps|possibly|sometime|not\s+sure|might)\b/i.test(text);
+  const hasExplicitCertainty = /\b(?:absolutely|definitely|certainly|without\s+doubt)\b/i.test(text);
   const certainty: SpeechCertainty = semantic.mustNotCreateTask
     ? (semanticCertainty ?? mapCommunicationCertainty(derived.certainty))
     : hasExplicitHedge
