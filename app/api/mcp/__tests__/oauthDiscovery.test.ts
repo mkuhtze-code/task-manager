@@ -58,6 +58,6 @@ describe('Dokkit MCP OAuth discovery', () => {
     const payload = await response.json();
     expect(response.status).toBe(200);
     expect(payload.result.serverInfo.name).toBe('dokkit');
-    expect(authenticate).toHaveBeenCalledWith(request, 'day:read');
+    expect(authenticate).toHaveBeenCalledWith(request, 'today:read');
   });
 });
