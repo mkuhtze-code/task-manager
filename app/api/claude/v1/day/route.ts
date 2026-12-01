@@ -44,7 +44,7 @@ function validDay(value: string | null): value is string {
 }
 
 export async function GET(request: NextRequest) {
-  const auth = await authenticateClaudeRequest(request, 'day:read');
+  const auth = await authenticateClaudeRequest(request, 'today:read');
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
   const { data: savedSettings, error: settingsLookupError } = await supabaseAdmin
