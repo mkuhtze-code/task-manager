@@ -69,13 +69,13 @@ export async function POST(request: NextRequest, context: Context) {
     .maybeSingle();
 
   if (batchError) {
-    console.error('[claude-commit] proposal lookup failed', batchError.message);
+    console.error('[proposal-commit] proposal lookup failed', batchError.message);
     return NextResponse.json({ error: 'Could not load the pending proposal.' }, { status: 500 });
   }
   if (!batch) return NextResponse.json({ error: 'Proposal not found for this workspace.' }, { status: 404 });
   if (batch.status === 'committed') return NextResponse.json({ status: 'committed', committed: true, message: 'This proposal was already committed.' });
   if (batch.status !== 'approved') {
-    return NextResponse.json({ status: 'needs_review', error: 'The workspace owner must approve this proposal in Dokkit before Claude can commit it.', committed: false }, { status: 409 });
+    return NextResponse.json({ status: 'needs_review', error: 'The workspace owner must approve this proposal in Dokkit Incoming before it can be committed.', committed: false }, { status: 409 });
   }
   if (new Date(batch.expires_at).getTime() <= Date.now()) {
     await supabaseAdmin.from('integration_proposals').update({ status: 'expired' }).eq('id', proposalId).eq('user_id', userId);
@@ -141,8 +141,7 @@ export async function POST(request: NextRequest, context: Context) {
           .neq('status', 'done').select('id').maybeSingle();
         if (error) throw new Error(error.message);
         if (!data) throw new Error('The target task is no longer open in this workspace.');
-        if (!data) throw new Error('The task insert was not confirmed.');
-      return data.id;
+        return data.id;
       }
 
       const { data: existing, error: lookupError } = await supabaseAdmin.from('tasks')

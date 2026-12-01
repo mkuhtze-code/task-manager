@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { authedFetch, authedGet } from '@/lib/authedFetch';
+import { authedFetch, authedGet, apiUrl } from '@/lib/authedFetch';
+import { supabase } from '@/lib/supabaseClient';
 
 type ProposalItem = {
   proposalId: string;
@@ -15,6 +16,9 @@ type ProposalItem = {
   jobName?: string | null;
   surfaceDate?: string | null;
   intendedTime?: string | null;
+  dueDate?: string | null;
+  timeRole?: string | null;
+  locationText?: string | null;
 };
 type ProposalBatch = {
   id: string;
@@ -34,6 +38,7 @@ export default function IncomingWorkspace() {
   const [mailLoading, setMailLoading] = useState(true);
   const [busyId, setBusyId] = useState('');
   const [mailBusy, setMailBusy] = useState(false);
+  const [mailFrom, setMailFrom] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -49,6 +54,7 @@ export default function IncomingWorkspace() {
       const result = await authedGet<{ mailbox?: Mailbox; error?: string }>('/api/integrations/email/mailbox');
       if (!result.ok) throw new Error(result.data.error || 'Could not load the inbound address.');
       setMailbox(result.data.mailbox ?? null);
+      setMailFrom((result.data.mailbox?.allow_from ?? []).join(', '));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not load the inbound address.');
     } finally {
@@ -72,9 +78,43 @@ export default function IncomingWorkspace() {
       const result = await authedFetch('/api/integrations/email/mailbox', {});
       if (!result?.address) throw new Error(result?.error || 'Could not create the inbound address.');
       setMailbox({ address: result.address, allow_from: null, created_at: new Date().toISOString() });
+      setMailFrom('');
       setNotice('Your Dokkit inbound address is ready.');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not create the inbound address.');
+    } finally { setMailBusy(false); }
+  }
+
+
+  async function rotateMailbox() {
+    if (!window.confirm('Rotate this address? The old address will stop accepting email.')) return;
+    setMailBusy(true); setError(''); setNotice('');
+    try {
+      const result = await authedFetch('/api/integrations/email/mailbox/rotate', {});
+      if (!result?.address) throw new Error(result?.error || 'Could not rotate the inbound address.');
+      setMailbox((current) => current ? { ...current, address: result.address, allow_from: null, created_at: new Date().toISOString() } : current);
+      setNotice('Inbound address rotated. The previous address is no longer active.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not rotate the inbound address.');
+    } finally { setMailBusy(false); }
+  }
+
+  async function saveAllowFrom() {
+    setMailBusy(true); setError(''); setNotice('');
+    const allowFrom = mailFrom.trim() ? mailFrom.split(',').map((value) => value.trim()).filter(Boolean) : null;
+    try {
+      const { data } = await supabase.auth.getSession();
+      const response = await fetch(apiUrl('/api/integrations/email/mailbox'), {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (data.session?.access_token ?? '') },
+        body: JSON.stringify({ allowFrom }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result?.error || 'Could not save sender rule.');
+      setMailbox((current) => current ? { ...current, allow_from: result.allowFrom } : current);
+      setNotice('Sender rule saved.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not save sender rule.');
     } finally { setMailBusy(false); }
   }
 
@@ -89,7 +129,7 @@ export default function IncomingWorkspace() {
     setBusyId(batch.id); setError(''); setNotice('');
     try {
       if (batch.status === 'needs_review') {
-        const approval = await authedFetch('/api/integrations/claude/proposals/' + batch.id + '/approve', {});
+        const approval = await authedFetch('/api/incoming/proposals/' + batch.id + '/approve', {});
         if (!approval?.approved) throw new Error(approval?.error || 'Approval could not be recorded.');
       }
       const result = await authedFetch('/api/incoming/proposals/' + batch.id + '/commit', { confirmed: true });
@@ -128,11 +168,22 @@ export default function IncomingWorkspace() {
           )}
         </div>
         <div className="incoming-page__mailbox-actions">
-          {mailbox ? <button type="button" className="btn btn-steel" onClick={() => void copyAddress()}>Copy address</button> : (
+          {mailbox ? <>
+            <button type="button" className="btn btn-steel" onClick={() => void copyAddress()}>Copy address</button>
+            <button type="button" className="btn btn-secondary" disabled={mailBusy} onClick={() => void rotateMailbox()}>Rotate address</button>
+          </> : (
             <button type="button" className="btn btn-steel" disabled={mailBusy || mailLoading} onClick={() => void createMailbox()}>{mailBusy ? 'Creating…' : 'Create email address'}</button>
           )}
-          <Link className="btn btn-secondary" href="/integrations/claude">Connection settings</Link>
+          <Link className="btn btn-secondary" href="/integrations/claude">Claude & MCP</Link>
         </div>
+        {mailbox ? <div className="incoming-page__sender-rules">
+          <label htmlFor="incoming-allow-from">Accepted senders <span>(comma-separated email addresses)</span></label>
+          <div className="incoming-page__sender-row">
+            <input id="incoming-allow-from" value={mailFrom} onChange={(event) => setMailFrom(event.target.value)} placeholder="Leave blank to accept any sender" />
+            <button type="button" className="btn btn-secondary" disabled={mailBusy} onClick={() => void saveAllowFrom()}>Save sender rule</button>
+          </div>
+          <small>{mailbox.allow_from?.length ? 'Only these senders can submit work to this address.' : 'Any sender can submit work to this private address. Attachments are not processed.'}</small>
+        </div> : null}
       </section>
 
       <section aria-labelledby="incoming-queue-heading">
@@ -144,7 +195,7 @@ export default function IncomingWorkspace() {
           <div className="incoming-page__list">
             {batches.map((batch) => {
               const proposals = batch.proposals ?? [];
-              const actionable = proposals.filter((item) => item.status !== 'created' && item.status !== 'excluded');
+              const actionable = proposals.filter((item) => item.status !== 'created' && item.status !== 'excluded' && item.selected !== false);
               return (
                 <article className="incoming-page__item" key={batch.id}>
                   <div className="incoming-page__item-top">
@@ -159,12 +210,16 @@ export default function IncomingWorkspace() {
                         <span>{item.summary || 'Unlabelled proposal'}</span>
                         {item.jobName ? <small>{item.jobName}</small> : null}
                         {item.surfaceDate ? <small>{item.surfaceDate}</small> : null}
-                        {item.blocked ? <small>Needs clarification</small> : null}
+                        {item.dueDate ? <small>Due {item.dueDate}</small> : null}
+                        {item.intendedTime ? <small>{item.intendedTime}</small> : null}
+                        {item.timeRole && item.timeRole !== 'unknown' ? <small>{item.timeRole}</small> : null}
+                        {item.locationText ? <small>{item.locationText}</small> : null}
+                        {item.blocked ? <small>{item.blockReason || 'Needs clarification'}</small> : null}
                       </li>
                     ))}
                   </ul>
                   <div className="incoming-page__item-footer">
-                    <span className="incoming-page__count">{actionable.length} items ready for the approval step · Expires {new Date(batch.expires_at).toLocaleDateString()}</span>
+                    <span className="incoming-page__count">{actionable.length} selected · {proposals.filter((item) => item.blocked && item.selected !== false).length} need clarification · Expires {new Date(batch.expires_at).toLocaleDateString()}</span>
                     <button type="button" className="btn btn-steel" disabled={!!busyId || batch.status === 'expired' || batch.status === 'cancelled'} onClick={() => void approveAndCommit(batch)}>
                       {busyId === batch.id ? 'Adding approved work…' : batch.status === 'approved' ? 'Add approved work to Dokkit' : 'Approve & add to Dokkit'}
                     </button>

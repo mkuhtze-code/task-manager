@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { authedFetch, authedGet, apiUrl } from '@/lib/authedFetch';
 import { supabase } from '@/lib/supabaseClient';
 
@@ -145,6 +146,8 @@ export function ClaudeIntegrationSettings() {
         <h1>Claude reads the ledger. Dokkit keeps authority.</h1>
         <p>Create a scoped credential for Claude or a Claude-driven work system. Read access is direct; writes are proposals first and require your approval inside Dokkit.</p>
       </header>
+
+      <p className="claude-settings-page__notice">Incoming email and proposal review now live in Dokkit itself. <Link href="/incoming">Open Incoming →</Link></p>
 
       <section className="claude-settings-page__panel">
         <div className="claude-settings-page__panel-heading">
