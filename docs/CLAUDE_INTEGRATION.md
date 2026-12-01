@@ -136,7 +136,7 @@ There is no generic table/API proxy, arbitrary SQL interface, credential-managem
 
 ## Inbound email
 
-Apply migration `supabase/migrations/20261201090000_inbound_email_mailboxes.sql`. In **Preferences → Integrations → Anthropic Claude**, the **Email into Dokkit** section creates a per-user address at `<random-local-part>@in.dokkit.space`. Forward or BCC work email to it. Messages are interpreted through the same deterministic Capture interpreter and staged as `integration_proposals` with source `email`; nothing is written until the owner approves in Dokkit.
+Apply migrations `supabase/migrations/20261201090000_inbound_email_mailboxes.sql` and `supabase/migrations/20261202150000_inbound_email_information_attachments.sql` before deploying the informational-email and attachment changes. In **Preferences → Integrations → Anthropic Claude**, the **Email into Dokkit** section creates a per-user address at `<random-local-part>@in.dokkit.space`. Forward or BCC work email to it. Messages are interpreted through the same deterministic Capture interpreter and staged as `integration_proposals` with source `email`; nothing is written until the owner approves in Dokkit.
 
 Mailbox endpoints (session-authenticated):
 
