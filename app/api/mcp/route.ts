@@ -63,7 +63,7 @@ export async function POST(request: NextRequest) {
   try { rpc = await request.json(); } catch { return errorRpc(null, -32700, 'Parse error'); }
   if (rpc?.jsonrpc !== '2.0' || typeof rpc.method !== 'string') return errorRpc(rpc?.id ?? null, -32600, 'Invalid request');
   if (rpc.method === 'notifications/initialized') return new NextResponse(null, { status: 202 });
-  if (rpc.method === 'initialize') return jsonRpc(rpc.id, { protocolVersion: '2025-03-26', capabilities: { tools: {} }, serverInfo: { name: 'dokkit', version: '1.3.0' } });
+  if (rpc.method === 'initialize') return jsonRpc(rpc.id, { protocolVersion: '2025-03-26', capabilities: { tools: {} }, serverInfo: { name: 'dokkit', version: '1.4.0' } });
   if (rpc.method === 'ping') return jsonRpc(rpc.id, {});
   if (rpc.method === 'tools/list') {
     const grantedTools = tools.filter((tool) => auth.scopes.includes(tool.requiredScope)).map((tool) => ({ name: tool.name, description: tool.description, inputSchema: tool.inputSchema }));
