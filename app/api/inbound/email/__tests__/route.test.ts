@@ -50,4 +50,23 @@ describe('inbound email webhook gates',()=>{
   expect(mocks.insert).toHaveBeenCalledWith('inbound_messages',expect.objectContaining({status:'ignored'}));
   expect(mocks.stage).not.toHaveBeenCalled();
  });
+
+ it('fetches verified message content and stages it for owner review',async()=>{
+  mocks.mailbox={id:'mailbox-1',user_id:'user-1',allow_from:null};
+  vi.stubGlobal('fetch',vi.fn(async()=>new Response(JSON.stringify({data:{subject:'Warranty',text:'Call Ben tomorrow at 9'}}),{status:200,headers:{'content-type':'application/json'}})));
+  const response=await POST(request());
+  expect(response.status).toBe(200);
+  expect(mocks.stage).toHaveBeenCalledWith('user-1',expect.stringContaining('Call Ben tomorrow at 9'));
+  expect(mocks.insert).toHaveBeenCalledWith('inbound_messages',expect.objectContaining({status:'received'}));
+  expect(mocks.update).toHaveBeenCalledWith('inbound_messages',expect.objectContaining({status:'staged',proposal_batch_id:'proposal-batch-1'}));
+  vi.unstubAllGlobals();
+ });
+ it('returns the prior status for duplicate provider message ids',async()=>{
+  mocks.mailbox={id:'mailbox-1',user_id:'user-1',allow_from:null};
+  mocks.prior={id:'prior-message',status:'staged'};
+  const response=await POST(request());
+  expect(response.status).toBe(200);
+  expect(mocks.stage).not.toHaveBeenCalled();
+  expect(mocks.insert).not.toHaveBeenCalled();
+ });
 });
