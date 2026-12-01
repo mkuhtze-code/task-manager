@@ -57,7 +57,8 @@ describe('TodayHeader compact day-object mode', () => {
     fireEvent.click(screen.getByRole('button', { name: 'More' }));
     expect(screen.getByRole('button', { name: /Map/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Close the loop/ })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Update route' })).toBeTruthy();
+    // Route refresh is only offered when the surface has geolocation context.
+    expect(screen.queryByRole('button', { name: 'Update route' })).toBeNull();
     expect(container.querySelector('.today-timebar')).toBeNull();
     expect(screen.queryByText('DAY TIMELINE')).toBeNull();
 
