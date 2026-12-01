@@ -53,7 +53,7 @@ export async function PATCH(request: NextRequest) {
     localPart = body.localPart.trim().toLowerCase();
     if (!LOCAL_PART.test(localPart) || RESERVED.has(localPart)) return NextResponse.json({error:'Use 1–30 letters, numbers, dots or hyphens; do not use a reserved address.'},{status:400});
   }
-  const update: Record<string, unknown> = {};
+  const update: { allow_from?: string[] | null; local_part?: string } = {};
   if (hasAllowFrom) update.allow_from = body.allowFrom===null ? null : (body.allowFrom as string[]).map(v=>v.trim().toLowerCase());
   if (localPart) update.local_part = localPart;
   const {data,error}=await supabaseAdmin.from('inbound_mailboxes').update(update).eq('user_id',auth.userId).eq('active',true).select('local_part,allow_from').maybeSingle();
