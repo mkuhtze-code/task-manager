@@ -114,7 +114,7 @@ export async function POST(request: NextRequest) {
       const { data: days, error: dayError } = tripIds.length ? await supabaseAdmin.from('trip_days').select('id,trip_id,date,day_start,day_end,arrival_time,departure_time').in('trip_id', tripIds).gte('date', args.startDate).lte('date', args.endDate).order('date', { ascending: true }) : { data: [], error: null };
       if (dayError) throw new Error('Could not read trip days.');
       const dayIds = (days ?? []).map((day) => day.id);
-      const { data: stops, error: stopError } = dayIds.length ? await supabaseAdmin.from('activities').select('id,trip_day_id,text,presence,status,order_index,location_text,job_id,start_time,end_time,drive_mins_to_next').eq('user_id', auth.userId).in('trip_day_id', dayIds).order('order_index', { ascending: true }) : { data: [], error: null };
+      const { data: stops, error: stopError } = dayIds.length ? await supabaseAdmin.from('activities').select('id,trip_day_id,text,presence,status,order_index,location_text,job_id,drive_mins_to_next').eq('user_id', auth.userId).in('trip_day_id', dayIds).order('order_index', { ascending: true }) : { data: [], error: null };
       if (stopError) throw new Error('Could not read travel stops.');
       const result = (trips ?? []).map((trip) => ({ ...trip, days: (days ?? []).filter((day) => day.trip_id === trip.id).map((day) => ({ ...day, stops: (stops ?? []).filter((stop) => stop.trip_day_id === day.id) })) }));
       return jsonRpc(rpc.id, { isError: false, structuredContent: { trips: result }, content: [{ type: 'text', text: JSON.stringify({ trips: result }) }] });
