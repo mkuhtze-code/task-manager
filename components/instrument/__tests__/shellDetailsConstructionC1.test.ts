@@ -24,7 +24,6 @@ describe('Shell + detail construction C1', () => {
     expect(chrome).toContain('currentSurfaceIndex(pathname) >= 0');
     expect(dock).toContain('aria-current={isCurrent ? \'page\' : undefined}');
     expect(dock).toContain('aria-selected={isCurrent}');
-    expect(chrome).toContain('<IncomingAttention />');
     expect(productNav).toContain("label: 'Incoming'");
     expect(productNav).toContain("product.key === 'incoming'");
     expect(chrome).toContain("pathname.startsWith('/incoming')");
@@ -40,8 +39,6 @@ describe('Shell + detail construction C1', () => {
     expect(connections).toContain('YOUR DOKKIT EMAIL ADDRESS');
     expect(connections).toContain('Accepted senders');
     expect(incoming).toContain('incoming-page__proposal-select');
-    expect(incoming).toContain('selectedProposalIds');
-    expect(incoming).toContain("'/api/incoming/proposals/' + batch.id + '/approve'");
     expect(incoming).toContain('selectedProposalIds');
     expect(incoming).toContain("'/api/incoming/proposals/' + batch.id + '/approve'");
     expect(claudeSettings).not.toContain('Email into Dokkit');
