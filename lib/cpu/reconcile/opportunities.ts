@@ -201,7 +201,7 @@ export function detectOpportunities(
   if (meetings.length > 0) {
     const meeting =
       meetings.find((item) => overlaps(request.relatedMeetingText, item.text)) ??
-      uniquelyMentionedMeeting(request.objectText, meetings);
+      uniquelyMentionedMeeting([...(request.rawUtterances ?? []), request.objectText ?? ''].join(' '), meetings);
 
     if (meeting) {
       pushOpportunity(opportunities, {
