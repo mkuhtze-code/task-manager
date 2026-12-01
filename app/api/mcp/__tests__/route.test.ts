@@ -43,7 +43,13 @@ describe('remote MCP transport',()=>{
   ]);
   expect(body.result.tools.every((tool:{name:string})=>!/(account|profile|preference|security|billing|entitlement|connection)/i.test(tool.name))).toBe(true);
  });
- it('does not expose job reads to a credential without jobs:read',async()=>{\n  auth.mockImplementation(async (_request:unknown, scope:string)=>scope==='day:read'?{ok:false,status:403,error:'missing'}:scope==='jobs:read'?{ok:false,status:403,error:'missing'}:{ok:true,userId:'user-1',tokenId:'token-1',scopes:['day:read']});\n  const response=await POST(request({jsonrpc:'2.0',id:8,method:'tools/call',params:{name:'dokkit_list_jobs',arguments:{}}}));\n  const body=await response.json();\n  expect(body.result.isError).toBe(true);\n });\n it('stages through the existing proposals route',async()=>{
+ it('does not expose job reads to a credential without jobs:read',async()=>{
+  auth.mockImplementation(async (_request:unknown, scope:string)=>scope==='day:read'?{ok:false,status:403,error:'missing'}:scope==='jobs:read'?{ok:false,status:403,error:'missing'}:{ok:true,userId:'user-1',tokenId:'token-1',scopes:['day:read']});
+  const response=await POST(request({jsonrpc:'2.0',id:8,method:'tools/call',params:{name:'dokkit_list_jobs',arguments:{}}}));
+  const body=await response.json();
+  expect(body.result.isError).toBe(true);
+ });
+ it('stages through the existing proposals route',async()=>{
   const response=await POST(request({jsonrpc:'2.0',id:4,method:'tools/call',params:{name:'dokkit_stage_proposals',arguments:{rawText:'Call Ben tomorrow at 9'}}}));
   const body=await response.json();
   expect(stage).toHaveBeenCalledOnce();
