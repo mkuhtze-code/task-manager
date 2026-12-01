@@ -50,15 +50,30 @@ describe('inbound email webhook gates',()=>{
   expect(mocks.insert).toHaveBeenCalledWith('inbound_messages',expect.objectContaining({status:'ignored'}));
   expect(mocks.stage).not.toHaveBeenCalled();
  });
-
- it('fetches verified message content and stages it for owner review',async()=>{
+ it('retrieves the body and stages complete source text with a header/body boundary',async()=>{
   mocks.mailbox={id:'mailbox-1',user_id:'user-1',allow_from:null};
   vi.stubGlobal('fetch',vi.fn(async()=>new Response(JSON.stringify({data:{subject:'Warranty',text:'Call Ben tomorrow at 9'}}),{status:200,headers:{'content-type':'application/json'}})));
   const response=await POST(request());
   expect(response.status).toBe(200);
-  expect(mocks.stage).toHaveBeenCalledWith('user-1',expect.stringContaining('Call Ben tomorrow at 9'));
+  expect(mocks.stage).toHaveBeenCalledWith('user-1',expect.stringMatching(/Subject: Warranty\nFrom: other@example\.com\n\nCall Ben tomorrow at 9/));
   expect(mocks.insert).toHaveBeenCalledWith('inbound_messages',expect.objectContaining({status:'received'}));
   expect(mocks.update).toHaveBeenCalledWith('inbound_messages',expect.objectContaining({status:'staged',proposal_batch_id:'proposal-batch-1'}));
+  vi.unstubAllGlobals();
+ });
+ it('converts HTML to readable paragraphs and decodes entities before staging',async()=>{
+  mocks.mailbox={id:'mailbox-1',user_id:'user-1',allow_from:null};
+  vi.stubGlobal('fetch',vi.fn(async()=>new Response(JSON.stringify({data:{subject:'Warranty',html:'<p>Please send the warranty &amp; compliance documents.</p><p>By Friday.</p>'}}),{status:200,headers:{'content-type':'application/json'}})));
+  await POST(request());
+  expect(mocks.stage).toHaveBeenCalledWith('user-1',expect.stringContaining('Please send the warranty & compliance documents.\nBy Friday.'));
+  vi.unstubAllGlobals();
+ });
+ it('does not turn subject-only metadata into a task proposal',async()=>{
+  mocks.mailbox={id:'mailbox-1',user_id:'user-1',allow_from:null};
+  vi.stubGlobal('fetch',vi.fn(async()=>new Response(JSON.stringify({data:{subject:'Call Ben tomorrow at 9',text:''}}),{status:200,headers:{'content-type':'application/json'}})));
+  const response=await POST(request());
+  expect(response.status).toBe(200);
+  expect(mocks.stage).not.toHaveBeenCalled();
+  expect(mocks.update).toHaveBeenCalledWith('inbound_messages',expect.objectContaining({status:'ignored',body_text:''}));
   vi.unstubAllGlobals();
  });
  it('returns the prior status for duplicate provider message ids',async()=>{

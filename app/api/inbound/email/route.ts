@@ -4,7 +4,33 @@ import { verifyResendSignature } from '@/lib/integrations/resendWebhook';
 import { stageInboundEmail } from '@/lib/integrations/emailCapture';
 export const runtime='nodejs';
 const DOMAIN=(process.env.INBOUND_EMAIL_DOMAIN||'in.dokkit.space').toLowerCase();
-function plainText(html:string) { return html.replace(/<\s*(script|style)[^>]*>[\s\S]*?<\/\s*\1\s*>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&nbsp;/gi,' ').replace(/&amp;/gi,'&').replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/\s+/g,' ').trim(); }
+
+function decodeHtmlEntities(value: string): string {
+  return value
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&#(\d+);/g, (_match, code: string) => String.fromCodePoint(Number(code)))
+    .replace(/&#x([\da-f]+);/gi, (_match, code: string) => String.fromCodePoint(parseInt(code, 16)));
+}
+
+/** Preserve paragraph boundaries when converting provider HTML to Capture text. */
+function plainText(html: string): string {
+  return decodeHtmlEntities(html
+    .replace(/<\s*(script|style|head)[^>]*>[\s\S]*?<\/\s*\1\s*>/gi, ' ')
+    .replace(/<\s*br\s*\/?>/gi, '\n')
+    .replace(/<\s*\/(?:p|div|li|tr|h[1-6])\s*>/gi, '\n')
+    .replace(/<\s*(?:p|div|li|tr|h[1-6])\b[^>]*>/gi, '\n')
+    .replace(/<[^>]+>/g, ' '))
+    .replace(/[\t ]+\n/g, '\n')
+    .replace(/\n[\t ]+/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 export async function POST(request:NextRequest) {
   const secret=process.env.INBOUND_EMAIL_WEBHOOK_SECRET;
   if(!secret) return NextResponse.json({error:'Webhook is not configured.'},{status:503});
@@ -47,11 +73,13 @@ export async function POST(request:NextRequest) {
     const email=result.data??result;
     const body=typeof email.text==='string'?email.text:typeof email.html==='string'?plainText(email.html):'';
     const subject=String(email.subject??meta.subject??'').slice(0,1000);
-    const rawText=('Subject: '+subject+'\nFrom: '+from+'\n'+body).slice(0,20000);
-    if(!body.trim()&&!subject.trim()) {
+    // Subject and sender are retained as evidence, but metadata alone must never
+    // be sent to Capture as if it were an instruction from the user.
+    if(!body.trim()) {
       await supabaseAdmin.from('inbound_messages').update({status:'ignored',body_text:''}).eq('id',message.id);
       return NextResponse.json({received:true,status:'ignored'});
     }
+    const rawText=('Subject: '+subject+'\nFrom: '+from+'\n\n'+body).slice(0,20000);
     const staged=await stageInboundEmail(mailbox.user_id,rawText);
     if(!staged) {
       await supabaseAdmin.from('inbound_messages').update({status:'ignored',body_text:body.slice(0,20000)}).eq('id',message.id);
