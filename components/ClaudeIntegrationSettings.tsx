@@ -69,7 +69,12 @@ export function ClaudeIntegrationSettings() {
   async function saveAllowFrom() {
     setMailBusy(true); setError('');
     const allowFrom=mailFrom.trim()?mailFrom.split(',').map((v)=>v.trim()).filter(Boolean):null;
-    try { const result=await authedFetch('/api/integrations/email/mailbox',{allowFrom}); if(result?.error) setError(result.error); else { setNotice('Email sender rule saved.'); await loadMailbox(); } }
+    try {
+      const {data}=await supabase.auth.getSession();
+      const response=await fetch(apiUrl('/api/integrations/email/mailbox'),{method:'PATCH',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(data.session?.access_token??'')},body:JSON.stringify({allowFrom})});
+      const result=await response.json();
+      if(!response.ok) setError(result?.error||'Could not save sender rule.'); else { setNotice('Email sender rule saved.'); await loadMailbox(); }
+    }
     catch { setError('Could not save sender rule.'); } finally { setMailBusy(false); }
   }
 
@@ -185,7 +190,7 @@ export function ClaudeIntegrationSettings() {
         <p>Forward or BCC work email here. Dokkit turns it into proposals you approve. Nothing is saved until you approve.</p>
         {mailLoading ? <p>Loading inbound address…</p> : mailbox ? <>
           <div className="claude-settings-page__token"><strong>Your Dokkit email address</strong><code>{mailbox.address}</code>
-            <button type="button" className="btn btn-secondary" onClick={()=>void navigator.clipboard.writeText(mailbox.address)}>Copy address</button>
+            <button type="button" className="btn btn-secondary" onClick={()=>void navigator.clipboard.writeText(mailbox.address).then(()=>setNotice('Address copied.')).catch(()=>setError('Clipboard access failed.'))}>Copy address</button>
             <button type="button" className="btn btn-secondary" disabled={mailBusy} onClick={()=>void rotateMailbox()}>Rotate address</button>
           </div>
           <label>Only accept mail from (comma-separated email addresses)
