@@ -3,6 +3,7 @@ import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { interpretCapture } from '@/lib/capture/interpret';
 import { resolveCaptureProposals, type CaptureGraphContext } from '@/lib/capture/resolve';
 import { normalizePoliteEmailRequests } from '@/lib/capture/parseDroppedEmail';
+import { classifyEmailAct, prepareEmailInterpretationText } from './emailTriage';
 
 function validTimeZone(value: unknown): value is string {
   if (typeof value !== 'string' || !value.trim()) return false;
@@ -43,19 +44,30 @@ export async function stageInboundEmail(userId: string, rawText: string, timeZon
   const todayIso = localDateInZone(workspaceTimeZone);
   // Keep the stored source untouched for audit, but run the newest email body
   // through the same polite-request normalisation used by dragged email.
-  const headerBody = /\r?\n\r?\n/.exec(rawText);
-  const captureText = headerBody?.index != null
-    ? rawText.slice(0, headerBody.index + headerBody[0].length) + normalizePoliteEmailRequests(rawText.slice(headerBody.index + headerBody[0].length))
-    : rawText;
+  const newestText = prepareEmailInterpretationText(rawText);
+  const captureText = normalizePoliteEmailRequests(newestText);
   const interpretation = interpretCapture({
     text: captureText, source:'text', todayIso, userId,
     lexicon: graph.jobs.flatMap((j) => [j.name, ...(j.aliases ?? [])]),
   });
   if (!interpretation.proposals.length) return null;
-  const proposals = resolveCaptureProposals({ rawText, proposals:interpretation.proposals, context:graph }).map((p) => ({
-    ...p, jobName:p.jobId ? graph.jobs.find((j) => j.id === p.jobId)?.name ?? null : null,
-    selected:true, status:'pending' as const, idempotencyTaskId:p.idempotencyTaskId ?? randomUUID(), createdTaskId:null,
-  }));
+  const resolved = resolveCaptureProposals({ rawText, proposals:interpretation.proposals, context:graph });
+  // Keep the webhook's deterministic path fast; advisory enrichment must not delay review.
+  const proposals = resolved.map((p) => {
+    const emailTriage = p.sourceText?.trim() ? classifyEmailAct(p.sourceText) : {
+      intent: 'unclear' as const, responsibility: 'unclear' as const, confidence: 0.2,
+      explanation: 'The original action text is unavailable, so responsibility cannot be established.',
+    };
+    return {
+      ...p,
+      jobName:p.jobId ? graph.jobs.find((j) => j.id === p.jobId)?.name ?? null : null,
+      // External commitments, completed updates, questions and FYI content are
+      // visible for context but are never preselected as work owned by the user.
+      selected:!!p.sourceText?.trim() && !['sender_commitment','completed_update','question','information'].includes(emailTriage.intent), status:'pending' as const,
+      idempotencyTaskId:p.idempotencyTaskId ?? randomUUID(), createdTaskId:null,
+      legacyFields:{ ...(p.legacyFields ?? {}), emailTriage },
+    };
+  });
   const id = randomUUID();
   const { data, error } = await supabaseAdmin.from('integration_proposals').insert({
     id, user_id:userId, token_id:null, source:'email', raw_text:rawText.slice(0,20000),

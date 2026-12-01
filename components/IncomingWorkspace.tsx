@@ -18,6 +18,7 @@ type ProposalItem = {
   dueDate?: string | null;
   timeRole?: string | null;
   locationText?: string | null;
+  legacyFields?: { emailTriage?: { intent?: string; responsibility?: string; explanation?: string } };
 };
 type ProposalBatch = {
   id: string;
@@ -27,6 +28,7 @@ type ProposalBatch = {
   status: 'needs_review' | 'approved' | 'committed' | 'expired' | 'cancelled';
   created_at: string;
   expires_at: string;
+  email?: { from_address?: string | null; subject?: string | null; received_at?: string | null } | null;
 };
 
 export default function IncomingWorkspace() {
@@ -127,6 +129,7 @@ export default function IncomingWorkspace() {
                     <span className="incoming-page__status">{batch.status.replace('_', ' ')}</span>
                   </div>
                   <time dateTime={batch.created_at}>{new Date(batch.created_at).toLocaleString()}</time>
+                  {batch.email ? <p className="incoming-page__email-meta">{batch.email.from_address || 'Unknown sender'}{batch.email.subject ? ' · ' + batch.email.subject : ''}</p> : null}
                   <p className="incoming-page__raw">{batch.raw_text}</p>
                   <ul className="incoming-page__proposals">
                     {proposals.map((item) => (
@@ -147,6 +150,7 @@ export default function IncomingWorkspace() {
                         {item.intendedTime ? <small>{item.intendedTime}</small> : null}
                         {item.timeRole && item.timeRole !== 'unknown' ? <small>{item.timeRole}</small> : null}
                         {item.locationText ? <small>{item.locationText}</small> : null}
+                        {item.legacyFields?.emailTriage ? <small data-email-intent={item.legacyFields.emailTriage.intent}>{item.legacyFields.emailTriage.intent?.replace(/_/g, ' ') || 'Email context'}{item.legacyFields.emailTriage.explanation ? ' · ' + item.legacyFields.emailTriage.explanation : ''}</small> : null}
                         {item.blocked ? <small>{item.blockReason || 'Needs clarification'}</small> : null}
                       </li>
                     ))}
