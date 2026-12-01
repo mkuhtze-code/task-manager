@@ -150,7 +150,7 @@ export default function IncomingWorkspace() {
                         {item.intendedTime ? <small>{item.intendedTime}</small> : null}
                         {item.timeRole && item.timeRole !== 'unknown' ? <small>{item.timeRole}</small> : null}
                         {item.locationText ? <small>{item.locationText}</small> : null}
-                        {item.legacyFields?.emailTriage ? <small data-email-intent={item.legacyFields.emailTriage.intent}>{item.legacyFields.emailTriage.intent?.replaceAll('_', ' ') || 'Email context'}{item.legacyFields.emailTriage.explanation ? ' · ' + item.legacyFields.emailTriage.explanation : ''}</small> : null}
+                        {item.legacyFields?.emailTriage ? <small data-email-intent={item.legacyFields.emailTriage.intent}>{item.legacyFields.emailTriage.intent?.replace(/_/g, ' ') || 'Email context'}{item.legacyFields.emailTriage.explanation ? ' · ' + item.legacyFields.emailTriage.explanation : ''}</small> : null}
                         {item.blocked ? <small>{item.blockReason || 'Needs clarification'}</small> : null}
                       </li>
                     ))}
