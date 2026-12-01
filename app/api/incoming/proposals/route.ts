@@ -8,7 +8,7 @@ export const runtime = 'nodejs';
 async function withAttachmentLinks(rows: any[]) {
   return Promise.all(rows.map(async (row) => {
     const { data } = await supabaseAdmin.storage.from(INBOUND_ATTACHMENT_BUCKET)
-      .createSignedUrl(row.storage_path, 3600);
+      .createSignedUrl(row.storage_path, 3600, { download: row.content_type === 'text/html' ? row.filename : false });
     return {
       id: row.id,
       filename: row.filename,
