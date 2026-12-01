@@ -52,6 +52,19 @@ function phraseOccurs(source: string, phrase: string): boolean {
 
 function editDistanceAtMostOne(a: string, b: string): boolean {
   if (Math.abs(a.length - b.length) > 1) return false;
+  if (a.length === b.length) {
+    const differences: number[] = [];
+    for (let index = 0; index < a.length; index++) {
+      if (a[index] !== b[index]) differences.push(index);
+      if (differences.length > 2) break;
+    }
+    if (
+      differences.length === 2 &&
+      differences[1] === differences[0] + 1 &&
+      a[differences[0]] === b[differences[1]] &&
+      a[differences[1]] === b[differences[0]]
+    ) return true;
+  }
   let i = 0, j = 0, edits = 0;
   while (i < a.length && j < b.length) {
     if (a[i] === b[j]) { i++; j++; continue; }
