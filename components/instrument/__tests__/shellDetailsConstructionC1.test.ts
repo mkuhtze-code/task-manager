@@ -28,17 +28,24 @@ describe('Shell + detail construction C1', () => {
     expect(productNav).toContain("label: 'Incoming'");
     expect(productNav).toContain("product.key === 'incoming'");
     expect(chrome).toContain("pathname.startsWith('/incoming')");
-    expect(shell).toContain('repeat(5, minmax(0, 1fr))');
+    expect(shell).toContain('repeat(4, minmax(0, 1fr))');
+    expect(chrome).toContain('<IncomingAttention />');
+    expect(dock).not.toContain("key: 'incoming'");
   });
 
-  it('keeps inbound email management in Incoming rather than Claude settings', () => {
-    expect(incoming).toContain('YOUR DOKKIT EMAIL ADDRESS');
-    expect(incoming).toContain('Accepted senders');
+  it('keeps Incoming focused on review and moves connection management to Connections', () => {
+    const connections = read('components/ConnectionsWorkspace.tsx');
+    expect(incoming).not.toContain('YOUR DOKKIT EMAIL ADDRESS');
+    expect(incoming).not.toContain('Accepted senders');
+    expect(connections).toContain('YOUR DOKKIT EMAIL ADDRESS');
+    expect(connections).toContain('Accepted senders');
     expect(incoming).toContain('incoming-page__proposal-select');
     expect(incoming).toContain('selectedProposalIds');
     expect(incoming).toContain("'/api/incoming/proposals/' + batch.id + '/approve'");
     expect(claudeSettings).not.toContain('Email into Dokkit');
     expect(claudeSettings).toContain('href="/incoming"');
+    expect(sidebar).toContain("path: '/connections'");
+    expect(read('components/IncomingAttention.tsx')).toContain("'/api/incoming/proposals'");
   });
 
   it('composes desktop product destinations and system utilities in one rail', () => {
