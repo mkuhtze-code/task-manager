@@ -145,8 +145,8 @@ export function ClaudeIntegrationSettings() {
     <section className="claude-settings-page">
       <header className="claude-settings-page__header">
         <span>EXTERNAL ACCESS · ANTHROPIC CLAUDE</span>
-        <h1>Claude reads the ledger. Dokkit keeps authority.</h1>
-        <p>Create a scoped credential for Claude or a Claude-driven work system. Read access is direct; writes are proposals first and require your approval inside Dokkit.</p>
+        <h1>Claude works in Dokkit. Dokkit keeps the rules.</h1>
+        <p>Claude can read your operational ledger and carry out tasks you explicitly ask it to create. Dokkit runs Capture, resolves links and scheduling, and commits authorised changes. Incoming external information remains under your review.</p>
       </header>
 
       <p className="claude-settings-page__notice">Incoming email and proposal review now live in Dokkit itself. <Link href="/incoming">Open Incoming →</Link></p>
@@ -195,12 +195,12 @@ export function ClaudeIntegrationSettings() {
       <section className="claude-settings-page__boundary">
         <strong>Claude OAuth connection</strong>
         <p>MCP URL: <code>https://www.dokkit.space/app/api/mcp</code></p>
-        <p>Tools: <code>dokkit_read_day</code>, <code>dokkit_stage_proposals</code>, <code>dokkit_commit_approved_proposals</code>.</p>
+        <p>Tools include <code>dokkit_read_day</code>, <code>dokkit_list_tasks</code>, <code>dokkit_create_tasks</code>, jobs, meetings, travel and Incoming operations.</p>
         <p>For Claude, choose Sign in now and use OAuth discovery. You should not need to create or paste an API key. Legacy keys remain available for other clients that cannot use OAuth.</p>
       </section>
       <section className="claude-settings-page__boundary">
         <strong>Write boundary</strong>
-        <p>Claude can stage task proposals through Capture and resolve them against your jobs and places. A proposal is not a task until you review and approve it in Dokkit Incoming. Claude cannot approve on your behalf or access the database directly.</p>
+        <p>When you directly ask Claude to create tasks, it sends the request through Dokkit Capture, resolves it against your live jobs and places, and commits the resulting tasks in the same operation. Claude must not create tasks merely because it is reviewing or summarising information. Email and other external proposals still require your Incoming approval. Claude cannot access the database directly, and permanent deletion is not available through this connection.</p>
         <p>Capacity is returned only when Dokkit has a trustworthy current-day work-window snapshot. Missing capacity is returned as unavailable, never guessed.</p>
       </section>
       {notice ? <p className="claude-settings-page__notice" role="status">{notice}</p> : null}
