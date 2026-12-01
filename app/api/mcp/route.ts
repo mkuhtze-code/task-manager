@@ -147,7 +147,7 @@ export async function POST(request: NextRequest) {
         if (proposal.proposalId !== args.proposalId) return proposal;
         found = true;
         if (proposal.status === 'created' || proposal.status === 'excluded') return proposal;
-        const revised = { ...proposal, ...changes, status: 'pending' as const, error: null };
+        const revised = { ...proposal, ...changes, status: 'pending' as const, error: null } as CaptureProposalItem;
         if (typeof changes.existingTaskId === 'string') revised.operation = 'update';
         return revised;
       });
