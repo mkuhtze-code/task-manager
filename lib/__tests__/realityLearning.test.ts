@@ -161,7 +161,7 @@ describe('Reality → Planning Learning Loop', () => {
   it('F. Capacity calculations consume effective duration while UI displays user estimate', () => {
     const tasks: Task[] = [
       makeTask({ id: 't1', text: 'Install flashing', estimate_mins: 120 }), // learned: 180 -> blended 165
-      makeTask({ id: 't2', text: 'Clean gutters', estimate_mins: 60 }),    // no history -> 60
+      makeTask({ id: 't2', text: 'Clean gutters', estimate_mins: 60 }),    // no cluster match -> personal median prior
     ];
 
     const history: HistoricalTask[] = Array.from({ length: 8 }, () => ({
@@ -191,15 +191,16 @@ describe('Reality → Planning Learning Loop', () => {
     expect(remainingForTask(tasks[0])).toBe(120);
     expect(effectiveRemainingForTask(tasks[0])).toBe(165);
 
-    // Task 2 user display remaining vs effective remaining
+    // Task 2 has no matching cluster, so V3 uses the user's global duration prior.
     expect(remainingForTask(tasks[1])).toBe(60);
-    expect(effectiveRemainingForTask(tasks[1])).toBe(60);
+    expect(learnedEffectiveEstimates.get('t2')).toBe(180);
+    expect(effectiveRemainingForTask(tasks[1])).toBe(120);
 
     // Aggregate capacity consumption uses effective remaining
     const userTotalMins = tasks.reduce((sum, t) => sum + remainingForTask(t), 0);
     const capacityConsumedMins = tasks.reduce((sum, t) => sum + effectiveRemainingForTask(t), 0);
 
     expect(userTotalMins).toBe(180);
-    expect(capacityConsumedMins).toBe(225);
+    expect(capacityConsumedMins).toBe(285);
   });
 });
