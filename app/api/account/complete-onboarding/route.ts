@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
+import { hasOAuthClientIdClaim } from '@/lib/oauthAccessToken';
 
 /**
  * Persist onboarding with service role.
