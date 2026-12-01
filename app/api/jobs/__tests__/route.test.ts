@@ -38,7 +38,7 @@ describe('job creation API', () => {
   });
 
   it('accepts jobs:manage and uses the authenticated owner for the existing job insert', async () => {
-    const response = await POST(request({ name: 'Riverside', client: 'Resi Build', scheduledDate: '2026-12-03' }));
+    const response = await POST(request({ name: 'Riverside', client: 'Resi Build', scheduledDate: '2026-12-03', requestId: 'a8d79a38-5205-4ca8-bcf9-611a043ac473' }));
     expect(response.status).toBe(201);
     expect(verifyUser).not.toHaveBeenCalled();
     expect(assertCanUseFeature).toHaveBeenCalledWith('owner-1', 'jobs');
