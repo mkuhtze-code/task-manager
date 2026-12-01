@@ -37,7 +37,7 @@ describe('inbound mailbox address API', () => {
         eq: () => q,
         insert: (value: any) => { mocks.inserted = value; return q; },
         update: (value: any) => { mocks.updated = value; return q; },
-        maybeSingle: async () => ({ data: table === 'inbound_mailboxes' ? (mocks.updated ? { ...(mocks.existing ?? {}), ...mocks.updated } : mocks.existing) : null, error: mocks.updateError }),
+        maybeSingle: async () => ({ data: table === 'inbound_mailboxes' ? mocks.existing : null, error: mocks.updateError }),
         single: async () => ({ data: { local_part: mocks.inserted?.local_part }, error: mocks.insertError }),
       };
       return q;

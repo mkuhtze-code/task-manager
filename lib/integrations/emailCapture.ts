@@ -4,6 +4,8 @@ import { interpretCapture } from '@/lib/capture/interpret';
 import { resolveCaptureProposals, type CaptureGraphContext } from '@/lib/capture/resolve';
 import { normalizePoliteEmailRequests } from '@/lib/capture/parseDroppedEmail';
 import { classifyEmailAct, prepareEmailInterpretationText } from './emailTriage';
+import { enrichCaptureInterpretation } from '@/lib/capture/enrich';
+import { requestCaptureProposalSuggestions } from '@/lib/enrichment/requestCaptureProposalSuggestions';
 
 function validTimeZone(value: unknown): value is string {
   if (typeof value !== 'string' || !value.trim()) return false;
@@ -55,7 +57,21 @@ export async function stageInboundEmail(userId: string, rawText: string, timeZon
     lexicon: graph.jobs.flatMap((j) => [j.name, ...(j.aliases ?? [])]),
   });
   if (!interpretation.proposals.length) return null;
-  const proposals = resolveCaptureProposals({ rawText, proposals:interpretation.proposals, context:graph }).map((p) => {
+  const resolved = resolveCaptureProposals({ rawText, proposals:interpretation.proposals, context:graph });
+  const suggestions = await requestCaptureProposalSuggestions({
+    rawText: resolved.map((proposal) => proposal.sourceText || proposal.summary).join('\\n').slice(0, 900),
+    proposals: resolved.map((proposal) => ({
+      proposalId: proposal.proposalId, summary: proposal.summary, sourceText: proposal.sourceText,
+      jobId: proposal.jobId, existingTaskId: proposal.existingTaskId, blocked: proposal.blocked,
+    })),
+    graph: {
+      jobs: graph.jobs.map((job) => ({ id: job.id, name: job.name, aliases: job.aliases ?? [] })),
+      tasks: graph.tasks.map((task) => ({ id: task.id, text: task.text, status: task.status })),
+      places: graph.places.map((place) => ({ id: place.id, name: place.name, keywords: place.keywords ?? [] })),
+    },
+  });
+  const enriched = enrichCaptureInterpretation({ interpretation: { ...interpretation, proposals: resolved }, graph, rawText, suggestions });
+  const proposals = enriched.proposals.map((p) => {
     const emailTriage = classifyEmailAct(p.sourceText || p.summary);
     return {
       ...p,
