@@ -397,6 +397,6 @@
 .ins-system-dock[data-has-incoming="true"]{grid-template-columns:minmax(0,1fr) 96px}
 .ins-system-dock__incoming{position:relative;display:inline-flex;width:44px;height:44px;align-items:center;justify-content:center;border:1px solid color-mix(in srgb,var(--steel) 32%,var(--line));border-radius:var(--radius-md);background:color-mix(in srgb,var(--steel) 5%,var(--paper));color:var(--steel);text-decoration:none;animation:incoming-mail-attention 7s ease-in-out infinite}
 .ins-system-dock__incoming-count{position:absolute;top:-5px;right:-5px;display:grid;min-width:18px;height:18px;place-items:center;padding:0 4px;border:2px solid var(--paper);border-radius:10px;background:var(--steel);color:#fff;font-size:9px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
-@keyframes incoming-mail-attention{0%,82%,100%{transform:translateY(0) rotate(0);box-shadow:0 0 0 0 rgba(36,81,212,0)}84%{transform:translateY(-1px) rotate(-7deg);box-shadow:0 0 12px 2px rgba(36,81,212,.20)}86%{transform:translateY(0) rotate(6deg)}88%{transform:translateY(-1px) rotate(-4deg)}90%{transform:translateY(0) rotate(0);box-shadow:0 0 10px 1px rgba(36,81,212,.16)}}
+@keyframes incoming-mail-attention{0%,82%,100%{box-shadow:0 0 0 0 rgba(36,81,212,0)}84%,90%{box-shadow:0 0 10px 1px rgba(36,81,212,.16)}86%,88%{box-shadow:0 0 12px 2px rgba(36,81,212,.20)}}
 @media(prefers-reduced-motion:reduce){.ins-system-dock__incoming{animation:none}}
 

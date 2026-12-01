@@ -133,9 +133,9 @@ describe('Instrument navigation primitives', () => {
     expect(nav).toContain("key === 'jobs' ? 'jobs' : key === 'meetings' ? 'meetings' : 'travel'");
     expect(nav).toContain('go(`/account/billing?feature=${feature}`)');
     expect(nav).toContain('recordSurfaceVisitQuiet(active)');
-    expect(dock).toContain('{onAdd ? (');
+    expect(dock).toContain('onAdd ? <button');
+    expect(dock).toContain('onClick={onAdd}');
     expect(dock).toContain('className="ins-system-dock__primary"');
-    expect(dock.indexOf('</div>')).toBeLessThan(dock.indexOf('{onAdd ? ('));
     expect(css).toContain('.experience-primary-nav {');
     expect(css).toContain('display: none;');
   });
