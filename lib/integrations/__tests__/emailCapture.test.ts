@@ -54,7 +54,7 @@ describe('stageInboundEmail',()=>{
   const proposal={proposalId:'proposal-3',operation:'create',summary:'Send revised quote',confidence:0.9};
   mocks.interpret.mockReturnValue({proposals:[proposal]});
   mocks.resolve.mockReturnValue([proposal]);
-  const result=await stageInboundEmail('user-1','Subject: Quote\\nFrom: sender@example.com\\n\\nThe quote is ready.');
+  const result=await stageInboundEmail('user-1','Subject: Quote\nFrom: sender@example.com\n\nThe quote is ready.');
   expect(result?.proposals[0]).toMatchObject({selected:false,legacyFields:{emailTriage:{intent:'unclear',responsibility:'unclear'} }});
  });
  it('normalises clear polite email requests before shared Capture interpretation',async()=>{
