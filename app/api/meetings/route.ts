@@ -16,6 +16,7 @@ type CreateBody = {
   lng?: number | null;
   notes?: string | null;
   participants?: string[];
+  requestId?: string;
 };
 
 /**
@@ -41,6 +42,7 @@ export async function POST(req: NextRequest) {
   }
 
   const text = (body.text || '').trim();
+  if (machineAuth.ok && (!body.requestId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.requestId))) return NextResponse.json({ error: 'A stable UUID requestId is required for Claude meeting creation.' }, { status: 400 });
   if (!text) {
     return NextResponse.json({ error: 'Meeting text is required' }, { status: 400 });
   }
@@ -57,6 +59,14 @@ export async function POST(req: NextRequest) {
   if (body.startTime != null && (typeof body.startTime !== 'string' || Number.isNaN(Date.parse(body.startTime)))) {
     return NextResponse.json({ error: 'startTime must be a valid date-time or null.' }, { status: 400 });
   }
+  if (machineAuth.ok && body.requestId) {
+    const { data: existing, error: lookupError } = await supabaseAdmin.from('meetings').select('id,text,duration_mins,start_time,job_id,location_text,lat,lng,notes').eq('user_id', auth.userId).eq('integration_request_id', body.requestId).maybeSingle();
+    if (lookupError) return NextResponse.json({ error: 'Could not check the existing meeting request.' }, { status: 503 });
+    if (existing) {
+      if (existing.text !== text || existing.duration_mins !== durationMins || existing.start_time !== (body.startTime ?? null) || existing.job_id !== (body.jobId ?? null) || existing.location_text !== (body.locationText ?? null) || existing.lat !== (body.lat ?? null) || existing.lng !== (body.lng ?? null) || existing.notes !== (body.notes ?? null)) return NextResponse.json({ error: 'This requestId was already used for different meeting details.' }, { status: 409 });
+      return NextResponse.json({ id: existing.id, alreadyExisted: true }, { status: 200 });
+    }
+  }
   if (body.lat != null && (typeof body.lat !== 'number' || !Number.isFinite(body.lat) || Math.abs(body.lat) > 90)) return NextResponse.json({ error: 'lat must be between -90 and 90.' }, { status: 400 });
   if (body.lng != null && (typeof body.lng !== 'number' || !Number.isFinite(body.lng) || Math.abs(body.lng) > 180)) return NextResponse.json({ error: 'lng must be between -180 and 180.' }, { status: 400 });
 
@@ -68,6 +78,7 @@ export async function POST(req: NextRequest) {
       duration_mins: durationMins,
       start_time: body.startTime ?? null,
       source: machineAuth.ok ? 'claude' : 'manual',
+      integration_request_id: machineAuth.ok ? body.requestId ?? null : null,
       job_id: body.jobId ?? null,
       location_text: body.locationText ?? null,
       lat: body.lat ?? null,
@@ -98,6 +109,6 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  return NextResponse.json({ id: data.id });
+  return NextResponse.json({ id: data.id, alreadyExisted: false });
 }
 
