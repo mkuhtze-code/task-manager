@@ -1,0 +1,50 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { NextRequest } from 'next/server';
+
+const mocks=vi.hoisted(()=>({from:vi.fn(),verify:vi.fn(),stage:vi.fn(),mailbox:null as any,insert:vi.fn()}));
+vi.mock('@/lib/supabaseAdmin',()=>({supabaseAdmin:{from:(...args:unknown[])=>mocks.from(...args)}}));
+vi.mock('@/lib/integrations/resendWebhook',()=>({verifyResendSignature:(...args:unknown[])=>mocks.verify(...args)}));
+vi.mock('@/lib/integrations/emailCapture',()=>({stageInboundEmail:(...args:unknown[])=>mocks.stage(...args)}));
+import { POST } from '@/app/api/inbound/email/route';
+
+function request() {
+ const payload={type:'email.received',created_at:new Date().toISOString(),data:{email_id:'resend-email-1',from:'other@example.com',to:['randompart@in.dokkit.space'],subject:'Call Ben tomorrow at 9'}};
+ return new NextRequest('https://dokkit.space/app/api/inbound/email',{method:'POST',headers:{'content-type':'application/json','svix-id':'id','svix-timestamp':String(Math.floor(Date.now()/1000)),'svix-signature':'v1,signature'},body:JSON.stringify(payload)});
+}
+describe('inbound email webhook gates',()=>{
+ beforeEach(()=>{
+  vi.clearAllMocks();
+  process.env.INBOUND_EMAIL_WEBHOOK_SECRET='whsec_test';
+  process.env.INBOUND_EMAIL_DOMAIN='in.dokkit.space';
+  mocks.verify.mockReturnValue(true);
+  mocks.stage.mockResolvedValue({id:'proposal-batch-1'});
+  mocks.from.mockImplementation((table:string)=>{
+   const q:any={
+    select:()=>q,eq:()=>q,insert:(value:any)=>{mocks.insert(table,value);return q;},
+    maybeSingle:async()=>({data:table==='inbound_mailboxes'?mocks.mailbox:null,error:null}),
+    then:(resolve:any,reject:any)=>Promise.resolve({data:null,error:null}).then(resolve,reject),
+   };
+   return q;
+  });
+ });
+ it('rejects an invalid signature before parsing or looking up a mailbox',async()=>{
+  mocks.verify.mockReturnValue(false);
+  const response=await POST(request());
+  expect(response.status).toBe(401);
+  expect(mocks.from).not.toHaveBeenCalled();
+ });
+ it('acknowledges an unknown mailbox without staging a proposal',async()=>{
+  mocks.mailbox=null;
+  const response=await POST(request());
+  expect(response.status).toBe(200);
+  expect(mocks.stage).not.toHaveBeenCalled();
+  expect(mocks.insert).not.toHaveBeenCalled();
+ });
+ it('records allowlist mismatches as ignored without staging',async()=>{
+  mocks.mailbox={id:'mailbox-1',user_id:'user-1',allow_from:['allowed@example.com']};
+  const response=await POST(request());
+  expect(response.status).toBe(200);
+  expect(mocks.insert).toHaveBeenCalledWith('inbound_messages',expect.objectContaining({status:'ignored'}));
+  expect(mocks.stage).not.toHaveBeenCalled();
+ });
+});
