@@ -76,7 +76,7 @@ describe('remote MCP transport',()=>{
   expect(body.error.code).toBe(-32602);
  });
  it('creates directly requested tasks through Capture and commits them in the same MCP action',async()=>{
-  const response=await POST(request({jsonrpc:'2.0',id:12,method:'tools/call',params:{name:'dokkit_create_tasks',arguments:{rawText:'Call Ben tomorrow at 9',timeZone:'Pacific/Auckland',confirmed:true}}}));
+  const response=await POST(request({jsonrpc:'2.0',id:12,method:'tools/call',params:{name:'dokkit_create_tasks',arguments:{rawText:'Call Ben tomorrow at 9',timeZone:'Pacific/Auckland',requestId:'4f2a94b8-90d7-4d28-a8d5-76a3b57d9b31',confirmed:true}}}));
   const body=await response.json();
   expect(body.result.isError).toBe(false);
   expect(stage).toHaveBeenCalledOnce();
