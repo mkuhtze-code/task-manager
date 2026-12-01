@@ -40,7 +40,7 @@ function isAnaphoricLocative(text: string): boolean {
   const before = text.slice(0, match.index).trimEnd();
   const after = text.slice(match.index + match[0].length).trimStart();
   if (/^(?:is|are|was|were|has been|have been)\b/i.test(after)) return false;
-  return /\b(?:go|going|head|heading|come|coming|return|back|meet|meeting|drop|leave|put|send|drive|walk|work|stay|wait)\b/i.test(before);
+  return /\b(?:go|going|head|heading|come|coming|return|back|meet|meeting|drop|leave|put|send|do|drive|walk|work|stay|wait)\b/i.test(before);
 }
 
 export function containsReference(text: string): boolean {
