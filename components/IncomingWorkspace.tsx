@@ -214,8 +214,8 @@ export default function IncomingWorkspace() {
           </div>
         ) : (
           <div className="incoming-page__empty">
-            <strong>You’re all caught up.</strong>
-            <p>When an email or connected tool sends work to Dokkit, it will appear here. You stay in control of what becomes a task.</p>
+            <strong>No work awaiting review.</strong>
+            <p>New actionable proposals will appear here. Information-only emails are kept in the section below.</p>
           </div>
         )}
       </section>
