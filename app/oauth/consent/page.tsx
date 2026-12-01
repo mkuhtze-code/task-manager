@@ -42,7 +42,7 @@ export default function OAuthConsentPage() {
   useEffect(() => {
     if (!authReady || !authorizationId) return;
     if (!session) {
-      const returnTo = window.location.pathname.replace(/^\\/app(?=\\/)/, '') + window.location.search;
+      const returnTo = (window.location.pathname.startsWith('/app/') ? window.location.pathname.slice(4) : window.location.pathname) + window.location.search;
       window.sessionStorage.setItem('dokkit-oauth-return', returnTo);
       router.replace('/');
       return;
