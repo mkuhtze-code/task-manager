@@ -66,7 +66,7 @@ export async function POST(request: NextRequest) {
   if (rpc.method === 'tools/list') {
     const grantedTools = tools
       .filter((tool) => auth.scopes.includes(tool.requiredScope))
-      .map(({ requiredScope: _requiredScope, ...tool }) => tool);
+      .map((tool) => ({ name: tool.name, description: tool.description, inputSchema: tool.inputSchema }));
     return jsonRpc(rpc.id, { tools: grantedTools });
   }
   if (rpc.method !== 'tools/call') return errorRpc(rpc.id, -32601, 'Method not found');
