@@ -16,8 +16,8 @@ function overlaps(a: string | null | undefined, b: string | null | undefined): b
 function resolveDateHint(dateHint: string | null, todayDate: string | null): string | null {
   if (!dateHint) return null;
   const normalized = normalize(dateHint);
-  if (/^\\d{4}-\\d{2}-\\d{2}$/.test(normalized)) return normalized;
-  if (!todayDate || !/^\\d{4}-\\d{2}-\\d{2}$/.test(todayDate)) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(normalized)) return normalized;
+  if (!todayDate || !/^\d{4}-\d{2}-\d{2}$/.test(todayDate)) return null;
   const base = new Date(`${todayDate}T00:00:00.000Z`);
   if (Number.isNaN(base.getTime())) return null;
   if (normalized === 'today') return todayDate;
@@ -30,7 +30,7 @@ function resolveDateHint(dateHint: string | null, todayDate: string | null): str
     return base.toISOString().slice(0, 10);
   }
   const weekdays = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
-  const target = weekdays.indexOf(normalized.replace(/^next\\s+/, ''));
+  const target = weekdays.indexOf(normalized.replace(/^next\s+/, ''));
   if (target >= 0) {
     const delta = (target - base.getUTCDay() + 7) % 7;
     base.setUTCDate(base.getUTCDate() + delta);

@@ -14,6 +14,7 @@ const base = {
     meetings: [],
   },
   dryRun: true,
+  input: { type: 'text', text: 'Check the current job context' },
 };
 
 const makeOpportunity = (overrides = {}) => ({
