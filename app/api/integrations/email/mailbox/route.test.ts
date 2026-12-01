@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
-const mocks = vi.hoisted(() => ({
-  verify: vi.fn(), from: vi.fn(), inserted: null as any, updated: null as any,
-  insertError: null as any, updateError: null as any, existing: null as any,
-}));
+const mocks = vi.hoisted(() => {
+  process.env.INBOUND_EMAIL_DOMAIN = 'inbox.dokkit.space';
+  return {
+    verify: vi.fn(), from: vi.fn(), inserted: null as any, updated: null as any,
+    insertError: null as any, updateError: null as any, existing: null as any,
+  };
+});
 vi.mock('@/lib/verifyUser', () => ({ verifyUser: (...args: unknown[]) => mocks.verify(...args) }));
 vi.mock('@/lib/supabaseAdmin', () => ({ supabaseAdmin: { from: (...args: unknown[]) => mocks.from(...args) } }));
 import { POST, PATCH } from './route';
