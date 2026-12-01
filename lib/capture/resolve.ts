@@ -87,23 +87,26 @@ function phraseMatches(source: string, phrase: string): boolean {
 type JobResolution = { id: string | null; ambiguous: boolean };
 
 function jobLabelMatches(source: string, label: string): boolean {
-  if (phraseMatches(source, label)) return true;
+  // Exact full names and explicit aliases are authoritative.
+  if (phraseOccurs(source, label)) return true;
 
-  // Speakers often use the distinctive first word of a saved job name
-  // ("Mellons" for "Mellons Bay", "Riverside" for "Riverside Apartments").
-  // Treat that as a local mention so two jobs in one act remain ambiguous
-  // instead of silently assigning the act to whichever full name matched.
+  const sourceTokens = normalize(source).split(' ');
   const distinctive = normalize(label).split(' ').find((token) =>
     token.length >= 5 && !['project', 'service', 'works'].includes(token)
   );
-  const sourceTokens = normalize(source).split(' ');
-  if (!distinctive || !sourceTokens.includes(distinctive)) return false;
-  // "for Hobson" can mean a supplier/client/place, not necessarily the
-  // saved Hobson Street job. Require the full label or an explicit job cue
-  // before treating a bare "for [first word]" as a Job relationship.
+  // A bare "for Hobson" may refer to a supplier/client/place. Apply this
+  // guard before edit-distance matching so "Hobson" cannot fuzzy-match the
+  // saved alias "Hobsen" and silently attach a materials order to a Job.
   const forIndex = sourceTokens.indexOf('for');
-  if (forIndex >= 0 && sourceTokens[forIndex + 1] === distinctive && !sourceTokens.includes('job')) return false;
-  return true;
+  if (distinctive && forIndex >= 0 && sourceTokens[forIndex + 1] === distinctive && !sourceTokens.includes('job')) {
+    return false;
+  }
+
+  if (phraseMatches(source, label)) return true;
+  // Speakers often use the distinctive first word of a saved job name
+  // ("Mellons" for "Mellons Bay", "Riverside" for "Riverside Apartments").
+  // Treat that as a local mention so two jobs in one act remain ambiguous.
+  return !!distinctive && sourceTokens.includes(distinctive);
 }
 
 function jobsMentionedIn(text: string, context: CaptureGraphContext): CaptureGraphJob[] {
