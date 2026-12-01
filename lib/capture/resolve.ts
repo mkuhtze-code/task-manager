@@ -139,6 +139,8 @@ function proposalLocalSource(source: string, summary: string): string {
   return winners.length === 1 ? winners[0].clause : winners.map((item) => item.clause).join(' ');
 }
 
+const ACTION_BETWEEN_JOB_ANCHOR_RE = /\\b(?:call|email|send|message|text|inspect|measure|photograph|drive|head|travel|visit|meet|check|quote|invoice|prepare|clean|sort|repair|install|fix|book|schedule|organise|organize|collect|pick\\s+up|drop\\s+off|attend|review|confirm|chase|pay|reply|work)\\b/i;
+
 function nearestScopedJob(
   rawText: string,
   proposal: CaptureProposalItem,
@@ -154,34 +156,32 @@ function nearestScopedJob(
   const proposalStart = rawLower.indexOf(lookupPhrase.toLocaleLowerCase());
   if (proposalStart < 0) return null;
 
-  const anchors: Array<{ id: string; index: number }> = [];
-  for (const job of context.jobs) {
-    for (const label of [job.name, ...(job.aliases ?? [])]) {
-      const needle = label.toLocaleLowerCase();
-      if (!needle) continue;
-      let index = rawLower.indexOf(needle);
-      while (index >= 0 && index < proposalStart) {
-        anchors.push({ id: job.id, index });
-        index = rawLower.indexOf(needle, index + needle.length);
-      }
-    }
-  }
-  if (!anchors.length) return null;
-
-  // A job anchor scopes the rest of its sentence. If the action starts in a
-  // later sentence with no new anchor, inherit the most recent preceding job.
   const sentenceStart = Math.max(
     rawLower.lastIndexOf('.', proposalStart),
     rawLower.lastIndexOf(';', proposalStart),
     rawLower.lastIndexOf('\\n', proposalStart),
   ) + 1;
-  const sentenceAnchors = anchors.filter((anchor) => anchor.index >= sentenceStart);
-  const scope = sentenceAnchors.length
-    ? sentenceAnchors
-    : [anchors.reduce((latest, anchor) => anchor.index > latest.index ? anchor : latest)];
-  const ids = [...new Set(scope.map((anchor) => anchor.id))];
-  if (ids.length > 1) return { id: null, ambiguous: true };
-  return { id: ids[0], ambiguous: false };
+  const matches: Array<{ id: string; index: number }> = [];
+  for (const job of context.jobs) {
+    for (const label of [job.name, ...(job.aliases ?? [])]) {
+      const needle = label.toLocaleLowerCase();
+      if (!needle) continue;
+      let index = rawLower.indexOf(needle);
+      while (index >= sentenceStart && index < proposalStart) {
+        const gap = rawText.slice(index + needle.length, proposalStart);
+        // Only a directly attached "At [Job], <action>" prefix scopes this
+        // proposal. Do not carry an anchor across another action or sentence.
+        if (gap.length <= 24 && !ACTION_BETWEEN_JOB_ANCHOR_RE.test(gap)) {
+          matches.push({ id: job.id, index });
+        }
+        index = rawLower.indexOf(needle, index + needle.length);
+      }
+    }
+  }
+  if (!matches.length) return null;
+  const latestIndex = Math.max(...matches.map((match) => match.index));
+  const ids = [...new Set(matches.filter((match) => match.index === latestIndex).map((match) => match.id))];
+  return ids.length === 1 ? { id: ids[0], ambiguous: false } : { id: null, ambiguous: true };
 }
 
 function resolveJob(
@@ -316,31 +316,34 @@ function nearestScopedPlace(
   const proposalStart = rawLower.indexOf(lookupPhrase.toLocaleLowerCase());
   if (proposalStart < 0) return null;
 
-  const anchors: Array<{ name: string; index: number }> = [];
-  for (const place of context.places) {
-    for (const label of [place.name, ...(place.keywords ?? [])]) {
-      const needle = label.toLocaleLowerCase();
-      if (!needle) continue;
-      let index = rawLower.indexOf(needle);
-      while (index >= 0 && index < proposalStart) {
-        anchors.push({ name: place.name, index });
-        index = rawLower.indexOf(needle, index + needle.length);
-      }
-    }
-  }
-  if (!anchors.length) return null;
-
   const sentenceStart = Math.max(
     rawLower.lastIndexOf('.', proposalStart),
     rawLower.lastIndexOf(';', proposalStart),
     rawLower.lastIndexOf('\\n', proposalStart),
   ) + 1;
-  const sentenceAnchors = anchors.filter((anchor) => anchor.index >= sentenceStart);
-  const scope = sentenceAnchors.length
-    ? sentenceAnchors
-    : [anchors.reduce((latest, anchor) => anchor.index > latest.index ? anchor : latest)];
-  const names = [...new Set(scope.map((anchor) => normalize(anchor.name)))];
-  return names.length === 1 ? scope[0].name : null;
+  const matches: Array<{ name: string; index: number }> = [];
+  for (const place of context.places) {
+    for (const label of [place.name, ...(place.keywords ?? [])]) {
+      const needle = label.toLocaleLowerCase();
+      if (!needle) continue;
+      let index = rawLower.indexOf(needle);
+      while (index >= sentenceStart && index < proposalStart) {
+        const gap = rawText.slice(index + needle.length, proposalStart);
+        if (gap.length <= 24 && !ACTION_BETWEEN_JOB_ANCHOR_RE.test(gap)) {
+          matches.push({ name: place.name, index });
+        }
+        index = rawLower.indexOf(needle, index + needle.length);
+      }
+    }
+  }
+  if (!matches.length) return null;
+  const latestIndex = Math.max(...matches.map((match) => match.index));
+  const names = [...new Set(
+    matches.filter((match) => match.index === latestIndex).map((match) => normalize(match.name)),
+  )];
+  return names.length === 1
+    ? matches.find((match) => match.index === latestIndex)?.name ?? null
+    : null;
 }
 
 function resolvePlace(
