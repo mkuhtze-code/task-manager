@@ -173,6 +173,9 @@ export function detectCorrections(text: string): { text: string; corrections: Co
     const o = String(original).trim();
     const c = String(corrected).trim();
     if (!o || !c || o.toLowerCase() === c.toLowerCase()) return full;
+    // "wait, no" can introduce a correction; "wait wait no call X" is a
+    // negated action. Do not strip the negation as if it were a replacement.
+    if (/^(?:wait\s+)+$/i.test(o)) return full;
     if (/^actually\b/i.test(full.trim()) && o.split(/\s+/).length <= 1) return full;
     corrections.push({
       marker: 'actually',

@@ -338,7 +338,9 @@ export function composeSemanticUtterance(
     normalisedText,
     acts,
     correctionChain,
-    mustNotCreateTask: pre.mustNotCreateTask && !hasPositiveAct,
+    // No executable action means there is nothing safe to create. Keep
+    // this true for deferred, negated, speculative and observation-only input.
+    mustNotCreateTask: pre.mustNotCreateTask || (acts.length > 0 && !hasPositiveAct),
     requiresConfirmation: pre.requiresConfirmation,
     reasons: [...pre.reasons],
     confidence: acts.every((a) => a.confidence === 'high')
