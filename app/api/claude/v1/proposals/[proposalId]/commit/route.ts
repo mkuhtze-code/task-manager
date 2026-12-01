@@ -40,6 +40,7 @@ export async function POST(request: NextRequest, context: Context) {
     if (inboxAuth.ok) machineAuth = inboxAuth;
   }
   let userId: string;
+  let ownerSessionAuth = false;
   if (machineAuth.ok) {
     userId = machineAuth.userId;
   } else {
@@ -47,6 +48,7 @@ export async function POST(request: NextRequest, context: Context) {
     // Machine callers still require their scoped integration credential.
     const sessionAuth = await verifyUser(request);
     if (!sessionAuth.ok) return NextResponse.json({ error: sessionAuth.error }, { status: sessionAuth.status });
+    ownerSessionAuth = true;
     userId = sessionAuth.userId;
   }
 
@@ -86,8 +88,10 @@ export async function POST(request: NextRequest, context: Context) {
     batch.source === 'claude' &&
     batch.status === 'needs_review' &&
     body.confirmed === true;
-  if (batch.status !== 'approved' && !conversationallyConfirmed) {
-    return NextResponse.json({ status: 'needs_review', error: 'This source requires owner approval in Dokkit Incoming before it can be committed.', committed: false }, { status: 409 });
+  const ownerApprovedIncoming = ownerSessionAuth && batch.status === 'approved';
+  const machineApprovedIncoming = machineAuth.ok && machineAuth.scopes.includes('inbox:manage') && batch.status === 'approved';
+  if (!conversationallyConfirmed && !ownerApprovedIncoming && !machineApprovedIncoming) {
+    return NextResponse.json({ status: 'needs_review', error: 'This source requires explicit owner approval in Dokkit Incoming. Direct task creation is limited to Claude-originated batches authorised with tasks:manage.', committed: false }, { status: 409 });
   }
   if (new Date(batch.expires_at).getTime() <= Date.now()) {
     await supabaseAdmin.from('integration_proposals').update({ status: 'expired' }).eq('id', proposalId).eq('user_id', userId);
