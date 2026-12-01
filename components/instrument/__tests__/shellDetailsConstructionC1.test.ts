@@ -22,6 +22,8 @@ describe('Shell + detail construction C1', () => {
     expect(chrome).toContain('currentSurfaceIndex(pathname) >= 0');
     expect(dock).toContain('aria-current={isCurrent ? \'page\' : undefined}');
     expect(dock).toContain('aria-selected={isCurrent}');
+    expect(dock).toContain('href="/incoming"');
+    expect(productNav).toContain("label: 'Incoming'");
   });
 
   it('composes desktop product destinations and system utilities in one rail', () => {

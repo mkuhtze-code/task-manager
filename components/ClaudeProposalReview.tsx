@@ -80,7 +80,7 @@ export function ClaudeProposalReview({ proposalId }: { proposalId: string }) {
       <header className="claude-review-page__header">
         <span>INTEGRATION REVIEW · {record.source.toUpperCase()}</span>
         <h1>Review work proposed for Dokkit</h1>
-        <p>Nothing is written until you approve these exact changes. Claude cannot approve on your behalf.</p>
+        <p>Nothing is written until you approve these exact changes. {record.source === 'email' ? 'Incoming email is reviewed and committed by you inside Dokkit.' : 'Claude cannot approve on your behalf.'}</p>
       </header>
       <section className="claude-review-page__source">
         <span>ORIGINAL SOURCE</span>
@@ -115,7 +115,7 @@ export function ClaudeProposalReview({ proposalId }: { proposalId: string }) {
           {busy ? 'Recording approval…' : 'Approve these exact changes'}
         </button>
       ) : record.status === 'approved' ? (
-        <p className="claude-review-page__state" role="status">Approved. Return to Claude; it can now commit this proposal to your Dokkit ledger.</p>
+        <p className="claude-review-page__state" role="status">{record.source === 'email' ? 'Approved. Return to Incoming to finish adding this work to Dokkit.' : 'Approved. Return to Claude; it can now commit this proposal to your Dokkit ledger.'}</p>
       ) : record.status === 'committed' ? (
         <p className="claude-review-page__state" role="status">Committed to your Dokkit ledger.</p>
       ) : (

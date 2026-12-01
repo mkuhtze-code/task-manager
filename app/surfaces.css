@@ -4287,3 +4287,52 @@ button.ins-detail-state--error {
     transform: none;
   }
 }
+
+
+/* Incoming is a first-class work surface, not an integration settings subpage. */
+.incoming-page {
+  width: min(980px, calc(100vw - 40px));
+  margin: 42px auto;
+  display: grid;
+  gap: 18px;
+  color: var(--ink);
+}
+.incoming-page__header { display: flex; justify-content: space-between; align-items: end; gap: 18px; }
+.incoming-page__eyebrow { color: var(--steel); font-size: 9px; font-weight: 900; letter-spacing: .15em; }
+.incoming-page__header h1 { margin: 7px 0 6px; font-size: clamp(30px, 4vw, 44px); line-height: 1; letter-spacing: -.055em; }
+.incoming-page__header p { max-width: 620px; margin: 0; color: var(--ink-muted); font-size: 12px; line-height: 1.55; }
+.incoming-page__mailbox { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 14px; align-items: center; padding: 17px 19px; border: 1px solid var(--line); border-left: 4px solid var(--steel); border-radius: var(--radius-md); background: #fffefa; }
+.incoming-page__mailbox-copy { display: grid; gap: 5px; min-width: 0; }
+.incoming-page__mailbox-copy span { color: var(--ink-muted); font-size: 8px; font-weight: 900; letter-spacing: .13em; }
+.incoming-page__mailbox-copy strong { font-size: 16px; overflow-wrap: anywhere; }
+.incoming-page__mailbox-copy small { color: var(--ink-muted); font-size: 10px; }
+.incoming-page__mailbox-actions { display: flex; flex-wrap: wrap; justify-content: end; gap: 8px; }
+.incoming-page__section-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.incoming-page__section-heading h2 { margin: 0; font-size: 17px; letter-spacing: -.025em; }
+.incoming-page__count { color: var(--ink-muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+.incoming-page__list { display: grid; gap: 10px; }
+.incoming-page__item { display: grid; gap: 12px; padding: 17px 18px; border: 1px solid var(--line); border-radius: var(--radius-md); background: #fffefa; }
+.incoming-page__item-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.incoming-page__source { color: var(--steel); font-size: 8px; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; }
+.incoming-page__status { color: var(--ink-muted); font-size: 9px; font-weight: 800; text-transform: uppercase; }
+.incoming-page__item time { color: var(--ink-muted); font-size: 9px; }
+.incoming-page__raw { margin: 0; color: var(--ink-muted); font-size: 11px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.incoming-page__proposals { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.incoming-page__proposals li { display: flex; gap: 9px; align-items: baseline; padding: 8px 10px; border-left: 2px solid var(--steel); background: rgba(36,81,212,.035); font-size: 11px; }
+.incoming-page__proposals li[data-blocked="true"] { border-left-color: #8a5b21; }
+.incoming-page__proposals small { color: var(--ink-muted); font-size: 9px; }
+.incoming-page__item-footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.incoming-page__empty { padding: 34px 20px; border: 1px dashed var(--line-strong, var(--line)); border-radius: var(--radius-md); text-align: center; background: rgba(255,255,255,.35); }
+.incoming-page__empty strong { display: block; font-size: 14px; }
+.incoming-page__empty p { max-width: 420px; margin: 7px auto 0; color: var(--ink-muted); font-size: 11px; line-height: 1.5; }
+.incoming-page__error { color: #8a3d2c; font-size: 11px; }
+.incoming-page__notice { color: #245b3c; font-size: 11px; }
+.incoming-page__loading { color: var(--ink-muted); font-size: 11px; }
+@media (max-width: 600px) {
+  .incoming-page { width: calc(100vw - 24px); margin: 16px auto; gap: 13px; }
+  .incoming-page__header { align-items: start; flex-direction: column; }
+  .incoming-page__mailbox { grid-template-columns: minmax(0,1fr); }
+  .incoming-page__mailbox-actions { justify-content: start; }
+  .incoming-page__item-footer { align-items: stretch; flex-direction: column; }
+  .incoming-page__item-footer button { width: 100%; }
+}

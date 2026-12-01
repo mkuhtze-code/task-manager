@@ -33,6 +33,13 @@ const PRODUCTS = [
       pathname === '/' || pathname === '',
   },
   {
+    key: 'incoming' as const,
+    label: 'Incoming',
+    path: '/incoming',
+    pro: false,
+    match: (pathname: string) => pathname === '/incoming' || pathname.startsWith('/incoming/'),
+  },
+  {
     key: 'jobs' as const,
     label: 'Jobs',
     path: '/jobs',
@@ -194,7 +201,8 @@ export default function DesktopProductNav({ variant = 'top' }: { variant?: 'top'
     pathname === '' ||
     pathname === '/jobs' ||
     pathname === '/meetings' ||
-    pathname === '/travel';
+    pathname === '/travel' ||
+    pathname === '/incoming';
   const showPrimary = Boolean(primary) && !surfaceOwnsPrimary;
 
   const order =

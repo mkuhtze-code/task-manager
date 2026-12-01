@@ -167,10 +167,10 @@ export default function AppChrome({
           </div>
         ) : undefined}
         dock={
-          session?.user?.id && currentSurfaceIndex(pathname) >= 0 ? (
+          session?.user?.id && (currentSurfaceIndex(pathname) >= 0 || pathname.startsWith('/incoming')) ? (
             <SystemDock
               lens={currentSurfaceIndex(pathname) === 1 ? 'jobs' : currentSurfaceIndex(pathname) === 2 ? 'meetings' : currentSurfaceIndex(pathname) === 3 ? 'travel' : 'today'}
-              onAdd={primaryAction && pathname !== '/' ? requestCaptureOpen : undefined}
+              onAdd={primaryAction && pathname !== '/' && !pathname.startsWith('/incoming') ? requestCaptureOpen : undefined}
               addLabel={primaryAction?.label ?? 'Add'}
             />
           ) : null

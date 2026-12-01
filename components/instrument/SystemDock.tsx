@@ -1,5 +1,7 @@
 'use client';
 
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import {
   SectionGlyph,
   useSurfaceNavController,
@@ -21,6 +23,8 @@ export default function SystemDock({
   addLabel?: string;
 }) {
   const { ordered, isPro, onTab } = useSurfaceNavController(lens as NavSurface);
+  const pathname = usePathname() || '/';
+  const tabs = [...ordered.slice(0, 1), { key: 'incoming' as const, label: 'Incoming', path: '/incoming' }, ...ordered.slice(1)];
 
   return (
     <nav
@@ -31,7 +35,26 @@ export default function SystemDock({
       data-has-primary={onAdd ? 'true' : 'false'}
     >
       <div className="ins-system-dock__tabs" role="tablist" aria-orientation="horizontal">
-        {ordered.map(({ key, label, path, pro }) => {
+        {tabs.map((item) => {
+          if (item.key === 'incoming') {
+            const active = pathname.startsWith('/incoming');
+            return (
+              <Link
+                key="incoming"
+                href="/incoming"
+                role="tab"
+                className={['ins-system-dock__tab', active ? 'is-active' : ''].filter(Boolean).join(' ')}
+                data-lens="incoming"
+                data-active={active ? 'true' : undefined}
+                aria-selected={active}
+                aria-current={active ? 'page' : undefined}
+              >
+                <span className="ins-system-dock__icon" aria-hidden="true"><IncomingGlyph /></span>
+                <span className="ins-system-dock__label">Incoming</span>
+              </Link>
+            );
+          }
+          const { key, label, path, pro } = item;
           const isCurrent = key === lens;
           const locked = Boolean(pro && !isPro);
           return (
@@ -71,6 +94,15 @@ export default function SystemDock({
         </button>
       ) : null}
     </nav>
+  );
+}
+
+function IncomingGlyph() {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true">
+      <path d="M4 5h16v14H4z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
+      <path d="m4.5 6 7.5 6 7.5-6M8 16h8" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }
 
