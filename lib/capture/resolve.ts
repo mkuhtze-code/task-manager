@@ -172,7 +172,7 @@ function nearestScopedJob(
         const prefix = rawLower.slice(Math.max(sentenceStart, index - 16), index);
         // Only an explicit spatial/job preposition immediately before the
         // label scopes this proposal; arbitrary earlier mentions do not.
-        const explicitlyScoped = /\\b(?:at|for|on|in|near|from|to)\\s+(?:the\\s+)?$/i.test(prefix);
+        const explicitlyScoped = /\b(?:at|for|on|in|near|from|to)\s+(?:the\s+)?$/i.test(prefix);
         if (
           explicitlyScoped &&
           gap.length <= 24 &&
@@ -336,7 +336,7 @@ function nearestScopedPlace(
       while (index >= sentenceStart && index < proposalStart) {
         const gap = rawText.slice(index + needle.length, proposalStart);
         const prefix = rawLower.slice(Math.max(sentenceStart, index - 16), index);
-        const explicitlyScoped = /\\b(?:at|for|on|in|near|from|to)\\s+(?:the\\s+)?$/i.test(prefix);
+        const explicitlyScoped = /\b(?:at|for|on|in|near|from|to)\s+(?:the\s+)?$/i.test(prefix);
         if (
           explicitlyScoped &&
           gap.length <= 24 &&
