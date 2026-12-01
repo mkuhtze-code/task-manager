@@ -4355,3 +4355,12 @@ button.ins-detail-state--error {
 .incoming-page__proposal-select { display: inline-flex; align-items: flex-start; gap: 8px; min-width: 0; }
 .incoming-page__proposal-select input { flex: 0 0 auto; width: 14px; height: 14px; margin: 1px 0 0; accent-color: var(--steel); }
 .incoming-page__proposals li[data-selected="false"] { opacity: .55; }
+
+.incoming-page__attachments { display: grid; gap: 8px; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: color-mix(in srgb, white 58%, var(--paper)); }
+.incoming-page__attachments > strong { color: var(--ink); font-size: 10px; font-weight: 800; }
+.incoming-page__attachments ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.incoming-page__attachments li { display: grid; gap: 3px; min-width: 0; }
+.incoming-page__attachments a { width: fit-content; max-width: 100%; color: var(--steel); font-size: 11px; font-weight: 750; overflow-wrap: anywhere; }
+.incoming-page__attachments small { color: var(--ink-muted); font-size: 9px; }
+.incoming-page__attachment-text { max-height: 120px; margin: 3px 0 0; overflow: auto; color: var(--ink-muted); font-size: 10px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+
