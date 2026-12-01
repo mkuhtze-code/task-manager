@@ -62,8 +62,14 @@ export default function ConnectionsWorkspace() {
     if (!mailboxAlias.trim()) { setError('Enter an address name first.'); return; }
     setBusy(true); setError(''); setNotice('');
     try {
-      const result = await authedFetch('/api/integrations/email/mailbox', { localPart: mailboxAlias.trim() });
-      if (!result?.address) throw new Error(result?.error || 'Could not update the inbound address.');
+      const { data } = await supabase.auth.getSession();
+      const response = await fetch(apiUrl('/api/integrations/email/mailbox'), {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (data.session?.access_token ?? '') },
+        body: JSON.stringify({ localPart: mailboxAlias.trim() }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result?.address) throw new Error(result?.error || 'Could not update the inbound address.');
       setMailbox((current) => current ? { ...current, address: result.address, local_part: result.address.split('@')[0] } : current);
       setMailboxAlias(result.address.split('@')[0]);
       setNotice('Your Dokkit address has been updated.');
