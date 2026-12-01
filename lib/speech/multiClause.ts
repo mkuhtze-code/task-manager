@@ -121,7 +121,7 @@ function splitCommitmentFrames(part: string): string[] {
  * markers") while retaining each imperative in "call, and email, and invoice".
  */
 function splitCoordinatedActionFrames(part: string): string[] {
-  const pieces = part.split(/\\s+(?:and|also)\\s+(?=(?:call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|going|head|heading|drive|driving|travel|travelling|traveling|visit|visiting|stop|stopping|arrive|arriving|attend|attending|return)\\b)/i);
+  const pieces = part.split(/\s+(?:and|also)\s+(?=(?:call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|going|head|heading|drive|driving|travel|travelling|traveling|visit|visiting|stop|stopping|arrive|arriving|attend|attending|return)\b)/i);
   if (pieces.length < 2) return [part];
 
   const frames: string[] = [];
@@ -144,7 +144,7 @@ function splitCoordinatedActionFrames(part: string): string[] {
  * "after lunch" or noun phrases such as "after the site visit".
  */
 function splitTravelDependencyFrames(part: string): string[] {
-  return part.split(/\\s+(?=(?:before|after)\\s+(?:(?:i|we)\\s+)?(?:go|going|head|heading|drive|driving|travel|travelling|traveling|visit|visiting|stop|stopping|arrive|arriving|attend|attending|return)\\b)/i)
+  return part.split(/\s+(?=(?:before|after)\s+(?:(?:i|we)\s+)?(?:go|going|head|heading|drive|driving|travel|travelling|traveling|visit|visiting|stop|stopping|arrive|arriving|attend|attending|return)\b)/i)
     .map((frame) => frame.trim())
     .filter(Boolean);
 }
