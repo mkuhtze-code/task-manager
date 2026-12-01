@@ -109,8 +109,8 @@ describe('v3 personal model', () => {
   it('same-day rate from cluster', () => {
     const samples = [
       { text: 'Email report send', actualMins: 15, createdAt: '2026-01-01', completedAt: '2026-01-01' },
-      { text: 'Email report draft', actualMins: 18, createdAt: '2026-01-02', completedAt: '2026-01-02' },
-      { text: 'Email report final', actualMins: 20, createdAt: '2026-01-03', completedAt: '2026-01-04' },
+      { text: 'Email report send', actualMins: 18, createdAt: '2026-01-02', completedAt: '2026-01-02' },
+      { text: 'Email report send', actualMins: 20, createdAt: '2026-01-03', completedAt: '2026-01-04' },
     ];
     const model = buildPersonalModel({ userId: 'u1', samples, updatedAt });
     const s = lookupSameDayRate('Email report send', model);

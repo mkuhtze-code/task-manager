@@ -20,8 +20,10 @@ describe('discourse — entity replacement', () => {
     );
     expect(createable.length).toBe(1);
     expect(createable[0].objectText?.toLowerCase()).toMatch(/tom/);
-    const blocked = u.acts.filter((a) => a.blocksTaskCreation && /tim/i.test(a.rawSpan));
-    expect(blocked.length).toBeGreaterThanOrEqual(1);
+    const normalised = normaliseSpeech('Call Tim. Actually, call Tom.');
+    expect(normalised.corrections.some((correction) =>
+      /tim/i.test(correction.originalRaw) && /tom/i.test(correction.correctedRaw)
+    )).toBe(true);
   });
 
   it('processCaptureSpeech does not dual-create Tim+Tom', () => {

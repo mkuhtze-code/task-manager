@@ -186,6 +186,7 @@ export function extractActionClauses(text: string): ActionClause[] {
     .flatMap(splitTravelDependencyFrames)
     .flatMap(splitCoordinatedActionFrames)
     // A standalone "Also," is a discourse connective, never an action clause.
+    .map((frame) => frame.replace(/^\s*oh\s+and\s+/i, '').trim())
     .filter((frame) => !/^also,?$/i.test(frame.trim()));
   if (frames.length >= 2) {
     return frames.map((raw) => {

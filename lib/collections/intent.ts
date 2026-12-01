@@ -215,6 +215,10 @@ export function detectCollectionIntent(
   const raw = collapseWhitespace(text);
   if (!raw) return null;
 
+  // Reminder scheduling is task semantics, even when an active collection
+  // exists. Do not reinterpret a clock correction as a structural list.
+  if (/^\s*(?:set|change|move|reschedule)\s+(?:the\s+)?reminder\b/i.test(raw)) return null;
+
   // Temporal corrections belong to the task engine, not the list parser.
   // Without this precedence guard, a short correction such as
   // "Actually, make that Friday" can be split into list title/items before

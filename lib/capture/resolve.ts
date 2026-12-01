@@ -96,7 +96,14 @@ function jobLabelMatches(source: string, label: string): boolean {
   const distinctive = normalize(label).split(' ').find((token) =>
     token.length >= 5 && !['project', 'service', 'works'].includes(token)
   );
-  return !!distinctive && normalize(source).split(' ').includes(distinctive);
+  const sourceTokens = normalize(source).split(' ');
+  if (!distinctive || !sourceTokens.includes(distinctive)) return false;
+  // "for Hobson" can mean a supplier/client/place, not necessarily the
+  // saved Hobson Street job. Require the full label or an explicit job cue
+  // before treating a bare "for [first word]" as a Job relationship.
+  const forIndex = sourceTokens.indexOf('for');
+  if (forIndex >= 0 && sourceTokens[forIndex + 1] === distinctive && !sourceTokens.includes('job')) return false;
+  return true;
 }
 
 function jobsMentionedIn(text: string, context: CaptureGraphContext): CaptureGraphJob[] {

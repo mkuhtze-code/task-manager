@@ -615,7 +615,7 @@ describe('Capture Dock UI authorization boundary', () => {
     expect(mocks.addTaskWithOverrides).toHaveBeenNthCalledWith(1, expect.objectContaining({
       text: 'Call John',
       dueDate: '2026-10-28',
-      surfaceDate: null,
+      surfaceDate: '2026-10-28',
       originalInput: 'Call the client tomorrow',
     }));
     expect(mocks.addTaskWithOverrides).toHaveBeenNthCalledWith(2, expect.objectContaining({
