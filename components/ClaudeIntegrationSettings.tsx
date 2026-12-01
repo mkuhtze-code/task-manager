@@ -42,16 +42,16 @@ export function ClaudeIntegrationSettings() {
     }
   }, []);
 
-  useEffect(() => { void loadKeys(); void loadMailbox(); }, [loadKeys]);
-
-  async function loadMailbox() {
+  const loadMailbox = useCallback(async () => {
     setMailLoading(true);
     try {
       const result = await authedGet<{mailbox?:{address:string;allow_from:string[]|null;created_at:string}|null;error?:string}>('/api/integrations/email/mailbox');
       if (result.ok) { setMailbox(result.data.mailbox ?? null); setMailFrom((result.data.mailbox?.allow_from ?? []).join(', ')); }
     } catch { setError('Could not load the inbound email address.'); }
     finally { setMailLoading(false); }
-  }
+  }, []);
+
+  useEffect(() => { void loadKeys(); void loadMailbox(); }, [loadKeys, loadMailbox]);
 
   async function createMailbox() {
     setMailBusy(true); setError('');
