@@ -329,6 +329,31 @@ function deriveEntities(
     }
   }
 
+  // Preserve unresolved person mentions as evidence too. Multi-act speech
+  // may not have enough context to resolve an ID, but the person name still
+  // matters to the review proposal and must not disappear from interpretation.
+  const personAction = /\\b(?:call|ring|phone|email|text|message|send|meet|ask|tell|contact|chase|speak\\s+to|talk\\s+to)\\s+([A-Z][\\p{L}'’\\-]*(?:\\s+[A-Z][\\p{L}'’\\-]*)?)/gu;
+  const temporalNames = new Set([
+    'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday',
+    'sunday', 'january', 'february', 'march', 'april', 'may', 'june',
+    'july', 'august', 'september', 'october', 'november', 'december',
+  ]);
+  for (const act of semantic.acts) {
+    for (const match of act.rawSpan.matchAll(personAction)) {
+      const raw = match[1].trim();
+      if (!raw || temporalNames.has(raw.toLowerCase())) continue;
+      const key = raw.toLocaleLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      entities.push({
+        raw,
+        kind: 'person',
+        confidence: act.confidence,
+        wasCorrected: false,
+      });
+    }
+  }
+
   return entities;
 }
 
