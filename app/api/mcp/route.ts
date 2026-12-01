@@ -8,25 +8,26 @@ import type { CaptureProposalItem } from '@/lib/capture/proposal';
 
 export const runtime = 'nodejs';
 const RESOURCE_METADATA_URL = 'https://www.dokkit.space/app/.well-known/oauth-protected-resource/api/mcp';
-type McpScope = 'day:read' | 'jobs:read' | 'meetings:read' | 'travel:read' | 'inbox:read' | 'inbox:manage' | 'proposals:write' | 'proposals:commit';
+type McpScope = 'today:read' | 'tasks:read' | 'tasks:manage' | 'jobs:read' | 'meetings:read' | 'travel:read' | 'inbox:read' | 'inbox:manage';
 type McpTool = { name: string; requiredScope: McpScope; description: string; inputSchema: Record<string, unknown> };
 
 // Explicit allow-list. Administrative, account, security and preference APIs are never proxied.
 const tools: McpTool[] = [
-  { name: 'dokkit_read_day', requiredScope: 'day:read', description: 'Read Today, open work, commitments and supported capacity.', inputSchema: { type: 'object', properties: { date: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' }, timeZone: { type: 'string' } }, required: ['date', 'timeZone'], additionalProperties: false } },
+  { name: 'dokkit_read_day', requiredScope: 'today:read', description: 'Read Today, open work, commitments and supported capacity.', inputSchema: { type: 'object', properties: { date: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' }, timeZone: { type: 'string' } }, required: ['date', 'timeZone'], additionalProperties: false } },
   { name: 'dokkit_list_jobs', requiredScope: 'jobs:read', description: 'List the authenticated user’s jobs with client, location and scheduled date.', inputSchema: { type: 'object', properties: { limit: { type: 'integer', minimum: 1, maximum: 100 } }, additionalProperties: false } },
+  { name: 'dokkit_list_tasks', requiredScope: 'tasks:read', description: 'List the authenticated workspace’s tasks with scheduling, estimate, job and status fields. Read-only.', inputSchema: { type: 'object', properties: { limit: { type: 'integer', minimum: 1, maximum: 200 } }, additionalProperties: false } },
+  { name: 'dokkit_create_tasks', requiredScope: 'tasks:manage', description: 'Create the tasks the user has explicitly asked you to create. Send the request through Dokkit Capture, resolve against the live workspace, then commit the resulting Claude-originated proposals immediately. This is a real task write; require confirmed:true only when the user directly instructed creation. Ambiguous or blocked items remain uncommitted and must be clarified. No Incoming approval is required for this directly authorised action.', inputSchema: { type: 'object', properties: { rawText: { type: 'string', minLength: 1, maxLength: 20000 }, timeZone: { type: 'string' }, confirmed: { type: 'boolean', const: true } }, required: ['rawText', 'confirmed'], additionalProperties: false } },
   { name: 'dokkit_list_inbox', requiredScope: 'inbox:read', description: 'Read the exact count and contents of unexpired Incoming proposal batches awaiting review or already approved, with linked inbound email metadata.', inputSchema: { type: 'object', properties: { limit: { type: 'integer', minimum: 1, maximum: 50 } }, additionalProperties: false } },
   { name: 'dokkit_revise_inbox_proposal', requiredScope: 'inbox:manage', description: 'Revise one proposal in an unexpired Incoming batch before approval. Changes return the batch to needs_review; this never creates or updates tasks.', inputSchema: { type: 'object', properties: { batchId: { type: 'string' }, proposalId: { type: 'string' }, changes: { type: 'object', properties: { summary: { type: 'string' }, surfaceDate: { type: ['string','null'] }, dueDate: { type: ['string','null'] }, intendedTime: { type: ['string','null'] }, estimateMins: { type: ['integer','null'], minimum: 0, maximum: 1440 }, jobId: { type: ['string','null'] }, locationText: { type: ['string','null'] }, existingTaskId: { type: ['string','null'] } }, additionalProperties: false } }, required: ['batchId','proposalId','changes'], additionalProperties: false } },
   { name: 'dokkit_dismiss_inbox_proposals', requiredScope: 'inbox:manage', description: 'Dismiss selected proposals in an unexpired Incoming batch. Dismissed items are excluded and cannot be committed.', inputSchema: { type: 'object', properties: { batchId: { type: 'string' }, proposalIds: { type: 'array', minItems: 1, maxItems: 50, items: { type: 'string' } } }, required: ['batchId','proposalIds'], additionalProperties: false } },
   { name: 'dokkit_approve_inbox_proposals', requiredScope: 'inbox:manage', description: 'Approve selected proposals in an unexpired Incoming batch and immediately commit them to the Dokkit task ledger. Use only when the user explicitly instructs you to approve/add these items. This is a real write.', inputSchema: { type: 'object', properties: { batchId: { type: 'string' }, proposalIds: { type: 'array', minItems: 1, maxItems: 50, items: { type: 'string' } }, confirmed: { type: 'boolean', const: true } }, required: ['batchId','proposalIds','confirmed'], additionalProperties: false } },
   { name: 'dokkit_list_meetings', requiredScope: 'meetings:read', description: 'List meetings and attendees for an inclusive date range.', inputSchema: { type: 'object', properties: { startDate: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' }, endDate: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' } }, required: ['startDate', 'endDate'], additionalProperties: false } },
   { name: 'dokkit_list_travel', requiredScope: 'travel:read', description: 'List trips, trip days and stops for an inclusive date range.', inputSchema: { type: 'object', properties: { startDate: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' }, endDate: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' } }, required: ['startDate', 'endDate'], additionalProperties: false } },
-  { name: 'dokkit_stage_proposals', requiredScope: 'proposals:write', description: 'Stage natural-language work as reviewable Capture proposals. No task is written until approved in Dokkit Incoming.', inputSchema: { type: 'object', properties: { rawText: { type: 'string' }, timeZone: { type: 'string' } }, required: ['rawText'], additionalProperties: false } },
-  { name: 'dokkit_commit_approved_proposals', requiredScope: 'proposals:commit', description: 'Commit a Claude-originated task proposal only after the user explicitly confirms the exact changes in conversation. Email and other external proposals still require approval in Dokkit Incoming.', inputSchema: { type: 'object', properties: { proposalId: { type: 'string' }, confirmed: { type: 'boolean', const: true } }, required: ['proposalId', 'confirmed'], additionalProperties: false } },
+
 ];
 
 async function authenticateAnyScope(request: NextRequest) {
-  for (const scope of ['day:read', 'jobs:read', 'meetings:read', 'travel:read', 'inbox:read', 'inbox:manage', 'proposals:write', 'proposals:commit'] as const) {
+  for (const scope of ['today:read', 'tasks:read', 'tasks:manage', 'jobs:read', 'meetings:read', 'travel:read', 'inbox:read', 'inbox:manage'] as const) {
     const result = await authenticateClaudeRequest(request, scope);
     if (result.ok || result.status !== 403) return result;
   }
@@ -184,7 +185,6 @@ export async function POST(request: NextRequest) {
       return toolResult(rpc.id, { dismissed: [...ids], batchStatus: remaining ? 'needs_review' : 'cancelled' });
     }
     if (name === 'dokkit_approve_inbox_proposals') {
-      if (!auth.scopes.includes('proposals:commit')) return toolError(rpc.id, 'This connection also requires proposals:commit to approve and write Incoming tasks.');
       if (!hasOnlyKeys(args, ['batchId','proposalIds','confirmed']) || typeof args.batchId !== 'string' ||
           !/^[0-9a-f-]{36}$/i.test(args.batchId) || !Array.isArray(args.proposalIds) || !args.proposalIds.length ||
           args.proposalIds.length > 50 || args.proposalIds.some((id: unknown) => typeof id !== 'string' || !id.trim()) ||
@@ -215,6 +215,14 @@ export async function POST(request: NextRequest) {
       }), { params: { proposalId: saved.id } });
       const result = await response.json();
       return jsonRpc(rpc.id, { isError: !response.ok, structuredContent: { approved: true, batchId: saved.id, ...result }, content: [{ type: 'text', text: JSON.stringify({ approved: true, batchId: saved.id, ...result }) }] });
+    }
+    if (name === 'dokkit_list_tasks') {
+      if (!hasOnlyKeys(args, ['limit'])) return toolError(rpc.id, 'Only limit is accepted.');
+      const limit = args.limit === undefined ? 100 : args.limit;
+      if (!Number.isInteger(limit) || limit < 1 || limit > 200) return toolError(rpc.id, 'limit must be an integer from 1 to 200.');
+      const { data, error } = await supabaseAdmin.from('tasks').select('id,text,status,surface_date,due_date,intended_time,time_role,estimate_mins,logged_mins,job_id,location_text,created_at').eq('user_id', auth.userId).order('created_at', { ascending: false }).limit(limit);
+      if (error) throw error;
+      return toolResult(rpc.id, { tasks: data ?? [] });
     }
     if (name === 'dokkit_list_jobs') {
       if (!hasOnlyKeys(args, ['limit'])) return toolError(rpc.id, 'Only limit is accepted.');
@@ -255,12 +263,17 @@ export async function POST(request: NextRequest) {
       const url = new URL('/app/api/claude/v1/day', request.url);
       url.searchParams.set('date', args.date); url.searchParams.set('timeZone', args.timeZone);
       response = await readDay(new NextRequest(url, { headers }));
-    } else if (name === 'dokkit_stage_proposals') {
-      if (!hasOnlyKeys(args, ['rawText', 'timeZone']) || typeof args.rawText !== 'string' || !args.rawText.trim() || args.rawText.length > 20000 || (args.timeZone !== undefined && typeof args.timeZone !== 'string')) return toolError(rpc.id, 'rawText must contain 1–20,000 characters and timeZone must be a string when supplied.');
-      response = await stageProposals(new NextRequest(new URL('/app/api/claude/v1/proposals', request.url), { method: 'POST', headers, body: JSON.stringify({ rawText: args.rawText, timeZone: args.timeZone }) }));
-    } else if (name === 'dokkit_commit_approved_proposals') {
-      if (!hasOnlyKeys(args, ['proposalId', 'confirmed']) || typeof args.proposalId !== 'string' || args.confirmed !== true) return toolError(rpc.id, 'proposalId and confirmed:true are required.');
-      response = await commitProposals(new NextRequest(new URL('/app/api/claude/v1/proposals/' + encodeURIComponent(args.proposalId) + '/commit', request.url), { method: 'POST', headers, body: JSON.stringify({ confirmed: true }) }), { params: { proposalId: args.proposalId } });
+    } else if (name === 'dokkit_create_tasks') {
+      if (!hasOnlyKeys(args, ['rawText', 'timeZone', 'confirmed']) || typeof args.rawText !== 'string' || !args.rawText.trim() || args.rawText.length > 20000 || (args.timeZone !== undefined && typeof args.timeZone !== 'string') || args.confirmed !== true) return toolError(rpc.id, 'Creation requires rawText, an optional valid timeZone, and confirmed:true after a direct user instruction.');
+      const stageResponse = await stageProposals(new NextRequest(new URL('/app/api/claude/v1/proposals', request.url), { method: 'POST', headers, body: JSON.stringify({ rawText: args.rawText, timeZone: args.timeZone }) }));
+      const staged = await stageResponse.json();
+      if (!stageResponse.ok || typeof staged.proposalId !== 'string') return jsonRpc(rpc.id, { isError: true, structuredContent: staged, content: [{ type: 'text', text: JSON.stringify(staged) }] });
+      if (!Array.isArray(staged.proposals) || staged.proposals.length === 0) return toolResult(rpc.id, { ...staged, committed: false, message: staged.message || 'Dokkit needs more information. Nothing was written.' });
+      const batchId = staged.proposalId;
+      const commitResponse = await commitProposals(new NextRequest(new URL('/app/api/claude/v1/proposals/' + encodeURIComponent(batchId) + '/commit', request.url), { method: 'POST', headers, body: JSON.stringify({ confirmed: true }) }), { params: { proposalId: batchId } });
+      const committed = await commitResponse.json();
+      const outcome = { batchId, stagedCount: staged.proposals.length, ...committed };
+      return jsonRpc(rpc.id, { isError: !commitResponse.ok, structuredContent: outcome, content: [{ type: 'text', text: JSON.stringify(outcome) }] });
     } else {
       return errorRpc(rpc.id, -32602, 'Unknown tool');
     }
