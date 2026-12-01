@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { interpretCapture } from '@/lib/capture/interpret';
 import { resolveCaptureProposals, type CaptureGraphContext } from '@/lib/capture/resolve';
+import { normalizePoliteEmailRequests } from '@/lib/capture/parseDroppedEmail';
 
 function validTimeZone(value: unknown): value is string {
   if (typeof value !== 'string' || !value.trim()) return false;
@@ -40,8 +41,14 @@ export async function stageInboundEmail(userId: string, rawText: string, timeZon
   const workspaceTimeZone = validTimeZone(timeZone) ? timeZone
     : validTimeZone(settings.data?.timezone) ? settings.data.timezone : 'UTC';
   const todayIso = localDateInZone(workspaceTimeZone);
+  // Keep the stored source untouched for audit, but run the newest email body
+  // through the same polite-request normalisation used by dragged email.
+  const headerBody = /\r?\n\r?\n/.exec(rawText);
+  const captureText = headerBody?.index != null
+    ? rawText.slice(0, headerBody.index + headerBody[0].length) + normalizePoliteEmailRequests(rawText.slice(headerBody.index + headerBody[0].length))
+    : rawText;
   const interpretation = interpretCapture({
-    text: rawText, source:'text', todayIso, userId,
+    text: captureText, source:'text', todayIso, userId,
     lexicon: graph.jobs.flatMap((j) => [j.name, ...(j.aliases ?? [])]),
   });
   if (!interpretation.proposals.length) return null;
