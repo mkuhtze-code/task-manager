@@ -20,7 +20,7 @@ function plainText(html: string): string {
     .replace(/<\s*(script|style|head)[^>]*>[\s\S]*?<\/\s*\1\s*>/gi, ' ')
     .replace(/<\s*br\s*\/?>/gi, '\n')
     .replace(/<\s*\/(?:p|div|li|tr|h[1-6])\s*>/gi, '\n')
-    .replace(/<\s*(?:p|div|li|tr|h[1-6])\b[^>]*>/gi, '\n')
+    .replace(/<\s*(?:p|div|li|tr|h[1-6])\b[^>]*>/gi, '')
     .replace(/<[^>]+>/g, ' '))
     .replace(/[\t ]+\n/g, '\n').replace(/\n[\t ]+/g, '\n')
     .replace(/\n{3,}/g, '\n\n').trim();
