@@ -42,7 +42,7 @@ export default function OAuthConsentPage() {
   useEffect(() => {
     if (!authReady || !authorizationId) return;
     if (!session) {
-      const returnTo = window.location.pathname + window.location.search;
+      const returnTo = window.location.pathname.replace(/^\\/app(?=\\/)/, '') + window.location.search;
       window.sessionStorage.setItem('dokkit-oauth-return', returnTo);
       router.replace('/');
       return;
@@ -100,7 +100,7 @@ export default function OAuthConsentPage() {
             <li>Stage work as Capture proposals for your review.</li>
             <li>Commit a proposal only after you approve it inside Dokkit.</li>
           </ul>
-          <p style={{ fontSize: 13, color: 'var(--muted, #626b70)' }}>Claude cannot directly create or change tasks without your approval in Dokkit. You can revoke this connection from your Supabase account authorizations.</p>
+          <p style={{ fontSize: 13, color: 'var(--muted, #626b70)' }}>Claude cannot directly create or change tasks without your approval in Dokkit. You can revoke this connection at any time from Dokkit Settings → Integrations.</p>
           <div style={{ display: 'flex', gap: 12, marginTop: 24, flexWrap: 'wrap' }}>
             <button type="button" className="btn btn-steel" disabled={busy} onClick={() => void decide('approve')}>{busy ? 'Working…' : 'Approve connection'}</button>
             <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void decide('deny')}>Deny</button>
