@@ -15,6 +15,8 @@ describe('Shell + detail construction C1', () => {
   const meeting = read('app/meetings/[meetingId]/page.tsx');
   const travel = read('app/travel/[tripId]/page.tsx');
   const taskSheet = read('components/TaskDetailSheet.tsx');
+  const incoming = read('components/IncomingWorkspace.tsx');
+  const claudeSettings = read('components/ClaudeIntegrationSettings.tsx');
 
   it('keeps mobile root and peer routes inside the authenticated AppChrome shell', () => {
     expect(chrome).toContain('<AppShell');
@@ -24,6 +26,16 @@ describe('Shell + detail construction C1', () => {
     expect(dock).toContain('aria-selected={isCurrent}');
     expect(dock).toContain('href="/incoming"');
     expect(productNav).toContain("label: 'Incoming'");
+    expect(chrome).toContain("pathname.startsWith('/incoming')");
+    expect(shell).toContain('repeat(5, minmax(0, 1fr))');
+  });
+
+  it('keeps inbound email management in Incoming rather than Claude settings', () => {
+    expect(incoming).toContain('YOUR DOKKIT EMAIL ADDRESS');
+    expect(incoming).toContain('Accepted senders');
+    expect(incoming).toContain("'/api/incoming/proposals/' + batch.id + '/approve'");
+    expect(claudeSettings).not.toContain('Email into Dokkit');
+    expect(claudeSettings).toContain('href="/incoming"');
   });
 
   it('composes desktop product destinations and system utilities in one rail', () => {
