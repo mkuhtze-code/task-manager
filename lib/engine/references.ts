@@ -43,13 +43,19 @@ function isAnaphoricLocative(text: string): boolean {
   return /\b(?:go|going|head|heading|come|coming|return|back|meet|meeting|drop|leave|put|send|do|drive|walk|work|stay|wait)\b/i.test(before);
 }
 
+function isTemporalMeetingDependency(text: string): boolean {
+  return /\\b(?:after|before|following|during)\\s+(?:the\\s+)?meeting\\b/i.test(text);
+}
+
 export function containsReference(text: string): boolean {
+  if (isTemporalMeetingDependency(text)) return false;
   return STRONG_REF_RE.test(text) ||
     isAnaphoricDemonstrative(text) ||
     isAnaphoricLocative(text);
 }
 
 export function extractReferencePhrase(text: string): string | null {
+  if (isTemporalMeetingDependency(text)) return null;
   const strong = text.match(STRONG_REF_RE);
   if (strong) return strong[1].toLowerCase();
   const demo = DEMONSTRATIVE_REF_RE.exec(text);
