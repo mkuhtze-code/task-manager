@@ -197,6 +197,12 @@ export function ClaudeIntegrationSettings() {
       </section>
 
       <section className="claude-settings-page__boundary">
+        <strong>Remote MCP</strong>
+        <p>MCP URL: <code>https://dokkit.space/app/api/mcp</code></p>
+        <p>Tools: <code>dokkit_read_day</code>, <code>dokkit_stage_proposals</code>, <code>dokkit_commit_approved_proposals</code>.</p>
+        <p>Use the key you just created. The key is not displayed again here.</p>
+      </section>
+      <section className="claude-settings-page__boundary">
         <strong>Write boundary</strong>
         <p>Claude can stage task proposals through Capture and resolve them against your jobs and places. A proposal is not a task until you open its Dokkit review page and approve the exact changes. Claude cannot approve on your behalf or access the database directly.</p>
         <p>Capacity is returned only when Dokkit has a trustworthy current-day work-window snapshot. Missing capacity is returned as unavailable, never guessed.</p>
