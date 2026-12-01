@@ -136,7 +136,7 @@ There is no generic table/API proxy, arbitrary SQL interface, credential-managem
 
 ## Inbound email
 
-Apply migration `supabase/migrations/20261201090000_inbound_email_mailboxes.sql`. In **Preferences → Integrations → Anthropic Claude**, the **Email into Dokkit** section creates a per-user address at `<random-local-part>@in.dokkit.space`. Forward or BCC work email to it. Messages are interpreted through the same deterministic Capture interpreter and staged as `integration_proposals` with source `email`; nothing is written until the owner approves in Dokkit.
+Apply migrations `supabase/migrations/20261201090000_inbound_email_mailboxes.sql` and `supabase/migrations/20261202150000_inbound_email_information_attachments.sql` before deploying the informational-email and attachment changes. In **Preferences → Integrations → Anthropic Claude**, the **Email into Dokkit** section creates a per-user address at `<random-local-part>@in.dokkit.space`. Forward or BCC work email to it. Messages are interpreted through the same deterministic Capture interpreter and staged as `integration_proposals` with source `email`; nothing is written until the owner approves in Dokkit.
 
 Mailbox endpoints (session-authenticated):
 
@@ -145,7 +145,7 @@ Mailbox endpoints (session-authenticated):
 - `PATCH /app/api/integrations/email/mailbox` — set `{ "allowFrom": ["person@example.com"] }` or `null` to accept any sender.
 - `POST /app/api/integrations/email/mailbox/rotate` — deactivate the old address and issue a new one.
 
-The Resend webhook is `POST /app/api/inbound/email`, subscribed to `email.received`. It verifies the raw request body using the Svix headers and `INBOUND_EMAIL_WEBHOOK_SECRET`. Resend's webhook event contains metadata only; Dokkit therefore retrieves the message body from the Resend Receiving API using `RESEND_API_KEY`. Attachments are ignored. Configure:
+The Resend webhook is `POST /app/api/inbound/email`, subscribed to `email.received`. It verifies the raw request body using the Svix headers and `INBOUND_EMAIL_WEBHOOK_SECRET`. Resend's webhook event contains metadata only; Dokkit therefore retrieves the message body and attachment metadata from the Resend Receiving API using `RESEND_API_KEY`. Messages that do not produce an actionable Capture proposal are retained in the Incoming **Information** section; they are not silently discarded or converted into tasks. Messages with actionable proposals remain in **Awaiting your review**.\n\nAttachments are downloaded into a private `inbound-email-attachments` Storage bucket and linked to the inbound message. Processing is bounded to five attachments and 20 MB total per email, with a 10 MB per-file limit. Plain text, CSV and HTML attachments have a bounded text preview extracted; PDFs, images and Office documents are retained as originals for manual review and are not OCR/parsed yet. Attachment content is evidence only: it is not fed into Capture as an instruction and cannot create or update work by itself. All external proposals still require explicit owner approval. Configure:
 
 - `INBOUND_EMAIL_DOMAIN=in.dokkit.space`
 - `INBOUND_EMAIL_WEBHOOK_SECRET=<Resend signing secret>`

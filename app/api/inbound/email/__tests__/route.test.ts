@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
-const mocks=vi.hoisted(()=>({from:vi.fn(),verify:vi.fn(),stage:vi.fn(),mailbox:null as any,prior:null as any,insert:vi.fn(),update:vi.fn()}));
-vi.mock('@/lib/supabaseAdmin',()=>({supabaseAdmin:{from:(...args:unknown[])=>mocks.from(...args)}}));
+const mocks=vi.hoisted(()=>({from:vi.fn(),verify:vi.fn(),stage:vi.fn(),mailbox:null as any,prior:null as any,insert:vi.fn(),update:vi.fn(),upload:vi.fn()}));
+vi.mock('@/lib/supabaseAdmin',()=>({supabaseAdmin:{from:(...args:unknown[])=>mocks.from(...args),storage:{from:()=>({upload:(...args:unknown[])=>mocks.upload(...args)})}}}));
 vi.mock('@/lib/integrations/resendWebhook',()=>({verifyResendSignature:(...args:unknown[])=>mocks.verify(...args)}));
 vi.mock('@/lib/integrations/emailCapture',()=>({stageInboundEmail:(...args:unknown[])=>mocks.stage(...args)}));
 import { POST } from '@/app/api/inbound/email/route';
@@ -19,6 +19,7 @@ describe('inbound email webhook gates',()=>{
   mocks.verify.mockReturnValue(true);
   mocks.stage.mockResolvedValue({id:'proposal-batch-1'});
   mocks.prior=null;
+  mocks.upload.mockResolvedValue({data:{path:'stored'},error:null});
   mocks.from.mockImplementation((table:string)=>{
    const q:any={
     select:()=>q,eq:()=>q,gte:()=>q,in:()=>q,insert:(value:any)=>{mocks.insert(table,value);return q;},
@@ -67,13 +68,13 @@ describe('inbound email webhook gates',()=>{
   expect(mocks.stage).toHaveBeenCalledWith('user-1',expect.stringContaining('Please send the warranty & compliance documents.\nBy Friday.'));
   vi.unstubAllGlobals();
  });
- it('does not turn subject-only metadata into a task proposal',async()=>{
+ it('retains subject-only email as informational instead of ignoring it',async()=>{
   mocks.mailbox={id:'mailbox-1',user_id:'user-1',allow_from:null};
   vi.stubGlobal('fetch',vi.fn(async()=>new Response(JSON.stringify({data:{subject:'Call Ben tomorrow at 9',text:''}}),{status:200,headers:{'content-type':'application/json'}})));
   const response=await POST(request());
   expect(response.status).toBe(200);
   expect(mocks.stage).not.toHaveBeenCalled();
-  expect(mocks.update).toHaveBeenCalledWith('inbound_messages',expect.objectContaining({status:'ignored',body_text:''}));
+  expect(mocks.update).toHaveBeenCalledWith('inbound_messages',expect.objectContaining({status:'informational',body_text:''}));
   vi.unstubAllGlobals();
  });
  it('returns the prior status for duplicate provider message ids',async()=>{
@@ -83,5 +84,30 @@ describe('inbound email webhook gates',()=>{
   expect(response.status).toBe(200);
   expect(mocks.stage).not.toHaveBeenCalled();
   expect(mocks.insert).not.toHaveBeenCalled();
+ });
+ it('keeps a message in Information when Capture finds no actionable proposal',async()=>{
+  mocks.mailbox={id:'mailbox-1',user_id:'user-1',allow_from:null};
+  mocks.stage.mockResolvedValueOnce(null);
+  vi.stubGlobal('fetch',vi.fn(async()=>new Response(JSON.stringify({data:{subject:'Monthly update',text:'For your records, the inspection is complete.'}}),{status:200,headers:{'content-type':'application/json'}})));
+  const response=await POST(request());
+  expect(response.status).toBe(200);
+  expect(mocks.update).toHaveBeenCalledWith('inbound_messages',expect.objectContaining({status:'informational',body_text:'For your records, the inspection is complete.'}));
+  vi.unstubAllGlobals();
+ });
+ it('stores a supported text attachment privately and links its extracted text to the email',async()=>{
+  mocks.mailbox={id:'mailbox-1',user_id:'user-1',allow_from:null};
+  const responses=[
+   new Response(JSON.stringify({data:{subject:'Invoice',text:'Please see the attached invoice.'}}),{status:200,headers:{'content-type':'application/json'}}),
+   new Response(JSON.stringify({data:[{id:'att-1',filename:'invoice.txt',content_type:'text/plain',size:13,download_url:'https://files.resend.com/invoice.txt'}]}),{status:200,headers:{'content-type':'application/json'}}),
+   new Response('Invoice 12345',{status:200}),
+  ];
+  vi.stubGlobal('fetch',vi.fn(async()=>responses.shift()!));
+  const response=await POST(request());
+  expect(response.status).toBe(200);
+  expect(mocks.upload).toHaveBeenCalledOnce();
+  expect(mocks.insert).toHaveBeenCalledWith('inbound_email_attachments',expect.objectContaining({
+   inbound_message_id:'message-1',filename:'invoice.txt',extraction_status:'extracted',extracted_text:'Invoice 12345',
+  }));
+  vi.unstubAllGlobals();
  });
 });

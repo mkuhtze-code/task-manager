@@ -2,17 +2,15 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { verifyResendSignature } from '@/lib/integrations/resendWebhook';
 import { stageInboundEmail } from '@/lib/integrations/emailCapture';
+import { storeInboundEmailAttachments } from '@/lib/integrations/inboundEmailAttachments';
+
 export const runtime='nodejs';
 const DOMAIN=(process.env.INBOUND_EMAIL_DOMAIN||'in.dokkit.space').toLowerCase();
 
 function decodeHtmlEntities(value: string): string {
   return value
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>').replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'")
     .replace(/&#(\d+);/g, (_match, code: string) => String.fromCodePoint(Number(code)))
     .replace(/&#x([\da-f]+);/gi, (_match, code: string) => String.fromCodePoint(parseInt(code, 16)));
 }
@@ -25,10 +23,8 @@ function plainText(html: string): string {
     .replace(/<\s*\/(?:p|div|li|tr|h[1-6])\s*>/gi, '\n')
     .replace(/<\s*(?:p|div|li|tr|h[1-6])\b[^>]*>/gi, '\n')
     .replace(/<[^>]+>/g, ' '))
-    .replace(/[\t ]+\n/g, '\n')
-    .replace(/\n[\t ]+/g, '\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
+    .replace(/[\t ]+\n/g, '\n').replace(/\n[\t ]+/g, '\n')
+    .replace(/\n{3,}/g, '\n\n').trim();
 }
 
 export async function POST(request:NextRequest) {
@@ -55,37 +51,64 @@ export async function POST(request:NextRequest) {
     await supabaseAdmin.from('inbound_messages').insert({user_id:mailbox.user_id,mailbox_id:mailbox.id,provider_message_id:providerId,from_address:from,subject:meta.subject||'',received_at:receivedAt,status:'ignored'});
     return NextResponse.json({received:true,status:'ignored'});
   }
-  const {count}=await supabaseAdmin.from('inbound_messages').select('id',{count:'exact',head:true}).eq('mailbox_id',mailbox.id).gte('created_at',new Date(Date.now()-3600000).toISOString()).in('status',['received','staged']);
+  const {count}=await supabaseAdmin.from('inbound_messages').select('id',{count:'exact',head:true})
+    .eq('mailbox_id',mailbox.id).gte('created_at',new Date(Date.now()-3600000).toISOString())
+    .in('status',['received','staged','informational']);
   if((count??0)>=30) {
     await supabaseAdmin.from('inbound_messages').insert({user_id:mailbox.user_id,mailbox_id:mailbox.id,provider_message_id:providerId,from_address:from,subject:meta.subject||'',received_at:receivedAt,status:'failed',error:'Mailbox hourly message limit reached.'});
     return NextResponse.json({received:true,status:'failed'});
   }
-  const {data:message,error:insertError}=await supabaseAdmin.from('inbound_messages').insert({user_id:mailbox.user_id,mailbox_id:mailbox.id,provider_message_id:providerId,from_address:from,subject:meta.subject||'',received_at:receivedAt,status:'received'}).select('id').single();
+  const {data:message,error:insertError}=await supabaseAdmin.from('inbound_messages').insert({
+    user_id:mailbox.user_id,mailbox_id:mailbox.id,provider_message_id:providerId,
+    from_address:from,subject:meta.subject||'',received_at:receivedAt,status:'received',
+  }).select('id').single();
   if(insertError) {
     if(insertError.code==='23505') return NextResponse.json({received:true});
     return NextResponse.json({received:true,status:'failed'});
   }
+
   try {
-    if(!process.env.RESEND_API_KEY) throw new Error('Resend API key is not configured.');
-    const response=await fetch('https://api.resend.com/emails/receiving/'+encodeURIComponent(String(meta.email_id)),{headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY}});
+    const apiKey=process.env.RESEND_API_KEY;
+    if(!apiKey) throw new Error('Resend API key is not configured.');
+    const response=await fetch('https://api.resend.com/emails/receiving/'+encodeURIComponent(String(meta.email_id)),{
+      headers:{Authorization:'Bearer '+apiKey},
+    });
     if(!response.ok) throw new Error('Could not retrieve received email content from Resend.');
     const result=await response.json();
     const email=result.data??result;
-    const body=typeof email.text==='string'&&email.text.trim()?email.text:typeof email.html==='string'?plainText(email.html):'';
+    const body=typeof email.text==='string'&&email.text.trim()?email.text
+      :typeof email.html==='string'?plainText(email.html):'';
     const subject=String(email.subject??meta.subject??'').slice(0,1000);
-    // Subject and sender are retained as evidence, but metadata alone must never
-    // be sent to Capture as if it were an instruction from the user.
-    if(!body.trim()) {
-      await supabaseAdmin.from('inbound_messages').update({status:'ignored',body_text:''}).eq('id',message.id);
-      return NextResponse.json({received:true,status:'ignored'});
+
+    // Attachment failures must not discard the email itself. Successfully
+    // downloaded files remain private evidence linked to this message.
+    let attachmentWarning:string|null=null;
+    try {
+      await storeInboundEmailAttachments({emailId:String(meta.email_id),userId:mailbox.user_id,inboundMessageId:message.id,apiKey});
+    } catch(error) {
+      attachmentWarning=error instanceof Error?error.message:'Attachment processing failed.';
     }
+
+    const bodyText=body.slice(0,20000);
+    if(!body.trim()) {
+      await supabaseAdmin.from('inbound_messages').update({
+        status:'informational',body_text:'',subject,error:attachmentWarning?.slice(0,300)??null,
+      }).eq('id',message.id);
+      return NextResponse.json({received:true,status:'informational'});
+    }
+
     const rawText=('Subject: '+subject+'\nFrom: '+from+'\n\n'+body).slice(0,20000);
     const staged=await stageInboundEmail(mailbox.user_id,rawText);
     if(!staged) {
-      await supabaseAdmin.from('inbound_messages').update({status:'ignored',body_text:body.slice(0,20000)}).eq('id',message.id);
-      return NextResponse.json({received:true,status:'ignored'});
+      await supabaseAdmin.from('inbound_messages').update({
+        status:'informational',body_text:bodyText,subject,error:attachmentWarning?.slice(0,300)??null,
+      }).eq('id',message.id);
+      return NextResponse.json({received:true,status:'informational'});
     }
-    await supabaseAdmin.from('inbound_messages').update({status:'staged',body_text:body.slice(0,20000),proposal_batch_id:staged.id}).eq('id',message.id);
+    await supabaseAdmin.from('inbound_messages').update({
+      status:'staged',body_text:bodyText,subject,proposal_batch_id:staged.id,
+      error:attachmentWarning?.slice(0,300)??null,
+    }).eq('id',message.id);
     return NextResponse.json({received:true,status:'staged'});
   } catch(error) {
     const reason=error instanceof Error?error.message:'Inbound processing failed.';
