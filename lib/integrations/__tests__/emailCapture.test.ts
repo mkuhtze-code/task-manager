@@ -36,7 +36,7 @@ describe('stageInboundEmail',()=>{
   expect(mocks.from).toHaveBeenCalledWith('user_settings');
  });
  it('uses only the newest authored reply and preserves the complete original evidence',async()=>{
-  const raw='Subject: Quote\\nFrom: sender@example.com\\n\\nPlease send the revised quote by Friday.\\n\\nOn Monday, Alex wrote:\\n> Call Ben tomorrow.';
+  const raw='Subject: Quote\nFrom: sender@example.com\n\nPlease send the revised quote by Friday.\n\nOn Monday, Alex wrote:\n> Call Ben tomorrow.';
   await stageInboundEmail('user-1',raw);
   expect(mocks.interpret).toHaveBeenCalledWith(expect.objectContaining({text:expect.stringContaining('Please send the revised quote by Friday.')}));
   expect(mocks.interpret.mock.calls[0][0].text).not.toContain('Call Ben tomorrow');
@@ -46,11 +46,11 @@ describe('stageInboundEmail',()=>{
   const senderCommitment={proposalId:'proposal-2',operation:'create',summary:'Send revised quote',sourceText:"I'll send the revised quote by Friday",confidence:0.9};
   mocks.interpret.mockReturnValue({proposals:[senderCommitment]});
   mocks.resolve.mockReturnValue([senderCommitment]);
-  const result=await stageInboundEmail('user-1','Subject: Quote\\nFrom: sender@example.com\\n\\nI will send the revised quote by Friday.');
+  const result=await stageInboundEmail('user-1','Subject: Quote\nFrom: sender@example.com\n\nI will send the revised quote by Friday.');
   expect(result?.proposals[0]).toMatchObject({selected:false,legacyFields:{emailTriage:{intent:'sender_commitment',responsibility:'sender'}}});
  });
  it('normalises clear polite email requests before shared Capture interpretation',async()=>{
-  const raw='Subject: Warranty\\nFrom: sender@example.com\\n\\nCould you please send through the material warranty documents by Friday?';
+  const raw='Subject: Warranty\nFrom: sender@example.com\n\nCould you please send through the material warranty documents by Friday?';
   await stageInboundEmail('user-1',raw);
   expect(mocks.interpret).toHaveBeenCalledWith(expect.objectContaining({
    text:expect.stringContaining('send through the material warranty documents by Friday'),
