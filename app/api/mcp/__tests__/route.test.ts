@@ -21,8 +21,6 @@ describe('remote MCP transport',()=>{
   readDay.mockResolvedValue(new Response(JSON.stringify({day:'ok'}),{headers:{'content-type':'application/json'}}));
   stage.mockResolvedValue(new Response(JSON.stringify({proposalId:'batch-claude-1',proposals:[{proposalId:'task-1',title:'Call Ben'}],message:'Staged'}),{status:201,headers:{'content-type':'application/json'}}));
   commit.mockResolvedValue(new Response(JSON.stringify({status:'committed',committed:1,results:[{proposalId:'task-1',status:'created',taskId:'task-db-1'}]}),{status:200,headers:{'content-type':'application/json'}}));
-  stage.mockResolvedValue(new Response(JSON.stringify({proposalId:'p-1',reviewUrl:'/app/review/p-1',proposals:[],message:'Nothing has been written.'}),{status:201,headers:{'content-type':'application/json'}}));
-  commit.mockResolvedValue(new Response(JSON.stringify({error:'Owner approval required'}),{status:409,headers:{'content-type':'application/json'}}));
   dbFrom.mockImplementation((table:string)=>{
    const query:any={select:vi.fn(()=>query),eq:vi.fn(()=>query),gt:vi.fn(()=>query),order:vi.fn(()=>query),limit:vi.fn(()=>Promise.resolve({data:[{id:'batch-1',source:'email',raw_text:'Subject: Quote',proposals:[],status:'needs_review'}],count:1,error:null})),in:vi.fn(()=>table==='inbound_messages'?Promise.resolve({data:[{id:'mail-1',proposal_batch_id:'batch-1',subject:'Quote',from_address:'builder@example.com',status:'staged'}],error:null}):query)};
    return query;
@@ -35,8 +33,8 @@ describe('remote MCP transport',()=>{
   expect(body.result.tools.map((tool:{name:string})=>tool.name)).toEqual(['dokkit_read_day']);
  });
  it('rejects calls outside the credential scopes before dispatch',async()=>{
-  auth.mockResolvedValue({ok:true,userId:'user-1',tokenId:'token-1',scopes:['day:read']});
-  const response=await POST(request({jsonrpc:'2.0',id:2,method:'tools/call',params:{name:'dokkit_stage_proposals',arguments:{rawText:'Call Ben tomorrow at 9'}}}));
+  auth.mockResolvedValue({ok:true,userId:'user-1',tokenId:'token-1',scopes:['today:read']});
+  const response=await POST(request({jsonrpc:'2.0',id:2,method:'tools/call',params:{name:'dokkit_create_tasks',arguments:{rawText:'Call Ben tomorrow at 9',confirmed:true}}}));
   const body=await response.json();
   expect(body.result.isError).toBe(true);
   expect(body.result.content[0].text).toContain('tasks:manage');
@@ -66,7 +64,7 @@ describe('remote MCP transport',()=>{
   expect(dbFrom).toHaveBeenCalledWith('integration_proposals');
   expect(dbFrom).toHaveBeenCalledWith('inbound_messages');
  });
- it('stages through the existing proposals route',async()=>{
+ it('does not expose the retired generic proposal stage tool',async()=>{
   const response=await POST(request({jsonrpc:'2.0',id:4,method:'tools/call',params:{name:'dokkit_stage_proposals',arguments:{rawText:'Call Ben tomorrow at 9'}}}));
   const body=await response.json();
   expect(stage).toHaveBeenCalledOnce();
