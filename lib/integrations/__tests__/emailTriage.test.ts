@@ -19,6 +19,9 @@ describe('inbound email triage', () => {
   it('recognises completed work as an update', () => {
     expect(classifyEmailAct("I've sent the compliance documents.")).toMatchObject({ intent: 'completed_update', responsibility: 'none' });
   });
+  it('recognises simple past-tense sender updates', () => {
+    expect(classifyEmailAct('I sent the revised quote yesterday.')).toMatchObject({ intent: 'completed_update', responsibility: 'none' });
+  });
   it('does not turn an information question into a task', () => {
     expect(classifyEmailAct('Have you received the quote?')).toMatchObject({ intent: 'question', responsibility: 'unclear' });
   });
