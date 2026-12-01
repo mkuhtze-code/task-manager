@@ -235,7 +235,7 @@ export function selectSurfaceOpportunity(
   const explicitHardSchedule =
     interaction.authority.commitmentClass === 'HARD_COMMITMENT' &&
     (!!interaction.request.timeHint ||
-      interaction.request.commitment === 'strong' ||
+      interaction.request.commitment === 'hard' ||
       interaction.request.flexibility === 'low');
   if (explicitHardSchedule) return null;
 

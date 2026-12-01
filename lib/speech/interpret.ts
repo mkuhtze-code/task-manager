@@ -348,6 +348,7 @@ function deriveEntities(
       entities.push({
         raw,
         kind: 'person',
+        resolvedId: null,
         confidence: act.confidence,
         wasCorrected: false,
       });

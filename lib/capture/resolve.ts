@@ -236,7 +236,8 @@ function resolveJob(
   const summaryMatches = summary
     ? context.jobs.filter((job) =>
         [job.name, ...(job.aliases ?? [])].some((label) =>
-          normalize(label).split(' ').length >= 2 && phraseMatches(summary, label)
+          phraseOccurs(summary, label) ||
+          (normalize(label).split(' ').length >= 2 && phraseMatches(summary, label))
         )
       )
     : [];
