@@ -76,9 +76,11 @@ export async function GET(request: NextRequest) {
     ...message,
     attachments: await withAttachmentLinks(attachmentsByMessage.get(message.id) ?? []),
   })));
-  const emailByBatch = new Map(messagesWithAttachments
-    .filter((row) => row.proposal_batch_id)
-    .map((row) => [row.proposal_batch_id, row]));
+  const emailByBatch = new Map<string, (typeof messagesWithAttachments)[number]>(
+    messagesWithAttachments
+      .filter((row) => typeof row.proposal_batch_id === 'string')
+      .map((row) => [row.proposal_batch_id as string, row] as const),
+  );
   const informationalEmails = messagesWithAttachments.filter((row) => row.status === 'informational');
 
   return NextResponse.json({
