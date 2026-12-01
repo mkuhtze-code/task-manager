@@ -1,12 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/verifyUser';
+import { authenticateClaudeRequest } from '@/lib/claudeAuth';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { assertCanUseFeature } from '@/lib/billing/serverEntitlements';
 
 export const runtime = 'nodejs';
 
 export async function POST(request: NextRequest) {
-  const auth = await verifyUser(request);
+  const machineAuth = await authenticateClaudeRequest(request, 'jobs:manage');
+  const auth = machineAuth.ok ? { ok: true as const, userId: machineAuth.userId } : await verifyUser(request);
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
   const gate = await assertCanUseFeature(auth.userId, 'jobs');
   if (!gate.ok) return NextResponse.json({ error: gate.error }, { status: gate.status });
