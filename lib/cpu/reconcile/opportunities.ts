@@ -29,10 +29,10 @@ function uniquelyMentionedJob(
   requestText: string | null | undefined,
   jobs: NonNullable<UniversalContext['work']['jobs']['items']>,
 ): NonNullable<UniversalContext['work']['jobs']['items']>[number] | null {
-  const sourceTokens = new Set(normalize(requestText).split(/\\s+/).filter(Boolean));
+  const sourceTokens = new Set(normalize(requestText).split(/\s+/).filter(Boolean));
   if (!sourceTokens.size) return null;
   const matches = jobs.filter((job) => {
-    const nameTokens = normalize(job.name).split(/\\s+/).filter((token) =>
+    const nameTokens = normalize(job.name).split(/\s+/).filter((token) =>
       token.length >= 4 && !GENERIC_JOB_NAME_TOKENS.has(token),
     );
     return nameTokens.some((token) => sourceTokens.has(token));
