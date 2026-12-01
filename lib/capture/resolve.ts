@@ -210,9 +210,12 @@ function resolveJob(
   const objectMatches = objectText ? jobsMentionedIn(objectText, context) : [];
 
   const rawMatches = jobsMentionedIn(rawText, context);
+  const rawLocalSource = proposalLocalSource(rawText, summary);
+  const rawLocalMatches = jobsMentionedIn(rawLocalSource, context);
   const scopedJob = nearestScopedJob(rawText, proposal, context);
   const conflictingNarrowEvidence =
     summaryMatches.length > 1 ||
+    rawLocalMatches.length > 1 ||
     localSourceMatches.length > 1 ||
     objectMatches.length > 1;
 
@@ -221,6 +224,12 @@ function resolveJob(
   // A single Job in the proposal summary is the strongest available signal.
   if (summaryMatches.length === 1) {
     return { id: summaryMatches[0].id, ambiguous: false };
+  }
+  // Prefer the clause-local span recovered from the complete utterance.
+  // This prevents clipped proposal spans from losing their own job anchor
+  // while keeping sibling job scopes independent.
+  if (rawLocalMatches.length === 1) {
+    return { id: rawLocalMatches[0].id, ambiguous: false };
   }
   // When the upstream source span covers multiple acts, resolve against the
   // clause whose action/content best matches this proposal, not another act's
