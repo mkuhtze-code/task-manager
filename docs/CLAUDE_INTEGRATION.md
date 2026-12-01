@@ -4,7 +4,7 @@ Dokkit is the system of record. Claude is an authenticated operational interface
 
 ## Connection model
 
-Apply the migrations `supabase/migrations/20261130011350_claude_ledger_integrations.sql`, `supabase/migrations/20261202090000_claude_operational_scopes.sql`, and `supabase/migrations/20261202120000_claude_travel_creation.sql` before enabling this integration. With Dokkit's `/app` base path, the API base URL is `https://dokkit.space/app`. Use a user-scoped Dokkit integration token. Each token belongs to one Dokkit user/workspace and has these scopes:
+Apply the migrations `supabase/migrations/20261130011350_claude_ledger_integrations.sql`, `supabase/migrations/20261202090000_claude_operational_scopes.sql`, `supabase/migrations/20261202120000_claude_travel_creation.sql`, and `supabase/migrations/20261202130000_claude_task_idempotency.sql` before enabling this integration. With Dokkit's `/app` base path, the API base URL is `https://dokkit.space/app`. Use a user-scoped Dokkit integration token. Each token belongs to one Dokkit user/workspace and has these scopes:
 
 - `today:read` — read Today, its commitments, open work and any trustworthy capacity snapshot.
 - `tasks:read` — list tasks and their stored scheduling/status fields.
@@ -81,7 +81,7 @@ OAuth MCP sessions receive the current server allow-list. New legacy keys receiv
 
 ## Direct task execution
 
-Use `dokkit_create_tasks` for direct task creation, `dokkit_create_job` for direct job creation, and `dokkit_create_meeting` for direct meeting recording. Each write tool requires an explicit user instruction and `confirmed: true`. Use `dokkit_create_tasks` when the user directly instructs Claude to create or update tasks. This is the authorisation boundary: a request to review, extract, summarise, or suggest work is not permission to write.
+Use `dokkit_create_tasks` for direct task creation, `dokkit_create_job` for direct job creation, `dokkit_create_meeting` for direct meeting recording, and `dokkit_create_trip` for trip creation. Each write tool requires an explicit user instruction and `confirmed: true`. Use `dokkit_create_tasks` when the user directly instructs Claude to create or update tasks. This is the authorisation boundary: a request to review, extract, summarise, or suggest work is not permission to write.
 
 The tool accepts:
 
@@ -89,6 +89,7 @@ The tool accepts:
 {
   "rawText": "Call Morgan tomorrow at 10 about the Riverside inspection. Email the supplier for the revised quote.",
   "timeZone": "Pacific/Auckland",
+  "requestId": "4f2a94b8-90d7-4d28-a8d5-76a3b57d9b31",
   "confirmed": true
 }
 ```
@@ -109,6 +110,7 @@ Email and other externally sourced proposals remain in Dokkit Incoming. Claude m
 - `dokkit_create_tasks` (`tasks:manage`) — run explicitly requested task creation through Capture and commit in one operation.
 - `dokkit_create_job` (`jobs:manage`) — create a user-requested job through the existing job API and entitlement check.
 - `dokkit_create_meeting` (`meetings:manage`) — record a user-requested meeting through the existing meeting API and entitlement check.
+- `dokkit_create_trip` (`travel:manage`) — create a trip and all calendar days atomically using an idempotent UUID request key.
 - `dokkit_read_day` (`today:read`) — read Today and the supported capacity snapshot.
 
 There is no generic table/API proxy, arbitrary SQL interface, credential-management tool, or permanent-delete tool. Task updates are only available when Capture resolves them to a valid open task and the shared commit engine supports the operation.
