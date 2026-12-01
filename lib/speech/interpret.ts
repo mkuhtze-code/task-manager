@@ -332,7 +332,7 @@ function deriveEntities(
   // Preserve unresolved person mentions as evidence too. Multi-act speech
   // may not have enough context to resolve an ID, but the person name still
   // matters to the review proposal and must not disappear from interpretation.
-  const personAction = /\\b(?:call|ring|phone|email|text|message|send|meet|ask|tell|contact|chase|speak\\s+to|talk\\s+to)\\s+([A-Z][\\p{L}'’\\-]*(?:\\s+[A-Z][\\p{L}'’\\-]*)?)/gu;
+  const personAction = /\b(?:call|ring|phone|email|text|message|send|meet|ask|tell|contact|chase|speak\s+to|talk\s+to)\s+([A-Z][\p{L}'’\-]*(?:\s+[A-Z][\p{L}'’\-]*)?)/gu;
   const temporalNames = new Set([
     'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday',
     'sunday', 'january', 'february', 'march', 'april', 'may', 'june',
