@@ -117,7 +117,7 @@ function jobsMentionedIn(text: string, context: CaptureGraphContext): CaptureGra
 // frequently omits punctuation between adjacent acts.
 function proposalLocalSource(source: string, summary: string): string {
   const clauses = source
-    .split(/(?<=[.!?;])\s+|\s+(?=(?:call|email|send|message|text|inspect|invoice|order|buy|purchase|prepare|print|schedule|book|meet|remind|ping|follow\s+up|drive|head|travel|visit|tomorrow|today|yesterday)\b)/i)
+    .split(/(?<=[.!?;])\s+|\s+(?=(?:call|email|send|message|text|photograph|inspect|invoice|order|buy|purchase|prepare|print|schedule|book|meet|remind|ping|follow\s+up|drive|head|travel|visit|tomorrow|today|yesterday)\b)/i)
     .map((part) => part.trim())
     .filter(Boolean);
   if (clauses.length < 2) return source;
@@ -137,6 +137,51 @@ function proposalLocalSource(source: string, summary: string): string {
   if (best === 0) return source;
   const winners = scored.filter((item) => item.score === best);
   return winners.length === 1 ? winners[0].clause : winners.map((item) => item.clause).join(' ');
+}
+
+function nearestScopedJob(
+  rawText: string,
+  proposal: CaptureProposalItem,
+  context: CaptureGraphContext,
+): JobResolution | null {
+  const source = proposal.sourceText?.trim() || proposal.summary.trim();
+  const localSource = proposalLocalSource(source, proposal.summary);
+  const rawLower = rawText.toLocaleLowerCase();
+  const lookupPhrase = [localSource, proposal.summary, source]
+    .map((value) => value.trim())
+    .find((value) => value && rawLower.includes(value.toLocaleLowerCase()));
+  if (!lookupPhrase) return null;
+  const proposalStart = rawLower.indexOf(lookupPhrase.toLocaleLowerCase());
+  if (proposalStart < 0) return null;
+
+  const anchors: Array<{ id: string; index: number }> = [];
+  for (const job of context.jobs) {
+    for (const label of [job.name, ...(job.aliases ?? [])]) {
+      const needle = label.toLocaleLowerCase();
+      if (!needle) continue;
+      let index = rawLower.indexOf(needle);
+      while (index >= 0 && index < proposalStart) {
+        anchors.push({ id: job.id, index });
+        index = rawLower.indexOf(needle, index + needle.length);
+      }
+    }
+  }
+  if (!anchors.length) return null;
+
+  // A job anchor scopes the rest of its sentence. If the action starts in a
+  // later sentence with no new anchor, inherit the most recent preceding job.
+  const sentenceStart = Math.max(
+    rawLower.lastIndexOf('.', proposalStart),
+    rawLower.lastIndexOf(';', proposalStart),
+    rawLower.lastIndexOf('\\n', proposalStart),
+  ) + 1;
+  const sentenceAnchors = anchors.filter((anchor) => anchor.index >= sentenceStart);
+  const scope = sentenceAnchors.length
+    ? sentenceAnchors
+    : [anchors.reduce((latest, anchor) => anchor.index > latest.index ? anchor : latest)];
+  const ids = [...new Set(scope.map((anchor) => anchor.id))];
+  if (ids.length > 1) return { id: null, ambiguous: true };
+  return { id: ids[0], ambiguous: false };
 }
 
 function resolveJob(
@@ -159,24 +204,13 @@ function resolveJob(
   const objectMatches = objectText ? jobsMentionedIn(objectText, context) : [];
 
   const rawMatches = jobsMentionedIn(rawText, context);
+  const scopedJob = nearestScopedJob(rawText, proposal, context);
   const conflictingNarrowEvidence =
     summaryMatches.length > 1 ||
     localSourceMatches.length > 1 ||
     objectMatches.length > 1;
 
   if (conflictingNarrowEvidence) return { id: null, ambiguous: true };
-
-  // A clipped proposal span cannot turn one locally visible Job into a
-  // confident assignment when the original utterance names multiple Jobs.
-  // Run this before accepting a local single-Job match or semantic object.
-  if (
-    summaryMatches.length === 0 &&
-    objectMatches.length === 0 &&
-    rawMatches.length > 1 &&
-    sourceMatches.length <= 1
-  ) {
-    return { id: null, ambiguous: true };
-  }
 
   // A single Job in the proposal summary is the strongest available signal.
   if (summaryMatches.length === 1) {
@@ -187,6 +221,20 @@ function resolveJob(
   // semantic object projection.
   if (localSourceMatches.length === 1) {
     return { id: localSourceMatches[0].id, ambiguous: false };
+  }
+  // When the proposal span omits a preceding "At [Job]" anchor, carry the
+  // nearest explicit job scope forward to this act. A later job anchor resets
+  // that scope, so sibling acts in one dump do not share a global job ID.
+  if (scopedJob) return scopedJob;
+
+  // Without proposal-local or sequential scope evidence, multiple Jobs in
+  // the utterance remain ambiguous rather than being globally assigned.
+  if (
+    localSourceMatches.length === 0 &&
+    objectMatches.length === 0 &&
+    rawMatches.length > 1
+  ) {
+    return { id: null, ambiguous: true };
   }
   // A stale semantic object can name a neighbouring Job even when the
   // proposal's own source span identifies a different single Job. Prefer the
@@ -253,9 +301,52 @@ function resolveJob(
   // own words, leave it unresolved rather than inheriting stale context.
   return { id: null, ambiguous: false };
 }
+function nearestScopedPlace(
+  rawText: string,
+  proposal: CaptureProposalItem,
+  context: CaptureGraphContext,
+): string | null {
+  const source = proposal.sourceText?.trim() || proposal.summary.trim();
+  const localSource = proposalLocalSource(source, proposal.summary);
+  const rawLower = rawText.toLocaleLowerCase();
+  const lookupPhrase = [localSource, proposal.summary, source]
+    .map((value) => value.trim())
+    .find((value) => value && rawLower.includes(value.toLocaleLowerCase()));
+  if (!lookupPhrase) return null;
+  const proposalStart = rawLower.indexOf(lookupPhrase.toLocaleLowerCase());
+  if (proposalStart < 0) return null;
+
+  const anchors: Array<{ name: string; index: number }> = [];
+  for (const place of context.places) {
+    for (const label of [place.name, ...(place.keywords ?? [])]) {
+      const needle = label.toLocaleLowerCase();
+      if (!needle) continue;
+      let index = rawLower.indexOf(needle);
+      while (index >= 0 && index < proposalStart) {
+        anchors.push({ name: place.name, index });
+        index = rawLower.indexOf(needle, index + needle.length);
+      }
+    }
+  }
+  if (!anchors.length) return null;
+
+  const sentenceStart = Math.max(
+    rawLower.lastIndexOf('.', proposalStart),
+    rawLower.lastIndexOf(';', proposalStart),
+    rawLower.lastIndexOf('\\n', proposalStart),
+  ) + 1;
+  const sentenceAnchors = anchors.filter((anchor) => anchor.index >= sentenceStart);
+  const scope = sentenceAnchors.length
+    ? sentenceAnchors
+    : [anchors.reduce((latest, anchor) => anchor.index > latest.index ? anchor : latest)];
+  const names = [...new Set(scope.map((anchor) => normalize(anchor.name)))];
+  return names.length === 1 ? scope[0].name : null;
+}
+
 function resolvePlace(
   proposal: CaptureProposalItem,
   context: CaptureGraphContext,
+  rawText: string,
 ): string | null {
   // A location carried by an upstream semantic projection is not enough:
   // it must be named in this act's own source span.
@@ -270,7 +361,8 @@ function resolvePlace(
   const distinct = [
     ...new Map(matches.map((place) => [normalize(place.name), place] as const)).values(),
   ];
-  return distinct.length === 1 ? distinct[0].name : null;
+  if (distinct.length === 1) return distinct[0].name;
+  return distinct.length === 0 ? nearestScopedPlace(rawText, proposal, context) : null;
 }
 
 const FILLER = new Set([
@@ -342,7 +434,7 @@ export function resolveCaptureProposals(
         ? input.context.currentJobId
         : null;
     const jobId = jobMatch.id ?? focusedJobId;
-    const locationText = resolvePlace(proposal, input.context);
+    const locationText = resolvePlace(proposal, input.context, input.rawText);
     const existingTaskId = resolveExistingTask(proposal, jobId, input.context);
     const resolved: CaptureProposalItem = { ...proposal };
 

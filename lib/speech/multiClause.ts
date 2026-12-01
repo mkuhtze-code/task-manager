@@ -13,7 +13,7 @@ export type ActionClause = {
 };
 
 const ACTION_VERBS =
-  /\b(call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|serviced|sort|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|going|head|heading|drive|driving|travel|travelling|traveling|visit|visiting|stop|stopping|arrive|arriving|attend|attending|return)\b/gi;
+  /\b(call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|photograph|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|serviced|sort|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|going|head|heading|drive|driving|travel|travelling|traveling|visit|visiting|stop|stopping|arrive|arriving|attend|attending|return)\b/gi;
 
 function verbsIn(text: string): string[] {
   return [...text.matchAll(ACTION_VERBS)].map((m) =>
@@ -27,7 +27,7 @@ function beginsWithAction(text: string): boolean {
   // Polarity/completion/uncertainty belongs to the clause, not its neighbour.
   // Strip only a narrow set of spoken lead-ins before checking for an action.
   const candidate = text.trim().replace(
-    /^(?:(?:and|then|also)\s+)*(?:(?:maybe|perhaps|possibly|probably|don't|do not|never|not|i\s+(?:already|have already|did already|don't|do not|never))\s+)*/i,
+    /^(?:(?:and|then|also|but)\s+)*(?:(?:maybe|perhaps|possibly|probably|don't|do not|never|not|i\s+(?:already|have already|did already|don't|do not|never))\s+)*/i,
     '',
   );
   if (COMPLETED_ACTION_LEAD.test(candidate)) return true;
@@ -121,7 +121,7 @@ function splitCommitmentFrames(part: string): string[] {
  * markers") while retaining each imperative in "call, and email, and invoice".
  */
 function splitCoordinatedActionFrames(part: string): string[] {
-  const pieces = part.split(/\s+(?:and|also)\s+(?=(?:call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|going|head|heading|drive|driving|travel|travelling|traveling|visit|visiting|stop|stopping|arrive|arriving|attend|attending|return)\b)/i);
+  const pieces = part.split(/\s+(?:and|also)\s+(?=(?:call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|photograph|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|going|head|heading|drive|driving|travel|travelling|traveling|visit|visiting|stop|stopping|arrive|arriving|attend|attending|return)\b)/i);
   if (pieces.length < 2) return [part];
 
   const frames: string[] = [];
@@ -144,12 +144,6 @@ function splitCoordinatedActionFrames(part: string): string[] {
  * "after lunch" or noun phrases such as "after the site visit".
  */
 function splitTravelDependencyFrames(part: string): string[] {
-  // A route expressed as an ordered sequence ("head to the office first
-  // before heading to Mellons Bay") is one travel act, not two independent
-  // tasks. Split a travel dependency only when it qualifies a non-travel act.
-  if (/^(?:(?:i|we)\s+)?(?:go|going|head|heading|drive|driving|travel|travelling|traveling|visit|visiting|stop|stopping|arrive|arriving|attend|attending|return)\b/i.test(part.trim())) {
-    return [part];
-  }
   return part.split(/\s+(?=(?:before|after)\s+(?:(?:i|we)\s+)?(?:go|going|head|heading|drive|driving|travel|travelling|traveling|visit|visiting|stop|stopping|arrive|arriving|attend|attending|return)\b)/i)
     .map((frame) => frame.trim())
     .filter(Boolean);
@@ -167,16 +161,16 @@ export function extractActionClauses(text: string): ActionClause[] {
   // Explicit spoken discourse markers delimit independent commitments.
   // "After that" carries temporal dependency, while "no wait" introduces
   // a corrected sibling act; neither connective belongs in the task title.
-  const actionLead = '(?:call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|head|drive|travel|visit|stop|arrive|attend|return)';
+  const actionLead = '(?:call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|photograph|schedule|order|book|invoice|quote|chase|follow\\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|head|drive|travel|visit|stop|arrive|attend|return)';
   const discourseParts = splitCommaActionFrames(trimmed)
-    .flatMap((part) => part.split(new RegExp('\\s+(?:after\\s+that|then(?:\\s+also)?|also|no\\s+wait)\\s+(?=' + actionLead + '\\b)', 'i')))
+    .flatMap((part) => part.split(new RegExp('\\s+(?:after\\s+that|then(?:\\s+also)?|also|but|no\\s+wait)\\s+(?=' + actionLead + '\\b)', 'i')))
     .flatMap((part) => part.split(/\s+and\s+(?=invoice\b)/i))
     // Keep a scene-setting dependency ("when I'm done on tools tomorrow")
     // separate from the action it qualifies ("can you remind me to...").
     .flatMap((part) => part.split(/\s+(?=(?:can|could|would)\s+you\s+remind\s+me\b)/i))
     .flatMap((part) => part.split(/\s+(?=(?:and\s+)?also\s+that\s+thing\s+with\s+the\s+invoice\b)/i))
     .flatMap((part) => part.split(
-      /(?<=[.!?])\s+|\r?\n+|\s+—\s+|\s*,\s*wait,?[\s]+|\s*;\s*|\s+\bOh,?\s+and\b\s+|\s+\bSo\s+(?:let'?s|lets)\b\s+|\s+(?=(?:(?:and\s+)?then|also,?)\s+(?:call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|head|drive|travel|visit|stop|arrive|attend|return)\b)/i
+      /(?<=[.!?])\s+|\r?\n+|\s+—\s+|\s*,\s*wait,?[\s]+|\s*;\s*|\s+\bOh,?\s+and\b\s+|\s+\bSo\s+(?:let'?s|lets)\b\s+|\s+(?=(?:(?:and\s+)?then|also,?)\s+(?:call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|photograph|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|head|drive|travel|visit|stop|arrive|attend|return)\b)/i
     ))
     .map((p) => p.trim())
     .filter(Boolean);

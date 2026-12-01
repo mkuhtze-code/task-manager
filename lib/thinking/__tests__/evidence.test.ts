@@ -143,7 +143,7 @@ describe('recentOutcomes', () => {
         cluster_count: 0, estimated_mins: 10, suggested_mins: null,
         confidence: 'low', actual_mins: null, completed_at: null,
       });
-      recordOutcome(`task ${i}`, 15);
+      recordOutcome({ taskText: `task ${i}`, actualMins: 15 });
     }
     const outcomes = recentOutcomes(getBuffer(), 5);
     expect(outcomes).toHaveLength(5);

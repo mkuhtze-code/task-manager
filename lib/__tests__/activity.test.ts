@@ -84,7 +84,7 @@ describe('accountStatusEvents (real flips only)', () => {
     const events = accountStatusEvents(rows, emails, T0);
     expect(events).toHaveLength(1);
     expect(events[0].type).toBe('account_status');
-    expect(events[0].title).toBe('a@example.com set to terminated');
+    expect(events[0].title).toBe('a***@example.com set to terminated');
     expect(events[0].timestamp).toBe(later);
   });
 
@@ -116,7 +116,7 @@ describe('product events', () => {
       { id: 'm1', text: 'Zelo', source: 'manual' as const, start_time: null, created_at: T0 },
       { id: 'm2', text: 'Sync', source: 'outlook' as const, start_time: null, created_at: T0 },
     ]);
-    expect(ms.map((e) => e.title)).toEqual(['Meeting recorded', 'Meeting recorded']);
+    expect(ms.map((e) => e.title)).toEqual(['Meeting recorded', 'Meeting recorded · from Outlook']);
     expect(ms.every((event) => event.detail === undefined)).toBe(true);
 
     const trip = tripCreatedEvents([{ id: 't1', name: 'Gold Coast', start_date: '2026-10-16', end_date: '2026-10-26', created_at: T0 }]);
@@ -131,7 +131,7 @@ describe('feedback, replies and errors', () => {
     const anon = feedbackEvents([{ id: 'f1', message: 'hi', is_anonymous: true, submitter_email: null, created_at: T0 }]);
     expect(anon[0].title).toBe('Feedback received (anonymous)');
     const signed = feedbackEvents([{ id: 'f2', message: 'hi', is_anonymous: false, submitter_email: 'a@b.c', created_at: T0 }]);
-    expect(signed[0].title).toBe('Feedback received from a@b.c');
+    expect(signed[0].title).toBe('Feedback received from a***@b.c');
     expect(signed[0].href).toBe('/admin/feedback');
   });
 
