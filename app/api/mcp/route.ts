@@ -19,7 +19,7 @@ async function authenticateAnyScope(request:NextRequest) {
 function hasOnlyKeys(value:unknown, allowed:string[]) { return !!value && typeof value==='object' && !Array.isArray(value) && Object.keys(value as object).every((key)=>allowed.includes(key)); }
 function containsForbidden(value:unknown):boolean {
  if(!value||typeof value!=='object') return false;
- return Object.entries(value as Record<string,unknown>).some(([key,v])=>['token','sql','userid','user_id'].includes(key.toLowerCase())||containsForbidden(v));
+ return Object.entries(value as Record<string,unknown>).some(([key,v])=>/(token|sql|userid|user_id)/i.test(key)||containsForbidden(v));
 }
 function jsonRpc(id:unknown,result:unknown,status=200){return NextResponse.json({jsonrpc:'2.0',id,result},{status});}
 function errorRpc(id:unknown,code:number,message:string){return NextResponse.json({jsonrpc:'2.0',id,error:{code,message}});}
