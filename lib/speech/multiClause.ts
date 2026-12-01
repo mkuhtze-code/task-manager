@@ -144,6 +144,12 @@ function splitCoordinatedActionFrames(part: string): string[] {
  * "after lunch" or noun phrases such as "after the site visit".
  */
 function splitTravelDependencyFrames(part: string): string[] {
+  // A route expressed as an ordered sequence ("head to the office first
+  // before heading to Mellons Bay") is one travel act, not two independent
+  // tasks. Split a travel dependency only when it qualifies a non-travel act.
+  if (/^(?:(?:i|we)\s+)?(?:go|going|head|heading|drive|driving|travel|travelling|traveling|visit|visiting|stop|stopping|arrive|arriving|attend|attending|return)\b/i.test(part.trim())) {
+    return [part];
+  }
   return part.split(/\s+(?=(?:before|after)\s+(?:(?:i|we)\s+)?(?:go|going|head|heading|drive|driving|travel|travelling|traveling|visit|visiting|stop|stopping|arrive|arriving|attend|attending|return)\b)/i)
     .map((frame) => frame.trim())
     .filter(Boolean);
