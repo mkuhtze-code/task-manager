@@ -33,6 +33,7 @@ type Mailbox = { address: string; allow_from?: string[] | null; created_at: stri
 
 export default function IncomingWorkspace() {
   const [batches, setBatches] = useState<ProposalBatch[]>([]);
+  const [selectionByBatch, setSelectionByBatch] = useState<Record<string, string[]>>({});
   const [mailbox, setMailbox] = useState<Mailbox>(null);
   const [loading, setLoading] = useState(true);
   const [mailLoading, setMailLoading] = useState(true);
@@ -124,14 +125,31 @@ export default function IncomingWorkspace() {
     catch { setError('Clipboard access failed. Select and copy the address manually.'); }
   }
 
+  function selectedProposalIds(batch: ProposalBatch) {
+    return selectionByBatch[batch.id] ?? (batch.proposals ?? [])
+      .filter((item) => item.status !== 'created' && item.status !== 'excluded' && item.selected !== false && !item.blocked)
+      .map((item) => item.proposalId);
+  }
+
+  function toggleProposal(batch: ProposalBatch, proposalId: string, checked: boolean) {
+    const current = selectedProposalIds(batch);
+    setSelectionByBatch((previous) => ({
+      ...previous,
+      [batch.id]: checked ? [...current, proposalId] : current.filter((id) => id !== proposalId),
+    }));
+  }
+
   async function approveAndCommit(batch: ProposalBatch) {
     if (busyId) return;
+    const selectedIds = selectedProposalIds(batch);
+    if (selectedIds.length === 0) {
+      setError('Select at least one proposal before adding work to Dokkit.');
+      return;
+    }
     setBusyId(batch.id); setError(''); setNotice('');
     try {
-      if (batch.status === 'needs_review') {
-        const approval = await authedFetch('/api/incoming/proposals/' + batch.id + '/approve', {});
-        if (!approval?.approved) throw new Error(approval?.error || 'Approval could not be recorded.');
-      }
+      const approval = await authedFetch('/api/incoming/proposals/' + batch.id + '/approve', { selectedProposalIds: selectedIds });
+      if (!approval?.approved) throw new Error(approval?.error || 'Approval could not be recorded.');
       const result = await authedFetch('/api/incoming/proposals/' + batch.id + '/commit', { confirmed: true });
       if (result?.status === 'committed') {
         setNotice('Approved work has been added to Dokkit.');
@@ -195,7 +213,8 @@ export default function IncomingWorkspace() {
           <div className="incoming-page__list">
             {batches.map((batch) => {
               const proposals = batch.proposals ?? [];
-              const actionable = proposals.filter((item) => item.status !== 'created' && item.status !== 'excluded' && item.selected !== false);
+              const selectedIds = selectedProposalIds(batch);
+              const actionable = proposals.filter((item) => selectedIds.includes(item.proposalId));
               return (
                 <article className="incoming-page__item" key={batch.id}>
                   <div className="incoming-page__item-top">
@@ -207,7 +226,16 @@ export default function IncomingWorkspace() {
                   <ul className="incoming-page__proposals">
                     {proposals.map((item) => (
                       <li key={item.proposalId} data-blocked={item.blocked ? 'true' : 'false'}>
-                        <span>{item.summary || 'Unlabelled proposal'}</span>
+                        <label className="incoming-page__proposal-select">
+                          <input
+                            type="checkbox"
+                            checked={selectedIds.includes(item.proposalId)}
+                            disabled={!!busyId || item.status === 'created' || item.status === 'excluded' || !!item.blocked}
+                            onChange={(event) => toggleProposal(batch, item.proposalId, event.target.checked)}
+                            aria-label={`Include ${item.summary || 'proposal'} in Dokkit`}
+                          />
+                          <span>{item.summary || 'Unlabelled proposal'}</span>
+                        </label>
                         {item.jobName ? <small>{item.jobName}</small> : null}
                         {item.surfaceDate ? <small>{item.surfaceDate}</small> : null}
                         {item.dueDate ? <small>Due {item.dueDate}</small> : null}
@@ -220,7 +248,7 @@ export default function IncomingWorkspace() {
                   </ul>
                   <div className="incoming-page__item-footer">
                     <span className="incoming-page__count">{actionable.length} selected · {proposals.filter((item) => item.blocked && item.selected !== false).length} need clarification · Expires {new Date(batch.expires_at).toLocaleDateString()}</span>
-                    <button type="button" className="btn btn-steel" disabled={!!busyId || batch.status === 'expired' || batch.status === 'cancelled'} onClick={() => void approveAndCommit(batch)}>
+                    <button type="button" className="btn btn-steel" disabled={!!busyId || selectedIds.length === 0 || batch.status === 'expired' || batch.status === 'cancelled'} onClick={() => void approveAndCommit(batch)}>
                       {busyId === batch.id ? 'Adding approved work…' : batch.status === 'approved' ? 'Add approved work to Dokkit' : 'Approve & add to Dokkit'}
                     </button>
                   </div>
