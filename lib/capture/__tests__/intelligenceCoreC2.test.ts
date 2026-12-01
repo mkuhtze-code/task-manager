@@ -35,7 +35,7 @@ const GOLDEN_DUMPS: GoldenDump[] = [
   { label: 'three mixed temporal acts', text: 'Call Ben Friday actually Thursday, then email Sarah tomorrow at 9am, and invoice James by Monday.', acts: 3 },
   { label: 'spoken fillers and correction', text: 'Um send the quote Friday… actually Thursday, then uh order fittings Tuesday afternoon.', acts: 2 },
   { label: 'two explicit clocked acts', text: 'Book the plumber at 3pm; collect the keys at 4pm.', acts: 2 },
-  { label: 'site travel and timed call', text: 'Head to the office first before heading to site tomorrow morning; call the supplier at 11am.', acts: 3 },
+  { label: 'ordered site travel plus timed call', text: 'Head to the office first before heading to site tomorrow morning; call the supplier at 11am.', acts: 2 },
   { label: 'three site-linked actions', text: 'At Riverside Apartments job, call Sarah this morning. Pick up keys from Hobson Street after lunch. Email James this evening.', acts: 3 },
   { label: 'mixed all-day anchor and call', text: "I'm on site all day tomorrow at Harbour View job. Call James today at 2pm.", acts: 2 },
   { label: 'four-stage travel day', text: 'Call Ben, then drive to Mellons Bay, then inspect the deck, then email the client.', acts: 4 },

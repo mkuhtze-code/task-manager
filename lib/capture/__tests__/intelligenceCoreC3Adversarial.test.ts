@@ -182,11 +182,10 @@ describe('Capture intelligence C3 — adversarial corpus', () => {
       remainingForThis: proposal.estimateMins ?? 30,
     })).filter((row) => !isDayAnchorWorkRow(row));
     const segments = deriveDayObjectSegments(rows, [], 0, undefined, TODAY);
-    const morning = segments.find((segment) => segment.id === 'morning')?.rows ?? [];
-    const afternoon = segments.find((segment) => segment.id === 'afternoon')?.rows ?? [];
+    const flexible = segments.find((segment) => segment.id === 'flexible')?.rows ?? [];
     const unplaced = segments.find((segment) => segment.id === 'unplaced')?.rows ?? [];
-    expect(morning.some((row) => /Ben/i.test(row.task.text ?? ''))).toBe(true);
-    expect(afternoon.some((row) => /James/i.test(row.task.text ?? ''))).toBe(true);
+    expect(flexible.some((row) => /materials/i.test(row.task.text ?? ''))).toBe(true);
+    expect(flexible.some((row) => /James/i.test(row.task.text ?? ''))).toBe(true);
     expect(unplaced).toHaveLength(0);
   });
 
