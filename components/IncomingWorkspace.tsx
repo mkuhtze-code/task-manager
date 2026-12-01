@@ -136,7 +136,7 @@ export default function IncomingWorkspace() {
       if (result?.status === 'committed') {
         setNotice('Approved work has been added to Dokkit.');
       } else if (result?.status === 'partially_committed') {
-        setNotice('Some work was added. The remaining items still need review.');
+        setNotice(result.committed > 0 ? 'Some work was added. The remaining items still need review or can be deselected.' : 'Nothing was added. The selected proposals need clarification; deselect any you do not want to add.');
       } else {
         throw new Error(result?.error || 'The approved work could not be committed.');
       }

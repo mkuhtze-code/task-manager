@@ -33,6 +33,8 @@ describe('Shell + detail construction C1', () => {
   it('keeps inbound email management in Incoming rather than Claude settings', () => {
     expect(incoming).toContain('YOUR DOKKIT EMAIL ADDRESS');
     expect(incoming).toContain('Accepted senders');
+    expect(incoming).toContain('incoming-page__proposal-select');
+    expect(incoming).toContain('selectedProposalIds');
     expect(incoming).toContain("'/api/incoming/proposals/' + batch.id + '/approve'");
     expect(claudeSettings).not.toContain('Email into Dokkit');
     expect(claudeSettings).toContain('href="/incoming"');

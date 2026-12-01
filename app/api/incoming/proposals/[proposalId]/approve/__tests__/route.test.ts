@@ -10,10 +10,20 @@ import { POST } from '@/app/api/incoming/proposals/[proposalId]/approve/route';
 function makeQuery() {
   const query: any = {};
   for (const method of ['select', 'eq', 'update']) query[method] = vi.fn(() => query);
-  query.maybeSingle = vi.fn(async () => ({
-    data: { id: '123e4567-e89b-42d3-a456-426614174000', status: 'needs_review', expires_at: '2099-01-01T00:00:00.000Z' },
-    error: null,
-  }));
+  query.maybeSingle = vi.fn()
+    .mockResolvedValueOnce({
+      data: {
+        id: '123e4567-e89b-42d3-a456-426614174000',
+        status: 'needs_review',
+        expires_at: '2099-01-01T00:00:00.000Z',
+        proposals: [
+          { proposalId: 'proposal-1', selected: true, status: 'pending' },
+          { proposalId: 'proposal-2', selected: true, status: 'pending' },
+        ],
+      },
+      error: null,
+    })
+    .mockResolvedValueOnce({ data: { id: '123e4567-e89b-42d3-a456-426614174000' }, error: null });
   return query;
 }
 
@@ -28,18 +38,29 @@ describe('incoming proposal approval', () => {
   it('requires an authenticated workspace owner', async () => {
     mocks.verify.mockResolvedValue({ ok: false, error: 'Missing authorization token', status: 401 });
     const id = '123e4567-e89b-42d3-a456-426614174000';
-    const response = await POST(new NextRequest('https://dokkit.space/app/api/incoming/proposals/' + id + '/approve', { method: 'POST' }), { params: { proposalId: id } });
+    const response = await POST(new NextRequest('https://dokkit.space/app/api/incoming/proposals/' + id + '/approve', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ selectedProposalIds: ['proposal-1'] }),
+    }), { params: { proposalId: id } });
     expect(response.status).toBe(401);
     expect(mocks.from).not.toHaveBeenCalled();
   });
 
-  it('records approval only for the signed-in owner and only from needs_review', async () => {
+  it('persists the owner’s exact proposal selection before approval', async () => {
     const id = '123e4567-e89b-42d3-a456-426614174000';
-    const response = await POST(new NextRequest('https://dokkit.space/app/api/incoming/proposals/' + id + '/approve', { method: 'POST' }), { params: { proposalId: id } });
+    const response = await POST(new NextRequest('https://dokkit.space/app/api/incoming/proposals/' + id + '/approve', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', authorization: 'Bearer session-token' },
+      body: JSON.stringify({ selectedProposalIds: ['proposal-1'] }),
+    }), { params: { proposalId: id } });
     expect(response.status).toBe(200);
     expect(mocks.from).toHaveBeenCalledWith('integration_proposals');
     expect(mocks.query.eq).toHaveBeenCalledWith('user_id', 'owner-1');
     expect(mocks.query.eq).toHaveBeenCalledWith('status', 'needs_review');
-    expect(mocks.query.update).toHaveBeenCalledWith(expect.objectContaining({ status: 'approved' }));
+    const update = mocks.query.update.mock.calls[0][0];
+    expect(update.status).toBe('approved');
+    expect(update.proposals[0].selected).toBe(true);
+    expect(update.proposals[1].selected).toBe(false);
   });
 });
