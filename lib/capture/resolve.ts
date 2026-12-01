@@ -169,9 +169,15 @@ function nearestScopedJob(
       let index = rawLower.indexOf(needle);
       while (index >= sentenceStart && index < proposalStart) {
         const gap = rawText.slice(index + needle.length, proposalStart);
-        // Only a directly attached "At [Job], <action>" prefix scopes this
-        // proposal. Do not carry an anchor across another action or sentence.
-        if (gap.length <= 24 && !ACTION_BETWEEN_JOB_ANCHOR_RE.test(gap)) {
+        const prefix = rawLower.slice(Math.max(sentenceStart, index - 16), index);
+        // Only an explicit spatial/job preposition immediately before the
+        // label scopes this proposal; arbitrary earlier mentions do not.
+        const explicitlyScoped = /\\b(?:at|for|on|in|near|from|to)\\s+(?:the\\s+)?$/i.test(prefix);
+        if (
+          explicitlyScoped &&
+          gap.length <= 24 &&
+          !ACTION_BETWEEN_JOB_ANCHOR_RE.test(gap)
+        ) {
           matches.push({ id: job.id, index });
         }
         index = rawLower.indexOf(needle, index + needle.length);
@@ -329,7 +335,13 @@ function nearestScopedPlace(
       let index = rawLower.indexOf(needle);
       while (index >= sentenceStart && index < proposalStart) {
         const gap = rawText.slice(index + needle.length, proposalStart);
-        if (gap.length <= 24 && !ACTION_BETWEEN_JOB_ANCHOR_RE.test(gap)) {
+        const prefix = rawLower.slice(Math.max(sentenceStart, index - 16), index);
+        const explicitlyScoped = /\\b(?:at|for|on|in|near|from|to)\\s+(?:the\\s+)?$/i.test(prefix);
+        if (
+          explicitlyScoped &&
+          gap.length <= 24 &&
+          !ACTION_BETWEEN_JOB_ANCHOR_RE.test(gap)
+        ) {
           matches.push({ name: place.name, index });
         }
         index = rawLower.indexOf(needle, index + needle.length);
