@@ -61,6 +61,28 @@ describe('corrections / backtracking', () => {
     ]));
   });
 
+  it('does not mistake ordinary negation or reported refusal for a correction', () => {
+    const examples = [
+      'There is no meeting on the calendar.',
+      'I do not want to reschedule that.',
+      'Not sure if Sarah is free.',
+      'I am not going to the site today.',
+      'Please note: no access until after lunch.',
+      'The client said maybe not next week.',
+      'We have no more room in the van.',
+      'No, wait — that is still not a correction of a prior entity.',
+      'The job is not for Henderson Roofing.',
+      'Do not create a task for that yet.',
+      'I would rather not commit to a date.',
+      'Call John if he says no about the deposit.',
+      'Actually I am free — that is not correcting a prior task title.',
+      'Make that a priority but do not change the address.',
+    ];
+    for (const example of examples) {
+      expect(detectCorrections(example).corrections, example).toEqual([]);
+    }
+  });
+
   it('entity correction Henderson roof → extension', () => {
     const { text, corrections } = detectCorrections(
       'Create a job for Henderson roof — sorry, Henderson extension.'

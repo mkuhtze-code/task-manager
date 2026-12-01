@@ -35,15 +35,39 @@ describe('high-recall operational separators', () => {
     const clauses = extractActionClauses(
       'Head to the office first before heading to site tomorrow morning; call the supplier at 11am.',
     );
-    expect(clauses).toHaveLength(3);
-    expect(clauses[1].raw.toLowerCase()).toContain('before heading');
-    expect(clauses[2].raw.toLowerCase()).toContain('call the supplier');
+    expect(clauses).toHaveLength(2);
+    expect(clauses[0].raw.toLowerCase()).toContain('before heading');
+    expect(clauses[1].raw.toLowerCase()).toContain('call the supplier');
+  });
+
+  it('splits a new action introduced by “oh and”', () => {
+    expect(extractActionClauses('Get the car serviced, send Sarah the update, oh and pick up groceries on your way home.').map((clause) => clause.raw.trim())).toEqual([
+      'Get the car serviced',
+      'send Sarah the update',
+      'pick up groceries on your way home.',
+    ]);
   });
 
   it('keeps compound object lists intact across commas and conjunctions', () => {
     const clauses = extractActionClauses('Buy cable ties, markers and screws for the van.');
     expect(clauses).toHaveLength(1);
+  })
+  
+  it('splits repeated coordinated imperatives without splitting compound objects', () => {
+    expect(extractActionClauses('Call Ben and email Sarah and invoice James.').map((clause) => clause.raw.trim())).toEqual([
+      'Call Ben', 'email Sarah', 'invoice James.',
+    ]);
+    expect(extractActionClauses('Buy cable ties and markers for the van.')).toHaveLength(1);
   });
+
+  it('keeps before/after travel dependencies as distinct action spans', () => {
+    expect(extractActionClauses('Call Jordan before heading to Mellons Bay.').map((clause) => clause.raw.trim())).toEqual([
+      'Call Jordan', 'before heading to Mellons Bay.',
+    ]);
+    expect(extractActionClauses('Email Sarah after driving to Harbour View.').map((clause) => clause.raw.trim())).toEqual([
+      'Email Sarah', 'after driving to Harbour View.',
+    ]);
+  });;
 });
 
 

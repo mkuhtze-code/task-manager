@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyEmailAct, extractNewestEmailBody, prepareEmailInterpretationText } from './emailTriage';
+import { classifyEmailAct, extractNewestEmailBody, prepareEmailInterpretationText } from '../emailTriage';
 
 describe('inbound email triage', () => {
   it('keeps only the newest authored reply for interpretation', () => {

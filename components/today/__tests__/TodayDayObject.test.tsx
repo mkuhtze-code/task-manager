@@ -80,7 +80,8 @@ describe('Today period board composition', () => {
     expect(actions.onOpenDetails).toHaveBeenCalledWith('task-1');
     for (const field of ['time','location','job'] as const) {
       fireEvent.click(screen.getByRole('button',{name:/Email follow-up/}));
-      fireEvent.click(screen.getByRole('button',{name:`Clear ${field}`}));
+      const label = field === 'location' ? 'Clear place' : `Clear ${field}`;
+      fireEvent.click(screen.getByRole('button',{name:label}));
       expect(actions.onDismissMetadata).toHaveBeenCalledWith('task-1',field);
     }
   });
