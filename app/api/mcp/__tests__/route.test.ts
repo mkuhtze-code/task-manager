@@ -21,29 +21,49 @@ describe('remote MCP transport',()=>{
   stage.mockResolvedValue(new Response(JSON.stringify({proposalId:'p-1',reviewUrl:'/app/review/p-1',proposals:[],message:'Nothing has been written.'}),{status:201,headers:{'content-type':'application/json'}}));
   commit.mockResolvedValue(new Response(JSON.stringify({error:'Owner approval required'}),{status:409,headers:{'content-type':'application/json'}}));
  });
- it('lists exactly the three supported tools',async()=>{
+ it('lists only tools covered by the credential scopes',async()=>{
+  auth.mockResolvedValue({ok:true,userId:'user-1',tokenId:'token-1',scopes:['day:read']});
   const response=await POST(request({jsonrpc:'2.0',id:1,method:'tools/list'}));
+  const body=await response.json();
+  expect(body.result.tools.map((tool:{name:string})=>tool.name)).toEqual(['dokkit_read_day']);
+ });
+ it('rejects calls outside the credential scopes before dispatch',async()=>{
+  auth.mockResolvedValue({ok:true,userId:'user-1',tokenId:'token-1',scopes:['day:read']});
+  const response=await POST(request({jsonrpc:'2.0',id:2,method:'tools/call',params:{name:'dokkit_stage_proposals',arguments:{rawText:'Call Ben tomorrow at 9'}}}));
+  const body=await response.json();
+  expect(body.result.isError).toBe(true);
+  expect(body.result.content[0].text).toContain('proposals:write');
+  expect(stage).not.toHaveBeenCalled();
+ });
+ it('lists the three existing bounded tools for a fully scoped credential',async()=>{
+  const response=await POST(request({jsonrpc:'2.0',id:3,method:'tools/list'}));
   const body=await response.json();
   expect(body.result.tools.map((tool:{name:string})=>tool.name)).toEqual([
    'dokkit_read_day','dokkit_stage_proposals','dokkit_commit_approved_proposals',
   ]);
+  expect(body.result.tools.every((tool:{name:string})=>!/(account|profile|preference|security|billing|entitlement|connection)/i.test(tool.name))).toBe(true);
  });
  it('stages through the existing proposals route',async()=>{
-  const response=await POST(request({jsonrpc:'2.0',id:2,method:'tools/call',params:{name:'dokkit_stage_proposals',arguments:{rawText:'Call Ben tomorrow at 9'}}}));
+  const response=await POST(request({jsonrpc:'2.0',id:4,method:'tools/call',params:{name:'dokkit_stage_proposals',arguments:{rawText:'Call Ben tomorrow at 9'}}}));
   const body=await response.json();
   expect(stage).toHaveBeenCalledOnce();
   expect(body.result.structuredContent.proposalId).toBe('p-1');
   expect(body.result.structuredContent.message).toContain('Nothing has been written');
  });
  it('returns unapproved commits as MCP tool errors',async()=>{
-  const response=await POST(request({jsonrpc:'2.0',id:3,method:'tools/call',params:{name:'dokkit_commit_approved_proposals',arguments:{proposalId:'p-1',confirmed:true}}}));
+  const response=await POST(request({jsonrpc:'2.0',id:5,method:'tools/call',params:{name:'dokkit_commit_approved_proposals',arguments:{proposalId:'p-1',confirmed:true}}}));
   const body=await response.json();
   expect(body.result.isError).toBe(true);
  });
  it('rejects user identifiers and unrecognised arguments',async()=>{
-  const response=await POST(request({jsonrpc:'2.0',id:4,method:'tools/call',params:{name:'dokkit_read_day',arguments:{date:'2026-12-01',timeZone:'Pacific/Auckland',userId:'other'}}}));
+  const response=await POST(request({jsonrpc:'2.0',id:6,method:'tools/call',params:{name:'dokkit_read_day',arguments:{date:'2026-12-01',timeZone:'Pacific/Auckland',userId:'other'}}}));
   const body=await response.json();
   expect(body.result.isError).toBe(true);
   expect(readDay).not.toHaveBeenCalled();
+ });
+ it('does not expose administrative tools even when asked by name',async()=>{
+  const response=await POST(request({jsonrpc:'2.0',id:7,method:'tools/call',params:{name:'dokkit_update_preferences',arguments:{timezone:'Pacific/Auckland'}}}));
+  const body=await response.json();
+  expect(body.error.code).toBe(-32602);
  });
 });
