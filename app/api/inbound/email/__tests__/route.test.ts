@@ -8,14 +8,14 @@ vi.mock('@/lib/integrations/emailCapture',()=>({stageInboundEmail:(...args:unkno
 import { POST } from '@/app/api/inbound/email/route';
 
 function request() {
- const payload={type:'email.received',created_at:new Date().toISOString(),data:{email_id:'resend-email-1',from:'other@example.com',to:['randompart@in.dokkit.space'],subject:'Call Ben tomorrow at 9'}};
+ const payload={type:'email.received',created_at:new Date().toISOString(),data:{email_id:'resend-email-1',from:'other@example.com',to:['randompart@'+process.env.INBOUND_EMAIL_DOMAIN],subject:'Call Ben tomorrow at 9'}};
  return new NextRequest('https://dokkit.space/app/api/inbound/email',{method:'POST',headers:{'content-type':'application/json','svix-id':'id','svix-timestamp':String(Math.floor(Date.now()/1000)),'svix-signature':'v1,signature'},body:JSON.stringify(payload)});
 }
 describe('inbound email webhook gates',()=>{
  beforeEach(()=>{
   vi.clearAllMocks();
   process.env.INBOUND_EMAIL_WEBHOOK_SECRET='whsec_test';
-  process.env.INBOUND_EMAIL_DOMAIN='in.dokkit.space';
+  process.env.INBOUND_EMAIL_DOMAIN='capture.test';
   mocks.verify.mockReturnValue(true);
   mocks.stage.mockResolvedValue({id:'proposal-batch-1'});
   mocks.prior=null;
