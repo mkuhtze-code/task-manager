@@ -165,7 +165,7 @@ export async function POST(request: NextRequest, context: Context) {
         original_input: overrides.originalInput,
         time_role: overrides.timeRole,
         trigger_condition: overrides.triggerCondition,
-        created_via: 'claude',
+        created_via: batch.source === 'email' ? 'email' : batch.source === 'agent' ? 'agent' : 'claude',
       }).select('id').single();
       if (error) {
         if (error.code === '23505') {
