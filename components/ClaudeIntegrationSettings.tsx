@@ -41,7 +41,7 @@ export function ClaudeIntegrationSettings() {
 
 
 
-  useEffect(() => { void loadKeys(); void loadMailbox(); }, [loadKeys, loadMailbox]);
+  useEffect(() => { void loadKeys(); }, [loadKeys]);
 
   async function createKey(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();

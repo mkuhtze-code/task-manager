@@ -195,7 +195,7 @@ export async function POST(request: NextRequest, context: Context) {
       committed_at: result.completed ? new Date().toISOString() : null,
     })
     .eq('id', proposalId).eq('user_id', userId);
-  if (persistError) console.error('[claude-commit] outcome could not be persisted', persistError.message);
+  if (persistError) console.error('[proposal-commit] outcome could not be persisted', persistError.message);
 
   return NextResponse.json({
     status: result.completed ? 'committed' : 'partially_committed',

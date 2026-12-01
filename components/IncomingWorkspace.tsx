@@ -148,11 +148,11 @@ export default function IncomingWorkspace() {
   }
 
   return (
-    <main className="incoming-page">
+    <section className="incoming-page" aria-labelledby="incoming-title">
       <header className="incoming-page__header">
         <div>
           <span className="incoming-page__eyebrow">DOKKIT WORKSPACE · INBOUND</span>
-          <h1>Incoming</h1>
+          <h1 id="incoming-title">Incoming</h1>
           <p>Work arriving from email and connected tools lands here first. Review what Dokkit understood, then approve what should become part of your day. Nothing is added without your approval.</p>
         </div>
         <button type="button" className="btn btn-secondary" onClick={() => void refresh()} disabled={loading}>Refresh</button>
@@ -237,6 +237,6 @@ export default function IncomingWorkspace() {
       </section>
       {notice ? <p className="incoming-page__notice" role="status">{notice}</p> : null}
       {error ? <p className="incoming-page__error" role="alert">{error}</p> : null}
-    </main>
+    </section>
   );
 }
