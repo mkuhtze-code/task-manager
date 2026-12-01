@@ -44,7 +44,7 @@ function isAnaphoricLocative(text: string): boolean {
 }
 
 function isTemporalMeetingDependency(text: string): boolean {
-  return /\\b(?:after|before|following|during)\\s+(?:the\\s+)?meeting\\b/i.test(text);
+  return /\b(?:after|before|following|during)\s+(?:the\s+)?meeting\b/i.test(text);
 }
 
 export function containsReference(text: string): boolean {
