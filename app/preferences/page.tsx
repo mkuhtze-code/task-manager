@@ -670,7 +670,18 @@ export default function Preferences() {
           .
         </p>
 
-        <div className="prefs-section">
+        <div className="prefs-layout">
+          <nav className="prefs-nav" aria-label="Preferences sections">
+            <span className="prefs-nav__label">Settings</span>
+            <a href="#prefs-look">Appearance</a>
+            <a href="#prefs-day">Work pattern</a>
+            <a href="#prefs-today">Today behavior</a>
+            <a href="#prefs-meetings">Meetings &amp; calendar</a>
+            <a href="#prefs-places">Saved places</a>
+            <a href="#prefs-alerts">Notifications</a>
+          </nav>
+          <div className="prefs-content">
+        <div className="prefs-section" id="prefs-look">
           <div className="prefs-section-label">Look</div>
       <div className="settings-panel">
         <div className="settings-panel-title">Appearance</div>
@@ -692,7 +703,7 @@ export default function Preferences() {
       </div>
         </div>
 
-        <div className="prefs-section">
+        <div className="prefs-section" id="prefs-day">
           <div className="prefs-section-label">Day</div>
       <div className="settings-panel">
         <div className="settings-panel-title">Work hours</div>
@@ -759,7 +770,7 @@ export default function Preferences() {
       </div>
         </div>
 
-        <div className="prefs-section">
+        <div className="prefs-section" id="prefs-today">
           <div className="prefs-section-label">Today</div>
       <div className="settings-panel">
         <div className="settings-panel-title">Task order</div>
@@ -822,7 +833,7 @@ export default function Preferences() {
       </div>
         </div>
 
-        <div className="prefs-section">
+        <div className="prefs-section" id="prefs-meetings">
           <div className="prefs-section-label">Meetings</div>
           {!entitlements.canUseMeetings ? (
             <div className="settings-panel">
@@ -996,12 +1007,12 @@ export default function Preferences() {
       )
       )}
 
-        <div className="prefs-section">
+        <div className="prefs-section" id="prefs-places">
           <div className="prefs-section-label">Saved places</div>
           <SavedPlacesPanel userId={session?.user?.id ?? null} />
         </div>
 
-        <div className="prefs-section">
+        <div className="prefs-section" id="prefs-alerts">
           <div className="prefs-section-label">Alerts</div>
       <div className="settings-panel">
         <div className="settings-panel-title">Notifications</div>
@@ -1041,6 +1052,8 @@ export default function Preferences() {
           </span>
         </div>
       </div>
+        </div>
+          </div>
         </div>
       </div>
     </div>
