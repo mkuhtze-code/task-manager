@@ -58,10 +58,10 @@ function extractText(bytes: Uint8Array, filename: string, contentType: string): 
 } {
   const lowerName = filename.toLowerCase();
   const type = contentType.toLowerCase().split(';')[0].trim();
-  if (type === 'text/plain' || type === 'text/csv' || lowerName.endsWith('.txt') || lowerName.endsWith('.csv')) {
+  if (type === 'text/plain' || type === 'text/csv') {
     return { status: 'extracted', text: new TextDecoder('utf-8', { fatal: false }).decode(bytes).slice(0, MAX_EXTRACTED_CHARS) };
   }
-  if (type === 'text/html' || lowerName.endsWith('.html') || lowerName.endsWith('.htm')) {
+  if (type === 'text/html') {
     const html = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
     return { status: 'extracted', text: decodeEntities(html
       .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
