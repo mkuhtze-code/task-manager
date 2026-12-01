@@ -42,7 +42,15 @@ describe('stageInboundEmail',()=>{
    text:expect.stringContaining('send through the material warranty documents by Friday'),
   }));
   expect(mocks.insert.mock.calls[0][1].raw_text).toBe(raw);
- });\n it('uses the Auckland calendar date when UTC is still on the previous day',async()=>{\n  vi.useFakeTimers();\n  vi.setSystemTime(new Date('2026-11-30T12:30:00.000Z'));\n  await stageInboundEmail('user-1','Call Ben tomorrow');\n  expect(mocks.interpret).toHaveBeenCalledWith(expect.objectContaining({todayIso:'2026-12-01'}));\n  vi.useRealTimers();\n });\n it('uses an explicit valid timezone when supplied',async()=>{
+ });
+ it('uses the Auckland calendar date when UTC is still on the previous day',async()=>{
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-11-30T12:30:00.000Z'));
+  await stageInboundEmail('user-1','Call Ben tomorrow');
+  expect(mocks.interpret).toHaveBeenCalledWith(expect.objectContaining({todayIso:'2026-12-01'}));
+  vi.useRealTimers();
+ });
+ it('uses an explicit valid timezone when supplied',async()=>{
   await stageInboundEmail('user-1','Call Ben tomorrow','Pacific/Auckland');
   expect(mocks.interpret).toHaveBeenCalledWith(expect.objectContaining({todayIso:expect.any(String)}));
  });
