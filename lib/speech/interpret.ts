@@ -91,7 +91,7 @@ const INTENT_PATTERNS: {
     intent: 'create',
   },
   {
-    re: /\b(?:call|email|text|message|meet|send|check|inspect|chase|quote|invoice|order|pick\s+up|follow\s+up|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|return)\b/i,
+    re: /\b(?:call|email|text|message|meet|send|check|inspect|chase|quote|invoice|order|pick\s+up|follow\s+up|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|sort|return)\b/i,
     intent: 'create',
   },
   {
