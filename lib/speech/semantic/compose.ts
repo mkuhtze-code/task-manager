@@ -30,7 +30,7 @@ import {
 } from './types';
 
 const ACTION_VERB_RE =
-  /\b(call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|serviced|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|going|head|heading|drive|driving|travel|travelling|traveling|visit|visiting|stop|stopping|arrive|arriving|attend|attending|return)\b/i;
+  /\b(call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|photograph|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|serviced|sort|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|going|head|heading|drive|driving|travel|travelling|traveling|visit|visiting|stop|stopping|arrive|arriving|attend|attending|return)\b/i;
 const SPECULATIVE_CUE_RE =
   /^(?:maybe|perhaps|possibly|i(?:'m| am) wondering(?: whether)?|i wonder(?: whether)?|i think|i might|i may|i could|not sure|unsure|hmm)\b/i;
 const INDEPENDENT_COMMITMENT_START_RE =
@@ -84,8 +84,18 @@ function classifyClause(span: string, temporals: TemporalReference[], sourceSpan
   const isDayPlanningFrame = DAY_PLANNING_FRAME_RE.test(correctedSpan.trim());
   const condition = extractCondition(correctedSpan);
   const dependency = extractDependency(correctedSpan);
+  const explicitNonCommitment =
+    /^\s*not\s+a\s+task\b/i.test(sourceSpan) ||
+    /^\s*when\s+[^,.!?]{2,50},\s*(?:please\s+)?remind\s+me\s+to\b/i.test(correctedSpan) ||
+    (/^\s*remind\s+me\s+that\b/i.test(correctedSpan) && /\b(?:unsure|not\s+sure|uncertain)\b/i.test(correctedSpan));
+  const thirdPartySpeculation =
+    /^\s*(?:[\p{L}][\p{L}'’\-]*|someone|somebody|they|he|she)\s+(?:might|may|could|should\s+probably)\s+(?:call|email|send|check|inspect|review|order|book|prepare|write|repair)\b/iu.test(sourceSpan.trim());
 
-  if (isDayPlanningFrame) {
+  if (explicitNonCommitment || thirdPartySpeculation) {
+    kind = 'observation';
+    blocksTaskCreation = true;
+    evidence.push({ signal: explicitNonCommitment ? 'explicit_non_commitment' : 'third_party_speculation', source: 'compose' });
+  } else if (isDayPlanningFrame) {
     kind = 'observation';
     blocksTaskCreation = true;
     evidence.push({ signal: 'day_planning_context', source: 'compose' });
@@ -141,7 +151,12 @@ function classifyClause(span: string, temporals: TemporalReference[], sourceSpan
     }
     if (condition && isActionWithCondition(correctedSpan, true)) {
       evidence.push({ signal: 'condition_attached', source: 'conditions', span: condition.raw });
-      if (condition.kind === 'when' && isEncounterCondition(condition.raw)) {
+      if (condition.kind === 'because') {
+        // A causal explanation is useful context, not a gate on the user's
+        // action. Preserve it without converting the commitment into a
+        // conditional proposal (e.g. "move groceries to Friday because...").
+        evidence.push({ signal: 'causal_context_attached', source: 'conditions', span: condition.raw });
+      } else if (condition.kind === 'when' && isEncounterCondition(condition.raw)) {
         evidence.push({ signal: 'event_trigger_attached', source: 'conditions', span: condition.raw });
       } else {
         blocksTaskCreation = true;
@@ -323,7 +338,9 @@ export function composeSemanticUtterance(
     normalisedText,
     acts,
     correctionChain,
-    mustNotCreateTask: pre.mustNotCreateTask && !hasPositiveAct,
+    // No executable action means there is nothing safe to create. Keep
+    // this true for deferred, negated, speculative and observation-only input.
+    mustNotCreateTask: pre.mustNotCreateTask || (acts.length > 0 && !hasPositiveAct),
     requiresConfirmation: pre.requiresConfirmation,
     reasons: [...pre.reasons],
     confidence: acts.every((a) => a.confidence === 'high')

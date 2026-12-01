@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { processCpuInteraction } from '@/lib/cpu';
-import { decideAuthority } from '../authority';
+import { decideAuthority } from '@/lib/engine/authority';
 
 describe('hard commitment authority', () => {
   it('allows an explicit executable hard commitment to act', () => {
@@ -54,6 +54,6 @@ describe('hard commitment authority', () => {
 
     expect(authority.mayAct).toBe(true);
     expect(authority.autonomy).toBe('act');
-    expect(authority.reason).toBe('explicit_hard_commitment');
+    expect(authority.reason).toBe('explicit_schedule_commitment');
   });
 });

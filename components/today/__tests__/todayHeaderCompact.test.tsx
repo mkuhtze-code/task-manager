@@ -42,16 +42,23 @@ describe('TodayHeader compact day-object mode', () => {
     );
 
     expect(screen.getByTestId('today-day-object-header')).toBeTruthy();
-    expect(screen.getByRole('heading', { name: /Monday/ })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Capture/ })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Map' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Reality check' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Today' })).toBeTruthy();
+    expect(screen.getByText(/Monday, Nov 4/)).toBeTruthy();
+    // Capture is a page-level action, not part of the header. Map and close-out
+    // are deliberately secondary tools inside the desktop More panel.
+    expect(screen.queryByRole('button', { name: /Capture/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Map$/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Reality check/ })).toBeNull();
     const utilityRow = screen.getByTestId('today-header-utility-row');
     expect(utilityRow.querySelector('.today-closeout-primary')).toBeTruthy();
     expect(utilityRow.querySelector('[aria-controls="today-desktop-overflow"]')?.textContent).toBe('More');
     expect(utilityRow.querySelector('.today-closeout-primary')?.textContent).toContain('Close the day');
-    expect(screen.getByRole('button', { name: 'Update route' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Choose date' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
+    expect(screen.getByRole('button', { name: /Map/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Close the loop/ })).toBeTruthy();
+    // Route refresh is only offered when the surface has geolocation context.
+    expect(screen.queryByRole('button', { name: 'Update route' })).toBeNull();
     expect(container.querySelector('.today-timebar')).toBeNull();
     expect(screen.queryByText('DAY TIMELINE')).toBeNull();
 

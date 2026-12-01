@@ -54,6 +54,32 @@ function createTaskId(): string {
   });
 }
 
+function addDays(date: string, days: number): string {
+  const value = new Date(`${date}T00:00:00.000Z`);
+  if (Number.isNaN(value.getTime())) return date;
+  value.setUTCDate(value.getUTCDate() + days);
+  return value.toISOString().slice(0, 10);
+}
+
+function rebaseRelativeTemporal(raw: string | null, surfaceDate: string | null): string | null {
+  if (!raw || !surfaceDate) return null;
+  const value = raw.trim().toLowerCase().replace(/[.,;]+$/g, '');
+  if (value === 'today') return surfaceDate;
+  if (value === 'tomorrow') return addDays(surfaceDate, 1);
+  if (value === 'yesterday') return addDays(surfaceDate, -1);
+
+  const weekdays = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+  const isNext = value.startsWith('next ');
+  const day = value.replace(/^next\s+/, '');
+  const target = weekdays.indexOf(day);
+  if (target < 0) return null;
+  const base = new Date(`${surfaceDate}T00:00:00.000Z`);
+  if (Number.isNaN(base.getTime())) return null;
+  let delta = (target - base.getUTCDay() + 7) % 7;
+  if (isNext) delta = delta === 0 ? 7 : delta + 7;
+  return addDays(surfaceDate, delta);
+}
+
 function overridesFor(
   rawText: string,
   proposal: CaptureProposalItem,
@@ -61,9 +87,14 @@ function overridesFor(
   context: CaptureCommitInput['context'] = {},
 ): CaptureCommitOverrides {
   const conditional = proposal.timeRole === 'conditional';
+  const temporalRaw = typeof proposal.legacyFields?.temporalRaw === 'string'
+    ? proposal.legacyFields.temporalRaw
+    : null;
+  const rebasedDate = rebaseRelativeTemporal(temporalRaw, context.surfaceDate ?? null);
+  const scheduleDate = rebasedDate ?? proposal.surfaceDate ?? proposal.dueDate ?? context.surfaceDate ?? null;
   const contextSchedule = captureSchedulingFields({
     timeRole: proposal.timeRole ?? 'unknown',
-    date: context.surfaceDate ?? null,
+    date: scheduleDate,
     bookingAsAct: proposal.bookingAsAct,
   });
   return {
@@ -78,8 +109,8 @@ function overridesFor(
     intendedTime: conditional ? null : proposal.intendedTime ?? null,
     locationText: proposal.locationText ?? context.locationText ?? null,
     jobId: proposal.jobId ?? context.jobId ?? null,
-    surfaceDate: conditional ? null : proposal.surfaceDate ?? contextSchedule.surfaceDate,
-    dueDate: conditional ? null : proposal.dueDate ?? contextSchedule.dueDate,
+    surfaceDate: conditional ? null : rebasedDate ?? proposal.surfaceDate ?? contextSchedule.surfaceDate,
+    dueDate: conditional ? null : rebasedDate ?? proposal.dueDate ?? contextSchedule.dueDate,
     estimateMins: proposal.estimateMins ?? context.defaultEstimateMins ?? 0,
     ...(proposal.operation === 'update' && proposal.existingTaskId
       ? { updateTaskId: proposal.existingTaskId }

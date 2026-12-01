@@ -98,7 +98,7 @@ export function buildJwtAssertion(
   return `${unsigned}.${sig}`;
 }
 
-let cachedToken: { token: string; exp: number } | null = null;
+let cachedToken: { token: string; exp: number; accountKey: string } | null = null;
 
 export async function getFcmAccessToken(
   account: FirebaseServiceAccount,
@@ -107,7 +107,8 @@ export async function getFcmAccessToken(
   nowProvider: () => number = () => Math.floor(Date.now() / 1000)
 ): Promise<string> {
   const now = nowProvider();
-  if (cachedToken && cachedToken.exp > now + 60) return cachedToken.token;
+  const accountKey = `${account.client_email}:${account.project_id ?? ''}`;
+  if (cachedToken && cachedToken.accountKey === accountKey && cachedToken.exp > now + 60) return cachedToken.token;
 
   const assertion = buildJwtAssertion(account, now, signer);
   const res = await fetchImpl('https://oauth2.googleapis.com/token', {
@@ -125,7 +126,7 @@ export async function getFcmAccessToken(
   const json = (await res.json()) as { access_token?: string; expires_in?: number };
   if (!json.access_token) throw new Error('FCM token response missing access_token');
   const exp = now + (typeof json.expires_in === 'number' ? json.expires_in : 3600);
-  cachedToken = { token: json.access_token, exp };
+  cachedToken = { token: json.access_token, exp, accountKey };
   return json.access_token;
 }
 

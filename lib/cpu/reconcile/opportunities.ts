@@ -13,11 +13,76 @@ function overlaps(a: string | null | undefined, b: string | null | undefined): b
   return left === right || left.includes(right) || right.includes(left);
 }
 
-function requestDateMatches(dateHint: string | null, iso: string | null | undefined): boolean {
+function resolveDateHint(dateHint: string | null, todayDate: string | null): string | null {
+  if (!dateHint) return null;
+  const normalized = normalize(dateHint);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(normalized)) return normalized;
+  if (!todayDate || !/^\d{4}-\d{2}-\d{2}$/.test(todayDate)) return null;
+  const base = new Date(`${todayDate}T00:00:00.000Z`);
+  if (Number.isNaN(base.getTime())) return null;
+  if (normalized === 'today') return todayDate;
+  if (normalized === 'tomorrow' || normalized === 'next day') {
+    base.setUTCDate(base.getUTCDate() + 1);
+    return base.toISOString().slice(0, 10);
+  }
+  if (normalized === 'yesterday') {
+    base.setUTCDate(base.getUTCDate() - 1);
+    return base.toISOString().slice(0, 10);
+  }
+  const weekdays = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+  const target = weekdays.indexOf(normalized.replace(/^next\s+/, ''));
+  if (target >= 0) {
+    const delta = (target - base.getUTCDay() + 7) % 7;
+    base.setUTCDate(base.getUTCDate() + delta);
+    return base.toISOString().slice(0, 10);
+  }
+  return null;
+}
+
+function requestDateMatches(
+  dateHint: string | null,
+  iso: string | null | undefined,
+  todayDate: string | null,
+): boolean {
   if (!dateHint || !iso) return false;
   const date = iso.slice(0, 10);
+  const resolved = resolveDateHint(dateHint, todayDate);
+  if (resolved) return date === resolved;
   const normalized = normalize(dateHint);
   return normalized === date || normalized.includes(date) || date.includes(normalized);
+}
+
+function uniquelyMentionedMeeting(
+  requestText: string | null | undefined,
+  meetings: NonNullable<UniversalContext['commitments']['meetings']['items']>,
+): NonNullable<UniversalContext['commitments']['meetings']['items']>[number] | null {
+  const source = normalize(requestText);
+  if (!source) return null;
+  const matches = meetings.filter((meeting) => {
+    const title = normalize(meeting.text);
+    return !!title && (source.includes(title) || title.includes(source));
+  });
+  return matches.length === 1 ? matches[0] : null;
+}
+
+const GENERIC_JOB_NAME_TOKENS = new Set([
+  'job', 'site', 'house', 'home', 'road', 'street', 'avenue', 'place',
+  'building', 'project', 'property', 'renovation', 'extension',
+]);
+
+function uniquelyMentionedJob(
+  requestText: string | null | undefined,
+  jobs: NonNullable<UniversalContext['work']['jobs']['items']>,
+): NonNullable<UniversalContext['work']['jobs']['items']>[number] | null {
+  const sourceTokens = new Set(normalize(requestText).split(/\s+/).filter(Boolean));
+  if (!sourceTokens.size) return null;
+  const matches = jobs.filter((job) => {
+    const nameTokens = normalize(job.name).split(/\s+/).filter((token) =>
+      token.length >= 4 && !GENERIC_JOB_NAME_TOKENS.has(token),
+    );
+    return nameTokens.some((token) => sourceTokens.has(token));
+  });
+  return matches.length === 1 ? matches[0] : null;
 }
 
 function requestTimeMatches(timeHint: string | null, iso: string | null | undefined): boolean {
@@ -69,11 +134,16 @@ export function detectOpportunities(
   const jobs = context.work.jobs.items ?? [];
   const meetings = context.commitments.meetings.items ?? [];
   const workingMemory = context.memory.working;
+  const rawRequestText = (request.rawUtterances ?? []).join(' ').toLocaleLowerCase();
+  const locationFromJobMention = jobs.find((job) =>
+    !!job.locationText && rawRequestText.includes(normalize(job.locationText)),
+  )?.locationText ?? null;
+  const requestedLocationText = request.locationText ?? locationFromJobMention;
 
   // 1. Spatial convergence: requested place ↔ remembered place.
-  if (request.locationText) {
+  if (requestedLocationText) {
     const knownLocation = context.reasoning.knownLocations.find((location) =>
-      overlaps(request.locationText, location),
+      overlaps(requestedLocationText, location),
     );
 
     if (knownLocation) {
@@ -87,7 +157,7 @@ export function detectOpportunities(
     }
 
     // Requested place ↔ job place is stronger than a generic remembered place.
-    const locationJob = jobs.find((job) => overlaps(request.locationText, job.locationText));
+    const locationJob = jobs.find((job) => overlaps(requestedLocationText, job.locationText));
     if (locationJob) {
       pushOpportunity(opportunities, {
         kind: 'job',
@@ -116,11 +186,27 @@ export function detectOpportunities(
     }
   }
 
-  // 3. Explicit meeting reference.
-  if (request.relatedMeetingText && meetings.length > 0) {
-    const meeting = meetings.find((item) =>
-      overlaps(request.relatedMeetingText, item.text),
-    );
+  // 2b. A distinctive job name mentioned in the task wording is useful
+  // contextual evidence even when the parser did not populate relatedJobText.
+  // Surface it only when the mention identifies one job uniquely; this is an
+  // opportunity, not an automatic task-to-job mutation.
+  const mentionedJob = uniquelyMentionedJob(request.objectText, jobs);
+  if (mentionedJob) {
+    pushOpportunity(opportunities, {
+      kind: 'job',
+      message: `The wording may relate to the “${mentionedJob.name}” job.`,
+      confidence: 'medium',
+      entityIds: [mentionedJob.id],
+      reason: 'distinctive_job_name_mention',
+    });
+  }
+
+  // 3. Explicit meeting reference. Prefer the structured reference, but also
+  // recognise a distinctive full meeting title in the action wording.
+  if (meetings.length > 0) {
+    const meeting =
+      meetings.find((item) => overlaps(request.relatedMeetingText, item.text)) ??
+      uniquelyMentionedMeeting([...(request.rawUtterances ?? []), request.objectText ?? ''].join(' '), meetings);
 
     if (meeting) {
       pushOpportunity(opportunities, {
@@ -137,8 +223,15 @@ export function detectOpportunities(
   const temporalMeeting = meetings.find((meeting) => {
     if (!meeting.startAt) return false;
 
-    const sameDate = requestDateMatches(request.dateHint, meeting.startAt);
-    const sameTime = requestTimeMatches(request.timeHint, meeting.startAt);
+    const rawRequest = (request.rawUtterances ?? []).join(' ');
+    const rawTimeHint = rawRequest.match(/\b\d{1,2}(?::\d{2})?\s*(?:am|pm)\b/i)?.[0] ?? null;
+    const rawDateHint = rawRequest.match(/\b(?:today|tomorrow|yesterday)\b/i)?.[0] ?? null;
+    const sameDate = requestDateMatches(
+      request.dateHint ?? rawDateHint,
+      meeting.startAt,
+      context.work.today.date,
+    );
+    const sameTime = requestTimeMatches(request.timeHint ?? rawTimeHint, meeting.startAt);
 
     if (request.dateHint && request.timeHint) return sameDate && sameTime;
     if (request.dateHint) return sameDate;

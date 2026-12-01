@@ -28,7 +28,7 @@ describe('Shell + detail construction C1', () => {
     expect(productNav).toContain("product.key === 'incoming'");
     expect(chrome).toContain("pathname.startsWith('/incoming')");
     expect(shell).toContain('repeat(4, minmax(0, 1fr))');
-    expect(chrome).toContain('<IncomingAttention />');
+    expect(chrome).toContain('<DesktopSidebar />');
     expect(dock).not.toContain("key: 'incoming'");
   });
 
@@ -36,7 +36,7 @@ describe('Shell + detail construction C1', () => {
     const connections = read('components/ConnectionsWorkspace.tsx');
     expect(incoming).not.toContain('YOUR DOKKIT EMAIL ADDRESS');
     expect(incoming).not.toContain('Accepted senders');
-    expect(connections).toContain('YOUR DOKKIT EMAIL ADDRESS');
+    expect(connections).toContain('@inbox.dokkit.space');
     expect(connections).toContain('Accepted senders');
     expect(incoming).toContain('incoming-page__proposal-select');
     expect(incoming).toContain('selectedProposalIds');

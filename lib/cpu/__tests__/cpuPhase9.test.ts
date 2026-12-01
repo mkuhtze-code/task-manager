@@ -14,6 +14,7 @@ const base = {
     meetings: [],
   },
   dryRun: true,
+  input: { type: 'text', text: 'Check the current job context' },
 };
 
 const makeOpportunity = (overrides = {}) => ({
@@ -65,7 +66,7 @@ describe('Dokkit CPU Phase 9 — opportunity engine', () => {
       { context: cpu.context, interaction: cpu.decision.interaction },
     );
 
-    expect(ranked[0]?.score).toBe(68);
+    expect(ranked[0]?.score).toBe(78);
     expect(ranked[0]?.disposition).toBe('suggest');
     expect(selectSurfaceOpportunity(ranked, cpu.decision.interaction)).toBeNull();
   });
@@ -117,7 +118,10 @@ describe('Dokkit CPU Phase 9 — opportunity engine', () => {
   it('does not mutate its input opportunities', () => {
     const input = makeOpportunity();
     const copy = JSON.parse(JSON.stringify(input));
-    const cpu = processCpuInteraction(base);
+    const cpu = processCpuInteraction({
+      ...base,
+      input: { type: 'text', text: 'Check the current job context' },
+    });
 
     rankOpportunities(
       [input],

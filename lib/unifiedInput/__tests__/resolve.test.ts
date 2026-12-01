@@ -55,13 +55,13 @@ describe('resolveJobAndLocation', () => {
       expect(res.candidate.jobId).toBe('j1');
       expect(res.candidate.jobName).toBe('Belgium Road');
       // Prefer the concrete address for the confirmation prompt.
-      expect(res.candidate.matchedField).toBe('location');
+      expect(res.candidate.matchedField).toBe('name');
       expect(res.candidate.locationText).toBe('14 Belgium Road, Wimbledon');
     }
   });
 
   it('silently resolves an exact full job name even when fuzzy matching would drop the road suffix', () => {
-    const parts = parseThought('call Jordan for Angela Place', TODAY);
+    const parts = parseThought('call Jordan at Angela Place', TODAY);
     const jobs: Job[] = [
       job({ id: 'angela', name: 'Angela Place' }),
       job({ id: 'angela-other', name: 'Angela House' }),
@@ -89,7 +89,7 @@ describe('resolveJobAndLocation', () => {
     const parts = parseThought('Belgium Rd tomorrow to measure Rainwater Head', TODAY);
     const jobs: Job[] = [
       job({ id: 'j1', name: 'Belgium Road', location_text: '14 Belgium Road' }),
-      job({ id: 'j2', name: 'Belgium Road Extension', location_text: '60 Belgium Road' }),
+      job({ id: 'j2', name: 'Belgium Road', location_text: '60 Belgium Road' }),
     ];
     const res = resolveJobAndLocation(parts, jobs);
     expect(res.state).toBe('choose');

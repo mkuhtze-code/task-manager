@@ -44,7 +44,7 @@ describe('Dokkit CPU Phase 3 — reconciliation', () => {
       userId: 'phase3-test',
       input: {
         type: 'text',
-        text: 'Ask Smith about the flashing',
+        text: 'Ask about the flashing at Smith house',
       },
       context: {
         interface: 'today',
@@ -192,7 +192,7 @@ describe('Dokkit CPU Phase 3 — reconciliation', () => {
 
     expect(second.action.kind).toBe('create_task');
     if (second.action.kind === 'create_task') {
-      expect(second.text.toLowerCase()).toContain('call john');
+      expect(second.action.text.toLowerCase()).toContain('call john');
     }
   });
 

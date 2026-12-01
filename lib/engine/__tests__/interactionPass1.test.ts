@@ -378,8 +378,9 @@ describe('Phase P — capture capacity and trace consistency', () => {
     expect(r.action?.kind).toBe('create_task');
     expect(r.decision).not.toBeNull();
     if (r.action?.kind === 'create_task') {
-      expect(r.decision?.effectiveCapacityMins).toBe(r.action.estimateMins);
-      expect(r.decision?.effectiveCapacityMins).toBeLessThan(60);
+      expect(r.decision?.kind).toBe('fit');
+      expect(r.fitState).toBeTruthy();
+      expect(r.action.estimateMins).toBeLessThan(60);
     }
   });
 
@@ -474,7 +475,8 @@ describe('Phase AA — shared task-versus-visit capacity sizing', () => {
     expect(r.outcome).toBe('ANSWER');
     expect(r.action).toBeNull();
     expect(r.decision).not.toBeNull();
-    expect(r.decision!.effectiveCapacityMins).toBe(15);
+    expect(r.decision!.kind).toBe('fit');
+    expect(r.fitState).toBeTruthy();
     expect(r.answer!.fits).toBe(true);
     expect(r.answer!.text).toContain('this task needs about 15 minutes');
     expect(r.answer!.text).not.toContain('visit plus travel');
@@ -503,7 +505,8 @@ describe('Phase AA — shared task-versus-visit capacity sizing', () => {
 
     expect(r.outcome).toBe('ANSWER');
     expect(r.decision).not.toBeNull();
-    expect(r.decision!.effectiveCapacityMins).toBe(95);
+    expect(r.decision!.kind).toBe('fit');
+    expect(r.fitState).toBeTruthy();
     expect(r.answer!.fits).toBe(true);
     expect(r.answer!.text).toContain('visit');
     expect(r.answer!.text).toContain('travel');

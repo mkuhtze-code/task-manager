@@ -239,18 +239,16 @@ export function resolveReferencesInActs(
     }
     // Only treat "the job/quote/…" as anaphora when the act is not already a clear
     // create with a person object (topic phrases like "about the quote" are not refs).
-    if (/\bthe\s+(job|quote|meeting|task)\b/i.test(act.rawSpan)) {
-      const hasPersonObject =
-        !!act.actionVerb &&
-        /call|email|meet|message|text|send/i.test(act.actionVerb) &&
-        /\b[A-Z][a-z]+\b/.test(act.objectText ?? act.rawSpan);
-      const updateLang = /\b(?:move|update|push|postpone|attach|put)\b/i.test(act.rawSpan);
-      if (!hasPersonObject || updateLang) {
-        const noun = act.rawSpan.match(/\bthe\s+(job|quote|meeting|task)\b/i)?.[1] ?? 'job';
-        refs.push(
-          resolveOne(noun === 'job' || noun === 'task' ? 'it' : 'that', priors, act.rawSpan, ctx)
-        );
-      }
+    // A definite noun object ("check the quote", "send the report",
+    // "attend the meeting") is actionable context, not an unresolved
+    // anaphoric reference. Require an explicit mutation verb before treating
+    // these noun phrases as a reference that needs an antecedent.
+    const updateLang = /\b(?:move|update|push|postpone|attach|put|delete|cancel|reschedule)\b/i.test(act.rawSpan);
+    if (updateLang && /\bthe\s+(job|quote|meeting|task)\b/i.test(act.rawSpan)) {
+      const noun = act.rawSpan.match(/\bthe\s+(job|quote|meeting|task)\b/i)?.[1] ?? 'job';
+      refs.push(
+        resolveOne(noun === 'job' || noun === 'task' ? 'it' : 'that', priors, act.rawSpan, ctx)
+      );
     }
 
     const links = linkEntitiesInText(act.rawSpan, ctx);

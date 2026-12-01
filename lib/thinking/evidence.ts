@@ -187,7 +187,7 @@ export async function resolveOpenPrediction(params: {
       outcomeKind: params.outcomeKind,
     });
     const hit = buffer.find(
-      (e) => params.taskId && e.task_id === params.taskId && e.actual_mins == null
+      (e) => params.taskId && e.task_id === params.taskId && e.actual_mins === params.actualMins
     );
     return hit ?? null;
   }

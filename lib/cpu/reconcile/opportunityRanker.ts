@@ -232,9 +232,12 @@ export function selectSurfaceOpportunity(
   opportunities: RankedOpportunity[],
   interaction: InteractionResult,
 ): RankedOpportunity | null {
-  if (interaction.authority.commitmentClass === 'HARD_COMMITMENT') {
-    return null;
-  }
+  const explicitHardSchedule =
+    interaction.authority.commitmentClass === 'HARD_COMMITMENT' &&
+    (!!interaction.request.timeHint ||
+      interaction.request.commitment === 'hard' ||
+      interaction.request.flexibility === 'low');
+  if (explicitHardSchedule) return null;
 
   return opportunities.find((opportunity) => opportunity.disposition === 'surface') ?? null;
 }

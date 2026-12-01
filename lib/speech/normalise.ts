@@ -168,11 +168,14 @@ export function detectCorrections(text: string): { text: string; corrections: Co
     return String(prefix) + String(correctedEntity).trim();
   });
   const midCorrection =
-    /\b(.{2,40}?)\s*(?:[,—-]\s*)?(?:actually|sorry|i\s+mean|rather|instead|wait,?\s+(?:no|actually|i\s+mean)|(?<!don['’]t\s)make\s+that|change\s+that)(?:\s*[,—-]\s*|\s+)(.{2,40}?)(?=[.!?…]|\s+while\b|$)/gi;
+    /\b(.{2,40}?)\s*(?:[,—-]\s*)?(?:actually|sorry|i\s+mean|instead|wait,?\s+(?:no|actually|i\s+mean)|(?<!don['’]t\s)make\s+that|change\s+that)(?:\s*[,—-]\s*|\s+)(.{2,40}?)(?=[.!?…]|\s+while\b|$)/gi;
   working = working.replace(midCorrection, (full, original, corrected) => {
     const o = String(original).trim();
     const c = String(corrected).trim();
     if (!o || !c || o.toLowerCase() === c.toLowerCase()) return full;
+    // "wait, no" can introduce a correction; "wait wait no call X" is a
+    // negated action. Do not strip the negation as if it were a replacement.
+    if (/^(?:wait\s+)+$/i.test(o)) return full;
     if (/^actually\b/i.test(full.trim()) && o.split(/\s+/).length <= 1) return full;
     corrections.push({
       marker: 'actually',
@@ -183,7 +186,7 @@ export function detectCorrections(text: string): { text: string; corrections: Co
     });
     return c;
   });
-  const notBut = /\bnot\s+(.{1,30}?)\s*[,—-]?\s*(?:but\s+)?(.{1,30}?)(?=[.!?]|$)/gi;
+  const notBut = /\bnot\s+(.{1,30}?)\s*(?:,|—|-)?\s+but\s+(.{1,30}?)(?=[.!?]|$)/gi;
   working = working.replace(notBut, (full, original, corrected) => {
     const o = String(original).trim();
     const c = String(corrected).trim();
@@ -197,7 +200,7 @@ export function detectCorrections(text: string): { text: string; corrections: Co
     });
     return c;
   });
-  const noSwap = /\b(.{1,25}?)\s*[,—-]?\s+no[,—-]?\s+(.{1,25}?)(?=[.!?]|$)/gi;
+  const noSwap = /\b(.{1,25}?)\s*(?:,|—|–|-)\s*no\b\s*(?:,|—|–|-)?\s+(.{1,25}?)(?=[.!?]|$)/gi;
   working = working.replace(noSwap, (full, original, corrected) => {
     const o = String(original).trim();
     const c = String(corrected).trim();
@@ -451,10 +454,19 @@ function dedupeTemporalRefs(text: string, refs: TemporalReference[]): TemporalRe
 }
 
 function nextWeekday(from: Date, targetDow: number, forceNext: boolean): Date {
+  if (forceNext) {
+    // "Next Friday" means the following calendar week, not tomorrow merely
+    // because tomorrow happens to be Friday. Weeks are Monday–Sunday.
+    const mondayOffset = (from.getDay() + 6) % 7;
+    const nextMonday = new Date(from);
+    nextMonday.setDate(nextMonday.getDate() - mondayOffset + 7);
+    const targetOffset = (targetDow + 6) % 7;
+    nextMonday.setDate(nextMonday.getDate() + targetOffset);
+    return nextMonday;
+  }
   const d = new Date(from);
   const current = d.getDay();
-  let delta = (targetDow - current + 7) % 7;
-  if (delta === 0) delta = forceNext ? 7 : 0;
+  const delta = (targetDow - current + 7) % 7;
   d.setDate(d.getDate() + delta);
   return d;
 }

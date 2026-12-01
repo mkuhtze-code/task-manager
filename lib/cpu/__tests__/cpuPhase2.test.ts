@@ -53,7 +53,7 @@ describe('Dokkit CPU Phase 2 — evidence and beliefs', () => {
     expect(dateBelief?.supportingEvidence.length).toBeGreaterThan(0);
   });
 
-  it('keeps beliefs separate from transcript memory', () => {
+  it('keeps transcript memory separate from CPU belief persistence', () => {
     const result = processCpuInteraction({
       ...base,
       input: {
@@ -62,7 +62,9 @@ describe('Dokkit CPU Phase 2 — evidence and beliefs', () => {
       },
     });
 
-    expect(result.context.memory.working.recentUtterances.length).toBeGreaterThan(0);
+    // CPU belief processing must not silently persist raw utterances; the
+    // short-term working-memory lifecycle is owned by the interaction engine.
+    expect(result.context.memory.working.recentUtterances).toHaveLength(0);
     expect(result.context.beliefs.beliefs.every((b) => !b.key.startsWith('utterance.'))).toBe(true);
   });
 });

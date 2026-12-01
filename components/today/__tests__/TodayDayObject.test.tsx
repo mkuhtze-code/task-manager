@@ -28,13 +28,21 @@ function renderToday(options: { commitments?: DayObjectCommitment[]; status?: Ta
   return { ...rendered, onComplete, onStart, onStop, onCarry, onDismissMetadata, onOpenDetails };
 }
 
-const expand = (label = 'Morning') => fireEvent.click(screen.getByRole('button', { name: new RegExp(label) }));
+const expand = (label = 'Morning') => {
+  const id = label.toLowerCase();
+  const button = document.querySelector<HTMLButtonElement>(`.today-period-board__selector button[data-period="${id}"]`);
+  if (!button) throw new Error(`Missing ${label} period selector`);
+  fireEvent.click(button);
+};
+const selectorButton = (label: string) =>
+  document.querySelector<HTMLButtonElement>(`.today-period-board__selector button[data-period="${label.toLowerCase()}"]`);
 
 describe('Today period board composition', () => {
   it('renders the four period cards without timeline-primary chrome', () => {
     const {container}=renderToday();
     expect(screen.getByRole('region',{name:'Today'})).toBeTruthy();
-    for(const label of ['Morning','Midday','Afternoon','Evening']) expect(screen.getByRole('button',{name:new RegExp(label)})).toBeTruthy();
+    for (const label of ['Morning','Midday','Afternoon','Evening']) expect(selectorButton(label)).toBeTruthy();
+    expect(container.querySelectorAll('.today-period-board__focus-stage')).toHaveLength(1);
     expect(container.querySelector('.today-day-object__timeline')).toBeNull();
     expect(container.querySelector('.today-day-object__mass')).toBeNull();
   });
@@ -42,18 +50,18 @@ describe('Today period board composition', () => {
   it('expands a period in place while all four cards remain in the same board', () => {
     renderToday();
     expand('Morning');
-    expect(screen.getByRole('region',{name:'Morning period'})).toBeTruthy();
+    expect(screen.getByRole('region',{name:'Morning in focus'})).toBeTruthy();
     expect(screen.getByRole('button',{name:/Email follow-up/})).toBeTruthy();
     expect(document.querySelector('.today-period-board__focus-view')).toBeNull();
     expect(document.querySelector('.today-period-board__period-nav')).toBeNull();
-    for(const label of ['Midday','Afternoon','Evening']) expect(screen.getByRole('button',{name:new RegExp(label)})).toBeTruthy();
+    for (const label of ['Midday','Afternoon','Evening']) expect(selectorButton(label)).toBeTruthy();
     expand('Afternoon');
-    expect(screen.getByRole('region',{name:'Afternoon period'})).toBeTruthy();
-    expect(screen.getByRole('region',{name:'Morning period'})).toBeTruthy();
+    expect(screen.getByRole('region',{name:'Afternoon in focus'})).toBeTruthy();
+    expect(screen.queryByRole('region',{name:'Morning in focus'})).toBeNull();
     expect(screen.queryByRole('button',{name:/Email follow-up/})).toBeNull();
     expand('Afternoon');
-    expect(screen.getByRole('button',{name:/Morning/})).toBeTruthy();
-    expect(screen.getByRole('button',{name:/Afternoon/}).getAttribute('aria-expanded')).toBe('false');
+    expect(selectorButton('Afternoon')?.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('region',{name:'Afternoon in focus'})).toBeTruthy();
   });
 
   it('keeps task actions connected without requiring a view reset', () => {
@@ -62,17 +70,18 @@ describe('Today period board composition', () => {
     fireEvent.click(screen.getByRole('button',{name:'Mark as done'}));
     expect(actions.onComplete).toHaveBeenCalledWith('task-1');
     fireEvent.click(screen.getByRole('button',{name:/Email follow-up/}));
-    fireEvent.click(screen.getByRole('button',{name:'Start'}));
+    fireEvent.click(screen.getByRole('button',{name:'Start timer'}));
     expect(actions.onStart).toHaveBeenCalledWith('task-1');
     fireEvent.click(screen.getByRole('button',{name:/Email follow-up/}));
-    fireEvent.click(screen.getByRole('button',{name:'Carry'}));
+    fireEvent.click(screen.getByRole('button',{name:'Carry to another day'}));
     expect(actions.onCarry).toHaveBeenCalledWith('task-1');
     fireEvent.click(screen.getByRole('button',{name:/Email follow-up/}));
-    fireEvent.click(screen.getByRole('button',{name:'Details / Edit'}));
+    fireEvent.click(screen.getByRole('button',{name:'Edit task details'}));
     expect(actions.onOpenDetails).toHaveBeenCalledWith('task-1');
     for (const field of ['time','location','job'] as const) {
       fireEvent.click(screen.getByRole('button',{name:/Email follow-up/}));
-      fireEvent.click(screen.getByRole('button',{name:`Clear ${field}`}));
+      const label = field === 'location' ? 'Clear place' : `Clear ${field}`;
+      fireEvent.click(screen.getByRole('button',{name:label}));
       expect(actions.onDismissMetadata).toHaveBeenCalledWith('task-1',field);
     }
   });

@@ -1,4 +1,6 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+vi.mock('@/lib/supabaseClient', () => ({ supabase: null }));
+
 import {
   logPrediction,
   recordOutcome,

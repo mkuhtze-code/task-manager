@@ -79,7 +79,7 @@ function Harness(props: {
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const COMPOSER_PLACEHOLDER = 'What did you see, hear or notice?';
+const COMPOSER_PLACEHOLDER = 'What did the customer say or want?';
 
 function composer(): HTMLTextAreaElement | null {
   return screen.queryByPlaceholderText(COMPOSER_PLACEHOLDER) as HTMLTextAreaElement | null;
@@ -134,7 +134,7 @@ describe('observation capture interaction: the surface CONFIRMS', () => {
   it('Test A: taking a photograph does NOT close the capture surface, and the photo is on the draft', async () => {
     const before = await storedBlobCount();
     render(<Harness />);
-    fireEvent.click(screen.getByRole('button', { name: '+ Observation' }));
+    fireEvent.click(screen.getByRole('button', { name: '+ Note' }));
     expect(composer()).not.toBeNull();
 
     fireEvent.change(composer()!, { target: { value: 'Saw the projection fail.' } });
@@ -150,7 +150,7 @@ describe('observation capture interaction: the surface CONFIRMS', () => {
   it('Test B: text → three photos → voice guard compose into the SAME open draft, all blobs stored', async () => {
     const before = await storedBlobCount();
     render(<Harness />);
-    fireEvent.click(screen.getByRole('button', { name: '+ Observation' }));
+    fireEvent.click(screen.getByRole('button', { name: '+ Note' }));
 
     fireEvent.change(composer()!, { target: { value: 'Three frames of evidence.' } });
     for (let i = 1; i <= 3; i++) {
@@ -172,7 +172,7 @@ describe('observation capture interaction: the surface CONFIRMS', () => {
 
   it('Test C: a cancelled picker (returns nothing) is a no-op, not a close', async () => {
     render(<Harness />);
-    fireEvent.click(screen.getByRole('button', { name: '+ Observation' }));
+    fireEvent.click(screen.getByRole('button', { name: '+ Note' }));
     fireEvent.change(composer()!, { target: { value: 'keep me' } });
 
     fireEvent.click(screen.getByRole('button', { name: '+ Photo' }));
@@ -192,7 +192,7 @@ describe('observation capture interaction: the surface CONFIRMS', () => {
 
   it('Test D: a full reload (unmount/remount) restores the SAME draft open, text and photos intact', async () => {
     const { unmount } = render(<Harness />);
-    fireEvent.click(screen.getByRole('button', { name: '+ Observation' }));
+    fireEvent.click(screen.getByRole('button', { name: '+ Note' }));
     fireEvent.change(composer()!, { target: { value: 'survive the webview round trip' } });
     fireEvent.click(screen.getByRole('button', { name: '+ Photo' }));
     await pickPhoto('reload.jpg');
@@ -208,16 +208,16 @@ describe('observation capture interaction: the surface CONFIRMS', () => {
 
   it('Test E: a successful Save closes the surface, and the next begin starts a fresh empty draft', async () => {
     render(<Harness />);
-    fireEvent.click(screen.getByRole('button', { name: '+ Observation' }));
+    fireEvent.click(screen.getByRole('button', { name: '+ Note' }));
     fireEvent.change(composer()!, { target: { value: 'saved observation' } });
     fireEvent.click(screen.getByRole('button', { name: '+ Photo' }));
     await pickPhoto('save.jpg');
     await waitFor(() => expect(pendingRemoveButtons()).toHaveLength(1));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save observation' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(composer()).toBeNull());
 
-    fireEvent.click(screen.getByRole('button', { name: '+ Observation' }));
+    fireEvent.click(screen.getByRole('button', { name: '+ Note' }));
     expect(composer()).not.toBeNull();
     expect(composer()!.value).toBe('');
     expect(pendingRemoveButtons()).toHaveLength(0);
@@ -225,13 +225,13 @@ describe('observation capture interaction: the surface CONFIRMS', () => {
 
   it('Test F: a failed Save KEEPS the draft open — nothing is lost, nothing is closed', async () => {
     render(<Harness onSave={async () => false} />);
-    fireEvent.click(screen.getByRole('button', { name: '+ Observation' }));
+    fireEvent.click(screen.getByRole('button', { name: '+ Note' }));
     fireEvent.change(composer()!, { target: { value: 'must survive a failed write' } });
     fireEvent.click(screen.getByRole('button', { name: '+ Photo' }));
     await pickPhoto('flaky.jpg');
     await waitFor(() => expect(pendingRemoveButtons()).toHaveLength(1));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save observation' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(screen.queryByText('Saving…')).toBeNull());
     expect(composer()).not.toBeNull();
@@ -242,7 +242,7 @@ describe('observation capture interaction: the surface CONFIRMS', () => {
   it('Test G: an explicit Cancel is the ONLY discard — it closes the surface AND frees the staged bytes', async () => {
     const before = await storedBlobCount();
     render(<Harness />);
-    fireEvent.click(screen.getByRole('button', { name: '+ Observation' }));
+    fireEvent.click(screen.getByRole('button', { name: '+ Note' }));
     fireEvent.change(composer()!, { target: { value: 'abandon this draft' } });
     fireEvent.click(screen.getByRole('button', { name: '+ Photo' }));
     await pickPhoto('abandon.jpg');
@@ -254,7 +254,7 @@ describe('observation capture interaction: the surface CONFIRMS', () => {
     expect(await storedBlobCount()).toBe(before);
 
     // And the next session really does start fresh.
-    fireEvent.click(screen.getByRole('button', { name: '+ Observation' }));
+    fireEvent.click(screen.getByRole('button', { name: '+ Note' }));
     expect(composer()).not.toBeNull();
     expect(composer()!.value).toBe('');
     expect(pendingRemoveButtons()).toHaveLength(0);
@@ -262,12 +262,12 @@ describe('observation capture interaction: the surface CONFIRMS', () => {
 
   it('Test H: whitespace-only text cannot save; typing while capturing never closes it', async () => {
     render(<Harness />);
-    fireEvent.click(screen.getByRole('button', { name: '+ Observation' }));
+    fireEvent.click(screen.getByRole('button', { name: '+ Note' }));
     fireEvent.change(composer()!, { target: { value: '   ' } });
-    expect((screen.getByRole('button', { name: 'Save observation' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
 
     fireEvent.change(composer()!, { target: { value: 'real note now' } });
-    expect((screen.getByRole('button', { name: 'Save observation' }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(false);
     expect(composer()).not.toBeNull();
   });
 

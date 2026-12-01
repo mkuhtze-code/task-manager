@@ -92,7 +92,7 @@ describe('Day intelligence product path', () => {
     expect(segments.find((segment) => segment.id === 'midday')?.rows.map((row) => row.task.id)).toContain('midday-email');
     expect(segments.find((segment) => segment.id === 'afternoon')?.rows.map((row) => row.task.id)).toContain('afternoon-invoice');
     expect(segments.find((segment) => segment.id === 'flexible')?.rows.map((row) => row.task.id)).toContain('flexible-job-work');
-    expect(segments.find((segment) => segment.id === 'unplaced')?.rows).toHaveLength(0);
+    expect(segments.find((segment) => segment.id === 'unplaced')?.rows ?? []).toHaveLength(0);
 
     // This is the exact selector supplied to RealityCheckSheet by TodayPage.
     expect(tasksForRealityCheck(tasks, TODAY).map((task) => task.id)).toEqual(tasks.map((task) => task.id));

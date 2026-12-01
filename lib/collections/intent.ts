@@ -34,7 +34,7 @@ const NEED_LIST_BARE_RE =
   /^(?:i\s+)?(?:need|want)\s+(?:a\s+|an\s+|my\s+|the\s+)?lists?\s*$/i;
 
 const CAN_YOU_LIST_RE =
-  /^(?:can\s+you\s+|could\s+you\s+|please\s+)?(?:start|create|make|open|begin|set\s*up)\s+(?:me\s+|us\s+)?(?:a\s+|an\s+|my\s+|the\s+)?(?:(.+?)\s+)?lists?\b/i;
+  /^(?:can\s+you|could\s+you|please)\s+(?:start|create|make|open|begin|set\s*up)\s+(?:me\s+|us\s+)?(?:a\s+|an\s+|my\s+|the\s+)?(?:(.+?)\s+)?lists?\b(?:\s+for\s+(.+?))?(?:\s*[:.—–\-]\s*(.+))?$/i;
 
 /** "start a grocery list", "start list", "make packing list", "new list" */
 const CREATE_CORE_RE =
@@ -214,6 +214,10 @@ export function detectCollectionIntent(
 ): CollectionIntent | null {
   const raw = collapseWhitespace(text);
   if (!raw) return null;
+
+  // Reminder scheduling is task semantics, even when an active collection
+  // exists. Do not reinterpret a clock correction as a structural list.
+  if (/^\s*(?:set|change|move|reschedule)\s+(?:the\s+)?reminder\b/i.test(raw)) return null;
 
   // Temporal corrections belong to the task engine, not the list parser.
   // Without this precedence guard, a short correction such as
@@ -427,15 +431,18 @@ export function detectCollectionIntent(
   // --- CREATE: "can you make a birthday list" ---
   const canYou = raw.match(CAN_YOU_LIST_RE);
   if (canYou && isListyUtterance(raw)) {
-    const title = cleanListTitle(canYou[1]);
+    const title = cleanListTitle(canYou[1] || 'List');
+    const contextHint = canYou[2] ? collapseWhitespace(canYou[2]) : undefined;
+    const trailing = collapseWhitespace(canYou[3] || '');
     const after = raw.split(/\.\s+/).slice(1).join('. ');
-    const items = after ? itemsFromText(after) : [];
+    const items = itemsFromText(trailing || after || '');
     return withContextLink(
       {
         type: 'create_collection',
         title,
         collectionType: inferCollectionType(title),
         items,
+        contextHint,
         ...high(['can_you_list']),
       },
       ctx

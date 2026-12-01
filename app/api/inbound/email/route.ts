@@ -5,7 +5,6 @@ import { stageInboundEmail } from '@/lib/integrations/emailCapture';
 import { storeInboundEmailAttachments } from '@/lib/integrations/inboundEmailAttachments';
 
 export const runtime='nodejs';
-const DOMAIN=(process.env.INBOUND_EMAIL_DOMAIN||'in.dokkit.space').toLowerCase();
 
 function decodeHtmlEntities(value: string): string {
   return value
@@ -21,7 +20,7 @@ function plainText(html: string): string {
     .replace(/<\s*(script|style|head)[^>]*>[\s\S]*?<\/\s*\1\s*>/gi, ' ')
     .replace(/<\s*br\s*\/?>/gi, '\n')
     .replace(/<\s*\/(?:p|div|li|tr|h[1-6])\s*>/gi, '\n')
-    .replace(/<\s*(?:p|div|li|tr|h[1-6])\b[^>]*>/gi, '\n')
+    .replace(/<\s*(?:p|div|li|tr|h[1-6])\b[^>]*>/gi, '')
     .replace(/<[^>]+>/g, ' '))
     .replace(/[\t ]+\n/g, '\n').replace(/\n[\t ]+/g, '\n')
     .replace(/\n{3,}/g, '\n\n').trim();
@@ -29,6 +28,9 @@ function plainText(html: string): string {
 
 export async function POST(request:NextRequest) {
   const secret=process.env.INBOUND_EMAIL_WEBHOOK_SECRET;
+  // Resolve environment configuration at request time. Module-level capture
+  // makes tests (and warm serverless instances) retain a stale domain value.
+  const domain=(process.env.INBOUND_EMAIL_DOMAIN||'in.dokkit.space').toLowerCase();
   if(!secret) return NextResponse.json({error:'Webhook is not configured.'},{status:503});
   const raw=await request.text();
   if(!verifyResendSignature(raw,request.headers,secret)) return NextResponse.json({error:'Invalid signature.'},{status:401});
@@ -36,8 +38,8 @@ export async function POST(request:NextRequest) {
   if(event?.type!=='email.received') return NextResponse.json({received:true});
   const meta=event.data??{};
   const to=Array.isArray(meta.to)?meta.to:typeof meta.to==='string'?[meta.to]:[];
-  const recipient=to.find((v:string)=>typeof v==='string'&&v.toLowerCase().endsWith('@'+DOMAIN));
-  const localPart=typeof recipient==='string'?recipient.slice(0,-DOMAIN.length-1).toLowerCase():'';
+  const recipient=to.find((v:string)=>typeof v==='string'&&v.toLowerCase().endsWith('@'+domain));
+  const localPart=typeof recipient==='string'?recipient.slice(0,-domain.length-1).toLowerCase():'';
   const from=typeof meta.from==='string'?meta.from.toLowerCase():'';
   const providerId=String(meta.email_id||meta.message_id||'').slice(0,500);
   if(!localPart||!providerId) return NextResponse.json({received:true});

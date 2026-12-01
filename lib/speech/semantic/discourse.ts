@@ -52,6 +52,44 @@ export function applyDiscourseSupersession(acts: SemanticAct[]): SemanticAct[] {
 
   let next = acts.map((a) => ({ ...a, evidence: [...a.evidence] }));
 
+  // A future-trigger clause followed by a reminder is not an immediate
+  // commitment. Keep the trigger and reminder visible, but do not authorize
+  // task creation until the user confirms the intended reminder semantics.
+  for (let i = 1; i < next.length; i++) {
+    const earlier = next[i - 1];
+    const later = next[i];
+    if (
+      earlier.kind === 'condition' &&
+      /\bwhen\b/i.test(earlier.rawSpan) &&
+      later.kind === 'action' &&
+      /\bremind\s+me\s+to\b/i.test(later.rawSpan)
+    ) {
+      next[i] = {
+        ...later,
+        blocksTaskCreation: true,
+        evidence: [...later.evidence, { signal: 'deferred_reminder_trigger', source: 'discourse', span: earlier.rawSpan.slice(0, 60) }],
+      };
+    }
+  }
+
+  // A retrospective intention followed by an explicit non-action is an
+  // abandoned commitment, not an executable task.
+  for (let i = 1; i < next.length; i++) {
+    const later = next[i];
+    if (!/^(?:then\s+)?i\s+(?:didn't|did\s+not)\b/i.test(later.rawSpan.trim())) continue;
+    for (let j = i - 1; j >= 0; j--) {
+      const earlier = next[j];
+      if (earlier.kind !== 'action') continue;
+      if (!/\b(?:was|were)\s+going\s+to\b|\b(?:planned|meant|intended)\s+to\b/i.test(earlier.rawSpan)) break;
+      next[j] = {
+        ...earlier,
+        blocksTaskCreation: true,
+        evidence: [...earlier.evidence, { signal: 'abandoned_before_action', source: 'discourse', span: later.rawSpan.slice(0, 60) }],
+      };
+      break;
+    }
+  }
+
   for (let i = 0; i < next.length; i++) {
     const later = next[i];
     if (later.kind !== 'action' || later.polarity === 'negated' || later.blocksTaskCreation) {

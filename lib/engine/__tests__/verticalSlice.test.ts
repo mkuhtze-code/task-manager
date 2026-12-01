@@ -208,13 +208,9 @@ describe('explicit schedule vs capacity — dock eligibility', () => {
       expect(r.action.text.toLowerCase()).toContain('clips');
     }
     expect(r.plan.steps.some((s) => s.kind === 'place')).toBe(true);
-    const capacityWarn = r.plan.steps.find(
-      (s) => s.kind === 'suggest' && s.reason === 'capacity_low'
-    );
-    expect(capacityWarn).toBeTruthy();
-    if (capacityWarn && capacityWarn.kind === 'suggest') {
-      expect(capacityWarn.message).toMatch(/tight/i);
-    }
+    // Capacity guidance is surfaced through the shared fit decision, not
+    // duplicated as a competing plan-level warning.
+    expect(r.plan.steps.some((s) => s.kind === 'suggest' && s.reason === 'capacity_low')).toBe(false);
   });
 
   it('explicit time + normal capacity is dockable without capacity block', () => {

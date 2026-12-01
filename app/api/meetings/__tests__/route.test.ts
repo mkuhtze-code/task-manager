@@ -32,13 +32,15 @@ describe('meeting creation API', () => {
     const query: any = {
       insert: vi.fn(() => query),
       select: vi.fn(() => query),
+      eq: vi.fn(() => query),
+      maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
       single: vi.fn().mockResolvedValue({ data: { id: 'meeting-1' }, error: null }),
     };
     from.mockReturnValue(query);
   });
 
   it('accepts meetings:manage and marks the created record as Claude-originated', async () => {
-    const response = await POST(request({ text: 'Riverside inspection', durationMins: 60 }));
+    const response = await POST(request({ text: 'Riverside inspection', durationMins: 60, requestId: 'a8d79a38-5205-4ca8-bcf9-611a043ac473' }));
     expect(response.status).toBe(200);
     expect(verifyUser).not.toHaveBeenCalled();
     expect(assertCanUseMeetings).toHaveBeenCalledWith('owner-1');
@@ -57,7 +59,7 @@ describe('meeting creation API', () => {
       if (table === 'jobs') return jobQuery;
       throw new Error('Meeting insert should not run for a foreign job');
     });
-    const response = await POST(request({ text: 'Riverside inspection', jobId: 'foreign-job-id' }));
+    const response = await POST(request({ text: 'Riverside inspection', jobId: 'foreign-job-id', requestId: 'b8d79a38-5205-4ca8-bcf9-611a043ac474' }));
     expect(response.status).toBe(400);
     expect(from).toHaveBeenCalledWith('jobs');
   });

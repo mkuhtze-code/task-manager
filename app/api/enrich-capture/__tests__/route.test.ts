@@ -32,7 +32,7 @@ describe('POST /api/enrich-capture (Gemini)', () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
     const response = await POST(request({ raw: 'Call Sam' }));
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ proposal: null });
+    expect(await response.json()).toEqual({ proposal: null, suggestions: null });
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
@@ -41,7 +41,7 @@ describe('POST /api/enrich-capture (Gemini)', () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
     const response = await POST(request({ raw: 'Call Sam' }));
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ proposal: null });
+    expect(await response.json()).toEqual({ proposal: null, suggestions: null });
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
@@ -98,7 +98,7 @@ describe('POST /api/enrich-capture (Gemini)', () => {
     }), { status: 200 }));
     const response = await POST(request({ raw: 'Call Sam at Main Road' }));
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ proposal: null });
+    expect(await response.json()).toEqual({ proposal: null, suggestions: null });
   });
 
   it('returns null when Gemini exceeds the hard timeout', async () => {
@@ -109,6 +109,6 @@ describe('POST /api/enrich-capture (Gemini)', () => {
     );
     const response = await POST(request({ raw: 'Call Sam at Main Road' }));
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ proposal: null });
+    expect(await response.json()).toEqual({ proposal: null, suggestions: null });
   }, 5000);
 });

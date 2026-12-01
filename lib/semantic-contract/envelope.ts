@@ -33,7 +33,7 @@ export type SemanticReference = {
 };
 export type SemanticCondition = {
   raw: string;
-  kind: 'if' | 'unless' | 'when' | 'unknown';
+  kind: 'if' | 'unless' | 'when' | 'because' | 'unknown';
   confidence: SemanticConfidence;
 };
 export type SemanticDependency = {

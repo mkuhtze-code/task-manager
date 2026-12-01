@@ -78,6 +78,7 @@ export function extractSemanticCorrections(text: string): CorrectionStep[] {
 
       if (marker === 'actually' && isDiscourseActuallyUse(text, m.index)) continue;
 
+      if (marker === 'no' && /^(?:wait\s+)+$/i.test(from)) continue;
       if (marker === 'no' && /\b(?:said|say|told|tell)\b/i.test(from)) continue;
       if (marker === 'no' && from.split(/\s+/).length > 6) continue;
 

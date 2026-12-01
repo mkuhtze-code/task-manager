@@ -116,7 +116,7 @@ describe('parseServiceAccount & buildJwtAssertion', () => {
     expect(claim.iss).toBe(SERVICE_ACCOUNT.client_email);
     expect(claim.aud).toBe('https://oauth2.googleapis.com/token');
     expect(claim.scope).toBe('https://www.googleapis.com/auth/firebase.messaging');
-    expect(claim.iat).toBe(1_699_999_970);
+    expect(claim.iat).toBe(1_700_000_000);
     expect(claim.exp).toBe(claim.iat + 3600);
   });
 

@@ -97,6 +97,9 @@ export function detectCaptureCollection(
 ): CaptureCollectionSummary | null {
   const trimmed = (text ?? '').trim();
   if (!trimmed) return null;
+  // Reminder scheduling and time corrections are task semantics, not list
+  // mutations. An active list must not capture them by recency alone.
+  if (/^\\s*(?:set|change|move|reschedule)\\s+(?:the\\s+)?reminder\\b/i.test(trimmed)) return null;
 
   const intent = detectCollectionIntent(trimmed, ctx ?? undefined);
   if (!intent) return null;

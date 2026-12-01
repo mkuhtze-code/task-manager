@@ -40,18 +40,31 @@ function isAnaphoricLocative(text: string): boolean {
   const before = text.slice(0, match.index).trimEnd();
   const after = text.slice(match.index + match[0].length).trimStart();
   if (/^(?:is|are|was|were|has been|have been)\b/i.test(after)) return false;
-  return /\b(?:go|going|head|heading|come|coming|return|back|meet|meeting|drop|leave|put|send|drive|walk|work|stay|wait)\b/i.test(before);
+  return /\b(?:go|going|head|heading|come|coming|return|back|meet|meeting|drop|leave|put|send|do|drive|walk|work|stay|wait)\b/i.test(before);
+}
+
+function isTemporalMeetingDependency(text: string): boolean {
+  return /\b(?:after|before|following|during)\s+(?:the\s+)?meeting\b/i.test(text);
 }
 
 export function containsReference(text: string): boolean {
+  if (isTemporalMeetingDependency(text)) return false;
   return STRONG_REF_RE.test(text) ||
     isAnaphoricDemonstrative(text) ||
     isAnaphoricLocative(text);
 }
 
 export function extractReferencePhrase(text: string): string | null {
+  if (isTemporalMeetingDependency(text)) return null;
   const strong = text.match(STRONG_REF_RE);
   if (strong) return strong[1].toLowerCase();
+  // A locative in "do it there" is a second, stronger spatial reference.
+  // Resolve it before the task demonstrative; the active request/focus carries
+  // the task identity while this pass recovers the destination.
+  if (isAnaphoricLocative(text)) {
+    const loc = LOCATIVE_REF_RE.exec(text);
+    if (loc) return loc[1].toLowerCase();
+  }
   const demo = DEMONSTRATIVE_REF_RE.exec(text);
   if (demo && demo.index != null) {
     const tail = text.slice(demo.index + demo[0].length).trimStart();

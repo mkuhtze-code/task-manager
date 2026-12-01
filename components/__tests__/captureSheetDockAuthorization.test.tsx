@@ -573,7 +573,7 @@ describe('Capture Dock UI authorization boundary', () => {
           summary: 'Call John tomorrow',
           objectText: 'John',
           temporalRaw: 'tomorrow',
-          temporalResolvedDate: '2026-10-16',
+          temporalResolvedDate: '2026-10-28',
           temporalRelation: 'on',
           entityLinks: [],
           polarity: 'positive',
@@ -587,7 +587,7 @@ describe('Capture Dock UI authorization boundary', () => {
           summary: 'Email Sarah Friday',
           objectText: 'Sarah',
           temporalRaw: 'Friday',
-          temporalResolvedDate: '2026-10-16',
+          temporalResolvedDate: '2026-10-30',
           temporalRelation: 'on',
           entityLinks: [],
           polarity: 'positive',
@@ -615,13 +615,13 @@ describe('Capture Dock UI authorization boundary', () => {
     expect(mocks.addTaskWithOverrides).toHaveBeenNthCalledWith(1, expect.objectContaining({
       text: 'Call John',
       dueDate: '2026-10-28',
-      surfaceDate: null,
+      surfaceDate: '2026-10-28',
       originalInput: 'Call the client tomorrow',
     }));
     expect(mocks.addTaskWithOverrides).toHaveBeenNthCalledWith(2, expect.objectContaining({
       text: 'Email Sarah',
       dueDate: '2026-10-30',
-      surfaceDate: null,
+      surfaceDate: '2026-10-30',
       originalInput: 'Call the client tomorrow',
     }));
   });
