@@ -118,7 +118,10 @@ describe('Dokkit CPU Phase 9 — opportunity engine', () => {
   it('does not mutate its input opportunities', () => {
     const input = makeOpportunity();
     const copy = JSON.parse(JSON.stringify(input));
-    const cpu = processCpuInteraction(base);
+    const cpu = processCpuInteraction({
+      ...base,
+      input: { type: 'text', text: 'Check the current job context' },
+    });
 
     rankOpportunities(
       [input],

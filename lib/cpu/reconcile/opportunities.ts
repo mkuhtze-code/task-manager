@@ -223,8 +223,15 @@ export function detectOpportunities(
   const temporalMeeting = meetings.find((meeting) => {
     if (!meeting.startAt) return false;
 
-    const sameDate = requestDateMatches(request.dateHint, meeting.startAt, context.work.today.date);
-    const sameTime = requestTimeMatches(request.timeHint, meeting.startAt);
+    const rawRequest = (request.rawUtterances ?? []).join(' ');
+    const rawTimeHint = rawRequest.match(/\\b\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)\\b/i)?.[0] ?? null;
+    const rawDateHint = rawRequest.match(/\\b(?:today|tomorrow|yesterday)\\b/i)?.[0] ?? null;
+    const sameDate = requestDateMatches(
+      request.dateHint ?? rawDateHint,
+      meeting.startAt,
+      context.work.today.date,
+    );
+    const sameTime = requestTimeMatches(request.timeHint ?? rawTimeHint, meeting.startAt);
 
     if (request.dateHint && request.timeHint) return sameDate && sameTime;
     if (request.dateHint) return sameDate;
