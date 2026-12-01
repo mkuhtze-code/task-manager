@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
+import { hasOAuthClientIdClaim } from '@/lib/oauthAccessToken';
 
 export type ClaudeScope = 'day:read' | 'proposals:write' | 'proposals:commit';
 export type ClaudeAuthResult =
@@ -10,17 +11,6 @@ const ALL_SCOPES: ClaudeScope[] = ['day:read', 'proposals:write', 'proposals:com
 
 export function hashIntegrationToken(token: string): string {
   return createHash('sha256').update(token, 'utf8').digest('hex');
-}
-
-function hasOAuthClientClaim(token: string): boolean {
-  try {
-    const payload = token.split('.')[1];
-    if (!payload) return false;
-    const claims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
-    return typeof claims.client_id === 'string' && claims.client_id.length > 0;
-  } catch {
-    return false;
-  }
 }
 
 async function verifyActiveAccount(userId: string): Promise<string | null> {
@@ -64,7 +54,7 @@ export async function authenticateClaudeRequest(
   // Supabase Auth validates the JWT's signature, issuer, expiry and session.
   // Requiring the OAuth client_id claim prevents ordinary browser access tokens
   // from being replayed as a third-party MCP connection.
-  if (!hasOAuthClientClaim(token)) return { ok: false, error: 'A valid Dokkit OAuth access token is required.', status: 401 };
+  if (!hasOAuthClientIdClaim(token)) return { ok: false, error: 'A valid Dokkit OAuth access token is required.', status: 401 };
   const { data, error } = await supabaseAdmin.auth.getUser(token);
   if (error || !data.user) return { ok: false, error: 'The Dokkit OAuth access token is invalid or expired.', status: 401 };
   const accountError = await verifyActiveAccount(data.user.id);
