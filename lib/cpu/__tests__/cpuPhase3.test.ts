@@ -44,7 +44,7 @@ describe('Dokkit CPU Phase 3 — reconciliation', () => {
       userId: 'phase3-test',
       input: {
         type: 'text',
-        text: 'Ask Smith about the flashing',
+        text: 'Ask about the flashing at Smith house',
       },
       context: {
         interface: 'today',
