@@ -26,7 +26,7 @@ const tools: McpTool[] = [
 ];
 
 async function authenticateAnyScope(request: NextRequest) {
-  for (const scope of ['day:read', 'jobs:read', 'meetings:read', 'travel:read', 'inbox:read', 'proposals:write', 'proposals:commit'] as const) {
+  for (const scope of ['day:read', 'jobs:read', 'meetings:read', 'travel:read', 'inbox:read', 'inbox:manage', 'proposals:write', 'proposals:commit'] as const) {
     const result = await authenticateClaudeRequest(request, scope);
     if (result.ok || result.status !== 403) return result;
   }
