@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
-const {auth,readDay,stage,commit,createJob,createMeeting,dbFrom}=vi.hoisted(()=>({auth:vi.fn(),readDay:vi.fn(),stage:vi.fn(),commit:vi.fn(),createJob:vi.fn(),createMeeting:vi.fn(),dbFrom:vi.fn()}));
+const {auth,readDay,stage,commit,createJob,createMeeting,createTrip,dbFrom}=vi.hoisted(()=>({auth:vi.fn(),readDay:vi.fn(),stage:vi.fn(),commit:vi.fn(),createJob:vi.fn(),createMeeting:vi.fn(),createTrip:vi.fn(),dbFrom:vi.fn()}));
 vi.mock('@/lib/supabaseAdmin',()=>({supabaseAdmin:{from:(...args:unknown[])=>dbFrom(...args)}}));
 vi.mock('@/lib/claudeAuth',()=>({authenticateClaudeRequest:(...args:unknown[])=>auth(...args)}));
 vi.mock('@/app/api/claude/v1/day/route',()=>({GET:(...args:unknown[])=>readDay(...args)}));
@@ -9,6 +9,7 @@ vi.mock('@/app/api/claude/v1/proposals/route',()=>({POST:(...args:unknown[])=>st
 vi.mock('@/app/api/claude/v1/proposals/[proposalId]/commit/route',()=>({POST:(...args:unknown[])=>commit(...args)}));
 vi.mock('@/app/api/jobs/route',()=>({POST:(...args:unknown[])=>createJob(...args)}));
 vi.mock('@/app/api/meetings/route',()=>({POST:(...args:unknown[])=>createMeeting(...args)}));
+vi.mock('@/app/api/trips/route',()=>({POST:(...args:unknown[])=>createTrip(...args)}));
 
 import { POST } from '@/app/api/mcp/route';
 
@@ -19,12 +20,13 @@ function request(body:unknown) {
 describe('remote MCP transport',()=>{
  beforeEach(()=>{
   vi.clearAllMocks();
-  auth.mockResolvedValue({ok:true,userId:'user-1',tokenId:'token-1',scopes:['today:read','tasks:read','tasks:manage','jobs:read','jobs:manage','meetings:read','meetings:manage','travel:read','inbox:read','inbox:manage']});
+  auth.mockResolvedValue({ok:true,userId:'user-1',tokenId:'token-1',scopes:['today:read','tasks:read','tasks:manage','jobs:read','jobs:manage','meetings:read','meetings:manage','travel:read','travel:manage','inbox:read','inbox:manage']});
   readDay.mockResolvedValue(new Response(JSON.stringify({day:'ok'}),{headers:{'content-type':'application/json'}}));
   stage.mockResolvedValue(new Response(JSON.stringify({proposalId:'batch-claude-1',proposals:[{proposalId:'task-1',title:'Call Ben'}],message:'Staged'}),{status:201,headers:{'content-type':'application/json'}}));
   commit.mockResolvedValue(new Response(JSON.stringify({status:'committed',committed:1,results:[{proposalId:'task-1',status:'created',taskId:'task-db-1'}]}),{status:200,headers:{'content-type':'application/json'}}));
   createJob.mockResolvedValue(new Response(JSON.stringify({job:{id:'job-1',name:'Riverside'}}),{status:201,headers:{'content-type':'application/json'}}));
   createMeeting.mockResolvedValue(new Response(JSON.stringify({id:'meeting-1'}),{status:200,headers:{'content-type':'application/json'}}));
+  createTrip.mockResolvedValue(new Response(JSON.stringify({trip:{tripId:'trip-1',daysCreated:3,alreadyExisted:false}}),{status:201,headers:{'content-type':'application/json'}}));
   dbFrom.mockImplementation((table:string)=>{
    const query:any={select:vi.fn(()=>query),eq:vi.fn(()=>query),gt:vi.fn(()=>query),order:vi.fn(()=>query),limit:vi.fn(()=>Promise.resolve({data:[{id:'batch-1',source:'email',raw_text:'Subject: Quote',proposals:[],status:'needs_review'}],count:1,error:null})),in:vi.fn(()=>table==='inbound_messages'?Promise.resolve({data:[{id:'mail-1',proposal_batch_id:'batch-1',subject:'Quote',from_address:'builder@example.com',status:'staged'}],error:null}):query)};
    return query;
@@ -48,7 +50,7 @@ describe('remote MCP transport',()=>{
   const response=await POST(request({jsonrpc:'2.0',id:3,method:'tools/list'}));
   const body=await response.json();
   expect(body.result.tools.map((tool:{name:string})=>tool.name)).toEqual([
-   'dokkit_read_day','dokkit_list_jobs','dokkit_create_job','dokkit_create_meeting','dokkit_list_tasks','dokkit_create_tasks','dokkit_list_inbox','dokkit_revise_inbox_proposal','dokkit_dismiss_inbox_proposals','dokkit_approve_inbox_proposals','dokkit_list_meetings','dokkit_list_travel',
+   'dokkit_read_day','dokkit_list_jobs','dokkit_create_job','dokkit_create_meeting','dokkit_list_tasks','dokkit_create_tasks','dokkit_list_inbox','dokkit_revise_inbox_proposal','dokkit_dismiss_inbox_proposals','dokkit_approve_inbox_proposals','dokkit_list_meetings','dokkit_list_travel','dokkit_create_trip',
   ]);
   expect(body.result.tools.every((tool:{name:string})=>!/(account|profile|preference|security|billing|entitlement|connection)/i.test(tool.name))).toBe(true);
  });
@@ -109,6 +111,20 @@ describe('remote MCP transport',()=>{
   expect(body.result.isError).toBe(false);
   expect(createMeeting).toHaveBeenCalledOnce();
   expect(body.result.structuredContent.id).toBe('meeting-1');
+ });
+ it('creates a trip and its calendar days through the atomic travel API',async()=>{
+  const response=await POST(request({jsonrpc:'2.0',id:19,method:'tools/call',params:{name:'dokkit_create_trip',arguments:{requestId:'7e57b5e4-3c6d-4c5b-8a2f-2e9c2a8f31c7',name:'Auckland site visits',startDate:'2026-12-03',endDate:'2026-12-05',intent:'work',confirmed:true}}}));
+  const body=await response.json();
+  expect(body.result.isError).toBe(false);
+  expect(createTrip).toHaveBeenCalledOnce();
+  expect(body.result.structuredContent.trip.tripId).toBe('trip-1');
+ });
+ it('does not expose trip creation without travel:manage',async()=>{
+  auth.mockResolvedValue({ok:true,userId:'user-1',tokenId:'token-1',scopes:['today:read','travel:read']});
+  const response=await POST(request({jsonrpc:'2.0',id:20,method:'tools/call',params:{name:'dokkit_create_trip',arguments:{requestId:'7e57b5e4-3c6d-4c5b-8a2f-2e9c2a8f31c7',name:'Auckland site visits',startDate:'2026-12-03',endDate:'2026-12-05',confirmed:true}}}));
+  const body=await response.json();
+  expect(body.result.isError).toBe(true);
+  expect(createTrip).not.toHaveBeenCalled();
  });
  it('never stages or writes a task without explicit creation confirmation',async()=>{
   const response=await POST(request({jsonrpc:'2.0',id:13,method:'tools/call',params:{name:'dokkit_create_tasks',arguments:{rawText:'Call Ben tomorrow at 9'}}}));
