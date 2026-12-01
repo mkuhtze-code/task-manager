@@ -43,6 +43,31 @@ describe('splitItemEnumeration', () => {
   });
 });
 
+describe('list creation context and punctuation', () => {
+  it('keeps the place hint when creating a list with a location', () => {
+    const intent = detectCollectionIntent('Start a snag list for Smith Street.');
+    expect(intent?.type).toBe('create_collection');
+    if (intent?.type === 'create_collection') {
+      expect(intent.contextHint).toMatch(/Smith Street/i);
+    }
+  });
+
+  it('keeps context and initial items in polite creation requests', () => {
+    const intent = detectCollectionIntent('Please start a snag list for Smith Street: loose bracket, cracked tile.');
+    expect(intent?.type).toBe('create_collection');
+    if (intent?.type === 'create_collection') {
+      expect(intent.contextHint).toMatch(/Smith Street/i);
+      expect(intent.items.map((item) => item.content)).toEqual(['loose bracket', 'cracked tile']);
+    }
+  });
+
+  it('does not leave terminal punctuation on the final item', () => {
+    expect(splitItemEnumeration('milk, bread, eggs, bananas.')).toEqual([
+      'milk', 'bread', 'eggs', 'bananas',
+    ]);
+  });
+});
+
 describe('detectCollectionIntent', () => {
   it('creates from colon list', () => {
     const i = detectCollectionIntent('Grocery list: milk, bread, eggs, bananas.');
