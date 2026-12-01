@@ -6,11 +6,12 @@ Dokkit is the system of record. Claude is an authenticated operational interface
 
 Apply the migration `supabase/migrations/20261130011350_claude_ledger_integrations.sql` before enabling this integration. With Dokkit's `/app` base path, the API base URL is `https://dokkit.space/app`. Use a user-scoped Dokkit integration token. Each token belongs to one Dokkit user/workspace and has these scopes:
 
-- `day:read` — read one day, its commitments, open work, job summary and any available capacity snapshot.
+- `today:read` — read Today, its commitments, open work and any trustworthy capacity snapshot.
+- `tasks:read` — list tasks and their stored scheduling/status fields.
+- `tasks:manage` — create directly requested tasks through Dokkit Capture and commit them after explicit user instruction. This does not grant deletion.
+- `jobs:read`, `meetings:read`, `travel:read` — read the corresponding operational records.
 - `inbox:read` — read active Incoming batches and linked email metadata.
-- `inbox:manage` — revise, dismiss, and explicitly approve/commit selected Incoming proposals. This is a write permission; Claude must only call approval or dismissal tools when the user explicitly instructs that action.
-- `proposals:write` — submit source text or canonical Capture proposals for review.
-- `proposals:commit` — commit Claude-originated task proposals only after explicit conversational confirmation; external sources such as email still require owner approval in Dokkit Incoming.
+- `inbox:manage` — revise, dismiss, and explicitly approve/commit selected Incoming proposals. This does not grant direct task creation or deletion.
 
 The token is shown once at creation. Dokkit stores only a SHA-256 hash. Revoke it immediately if it is exposed.
 
@@ -68,11 +69,13 @@ The MCP server exposes these scoped Inbox operations:
 - `dokkit_list_inbox` (`inbox:read`) — read the exact active batch count, proposal details, and linked email sender/subject metadata.
 - `dokkit_revise_inbox_proposal` (`inbox:manage`) — revise a proposal's summary, surface/due date, intended time, estimate, job, location, or existing-task link. A revision returns the batch to `needs_review`; it does not write a task.
 - `dokkit_dismiss_inbox_proposals` (`inbox:manage`) — exclude selected proposals. Dismissed proposals cannot be committed.
-- `dokkit_approve_inbox_proposals` (`inbox:manage`) — approve the selected proposals and commit them to the task ledger in one operation. This is a real task write and must only be called after an explicit user instruction to approve/add those exact items.
+- `dokkit_approve_inbox_proposals` (`inbox:manage`) — approve selected external proposals and commit them to the task ledger. This is a real write and must only be called after an explicit user instruction to approve/add those exact items.
+- `dokkit_list_tasks` (`tasks:read`) — read the task ledger.
+- `dokkit_create_tasks` (`tasks:manage`) — run directly requested task creation through Capture and commit in one operation. No manual Incoming approval is required for the exact task request the user gave Claude.
 
 Claude should distinguish review language ("show me", "check", "summarise", "what is this?") from authorisation ("approve these", "add these to Dokkit", "dismiss these test emails"). Reviewing alone never grants permission to mutate. If a proposal is ambiguous, blocked, or appears to duplicate existing work, Claude should explain the issue and ask before approval rather than guessing. After a successful operation, it must report the exact committed/dismissed/revised items and any failures. Approval is scoped to explicit proposal IDs in one batch; it does not approve the whole Inbox by default.
 
-OAuth MCP sessions receive the current scope allow-list. Newly created legacy integration keys include `inbox:manage`; existing legacy keys retain their original scopes and must be recreated to gain Inbox management.
+OAuth MCP sessions receive the current server allow-list. New legacy keys receive the operational read scopes plus `tasks:manage` and `inbox:manage`. Existing legacy keys are migrated to `today:read` where they previously had `day:read`; the retired proposal scopes are removed. Existing keys do not receive `tasks:manage` automatically and must be recreated to gain direct task authority.
 
 ## Write proposals
 
@@ -88,7 +91,7 @@ Content-Type: application/json
 }
 ```
 
-The response is `status: needs_review`, a `proposalId`, a `reviewUrl`, and canonical proposal details. Nothing has been saved. The same Capture interpretation and job-resolution path used by typed/speech Capture is applied. Job and place links are grounded against the authenticated workspace; a model-supplied ID is not trusted as evidence.
+For assistant-originated work that is not a direct user-authorised creation request, do not use `dokkit_create_tasks`; keep it in the appropriate Incoming/review workflow. `dokkit_create_tasks` internally stages a short-lived Capture batch, resolves against the live task/job/place graph, then commits that batch immediately. The user’s direct instruction is the authorisation; Claude must not call this tool for mere review, extraction or suggestions. If Capture cannot resolve an item safely, it remains uncommitted and Claude must ask the user to clarify.
 
 For an agent that already has Capture-shaped output, submit:
 
@@ -117,6 +120,19 @@ For an agent that already has Capture-shaped output, submit:
 
 Agent selection/status flags and idempotency IDs are ignored. Proposals are revalidated and resolved against the user's current graph. Updates must target an open task in that workspace. Unsupported link operations remain blocked.
 
+### Incoming approval remains separate
+
+External email and other inbound proposals still require owner review in Dokkit Incoming. `inbox:manage` can revise/dismiss/approve selected external items. It does not authorise Claude to create unrelated tasks directly.
+
+### Direct task creation
+
+Use `dokkit_create_tasks` with `rawText`, optional `timeZone`, and `confirmed: true` only after the user has directly asked for the tasks to be created. Dokkit runs the deterministic Capture interpreter and resolver, then commits the Claude-originated batch through `commitCaptureProposals`. Claude should report created task IDs and any blocked/ambiguous proposals. No manual Incoming triage is required for successfully resolved direct requests.
+
+### Legacy proposal endpoints
+
+The generic `dokkit_stage_proposals` and `dokkit_commit_approved_proposals` MCP tools are retired. The server does not expose a generic table/API proxy, and no permanent-delete tool exists.
+
+<!-- Legacy proposal endpoint documentation retained below for migration history. -->
 ### Commit only after approval
 
 Open the returned `reviewUrl` in Dokkit and present the full proposal (title, date/time, job/place and any ambiguity). The signed-in workspace owner must press **Approve these exact changes** on that page. Claude cannot cross this approval boundary with its machine token. Only after the page reports Approved, call:
