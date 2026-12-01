@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { processCpuInteraction } from '@/lib/cpu';
-import { decideAuthority } from '../authority';
+import { decideAuthority } from '@/lib/engine/authority';
 
 describe('hard commitment authority', () => {
   it('allows an explicit executable hard commitment to act', () => {
