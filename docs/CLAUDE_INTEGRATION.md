@@ -9,7 +9,9 @@ Apply the migrations `supabase/migrations/20261130011350_claude_ledger_integrati
 - `today:read` — read Today, its commitments, open work and any trustworthy capacity snapshot.
 - `tasks:read` — list tasks and their stored scheduling/status fields.
 - `tasks:manage` — create directly requested tasks through Dokkit Capture and commit them after explicit user instruction. This does not grant deletion.
-- `jobs:read`, `meetings:read`, `travel:read` — read the corresponding operational records.
+- `jobs:read` / `jobs:manage` — read jobs and create directly requested jobs through the existing job API.
+- `meetings:read` / `meetings:manage` — read meetings and record directly requested meetings through the existing meeting API.
+- `travel:read` — read trips, days and stops; travel writes are not exposed yet.
 - `inbox:read` — read active Incoming batches and linked email metadata.
 - `inbox:manage` — revise, dismiss, and explicitly approve/commit selected Incoming proposals. This does not grant direct task creation or deletion.
 
@@ -79,7 +81,7 @@ OAuth MCP sessions receive the current server allow-list. New legacy keys receiv
 
 ## Direct task execution
 
-Use the MCP tool `dokkit_create_tasks` when the user directly instructs Claude to create or update tasks. This is the authorisation boundary: a request to review, extract, summarise, or suggest work is not permission to write.
+Use `dokkit_create_tasks` for direct task creation, `dokkit_create_job` for direct job creation, and `dokkit_create_meeting` for direct meeting recording. Each write tool requires an explicit user instruction and `confirmed: true`. Use `dokkit_create_tasks` when the user directly instructs Claude to create or update tasks. This is the authorisation boundary: a request to review, extract, summarise, or suggest work is not permission to write.
 
 The tool accepts:
 
@@ -101,10 +103,12 @@ This path does not require the user to open Incoming and manually approve work t
 
 Email and other externally sourced proposals remain in Dokkit Incoming. Claude may read, revise, dismiss, and approve selected proposal IDs through the scoped Inbox tools. Approval must follow an explicit instruction to add/approve those exact items; reviewing or summarising an email is not consent. Inbox approval is a separate authority from direct task creation.
 
-## Available task tools
+## Available operational tools
 
 - `dokkit_list_tasks` (`tasks:read`) — read owner-scoped task records and their stored scheduling/status fields.
 - `dokkit_create_tasks` (`tasks:manage`) — run explicitly requested task creation through Capture and commit in one operation.
+- `dokkit_create_job` (`jobs:manage`) — create a user-requested job through the existing job API and entitlement check.
+- `dokkit_create_meeting` (`meetings:manage`) — record a user-requested meeting through the existing meeting API and entitlement check.
 - `dokkit_read_day` (`today:read`) — read Today and the supported capacity snapshot.
 
 There is no generic table/API proxy, arbitrary SQL interface, credential-management tool, or permanent-delete tool. Task updates are only available when Capture resolves them to a valid open task and the shared commit engine supports the operation.
@@ -185,12 +189,14 @@ Supabase currently supports standard OIDC scopes rather than custom API scopes. 
 - `dokkit_list_tasks` (`tasks:read`) — read owner-scoped tasks.
 - `dokkit_create_tasks` (`tasks:manage`) — directly create user-requested tasks through Capture and commit in one operation.
 - `dokkit_list_jobs` (`jobs:read`) — read jobs.
+- `dokkit_create_job` (`jobs:manage`) — create a job after explicit user instruction.
+- `dokkit_create_meeting` (`meetings:manage`) — record a meeting after explicit user instruction.
 - `dokkit_list_meetings` (`meetings:read`) — read meetings and attendees in a bounded date range.
 - `dokkit_list_travel` (`travel:read`) — read trips, days and stops in a bounded date range.
 - `dokkit_list_inbox` (`inbox:read`) — read Incoming batches and linked email metadata.
 - `dokkit_revise_inbox_proposal`, `dokkit_dismiss_inbox_proposals`, and `dokkit_approve_inbox_proposals` (`inbox:manage`) — manage selected external proposals. Approval is a real task write and requires the user's explicit instruction.
 
-All data access is owner-scoped. The server never accepts a user ID, SQL, or credential as a tool argument. The MCP registry is an explicit allow-list: account/profile, authentication, security, preferences, notifications, billing, entitlements, and connection administration are intentionally not registered. Unknown tool names fail closed. The current deployment supports direct task creation and updates through the shared Capture engine after explicit conversational confirmation. Direct task creation is available to OAuth sessions and legacy keys that hold `tasks:manage`; external sources remain gated by the persisted owner-approved state. Direct job, meeting and travel mutations are not yet enabled and must be added as individually authorised domain operations rather than opening a generic API proxy. Existing `dkt_live_` integration keys remain supported for legacy non-OAuth clients and can be revoked independently. Migration `20261201110000_restrict_oauth_tokens_to_mcp.sql` adds restrictive RLS policies to every existing public table and `storage.objects`, denying direct Data API and Storage API access to JWTs carrying `client_id`. It also closes direct `SECURITY DEFINER` RPC paths and makes RLS entitlement predicates return false for OAuth clients. Ordinary Dokkit API guards reject OAuth tokens. Normal first-party sessions have no `client_id` and are unaffected; Dokkit's MCP server uses service-role access only after validating the OAuth token and resolving its owner. New public tables and new `SECURITY DEFINER` functions must preserve this restriction when added.
+All data access is owner-scoped. The server never accepts a user ID, SQL, or credential as a tool argument. The MCP registry is an explicit allow-list: account/profile, authentication, security, preferences, notifications, billing, entitlements, and connection administration are intentionally not registered. Unknown tool names fail closed. The current deployment supports direct task creation and updates through the shared Capture engine after explicit conversational confirmation. Direct task, job and meeting creation is available to OAuth sessions and newly issued legacy keys with the corresponding manage scopes; external sources remain gated by the persisted owner-approved state. Direct travel mutations are not yet enabled and must be added as individually authorised domain operations rather than opening a generic API proxy. Existing `dkt_live_` integration keys remain supported for legacy non-OAuth clients and can be revoked independently. Migration `20261201110000_restrict_oauth_tokens_to_mcp.sql` adds restrictive RLS policies to every existing public table and `storage.objects`, denying direct Data API and Storage API access to JWTs carrying `client_id`. It also closes direct `SECURITY DEFINER` RPC paths and makes RLS entitlement predicates return false for OAuth clients. Ordinary Dokkit API guards reject OAuth tokens. Normal first-party sessions have no `client_id` and are unaffected; Dokkit's MCP server uses service-role access only after validating the OAuth token and resolving its owner. New public tables and new `SECURITY DEFINER` functions must preserve this restriction when added.
 
 ### Discovery and challenge
 
