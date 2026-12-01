@@ -5,8 +5,6 @@ import { supabaseAdmin } from '@/lib/supabaseAdmin';
 export const runtime = 'nodejs';
 const DOMAIN = (process.env.INBOUND_EMAIL_DOMAIN || 'in.dokkit.space').toLowerCase();
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const LOCAL_PART = /^(?=.{1,30}$)[a-z0-9](?:[a-z0-9._-]*[a-z0-9])?$/;
-const RESERVED = new Set(['admin','abuse','billing','help','info','mail','mailer-daemon','noreply','no-reply','postmaster','root','security','support','webmaster']);
 function newLocalPart() { return randomBytes(8).toString('hex'); }
 export async function GET(request: NextRequest) {
   const auth = await verifyUser(request);
@@ -18,25 +16,15 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const auth = await verifyUser(request);
   if (!auth.ok) return NextResponse.json({error:auth.error},{status:auth.status});
-  let body: { localPart?: unknown } = {};
-  try { body = await request.json(); } catch { return NextResponse.json({error:'Invalid JSON body.'},{status:400}); }
-  const requested = body.localPart === undefined ? '' : typeof body.localPart === 'string' ? body.localPart.trim().toLowerCase() : null;
-  if (requested === null) return NextResponse.json({error:'Address name must be text.'},{status:400});
-  if (requested && (!LOCAL_PART.test(requested) || RESERVED.has(requested))) {
-    return NextResponse.json({error:'Use 1–30 letters, numbers, dots or hyphens; do not use a reserved address.'},{status:400});
-  }
   const {data:existing}=await supabaseAdmin.from('inbound_mailboxes').select('local_part').eq('user_id',auth.userId).eq('active',true).maybeSingle();
   if(existing) return NextResponse.json({address:existing.local_part+'@'+DOMAIN});
-  for(let attempt=0;attempt<(requested ? 1 : 3);attempt++) {
-    const local_part = requested || newLocalPart();
-    const {data,error}=await supabaseAdmin.from('inbound_mailboxes').insert({user_id:auth.userId,local_part}).select('local_part').single();
+  for(let attempt=0;attempt<3;attempt++) {
+    const {data,error}=await supabaseAdmin.from('inbound_mailboxes').insert({user_id:auth.userId,local_part:newLocalPart()}).select('local_part').single();
     if(data) return NextResponse.json({address:data.local_part+'@'+DOMAIN},{status:201});
-    if(error?.code==='23505' && requested) return NextResponse.json({error:'That Dokkit address is already in use. Choose another name.'},{status:409});
     if(error?.code!=='23505') break;
   }
   return NextResponse.json({error:'Could not create an inbound mailbox.'},{status:500});
 }
-
 export async function PATCH(request: NextRequest) {
   const auth=await verifyUser(request);
   if(!auth.ok) return NextResponse.json({error:auth.error},{status:auth.status});
