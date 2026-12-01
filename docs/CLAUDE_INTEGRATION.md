@@ -190,3 +190,46 @@ The adapter attaches the integration token as a bearer credential. Do not put th
 - The app's task mutation and Capture commit paths remain authoritative.
 - Claude's task proposal endpoint does not create a meeting or job; those require their own reviewed domain workflow. Desktop email drop supports task, meeting and explicit new-job review through the matching Capture/Meeting/Job flows. Those require their own typed review and existing domain-specific commit paths; do not disguise them as ordinary tasks.
 - Never fabricate estimates, time windows, capacity, job links or place links. Missing evidence remains missing and must be reviewed.
+
+
+## Inbound email
+
+Apply migration `supabase/migrations/20261201090000_inbound_email_mailboxes.sql`. In **Preferences → Integrations → Anthropic Claude**, the **Email into Dokkit** section creates a per-user address at `<random-local-part>@in.dokkit.space`. Forward or BCC work email to it. Messages are interpreted through the same deterministic Capture interpreter and staged as `integration_proposals` with source `email`; nothing is written until the owner approves in Dokkit.
+
+Mailbox endpoints (session-authenticated):
+
+- `GET /app/api/integrations/email/mailbox` — active address and allowlist.
+- `POST /app/api/integrations/email/mailbox` — create one if absent.
+- `PATCH /app/api/integrations/email/mailbox` — set `{ "allowFrom": ["person@example.com"] }` or `null` to accept any sender.
+- `POST /app/api/integrations/email/mailbox/rotate` — deactivate the old address and issue a new one.
+
+The Resend webhook is `POST /app/api/inbound/email`, subscribed to `email.received`. It verifies the raw request body using the Svix headers and `INBOUND_EMAIL_WEBHOOK_SECRET`. Resend's webhook event contains metadata only; Dokkit therefore retrieves the message body from the Resend Receiving API using `RESEND_API_KEY`. Attachments are ignored. Configure:
+
+- `INBOUND_EMAIL_DOMAIN=in.dokkit.space`
+- `INBOUND_EMAIL_WEBHOOK_SECRET=<Resend signing secret>`
+- `RESEND_API_KEY=<Resend API key for Receiving API>`
+
+**Production operator step:** configure the MX record for `in.dokkit.space` in Resend before using inbound email. The PR does not configure DNS. Keep this on a dedicated subdomain; do not redirect the MX records for your existing business email domain.
+
+## MCP
+
+Dokkit exposes a Streamable HTTP-compatible JSON-RPC endpoint at `https://dokkit.space/app/api/mcp`. Configure a remote MCP client with the existing integration key:
+
+```json
+{
+  "mcpServers": {
+    "dokkit": {
+      "url": "https://dokkit.space/app/api/mcp",
+      "headers": { "Authorization": "Bearer dkt_live_…" }
+    }
+  }
+}
+```
+
+ChatGPT/Claude custom connectors that support remote MCP can use this URL. Clients that cannot send an Authorization header are out of scope; OAuth is not implemented. Use the key created in Preferences → Integrations. The endpoint exposes exactly three tools:
+
+- `dokkit_read_day` — requires `day:read`; reads the existing day endpoint and does not invent capacity.
+- `dokkit_stage_proposals` — requires `proposals:write`; stages Capture proposals and never writes tasks.
+- `dokkit_commit_approved_proposals` — requires `proposals:commit`; commits only after the user approved the exact proposal inside Dokkit.
+
+No token, SQL, or user ID is accepted as a tool argument. User identity comes only from the bearer token. No raw SQL or arbitrary table-write tool is exposed.
