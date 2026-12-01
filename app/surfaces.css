@@ -4297,6 +4297,10 @@ button.ins-detail-state--error {
   gap: 18px;
   color: var(--ink);
 }
+.incoming-page__identity { display:grid; min-width:0; gap:8px; }
+.incoming-page__back { display:inline-flex; width:max-content; min-height:32px; align-items:center; gap:7px; color:var(--steel); font-size:12px; font-weight:750; text-decoration:none; }
+.incoming-page__back span:first-child { display:grid; width:26px; height:26px; place-items:center; border:1px solid var(--line); border-radius:6px; font-size:17px; line-height:1; }
+.incoming-page__back:focus-visible { outline:2px solid var(--steel); outline-offset:3px; }
 .incoming-page__header { display: flex; justify-content: space-between; align-items: end; gap: 18px; }
 .incoming-page__eyebrow { color: var(--steel); font-size: 9px; font-weight: 900; letter-spacing: .15em; }
 .incoming-page__header h1 { margin: 7px 0 6px; font-size: clamp(30px, 4vw, 44px); line-height: 1; letter-spacing: -.055em; }
