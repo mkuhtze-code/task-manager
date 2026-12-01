@@ -34,7 +34,11 @@ async function loadGraph(userId: string): Promise<CaptureGraphContext | null> {
 }
 
 export async function POST(request: NextRequest, context: Context) {
-  const machineAuth = await authenticateClaudeRequest(request, 'proposals:commit');
+  let machineAuth = await authenticateClaudeRequest(request, 'tasks:manage');
+  if (!machineAuth.ok) {
+    const inboxAuth = await authenticateClaudeRequest(request, 'inbox:manage');
+    if (inboxAuth.ok) machineAuth = inboxAuth;
+  }
   let userId: string;
   if (machineAuth.ok) {
     userId = machineAuth.userId;
@@ -78,7 +82,7 @@ export async function POST(request: NextRequest, context: Context) {
   // explicitly confirms the exact proposed changes in the conversation.
   // Email and every other external source retain the owner-only Incoming gate.
   const conversationallyConfirmed = machineAuth.ok &&
-    machineAuth.authMethod === 'oauth' &&
+    machineAuth.scopes.includes('tasks:manage') &&
     batch.source === 'claude' &&
     batch.status === 'needs_review' &&
     body.confirmed === true;
