@@ -98,12 +98,12 @@ export default function OAuthConsentPage() {
           <ul style={{ paddingLeft: 22, lineHeight: 1.8 }}>
             <li>Read Today, including commitments, open tasks, capacity and job summaries.</li>
             <li>Read your Jobs, Meetings and Travel records, including associated job and stop details.</li>
-            <li>Submit natural-language work to Dokkit Capture as reviewable proposals.</li>
-            <li>Commit a proposal only after you approve those exact changes inside Dokkit.</li>
+            <li>Create and update tasks through Dokkit Capture after you explicitly confirm the exact changes in conversation with Claude.</li>
+            <li>Inspect and organise incoming email proposals; email-originated work still requires your approval inside Dokkit.</li>
           </ul>
           <h2 style={{ fontSize: 16, marginTop: 24 }}>Access restrictions</h2>
           <p>Claude has no MCP tools for account or profile management, authentication, security, preferences, notifications, billing, entitlements, or connection administration. It cannot change its own access or call Dokkit's general database or storage APIs.</p>
-          <p style={{ fontSize: 13, color: 'var(--muted, #626b70)' }}>Direct create, update and scheduling tools for Today, Jobs, Meetings and Travel are not enabled yet. The current MCP release can read all four surfaces and can create/update tasks through the Capture engine after explicit conversational confirmation. Direct job, meeting and travel mutations are not enabled yet. Email-originated proposals still require owner approval in Dokkit Incoming. We are keeping this consent description aligned with the tools that are actually deployed. You can revoke this connection from Dokkit's Claude & MCP connection settings.</p>
+          <p style={{ fontSize: 13, color: 'var(--muted, #626b70)' }}>The current MCP release can read all four surfaces and create/update tasks through the Capture engine after explicit conversational confirmation. Direct job, meeting and travel mutations are not enabled yet. Email-originated proposals still require owner approval in Dokkit Incoming. We are keeping this consent description aligned with the tools that are actually deployed. You can revoke this connection from Dokkit's Claude & MCP connection settings.</p>
           <div style={{ display: 'flex', gap: 12, marginTop: 24, flexWrap: 'wrap' }}>
             <button type="button" className="btn btn-steel" disabled={busy} onClick={() => void decide('approve')}>{busy ? 'Working…' : 'Approve connection'}</button>
             <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void decide('deny')}>Deny</button>
