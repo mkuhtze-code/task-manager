@@ -13,11 +13,56 @@ function overlaps(a: string | null | undefined, b: string | null | undefined): b
   return left === right || left.includes(right) || right.includes(left);
 }
 
-function requestDateMatches(dateHint: string | null, iso: string | null | undefined): boolean {
+function resolveDateHint(dateHint: string | null, todayDate: string | null): string | null {
+  if (!dateHint) return null;
+  const normalized = normalize(dateHint);
+  if (/^\\d{4}-\\d{2}-\\d{2}$/.test(normalized)) return normalized;
+  if (!todayDate || !/^\\d{4}-\\d{2}-\\d{2}$/.test(todayDate)) return null;
+  const base = new Date(`${todayDate}T00:00:00.000Z`);
+  if (Number.isNaN(base.getTime())) return null;
+  if (normalized === 'today') return todayDate;
+  if (normalized === 'tomorrow' || normalized === 'next day') {
+    base.setUTCDate(base.getUTCDate() + 1);
+    return base.toISOString().slice(0, 10);
+  }
+  if (normalized === 'yesterday') {
+    base.setUTCDate(base.getUTCDate() - 1);
+    return base.toISOString().slice(0, 10);
+  }
+  const weekdays = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+  const target = weekdays.indexOf(normalized.replace(/^next\\s+/, ''));
+  if (target >= 0) {
+    const delta = (target - base.getUTCDay() + 7) % 7;
+    base.setUTCDate(base.getUTCDate() + delta);
+    return base.toISOString().slice(0, 10);
+  }
+  return null;
+}
+
+function requestDateMatches(
+  dateHint: string | null,
+  iso: string | null | undefined,
+  todayDate: string | null,
+): boolean {
   if (!dateHint || !iso) return false;
   const date = iso.slice(0, 10);
+  const resolved = resolveDateHint(dateHint, todayDate);
+  if (resolved) return date === resolved;
   const normalized = normalize(dateHint);
   return normalized === date || normalized.includes(date) || date.includes(normalized);
+}
+
+function uniquelyMentionedMeeting(
+  requestText: string | null | undefined,
+  meetings: NonNullable<UniversalContext['commitments']['meetings']['items']>,
+): NonNullable<UniversalContext['commitments']['meetings']['items']>[number] | null {
+  const source = normalize(requestText);
+  if (!source) return null;
+  const matches = meetings.filter((meeting) => {
+    const title = normalize(meeting.text);
+    return !!title && (source.includes(title) || title.includes(source));
+  });
+  return matches.length === 1 ? matches[0] : null;
 }
 
 const GENERIC_JOB_NAME_TOKENS = new Set([
@@ -151,11 +196,12 @@ export function detectOpportunities(
     });
   }
 
-  // 3. Explicit meeting reference.
-  if (request.relatedMeetingText && meetings.length > 0) {
-    const meeting = meetings.find((item) =>
-      overlaps(request.relatedMeetingText, item.text),
-    );
+  // 3. Explicit meeting reference. Prefer the structured reference, but also
+  // recognise a distinctive full meeting title in the action wording.
+  if (meetings.length > 0) {
+    const meeting =
+      meetings.find((item) => overlaps(request.relatedMeetingText, item.text)) ??
+      uniquelyMentionedMeeting(request.objectText, meetings);
 
     if (meeting) {
       pushOpportunity(opportunities, {
@@ -172,7 +218,7 @@ export function detectOpportunities(
   const temporalMeeting = meetings.find((meeting) => {
     if (!meeting.startAt) return false;
 
-    const sameDate = requestDateMatches(request.dateHint, meeting.startAt);
+    const sameDate = requestDateMatches(request.dateHint, meeting.startAt, context.work.today.date);
     const sameTime = requestTimeMatches(request.timeHint, meeting.startAt);
 
     if (request.dateHint && request.timeHint) return sameDate && sameTime;
