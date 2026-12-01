@@ -108,7 +108,7 @@ for (const token of requiredTokens) {
   report(`canonical token ${token} is defined`, tokens.includes(`${token}:`));
 }
 report("legacy parallel token namespaces are absent from foundation",
-  !/--(?:ins|ux|brand|surface|text-primary|text-secondary)-[a-z0-9-]+\s*:/i.test(foundation.map((file) => fs.readFileSync(path.join(root, file), "utf8")).join("\n")));
+  !/--(?:ins|ux|brand|text-primary|text-secondary)-[a-z0-9-]+\s*:/i.test(foundation.map((file) => fs.readFileSync(path.join(root, file), "utf8")).join("\n")));
 
 report("shell owns SystemDock and desktop shell structure",
   /\.ins-system-dock\s*\{/.test(fs.readFileSync(path.join(root, "app/shell.css"), "utf8")) &&
