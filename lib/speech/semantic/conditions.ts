@@ -62,6 +62,5 @@ export function extractDependency(clause: string): SemanticDependency | undefine
 
 export function isActionWithCondition(clause: string, hasActionVerb: boolean): boolean {
   if (!hasActionVerb) return false;
-  // A because-clause explains the action; it is not a gate that blocks it.
-  return /\b(?:if|unless|when|once|next\s+time)\b/i.test(clause);
+  return /\b(?:if|unless|when|once|because|next\s+time)\b/i.test(clause);
 }
