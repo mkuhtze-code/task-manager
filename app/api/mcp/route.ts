@@ -6,11 +6,12 @@ import { POST as stageProposals } from '@/app/api/claude/v1/proposals/route';
 import { POST as commitProposals } from '@/app/api/claude/v1/proposals/[proposalId]/commit/route';
 import { POST as createJob } from '@/app/api/jobs/route';
 import { POST as createMeeting } from '@/app/api/meetings/route';
+import { POST as createTrip } from '@/app/api/trips/route';
 import type { CaptureProposalItem } from '@/lib/capture/proposal';
 
 export const runtime = 'nodejs';
 const RESOURCE_METADATA_URL = 'https://www.dokkit.space/app/.well-known/oauth-protected-resource/api/mcp';
-type McpScope = 'today:read' | 'tasks:read' | 'tasks:manage' | 'jobs:read' | 'jobs:manage' | 'meetings:read' | 'meetings:manage' | 'travel:read' | 'inbox:read' | 'inbox:manage';
+type McpScope = 'today:read' | 'tasks:read' | 'tasks:manage' | 'jobs:read' | 'jobs:manage' | 'meetings:read' | 'meetings:manage' | 'travel:read' | 'travel:manage' | 'inbox:read' | 'inbox:manage';
 type McpTool = { name: string; requiredScope: McpScope; description: string; inputSchema: Record<string, unknown> };
 
 // Explicit allow-list. Administrative, account, security and preference APIs are never proxied.
@@ -27,10 +28,11 @@ const tools: McpTool[] = [
   { name: 'dokkit_approve_inbox_proposals', requiredScope: 'inbox:manage', description: 'Approve selected proposals in an unexpired Incoming batch and immediately commit them to the Dokkit task ledger. Use only when the user explicitly instructs you to approve/add these items. This is a real write.', inputSchema: { type: 'object', properties: { batchId: { type: 'string' }, proposalIds: { type: 'array', minItems: 1, maxItems: 50, items: { type: 'string' } }, confirmed: { type: 'boolean', const: true } }, required: ['batchId','proposalIds','confirmed'], additionalProperties: false } },
   { name: 'dokkit_list_meetings', requiredScope: 'meetings:read', description: 'List meetings and attendees for an inclusive date range.', inputSchema: { type: 'object', properties: { startDate: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' }, endDate: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' } }, required: ['startDate', 'endDate'], additionalProperties: false } },
   { name: 'dokkit_list_travel', requiredScope: 'travel:read', description: 'List trips, trip days and stops for an inclusive date range.', inputSchema: { type: 'object', properties: { startDate: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' }, endDate: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' } }, required: ['startDate', 'endDate'], additionalProperties: false } },
+  { name: 'dokkit_create_trip', requiredScope: 'travel:manage', description: 'Create a trip and all calendar days atomically through Dokkit’s travel API. Use only after a direct user instruction. Supply a stable UUID requestId so retries cannot duplicate the trip. No delete operation is available.', inputSchema: { type: 'object', properties: { requestId: { type: 'string', pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$' }, name: { type: 'string', minLength: 1, maxLength: 200 }, startDate: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' }, endDate: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' }, intent: { type: 'string', enum: ['work','personal'] }, confirmed: { type: 'boolean', const: true } }, required: ['requestId','name','startDate','endDate','confirmed'], additionalProperties: false } },
 ];
 
 async function authenticateAnyScope(request: NextRequest) {
-  for (const scope of ['today:read', 'tasks:read', 'tasks:manage', 'jobs:read', 'jobs:manage', 'meetings:read', 'meetings:manage', 'travel:read', 'inbox:read', 'inbox:manage'] as const) {
+  for (const scope of ['today:read', 'tasks:read', 'tasks:manage', 'jobs:read', 'jobs:manage', 'meetings:read', 'meetings:manage', 'travel:read', 'travel:manage', 'inbox:read', 'inbox:manage'] as const) {
     const result = await authenticateClaudeRequest(request, scope);
     if (result.ok || result.status !== 403) return result;
   }
@@ -274,6 +276,11 @@ export async function POST(request: NextRequest) {
       const allowed = ['text','durationMins','startTime','jobId','locationText','lat','lng','notes','participants','confirmed'];
       if (!hasOnlyKeys(args, allowed) || typeof args.text !== 'string' || !args.text.trim() || args.text.length > 500 || args.confirmed !== true || (args.durationMins !== undefined && (!Number.isInteger(args.durationMins) || args.durationMins < 1 || args.durationMins > 1440)) || (args.startTime !== undefined && args.startTime !== null && (typeof args.startTime !== 'string' || Number.isNaN(Date.parse(args.startTime)))) || (args.jobId !== undefined && args.jobId !== null && (typeof args.jobId !== 'string' || !args.jobId.trim())) || (args.locationText !== undefined && args.locationText !== null && typeof args.locationText !== 'string') || (args.lat !== undefined && args.lat !== null && (typeof args.lat !== 'number' || !Number.isFinite(args.lat) || Math.abs(args.lat) > 90)) || (args.lng !== undefined && args.lng !== null && (typeof args.lng !== 'number' || !Number.isFinite(args.lng) || Math.abs(args.lng) > 180)) || (args.notes !== undefined && args.notes !== null && typeof args.notes !== 'string') || (args.participants !== undefined && (!Array.isArray(args.participants) || args.participants.length > 30 || args.participants.some((person: unknown) => typeof person !== 'string' || person.length > 120)))) return toolError(rpc.id, 'Meeting details are invalid or confirmed:true is missing.');
       response = await createMeeting(new NextRequest(new URL('/app/api/meetings', request.url), { method: 'POST', headers, body: JSON.stringify({ text: args.text, durationMins: args.durationMins, startTime: args.startTime, jobId: args.jobId, locationText: args.locationText, lat: args.lat, lng: args.lng, notes: args.notes, participants: args.participants }) }));
+    } else if (name === 'dokkit_create_trip') {
+      const allowed = ['requestId','name','startDate','endDate','intent','confirmed'];
+      const uuid = typeof args.requestId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(args.requestId);
+      if (!hasOnlyKeys(args, allowed) || !uuid || typeof args.name !== 'string' || !args.name.trim() || args.name.length > 200 || !validDate(args.startDate) || !validDate(args.endDate) || args.endDate < args.startDate || (args.intent !== undefined && args.intent !== 'work' && args.intent !== 'personal') || args.confirmed !== true) return toolError(rpc.id, 'A valid requestId, trip name, date range and confirmed:true are required.');
+      response = await createTrip(new NextRequest(new URL('/app/api/trips', request.url), { method: 'POST', headers, body: JSON.stringify({ requestId: args.requestId, name: args.name, startDate: args.startDate, endDate: args.endDate, intent: args.intent }) }));
     } else if (name === 'dokkit_create_tasks') {
       if (!hasOnlyKeys(args, ['rawText', 'timeZone', 'confirmed']) || typeof args.rawText !== 'string' || !args.rawText.trim() || args.rawText.length > 20000 || (args.timeZone !== undefined && typeof args.timeZone !== 'string') || args.confirmed !== true) return toolError(rpc.id, 'Creation requires rawText, an optional valid timeZone, and confirmed:true after a direct user instruction.');
       const stageResponse = await stageProposals(new NextRequest(new URL('/app/api/claude/v1/proposals', request.url), { method: 'POST', headers, body: JSON.stringify({ rawText: args.rawText, timeZone: args.timeZone }) }));
