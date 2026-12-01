@@ -192,8 +192,11 @@ describe('Reality → Planning Learning Loop', () => {
     expect(effectiveRemainingForTask(tasks[0])).toBe(165);
 
     // Task 2 has no matching cluster, so V3 uses the user's global duration prior.
+    const cleanGuttersSuggestion = suggestEstimate('Clean gutters', history, clusters);
+    expect(cleanGuttersSuggestion?.matchedLabel).toBe('your usual time');
+    expect(cleanGuttersSuggestion?.suggestedMins).toBe(180);
     expect(remainingForTask(tasks[1])).toBe(60);
-    expect(learnedEffectiveEstimates.get('t2')).toBe(180);
+    expect(learnedEffectiveEstimates.get('t2')).toBe(120);
     expect(effectiveRemainingForTask(tasks[1])).toBe(120);
 
     // Aggregate capacity consumption uses effective remaining
