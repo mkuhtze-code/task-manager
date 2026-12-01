@@ -63,6 +63,7 @@ function splitClauses(text: string): string[] {
   if (multi.length >= 2) return multi.map((c) => c.raw.trim());
   return text.trim() ? [text.trim()] : [];
 }
+
 function classifyClause(span: string, temporals: TemporalReference[], sourceSpan: string = span): SemanticAct {
   const evidence: SemanticAct['evidence'] = [];
   const { text: correctedSpan, steps: localCorrections } = applyCorrectionsToClause(span);
