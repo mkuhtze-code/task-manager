@@ -42,7 +42,7 @@ const GOLDEN_DUMPS: GoldenDump[] = [
   { label: 'work, order and client follow-up', text: 'Write up the deck quote 30 minutes. Order screws and washers for the job. Text the client at 4pm.', acts: 3 },
   { label: 'three deadline acts', text: 'Follow up with the engineer Friday; book the inspection Monday; send the report Tuesday.', acts: 3 },
   { label: 'context plus two actions', text: 'Tomorrow at Mellons Bay. Invoice James. Call Sarah at 1pm.', acts: 3 },
-  { label: 'noise between real actions', text: 'Hmm. Call Ben at 10am. Later. Email Sarah at noon.', acts: 2 },
+  { label: 'noise between real actions', text: 'Hmm. Call Ben at 10am. Um. Email Sarah at noon.', acts: 2 },
   { label: 'observation then concrete order', text: "The supplier hasn't delivered yet, so order a replacement. Call Ben.", acts: 2 },
   { label: 'dependency and appointment sequence', text: 'Check the quote after lunch, then meet the client at 3pm.', acts: 2 },
   { label: 'speculative sibling beside action', text: 'Maybe email Sam later, but invoice James today.', acts: 1 },

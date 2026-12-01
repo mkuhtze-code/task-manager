@@ -45,25 +45,22 @@ const DAY_PLANNING_FRAME_RE =
 
 const REPORTED_RE = /\b([A-Z][a-z]+)\s+(?:said|says|told|tells)\b/;
 
-const STANDALONE_FILLER_RE = /^(?:hmm+|uh+|um+|erm+|later|maybe|perhaps|possibly)\.?$/i;
-
 function splitClauses(text: string): string[] {
-  const multi = extractActionClauses(text)
-    .map((clause) => clause.raw.trim())
-    .filter((clause) => clause && !STANDALONE_FILLER_RE.test(clause));
-  if (multi.length >= 2) {
-    // Reject multi results that still glue multiple sentences into one clause.
-    const looksGlued = multi.some((clause) => (clause.match(/[.!?]/g) ?? []).length >= 2);
-    if (!looksGlued) return multi;
+  const multi = extractActionClauses(text);
+  if (multi.length >= 2 && multi.every((c) => c.raw.trim())) {
+    // Reject multi results that still glue multiple sentences into one clause
+    // Only reject if one clause still contains multiple sentence terminators
+    const looksGlued = multi.some(
+      (c) => (c.raw.match(/[.!?]/g) ?? []).length >= 2
+    );
+    if (!looksGlued) return multi.map((c) => c.raw.trim());
   }
   const parts = text
     .split(/(?<=[.!?])\s+|\s+—\s+|\s+;\s+|\s+\bbut\b\s+|\s+\band\s+(?=tell\b|ask\b)|\s*,\s*wait,?\s+|\s+\bOh,?\s+and\b\s+|\s+\bSo\s+(?:let'?s|lets)\b\s+/i)
-    .map((part) => part.trim())
-    .filter((part) => part && !STANDALONE_FILLER_RE.test(part));
+    .map((s) => s.trim())
+    .filter(Boolean);
   if (parts.length >= 2) return parts;
-  if (parts.length === 1) return parts;
-  if (multi.length === 1) return multi;
-  if (STANDALONE_FILLER_RE.test(text.trim())) return [];
+  if (multi.length >= 2) return multi.map((c) => c.raw.trim());
   return text.trim() ? [text.trim()] : [];
 }
 function classifyClause(span: string, temporals: TemporalReference[], sourceSpan: string = span): SemanticAct {
