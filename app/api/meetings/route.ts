@@ -67,7 +67,7 @@ export async function POST(req: NextRequest) {
       text,
       duration_mins: durationMins,
       start_time: body.startTime ?? null,
-      source: 'manual',
+      source: machineAuth.ok ? 'claude' : 'manual',
       job_id: body.jobId ?? null,
       location_text: body.locationText ?? null,
       lat: body.lat ?? null,
