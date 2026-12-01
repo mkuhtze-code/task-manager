@@ -20,6 +20,7 @@ describe('buildLiveDayPlan carry projection', () => {
     const history = [
       { text: 'Prepare site report', actual_mins: 60, created_at: '2026-10-20T09:00:00.000Z', completed_at: '2026-10-21T09:00:00.000Z' },
       { text: 'Prepare site report', actual_mins: 55, created_at: '2026-10-22T09:00:00.000Z', completed_at: '2026-10-23T09:00:00.000Z' },
+      { text: 'Prepare site report', actual_mins: 58, created_at: '2026-10-24T09:00:00.000Z', completed_at: '2026-10-25T09:00:00.000Z' },
     ] as HistoricalTask[];
     const plan = buildLiveDayPlan({
       now: new Date(2026, 10, 5, 9, 0),
