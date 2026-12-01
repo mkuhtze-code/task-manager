@@ -19,7 +19,7 @@ const NUMBERED = /^\d+[.)]\s*/;
 
 /** Split a list body into item strings. */
 export function splitItemEnumeration(raw: string): string[] {
-  let text = collapseWhitespace(raw);
+  let text = collapseWhitespace(raw).replace(/[.!?]+$/, '');
   if (!text) return [];
 
   // "I've got three things: a, b and c" → body after colon
