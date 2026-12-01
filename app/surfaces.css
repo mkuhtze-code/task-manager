@@ -4321,6 +4321,9 @@ button.ins-detail-state--error {
 .incoming-page__proposals li { display: flex; gap: 9px; align-items: baseline; padding: 8px 10px; border-left: 2px solid var(--steel); background: rgba(36,81,212,.035); font-size: 11px; }
 .incoming-page__proposals li[data-blocked="true"] { border-left-color: #8a5b21; }
 .incoming-page__proposals small { color: var(--ink-muted); font-size: 9px; }
+.incoming-page__proposal-select { display: inline-flex; min-width: 0; align-items: flex-start; gap: 9px; cursor: pointer; }
+.incoming-page__proposal-select input { flex: 0 0 auto; width: 16px; height: 16px; margin: 1px 0 0; accent-color: var(--steel); }
+.incoming-page__proposal-select span { min-width: 0; }
 .incoming-page__item-footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .incoming-page__empty { padding: 34px 20px; border: 1px dashed var(--line-strong, var(--line)); border-radius: var(--radius-md); text-align: center; background: rgba(255,255,255,.35); }
 .incoming-page__empty strong { display: block; font-size: 14px; }
