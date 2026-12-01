@@ -7,7 +7,7 @@ describe('inbound email triage', () => {
     expect(extractNewestEmailBody(raw)).toBe('Please send the revised quote by Friday.');
   });
   it('does not let an action-like subject become a task when the body is informational', () => {
-    expect(prepareEmailInterpretationText('Subject: Call Ben tomorrow\\nFrom: client@example.com\\n\\nFYI, the quote is attached.'))
+    expect(prepareEmailInterpretationText('Subject: Call Ben tomorrow\nFrom: client@example.com\n\nFYI, the quote is attached.'))
       .toBe('FYI, the quote is attached.');
   });
   it('assigns a direct request to the recipient', () => {
