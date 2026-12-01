@@ -82,6 +82,20 @@ describe('remote MCP transport',()=>{
   expect(body.result.structuredContent.status).toBe('committed');
   expect(body.result.structuredContent.committed).toBe(1);
  });
+ it('does not expose job creation without jobs:manage',async()=>{
+  auth.mockResolvedValue({ok:true,userId:'user-1',tokenId:'token-1',scopes:['today:read','jobs:read']});
+  const response=await POST(request({jsonrpc:'2.0',id:17,method:'tools/call',params:{name:'dokkit_create_job',arguments:{name:'Riverside',confirmed:true}}}));
+  const body=await response.json();
+  expect(body.result.isError).toBe(true);
+  expect(createJob).not.toHaveBeenCalled();
+ });
+ it('does not expose meeting creation without meetings:manage',async()=>{
+  auth.mockResolvedValue({ok:true,userId:'user-1',tokenId:'token-1',scopes:['today:read','meetings:read']});
+  const response=await POST(request({jsonrpc:'2.0',id:18,method:'tools/call',params:{name:'dokkit_create_meeting',arguments:{text:'Inspection',confirmed:true}}}));
+  const body=await response.json();
+  expect(body.result.isError).toBe(true);
+  expect(createMeeting).not.toHaveBeenCalled();
+ });
  it('creates an explicitly requested job through the existing job API',async()=>{
   const response=await POST(request({jsonrpc:'2.0',id:15,method:'tools/call',params:{name:'dokkit_create_job',arguments:{name:'Riverside',client:'Resi Build',scheduledDate:'2026-12-03',confirmed:true}}}));
   const body=await response.json();
