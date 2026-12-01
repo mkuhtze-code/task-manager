@@ -134,11 +134,16 @@ export function detectOpportunities(
   const jobs = context.work.jobs.items ?? [];
   const meetings = context.commitments.meetings.items ?? [];
   const workingMemory = context.memory.working;
+  const rawRequestText = (request.rawUtterances ?? []).join(' ').toLocaleLowerCase();
+  const locationFromJobMention = jobs.find((job) =>
+    !!job.locationText && rawRequestText.includes(normalize(job.locationText)),
+  )?.locationText ?? null;
+  const requestedLocationText = request.locationText ?? locationFromJobMention;
 
   // 1. Spatial convergence: requested place ↔ remembered place.
-  if (request.locationText) {
+  if (requestedLocationText) {
     const knownLocation = context.reasoning.knownLocations.find((location) =>
-      overlaps(request.locationText, location),
+      overlaps(requestedLocationText, location),
     );
 
     if (knownLocation) {
@@ -152,7 +157,7 @@ export function detectOpportunities(
     }
 
     // Requested place ↔ job place is stronger than a generic remembered place.
-    const locationJob = jobs.find((job) => overlaps(request.locationText, job.locationText));
+    const locationJob = jobs.find((job) => overlaps(requestedLocationText, job.locationText));
     if (locationJob) {
       pushOpportunity(opportunities, {
         kind: 'job',

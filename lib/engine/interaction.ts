@@ -222,6 +222,7 @@ export function processInteractionCore(input: InteractionInput): InteractionResu
   const addPat = isAddToJobPattern(text);
   let forcedJobId: string | null = null;
   let forcedJobName: string | null = null;
+  let inheritedLocationText: string | null = null;
 
   if (addPat.jobRef === 'this_job' || /\bthis\s+job\b/i.test(text)) {
     const focus = input.context.currentFocus;
@@ -305,6 +306,15 @@ export function processInteractionCore(input: InteractionInput): InteractionResu
       })),
     ];
     const ref = resolveReference(text, mem, { extraReferents: contextReferents });
+    if (
+      ref.status === 'resolved' &&
+      /\\b(?:there|here)\\b/i.test(text) &&
+      (ref.item.type === 'location' || ref.item.type === 'job')
+    ) {
+      inheritedLocationText = ref.item.type === 'location'
+        ? ref.item.label
+        : ref.item.relationships.location ?? ref.item.label;
+    }
     if (ref.status === 'ambiguous') {
       const cycleStub = runEngineCycle({
         utterance: text,
@@ -348,6 +358,12 @@ export function processInteractionCore(input: InteractionInput): InteractionResu
   const cycle = runEngineCycle(cycleInput);
 
   let action: EngineAction = cycle.action;
+  if (
+    inheritedLocationText &&
+    (action.kind === 'create_task' || action.kind === 'update_task')
+  ) {
+    action = { ...action, locationText: action.locationText ?? inheritedLocationText };
+  }
   if (
     forcedJobId &&
     (action.kind === 'create_task' || action.kind === 'update_task')
@@ -460,6 +476,7 @@ export function processInteractionCore(input: InteractionInput): InteractionResu
       evidence: cycle.evidence,
       facts: [
         ...cycle.facts,
+        ...(inheritedLocationText ? [`Inherited location: ${inheritedLocationText}.`] : []),
         ...(forcedJobName ? [`job=${forcedJobName}`] : []),
         ...actFit.facts,
       ],
