@@ -23,6 +23,10 @@ export function ClaudeIntegrationSettings() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [mailbox, setMailbox] = useState<{address:string;allow_from:string[]|null;created_at:string}|null>(null);
+  const [mailFrom, setMailFrom] = useState('');
+  const [mailLoading, setMailLoading] = useState(true);
+  const [mailBusy, setMailBusy] = useState(false);
 
   const loadKeys = useCallback(async () => {
     setLoading(true);
@@ -38,7 +42,36 @@ export function ClaudeIntegrationSettings() {
     }
   }, []);
 
-  useEffect(() => { void loadKeys(); }, [loadKeys]);
+  useEffect(() => { void loadKeys(); void loadMailbox(); }, [loadKeys]);
+
+  async function loadMailbox() {
+    setMailLoading(true);
+    try {
+      const result = await authedGet<{mailbox?:{address:string;allow_from:string[]|null;created_at:string}|null;error?:string}>('/api/integrations/email/mailbox');
+      if (result.ok) { setMailbox(result.data.mailbox ?? null); setMailFrom((result.data.mailbox?.allow_from ?? []).join(', ')); }
+    } catch { setError('Could not load the inbound email address.'); }
+    finally { setMailLoading(false); }
+  }
+
+  async function createMailbox() {
+    setMailBusy(true); setError('');
+    try { const result=await authedFetch('/api/integrations/email/mailbox',{}); if(!result?.address) setError(result?.error||'Could not create mailbox.'); else { setNotice('Inbound address created.'); await loadMailbox(); } }
+    catch { setError('Could not create mailbox.'); } finally { setMailBusy(false); }
+  }
+
+  async function rotateMailbox() {
+    if(!window.confirm('Rotate this address? The old address will stop accepting email.')) return;
+    setMailBusy(true); setError('');
+    try { const result=await authedFetch('/api/integrations/email/mailbox/rotate',{}); if(!result?.address) setError(result?.error||'Could not rotate mailbox.'); else { setNotice('Inbound address rotated.'); await loadMailbox(); } }
+    catch { setError('Could not rotate mailbox.'); } finally { setMailBusy(false); }
+  }
+
+  async function saveAllowFrom() {
+    setMailBusy(true); setError('');
+    const allowFrom=mailFrom.trim()?mailFrom.split(',').map((v)=>v.trim()).filter(Boolean):null;
+    try { const result=await authedFetch('/api/integrations/email/mailbox',{allowFrom}); if(result?.error) setError(result.error); else { setNotice('Email sender rule saved.'); await loadMailbox(); } }
+    catch { setError('Could not save sender rule.'); } finally { setMailBusy(false); }
+  }
 
   async function createKey(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -145,6 +178,22 @@ export function ClaudeIntegrationSettings() {
             ))}
           </div>
         ) : <p>No Claude keys yet.</p>}
+      </section>
+
+      <section className="claude-settings-page__panel">
+        <div className="claude-settings-page__panel-heading"><div><span>03 / INBOUND</span><h2>Email into Dokkit</h2></div></div>
+        <p>Forward or BCC work email here. Dokkit turns it into proposals you approve. Nothing is saved until you approve.</p>
+        {mailLoading ? <p>Loading inbound address…</p> : mailbox ? <>
+          <div className="claude-settings-page__token"><strong>Your Dokkit email address</strong><code>{mailbox.address}</code>
+            <button type="button" className="btn btn-secondary" onClick={()=>void navigator.clipboard.writeText(mailbox.address)}>Copy address</button>
+            <button type="button" className="btn btn-secondary" disabled={mailBusy} onClick={()=>void rotateMailbox()}>Rotate address</button>
+          </div>
+          <label>Only accept mail from (comma-separated email addresses)
+            <input value={mailFrom} onChange={(event)=>setMailFrom(event.target.value)} placeholder="person@example.com, team@example.com" />
+          </label>
+          <button type="button" className="btn btn-secondary" disabled={mailBusy} onClick={()=>void saveAllowFrom()}>Save sender rule</button>
+          <small>Leave blank to accept mail from any sender. Attachments are ignored.</small>
+        </> : <button type="button" className="btn btn-steel" disabled={mailBusy} onClick={()=>void createMailbox()}>{mailBusy?'Creating…':'Create inbound email address'}</button>}
       </section>
 
       <section className="claude-settings-page__boundary">
