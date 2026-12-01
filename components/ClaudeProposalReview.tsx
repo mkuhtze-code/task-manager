@@ -94,6 +94,7 @@ export function ClaudeProposalReview({ proposalId }: { proposalId: string }) {
               {item.blocked ? <strong>Needs clarification</strong> : <strong>Proposed</strong>}
             </div>
             <h2>{item.summary}</h2>
+            {record.source === 'email' ? <p className="claude-review-page__evidence">From email</p> : null}
             {item.sourceText ? <p className="claude-review-page__evidence">From: {item.sourceText}</p> : null}
             <dl>
               {item.surfaceDate ? <div><dt>Day</dt><dd>{item.surfaceDate}</dd></div> : null}
