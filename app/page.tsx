@@ -6,11 +6,14 @@
  * This file only gates on authReady / session, then mounts TodayPage.
  */
 
+import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { AuthScreen } from '@/components/AuthScreen';
 import { TodayPage } from '@/components/today/TodayPage';
 import { useTodayAuth } from '@/hooks/useTodayAuth';
 
 export default function Home() {
+  const router = useRouter();
   const {
     session,
     authReady,
@@ -35,6 +38,15 @@ export default function Home() {
     handleMagicLink,
     signInWithGoogle,
   } = useTodayAuth();
+
+  useEffect(() => {
+    if (!authReady || !session || typeof window === 'undefined') return;
+    const returnTo = window.sessionStorage.getItem('dokkit-oauth-return');
+    if (returnTo && returnTo.startsWith('/oauth/consent?authorization_id=')) {
+      window.sessionStorage.removeItem('dokkit-oauth-return');
+      router.replace(returnTo);
+    }
+  }, [authReady, session, router]);
 
   // Avoid login flash: do not treat session===null as signed-out until ready.
   if (!authReady) {

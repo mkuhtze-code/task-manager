@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
+import { hasOAuthClientIdClaim } from '@/lib/oauthAccessToken';
 
 /**
  * Persist onboarding with service role.
@@ -11,6 +12,9 @@ export async function POST(req: NextRequest) {
   const token = authHeader?.replace(/^Bearer\s+/i, '');
   if (!token) {
     return NextResponse.json({ error: 'Missing authorization token' }, { status: 401 });
+  }
+  if (hasOAuthClientIdClaim(token)) {
+    return NextResponse.json({ error: 'OAuth client tokens are only accepted by the Dokkit MCP endpoint.' }, { status: 403 });
   }
 
   const { data: authData, error: authError } = await supabaseAdmin.auth.getUser(token);

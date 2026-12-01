@@ -211,25 +211,51 @@ The Resend webhook is `POST /app/api/inbound/email`, subscribed to `email.receiv
 
 **Production operator step:** configure the MX record for `in.dokkit.space` in Resend before using inbound email. The PR does not configure DNS. Keep this on a dedicated subdomain; do not redirect the MX records for your existing business email domain.
 
-## MCP
+## MCP OAuth
 
-Dokkit exposes a Streamable HTTP-compatible JSON-RPC endpoint at `https://dokkit.space/app/api/mcp`. Configure a remote MCP client with the existing integration key:
+The remote MCP endpoint is:
 
-```json
-{
-  "mcpServers": {
-    "dokkit": {
-      "url": "https://dokkit.space/app/api/mcp",
-      "headers": { "Authorization": "Bearer dkt_live_…" }
-    }
-  }
-}
-```
+`https://www.dokkit.space/app/api/mcp`
 
-ChatGPT/Claude custom connectors that support remote MCP can use this URL. Clients that cannot send an Authorization header are out of scope; OAuth is not implemented. Use the key created in Preferences → Integrations. The endpoint exposes exactly three tools:
+The MCP resource advertises Supabase Auth as its OAuth 2.1 authorization server through the protected-resource metadata endpoint:
 
-- `dokkit_read_day` — requires `day:read`; reads the existing day endpoint and does not invent capacity.
-- `dokkit_stage_proposals` — requires `proposals:write`; stages Capture proposals and never writes tasks.
-- `dokkit_commit_approved_proposals` — requires `proposals:commit`; commits only after the user approved the exact proposal inside Dokkit.
+`https://www.dokkit.space/app/.well-known/oauth-protected-resource/api/mcp`
 
-No token, SQL, or user ID is accepted as a tool argument. User identity comes only from the bearer token. No raw SQL or arbitrary table-write tool is exposed.
+Authorization server issuer:
+
+`https://mmxazcmhckngolecgyxw.supabase.co/auth/v1`
+
+### Supabase project configuration (operator step)
+
+In the Supabase dashboard for project `mmxazcmhckngolecgyxw`:
+
+1. Open **Authentication → OAuth Server** and enable the OAuth 2.1 server.
+2. Set the **Authorization Path** to `/app/oauth/consent`. The Supabase Auth Site URL must resolve to the canonical Dokkit host `https://www.dokkit.space`; check existing Auth redirect behaviour before changing the Site URL.
+3. Enable **Dynamic Client Registration** so Claude can register its MCP client. Review registered clients and user grants periodically.
+4. Ensure OAuth authorization requests are configured to require user consent.
+
+The consent UI is hosted at `https://www.dokkit.space/app/oauth/consent`. It checks the signed-in Dokkit session, displays the requesting client and the actual Dokkit capabilities, and requires an explicit approve or deny action. The login return path preserves the original authorization request.
+
+### Claude setup
+
+Add a custom remote MCP connector using the URL above. Choose **Sign in now**. For OAuth client identity, use **Claude's published identity** (recommended) or **Register automatically** if that is what the Claude client offers. Do not choose **No sign in** and do not add a fixed Authorization header.
+
+### Token validation and permissions
+
+Supabase issues OAuth access tokens using authorization-code flow with PKCE and refresh-token rotation. Dokkit validates each token with Supabase Auth, requires the OAuth `client_id` claim, checks the user's account remains active, and derives the workspace user ID from the validated token. Ordinary first-party browser session tokens are not accepted as MCP credentials. Conversely, OAuth client tokens are rejected by the ordinary Dokkit `verifyUser` API guard and the two account-initialization endpoints; they are accepted only by the dedicated MCP API routes.
+
+Supabase currently supports standard OIDC scopes rather than custom API scopes. The Dokkit consent page therefore describes the full MCP tool capability set, and the MCP server exposes only these bounded operations:
+
+- `dokkit_read_day` — read the authenticated user's day and commitments.
+- `dokkit_stage_proposals` — stage Capture proposals; no task writes occur.
+- `dokkit_commit_approved_proposals` — commit only after the workspace owner approved the exact proposal inside Dokkit.
+
+All data access is owner-scoped. The server never accepts a user ID, SQL, or credential as a tool argument. Proposal commit remains gated by the persisted owner-approved state. Existing `dkt_live_` integration keys remain supported for legacy non-OAuth clients and can be revoked independently. Migration `20261201110000_restrict_oauth_tokens_to_mcp.sql` adds restrictive RLS policies to every existing public table and `storage.objects`, denying direct Data API and Storage API access to JWTs carrying `client_id`. It also closes direct `SECURITY DEFINER` RPC paths and makes RLS entitlement predicates return false for OAuth clients. Ordinary Dokkit API guards reject OAuth tokens. Normal first-party sessions have no `client_id` and are unaffected; Dokkit's MCP server uses service-role access only after validating the OAuth token and resolving its owner. New public tables and new `SECURITY DEFINER` functions must preserve this restriction when added.
+
+### Discovery and challenge
+
+Unauthenticated MCP requests return HTTP 401 with a `WWW-Authenticate: Bearer resource_metadata=...` challenge. The protected-resource metadata identifies the Supabase authorization server. The OAuth server metadata is discovered at:
+
+`https://mmxazcmhckngolecgyxw.supabase.co/.well-known/oauth-authorization-server/auth/v1`
+
+OAuth authorization uses the Supabase consent API methods `getAuthorizationDetails`, `approveAuthorization`, and `denyAuthorization`; Dokkit does not implement its own token issuer.

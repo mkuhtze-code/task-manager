@@ -1,4 +1,5 @@
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
+import { hasOAuthClientIdClaim } from '@/lib/oauthAccessToken';
 
 type VerifyResult =
   | { ok: true; userId: string; email: string | null }
@@ -12,6 +13,7 @@ export async function verifyUser(req: Request): Promise<VerifyResult> {
   const token = authHeader?.replace(/^Bearer\s+/i, '');
 
   if (!token) return { ok: false, error: 'Missing authorization token', status: 401 };
+  if (hasOAuthClientIdClaim(token)) return { ok: false, error: 'OAuth client tokens are only accepted by the Dokkit MCP endpoint.', status: 403 };
 
   const { data, error } = await supabaseAdmin.auth.getUser(token);
   if (error || !data.user) return { ok: false, error: 'Invalid or expired session', status: 401 };

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
+import { hasOAuthClientIdClaim } from '@/lib/oauthAccessToken';
 import webpush, { HIGH_PRIORITY_OPTIONS } from '@/lib/webpush';
 import { logError } from '@/lib/logError';
 
@@ -48,6 +49,7 @@ export async function POST(req: NextRequest) {
   const authHeader = req.headers.get('authorization');
   const token = authHeader?.replace(/^Bearer\s+/i, '');
   if (!token) return NextResponse.json({ error: 'Missing authorization token' }, { status: 401 });
+  if (hasOAuthClientIdClaim(token)) return NextResponse.json({ error: 'OAuth client tokens are only accepted by the Dokkit MCP endpoint.' }, { status: 403 });
 
   const { data, error: authError } = await supabaseAdmin.auth.getUser(token);
   if (authError || !data.user) {

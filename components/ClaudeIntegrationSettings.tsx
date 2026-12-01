@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { authedFetch, authedGet, apiUrl } from '@/lib/authedFetch';
 import { supabase } from '@/lib/supabaseClient';
 
+type OAuthGrant = { id: string; client_id: string; client_name: string; scopes: string[]; created_at: string; updated_at: string };
+
 type IntegrationKey = {
   id: string;
   name: string;
@@ -24,6 +26,9 @@ export function ClaudeIntegrationSettings() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [oauthGrants, setOauthGrants] = useState<OAuthGrant[]>([]);
+  const [oauthLoading, setOauthLoading] = useState(true);
+  const [oauthError, setOauthError] = useState('');
 
   const loadKeys = useCallback(async () => {
     setLoading(true);
@@ -41,7 +46,40 @@ export function ClaudeIntegrationSettings() {
 
 
 
-  useEffect(() => { void loadKeys(); }, [loadKeys]);
+  const loadOAuthGrants = useCallback(async () => {
+    setOauthLoading(true);
+    setOauthError('');
+    try {
+      const oauthApi = (supabase.auth as any).oauth;
+      if (!oauthApi?.getUserGrants) throw new Error('OAuth grant management is not available in the current Supabase client.');
+      const { data, error } = await oauthApi.getUserGrants();
+      if (error) throw error;
+      setOauthGrants(Array.isArray(data) ? data : []);
+    } catch (error) {
+      setOauthError(error instanceof Error ? error.message : 'Could not load authorised assistants.');
+    } finally {
+      setOauthLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void loadKeys(); void loadOAuthGrants(); }, [loadKeys, loadOAuthGrants]);
+
+  async function revokeOAuthGrant(clientId: string) {
+    if (busy || !window.confirm('Revoke this assistant’s access to Dokkit? Its active sessions and refresh tokens will be invalidated.')) return;
+    setBusy(true);
+    setOauthError('');
+    try {
+      const oauthApi = (supabase.auth as any).oauth;
+      const { error } = await oauthApi.revokeGrant(clientId);
+      if (error) throw error;
+      setNotice('Assistant access revoked.');
+      await loadOAuthGrants();
+    } catch (error) {
+      setOauthError(error instanceof Error ? error.message : 'Could not revoke this assistant.');
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function createKey(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -97,7 +135,7 @@ export function ClaudeIntegrationSettings() {
     if (!issuedToken) return;
     try {
       await navigator.clipboard.writeText(issuedToken);
-      setNotice('Token copied. Store it in Claude’s secure connector settings.');
+      setNotice('Legacy token copied. Store it only in a secure API-client configuration.');
     } catch {
       setError('Clipboard access failed. Select and copy the token manually.');
     }
@@ -115,7 +153,7 @@ export function ClaudeIntegrationSettings() {
 
       <section className="claude-settings-page__panel">
         <div className="claude-settings-page__panel-heading">
-          <div><span>01 / ACCESS</span><h2>Create an integration key</h2></div>
+          <div><span>01 / ACCESS</span><h2>Create a legacy API key</h2></div>
           <span className="claude-settings-page__scope">USER-SCOPED</span>
         </div>
         <form className="claude-settings-page__create" onSubmit={createKey}>
@@ -155,10 +193,10 @@ export function ClaudeIntegrationSettings() {
 
 
       <section className="claude-settings-page__boundary">
-        <strong>Remote MCP</strong>
-        <p>MCP URL: <code>https://dokkit.space/app/api/mcp</code></p>
+        <strong>Claude OAuth connection</strong>
+        <p>MCP URL: <code>https://www.dokkit.space/app/api/mcp</code></p>
         <p>Tools: <code>dokkit_read_day</code>, <code>dokkit_stage_proposals</code>, <code>dokkit_commit_approved_proposals</code>.</p>
-        <p>Create a scoped integration key above, then store it in your Claude connector's secure settings. The key is shown once.</p>
+        <p>For Claude, choose Sign in now and use OAuth discovery. You should not need to create or paste an API key. Legacy keys remain available for other clients that cannot use OAuth.</p>
       </section>
       <section className="claude-settings-page__boundary">
         <strong>Write boundary</strong>
