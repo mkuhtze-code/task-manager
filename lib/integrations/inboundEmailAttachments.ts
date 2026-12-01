@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { strFromU8, unzipSync } from 'fflate';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 
 export const INBOUND_ATTACHMENT_BUCKET = 'inbound-email-attachments';
 export const INBOUND_ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
-const MAX_ATTACHMENTS = 10;
+const MAX_ATTACHMENTS = 5;
+const MAX_TOTAL_BYTES = 20 * 1024 * 1024;
 const MAX_EXTRACTED_CHARS = 30000;
 
 type ResendAttachment = {
@@ -52,18 +52,6 @@ function decodeEntities(value: string): string {
     .replace(/&#(\d+);/g, (_m, n: string) => String.fromCodePoint(Number(n)));
 }
 
-function extractDocxText(bytes: Uint8Array): string {
-  const files = unzipSync(bytes);
-  const document = files['word/document.xml'];
-  if (!document) return '';
-  const xml = strFromU8(document)
-    .replace(/<w:tab\b[^>]*\/>/g, '\t')
-    .replace(/<w:br\b[^>]*\/>/g, '\n')
-    .replace(/<\/w:p>/g, '\n');
-  return decodeEntities(xml.replace(/<[^>]+>/g, ' '))
-    .replace(/[ \t]+/g, ' ').replace(/\n\s+/g, '\n').trim().slice(0, MAX_EXTRACTED_CHARS);
-}
-
 function extractText(bytes: Uint8Array, filename: string, contentType: string): {
   status: 'extracted' | 'unsupported';
   text: string;
@@ -80,14 +68,6 @@ function extractText(bytes: Uint8Array, filename: string, contentType: string): 
       .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
       .replace(/<\/(?:p|div|li|tr|h[1-6])\s*>/gi, '\n')
       .replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim().slice(0, MAX_EXTRACTED_CHARS) };
-  }
-  if (type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' || lowerName.endsWith('.docx')) {
-    try {
-      const text = extractDocxText(bytes);
-      return text ? { status: 'extracted', text } : { status: 'unsupported', text: '' };
-    } catch {
-      return { status: 'unsupported', text: '' };
-    }
   }
   // PDF and image originals are retained intact. OCR/PDF layout extraction is
   // deliberately not guessed here; those formats remain available for review.
@@ -113,6 +93,7 @@ export async function storeInboundEmailAttachments(args: {
 }): Promise<StoredAttachment[]> {
   const attachments = await listResendAttachments(args.emailId, args.apiKey);
   const stored: StoredAttachment[] = [];
+  let totalBytes = 0;
 
   for (const attachment of attachments) {
     const providerId = typeof attachment.id === 'string' ? attachment.id : '';
@@ -134,10 +115,12 @@ export async function storeInboundEmailAttachments(args: {
     if (!response.ok) throw new Error('Could not download an inbound email attachment.');
     const buffer = new Uint8Array(await response.arrayBuffer());
     if (!buffer.byteLength || buffer.byteLength > INBOUND_ATTACHMENT_MAX_BYTES ||
+        totalBytes + buffer.byteLength > MAX_TOTAL_BYTES ||
         (declaredSize && buffer.byteLength > declaredSize + 1024)) {
       continue;
     }
 
+    totalBytes += buffer.byteLength;
     const extracted = extractText(buffer, filename, contentType);
     const storagePath = args.userId + '/' + args.inboundMessageId + '/' + randomUUID() + '_' + filename;
     const { error: uploadError } = await supabaseAdmin.storage.from(INBOUND_ATTACHMENT_BUCKET).upload(
