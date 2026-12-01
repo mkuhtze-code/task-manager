@@ -49,7 +49,7 @@ describe('accountEvents (signups)', () => {
     const events = accountEvents(users, T0);
     expect(events.map((e) => e.type)).toEqual(['account', 'account']);
     expect(events[0].timestamp).toBe('2026-09-12T00:00:00.000Z');
-    expect(events[0].title).toBe('new@example.com joined Dokkit');
+    expect(events[0].title).toBe('n***@example.com joined Dokkit');
     expect(events[0].href).toBe('/admin/users');
   });
 
@@ -64,7 +64,7 @@ describe('accountEvents (signups)', () => {
 
   it('falls back to a generic title without an email', () => {
     const events = accountEvents([{ id: 'x', email: null, created_at: '2026-09-12T00:00:00.000Z' }], T0);
-    expect(events[0].title).toBe('A new user joined Dokkit');
+    expect(events[0].title).toBe('a user joined Dokkit');
   });
 });
 
@@ -100,24 +100,29 @@ describe('product events', () => {
   it('builds task created and completed events', () => {
     const created = taskCreatedEvents([{ id: 't1', text: '  Write up   the quote  ', created_at: T0 }]);
     expect(created[0]).toMatchObject({ type: 'task_created', title: 'Task created', timestamp: T0 });
+    expect(created[0].detail).toBeUndefined();
     const completed = taskCompletedEvents([{ id: 't1', text: 'Write up the quote', completed_at: T0 }]);
     expect(completed[0]).toMatchObject({ type: 'task_completed', title: 'Task completed', timestamp: T0 });
+    expect(completed[0].detail).toBeUndefined();
   });
 
   it('builds job, meeting and trip events with their details', () => {
     const job = jobCreatedEvents([{ id: 'j1', name: 'Morpeth street', created_at: T0 }]);
     expect(job[0].type).toBe('job_created');
-    expect(job[0].detail).toBe('Morpeth street');
+    expect(job[0].title).toBe('Job created');
+    expect(job[0].detail).toBeUndefined();
 
     const ms = meetingCreatedEvents([
       { id: 'm1', text: 'Zelo', source: 'manual' as const, start_time: null, created_at: T0 },
       { id: 'm2', text: 'Sync', source: 'outlook' as const, start_time: null, created_at: T0 },
     ]);
-    expect(ms.map((e) => e.detail)).toEqual(['Zelo', 'Sync · from Outlook']);
+    expect(ms.map((e) => e.title)).toEqual(['Meeting recorded', 'Meeting recorded']);
+    expect(ms.every((event) => event.detail === undefined)).toBe(true);
 
     const trip = tripCreatedEvents([{ id: 't1', name: 'Gold Coast', start_date: '2026-10-16', end_date: '2026-10-26', created_at: T0 }]);
     expect(trip[0].type).toBe('trip_created');
-    expect(trip[0].detail).toMatch(/^Gold Coast .* → .*$/);
+    expect(trip[0].title).toBe('Trip created');
+    expect(trip[0].detail).toBeUndefined();
   });
 });
 
@@ -133,7 +138,7 @@ describe('feedback, replies and errors', () => {
   it('builds admin reply events', () => {
     const replies = replyEvents([{ id: 'r1', message: 'Yes, very nice indeed', created_at: T0 }]);
     expect(replies[0]).toMatchObject({ type: 'feedback_reply', title: 'Admin replied to a feedback thread', href: '/admin/feedback' });
-    expect(replies[0].detail).toBe('Yes, very nice indeed');
+    expect(replies[0].detail).toBeUndefined();
   });
 
   it('builds error events with route in the title', () => {
@@ -148,7 +153,7 @@ describe('feedback, replies and errors', () => {
 
   it('truncates long details to 120 characters', () => {
     const long = 'x'.repeat(1000);
-    const events = taskCreatedEvents([{ id: 't1', text: long, created_at: T0 }]);
+    const events = feedbackEvents([{ id: 'f-long', message: long, is_anonymous: true, submitter_email: null, created_at: T0 }]);
     expect(events[0].detail).toHaveLength(120);
   });
 });
