@@ -239,7 +239,8 @@ export function resolveReferencesInActs(
     }
     // Only treat "the job/quote/…" as anaphora when the act is not already a clear
     // create with a person object (topic phrases like "about the quote" are not refs).
-    if (/\bthe\s+(job|quote|meeting|task)\b/i.test(act.rawSpan)) {
+    const temporalMeetingDependency = /\b(?:after|before|following|during)\s+(?:the\s+)?meeting\b/i.test(act.rawSpan);
+    if (!temporalMeetingDependency && /\bthe\s+(job|quote|meeting|task)\b/i.test(act.rawSpan)) {
       const hasPersonObject =
         !!act.actionVerb &&
         /call|email|meet|message|text|send/i.test(act.actionVerb) &&
