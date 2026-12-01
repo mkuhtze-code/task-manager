@@ -248,6 +248,8 @@ Supabase currently supports standard OIDC scopes rather than custom API scopes. 
 
 - `dokkit_read_day` — read the authenticated user's day, commitments, open work and supported capacity (`day:read`).
 - `dokkit_list_jobs` — read the authenticated user's jobs (`jobs:read`).
+- `dokkit_list_inbox` — read the exact count and active Incoming proposal batches, with linked inbound email sender/subject metadata (`inbox:read`). This is read-only.
+- `dokkit_list_inbox` — read the exact count and active Incoming proposal batches, with linked inbound email sender/subject metadata (`inbox:read`). This is read-only: it cannot approve, dismiss or commit incoming work.
 - `dokkit_list_meetings` — read meetings and attendees in a bounded date range (`meetings:read`).
 - `dokkit_list_travel` — read trips, days and stops in a bounded date range (`travel:read`).
 - `dokkit_stage_proposals` — stage Capture proposals; no task writes occur (`proposals:write`).
