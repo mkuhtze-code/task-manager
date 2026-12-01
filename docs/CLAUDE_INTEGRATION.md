@@ -112,16 +112,18 @@ There is no generic table/API proxy, arbitrary SQL interface, credential-managem
 ## Example prompts
 
 - "Read my Dokkit day and tell me what is committed, what remains open, and whether the returned capacity snapshot is available."
-- "Turn this email into Capture proposals. Show me each proposed task, time and job link; don't save anything yet."
-- "Move the revised supplier call into the afternoon proposal. Show me the final changes and wait for my approval."
-- "After I approve the displayed proposal, commit it to Dokkit and report the created task IDs."
+- "Create a task to call the supplier tomorrow at 10 and link it to the Riverside job."
+- "Create these three tasks from my notes and tell me which ones Dokkit successfully committed."
+- "Review these incoming emails and show me what needs my approval; don't add anything yet."
 
 ## Safety boundary
 
 - Read requests are scoped to the token owner.
-- Writes are proposals first; there is no silent commit or arbitrary database access.
+- Direct task writes require an explicit user instruction and `tasks:manage`; Dokkit Capture and the shared commit engine remain authoritative.
+- External email and other inbound information remains in Incoming and requires explicit owner approval through `inbox:manage`.
+- No permanent-delete operation is exposed; there is no arbitrary database access.
 - The app's task mutation and Capture commit paths remain authoritative.
-- Claude's task proposal endpoint does not create a meeting or job; those require their own reviewed domain workflow. Desktop email drop supports task, meeting and explicit new-job review through the matching Capture/Meeting/Job flows. Those require their own typed review and existing domain-specific commit paths; do not disguise them as ordinary tasks.
+- Direct job, meeting and travel mutations are not yet exposed. They must be added as domain-specific operations using their existing engines and validation paths, not by disguising them as tasks or exposing a generic database proxy.
 - Never fabricate estimates, time windows, capacity, job links or place links. Missing evidence remains missing and must be reviewed.
 
 
