@@ -310,11 +310,11 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
     // lost them.
     actionProposals[existingIndex] = {
       ...existing,
-      dueDate: recovered.dueDate ?? existing.dueDate,
-      surfaceDate: recovered.surfaceDate ?? existing.surfaceDate,
-      intendedTime: recovered.intendedTime ?? existing.intendedTime,
-      timeRole: recovered.timeRole ?? existing.timeRole,
-      estimateMins: recovered.estimateMins ?? existing.estimateMins,
+      dueDate: existing.dueDate ?? recovered.dueDate,
+      surfaceDate: existing.surfaceDate ?? recovered.surfaceDate,
+      intendedTime: existing.intendedTime ?? recovered.intendedTime,
+      timeRole: existing.timeRole ?? recovered.timeRole,
+      estimateMins: existing.estimateMins ?? recovered.estimateMins,
       legacyFields: { ...(recovered.legacyFields ?? {}), ...(existing.legacyFields ?? {}) },
     };
   }
