@@ -386,6 +386,7 @@ export function processInteractionCore(input: InteractionInput): InteractionResu
       !cycle.request.objectText && addPat.objectText
         ? addPat.objectText
         : cycle.request.objectText,
+    locationText: cycle.request.locationText ?? inheritedLocationText,
     action:
       cycle.request.action === 'unknown' && addPat.objectText
         ? 'create_task'
