@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/verifyUser';
+import { authenticateClaudeRequest } from '@/lib/claudeAuth';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { assertCanUseMeetings } from '@/lib/billing/serverEntitlements';
 
@@ -21,7 +22,8 @@ type CreateBody = {
  * Create a meeting — entitlement enforced server-side (not only UI).
  */
 export async function POST(req: NextRequest) {
-  const auth = await verifyUser(req);
+  const machineAuth = await authenticateClaudeRequest(req, 'meetings:manage');
+  const auth = machineAuth.ok ? { ok: true as const, userId: machineAuth.userId } : await verifyUser(req);
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
@@ -44,9 +46,19 @@ export async function POST(req: NextRequest) {
   }
 
   const durationMins =
-    typeof body.durationMins === 'number' && body.durationMins > 0
+    typeof body.durationMins === 'number' && Number.isFinite(body.durationMins) && body.durationMins > 0 && body.durationMins <= 1440
       ? Math.round(body.durationMins)
       : 60;
+  if (body.jobId) {
+    const { data: job, error: jobError } = await supabaseAdmin.from('jobs').select('id').eq('id', body.jobId).eq('user_id', auth.userId).maybeSingle();
+    if (jobError) return NextResponse.json({ error: 'Could not verify the linked job.' }, { status: 503 });
+    if (!job) return NextResponse.json({ error: 'jobId does not belong to this workspace.' }, { status: 400 });
+  }
+  if (body.startTime != null && (typeof body.startTime !== 'string' || Number.isNaN(Date.parse(body.startTime)))) {
+    return NextResponse.json({ error: 'startTime must be a valid date-time or null.' }, { status: 400 });
+  }
+  if (body.lat != null && (typeof body.lat !== 'number' || !Number.isFinite(body.lat) || Math.abs(body.lat) > 90)) return NextResponse.json({ error: 'lat must be between -90 and 90.' }, { status: 400 });
+  if (body.lng != null && (typeof body.lng !== 'number' || !Number.isFinite(body.lng) || Math.abs(body.lng) > 180)) return NextResponse.json({ error: 'lng must be between -180 and 180.' }, { status: 400 });
 
   const { data, error } = await supabaseAdmin
     .from('meetings')
