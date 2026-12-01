@@ -71,7 +71,7 @@ export async function POST(request:NextRequest) {
     if(!response.ok) throw new Error('Could not retrieve received email content from Resend.');
     const result=await response.json();
     const email=result.data??result;
-    const body=typeof email.text==='string'?email.text:typeof email.html==='string'?plainText(email.html):'';
+    const body=typeof email.text==='string'&&email.text.trim()?email.text:typeof email.html==='string'?plainText(email.html):'';
     const subject=String(email.subject??meta.subject??'').slice(0,1000);
     // Subject and sender are retained as evidence, but metadata alone must never
     // be sent to Capture as if it were an instruction from the user.
