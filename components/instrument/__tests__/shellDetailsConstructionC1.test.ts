@@ -26,6 +26,7 @@ describe('Shell + detail construction C1', () => {
     expect(dock).toContain('aria-selected={isCurrent}');
     expect(dock).toContain('href="/incoming"');
     expect(productNav).toContain("label: 'Incoming'");
+    expect(productNav).toContain("product.key === 'incoming'");
     expect(chrome).toContain("pathname.startsWith('/incoming')");
     expect(shell).toContain('repeat(5, minmax(0, 1fr))');
   });

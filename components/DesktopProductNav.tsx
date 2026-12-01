@@ -249,7 +249,12 @@ export default function DesktopProductNav({ variant = 'top' }: { variant?: 'top'
 
     for (const product of PRODUCTS) {
       if (!sorted.includes(product)) {
-        sorted.push(product);
+        if (product.key === 'incoming') {
+          const todayIndex = sorted.findIndex((item) => item.key === 'today');
+          sorted.splice(todayIndex >= 0 ? todayIndex + 1 : 0, 0, product);
+        } else {
+          sorted.push(product);
+        }
       }
     }
 
