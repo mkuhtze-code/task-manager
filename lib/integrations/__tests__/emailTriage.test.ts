@@ -22,6 +22,12 @@ describe('inbound email triage', () => {
   it('recognises simple past-tense sender updates', () => {
     expect(classifyEmailAct('I sent the revised quote yesterday.')).toMatchObject({ intent: 'completed_update', responsibility: 'none' });
   });
+  it('recognises plural sender commitments', () => {
+    expect(classifyEmailAct('We will send the revised quote tomorrow.')).toMatchObject({ intent: 'sender_commitment', responsibility: 'sender' });
+  });
+  it('does not assign vague deadlines to the recipient without an explicit request', () => {
+    expect(classifyEmailAct('Need the quote by Friday.')).toMatchObject({ intent: 'unclear', responsibility: 'unclear' });
+  });
   it('does not turn an information question into a task', () => {
     expect(classifyEmailAct('Have you received the quote?')).toMatchObject({ intent: 'question', responsibility: 'unclear' });
   });
