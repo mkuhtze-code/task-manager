@@ -1,10 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
-const auth = vi.fn();
-const readDay = vi.fn();
-const stage = vi.fn();
-const commit = vi.fn();
+const {auth,readDay,stage,commit}=vi.hoisted(()=>({auth:vi.fn(),readDay:vi.fn(),stage:vi.fn(),commit:vi.fn()}));
 vi.mock('@/lib/claudeAuth',()=>({authenticateClaudeRequest:(...args:unknown[])=>auth(...args)}));
 vi.mock('@/app/api/claude/v1/day/route',()=>({GET:(...args:unknown[])=>readDay(...args)}));
 vi.mock('@/app/api/claude/v1/proposals/route',()=>({POST:(...args:unknown[])=>stage(...args)}));
