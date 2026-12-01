@@ -73,7 +73,7 @@ begin
     p_start_date::timestamp,
     p_end_date::timestamp,
     interval '1 day'
-  ) as day_date
+  ) as generated(day_date)
   where not exists (
     select 1 from public.trip_days existing_day
     where existing_day.trip_id = v_trip.id
