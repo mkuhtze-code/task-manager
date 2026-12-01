@@ -7,10 +7,22 @@ import { POST as commitProposals } from '@/app/api/claude/v1/proposals/[proposal
 export const runtime = 'nodejs';
 
 const RESOURCE_METADATA_URL = 'https://www.dokkit.space/app/.well-known/oauth-protected-resource/api/mcp';
-const tools = [
-  { name: 'dokkit_read_day', description: 'Read the authenticated user’s Dokkit day. Capacity is only returned when supported by saved work-window and estimate data; this tool does not invent capacity.', inputSchema: { type: 'object', properties: { date: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' }, timeZone: { type: 'string' } }, required: ['date', 'timeZone'], additionalProperties: false } },
-  { name: 'dokkit_stage_proposals', description: 'Stage natural-language work as reviewable Dokkit Capture proposals. This never writes tasks; the user must approve the exact proposals inside Dokkit.', inputSchema: { type: 'object', properties: { rawText: { type: 'string' }, timeZone: { type: 'string' } }, required: ['rawText'], additionalProperties: false } },
-  { name: 'dokkit_commit_approved_proposals', description: 'Commit only after the user approved the exact proposal inside Dokkit. Machine confirmation alone cannot bypass owner approval.', inputSchema: { type: 'object', properties: { proposalId: { type: 'string' }, confirmed: { type: 'boolean', const: true } }, required: ['proposalId', 'confirmed'], additionalProperties: false } },
+
+type McpScope = 'day:read' | 'proposals:write' | 'proposals:commit';
+type McpTool = {
+  name: string;
+  requiredScope: McpScope;
+  description: string;
+  inputSchema: Record<string, unknown>;
+};
+
+// This is an explicit allow-list, not a proxy to Dokkit's general API.
+// Account, profile, preferences, security, billing, entitlements and
+// connection-administration routes must never be registered here.
+const tools: McpTool[] = [
+  { name: 'dokkit_read_day', requiredScope: 'day:read', description: 'Read the authenticated user’s Dokkit day. Capacity is only returned when supported by saved work-window and estimate data; this tool does not invent capacity.', inputSchema: { type: 'object', properties: { date: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' }, timeZone: { type: 'string' } }, required: ['date', 'timeZone'], additionalProperties: false } },
+  { name: 'dokkit_stage_proposals', requiredScope: 'proposals:write', description: 'Stage natural-language work as reviewable Dokkit Capture proposals. This never writes tasks; the user must approve the exact proposals inside Dokkit.', inputSchema: { type: 'object', properties: { rawText: { type: 'string' }, timeZone: { type: 'string' } }, required: ['rawText'], additionalProperties: false } },
+  { name: 'dokkit_commit_approved_proposals', requiredScope: 'proposals:commit', description: 'Commit only after the user approved the exact proposal inside Dokkit. Machine confirmation alone cannot bypass owner approval.', inputSchema: { type: 'object', properties: { proposalId: { type: 'string' }, confirmed: { type: 'boolean', const: true } }, required: ['proposalId', 'confirmed'], additionalProperties: false } },
 ];
 
 async function authenticateAnyScope(request: NextRequest) {
@@ -49,12 +61,23 @@ export async function POST(request: NextRequest) {
   try { rpc = await request.json(); } catch { return errorRpc(null, -32700, 'Parse error'); }
   if (rpc?.jsonrpc !== '2.0' || typeof rpc.method !== 'string') return errorRpc(rpc?.id ?? null, -32600, 'Invalid request');
   if (rpc.method === 'notifications/initialized') return new NextResponse(null, { status: 202 });
-  if (rpc.method === 'initialize') return jsonRpc(rpc.id, { protocolVersion: '2025-03-26', capabilities: { tools: {} }, serverInfo: { name: 'dokkit', version: '1.1.0' } });
+  if (rpc.method === 'initialize') return jsonRpc(rpc.id, { protocolVersion: '2025-03-26', capabilities: { tools: {} }, serverInfo: { name: 'dokkit', version: '1.2.0' } });
   if (rpc.method === 'ping') return jsonRpc(rpc.id, {});
-  if (rpc.method === 'tools/list') return jsonRpc(rpc.id, { tools });
+  if (rpc.method === 'tools/list') {
+    const grantedTools = tools
+      .filter((tool) => auth.scopes.includes(tool.requiredScope))
+      .map(({ requiredScope: _requiredScope, ...tool }) => tool);
+    return jsonRpc(rpc.id, { tools: grantedTools });
+  }
   if (rpc.method !== 'tools/call') return errorRpc(rpc.id, -32601, 'Method not found');
 
   const name = rpc.params?.name;
+  const tool = tools.find((candidate) => candidate.name === name);
+  if (!tool) return errorRpc(rpc.id, -32602, 'Unknown tool');
+  if (!auth.scopes.includes(tool.requiredScope)) {
+    return jsonRpc(rpc.id, { isError: true, content: [{ type: 'text', text: 'This connection is not authorised for ' + tool.requiredScope + '.' }] });
+  }
+
   const args = rpc.params?.arguments ?? {};
   if (containsForbidden(args)) return jsonRpc(rpc.id, { isError: true, content: [{ type: 'text', text: 'Arguments must not include credentials, SQL, or user identifiers.' }] });
   const authorization = request.headers.get('authorization') || '';
