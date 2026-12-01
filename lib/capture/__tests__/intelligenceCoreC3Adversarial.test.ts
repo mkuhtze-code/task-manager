@@ -250,7 +250,7 @@ describe('Capture intelligence C3 — adversarial corpus', () => {
   });
 
   it('keeps a positive act after a contrastive negated sibling', () => {
-    const { interpreted, proposals } = resolved("Don't call Sarah, but invoice James today.");
+    const { interpreted, proposals } = resolved(\"Don't call Sarah, but invoice James today.\");
     expect(proposals.some((proposal) => /James/i.test(proposal.summary) && !proposal.blocked)).toBe(true);
     expect(proposals.some((proposal) => /Sarah/i.test(proposal.summary))).toBe(false);
     expect(interpreted.outcome).not.toBe('clarify');

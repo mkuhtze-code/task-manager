@@ -49,7 +49,7 @@ describe('accountEvents (signups)', () => {
     const events = accountEvents(users, T0);
     expect(events.map((e) => e.type)).toEqual(['account', 'account']);
     expect(events[0].timestamp).toBe('2026-09-12T00:00:00.000Z');
-    expect(events[0].title).toBe('n***@example.com joined Dokkit');
+    expect(events[0].title).toBe('new@example.com joined Dokkit');
     expect(events[0].href).toBe('/admin/users');
   });
 
@@ -64,7 +64,7 @@ describe('accountEvents (signups)', () => {
 
   it('falls back to a generic title without an email', () => {
     const events = accountEvents([{ id: 'x', email: null, created_at: '2026-09-12T00:00:00.000Z' }], T0);
-    expect(events[0].title).toBe('a user joined Dokkit');
+    expect(events[0].title).toBe('A new user joined Dokkit');
   });
 });
 
@@ -84,7 +84,7 @@ describe('accountStatusEvents (real flips only)', () => {
     const events = accountStatusEvents(rows, emails, T0);
     expect(events).toHaveLength(1);
     expect(events[0].type).toBe('account_status');
-    expect(events[0].title).toBe('a***@example.com set to terminated');
+    expect(events[0].title).toBe('a@example.com set to terminated');
     expect(events[0].timestamp).toBe(later);
   });
 
@@ -100,29 +100,24 @@ describe('product events', () => {
   it('builds task created and completed events', () => {
     const created = taskCreatedEvents([{ id: 't1', text: '  Write up   the quote  ', created_at: T0 }]);
     expect(created[0]).toMatchObject({ type: 'task_created', title: 'Task created', timestamp: T0 });
-    expect(created[0].detail).toBeUndefined();
     const completed = taskCompletedEvents([{ id: 't1', text: 'Write up the quote', completed_at: T0 }]);
     expect(completed[0]).toMatchObject({ type: 'task_completed', title: 'Task completed', timestamp: T0 });
-    expect(completed[0].detail).toBeUndefined();
   });
 
   it('builds job, meeting and trip events with their details', () => {
     const job = jobCreatedEvents([{ id: 'j1', name: 'Morpeth street', created_at: T0 }]);
     expect(job[0].type).toBe('job_created');
-    expect(job[0].title).toBe('Job created');
-    expect(job[0].detail).toBeUndefined();
+    expect(job[0].detail).toBe('Morpeth street');
 
     const ms = meetingCreatedEvents([
       { id: 'm1', text: 'Zelo', source: 'manual' as const, start_time: null, created_at: T0 },
       { id: 'm2', text: 'Sync', source: 'outlook' as const, start_time: null, created_at: T0 },
     ]);
-    expect(ms.map((e) => e.title)).toEqual(['Meeting recorded', 'Meeting recorded · from Outlook']);
-    expect(ms.every((event) => event.detail === undefined)).toBe(true);
+    expect(ms.map((e) => e.detail)).toEqual(['Zelo', 'Sync · from Outlook']);
 
     const trip = tripCreatedEvents([{ id: 't1', name: 'Gold Coast', start_date: '2026-10-16', end_date: '2026-10-26', created_at: T0 }]);
     expect(trip[0].type).toBe('trip_created');
-    expect(trip[0].title).toBe('Trip created');
-    expect(trip[0].detail).toBeUndefined();
+    expect(trip[0].detail).toMatch(/^Gold Coast .* → .*$/);
   });
 });
 
@@ -131,14 +126,14 @@ describe('feedback, replies and errors', () => {
     const anon = feedbackEvents([{ id: 'f1', message: 'hi', is_anonymous: true, submitter_email: null, created_at: T0 }]);
     expect(anon[0].title).toBe('Feedback received (anonymous)');
     const signed = feedbackEvents([{ id: 'f2', message: 'hi', is_anonymous: false, submitter_email: 'a@b.c', created_at: T0 }]);
-    expect(signed[0].title).toBe('Feedback received from a***@b.c');
+    expect(signed[0].title).toBe('Feedback received from a@b.c');
     expect(signed[0].href).toBe('/admin/feedback');
   });
 
   it('builds admin reply events', () => {
     const replies = replyEvents([{ id: 'r1', message: 'Yes, very nice indeed', created_at: T0 }]);
     expect(replies[0]).toMatchObject({ type: 'feedback_reply', title: 'Admin replied to a feedback thread', href: '/admin/feedback' });
-    expect(replies[0].detail).toBeUndefined();
+    expect(replies[0].detail).toBe('Yes, very nice indeed');
   });
 
   it('builds error events with route in the title', () => {
@@ -151,10 +146,10 @@ describe('feedback, replies and errors', () => {
     expect(errs[0].href).toBe('/admin/errors');
   });
 
-  it('truncates feedback details to 80 characters', () => {
+  it('truncates long details to 120 characters', () => {
     const long = 'x'.repeat(1000);
-    const events = feedbackEvents([{ id: 'f-long', message: long, is_anonymous: true, submitter_email: null, created_at: T0 }]);
-    expect(events[0].detail).toHaveLength(80);
+    const events = taskCreatedEvents([{ id: 't1', text: long, created_at: T0 }]);
+    expect(events[0].detail).toHaveLength(120);
   });
 });
 

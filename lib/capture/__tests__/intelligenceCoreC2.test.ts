@@ -106,7 +106,7 @@ describe('Capture intelligence core C2 — golden dump corpus', () => {
     const result = run('Call Ben, email Sarah, invoice James.');
     expect(reviewable(result)).toHaveLength(3);
     expect(result.proposals.map((proposal) => proposal.sourceText?.trim())).toEqual([
-      'Call Ben', 'email Sarah', 'invoice James.',
+      'Call Ben', 'email Sarah', 'invoice James',
     ]);
   });
 

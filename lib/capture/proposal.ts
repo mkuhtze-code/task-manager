@@ -321,7 +321,7 @@ function canonicalTaskFields(input: {
     ? null
     : resolveCaptureDueDate(
         itemText,
-        input.temporalResolvedDate ?? parsed.date ?? (implicitToday ? today : null),
+        parsed.date ?? input.temporalResolvedDate ?? (implicitToday ? today : null),
         today,
       );
   const scheduling = captureSchedulingFields({

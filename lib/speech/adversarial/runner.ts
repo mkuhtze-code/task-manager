@@ -2,7 +2,7 @@
  * Adversarial corpus runner — scores processCaptureSpeech on action outcomes.
  */
 
-import { writeFileSync, mkdirSync } from 'fs';
+import { readFileSync, writeFileSync, mkdirSync } from 'fs';
 import { join } from 'path';
 import { processCaptureSpeech } from '../captureAdapter';
 import type { SemanticActionOutcome } from '../semantic/types';
@@ -152,6 +152,10 @@ export function evaluateCase(c: AdversarialCase): CaseResult {
   };
 }
 
+export function loadCorpus(path?: string): AdversarialCase[] {
+  const p = path ?? join(process.cwd(), 'lib/speech/adversarial/corpus.json');
+  return JSON.parse(readFileSync(p, 'utf8')) as AdversarialCase[];
+}
 
 export type AdversarialReport = {
   commit: string;
@@ -165,7 +169,8 @@ export type AdversarialReport = {
   failures: CaseResult[];
 };
 
-export function runAdversarialCorpus(cases: AdversarialCase[]): AdversarialReport {
+export function runAdversarialCorpus(corpus?: AdversarialCase[]): AdversarialReport {
+  const cases = corpus ?? loadCorpus();
   const results = cases.map(evaluateCase);
   const failures = results.filter((r) => !r.passed);
   const byCategory: AdversarialReport['byCategory'] = {};

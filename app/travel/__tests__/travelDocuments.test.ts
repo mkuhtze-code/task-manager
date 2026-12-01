@@ -5,7 +5,7 @@ import {
   extractClockTime,
   matchTripDayForFlight,
   buildFlightActivityDraft,
-} from '@/lib/travel/travelDocuments';
+} from '../travelDocuments';
 
 describe('interpretTravelPaste', () => {
   it('reads a flight number and PNR', () => {

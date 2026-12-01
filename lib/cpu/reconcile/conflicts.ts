@@ -5,29 +5,15 @@ export function detectConflicts(contributions: CpuBrainContribution[]): Reconcil
   const observations = contributions.flatMap((c) => c.observations);
   const conflicts: ReconciledConflict[] = [];
 
-  // Decision observations describe different signal families (outcome,
-  // task intent, task action, authority). Comparing their raw values against
-  // each other manufactures conflicts: ACT, create_task and mayAct=true are
-  // compatible, not contradictory. Only compare like-for-like signals.
   const decisions = observations.filter((o) => o.kind === 'decision');
-  const signalGroups = new Map<string, typeof decisions>();
-  for (const decision of decisions) {
-    const key = decision.value.split('=', 1)[0]?.trim();
-    if (!key) continue;
-    const group = signalGroups.get(key) ?? [];
-    group.push(decision);
-    signalGroups.set(key, group);
-  }
-  for (const [signal, group] of signalGroups) {
-    const values = new Set(group.map((item) => item.value));
-    if (values.size > 1) {
-      conflicts.push({
-        kind: 'action',
-        severity: 'medium',
-        message: `Specialist contributions disagree about ${signal}.`,
-        evidence: group.map((item) => item.value),
-      });
-    }
+  const decisionValues = new Set(decisions.map((o) => o.value));
+  if (decisionValues.size > 1) {
+    conflicts.push({
+      kind: 'action',
+      severity: 'medium',
+      message: 'Specialist contributions contain different decision signals.',
+      evidence: decisions.map((o) => o.value),
+    });
   }
 
   const constraints = observations.filter((o) => o.kind === 'constraint');

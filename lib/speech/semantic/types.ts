@@ -50,7 +50,7 @@ export type CorrectionStep = {
 
 export type SemanticCondition = {
   raw: string;
-  kind: 'if' | 'unless' | 'when' | 'because' | 'unknown';
+  kind: 'if' | 'unless' | 'when' | 'unknown';
   confidence: Confidence;
 };
 

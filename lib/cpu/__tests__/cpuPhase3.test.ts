@@ -192,7 +192,7 @@ describe('Dokkit CPU Phase 3 — reconciliation', () => {
 
     expect(second.action.kind).toBe('create_task');
     if (second.action.kind === 'create_task') {
-      expect(second.action.text.toLowerCase()).toContain('call john');
+      expect(second.text.toLowerCase()).toContain('call john');
     }
   });
 

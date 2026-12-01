@@ -17,10 +17,6 @@ export function isEncounterCondition(value: string): boolean {
 export function extractCondition(clause: string): SemanticCondition | undefined {
   const encounter = extractEncounterConditionText(clause);
   if (encounter) return { raw: encounter, kind: 'when', confidence: 'medium' };
-  const becauseM = clause.match(/\bbecause\s+(.{3,80}?)(?=,|[.!?]|$)/i);
-  if (becauseM) {
-    return { raw: becauseM[0].trim(), kind: 'because', confidence: 'medium' };
-  }
   const ifM = clause.match(/\bif\s+(.{3,80}?)(?=,|[.!?]|$)/i);
   if (ifM) {
     return { raw: ifM[0].trim(), kind: 'if', confidence: 'medium' };
@@ -62,5 +58,5 @@ export function extractDependency(clause: string): SemanticDependency | undefine
 
 export function isActionWithCondition(clause: string, hasActionVerb: boolean): boolean {
   if (!hasActionVerb) return false;
-  return /\b(?:if|unless|when|once|because|next\s+time)\b/i.test(clause);
+  return /\b(?:if|unless|when|once|next\s+time)\b/i.test(clause);
 }

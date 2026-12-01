@@ -12,7 +12,7 @@ import {
   activateCollection,
   emptyActiveState,
   ACTIVE_HARD_TTL_MS,
-} from '../collections';
+} from '../index';
 
 describe('normalizeTitle', () => {
   it('collapses grocery variants', () => {

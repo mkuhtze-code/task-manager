@@ -112,13 +112,6 @@ function normalizeMatchText(value: string): string[] {
     .filter((w) => w.length > 0);
 }
 
-// Exact entity confirmation preserves what the user actually typed. Fuzzy
-// matching may expand "Rd" to "Road", but that alone cannot silently attach
-// a job to a location hint.
-function normalizeLiteralPhrase(value: string): string {
-  return value.toLocaleLowerCase().replace(/[.,]/g, ' ').replace(/\s+/g, ' ').trim();
-}
-
 function distinctTokens(value: string): string[] {
   const seen = new Set<string>();
   for (const w of normalizeMatchText(value)) {
@@ -240,6 +233,46 @@ export function resolveJobAndLocation(
     return { state: 'none', candidates: [] };
   }
 
+  // An explicit full job/location phrase is stronger than fuzzy token
+  // matching. In particular, road suffixes such as "Place" and "Street" are
+  // intentionally STOPWORDS for fuzzy matching, but they are meaningful when
+  // the user has actually typed the complete entity name. Without this
+  // boundary, "Angela Place" can collapse to "Angela" and become falsely
+  // ambiguous with other jobs containing Angela.
+  const normalizedQuery = normalizeMatchText(querySource).join(' ');
+  const exactNameJobs = jobs.filter(
+    (job) => normalizeMatchText(job.name).join(' ') === normalizedQuery,
+  );
+  if (exactNameJobs.length === 1) {
+    const job = exactNameJobs[0];
+    return {
+      state: 'known',
+      candidate: {
+        jobId: job.id,
+        jobName: job.name,
+        locationText: job.location_text ?? null,
+        lat: job.lat,
+        lng: job.lng,
+        matchedField: 'name',
+        score: 1,
+      },
+      candidates: [],
+    };
+  }
+  if (exactNameJobs.length > 1) {
+    return {
+      state: 'choose',
+      candidates: exactNameJobs.map((job) => ({
+        jobId: job.id,
+        jobName: job.name,
+        locationText: job.location_text ?? null,
+        lat: job.lat,
+        lng: job.lng,
+        matchedField: 'name' as const,
+        score: 1,
+      })),
+    };
+  }
 
   const candidates: JobLocationCandidate[] = [];
 
@@ -278,9 +311,12 @@ export function resolveJobAndLocation(
 
   reliable.sort((a, b) => b.score - a.score);
 
-  // V1.2: confirmed relationships are the only fuzzy-resolution path
-  // that can attach silently. If the user explicitly names a different
-  // candidate more strongly, keep the ambiguity visible.
+  // V1.2: user-confirmed relationships. A confirmed term has strong authority
+  // over a merely fuzzy textual match — but ONLY when it is unambiguous and
+  // the input does not textually identify a different entity more strongly.
+  // Genuine ambiguity stays ambiguous (the "Which one?" flow), and a
+  // relationship to an entity the lifecycle no longer considers active
+  // expires instead of forcing it.
   if (memory && memory.aliases.length > 0) {
     const aliasQueryTokens = new Set(normalizeMatchText(querySource));
     const known = matchesForConfirmedAliases(memory, reliable, aliasQueryTokens);
@@ -295,60 +331,44 @@ export function resolveJobAndLocation(
         }
         return { state: 'choose', candidates: known };
       }
-      return { state: 'choose', candidates: reliable };
     }
   }
 
-  // Only a literal full name in a place/location slot is explicit enough for
-  // silent resolution. Do not expand road abbreviations here: "Belgium Rd"
-  // is a location candidate requiring confirmation, not proof of a job named
-  // "Belgium Road".
-  if (parts.locationHint) {
-    const literalQuery = normalizeLiteralPhrase(parts.locationHint);
-    const exactNameJobs = jobs.filter(
-      (job) => normalizeLiteralPhrase(job.name) === literalQuery,
+  // WC-2: interrupt only when genuinely ambiguous.
+  // Full coverage of a job's name tokens → silent known (typed the real name).
+  function coversJobName(c: JobLocationCandidate): boolean {
+    const fieldTokens = distinctTokens(c.jobName);
+    if (fieldTokens.length === 0) return false;
+    return fieldTokens.every((f) =>
+      [...queryTokens].some((q) => tokenMatchesFieldToken(q, f))
     );
-    if (exactNameJobs.length === 1) {
-      const job = exactNameJobs[0];
-      return {
-        state: 'known',
-        candidate: {
-          jobId: job.id,
-          jobName: job.name,
-          locationText: job.location_text ?? null,
-          lat: job.lat,
-          lng: job.lng,
-          matchedField: 'name',
-          score: 1,
-        },
-        candidates: [],
-      };
-    }
-    if (exactNameJobs.length > 1) {
-      return {
-        state: 'choose',
-        candidates: exactNameJobs.map((job) => ({
-          jobId: job.id,
-          jobName: job.name,
-          locationText: job.location_text ?? null,
-          lat: job.lat,
-          lng: job.lng,
-          matchedField: 'name' as const,
-          score: 1,
-        })),
-      };
-    }
   }
 
-  // A fuzzy match is never a confirmed relationship. Even a high score may
-  // be an address match or a short-name collision, so keep it reviewable.
+  const HIGH_CONFIDENCE = 0.78;
   const CLEAR_WIN_GAP = 0.18;
+
   if (reliable.length === 1) {
-    return { state: 'proposed', candidate: reliable[0], candidates: reliable };
+    const only = reliable[0];
+    if (only.score >= HIGH_CONFIDENCE || coversJobName(only)) {
+      return { state: 'known', candidate: only, candidates: reliable };
+    }
+    // Weak single candidate — still ask once (short confirm), not silent.
+    if (only.score >= 0.34) {
+      return { state: 'proposed', candidate: only, candidates: reliable };
+    }
+    return { state: 'none', candidates: [] };
   }
 
   const top = reliable[0];
   const second = reliable[1];
+  if (
+    (top.score >= HIGH_CONFIDENCE || coversJobName(top)) &&
+    top.score - second.score >= CLEAR_WIN_GAP
+  ) {
+    return { state: 'known', candidate: top, candidates: reliable };
+  }
+
+  // One clear lead, not quite silent — one-line confirm.
   if (top.score >= 0.5 && top.score - second.score >= CLEAR_WIN_GAP) {
     return { state: 'proposed', candidate: top, candidates: reliable };
   }

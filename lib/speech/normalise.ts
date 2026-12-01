@@ -168,7 +168,7 @@ export function detectCorrections(text: string): { text: string; corrections: Co
     return String(prefix) + String(correctedEntity).trim();
   });
   const midCorrection =
-    /\b(.{2,40}?)\s*(?:[,—-]\s*)?(?:actually|sorry|i\s+mean|instead|wait,?\s+(?:no|actually|i\s+mean)|(?<!don['’]t\s)make\s+that|change\s+that)(?:\s*[,—-]\s*|\s+)(.{2,40}?)(?=[.!?…]|\s+while\b|$)/gi;
+    /\b(.{2,40}?)\s*(?:[,—-]\s*)?(?:actually|sorry|i\s+mean|rather|instead|wait,?\s+(?:no|actually|i\s+mean)|(?<!don['’]t\s)make\s+that|change\s+that)(?:\s*[,—-]\s*|\s+)(.{2,40}?)(?=[.!?…]|\s+while\b|$)/gi;
   working = working.replace(midCorrection, (full, original, corrected) => {
     const o = String(original).trim();
     const c = String(corrected).trim();
@@ -183,7 +183,7 @@ export function detectCorrections(text: string): { text: string; corrections: Co
     });
     return c;
   });
-  const notBut = /\bnot\s+(.{1,30}?)\s*(?:,|—|-)?\s+but\s+(.{1,30}?)(?=[.!?]|$)/gi;
+  const notBut = /\bnot\s+(.{1,30}?)\s*[,—-]?\s*(?:but\s+)?(.{1,30}?)(?=[.!?]|$)/gi;
   working = working.replace(notBut, (full, original, corrected) => {
     const o = String(original).trim();
     const c = String(corrected).trim();
@@ -197,7 +197,7 @@ export function detectCorrections(text: string): { text: string; corrections: Co
     });
     return c;
   });
-  const noSwap = /\b(.{1,25}?)\s*(?:,|—|–|-)\s*no\b\s*(?:,|—|–|-)?\s+(.{1,25}?)(?=[.!?]|$)/gi;
+  const noSwap = /\b(.{1,25}?)\s*[,—-]?\s+no[,—-]?\s+(.{1,25}?)(?=[.!?]|$)/gi;
   working = working.replace(noSwap, (full, original, corrected) => {
     const o = String(original).trim();
     const c = String(corrected).trim();

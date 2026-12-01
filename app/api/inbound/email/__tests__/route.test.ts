@@ -16,7 +16,6 @@ describe('inbound email webhook gates',()=>{
   vi.clearAllMocks();
   process.env.INBOUND_EMAIL_WEBHOOK_SECRET='whsec_test';
   process.env.INBOUND_EMAIL_DOMAIN='in.dokkit.space';
-  process.env.RESEND_API_KEY='re_test_webhook';
   mocks.verify.mockReturnValue(true);
   mocks.stage.mockResolvedValue({id:'proposal-batch-1'});
   mocks.prior=null;

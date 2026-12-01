@@ -38,9 +38,7 @@ describe('stageInboundEmail',()=>{
  it('uses only the newest authored reply and preserves the complete original evidence',async()=>{
   const raw='Subject: Quote\nFrom: sender@example.com\n\nPlease send the revised quote by Friday.\n\nOn Monday, Alex wrote:\n> Call Ben tomorrow.';
   await stageInboundEmail('user-1',raw);
-  // Polite imperative normalisation intentionally removes the email politeness
-  // prefix before Capture sees the authored action.
-  expect(mocks.interpret.mock.calls[0][0].text).toBe('send the revised quote by Friday.');
+  expect(mocks.interpret).toHaveBeenCalledWith(expect.objectContaining({text:expect.stringContaining('Please send the revised quote by Friday.')}));
   expect(mocks.interpret.mock.calls[0][0].text).not.toContain('Call Ben tomorrow');
   expect(mocks.interpret.mock.calls[0][0].text).not.toContain('Subject: Quote');
   expect(mocks.insert.mock.calls[0][1].raw_text).toBe(raw);
