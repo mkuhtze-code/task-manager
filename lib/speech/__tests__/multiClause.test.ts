@@ -35,9 +35,17 @@ describe('high-recall operational separators', () => {
     const clauses = extractActionClauses(
       'Head to the office first before heading to site tomorrow morning; call the supplier at 11am.',
     );
-    expect(clauses).toHaveLength(3);
-    expect(clauses[1].raw.toLowerCase()).toContain('before heading');
-    expect(clauses[2].raw.toLowerCase()).toContain('call the supplier');
+    expect(clauses).toHaveLength(2);
+    expect(clauses[0].raw.toLowerCase()).toContain('before heading');
+    expect(clauses[1].raw.toLowerCase()).toContain('call the supplier');
+  });
+
+  it('splits a new action introduced by “oh and”', () => {
+    expect(extractActionClauses('Get the car serviced, send Sarah the update, oh and pick up groceries on your way home.').map((clause) => clause.raw.trim())).toEqual([
+      'Get the car serviced',
+      'send Sarah the update',
+      'pick up groceries on your way home.',
+    ]);
   });
 
   it('keeps compound object lists intact across commas and conjunctions', () => {
