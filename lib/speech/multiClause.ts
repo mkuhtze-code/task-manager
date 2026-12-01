@@ -116,6 +116,40 @@ function splitCommitmentFrames(part: string): string[] {
 }
 
 /**
+ * Split a coordinated sequence only when the right side starts a fresh
+ * action verb. This preserves compound objects ("buy cable ties and
+ * markers") while retaining each imperative in "call, and email, and invoice".
+ */
+function splitCoordinatedActionFrames(part: string): string[] {
+  const pieces = part.split(/\s+(?:and|also)\s+(?=(?:call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|going|head|heading|drive|driving|travel|travelling|traveling|visit|visiting|stop|stopping|arrive|arriving|attend|attending|return)\b)/i);
+  if (pieces.length < 2) return [part];
+
+  const frames: string[] = [];
+  let current = pieces[0].trim();
+  for (const next of pieces.slice(1)) {
+    if (beginsWithIndependentFrame(current) && beginsWithAction(next)) {
+      frames.push(current);
+      current = next.trim();
+    } else {
+      current += ' and ' + next.trim();
+    }
+  }
+  frames.push(current);
+  return frames;
+}
+
+/**
+ * "Before/after + action" introduces a dependent action span. Keep the
+ * dependency cue on that span; do not split ordinary time modifiers such as
+ * "after lunch" or noun phrases such as "after the site visit".
+ */
+function splitTravelDependencyFrames(part: string): string[] {
+  return part.split(/\s+(?=(?:before|after)\s+(?:(?:i|we)\s+)?(?:go|going|head|heading|drive|driving|travel|travelling|traveling|visit|visiting|stop|stopping|arrive|arriving|attend|attending|return)\b)/i)
+    .map((frame) => frame.trim())
+    .filter(Boolean);
+}
+
+/**
  * Prefer sentence / discourse boundaries; only split a coordinated frame
  * when a new speaker commitment cue begins or a reminder carries independent
  * actions. Candidate extraction is deliberately conservative.
@@ -143,6 +177,8 @@ export function extractActionClauses(text: string): ActionClause[] {
 
   const frames = discourseParts
     .flatMap(splitCommitmentFrames)
+    .flatMap(splitTravelDependencyFrames)
+    .flatMap(splitCoordinatedActionFrames)
     // A standalone "Also," is a discourse connective, never an action clause.
     .filter((frame) => !/^also,?$/i.test(frame.trim()));
   if (frames.length >= 2) {
