@@ -43,7 +43,23 @@ describe('high-recall operational separators', () => {
   it('keeps compound object lists intact across commas and conjunctions', () => {
     const clauses = extractActionClauses('Buy cable ties, markers and screws for the van.');
     expect(clauses).toHaveLength(1);
+  })
+  
+  it('splits repeated coordinated imperatives without splitting compound objects', () => {
+    expect(extractActionClauses('Call Ben and email Sarah and invoice James.').map((clause) => clause.raw.trim())).toEqual([
+      'Call Ben', 'email Sarah', 'invoice James.',
+    ]);
+    expect(extractActionClauses('Buy cable ties and markers for the van.')).toHaveLength(1);
   });
+
+  it('keeps before/after travel dependencies as distinct action spans', () => {
+    expect(extractActionClauses('Call Jordan before heading to Mellons Bay.').map((clause) => clause.raw.trim())).toEqual([
+      'Call Jordan', 'before heading to Mellons Bay.',
+    ]);
+    expect(extractActionClauses('Email Sarah after driving to Harbour View.').map((clause) => clause.raw.trim())).toEqual([
+      'Email Sarah', 'after driving to Harbour View.',
+    ]);
+  });;
 });
 
 
