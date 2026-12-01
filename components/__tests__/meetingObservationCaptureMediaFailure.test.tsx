@@ -77,8 +77,8 @@ beforeEach(() => {
 describe('observation capture: a device failure to store bytes is a calm no-op', () => {
   it('shows the storage error, keeps the draft open with text, and never attaches the photo', async () => {
     render(<Harness />);
-    fireEvent.click(screen.getByRole('button', { name: '+ Observation' }));
-    const composer = screen.getByPlaceholderText('What did you see, hear or notice?');
+    fireEvent.click(screen.getByRole('button', { name: '+ Note' }));
+    const composer = screen.getByPlaceholderText('What did the customer say or want?');
     fireEvent.change(composer, { target: { value: 'the write must not kill this draft' } });
 
     fireEvent.click(screen.getByRole('button', { name: '+ Photo' }));
@@ -90,8 +90,8 @@ describe('observation capture: a device failure to store bytes is a calm no-op',
 
     // The surface is still open, the text is intact, and no failed photo
     // is staged as if it had succeeded.
-    expect(screen.getByPlaceholderText('What did you see, hear or notice?')).toBeTruthy();
-    expect((screen.getByPlaceholderText('What did you see, hear or notice?') as HTMLTextAreaElement).value).toBe(
+    expect(screen.getByPlaceholderText('What did the customer say or want?')).toBeTruthy();
+    expect((screen.getByPlaceholderText('What did the customer say or want?') as HTMLTextAreaElement).value).toBe(
       'the write must not kill this draft'
     );
     expect(screen.queryAllByRole('button', { name: 'Remove' })).toHaveLength(0);
