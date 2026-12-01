@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
-const mocks=vi.hoisted(()=>({from:vi.fn(),verify:vi.fn(),stage:vi.fn(),mailbox:null as any,insert:vi.fn()}));
+const mocks=vi.hoisted(()=>({from:vi.fn(),verify:vi.fn(),stage:vi.fn(),mailbox:null as any,prior:null as any,insert:vi.fn(),update:vi.fn()}));
 vi.mock('@/lib/supabaseAdmin',()=>({supabaseAdmin:{from:(...args:unknown[])=>mocks.from(...args)}}));
 vi.mock('@/lib/integrations/resendWebhook',()=>({verifyResendSignature:(...args:unknown[])=>mocks.verify(...args)}));
 vi.mock('@/lib/integrations/emailCapture',()=>({stageInboundEmail:(...args:unknown[])=>mocks.stage(...args)}));
@@ -18,11 +18,14 @@ describe('inbound email webhook gates',()=>{
   process.env.INBOUND_EMAIL_DOMAIN='in.dokkit.space';
   mocks.verify.mockReturnValue(true);
   mocks.stage.mockResolvedValue({id:'proposal-batch-1'});
+  mocks.prior=null;
   mocks.from.mockImplementation((table:string)=>{
    const q:any={
     select:()=>q,eq:()=>q,insert:(value:any)=>{mocks.insert(table,value);return q;},
-    maybeSingle:async()=>({data:table==='inbound_mailboxes'?mocks.mailbox:null,error:null}),
-    then:(resolve:any,reject:any)=>Promise.resolve({data:null,error:null}).then(resolve,reject),
+    maybeSingle:async()=>({data:table==='inbound_mailboxes'?mocks.mailbox:mocks.prior,error:null}),
+    single:async()=>({data:{id:'message-1'},error:null}),
+    update:(value:any)=>{mocks.update(table,value);return q;},
+    then:(resolve:any,reject:any)=>Promise.resolve({data:null,error:null,count:0}).then(resolve,reject),
    };
    return q;
   });
