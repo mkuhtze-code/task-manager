@@ -454,7 +454,10 @@ function nextWeekday(from: Date, targetDow: number, forceNext: boolean): Date {
   const d = new Date(from);
   const current = d.getDay();
   let delta = (targetDow - current + 7) % 7;
-  if (delta === 0) delta = forceNext ? 7 : 0;
+  // "Next Friday" means the Friday in the following week, even when the
+  // upcoming Friday is only one day away. A plain weekday still means the
+  // next occurrence (including today when it is already that weekday).
+  if (forceNext) delta = delta === 0 ? 7 : delta + 7;
   d.setDate(d.getDate() + delta);
   return d;
 }
