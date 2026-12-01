@@ -379,6 +379,16 @@ function resolvePlace(
     return proposal.locationText;
   }
 
+  const rawLocalSource = proposalLocalSource(rawText, proposal.summary);
+  const rawLocalMatches = context.places.filter((place) =>
+    [place.name, ...(place.keywords ?? [])].some((label) => phraseMatches(rawLocalSource, label))
+  );
+  const rawLocalDistinct = [
+    ...new Map(rawLocalMatches.map((place) => [normalize(place.name), place] as const)).values(),
+  ];
+  if (rawLocalDistinct.length === 1) return rawLocalDistinct[0].name;
+  if (rawLocalDistinct.length > 1) return null;
+
   const matches = context.places.filter((place) =>
     [place.name, ...(place.keywords ?? [])].some((label) => phraseMatches(source, label))
   );
