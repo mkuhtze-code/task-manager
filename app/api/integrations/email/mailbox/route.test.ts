@@ -28,7 +28,7 @@ describe('inbound mailbox address API', () => {
         insert: (value: any) => { mocks.inserted = value; return q; },
         update: (value: any) => { mocks.updated = value; return q; },
         maybeSingle: async () => ({ data: table === 'inbound_mailboxes' ? (mocks.updated ? { ...(mocks.existing ?? {}), ...mocks.updated } : mocks.existing) : null, error: mocks.updateError }),
-        single: async () => ({ data: { local_part: mocks.inserted?.local_part }, error: mocks.insertError }),
+        single: async () => ({ data: mocks.insertError ? null : { local_part: mocks.inserted?.local_part }, error: mocks.insertError }),
       };
       return q;
     });
@@ -47,6 +47,11 @@ describe('inbound mailbox address API', () => {
   it('returns a conflict when the requested address is already claimed', async () => {
     mocks.insertError = { code: '23505' };
     expect((await POST(req('POST', { localPart: 'milesk' }))).status).toBe(409);
+  });
+  it('returns a conflict when a rename collides with another mailbox', async () => {
+    mocks.existing = { local_part: 'oldrandom', allow_from: null };
+    mocks.updateError = { code: '23505' };
+    expect((await PATCH(req('PATCH', { localPart: 'milesk' }))).status).toBe(409);
   });
   it('renames an existing mailbox without changing its mailbox identity', async () => {
     mocks.existing = { local_part: 'oldrandom', allow_from: null };
