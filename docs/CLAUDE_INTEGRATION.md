@@ -242,7 +242,7 @@ Add a custom remote MCP connector using the URL above. Choose **Sign in now**. F
 
 ### Token validation and permissions
 
-Supabase issues OAuth access tokens using authorization-code flow with PKCE and refresh-token rotation. Dokkit validates each token with Supabase Auth, requires the OAuth `client_id` claim, checks the user's account remains active, and derives the workspace user ID from the validated token. Ordinary first-party browser session tokens are not accepted as MCP credentials.
+Supabase issues OAuth access tokens using authorization-code flow with PKCE and refresh-token rotation. Dokkit validates each token with Supabase Auth, requires the OAuth `client_id` claim, checks the user's account remains active, and derives the workspace user ID from the validated token. Ordinary first-party browser session tokens are not accepted as MCP credentials. Conversely, OAuth client tokens are rejected by the ordinary Dokkit `verifyUser` API guard and the two account-initialization endpoints; they are accepted only by the dedicated MCP API routes.
 
 Supabase currently supports standard OIDC scopes rather than custom API scopes. The Dokkit consent page therefore describes the full MCP tool capability set, and the MCP server exposes only these bounded operations:
 
@@ -250,7 +250,7 @@ Supabase currently supports standard OIDC scopes rather than custom API scopes. 
 - `dokkit_stage_proposals` — stage Capture proposals; no task writes occur.
 - `dokkit_commit_approved_proposals` — commit only after the workspace owner approved the exact proposal inside Dokkit.
 
-All data access is owner-scoped. The server never accepts a user ID, SQL, or credential as a tool argument. Proposal commit remains gated by the persisted owner-approved state. Existing `dkt_live_` integration keys remain supported for legacy non-OAuth clients and can be revoked independently.
+All data access is owner-scoped. The server never accepts a user ID, SQL, or credential as a tool argument. Proposal commit remains gated by the persisted owner-approved state. Existing `dkt_live_` integration keys remain supported for legacy non-OAuth clients and can be revoked independently. Migration `20261201110000_restrict_oauth_tokens_to_mcp.sql` adds restrictive RLS policies to every existing public table and `storage.objects`, denying direct Data API and Storage API access to JWTs carrying `client_id`. Normal first-party sessions have no `client_id` and are unaffected; Dokkit's MCP server uses service-role access only after validating the OAuth token and resolving its owner. New public tables must preserve this restriction when RLS is enabled.
 
 ### Discovery and challenge
 
