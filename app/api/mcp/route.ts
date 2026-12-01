@@ -16,6 +16,7 @@ async function authenticateAnyScope(request:NextRequest) {
  }
  return {ok:false as const,error:'A valid Dokkit integration token is required.',status:403};
 }
+function hasOnlyKeys(value:unknown, allowed:string[]) { return !!value && typeof value==='object' && !Array.isArray(value) && Object.keys(value as object).every((key)=>allowed.includes(key)); }
 function containsForbidden(value:unknown):boolean {
  if(!value||typeof value!=='object') return false;
  return Object.entries(value as Record<string,unknown>).some(([key,v])=>['token','sql','userid','user_id'].includes(key.toLowerCase())||containsForbidden(v));
@@ -40,13 +41,16 @@ export async function POST(request:NextRequest) {
  try {
   let response:Response;
   if(name==='dokkit_read_day') {
+   if(!hasOnlyKeys(args,['date','timeZone'])) return jsonRpc(rpc.id,{isError:true,content:[{type:'text',text:'Only date and timeZone are accepted.'}]});
    if(typeof args.date!=='string'||typeof args.timeZone!=='string') return jsonRpc(rpc.id,{isError:true,content:[{type:'text',text:'date and timeZone are required.'}]});
    const url=new URL('/app/api/claude/v1/day',request.url); url.searchParams.set('date',args.date);url.searchParams.set('timeZone',args.timeZone);
    response=await readDay(new NextRequest(url,{headers}));
   } else if(name==='dokkit_stage_proposals') {
+   if(!hasOnlyKeys(args,['rawText','timeZone'])) return jsonRpc(rpc.id,{isError:true,content:[{type:'text',text:'Only rawText and timeZone are accepted.'}]});
    if(typeof args.rawText!=='string'||!args.rawText.trim()||args.rawText.length>20000) return jsonRpc(rpc.id,{isError:true,content:[{type:'text',text:'rawText must contain 1–20,000 characters.'}]});
    response=await stageProposals(new NextRequest(new URL('/app/api/claude/v1/proposals',request.url),{method:'POST',headers,body:JSON.stringify({rawText:args.rawText,timeZone:args.timeZone})}));
   } else if(name==='dokkit_commit_approved_proposals') {
+   if(!hasOnlyKeys(args,['proposalId','confirmed'])) return jsonRpc(rpc.id,{isError:true,content:[{type:'text',text:'Only proposalId and confirmed are accepted.'}]});
    if(typeof args.proposalId!=='string'||args.confirmed!==true) return jsonRpc(rpc.id,{isError:true,content:[{type:'text',text:'proposalId and confirmed:true are required.'}]});
    response=await commitProposals(new NextRequest(new URL('/app/api/claude/v1/proposals/'+encodeURIComponent(args.proposalId)+'/commit',request.url),{method:'POST',headers,body:JSON.stringify({confirmed:true})}),{params:{proposalId:args.proposalId}});
   } else return errorRpc(rpc.id,-32602,'Unknown tool');
