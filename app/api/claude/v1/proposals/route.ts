@@ -35,7 +35,7 @@ async function loadGraph(userId: string): Promise<{ graph: CaptureGraphContext; 
 }
 
 export async function POST(request: NextRequest) {
-  const auth = await authenticateClaudeRequest(request, 'proposals:write');
+  const auth = await authenticateClaudeRequest(request, 'tasks:manage');
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
   let body: {
@@ -43,6 +43,7 @@ export async function POST(request: NextRequest) {
     batch?: unknown;
     source?: unknown;
     timeZone?: unknown;
+    requestId?: unknown;
   } = {};
   try { body = await request.json(); } catch {
     return NextResponse.json({ error: 'Invalid JSON body.' }, { status: 400 });
@@ -91,8 +92,35 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Provide rawText or a validated agent proposal batch.' }, { status: 400 });
   }
 
-  // Machine-created proposals always wait for explicit human approval. A high
-  // confidence score can improve ordering, never remove the review boundary.
+  // Capture proposals are staged as a short-lived execution record. The MCP
+  // caller may commit this Claude-originated batch in the same authorised action;
+  // external sources continue to use the separate Incoming approval path.
+  const requestId = typeof body.requestId === 'string' ? body.requestId : null;
+  if (source === 'claude' && (!requestId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId))) {
+    return NextResponse.json({ error: 'A stable UUID requestId is required for retry-safe direct task creation.' }, { status: 400 });
+  }
+  if (source === 'claude' && requestId) {
+    const { data: existing, error: existingError } = await supabaseAdmin.from('integration_proposals')
+      .select('id,raw_text,proposals,status,created_at,expires_at')
+      .eq('user_id', auth.userId).eq('source', 'claude').eq('request_id', requestId).maybeSingle();
+    if (existingError) return NextResponse.json({ error: 'Could not check the existing task request.' }, { status: 503 });
+    if (existing) {
+      if (existing.raw_text !== rawText) return NextResponse.json({ error: 'This requestId was already used for different task text.' }, { status: 409 });
+      if (new Date(existing.expires_at).getTime() <= Date.now() && existing.status !== 'committed') return NextResponse.json({ error: 'This task request has expired; use a new requestId.' }, { status: 410 });
+      return NextResponse.json({
+        status: existing.status,
+        proposalId: existing.id,
+        reviewUrl: '/app/integrations/claude/review/' + existing.id,
+        createdAt: existing.created_at,
+        expiresAt: existing.expires_at,
+        reviewRequired: existing.status !== 'committed',
+        committed: existing.status === 'committed',
+        message: existing.status === 'committed' ? 'This exact request was already committed.' : 'Resuming the existing Capture request; no duplicate batch was created.',
+        proposals: Array.isArray(existing.proposals) ? existing.proposals : [],
+      }, { status: 200 });
+    }
+  }
+
   const safeProposals = proposals.map((proposal) => ({
     ...proposal,
     jobName: proposal.jobId ? graph.jobs.find((job) => job.id === proposal.jobId)?.name ?? null : null,
@@ -109,6 +137,7 @@ export async function POST(request: NextRequest) {
       user_id: auth.userId,
       token_id: auth.tokenId,
       source,
+      request_id: source === 'claude' ? requestId : null,
       raw_text: rawText,
       proposals: safeProposals,
       status: 'needs_review',
