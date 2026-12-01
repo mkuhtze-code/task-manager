@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { authenticateClaudeRequest } from '@/lib/claudeAuth';
 import { GET as readDay } from '@/app/api/claude/v1/day/route';
 import { POST as stageProposals } from '@/app/api/claude/v1/proposals/route';
 import { POST as commitProposals } from '@/app/api/claude/v1/proposals/[proposalId]/commit/route';
@@ -8,6 +9,13 @@ const tools=[
  {name:'dokkit_stage_proposals',description:'Stage natural-language work as reviewable Dokkit Capture proposals. This never writes tasks; the user must approve the exact proposals inside Dokkit.',inputSchema:{type:'object',properties:{rawText:{type:'string'},timeZone:{type:'string'}},required:['rawText'],additionalProperties:false}},
  {name:'dokkit_commit_approved_proposals',description:'Commit only after the user approved the exact proposal inside Dokkit. Machine confirmation alone cannot bypass owner approval.',inputSchema:{type:'object',properties:{proposalId:{type:'string'},confirmed:{type:'boolean',const:true}},required:['proposalId','confirmed'],additionalProperties:false}},
 ];
+async function authenticateAnyScope(request:NextRequest) {
+ for (const scope of ['day:read','proposals:write','proposals:commit'] as const) {
+  const result=await authenticateClaudeRequest(request,scope);
+  if(result.ok || result.status!==403) return result;
+ }
+ return {ok:false as const,error:'A valid Dokkit integration token is required.',status:403};
+}
 function containsForbidden(value:unknown):boolean {
  if(!value||typeof value!=='object') return false;
  return Object.entries(value as Record<string,unknown>).some(([key,v])=>['token','sql','userid','user_id'].includes(key.toLowerCase())||containsForbidden(v));
@@ -17,6 +25,8 @@ function errorRpc(id:unknown,code:number,message:string){return NextResponse.jso
 export async function POST(request:NextRequest) {
  const authorization=request.headers.get('authorization')||'';
  if(!/^Bearer dkt_live_[A-Za-z0-9_-]{40,}$/.test(authorization)) return NextResponse.json({error:'A valid Dokkit integration token is required.'},{status:401});
+ const auth=await authenticateAnyScope(request);
+ if(!auth.ok) return NextResponse.json({error:auth.error},{status:auth.status});
  let rpc:any; try{rpc=await request.json();}catch{return errorRpc(null,-32700,'Parse error');}
  if(rpc?.jsonrpc!=='2.0'||typeof rpc.method!=='string') return errorRpc(rpc?.id??null,-32600,'Invalid request');
  if(rpc.method==='notifications/initialized') return new NextResponse(null,{status:202});
