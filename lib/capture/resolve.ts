@@ -139,7 +139,7 @@ function proposalLocalSource(source: string, summary: string): string {
   return winners.length === 1 ? winners[0].clause : winners.map((item) => item.clause).join(' ');
 }
 
-const ACTION_BETWEEN_JOB_ANCHOR_RE = /\\b(?:call|email|send|message|text|inspect|measure|photograph|drive|head|travel|visit|meet|check|quote|invoice|prepare|clean|sort|repair|install|fix|book|schedule|organise|organize|collect|pick\\s+up|drop\\s+off|attend|review|confirm|chase|pay|reply|work)\\b/i;
+const ACTION_BETWEEN_JOB_ANCHOR_RE = /\b(?:call|email|send|message|text|inspect|measure|photograph|drive|head|travel|visit|meet|check|quote|invoice|prepare|clean|sort|repair|install|fix|book|schedule|organise|organize|collect|pick\s+up|drop\s+off|attend|review|confirm|chase|pay|reply|work)\b/i;
 
 function nearestScopedJob(
   rawText: string,
@@ -159,7 +159,7 @@ function nearestScopedJob(
   const sentenceStart = Math.max(
     rawLower.lastIndexOf('.', proposalStart),
     rawLower.lastIndexOf(';', proposalStart),
-    rawLower.lastIndexOf('\\n', proposalStart),
+    rawLower.lastIndexOf('\n', proposalStart),
   ) + 1;
   const matches: Array<{ id: string; index: number }> = [];
   for (const job of context.jobs) {
@@ -319,7 +319,7 @@ function nearestScopedPlace(
   const sentenceStart = Math.max(
     rawLower.lastIndexOf('.', proposalStart),
     rawLower.lastIndexOf(';', proposalStart),
-    rawLower.lastIndexOf('\\n', proposalStart),
+    rawLower.lastIndexOf('\n', proposalStart),
   ) + 1;
   const matches: Array<{ name: string; index: number }> = [];
   for (const place of context.places) {
