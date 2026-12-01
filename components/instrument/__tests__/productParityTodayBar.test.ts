@@ -9,6 +9,7 @@ describe('Product parity — Today is the floor', () => {
   const meetings = read('app/meetings/page.tsx');
   const travel = read('app/travel/page.tsx');
   const jobDetail = read('app/jobs/[jobId]/page.tsx');
+  const jobWorkPlan = read('components/jobs/JobWorkPlan.tsx');
   const meetingDetail = read('app/meetings/[meetingId]/page.tsx');
   const tripDetail = read('app/travel/[tripId]/page.tsx');
   const chrome = read('components/AppChrome.tsx');
@@ -71,9 +72,11 @@ describe('Product parity — Today is the floor', () => {
 
   it('Job identity and task body use the shared detail section grammar', () => {
     expect(jobDetail).toContain('job-head ins-detail-identity-panel');
-    expect(jobDetail).toContain('ins-detail-section--tasks');
-    expect(jobDetail).toContain('Tasks</h2>');
-    expect(jobDetail).toContain('onClick={openCapture}');
+    expect(jobDetail).toContain('<JobWorkPlan');
+    expect(jobDetail).toContain('onAddTask={openCapture}');
+    expect(jobWorkPlan).toContain('ins-detail-section--tasks');
+    expect(jobWorkPlan).toContain('Tasks</h2>');
+    expect(jobWorkPlan).toContain('onClick={onAddTask}');
     expect(jobDetail).toContain('InstrumentLoadingState');
     expect(jobDetail).toContain('ins-detail-state--error');
   });
