@@ -21,7 +21,7 @@ describe('inbound email webhook gates',()=>{
   mocks.prior=null;
   mocks.from.mockImplementation((table:string)=>{
    const q:any={
-    select:()=>q,eq:()=>q,insert:(value:any)=>{mocks.insert(table,value);return q;},
+    select:()=>q,eq:()=>q,gte:()=>q,in:()=>q,insert:(value:any)=>{mocks.insert(table,value);return q;},
     maybeSingle:async()=>({data:table==='inbound_mailboxes'?mocks.mailbox:mocks.prior,error:null}),
     single:async()=>({data:{id:'message-1'},error:null}),
     update:(value:any)=>{mocks.update(table,value);return q;},
