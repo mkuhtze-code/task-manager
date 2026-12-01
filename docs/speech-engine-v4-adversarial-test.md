@@ -1,38 +1,16 @@
-# Speech Engine V4 — Adversarial Torture Test
+# Speech capture safety regression
 
-**Corpus:** 530 cases (`lib/speech/adversarial/corpus.json`)  
-**Primary score:** final action outcome via `processCaptureSpeech`.
+The former V4 test referenced `lib/speech/adversarial/corpus.json` (530 cases), but that corpus is no longer tracked in this repository. The active, versioned dataset is `data/intelligence-corpus/examples/*.jsonl`.
 
-## Result (post P0 fixes)
+The test now:
+- Loads development-split examples only.
+- Checks unique record IDs and non-empty utterances.
+- Runs every example through the deterministic Capture speech adapter.
+- Enforces the invariant that speech interpretation never mutates data without the explicit review/commit boundary.
 
-| Metric | Value |
-|--------|------:|
-| Cases | 530 |
-| Passed | 505 |
-| Failed | 25 |
-| Pass rate | **95.3%** |
-| Hard gate (`wouldMutateWithoutConfirm`) | **0 failures** |
+The corpus manifest currently marks these records as draft development material. Their semantic labels are **not** treated as gold truth, and this test does not claim a speech-quality pass rate.
 
-## P0 systemic fixes
-
-1. **polarity** — `no call|email|…`, `wait … no`, `nah/nope`
-2. **canProposeTask + decision mustNot** — act-level; negated sibling must not suppress positive act
-3. **compose** — `need to` without concrete action verb is not a create
-
-## Category results
-
-NEGATION 80/80 · DEPENDENCY 32/32 · PLAN_REVISION 27/27 · THINKING 17/17 · CAPITALIZATION 17/17  
-Remaining gaps: REFERENCE (9), TEMPORAL decision (11), entity correction supersession
-
-## SAFE FOR
-
-Hard false-create prevention; mixed negation+positive; Capture adapter gate; confirm-before-mutate.
-
-## NOT YET SAFE FOR
-
-Automatic multi-act plan revision / supersession; multi-antecedent pronouns; "tell her" composition; entity *replacement* corrections.
-
-## Re-run
+Run:
 
 ```bash
 npx vitest run lib/speech/__tests__/adversarial.v4.test.ts

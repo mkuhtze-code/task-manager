@@ -20,6 +20,26 @@ function requestDateMatches(dateHint: string | null, iso: string | null | undefi
   return normalized === date || normalized.includes(date) || date.includes(normalized);
 }
 
+const GENERIC_JOB_NAME_TOKENS = new Set([
+  'job', 'site', 'house', 'home', 'road', 'street', 'avenue', 'place',
+  'building', 'project', 'property', 'renovation', 'extension',
+]);
+
+function uniquelyMentionedJob(
+  requestText: string | null | undefined,
+  jobs: NonNullable<UniversalContext['work']['jobs']['items']>,
+): NonNullable<UniversalContext['work']['jobs']['items']>[number] | null {
+  const sourceTokens = new Set(normalize(requestText).split(/\s+/).filter(Boolean));
+  if (!sourceTokens.size) return null;
+  const matches = jobs.filter((job) => {
+    const nameTokens = normalize(job.name).split(/\s+/).filter((token) =>
+      token.length >= 4 && !GENERIC_JOB_NAME_TOKENS.has(token),
+    );
+    return nameTokens.some((token) => sourceTokens.has(token));
+  });
+  return matches.length === 1 ? matches[0] : null;
+}
+
 function requestTimeMatches(timeHint: string | null, iso: string | null | undefined): boolean {
   if (!timeHint || !iso) return false;
 
@@ -114,6 +134,21 @@ export function detectOpportunities(
         reason: 'job_reference_match',
       });
     }
+  }
+
+  // 2b. A distinctive job name mentioned in the task wording is useful
+  // contextual evidence even when the parser did not populate relatedJobText.
+  // Surface it only when the mention identifies one job uniquely; this is an
+  // opportunity, not an automatic task-to-job mutation.
+  const mentionedJob = uniquelyMentionedJob(request.objectText, jobs);
+  if (mentionedJob) {
+    pushOpportunity(opportunities, {
+      kind: 'job',
+      message: `The wording may relate to the “${mentionedJob.name}” job.`,
+      confidence: 'medium',
+      entityIds: [mentionedJob.id],
+      reason: 'distinctive_job_name_mention',
+    });
   }
 
   // 3. Explicit meeting reference.

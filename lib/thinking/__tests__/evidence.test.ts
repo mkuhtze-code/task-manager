@@ -83,7 +83,7 @@ describe('recordOutcome', () => {
       cluster_count: 5, estimated_mins: 30, suggested_mins: 45,
       confidence: 'medium', actual_mins: null, completed_at: null,
     });
-    recordOutcome('quote reroof', 50);
+    recordOutcome({ taskText: 'quote reroof', actualMins: 50 });
     const buffer = getBuffer();
     expect(buffer[0].actual_mins).toBe(50);
     expect(buffer[0].completed_at).not.toBeNull();
@@ -95,7 +95,7 @@ describe('recordOutcome', () => {
       cluster_count: 0, estimated_mins: 10, suggested_mins: null,
       confidence: 'low', actual_mins: null, completed_at: null,
     });
-    recordOutcome('task B', 20);
+    recordOutcome({ taskText: 'task B', actualMins: 20 });
     expect(getBuffer()[0].actual_mins).toBeNull();
   });
 
@@ -110,7 +110,7 @@ describe('recordOutcome', () => {
       cluster_count: 0, estimated_mins: 20, suggested_mins: null,
       confidence: 'low', actual_mins: null, completed_at: null,
     });
-    recordOutcome('task', 30);
+    recordOutcome({ taskText: 'task', actualMins: 30 });
     const buffer = getBuffer();
     // Most recent (index 0) gets filled, older one stays null
     expect(buffer[0].actual_mins).toBe(30);
@@ -130,7 +130,7 @@ describe('recentOutcomes', () => {
       cluster_count: 0, estimated_mins: 20, suggested_mins: null,
       confidence: 'low', actual_mins: null, completed_at: null,
     });
-    recordOutcome('completed', 15);
+    recordOutcome({ taskText: 'completed', actualMins: 15 });
     const outcomes = recentOutcomes(getBuffer());
     expect(outcomes).toHaveLength(1);
     expect(outcomes[0].task_text).toBe('completed');
@@ -166,7 +166,7 @@ describe('accuracySummary', () => {
       cluster_count: 0, estimated_mins: 30, suggested_mins: null,
       confidence: 'low', actual_mins: null, completed_at: null,
     });
-    recordOutcome('A', 40);
+    recordOutcome({ taskText: 'A', actualMins: 40 });
 
     // Task B: estimated 20, actual 15 → error 5, ratio 0.75
     logPrediction({
@@ -174,7 +174,7 @@ describe('accuracySummary', () => {
       cluster_count: 0, estimated_mins: 20, suggested_mins: null,
       confidence: 'low', actual_mins: null, completed_at: null,
     });
-    recordOutcome('B', 15);
+    recordOutcome({ taskText: 'B', actualMins: 15 });
 
     const summary = accuracySummary(getBuffer());
     expect(summary.totalPredictions).toBe(2);

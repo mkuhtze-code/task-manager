@@ -64,14 +64,12 @@ describe('Dokkit full day intelligence loop', () => {
     const stagedTimed = enriched.proposals.find((proposal) => proposal.proposalId === timed?.proposalId);
     expect(stagedTimed).toMatchObject({
       estimateMins: null,
-      legacyFields: {
-        geminiSuggested: true,
-        geminiSuggestions: expect.arrayContaining([
-          { field: 'summary', suggestedValue: 'Call Jordan today about the work', status: 'pending' },
-          { field: 'estimateMins', suggestedValue: 45, status: 'pending' },
-        ]),
-      },
+      legacyFields: { geminiSuggested: true },
     });
+    expect(captureGeminiSuggestions(stagedTimed!)).toEqual(expect.arrayContaining([
+      expect.objectContaining({ field: 'summary', suggestedValue: 'Call Jordan today about the work', status: 'pending' }),
+      expect.objectContaining({ field: 'estimateMins', suggestedValue: 45, status: 'pending' }),
+    ]));
 
     // REVIEW → the human explicitly accepts the optional advice, then selects the complete proposal set.
     const reviewed = enriched.proposals.map((proposal) => {
@@ -136,7 +134,7 @@ describe('Dokkit full day intelligence loop', () => {
     expect(periodTaskIds('midday')).toContain('task-' + (middayWriteIndex + 1));
     expect(periodTaskIds('afternoon')).toContain('task-' + (afternoonWriteIndex + 1));
     expect(segments.find((segment) => segment.id === 'flexible')?.rows.map((row) => row.task.id)).toContain('task-' + (flexibleWriteIndex + 1));
-    expect(segments.find((segment) => segment.id === 'unplaced')?.rows).toHaveLength(0);
+    expect(segments.find((segment) => segment.id === 'unplaced')?.rows ?? []).toHaveLength(0);
 
     // CAPACITY → use the same Today capacity source and evidence-aware demand seam.
     const now = new Date(2026, 10, 26, 8, 0, 0);

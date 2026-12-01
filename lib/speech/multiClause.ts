@@ -13,7 +13,7 @@ export type ActionClause = {
 };
 
 const ACTION_VERBS =
-  /\b(call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|serviced|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|going|head|heading|drive|driving|travel|travelling|traveling|visit|visiting|stop|stopping|arrive|arriving|attend|attending|return)\b/gi;
+  /\b(call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|serviced|sort|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|going|head|heading|drive|driving|travel|travelling|traveling|visit|visiting|stop|stopping|arrive|arriving|attend|attending|return)\b/gi;
 
 function verbsIn(text: string): string[] {
   return [...text.matchAll(ACTION_VERBS)].map((m) =>
@@ -90,7 +90,7 @@ function splitCommitmentFrames(part: string): string[] {
   // immediately followed by an explicit action verb; do not split causal
   // explanations such as "so I can..." or compound objects.
   const withImperativeSo = pieces.flatMap((piece) =>
-    piece.split(/\s+so\s+(?=(?:call|email|send|text|message|create|draft|write|prepare|print|buy|purchase|schedule|order|book|submit|clean|check|inspect|finish|complete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|move|service|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|going|head|heading|drive|driving|travel|travelling|traveling|visit|visiting|stop|stopping|arrive|arriving|attend|attending|return)\b)/i)
+    piece.split(/\s+so\s+(?=(?:call|email|send|text|message|create|draft|write|prepare|print|buy|purchase|schedule|order|book|submit|clean|check|inspect|finish|complete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|move|service|sort|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|going|head|heading|drive|driving|travel|travelling|traveling|visit|visiting|stop|stopping|arrive|arriving|attend|attending|return)\b)/i)
       .map((p) => p.trim())
       .filter(Boolean)
   );
@@ -113,6 +113,46 @@ function splitCommitmentFrames(part: string): string[] {
     }
     return [piece];
   });
+}
+
+/**
+ * Split a coordinated sequence only when the right side starts a fresh
+ * action verb. This preserves compound objects ("buy cable ties and
+ * markers") while retaining each imperative in "call, and email, and invoice".
+ */
+function splitCoordinatedActionFrames(part: string): string[] {
+  const pieces = part.split(/\s+(?:and|also)\s+(?=(?:call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|going|head|heading|drive|driving|travel|travelling|traveling|visit|visiting|stop|stopping|arrive|arriving|attend|attending|return)\b)/i);
+  if (pieces.length < 2) return [part];
+
+  const frames: string[] = [];
+  let current = pieces[0].trim();
+  for (const next of pieces.slice(1)) {
+    if (beginsWithIndependentFrame(current) && beginsWithAction(next)) {
+      frames.push(current);
+      current = next.trim();
+    } else {
+      current += ' and ' + next.trim();
+    }
+  }
+  frames.push(current);
+  return frames;
+}
+
+/**
+ * "Before/after + action" introduces a dependent action span. Keep the
+ * dependency cue on that span; do not split ordinary time modifiers such as
+ * "after lunch" or noun phrases such as "after the site visit".
+ */
+function splitTravelDependencyFrames(part: string): string[] {
+  // A route expressed as an ordered sequence ("head to the office first
+  // before heading to Mellons Bay") is one travel act, not two independent
+  // tasks. Split a travel dependency only when it qualifies a non-travel act.
+  if (/^(?:(?:i|we)\s+)?(?:go|going|head|heading|drive|driving|travel|travelling|traveling|visit|visiting|stop|stopping|arrive|arriving|attend|attending|return)\b/i.test(part.trim())) {
+    return [part];
+  }
+  return part.split(/\s+(?=(?:before|after)\s+(?:(?:i|we)\s+)?(?:go|going|head|heading|drive|driving|travel|travelling|traveling|visit|visiting|stop|stopping|arrive|arriving|attend|attending|return)\b)/i)
+    .map((frame) => frame.trim())
+    .filter(Boolean);
 }
 
 /**
@@ -143,6 +183,8 @@ export function extractActionClauses(text: string): ActionClause[] {
 
   const frames = discourseParts
     .flatMap(splitCommitmentFrames)
+    .flatMap(splitTravelDependencyFrames)
+    .flatMap(splitCoordinatedActionFrames)
     // A standalone "Also," is a discourse connective, never an action clause.
     .filter((frame) => !/^also,?$/i.test(frame.trim()));
   if (frames.length >= 2) {
