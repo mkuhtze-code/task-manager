@@ -308,7 +308,7 @@ export function processInteractionCore(input: InteractionInput): InteractionResu
     const ref = resolveReference(text, mem, { extraReferents: contextReferents });
     if (
       ref.status === 'resolved' &&
-      /\\b(?:there|here)\\b/i.test(text) &&
+      /\b(?:there|here)\b/i.test(text) &&
       (ref.item.type === 'location' || ref.item.type === 'job')
     ) {
       inheritedLocationText = ref.item.type === 'location'
