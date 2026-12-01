@@ -35,7 +35,7 @@ async function loadGraph(userId: string): Promise<{ graph: CaptureGraphContext; 
 }
 
 export async function POST(request: NextRequest) {
-  const auth = await authenticateClaudeRequest(request, 'proposals:write');
+  const auth = await authenticateClaudeRequest(request, 'tasks:manage');
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
   let body: {
@@ -91,8 +91,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Provide rawText or a validated agent proposal batch.' }, { status: 400 });
   }
 
-  // Machine-created proposals always wait for explicit human approval. A high
-  // confidence score can improve ordering, never remove the review boundary.
+  // Capture proposals are staged as a short-lived execution record. The MCP
+  // caller may commit this Claude-originated batch in the same authorised action;
+  // external sources continue to use the separate Incoming approval path.
   const safeProposals = proposals.map((proposal) => ({
     ...proposal,
     jobName: proposal.jobId ? graph.jobs.find((job) => job.id === proposal.jobId)?.name ?? null : null,
