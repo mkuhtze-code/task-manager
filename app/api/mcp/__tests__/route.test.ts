@@ -107,6 +107,13 @@ describe('remote MCP transport',()=>{
   expect(body.result.isError).toBe(true);
   expect(readDay).not.toHaveBeenCalled();
  });
+ it('never exposes a permanent-delete tool',async()=>{
+  const response=await POST(request({jsonrpc:'2.0',id:14,method:'tools/call',params:{name:'dokkit_delete_task',arguments:{taskId:'task-1'}}}));
+  const body=await response.json();
+  expect(body.error.code).toBe(-32602);
+  expect(stage).not.toHaveBeenCalled();
+  expect(commit).not.toHaveBeenCalled();
+ });
  it('does not expose administrative tools even when asked by name',async()=>{
   const response=await POST(request({jsonrpc:'2.0',id:7,method:'tools/call',params:{name:'dokkit_update_preferences',arguments:{timezone:'Pacific/Auckland'}}}));
   const body=await response.json();
