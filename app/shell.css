@@ -393,29 +393,10 @@
 }
 
 
-.incoming-attention {
-  position: fixed;
-  z-index: calc(var(--z-nav) + 2);
-  top: max(12px, env(safe-area-inset-top, 0px) + 8px);
-  right: max(14px, env(safe-area-inset-right, 0px) + 8px);
-  display: inline-flex;
-  min-height: 42px;
-  align-items: center;
-  gap: 8px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  background: var(--paper);
-  color: var(--ink);
-  box-shadow: 0 4px 18px rgba(26, 41, 51, .12);
-  font-size: 12px;
-  font-weight: 700;
-  text-decoration: none;
-  animation: incoming-attention-arrive 280ms ease-out, incoming-attention-pulse 2.8s ease-in-out 280ms infinite;
-}
-.incoming-attention__glyph { display: inline-flex; color: var(--steel); }
-.incoming-attention__count { display: inline-grid; min-width: 20px; height: 20px; place-items: center; padding: 0 5px; border-radius: 10px; background: var(--steel); color: #fff; font-size: 10px; font-variant-numeric: tabular-nums; }
-@keyframes incoming-attention-arrive { from { opacity: 0; } to { opacity: 1; } }
-@keyframes incoming-attention-pulse { 0%, 100% { box-shadow: 0 4px 18px rgba(26, 41, 51, .12); } 50% { box-shadow: 0 4px 20px rgba(36, 81, 212, .24); } }
-@media (prefers-reduced-motion: reduce) { .incoming-attention { animation: none; } }
-@media (min-width: 768px) { .incoming-attention { display: none; } }
+.ins-system-dock__actions{display:flex;align-items:center;justify-content:flex-end;gap:8px}
+.ins-system-dock[data-has-incoming="true"]{grid-template-columns:minmax(0,1fr) 96px}
+.ins-system-dock__incoming{position:relative;display:inline-flex;width:44px;height:44px;align-items:center;justify-content:center;border:1px solid color-mix(in srgb,var(--steel) 32%,var(--line));border-radius:var(--radius-md);background:color-mix(in srgb,var(--steel) 5%,var(--paper));color:var(--steel);text-decoration:none;animation:incoming-mail-attention 7s ease-in-out infinite}
+.ins-system-dock__incoming-count{position:absolute;top:-5px;right:-5px;display:grid;min-width:18px;height:18px;place-items:center;padding:0 4px;border:2px solid var(--paper);border-radius:10px;background:var(--steel);color:#fff;font-size:9px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+@keyframes incoming-mail-attention{0%,82%,100%{transform:translateY(0) rotate(0);box-shadow:0 0 0 0 rgba(36,81,212,0)}84%{transform:translateY(-1px) rotate(-7deg);box-shadow:0 0 12px 2px rgba(36,81,212,.20)}86%{transform:translateY(0) rotate(6deg)}88%{transform:translateY(-1px) rotate(-4deg)}90%{transform:translateY(0) rotate(0);box-shadow:0 0 10px 1px rgba(36,81,212,.16)}}
+@media(prefers-reduced-motion:reduce){.ins-system-dock__incoming{animation:none}}
+
