@@ -84,8 +84,18 @@ function classifyClause(span: string, temporals: TemporalReference[], sourceSpan
   const isDayPlanningFrame = DAY_PLANNING_FRAME_RE.test(correctedSpan.trim());
   const condition = extractCondition(correctedSpan);
   const dependency = extractDependency(correctedSpan);
+  const explicitNonCommitment =
+    /^\s*not\s+a\s+task\b/i.test(sourceSpan) ||
+    /^\s*when\s+[^,.!?]{2,50},\s*(?:please\s+)?remind\s+me\s+to\b/i.test(correctedSpan) ||
+    (/^\s*remind\s+me\s+that\b/i.test(correctedSpan) && /\b(?:unsure|not\s+sure|uncertain)\b/i.test(correctedSpan));
+  const thirdPartySpeculation =
+    /^\s*(?:[\p{L}][\p{L}'’\-]*|someone|somebody|they|he|she)\s+(?:might|may|could|should\s+probably)\s+(?:call|email|send|check|inspect|review|order|book|prepare|write|repair)\b/iu.test(sourceSpan.trim());
 
-  if (isDayPlanningFrame) {
+  if (explicitNonCommitment || thirdPartySpeculation) {
+    kind = 'observation';
+    blocksTaskCreation = true;
+    evidence.push({ signal: explicitNonCommitment ? 'explicit_non_commitment' : 'third_party_speculation', source: 'compose' });
+  } else if (isDayPlanningFrame) {
     kind = 'observation';
     blocksTaskCreation = true;
     evidence.push({ signal: 'day_planning_context', source: 'compose' });

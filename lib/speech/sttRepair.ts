@@ -467,7 +467,7 @@ function scoreCandidate(
         'looking',
       ].includes(next)
     ) {
-      score += 0.2;
+      score += 0.4;
       reasons.push(
         'youre_participle'
       );
@@ -486,6 +486,12 @@ function scoreCandidate(
   }
 
   if (
+    word === 'your' &&
+    ['checking', 'going', 'coming', 'doing', 'working', 'looking'].includes(next)
+  ) {
+    score -= 0.25;
+    reasons.push('your_not_followed_by_noun');
+  } else if (
     word === 'your' &&
     next &&
     !COMMON_CONNECTORS.has(next)

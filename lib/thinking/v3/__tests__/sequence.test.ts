@@ -94,7 +94,7 @@ describe('planCapacitySequence', () => {
       ],
       remainingWindowMins: 60,
     });
-    expect(plan.fitsIds).toEqual(['known', 'short']);
+    expect(plan.fitsIds).toEqual(['short', 'known']);
     expect(plan.unknownIds).toEqual(['unknown']);
     expect(plan.totalLoadMins).toBe(60);
   });

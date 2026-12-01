@@ -91,8 +91,8 @@ describe('Reality → Planning Learning Loop', () => {
     let clusters = buildClusters(history2);
     let suggestion = suggestEstimate(task.text, history2, clusters);
     expect(suggestion?.confidence).toBe('low');
-    // 120 * 0.75 + 180 * 0.25 = 90 + 45 = 135
-    expect(effectiveEstimate(task.estimate_mins, suggestion)).toBe(135);
+    // Low-confidence evidence informs the model but does not override the user's estimate.
+    expect(effectiveEstimate(task.estimate_mins, suggestion)).toBe(120);
 
     // 4 samples -> medium confidence -> weight 0.50
     const history4: HistoricalTask[] = Array.from({ length: 4 }, () => ({
