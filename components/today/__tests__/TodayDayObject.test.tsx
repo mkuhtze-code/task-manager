@@ -73,7 +73,7 @@ describe('Today period board composition', () => {
     fireEvent.click(screen.getByRole('button',{name:'Start timer'}));
     expect(actions.onStart).toHaveBeenCalledWith('task-1');
     fireEvent.click(screen.getByRole('button',{name:/Email follow-up/}));
-    fireEvent.click(screen.getByRole('button',{name:'Carry'}));
+    fireEvent.click(screen.getByRole('button',{name:'Carry to another day'}));
     expect(actions.onCarry).toHaveBeenCalledWith('task-1');
     fireEvent.click(screen.getByRole('button',{name:/Email follow-up/}));
     fireEvent.click(screen.getByRole('button',{name:'Details / Edit'}));
