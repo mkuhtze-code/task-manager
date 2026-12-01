@@ -22,5 +22,14 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Could not load incoming work.' }, { status: 500 });
   }
 
-  return NextResponse.json({ proposals: data ?? [] });
+  const batches = data ?? [];
+  const ids = batches.map((batch) => batch.id);
+  const { data: emailRows, error: emailError } = ids.length
+    ? await supabaseAdmin.from('inbound_messages')
+        .select('proposal_batch_id,from_address,subject,received_at')
+        .eq('user_id', auth.userId).in('proposal_batch_id', ids)
+    : { data: [], error: null };
+  if (emailError) return NextResponse.json({ error: 'Could not load incoming email context.' }, { status: 500 });
+  const emailByBatch = new Map((emailRows ?? []).map((row) => [row.proposal_batch_id, row]));
+  return NextResponse.json({ proposals: batches.map((batch) => ({ ...batch, email: emailByBatch.get(batch.id) ?? null })) });
 }

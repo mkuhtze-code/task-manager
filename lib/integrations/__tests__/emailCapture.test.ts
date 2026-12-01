@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks=vi.hoisted(()=>({from:vi.fn(),interpret:vi.fn(),resolve:vi.fn(),insert:vi.fn()}));
+const mocks=vi.hoisted(()=>({from:vi.fn(),interpret:vi.fn(),resolve:vi.fn(),insert:vi.fn(),suggestions:vi.fn(),enrich:vi.fn()}));
 vi.mock('@/lib/supabaseAdmin',()=>({supabaseAdmin:{from:mocks.from}}));
 vi.mock('@/lib/capture/interpret',()=>({interpretCapture:mocks.interpret}));
 vi.mock('@/lib/capture/resolve',()=>({resolveCaptureProposals:mocks.resolve}));
+vi.mock('@/lib/enrichment/requestCaptureProposalSuggestions',()=>({requestCaptureProposalSuggestions:(...args:unknown[])=>mocks.suggestions(...args)}));
+vi.mock('@/lib/capture/enrich',()=>({enrichCaptureInterpretation:(...args:unknown[])=>mocks.enrich(...args)}));
 import { stageInboundEmail } from '../emailCapture';
 
 describe('stageInboundEmail',()=>{
@@ -12,6 +14,8 @@ describe('stageInboundEmail',()=>{
   const proposal={proposalId:'proposal-1',operation:'create',summary:'Call Ben',sourceText:'Call Ben tomorrow at 9',confidence:0.9};
   mocks.interpret.mockReturnValue({proposals:[proposal]});
   mocks.resolve.mockReturnValue([proposal]);
+  mocks.suggestions.mockResolvedValue(null);
+  mocks.enrich.mockImplementation((input:any)=>input.interpretation);
   mocks.from.mockImplementation((table:string)=>{
    const data=table==='tasks'?[{id:'task-1',text:'Existing',status:'pending',job_id:null,surface_date:null,due_date:null}]
     :table==='jobs'||table==='saved_places'?[]:table==='user_settings'?{timezone:'Pacific/Auckland'}:{};
@@ -32,11 +36,27 @@ describe('stageInboundEmail',()=>{
   expect(mocks.insert.mock.calls[0][0]).toBe('integration_proposals');
   expect(mocks.insert.mock.calls[0][1]).toMatchObject({source:'email',status:'needs_review',token_id:null});
   expect(mocks.resolve).toHaveBeenCalledOnce();
+  expect(mocks.suggestions).toHaveBeenCalledOnce();
+  expect(mocks.enrich).toHaveBeenCalledOnce();
   expect(mocks.interpret).toHaveBeenCalledWith(expect.objectContaining({todayIso:expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/)}));
   expect(mocks.from).toHaveBeenCalledWith('user_settings');
  });
+ it('uses only the newest authored reply and preserves the complete original evidence',async()=>{
+  const raw='Subject: Quote\nFrom: sender@example.com\n\nPlease send the revised quote by Friday.\n\nOn Monday, Alex wrote:\n> Call Ben tomorrow.';
+  await stageInboundEmail('user-1',raw);
+  expect(mocks.interpret).toHaveBeenCalledWith(expect.objectContaining({text:expect.stringContaining('Please send the revised quote by Friday.')}));
+  expect(mocks.interpret.mock.calls[0][0].text).not.toContain('Call Ben tomorrow');
+  expect(mocks.insert.mock.calls[0][1].raw_text).toBe(raw);
+ });
+ it('keeps sender commitments visible but not preselected as user work',async()=>{
+  const senderCommitment={proposalId:'proposal-2',operation:'create',summary:'Send revised quote',sourceText:"I'll send the revised quote by Friday",confidence:0.9};
+  mocks.interpret.mockReturnValue({proposals:[senderCommitment]});
+  mocks.resolve.mockReturnValue([senderCommitment]);
+  const result=await stageInboundEmail('user-1','Subject: Quote\nFrom: sender@example.com\n\nI will send the revised quote by Friday.');
+  expect(result?.proposals[0]).toMatchObject({selected:false,legacyFields:{emailTriage:{intent:'sender_commitment',responsibility:'sender'}}});
+ });
  it('normalises clear polite email requests before shared Capture interpretation',async()=>{
-  const raw='Subject: Warranty\\nFrom: sender@example.com\\n\\nCould you please send through the material warranty documents by Friday?';
+  const raw='Subject: Warranty\nFrom: sender@example.com\n\nCould you please send through the material warranty documents by Friday?';
   await stageInboundEmail('user-1',raw);
   expect(mocks.interpret).toHaveBeenCalledWith(expect.objectContaining({
    text:expect.stringContaining('send through the material warranty documents by Friday'),
