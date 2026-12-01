@@ -207,7 +207,7 @@ export async function POST(request: NextRequest, context: Context) {
   const { error: persistError } = await supabaseAdmin.from('integration_proposals')
     .update({
       proposals: result.proposals,
-      status: result.completed ? 'committed' : 'approved',
+      status: result.completed ? 'committed' : batch.status === 'approved' ? 'approved' : 'needs_review',
       committed_at: result.completed ? new Date().toISOString() : null,
     })
     .eq('id', proposalId).eq('user_id', userId);
