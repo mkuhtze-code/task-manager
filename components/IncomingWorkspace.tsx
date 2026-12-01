@@ -176,6 +176,7 @@ export default function IncomingWorkspace() {
                   {batch.email ? <p className="incoming-page__email-meta">{batch.email.from_address || 'Unknown sender'}{batch.email.subject ? ' · ' + batch.email.subject : ''}</p> : null}
                   <p className="incoming-page__raw">{batch.raw_text}</p>
                   <AttachmentList attachments={batch.email?.attachments} />
+                  {batch.email?.error ? <small>Attachment processing note: {batch.email.error}</small> : null}
                   <ul className="incoming-page__proposals">
                     {proposals.map((item) => (
                       <li key={item.proposalId} data-blocked={item.blocked ? 'true' : 'false'}>
