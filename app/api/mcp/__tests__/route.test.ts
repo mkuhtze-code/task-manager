@@ -16,7 +16,7 @@ function request(body:unknown) {
 describe('remote MCP transport',()=>{
  beforeEach(()=>{
   vi.clearAllMocks();
-  auth.mockResolvedValue({ok:true,userId:'user-1',tokenId:'token-1',scopes:['day:read','proposals:write','proposals:commit']});
+  auth.mockResolvedValue({ok:true,userId:'user-1',tokenId:'token-1',scopes:['day:read','jobs:read','meetings:read','travel:read','proposals:write','proposals:commit']});
   readDay.mockResolvedValue(new Response(JSON.stringify({day:'ok'}),{headers:{'content-type':'application/json'}}));
   stage.mockResolvedValue(new Response(JSON.stringify({proposalId:'p-1',reviewUrl:'/app/review/p-1',proposals:[],message:'Nothing has been written.'}),{status:201,headers:{'content-type':'application/json'}}));
   commit.mockResolvedValue(new Response(JSON.stringify({error:'Owner approval required'}),{status:409,headers:{'content-type':'application/json'}}));
@@ -35,15 +35,15 @@ describe('remote MCP transport',()=>{
   expect(body.result.content[0].text).toContain('proposals:write');
   expect(stage).not.toHaveBeenCalled();
  });
- it('lists the three existing bounded tools for a fully scoped credential',async()=>{
+ it('lists only the bounded operational tools granted to a fully scoped credential',async()=>{
   const response=await POST(request({jsonrpc:'2.0',id:3,method:'tools/list'}));
   const body=await response.json();
   expect(body.result.tools.map((tool:{name:string})=>tool.name)).toEqual([
-   'dokkit_read_day','dokkit_stage_proposals','dokkit_commit_approved_proposals',
+   'dokkit_read_day','dokkit_list_jobs','dokkit_list_meetings','dokkit_list_travel','dokkit_stage_proposals','dokkit_commit_approved_proposals',
   ]);
   expect(body.result.tools.every((tool:{name:string})=>!/(account|profile|preference|security|billing|entitlement|connection)/i.test(tool.name))).toBe(true);
  });
- it('stages through the existing proposals route',async()=>{
+ it('does not expose job reads to a credential without jobs:read',async()=>{\n  auth.mockImplementation(async (_request:unknown, scope:string)=>scope==='day:read'?{ok:false,status:403,error:'missing'}:scope==='jobs:read'?{ok:false,status:403,error:'missing'}:{ok:true,userId:'user-1',tokenId:'token-1',scopes:['day:read']});\n  const response=await POST(request({jsonrpc:'2.0',id:8,method:'tools/call',params:{name:'dokkit_list_jobs',arguments:{}}}));\n  const body=await response.json();\n  expect(body.result.isError).toBe(true);\n });\n it('stages through the existing proposals route',async()=>{
   const response=await POST(request({jsonrpc:'2.0',id:4,method:'tools/call',params:{name:'dokkit_stage_proposals',arguments:{rawText:'Call Ben tomorrow at 9'}}}));
   const body=await response.json();
   expect(stage).toHaveBeenCalledOnce();
