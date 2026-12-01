@@ -17,7 +17,7 @@ export async function POST(request:NextRequest) {
   const recipient=to.find((v:string)=>typeof v==='string'&&v.toLowerCase().endsWith('@'+DOMAIN));
   const localPart=typeof recipient==='string'?recipient.slice(0,-DOMAIN.length-1).toLowerCase():'';
   const from=typeof meta.from==='string'?meta.from.toLowerCase():'';
-  const providerId=String(meta.message_id||meta.email_id||'').slice(0,500);
+  const providerId=String(meta.email_id||meta.message_id||'').slice(0,500);
   if(!localPart||!providerId) return NextResponse.json({received:true});
   const {data:mailbox}=await supabaseAdmin.from('inbound_mailboxes').select('id,user_id,allow_from').eq('local_part',localPart).eq('active',true).maybeSingle();
   if(!mailbox) return NextResponse.json({received:true});
