@@ -47,10 +47,7 @@ export async function stageInboundEmail(userId: string, rawText: string, timeZon
   // Keep the stored source untouched for audit, but run the newest email body
   // through the same polite-request normalisation used by dragged email.
   const newestText = prepareEmailInterpretationText(rawText);
-  const newestBoundary = /\r?\n\r?\n/.exec(newestText);
-  const captureText = newestBoundary?.index != null
-    ? newestText.slice(0, newestBoundary.index + newestBoundary[0].length) + normalizePoliteEmailRequests(newestText.slice(newestBoundary.index + newestBoundary[0].length))
-    : normalizePoliteEmailRequests(newestText);
+  const captureText = normalizePoliteEmailRequests(newestText);
   const interpretation = interpretCapture({
     text: captureText, source:'text', todayIso, userId,
     lexicon: graph.jobs.flatMap((j) => [j.name, ...(j.aliases ?? [])]),

@@ -6,9 +6,9 @@ describe('inbound email triage', () => {
     const raw = 'Subject: Quote\nFrom: client@example.com\n\nPlease send the revised quote by Friday.\n\nOn Monday, Alex wrote:\n> Can you send the old quote?';
     expect(extractNewestEmailBody(raw)).toBe('Please send the revised quote by Friday.');
   });
-  it('retains the subject as context but never includes sender metadata as body instructions', () => {
-    expect(prepareEmailInterpretationText('Subject: Warranty\nFrom: client@example.com\n\nPlease send the warranty documents.'))
-      .toBe('Subject: Warranty\n\nPlease send the warranty documents.');
+  it('does not let an action-like subject become a task when the body is informational', () => {
+    expect(prepareEmailInterpretationText('Subject: Call Ben tomorrow\\nFrom: client@example.com\\n\\nFYI, the quote is attached.'))
+      .toBe('FYI, the quote is attached.');
   });
   it('assigns a direct request to the recipient', () => {
     expect(classifyEmailAct('Could you please send the revised quote by Friday?')).toMatchObject({ intent: 'user_request', responsibility: 'user' });

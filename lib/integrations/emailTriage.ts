@@ -39,7 +39,6 @@ export function classifyEmailAct(value: string): EmailActTriage {
 }
 
 export function prepareEmailInterpretationText(rawText: string): string {
-  const body = extractNewestEmailBody(rawText);
-  const subject = rawText.match(/^Subject:\s*(.*)$/im)?.[1]?.trim();
-  return [subject ? 'Subject: ' + subject : '', body].filter(Boolean).join('\n\n');
+  // Subject is retained as metadata, never fed to the task compiler.
+  return extractNewestEmailBody(rawText);
 }
