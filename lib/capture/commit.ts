@@ -70,7 +70,7 @@ function rebaseRelativeTemporal(raw: string | null, surfaceDate: string | null):
 
   const weekdays = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
   const isNext = value.startsWith('next ');
-  const day = value.replace(/^next\\s+/, '');
+  const day = value.replace(/^next\s+/, '');
   const target = weekdays.indexOf(day);
   if (target < 0) return null;
   const base = new Date(`${surfaceDate}T00:00:00.000Z`);
