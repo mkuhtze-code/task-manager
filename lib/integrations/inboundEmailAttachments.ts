@@ -74,6 +74,31 @@ function extractText(bytes: Uint8Array, filename: string, contentType: string): 
   return { status: 'unsupported', text: '' };
 }
 
+async function readBoundedBody(response: Response, maxBytes: number): Promise<Uint8Array | null> {
+  const declaredLength = Number(response.headers.get('content-length') ?? 0);
+  if (declaredLength > maxBytes || !response.body) return null;
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const output = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    output.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return output;
+}
+
 async function listResendAttachments(emailId: string, apiKey: string): Promise<ResendAttachment[]> {
   const response = await fetch(
     'https://api.resend.com/emails/receiving/' + encodeURIComponent(emailId) + '/attachments?limit=' + MAX_ATTACHMENTS,
@@ -113,9 +138,8 @@ export async function storeInboundEmailAttachments(args: {
 
     const response = await fetch(downloadUrl);
     if (!response.ok) throw new Error('Could not download an inbound email attachment.');
-    const buffer = new Uint8Array(await response.arrayBuffer());
-    if (!buffer.byteLength || buffer.byteLength > INBOUND_ATTACHMENT_MAX_BYTES ||
-        totalBytes + buffer.byteLength > MAX_TOTAL_BYTES ||
+    const buffer = await readBoundedBody(response, INBOUND_ATTACHMENT_MAX_BYTES);
+    if (!buffer || !buffer.byteLength || totalBytes + buffer.byteLength > MAX_TOTAL_BYTES ||
         (declaredSize && buffer.byteLength > declaredSize + 1024)) {
       continue;
     }
