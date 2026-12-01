@@ -27,7 +27,7 @@ function beginsWithAction(text: string): boolean {
   // Polarity/completion/uncertainty belongs to the clause, not its neighbour.
   // Strip only a narrow set of spoken lead-ins before checking for an action.
   const candidate = text.trim().replace(
-    /^(?:(?:and|then|also)\s+)*(?:(?:maybe|perhaps|possibly|probably|don't|do not|never|not|i\s+(?:already|have already|did already|don't|do not|never))\s+)*/i,
+    /^(?:(?:and|then|also|but)\s+)*(?:(?:maybe|perhaps|possibly|probably|don't|do not|never|not|i\s+(?:already|have already|did already|don't|do not|never))\s+)*/i,
     '',
   );
   if (COMPLETED_ACTION_LEAD.test(candidate)) return true;
