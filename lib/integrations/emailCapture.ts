@@ -62,7 +62,7 @@ export async function stageInboundEmail(userId: string, rawText: string, timeZon
       jobName:p.jobId ? graph.jobs.find((j) => j.id === p.jobId)?.name ?? null : null,
       // External commitments, completed updates, questions and FYI content are
       // visible for context but are never preselected as work owned by the user.
-      selected:emailTriage.intent === 'user_request', status:'pending' as const,
+      selected:!['sender_commitment','completed_update','question','information'].includes(emailTriage.intent), status:'pending' as const,
       idempotencyTaskId:p.idempotencyTaskId ?? randomUUID(), createdTaskId:null,
       legacyFields:{ ...(p.legacyFields ?? {}), emailTriage },
     };
