@@ -1002,15 +1002,6 @@ export default function Preferences() {
         </div>
 
         <div className="prefs-section">
-          <div className="prefs-section-label">Integrations</div>
-          <div className="settings-panel">
-            <div className="settings-panel-title">Anthropic Claude</div>
-            <p className="settings-help">Give Claude scoped access to read your day ledger and stage task proposals. You approve every write inside Dokkit.</p>
-            <Link href="/integrations/claude" className="btn btn-secondary">Manage Claude access</Link>
-          </div>
-        </div>
-
-        <div className="prefs-section">
           <div className="prefs-section-label">Alerts</div>
       <div className="settings-panel">
         <div className="settings-panel-title">Notifications</div>

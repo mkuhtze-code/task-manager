@@ -195,6 +195,14 @@ export default function GearMenu({
               </>
             )}
             <Link
+              href="/connections"
+              className="gear-dropdown-item"
+              role="menuitem"
+              onClick={() => setMenuOpen(false)}
+            >
+              Connections
+            </Link>
+            <Link
               href="/account"
               className="gear-dropdown-item"
               role="menuitem"

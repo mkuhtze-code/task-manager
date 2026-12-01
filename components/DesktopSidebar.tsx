@@ -26,6 +26,12 @@ const SETTINGS: NavItem[] = [
     match: (p) => p === '/analytics' || p.startsWith('/analytics/'),
   },
   {
+    key: 'connections',
+    label: 'Connections',
+    path: '/connections',
+    match: (p) => p === '/connections' || p.startsWith('/connections/'),
+  },
+  {
     key: 'preferences',
     label: 'Preferences',
     path: '/preferences',
@@ -60,6 +66,10 @@ function Icon({ name }: { name: string }) {
         <svg {...common} aria-hidden>
           <path d="M4 19V5M10 19V9M16 19v-6M22 19V3" />
         </svg>
+      );
+    case 'connections':
+      return (
+        <svg {...common} aria-hidden><path d="M10 13a5 5 0 0 0 7.1 0l2-2a5 5 0 0 0-7.1-7.1l-1.1 1.1"/><path d="M14 11a5 5 0 0 0-7.1 0l-2 2A5 5 0 0 0 12 20.1l1.1-1.1"/></svg>
       );
     case 'preferences':
       return (

@@ -14,6 +14,7 @@ import DesktopSidebar from '@/components/DesktopSidebar';
 import { useSurfaceMode } from '@/hooks/useSurfaceMode';
 import AppShell, { type InstrumentLens } from '@/components/instrument/AppShell';
 import SystemDock from '@/components/instrument/SystemDock';
+import IncomingAttention from '@/components/IncomingAttention';
 import { getDesktopPrimaryAction, requestCaptureOpen, subscribeDesktopPrimaryAction } from '@/lib/captureOpen';
 
 const SURFACE_PATHS = ['/', '/jobs', '/meetings', '/travel'] as const;
@@ -148,6 +149,7 @@ export default function AppChrome({
 
   return (
     <div className="experience-mobile-frame">
+      {session?.user?.id ? <IncomingAttention /> : null}
       <div className="experience-mobile-frame__signals" aria-label="Current status">
         <ActiveTimerBar />
       </div>
