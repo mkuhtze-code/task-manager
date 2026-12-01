@@ -48,7 +48,7 @@ export async function POST(request: NextRequest) {
       user_id: auth.userId,
       name,
       token_hash: hashIntegrationToken(token),
-      scopes: ['day:read', 'inbox:read', 'proposals:write', 'proposals:commit'],
+      scopes: ['day:read', 'inbox:read', 'inbox:manage', 'proposals:write', 'proposals:commit'],
       expires_at: expiresAt,
     })
     .select('id,name,scopes,created_at,expires_at')
