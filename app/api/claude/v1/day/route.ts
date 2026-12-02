@@ -121,12 +121,18 @@ export async function GET(request: NextRequest) {
     workEnd: string;
   } = null;
 
-  // Capacity is only asserted for the actual current workspace day and only
-  // when the user's saved work window is available. Historical/future days
-  // return null rather than inventing a usable window.
-  if (day === today && settings?.work_start && settings?.work_end && Array.isArray(settings.work_days)) {
-    const wallNow = localWallDate(day, localNow.hour, localNow.minute);
-    const localMeetings = meetings.map((meeting) => ({
+  // Today uses the remaining work window. Future dates use the full saved
+  // work window from its start; past dates do not pretend to have available
+  // capacity. The same capacity engine handles all three cases.
+  if (day >= today && settings?.work_start && settings?.work_end && Array.isArray(settings.work_days)) {
+    const [workStartHour, workStartMinute] = String(settings.work_start).slice(0, 5).split(':');
+    const wallNow = day === today
+      ? localWallDate(day, localNow.hour, localNow.minute)
+      : localWallDate(day, workStartHour, workStartMinute);
+    const capacityMeetings = day === today
+      ? meetings
+      : meetings.filter((meeting) => meeting.start_time !== null);
+    const localMeetings = capacityMeetings.map((meeting) => ({
       ...meeting,
       start_time: meeting.start_time ? localizeInstant(meeting.start_time, timeZone).toISOString() : null,
     }));
@@ -189,7 +195,16 @@ export async function GET(request: NextRequest) {
       intendedTime: task.intended_time ?? null,
       period,
       timeRole: task.time_role ?? null,
-      job: task.job_id ? { id: task.job_id, name: jobById.get(task.job_id)?.name ?? null } : null,
+      surfaceDate: task.surface_date?.slice(0, 10) ?? null,
+      isCarriedForward: Boolean(task.surface_date && task.surface_date.slice(0, 10) < day),
+      isOverdue: Boolean(task.due_date && task.due_date.slice(0, 10) < day),
+      dueState: !task.due_date ? 'none' : task.due_date.slice(0, 10) < day ? 'overdue' : task.due_date.slice(0, 10) === day ? 'due' : 'upcoming',
+      placementState: task.intended_time ? 'timed' : task.job_id || task.location_text ? 'grounded' : 'unscheduled',
+      job: task.job_id ? {
+        id: task.job_id,
+        name: jobById.get(task.job_id)?.name ?? null,
+        location: jobById.get(task.job_id)?.location_text ?? null,
+      } : null,
       place: task.location_text ?? null,
     };
   });
@@ -200,7 +215,8 @@ export async function GET(request: NextRequest) {
       id: job.id,
       name: job.name,
       openTaskCount: jobTasks.filter((task) => task.status !== 'done').length,
-      todayTaskCount: jobTasks.filter((task) => task.surface_date?.slice(0, 10) === day || (!task.surface_date && day === today && !!task.intended_time)).length,
+      location: job.location_text ?? null,
+      todayTaskCount: jobTasks.filter((task) => task.status !== 'done' && (!task.surface_date || task.surface_date.slice(0, 10) <= day)).length,
     };
   });
 
