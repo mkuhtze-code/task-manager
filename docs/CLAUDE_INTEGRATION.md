@@ -4,7 +4,7 @@ Dokkit is the system of record. Claude is an authenticated operational interface
 
 ## Connection model
 
-Apply the migrations `supabase/migrations/20261130011350_claude_ledger_integrations.sql`, `supabase/migrations/20261202090000_claude_operational_scopes.sql`, `supabase/migrations/20261202120000_claude_travel_creation.sql`, and `supabase/migrations/20261202130000_claude_task_idempotency.sql` before enabling this integration. With Dokkit's `/app` base path, the API base URL is `https://dokkit.space/app`. Use a user-scoped Dokkit integration token. Each token belongs to one Dokkit user/workspace and has these scopes:
+Apply the migrations `supabase/migrations/20261130011350_claude_ledger_integrations.sql`, `supabase/migrations/20261202090000_claude_operational_scopes.sql`, `supabase/migrations/20261202120000_claude_travel_creation.sql`, and `supabase/migrations/20261202130000_claude_task_idempotency.sql`, and `supabase/migrations/20261202170000_allow_claude_meeting_source.sql` before enabling this integration. With Dokkit's `/app` base path, the API base URL is `https://dokkit.space/app`. Use a user-scoped Dokkit integration token. Each token belongs to one Dokkit user/workspace and has these scopes:
 
 - `today:read` — read Today, its commitments, open work and any trustworthy capacity snapshot.
 - `tasks:read` — list tasks and their stored scheduling/status fields.
@@ -130,7 +130,6 @@ There is no generic table/API proxy, arbitrary SQL interface, credential-managem
 - External email and other inbound information remains in Incoming and requires explicit owner approval through `inbox:manage`.
 - No permanent-delete operation is exposed; there is no arbitrary database access.
 - The app's task mutation and Capture commit paths remain authoritative.
-- Direct job, meeting and travel mutations are not yet exposed. They must be added as domain-specific operations using their existing engines and validation paths, not by disguising them as tasks or exposing a generic database proxy.
 - Never fabricate estimates, time windows, capacity, job links or place links. Missing evidence remains missing and must be reviewed.
 
 
