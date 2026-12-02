@@ -96,6 +96,34 @@ describe('Stage 5 multi-act acceptance fixtures', () => {
     expect(result.proposals[1].summary.toLowerCase()).not.toContain('warrant');
   });
 
+describe('line-separated Capture acceptance', () => {
+  it('keeps five separate work instructions separate and proposal-local', () => {
+    const result = processCaptureSpeech({
+      todayIso: TODAY,
+      text: [
+        'Remind call Dana about the test invoice',
+        'Order 20 roofing screws for Glade Place about 10 minutes',
+        'Pick up sample flashing from Bunnings Albany for Zelo at 2pm today',
+        'Email Priya the test quote',
+        'Call Sam about the gutter measurements for Munstead Place next Monday',
+      ].join('\\n'),
+    });
+
+    expect(result.outcome).toBe('CREATE_MULTIPLE_TASKS');
+    expect(result.proposals).toHaveLength(5);
+    const summaries = result.proposals.map((proposal) => proposal.summary.toLowerCase());
+    expect(summaries[0]).toContain('dana');
+    expect(summaries[0]).not.toContain('10 minutes');
+    expect(summaries[1]).toContain('roofing screws');
+    expect(summaries[1]).toContain('glade place');
+    expect(summaries[2]).toContain('bunnings');
+    expect(summaries[2]).toContain('zelo');
+    expect(summaries[3]).toContain('priya');
+    expect(summaries[4]).toContain('munstead place');
+    expect(summaries[4]).not.toMatch(/\\bnext\\b/);
+  });
+});
+
 describe('deterministic commitment-frame segmentation', () => {
   it('separates independent speaker commitments and reminder actions without splitting compound objects', () => {
     const clauses = extractActionClauses(
