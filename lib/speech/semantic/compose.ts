@@ -106,7 +106,7 @@ function classifyClause(span: string, temporals: TemporalReference[], sourceSpan
     blocksTaskCreation = true;
     evidence.push({ signal: 'day_planning_context', source: 'compose' });
   } else if (
-    /^\s*(?:do|does|did|can|could|should|would|what|when|where|who|why|how|is|are)\b/i.test(
+    /^\s*(?:do(?!\s+not\b)|does|did|can|could|should|would|what|when|where|who|why|how|is|are)\b/i.test(
       correctedSpan
     ) ||
     /\?\s*$/.test(correctedSpan)

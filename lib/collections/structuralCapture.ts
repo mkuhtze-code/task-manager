@@ -28,7 +28,7 @@ const ACTION_RE =
 // enumeration. Structural collection capture is reserved for one gather action
 // plus its objects ("order A, B and C"), never a multi-act day dump.
 const ACTION_VERB_COUNT_RE =
-  /\b(call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|serviced|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|return|make|set|keep|leave|drive|travel|visit|install|organise|organize|bring|source)\b/gi;
+  /\b(call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|compare|save|sketch|find|add|put|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|serviced|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|return|make|set|keep|leave|drive|travel|visit|install|organise|organize|bring|source)\b/gi;
 
 const LEAD_IN_RE =
   /^(?:(?:ok|okay|hey|please)[,\s]+)?(?:i\s+)?(?:(?:just\s+)?(?:need\s+to|want\s+to|gotta|got\s+to|have\s+to|must|should)\s*[,;:]?\s*(?:(?:um+|uh+|erm+|er+)\b[,;:]?\s*)?)?/i;
@@ -39,7 +39,7 @@ const TRAILING_ANCHOR_RE =
 
 /** Segments that look like independent tasks, not list items. */
 const TASKISH_SEGMENT =
-  /^(?:(?:maybe|perhaps|possibly|i(?:'m| am) wondering(?: whether)?|i wonder(?: whether)?|i think|i might|i may|i could|not sure|unsure|hmm)[,\s]+)?(?:(?:but|and|so)\s+)?(?:i\s+(?:should|need\s+to|have\s+to|must|have\s+got\s+to|want\s+to)\s+)?(?:call|email|text|message|meet|schedule|book|pay|fix|write|send|remind|check|inspect|review|confirm|ask|tell|chase|follow\s+up|go|head|drive|travel|walk|visit|return|deliver|drop\s+off|dropoff|take|order|buy|get|grab|fetch|collect|source|arrange|organise|organize|bring|find|pick\s*up)\b/i;
+  /^(?:(?:maybe|perhaps|possibly|i(?:'m| am) wondering(?: whether)?|i wonder(?: whether)?|i think|i might|i may|i could|not sure|unsure|hmm)[,\s]+)?(?:(?:but|and|so)\s+)?(?:i\s+(?:should|need\s+to|have\s+to|must|have\s+got\s+to|want\s+to)\s+)?(?:call|email|text|message|meet|compare|save|sketch|find|add|put|schedule|book|pay|fix|write|send|remind|check|inspect|review|confirm|ask|tell|chase|follow\s+up|go|head|drive|travel|walk|visit|return|deliver|drop\s+off|dropoff|take|order|buy|get|grab|fetch|collect|source|arrange|organise|organize|bring|find|pick\s*up)\b/i;
 
 /**
  * A duration is a task constraint, not an item in a collection.
