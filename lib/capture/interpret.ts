@@ -86,6 +86,54 @@ function explicitEstimateMinutes(value: string): number | null {
   return null;
 }
 
+/**
+ * Recover an explicit effort estimate from the one original instruction line
+ * that uniquely identifies a proposal. This runs after proposal merging so
+ * later projections cannot silently discard source-backed duration evidence.
+ *
+ * Deliberately refuses ambiguous matches (for example, two instructions about
+ * the same person with no distinguishing object) rather than borrowing a
+ * neighbouring line's estimate.
+ */
+function estimateFromUniqueSourceLine(
+  rawText: string,
+  proposal: CaptureProposalItem,
+): number | null {
+  const stop = /^(?:about|after|already|also|and|are|at|before|by|call|can|could|day|email|for|from|get|give|go|have|i|in|is|it|me|minutes?|mins?|min|hours?|hrs?|hr|next|of|on|or|please|remind|send|the|this|to|tomorrow|today|with|work|write|monday|tuesday|wednesday|thursday|friday|saturday|sunday)$/i;
+  const identityText = [
+    proposal.summary,
+    typeof proposal.legacyFields?.objectText === 'string' ? proposal.legacyFields.objectText : '',
+    typeof proposal.legacyFields?.actionVerb === 'string' ? proposal.legacyFields.actionVerb : '',
+  ].join(' ');
+  const identityTokens = [...new Set(
+    identityText.normalize('NFKC').toLocaleLowerCase()
+      .match(/[\p{L}\p{N}]{3,}/gu) ?? [],
+  )].filter((token) => !stop.test(token));
+  if (!identityTokens.length) return null;
+
+  const lines = rawText
+    .split(/\r?\n+/)
+    .flatMap((line) => line.split(/(?<=[.!?])\s+(?=[\p{Lu}\d])/u))
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const scored = lines.map((line) => {
+    const lineTokens = new Set(
+      line.normalize('NFKC').toLocaleLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? [],
+    );
+    const overlap = identityTokens.filter((token) => lineTokens.has(token));
+    return { line, score: overlap.length };
+  }).filter((candidate) => candidate.score > 0)
+    .sort((a, b) => b.score - a.score);
+
+  if (!scored.length) return null;
+  const best = scored[0];
+  if (scored.filter((candidate) => candidate.score === best.score).length !== 1) return null;
+
+  const mentions = best.line.match(/\b\d+(?:\.\d+)?\s*(?:hours?|hrs?|hr|minutes?|mins?|min)\b/gi) ?? [];
+  if (mentions.length !== 1) return null;
+  return extractCaptureEstimate(best.line).estimateMins ?? explicitEstimateMinutes(best.line);
+}
+
 function hasCompleteMaterialsList(proposal: Pick<CaptureProposalItem, 'summary'>): boolean {
   return /brackets?/i.test(proposal.summary) &&
     /flashings?/i.test(proposal.summary) &&
@@ -555,8 +603,14 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
     return { ...interpretation, rawText, semanticEnvelope };
   }
 
+  const evidenceEnrichedProposals = proposals.map((proposal) => {
+    if (proposal.estimateMins != null && proposal.estimateMins > 0) return proposal;
+    const estimateMins = estimateFromUniqueSourceLine(rawText, proposal);
+    return estimateMins == null ? proposal : { ...proposal, estimateMins };
+  });
+
   return {
-    ...createCaptureInterpretation(rawText, proposals, interpretation.message),
+    ...createCaptureInterpretation(rawText, evidenceEnrichedProposals, interpretation.message),
     semanticEnvelope,
   };
 }
