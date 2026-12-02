@@ -166,7 +166,7 @@ describe('line-separated capture regression', () => {
       'Pick up sample flashing from Bunnings Albany at 2pm today for Zelo',
       'Email Priya the test quote by 5pm Thursday',
       'Call Sam about the gutter measurements for Munstead Place next Monday, 30 minutes',
-    ].join('\\n');
+    ].join('\n');
     const result = processCaptureSpeech({ todayIso: '2026-12-02', text: input });
     expect(result.outcome).toBe('CREATE_MULTIPLE_TASKS');
     expect(result.proposals).toHaveLength(5);
