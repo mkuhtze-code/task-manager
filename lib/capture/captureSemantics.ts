@@ -57,7 +57,7 @@ export function captureSchedulingFields(args: { timeRole: CaptureTimeRole; date:
 
 /** Conservative deterministic candidate for explicit user-named places in review. */
 export function extractCapturePlaceCandidate(value: string): string | null {
-  const address = value.match(/\b(?:at|from|near|outside|inside)\s+(\d{1,5}\s+[A-Z][\p{L}'’.-]*(?:\s+[A-Z][\p{L}'’.-]*){0,2}\s+(?:Road|Rd|Street|St|Avenue|Ave|Drive|Dr|Lane|Ln|Terrace|Tce|Crescent|Cres|Place|Pl|Way|Highway|Hwy)(?:,\s*[A-Z][\p{L}'’ -]+)?)/iu);
+  const address = value.match(/\b(?:at|from|near|outside|inside)\s+(\d{1,5}\s+\p{Lu}[\p{L}'’.-]*(?:\s+\p{Lu}[\p{L}'’.-]*){0,2}\s+(?:[Rr]oad|[Rr]d|[Ss]treet|[Ss]t|[Aa]venue|[Aa]ve|[Dd]rive|[Dd]r|[Ll]ane|[Ll]n|[Tt]errace|[Tt]ce|[Cc]rescent|[Cc]res|[Pp]lace|[Pp]l|[Ww]ay|[Hh]ighway|[Hh]wy)(?:,\s*\p{Lu}[\p{L}'’.-]*(?:\s+\p{Lu}[\p{L}'’.-]*){0,2})?)/u);
   if (address) return address[1].replace(/[.,;:]+$/, '').trim();
   const match = value.match(/\b(?:from|at|to|near|by|outside|inside)\s+((?:[A-Z][\p{L}\w'’&.-]*)(?:\s+(?:[A-Z][\p{L}\w'’&.-]*|entrance|place|Depot|Kitchen|Bistro|Warehouse|Yard|Gate|Centre|Center|Shop|Road|Street|Rd|St)){0,4})/u);
   if (!match) return null;

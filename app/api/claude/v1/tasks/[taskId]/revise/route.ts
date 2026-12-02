@@ -208,14 +208,17 @@ export async function POST(request: NextRequest, context: Context) {
     }
   }
 
+  const commitBatchId = batchId;
+  if (!commitBatchId) return NextResponse.json({ error: 'Could not stage the confirmed task revision.' }, { status: 503 });
+
   const authorization = request.headers.get('authorization') || '';
   const headers = new Headers({ authorization, 'content-type': 'application/json' });
-  const response = await commitProposals(new NextRequest(new URL('/app/api/claude/v1/proposals/' + encodeURIComponent(batchId) + '/commit', request.url), {
+  const response = await commitProposals(new NextRequest(new URL('/app/api/claude/v1/proposals/' + encodeURIComponent(commitBatchId) + '/commit', request.url), {
     method: 'POST',
     headers,
     body: JSON.stringify({ confirmed: true }),
-  }), { params: { proposalId: batchId } });
+  }), { params: { proposalId: commitBatchId } });
   const result = await response.json();
   const updated = response.status === 200 && result.status === 'committed' && Number(result.committed) > 0;
-  return NextResponse.json({ ...result, updated, taskId, revision: true, requestId: body.requestId, batchId }, { status: response.status });
+  return NextResponse.json({ ...result, updated, taskId, revision: true, requestId: body.requestId, batchId: commitBatchId }, { status: response.status });
 }

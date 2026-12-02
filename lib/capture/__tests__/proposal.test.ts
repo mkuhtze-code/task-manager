@@ -61,6 +61,33 @@ describe('capture proposal contract', () => {
     });
   });
 
+  it('recovers an estimate from the matching original line when the semantic span omits it', () => {
+    const result = speechResultToCaptureInterpretation({
+      rawText: 'Call Jane about 10 minutes\nCall Sam about gutter measurements for Munstead Place next Monday for 30 minutes',
+      outcome: 'CREATE_TASK',
+      proposals: [{
+        actId: 'act-sam',
+        kind: 'task',
+        summary: 'Call Sam about gutter measurements for Munstead Place next Monday',
+        temporalRaw: 'next Monday',
+        blocked: false,
+        reason: 'positive_action',
+      }],
+      pipeline: {
+        interpretation: {
+          semantic: {
+            acts: [{
+              id: 'act-sam',
+              rawSpan: 'Call Sam about gutter measurements for Munstead Place next Monday',
+            }],
+          },
+        },
+      },
+    }, '2026-11-26');
+
+    expect(result.proposals[0].estimateMins).toBe(30);
+  });
+
   it('maps multi-act speech in source order to multiple proposals', () => {
     const result = speechResultToCaptureInterpretation({
       rawText: 'Call Ben, then email Jo',

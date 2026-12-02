@@ -83,6 +83,12 @@ describe('Stage 5 capture semantics', () => {
     expect(extractCapturePlaceCandidate(input)).toBe(expected);
   });
 
+  it('stops a numbered street address before following temporal and estimate language', () => {
+    expect(extractCapturePlaceCandidate(
+      'Replace the barge flashing at 897 Ridge Road, Riverhead tomorrow for about 1 hour.',
+    )).toBe('897 Ridge Road, Riverhead');
+  });
+
   it('denies weak substring job matches', () => {
     expect(hasStrongJobNameMatch('Write up the concrete test results', 'test job')).toBe(false);
     expect(hasStrongJobNameMatch('Prepare report for job 448', 'Job 448')).toBe(true);

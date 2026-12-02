@@ -304,6 +304,23 @@ function inferredDayPartTime(value: string): string | null {
   return null;
 }
 
+function extractSourceLineEstimate(rawText: string, sourceSpan: string | null | undefined): number | null {
+  if (!sourceSpan?.trim()) return null;
+  const normalize = (value: string) => value.normalize('NFKC')
+    .toLocaleLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+    .replace(/\s+/g, ' ');
+  const normalizedSpan = normalize(sourceSpan);
+  if (!normalizedSpan) return null;
+  const matchingLines = rawText.split(/\r?\n/)
+    .filter((line) => normalize(line).includes(normalizedSpan));
+  if (matchingLines.length !== 1) return null;
+  const estimateMentions = matchingLines[0].match(/\b(?:about|around|approximately|approx\.?\s*)?\s*\d+(?:\.\d+)?\s*(?:hours?|hrs?|hr\b|minutes?|mins?|min\b)\b/gi) ?? [];
+  if (estimateMentions.length !== 1) return null;
+  return extractCaptureEstimate(matchingLines[0]).estimateMins ?? null;
+}
+
 function canonicalTaskFields(input: {
   title: string;
   sourceText?: string;
@@ -410,11 +427,13 @@ export function speechResultToCaptureInterpretation(
       conditionRaw: proposal.conditionRaw,
       todayIso,
     });
+    const sourceLineEstimate = extractSourceLineEstimate(result.rawText, act?.rawSpan);
     return {
       proposalId: stableId(result.rawText, `${index}:${act?.rawSpan ?? proposal.summary}`),
       actId: proposal.actId,
       operation,
       ...canonicalFields,
+      estimateMins: canonicalFields.estimateMins ?? sourceLineEstimate,
       sourceText: act?.rawSpan,
       jobId: proposal.entityLinks?.find((link) => link.kind === 'job')?.entityId ?? null,
       // A destination may be stated directly in a travel act without a
