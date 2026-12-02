@@ -195,8 +195,8 @@ describe('normaliseSpeech pipeline', () => {
   });
 
   it('preserves line breaks as independent capture boundaries', () => {
-    const r = normaliseSpeech('Call Dana tomorrow at 9am\\nOrder screws for Glade Place\\nPick up flashing from Bunnings Albany');
-    expect(r.normalisedText.split('\\n')).toHaveLength(3);
+    const r = normaliseSpeech('Call Dana tomorrow at 9am\nOrder screws for Glade Place\nPick up flashing from Bunnings Albany');
+    expect(r.normalisedText.split('\n')).toHaveLength(3);
     expect(r.normalisedText).toContain('Call Dana tomorrow at 9am');
     expect(r.normalisedText).toContain('Order screws for Glade Place');
   });
