@@ -5,7 +5,7 @@ export type CaptureEstimate = { text: string; estimateMins?: number };
 
 /** Remove reminder phrasing from an action label without changing the user's source text. */
 export function stripCaptureReminderLead(value: string): string {
-  return value.replace(/^\s*remind\s+me\s+(?:to\s+)?/i, '').trim();
+  return value.replace(/^\s*remind\s+(?:me\s+)?(?:to\s+)?(?=(?:call|email|message|text|ask|check|follow\s+up|order|book|collect|pick\s+up|send|pay|confirm|chase)\b)/i, '').trim();
 }
 
 /** Pull a stated effort estimate out of a capture title without guessing one. */
@@ -77,6 +77,7 @@ export function stripAppliedCaptureTemporalPhrase(title: string, source: string,
   const temporalPatterns = [
     /\b(?:tomorrow(?:\s+(?:morning|afternoon|evening))?|today(?:\s+(?:morning|afternoon|evening))?|tonight|this\s+(?:morning|afternoon|evening|weekend)|next\s+week(?:'s)?|before\s+the\s+weekend)\b/ig,
     /\bby\s+(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b/ig,
+    /\bnext\s+(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)(?:\s+(?:morning|afternoon|evening))?\b/ig,
     /\b(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b/ig,
     /\bon\s+(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)(?:\s+(?:morning|afternoon|evening))?\b/ig,
     /\b(?:at|for)\s+\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)(?:\s+(?:on\s+)?(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday))?\b/ig,
