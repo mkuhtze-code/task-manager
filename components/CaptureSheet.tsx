@@ -91,8 +91,7 @@ type PendingCaptureBatch = {
 };
 
 function proposalPlaceCandidate(proposal: Pick<CaptureProposal, 'summary' | 'entityLinks'>): string | null {
-  return proposal.entityLinks?.find((link) => link.kind === 'place')?.label
-    ?? extractCapturePlaceCandidate(proposal.summary);
+  return proposal.entityLinks?.find((link) => link.kind === 'place')?.label ?? null;
 }
 
 function finishCaptureSuccess(rawText: string, args: {
