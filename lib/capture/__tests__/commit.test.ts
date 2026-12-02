@@ -255,4 +255,57 @@ describe('commitCaptureProposals — one proposal write path', () => {
     expect(result.results.map((item) => item.status)).toEqual(['created', 'created', 'skipped']);
     expect(result.completed).toBe(false);
   });
+
+  it('preserves exact scheduling fields for explicit task revisions, including conditional tasks', async () => {
+    await commitCaptureProposals({
+      rawText: 'Explicit task revision',
+      proposals: [proposal({
+        operation: 'update',
+        existingTaskId: 'task-existing',
+        summary: 'Change the task title',
+        surfaceDate: '2026-12-04',
+        dueDate: '2026-12-05',
+        intendedTime: '14:30',
+        timeRole: 'conditional',
+        triggerCondition: 'when the supplier confirms',
+        legacyFields: { taskRevision: true, expectedUpdatedAt: '2026-12-02T10:00:00.000Z' },
+      })],
+      write,
+      context: { supportsUpdates: true },
+    });
+
+    expect(write).toHaveBeenCalledWith(expect.objectContaining({
+      surfaceDate: '2026-12-04',
+      dueDate: '2026-12-05',
+      intendedTime: '14:30',
+      timeRole: 'conditional',
+      triggerCondition: 'when the supplier confirms',
+      updateTaskId: 'task-existing',
+      expectedUpdatedAt: '2026-12-02T10:00:00.000Z',
+    }));
+  });
+
+  it('continues applying conditional scheduling rules to ordinary Capture proposals', async () => {
+    await commitCaptureProposals({
+      rawText: 'Call supplier when confirmed',
+      proposals: [proposal({
+        summary: 'Call supplier',
+        surfaceDate: '2026-12-04',
+        dueDate: '2026-12-05',
+        intendedTime: '14:30',
+        timeRole: 'conditional',
+        triggerCondition: 'when the supplier confirms',
+      })],
+      write,
+    });
+
+    expect(write).toHaveBeenCalledWith(expect.objectContaining({
+      surfaceDate: null,
+      dueDate: null,
+      intendedTime: null,
+      timeRole: 'conditional',
+      triggerCondition: 'when the supplier confirms',
+    }));
+  });
+
 });
