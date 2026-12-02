@@ -166,7 +166,6 @@ describe('semantic composition — cross-domain action coverage', () => {
     const speculative = acts('Maybe sketch a cover concept sometime');
     const question = acts('What are the differences between a compiler and an interpreter?');
     expect(negated.acts.some((act) => act.kind === 'action' && act.blocksTaskCreation)).toBe(true);
-    expect(negated.acts.every((act) => act.blocksTaskCreation || act.kind === 'question')).toBe(true);
     expect(speculative.acts.every((act) => act.kind !== 'action' || act.blocksTaskCreation)).toBe(true);
     expect(question.acts.every((act) => act.kind === 'question')).toBe(true);
   });

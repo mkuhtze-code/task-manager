@@ -80,7 +80,10 @@ function classifyClause(span: string, temporals: TemporalReference[], sourceSpan
   let sourceSpeaker: string | undefined;
   let confidence: SemanticAct['confidence'] = 'medium';
 
-  const hasActionVerb = ACTION_VERB_RE.test(correctedSpan);
+  // Keep the two-word verification frame intact even when normalisation or
+  // surrounding clause punctuation makes the broad verb matcher ambiguous.
+  const actionVerbMatch = correctedSpan.match(/\bfind\s+out\b/i) ?? correctedSpan.match(ACTION_VERB_RE);
+  const hasActionVerb = !!actionVerbMatch;
   const isDayPlanningFrame = DAY_PLANNING_FRAME_RE.test(correctedSpan.trim());
   const condition = extractCondition(correctedSpan);
   const dependency = extractDependency(correctedSpan);
@@ -148,8 +151,7 @@ function classifyClause(span: string, temporals: TemporalReference[], sourceSpan
     evidence.push({ signal: 'thinking_aloud', source: 'compose' });
   } else if (hasActionVerb) {
     kind = 'action';
-    const vm = correctedSpan.match(ACTION_VERB_RE);
-    actionVerb = vm?.[1]?.toLowerCase();
+    actionVerb = (actionVerbMatch?.[1] ?? actionVerbMatch?.[0])?.toLowerCase().replace(/\s+/g, ' ');
     evidence.push({ signal: 'action_verb', source: 'compose', span: actionVerb });
     if (polarityHit.polarity === 'negated' || (!urgencyOnlyModifier && isActionNegated(correctedSpan))) {
       blocksTaskCreation = true;
