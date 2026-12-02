@@ -37,6 +37,15 @@ describe('Today committed task demand', () => {
     ];
     expect(sumRemainingTaskDemand(tasks, (task) => task.estimate_mins)).toBe(525);
   });
+
+  it('excludes future-due unscheduled reminders from this day demand but includes explicitly surfaced work', () => {
+    const tasks: Array<Pick<Task, 'status' | 'time_role' | 'due_date' | 'surface_date'> & { estimate_mins: number }> = [
+      { status: 'pending', time_role: 'act', estimate_mins: 25, due_date: null, surface_date: null },
+      { status: 'pending', time_role: 'act', estimate_mins: 30, due_date: '2026-12-07', surface_date: null },
+      { status: 'pending', time_role: 'act', estimate_mins: 20, due_date: '2026-12-07', surface_date: '2026-12-02' },
+    ];
+    expect(sumRemainingTaskDemand(tasks, (task) => task.estimate_mins, '2026-12-02')).toBe(45);
+  });
 });
 
 describe('Today capacity integration', () => {

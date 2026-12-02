@@ -154,6 +154,13 @@ describe('Today day-object segmentation', () => {
     expect(segments.some((segment) => segment.id === 'unplaced')).toBe(false);
   });
 
+  it('does not keep a prior day clock time as a live slot after carry-forward', () => {
+    const carried = row('carried', { intended_time: '14:00', surface_date: '2026-12-01' });
+    const segments = deriveDayObjectSegments([carried], [], 0, undefined, '2026-12-02');
+    expect(segments.find((segment) => segment.id === 'afternoon')?.rows.map((item) => item.task.id)).toEqual([]);
+    expect(segments.find((segment) => segment.id === 'unplaced')?.rows.map((item) => item.task.id)).toEqual(['carried']);
+  });
+
   it('keeps a task explicitly surfaced on another future date off the viewed day', () => {
     const task = { task: { id: 'tomorrow', intended_time: null, surface_date: '2026-11-27' }, remainingForThis: 30 };
     const segments = deriveDayObjectSegments([task], [], 0, undefined, '2026-11-26');

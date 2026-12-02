@@ -184,6 +184,9 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
   };
   const openTask = (id: string) => setSelectedId(id);
   const actions = selected ? selected.task : null;
+  const actionsIntendedTime = actions?.surface_date && actions.surface_date.slice(0, 10) < viewedDate
+    ? null
+    : actions?.intended_time ?? null;
   const closeSheet = () => setSelectedId(null);
   const runSheetAction = (action: () => void) => {
     if (actionLockRef.current) return;
@@ -352,8 +355,8 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
             </header>
             <section className="today-task-sheet__facets" aria-label="Task details">
               <div><span>DAY</span><strong>{actions.surface_date || actions.due_date ? new Date(`${actions.surface_date || actions.due_date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : 'Today'}</strong></div>
-              <div><span>TIME</span><strong>{actions.intended_time ? fmtClock(actions.intended_time) : 'Unscheduled'}</strong></div>
-              <div><span>PERIOD</span><strong>{actions.time_role === 'conditional' ? 'When possible' : actions.intended_time ? (Number(actions.intended_time.slice(0, 2)) < 11 ? 'Morning' : Number(actions.intended_time.slice(0, 2)) < 14 ? 'Midday' : Number(actions.intended_time.slice(0, 2)) < 17 ? 'Afternoon' : 'Evening') : 'Flexible'}</strong></div>
+              <div><span>TIME</span><strong>{actionsIntendedTime ? fmtClock(actionsIntendedTime) : 'Unscheduled'}</strong></div>
+              <div><span>PERIOD</span><strong>{actions.time_role === 'conditional' ? 'When possible' : actionsIntendedTime ? (Number(actionsIntendedTime.slice(0, 2)) < 11 ? 'Morning' : Number(actionsIntendedTime.slice(0, 2)) < 14 ? 'Midday' : Number(actionsIntendedTime.slice(0, 2)) < 17 ? 'Afternoon' : 'Evening') : 'Flexible'}</strong></div>
               <div><span>JOB</span><strong>{selected?.jobLabel || 'No job link'}</strong></div>
               <div><span>PLACE</span><strong>{actions.location_text || 'No place set'}</strong></div>
               <div><span>MINUTES</span><strong>{actions.estimate_mins > 0 ? fmtMins(actions.estimate_mins) : 'Unknown'}</strong></div>

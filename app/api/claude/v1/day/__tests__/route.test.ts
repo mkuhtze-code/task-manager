@@ -168,8 +168,59 @@ describe('read-only day API travel projection', () => {
     expect(body.travel.stops[0].location).toBe('Mellons Bay');
     expect(body.travel.stops[0].job.location).toBe('Mellons Bay');
     expect(body.writeContract).toMatchObject({
+      scope: 'capture_proposals_only',
       reviewRequired: true,
+      directConfirmedWrites: 'separate_scoped_tools',
       autonomousMutation: false,
+    });
+  });
+
+  it('does not mark an unscheduled task carried forward just because it was created earlier', async () => {
+    const originalFrom = mocks.from.getMockImplementation();
+    const task = {
+      id: 'unscheduled-old-task', text: 'Review supplier quote', original_input: 'Review supplier quote',
+      status: 'pending', estimate_mins: 30, logged_mins: 0, surface_date: null, due_date: null,
+      intended_time: null, time_role: 'act', job_id: null, location_text: null, order_index: 0,
+      created_at: '2026-11-28T20:00:00.000Z', started_at: null,
+    };
+    mocks.from.mockImplementation((table: string) => table === 'tasks' ? query([task]) : originalFrom?.(table) ?? query([]));
+    const response = await GET(new NextRequest('https://dokkit.space/app/api/claude/v1/day?date=2026-12-02&timeZone=UTC'));
+    const body = await response.json();
+    expect(body.openWork[0]).toMatchObject({ id: task.id, isCarriedForward: false });
+  });
+
+  it('clears previous-day intended time from carried-forward day placement', async () => {
+    const originalFrom = mocks.from.getMockImplementation();
+    const task = {
+      id: 'carried-task', text: 'Pick up supplies', original_input: 'Pick up supplies',
+      status: 'pending', estimate_mins: 30, logged_mins: 0, surface_date: '2026-12-01', due_date: null,
+      intended_time: '14:00', time_role: 'act', job_id: null, location_text: null, order_index: 0,
+      created_at: '2026-11-28T20:00:00.000Z', started_at: null,
+    };
+    mocks.from.mockImplementation((table: string) => table === 'tasks' ? query([task]) : originalFrom?.(table) ?? query([]));
+    const response = await GET(new NextRequest('https://dokkit.space/app/api/claude/v1/day?date=2026-12-02&timeZone=UTC'));
+    const body = await response.json();
+    expect(body.openWork[0]).toMatchObject({
+      id: task.id, isCarriedForward: true, intendedTime: null, period: null, placementState: 'unscheduled',
+    });
+    expect(body.capacity).toMatchObject({ placedTaskEstimateMins: 0 });
+  });
+
+  it('keeps future-due unscheduled reminders visible but excludes them from this day demand', async () => {
+    const originalFrom = mocks.from.getMockImplementation();
+    const task = (id: string, due_date: string | null, estimate_mins: number) => ({
+      id, text: id, original_input: id, status: 'pending', estimate_mins, logged_mins: 0,
+      surface_date: null, due_date, intended_time: null, time_role: 'act', job_id: null,
+      location_text: null, order_index: 0, created_at: '2026-11-28T20:00:00.000Z', started_at: null,
+    });
+    mocks.from.mockImplementation((table: string) => table === 'tasks'
+      ? query([task('today-work', null, 25), task('future-reminder', '2026-12-07', 30)])
+      : originalFrom?.(table) ?? query([]));
+    const response = await GET(new NextRequest('https://dokkit.space/app/api/claude/v1/day?date=2026-12-02&timeZone=UTC'));
+    const body = await response.json();
+    expect(body.openWork.map((item: { id: string }) => item.id)).toEqual(['today-work', 'future-reminder']);
+    expect(body.capacity).toMatchObject({
+      recordedEstimateDemandMins: 25, placedTaskEstimateMins: 0, unestimatedTaskCount: 0,
     });
   });
 });

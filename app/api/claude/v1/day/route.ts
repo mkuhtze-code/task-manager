@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { authenticateClaudeRequest } from '@/lib/claudeAuth';
-import { deriveTodayCapacity } from '@/lib/today/dayCapacity';
+import { deriveTodayCapacity, isTaskDemandForDay } from '@/lib/today/dayCapacity';
 import { DAY_SEGMENTS, inferredDayPartMinute, taskMinute } from '@/lib/today/dayObject';
 import { deriveDayTravelProjection } from '@/lib/today/dayTravelProjection';
 import { resolveTodayTravelWindow } from '@/lib/today/travelRegime';
@@ -215,11 +215,15 @@ export async function GET(request: NextRequest) {
       fullWorkWindowMins: Math.max(derived.workEndMinutes - derived.workStartMinutes, 1),
       availableTaskMins: derived.taskCapacity,
     });
-    const dayTasks = derived.visibleTasks.filter((task) => task.status !== 'done' && task.time_role !== 'conditional');
+    const dayTasks = derived.visibleTasks.filter((task) =>
+      task.status !== 'done' &&
+      task.time_role !== 'conditional' &&
+      isTaskDemandForDay(task, day)
+    );
     const recordedEstimateDemandMins = dayTasks
       .reduce((sum, task) => sum + Math.max(0, Number(task.estimate_mins || 0) - Number(task.logged_mins || 0)), 0);
     const placedTaskEstimateMins = dayTasks
-      .filter((task) => !!task.intended_time)
+      .filter((task) => !!task.intended_time && !(task.surface_date && task.surface_date.slice(0, 10) < day))
       .reduce((sum, task) => sum + Math.max(0, Number(task.estimate_mins || 0) - Number(task.logged_mins || 0)), 0);
     const unestimatedTaskCount = dayTasks.filter((task) => Number(task.estimate_mins || 0) <= 0).length;
     const availableMins = Math.max(0, Math.round(travelProjection.taskCapacity));
@@ -248,14 +252,18 @@ export async function GET(request: NextRequest) {
       end: segment.range[1],
     }));
   const openWork = tasks.filter((task) => task.status !== 'done').map((task) => {
-    const explicitMinute = taskMinute(task.intended_time);
+    const surfaceDate = task.surface_date?.slice(0, 10) ?? null;
+    const isCarriedForward = surfaceDate !== null && surfaceDate < day;
+    // A clock time belongs to the day on which the task was surfaced.
+    const intendedTime = isCarriedForward ? null : task.intended_time ?? null;
+    const explicitMinute = taskMinute(intendedTime);
     const inferredMinute = explicitMinute == null
       ? inferredDayPartMinute({
           task: {
             id: task.id,
             text: task.text,
             original_input: task.original_input,
-            intended_time: task.intended_time,
+            intended_time: intendedTime,
             time_role: task.time_role,
           },
           remainingForThis: 0,
@@ -281,13 +289,11 @@ export async function GET(request: NextRequest) {
       remainingEstimateMins: Math.max(0, Number(task.estimate_mins || 0) - Number(task.logged_mins || 0)),
       durationKnown: Number(task.estimate_mins || 0) > 0,
       dueDate: task.due_date ?? null,
-      intendedTime: task.intended_time ?? null,
+      intendedTime,
       period,
       timeRole: task.time_role ?? null,
-      surfaceDate: task.surface_date?.slice(0, 10) ?? null,
-      isCarriedForward: (task.surface_date
-        ? task.surface_date.slice(0, 10)
-        : task.created_at.slice(0, 10)) < day,
+      surfaceDate,
+      isCarriedForward,
       isOverdue: Boolean(task.due_date && task.due_date.slice(0, 10) < day),
       dueState: !task.due_date ? 'none' : task.due_date.slice(0, 10) < day ? 'overdue' : task.due_date.slice(0, 10) === day ? 'due' : 'upcoming',
       placementState,
@@ -363,7 +369,7 @@ export async function GET(request: NextRequest) {
     travel,
     openWork,
     jobs: jobsSummary,
-    writeContract: { reviewRequired: true, proposalShape: 'CaptureProposalItem[]', commitAuthority: 'commitCaptureProposals', autonomousMutation: false },
+    writeContract: { scope: 'capture_proposals_only', reviewRequired: true, proposalShape: 'CaptureProposalItem[]', commitAuthority: 'commitCaptureProposals', directConfirmedWrites: 'separate_scoped_tools', autonomousMutation: false },
   });
 }
 
