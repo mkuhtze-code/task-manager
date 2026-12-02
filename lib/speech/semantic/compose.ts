@@ -82,7 +82,10 @@ function classifyClause(span: string, temporals: TemporalReference[], sourceSpan
 
   // Keep the two-word verification frame intact even when normalisation or
   // surrounding clause punctuation makes the broad verb matcher ambiguous.
-  const actionVerbMatch = correctedSpan.match(/\bfind\s+out\b/i) ?? correctedSpan.match(ACTION_VERB_RE);
+  const findOutImperative = /^\s*(?:please\s+)?find\s+out\b/i.test(correctedSpan);
+  const actionVerbMatch = findOutImperative
+    ? correctedSpan.match(/\bfind\s+out\b/i)
+    : correctedSpan.match(ACTION_VERB_RE);
   const hasActionVerb = !!actionVerbMatch;
   const isDayPlanningFrame = DAY_PLANNING_FRAME_RE.test(correctedSpan.trim());
   const condition = extractCondition(correctedSpan);
@@ -151,7 +154,7 @@ function classifyClause(span: string, temporals: TemporalReference[], sourceSpan
     evidence.push({ signal: 'thinking_aloud', source: 'compose' });
   } else if (hasActionVerb) {
     kind = 'action';
-    actionVerb = (actionVerbMatch?.[1] ?? actionVerbMatch?.[0])?.toLowerCase().replace(/\s+/g, ' ');
+    actionVerb = findOutImperative ? 'find out' : (actionVerbMatch?.[1] ?? actionVerbMatch?.[0])?.toLowerCase().replace(/\s+/g, ' ');
     evidence.push({ signal: 'action_verb', source: 'compose', span: actionVerb });
     if (polarityHit.polarity === 'negated' || (!urgencyOnlyModifier && isActionNegated(correctedSpan))) {
       blocksTaskCreation = true;
