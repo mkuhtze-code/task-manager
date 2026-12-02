@@ -88,8 +88,9 @@ function overridesFor(
   idempotencyTaskId: string,
   context: CaptureCommitInput['context'] = {},
 ): CaptureCommitOverrides {
-  const conditional = proposal.timeRole === 'conditional';
-  const temporalRaw = typeof proposal.legacyFields?.temporalRaw === 'string'
+  const taskRevision = proposal.legacyFields?.taskRevision === true;
+  const conditional = !taskRevision && proposal.timeRole === 'conditional';
+  const temporalRaw = !taskRevision && typeof proposal.legacyFields?.temporalRaw === 'string'
     ? proposal.legacyFields.temporalRaw
     : null;
   const rebasedDate = rebaseRelativeTemporal(temporalRaw, context.surfaceDate ?? null);
@@ -100,19 +101,19 @@ function overridesFor(
     bookingAsAct: proposal.bookingAsAct,
   });
   return {
-    // The reviewed title and all scheduling facets are canonical proposal data.
-    // No text interpretation or temporal parsing happens in the commit path.
+    // Explicit revisions are already canonical field-level edits. Do not apply
+    // Capture's creation-time conditional scheduling semantics to an edit.
     text: proposal.summary.trim(),
     originalInput: rawText,
     preserveCaptureState: true,
     idempotencyTaskId,
     timeRole: proposal.timeRole ?? 'unknown',
-    triggerCondition: conditional ? proposal.triggerCondition ?? null : null,
-    intendedTime: conditional ? null : proposal.intendedTime ?? null,
+    triggerCondition: proposal.triggerCondition ?? null,
+    intendedTime: taskRevision ? proposal.intendedTime ?? null : conditional ? null : proposal.intendedTime ?? null,
     locationText: proposal.locationText ?? context.locationText ?? null,
     jobId: proposal.jobId ?? context.jobId ?? null,
-    surfaceDate: conditional ? null : rebasedDate ?? proposal.surfaceDate ?? contextSchedule.surfaceDate,
-    dueDate: conditional ? null : rebasedDate ?? proposal.dueDate ?? contextSchedule.dueDate,
+    surfaceDate: taskRevision ? proposal.surfaceDate ?? null : conditional ? null : rebasedDate ?? proposal.surfaceDate ?? contextSchedule.surfaceDate,
+    dueDate: taskRevision ? proposal.dueDate ?? null : conditional ? null : rebasedDate ?? proposal.dueDate ?? contextSchedule.dueDate,
     estimateMins: proposal.estimateMins ?? context.defaultEstimateMins ?? 0,
     ...(proposal.operation === 'update' && proposal.existingTaskId
       ? { updateTaskId: proposal.existingTaskId }
