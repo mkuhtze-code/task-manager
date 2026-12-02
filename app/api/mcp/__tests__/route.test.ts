@@ -99,18 +99,32 @@ describe('remote MCP transport',()=>{
   expect(createMeeting).not.toHaveBeenCalled();
  });
  it('creates an explicitly requested job through the existing job API',async()=>{
-  const response=await POST(request({jsonrpc:'2.0',id:15,method:'tools/call',params:{name:'dokkit_create_job',arguments:{name:'Riverside',client:'Resi Build',scheduledDate:'2026-12-03',confirmed:true}}}));
+  const response=await POST(request({jsonrpc:'2.0',id:15,method:'tools/call',params:{name:'dokkit_create_job',arguments:{name:'Riverside',client:'Resi Build',scheduledDate:'2026-12-03',requestId:'4f2a94b8-90d7-4d28-a8d5-76a3b57d9b31',confirmed:true}}}));
   const body=await response.json();
   expect(body.result.isError).toBe(false);
   expect(createJob).toHaveBeenCalledOnce();
+  expect(await createJob.mock.calls[0][0].json()).toMatchObject({requestId:'4f2a94b8-90d7-4d28-a8d5-76a3b57d9b31'});
   expect(body.result.structuredContent.job.id).toBe('job-1');
  });
  it('records an explicitly requested meeting through the existing meeting API',async()=>{
-  const response=await POST(request({jsonrpc:'2.0',id:16,method:'tools/call',params:{name:'dokkit_create_meeting',arguments:{text:'Riverside inspection',durationMins:60,startTime:'2026-12-03T10:00:00+13:00',confirmed:true}}}));
+  const response=await POST(request({jsonrpc:'2.0',id:16,method:'tools/call',params:{name:'dokkit_create_meeting',arguments:{text:'Riverside inspection',durationMins:60,startTime:'2026-12-03T10:00:00+13:00',requestId:'7e57b5e4-3c6d-4c5b-8a2f-2e9c2a8f31c7',confirmed:true}}}));
   const body=await response.json();
   expect(body.result.isError).toBe(false);
   expect(createMeeting).toHaveBeenCalledOnce();
+  expect(await createMeeting.mock.calls[0][0].json()).toMatchObject({requestId:'7e57b5e4-3c6d-4c5b-8a2f-2e9c2a8f31c7'});
   expect(body.result.structuredContent.id).toBe('meeting-1');
+ });
+ it.each([
+  {toolName:'dokkit_create_job',args:{name:'Riverside',confirmed:true}},
+  {toolName:'dokkit_create_job',args:{name:'Riverside',requestId:'not-a-uuid',confirmed:true}},
+  {toolName:'dokkit_create_meeting',args:{text:'Inspection',confirmed:true}},
+  {toolName:'dokkit_create_meeting',args:{text:'Inspection',requestId:'not-a-uuid',confirmed:true}},
+ ])('rejects $toolName when requestId is missing or malformed before domain dispatch',async ({toolName,args})=>{
+  const response=await POST(request({jsonrpc:'2.0',id:20,method:'tools/call',params:{name:toolName,arguments:args}}));
+  const body=await response.json();
+  expect(body.result.isError).toBe(true);
+  expect(createJob).not.toHaveBeenCalled();
+  expect(createMeeting).not.toHaveBeenCalled();
  });
  it('creates a trip and its calendar days through the atomic travel API',async()=>{
   const response=await POST(request({jsonrpc:'2.0',id:19,method:'tools/call',params:{name:'dokkit_create_trip',arguments:{requestId:'7e57b5e4-3c6d-4c5b-8a2f-2e9c2a8f31c7',name:'Auckland site visits',startDate:'2026-12-03',endDate:'2026-12-05',intent:'work',confirmed:true}}}));
