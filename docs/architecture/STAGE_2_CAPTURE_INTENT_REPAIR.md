@@ -86,3 +86,39 @@ Stage 2 is complete only when:
 - full tests, dedicated Capture gates, typecheck and production build pass on the exact PR head.
 
 No production deployment is part of this stage.
+
+
+## Independent live-data audit (completed before Stage 1)
+
+Claude's read-only audit was run against live Dokkit API data before Stage 1. It performed no writes and approved nothing. Treat it as a historical data/contract snapshot, not evidence that current code still behaves identically. The audit corrected two earlier reporting errors: the workspace had 18 Jobs (not 17), and the "Yen's" title was not rewritten; "Remind call Ben" is a real malformed title.
+
+### Findings and current source-level classification
+
+| Audit finding | Evidence label from audit | Stage 2 treatment / source check |
+|---|---|---|
+| One email yielded header fragment, deadline-as-task and subject/deadline-as-event; forwarded body became a task | Confirmed live-data defect | Audit the entire inbound pipeline, not only Capture. The webhook constructs `Subject:`/`From:` headers, while `prepareEmailInterpretationText → extractNewestEmailBody` is intended to strip metadata and quoted/forwarded content. Add regression fixtures for Resend payloads, forwarded messages, deadlines, subject text and multi-act bodies. The email triage classifier currently classifies each proposal's source span independently; test that a deadline is attached to the relevant action instead of becoming a separate event/task. Keep one inbound batch/message per email and only stage work supported by authored intent. |
+| Incoming empty while email tasks exist; write tools and review contract appear inconsistent | Architectural concern; not verified | Webhook currently stages `integration_proposals` with `status: needs_review` and does not write tasks. MCP exposes a distinct `dokkit_create_tasks` direct-authorisation path, described as immediately committing user-requested Claude-originated proposals, while external email proposals use Incoming approval. These are intentionally different trust paths, but the audit suggests the distinction and inbox linkage/counts may be opaque. Verify live batch query/status/expiry/linkage and ensure the API contract clearly distinguishes direct user-authorised assistant writes from external email review. Never weaken email review. |
+| Day API returned the same seven open tasks for Dec 2, 3 and 4; overdue not exposed | Confirmed live-data symptom | `app/api/claude/v1/day/route.ts` currently includes every open task with no `surface_date`, plus any task whose `surface_date <= requested day`. It does not expose a carry-over/overdue classification or an explicit day-placement reason. Preserve unplaced backlog visibility, but distinguish scheduled-for-day, carried-over, due/overdue and unscheduled work. Add date-scoped API tests to prevent future-dated work leaking backwards and to make repeated backlog visibility explicit. |
+| Future day capacity is null | Confirmed API behaviour; product gap to assess | This is intentional in current source and docs: the Claude day endpoint calculates capacity only when `day === today`, avoiding a fabricated current-time window for future dates. Stage 2 should calculate future-day capacity from the full saved work window and that date's commitments, while retaining current-day remaining-time semantics and returning null only when required settings/evidence are absent. Historical-day capacity should be a separate, clearly defined policy rather than pretending elapsed time remains available. |
+| Meeting time did not match typed title; manual meetings appear at default 09:00 | Probable defect | `lib/meetingUtils.ts` explicitly defaults a dated meeting with no parsed clock to 09:00. `NewMeetingSheet` also only hydrates parsed clock when it hydrates the date; if the date is already prefilled, the effect returns before applying a clock parsed from the title. Add tests for an initial selected date plus explicit title time, and ensure explicit parsed time wins while an actually unspecified time stays null (remove unseen 09:00 unless a user explicitly chooses it). |
+| Tasks appeared at 15:00 without user-set time | Cause not yet verified | Search and trace every task time fallback/default and persistence mapping. Do not infer that this shares the meeting 09:00 default. A missing intended time must remain null through Capture, review, assistant tools, manual creation, persistence and read projections. |
+| Job address absent from Today/API; tasks had null place despite linked Jobs | Confirmed data projection gap | The day endpoint's `openWork.place` is only `task.location_text`; it does not fall back to the linked Job's address, and its Job projection exposes only ID/name. Include the linked Job's address as contextual metadata without copying it into the task's own location field or implying the task occurs there. Preserve explicit task-place precedence. Audit Job links and duplicate matching separately; never auto-link solely by similar title. |
+| Malformed speech titles, phrase fragments in location, corrections/filler/Outlook rows becoming tasks, repeats | Confirmed historical data quality; mostly older records | Use these as adversarial corpus seeds, not as proof of current regression. Stage 1 already removed one recipient-to-place inference and fixed a negation/correction issue. Add source-span regressions for "Remind call Ben", correction preambles, filler-only speech, Outlook list-row metadata, repeated captures and location/date phrases misclassified as places. Add idempotency/dedup tests without silently merging distinct work. |
+| Test data contaminates live stats and duration estimates | Usability concern | Keep separate from intent parsing. Audit estimate provenance (user-entered vs inferred/default) and test-data provenance. Do not silently alter live historical records or use contaminated durations as trusted learning evidence. |
+| Intermittent day-read failures on valid date/timeZone | Confirmed reliability incident | The current day route validates IANA time zones and YYYY-MM-DD dates and computes workspace-local day boundaries. Add contract tests for omitted/valid/invalid timeZone, DST boundaries, date validation and database error paths. Investigate tool transport/session failures separately from route correctness. |
+
+### Scope ordering
+
+1. Capture/Dock semantic and orchestration false negatives from the Stage 1 trace.
+2. Email staging: one message/batch, body/header/quote boundaries, authored-request ownership, deadline attachment, date anchoring to the email's received timestamp (not server "today"), and Incoming visibility. Email remains review-gated.
+3. Time integrity: remove implicit time defaults, parse title clocks even when date is prefilled, and preserve null time end-to-end.
+4. Day API: explicit placement/carry-over/overdue/unscheduled classification, future-day capacity based on the saved full work window, and linked Job address context.
+5. Reliability, provenance and duplicate safeguards.
+
+### Audit caveats
+
+- The live-data audit was read-only and pre-Stage-1. It cannot establish the current state of the database or prove a current source defect by itself.
+- No browser/UI/accessibility/drag-drop judgement was made.
+- Inbound email provider ingestion was not directly visible to the auditor; the API evidence was downstream only.
+- The auditor could not exercise live Capture review/commit or meeting creation.
+- Existing live records must not be mass-edited as part of code repair. Any data cleanup requires a separately reviewed, reversible migration/repair plan.
