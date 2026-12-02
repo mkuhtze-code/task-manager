@@ -1219,3 +1219,41 @@ html[data-dokkit-splash-seen="1"] .dokkit-splash-backdrop {
 :root[data-theme="dark"] .gear-dropdown-item.destructive { color: #ff9b91; }
 .gear-dropdown-divider { height: 1px; margin: 5px 4px; background: var(--line); }
 .gear-dropdown-item:focus-visible { outline: 2px solid var(--steel); outline-offset: -2px; }
+
+/* Incoming is a review signal, not a fifth primary surface tab. */
+.incoming-attention {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 42px;
+  padding: 7px var(--space-4);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-decoration: none;
+}
+.incoming-attention__glyph {
+  display: inline-flex;
+  flex: 0 0 auto;
+  color: var(--steel);
+}
+.incoming-attention__count {
+  display: inline-flex;
+  min-width: 24px;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+  margin-left: auto;
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.incoming-attention:focus-visible {
+  outline: 2px solid var(--steel);
+  outline-offset: -2px;
+}

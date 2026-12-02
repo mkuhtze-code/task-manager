@@ -3,10 +3,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
-import { computeTravelPresenceImpact } from '@/lib/travelPresence';
+import type { TravelPresenceStop } from '@/lib/travelPresence';
+import { deriveDayTravelProjection } from '@/lib/today/dayTravelProjection';
 import { localDateStr as travelLocalDateStr } from '@/lib/travelContext';
 import {
-  composeTravelCapacity,
   resolveTodayTravelWindow,
   todayTravelRegimeLabel,
   type TodayTravelDay,
@@ -217,7 +217,7 @@ export function TodayPage() {
 
   const [meetings, setMeetings] = useState<Meeting[]>([]);
   const [travelStopsToday, setTravelStopsToday] = useState<
-    Parameters<typeof computeTravelPresenceImpact>[0]
+    TravelPresenceStop[]
   >([]);
   const [travelTodayContext, setTravelTodayContext] = useState<{
     tripId: string;
@@ -2216,18 +2216,18 @@ export function TodayPage() {
     taskCapacity: baseTaskCapacity,
   } = todayCapacity;
 
-  const travelImpact = computeTravelPresenceImpact(
-    travelStopsToday,
-    minutesLeftToday,
-    Math.max(workEndMinutes - workStartMinutes, 1)
-  );
-  const travelComposition = composeTravelCapacity(baseTaskCapacity, travelImpact.blockedMins);
+  const travelComposition = deriveDayTravelProjection({
+    stops: travelStopsToday,
+    minutesLeftInWorkWindow: minutesLeftToday,
+    fullWorkWindowMins: Math.max(workEndMinutes - workStartMinutes, 1),
+    availableTaskMins: baseTaskCapacity,
+  });
   const taskCapacity = travelComposition.taskCapacity;
-  const travelBlockedMins = travelComposition.incrementalBlockedMins;
+  const travelBlockedMins = travelComposition.blockedMins;
   const travelRegimeLabel = todayTravelRegimeLabel({
     tripName: travelTodayContext?.tripName ?? null,
     tripIntent: travelTodayContext?.intent ?? null,
-    impactMode: travelImpact.mode,
+    impactMode: travelComposition.mode,
   });
 
   // Close-out is a first-class stage whenever today's visible work remains unresolved.

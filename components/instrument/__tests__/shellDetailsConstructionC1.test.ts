@@ -10,17 +10,24 @@ describe('Shell + detail construction C1', () => {
   const productNav = read('components/DesktopProductNav.tsx');
   const dock = read('components/instrument/SystemDock.tsx');
   const shell = read('app/shell.css');
+  const components = read('app/components.css');
   const surfaces = read('app/surfaces.css');
   const job = read('app/jobs/[jobId]/page.tsx');
   const meeting = read('app/meetings/[meetingId]/page.tsx');
   const travel = read('app/travel/[tripId]/page.tsx');
   const taskSheet = read('components/TaskDetailSheet.tsx');
   const incoming = read('components/IncomingWorkspace.tsx');
+  const incomingAttention = read('components/IncomingAttention.tsx');
   const claudeSettings = read('components/ClaudeIntegrationSettings.tsx');
 
   it('keeps mobile root and peer routes inside the authenticated AppChrome shell', () => {
     expect(chrome).toContain('<AppShell');
     expect(chrome).toContain('<SystemDock');
+    expect(chrome).toContain('<IncomingAttention />');
+    expect(chrome).toContain('{session?.user?.id && <IncomingAttention />}');
+    expect(chrome).toContain("import IncomingAttention from '@/components/IncomingAttention';");
+    expect(components).toContain('.incoming-attention {');
+    expect(components).toContain('.incoming-attention__count {');
     expect(chrome).toContain('currentSurfaceIndex(pathname) >= 0');
     expect(dock).toContain('aria-current={isCurrent ? \'page\' : undefined}');
     expect(dock).toContain('aria-selected={isCurrent}');
@@ -44,7 +51,10 @@ describe('Shell + detail construction C1', () => {
     expect(claudeSettings).not.toContain('Email into Dokkit');
     expect(claudeSettings).toContain('href="/incoming"');
     expect(sidebar).toContain("path: '/connections'");
-    expect(read('components/IncomingAttention.tsx')).toContain("'/api/incoming/proposals'");
+    expect(incoming).toContain('aria-label="Return to Today"');
+    expect(incomingAttention).toContain("'/api/incoming/proposals?summary=1'");
+    expect(incomingAttention).toContain("pathname.startsWith('/incoming')");
+
   });
 
   it('composes desktop product destinations and system utilities in one rail', () => {

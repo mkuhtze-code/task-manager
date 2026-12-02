@@ -25,6 +25,33 @@ export async function GET(request: NextRequest) {
   const auth = await verifyUser(request);
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
+  const summaryOnly = request.nextUrl.searchParams.get('summary') === '1';
+  if (summaryOnly) {
+    const { data, error } = await supabaseAdmin
+      .from('integration_proposals')
+      .select('proposals')
+      .eq('user_id', auth.userId)
+      .in('status', ['needs_review', 'approved'])
+      .gt('expires_at', new Date().toISOString())
+      .order('created_at', { ascending: false })
+      .limit(50);
+
+    if (error) {
+      console.error('[incoming] summary load failed', error.message);
+      return NextResponse.json({ error: 'Could not load incoming work.' }, { status: 500 });
+    }
+
+    const count = (data ?? []).reduce((sum, batch) => {
+      const proposals = Array.isArray(batch.proposals) ? batch.proposals : [];
+      return sum + proposals.filter((proposal) => {
+        if (!proposal || typeof proposal !== 'object' || Array.isArray(proposal)) return false;
+        const status = (proposal as { status?: unknown }).status;
+        return status !== 'created' && status !== 'excluded';
+      }).length;
+    }, 0);
+    return NextResponse.json({ count });
+  }
+
   const { data, error } = await supabaseAdmin
     .from('integration_proposals')
     .select('id,source,raw_text,proposals,status,created_at,expires_at,approved_at')
