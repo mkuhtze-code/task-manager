@@ -240,7 +240,10 @@ export async function GET(request: NextRequest) {
       name: job.name,
       openTaskCount: jobTasks.filter((task) => task.status !== 'done').length,
       location: job.location_text ?? null,
-      todayTaskCount: jobTasks.filter((task) => task.status !== 'done' && (!task.surface_date || task.surface_date.slice(0, 10) <= day)).length,
+      todayTaskCount: jobTasks.filter((task) => task.status !== 'done' && (
+        (task.surface_date && task.surface_date.slice(0, 10) <= day) ||
+        (!task.surface_date && day === today && !!task.intended_time)
+      )).length,
     };
   });
 
