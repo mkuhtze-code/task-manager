@@ -194,7 +194,20 @@ describe('Capture high-recall deterministic fixture battery', () => {
       expect(screws?.estimateMins).toBe(10);
       const sam = result.proposals.find((proposal) => /Sam/i.test(proposal.summary));
       expect(sam?.summary).not.toMatch(/\bnext$/i);
-      expect(sam?.estimateMins).toBe(30);
+      expect(sam?.estimateMins, JSON.stringify({
+        source,
+        sam: sam ? {
+          summary: sam.summary,
+          sourceText: sam.sourceText ?? null,
+          estimateMins: sam.estimateMins ?? null,
+          legacyFields: sam.legacyFields ?? {},
+        } : null,
+        all: result.proposals.map((proposal) => ({
+          summary: proposal.summary,
+          sourceText: proposal.sourceText ?? null,
+          estimateMins: proposal.estimateMins ?? null,
+        })),
+      })).toBe(30);
     }
   });
 
