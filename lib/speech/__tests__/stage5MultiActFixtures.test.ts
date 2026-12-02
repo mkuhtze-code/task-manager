@@ -114,9 +114,12 @@ describe('line-separated Capture acceptance', () => {
     const summaries = result.proposals.map((proposal) => proposal.summary.toLowerCase());
     expect(summaries[0]).toContain('dana');
     expect(summaries[0]).not.toContain('10 minutes');
+    expect(result.proposals[0].estimateMins).toBeNull();
+    expect(result.proposals[1].estimateMins).toBe(10);
     expect(summaries[1]).toContain('roofing screws');
     expect(summaries[1]).toContain('glade place');
-    expect(summaries[2]).toContain('bunnings');
+    expect(summaries[2]).toContain('flashing');
+    expect(result.proposals[2].locationText).toBe('Bunnings Albany');
     expect(summaries[2]).toContain('zelo');
     expect(summaries[3]).toContain('priya');
     expect(summaries[4]).toContain('munstead place');
