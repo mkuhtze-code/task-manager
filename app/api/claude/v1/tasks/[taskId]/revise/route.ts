@@ -179,8 +179,33 @@ export async function POST(request: NextRequest, context: Context) {
       })
       .select('id')
       .single();
-    if (saveError || !saved) return NextResponse.json({ error: 'Could not stage the confirmed task revision.' }, { status: 503 });
-    batchId = saved.id;
+    if (saveError || !saved) {
+      // Concurrent retries can both observe no batch before one wins the
+      // unique (user_id, source, request_id) insert. Re-read and reuse that
+      // winner rather than turning an idempotent retry into a 503.
+      if (saveError?.code === '23505') {
+        const { data: racedBatch, error: racedError } = await supabaseAdmin.from('integration_proposals')
+          .select('id,raw_text,status,expires_at')
+          .eq('user_id', auth.userId).eq('source', 'claude').eq('request_id', body.requestId).maybeSingle();
+        if (racedError) return NextResponse.json({ error: 'Could not recover the existing task revision request.' }, { status: 503 });
+        if (!racedBatch) return NextResponse.json({ error: 'Could not stage the confirmed task revision.' }, { status: 503 });
+        if (racedBatch.raw_text !== rawText) return NextResponse.json({ error: 'This requestId was already used for different task revision details.' }, { status: 409 });
+        if (racedBatch.status === 'committed') {
+          return NextResponse.json({ updated: true, alreadyExisted: true, status: 'committed', batchId: racedBatch.id, taskId, requestId: body.requestId });
+        }
+        if (racedBatch.status !== 'needs_review') {
+          return NextResponse.json({ error: 'This requestId is already attached to a non-revisable proposal batch.' }, { status: 409 });
+        }
+        if (racedBatch.expires_at && new Date(racedBatch.expires_at).getTime() <= Date.now()) {
+          return NextResponse.json({ error: 'This task revision request expired. Use a new requestId.' }, { status: 410 });
+        }
+        batchId = racedBatch.id;
+      } else {
+        return NextResponse.json({ error: 'Could not stage the confirmed task revision.' }, { status: 503 });
+      }
+    } else {
+      batchId = saved.id;
+    }
   }
 
   const authorization = request.headers.get('authorization') || '';
