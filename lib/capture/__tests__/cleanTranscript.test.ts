@@ -7,6 +7,16 @@ describe('cleanCaptureTranscript', () => {
       .toBe('call Ben before lunch and then email Sarah after the site visit.');
   });
 
+  it('preserves explicit line breaks as separate Capture boundaries', () => {
+    const cleaned = cleanCaptureTranscript(
+      'Call Dana tomorrow at 9am\\nOrder screws for Glade Place\\nPick up flashing from Bunnings Albany',
+    );
+    expect(cleaned.split('\\n')).toHaveLength(3);
+    expect(cleaned).toContain('Call Dana tomorrow at 9am');
+    expect(cleaned).toContain('Order screws for Glade Place');
+    expect(cleaned).toContain('Pick up flashing from Bunnings Albany');
+  });
+
   it('preserves list and sentence breaks while removing marked you-know filler', () => {
     expect(cleanCaptureTranscript('Pick up timber, you know, then drop it at Hobson Street; call Ben'))
       .toBe('Pick up timber, then drop it at Hobson Street; call Ben.');
