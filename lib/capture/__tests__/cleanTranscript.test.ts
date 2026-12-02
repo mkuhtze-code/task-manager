@@ -9,9 +9,9 @@ describe('cleanCaptureTranscript', () => {
 
   it('preserves explicit line breaks as separate Capture boundaries', () => {
     const cleaned = cleanCaptureTranscript(
-      'Call Dana tomorrow at 9am\\nOrder screws for Glade Place\\nPick up flashing from Bunnings Albany',
+      'Call Dana tomorrow at 9am\nOrder screws for Glade Place\nPick up flashing from Bunnings Albany',
     );
-    expect(cleaned.split('\\n')).toHaveLength(3);
+    expect(cleaned.split('\n')).toHaveLength(3);
     expect(cleaned).toContain('Call Dana tomorrow at 9am');
     expect(cleaned).toContain('Order screws for Glade Place');
     expect(cleaned).toContain('Pick up flashing from Bunnings Albany');
