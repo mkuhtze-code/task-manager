@@ -52,7 +52,7 @@ export async function stageInboundEmail(userId: string, rawText: string, timeZon
     lexicon: graph.jobs.flatMap((j) => [j.name, ...(j.aliases ?? [])]),
   });
   if (!interpretation.proposals.length) return null;
-  const resolved = resolveCaptureProposals({ rawText, proposals:interpretation.proposals, context:graph });
+  const resolved = resolveCaptureProposals({ rawText: captureText, proposals:interpretation.proposals, context:graph });
   // Keep the webhook's deterministic path fast; advisory enrichment must not delay review.
   const proposals = resolved.map((p) => {
     const emailTriage = p.sourceText?.trim() ? classifyEmailAct(p.sourceText) : {
