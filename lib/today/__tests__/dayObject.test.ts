@@ -139,6 +139,12 @@ describe('Today day-object segmentation', () => {
       task: { id: 'conditional', text: 'Call after approval', original_input: 'Call this afternoon if approved', intended_time: null, time_role: 'conditional' },
       remainingForThis: 25,
     })).toBeNull();
+    const conditionalSegments = deriveDayObjectSegments([{
+      task: { id: 'conditional', text: 'Call after approval', original_input: 'Call this afternoon if approved', intended_time: null, time_role: 'conditional' },
+      remainingForThis: 25,
+    }], [], 0, undefined, '2026-11-26');
+    expect(conditionalSegments.find((segment) => segment.id === 'waiting')?.rows.map((item) => item.task.id)).toEqual(['conditional']);
+    expect(conditionalSegments.filter((segment) => ['overnight', 'morning', 'midday', 'afternoon', 'evening'].includes(segment.id)).flatMap((segment) => segment.rows)).toEqual([]);
   });
 
   it('keeps job or place-linked untimed work in an on-board flexible home', () => {
