@@ -165,6 +165,44 @@ describe('Capture high-recall deterministic fixture battery', () => {
     expect(smoko.proposals[0]).toMatchObject({ dueDate: TODAY, intendedTime: '10:00' });
   });
 
+  it('keeps newline-separated Claude instructions as independent task proposals', () => {
+    const text = [
+      'Remind me to call Dana about the test invoice tomorrow at 9am',
+      'Order 20 roofing screws for Glade Place, about 10 minutes, on Friday',
+      'Pick up sample flashing from Bunnings Albany at 2pm today for Zelo',
+      'Email Priya the test quote by 5pm Thursday',
+      'Call Sam about the gutter measurements for Munstead Place next Monday for 30 minutes',
+    ].join('\n');
+    const result = interpretCapture({ text, source: 'text', todayIso: TODAY });
+    expect(result.proposals.some((proposal) =>
+      /Dana/i.test(proposal.summary) && /roofing screws/i.test(proposal.summary)
+    )).toBe(false);
+    expect(result.proposals.some((proposal) => /Dana/i.test(proposal.summary))).toBe(true);
+    expect(result.proposals.some((proposal) => /roofing screws/i.test(proposal.summary))).toBe(true);
+    const sam = result.proposals.find((proposal) => /Sam/i.test(proposal.summary));
+    expect(sam?.summary).not.toMatch(/\bnext$/i);
+    expect(sam?.estimateMins).toBe(30);
+  });
+
+  it('captures a replacement action, one-hour estimate and numbered street address', () => {
+    const result = interpretCapture({
+      text: 'Replace the barge flashing at 897 Ridge Road, Riverhead tomorrow for about 1 hour.',
+      source: 'text',
+      todayIso: TODAY,
+    });
+    expect(result.proposals).toHaveLength(1);
+    expect(result.proposals[0]).toMatchObject({
+      timeRole: 'act',
+      dueDate: '2026-11-27',
+      estimateMins: 60,
+      locationText: '897 Ridge Road, Riverhead',
+      reason: 'positive_action',
+      blocked: false,
+      legacyFields: expect.objectContaining({ explicitAddress: true }),
+    });
+    expect(result.proposals[0].summary).not.toMatch(/tomorrow|1 hour/i);
+  });
+
   it('does not let negated or already-done sibling lines block a real action', () => {
     const result = interpretCapture({
       text: "Call Ben tomorrow. Don't call Sarah. I already emailed James.",

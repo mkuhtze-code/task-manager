@@ -124,3 +124,23 @@ export function meetingPrefillFacets(
       : null,
   };
 }
+/**
+ * Resolve the final facets synchronously at submit time as well as in the
+ * preview effect. This closes the render/effect race where a parsed title
+ * clock could otherwise be missed and the legacy 09:00 fallback persisted.
+ */
+export function resolveMeetingSubmitFacets(
+  preview: MeetingCapturePreview,
+  dateInput: string,
+  timeInput: string,
+  hasExplicitDate: boolean,
+  hasExplicitTime: boolean,
+): { date: string; clock: ParsedClock | null } {
+  return {
+    date: hasExplicitDate ? dateInput : preview.date ?? dateInput,
+    clock: hasExplicitTime
+      ? parseTimeInput(timeInput)
+      : parseTimeInput(timeInput) ?? preview.clock,
+  };
+}
+

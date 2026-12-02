@@ -13,7 +13,7 @@ const BOOKING_ACTION = /\b(book|booking|reserve|reservation|make a reservation)\
 const ARRIVAL_ACTION = /\b(arrive|arrival|land|landing|reach|check in|check-in)\b/i;
 const DEADLINE_LANGUAGE = /\b(due|deadline|by|before|no later than|submit by|finish by|next\s+week)\b/i;
 const EVENT_LANGUAGE = /\b(attend|meet|meeting|appointment|interview|class|ceremony|flight|event|starts? at|begins? at)\b/i;
-const ACTION_LANGUAGE = /\b(call|email|text|send|write|prepare|finish|complete|buy|get|make|schedule|arrange|book|reserve|pay|submit|check|review|fix|build|invoice|pick up|drop off|collect|fetch|grab|deliver|order|purchase|ask|remind)\b/i;
+const ACTION_LANGUAGE = /\b(call|email|text|send|write|prepare|finish|complete|buy|get|make|schedule|arrange|book|reserve|pay|submit|check|review|fix|repair|replace|install|service|build|invoice|pick up|drop off|collect|fetch|grab|deliver|order|purchase|ask|remind)\b/i;
 
 /**
  * Classify the user's intended temporal relationship without treating every

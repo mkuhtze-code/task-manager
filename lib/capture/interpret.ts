@@ -98,8 +98,14 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
   // emit correction evidence into the semantic envelope. The cleaned compiler
   // text remains the proposal/day-anchor projection below; only workspace
   // lexicon normalisation is applied before the evidence-preserving pipeline.
+  const semanticInput = normalizeCaptureWorkspaceLexicon(
+    rawText
+      .replace(/\r\n?/g, '\n')
+      .replace(/([^\s.!?;:])([ \t]*)\n(?=[ \t]*(?:[-*•]\s*)?(?:remind|call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|photograph|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|install|renew|refill|reserve|go|head|drive|travel|visit|stop|arrive|attend|return)\b)/gi, '$1.$2\n'),
+    input.lexicon ?? [],
+  );
   const result = reusableSpeechResult ?? processCaptureSpeech({
-    text: normalizeCaptureWorkspaceLexicon(rawText, input.lexicon ?? []),
+    text: semanticInput,
     todayIso: input.todayIso,
     userId: input.userId ?? undefined,
     understandingContext: input.understandingContext,

@@ -112,7 +112,7 @@ export async function POST(request: NextRequest, context: Context) {
   const groundedPending = pending.map((proposal) => {
     const clean = { ...proposal };
     if (clean.jobId && !graph.jobs.some((job) => job.id === clean.jobId)) clean.jobId = null;
-    if (clean.locationText && !graph.places.some((place) =>
+    if (clean.locationText && clean.legacyFields?.taskRevision !== true && clean.legacyFields?.explicitAddress !== true && !graph.places.some((place) =>
       [place.name, ...(place.keywords ?? [])].some((candidate) =>
         candidate.trim().toLocaleLowerCase() === clean.locationText?.trim().toLocaleLowerCase()
       )
@@ -123,10 +123,17 @@ export async function POST(request: NextRequest, context: Context) {
     }
     return clean;
   });
-  const resolvedPending = resolveCaptureProposals({
+  const resolved = resolveCaptureProposals({
     rawText: batch.raw_text,
     proposals: groundedPending,
     context: graph,
+  });
+  const groundedById = new Map(groundedPending.map((proposal) => [proposal.proposalId, proposal]));
+  const resolvedPending = resolved.map((proposal) => {
+    const original = groundedById.get(proposal.proposalId);
+    // Explicit task revisions have already validated their exact field allow-list,
+    // workspace Job and target task. Do not re-infer or overwrite those values.
+    return original?.legacyFields?.taskRevision === true ? original : proposal;
   });
   const stagedProposals = [...alreadyCreated, ...resolvedPending];
 
@@ -142,6 +149,7 @@ export async function POST(request: NextRequest, context: Context) {
     write: async (overrides: CaptureCommitOverrides) => {
       if (overrides.updateTaskId) {
         const patch = {
+          updated_at: new Date().toISOString(),
           text: overrides.text,
           estimate_mins: overrides.estimateMins,
           surface_date: overrides.surfaceDate,
@@ -152,9 +160,11 @@ export async function POST(request: NextRequest, context: Context) {
           location_text: overrides.locationText,
           job_id: overrides.jobId,
         };
-        const { data, error } = await supabaseAdmin.from('tasks')
+        let updateQuery = supabaseAdmin.from('tasks')
           .update(patch).eq('id', overrides.updateTaskId).eq('user_id', userId)
-          .neq('status', 'done').select('id').maybeSingle();
+          .neq('status', 'done').neq('status', 'completed').neq('status', 'closed');
+        if (overrides.expectedUpdatedAt) updateQuery = updateQuery.eq('updated_at', overrides.expectedUpdatedAt);
+        const { data, error } = await updateQuery.select('id').maybeSingle();
         if (error) throw new Error(error.message);
         if (!data) throw new Error('The target task is no longer open in this workspace.');
         return data.id;
@@ -210,7 +220,7 @@ export async function POST(request: NextRequest, context: Context) {
       status: result.completed ? 'committed' : batch.status === 'approved' ? 'approved' : 'needs_review',
       committed_at: result.completed ? new Date().toISOString() : null,
     })
-    .eq('id', proposalId).eq('user_id', userId);
+    .eq('id', proposalId).eq('user_id', userId).eq('status', batch.status);
   if (persistError) console.error('[proposal-commit] outcome could not be persisted', persistError.message);
 
   return NextResponse.json({

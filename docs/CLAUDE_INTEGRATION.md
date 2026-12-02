@@ -59,7 +59,7 @@ The date is a workspace-local `YYYY-MM-DD`; `timeZone` is an IANA name. The resp
 - `periods`: the canonical Morning, Midday, Afternoon and Evening ranges.
 - `commitments`: timed meetings and calendar events with their real start/end instants.
 - `travel`: work-presence impact when a trip covers the requested date. Full trip/day/stop details, including explicit stop locations and linked Job context, are returned only when the credential also has `travel:read`; otherwise the day read exposes only the presence impact needed to explain capacity. No task or meeting is inferred from a stop.
-- `openWork`: task IDs, titles, status, per-task remaining estimate from stored estimate/logged fields, whether that estimate is known, period, explicit/inferred placement state, carry-forward and due state, plus Job and place context. An inferred day-part is a presentation hint only; it does not write an intended time.
+- `openWork`: task IDs, titles, status, `updatedAt` for concurrency-safe task revision, per-task remaining estimate from stored estimate/logged fields, whether that estimate is known, period, explicit/inferred placement state, carry-forward and due state, plus Job and place context. An inferred day-part is a presentation hint only; it does not write an intended time.
 - `jobs`: job summary and open/today task counts with Job location context.
 - `capacity`: available for today and future dates when saved work hours are present; historical dates or missing work-window settings return `null`. It includes `availableMins` after meeting/calendar and work-travel presence, `travelBlockedMins`, `recordedEstimateDemandMins`, `placedTaskEstimateMins`, `unestimatedTaskCount`, and the effective `workStart` / `workEnd`. A future-due task with no explicit `surface_date` remains visible in `openWork` as a reminder but is excluded from that day's demand; an explicit surface date makes it eligible from that date. Travel presence uses the same allocation as Today and only blocks work-relevant stops; leisure stops do not consume work capacity. `status` is `null` if any in-scope act has no stored estimate; it is not labelled clear or overloaded based on missing estimates. Do not infer a capacity number from task counts.
 
@@ -82,7 +82,7 @@ OAuth MCP sessions receive the current server allow-list. New legacy keys receiv
 
 ## Direct task execution
 
-Use `dokkit_create_tasks` for direct task creation, `dokkit_create_job` for direct job creation, `dokkit_create_meeting` for direct meeting recording, and `dokkit_create_trip` for trip creation. Each write tool requires an explicit user instruction and `confirmed: true`. The job, meeting, task and trip creation tools also require a stable UUID `requestId`; the server uses it as an idempotency key so a retried machine request cannot create a duplicate. Use `dokkit_create_tasks` when the user directly instructs Claude to create or update tasks. This is the authorisation boundary: a request to review, extract, summarise, or suggest work is not permission to write.
+Use `dokkit_create_tasks` for direct task creation, `dokkit_create_job` for direct job creation, `dokkit_create_meeting` for direct meeting recording, and `dokkit_create_trip` for trip creation. Each write tool requires an explicit user instruction and `confirmed: true`. The job, meeting, task and trip creation tools also require a stable UUID `requestId`; the server uses it as an idempotency key so a retried machine request cannot create a duplicate. Use `dokkit_create_tasks` when the user directly instructs Claude to create tasks. Use `dokkit_revise_task` for a confirmed edit to an existing open task; do not create a duplicate task to work around a missing revision. This is the authorisation boundary: a request to review, extract, summarise, or suggest work is not permission to write.
 
 The tool accepts:
 
@@ -114,7 +114,7 @@ Email and other externally sourced proposals remain in Dokkit Incoming. Claude m
 - `dokkit_create_trip` (`travel:manage`) — create a trip and all calendar days atomically using an idempotent UUID request key.
 - `dokkit_read_day` (`today:read`) — read Today, meetings/calendar commitments, travel presence and the supported capacity snapshot.
 
-There is no generic table/API proxy, arbitrary SQL interface, credential-management tool, or permanent-delete tool. Task updates are only available when Capture resolves them to a valid open task and the shared commit engine supports the operation.
+There is no generic table/API proxy, arbitrary SQL interface, credential-management tool, or permanent-delete tool. Task revisions use a dedicated allow-listed endpoint, require explicit confirmation and a matching `updated_at` value, and cannot change task status or delete work.
 
 ## Example prompts
 
@@ -189,13 +189,14 @@ Supabase issues OAuth access tokens using authorization-code flow with PKCE and 
 Supabase currently supports standard OIDC scopes rather than custom API scopes. OAuth consent is therefore a connection-level grant; Dokkit enforces the actual API boundary in its MCP server. Legacy `dkt_live_` credentials are additionally filtered by their stored API scopes: `tools/list` only advertises tools covered by the credential, and `tools/call` checks the required scope again before dispatch. OAuth tokens receive only the fixed MCP allow-list below, never general Dokkit API or database access. The current server exposes these bounded operations:
 
 - `dokkit_read_day` (`today:read`) — read Today, commitments, open work and supported capacity.
-- `dokkit_list_tasks` (`tasks:read`) — read owner-scoped tasks.
+- `dokkit_list_tasks` (`tasks:read`) — read owner-scoped tasks. Supply a local date/timeZone when reading a specific day; carried tasks expose `isCarriedForward: true`, preserve the original time as `storedIntendedTime`, and return `intended_time: null` so stale times are not treated as live placements.
+- `dokkit_revise_task` (`tasks:manage`) — revise one open task after explicit confirmation, using its current `updated_at` as an optimistic-concurrency guard and a stable UUID `requestId` for retry safety. It can change task content, estimate, dates, intended time, action/event role, location, Job and trigger condition; it cannot change status, delete tasks, or access account/security/preferences.
 - `dokkit_create_tasks` (`tasks:manage`) — directly create user-requested tasks through Capture and commit in one operation.
 - `dokkit_list_jobs` (`jobs:read`) — read jobs.
 - `dokkit_create_job` (`jobs:manage`) — create a job after explicit user instruction; requires a stable UUID `requestId` for idempotency.
 - `dokkit_create_meeting` (`meetings:manage`) — record a meeting after explicit user instruction; requires a stable UUID `requestId` for idempotency.
 - `dokkit_create_trip` (`travel:manage`) — create a trip and all of its calendar days atomically; a UUID request key makes retries safe.
-- `dokkit_list_meetings` (`meetings:read`) — read meetings and attendees in a bounded date range.
+- `dokkit_list_meetings` (`meetings:read`) — read meetings and attendees in a bounded workspace-local date range. Always supply an IANA `timeZone`; results retain the UTC instant and add `startTimeLocal`, `timeZone`, and `titleTimeMismatch` so title/time disagreements are visible.
 - `dokkit_list_travel` (`travel:read`) — read trips, days and stops in a bounded date range.
 - `dokkit_create_trip` (`travel:manage`) — create a trip and its full date range atomically.
 - `dokkit_list_inbox` (`inbox:read`) — read Incoming batches and linked email metadata.

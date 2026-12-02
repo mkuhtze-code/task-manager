@@ -192,7 +192,7 @@ describe('read-only day API travel projection', () => {
   it('clears previous-day intended time from carried-forward day placement', async () => {
     const originalFrom = mocks.from.getMockImplementation();
     const task = {
-      id: 'carried-task', text: 'Pick up supplies', original_input: 'Pick up supplies',
+      id: 'carried-task', text: 'Pick up supplies', original_input: 'Pick up supplies at 3pm today',
       status: 'pending', estimate_mins: 30, logged_mins: 0, surface_date: '2026-12-01', due_date: null,
       intended_time: '14:00', time_role: 'act', job_id: null, location_text: null, order_index: 0,
       created_at: '2026-11-28T20:00:00.000Z', started_at: null,

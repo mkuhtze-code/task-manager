@@ -8,6 +8,7 @@ import {
   parseTimeInput,
   MEETING_DEFAULT_START_HOUR,
   meetingPrefillFacets,
+  resolveMeetingSubmitFacets,
 } from '@/lib/meetingUtils';
 import type { Job } from '@/lib/jobTypes';
 import type { Meeting } from '@/lib/meetingTypes';
@@ -65,9 +66,23 @@ describe('parseMeetingInput (reuses unified thought input)', () => {
   });
 
   it('prefills a parsed title clock even when the selected date was already supplied', () => {
-    const preview = parseMeetingInput('Meeting with LiDar on Friday at 10am', jobs, TODAY);
+    const preview = parseMeetingInput('Meeting with LiDar on Friday 10am', jobs, TODAY);
     expect(preview.clock?.hour).toBe(10);
     expect(meetingPrefillFacets(preview, true, false)).toEqual({ date: null, time: '10:00' });
+  });
+
+  it('uses the parsed title clock synchronously at submit when a date was already supplied', () => {
+    const preview = parseMeetingInput('Meeting with LiDar on Friday 10am', jobs, TODAY);
+    const final = resolveMeetingSubmitFacets(preview, '2026-09-11', '', true, false);
+    expect(final.date).toBe('2026-09-11');
+    expect(final.clock?.hour).toBe(10);
+    expect(final.clock?.minute).toBe(0);
+  });
+
+  it('does not use a parsed clock after the user explicitly clears the time', () => {
+    const preview = parseMeetingInput('Meeting with LiDar on Friday 10am', jobs, TODAY);
+    const final = resolveMeetingSubmitFacets(preview, '2026-09-11', '', true, true);
+    expect(final.clock).toBeNull();
   });
 
   it('does not overwrite either explicitly supplied meeting facet', () => {

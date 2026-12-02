@@ -5,7 +5,7 @@ import type { KeyboardEvent } from 'react';
 import type { Job } from '@/lib/jobTypes';
 import type { CapturedMedia } from '@/lib/meetingCapture';
 import { parseMins, localDateStr } from '@/lib/timeFormat';
-import { parseMeetingInput, parseTimeInput, combineDateAndTime, meetingPrefillFacets } from '@/lib/meetingUtils';
+import { parseMeetingInput, combineDateAndTime, meetingPrefillFacets, resolveMeetingSubmitFacets } from '@/lib/meetingUtils';
 import type { JobLocationCandidate } from '@/lib/unifiedInput/resolve';
 import LocationAutocomplete from '@/components/LocationAutocomplete';
 import MicButton from '@/components/MicButton';
@@ -110,11 +110,13 @@ export function NewMeetingSheet(props: {
     }
     setError('');
     const mins = parseMins(durationInput) ?? 30;
-    const clock = parseTimeInput(timeInput);
+    const finalFacets = resolveMeetingSubmitFacets(
+      preview, dateInput, timeInput, prefilled.current.date, prefilled.current.time,
+    );
     onCreate({
       text: title,
       durationMins: mins,
-      startTime: combineDateAndTime(dateInput, clock),
+      startTime: combineDateAndTime(finalFacets.date, finalFacets.clock),
       jobId,
       locationText: locationText.trim() || null,
       lat: coords?.lat ?? null,
@@ -263,7 +265,7 @@ export function NewMeetingSheet(props: {
         {moreOpen ? (
           <div className="capture-more-body">
             <div className="reminder-date-row" style={{ flexWrap: "wrap", gap: 8 }}>
-              <input type="date" value={dateInput} onChange={(e) => setDateInput(e.target.value)} aria-label="Meeting date" />
+              <input type="date" value={dateInput} onChange={(e) => { setDateInput(e.target.value); prefilled.current.date = true; }} aria-label="Meeting date" />
               <input type="time" value={timeInput} onChange={(e) => { setTimeInput(e.target.value); prefilled.current.time = true; }} aria-label="Meeting time" />
               <input type="text" value={durationInput} onChange={(e) => setDurationInput(e.target.value)} placeholder="30m" style={{ width: 70 }} aria-label="Duration" />
             </div>

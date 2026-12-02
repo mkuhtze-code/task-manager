@@ -2352,6 +2352,7 @@ export function TodayPage() {
 
   const selectedDateValue = new Date(`${selectedDate}T12:00:00`);
   const selectedDateView = selectedDate !== todayStr;
+  const selectedDateLabel = selectedDate < todayStr ? 'Past day' : 'Upcoming day';
   const weekdayLabel = selectedDateValue.toLocaleDateString(undefined, { weekday: 'long' });
   const dateOnlyLabel = selectedDateValue.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
@@ -2529,6 +2530,7 @@ export function TodayPage() {
         onViewMap={() => setMapOpen(true)}
         datePickerControl={<SurfaceDatePicker className="surface-date-picker-pill today-date-picker-control" label="Choose Today date" selectedDate={selectedDate} onChange={(date) => setSelectedDate(date ?? todayStr)} />}
         selectedDateView={selectedDateView}
+        selectedDateLabel={selectedDateView ? selectedDateLabel : undefined}
         userId={session.user.id}
         commitments={activeCommitments}
         onRealityCheck={() => setRealityCheckOpen(true)}

@@ -257,7 +257,7 @@ export async function GET(request: NextRequest) {
     // A clock time belongs to the day on which the task was surfaced.
     const intendedTime = isCarriedForward ? null : task.intended_time ?? null;
     const explicitMinute = taskMinute(intendedTime);
-    const inferredMinute = explicitMinute == null
+    const inferredMinute = !isCarriedForward && explicitMinute == null
       ? inferredDayPartMinute({
           task: {
             id: task.id,
@@ -273,7 +273,7 @@ export async function GET(request: NextRequest) {
     const period = minute == null ? null : periods.find((item) => minute >= item.start && minute < item.end)?.id ?? null;
     const placementState = task.time_role === 'conditional'
       ? 'waiting'
-      : task.time_role === 'event' && !task.intended_time && Number(task.estimate_mins || 0) >= 240
+      : !isCarriedForward && task.time_role === 'event' && !intendedTime && Number(task.estimate_mins || 0) >= 240
         ? 'day_anchor'
         : explicitMinute !== null
           ? 'timed'
@@ -286,6 +286,7 @@ export async function GET(request: NextRequest) {
       id: task.id,
       title: task.text,
       status: task.status,
+      updatedAt: task.updated_at ?? null,
       remainingEstimateMins: Math.max(0, Number(task.estimate_mins || 0) - Number(task.logged_mins || 0)),
       durationKnown: Number(task.estimate_mins || 0) > 0,
       dueDate: task.due_date ?? null,
@@ -375,7 +376,7 @@ export async function GET(request: NextRequest) {
 
 async function supabaseQueryTasks(userId: string) {
   return supabaseAdmin.from('tasks')
-    .select('id,text,original_input,status,estimate_mins,logged_mins,surface_date,due_date,intended_time,time_role,job_id,location_text,order_index,created_at,started_at')
+    .select('id,text,original_input,status,estimate_mins,logged_mins,surface_date,due_date,intended_time,time_role,job_id,location_text,order_index,created_at,updated_at,started_at')
     .eq('user_id', userId).neq('status', 'done').order('order_index', { ascending: true });
 }
 async function supabaseQueryMeetings(userId: string, start: string, end: string) {

@@ -356,6 +356,7 @@ function canonicalTaskFields(input: {
   const summary = stripEncounterConditionPhrase(
     stripAppliedCaptureTemporalPhrase(titleWithoutEstimate || titleWithoutReminderLead, itemText, dateWasApplied)
       .replace(/\s+(?:for|on|at|by)$/i, '')
+      .replace(dateWasApplied ? /\s+(?:next|this)$/i : /$^/, '')
       .trim(),
     triggerCondition ?? '',
   );
@@ -421,8 +422,10 @@ export function speechResultToCaptureInterpretation(
       // this deliberately does not apply to recipient prepositions such as
       // "email the quote to Morgan".
       locationText: proposal.entityLinks?.find((link) => link.kind === 'place')?.label ??
-        (/(?:\b(?:head(?:ing)?|go(?:ing)?|drive|travel(?:ling|ing)?|visit|arrive|stop|return|walk|ride|fly)\s+(?:to|towards|for|at)\b|\b(?:pick\s+up|collect|fetch|grab)\b[\s\S]*\bfrom\b)/i.test(act?.rawSpan ?? '')
-          ? extractCapturePlaceCandidate(act?.rawSpan ?? '') : null),
+        (extractCapturePlaceCandidate(act?.rawSpan ?? '') && /\b\d{1,5}\s+[A-Z][\p{L}'’.-]*\s+(?:Road|Rd|Street|St|Avenue|Ave|Drive|Dr|Lane|Ln|Terrace|Tce|Crescent|Cres|Place|Pl|Way|Highway|Hwy)\b/iu.test(act?.rawSpan ?? '')
+          ? extractCapturePlaceCandidate(act?.rawSpan ?? '')
+          : /(?:\b(?:head(?:ing)?|go(?:ing)?|drive|travel(?:ling|ing)?|visit|arrive|stop|return|walk|ride|fly)\s+(?:to|towards|for|at)\b|\b(?:pick\s+up|collect|fetch|grab)\b[\s\S]*\bfrom\b)/i.test(act?.rawSpan ?? '')
+            ? extractCapturePlaceCandidate(act?.rawSpan ?? '') : null),
       blocked: softAmbiguousAction ? false : proposal.blocked,
       blockReason: proposal.blocked && !softAmbiguousAction ? proposal.reason : null,
       confidence: softAmbiguousAction ? 0.46 : null,
@@ -438,6 +441,7 @@ export function speechResultToCaptureInterpretation(
         entityLinks: proposal.entityLinks,
         polarity: proposal.polarity,
         actionConfidence: softAmbiguousAction ? 'low' : proposal.actionConfidence,
+        explicitAddress: !!extractCapturePlaceCandidate(act?.rawSpan ?? '') && /\\b\\d{1,5}\\s+[A-Z][\\p{L}'’.-]*\\s+(?:Road|Rd|Street|St|Avenue|Ave|Drive|Dr|Lane|Ln|Terrace|Tce|Crescent|Cres|Place|Pl|Way|Highway|Hwy)\\b/iu.test(act?.rawSpan ?? ''),
       },
     };
   });
@@ -506,6 +510,7 @@ export function reviewedProposalsToCaptureInterpretation(
       entityLinks: proposal.entityLinks,
       polarity: proposal.polarity,
       actionConfidence: proposal.actionConfidence,
+      explicitAddress: !!proposal.locationText && /^\\d{1,5}\\s+.+\\b(?:Road|Rd|Street|St|Avenue|Ave|Drive|Dr|Lane|Ln|Terrace|Tce|Crescent|Cres|Place|Pl|Way|Highway|Hwy)\\b/i.test(proposal.locationText),
     },
     };
   });
@@ -621,6 +626,47 @@ export function contextualAnchorToCaptureProposal(input: {
 
   const implicitToday = /\b(?:this\s+(?:morning|afternoon|evening)|later\s+today|after\s+smoko|all\s+day\s+today)\b/i.test(source);
   const resolvedDate = parsed.date ?? (implicitToday ? today : null);
+
+  // A clear imperative with contextual date/place evidence is an action, not
+  // a calendar event. Keep it on the canonical proposal/commit path.
+  const actionLead = source.match(/^(replace|repair|install|service|call|email|send|check|collect|pick\s+up|fetch|grab|deliver|order|prepare|measure|inspect|quote|chase|reply|pay|finish|complete|fix)\b/i);
+  if (actionLead) {
+    const estimate = extractCaptureEstimate(source);
+    const title = stripAppliedCaptureTemporalPhrase(estimate.text, source, !!resolvedDate)
+      .replace(/\s+(?:next|this|for|on|at|by)$/i, '')
+      .trim();
+    const address = extractCapturePlaceCandidate(source);
+    const isStreetAddress = !!address && /^\d{1,5}\s+.+\b(?:Road|Rd|Street|St|Avenue|Ave|Drive|Dr|Lane|Ln|Terrace|Tce|Crescent|Cres|Place|Pl|Way|Highway|Hwy)\b/i.test(address);
+    const actionRole = classifyCaptureTimeRole(source);
+    return {
+      proposalId: stableId(source, 'context-action:' + (input.actId ?? source.toLocaleLowerCase())),
+      ...(input.actId ? { actId: input.actId } : {}),
+      operation: 'create',
+      summary: title || source,
+      sourceText: source,
+      surfaceDate: null,
+      dueDate: resolvedDate,
+      intendedTime: parsed.time?.label ?? null,
+      timeRole: actionRole === 'unknown' ? 'act' : actionRole,
+      estimateMins: estimate.estimateMins ?? null,
+      jobId: jobLink?.entityId ?? null,
+      locationText: isStreetAddress ? address : null,
+      blocked: false,
+      confidence: 0.68,
+      reason: 'positive_action',
+      selected: true,
+      status: 'pending',
+      legacyFields: {
+        kind: 'action',
+        actionVerb: actionLead[1].toLocaleLowerCase(),
+        temporalRaw: parsed.date ? 'date supplied' : parsed.time?.label ?? null,
+        temporalRelation: 'on',
+        actionConfidence: 'medium',
+        explicitAddress: isStreetAddress,
+      },
+    };
+  }
+
   const scheduling = captureSchedulingFields({ timeRole: 'event', date: resolvedDate });
   const intendedTime = parsed.time?.label ?? inferredDayPartTime(source);
   const cleaned = cleanedTemporal.replace(/[.,;:!?]+$/g, '').trim();
