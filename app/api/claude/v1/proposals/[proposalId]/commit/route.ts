@@ -220,7 +220,7 @@ export async function POST(request: NextRequest, context: Context) {
       status: result.completed ? 'committed' : batch.status === 'approved' ? 'approved' : 'needs_review',
       committed_at: result.completed ? new Date().toISOString() : null,
     })
-    .eq('id', proposalId).eq('user_id', userId);
+    .eq('id', proposalId).eq('user_id', userId).eq('status', batch.status);
   if (persistError) console.error('[proposal-commit] outcome could not be persisted', persistError.message);
 
   return NextResponse.json({
