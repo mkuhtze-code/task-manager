@@ -321,7 +321,7 @@ describe('resolveCaptureProposals', () => {
       'Pick up sample flashing from Bunnings Albany at 2pm today for Zelo.',
       'Email Priya the test quote by 5pm Thursday.',
       'Call Sam about the gutter measurements for Munstead Place next Monday.',
-    ].join(' ');
+    ].join('\n');
     const [glade, zelo, email, munstead] = resolveCaptureProposals({
       rawText,
       proposals: [
