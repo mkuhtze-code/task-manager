@@ -13,6 +13,7 @@ import {
   type ProcessCaptureSpeechInput,
 } from '@/lib/speech/captureAdapter';
 import { cleanCaptureTranscript, normalizeCaptureWorkspaceLexicon } from './cleanTranscript';
+import { extractCaptureEstimate } from './captureSemantics';
 import { fromSpeechInterpretation } from '@/lib/semantic-contract/adapters';
 import {
   speechResultToCaptureInterpretation,
