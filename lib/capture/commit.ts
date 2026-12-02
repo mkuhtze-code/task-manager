@@ -108,7 +108,7 @@ function overridesFor(
     preserveCaptureState: true,
     idempotencyTaskId,
     timeRole: proposal.timeRole ?? 'unknown',
-    triggerCondition: proposal.triggerCondition ?? null,
+    triggerCondition: taskRevision ? proposal.triggerCondition ?? null : conditional ? proposal.triggerCondition ?? null : null,
     intendedTime: taskRevision ? proposal.intendedTime ?? null : conditional ? null : proposal.intendedTime ?? null,
     locationText: proposal.locationText ?? context.locationText ?? null,
     jobId: proposal.jobId ?? context.jobId ?? null,
