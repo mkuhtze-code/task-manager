@@ -99,4 +99,23 @@ describe('Claude task revision endpoint', () => {
     expect(insert.insert).not.toHaveBeenCalled();
     expect(commit).not.toHaveBeenCalled();
   });
+
+  it('recovers a concurrent insert using the same requestId and identical revision details', async () => {
+    const rawText = JSON.stringify({ taskId, expectedUpdatedAt: updatedAt, changes: { estimateMins: 60 } });
+    const { existing, insert } = setup();
+    existing.maybeSingle
+      .mockResolvedValueOnce({ data: null, error: null })
+      .mockResolvedValueOnce({ data: { id: 'batch-winner', raw_text: rawText, status: 'needs_review', expires_at: null }, error: null });
+    insert.single.mockResolvedValueOnce({ data: null, error: { code: '23505' } });
+
+    const response = await POST(request({
+      confirmed: true, requestId, expectedUpdatedAt: updatedAt, changes: { estimateMins: 60 },
+    }), { params: { taskId } });
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).updated).toBe(true);
+    expect(commit).toHaveBeenCalledOnce();
+    expect(commit.mock.calls[0][1]).toEqual({ params: { proposalId: 'batch-winner' } });
+  });
+
 });
