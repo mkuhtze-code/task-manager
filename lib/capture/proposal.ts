@@ -304,28 +304,44 @@ function inferredDayPartTime(value: string): string | null {
   return null;
 }
 
-function extractSourceLineEstimate(rawText: string, sourceSpan: string | null | undefined): number | null {
-  if (!sourceSpan?.trim()) return null;
+function extractSourceLineEstimate(
+  rawText: string,
+  sourceSpans: Array<string | null | undefined>,
+): number | null {
   const normalize = (value: string) => value.normalize('NFKC')
     .toLocaleLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
     .replace(/\s+/g, ' ');
-  const spanTokens = normalize(sourceSpan).split(' ').filter((token) =>
-    token.length > 1 && !/^(?:a|an|and|are|at|by|for|from|in|is|me|of|on|or|the|to|with)$/i.test(token)
-  );
-  // Semantic spans may normalize or omit articles differently from the
-  // original transcript. Match the distinctive words against one original
-  // line rather than requiring a byte-for-byte normalized substring.
-  if (spanTokens.length < 2) return null;
-  const matchingLines = rawText.split(/\r?\n/).filter((line) => {
+  const stopWords = /^(?:a|an|and|are|at|by|for|from|in|is|me|of|on|or|the|to|with|about|next|this|today|tomorrow)$/i;
+  const candidates = sourceSpans
+    .filter((value): value is string => !!value?.trim())
+    .map((value) => [...new Set(normalize(value).split(' ').filter((token) =>
+      token.length > 2 && !stopWords.test(token)
+    ))])
+    .filter((tokens) => tokens.length >= 3);
+  if (!candidates.length) return null;
+
+  // Semantic raw spans and composed proposal summaries can differ from the
+  // original line. Score each original line against both; accept only a
+  // clearly identifying, unique best match to avoid borrowing effort from a
+  // neighbouring instruction.
+  const scoredLines = rawText.split(/\r?\n/).map((line) => {
     const lineTokens = new Set(normalize(line).split(' '));
-    return spanTokens.every((token) => lineTokens.has(token));
-  });
-  if (matchingLines.length !== 1) return null;
-  const estimateMentions = matchingLines[0].match(/\b(?:about|around|approximately|approx\.?\s*)?\s*\d+(?:\.\d+)?\s*(?:hours?|hrs?|hr\b|minutes?|mins?|min\b)\b/gi) ?? [];
+    const scores = candidates.map((tokens) => {
+      const overlap = tokens.filter((token) => lineTokens.has(token)).length;
+      return { overlap, ratio: overlap / tokens.length };
+    });
+    return { line, score: Math.max(...scores.map((item) => item.ratio)), overlap: Math.max(...scores.map((item) => item.overlap)) };
+  }).filter((item) => item.score >= 0.6 && item.overlap >= 3)
+    .sort((a, b) => b.score - a.score || b.overlap - a.overlap);
+  if (!scoredLines.length) return null;
+  const best = scoredLines[0];
+  const tied = scoredLines.filter((item) => item.score === best.score && item.overlap === best.overlap);
+  if (tied.length !== 1) return null;
+  const estimateMentions = best.line.match(/\b(?:about|around|approximately|approx\.?\s*)?\s*\d+(?:\.\d+)?\s*(?:hours?|hrs?|hr\b|minutes?|mins?|min\b)\b/gi) ?? [];
   if (estimateMentions.length !== 1) return null;
-  return extractCaptureEstimate(matchingLines[0]).estimateMins ?? null;
+  return extractCaptureEstimate(best.line).estimateMins ?? null;
 }
 
 function canonicalTaskFields(input: {
@@ -434,7 +450,11 @@ export function speechResultToCaptureInterpretation(
       conditionRaw: proposal.conditionRaw,
       todayIso,
     });
-    const sourceLineEstimate = extractSourceLineEstimate(result.rawText, act?.rawSpan);
+    const sourceLineEstimate = extractSourceLineEstimate(result.rawText, [
+      act?.rawSpan,
+      proposal.summary,
+      proposedTitle,
+    ]);
     return {
       proposalId: stableId(result.rawText, `${index}:${act?.rawSpan ?? proposal.summary}`),
       actId: proposal.actId,
