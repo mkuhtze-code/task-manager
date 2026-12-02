@@ -33,6 +33,19 @@ describe('Stage 5 capture semantics', () => {
     expect(scheduling).toEqual({ surfaceDate: null, dueDate });
   });
 
+  it('removes compact reminder leads without changing the action', () => {
+    expect(stripCaptureReminderLead('Remind call Dana about the test invoice'))
+      .toBe('call Dana about the test invoice');
+    expect(stripCaptureReminderLead('Remind me to call Dana about the test invoice'))
+      .toBe('call Dana about the test invoice');
+  });
+
+  it('removes the complete next-weekday phrase from an applied task title', () => {
+    const title = 'Call Sam about the gutter measurements for Munstead Place next Monday';
+    expect(stripAppliedCaptureTemporalPhrase(title, title, true))
+      .toBe('Call Sam about the gutter measurements for Munstead Place');
+  });
+
   it('preserves temporal wording when no date was successfully resolved', () => {
     expect(stripAppliedCaptureTemporalPhrase(
       'Email the council officer the updated traffic plan tomorrow',
