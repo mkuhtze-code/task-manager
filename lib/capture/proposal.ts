@@ -1,7 +1,6 @@
 import {
   captureSchedulingFields,
   extractCaptureEstimate,
-  extractCapturePlaceCandidate,
   resolveCaptureDueDate,
   stripAppliedCaptureTemporalPhrase,
   stripCaptureReminderLead,
@@ -416,7 +415,7 @@ export function speechResultToCaptureInterpretation(
       ...canonicalFields,
       sourceText: act?.rawSpan,
       jobId: proposal.entityLinks?.find((link) => link.kind === 'job')?.entityId ?? null,
-      locationText: proposal.entityLinks?.find((link) => link.kind === 'place')?.label ?? extractCapturePlaceCandidate(proposal.summary),
+      locationText: proposal.entityLinks?.find((link) => link.kind === 'place')?.label ?? null,
       blocked: softAmbiguousAction ? false : proposal.blocked,
       blockReason: proposal.blocked && !softAmbiguousAction ? proposal.reason : null,
       confidence: softAmbiguousAction ? 0.46 : null,
