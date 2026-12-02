@@ -100,7 +100,8 @@ export async function POST(request:NextRequest) {
     }
 
     const rawText=('Subject: '+subject+'\nFrom: '+from+'\n\n'+body).slice(0,20000);
-    const staged=await stageInboundEmail(mailbox.user_id,rawText);
+    const receivedInstant = new Date(receivedAt);
+    const staged=await stageInboundEmail(mailbox.user_id,rawText,undefined,receivedInstant);
     if(!staged) {
       await supabaseAdmin.from('inbound_messages').update({
         status:'informational',body_text:bodyText,subject,error:attachmentWarning?.slice(0,300)??null,
