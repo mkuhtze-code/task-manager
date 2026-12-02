@@ -88,6 +88,31 @@ describe('capture proposal contract', () => {
     expect(result.proposals[0].estimateMins).toBe(30);
   });
 
+  it('recovers a duration when the semantic proposal retains only the action and person', () => {
+    const result = speechResultToCaptureInterpretation({
+      rawText: 'Call Sam about the gutter measurements for Munstead Place next Monday for 30 minutes',
+      outcome: 'CREATE_TASK',
+      proposals: [{
+        actId: 'act-sam-short',
+        kind: 'task',
+        summary: 'Call Sam',
+        actionVerb: 'call',
+        objectText: 'Sam',
+        blocked: false,
+        reason: 'positive_action',
+      }],
+      pipeline: {
+        interpretation: {
+          semantic: {
+            acts: [{ id: 'act-sam-short', rawSpan: 'Call Sam' }],
+          },
+        },
+      },
+    }, '2026-11-26');
+
+    expect(result.proposals[0].estimateMins).toBe(30);
+  });
+
   it('maps multi-act speech in source order to multiple proposals', () => {
     const result = speechResultToCaptureInterpretation({
       rawText: 'Call Ben, then email Jo',

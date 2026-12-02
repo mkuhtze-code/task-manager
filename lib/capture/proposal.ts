@@ -319,7 +319,7 @@ function extractSourceLineEstimate(
     .map((value) => [...new Set(normalize(value).split(' ').filter((token) =>
       token.length > 2 && !stopWords.test(token)
     ))])
-    .filter((tokens) => tokens.length >= 3);
+    .filter((tokens) => tokens.length >= 2);
   if (!candidates.length) return null;
 
   // Semantic raw spans and composed proposal summaries can differ from the
@@ -333,7 +333,7 @@ function extractSourceLineEstimate(
       return { overlap, ratio: overlap / tokens.length };
     });
     return { line, score: Math.max(...scores.map((item) => item.ratio)), overlap: Math.max(...scores.map((item) => item.overlap)) };
-  }).filter((item) => item.score >= 0.6 && item.overlap >= 3)
+  }).filter((item) => item.score >= 0.6 && item.overlap >= 2)
     .sort((a, b) => b.score - a.score || b.overlap - a.overlap);
   if (!scoredLines.length) return null;
   const best = scoredLines[0];
@@ -454,6 +454,9 @@ export function speechResultToCaptureInterpretation(
       act?.rawSpan,
       proposal.summary,
       proposedTitle,
+      proposal.actionVerb && proposal.objectText
+        ? `${proposal.actionVerb} ${proposal.objectText}`
+        : null,
     ]);
     return {
       proposalId: stableId(result.rawText, `${index}:${act?.rawSpan ?? proposal.summary}`),
