@@ -16,7 +16,7 @@ describe('inbound email triage', () => {
   });
 
   it('stops at a Begin forwarded message boundary', () => {
-    const raw = 'Subject: Fwd: Quote\nFrom: miles@example.com\n\nPlease see below.\\n\\nBegin forwarded message:\\nFrom: client@example.com\\nSubject: Quote\\n\\nPlease send the revised quote by Friday.';
+    const raw = 'Subject: Fwd: Quote\nFrom: miles@example.com\n\nPlease see below.\n\nBegin forwarded message:\nFrom: client@example.com\nSubject: Quote\n\nPlease send the revised quote by Friday.';
     expect(extractNewestEmailBody(raw)).toBe('Please see below.');
   });
   it('does not let an action-like subject become a task when the body is informational', () => {
