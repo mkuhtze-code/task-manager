@@ -50,6 +50,7 @@ export function TodayHeader(props: {
   onViewMap: () => void;
   datePickerControl?: ReactNode;
   selectedDateView?: boolean;
+  selectedDateLabel?: 'Past day' | 'Upcoming day';
   userId: string;
   commitments: Array<{
     id: string;
@@ -113,6 +114,7 @@ export function TodayHeader(props: {
     onViewMap,
     datePickerControl,
     selectedDateView = false,
+    selectedDateLabel,
     userId,
     commitments,
     onRealityCheck,
@@ -233,6 +235,7 @@ export function TodayHeader(props: {
           capacityProgress01={capacityProgress?.progress01 ?? null}
           datePickerControl={datePickerControl}
           selectedDateView={selectedDateView}
+          selectedDateLabel={selectedDateLabel}
           secondary={
             <div className="today-redesign-mobile__controls" data-testid="today-header-utility-row">
               {showRealityCheck && onRealityCheck ? <button type="button" className="today-closeout-primary" onClick={onRealityCheck}><strong>Close the day</strong><span>Planned vs actual</span></button> : null}
@@ -277,11 +280,11 @@ export function TodayHeader(props: {
 
   if (compactDayObject) {
     return (
-      <header className={`today-day-object-header today-day-object-header--desktop${overloaded ? ' is-over' : ''}`} aria-label="Today context" data-testid="today-day-object-header">
+      <header className={`today-day-object-header today-day-object-header--desktop${overloaded && !selectedDateView ? ' is-over' : ''}`} aria-label={selectedDateView ? `${selectedDateLabel ?? "Selected day"} context` : "Today context"} data-testid="today-day-object-header">
         <div className="today-day-object-header__hero">
           <div className="today-day-object-header__date">
-            <span className="today-day-object-header__eyebrow">{selectedDateView ? 'SELECTED DAY' : 'TODAY'}</span>
-            <h1>{selectedDateView ? 'Selected day' : 'Today'}</h1>
+            <span className="today-day-object-header__eyebrow">{selectedDateView ? (selectedDateLabel ?? 'Selected day').toUpperCase() : 'TODAY'}</span>
+            <h1>{selectedDateView ? selectedDateLabel ?? 'Selected day' : 'Today'}</h1>
             <div className="today-day-object-header__date-line">
               <p>{weekdayLabel}, {dateOnlyLabel}</p>
               {datePickerControl ? <div className="ins-today-instrument__date-control">{datePickerControl}</div> : null}
@@ -350,7 +353,7 @@ export function TodayHeader(props: {
         'today-header-card',
         'today-day-header',
         isDesktop ? 'today-day-header-desk' : 'today-day-header-mobile',
-        overloaded ? 'is-over' : '',
+        overloaded && !selectedDateView ? 'is-over' : '',
         headerCollapsed ? 'today-header-collapsed' : '',
       ]
         .filter(Boolean)

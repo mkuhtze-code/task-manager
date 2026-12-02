@@ -16,6 +16,7 @@ export type TodayInstrumentProps = {
   capacityProgress01?: number | null;
   datePickerControl?: ReactNode;
   selectedDateView?: boolean;
+  selectedDateLabel?: 'Past day' | 'Upcoming day';
   secondary?: ReactNode;
 };
 
@@ -30,15 +31,16 @@ export function TodayInstrument({
   capacityProgress01 = null,
   datePickerControl,
   selectedDateView = false,
+  selectedDateLabel,
   secondary,
 }: TodayInstrumentProps) {
   const capacity = formatTodayCapacity({ overloaded, isWorkDay, minutesLeftToday, remainingWorkMins });
 
   return (
-    <section className={`ins-today-instrument ins-today-instrument--compact${selectedDateView ? ' is-selected-day' : ''}`} aria-label="Today context" data-testid="today-instrument" data-selected-day={selectedDateView} data-capacity-state={capacity.state}>
+    <section className={`ins-today-instrument ins-today-instrument--compact${selectedDateView ? ' is-selected-day' : ''}`} aria-label={selectedDateView ? `${selectedDateLabel ?? "Selected day"} context` : "Today context"} data-testid="today-instrument" data-selected-day={selectedDateView} data-capacity-state={capacity.state}>
       <div className="ins-today-instrument__reference-header">
         <div className="ins-today-instrument__reference-identity">
-          <h1>{selectedDateView ? 'Selected day' : 'Today'}</h1>
+          <h1>{selectedDateView ? selectedDateLabel ?? 'Selected day' : 'Today'}</h1>
           <div className="ins-today-instrument__date-line">
             <p className="ins-today-instrument__reference-subdate">{weekdayLabel}, {dateOnlyLabel}</p>
             {datePickerControl ? <div className="ins-today-instrument__date-control">{datePickerControl}</div> : null}

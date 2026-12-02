@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
-const {auth,readDay,stage,commit,createJob,createMeeting,createTrip,dbFrom}=vi.hoisted(()=>({auth:vi.fn(),readDay:vi.fn(),stage:vi.fn(),commit:vi.fn(),createJob:vi.fn(),createMeeting:vi.fn(),createTrip:vi.fn(),dbFrom:vi.fn()}));
+const {auth,readDay,stage,commit,createJob,createMeeting,createTrip,reviseTask,dbFrom}=vi.hoisted(()=>({auth:vi.fn(),readDay:vi.fn(),stage:vi.fn(),commit:vi.fn(),createJob:vi.fn(),createMeeting:vi.fn(),createTrip:vi.fn(),reviseTask:vi.fn(),dbFrom:vi.fn()}));
 vi.mock('@/lib/supabaseAdmin',()=>({supabaseAdmin:{from:(...args:unknown[])=>dbFrom(...args)}}));
 vi.mock('@/lib/claudeAuth',()=>({authenticateClaudeRequest:(...args:unknown[])=>auth(...args)}));
 vi.mock('@/app/api/claude/v1/day/route',()=>({GET:(...args:unknown[])=>readDay(...args)}));
@@ -10,6 +10,7 @@ vi.mock('@/app/api/claude/v1/proposals/[proposalId]/commit/route',()=>({POST:(..
 vi.mock('@/app/api/jobs/route',()=>({POST:(...args:unknown[])=>createJob(...args)}));
 vi.mock('@/app/api/meetings/route',()=>({POST:(...args:unknown[])=>createMeeting(...args)}));
 vi.mock('@/app/api/trips/route',()=>({POST:(...args:unknown[])=>createTrip(...args)}));
+vi.mock('@/app/api/claude/v1/tasks/[taskId]/revise/route',()=>({POST:(...args:unknown[])=>reviseTask(...args)}));
 
 import { POST } from '@/app/api/mcp/route';
 
@@ -27,6 +28,7 @@ describe('remote MCP transport',()=>{
   createJob.mockResolvedValue(new Response(JSON.stringify({job:{id:'job-1',name:'Riverside'}}),{status:201,headers:{'content-type':'application/json'}}));
   createMeeting.mockResolvedValue(new Response(JSON.stringify({id:'meeting-1'}),{status:200,headers:{'content-type':'application/json'}}));
   createTrip.mockResolvedValue(new Response(JSON.stringify({trip:{tripId:'trip-1',daysCreated:3,alreadyExisted:false}}),{status:201,headers:{'content-type':'application/json'}}));
+  reviseTask.mockResolvedValue(new Response(JSON.stringify({updated:true,taskId:'task-1',updatedAt:'2026-12-02T10:30:00.000Z'}),{status:200,headers:{'content-type':'application/json'}}));
   dbFrom.mockImplementation((table:string)=>{
    const query:any={select:vi.fn(()=>query),eq:vi.fn(()=>query),gt:vi.fn(()=>query),order:vi.fn(()=>query),limit:vi.fn(()=>Promise.resolve({data:[{id:'batch-1',source:'email',raw_text:'Subject: Quote',proposals:[],status:'needs_review'}],count:1,error:null})),in:vi.fn(()=>table==='inbound_messages'?Promise.resolve({data:[{id:'mail-1',proposal_batch_id:'batch-1',subject:'Quote',from_address:'builder@example.com',status:'staged'}],error:null}):query)};
    return query;
@@ -50,7 +52,7 @@ describe('remote MCP transport',()=>{
   const response=await POST(request({jsonrpc:'2.0',id:3,method:'tools/list'}));
   const body=await response.json();
   expect(body.result.tools.map((tool:{name:string})=>tool.name)).toEqual([
-   'dokkit_read_day','dokkit_list_jobs','dokkit_create_job','dokkit_create_meeting','dokkit_list_tasks','dokkit_create_tasks','dokkit_list_inbox','dokkit_revise_inbox_proposal','dokkit_dismiss_inbox_proposals','dokkit_approve_inbox_proposals','dokkit_list_meetings','dokkit_list_travel','dokkit_create_trip',
+   'dokkit_read_day','dokkit_list_jobs','dokkit_create_job','dokkit_create_meeting','dokkit_list_tasks','dokkit_revise_task','dokkit_create_tasks','dokkit_list_inbox','dokkit_revise_inbox_proposal','dokkit_dismiss_inbox_proposals','dokkit_approve_inbox_proposals','dokkit_list_meetings','dokkit_list_travel','dokkit_create_trip',
   ]);
   expect(body.result.tools.every((tool:{name:string})=>!/(account|profile|preference|security|billing|entitlement|connection)/i.test(tool.name))).toBe(true);
  });
@@ -70,11 +72,43 @@ describe('remote MCP transport',()=>{
   expect(dbFrom).toHaveBeenCalledWith('integration_proposals');
   expect(dbFrom).toHaveBeenCalledWith('inbound_messages');
  });
+ it('suppresses stale carried-task times in the task-list projection',async()=>{
+  const settings:any={select:vi.fn(()=>settings),eq:vi.fn(()=>settings),maybeSingle:vi.fn().mockResolvedValue({data:{timezone:'Pacific/Auckland'},error:null})};
+  const tasks:any={select:vi.fn(()=>tasks),eq:vi.fn(()=>tasks),order:vi.fn(()=>tasks),limit:vi.fn().mockResolvedValue({data:[{id:'task-1',text:'Chase quote',status:'pending',surface_date:'2026-12-02',intended_time:'15:00',updated_at:'2026-12-02T00:00:00.000Z'}],error:null})};
+  dbFrom.mockImplementation((table:string)=>table==='user_settings'?settings:tasks);
+  const response=await POST(request({jsonrpc:'2.0',id:23,method:'tools/call',params:{name:'dokkit_list_tasks',arguments:{date:'2026-12-03',timeZone:'Pacific/Auckland'}}}));
+  const body=await response.json();
+  expect(body.result.structuredContent.tasks[0]).toMatchObject({intended_time:null,storedIntendedTime:'15:00',isCarriedForward:true});
+ });
+
+ it('reads meetings in workspace-local dates and flags title clock conflicts',async()=>{
+  const meeting:any={select:vi.fn(()=>meeting),eq:vi.fn(()=>meeting),gte:vi.fn(()=>meeting),lt:vi.fn(()=>meeting),order:vi.fn(()=>meeting),limit:vi.fn().mockResolvedValue({data:[{id:'meeting-1',text:'LiDar meeting 10am',duration_mins:60,start_time:'2026-12-03T20:00:00.000Z',source:'manual',job_id:null,location_text:null,notes:null}],error:null})};
+  const attendees:any={select:vi.fn(()=>attendees),eq:vi.fn(()=>attendees),in:vi.fn().mockResolvedValue({data:[],error:null})};
+  dbFrom.mockImplementation((table:string)=>table==='meetings'?meeting:attendees);
+  const response=await POST(request({jsonrpc:'2.0',id:24,method:'tools/call',params:{name:'dokkit_list_meetings',arguments:{startDate:'2026-12-04',endDate:'2026-12-04',timeZone:'Pacific/Auckland'}}}));
+  const body=await response.json();
+  expect(body.result.structuredContent.meetings[0]).toMatchObject({startTimeLocal:'09:00',titleTimeMismatch:true});
+ });
+
  it('does not expose the retired generic proposal stage or commit tools',async()=>{
   const response=await POST(request({jsonrpc:'2.0',id:5,method:'tools/call',params:{name:'dokkit_commit_approved_proposals',arguments:{proposalId:'p-1',confirmed:true}}}));
   const body=await response.json();
   expect(body.error.code).toBe(-32602);
  });
+ it('revises one confirmed open task through the scoped revision route',async()=>{
+  const response=await POST(request({jsonrpc:'2.0',id:22,method:'tools/call',params:{name:'dokkit_revise_task',arguments:{
+   taskId:'67748a3d-caa8-4adf-ac97-189e0e2a3e0d',
+   requestId:'7e57b5e4-3c6d-4c5b-8a2f-2e9c2a8f31c7',
+   expectedUpdatedAt:'2026-12-02T10:00:00.000Z',
+   changes:{estimateMins:60,locationText:'897 Ridge Road, Riverhead',timeRole:'act'},
+   confirmed:true,
+  }}}));
+  const body=await response.json();
+  expect(body.result.isError).toBe(false);
+  expect(reviseTask).toHaveBeenCalledOnce();
+  expect(await reviseTask.mock.calls[0][0].json()).toMatchObject({requestId:'7e57b5e4-3c6d-4c5b-8a2f-2e9c2a8f31c7',expectedUpdatedAt:'2026-12-02T10:00:00.000Z',changes:{estimateMins:60,locationText:'897 Ridge Road, Riverhead',timeRole:'act'},confirmed:true});
+ });
+
  it('creates directly requested tasks through Capture and commits them in the same MCP action',async()=>{
   const response=await POST(request({jsonrpc:'2.0',id:12,method:'tools/call',params:{name:'dokkit_create_tasks',arguments:{rawText:'Call Ben tomorrow at 9',timeZone:'Pacific/Auckland',requestId:'4f2a94b8-90d7-4d28-a8d5-76a3b57d9b31',confirmed:true}}}));
   const body=await response.json();

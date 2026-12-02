@@ -56,12 +56,13 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
   }, [date, userId]);
 
   const today = localDateStr(new Date());
+  const relation = date < today ? 'past' : date > today ? 'future' : 'today';
   const label = new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
   return (
-    <section className="selected-day-view" aria-label={`Everything scheduled for ${label}`}>
-      <header className="selected-day-view-heading"><div><p className="job-detail-kicker">{date === today ? 'Today' : 'Selected day'}</p><h2>{label}</h2></div><span>{loading ? 'Loading…' : `${items.length} item${items.length === 1 ? '' : 's'}`}</span></header>
+    <section className="selected-day-view" data-day-relation={relation} aria-label={`Everything scheduled for ${label}`}>
+      <header className="selected-day-view-heading"><div><p className="job-detail-kicker">{relation === 'today' ? 'Today' : relation === 'past' ? 'Past day' : 'Upcoming day'}</p><h2>{label}</h2></div><span>{loading ? 'Loading…' : `${items.length} item${items.length === 1 ? '' : 's'}`}</span></header>
       {error ? <p role="alert" className="empty-state-sub">{error}</p> : null}
-      {!loading && !error && items.length === 0 ? <div className="empty-state"><div className="empty-state-title">Nothing dated for this day.</div><div className="empty-state-sub">Only items explicitly assigned to this date appear here.</div></div> : null}
+      {!loading && !error && items.length === 0 ? <div className="selected-day-empty"><strong>{relation === 'past' ? 'Nothing recorded for this day.' : relation === 'future' ? 'Nothing assigned to this day yet.' : 'Nothing dated for today.'}</strong><p>{relation === 'past' ? 'This is the record of what was assigned to the day.' : relation === 'future' ? 'Items assigned to this date will appear here.' : 'Only items explicitly assigned to this date appear here.'}</p></div> : null}
       <div className="selected-day-view-list">
         {items.map((item) => {
           const content = <><span className="selected-day-kind">{item.kind}</span><span className={item.done ? 'selected-day-title is-done' : 'selected-day-title'}>{item.title}</span><span className="selected-day-detail">{[item.time, item.detail].filter(Boolean).join(' · ')}</span></>;

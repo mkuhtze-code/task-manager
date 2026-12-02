@@ -6,6 +6,38 @@ import { TodayHeader } from '@/components/TodayHeader';
 afterEach(() => cleanup());
 
 describe('TodayHeader compact day-object mode', () => {
+  it('does not apply today overload styling to a selected past or future date', () => {
+    const { container } = render(
+      <TodayHeader
+        overloaded
+        weekdayLabel="Thursday"
+        dateOnlyLabel="Dec 3"
+        isWorkDay
+        minutesLeftToday={0}
+        remainingWorkMins={600}
+        nowPercent={1}
+        planWidthPercent={0}
+        workStart="08:00"
+        workEnd="16:00"
+        geoAware={false}
+        recalculatingRoute={false}
+        currentBaseLabel={null}
+        onRecalcRoute={vi.fn()}
+        routeError={null}
+        hasRoute={false}
+        onViewMap={vi.fn()}
+        datePickerControl={<button type="button">Choose date</button>}
+        selectedDateView
+        userId="test-user"
+        commitments={[]}
+        showRealityCheck={false}
+        isDesktop
+        compactDayObject
+      />
+    );
+    expect(container.querySelector('.today-day-object-header')?.classList.contains('is-over')).toBe(false);
+  });
+
   it('keeps the existing actions and capacity context without the old banner timeline', () => {
     const { container } = render(
       <TodayHeader

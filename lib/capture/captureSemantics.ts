@@ -13,9 +13,10 @@ export function stripCaptureReminderLead(value: string): string {
 
 /** Pull a stated effort estimate out of a capture title without guessing one. */
 export function extractCaptureEstimate(value: string): CaptureEstimate {
-  const match = value.match(/\b(?:about|around|approximately|approx\.?\s*)?\s*(\d+(?:\.\d+)?)\s*(minutes?|mins?|min\b)\b/i);
+  const match = value.match(/\b(?:about|around|approximately|approx\.?\s*)?\s*(\d+(?:\.\d+)?)\s*(hours?|hrs?|hr\b|minutes?|mins?|min\b)\b/i);
   if (!match) return { text: value.trim() };
-  const estimateMins = Math.round(Number(match[1]));
+  const unit = match[2].toLocaleLowerCase();
+  const estimateMins = Math.round(Number(match[1]) * (/^(?:hours?|hrs?|hr\b)/.test(unit) ? 60 : 1));
   if (!Number.isFinite(estimateMins) || estimateMins <= 0) return { text: value.trim() };
   const start = match.index ?? 0;
   const text = value.slice(0, start) + value.slice(start + match[0].length);
@@ -56,6 +57,8 @@ export function captureSchedulingFields(args: { timeRole: CaptureTimeRole; date:
 
 /** Conservative deterministic candidate for explicit user-named places in review. */
 export function extractCapturePlaceCandidate(value: string): string | null {
+  const address = value.match(/\b(?:at|from|near|outside|inside)\s+(\d{1,5}\s+[A-Z][\p{L}'’.-]*(?:\s+[A-Z][\p{L}'’.-]*){0,2}\s+(?:Road|Rd|Street|St|Avenue|Ave|Drive|Dr|Lane|Ln|Terrace|Tce|Crescent|Cres|Place|Pl|Way|Highway|Hwy)(?:,\s*[A-Z][\p{L}'’ -]+)?)/iu);
+  if (address) return address[1].replace(/[.,;:]+$/, '').trim();
   const match = value.match(/\b(?:from|at|to|near|by|outside|inside)\s+((?:[A-Z][\p{L}\w'’&.-]*)(?:\s+(?:[A-Z][\p{L}\w'’&.-]*|entrance|place|Depot|Kitchen|Bistro|Warehouse|Yard|Gate|Centre|Center|Shop|Road|Street|Rd|St)){0,4})/u);
   if (!match) return null;
   const candidate = match[1].replace(/[.,;:]+$/, '').trim();

@@ -15,6 +15,8 @@ export type CaptureCommitOverrides = {
   dueDate: string | null;
   estimateMins: number;
   updateTaskId?: string;
+  /** Optimistic-concurrency guard for explicit machine task revisions. */
+  expectedUpdatedAt?: string;
 };
 
 export type CaptureCommitResult = {
@@ -114,6 +116,9 @@ function overridesFor(
     estimateMins: proposal.estimateMins ?? context.defaultEstimateMins ?? 0,
     ...(proposal.operation === 'update' && proposal.existingTaskId
       ? { updateTaskId: proposal.existingTaskId }
+      : {}),
+    ...(typeof proposal.legacyFields?.expectedUpdatedAt === 'string'
+      ? { expectedUpdatedAt: proposal.legacyFields.expectedUpdatedAt }
       : {}),
   };
 }
