@@ -315,6 +315,53 @@ describe('resolveCaptureProposals', () => {
     expect(resolved.jobId).toBeUndefined();
   });
 
+  it('resolves each job locally without sibling jobs contaminating unrelated proposals', () => {
+    const rawText = [
+      'Order 20 roofing screws for Glade Place on Friday.',
+      'Pick up sample flashing from Bunnings Albany at 2pm today for Zelo.',
+      'Email Priya the test quote by 5pm Thursday.',
+      'Call Sam about the gutter measurements for Munstead Place next Monday.',
+    ].join(' ');
+    const [glade, zelo, email, munstead] = resolveCaptureProposals({
+      rawText,
+      proposals: [
+        proposal({
+          proposalId: 'glade',
+          summary: 'Order 20 roofing screws for Glade Place',
+          sourceText: 'Order 20 roofing screws for Glade Place on Friday.',
+        }),
+        proposal({
+          proposalId: 'zelo',
+          summary: 'Pick up sample flashing from Bunnings Albany for Zelo',
+          sourceText: 'Pick up sample flashing from Bunnings Albany at 2pm today for Zelo.',
+        }),
+        proposal({
+          proposalId: 'email',
+          summary: 'Email Priya the test quote',
+          sourceText: 'Email Priya the test quote by 5pm Thursday.',
+        }),
+        proposal({
+          proposalId: 'munstead',
+          summary: 'Call Sam about the gutter measurements for Munstead Place',
+          sourceText: 'Call Sam about the gutter measurements for Munstead Place next Monday.',
+        }),
+      ],
+      context: context({
+        jobs: [
+          { id: 'job-glade', name: 'Glade Place', aliases: ['11 Glade Place, Birkenhead, Auckland'] },
+          { id: 'job-zelo', name: 'Zelo', aliases: ['81 Small Road, Silverdale'] },
+          { id: 'job-munstead', name: 'Munstead Place', aliases: ['12 Munstead Place, Hillcrest, Auckland'] },
+        ],
+      }),
+    });
+
+    expect(glade.jobId).toBe('job-glade');
+    expect(zelo.jobId).toBe('job-zelo');
+    expect(email.jobId ?? null).toBeNull();
+    expect(email.legacyFields?.jobResolutionAmbiguous).not.toBe(true);
+    expect(munstead.jobId).toBe('job-munstead');
+  });
+
   it('passes resolved job and update target through the existing commit executor', async () => {
     const write = vi.fn().mockResolvedValue('task-updated');
     const [resolved] = resolveCaptureProposals({
