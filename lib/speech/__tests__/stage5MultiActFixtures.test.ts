@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { processCaptureSpeech } from '../captureAdapter';
 import { extractActionClauses } from '../multiClause';
 import { normaliseSpeech } from '../normalise';
+import { speechResultToCaptureInterpretation } from '@/lib/capture/proposal';
 
 const TODAY = '2026-10-25';
 
@@ -110,16 +111,17 @@ describe('line-separated Capture acceptance', () => {
     });
 
     expect(result.outcome).toBe('CREATE_MULTIPLE_TASKS');
-    expect(result.proposals).toHaveLength(5);
-    const summaries = result.proposals.map((proposal) => proposal.summary.toLowerCase());
+    const capture = speechResultToCaptureInterpretation(result, TODAY);
+    expect(capture.proposals).toHaveLength(5);
+    const summaries = capture.proposals.map((proposal) => proposal.summary.toLowerCase());
     expect(summaries[0]).toContain('dana');
     expect(summaries[0]).not.toContain('10 minutes');
-    expect(result.proposals[0].estimateMins).toBeNull();
-    expect(result.proposals[1].estimateMins).toBe(10);
+    expect(capture.proposals[0].estimateMins).toBeNull();
+    expect(capture.proposals[1].estimateMins).toBe(10);
     expect(summaries[1]).toContain('roofing screws');
     expect(summaries[1]).toContain('glade place');
     expect(summaries[2]).toContain('flashing');
-    expect(result.proposals[2].locationText).toBe('Bunnings Albany');
+    expect(capture.proposals[2].locationText).toBe('Bunnings Albany');
     expect(summaries[2]).toContain('zelo');
     expect(summaries[3]).toContain('priya');
     expect(summaries[4]).toContain('munstead place');
