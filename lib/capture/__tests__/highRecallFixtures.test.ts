@@ -175,6 +175,16 @@ describe('Capture high-recall deterministic fixture battery', () => {
     ].join('\n');
     for (const source of ['text', 'speech_transcript'] as const) {
       const result = interpretCapture({ text, source, todayIso: TODAY });
+      console.info('CAPTURE_DURATION_DEBUG', JSON.stringify({
+        source,
+        proposals: result.proposals.filter((proposal) => /Sam|roofing screws/i.test(proposal.summary)).map((proposal) => ({
+          summary: proposal.summary,
+          sourceText: proposal.sourceText ?? null,
+          estimateMins: proposal.estimateMins ?? null,
+          objectText: proposal.legacyFields?.objectText ?? null,
+          actionVerb: proposal.legacyFields?.actionVerb ?? null,
+        })),
+      }));
       expect(result.proposals.some((proposal) =>
         /Dana/i.test(proposal.summary) && /roofing screws/i.test(proposal.summary)
       )).toBe(false);
