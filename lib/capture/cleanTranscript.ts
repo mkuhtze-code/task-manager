@@ -123,14 +123,18 @@ export function normalizeCaptureSpokenTimes(input: string): string {
 /** Remove only common hesitations; retain discourse and dependency cues. */
 export function cleanCaptureTranscript(input: string, lexicon: string[] = []): string {
   if (!input.trim()) return '';
-  let text = input.normalize('NFKC').replace(/\s+/g, ' ').trim();
+  let text = input.normalize('NFKC')
+    .replace(/\r\n?/g, '\n')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
   text = applyCaptureSpokenCorrections(text);
   text = normalizeCaptureSpokenTimes(text);
-  text = text.replace(/(?:[,;]\s*)you know(?=[,;]\s|$)/gi, ' ');
+  text = text.replace(/(?:[,;][ \t]*)you know(?=[,;][ \t]|$)/gi, ' ');
   text = text.replace(/\b(?:um+|uh+|erm+|er+)\b[,;:]?/gi, ' ');
-  text = text.replace(/\s+([,;:.!?])/g, '$1')
-    .replace(/([,;:])\s*([,;:])/g, '$2')
-    .replace(/\s{2,}/g, ' ')
+  text = text.replace(/[ \t]+([,;:.!?])/g, '$1')
+    .replace(/([,;:])[ \t]*([,;:])/g, '$2')
+    .replace(/[ \t]{2,}/g, ' ')
     .trim();
   text = normalizeCaptureWorkspaceLexicon(text, lexicon);
   if (text && !/[.!?]$/.test(text)) text += '.';

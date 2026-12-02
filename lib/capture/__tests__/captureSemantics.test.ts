@@ -15,6 +15,12 @@ describe('Stage 5 capture semantics', () => {
     });
   });
 
+  it('cleans reminder phrasing with and without the pronoun', () => {
+    expect(stripCaptureReminderLead('Remind call Dana about the test invoice')).toBe('call Dana about the test invoice');
+    expect(stripCaptureReminderLead('Remind me to call Dana about the test invoice')).toBe('call Dana about the test invoice');
+    expect(stripCaptureReminderLead('Remind me call Dana about the test invoice')).toBe('call Dana about the test invoice');
+  });
+
   it.each([
     ['Prepare the weekly toolbox talk about 20 minutes.', 'Prepare the weekly toolbox talk', 20],
     ['Write up the concrete test results about 35 minutes.', 'Write up the concrete test results', 35],
@@ -31,6 +37,19 @@ describe('Stage 5 capture semantics', () => {
     expect(stripAppliedCaptureTemporalPhrase(input, input, !!(scheduling.dueDate || scheduling.surfaceDate)))
       .toBe('Email the council officer the updated traffic plan');
     expect(scheduling).toEqual({ surfaceDate: null, dueDate });
+  });
+
+  it('removes compact reminder leads without changing the action', () => {
+    expect(stripCaptureReminderLead('Remind call Dana about the test invoice'))
+      .toBe('call Dana about the test invoice');
+    expect(stripCaptureReminderLead('Remind me to call Dana about the test invoice'))
+      .toBe('call Dana about the test invoice');
+  });
+
+  it('removes the complete next-weekday phrase from an applied task title', () => {
+    const title = 'Call Sam about the gutter measurements for Munstead Place next Monday';
+    expect(stripAppliedCaptureTemporalPhrase(title, title, true))
+      .toBe('Call Sam about the gutter measurements for Munstead Place');
   });
 
   it('preserves temporal wording when no date was successfully resolved', () => {

@@ -12,6 +12,12 @@ describe('classifyCaptureTimeRole', () => {
     expect(classifyCaptureTimeRole('Flight landing at 13:00')).toBe('arrival');
   });
 
+  it('classifies collection and ordering as actions, not arrival events', () => {
+    expect(classifyCaptureTimeRole('Pick up sample flashing from Bunnings Albany at 2pm')).toBe('act');
+    expect(classifyCaptureTimeRole('Order 20 roofing screws for Glade Place')).toBe('act');
+    expect(classifyCaptureTimeRole('Drop off the samples at the supplier')).toBe('act');
+  });
+
   it('classifies explicit deadlines before generic action words', () => {
     expect(classifyCaptureTimeRole('Submit the report by Friday')).toBe('deadline');
   });

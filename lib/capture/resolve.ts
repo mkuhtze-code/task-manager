@@ -114,18 +114,18 @@ function weakForJobMatches(source: string, context: CaptureGraphContext): Captur
   const tokens = normalize(source).split(' ');
   const forIndexes = tokens.flatMap((token, index) => token === 'for' ? [index] : []);
   if (!forIndexes.length || tokens.includes('job')) return [];
-  return context.jobs.filter((job) =>
-    [job.name, ...(job.aliases ?? [])].some((label) => {
-      if (phraseOccurs(source, label)) return false;
-      const distinctive = normalize(label).split(' ').find((token) =>
-        token.length >= 5 && !['project', 'service', 'works'].includes(token)
-      );
-      return !!distinctive && forIndexes.some((index) => {
-        const mention = tokens[index + 1] ?? '';
-        return mention === distinctive || editDistanceAtMostOne(mention, distinctive);
-      });
-    })
-  );
+  return context.jobs.filter((job) => {
+    // A full Job name in this act is strong evidence. Do not let its address
+    // alias turn the same exact mention into a weak "for <first word>" match.
+    if (phraseMatches(source, job.name)) return false;
+    const distinctive = normalize(job.name).split(' ').find((token) =>
+      token.length >= 5 && !['project', 'service', 'works'].includes(token)
+    );
+    return !!distinctive && forIndexes.some((index) => {
+      const mention = tokens[index + 1] ?? '';
+      return mention === distinctive || editDistanceAtMostOne(mention, distinctive);
+    });
+  });
 }
 function jobsMentionedIn(text: string, context: CaptureGraphContext): CaptureGraphJob[] {
   return [
@@ -145,7 +145,7 @@ function jobsMentionedIn(text: string, context: CaptureGraphContext): CaptureGra
 // frequently omits punctuation between adjacent acts.
 function proposalLocalSource(source: string, summary: string): string {
   const clauses = source
-    .split(/(?<=[.!?;])\s+|\s+(?=(?:call|email|send|message|text|photograph|inspect|invoice|order|buy|purchase|prepare|print|schedule|book|meet|remind|ping|follow\s+up|drive|head|travel|visit|tomorrow|today|yesterday)\b)/i)
+    .split(/(?<=[.!?;])\s+|\r?\n+|\s+(?=(?:call|email|send|message|text|photograph|inspect|invoice|order|buy|purchase|prepare|print|schedule|book|meet|remind|ping|follow\s+up|pick\s+up|pick|drop\s+off|drop|collect|fetch|grab|deliver|ask|tell|pay|confirm|chase|reply|review|arrange|move|clean|check|head|drive|travel|visit|tomorrow|today|yesterday)\b)/i)
     .map((part) => part.trim())
     .filter(Boolean);
   if (clauses.length < 2) return source;
@@ -246,7 +246,6 @@ function resolveJob(
   const objectText = typeof rawObjectText === 'string' ? rawObjectText.trim() : '';
   const objectMatches = objectText ? jobsMentionedIn(objectText, context) : [];
 
-  const rawMatches = jobsMentionedIn(rawText, context);
   const rawLocalSource = proposalLocalSource(rawText, summary);
   const rawLocalMatches = jobsMentionedIn(rawLocalSource, context);
   const scopedJob = nearestScopedJob(rawText, proposal, context);
@@ -258,8 +257,8 @@ function resolveJob(
 
   if (weakForMatches.length) {
     const weakIds = new Set(weakForMatches.map((job) => job.id));
-    const otherRawMentions = rawMatches.filter((job) => !weakIds.has(job.id));
-    if (otherRawMentions.length || rawMatches.length > weakForMatches.length) {
+    const otherRawMentions = rawLocalMatches.filter((job) => !weakIds.has(job.id));
+    if (otherRawMentions.length || rawLocalMatches.length > weakForMatches.length) {
       return { id: null, ambiguous: true };
     }
     if (summaryMatches.length === 0) return { id: null, ambiguous: false };
@@ -293,7 +292,7 @@ function resolveJob(
   if (
     localSourceMatches.length === 0 &&
     objectMatches.length === 0 &&
-    rawMatches.length > 1
+    rawLocalMatches.length > 1
   ) {
     return { id: null, ambiguous: true };
   }

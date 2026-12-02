@@ -80,6 +80,32 @@ describe('capture proposal contract', () => {
     expect(result.proposals.map((proposal) => proposal.summary)).toEqual(['Call Ben', 'Email Jo']);
   });
 
+  it('extracts a supplier location from an explicit pickup action', () => {
+    const result = speechResultToCaptureInterpretation({
+      rawText: 'Pick up sample flashing from Bunnings Albany at 2pm',
+      outcome: 'CREATE_TASK',
+      proposals: [{
+        actId: 'act-pickup',
+        kind: 'task',
+        summary: 'Pick up sample flashing from Bunnings Albany',
+        actionVerb: 'pick',
+        blocked: false,
+        reason: 'positive_action',
+      }],
+      pipeline: {
+        interpretation: {
+          semantic: {
+            acts: [{
+              id: 'act-pickup',
+              rawSpan: 'Pick up sample flashing from Bunnings Albany at 2pm',
+            }],
+          },
+        },
+      },
+    }, '2026-12-02');
+    expect(result.proposals[0].locationText).toBe('Bunnings Albany');
+  });
+
   it('retains a blocked proposal and its reason', () => {
     const result = speechResultToCaptureInterpretation({
       rawText: 'Maybe call Ben',
