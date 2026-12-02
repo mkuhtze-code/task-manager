@@ -18,12 +18,8 @@ export function extractNewestEmailBody(rawText: string): string {
   for (let index = 0; index < lines.length; index += 1) {
     const trimmed = lines[index].trim();
     if (/^(?:begin forwarded message:|[-]{2,}\s*forwarded message\s*[-]{2,})$/i.test(trimmed)) {
-      const forwarded = lines.slice(index + 1);
-      const headerEnd = forwarded.findIndex((line) => !line.trim());
-      const forwardedBody = headerEnd >= 0
-        ? forwarded.slice(headerEnd + 1)
-        : forwarded.filter((line) => !/^(?:from|sent|to|date|subject|cc):\s/i.test(line.trim()));
-      kept.push(...forwardedBody);
+      // Forwarded content is third-party context, not the sender's authored
+      // commitment. Stop here rather than promoting quoted instructions.
       break;
     }
     if (/^(?:[-]{2,}\s*original message\s*[-]{2,}|on .{3,}wrote:|from:\s|sent:\s|to:\s|subject:\s)/i.test(trimmed)) break;
