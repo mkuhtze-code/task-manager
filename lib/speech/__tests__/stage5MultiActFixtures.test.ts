@@ -106,7 +106,7 @@ describe('line-separated Capture acceptance', () => {
         'Pick up sample flashing from Bunnings Albany for Zelo at 2pm today',
         'Email Priya the test quote',
         'Call Sam about the gutter measurements for Munstead Place next Monday',
-      ].join('\\n'),
+      ].join('\n'),
     });
 
     expect(result.outcome).toBe('CREATE_MULTIPLE_TASKS');
@@ -123,7 +123,7 @@ describe('line-separated Capture acceptance', () => {
     expect(summaries[2]).toContain('zelo');
     expect(summaries[3]).toContain('priya');
     expect(summaries[4]).toContain('munstead place');
-    expect(summaries[4]).not.toMatch(/\\bnext\\b/);
+    expect(summaries[4]).not.toMatch(/\bnext\b/);
   });
 });
 
