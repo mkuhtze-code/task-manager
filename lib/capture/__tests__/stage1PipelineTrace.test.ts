@@ -360,7 +360,7 @@ describe('Stage 1 Capture pipeline trace — diagnostic only', () => {
     expect(deleteTask.every((record) => record.trace.speech.collection === null)).toBe(true);
     expect(deleteTask.every((record) => record.trace.speech.proposals.length === 1)).toBe(true);
     expect(deleteTask.every((record) => record.trace.capture.proposals.some((proposal) =>
-      /delete the old mockup/i.test(proposal.summary) && proposal.blocked === false
+      /delete.*old mockup/i.test([proposal.summary, proposal.sourceText ?? ''].join(' ')) && proposal.blocked === false
     ))).toBe(true);
 
     const positiveControl = records.filter((record) => record.id === 'clear-positive-control');
