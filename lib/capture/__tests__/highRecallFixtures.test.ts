@@ -180,9 +180,25 @@ describe('Capture high-recall deterministic fixture battery', () => {
       )).toBe(false);
       expect(result.proposals.some((proposal) => /Dana/i.test(proposal.summary))).toBe(true);
       expect(result.proposals.some((proposal) => /roofing screws/i.test(proposal.summary))).toBe(true);
-      const sam = result.proposals.find((proposal) => /Sam/i.test(proposal.summary));
+      const screws = result.proposals.find((proposal) => /roofing screws/i.test(proposal.summary));
+      expect(screws?.estimateMins).toBe(10);
+      const sam = result.proposals.find((proposal) => /\bSam\b/i.test(proposal.summary));
       expect(sam?.summary).not.toMatch(/\bnext$/i);
       expect(sam?.estimateMins).toBe(30);
+    }
+  });
+
+  it('keeps estimates attached to the correct instruction when a person appears on multiple lines', () => {
+    const text = [
+      'Call Sam about the gutter measurements for Munstead Place for 30 minutes',
+      'Email Sam the revised quote for Riverside Apartments for 45 minutes',
+    ].join('\n');
+    for (const source of ['text', 'speech_transcript'] as const) {
+      const result = interpretCapture({ text, source, todayIso: TODAY });
+      const gutter = result.proposals.find((proposal) => /gutter measurements/i.test(proposal.summary));
+      const quote = result.proposals.find((proposal) => /revised quote/i.test(proposal.summary));
+      expect(gutter?.estimateMins).toBe(30);
+      expect(quote?.estimateMins).toBe(45);
     }
   });
 
