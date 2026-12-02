@@ -94,6 +94,9 @@ describe('discourse — mixed negation still works', () => {
 
 describe('discourse — wait no call', () => {
   it('wait wait no call Tom does not create', () => {
+    const normalised = normaliseSpeech('wait wait no call Tom');
+    expect(normalised.normalisedText).toMatch(/\bwait no call Tom\b/i);
+    expect(normalised.corrections).toHaveLength(0);
     const r = processCaptureSpeech({ text: 'wait wait no call Tom' });
     expect(r.wouldMutateWithoutConfirm).toBe(false);
     expect(r.outcome).not.toBe('CREATE_TASK');

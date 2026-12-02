@@ -37,6 +37,25 @@ const ACTION_LEAD_RE = /^(?:(?:today|tomorrow\s+(?:morning|afternoon|evening)|to
 
 export type CaptureInputSource = 'text' | 'speech_transcript';
 
+export type CaptureInterpretationTrace = {
+  compilerText: string;
+  dayAnchorSegments: string[];
+  dayAnchors: Array<{ sourceText: string | null; summary: string }>;
+  speculativeWorkSegments: string[];
+  speechProjectedProposals: Array<{ proposalId: string; sourceText: string | null; summary: string }>;
+  suppressedSpeechProposals: Array<{ proposalId: string; sourceText: string | null; summary: string; reason: 'speculative_work' | 'overlaps_day_anchor' | 'fused_invoice' }>;
+  canonicalProposals: Array<{ proposalId: string; sourceText: string | null; summary: string }>;
+  recoveredActionCandidates: Array<{
+    sourceText: string;
+    summary: string;
+    blocked: boolean;
+    disposition: 'appended' | 'merged' | 'enriched';
+  }>;
+  contextualAnchorSources: string[];
+  rawContextAnchorSources: string[];
+  finalProposals: Array<{ proposalId: string; sourceText: string | null; summary: string }>;
+};
+
 export type InterpretCaptureInput = {
   text: string;
   source: CaptureInputSource;
@@ -50,6 +69,8 @@ export type InterpretCaptureInput = {
   speechResult?: CaptureSpeechResult | null;
   /** Workspace names and aliases used by the shared typed/speech cleanup pass. */
   lexicon?: string[];
+  /** Optional test-only observation seam; no trace object is built when absent. */
+  trace?: (trace: CaptureInterpretationTrace) => void;
 };
 
 function hasCompleteMaterialsList(proposal: Pick<CaptureProposalItem, 'summary'>): boolean {
@@ -181,6 +202,26 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
         return true;
       })
     : interpretation.proposals).filter((proposal) => !isSpeculativeWorkProposal(proposal));
+  const suppressedSpeechProposals: Array<{
+    proposal: CaptureProposalItem;
+    reason: 'speculative_work' | 'overlaps_day_anchor' | 'fused_invoice';
+  }> = [];
+  for (const proposal of interpretation.proposals) {
+    const source = proposal.sourceText?.trim() ?? '';
+    if (isSpeculativeWorkProposal(proposal)) {
+      suppressedSpeechProposals.push({ proposal, reason: 'speculative_work' });
+      continue;
+    }
+    if (!hasDayAnchor || !source) continue;
+    const normalizedSource = normalizeCaptureSourceSpan(source);
+    if ([...dayAnchorSources].some((anchor) => normalizedSource.includes(anchor) && normalizedSource !== anchor)) {
+      suppressedSpeechProposals.push({ proposal, reason: 'overlaps_day_anchor' });
+      continue;
+    }
+    if (/\band\s+invoice\b/i.test(source)) {
+      suppressedSpeechProposals.push({ proposal, reason: 'fused_invoice' });
+    }
+  }
 
   // If the speech composer swallowed adjacent action sentences into a
   // situational work span, recover each explicit action-led sentence through
@@ -239,6 +280,7 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
   }
 
   const actionProposals = [...canonicalProposals];
+  const recoveredActionTrace: CaptureInterpretationTrace['recoveredActionCandidates'] = [];
   for (const recovered of recoveredActionProposals) {
     const source = recovered.sourceText ?? recovered.summary;
     const descriptorTokens = source
@@ -267,6 +309,12 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
     });
     if (existingIndex < 0) {
       actionProposals.push(recovered);
+      recoveredActionTrace.push({
+        sourceText: recovered.sourceText ?? recovered.summary,
+        summary: recovered.summary,
+        blocked: !!recovered.blocked,
+        disposition: 'appended',
+      });
       continue;
     }
     const existing = actionProposals[existingIndex];
@@ -303,6 +351,12 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
           ...(conditionalRaw ? { conditionalRaw } : {}),
         },
       };
+      recoveredActionTrace.push({
+        sourceText: recovered.sourceText ?? recovered.summary,
+        summary: recovered.summary,
+        blocked: !!recovered.blocked,
+        disposition: 'merged',
+      });
       continue;
     }
     // Keep the original proposal identity/content, but fill temporal facets
@@ -317,6 +371,12 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
       estimateMins: recovered.estimateMins ?? existing.estimateMins,
       legacyFields: { ...(recovered.legacyFields ?? {}), ...(existing.legacyFields ?? {}) },
     };
+    recoveredActionTrace.push({
+      sourceText: recovered.sourceText ?? recovered.summary,
+      summary: recovered.summary,
+      blocked: !!recovered.blocked,
+      disposition: 'enriched',
+    });
   }
 
   const contextualAnchors = semanticActs
@@ -371,6 +431,42 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
     ...rawContextAnchors,
     ...dayAnchors,
   ].filter((proposal) => !isSpeculativeWorkProposal(proposal));
+
+  // Construct the detailed trace only when a test explicitly requests it.
+  // This seam observes recovery decisions without changing production output.
+  input.trace?.({
+    compilerText,
+    dayAnchorSegments: [...dayAnchorSegments],
+    dayAnchors: dayAnchors.map((proposal) => ({
+      sourceText: proposal.sourceText ?? null,
+      summary: proposal.summary,
+    })),
+    speculativeWorkSegments: [...speculativeWorkSegments],
+    speechProjectedProposals: interpretation.proposals.map((proposal) => ({
+      proposalId: proposal.proposalId,
+      sourceText: proposal.sourceText ?? null,
+      summary: proposal.summary,
+    })),
+    suppressedSpeechProposals: suppressedSpeechProposals.map(({ proposal, reason }) => ({
+      proposalId: proposal.proposalId,
+      sourceText: proposal.sourceText ?? null,
+      summary: proposal.summary,
+      reason,
+    })),
+    canonicalProposals: canonicalProposals.map((proposal) => ({
+      proposalId: proposal.proposalId,
+      sourceText: proposal.sourceText ?? null,
+      summary: proposal.summary,
+    })),
+    recoveredActionCandidates: recoveredActionTrace,
+    contextualAnchorSources: contextualAnchors.map((proposal) => proposal.sourceText ?? proposal.summary),
+    rawContextAnchorSources: rawContextAnchors.map((proposal) => proposal.sourceText ?? proposal.summary),
+    finalProposals: proposals.map((proposal) => ({
+      proposalId: proposal.proposalId,
+      sourceText: proposal.sourceText ?? null,
+      summary: proposal.summary,
+    })),
+  });
 
   // "After that" is a same-day dependency unless the dependent act supplies
   // its own date. Resolve it against the immediately preceding dated proposal,
