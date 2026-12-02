@@ -127,6 +127,11 @@ describe('semantic composition — cross-domain action coverage', () => {
     expect(action?.objectText?.toLowerCase()).toContain('paper');
     expect(action?.dependency?.raw.toLowerCase()).toContain('before citing');
     expect(action?.blocksTaskCreation).toBe(false);
+
+    const capture = processCaptureSpeech({
+      text: 'Find out whether the paper actually supports its conclusion before citing it',
+    });
+    expect(capture.proposals.filter((proposal) => !proposal.blocked)).toHaveLength(1);
   });
 
   it('treats a quoted user-defined term as context, not a separate task', () => {
