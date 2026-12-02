@@ -490,7 +490,11 @@ export function normaliseSpeech(rawText: string, options?: { todayIso?: string }
       confidence: 'low',
     };
   }
-  let text = originalText.replace(/\s+/g, ' ').trim();
+  let text = originalText
+    .replace(/\r\n?/g, '\n')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
   const fillers = stripFillers(text);
   text = fillers.text;
   const reps = collapseRepetitions(text);
