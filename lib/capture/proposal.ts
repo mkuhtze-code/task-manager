@@ -421,7 +421,7 @@ export function speechResultToCaptureInterpretation(
       // this deliberately does not apply to recipient prepositions such as
       // "email the quote to Morgan".
       locationText: proposal.entityLinks?.find((link) => link.kind === 'place')?.label ??
-        (/\b(?:head(?:ing)?|go(?:ing)?|drive|travel(?:ling|ing)?|visit|arrive|stop|return|walk|ride|fly)\s+(?:to|towards|for|at)\b/i.test(act?.rawSpan ?? '')
+        (/(?:\b(?:head(?:ing)?|go(?:ing)?|drive|travel(?:ling|ing)?|visit|arrive|stop|return|walk|ride|fly)\s+(?:to|towards|for|at)\b|\b(?:pick\s+up|collect|fetch|grab)\b[\s\S]*\bfrom\b)/i.test(act?.rawSpan ?? '')
           ? extractCapturePlaceCandidate(act?.rawSpan ?? '') : null),
       blocked: softAmbiguousAction ? false : proposal.blocked,
       blockReason: proposal.blocked && !softAmbiguousAction ? proposal.reason : null,
