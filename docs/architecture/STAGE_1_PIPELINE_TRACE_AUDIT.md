@@ -146,7 +146,7 @@ The review round-trip defect is repaired in this PR: `captureProposalToReviewed`
 
 The initial trace run's harness passed, but it predates the optional internal trace seam and the review-projection repair. The full-suite run also surfaced and repaired the `wait wait no call Tom` negation-loss regression described above. The current PR head must pass its own full CI before Stage 1 is considered validated.
 
-The review round-trip trace also exposed an entity-type false positive: the reverse mapper used `extractCapturePlaceCandidate(summary)` as a fallback when no place link existed, so a recipient such as Morgan could be rehydrated as a location. The reverse mapper now uses only an explicit resolved `locationText` or a place-kind entity link; it does not infer a place from a task title. A positive-control assertion protects the Morgan recipient case.
+The trace exposed an upstream entity-type false positive: `speechResultToCaptureInterpretation` used `extractCapturePlaceCandidate(proposal.summary)` when no place entity link existed, so the recipient in “email the revised quote to Morgan” was projected as a location before review. The canonical mapper now sets `locationText` only from an explicit place-kind entity link; review UI candidate projection follows the same rule. A regression asserts that Morgan remains recipient evidence and is absent from `locationText` in canonical, review and round-trip proposals.
 
 A further blocking full-suite run exposed a separate safety regression in speech normalisation: `wait wait no call Tom` was being treated as a mid-utterance correction, stripping the `no` and producing `CREATE_TASK`. The correction guard tested for trailing whitespace after `wait`, but the captured original clause had already been trimmed. The guard now recognises the trimmed `wait` token, and the discourse regression explicitly asserts that normalisation preserves `wait no call Tom` with no correction record.
 
@@ -177,3 +177,8 @@ Once the trace runner is in place, inspect every task-mode false negative and ev
 - `lib/capture/commit.ts`
 - `lib/speech/captureAdapter.ts`
 - `data/intelligence-corpus/manifest.json`
+
+
+### Follow-up defects found by the expanded trace
+
+The `Delete the old mockup after exporting the final artwork` false negative was not a semantic-classifier failure: the speech decision produced a positive `create_task` decision, but the collection bridge interpreted the leading `Delete` as a `remove_collection_items` mutation and intentionally suppressed task proposals. The collection parser now requires explicit list context for `delete`-based removals; ordinary delete instructions fall through to Capture. Explicit “delete … from the shopping list” remains a list mutation. A focused regression protects both paths.
