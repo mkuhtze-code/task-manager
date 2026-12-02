@@ -98,6 +98,22 @@ describe('Day intelligence product path', () => {
     expect(tasksForRealityCheck(tasks, TODAY).map((task) => task.id)).toEqual(tasks.map((task) => task.id));
   });
 
+  it('does not render prior-day clock placement on Today or in task details', () => {
+    const dayObject = read('lib/today/dayObject.ts');
+    const board = read('components/today/TodayPeriodBoard.tsx');
+    expect(dayObject).toContain('surfaceDate < viewedDate');
+    expect(board).toContain('actionsIntendedTime');
+  });
+
+  it('clears date-bound clock times on every carry path', () => {
+    const today = read('components/today/TodayPage.tsx');
+    const carryBlocks = today.split('const carryPatch: Partial<Task> = {').slice(1);
+    expect(carryBlocks).toHaveLength(3);
+    for (const block of carryBlocks) {
+      expect(block.slice(0, block.indexOf('};'))).toContain('intended_time: null');
+    }
+  });
+
   it('keeps the live UI wired to those same selectors instead of parallel display models', () => {
     const today = read('components/today/TodayPage.tsx');
     const capture = read('components/CaptureSheet.tsx');
@@ -112,7 +128,7 @@ describe('Day intelligence product path', () => {
     expect(capture).toContain('decideCaptureGeminiSuggestion');
     expect(capture).toContain('>Accept<');
     expect(capture).toContain('>Ignore<');
-    expect(today).toContain('sumRemainingTaskDemand(ordered, effectiveRemainingForTask)');
+    expect(today).toContain('sumRemainingTaskDemand(ordered, effectiveRemainingForTask, todayStr)');
     expect(today).toContain('plannedTaskMins: remainingTaskMins');
     expect(today).toContain('dayDepth={dayDepth}');
     expect(today).toContain('tasks={tasksForRealityCheck(tasks)}');

@@ -127,9 +127,13 @@ export function inferredDayPartMinute<T extends DayObjectRow>(row: T): number | 
   return null;
 }
 
-function rowMinute<T extends DayObjectRow>(row: T, plan?: LiveDayPlan): number | null {
+function rowMinute<T extends DayObjectRow>(row: T, plan: LiveDayPlan | undefined, viewedDate: string): number | null {
   if (row.task.time_role === 'conditional') return null;
-  return taskMinute(row.task.intended_time) ?? projectedMinute(row, plan) ?? inferredDayPartMinute(row);
+  const surfaceDate = row.task.surface_date?.slice(0, 10) ?? null;
+  const priorDayTime = surfaceDate !== null && surfaceDate < viewedDate;
+  return (priorDayTime ? null : taskMinute(row.task.intended_time)) ??
+    projectedMinute(row, plan) ??
+    inferredDayPartMinute(row);
 }
 function disposition<T extends DayObjectRow, C extends DayObjectCommitment>(
   id: string, label: string, rows: T[], commitments: C[], drive: number, plan?: LiveDayPlan,
@@ -179,7 +183,7 @@ export function deriveDayObjectSegments<
   });
   const segments: DayObjectSegment<T, C>[] = DAY_SEGMENTS.map((segment) => {
     const items = dateRows.filter((row) => {
-      const minute = rowMinute(row, plan);
+      const minute = rowMinute(row, plan, viewedDate);
       return minute !== null && minute >= segment.range[0] && minute < segment.range[1];
     });
     const fixedItems = commitments.filter((commitment) => {
@@ -189,7 +193,7 @@ export function deriveDayObjectSegments<
     });
     return { ...segment, rows: items, commitments: fixedItems, loadMins: plannedLoad(items, plan) + travelLoad(items, driveFromBaseMins) + fixedItems.reduce((total, c) => total + (commitmentOverlapOnDate(c, viewedDate)?.minutes ?? 0), 0) };
   });
-  const unplaced = dateRows.filter((row) => row.task.time_role === 'conditional' || (taskMinute(row.task.intended_time) === null && projectedMinute(row, plan) === null && inferredDayPartMinute(row) === null));
+  const unplaced = dateRows.filter((row) => row.task.time_role === 'conditional' || rowMinute(row, plan, viewedDate) === null);
   const waiting = unplaced.filter((row) => row.task.time_role === 'conditional');
   const waitingIds = new Set(waiting.map((row) => row.task.id));
   const schedulableUnplaced = unplaced.filter((row) => !waitingIds.has(row.task.id));

@@ -27,18 +27,31 @@ type DeriveTodayCapacityInput = {
   clampToWorkStart?: boolean;
 };
 
+type DayDemandTask = Pick<Task, 'status' | 'time_role'> & Partial<Pick<Task, 'due_date' | 'surface_date'>>;
+
+/** Future-due reminders remain visible but are not committed demand for this day. */
+export function isTaskDemandForDay(task: Pick<DayDemandTask, 'due_date' | 'surface_date'>, day: string): boolean {
+  const dueDate = task.due_date?.slice(0, 10) ?? null;
+  const surfaceDate = task.surface_date?.slice(0, 10) ?? null;
+  return !(dueDate && dueDate > day && !surfaceDate);
+}
+
 /**
- * Sum real remaining task demand for the day. Callers supply the same
- * evidence-aware remaining-duration function used by Today (subtasks,
- * recorded time and learned estimates); all-day anchors remain demand,
- * while conditional work is intentionally excluded until its trigger exists.
+ * Sum real remaining task demand using the same evidence-aware duration
+ * calculation as Today. When a day is supplied, future-due unscheduled
+ * reminders remain visible but are excluded from that day's demand.
  */
-export function sumRemainingTaskDemand<T extends Pick<Task, 'status' | 'time_role'>>(
+export function sumRemainingTaskDemand<T extends DayDemandTask>(
   tasks: T[],
   remainingForTask: (task: T) => number,
+  day?: string,
 ): number {
   return tasks
-    .filter((task) => task.status !== 'done' && task.time_role !== 'conditional')
+    .filter((task) =>
+      task.status !== 'done' &&
+      task.time_role !== 'conditional' &&
+      (day === undefined || isTaskDemandForDay(task, day))
+    )
     .reduce((total, task) => {
       const minutes = remainingForTask(task);
       return total + (Number.isFinite(minutes) ? Math.max(0, minutes) : 0);

@@ -1595,6 +1595,7 @@ export function TodayPage() {
           status: 'pending',
           started_at: null,
           surface_date: carryDate,
+          intended_time: null,
           due_today: false,
         };
         if (queueTaskPatch(id, carryPatch)) {
@@ -1621,6 +1622,7 @@ export function TodayPage() {
                   status: 'pending' as const,
                   started_at: null,
                   surface_date: carryDate,
+                  intended_time: null,
                   due_today: false,
                 }
               : t
@@ -1809,6 +1811,7 @@ export function TodayPage() {
             status: 'pending',
             started_at: null,
             surface_date: carryDate,
+            intended_time: null,
             due_today: false,
           };
           if (!queueTaskPatch(u.taskId, carryPatch)) {
@@ -1830,6 +1833,7 @@ export function TodayPage() {
                     status: 'pending' as const,
                     started_at: null,
                     surface_date: carryDate,
+                    intended_time: null,
                     due_today: false,
                   }
                 : t
@@ -2322,7 +2326,7 @@ export function TodayPage() {
     isRouteStop: (task) => isRouteStop(task, visitOpts),
   });
 
-  const remainingTaskMins = sumRemainingTaskDemand(ordered, effectiveRemainingForTask);
+  const remainingTaskMins = sumRemainingTaskDemand(ordered, effectiveRemainingForTask, todayStr);
   // Total demand remains the overload/status authority; the visible time bar
   // uses the placed timed subset from liveDayPlan below.
   const remainingWorkMins =
@@ -2611,6 +2615,7 @@ export function TodayPage() {
             status: 'pending',
             started_at: null,
             surface_date: nextWorkSurfaceDate(new Date(), workDays),
+            intended_time: null,
             due_today: false,
           };
           if (!queueTaskPatch(taskId, carryPatch)) {
