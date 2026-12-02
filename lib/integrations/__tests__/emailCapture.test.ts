@@ -43,6 +43,7 @@ describe('stageInboundEmail',()=>{
   expect(mocks.interpret.mock.calls[0][0].text).toBe('send the revised quote by Friday.');
   expect(mocks.interpret.mock.calls[0][0].text).not.toContain('Call Ben tomorrow');
   expect(mocks.interpret.mock.calls[0][0].text).not.toContain('Subject: Quote');
+  expect(mocks.resolve.mock.calls[0][0].rawText).toBe('send the revised quote by Friday.');
   expect(mocks.insert.mock.calls[0][1].raw_text).toBe(raw);
  });
  it('keeps sender commitments visible but not preselected as user work',async()=>{
