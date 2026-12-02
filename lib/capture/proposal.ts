@@ -1,6 +1,7 @@
 import {
   captureSchedulingFields,
   extractCaptureEstimate,
+  extractCapturePlaceCandidate,
   resolveCaptureDueDate,
   stripAppliedCaptureTemporalPhrase,
   stripCaptureReminderLead,
