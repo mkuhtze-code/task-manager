@@ -5,7 +5,10 @@ export type CaptureEstimate = { text: string; estimateMins?: number };
 
 /** Remove reminder phrasing from an action label without changing the user's source text. */
 export function stripCaptureReminderLead(value: string): string {
-  return value.replace(/^\s*remind\s+(?:me\s+)?(?:to\s+)?(?=(?:call|email|message|text|ask|check|follow\s+up|order|book|collect|pick\s+up|send|pay|confirm|chase)\b)/i, '').trim();
+  return value
+    .replace(/^\s*remind\s+me\s+(?:to\s+)?/i, '')
+    .replace(/^\s*remind\s+(?=(?:call|email|message|text|ask|check|follow\s+up|order|book|collect|pick\s+up|send|pay|confirm|chase)\b)/i, '')
+    .trim();
 }
 
 /** Pull a stated effort estimate out of a capture title without guessing one. */
