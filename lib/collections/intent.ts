@@ -62,28 +62,28 @@ const ADD_BARE_RE = /^(?:add|also|plus|and)\s+(.+)$/i;
  * "sorted", "dealt with", "handled" sit with "done" / "finished".
  */
 const DONE_PREDICATE =
-  '(?:done|complete|completed|finished|sorted(?:\s+out)?|dealt\s+with|handled|taken\s+care\s+of|covered|tick(?:ed)?\s*off|checked\s*off)';
+  '(?:done|complete|completed|finished|sorted(?:\\s+out)?|dealt\\s+with|handled|taken\\s+care\\s+of|covered|tick(?:ed)?\\s*off|checked\\s*off)';
 
 /** "fixings is sorted", "eggs are done", "milk sorted" */
 const ITEM_DONE_RE = new RegExp(
-  `^(.+?)\s+(?:(?:is|are|was|were)\s+)?${DONE_PREDICATE}$`,
+  `^(.+?)\\s+(?:(?:is|are|was|were)\\s+)?${DONE_PREDICATE}$`,
   'i'
 );
 
 /** "I've sorted the fixings", "sorted fixings", "got the milk" */
 const VERB_DONE_RE = new RegExp(
-  `^(?:(?:i(?:'ve| have)?\s+)?(?:got|have|bought|picked\s*up|sorted(?:\s+out)?|dealt\s+with|handled)|(?:mark|set|complete|check\s*off|tick\s*off))\s+(?:the\s+)?(.+?)(?:\s+(?:as\s+)?${DONE_PREDICATE})?$`,
+  `^(?:(?:i(?:'ve| have)?\\s+)?(?:got|have|bought|picked\\s*up|sorted(?:\\s+out)?|dealt\\s+with|handled)|(?:mark|set|complete|check\\s*off|tick\\s*off))\\s+(?:the\\s+)?(.+?)(?:\\s+(?:as\\s+)?${DONE_PREDICATE})?$`,
   'i'
 );
 
 const COMPLETE_CMD_RE = new RegExp(
-  `^(?:complete|check\s*off|tick\s*off|mark)\s+(.+?)(?:\s+(?:as\s+)?${DONE_PREDICATE})?$`,
+  `^(?:complete|check\\s*off|tick\\s*off|mark)\\s+(.+?)(?:\\s+(?:as\\s+)?${DONE_PREDICATE})?$`,
   'i'
 );
 
 /** Quick gate: utterance carries a done-state signal. */
 const HAS_DONE_SIGNAL = new RegExp(
-  `\b(?:is|are|was|were)\s+${DONE_PREDICATE}\b|\b${DONE_PREDICATE}\b|\b(?:got|bought|picked\s*up)\b`,
+  `\\b(?:is|are|was|were)\\s+${DONE_PREDICATE}\\b|\\b${DONE_PREDICATE}\\b|\\b(?:got|bought|picked\\s*up)\\b`,
   'i'
 );
 
