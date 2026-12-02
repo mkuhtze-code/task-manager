@@ -311,10 +311,17 @@ function extractSourceLineEstimate(rawText: string, sourceSpan: string | null | 
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
     .replace(/\s+/g, ' ');
-  const normalizedSpan = normalize(sourceSpan);
-  if (!normalizedSpan) return null;
-  const matchingLines = rawText.split(/\r?\n/)
-    .filter((line) => normalize(line).includes(normalizedSpan));
+  const spanTokens = normalize(sourceSpan).split(' ').filter((token) =>
+    token.length > 1 && !/^(?:a|an|and|are|at|by|for|from|in|is|me|of|on|or|the|to|with)$/i.test(token)
+  );
+  // Semantic spans may normalize or omit articles differently from the
+  // original transcript. Match the distinctive words against one original
+  // line rather than requiring a byte-for-byte normalized substring.
+  if (spanTokens.length < 2) return null;
+  const matchingLines = rawText.split(/\r?\n/).filter((line) => {
+    const lineTokens = new Set(normalize(line).split(' '));
+    return spanTokens.every((token) => lineTokens.has(token));
+  });
   if (matchingLines.length !== 1) return null;
   const estimateMentions = matchingLines[0].match(/\b(?:about|around|approximately|approx\.?\s*)?\s*\d+(?:\.\d+)?\s*(?:hours?|hrs?|hr\b|minutes?|mins?|min\b)\b/gi) ?? [];
   if (estimateMentions.length !== 1) return null;
