@@ -352,8 +352,15 @@ describe('Stage 1 Capture pipeline trace — diagnostic only', () => {
     ))).toBe(true);
 
     const positiveControl = records.filter((record) => record.id === 'clear-positive-control');
-    expect(positiveControl.every((record) => record.trace.capture.reviewRoundTrip.some((proposal) =>
-      /Morgan/i.test(proposal.summary) && proposal.locationText === null
+    expect(positiveControl.every((record) => record.trace.capture.proposals.some((proposal) =>
+      /Morgan/i.test(proposal.summary) && proposal.locationText === null &&
+      !((proposal.legacyFields?.entityLinks as Array<{kind?: string}> | undefined) ?? []).some((link) => link.kind === 'place')
+    ))).toBe(true);
+    expect(positiveControl.every((record) => record.trace.capture.review.every((proposal) =>
+      !/Morgan/i.test(proposal.summary) || proposal.locationText == null
+    ))).toBe(true);
+    expect(positiveControl.every((record) => record.trace.capture.reviewRoundTrip.every((proposal) =>
+      !/Morgan/i.test(proposal.summary) || proposal.locationText == null
     ))).toBe(true);
     expect(records.every((record) => record.trace.capture.resolved.length === record.trace.capture.proposals.length)).toBe(true);
     expect(records.every((record) => record.trace.capture.review.length === record.trace.capture.resolved.length)).toBe(true);
