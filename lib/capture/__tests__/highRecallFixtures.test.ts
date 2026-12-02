@@ -193,6 +193,22 @@ describe('Capture high-recall deterministic fixture battery', () => {
       const screws = result.proposals.find((proposal) => /roofing screws/i.test(proposal.summary));
       expect(screws?.estimateMins).toBe(10);
       const sam = result.proposals.find((proposal) => /Sam/i.test(proposal.summary));
+      if (sam?.estimateMins !== 30) {
+        throw new Error('Expected Sam estimate 30; debug=' + JSON.stringify({
+          source,
+          sam: sam ? {
+            summary: sam.summary,
+            sourceText: sam.sourceText ?? null,
+            estimateMins: sam.estimateMins ?? null,
+            legacyFields: sam.legacyFields ?? {},
+          } : null,
+          all: result.proposals.map((proposal) => ({
+            summary: proposal.summary,
+            sourceText: proposal.sourceText ?? null,
+            estimateMins: proposal.estimateMins ?? null,
+          })),
+        }));
+      }
       expect(sam?.summary).not.toMatch(/\bnext$/i);
       expect(sam?.estimateMins, JSON.stringify({
         source,
