@@ -349,7 +349,7 @@ function extractSourceLineEstimate(
   // At this point the source line has already been uniquely matched to this
   // proposal, so recover that explicit evidence without borrowing from a
   // neighbouring instruction.
-  const explicit = best.line.match(/\\b(\\d{1,3})\\s*(minutes?|mins?|hours?|hrs?)\\b/i);
+  const explicit = best.line.match(/\b(\d{1,3})\s*(minutes?|mins?|hours?|hrs?)\b/i);
   if (!explicit) return null;
   const amount = Number(explicit[1]);
   const minutes = /^(?:hours?|hrs?)$/i.test(explicit[2]) ? amount * 60 : amount;
