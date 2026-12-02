@@ -116,7 +116,7 @@ create table if not exists meetings (
   text text not null,
   duration_mins int not null,
   start_time timestamptz,
-  source text not null default 'manual' check (source in ('manual', 'outlook')),
+  source text not null default 'manual' check (source in ('manual', 'outlook', 'claude')),
   created_at timestamptz not null default now()
 );
 
