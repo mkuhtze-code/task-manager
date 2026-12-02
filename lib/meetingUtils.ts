@@ -110,3 +110,17 @@ export function parseMeetingInput(
     hadFacets: parts.hadFacets,
   };
 }
+
+/** Return only parsed meeting facets that have not already been supplied explicitly. */
+export function meetingPrefillFacets(
+  preview: MeetingCapturePreview,
+  hasExplicitDate: boolean,
+  hasExplicitTime: boolean,
+): { date: string | null; time: string | null } {
+  return {
+    date: !hasExplicitDate ? preview.date : null,
+    time: !hasExplicitTime && preview.clock
+      ? `${String(preview.clock.hour).padStart(2, '0')}:${String(preview.clock.minute).padStart(2, '0')}`
+      : null,
+  };
+}
