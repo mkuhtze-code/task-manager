@@ -237,6 +237,11 @@ function traceOne(input: string, source: TraceSource) {
         requiresClarification: act.requiresClarification ?? false,
       })),
       decisions,
+      collection: speech.collection ? {
+        intentType: speech.collection.intent.type,
+        blocksTaskCreate: speech.collection.blocksTaskCreate,
+        reasons: speech.collection.intent.reasons,
+      } : null,
     },
     segmentationEvidence: {
       semanticActSpans: semanticActs.map((act) => ({ actId: act.id, rawSpan: act.rawSpan })),
@@ -349,6 +354,13 @@ describe('Stage 1 Capture pipeline trace — diagnostic only', () => {
     ))).toBe(true);
     expect(multiAct.every((record) => record.trace.capture.reviewRoundTrip.some((proposal) =>
       proposal.jobId === 'job-riverside' && proposal.locationText === 'Riverside Apartments'
+    ))).toBe(true);
+
+    const deleteTask = records.filter((record) => record.id === 'false-negative-conditional-delete');
+    expect(deleteTask.every((record) => record.trace.speech.collection === null)).toBe(true);
+    expect(deleteTask.every((record) => record.trace.speech.proposals.length === 1)).toBe(true);
+    expect(deleteTask.every((record) => record.trace.capture.proposals.some((proposal) =>
+      /delete the old mockup/i.test(proposal.summary) && proposal.blocked === false
     ))).toBe(true);
 
     const positiveControl = records.filter((record) => record.id === 'clear-positive-control');
