@@ -145,7 +145,7 @@ function jobsMentionedIn(text: string, context: CaptureGraphContext): CaptureGra
 // frequently omits punctuation between adjacent acts.
 function proposalLocalSource(source: string, summary: string): string {
   const clauses = source
-    .split(/(?<=[.!?;])\s+|\s+(?=(?:call|email|send|message|text|photograph|inspect|invoice|order|buy|purchase|prepare|print|schedule|book|meet|remind|ping|follow\s+up|drive|head|travel|visit|tomorrow|today|yesterday)\b)/i)
+    .split(/(?<=[.!?;])\s+|\r?\n+|\s+(?=(?:call|email|send|message|text|photograph|inspect|invoice|order|buy|purchase|prepare|print|schedule|book|meet|remind|ping|follow\s+up|pick\s+up|pick|drop\s+off|drop|collect|fetch|grab|deliver|ask|tell|pay|confirm|chase|reply|review|arrange|move|clean|check|head|drive|travel|visit|tomorrow|today|yesterday)\b)/i)
     .map((part) => part.trim())
     .filter(Boolean);
   if (clauses.length < 2) return source;
