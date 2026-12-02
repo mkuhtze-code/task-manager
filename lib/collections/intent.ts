@@ -191,7 +191,7 @@ function withContextLink(
 
 function looksLikeStandaloneTask(text: string): boolean {
   return (
-    /\b(need to|have to|should|must|schedule|set|create|keep|leave|quote|call|ring|phone|email|text|message|contact|meet|finish|write|send|buy|fix|repair|inspect|check|book|pay|pick up|grab|collect|get|fetch|deliver|drop off|take|go|head|drive|travel|visit|order|clean|measure|install|remove|replace|update|change|move|reschedule|postpone|review|confirm|ask|tell|chase|follow up)\b|\b(?:remind(?:er)?|separate task|task unchanged)\b/i.test(
+    /\b(need to|have to|should|must|schedule|set|create|keep|leave|quote|call|ring|phone|email|delete|text|message|contact|meet|finish|write|send|buy|fix|repair|inspect|check|book|pay|pick up|grab|collect|get|fetch|deliver|drop off|take|go|head|drive|travel|visit|order|clean|measure|install|remove|replace|update|change|move|reschedule|postpone|review|confirm|ask|tell|chase|follow up)\b|\b(?:remind(?:er)?|separate task|task unchanged)\b/i.test(
       text
     ) && !/\blists?\b/i.test(text)
   );
@@ -256,14 +256,22 @@ export function detectCollectionIntent(
   // --- remove ---
   const remove = raw.match(REMOVE_RE);
   if (remove) {
-    const refs = splitItemEnumeration(remove[1]);
-    const listName = remove[2];
-    return {
+    const explicitListReference =
+      /\\b(?:off(?:\\s+the)?\\s+list|from\\s+(?:my\\s+|the\\s+)?[^.!?]*list)\\b/i.test(raw) ||
+      isListyUtterance(raw);
+    // "Delete X" is also an ordinary task instruction. Unlike "remove
+    // bananas" in a list workflow, a bare delete must not be captured as a
+    // list mutation merely because it starts with a collection verb.
+    if (!/^delete\\b/i.test(raw) || explicitListReference) {
+      const refs = splitItemEnumeration(remove[1]);
+      const listName = remove[2];
+      return {
       type: 'remove_collection_items',
       target: listName?.trim() ? targetTitle(listName) : targetActive(),
       itemReferences: refs,
-      ...high(['remove_phrase']),
-    };
+        ...high(['remove_phrase']),
+      };
+    }
   }
 
   // --- complete: done-state predicates (sorted / done / finished / dealt with…) ---
