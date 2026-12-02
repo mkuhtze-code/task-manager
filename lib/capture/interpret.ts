@@ -73,6 +73,19 @@ export type InterpretCaptureInput = {
   trace?: (trace: CaptureInterpretationTrace) => void;
 };
 
+function explicitEstimateMinutes(value: string): number | null {
+  const text = value.toLocaleLowerCase();
+  const match = text.match(/\\b(?:for\\s+)?(?:about\\s+|around\\s+|approximately\\s+)?(\\d{1,3})\\s*(minutes?|mins?|hours?|hrs?)\\b/);
+  if (match) {
+    const amount = Number(match[1]);
+    const minutes = /^(?:hours?|hrs?)$/.test(match[2]) ? amount * 60 : amount;
+    return Number.isInteger(minutes) && minutes > 0 && minutes <= 1440 ? minutes : null;
+  }
+  if (/\\b(?:for\\s+)?(?:about\\s+|around\\s+)?half an hour\\b/.test(text)) return 30;
+  if (/\\b(?:for\\s+)?(?:about\\s+|around\\s+)?quarter of an hour\\b/.test(text)) return 15;
+  return null;
+}
+
 function hasCompleteMaterialsList(proposal: Pick<CaptureProposalItem, 'summary'>): boolean {
   return /brackets?/i.test(proposal.summary) &&
     /flashings?/i.test(proposal.summary) &&
@@ -431,8 +444,15 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
     }))
     .flatMap((proposal) => proposal ? [proposal] : []);
 
+  // Preserve explicit duration evidence when semantic projection omits it.
+  const actionProposalsWithEstimates = actionProposals.map((proposal) => {
+    if (proposal.estimateMins != null && proposal.estimateMins > 0) return proposal;
+    const estimateMins = explicitEstimateMinutes(proposal.sourceText ?? proposal.summary);
+    return estimateMins == null ? proposal : { ...proposal, estimateMins };
+  });
+
   const proposals = [
-    ...actionProposals,
+    ...actionProposalsWithEstimates,
     ...contextualAnchors,
     ...rawContextAnchors,
     ...dayAnchors,

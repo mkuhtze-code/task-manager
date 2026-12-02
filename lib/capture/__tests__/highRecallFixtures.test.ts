@@ -173,15 +173,18 @@ describe('Capture high-recall deterministic fixture battery', () => {
       'Email Priya the test quote by 5pm Thursday',
       'Call Sam about the gutter measurements for Munstead Place next Monday for 30 minutes',
     ].join('\n');
-    const result = interpretCapture({ text, source: 'text', todayIso: TODAY });
-    expect(result.proposals.some((proposal) =>
-      /Dana/i.test(proposal.summary) && /roofing screws/i.test(proposal.summary)
-    )).toBe(false);
-    expect(result.proposals.some((proposal) => /Dana/i.test(proposal.summary))).toBe(true);
-    expect(result.proposals.some((proposal) => /roofing screws/i.test(proposal.summary))).toBe(true);
-    const sam = result.proposals.find((proposal) => /Sam/i.test(proposal.summary));
-    expect(sam?.summary).not.toMatch(/\bnext$/i);
-    expect(sam?.estimateMins).toBe(30);
+    for (const source of ['text', 'speech_transcript'] as const) {
+      const result = interpretCapture({ text, source, todayIso: TODAY });
+      expect(result.proposals.some((proposal) =>
+        /Dana/i.test(proposal.summary) && /roofing screws/i.test(proposal.summary)
+      )).toBe(false);
+      expect(result.proposals.some((proposal) => /Dana/i.test(proposal.summary))).toBe(true);
+      expect(result.proposals.some((proposal) => /roofing screws/i.test(proposal.summary))).toBe(true);
+      const sam = result.proposals.find((proposal) => /Sam/i.test(proposal.summary));
+      expect(sam?.summary).not.toMatch(/\\bnext$/i);
+      expect(sam?.estimateMins).toBe(30);
+      expect(sam?.sourceText).toContain('for 30 minutes');
+    }
   });
 
   it('captures a replacement action, one-hour estimate and numbered street address', () => {
