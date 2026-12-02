@@ -115,6 +115,9 @@ function projectedMinute<T extends DayObjectRow>(row: T, plan?: LiveDayPlan): nu
   return Number.isNaN(date.getTime()) ? null : date.getHours() * 60 + date.getMinutes();
 }
 export function inferredDayPartMinute<T extends DayObjectRow>(row: T): number | null {
+  // A trigger-dependent task is waiting, even when its wording mentions a day-part.
+  // Do not let incidental timing language turn it into scheduled work.
+  if (row.task.time_role === 'conditional') return null;
   const source = [row.task.text, row.task.original_input].filter(Boolean).join(' ').toLocaleLowerCase();
   if (!source) return null;
   if (/\b(?:this\s+)?morning\b|\bbefore\s+lunch\b/.test(source)) return 540;
