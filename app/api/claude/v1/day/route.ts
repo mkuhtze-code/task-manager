@@ -186,6 +186,7 @@ export async function GET(request: NextRequest) {
     const inferredMinute = explicitMinute == null
       ? inferredDayPartMinute({
           task: {
+            id: task.id,
             text: task.text,
             original_input: task.original_input,
             intended_time: task.intended_time,
