@@ -4,7 +4,7 @@ Dokkit is the system of record. Claude is an authenticated operational interface
 
 ## Connection model
 
-Apply the migrations `supabase/migrations/20261130011350_claude_ledger_integrations.sql`, `supabase/migrations/20261202090000_claude_operational_scopes.sql`, `supabase/migrations/20261202120000_claude_travel_creation.sql`, and `supabase/migrations/20261202130000_claude_task_idempotency.sql` before enabling this integration. With Dokkit's `/app` base path, the API base URL is `https://dokkit.space/app`. Use a user-scoped Dokkit integration token. Each token belongs to one Dokkit user/workspace and has these scopes:
+Apply the migrations `supabase/migrations/20261130011350_claude_ledger_integrations.sql`, `supabase/migrations/20261202090000_claude_operational_scopes.sql`, `supabase/migrations/20261202120000_claude_travel_creation.sql`, and `supabase/migrations/20261202130000_claude_task_idempotency.sql`, and `supabase/migrations/20261202170000_allow_claude_meeting_source.sql` before enabling this integration. With Dokkit's `/app` base path, the API base URL is `https://dokkit.space/app`. Use a user-scoped Dokkit integration token. Each token belongs to one Dokkit user/workspace and has these scopes:
 
 - `today:read` — read Today, its commitments, open work and any trustworthy capacity snapshot.
 - `tasks:read` — list tasks and their stored scheduling/status fields.
@@ -81,7 +81,7 @@ OAuth MCP sessions receive the current server allow-list. New legacy keys receiv
 
 ## Direct task execution
 
-Use `dokkit_create_tasks` for direct task creation, `dokkit_create_job` for direct job creation, `dokkit_create_meeting` for direct meeting recording, and `dokkit_create_trip` for trip creation. Each write tool requires an explicit user instruction and `confirmed: true`. Use `dokkit_create_tasks` when the user directly instructs Claude to create or update tasks. This is the authorisation boundary: a request to review, extract, summarise, or suggest work is not permission to write.
+Use `dokkit_create_tasks` for direct task creation, `dokkit_create_job` for direct job creation, `dokkit_create_meeting` for direct meeting recording, and `dokkit_create_trip` for trip creation. Each write tool requires an explicit user instruction and `confirmed: true`. The job, meeting, task and trip creation tools also require a stable UUID `requestId`; the server uses it as an idempotency key so a retried machine request cannot create a duplicate. Use `dokkit_create_tasks` when the user directly instructs Claude to create or update tasks. This is the authorisation boundary: a request to review, extract, summarise, or suggest work is not permission to write.
 
 The tool accepts:
 
@@ -108,8 +108,8 @@ Email and other externally sourced proposals remain in Dokkit Incoming. Claude m
 
 - `dokkit_list_tasks` (`tasks:read`) — read owner-scoped task records and their stored scheduling/status fields.
 - `dokkit_create_tasks` (`tasks:manage`) — run explicitly requested task creation through Capture and commit in one operation.
-- `dokkit_create_job` (`jobs:manage`) — create a user-requested job through the existing job API and entitlement check.
-- `dokkit_create_meeting` (`meetings:manage`) — record a user-requested meeting through the existing meeting API and entitlement check.
+- `dokkit_create_job` (`jobs:manage`) — create a user-requested job through the existing job API and entitlement check; requires a stable UUID `requestId` for idempotency.
+- `dokkit_create_meeting` (`meetings:manage`) — record a user-requested meeting through the existing meeting API and entitlement check; requires a stable UUID `requestId` for idempotency.
 - `dokkit_create_trip` (`travel:manage`) — create a trip and all calendar days atomically using an idempotent UUID request key.
 - `dokkit_read_day` (`today:read`) — read Today and the supported capacity snapshot.
 
@@ -130,7 +130,6 @@ There is no generic table/API proxy, arbitrary SQL interface, credential-managem
 - External email and other inbound information remains in Incoming and requires explicit owner approval through `inbox:manage`.
 - No permanent-delete operation is exposed; there is no arbitrary database access.
 - The app's task mutation and Capture commit paths remain authoritative.
-- Direct job, meeting and travel mutations are not yet exposed. They must be added as domain-specific operations using their existing engines and validation paths, not by disguising them as tasks or exposing a generic database proxy.
 - Never fabricate estimates, time windows, capacity, job links or place links. Missing evidence remains missing and must be reviewed.
 
 
@@ -192,8 +191,8 @@ Supabase currently supports standard OIDC scopes rather than custom API scopes. 
 - `dokkit_list_tasks` (`tasks:read`) — read owner-scoped tasks.
 - `dokkit_create_tasks` (`tasks:manage`) — directly create user-requested tasks through Capture and commit in one operation.
 - `dokkit_list_jobs` (`jobs:read`) — read jobs.
-- `dokkit_create_job` (`jobs:manage`) — create a job after explicit user instruction.
-- `dokkit_create_meeting` (`meetings:manage`) — record a meeting after explicit user instruction.
+- `dokkit_create_job` (`jobs:manage`) — create a job after explicit user instruction; requires a stable UUID `requestId` for idempotency.
+- `dokkit_create_meeting` (`meetings:manage`) — record a meeting after explicit user instruction; requires a stable UUID `requestId` for idempotency.
 - `dokkit_create_trip` (`travel:manage`) — create a trip and all of its calendar days atomically; a UUID request key makes retries safe.
 - `dokkit_list_meetings` (`meetings:read`) — read meetings and attendees in a bounded date range.
 - `dokkit_list_travel` (`travel:read`) — read trips, days and stops in a bounded date range.
