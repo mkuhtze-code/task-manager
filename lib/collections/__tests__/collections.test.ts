@@ -140,6 +140,11 @@ describe('detectCollectionIntent', () => {
     );
   });
 
+  it('keeps a standalone delete instruction in the task pipeline', () => {
+    expect(detectCollectionIntent('Delete the old mockup after exporting the final artwork')).toBeNull();
+    expect(detectCollectionIntent('Delete milk from the shopping list')?.type).toBe('remove_collection_items');
+  });
+
   it('does not mistake a delivery using “take … to” for list removal', () => {
     expect(detectCollectionIntent('Take the materials to Smith Road on Monday')).toBeNull();
   });

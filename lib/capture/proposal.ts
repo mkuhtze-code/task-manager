@@ -180,10 +180,23 @@ type ReviewedProposalLike = {
   actId?: string;
   kind?: string;
   summary: string;
+  operation?: CaptureOperation;
+  sourceText?: string;
   actionVerb?: string;
   objectText?: string;
   temporalRaw?: string;
   temporalResolvedDate?: string | null;
+  surfaceDate?: string | null;
+  dueDate?: string | null;
+  intendedTime?: string | null;
+  timeRole?: CaptureProposalItem['timeRole'];
+  bookingAsAct?: boolean;
+  estimateMins?: number | null;
+  existingTaskId?: string | null;
+  jobId?: string | null;
+  locationText?: string | null;
+  confidence?: number | null;
+  blockReason?: string | null;
   temporalRelation?: string;
   dependencyRaw?: string;
   dependencyKind?: string;
@@ -194,6 +207,7 @@ type ReviewedProposalLike = {
   blocked?: boolean;
   reason?: string;
   idempotencyTaskId?: string;
+  createdTaskId?: string | null;
   selected?: boolean;
   status?: 'pending' | 'created' | 'failed' | 'excluded';
   error?: string;
@@ -402,7 +416,13 @@ export function speechResultToCaptureInterpretation(
       ...canonicalFields,
       sourceText: act?.rawSpan,
       jobId: proposal.entityLinks?.find((link) => link.kind === 'job')?.entityId ?? null,
-      locationText: proposal.entityLinks?.find((link) => link.kind === 'place')?.label ?? extractCapturePlaceCandidate(proposal.summary),
+      // A destination may be stated directly in a travel act without a
+      // resolved place entity. Recover it only for explicit movement verbs;
+      // this deliberately does not apply to recipient prepositions such as
+      // "email the quote to Morgan".
+      locationText: proposal.entityLinks?.find((link) => link.kind === 'place')?.label ??
+        (/\b(?:head(?:ing)?|go(?:ing)?|drive|travel(?:ling|ing)?|visit|arrive|stop|return|walk|ride|fly)\s+(?:to|towards|for|at)\b/i.test(act?.rawSpan ?? '')
+          ? extractCapturePlaceCandidate(act?.rawSpan ?? '') : null),
       blocked: softAmbiguousAction ? false : proposal.blocked,
       blockReason: proposal.blocked && !softAmbiguousAction ? proposal.reason : null,
       confidence: softAmbiguousAction ? 0.46 : null,
@@ -444,28 +464,38 @@ export function reviewedProposalsToCaptureInterpretation(
   message?: string | null,
   todayIso?: string,
 ): CaptureInterpretation {
-  const mappedProposals = reviewed.map((proposal, index): CaptureProposalItem => ({
-    proposalId: proposal.proposalId ?? stableId(rawText, `${index}:${proposal.actId ?? proposal.summary}`),
-    ...(proposal.actId ? { actId: proposal.actId } : {}),
-    operation: 'create',
-    ...canonicalTaskFields({
+  const mappedProposals = reviewed.map((proposal, index): CaptureProposalItem => {
+    const canonical = canonicalTaskFields({
       title: proposal.summary,
-      sourceText: proposal.summary,
+      sourceText: proposal.sourceText ?? proposal.summary,
       temporalRaw: proposal.temporalRaw,
       temporalResolvedDate: proposal.temporalResolvedDate ?? null,
       conditionRaw: proposal.conditionRaw,
       todayIso,
-    }),
-    jobId: proposal.entityLinks?.find((link) => link.kind === 'job')?.entityId ?? null,
-    locationText: proposal.entityLinks?.find((link) => link.kind === 'place')?.label ?? extractCapturePlaceCandidate(proposal.summary),
-    blocked: proposal.blocked ?? false,
-    blockReason: proposal.blocked ? proposal.reason ?? 'Blocked by interpretation' : null,
-    selected: proposal.selected,
-    status: proposal.status,
-    error: proposal.error ?? null,
-    idempotencyTaskId: proposal.idempotencyTaskId,
-    reason: proposal.reason ?? null,
-    legacyFields: {
+    });
+    return {
+      proposalId: proposal.proposalId ?? stableId(rawText, `${index}:${proposal.actId ?? proposal.summary}`),
+      ...(proposal.actId ? { actId: proposal.actId } : {}),
+      operation: proposal.operation ?? 'create',
+      ...canonical,
+      sourceText: proposal.sourceText ?? proposal.summary,
+      intendedTime: proposal.intendedTime ?? canonical.intendedTime,
+      timeRole: proposal.timeRole ?? canonical.timeRole,
+      bookingAsAct: proposal.bookingAsAct ?? canonical.bookingAsAct,
+      estimateMins: proposal.estimateMins ?? canonical.estimateMins,
+      existingTaskId: proposal.existingTaskId ?? null,
+      jobId: proposal.jobId ?? proposal.entityLinks?.find((link) => link.kind === 'job')?.entityId ?? null,
+      locationText: proposal.locationText ?? proposal.entityLinks?.find((link) => link.kind === 'place')?.label ?? null,
+      confidence: proposal.confidence ?? null,
+      createdTaskId: proposal.createdTaskId ?? null,
+      blocked: proposal.blocked ?? false,
+      blockReason: proposal.blockReason ?? (proposal.blocked ? proposal.reason ?? 'Blocked by interpretation' : null),
+      selected: proposal.selected,
+      status: proposal.status,
+      error: proposal.error ?? null,
+      idempotencyTaskId: proposal.idempotencyTaskId,
+      reason: proposal.reason ?? null,
+      legacyFields: {
       kind: proposal.kind,
       actionVerb: proposal.actionVerb,
       objectText: proposal.objectText,
@@ -477,7 +507,8 @@ export function reviewedProposalsToCaptureInterpretation(
       polarity: proposal.polarity,
       actionConfidence: proposal.actionConfidence,
     },
-  }));
+    };
+  });
   const proposals = proposalsForCanonicalCardinality(mappedProposals);
   return { rawText, outcome: outcomeFor(proposals), proposals, message: message ?? null };
 }
@@ -491,6 +522,20 @@ export function captureProposalToReviewed<T extends ReviewedProposalLike>(
     proposalId: proposal.proposalId ?? stableId(proposal.summary, proposal.actId ?? 'reviewed'),
     ...(proposal.actId ? { actId: proposal.actId } : {}),
     summary: proposal.summary,
+    operation: proposal.operation,
+    sourceText: proposal.sourceText,
+    surfaceDate: proposal.surfaceDate ?? null,
+    dueDate: proposal.dueDate ?? null,
+    intendedTime: proposal.intendedTime ?? null,
+    timeRole: proposal.timeRole ?? null,
+    bookingAsAct: proposal.bookingAsAct ?? false,
+    estimateMins: proposal.estimateMins ?? null,
+    existingTaskId: proposal.existingTaskId ?? null,
+    jobId: proposal.jobId ?? null,
+    locationText: proposal.locationText ?? null,
+    confidence: proposal.confidence ?? null,
+    blockReason: proposal.blockReason ?? null,
+    createdTaskId: proposal.createdTaskId ?? null,
     temporalResolvedDate: proposal.surfaceDate ?? proposal.dueDate ?? null,
     conditionRaw: proposal.triggerCondition ?? undefined,
     blocked: proposal.blocked ?? false,
@@ -499,7 +544,7 @@ export function captureProposalToReviewed<T extends ReviewedProposalLike>(
     selected: proposal.selected ?? true,
     status: proposal.status ?? 'pending',
     error: proposal.error ?? undefined,
-  } as T;
+  } as unknown as T;
 }
 
 /** A day dump and a single item are the same model; only cardinality differs. */

@@ -53,7 +53,7 @@ import { runCaptureDock, loadPriorForDock } from '@/lib/engine/captureDock';
 import { MapPinIcon } from '@/components/icons';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { shouldShowEstimateHint, markEstimateHintSeen } from '@/lib/uxFlags';
-import { canUseEnrichedItemSplit, extractCaptureEstimate, extractCapturePlaceCandidate, stripCaptureReminderLead } from '@/lib/capture/captureSemantics';
+import { canUseEnrichedItemSplit, extractCaptureEstimate, stripCaptureReminderLead } from '@/lib/capture/captureSemantics';
 import { extractEncounterConditionText } from '@/lib/speech/semantic/conditions';
 import { findSavedPlaceMatch, validateSavedPlaceDraft, type SavedPlace } from '@/lib/capture/savedPlaces';
 import { requestCaptureEnrichment, requestCaptureProposalEnrichment } from '@/lib/enrichment/client';
@@ -91,8 +91,7 @@ type PendingCaptureBatch = {
 };
 
 function proposalPlaceCandidate(proposal: Pick<CaptureProposal, 'summary' | 'entityLinks'>): string | null {
-  return proposal.entityLinks?.find((link) => link.kind === 'place')?.label
-    ?? extractCapturePlaceCandidate(proposal.summary);
+  return proposal.entityLinks?.find((link) => link.kind === 'place')?.label ?? null;
 }
 
 function finishCaptureSuccess(rawText: string, args: {
