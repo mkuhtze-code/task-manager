@@ -6,7 +6,7 @@ Dokkit is the system of record. Claude is an authenticated operational interface
 
 Apply the migrations `supabase/migrations/20261130011350_claude_ledger_integrations.sql`, `supabase/migrations/20261202090000_claude_operational_scopes.sql`, `supabase/migrations/20261202120000_claude_travel_creation.sql`, and `supabase/migrations/20261202130000_claude_task_idempotency.sql`, and `supabase/migrations/20261202170000_allow_claude_meeting_source.sql` before enabling this integration. With Dokkit's `/app` base path, the API base URL is `https://dokkit.space/app`. Use a user-scoped Dokkit integration token. Each token belongs to one Dokkit user/workspace and has these scopes:
 
-- `today:read` — read Today, its commitments, open work and any trustworthy capacity snapshot.
+- `today:read` — read Today, its commitments, open work, travel presence and any trustworthy capacity snapshot.
 - `tasks:read` — list tasks and their stored scheduling/status fields.
 - `tasks:manage` — create directly requested tasks through Dokkit Capture and commit them after explicit user instruction. This does not grant deletion.
 - `jobs:read` / `jobs:manage` — read jobs and create directly requested jobs through the existing job API.
@@ -58,9 +58,10 @@ The date is a workspace-local `YYYY-MM-DD`; `timeZone` is an IANA name. The resp
 
 - `periods`: the canonical Morning, Midday, Afternoon and Evening ranges.
 - `commitments`: timed meetings and calendar events with their real start/end instants.
-- `openWork`: task IDs, titles, status, per-task remaining estimate from stored estimate/logged fields, whether that estimate is known, period (only when an intended time exists), job and place.
-- `jobs`: job summary and open/today task counts.
-- `capacity`: available only for the actual current workspace day when saved work hours are present. It is `null` for historical/future days or when the work window is unavailable. When present, it includes `availableMins`, `recordedEstimateDemandMins`, `placedTaskEstimateMins`, `unestimatedTaskCount`, `workStart` and `workEnd`. `status` is `null` if any visible act has no stored estimate; it is not labelled clear or overloaded based on missing estimates. Do not infer a capacity number from task counts.
+- `travel`: work-presence impact when a trip covers the requested date. Full trip/day/stop details, including explicit stop locations and linked Job context, are returned only when the credential also has `travel:read`; otherwise the day read exposes only the presence impact needed to explain capacity. No task or meeting is inferred from a stop.
+- `openWork`: task IDs, titles, status, per-task remaining estimate from stored estimate/logged fields, whether that estimate is known, period, explicit/inferred placement state, carry-forward and due state, plus Job and place context. An inferred day-part is a presentation hint only; it does not write an intended time.
+- `jobs`: job summary and open/today task counts with Job location context.
+- `capacity`: available for today and future dates when saved work hours are present; historical dates or missing work-window settings return `null`. It includes `availableMins` after meeting/calendar and work-travel presence, `travelBlockedMins`, `recordedEstimateDemandMins`, `placedTaskEstimateMins`, `unestimatedTaskCount`, and the effective `workStart` / `workEnd`. Travel presence uses the same allocation as Today and only blocks work-relevant stops; leisure stops do not consume work capacity. `status` is `null` if any visible act has no stored estimate; it is not labelled clear or overloaded based on missing estimates. Do not infer a capacity number from task counts.
 
 This endpoint is read-only. It does not expose other users' records or internal engine state.
 
@@ -111,7 +112,7 @@ Email and other externally sourced proposals remain in Dokkit Incoming. Claude m
 - `dokkit_create_job` (`jobs:manage`) — create a user-requested job through the existing job API and entitlement check; requires a stable UUID `requestId` for idempotency.
 - `dokkit_create_meeting` (`meetings:manage`) — record a user-requested meeting through the existing meeting API and entitlement check; requires a stable UUID `requestId` for idempotency.
 - `dokkit_create_trip` (`travel:manage`) — create a trip and all calendar days atomically using an idempotent UUID request key.
-- `dokkit_read_day` (`today:read`) — read Today and the supported capacity snapshot.
+- `dokkit_read_day` (`today:read`) — read Today, meetings/calendar commitments, travel presence and the supported capacity snapshot.
 
 There is no generic table/API proxy, arbitrary SQL interface, credential-management tool, or permanent-delete tool. Task updates are only available when Capture resolves them to a valid open task and the shared commit engine supports the operation.
 

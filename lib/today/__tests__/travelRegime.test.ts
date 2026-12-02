@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { computeTravelPresenceImpact } from '@/lib/travelPresence';
+import { deriveDayTravelProjection } from '@/lib/today/dayTravelProjection';
 import {
   composeTravelCapacity,
   resolveTodayTravelWindow,
@@ -33,6 +34,32 @@ describe('Today travel regime', () => {
 
   it('does not double-count travel beyond uncommitted capacity', () => {
     expect(composeTravelCapacity(300, 90)).toEqual({ taskCapacity: 210, incrementalBlockedMins: 90 });
+  });
+
+  it('shares the exact travel-presence allocation between Today and the day projection', () => {
+    const projection = deriveDayTravelProjection({
+      stops: [{ id: 'site', stop_kind: 'work', presence: 'all_day' }],
+      minutesLeftInWorkWindow: 360,
+      fullWorkWindowMins: 480,
+      availableTaskMins: 240,
+    });
+    expect(projection).toMatchObject({
+      mode: 'all_day',
+      requestedBlockedMins: 360,
+      blockedMins: 240,
+      taskCapacity: 0,
+      workStopCount: 1,
+    });
+  });
+
+  it('does not let leisure presence reduce projected task capacity', () => {
+    const projection = deriveDayTravelProjection({
+      stops: [{ id: 'beach', stop_kind: 'leisure', presence: 'all_day' }],
+      minutesLeftInWorkWindow: 360,
+      fullWorkWindowMins: 480,
+      availableTaskMins: 240,
+    });
+    expect(projection).toMatchObject({ mode: 'none', blockedMins: 0, taskCapacity: 240 });
   });
 
   it('shortens a work-intent flight day to the home-hours intersection after landing', () => {

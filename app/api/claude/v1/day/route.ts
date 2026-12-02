@@ -3,8 +3,15 @@ import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { authenticateClaudeRequest } from '@/lib/claudeAuth';
 import { deriveTodayCapacity } from '@/lib/today/dayCapacity';
 import { DAY_SEGMENTS, inferredDayPartMinute, taskMinute } from '@/lib/today/dayObject';
+import { deriveDayTravelProjection } from '@/lib/today/dayTravelProjection';
+import { resolveTodayTravelWindow } from '@/lib/today/travelRegime';
 
 export const runtime = 'nodejs';
+
+type DayTravelStop = Parameters<typeof deriveDayTravelProjection>[0]['stops'][number] & {
+  activity_type?: string | null;
+  location_text?: string | null;
+};
 
 function dateParts(date: Date, timeZone: string) {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -70,13 +77,14 @@ export async function GET(request: NextRequest) {
   nextDayLabel.setUTCDate(nextDayLabel.getUTCDate() + 1);
   const dayEnd = zonedBoundary(nextDayLabel.toISOString().slice(0, 10), '00:00', timeZone);
 
-  const [taskResult, meetingResult, eventResult, jobResult] = await Promise.all([
+  const [taskResult, meetingResult, eventResult, jobResult, tripResult] = await Promise.all([
     supabaseQueryTasks(auth.userId),
     supabaseQueryMeetings(auth.userId, dayStart.toISOString(), dayEnd.toISOString()),
     supabaseQueryEvents(auth.userId, dayStart.toISOString(), dayEnd.toISOString()),
     supabaseQueryJobs(auth.userId),
+    supabaseQueryTravelTrip(auth.userId, day),
   ]);
-  const failure = [taskResult, meetingResult, eventResult, jobResult].find((result) => result.error);
+  const failure = [taskResult, meetingResult, eventResult, jobResult, tripResult].find((result) => result.error);
   if (failure?.error) {
     console.error('[claude-day] ledger read failed', failure.error);
     return NextResponse.json({ error: 'Could not read the day ledger.' }, { status: 500 });
@@ -88,6 +96,54 @@ export async function GET(request: NextRequest) {
   const jobs = jobResult.data ?? [];
   const settings = savedSettings;
   const jobById = new Map(jobs.map((job) => [job.id, job]));
+
+  // Travel is the canonical trip-day presence record. It stays separate from
+  // meetings/calendar commitments and never creates or schedules tasks.
+  const trip = tripResult.data ?? null;
+  let travelDay: {
+    id: string;
+    date: string;
+    day_start: string | null;
+    day_end: string | null;
+    arrival_time: string | null;
+    departure_time: string | null;
+  } | null = null;
+  let travelStops: DayTravelStop[] = [];
+  if (trip) {
+    const travelDayResult = await supabaseAdmin
+      .from('trip_days')
+      .select('id,date,day_start,day_end,arrival_time,departure_time')
+      .eq('trip_id', trip.id)
+      .eq('date', day)
+      .maybeSingle();
+    if (travelDayResult.error) {
+      console.error('[claude-day] travel day lookup failed', travelDayResult.error.message);
+      return NextResponse.json({ error: 'Could not read the travel day.' }, { status: 500 });
+    }
+    travelDay = travelDayResult.data ?? null;
+    if (travelDay) {
+      const travelStopsResult = await supabaseAdmin
+        .from('activities')
+        .select('id,text,status,stop_kind,presence,estimate_mins,job_id,activity_type,location_text')
+        .eq('trip_day_id', travelDay.id)
+        .eq('user_id', auth.userId)
+        .order('order_index', { ascending: true });
+      if (travelStopsResult.error) {
+        console.error('[claude-day] travel stops lookup failed', travelStopsResult.error.message);
+        return NextResponse.json({ error: 'Could not read the travel stops.' }, { status: 500 });
+      }
+      travelStops = travelStopsResult.data ?? [];
+    }
+  }
+
+  const travelWindow = resolveTodayTravelWindow({
+    tripIntent: trip?.intent === 'work' || trip?.intent === 'personal' ? trip.intent : null,
+    day: travelDay,
+    flightScheduled: travelStops.some((stop) => stop.activity_type === 'flight'),
+    workStart: settings?.work_start || '08:00',
+    workEnd: settings?.work_end || '16:00',
+  });
+
   const commitments = [
     ...meetings.filter((meeting) => meeting.start_time).map((meeting) => ({
       id: meeting.id,
@@ -116,10 +172,12 @@ export async function GET(request: NextRequest) {
     recordedEstimateDemandMins: number;
     placedTaskEstimateMins: number;
     unestimatedTaskCount: number;
+    travelBlockedMins: number;
     status: 'clear' | 'comfortable' | 'tight' | 'overloaded' | null;
     workStart: string;
     workEnd: string;
   } = null;
+  let travelProjection: ReturnType<typeof deriveDayTravelProjection> | null = null;
 
   // Today uses the remaining work window. Future dates use the full saved
   // work window from its start; past dates do not pretend to have available
@@ -147,8 +205,15 @@ export async function GET(request: NextRequest) {
       calendarEvents: localEvents as never,
       now: wallNow,
       workDays: settings.work_days,
-      workStart: settings.work_start,
-      workEnd: settings.work_end,
+      workStart: travelWindow.startClock,
+      workEnd: travelWindow.endClock,
+      clampToWorkStart: travelWindow.flightShaped,
+    });
+    travelProjection = deriveDayTravelProjection({
+      stops: travelStops,
+      minutesLeftInWorkWindow: derived.minutesLeftToday,
+      fullWorkWindowMins: Math.max(derived.workEndMinutes - derived.workStartMinutes, 1),
+      availableTaskMins: derived.taskCapacity,
     });
     const dayTasks = derived.visibleTasks.filter((task) => task.status !== 'done' && task.time_role !== 'conditional');
     const recordedEstimateDemandMins = dayTasks
@@ -157,7 +222,7 @@ export async function GET(request: NextRequest) {
       .filter((task) => !!task.intended_time)
       .reduce((sum, task) => sum + Math.max(0, Number(task.estimate_mins || 0) - Number(task.logged_mins || 0)), 0);
     const unestimatedTaskCount = dayTasks.filter((task) => Number(task.estimate_mins || 0) <= 0).length;
-    const availableMins = Math.max(0, Math.round(derived.taskCapacity));
+    const availableMins = Math.max(0, Math.round(travelProjection.taskCapacity));
     const status = unestimatedTaskCount > 0 ? null :
       recordedEstimateDemandMins === 0 ? 'clear' :
       recordedEstimateDemandMins > availableMins ? 'overloaded' :
@@ -167,9 +232,10 @@ export async function GET(request: NextRequest) {
       recordedEstimateDemandMins,
       placedTaskEstimateMins,
       unestimatedTaskCount,
+      travelBlockedMins: travelProjection.blockedMins,
       status,
-      workStart: settings.work_start,
-      workEnd: settings.work_end,
+      workStart: travelWindow.startClock,
+      workEnd: travelWindow.endClock,
     };
   }
 
@@ -248,6 +314,43 @@ export async function GET(request: NextRequest) {
     };
   });
 
+  const canReadTravelDetails = auth.scopes.includes('travel:read');
+  const travel = trip && travelDay ? {
+    present: true,
+    ...(canReadTravelDetails ? {
+      trip: { id: trip.id, name: trip.name, intent: trip.intent ?? null },
+      day: {
+        id: travelDay.id,
+        date: travelDay.date,
+        dayStart: travelDay.day_start,
+        dayEnd: travelDay.day_end,
+        arrivalTime: travelDay.arrival_time,
+        departureTime: travelDay.departure_time,
+      },
+      stops: travelStops.map((stop) => ({
+        id: stop.id,
+        title: stop.text,
+        status: stop.status,
+        stopKind: stop.stop_kind,
+        presence: stop.presence,
+        estimateMins: stop.estimate_mins,
+        location: stop.location_text ?? null,
+        job: stop.job_id ? {
+          id: stop.job_id,
+          name: jobById.get(stop.job_id)?.name ?? null,
+          location: jobById.get(stop.job_id)?.location_text ?? null,
+        } : null,
+      })),
+    } : {}),
+    impact: travelProjection ? {
+      mode: travelProjection.mode,
+      blockedMins: travelProjection.blockedMins,
+      requestedBlockedMins: travelProjection.requestedBlockedMins,
+      workStopCount: travelProjection.workStopCount,
+      summaryLabel: travelProjection.summaryLabel,
+    } : null,
+  } : null;
+
   return NextResponse.json({
     schemaVersion: 1,
     authority: 'read_only',
@@ -257,6 +360,7 @@ export async function GET(request: NextRequest) {
     capacity,
     periods,
     commitments,
+    travel,
     openWork,
     jobs: jobsSummary,
     writeContract: { reviewRequired: true, proposalShape: 'CaptureProposalItem[]', commitAuthority: 'commitCaptureProposals', autonomousMutation: false },
@@ -281,4 +385,14 @@ async function supabaseQueryEvents(userId: string, start: string, end: string) {
 }
 async function supabaseQueryJobs(userId: string) {
   return supabaseAdmin.from('jobs').select('id,name,location_text').eq('user_id', userId);
+}
+async function supabaseQueryTravelTrip(userId: string, day: string) {
+  return supabaseAdmin.from('trips')
+    .select('id,name,intent')
+    .eq('user_id', userId)
+    .lte('start_date', day)
+    .gte('end_date', day)
+    .order('start_date', { ascending: true })
+    .limit(1)
+    .maybeSingle();
 }

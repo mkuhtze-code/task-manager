@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import ActiveTimerBar from '@/components/ActiveTimerBar';
+import IncomingAttention from '@/components/IncomingAttention';
 import TravelAwarenessBanner from '@/components/TravelAwarenessBanner';
 import { OfflineStatusBar } from '@/components/OfflineStatusBar';
 import { TodayHeader } from '@/components/TodayHeader';
@@ -150,6 +151,7 @@ export default function AppChrome({
     <div className="experience-mobile-frame">
       <div className="experience-mobile-frame__signals" aria-label="Current status">
         <ActiveTimerBar />
+        {session?.user?.id && <IncomingAttention />}
       </div>
 
 

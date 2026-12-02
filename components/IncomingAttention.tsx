@@ -5,21 +5,21 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { authedGet } from '@/lib/authedFetch';
 
-type QueueResponse = { proposals?: Array<{ proposals?: Array<{ status?: string }> }>; error?: string };
+type QueueResponse = { count?: number; error?: string };
 
 export default function IncomingAttention() {
   const pathname = usePathname() || '/';
   const [count, setCount] = useState(0);
   const refresh = useCallback(async () => {
     try {
-      const result = await authedGet<QueueResponse>('/api/incoming/proposals');
-      if (!result.ok) return;
-      const total = (result.data.proposals ?? []).reduce((sum, batch) => sum + (batch.proposals ?? []).filter((item) => item.status !== 'created' && item.status !== 'excluded').length, 0);
-      setCount(total);
+      const result = await authedGet<QueueResponse>('/api/incoming/proposals?summary=1');
+      if (!result.ok || !Number.isFinite(result.data.count)) return;
+      setCount(Math.max(0, Math.floor(result.data.count ?? 0)));
     } catch { /* Keep the last known count; transient network failures should not hide work. */ }
   }, []);
 
   useEffect(() => {
+    if (pathname.startsWith('/incoming')) return;
     void refresh();
     const timer = window.setInterval(() => void refresh(), 30000);
     window.addEventListener('focus', refresh);

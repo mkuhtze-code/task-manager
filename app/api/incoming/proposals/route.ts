@@ -25,9 +25,10 @@ export async function GET(request: NextRequest) {
   const auth = await verifyUser(request);
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
+  const summaryOnly = request.nextUrl.searchParams.get('summary') === '1';
   const { data, error } = await supabaseAdmin
     .from('integration_proposals')
-    .select('id,source,raw_text,proposals,status,created_at,expires_at,approved_at')
+    .select(summaryOnly ? 'proposals' : 'id,source,raw_text,proposals,status,created_at,expires_at,approved_at')
     .eq('user_id', auth.userId)
     .in('status', ['needs_review', 'approved'])
     .gt('expires_at', new Date().toISOString())
@@ -40,6 +41,14 @@ export async function GET(request: NextRequest) {
   }
 
   const batches = data ?? [];
+  if (summaryOnly) {
+    const count = batches.reduce((sum, batch) => sum + (
+      Array.isArray(batch.proposals)
+        ? batch.proposals.filter((proposal: { status?: string }) => proposal.status !== 'created' && proposal.status !== 'excluded').length
+        : 0
+    ), 0);
+    return NextResponse.json({ count });
+  }
   const ids = batches.map((batch) => batch.id);
   const [linkedResult, informationalResult] = await Promise.all([
     ids.length
