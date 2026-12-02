@@ -196,10 +196,20 @@ export async function GET(request: NextRequest) {
       period,
       timeRole: task.time_role ?? null,
       surfaceDate: task.surface_date?.slice(0, 10) ?? null,
-      isCarriedForward: Boolean(task.surface_date && task.surface_date.slice(0, 10) < day),
+      isCarriedForward: (task.surface_date
+        ? task.surface_date.slice(0, 10)
+        : task.created_at.slice(0, 10)) < day,
       isOverdue: Boolean(task.due_date && task.due_date.slice(0, 10) < day),
       dueState: !task.due_date ? 'none' : task.due_date.slice(0, 10) < day ? 'overdue' : task.due_date.slice(0, 10) === day ? 'due' : 'upcoming',
-      placementState: task.intended_time ? 'timed' : task.job_id || task.location_text ? 'grounded' : 'unscheduled',
+      placementState: task.time_role === 'conditional'
+        ? 'waiting'
+        : task.time_role === 'event' && !task.intended_time && Number(task.estimate_mins || 0) >= 240
+          ? 'day_anchor'
+          : task.intended_time
+            ? 'timed'
+            : task.job_id || task.location_text
+              ? 'grounded'
+              : 'unscheduled',
       job: task.job_id ? {
         id: task.job_id,
         name: jobById.get(task.job_id)?.name ?? null,
