@@ -157,3 +157,27 @@ describe('deterministic commitment-frame segmentation', () => {
     expect(clauses[0].raw).toBe('Buy cable ties and a pack of markers before Friday.');
   });
 });
+
+describe('line-separated capture regression', () => {
+  it('keeps each line as its own act and prevents estimate/time leakage between lines', () => {
+    const input = [
+      'Remind me to call Dana about the test invoice tomorrow at 9am',
+      'Order 20 roofing screws for Glade Place, about 10 minutes, on Friday',
+      'Pick up sample flashing from Bunnings Albany at 2pm today for Zelo',
+      'Email Priya the test quote by 5pm Thursday',
+      'Call Sam about the gutter measurements for Munstead Place next Monday, 30 minutes',
+    ].join('\n');
+    const result = processCaptureSpeech({ todayIso: '2026-12-02', text: input });
+    expect(result.outcome).toBe('CREATE_MULTIPLE_TASKS');
+    expect(result.proposals).toHaveLength(5);
+    expect(result.proposals.map((proposal) => proposal.actionVerb)).toEqual([
+      'remind', 'order', 'pick', 'email', 'call',
+    ]);
+    expect(result.proposals[0].summary.toLowerCase()).toContain('dana');
+    expect(result.proposals[0].summary.toLowerCase()).not.toContain('roofing screws');
+    expect(result.proposals[1].summary.toLowerCase()).toContain('roofing screws');
+    expect(result.proposals[2].summary.toLowerCase()).toContain('flashing');
+    expect(result.proposals[3].summary.toLowerCase()).toContain('priya');
+    expect(result.proposals[4].summary.toLowerCase()).toContain('sam');
+  });
+});
