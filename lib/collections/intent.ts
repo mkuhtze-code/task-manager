@@ -83,7 +83,7 @@ const COMPLETE_CMD_RE = new RegExp(
 
 /** Quick gate: utterance carries a done-state signal. */
 const HAS_DONE_SIGNAL = new RegExp(
-  `\\b(?:is|are|was|were)\\s+${DONE_PREDICATE}\\b|\\b${DONE_PREDICATE}\\b|\\b(?:got|bought|picked\\s*up)\\b`,
+  `\b(?:is|are|was|were)\\s+${DONE_PREDICATE}\b|\b${DONE_PREDICATE}\b|\b(?:got|bought|picked\\s*up)\b`,
   'i'
 );
 
@@ -257,18 +257,18 @@ export function detectCollectionIntent(
   const remove = raw.match(REMOVE_RE);
   if (remove) {
     const explicitListReference =
-      /\\b(?:off(?:\\s+the)?\\s+list|from\\s+(?:my\\s+|the\\s+)?[^.!?]*list)\\b/i.test(raw) ||
+      /\b(?:off(?:\\s+the)?\\s+list|from\\s+(?:my\\s+|the\\s+)?[^.!?]*list)\b/i.test(raw) ||
       isListyUtterance(raw);
     // "Delete X" is also an ordinary task instruction. Unlike "remove
     // bananas" in a list workflow, a bare delete must not be captured as a
     // list mutation merely because it starts with a collection verb.
-    if (!/^delete\\b/i.test(raw) || explicitListReference) {
+    if (!/^delete\b/i.test(raw) || explicitListReference) {
       const refs = splitItemEnumeration(remove[1]);
       const listName = remove[2];
       return {
-      type: 'remove_collection_items',
-      target: listName?.trim() ? targetTitle(listName) : targetActive(),
-      itemReferences: refs,
+        type: 'remove_collection_items',
+        target: listName?.trim() ? targetTitle(listName) : targetActive(),
+        itemReferences: refs,
         ...high(['remove_phrase']),
       };
     }
