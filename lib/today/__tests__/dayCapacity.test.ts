@@ -50,6 +50,32 @@ describe('Today capacity integration', () => {
     expect(result.taskCapacity).toBe(480);
   });
 
+
+  it('projects a future workday from the saved work start and respects future surface dates', () => {
+    const future = new Date(2026, 9, 16, 8, 0);
+    const task = (id: string, surface_date: string | null) => ({
+      id, text: id, status: 'pending', source: 'planned', estimate_mins: 60, logged_mins: 0,
+      started_at: null, due_today: false, order_index: 0, created_at: '2026-10-01T00:00:00.000Z',
+      due_date: null, surface_date, intended_time: null, location_text: null, lat: null, lng: null,
+      requires_visit: null, drive_mins_to_next: 0, route_polyline: null, info: '', job_id: null,
+      original_input: null, time_role: 'act', trigger_condition: null,
+    }) as unknown as Task;
+
+    const result = deriveTodayCapacity({
+      tasks: [task('visible-carry', '2026-10-15'), task('not-yet-visible', '2026-10-17')],
+      meetings: [],
+      calendarEvents: [eventAt(future, 10, 11)],
+      now: future,
+      workDays: [future.getDay()],
+      workStart: '08:00',
+      workEnd: '17:00',
+    });
+
+    expect(result.visibleTasks.map((item) => item.id)).toEqual(['visible-carry']);
+    expect(result.taskCapacity).toBe(480);
+    expect(result.availability.blockedMinutes).toBe(60);
+  });
+
   it('subtracts a calendar commitment from remaining capacity exactly once', () => {
     const now = new Date(2026, 9, 15, 9, 0);
     const result = derive(now, [eventAt(now, 10, 11)]);
