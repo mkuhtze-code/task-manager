@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { authenticateClaudeRequest } from '@/lib/claudeAuth';
 import { deriveTodayCapacity } from '@/lib/today/dayCapacity';
-import { DAY_SEGMENTS } from '@/lib/today/dayObject';
+import { DAY_SEGMENTS, inferredDayPartMinute, taskMinute } from '@/lib/today/dayObject';
 
 export const runtime = 'nodejs';
 
@@ -121,12 +121,18 @@ export async function GET(request: NextRequest) {
     workEnd: string;
   } = null;
 
-  // Capacity is only asserted for the actual current workspace day and only
-  // when the user's saved work window is available. Historical/future days
-  // return null rather than inventing a usable window.
-  if (day === today && settings?.work_start && settings?.work_end && Array.isArray(settings.work_days)) {
-    const wallNow = localWallDate(day, localNow.hour, localNow.minute);
-    const localMeetings = meetings.map((meeting) => ({
+  // Today uses the remaining work window. Future dates use the full saved
+  // work window from its start; past dates do not pretend to have available
+  // capacity. The same capacity engine handles all three cases.
+  if (day >= today && settings?.work_start && settings?.work_end && Array.isArray(settings.work_days)) {
+    const [workStartHour, workStartMinute] = String(settings.work_start).slice(0, 5).split(':');
+    const wallNow = day === today
+      ? localWallDate(day, localNow.hour, localNow.minute)
+      : localWallDate(day, workStartHour, workStartMinute);
+    const capacityMeetings = day === today
+      ? meetings
+      : meetings.filter((meeting) => meeting.start_time !== null);
+    const localMeetings = capacityMeetings.map((meeting) => ({
       ...meeting,
       start_time: meeting.start_time ? localizeInstant(meeting.start_time, timeZone).toISOString() : null,
     }));
@@ -176,9 +182,32 @@ export async function GET(request: NextRequest) {
       end: segment.range[1],
     }));
   const openWork = tasks.filter((task) => task.status !== 'done').map((task) => {
-    const minute = typeof task.intended_time === 'string' && /^\d{1,2}:\d{2}$/.test(task.intended_time)
-      ? Number(task.intended_time.slice(0, 2)) * 60 + Number(task.intended_time.slice(3, 5)) : null;
+    const explicitMinute = taskMinute(task.intended_time);
+    const inferredMinute = explicitMinute == null
+      ? inferredDayPartMinute({
+          task: {
+            id: task.id,
+            text: task.text,
+            original_input: task.original_input,
+            intended_time: task.intended_time,
+            time_role: task.time_role,
+          },
+          remainingForThis: 0,
+        })
+      : null;
+    const minute = explicitMinute ?? inferredMinute;
     const period = minute == null ? null : periods.find((item) => minute >= item.start && minute < item.end)?.id ?? null;
+    const placementState = task.time_role === 'conditional'
+      ? 'waiting'
+      : task.time_role === 'event' && !task.intended_time && Number(task.estimate_mins || 0) >= 240
+        ? 'day_anchor'
+        : explicitMinute !== null
+          ? 'timed'
+          : inferredMinute !== null
+            ? 'day_part'
+            : task.job_id || task.location_text
+              ? 'grounded'
+              : 'unscheduled';
     return {
       id: task.id,
       title: task.text,
@@ -189,7 +218,18 @@ export async function GET(request: NextRequest) {
       intendedTime: task.intended_time ?? null,
       period,
       timeRole: task.time_role ?? null,
-      job: task.job_id ? { id: task.job_id, name: jobById.get(task.job_id)?.name ?? null } : null,
+      surfaceDate: task.surface_date?.slice(0, 10) ?? null,
+      isCarriedForward: (task.surface_date
+        ? task.surface_date.slice(0, 10)
+        : task.created_at.slice(0, 10)) < day,
+      isOverdue: Boolean(task.due_date && task.due_date.slice(0, 10) < day),
+      dueState: !task.due_date ? 'none' : task.due_date.slice(0, 10) < day ? 'overdue' : task.due_date.slice(0, 10) === day ? 'due' : 'upcoming',
+      placementState,
+      job: task.job_id ? {
+        id: task.job_id,
+        name: jobById.get(task.job_id)?.name ?? null,
+        location: jobById.get(task.job_id)?.location_text ?? null,
+      } : null,
       place: task.location_text ?? null,
     };
   });
@@ -200,7 +240,11 @@ export async function GET(request: NextRequest) {
       id: job.id,
       name: job.name,
       openTaskCount: jobTasks.filter((task) => task.status !== 'done').length,
-      todayTaskCount: jobTasks.filter((task) => task.surface_date?.slice(0, 10) === day || (!task.surface_date && day === today && !!task.intended_time)).length,
+      location: job.location_text ?? null,
+      todayTaskCount: jobTasks.filter((task) => task.status !== 'done' && (
+        (task.surface_date && task.surface_date.slice(0, 10) <= day) ||
+        (!task.surface_date && day === today && !!task.intended_time)
+      )).length,
     };
   });
 
@@ -221,7 +265,7 @@ export async function GET(request: NextRequest) {
 
 async function supabaseQueryTasks(userId: string) {
   return supabaseAdmin.from('tasks')
-    .select('id,text,status,estimate_mins,logged_mins,surface_date,due_date,intended_time,time_role,job_id,location_text,order_index,created_at,started_at')
+    .select('id,text,original_input,status,estimate_mins,logged_mins,surface_date,due_date,intended_time,time_role,job_id,location_text,order_index,created_at,started_at')
     .eq('user_id', userId).neq('status', 'done').order('order_index', { ascending: true });
 }
 async function supabaseQueryMeetings(userId: string, start: string, end: string) {

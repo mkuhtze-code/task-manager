@@ -128,6 +128,25 @@ describe('Today day-object segmentation', () => {
     expect(segments.some((segment) => segment.id === 'unplaced')).toBe(false);
   });
 
+  it('infers a period from original captured wording without persisting a fabricated clock time', () => {
+    const task = {
+      task: { id: 'captured-afternoon', text: 'Call supplier', original_input: 'Call supplier this afternoon', intended_time: null },
+      remainingForThis: 25,
+    };
+    expect(inferredDayPartMinute(task)).toBe(900);
+    expect(task.task.intended_time).toBeNull();
+    expect(inferredDayPartMinute({
+      task: { id: 'conditional', text: 'Call after approval', original_input: 'Call this afternoon if approved', intended_time: null, time_role: 'conditional' },
+      remainingForThis: 25,
+    })).toBeNull();
+    const conditionalSegments = deriveDayObjectSegments([{
+      task: { id: 'conditional', text: 'Call after approval', original_input: 'Call this afternoon if approved', intended_time: null, time_role: 'conditional' },
+      remainingForThis: 25,
+    }], [], 0, undefined, '2026-11-26');
+    expect(conditionalSegments.find((segment) => segment.id === 'waiting')?.rows.map((item) => item.task.id)).toEqual(['conditional']);
+    expect(conditionalSegments.filter((segment) => ['overnight', 'morning', 'midday', 'afternoon', 'evening'].includes(segment.id)).flatMap((segment) => segment.rows)).toEqual([]);
+  });
+
   it('keeps job or place-linked untimed work in an on-board flexible home', () => {
     const task = { task: { id: 'site', text: 'Measure the wall', intended_time: null, job_id: 'job-1', location_text: 'Mellons Bay' }, remainingForThis: 90 };
     const segments = deriveDayObjectSegments([task], [], 0, undefined, '2026-11-26');
