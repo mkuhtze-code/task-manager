@@ -7,6 +7,7 @@ import {
   sortMeetingsForOverview,
   parseTimeInput,
   MEETING_DEFAULT_START_HOUR,
+  meetingPrefillFacets,
 } from '@/lib/meetingUtils';
 import type { Job } from '@/lib/jobTypes';
 import type { Meeting } from '@/lib/meetingTypes';
@@ -61,6 +62,17 @@ describe('parseMeetingInput (reuses unified thought input)', () => {
     } else {
       throw new Error('expected a proposed Belgium Realty resolution');
     }
+  });
+
+  it('prefills a parsed title clock even when the selected date was already supplied', () => {
+    const preview = parseMeetingInput('Meeting with LiDar on Friday at 10am', jobs, TODAY);
+    expect(preview.clock?.hour).toBe(10);
+    expect(meetingPrefillFacets(preview, true, false)).toEqual({ date: null, time: '10:00' });
+  });
+
+  it('does not overwrite either explicitly supplied meeting facet', () => {
+    const preview = parseMeetingInput('Meeting with LiDar on Friday at 10am', jobs, TODAY);
+    expect(meetingPrefillFacets(preview, true, true)).toEqual({ date: null, time: null });
   });
 
   it('keeps the full meeting phrase in the title when nothing else is consumed', () => {

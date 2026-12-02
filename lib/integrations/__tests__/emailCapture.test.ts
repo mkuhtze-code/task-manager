@@ -74,6 +74,18 @@ describe('stageInboundEmail',()=>{
   expect(mocks.interpret).toHaveBeenCalledWith(expect.objectContaining({todayIso:'2026-12-01'}));
   vi.useRealTimers();
  });
+ it('anchors relative dates to the received email timestamp, not processing time',async()=>{
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-12-02T12:30:00.000Z'));
+  await stageInboundEmail(
+   'user-1',
+   'Subject: Warranty\nFrom: sender@example.com\n\nCall Ben tomorrow at 9',
+   undefined,
+   new Date('2026-11-30T12:30:00.000Z'),
+  );
+  expect(mocks.interpret).toHaveBeenCalledWith(expect.objectContaining({todayIso:'2026-12-01'}));
+  vi.useRealTimers();
+ });
  it('uses an explicit valid timezone when supplied',async()=>{
   await stageInboundEmail('user-1','Call Ben tomorrow','Pacific/Auckland');
   expect(mocks.interpret).toHaveBeenCalledWith(expect.objectContaining({todayIso:expect.any(String)}));

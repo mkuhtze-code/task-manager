@@ -21,7 +21,7 @@ function localDateInZone(timeZone: string, now = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
-export async function stageInboundEmail(userId: string, rawText: string, timeZone?: string) {
+export async function stageInboundEmail(userId: string, rawText: string, timeZone?: string, referenceInstant: Date = new Date()) {
   const [tasks, jobs, savedPlaces, settings] = await Promise.all([
     supabaseAdmin.from('tasks').select('id,text,status,job_id,surface_date,due_date').eq('user_id', userId).neq('status', 'done'),
     supabaseAdmin.from('jobs').select('id,name,location_text').eq('user_id', userId),
@@ -41,7 +41,8 @@ export async function stageInboundEmail(userId: string, rawText: string, timeZon
   };
   const workspaceTimeZone = validTimeZone(timeZone) ? timeZone
     : validTimeZone(settings.data?.timezone) ? settings.data.timezone : 'UTC';
-  const todayIso = localDateInZone(workspaceTimeZone);
+  const anchorInstant = Number.isFinite(referenceInstant.getTime()) ? referenceInstant : new Date();
+  const todayIso = localDateInZone(workspaceTimeZone, anchorInstant);
   // Keep the stored source untouched for audit, but run the newest email body
   // through the same polite-request normalisation used by dragged email.
   const newestText = prepareEmailInterpretationText(rawText);

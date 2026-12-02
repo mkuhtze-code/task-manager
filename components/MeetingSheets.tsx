@@ -5,7 +5,7 @@ import type { KeyboardEvent } from 'react';
 import type { Job } from '@/lib/jobTypes';
 import type { CapturedMedia } from '@/lib/meetingCapture';
 import { parseMins, localDateStr } from '@/lib/timeFormat';
-import { parseMeetingInput, parseTimeInput, combineDateAndTime } from '@/lib/meetingUtils';
+import { parseMeetingInput, parseTimeInput, combineDateAndTime, meetingPrefillFacets } from '@/lib/meetingUtils';
 import type { JobLocationCandidate } from '@/lib/unifiedInput/resolve';
 import LocationAutocomplete from '@/components/LocationAutocomplete';
 import MicButton from '@/components/MicButton';
@@ -68,12 +68,17 @@ export function NewMeetingSheet(props: {
 
   const prefilled = useRef({ date: !!initialDate, time: !!initialTime });
   useEffect(() => {
-    if (!preview.date || prefilled.current.date) return;
-    prefilled.current.date = true;
-    setDateInput(preview.date);
-    if (!preview.clock) return;
-    prefilled.current.time = true;
-    setTimeInput(`${String(preview.clock.hour).padStart(2, '0')}:${String(preview.clock.minute).padStart(2, '0')}`);
+    // Date and clock are independent facets. An explicit date supplied by the
+    // caller must not prevent a clock parsed from the meeting title being used.
+    const facets = meetingPrefillFacets(preview, prefilled.current.date, prefilled.current.time);
+    if (facets.date) {
+      prefilled.current.date = true;
+      setDateInput(facets.date);
+    }
+    if (facets.time) {
+      prefilled.current.time = true;
+      setTimeInput(facets.time);
+    }
   }, [preview.date, preview.clock]);
 
   const resolutionVisible = preview.hadFacets && (preview.resolution.state !== 'none' || preview.date || preview.clock || preview.locationHint);

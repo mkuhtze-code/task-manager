@@ -57,7 +57,7 @@ describe('inbound email webhook gates',()=>{
   vi.stubGlobal('fetch',vi.fn(async()=>new Response(JSON.stringify({data:{subject:'Warranty',text:'Call Ben tomorrow at 9'}}),{status:200,headers:{'content-type':'application/json'}})));
   const response=await POST(request());
   expect(response.status).toBe(200);
-  expect(mocks.stage).toHaveBeenCalledWith('user-1',expect.stringMatching(/Subject: Warranty\nFrom: other@example\.com\n\nCall Ben tomorrow at 9/));
+  expect(mocks.stage).toHaveBeenCalledWith('user-1',expect.stringMatching(/Subject: Warranty\nFrom: other@example\.com\n\nCall Ben tomorrow at 9/),undefined,expect.any(Date));
   expect(mocks.insert).toHaveBeenCalledWith('inbound_messages',expect.objectContaining({status:'received'}));
   expect(mocks.update).toHaveBeenCalledWith('inbound_messages',expect.objectContaining({status:'staged',proposal_batch_id:'proposal-batch-1'}));
   vi.unstubAllGlobals();
@@ -66,7 +66,7 @@ describe('inbound email webhook gates',()=>{
   mocks.mailbox={id:'mailbox-1',user_id:'user-1',allow_from:null};
   vi.stubGlobal('fetch',vi.fn(async()=>new Response(JSON.stringify({data:{subject:'Warranty',html:'<p>Please send the warranty &amp; compliance documents.</p><p>By Friday.</p>'}}),{status:200,headers:{'content-type':'application/json'}})));
   await POST(request());
-  expect(mocks.stage).toHaveBeenCalledWith('user-1',expect.stringContaining('Please send the warranty & compliance documents.\nBy Friday.'));
+  expect(mocks.stage).toHaveBeenCalledWith('user-1',expect.stringContaining('Please send the warranty & compliance documents.\nBy Friday.'),undefined,expect.any(Date));
   vi.unstubAllGlobals();
  });
  it('retains subject-only email as informational instead of ignoring it',async()=>{
