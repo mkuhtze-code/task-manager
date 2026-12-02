@@ -341,7 +341,19 @@ function extractSourceLineEstimate(
   if (tied.length !== 1) return null;
   const estimateMentions = best.line.match(/\b(?:about|around|approximately|approx\.?\s*)?\s*\d+(?:\.\d+)?\s*(?:hours?|hrs?|hr\b|minutes?|mins?|min\b)\b/gi) ?? [];
   if (estimateMentions.length !== 1) return null;
-  return extractCaptureEstimate(best.line).estimateMins ?? null;
+  const extracted = extractCaptureEstimate(best.line).estimateMins;
+  if (extracted != null) return extracted;
+
+  // The general estimate parser intentionally strips effort phrases from
+  // titles, but it can miss a plain trailing duration in a multiline dump.
+  // At this point the source line has already been uniquely matched to this
+  // proposal, so recover that explicit evidence without borrowing from a
+  // neighbouring instruction.
+  const explicit = best.line.match(/\\b(\\d{1,3})\\s*(minutes?|mins?|hours?|hrs?)\\b/i);
+  if (!explicit) return null;
+  const amount = Number(explicit[1]);
+  const minutes = /^(?:hours?|hrs?)$/i.test(explicit[2]) ? amount * 60 : amount;
+  return Number.isInteger(minutes) && minutes > 0 && minutes <= 1440 ? minutes : null;
 }
 
 function canonicalTaskFields(input: {
