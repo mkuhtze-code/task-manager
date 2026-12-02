@@ -102,3 +102,71 @@ describe('discourse — wait no call', () => {
     expect(r.outcome).not.toBe('CREATE_TASK');
   });
 });
+
+describe('semantic composition — cross-domain action coverage', () => {
+  it('composes coordinated research actions without losing either act', () => {
+    const input = 'Compare the evidence for spaced repetition versus retrieval practice and save the strongest sources';
+    const u = acts(input);
+    const positive = u.acts.filter(
+      (act) => act.kind === 'action' && act.polarity !== 'negated' && !act.blocksTaskCreation
+    );
+    expect(positive).toHaveLength(2);
+    expect(positive.map((act) => act.actionVerb)).toEqual(['compare', 'save']);
+    expect(positive[0].objectText?.toLowerCase()).toContain('spaced repetition');
+    expect(positive[0].objectText?.toLowerCase()).toContain('retrieval practice');
+    expect(positive[1].objectText?.toLowerCase()).toContain('strongest sources');
+
+    const capture = processCaptureSpeech({ text: input });
+    expect(capture.proposals.filter((proposal) => !proposal.blocked)).toHaveLength(2);
+  });
+
+  it('recognises verification phrased as “find out” and retains its dependency', () => {
+    const u = acts('Find out whether the paper actually supports its conclusion before citing it');
+    const action = u.acts.find((act) => act.kind === 'action');
+    expect(action?.actionVerb).toBe('find out');
+    expect(action?.objectText?.toLowerCase()).toContain('paper');
+    expect(action?.dependency?.raw.toLowerCase()).toContain('before citing');
+    expect(action?.blocksTaskCreation).toBe(false);
+  });
+
+  it('treats a quoted user-defined term as context, not a separate task', () => {
+    const u = acts('I call the weekly review a “drift check”; add that phrase to my vocabulary');
+    const definition = u.acts.find((act) =>
+      act.evidence.some((item) => item.signal === 'definition_not_task')
+    );
+    expect(definition?.kind).toBe('observation');
+    expect(definition?.blocksTaskCreation).toBe(true);
+    const positive = u.acts.filter(
+      (act) => act.kind === 'action' && act.polarity !== 'negated' && !act.blocksTaskCreation
+    );
+    expect(positive).toHaveLength(1);
+    expect(positive[0].actionVerb).toBe('add');
+  });
+
+  it('recognises creative and vocabulary actions with unfamiliar objects', () => {
+    const sketch = acts('Sketch three different cover concepts using a limited orange and blue palette');
+    const add = acts('Add that phrase to my vocabulary');
+    expect(sketch.acts.find((act) => act.kind === 'action')?.actionVerb).toBe('sketch');
+    expect(sketch.acts.find((act) => act.kind === 'action')?.objectText?.toLowerCase()).toContain('cover concepts');
+    expect(add.acts.find((act) => act.kind === 'action')?.actionVerb).toBe('add');
+    expect(add.acts.find((act) => act.kind === 'action')?.objectText?.toLowerCase()).toContain('that phrase');
+  });
+
+  it('recognises spatial placement while preserving the rejected alternative', () => {
+    const u = acts('Put the glimmerfold notes beside the atlas, not inside it');
+    const action = u.acts.find((act) => act.kind === 'action');
+    expect(action?.actionVerb).toBe('put');
+    expect(action?.objectText?.toLowerCase()).toContain('glimmerfold notes');
+    expect(action?.polarity).toBe('positive');
+    expect(action?.objectText?.toLowerCase()).toContain('not inside it');
+  });
+
+  it('does not promote negated, speculative or informational controls', () => {
+    const negated = acts('Do not compare the two proposals');
+    const speculative = acts('Maybe sketch a cover concept sometime');
+    const question = acts('What are the differences between a compiler and an interpreter?');
+    expect(negated.acts.some((act) => act.kind === 'action' && act.blocksTaskCreation)).toBe(true);
+    expect(speculative.acts.every((act) => act.kind !== 'action' || act.blocksTaskCreation)).toBe(true);
+    expect(question.acts.every((act) => act.kind === 'question')).toBe(true);
+  });
+});

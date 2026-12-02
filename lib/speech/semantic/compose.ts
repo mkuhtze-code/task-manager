@@ -30,7 +30,7 @@ import {
 } from './types';
 
 const ACTION_VERB_RE =
-  /\b(call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|photograph|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|serviced|sort|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|going|head|heading|drive|driving|travel|travelling|traveling|visit|visiting|stop|stopping|arrive|arriving|attend|attending|return)\b/i;
+  /\b(call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|compare|save|sketch|find\s+out|find|add|put|measure|photograph|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|serviced|sort|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|going|head|heading|drive|driving|travel|travelling|traveling|visit|visiting|stop|stopping|arrive|arriving|attend|attending|return)\b/i;
 const SPECULATIVE_CUE_RE =
   /^(?:maybe|perhaps|possibly|i(?:'m| am) wondering(?: whether)?|i wonder(?: whether)?|i think|i might|i may|i could|not sure|unsure|hmm)\b/i;
 const INDEPENDENT_COMMITMENT_START_RE =
@@ -84,6 +84,8 @@ function classifyClause(span: string, temporals: TemporalReference[], sourceSpan
   const isDayPlanningFrame = DAY_PLANNING_FRAME_RE.test(correctedSpan.trim());
   const condition = extractCondition(correctedSpan);
   const dependency = extractDependency(correctedSpan);
+  const userDefinedTermFrame =
+    /^\s*i\s+call\s+.+?\s+(?:a|an)\s+[“"][^”"]+[”"]\s*$/i.test(sourceSpan.trim());
   const explicitNonCommitment =
     /^\s*not\s+a\s+task\b/i.test(sourceSpan) ||
     /^\s*when\s+[^,.!?]{2,50},\s*(?:please\s+)?remind\s+me\s+to\b/i.test(correctedSpan) ||
@@ -95,6 +97,10 @@ function classifyClause(span: string, temporals: TemporalReference[], sourceSpan
     kind = 'observation';
     blocksTaskCreation = true;
     evidence.push({ signal: explicitNonCommitment ? 'explicit_non_commitment' : 'third_party_speculation', source: 'compose' });
+  } else if (userDefinedTermFrame) {
+    kind = 'observation';
+    blocksTaskCreation = true;
+    evidence.push({ signal: 'definition_not_task', source: 'compose' });
   } else if (isDayPlanningFrame) {
     kind = 'observation';
     blocksTaskCreation = true;
