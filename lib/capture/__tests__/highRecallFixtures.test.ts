@@ -175,16 +175,6 @@ describe('Capture high-recall deterministic fixture battery', () => {
     ].join('\n');
     for (const source of ['text', 'speech_transcript'] as const) {
       const result = interpretCapture({ text, source, todayIso: TODAY });
-      console.info('CAPTURE_DURATION_DEBUG', JSON.stringify({
-        source,
-        proposals: result.proposals.filter((proposal) => /Sam|roofing screws/i.test(proposal.summary)).map((proposal) => ({
-          summary: proposal.summary,
-          sourceText: proposal.sourceText ?? null,
-          estimateMins: proposal.estimateMins ?? null,
-          objectText: proposal.legacyFields?.objectText ?? null,
-          actionVerb: proposal.legacyFields?.actionVerb ?? null,
-        })),
-      }));
       expect(result.proposals.some((proposal) =>
         /Dana/i.test(proposal.summary) && /roofing screws/i.test(proposal.summary)
       )).toBe(false);
@@ -192,38 +182,9 @@ describe('Capture high-recall deterministic fixture battery', () => {
       expect(result.proposals.some((proposal) => /roofing screws/i.test(proposal.summary))).toBe(true);
       const screws = result.proposals.find((proposal) => /roofing screws/i.test(proposal.summary));
       expect(screws?.estimateMins).toBe(10);
-      const sam = result.proposals.find((proposal) => /Sam/i.test(proposal.summary));
-      if (sam?.estimateMins !== 30) {
-        throw new Error('Expected Sam estimate 30; debug=' + JSON.stringify({
-          source,
-          sam: sam ? {
-            summary: sam.summary,
-            sourceText: sam.sourceText ?? null,
-            estimateMins: sam.estimateMins ?? null,
-            legacyFields: sam.legacyFields ?? {},
-          } : null,
-          all: result.proposals.map((proposal) => ({
-            summary: proposal.summary,
-            sourceText: proposal.sourceText ?? null,
-            estimateMins: proposal.estimateMins ?? null,
-          })),
-        }));
-      }
+      const sam = result.proposals.find((proposal) => /\bSam\b/i.test(proposal.summary));
       expect(sam?.summary).not.toMatch(/\bnext$/i);
-      expect(sam?.estimateMins, JSON.stringify({
-        source,
-        sam: sam ? {
-          summary: sam.summary,
-          sourceText: sam.sourceText ?? null,
-          estimateMins: sam.estimateMins ?? null,
-          legacyFields: sam.legacyFields ?? {},
-        } : null,
-        all: result.proposals.map((proposal) => ({
-          summary: proposal.summary,
-          sourceText: proposal.sourceText ?? null,
-          estimateMins: proposal.estimateMins ?? null,
-        })),
-      })).toBe(30);
+      expect(sam?.estimateMins).toBe(30);
     }
   });
 
