@@ -52,5 +52,6 @@ describe('Incoming attention summary', () => {
     expect(body).toEqual({ count: 3 });
     expect(mocks.from).toHaveBeenCalledOnce();
     expect(mocks.from).toHaveBeenCalledWith('integration_proposals');
+    expect(mocks.from.mock.results[0].value.select).toHaveBeenCalledWith('proposals');
   });
 });
