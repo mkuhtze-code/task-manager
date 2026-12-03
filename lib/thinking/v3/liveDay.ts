@@ -69,7 +69,7 @@ export type LiveTaskPlan = {
   fitLabel: LiveFitLabel;
   confidence: FitDecision['confidence'] | null;
   estimatedRemainingMins: number;
-  /** False when no positive typed estimate exists; inferred suggestions are not timed allocations. */
+  /** False when the duration is inferred; inferred estimates still support provisional day placement. */
   durationKnown: boolean;
   cumulativeStartMins: number;
   cumulativeEndMins: number;
