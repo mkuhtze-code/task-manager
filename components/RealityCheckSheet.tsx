@@ -23,7 +23,7 @@ const OUTCOMES: { key: RealityOutcome; label: string; description: string }[] = 
   { key: 'done', label: 'Done', description: 'Finished as planned' },
   { key: 'partial', label: 'Partial', description: 'Work remains' },
   { key: 'carried', label: 'Carry', description: 'Move forward' },
-  { key: 'skipped', label: 'Skip', description: 'No longer needed' },
+  { key: 'skipped', label: 'Skip today', description: 'Leave out of today’s plan' },
 ];
 
 /** Reality Check is the close-out act: record the day that happened, not a score. */
