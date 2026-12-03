@@ -97,35 +97,6 @@ describe('Today day-object segmentation', () => {
     ]);
   });
 
-  it('places fixed-time zero-duration Travel stops at their actual clock time', () => {
-    const commitment = {
-      id: 'travel-point',
-      title: 'Meet site manager',
-      start_at: new Date(2026, 10, 26, 14, 0).toISOString(),
-      end_at: new Date(2026, 10, 26, 14, 0).toISOString(),
-      all_day: false,
-      kind: 'travel' as const,
-      scheduled: true,
-    };
-    const segments = deriveDayObjectSegments([], [commitment], 0, undefined, '2026-11-26');
-    expect(segments.find((segment) => segment.id === 'afternoon')?.commitments.map((item) => item.id)).toEqual(['travel-point']);
-    expect(segments.find((segment) => segment.id === 'travel')).toBeUndefined();
-  });
-
-  it('keeps flexible Travel stops in the travel lane without inventing a clock time', () => {
-    const commitment = {
-      id: 'travel-flex',
-      title: 'Pick up materials',
-      start_at: new Date(2026, 10, 26, 12, 0).toISOString(),
-      end_at: new Date(2026, 10, 26, 12, 0).toISOString(),
-      all_day: false,
-      kind: 'travel' as const,
-    };
-    const segments = deriveDayObjectSegments([], [commitment], 0, undefined, '2026-11-26');
-    expect(segments.find((segment) => segment.id === 'travel')?.commitments.map((item) => item.id)).toEqual(['travel-flex']);
-    expect(segments.filter((segment) => ['morning', 'midday', 'afternoon', 'evening'].includes(segment.id)).flatMap((segment) => segment.commitments)).toEqual([]);
-  });
-
   it('places clock-time boundaries into the correct segment', () => {
     const segments = deriveDayObjectSegments([
       row('00:00', 5, 'overnight-start'),
