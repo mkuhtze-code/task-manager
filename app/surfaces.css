@@ -6155,3 +6155,32 @@ a.selected-day-item:focus-visible {
     animation: none;
   }
 }
+
+
+:is(.account-portal, .claude-settings-page, .claude-review-page) :is(button:not(:disabled), a.btn, .btn) {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: transform 180ms cubic-bezier(.2,.8,.2,1), box-shadow 180ms ease, background-color 150ms ease, border-color 150ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  :is(.account-portal, .claude-settings-page, .claude-review-page) :is(button:not(:disabled), a.btn, .btn):hover {
+    transform: translateY(-1px);
+  }
+}
+:is(.account-portal, .claude-settings-page, .claude-review-page) :is(button:not(:disabled), a.btn, .btn):active {
+  transform: translateY(1px) scale(.99);
+  transition-duration: 70ms;
+}
+:is(.account-portal, .claude-settings-page, .claude-review-page) :is(button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible) {
+  outline: 2px solid var(--family-accent, var(--steel));
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.account-portal, .claude-settings-page, .claude-review-page) :is(button, a.btn, .btn) {
+    transition: none;
+  }
+  :is(.account-portal, .claude-settings-page, .claude-review-page) :is(button, a.btn, .btn):hover,
+  :is(.account-portal, .claude-settings-page, .claude-review-page) :is(button, a.btn, .btn):active {
+    transform: none;
+  }
+}
