@@ -108,6 +108,17 @@ describe('buildMultiDayAllocation', () => {
     expect(result.assignments.flex.date).toBe('2026-12-08');
   });
 
+  it('reserves capacity for untimed all-day work anchors without inventing a clock slot', () => {
+    const anchor = task('site-day', 240, 0, { time_role: 'event' });
+    const flexible = task('flex', 30, 1);
+    const result = allocate([anchor, flexible]);
+
+    expect(result.assignments['site-day']).toMatchObject({ date: '2026-12-07', fixed: true });
+    expect(result.days[0].availableMins).toBe(0);
+    expect(result.assignments.flex.date).toBe('2026-12-08');
+    expect(result.assignments['site-day'].projectedStartMs).toBeNull();
+  });
+
   it('keeps explicitly clocked work fixed and reserves its interval', () => {
     const fixed = task('fixed', 30, 0, { intended_time: '08:00' });
     const flexible = task('flex', 45, 1);
