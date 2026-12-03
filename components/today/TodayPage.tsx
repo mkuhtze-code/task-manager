@@ -102,6 +102,7 @@ import {
   summarizeReshape,
   tasksForRealityCheck,
   historyObservationForUpdate,
+  validateRealityUpdates,
   saveDayClose,
   consumeMorningPlanMessage,
   noteOpenRealityWindow,
@@ -1804,12 +1805,9 @@ export function TodayPage() {
 
   async function applyRealityUpdates(updates: RealityUpdate[]) {
     if (!session) return;
-    const hasUnmeasuredPartial = updates.some(
-      (update) => update.outcome === 'partial' &&
-        (!Number.isFinite(update.remainingMins) || (update.remainingMins ?? 0) <= 0)
-    );
-    if (hasUnmeasuredPartial) {
-      alert('Enter the remaining work estimate for every partial item before reshaping the day.');
+    const validationError = validateRealityUpdates(updates);
+    if (validationError) {
+      alert(validationError);
       return;
     }
     setRealityCheckBusy(true);
