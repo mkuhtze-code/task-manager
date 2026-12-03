@@ -49,21 +49,15 @@ describe('deriveTravelDayCommitments', () => {
     expect(result.planning).toHaveLength(0);
   });
 
-  it('keeps completed stops as recorded events without reserving future time', () => {
-    const result = deriveTravelDayCommitments([
-      { id: 'stop-4', text: 'Completed', status: 'done', fixed_time: '09:00', time_type: 'fixed', estimate_mins: 30 },
-    ], '2026-12-03', 'trip-1');
-    expect(result.display).toHaveLength(1);
-    expect(result.display[0].status).toBe('done');
-    expect(result.planning).toHaveLength(0);
-  });
-
-  it('includes completed stops only when projecting a historical day', () => {
+  it('includes completed stops only in historical projections and never reserves future time', () => {
     const stops = [
       { id: 'stop-done', text: 'Completed site visit', status: 'done', fixed_time: '09:00', time_type: 'fixed', estimate_mins: 30 },
     ];
     expect(deriveTravelDayCommitments(stops, '2026-12-03', 'trip-1').display).toHaveLength(0);
-    expect(deriveTravelDayCommitments(stops, '2026-12-03', 'trip-1', { includeCompleted: true }).display).toHaveLength(1);
+    const historical = deriveTravelDayCommitments(stops, '2026-12-03', 'trip-1', { includeCompleted: true });
+    expect(historical.display).toHaveLength(1);
+    expect(historical.display[0].status).toBe('done');
+    expect(historical.planning).toHaveLength(0);
   });
 
   it('rejects invalid local clock values rather than shifting them', () => {
