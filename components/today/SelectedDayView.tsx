@@ -15,6 +15,7 @@ import {
   commitmentMinute,
   deriveDayObjectSegments,
   isDayAnchorWorkRow,
+  taskMinute,
   type DayObjectCommitment,
   type DayObjectRow,
 } from '@/lib/today/dayObject';
@@ -78,7 +79,7 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
 
       const [tasksResult, meetingsResult, eventsResult, jobsResult, tripsResult, tripDaysResult, settingsResult, historyResult] = await Promise.all([
         supabase.from('tasks').select('*').eq('user_id', userId).or(`surface_date.eq.${date},due_date.eq.${date},and(completed_at.gte.${startIso},completed_at.lt.${endIso})`).order('order_index', { ascending: true }),
-        supabase.from('meetings').select('id,text,start_time,duration_mins,source,job_id').eq('user_id', userId).or(`start_time.is.null,and(start_time.gte.${startIso},start_time.lt.${endIso})`),
+        supabase.from('meetings').select('id,text,start_time,duration_mins,source,job_id').eq('user_id', userId).gte('start_time', startIso).lt('start_time', endIso),
         supabase.from('calendar_events').select('id,title,start_at,end_at,all_day,location,status').eq('user_id', userId).neq('status', 'cancelled').lt('start_at', endIso).gt('end_at', startIso),
         supabase.from('jobs').select('id,name,client,scheduled_date').eq('user_id', userId),
         supabase.from('trips').select('id,name,start_date,end_date,intent').eq('user_id', userId).lte('start_date', date).gte('end_date', date),
@@ -164,7 +165,7 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
       });
 
       const fixedTaskCommitments = selectedTasks
-        .filter((task) => task.status !== 'done' && task.intended_time && task.estimate_mins > 0)
+        .filter((task) => task.status !== 'done' && taskMinute(task.intended_time) != null && task.estimate_mins > 0)
         .map((task) => {
           const [hour, minute] = task.intended_time!.split(':').map(Number);
           const taskStart = new Date(planStart.getFullYear(), planStart.getMonth(), planStart.getDate(), hour, minute);
@@ -189,7 +190,7 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
         : null;
 
       const taskRows: DayObjectRow[] = selectedTasks.map((task) => {
-        const actualClock = task.status === 'done' && task.completed_at
+        const actualClock = task.status === 'done' && task.completed_at && localDateStr(new Date(task.completed_at)) === date
           ? new Date(task.completed_at).toTimeString().slice(0, 5)
           : task.intended_time;
         return {
