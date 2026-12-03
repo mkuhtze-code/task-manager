@@ -421,7 +421,11 @@ export function buildLiveDayPlan(params: {
   const largest = largestWindowMins(windows);
 
   const taskById = new Map(open.map((task) => [task.id, task]));
-  const packItems = order.filter((id) => !carrySet.has(id) && taskById.get(id)?.time_role !== 'conditional').map((id) => ({
+  const packItems = order.filter((id) =>
+    !carrySet.has(id) &&
+    taskById.get(id)?.time_role !== 'conditional' &&
+    profiles.get(id)?.fit?.fit !== 'blocked'
+  ).map((id) => ({
     id,
     // The engine's inferred duration is sufficient for a provisional placement.
     // durationKnown remains false so the UI can distinguish inferred from typed
@@ -562,7 +566,7 @@ export function buildLiveDayPlan(params: {
     .filter((t) => t.movable && !t.protected)
     .map((t) => t.id);
   const overflowIds = tasks
-    .filter((t) => t.estimatedRemainingMins > 0 && !t.inWindow)
+    .filter((t) => t.estimatedRemainingMins > 0 && !t.inWindow && t.fit !== 'blocked')
     .map((t) => t.id);
 
   // Inferred durations participate in provisional placement and capacity.
