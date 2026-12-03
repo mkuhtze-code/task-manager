@@ -7,7 +7,7 @@ import { localDateStr } from '@/lib/timeFormat';
 import type { Task, Meeting } from '@/lib/taskTypes';
 import type { HistoricalTask } from '@/lib/taskIntelligence';
 import type { TravelPresenceStop } from '@/lib/travelPresence';
-import { buildLiveDayPlan } from '@/lib/thinking/v3/liveDay';
+import { buildMultiDayAllocation, type MultiDayAllocationDayInput } from '@/lib/thinking/v3/multiDay';
 import { buildDayCommitments, computeAvailability } from '@/lib/calendar/planning';
 import {
   DAY_SEGMENTS,
@@ -35,7 +35,7 @@ type DayItem = {
 type DayGroup = { id: string; label: string; items: DayItem[] };
 type SelectedTaskRow = DayObjectRow & { task: Task };
 
-function localDayStart(date: string, clock = '00:00') {
+function addCalendarDays(date: string, amount: number): string {\n  const next = localDayStart(date, '12:00');\n  next.setDate(next.getDate() + amount);\n  return localDateStr(next);\n}\n\nfunction localDayStart(date: string, clock = '00:00') {
   const [year, month, day] = date.split('-').map(Number);
   const [hour, minute] = clock.split(':').map(Number);
   return new Date(year, month - 1, day, hour, minute);
@@ -74,19 +74,36 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
     async function load() {
       setLoading(true);
       setError(null);
-      const start = localDayStart(date);
-      const end = localDayStart(date);
-      end.setDate(end.getDate() + 1);
-      const startIso = start.toISOString();
-      const endIso = end.toISOString();
+      const todayDate = localDateStr(new Date());
+      const future = date > todayDate;
+      const dayOffset = Math.max(0, Math.round((localDayStart(date).getTime() - localDayStart(todayDate).getTime()) / 86400000));
+      const horizonDays = future ? Math.min(31, Math.max(14, dayOffset + 1)) : 1;
+      const horizonStart = localDayStart(todayDate);
+      const horizonEnd = localDayStart(addCalendarDays(todayDate, horizonDays));
+      const selectedStart = localDayStart(date);
+      const selectedEnd = localDayStart(addCalendarDays(date, 1));
+      const queryEnd = selectedEnd.getTime() > horizonEnd.getTime() ? selectedEnd : horizonEnd;
+      const startIso = selectedStart.toISOString();
+      const endIso = selectedEnd.toISOString();
+      const horizonStartIso = horizonStart.toISOString();
+      const queryEndIso = queryEnd.toISOString();
+      const horizonLastDate = addCalendarDays(todayDate, horizonDays - 1);
 
       const [tasksResult, meetingsResult, eventsResult, jobsResult, tripsResult, tripDaysResult, settingsResult, historyResult] = await Promise.all([
-        supabase.from('tasks').select('*').eq('user_id', userId).or(`surface_date.eq.${date},due_date.eq.${date},and(completed_at.gte.${startIso},completed_at.lt.${endIso})`).order('order_index', { ascending: true }),
-        supabase.from('meetings').select('id,text,start_time,duration_mins,source,job_id').eq('user_id', userId).or(`start_time.is.null,and(start_time.gte.${startIso},start_time.lt.${endIso})`),
-        supabase.from('calendar_events').select('id,title,start_at,end_at,all_day,location,status').eq('user_id', userId).neq('status', 'cancelled').lt('start_at', endIso).gt('end_at', startIso),
+        supabase.from('tasks').select('*').eq('user_id', userId).or(future
+          ? `status.neq.done,and(completed_at.gte.${startIso},completed_at.lt.${endIso})`
+          : `surface_date.eq.${date},due_date.eq.${date},and(completed_at.gte.${startIso},completed_at.lt.${endIso})`
+        ).order('order_index', { ascending: true }),
+        supabase.from('meetings').select('id,text,start_time,duration_mins,source,job_id').eq('user_id', userId).or(future
+          ? `start_time.is.null,and(start_time.gte.${horizonStartIso},start_time.lt.${queryEndIso})`
+          : `start_time.is.null,and(start_time.gte.${startIso},start_time.lt.${endIso})`
+        ),
+        supabase.from('calendar_events').select('id,title,start_at,end_at,all_day,location,status').eq('user_id', userId).neq('status', 'cancelled').lt('start_at', future ? queryEndIso : endIso).gt('end_at', future ? horizonStartIso : startIso),
         supabase.from('jobs').select('id,name,client,scheduled_date').eq('user_id', userId),
-        supabase.from('trips').select('id,name,start_date,end_date,intent').eq('user_id', userId).lte('start_date', date).gte('end_date', date),
-        supabase.from('trip_days').select('id,trip_id,date').eq('date', date),
+        supabase.from('trips').select('id,name,start_date,end_date,intent').eq('user_id', userId)
+          .lte('start_date', future ? addCalendarDays(queryEndIso.slice(0, 10), 0) : date)
+          .gte('end_date', future ? todayDate : date),
+        supabase.from('trip_days').select('id,trip_id,date').gte('date', future ? todayDate : date).lt('date', future ? queryEndIso.slice(0, 10) : addCalendarDays(date, 1)),
         supabase.from('user_settings').select('work_start,work_end,work_days').eq('user_id', userId).maybeSingle(),
         supabase.from('tasks').select('text,actual_mins,location_text,lat,lng,job_id,created_at,completed_at,estimate_mins,logged_mins,due_today,surface_date,source,intended_time').eq('user_id', userId).eq('status', 'done').not('actual_mins', 'is', null).order('completed_at', { ascending: false }).limit(250),
       ]);
