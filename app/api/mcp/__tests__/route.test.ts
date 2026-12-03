@@ -52,7 +52,7 @@ describe('remote MCP transport',()=>{
   const response=await POST(request({jsonrpc:'2.0',id:3,method:'tools/list'}));
   const body=await response.json();
   expect(body.result.tools.map((tool:{name:string})=>tool.name)).toEqual([
-   'dokkit_read_day','dokkit_list_jobs','dokkit_create_job','dokkit_create_meeting','dokkit_list_tasks','dokkit_revise_task','dokkit_create_tasks','dokkit_create_structured_tasks','dokkit_list_subtasks','dokkit_create_subtask','dokkit_revise_subtask','dokkit_list_inbox','dokkit_revise_inbox_proposal','dokkit_dismiss_inbox_proposals','dokkit_approve_inbox_proposals','dokkit_list_meetings','dokkit_list_travel','dokkit_create_trip',
+   'dokkit_read_day','dokkit_list_jobs','dokkit_create_job','dokkit_create_meeting','dokkit_list_tasks','dokkit_read_working_context','dokkit_revise_task','dokkit_create_tasks','dokkit_create_structured_tasks','dokkit_list_subtasks','dokkit_create_subtask','dokkit_revise_subtask','dokkit_list_inbox','dokkit_revise_inbox_proposal','dokkit_dismiss_inbox_proposals','dokkit_approve_inbox_proposals','dokkit_list_meetings','dokkit_list_travel','dokkit_create_trip',
   ]);
   expect(body.result.tools.every((tool:{name:string})=>!/(account|profile|preference|security|billing|entitlement|connection)/i.test(tool.name))).toBe(true);
  });
@@ -81,6 +81,26 @@ describe('remote MCP transport',()=>{
   expect(body.result.structuredContent.tasks[0]).toMatchObject({intended_time:null,storedIntendedTime:'15:00',isCarriedForward:true});
  });
 
+ it('returns measured work history and descriptive estimate patterns without treating missing actuals as zero',async()=>{
+  const rows=[
+   {id:'task-1',text:'Install flashing',estimate_mins:30,actual_mins:40,logged_mins:40,task_type_id:'type-1',job_id:'job-1',created_at:'2026-11-01T00:00:00Z',completed_at:'2026-11-02T00:00:00Z'},
+   {id:'task-2',text:'Call supplier',estimate_mins:20,actual_mins:null,logged_mins:20,task_type_id:'type-1',job_id:'job-1',created_at:'2026-11-03T00:00:00Z',completed_at:'2026-11-04T00:00:00Z'},
+   {id:'task-3',text:'Review quote',estimate_mins:15,actual_mins:null,logged_mins:0,task_type_id:null,job_id:null,created_at:'2026-11-05T00:00:00Z',completed_at:'2026-11-06T00:00:00Z'},
+  ];
+  const tasks:any={select:vi.fn(()=>tasks),eq:vi.fn(()=>tasks),not:vi.fn(()=>tasks),gte:vi.fn(()=>tasks),order:vi.fn(()=>tasks),limit:vi.fn().mockResolvedValue({data:rows,error:null})};
+  const jobs:any={select:vi.fn(()=>jobs),eq:vi.fn(()=>jobs),in:vi.fn().mockResolvedValue({data:[{id:'job-1',name:'Riverside',client:'Resi Build'}],error:null})};
+  const types:any={select:vi.fn(()=>types),eq:vi.fn(()=>types),in:vi.fn().mockResolvedValue({data:[{id:'type-1',name:'Site work'}],error:null})};
+  dbFrom.mockImplementation((table:string)=>table==='tasks'?tasks:table==='jobs'?jobs:types);
+  const response=await POST(request({jsonrpc:'2.0',id:25,method:'tools/call',params:{name:'dokkit_read_working_context',arguments:{days:90,limit:50}}}));
+  const body=await response.json();
+  expect(body.result.isError).toBe(false);
+  expect(body.result.structuredContent.totals).toMatchObject({completedCount:3,measuredCount:2,estimateComparisonCount:2,averageEstimateMins:25,averageActualMins:30,averageVarianceMins:5});
+  expect(body.result.structuredContent.byJob[0]).toMatchObject({id:'job-1',name:'Riverside',completedCount:2,measuredCount:2});
+  expect(body.result.structuredContent.byTaskType[0]).toMatchObject({id:'type-1',name:'Site work',completedCount:2});
+  expect(body.result.structuredContent.recentCompleted[2].actualMins).toBe(null);
+  expect(body.result.structuredContent.interpretation).toContain('Descriptive history only');
+  expect(tasks.not).toHaveBeenCalledWith('completed_at','is',null);
+ });
  it('reads meetings in workspace-local dates and flags title clock conflicts',async()=>{
   const meeting:any={select:vi.fn(()=>meeting),eq:vi.fn(()=>meeting),gte:vi.fn(()=>meeting),lt:vi.fn(()=>meeting),order:vi.fn(()=>meeting),limit:vi.fn().mockResolvedValue({data:[{id:'meeting-1',text:'LiDar meeting 10am',duration_mins:60,start_time:'2026-12-03T20:00:00.000Z',source:'manual',job_id:null,location_text:null,notes:null}],error:null})};
   const attendees:any={select:vi.fn(()=>attendees),eq:vi.fn(()=>attendees),in:vi.fn().mockResolvedValue({data:[],error:null})};
