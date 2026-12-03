@@ -1920,32 +1920,8 @@ export function TodayPage() {
             )
           );
           refreshDayModel();
-          if (spent > 0) {
-            // Train on time actually spent — not spent+remaining (remaining is still plan).
-            closeCompletionLoop({
-              userId: session?.user?.id,
-              taskId: task.id,
-              taskText: task.text,
-              estimateMins: task.estimate_mins,
-              measuredMins: spent,
-              history,
-              clusters,
-              outcomeKind: 'partial',
-              realityOutcome: 'partial',
-              startedAt: task.started_at ?? null,
-              activeMinutes: spent > 0 ? spent : null,
-              hints: {
-                estimateMins: task.estimate_mins,
-                loggedMins: spent,
-                jobId: task.job_id,
-                dueToday: task.due_today,
-                intendedTime: task.intended_time,
-                createdAt: task.created_at,
-                surfaceDate: task.surface_date,
-                subtaskCount: subtasksByTask[task.id]?.length ?? 0,
-              },
-            });
-          }
+          // Preserve spent minutes on the task for the next work session.
+          // Partial outcomes are not clean completion evidence and must not train duration.
         } else if (u.outcome === 'carried' || u.outcome === 'skipped') {
           const carryPatch: Partial<Task> = {
             status: 'pending',
