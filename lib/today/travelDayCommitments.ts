@@ -40,7 +40,6 @@ export function deriveTravelDayCommitments(
   const planning: Array<{ start: Date; end: Date }> = [];
 
   for (const stop of stops) {
-    if ((stop.status || 'pending') === 'done') continue;
     const start = stop.fixed_time ? localClockDate(date, stop.fixed_time) : null;
     const duration = typeof stop.estimate_mins === 'number' && Number.isFinite(stop.estimate_mins)
       ? Math.max(0, Math.round(stop.estimate_mins))
@@ -57,6 +56,7 @@ export function deriveTravelDayCommitments(
       all_day: false,
       href: `/travel/${tripId}`,
       kind: 'travel',
+      status: stop.status || 'pending',
       detail: stop.location_text ?? null,
       jobLabel: stop.job_id ?? null,
       scheduled: start !== null,
