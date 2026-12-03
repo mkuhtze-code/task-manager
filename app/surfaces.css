@@ -693,6 +693,9 @@
   color: var(--family-accent);
 }
 .meeting-detail-surface .meeting-follow-through__landmarks a:active { transform: translateY(1px); }
+.meeting-detail-surface :is(#meeting-attendees, #meeting-observations, #meeting-decisions, #meeting-actions) {
+  scroll-margin-top: 96px;
+}
 .meeting-detail-surface .meeting-follow-through__landmarks a:focus-visible {
   outline: 2px solid var(--family-accent);
   outline-offset: 2px;
