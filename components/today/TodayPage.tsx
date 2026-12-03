@@ -630,6 +630,7 @@ export function TodayPage() {
 
   useEffect(() => {
     if (!session) {
+      setFuturePlanningDays([]);
       loadedUserIdRef.current = null;
       setTodayDataReady(false);
       setTaskDataReady(false);
@@ -1081,6 +1082,7 @@ export function TodayPage() {
         date: dayDate,
         commitments: [...baseCommitments, ...travelPlanning],
         reservedMins,
+        ...(futurePlanningUnavailable ? { unavailableReason: 'Future calendar and Travel commitments could not be verified.' } : {}),
       });
     }
     setFuturePlanningDays(futureDays);
