@@ -275,6 +275,24 @@ describe('Today day-object contextual follow-ups', () => {
     expect(segments.find((segment) => segment.id === 'unplaced')?.rows.map((item) => item.task.id)).toEqual(['unplaced']);
     expect(segments.find((segment) => segment.id === 'unplaced')?.loadMins).toBe(20);
   });
+
+  it('places a fixed-time Travel stop without a duration at its real clock, without reserving invented minutes', () => {
+    const stop = {
+      id: 'travel-point',
+      title: 'Collect keys',
+      start_at: '2026-11-26T10:15:00',
+      end_at: '2026-11-26T10:15:00',
+      all_day: false,
+      href: '/travel/trip-1',
+      kind: 'travel' as const,
+      scheduled: true,
+    };
+    const segments = deriveDayObjectSegments([], [stop], 0, undefined, '2026-11-26');
+    expect(segments.find((segment) => segment.id === 'morning')?.commitments).toEqual([stop]);
+    expect(segments.find((segment) => segment.id === 'morning')?.loadMins).toBe(0);
+    expect(segments.find((segment) => segment.id === 'travel')?.commitments).toEqual([]);
+  });
+
   it('keeps untimed Travel stops visible in a distinct Travel lane', () => {
     const stop = {
       id: 'travel-stop',
