@@ -157,7 +157,7 @@ export function buildMultiDayAllocation(params: {
     const dayEnd = dateAt(date, params.workEnd);
     const isWorkDay = workDays.has(dayStart.getDay()) && workEndMins > workStartMins;
     const planningNow = offset === 0 && now.getTime() > dayStart.getTime() ? now : dayStart;
-    const commitments = [...(dayInputs.get(date)?.commitments ?? [])];
+    const dayInput = dayInputs.get(date);\n    const commitments = [...(dayInput?.commitments ?? [])];\n    if (dayInput?.unavailableReason) {\n      dayResults.push({ date, isWorkDay, availableMins: 0, taskIds: [], plan: null });\n      continue;\n    }
 
     // Fixed clock tasks are real commitments for the day they belong to.
     for (const task of params.tasks) {
@@ -242,10 +242,10 @@ export function buildMultiDayAllocation(params: {
       unallocatedReasons[id] = 'Its date falls beyond the current planning horizon.';
       continue;
     }
-    unallocatedReasons[id] = 'No available working-day block in the current planning horizon.';
+    unallocatedReasons[id] = horizonUnavailableReason\n      ? `Placement withheld: ${horizonUnavailableReason}`\n      : 'No available working-day block in the current planning horizon.';
   }
 
-  const unallocatedIds = [...remaining.keys()];
+  const unallocatedIds = [...remaining.keys()];\n  const horizonUnavailableReason = params.days?.find((day) => day.unavailableReason)?.unavailableReason;
   const unallocatedSet = new Set(unallocatedIds);
   for (const day of dayResults) {
     if (!day.plan) continue;
