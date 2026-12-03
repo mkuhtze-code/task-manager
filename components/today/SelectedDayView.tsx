@@ -35,7 +35,7 @@ function clockLabel(value: string | null | undefined): string | null {
   return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
-function timeOfDay(value: string | null | undefined): string | null {
+function validClock(value: unknown): value is string {\n  return typeof value === 'string' && /^([01]\\d|2[0-3]):[0-5]\\d$/.test(value);\n}\n\nfunction timeOfDay(value: string | null | undefined): string | null {
   if (!value) return null;
   if (/^([01]\\d|2[0-3]):[0-5]\\d$/.test(value)) return value;
   return clockLabel(value);
@@ -97,8 +97,8 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
       const calendarEvents = (eventsResult.data || []) as Array<{ start_at: string; end_at: string; title: string; id: string; all_day: boolean; location: string | null }>;
       const baseCommitments = buildDayCommitments({ calendarEvents, meetings });
       const settings = settingsResult.data;
-      const workStart = typeof settings?.work_start === 'string' ? settings.work_start : '08:00';
-      const workEnd = typeof settings?.work_end === 'string' ? settings.work_end : '16:00';
+      const workStart = validClock(settings?.work_start) ? settings.work_start : '08:00';
+      const workEnd = validClock(settings?.work_end) ? settings.work_end : '16:00';
       const workDays = Array.isArray(settings?.work_days) && settings.work_days.length
         ? settings.work_days as number[]
         : [1, 2, 3, 4, 5];
@@ -121,7 +121,6 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
         activity_type?: string | null;
         trip_day_id: string;
       }>;
-      const tripByDay = new Map(tripDays.map((day) => [day.id, day.trip_id] as const));
       const travelDisplay: ReturnType<typeof deriveTravelDayCommitments>['display'] = [];
       const travelPlanning: ReturnType<typeof deriveTravelDayCommitments>['planning'] = [];
       for (const tripDay of tripDays) {
@@ -144,7 +143,7 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
       });
 
       const fixedTaskCommitments = selectedTasks
-        .filter((task) => task.status !== 'done' && task.intended_time && task.estimate_mins > 0)
+        .filter((task) => task.status !== 'done' && validClock(task.intended_time) && task.estimate_mins > 0)
         .map((task) => {
           const [hour, minute] = task.intended_time!.split(':').map(Number);
           const taskStart = new Date(planStart.getFullYear(), planStart.getMonth(), planStart.getDate(), hour, minute);
@@ -154,7 +153,7 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
       const history = (historyResult.data || []) as HistoricalTask[];
       const future = date > localDateStr(new Date());
       const openTasks = future
-        ? selectedTasks.filter((task) => task.status !== 'done' && !task.intended_time)
+        ? selectedTasks.filter((task) => task.status !== 'done' && !validClock(task.intended_time))
         : [];
       const livePlan = future && openTasks.length
         ? buildLiveDayPlan({
@@ -239,7 +238,7 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
   const relation = date < today ? 'past' : date > today ? 'future' : 'today';
   const label = new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
   return (
-    <section className="selected-day-view" data-day-relation={relation} aria-label={`Everything scheduled for ${label}`}>
+    <section className="selected-day-view" data-day-relation={relation} data-day-projection={relation === 'future' ? 'provisional' : 'recorded'} aria-label={`Everything scheduled for ${label}`}>
       <header className="selected-day-view-heading">
         <div>
           <p className="job-detail-kicker">{relation === 'today' ? 'Today' : relation === 'past' ? 'Past day' : 'Upcoming day'}</p>
