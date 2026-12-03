@@ -1039,8 +1039,8 @@ export function TodayPage() {
           if (!task.intended_time || !/^\d{1,2}:\d{2}$/.test(task.intended_time) || task.estimate_mins <= 0) return false;
           const surfaceDate = task.surface_date?.slice(0, 10);
           const dueDate = task.due_date?.slice(0, 10);
-          const fixedDate = surfaceDate && surfaceDate >= planningTodayDate
-            ? surfaceDate
+          const fixedDate = surfaceDate
+            ? surfaceDate >= planningTodayDate ? surfaceDate : planningTodayDate
             : dueDate && dueDate >= planningTodayDate ? dueDate : planningTodayDate;
           return fixedDate === dayDate;
         })
