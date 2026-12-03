@@ -738,6 +738,11 @@ export default function JobDetailPage() {
   const nextTask = jobNextTask(tasks, todayStr);
   const todayCount = onTodayCount(tasks, todayStr);
   const nextNeedsToday = nextTask != null && isScheduledForLater(nextTask, todayStr);
+  const nextTaskOnToday = nextTask != null && (
+    nextTask.due_today ||
+    nextTask.surface_date === todayStr ||
+    (nextTask.due_date === todayStr && (!nextTask.surface_date || nextTask.surface_date <= todayStr))
+  );
   const done = isJobDone(tasks);
   const groups = useMemo(() => groupJobTasks(tasks, todayStr), [tasks, todayStr]);
   const doneTasks = useMemo(() => doneTasksOf(tasks), [tasks]);
@@ -880,23 +885,51 @@ export default function JobDetailPage() {
             )}
           </section>
 
-          {!done && tasks.length > 0 && (
-            <div style={{ padding: '0 var(--space-page, 16px) var(--space-3)', display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <div className="settings-help" style={{ margin: 0, display: 'flex', flexWrap: 'wrap', gap: '6px 12px' }}>
-                {todayCount > 0 && (
-                  <span>{todayCount === 1 ? '1 on Today' : `${todayCount} on Today`}</span>
-                )}
-                {nextTask && !nextNeedsToday && (
-                  <span>Next: {nextTask.text.length > 40 ? nextTask.text.slice(0, 39) + '…' : nextTask.text}</span>
+          {!done && (
+            <section className="job-focus-bridge" aria-label="Next action and Today placement">
+              <div className="job-focus-bridge__copy">
+                <span className="job-focus-bridge__eyebrow">NEXT IN THIS JOB</span>
+                {nextTask ? (
+                  <>
+                    <h2>{nextTask.text}</h2>
+                    <p>
+                      {nextTask.location_text ? nextTask.location_text + ' · ' : ''}
+                      {fmtMins(remainingForTask(nextTask))} remaining
+                      {nextTaskOnToday ? ' · Already on Today' : ' · Not on Today'}
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <h2>Define the next move</h2>
+                    <p>This job has no open task yet. Add one when you are ready to move the work forward.</p>
+                  </>
                 )}
               </div>
-              {nextNeedsToday && nextTask && (
-                <button type="button" className="btn-text" style={{ padding: 0, alignSelf: 'flex-start' }} onClick={() => surfaceOnToday(nextTask.id)}>
-                  Put “{nextTask.text.length > 28 ? nextTask.text.slice(0, 27) + '…' : nextTask.text}” on today
-                </button>
-              )}
-            </div>
+              <div className="job-focus-bridge__action">
+                {nextTask ? (
+                  nextTaskOnToday ? (
+                    <span className="job-focus-bridge__state" role="status">
+                      <span aria-hidden="true" /> On Today
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn-steel"
+                      onClick={() => void surfaceOnToday(nextTask.id)}
+                      data-testid="job-next-task-on-today"
+                    >
+                      Put on Today <ChevronIcon size={14} />
+                    </button>
+                  )
+                ) : (
+                  <button type="button" className="btn-steel" onClick={openCapture}>
+                    Add first task <ChevronIcon size={14} />
+                  </button>
+                )}
+              </div>
+            </section>
           )}
+
 {!isDesktop && (
             <div className="job-mobile-tabs" role="tablist" aria-label="Job sections">
               <button
