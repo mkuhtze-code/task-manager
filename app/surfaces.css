@@ -4502,262 +4502,6 @@ a.selected-day-item:focus-visible {
 }
 
 
-/* Dokkit surface-family architecture: domain-specific composition and interaction. */
-/*
- * Dokkit surface family — shared interaction physics and distinct domain character.
- * This is an intentional composition layer: shared controls behave consistently,
- * while each surface carries its own accent, rhythm and object treatment.
- */
-
-.jobs-shell,
-.job-detail-surface {
-  --family-accent: #2451d4;
-  --family-accent-soft: color-mix(in srgb, var(--family-accent) 7%, var(--paper));
-  --family-accent-line: color-mix(in srgb, var(--family-accent) 25%, var(--line));
-}
-
-.meetings-shell,
-.meeting-detail-surface {
-  --family-accent: #7660a8;
-  --family-accent-soft: color-mix(in srgb, var(--family-accent) 7%, var(--paper));
-  --family-accent-line: color-mix(in srgb, var(--family-accent) 25%, var(--line));
-}
-
-.travel-shell,
-.travel-detail-surface {
-  --family-accent: #287b75;
-  --family-accent-soft: color-mix(in srgb, var(--family-accent) 7%, var(--paper));
-  --family-accent-line: color-mix(in srgb, var(--family-accent) 25%, var(--line));
-}
-
-/* Domain identity: the same instrument grammar, three different voices. */
-.jobs-shell .jobs-instrument {
-  position: relative;
-  padding: 20px 0 17px;
-  border-bottom-color: var(--family-accent-line);
-}
-
-.jobs-shell .jobs-instrument__identity p,
-.jobs-shell .jobs-instrument__readout > strong,
-.jobs-shell .jobs-stage__heading > div > span {
-  color: var(--family-accent);
-}
-
-.jobs-shell .jobs-instrument__lower {
-  border-top-color: var(--family-accent-line);
-}
-
-.meetings-shell .ins-surface-instrument--meetings {
-  background:
-    radial-gradient(ellipse at 100% 0%, color-mix(in srgb, var(--family-accent) 10%, transparent), transparent 48%),
-    linear-gradient(112deg, var(--family-accent-soft), var(--paper) 68%);
-}
-
-.meetings-shell .ins-surface-instrument--meetings::before {
-  width: 46%;
-  height: 3px;
-  background: var(--family-accent);
-}
-
-.travel-shell .ins-surface-instrument--travel {
-  background:
-    linear-gradient(90deg, transparent 0 72%, color-mix(in srgb, var(--family-accent) 5%, transparent) 72% 100%),
-    linear-gradient(112deg, var(--family-accent-soft), var(--paper) 70%);
-  border-radius: 5px 18px 5px 18px;
-}
-
-.travel-shell .ins-surface-instrument--travel::before {
-  width: 5px;
-  height: auto;
-  bottom: 0;
-  right: auto;
-  background: var(--family-accent);
-}
-
-.meetings-shell .ins-surface-instrument--meetings .ins-surface-instrument__signal,
-.travel-shell .ins-surface-instrument--travel .ins-surface-instrument__signal {
-  color: var(--family-accent);
-}
-
-/* Filters are instruments, not browser-default pills. */
-:is(.jobs-shell, .meetings-shell, .travel-shell) .surface-controls--instrument {
-  gap: 9px;
-  padding: 10px 0 12px;
-  border-bottom-color: var(--family-accent-line);
-}
-
-:is(.jobs-shell, .meetings-shell, .travel-shell) .surface-controls--instrument .segmented-btn {
-  min-height: 40px;
-  padding-inline: 13px;
-  border: 1px solid transparent;
-  border-radius: 7px;
-  background: color-mix(in srgb, var(--ink) 3%, var(--paper));
-  color: var(--ink-muted);
-  transition:
-    color 160ms ease,
-    background-color 160ms ease,
-    border-color 160ms ease,
-    box-shadow 180ms cubic-bezier(.2,.8,.2,1),
-    transform 180ms cubic-bezier(.2,.8,.2,1);
-}
-
-:is(.jobs-shell, .meetings-shell, .travel-shell) .surface-controls--instrument .segmented-btn.active {
-  border-color: var(--family-accent-line);
-  background: var(--family-accent-soft);
-  color: var(--family-accent);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--surface) 75%, transparent), 0 2px 5px color-mix(in srgb, var(--family-accent) 8%, transparent);
-}
-
-:is(.jobs-shell, .meetings-shell, .travel-shell) .surface-controls--instrument .surface-search {
-  min-height: 42px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--surface) 88%, var(--paper));
-  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--ink) 5%, transparent);
-  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
-}
-
-:is(.jobs-shell, .meetings-shell, .travel-shell) .surface-controls--instrument .surface-search:focus {
-  border-color: var(--family-accent);
-  background: var(--surface);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--family-accent) 13%, transparent), inset 0 1px 2px color-mix(in srgb, var(--ink) 4%, transparent);
-  outline: none;
-}
-
-/* Surface objects have a shared touch response, not a shared card template. */
-.jobs-shell .jobs-card {
-  border-color: color-mix(in srgb, var(--family-accent) 16%, var(--line));
-  border-radius: 5px 13px 5px 13px;
-  background: linear-gradient(145deg, var(--surface), var(--paper));
-  box-shadow: 0 2px 5px color-mix(in srgb, var(--ink) 4%, transparent);
-  transition: transform 190ms cubic-bezier(.2,.8,.2,1), border-color 180ms ease, box-shadow 190ms ease, background-color 180ms ease;
-}
-
-.meetings-shell .meeting-section {
-  padding: 0 0 3px;
-}
-
-.meetings-shell .meeting-section-header {
-  padding: 0 2px 8px;
-  border-bottom: 1px solid var(--family-accent-line);
-}
-
-.meetings-shell .meeting-section-title {
-  color: var(--family-accent);
-}
-
-.meetings-shell .meeting-list .ins-object-row {
-  position: relative;
-  padding-left: 17px;
-  border-bottom-color: color-mix(in srgb, var(--family-accent) 15%, var(--line));
-}
-
-.meetings-shell .meeting-list .ins-object-row::before {
-  position: absolute;
-  left: 2px;
-  top: 50%;
-  width: 5px;
-  height: 5px;
-  border: 1px solid var(--family-accent);
-  border-radius: 50%;
-  background: var(--paper);
-  content: "";
-  transform: translateY(-50%);
-}
-
-.travel-shell .trip-section-header {
-  padding: 0 2px 8px;
-  border-bottom: 1px dashed var(--family-accent-line);
-}
-
-.travel-shell .trip-section-title {
-  color: var(--family-accent);
-}
-
-.travel-shell .trip-row-maybach {
-  margin-bottom: 5px;
-  padding-left: 8px;
-  border: 1px solid color-mix(in srgb, var(--family-accent) 16%, var(--line));
-  border-radius: 4px 12px 4px 12px;
-  background: linear-gradient(105deg, var(--family-accent-soft), var(--surface) 38%);
-}
-
-.travel-shell .trip-row-maybach .trip-row-delete {
-  border-radius: 0 10px 3px 0;
-}
-
-/* Tactile controls: hover has lift; press has travel and a short settling spring. */
-:is(.jobs-shell, .meetings-shell, .travel-shell, .job-detail-surface, .meeting-detail-surface, .travel-detail-surface)
-:is(button, [role="button"], .btn, .btn-steel, a.ins-object-row, a.trip-row-link) {
-  -webkit-tap-highlight-color: transparent;
-  touch-action: manipulation;
-  transition:
-    color 150ms ease,
-    background-color 160ms ease,
-    border-color 160ms ease,
-    box-shadow 180ms cubic-bezier(.2,.8,.2,1),
-    transform 180ms cubic-bezier(.2,.8,.2,1);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  :is(.jobs-shell, .meetings-shell, .travel-shell, .job-detail-surface, .meeting-detail-surface, .travel-detail-surface)
-  :is(button:not(:disabled), [role="button"], .btn, .btn-steel, a.ins-object-row, a.trip-row-link):hover {
-    transform: translateY(-1px);
-  }
-
-  :is(.jobs-shell, .meetings-shell, .travel-shell)
-  .surface-controls--instrument .segmented-btn:hover {
-    border-color: var(--family-accent-line);
-    background: var(--family-accent-soft);
-  }
-
-  .jobs-shell .jobs-card:hover {
-    transform: translateY(-2px);
-    border-color: var(--family-accent-line);
-    box-shadow: 0 9px 22px color-mix(in srgb, var(--family-accent) 10%, transparent), 0 2px 5px color-mix(in srgb, var(--ink) 5%, transparent);
-  }
-}
-
-:is(.jobs-shell, .meetings-shell, .travel-shell, .job-detail-surface, .meeting-detail-surface, .travel-detail-surface)
-:is(button:not(:disabled), [role="button"], .btn, .btn-steel, a.ins-object-row, a.trip-row-link):active {
-  transform: translateY(1px) scale(.985);
-  transition-duration: 75ms;
-}
-
-:is(.jobs-shell, .meetings-shell, .travel-shell, .job-detail-surface, .meeting-detail-surface, .travel-detail-surface)
-:is(button:focus-visible, [role="button"]:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible) {
-  outline: 2px solid var(--family-accent, var(--steel));
-  outline-offset: 3px;
-}
-
-/* Reduced motion keeps the same feedback through colour and contrast alone. */
-@media (prefers-reduced-motion: reduce) {
-  :is(.jobs-shell, .meetings-shell, .travel-shell, .job-detail-surface, .meeting-detail-surface, .travel-detail-surface) * {
-    scroll-behavior: auto;
-    animation-duration: .01ms;
-    animation-iteration-count: 1;
-    transition-duration: .01ms;
-  }
-
-  :is(.jobs-shell, .meetings-shell, .travel-shell, .job-detail-surface, .meeting-detail-surface, .travel-detail-surface)
-  :is(button, [role="button"], a):hover,
-  :is(.jobs-shell, .meetings-shell, .travel-shell, .job-detail-surface, .meeting-detail-surface, .travel-detail-surface)
-  :is(button, [role="button"], a):active {
-    transform: none;
-  }
-}
-
-@media (max-width: 699px) {
-  .meetings-shell .meeting-list .ins-object-row {
-    padding-left: 16px;
-  }
-
-  .travel-shell .trip-row-maybach {
-    padding-left: 5px;
-  }
-}
-
-
 /* -------------------------------------------------------------------------
    Surface architecture — full composition pass.
    The three portfolio surfaces share a reading grammar, not a card template.
@@ -5433,6 +5177,48 @@ a.selected-day-item:focus-visible {
 .incoming-page__empty p { margin: 5px 0 0; }
 .incoming-page__notice { padding: 11px 13px; border-left: 3px solid var(--family-accent); background: var(--family-accent-soft); color: var(--ink); font-size: 12px; }
 .incoming-page__error { color: #b34d4d; font-size: 12px; }
+
+
+/* Filter and search controls are shared instruments with a domain-specific active signal. */
+:is(.jobs-shell, .meetings-shell, .travel-shell) .surface-controls--instrument .segmented-btn {
+  min-height: 40px;
+  padding-inline: 13px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--ink) 3%, var(--paper));
+  color: var(--ink-muted);
+  transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease,
+    box-shadow 180ms cubic-bezier(.2,.8,.2,1), transform 180ms cubic-bezier(.2,.8,.2,1);
+}
+:is(.jobs-shell, .meetings-shell, .travel-shell) .surface-controls--instrument .segmented-btn.active {
+  border-color: var(--family-accent-line);
+  background: var(--family-accent-soft);
+  color: var(--family-accent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--surface) 75%, transparent),
+    0 2px 5px color-mix(in srgb, var(--family-accent) 8%, transparent);
+}
+:is(.jobs-shell, .meetings-shell, .travel-shell) .surface-controls--instrument .surface-search {
+  min-height: 42px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface) 88%, var(--paper));
+  color: var(--ink);
+  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--ink) 5%, transparent);
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+:is(.jobs-shell, .meetings-shell, .travel-shell) .surface-controls--instrument .surface-search:focus {
+  border-color: var(--family-accent);
+  background: var(--surface);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--family-accent) 13%, transparent),
+    inset 0 1px 2px color-mix(in srgb, var(--ink) 4%, transparent);
+  outline: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  :is(.jobs-shell, .meetings-shell, .travel-shell) .surface-controls--instrument .segmented-btn:hover {
+    border-color: var(--family-accent-line);
+    background: var(--family-accent-soft);
+  }
+}
 
 /* Shared tactile language; each domain keeps its own geometry and accent. */
 :is(.jobs-shell, .meetings-shell, .travel-shell, .job-detail-surface, .meeting-detail-surface, .travel-detail-surface, .incoming-page)
