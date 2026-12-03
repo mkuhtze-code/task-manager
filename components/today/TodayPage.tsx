@@ -1020,15 +1020,15 @@ export function TodayPage() {
     const futureDays: MultiDayAllocationDayInput[] = [];
 
     for (let offset = 1; offset < 14; offset++) {
-      const dayStart = new Date(dayStart.getFullYear(), dayStart.getMonth(), dayStart.getDate() + offset);
-      const dayDate = localDateStr(dayStart);
-      const dayEnd = new Date(dayStart);
+      const horizonDayStart = new Date(dayStart.getFullYear(), dayStart.getMonth(), dayStart.getDate() + offset);
+      const dayDate = localDateStr(horizonDayStart);
+      const dayEnd = new Date(horizonDayStart);
       dayEnd.setDate(dayEnd.getDate() + 1);
       const dayMeetings = (futureMeetingRows || []).filter((meeting: any) =>
         meeting.start_time && localDateStr(new Date(meeting.start_time)) === dayDate
       );
       const dayEvents = (futureEventRows || []).filter((event: any) =>
-        new Date(event.end_at).getTime() > dayStart.getTime() &&
+        new Date(event.end_at).getTime() > horizonDayStart.getTime() &&
         new Date(event.start_at).getTime() < dayEnd.getTime()
       );
       const baseCommitments = buildDayCommitments({ calendarEvents: dayEvents, meetings: dayMeetings });
