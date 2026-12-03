@@ -400,7 +400,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
               <div className="today-task-sheet__identity">
                 <span className="today-period-board__eyebrow">TASK / {actions.status === 'active' ? 'IN PROGRESS' : actions.status === 'done' ? 'COMPLETE' : 'READY'}</span>
                 <h2>{actions.text}</h2>
-                <p>{selected?.jobLabel || 'Independent task'}{actions.location_text ? ` · ${actions.location_text}` : ''}</p>
+                <p>{selected?.jobLabel && actions.job_id ? <Link href={`/jobs/${actions.job_id}`}>{selected.jobLabel}</Link> : selected?.jobLabel || 'Independent task'}{actions.location_text ? ` · ${actions.location_text}` : ''}</p>
               </div>
               <SheetDismiss onDismiss={closeSheet} label="Close task actions" autoFocus />
             </header>
