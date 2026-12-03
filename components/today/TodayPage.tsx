@@ -2377,9 +2377,56 @@ export function TodayPage() {
     impactMode: travelComposition.mode,
   });
 
+  const multiDayAllocation = useMemo(() => buildMultiDayAllocation({
+    startDate: todayStr,
+    now,
+    horizonDays: 14,
+    workDays,
+    workStart: todayTravelWindow.startClock,
+    workEnd: todayTravelWindow.endClock,
+    tasks: tasks.filter((task) => task.status !== 'done'),
+    history,
+    runtime,
+    days: [
+      {
+        date: todayStr,
+        commitments: [...dayCommitments, ...travelDayCommitments.planning],
+        reservedMins: Math.max(0, untimedManualMins) + Math.max(0, travelBlockedMins),
+      },
+      ...futurePlanningDays,
+    ],
+  }), [
+    todayStr, now, workDays, todayTravelWindow.startClock, todayTravelWindow.endClock,
+    tasks, history, runtime, dayCommitments, travelDayCommitments.planning,
+    untimedManualMins, travelBlockedMins, futurePlanningDays,
+  ]);
+
+  const todayAllocationDay = multiDayAllocation.days.find((day) => day.date === todayStr);
+  const todayAssignedIds = new Set<string>([
+    ...(todayAllocationDay?.taskIds ?? []),
+    ...Object.values(multiDayAllocation.assignments)
+      .filter((assignment) => assignment.date === todayStr)
+      .map((assignment) => assignment.taskId),
+  ]);
+  const earliestEligibleDate = (task: Task) => {
+    const surfaceDate = task.surface_date?.slice(0, 10);
+    const dueDate = task.due_date?.slice(0, 10);
+    return surfaceDate || (dueDate && dueDate >= todayStr ? dueDate : todayStr);
+  };
+  for (const id of multiDayAllocation.unallocatedIds) {
+    const task = tasks.find((item) => item.id === id);
+    if (task && earliestEligibleDate(task) <= todayStr) todayAssignedIds.add(id);
+  }
+  for (const task of tasks) {
+    if (task.time_role === 'conditional' && earliestEligibleDate(task) <= todayStr) {
+      todayAssignedIds.add(task.id);
+    }
+  }
+  const dayVisibleTasks = visibleTasks.filter((task) => todayAssignedIds.has(task.id));
+
   // Close-out is a first-class stage whenever today's visible work remains unresolved.
   // The More-panel entry stays available as a secondary route.
-  const hasOpenRealityWork = tasksForRealityCheck(visibleTasks).length > 0;
+  const hasOpenRealityWork = tasksForRealityCheck(dayVisibleTasks).length > 0;
   const showRealityCheck = hasOpenRealityWork && selectedDate === todayStr;
 
   const geoAware = sortMode === 'geo_aware';
@@ -2396,7 +2443,7 @@ export function TodayPage() {
   };
 
   const currentBase = geoAware ? determineBase(now, workStart, workEnd, workDays, homeCoords, workCoords) : { coords: null, label: null };
-  const schedulableVisibleTasks = visibleTasks.filter((task) => task.time_role !== 'conditional');
+  const schedulableVisibleTasks = dayVisibleTasks.filter((task) => task.time_role !== 'conditional');
   const conditionalVisibleTasks = visibleTasks
     .filter((task) => task.time_role === 'conditional')
     .sort((a, b) => a.order_index - b.order_index);
@@ -2536,7 +2583,7 @@ export function TodayPage() {
     }
   }
 
-  const openVisible = visibleTasks.filter((x) => x.status !== 'done');
+  const openVisible = dayVisibleTasks.filter((x) => x.status !== 'done');
   const timedOpen = openVisible.filter((x) => x.time_role !== 'conditional' && x.estimate_mins > 0).length;
   const jobIdsWithOpen = new Set(
     openVisible.map((x) => x.job_id).filter(Boolean) as string[]
@@ -3003,7 +3050,7 @@ export function TodayPage() {
           subs={subtasksByTask[openTask.id] || []}
           remainingForThis={openTaskRemaining}
           liveLogged={openTaskLiveLogged}
-          anyActive={visibleTasks.some((x) => x.status === 'active' && x.estimate_mins > 0)}
+          anyActive={dayVisibleTasks.some((x) => x.status === 'active' && x.estimate_mins > 0)}
           context="today"
           jobs={jobs}
           meetings={meetings}
