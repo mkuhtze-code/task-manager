@@ -50,8 +50,7 @@ function clockLabel(value: string | null | undefined): string | null {
 
 function timeOfDay(value: string | null | undefined): string | null {
   if (!value) return null;
-  if (/^([01]\\d|2[0-3]):[0-5]\\d$/.test(value)) return value;
-  return clockLabel(value);
+  return taskMinute(value) == null ? clockLabel(value) : value;
 }
 
 function minuteLabel(minute: number | null): string | null {
@@ -79,7 +78,7 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
 
       const [tasksResult, meetingsResult, eventsResult, jobsResult, tripsResult, tripDaysResult, settingsResult, historyResult] = await Promise.all([
         supabase.from('tasks').select('*').eq('user_id', userId).or(`surface_date.eq.${date},due_date.eq.${date},and(completed_at.gte.${startIso},completed_at.lt.${endIso})`).order('order_index', { ascending: true }),
-        supabase.from('meetings').select('id,text,start_time,duration_mins,source,job_id').eq('user_id', userId).gte('start_time', startIso).lt('start_time', endIso),
+        supabase.from('meetings').select('id,text,start_time,duration_mins,source,job_id').eq('user_id', userId).or(`start_time.is.null,and(start_time.gte.${startIso},start_time.lt.${endIso})`),
         supabase.from('calendar_events').select('id,title,start_at,end_at,all_day,location,status').eq('user_id', userId).neq('status', 'cancelled').lt('start_at', endIso).gt('end_at', startIso),
         supabase.from('jobs').select('id,name,client,scheduled_date').eq('user_id', userId),
         supabase.from('trips').select('id,name,start_date,end_date,intent').eq('user_id', userId).lte('start_date', date).gte('end_date', date),
@@ -119,21 +118,31 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
       const calendarEvents = (eventsResult.data || []) as Array<{ start_at: string; end_at: string; title: string; id: string; all_day: boolean; location: string | null }>;
       const baseCommitments = buildDayCommitments({ calendarEvents, meetings });
       const settings = settingsResult.data;
-      const workStart = typeof settings?.work_start === 'string' ? settings.work_start : '08:00';
-      const workEnd = typeof settings?.work_end === 'string' ? settings.work_end : '16:00';
+      const workStart = typeof settings?.work_start === 'string' && taskMinute(settings.work_start) != null ? settings.work_start : '08:00';
+      const workEnd = typeof settings?.work_end === 'string' && taskMinute(settings.work_end) != null ? settings.work_end : '16:00';
       const workDays = Array.isArray(settings?.work_days) && settings.work_days.length
         ? settings.work_days as number[]
         : [1, 2, 3, 4, 5];
       const planStart = localDayStart(date, workStart);
-      const workStartMins = Number(workStart.slice(0, 2)) * 60 + Number(workStart.slice(3, 5));
-      const workEndMins = Number(workEnd.slice(0, 2)) * 60 + Number(workEnd.slice(3, 5));
-      const isWorkDay = workDays.includes(planStart.getDay());
+      const workStartMins = taskMinute(workStart) ?? 480;
+      const workEndMins = taskMinute(workEnd) ?? 960;
+      const isWorkDay = workDays.includes(planStart.getDay()) && workEndMins > workStartMins;
+      const fixedTaskCommitments = selectedTasks
+        .filter((task) => task.status !== 'done' && taskMinute(task.intended_time) != null && task.estimate_mins > 0)
+        .map((task) => {
+          const [hour, minute] = task.intended_time!.split(':').map(Number);
+          const taskStart = new Date(planStart.getFullYear(), planStart.getMonth(), planStart.getDate(), hour, minute);
+          return { start: taskStart, end: new Date(taskStart.getTime() + task.estimate_mins * 60000) };
+        });
+      const untimedManualMins = meetings
+        .filter((meeting) => meeting.source !== 'outlook' && !meeting.start_time)
+        .reduce((total, meeting) => total + Math.max(0, meeting.duration_mins || 0), 0);
       const availability = computeAvailability({
         now: planStart,
         workStartMins,
         workEndMins,
         isWorkDay,
-        commitments: baseCommitments,
+        commitments: [...baseCommitments, ...fixedTaskCommitments],
       });
 
       const activities = (activitiesResult.data || []) as Array<TravelPresenceStop & {
@@ -162,21 +171,14 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
         stops: activities,
         minutesLeftInWorkWindow: isWorkDay ? Math.max(0, workEndMins - workStartMins) : 0,
         fullWorkWindowMins: Math.max(0, workEndMins - workStartMins),
-        availableTaskMins: availability.availableMinutes,
+        availableTaskMins: Math.max(0, availability.availableMinutes - untimedManualMins),
       });
 
-      const fixedTaskCommitments = selectedTasks
-        .filter((task) => task.status !== 'done' && taskMinute(task.intended_time) != null && task.estimate_mins > 0)
-        .map((task) => {
-          const [hour, minute] = task.intended_time!.split(':').map(Number);
-          const taskStart = new Date(planStart.getFullYear(), planStart.getMonth(), planStart.getDate(), hour, minute);
-          return { start: taskStart, end: new Date(taskStart.getTime() + task.estimate_mins * 60000) };
-        });
       const planningCommitments = [...baseCommitments, ...travelPlanning, ...fixedTaskCommitments];
       const history = (historyResult.data || []) as HistoricalTask[];
       const future = date > localDateStr(new Date());
       const openTasks = future
-        ? selectedTasks.filter((task) => task.status !== 'done' && !task.intended_time)
+        ? selectedTasks.filter((task) => task.status !== 'done' && taskMinute(task.intended_time) == null)
         : [];
       const livePlan = future && openTasks.length
         ? buildLiveDayPlan({
@@ -204,9 +206,11 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
         };
       });
       const dayCommitments: DayObjectCommitment[] = [
-        ...meetings.filter((meeting) => Boolean(meeting.start_time)).map((meeting) => {
-          const meetingStart = new Date(meeting.start_time!);
-          const meetingEnd = new Date(meetingStart.getTime() + Math.max(0, meeting.duration_mins) * 60000);
+        ...meetings.map((meeting) => {
+          const meetingStart = meeting.start_time ? new Date(meeting.start_time) : localDayStart(date, '12:00');
+          const meetingEnd = meeting.start_time
+            ? new Date(meetingStart.getTime() + Math.max(0, meeting.duration_mins) * 60000)
+            : meetingStart;
           return {
             id: `meeting-${meeting.id}`,
             title: meeting.text || 'Meeting',
@@ -216,6 +220,7 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
             href: `/meetings/${meeting.id}`,
             kind: 'meeting' as const,
             status: 'pending',
+            scheduled: Boolean(meeting.start_time),
             jobLabel: meeting.job_id ? jobs.find((job) => job.id === meeting.job_id)?.name ?? null : null,
           };
         }),
