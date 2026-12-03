@@ -4301,7 +4301,7 @@ button.ins-detail-state--error {
 .incoming-page__back { display:inline-flex; width:max-content; min-height:32px; align-items:center; gap:7px; color:var(--steel); font-size:12px; font-weight:750; text-decoration:none; }
 .incoming-page__back span:first-child { display:grid; width:26px; height:26px; place-items:center; border:1px solid var(--line); border-radius:6px; font-size:17px; line-height:1; }
 .incoming-page__back:focus-visible { outline:2px solid var(--steel); outline-offset:3px; }
-.incoming-page__header { display: flex; justify-content: space-between; align-items: end; gap: 18px; }
+.incoming-page__header { display: flex; justify-content: space-between; align-items: flex-end; gap: 18px; }
 .incoming-page__eyebrow { color: var(--steel); font-size: 9px; font-weight: 900; letter-spacing: .15em; }
 .incoming-page__header h1 { margin: 7px 0 6px; font-size: clamp(30px, 4vw, 44px); line-height: 1; letter-spacing: -.055em; }
 .incoming-page__header p { max-width: 620px; margin: 0; color: var(--ink-muted); font-size: 12px; line-height: 1.55; }
@@ -4310,7 +4310,7 @@ button.ins-detail-state--error {
 .incoming-page__mailbox-copy span { color: var(--ink-muted); font-size: 8px; font-weight: 900; letter-spacing: .13em; }
 .incoming-page__mailbox-copy strong { font-size: 16px; overflow-wrap: anywhere; }
 .incoming-page__mailbox-copy small { color: var(--ink-muted); font-size: 10px; }
-.incoming-page__mailbox-actions { display: flex; flex-wrap: wrap; justify-content: end; gap: 8px; }
+.incoming-page__mailbox-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .incoming-page__section-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
 .incoming-page__section-heading h2 { margin: 0; font-size: 17px; letter-spacing: -.025em; }
 .incoming-page__count { color: var(--ink-muted); font-size: 10px; font-variant-numeric: tabular-nums; }
@@ -4623,9 +4623,9 @@ a.selected-day-item:focus-visible {
 .jobs-shell .jobs-stage {
   margin-top: 26px;
 }
-.jobs-shell .jobs-stage__heading {
+ .jobs-shell .jobs-stage__heading {
   display: flex;
-  align-items: end;
+  align-items: flex-end;
   justify-content: space-between;
   gap: 16px;
   margin-bottom: 12px;
