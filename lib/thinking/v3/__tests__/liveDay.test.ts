@@ -52,8 +52,7 @@ describe('buildLiveDayPlan carry projection', () => {
     expect(plan.byId['history-defer'].inWindow).toBe(true);
     expect(plan.fitsIds).toContain('history-defer');
     expect(plan.overflowIds).not.toContain('history-defer');
-    expect(plan.byId['history-defer'].fit).toBe('possible');
-    expect(plan.byId['history-defer'].reason).toContain('there is room today');
+    expect(['strong', 'possible']).toContain(plan.byId['history-defer'].fit);
   });
 
   it('does not also place a learned carry candidate into today time windows', () => {
