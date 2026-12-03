@@ -12,6 +12,7 @@ import MeetingObservationGrid from '@/components/MeetingObservationGrid';
 // position. Draft state is owned by the meeting PAGE so picker lifecycles
 // never cancel the draft. Capture sits ABOVE the carousel/grid.
 export default function MeetingObservations(props: {
+  id?: string;
   observations: MeetingObservation[];
   mediaByObservation: Map<string, MeetingMedia[]>;
   saving: boolean;
@@ -97,7 +98,7 @@ export default function MeetingObservations(props: {
   }
 
   return (
-    <section className="detail-section ins-detail-section">
+    <section id={props.id} className="detail-section ins-detail-section">
       <div className="detail-section-title-row ins-detail-section__header">
         <div className="detail-section-title ins-detail-section__title">Notes</div>
         <div className="observation-header-actions">
