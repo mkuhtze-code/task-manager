@@ -276,6 +276,23 @@ describe('Today day-object contextual follow-ups', () => {
     expect(segments.find((segment) => segment.id === 'unplaced')?.loadMins).toBe(20);
   });
 
+
+  it('keeps untimed meetings visible without calling them placement failures', () => {
+    const meeting = {
+      id: 'meeting-untimed',
+      title: 'Phone call',
+      start_at: '2026-11-26T12:00:00',
+      end_at: '2026-11-26T12:00:00',
+      all_day: false,
+      href: '/meetings/meeting-untimed',
+      kind: 'meeting' as const,
+      scheduled: false,
+    };
+    const segments = deriveDayObjectSegments([], [meeting], 0, undefined, '2026-11-26');
+    expect(segments.find((segment) => segment.id === 'untimed')?.commitments).toEqual([meeting]);
+    expect(segments.find((segment) => segment.id === 'unplaced')?.commitments).toEqual([]);
+  });
+
   it('places a fixed-time Travel stop without a duration at its real clock, without reserving invented minutes', () => {
     const stop = {
       id: 'travel-point',
