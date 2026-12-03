@@ -38,6 +38,7 @@ export type DayObjectCommitment = {
   href?: string;
   kind?: 'meeting' | 'calendar' | 'travel';
   status?: string | null;
+  detail?: string | null;
   jobLabel?: string | null;
   /** A zero-duration fixed-time stop is a timed point, not an unplaced item. */
   scheduled?: boolean;
