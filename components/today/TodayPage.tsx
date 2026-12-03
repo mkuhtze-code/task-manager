@@ -94,6 +94,7 @@ import {
 } from '@/lib/timeFormat';
 import {
   buildDayCommitments,
+  computeAvailability,
   remainingTaskCapacityMins,
 } from '@/lib/calendar/planning';
 import {
@@ -111,6 +112,7 @@ import {
   sequenceOrderIdsForOpenTasks,
 } from '@/lib/dayFit';
 import { buildLiveDayPlan } from '@/lib/thinking/v3/liveDay';
+import { buildMultiDayAllocation, type MultiDayAllocationDayInput } from '@/lib/thinking/v3/multiDay';
 import { estimateContextFrom, useTodayIntelligence } from '@/lib/today/useTodayIntelligence';
 import { isRouteStop, personalVisitEvidenceFromHistory } from '@/lib/today/visitIntent';
 import { TASK_COLUMNS, PASSIVE_TODAY_KEY } from '@/lib/today/constants';
@@ -240,6 +242,7 @@ export function TodayPage() {
       location: string | null;
     }>
   >([]);
+  const [futurePlanningDays, setFuturePlanningDays] = useState<MultiDayAllocationDayInput[]>([]);
   const [workStart, setWorkStart] = useState('08:00');
   const [workEnd, setWorkEnd] = useState('16:00');
   const [workDays, setWorkDays] = useState<number[]>(DEFAULT_WORK_DAYS);
@@ -627,6 +630,7 @@ export function TodayPage() {
 
   useEffect(() => {
     if (!session) {
+      setFuturePlanningDays([]);
       loadedUserIdRef.current = null;
       setTodayDataReady(false);
       setTaskDataReady(false);
@@ -724,6 +728,33 @@ export function TodayPage() {
         `start_time.is.null,and(start_time.gte.${dayStart.toISOString()},start_time.lt.${nextDay.toISOString()})`
       );
 
+    const horizonEnd = new Date(nextDay);
+    horizonEnd.setDate(horizonEnd.getDate() + 14);
+    const futureMeetingsPromise = supabase
+      .from('meetings')
+      .select('id, text, duration_mins, start_time, source')
+      .gte('start_time', nextDay.toISOString())
+      .lt('start_time', horizonEnd.toISOString())
+      .neq('source', 'outlook');
+    const futureEventsPromise = supabase
+      .from('calendar_events')
+      .select('id, title, start_at, end_at, all_day, location, status')
+      .neq('status', 'cancelled')
+      .lt('start_at', horizonEnd.toISOString())
+      .gt('end_at', nextDay.toISOString());
+    const tomorrowDate = localDateStr(nextDay);
+    const horizonEndDate = localDateStr(horizonEnd);
+    const futureTripDaysPromise = supabase
+      .from('trip_days')
+      .select('id, trip_id, date')
+      .gte('date', tomorrowDate)
+      .lt('date', horizonEndDate);
+    const futureTripsPromise = supabase
+      .from('trips')
+      .select('id, name, start_date, end_date, intent')
+      .lte('start_date', horizonEndDate)
+      .gte('end_date', tomorrowDate);
+
     // External commitments (synced calendar events) overlapping today feed
     // the same capacity math as meetings. Events are read-only external
     // blocks of time; cancelled ones are excluded so they stop consuming
@@ -803,6 +834,10 @@ export function TodayPage() {
       { data: settings },
       { data: meetingRows },
       { data: eventRows },
+      { data: futureMeetingRows, error: futureMeetingsError },
+      { data: futureEventRows, error: futureEventsError },
+      { data: futureTripDayRows, error: futureTripDaysError },
+      { data: futureTripRows, error: futureTripsError },
       { data: jobRows },
       { data: historyRows },
       { data: aliasRows },
@@ -811,6 +846,10 @@ export function TodayPage() {
       settingsPromise,
       meetingsPromise,
       eventsPromise,
+      futureMeetingsPromise,
+      futureEventsPromise,
+      futureTripDaysPromise,
+      futureTripsPromise,
       jobsPromise,
       historyPromise,
       aliasesPromise,
@@ -957,6 +996,96 @@ export function TodayPage() {
         intended_time: r.intended_time,
       }))
     );
+
+    const futureTripDays = (futureTripDayRows || []) as Array<{ id: string; trip_id: string; date: string }>;
+    const futureTrips = (futureTripRows || []) as Array<{ id: string; name: string | null; intent: string | null; start_date: string; end_date: string }>;
+    const futureActivitiesResult = futureTripDays.length
+      ? await supabase.from('activities')
+          .select('id,text,activity_type,fixed_time,time_type,location_text,trip_day_id,status,stop_kind,presence,estimate_mins,job_id')
+          .eq('user_id', userId)
+          .in('trip_day_id', futureTripDays.map((day) => day.id))
+      : { data: [], error: null };
+    if (futureActivitiesResult.error) {
+      console.warn('Could not load future Travel commitments for allocation:', futureActivitiesResult.error.message);
+    }
+    const futureActivities = (futureActivitiesResult.data || []) as Array<TravelPresenceStop & { trip_day_id: string }>;
+    const futurePlanningUnavailable = Boolean(futureMeetingsError || futureEventsError || futureTripDaysError || futureTripsError || futureActivitiesResult.error);
+    const planningTaskRows = (taskError ? loadCachedOpenTasks(userId).tasks : (taskRows || [])) as Task[];
+    const planningWorkStart = settings?.work_start || '08:00';
+    const planningWorkEnd = settings?.work_end || '16:00';
+    const planningWorkDays = settings?.work_days?.length ? settings.work_days as number[] : DEFAULT_WORK_DAYS;
+    const planningStartMins = timeStringToMinutes(planningWorkStart);
+    const planningEndMins = timeStringToMinutes(planningWorkEnd);
+    const planningTodayDate = localDateStr(new Date());
+    const futureDays: MultiDayAllocationDayInput[] = [];
+
+    for (let offset = 1; offset < 14; offset++) {
+      const horizonDayStart = new Date(dayStart.getFullYear(), dayStart.getMonth(), dayStart.getDate() + offset);
+      const dayDate = localDateStr(horizonDayStart);
+      const dayEnd = new Date(horizonDayStart);
+      dayEnd.setDate(dayEnd.getDate() + 1);
+      const dayMeetings = (futureMeetingRows || []).filter((meeting: any) =>
+        meeting.start_time && localDateStr(new Date(meeting.start_time)) === dayDate
+      );
+      const dayEvents = (futureEventRows || []).filter((event: any) =>
+        new Date(event.end_at).getTime() > horizonDayStart.getTime() &&
+        new Date(event.start_at).getTime() < dayEnd.getTime()
+      );
+      const baseCommitments = buildDayCommitments({ calendarEvents: dayEvents, meetings: dayMeetings });
+      const isWorkDay = planningWorkDays.includes(horizonDayStart.getDay()) && planningEndMins > planningStartMins;
+      const planStart = new Date(horizonDayStart.getFullYear(), horizonDayStart.getMonth(), horizonDayStart.getDate(), Math.floor(planningStartMins / 60), planningStartMins % 60);
+      const fixedTaskCommitments = planningTaskRows
+        .filter((task) => {
+          if (!task.intended_time || !/^\d{1,2}:\d{2}$/.test(task.intended_time) || task.estimate_mins <= 0) return false;
+          const surfaceDate = task.surface_date?.slice(0, 10);
+          const dueDate = task.due_date?.slice(0, 10);
+          const fixedDate = surfaceDate
+            ? surfaceDate >= planningTodayDate ? surfaceDate : planningTodayDate
+            : dueDate && dueDate >= planningTodayDate ? dueDate : planningTodayDate;
+          return fixedDate === dayDate;
+        })
+        .map((task) => {
+          const [hour, minute] = task.intended_time!.split(':').map(Number);
+          const start = new Date(horizonDayStart.getFullYear(), horizonDayStart.getMonth(), horizonDayStart.getDate(), hour, minute);
+          return { start, end: new Date(start.getTime() + Math.max(0, task.estimate_mins - task.logged_mins) * 60000) };
+        });
+      const availability = computeAvailability({
+        now: planStart,
+        workStartMins: planningStartMins,
+        workEndMins: planningEndMins,
+        isWorkDay,
+        commitments: [...baseCommitments, ...fixedTaskCommitments],
+      });
+      const dayTripDays = futureTripDays.filter((tripDay) => tripDay.date === dayDate);
+      const dayActivities = futureActivities.filter((activity) =>
+        dayTripDays.some((tripDay) => tripDay.id === activity.trip_day_id)
+      );
+      const travelPlanning: Array<{ start: Date; end: Date }> = [];
+      for (const tripDay of dayTripDays) {
+        const trip = futureTrips.find((item) => item.id === tripDay.trip_id);
+        if (!trip) continue;
+        const projection = deriveTravelDayCommitments(
+          dayActivities.filter((activity) => activity.trip_day_id === tripDay.id),
+          dayDate,
+          trip.id
+        );
+        travelPlanning.push(...projection.planning);
+      }
+      const travelProjection = deriveDayTravelProjection({
+        stops: dayActivities,
+        minutesLeftInWorkWindow: isWorkDay ? Math.max(0, planningEndMins - planningStartMins) : 0,
+        fullWorkWindowMins: Math.max(0, planningEndMins - planningStartMins),
+        availableTaskMins: availability.availableMinutes,
+      });
+      const reservedMins = Math.max(0, availability.availableMinutes - travelProjection.taskCapacity);
+      futureDays.push({
+        date: dayDate,
+        commitments: [...baseCommitments, ...travelPlanning],
+        reservedMins,
+        ...(futurePlanningUnavailable ? { unavailableReason: 'Future calendar and Travel commitments could not be verified.' } : {}),
+      });
+    }
+    setFuturePlanningDays(futureDays);
 
     // The task list, settings and meetings are all in place — the useful
     // UI is rendered from here on, so background work (the geo_aware
@@ -2251,9 +2380,60 @@ export function TodayPage() {
     impactMode: travelComposition.mode,
   });
 
+  const multiDayAllocation = useMemo(() => buildMultiDayAllocation({
+    startDate: todayStr,
+    now,
+    horizonDays: 14,
+    workDays,
+    workStart: todayTravelWindow.startClock,
+    workEnd: todayTravelWindow.endClock,
+    tasks: tasks.filter((task) => task.status !== 'done'),
+    history,
+    runtime,
+    days: [
+      {
+        date: todayStr,
+        commitments: [...dayCommitments, ...travelDayCommitments.planning],
+        reservedMins: Math.max(0, untimedManualMins) + Math.max(0, travelBlockedMins),
+      },
+      ...futurePlanningDays,
+    ],
+  }), [
+    todayStr, now, workDays, todayTravelWindow.startClock, todayTravelWindow.endClock,
+    tasks, history, runtime, dayCommitments, travelDayCommitments.planning,
+    untimedManualMins, travelBlockedMins, futurePlanningDays,
+  ]);
+
+  const futureDueIds = new Set(visibleTasks.filter((task) =>
+    !task.surface_date && !!task.due_date && task.due_date.slice(0, 10) > todayStr
+  ).map((task) => task.id));
+  const todayAllocationDay = multiDayAllocation.days.find((day) => day.date === todayStr);
+  const todayAssignedIds = new Set<string>([
+    ...(todayAllocationDay?.taskIds ?? []),
+    ...Object.values(multiDayAllocation.assignments)
+      .filter((assignment) => assignment.date === todayStr)
+      .map((assignment) => assignment.taskId),
+  ]);
+  const earliestEligibleDate = (task: Task) => {
+    const surfaceDate = task.surface_date?.slice(0, 10);
+    const dueDate = task.due_date?.slice(0, 10);
+    return surfaceDate || (dueDate && dueDate >= todayStr ? dueDate : todayStr);
+  };
+  for (const id of multiDayAllocation.unallocatedIds) {
+    const task = tasks.find((item) => item.id === id);
+    if (task && earliestEligibleDate(task) <= todayStr) todayAssignedIds.add(id);
+  }
+  for (const task of tasks) {
+    if (task.time_role === 'conditional' && earliestEligibleDate(task) <= todayStr) {
+      todayAssignedIds.add(task.id);
+    }
+  }
+  for (const id of futureDueIds) todayAssignedIds.add(id);
+  const dayVisibleTasks = visibleTasks.filter((task) => todayAssignedIds.has(task.id));
+
   // Close-out is a first-class stage whenever today's visible work remains unresolved.
   // The More-panel entry stays available as a secondary route.
-  const hasOpenRealityWork = tasksForRealityCheck(visibleTasks).length > 0;
+  const hasOpenRealityWork = tasksForRealityCheck(dayVisibleTasks.filter((task) => !futureDueIds.has(task.id))).length > 0;
   const showRealityCheck = hasOpenRealityWork && selectedDate === todayStr;
 
   const geoAware = sortMode === 'geo_aware';
@@ -2270,8 +2450,11 @@ export function TodayPage() {
   };
 
   const currentBase = geoAware ? determineBase(now, workStart, workEnd, workDays, homeCoords, workCoords) : { coords: null, label: null };
-  const schedulableVisibleTasks = visibleTasks.filter((task) => task.time_role !== 'conditional');
-  const conditionalVisibleTasks = visibleTasks
+  const schedulableVisibleTasks = dayVisibleTasks.filter((task) => task.time_role !== 'conditional' && !futureDueIds.has(task.id));
+  const futureDueVisibleTasks = dayVisibleTasks.filter((task) => futureDueIds.has(task.id)).sort((a, b) =>
+    (a.due_date || '').localeCompare(b.due_date || '') || a.order_index - b.order_index
+  );
+  const conditionalVisibleTasks = dayVisibleTasks
     .filter((task) => task.time_role === 'conditional')
     .sort((a, b) => a.order_index - b.order_index);
 
@@ -2286,11 +2469,12 @@ export function TodayPage() {
       ordered = [
         ...(weaveGeoOrder(structuralOrder as any, geoIds) as Task[]),
         ...conditionalVisibleTasks,
+        ...futureDueVisibleTasks,
       ];
     } else if (geoAware) {
       // geo_aware selected but no base configured — falls back to manual
       // order rather than pretending a route exists.
-      ordered = [...sortTasks(schedulableVisibleTasks, 'manual'), ...conditionalVisibleTasks];
+      ordered = [...sortTasks(schedulableVisibleTasks, 'manual'), ...conditionalVisibleTasks, ...futureDueVisibleTasks];
     } else {
       const preferredOrderIds =
         sortMode === 'capacity_first'
@@ -2314,11 +2498,12 @@ export function TodayPage() {
           preferredOrderIds
         ),
         ...conditionalVisibleTasks,
+        ...futureDueVisibleTasks,
       ];
     }
   } catch (err) {
     console.error('[TodayPage] order/fit failed', err);
-    ordered = [...sortTasks(schedulableVisibleTasks, 'manual'), ...conditionalVisibleTasks];
+    ordered = [...sortTasks(schedulableVisibleTasks, 'manual'), ...conditionalVisibleTasks, ...futureDueVisibleTasks];
   }
   // Guard: weaveGeoOrder must never leave holes (visit-intent vs lat/lng mismatch).
   ordered = ordered.filter((t): t is Task => t != null && typeof t.id === 'string');
@@ -2334,7 +2519,7 @@ export function TodayPage() {
     hasRoute,
   } = deriveTodayRoute({
     visibleTasks: schedulableVisibleTasks,
-    orderedTasks: ordered.filter((task) => task.time_role !== 'conditional'),
+    orderedTasks: ordered.filter((task) => task.time_role !== 'conditional' && !futureDueIds.has(task.id)),
     geoAware,
     driveFromBaseMins,
     gpsCoords,
@@ -2371,10 +2556,10 @@ export function TodayPage() {
   const weekdayLabel = selectedDateValue.toLocaleDateString(undefined, { weekday: 'long' });
   const dateOnlyLabel = selectedDateValue.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
-  const liveDayPlan = buildLiveDayPlan({
+  const rawLiveDayPlan = buildLiveDayPlan({
     now,
-    openTasks: ordered.filter((x) => x.status !== 'done'),
-    orderedIds: ordered.filter((x) => x.status !== 'done').map((x) => x.id),
+    openTasks: ordered.filter((x) => x.status !== 'done' && !futureDueIds.has(x.id)),
+    orderedIds: ordered.filter((x) => x.status !== 'done' && !futureDueIds.has(x.id)).map((x) => x.id),
     history,
     runtime: runtime,
     remainingWindowMins: Math.max(taskCapacity, 0),
@@ -2382,14 +2567,44 @@ export function TodayPage() {
     workEndMins: workEndMinutes,
     remainingWorkMins,
   });
+  const fixedTodayIds = new Set(Object.values(multiDayAllocation.assignments)
+    .filter((assignment) => assignment.date === todayStr && assignment.fixed)
+    .map((assignment) => assignment.taskId));
+  const fixedTodayPlans = rawLiveDayPlan.tasks
+    .filter((taskPlan) => fixedTodayIds.has(taskPlan.id))
+    .map((taskPlan) => ({
+      ...taskPlan,
+      fit: 'protect' as const,
+      fitLabel: 'Protected' as const,
+      reason: 'Kept at its explicitly recorded time or all-day anchor.',
+      geometryReason: null,
+      movable: false,
+      protected: true,
+      inWindow: true,
+      projectedStartMs: null,
+      projectedEndMs: null,
+    }));
+  const fixedTodayById = Object.fromEntries(fixedTodayPlans.map((taskPlan) => [taskPlan.id, taskPlan]));
+  const fixedTodayMins = fixedTodayPlans.reduce((total, taskPlan) => total + taskPlan.estimatedRemainingMins, 0);
+  const horizonDayPlan = todayAllocationDay?.plan;
+  const liveDayPlan = horizonDayPlan
+    ? {
+        ...horizonDayPlan,
+        tasks: [...horizonDayPlan.tasks, ...fixedTodayPlans],
+        byId: { ...horizonDayPlan.byId, ...fixedTodayById },
+        nextTaskId: horizonDayPlan.nextTaskId ?? fixedTodayPlans[0]?.id ?? null,
+      }
+    : rawLiveDayPlan;
 
   // Typed and inferred durations both support provisional placement. Only
   // work actually packed into free windows contributes to the planned load;
   // inferred values remain visibly approximate and are never persisted as times.
+  const fixedTaskPlannedMins = horizonDayPlan ? fixedTodayMins : 0;
   const plannedRemainingWorkMins =
     availability.blockedMinutes +
     untimedManualMins +
     liveDayPlan.plannedTaskMins +
+    fixedTaskPlannedMins +
     routeDriveMins +
     travelBlockedMins;
   const trackSpan = Math.max(workEndMinutes - workStartMinutes, 1);
@@ -2410,7 +2625,7 @@ export function TodayPage() {
     }
   }
 
-  const openVisible = visibleTasks.filter((x) => x.status !== 'done');
+  const openVisible = dayVisibleTasks.filter((x) => x.status !== 'done' && !futureDueIds.has(x.id));
   const timedOpen = openVisible.filter((x) => x.time_role !== 'conditional' && x.estimate_mins > 0).length;
   const jobIdsWithOpen = new Set(
     openVisible.map((x) => x.job_id).filter(Boolean) as string[]
@@ -2481,7 +2696,7 @@ export function TodayPage() {
     patternInsight,
     dayDepth,
   } = deriveTodayDayPresentation({
-    ordered,
+    ordered: ordered.filter((task) => !futureDueIds.has(task.id)),
     history,
     clusters,
     now,
@@ -2504,7 +2719,7 @@ export function TodayPage() {
 
   const taskRowModels = deriveTodayTaskRowModels({
     ordered,
-    visibleTasks,
+    visibleTasks: dayVisibleTasks.filter((task) => !futureDueIds.has(task.id)),
     subtasksByTask,
     learnedSuggestions,
     taskCapacity,
@@ -2877,7 +3092,7 @@ export function TodayPage() {
           subs={subtasksByTask[openTask.id] || []}
           remainingForThis={openTaskRemaining}
           liveLogged={openTaskLiveLogged}
-          anyActive={visibleTasks.some((x) => x.status === 'active' && x.estimate_mins > 0)}
+          anyActive={dayVisibleTasks.some((x) => !futureDueIds.has(x.id) && x.status === 'active' && x.estimate_mins > 0)}
           context="today"
           jobs={jobs}
           meetings={meetings}

@@ -7,7 +7,7 @@ import { localDateStr } from '@/lib/timeFormat';
 import type { Task, Meeting } from '@/lib/taskTypes';
 import type { HistoricalTask } from '@/lib/taskIntelligence';
 import type { TravelPresenceStop } from '@/lib/travelPresence';
-import { buildLiveDayPlan } from '@/lib/thinking/v3/liveDay';
+import { buildMultiDayAllocation, type MultiDayAllocationDayInput } from '@/lib/thinking/v3/multiDay';
 import { buildDayCommitments, computeAvailability } from '@/lib/calendar/planning';
 import {
   DAY_SEGMENTS,
@@ -34,6 +34,12 @@ type DayItem = {
 
 type DayGroup = { id: string; label: string; items: DayItem[] };
 type SelectedTaskRow = DayObjectRow & { task: Task };
+
+function addCalendarDays(date: string, amount: number): string {
+  const next = localDayStart(date, '12:00');
+  next.setDate(next.getDate() + amount);
+  return localDateStr(next);
+}
 
 function localDayStart(date: string, clock = '00:00') {
   const [year, month, day] = date.split('-').map(Number);
@@ -74,19 +80,40 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
     async function load() {
       setLoading(true);
       setError(null);
-      const start = localDayStart(date);
-      const end = localDayStart(date);
-      end.setDate(end.getDate() + 1);
-      const startIso = start.toISOString();
-      const endIso = end.toISOString();
+      const todayDate = localDateStr(new Date());
+      const future = date > todayDate;
+      const dayCursor = localDayStart(todayDate, '12:00');
+      let dayOffset = 0;
+      while (localDateStr(dayCursor) < date && dayOffset < 366) {
+        dayCursor.setDate(dayCursor.getDate() + 1);
+        dayOffset++;
+      }
+      const horizonDays = future ? Math.min(31, Math.max(14, dayOffset + 1)) : 1;
+      const horizonStart = localDayStart(todayDate);
+      const horizonEnd = localDayStart(addCalendarDays(todayDate, horizonDays));
+      const selectedStart = localDayStart(date);
+      const selectedEnd = localDayStart(addCalendarDays(date, 1));
+      const queryEnd = selectedEnd.getTime() > horizonEnd.getTime() ? selectedEnd : horizonEnd;
+      const startIso = selectedStart.toISOString();
+      const endIso = selectedEnd.toISOString();
+      const horizonStartIso = horizonStart.toISOString();
+      const queryEndIso = queryEnd.toISOString();
 
       const [tasksResult, meetingsResult, eventsResult, jobsResult, tripsResult, tripDaysResult, settingsResult, historyResult] = await Promise.all([
-        supabase.from('tasks').select('*').eq('user_id', userId).or(`surface_date.eq.${date},due_date.eq.${date},and(completed_at.gte.${startIso},completed_at.lt.${endIso})`).order('order_index', { ascending: true }),
-        supabase.from('meetings').select('id,text,start_time,duration_mins,source,job_id').eq('user_id', userId).or(`start_time.is.null,and(start_time.gte.${startIso},start_time.lt.${endIso})`),
-        supabase.from('calendar_events').select('id,title,start_at,end_at,all_day,location,status').eq('user_id', userId).neq('status', 'cancelled').lt('start_at', endIso).gt('end_at', startIso),
+        supabase.from('tasks').select('*').eq('user_id', userId).or(future
+          ? `status.neq.done,and(completed_at.gte.${startIso},completed_at.lt.${endIso})`
+          : `surface_date.eq.${date},due_date.eq.${date},and(completed_at.gte.${startIso},completed_at.lt.${endIso})`
+        ).order('order_index', { ascending: true }),
+        supabase.from('meetings').select('id,text,start_time,duration_mins,source,job_id').eq('user_id', userId).or(future
+          ? `start_time.is.null,and(start_time.gte.${horizonStartIso},start_time.lt.${queryEndIso})`
+          : `start_time.is.null,and(start_time.gte.${startIso},start_time.lt.${endIso})`
+        ),
+        supabase.from('calendar_events').select('id,title,start_at,end_at,all_day,location,status').eq('user_id', userId).neq('status', 'cancelled').lt('start_at', future ? queryEndIso : endIso).gt('end_at', future ? horizonStartIso : startIso),
         supabase.from('jobs').select('id,name,client,scheduled_date').eq('user_id', userId),
-        supabase.from('trips').select('id,name,start_date,end_date,intent').eq('user_id', userId).lte('start_date', date).gte('end_date', date),
-        supabase.from('trip_days').select('id,trip_id,date').eq('date', date),
+        supabase.from('trips').select('id,name,start_date,end_date,intent').eq('user_id', userId)
+          .lte('start_date', future ? addCalendarDays(queryEndIso.slice(0, 10), 0) : date)
+          .gte('end_date', future ? todayDate : date),
+        supabase.from('trip_days').select('id,trip_id,date').gte('date', future ? todayDate : date).lt('date', future ? queryEndIso.slice(0, 10) : addCalendarDays(date, 1)),
         supabase.from('user_settings').select('work_start,work_end,work_days').eq('user_id', userId).maybeSingle(),
         supabase.from('tasks').select('text,actual_mins,location_text,lat,lng,job_id,created_at,completed_at,estimate_mins,logged_mins,due_today,surface_date,source,intended_time').eq('user_id', userId).eq('status', 'done').not('actual_mins', 'is', null).order('completed_at', { ascending: false }).limit(250),
       ]);
@@ -111,48 +138,20 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
         return;
       }
 
-      const selectedTasks = ((tasksResult.data || []) as Task[]).filter((task) => {
-        const completed = completionDate(task);
-        // A task completed before this date was no longer part of that day's
-        // work. A task completed after it was still open on the selected day.
-        if (task.status === 'done' && (completed ? completed < date : date > localDateStr(new Date()))) return false;
-        return task.surface_date?.slice(0, 10) === date ||
-          (task.due_date?.slice(0, 10) === date && (!task.surface_date || task.surface_date.slice(0, 10) <= date)) ||
-          completed === date;
-      });
+      const allTasks = (tasksResult.data || []) as Task[];
+      const allOpenTasks = allTasks.filter((task) => task.status !== 'done');
       const jobs = (jobsResult.data || []) as Array<{ id: string; name: string; client: string | null; scheduled_date: string | null }>;
-      const datedJobIds = new Set(selectedTasks.map((task) => task.job_id).filter(Boolean));
       const meetings = (meetingsResult.data || []) as Meeting[];
       const calendarEvents = (eventsResult.data || []) as Array<{ start_at: string; end_at: string; title: string; id: string; all_day: boolean; location: string | null }>;
-      const baseCommitments = buildDayCommitments({ calendarEvents, meetings });
       const settings = settingsResult.data;
       const workStart = typeof settings?.work_start === 'string' && taskMinute(settings.work_start) != null ? settings.work_start : '08:00';
       const workEnd = typeof settings?.work_end === 'string' && taskMinute(settings.work_end) != null ? settings.work_end : '16:00';
       const workDays = Array.isArray(settings?.work_days) && settings.work_days.length
         ? settings.work_days as number[]
         : [1, 2, 3, 4, 5];
-      const planStart = localDayStart(date, workStart);
       const workStartMins = taskMinute(workStart) ?? 480;
       const workEndMins = taskMinute(workEnd) ?? 960;
-      const isWorkDay = workDays.includes(planStart.getDay()) && workEndMins > workStartMins;
-      const fixedTaskCommitments = selectedTasks
-        .filter((task) => task.status !== 'done' && taskMinute(task.intended_time) != null && task.estimate_mins > 0)
-        .map((task) => {
-          const [hour, minute] = task.intended_time!.split(':').map(Number);
-          const taskStart = new Date(planStart.getFullYear(), planStart.getMonth(), planStart.getDate(), hour, minute);
-          return { start: taskStart, end: new Date(taskStart.getTime() + task.estimate_mins * 60000) };
-        });
-      const untimedManualMins = meetings
-        .filter((meeting) => meeting.source !== 'outlook' && !meeting.start_time)
-        .reduce((total, meeting) => total + Math.max(0, meeting.duration_mins || 0), 0);
-      const availability = computeAvailability({
-        now: planStart,
-        workStartMins,
-        workEndMins,
-        isWorkDay,
-        commitments: [...baseCommitments, ...fixedTaskCommitments],
-      });
-
+      const history = (historyResult.data || []) as HistoricalTask[];
       const activities = (activitiesResult.data || []) as Array<TravelPresenceStop & {
         fixed_time?: string | null;
         time_type?: string | null;
@@ -160,45 +159,153 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
         activity_type?: string | null;
         trip_day_id: string;
       }>;
-      const travelDisplay: DayObjectCommitment[] = [];
-      const travelPlanning: Array<{ start: Date; end: Date }> = [];
-      for (const tripDay of tripDays) {
-        const trip = trips.find((item) => item.id === tripDay.trip_id);
-        if (!trip) continue;
-        const projection = deriveTravelDayCommitments(
-          activities.filter((activity) => activity.trip_day_id === tripDay.id),
-          date,
-          trip.id,
-          { includeCompleted: date < localDateStr(new Date()) }
+
+      const allocationDays: MultiDayAllocationDayInput[] = [];
+      const dayData = new Map<string, {
+        meetings: Meeting[];
+        calendarEvents: typeof calendarEvents;
+        travelDisplay: DayObjectCommitment[];
+        planningCommitments: Array<{ start: Date; end: Date }>;
+      }>();
+      for (let offset = 0; offset < horizonDays; offset++) {
+        const dayDate = addCalendarDays(todayDate, offset);
+        const dayStart = localDayStart(dayDate);
+        const dayEnd = localDayStart(addCalendarDays(dayDate, 1));
+        const dayMeetings = meetings.filter((meeting) => meeting.start_time
+          ? localDateStr(new Date(meeting.start_time)) === dayDate
+          : dayDate === todayDate);
+        const dayEvents = calendarEvents.filter((event) =>
+          new Date(event.end_at).getTime() > dayStart.getTime() &&
+          new Date(event.start_at).getTime() < dayEnd.getTime()
         );
-        travelDisplay.push(...projection.display);
-        travelPlanning.push(...projection.planning);
+        const baseCommitments = buildDayCommitments({ calendarEvents: dayEvents, meetings: dayMeetings });
+        const planStart = dayDate === todayDate && new Date().getTime() > localDayStart(dayDate, workStart).getTime()
+          ? new Date()
+          : localDayStart(dayDate, workStart);
+        const isWorkDay = workDays.includes(planStart.getDay()) && workEndMins > workStartMins;
+        const fixedTaskCommitments = allOpenTasks
+          .filter((task) => {
+            if (taskMinute(task.intended_time) == null) return false;
+            const surfaceDate = task.surface_date?.slice(0, 10);
+            const dueDate = task.due_date?.slice(0, 10);
+            const fixedDate = surfaceDate
+              ? surfaceDate >= todayDate ? surfaceDate : todayDate
+              : dueDate && dueDate >= todayDate ? dueDate : todayDate;
+            return fixedDate === dayDate && task.estimate_mins > 0;
+          })
+          .map((task) => {
+            const [hour, minute] = task.intended_time!.split(':').map(Number);
+            const taskStart = new Date(planStart.getFullYear(), planStart.getMonth(), planStart.getDate(), hour, minute);
+            return { start: taskStart, end: new Date(taskStart.getTime() + Math.max(0, task.estimate_mins - task.logged_mins) * 60000) };
+          });
+        const untimedManualMins = dayMeetings
+          .filter((meeting) => meeting.source !== 'outlook' && !meeting.start_time)
+          .reduce((total, meeting) => total + Math.max(0, meeting.duration_mins || 0), 0);
+        const availability = computeAvailability({
+          now: planStart,
+          workStartMins,
+          workEndMins,
+          isWorkDay,
+          commitments: [...baseCommitments, ...fixedTaskCommitments],
+        });
+
+        const dayTripDays = tripDays.filter((tripDay) => tripDay.date === dayDate);
+        const dayActivities = activities.filter((activity) => dayTripDays.some((tripDay) => tripDay.id === activity.trip_day_id));
+        const travelDisplay: DayObjectCommitment[] = [];
+        const travelPlanning: Array<{ start: Date; end: Date }> = [];
+        for (const tripDay of dayTripDays) {
+          const trip = trips.find((item) => item.id === tripDay.trip_id);
+          if (!trip) continue;
+          const projection = deriveTravelDayCommitments(
+            dayActivities.filter((activity) => activity.trip_day_id === tripDay.id),
+            dayDate,
+            trip.id,
+            { includeCompleted: dayDate < todayDate }
+          );
+          travelDisplay.push(...projection.display);
+          travelPlanning.push(...projection.planning);
+        }
+        const travelProjection = deriveDayTravelProjection({
+          stops: dayActivities,
+          minutesLeftInWorkWindow: isWorkDay ? Math.max(0, workEndMins - Math.max(workStartMins, planStart.getHours() * 60 + planStart.getMinutes())) : 0,
+          fullWorkWindowMins: Math.max(0, workEndMins - workStartMins),
+          availableTaskMins: Math.max(0, availability.availableMinutes - untimedManualMins),
+        });
+        const reservedMins = Math.max(
+          0,
+          untimedManualMins + availability.availableMinutes - untimedManualMins - travelProjection.taskCapacity
+        );
+        const planningCommitments = [...baseCommitments, ...travelPlanning];
+        allocationDays.push({ date: dayDate, commitments: planningCommitments, reservedMins });
+        dayData.set(dayDate, { meetings: dayMeetings, calendarEvents: dayEvents, travelDisplay, planningCommitments });
       }
 
-      const travelProjection = deriveDayTravelProjection({
-        stops: activities,
-        minutesLeftInWorkWindow: isWorkDay ? Math.max(0, workEndMins - workStartMins) : 0,
-        fullWorkWindowMins: Math.max(0, workEndMins - workStartMins),
-        availableTaskMins: Math.max(0, availability.availableMinutes - untimedManualMins),
-      });
+      // If the user navigates beyond the active allocation horizon, still load
+      // that date's real commitments. The allocator remains deliberately bounded.
+      if (!dayData.has(date)) {
+        const dayStart = localDayStart(date);
+        const dayEnd = localDayStart(addCalendarDays(date, 1));
+        const dayMeetings = meetings.filter((meeting) => meeting.start_time
+          ? localDateStr(new Date(meeting.start_time)) === date
+          : date === todayDate);
+        const dayEvents = calendarEvents.filter((event) =>
+          new Date(event.end_at).getTime() > dayStart.getTime() &&
+          new Date(event.start_at).getTime() < dayEnd.getTime()
+        );
+        const baseCommitments = buildDayCommitments({ calendarEvents: dayEvents, meetings: dayMeetings });
+        const dayTripDays = tripDays.filter((tripDay) => tripDay.date === date);
+        const dayActivities = activities.filter((activity) => dayTripDays.some((tripDay) => tripDay.id === activity.trip_day_id));
+        const travelDisplay: DayObjectCommitment[] = [];
+        const travelPlanning: Array<{ start: Date; end: Date }> = [];
+        for (const tripDay of dayTripDays) {
+          const trip = trips.find((item) => item.id === tripDay.trip_id);
+          if (!trip) continue;
+          const projection = deriveTravelDayCommitments(dayActivities.filter((activity) => activity.trip_day_id === tripDay.id), date, trip.id, { includeCompleted: date < todayDate });
+          travelDisplay.push(...projection.display);
+          travelPlanning.push(...projection.planning);
+        }
+        dayData.set(date, { meetings: dayMeetings, calendarEvents: dayEvents, travelDisplay, planningCommitments: [...baseCommitments, ...travelPlanning] });
+      }
 
-      const planningCommitments = [...baseCommitments, ...travelPlanning, ...fixedTaskCommitments];
-      const history = (historyResult.data || []) as HistoricalTask[];
-      const future = date > localDateStr(new Date());
-      const openTasks = future
-        ? selectedTasks.filter((task) => task.status !== 'done' && taskMinute(task.intended_time) == null)
-        : [];
-      const livePlan = future && isWorkDay && openTasks.length
-        ? buildLiveDayPlan({
-            now: planStart,
-            openTasks,
-            orderedIds: openTasks.slice().sort((a, b) => a.order_index - b.order_index).map((task) => task.id),
+      const allocation = future
+        ? buildMultiDayAllocation({
+            startDate: todayDate,
+            now: new Date(),
+            horizonDays,
+            workDays,
+            workStart,
+            workEnd,
+            tasks: allOpenTasks,
             history,
-            remainingWindowMins: travelProjection.taskCapacity,
-            commitments: planningCommitments,
-            workEndMins,
+            days: allocationDays,
           })
         : null;
+      const selectedTaskIds = new Set<string>();
+      if (future && allocation) {
+        for (const task of allOpenTasks) {
+          const assignment = allocation.assignments[task.id];
+          const eligibleDate = task.surface_date?.slice(0, 10) ||
+            (task.due_date && task.due_date >= todayDate ? task.due_date.slice(0, 10) : todayDate);
+          if (assignment?.date === date || ((allocation.unallocatedIds.includes(task.id) || task.time_role === 'conditional') && eligibleDate === date)) {
+            selectedTaskIds.add(task.id);
+          }
+        }
+      }
+      const selectedTasks = future
+        ? allOpenTasks.filter((task) => selectedTaskIds.has(task.id))
+        : allTasks.filter((task) => {
+            const completed = completionDate(task);
+            if (task.status === 'done' && (completed ? completed < date : date > todayDate)) return false;
+            return task.surface_date?.slice(0, 10) === date ||
+              (task.due_date?.slice(0, 10) === date && (!task.surface_date || task.surface_date.slice(0, 10) <= date)) ||
+              completed === date;
+          });
+      const datedJobIds = new Set(selectedTasks.map((task) => task.job_id).filter(Boolean));
+      const selectedDayData = dayData.get(date);
+      const meetingsForDay = selectedDayData?.meetings ?? [];
+      const eventsForDay = selectedDayData?.calendarEvents ?? [];
+      const travelDisplay = selectedDayData?.travelDisplay ?? [];
+      const livePlan = allocation?.days.find((day) => day.date === date)?.plan ?? null;
 
       const taskRows: SelectedTaskRow[] = selectedTasks.map((task) => {
         const completedOnViewedDay = task.status === 'done' && completionDate(task) === date;
@@ -215,7 +322,7 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
         };
       });
       const dayCommitments: DayObjectCommitment[] = [
-        ...meetings.map((meeting) => {
+        ...meetingsForDay.map((meeting) => {
           const meetingStart = meeting.start_time ? new Date(meeting.start_time) : localDayStart(date, '12:00');
           const meetingEnd = meeting.start_time
             ? new Date(meetingStart.getTime() + Math.max(0, meeting.duration_mins) * 60000)
@@ -233,7 +340,7 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
             jobLabel: meeting.job_id ? jobs.find((job) => job.id === meeting.job_id)?.name ?? null : null,
           };
         }),
-        ...calendarEvents.map((event) => ({
+        ...eventsForDay.map((event) => ({
           id: `event-${event.id}`,
           title: event.title || 'Calendar event',
           start_at: event.start_at,
@@ -329,7 +436,7 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
         ...jobs.filter((job) => job.scheduled_date === date || datedJobIds.has(job.id)).map((job) => ({
           id: `job-${job.id}`, title: job.name, kind: 'Job', detail: job.client, href: `/jobs/${job.id}`,
         })),
-        ...trips.map((trip) => ({ id: `trip-${trip.id}`, title: trip.name || 'Trip', kind: 'Travel', detail: `${trip.start_date} – ${trip.end_date}`, href: `/travel/${trip.id}` })),
+        ...trips.filter((trip) => trip.start_date <= date && trip.end_date >= date).map((trip) => ({ id: `trip-${trip.id}`, title: trip.name || 'Trip', kind: 'Travel', detail: `${trip.start_date} – ${trip.end_date}`, href: `/travel/${trip.id}` })),
       ];
       if (contextItems.length) groups.push({ id: 'context', label: 'Connected work', items: contextItems });
       const count = groups.reduce((sum, group) => sum + group.items.length, 0);

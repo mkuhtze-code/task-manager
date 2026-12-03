@@ -18,9 +18,9 @@ describe('Selected day shared-ledger contract', () => {
   });
 
   it('plans future assigned work but preserves past completion evidence', () => {
-    expect(page).toContain('buildLiveDayPlan({');
-    expect(page).toContain('const future = date > localDateStr(new Date())');
-    expect(page).toContain('const livePlan = future && isWorkDay && openTasks.length');
+    expect(page).toContain('buildMultiDayAllocation({');
+    expect(page).toContain('const future = date > todayDate');
+    expect(page).toContain('const livePlan = allocation?.days.find((day) => day.date === date)?.plan ?? null');
     expect(page).toContain('completed_at.gte.');
     expect(page).toContain('completionDate(task) === date');
     expect(page).toContain("'Completed later'");
@@ -31,7 +31,7 @@ describe('Selected day shared-ledger contract', () => {
 
   it('projects Travel into the same ledger without inventing flexible-stop times', () => {
     expect(page).toContain('deriveTravelDayCommitments(');
-    expect(page).toContain('includeCompleted: date < localDateStr(new Date())');
+    expect(page).toContain('includeCompleted: dayDate < todayDate');
     expect(travelProjection).toContain('scheduled: start !== null');
     expect(travelProjection).toContain("stop.status !== 'done' && start && end");
     expect(dayObject).toContain("commitment.kind === 'travel' && commitment.scheduled === true");

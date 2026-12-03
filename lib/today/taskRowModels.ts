@@ -69,7 +69,8 @@ export function deriveTodayTaskRowModels({
 
   return ordered.map((task, index) => {
     const remainingForThis = remainingForTask(task);
-    if (task.time_role !== 'conditional') cumulative += capacityRemainingById.get(task.id) ?? 0;
+    const participatesInTodayDemand = visibleTaskIds.has(task.id);
+    if (task.time_role !== 'conditional' && participatesInTodayDemand) cumulative += capacityRemainingById.get(task.id) ?? 0;
     // The live-day planner is the authoritative fit answer: it applies the
     // contextual selection and contiguous free-window constraints together.
     // Keep the old cut-line only as a defensive fallback if a row is absent
@@ -82,7 +83,7 @@ export function deriveTodayTaskRowModels({
         : plannedFit
         ? liveDayPlan.fitsIds.includes(task.id) ? 'in' : 'past'
         : fitById.get(task.id) ?? 'unknown_estimate';
-    const overCap = task.time_role !== 'conditional' && task.estimate_mins > 0
+    const overCap = participatesInTodayDemand && task.time_role !== 'conditional' && task.estimate_mins > 0
       && (plannedFit ? liveDayPlan.overflowIds.includes(task.id) : cumulative > taskCapacity);
     const dueLabel = task.status === 'done'
       ? null
