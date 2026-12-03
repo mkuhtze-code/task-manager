@@ -65,6 +65,15 @@ The date is a workspace-local `YYYY-MM-DD`; `timeZone` is an IANA name. The resp
 
 This endpoint is read-only. It does not expose other users' records or internal engine state. Its `writeContract` is scoped to Capture proposal batches: `reviewRequired` applies to those proposals. Explicitly confirmed task, job, meeting and trip writes are separate scope-gated tools; they do not make the day-read endpoint writable, and autonomous mutation remains disabled.
 
+## Read Dokkit as operational memory
+
+- `dokkit_read_working_context` (`tasks:read`) returns a bounded, evidence-based view of completed work over the last 30–365 days. It includes recent completed task examples, measured actual time versus estimates, and descriptive breakdowns by Job and task type.
+- Missing actual durations remain missing; they are not counted as zero. Estimate comparisons use only completed records with both a positive estimate and measured actual time.
+- This is descriptive history, not a prediction engine. Agents must not treat historical averages as guaranteed future durations or silently overwrite estimates.
+- The tool is read-only and does not expose account preferences, security settings, credentials, or another user's records. Optional `jobId` filters the history to a Job owned by the authenticated workspace.
+
+Dokkit is intended to be the shared operational memory for the human and their agents. The same completed work, Job links and time evidence visible in the app can inform agent reasoning; agents should not maintain a separate competing history.
+
 ## Manage Dokkit Incoming through MCP
 
 The MCP server exposes these scoped Inbox operations:
@@ -74,6 +83,7 @@ The MCP server exposes these scoped Inbox operations:
 - `dokkit_dismiss_inbox_proposals` (`inbox:manage`) — exclude selected proposals. Dismissed proposals cannot be committed.
 - `dokkit_approve_inbox_proposals` (`inbox:manage`) — approve selected external proposals and commit them to the task ledger. This is a real write and must only be called after an explicit user instruction to approve/add those exact items.
 - `dokkit_list_tasks` (`tasks:read`) — read the task ledger.
+- `dokkit_read_working_context` (`tasks:read`) — read bounded completed-work history and measured estimate patterns, with explicit sample limits and no inference from missing actuals.
 - `dokkit_create_tasks` (`tasks:manage`) — optional raw-language task creation through Dokkit Capture.
 - `dokkit_create_structured_tasks` (`tasks:manage`) — create tasks from agent-authored structured proposals without a second natural-language interpretation pass.
 - `dokkit_list_subtasks` (`tasks:read`), `dokkit_create_subtask` and `dokkit_revise_subtask` (`tasks:manage`) — read, create and revise genuine child records under a parent task. Subtask creation uses the request UUID as its record ID for idempotent retries. No manual Incoming approval is required for the exact task request the user gave Claude.
@@ -112,6 +122,7 @@ Email and other externally sourced proposals remain in Dokkit Incoming. Claude m
 ## Available operational tools
 
 - `dokkit_list_tasks` (`tasks:read`) — read owner-scoped task records and their stored scheduling/status fields.
+- `dokkit_read_working_context` (`tasks:read`) — read completed-work history, measured actuals and descriptive estimate patterns by Job and task type.
 - `dokkit_create_tasks` (`tasks:manage`) — run explicitly requested raw-language task creation through Capture.
 - `dokkit_create_structured_tasks` (`tasks:manage`) — commit LLM-interpreted task records directly, without a second language interpretation pass.
 - `dokkit_list_subtasks` (`tasks:read`), `dokkit_create_subtask` and `dokkit_revise_subtask` (`tasks:manage`) — manage genuine child tasks under a parent task.
@@ -125,6 +136,7 @@ There is no generic table/API proxy, arbitrary SQL interface, credential-managem
 ## Example prompts
 
 - "Read my Dokkit day and tell me what is committed, what remains open, and whether the returned capacity snapshot is available."
+- "Read my working context for the last 180 days. Show which kinds of work take longer than estimated, but distinguish measured results from missing data."
 - "Create a task to call the supplier tomorrow at 10 and link it to the Riverside job."
 - "Create these three tasks from my notes and tell me which ones Dokkit successfully committed."
 - "Review these incoming emails and show me what needs my approval; don't add anything yet."

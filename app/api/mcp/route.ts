@@ -22,6 +22,7 @@ const tools: McpTool[] = [
   { name: 'dokkit_create_job', requiredScope: 'jobs:manage', description: 'Create a job the user has explicitly asked you to create, using Dokkit’s existing job API and entitlement checks. This is a real write. Require confirmed:true only after a direct user instruction. No delete operation is available.', inputSchema: { type: 'object', properties: { requestId: { type: 'string', pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$' }, name: { type: 'string', minLength: 1, maxLength: 200 }, client: { type: 'string', maxLength: 200 }, locationText: { type: 'string', maxLength: 500 }, lat: { type: 'number', minimum: -90, maximum: 90 }, lng: { type: 'number', minimum: -180, maximum: 180 }, scheduledDate: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' }, confirmed: { type: 'boolean', const: true } }, required: ['name','requestId','confirmed'], additionalProperties: false } },
   { name: 'dokkit_create_meeting', requiredScope: 'meetings:manage', description: 'Record a meeting the user has explicitly asked you to create, using Dokkit’s existing meeting API and entitlement checks. For timed meetings, supply startTime as a workspace-local YYYY-MM-DDTHH:mm wall clock (no UTC offset) and timeZone as an IANA zone; Dokkit converts it to UTC. Validate any linked job belongs to this workspace. This is a real write; require confirmed:true only after a direct user instruction. No delete operation is available.', inputSchema: { type: 'object', properties: { text: { type: 'string', minLength: 1, maxLength: 500 }, requestId: { type: 'string', pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$' }, durationMins: { type: 'integer', minimum: 1, maximum: 1440 }, startTime: { type: ['string','null'], description: 'Workspace-local YYYY-MM-DDTHH:mm wall clock, without a UTC offset.' }, timeZone: { type: 'string', description: 'IANA time zone, for example Pacific/Auckland.' }, jobId: { type: ['string','null'] }, locationText: { type: ['string','null'] }, lat: { type: ['number','null'], minimum: -90, maximum: 90 }, lng: { type: ['number','null'], minimum: -180, maximum: 180 }, notes: { type: ['string','null'] }, participants: { type: 'array', maxItems: 30, items: { type: 'string', maxLength: 120 } }, confirmed: { type: 'boolean', const: true } }, required: ['text','requestId','confirmed'], additionalProperties: false } },
   { name: 'dokkit_list_tasks', requiredScope: 'tasks:read', description: 'List the authenticated workspace’s tasks. intended_time is the effective time for the requested workspace-local day; storedIntendedTime preserves the original stored value, and carried tasks have no effective time. Read-only.', inputSchema: { type: 'object', properties: { limit: { type: 'integer', minimum: 1, maximum: 200 }, date: { type: 'string' }, timeZone: { type: 'string' } }, additionalProperties: false } },
+  { name: 'dokkit_read_working_context', requiredScope: 'tasks:read', description: 'Read an evidence-based summary of completed work from the authenticated workspace: recent completed tasks, measured time versus estimates, and patterns by Job and task type. Read-only; it does not expose account preferences or security settings.', inputSchema: { type: 'object', properties: { days: { type: 'integer', minimum: 30, maximum: 365 }, limit: { type: 'integer', minimum: 1, maximum: 200 }, jobId: { type: 'string' } }, additionalProperties: false } },
   { name: 'dokkit_revise_task', requiredScope: 'tasks:manage', description: 'Revise one open task through Dokkit Capture’s shared commit writer after explicit user confirmation. Requires taskId, stable UUID requestId, current updatedAt and allow-listed changes. Supports title, estimate, dates, intended time, action/event role, location, Job and trigger condition. Cannot change status, start/stop work or delete tasks.', inputSchema: { type: 'object', properties: { taskId: { type: 'string' }, requestId: { type: 'string', pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$' }, expectedUpdatedAt: { type: 'string' }, changes: { type: 'object', properties: { text: { type: 'string', minLength: 1, maxLength: 500 }, estimateMins: { type: 'integer', minimum: 0, maximum: 1440 }, surfaceDate: { type: ['string','null'] }, dueDate: { type: ['string','null'] }, intendedTime: { type: ['string','null'] }, timeRole: { type: 'string', enum: ['act','event','deadline','arrival','conditional','unknown'] }, locationText: { type: ['string','null'], maxLength: 500 }, jobId: { type: ['string','null'] }, triggerCondition: { type: ['string','null'], maxLength: 500 } }, additionalProperties: false }, confirmed: { type: 'boolean', const: true } }, required: ['taskId','requestId','expectedUpdatedAt','changes','confirmed'], additionalProperties: false } },
   { name: 'dokkit_create_tasks', requiredScope: 'tasks:manage', description: 'Create the tasks the user has explicitly asked you to create. Send the request through Dokkit Capture, resolve against the live workspace, then commit the resulting Claude-originated proposals immediately. This is a real task write; require confirmed:true only when the user directly instructed creation. Ambiguous or blocked items remain uncommitted and must be clarified. No Incoming approval is required for this directly authorised action.', inputSchema: { type: 'object', properties: { rawText: { type: 'string', minLength: 1, maxLength: 20000 }, timeZone: { type: 'string' }, requestId: { type: 'string', pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$' }, confirmed: { type: 'boolean', const: true } }, required: ['rawText', 'requestId', 'confirmed'], additionalProperties: false } },
   { name: 'dokkit_create_structured_tasks', requiredScope: 'tasks:manage', description: 'Create tasks from your own structured interpretation without sending natural language through Dokkit Capture. Submit canonical create proposals with explicit fields, relationships and dates. Use dokkit_revise_task for edits to existing tasks. Dokkit validates workspace ownership and supplied record links, applies domain rules and commits through the shared task writer. Requires a direct user instruction, confirmed:true and a stable UUID requestId. Blocked or invalid proposals are not written.', inputSchema: { type: 'object', properties: { rawText: { type: 'string', minLength: 1, maxLength: 20000, description: 'Original user wording retained for audit/evidence only; it is not reinterpreted.' }, requestId: { type: 'string', pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$' }, proposals: { type: 'array', minItems: 1, maxItems: 100, items: { type: 'object', properties: { proposalId: { type: 'string', minLength: 1, maxLength: 128 }, operation: { type: 'string', enum: ['create'] }, summary: { type: 'string', minLength: 1, maxLength: 1000 }, sourceText: { type: 'string', maxLength: 5000 }, surfaceDate: { type: ['string','null'] }, dueDate: { type: ['string','null'] }, intendedTime: { type: ['string','null'] }, timeRole: { type: 'string', enum: ['act','event','deadline','arrival','conditional','unknown'] }, triggerCondition: { type: ['string','null'], maxLength: 500 }, estimateMins: { type: ['integer','null'], minimum: 0, maximum: 1440 }, jobId: { type: ['string','null'] }, locationText: { type: ['string','null'], maxLength: 500 }, blocked: { type: 'boolean' }, blockReason: { type: ['string','null'], maxLength: 500 } }, required: ['proposalId','operation','summary'], additionalProperties: false } }, confirmed: { type: 'boolean', const: true } }, required: ['rawText','requestId','proposals','confirmed'], additionalProperties: false } },
@@ -339,6 +340,99 @@ export async function POST(request: NextRequest) {
       }), { params: { proposalId: saved.id } });
       const result = await response.json();
       return jsonRpc(rpc.id, { isError: !response.ok, structuredContent: { approved: true, batchId: saved.id, ...result }, content: [{ type: 'text', text: JSON.stringify({ approved: true, batchId: saved.id, ...result }) }] });
+    }
+    if (name === 'dokkit_read_working_context') {
+      if (!hasOnlyKeys(args, ['days', 'limit', 'jobId']) ||
+          (args.days !== undefined && (!Number.isInteger(args.days) || args.days < 30 || args.days > 365)) ||
+          (args.limit !== undefined && (!Number.isInteger(args.limit) || args.limit < 1 || args.limit > 200)) ||
+          (args.jobId !== undefined && (typeof args.jobId !== 'string' || !/^[0-9a-f-]{36}$/i.test(args.jobId)))) {
+        return toolError(rpc.id, 'Provide only days (30–365), limit (1–200), and an optional valid jobId.');
+      }
+      const days = (args.days as number | undefined) ?? 180;
+      const limit = (args.limit as number | undefined) ?? 100;
+      if (typeof args.jobId === 'string') {
+        const { data: job, error: jobError } = await supabaseAdmin.from('jobs').select('id').eq('id', args.jobId).eq('user_id', auth.userId).maybeSingle();
+        if (jobError) throw jobError;
+        if (!job) return toolError(rpc.id, 'jobId does not belong to this workspace.');
+      }
+      const since = new Date(Date.now() - days * 86400000).toISOString();
+      let taskQuery = supabaseAdmin.from('tasks')
+        .select('id,text,estimate_mins,actual_mins,logged_mins,task_type_id,job_id,created_at,completed_at')
+        .eq('user_id', auth.userId)
+        .eq('status', 'done')
+        .not('completed_at', 'is', null)
+        .gte('completed_at', since)
+        .order('completed_at', { ascending: false })
+        .limit(limit);
+      if (typeof args.jobId === 'string') taskQuery = taskQuery.eq('job_id', args.jobId);
+      const { data: completedRows, error: taskError } = await taskQuery;
+      if (taskError) throw taskError;
+      const rows = completedRows ?? [];
+      const typeIds = [...new Set(rows.map((row) => row.task_type_id).filter((id): id is string => typeof id === 'string'))];
+      const { data: taskTypes, error: typeError } = typeIds.length
+        ? await supabaseAdmin.from('task_types').select('id,name').eq('user_id', auth.userId).in('id', typeIds)
+        : { data: [], error: null };
+      if (typeError) throw typeError;
+      const typesById = new Map<string, { id: string; name: string }>();
+      for (const type of taskTypes ?? []) typesById.set(type.id, type);
+      const actualFor = (row: (typeof rows)[number]) => {
+        const value = row.actual_mins ?? row.logged_mins;
+        const numeric = typeof value === 'number' ? value : Number(value);
+        return Number.isFinite(numeric) && numeric > 0 ? numeric : null;
+      };
+      const measured = rows.map((row) => ({ row, actual: actualFor(row) })).filter((item): item is { row: (typeof rows)[number]; actual: number } => item.actual !== null);
+      const estimatedMeasured = measured.filter(({ row }) => Number(row.estimate_mins) > 0);
+      const average = (values: number[]) => values.length ? Math.round(values.reduce((sum, value) => sum + value, 0) / values.length) : null;
+      const variancePct = estimatedMeasured.map(({ row, actual }) => ((actual - Number(row.estimate_mins)) / Number(row.estimate_mins)) * 100);
+      const group = (key: 'job_id' | 'task_type_id') => {
+        const groups = new Map<string, { count: number; actuals: number[]; estimates: number[] }>();
+        for (const row of rows) {
+          const id = row[key];
+          if (!id) continue;
+          const entry = groups.get(id) ?? { count: 0, actuals: [], estimates: [] };
+          entry.count += 1;
+          const actual = actualFor(row);
+          if (actual !== null) entry.actuals.push(actual);
+          if (actual !== null && Number(row.estimate_mins) > 0) entry.estimates.push((actual / Number(row.estimate_mins)) * 100);
+          groups.set(id, entry);
+        }
+        return [...groups.entries()].map(([id, entry]) => ({
+          id,
+          name: key === 'job_id' ? null : typesById.get(id)?.name ?? null,
+          completedCount: entry.count,
+          measuredCount: entry.actuals.length,
+          averageActualMins: average(entry.actuals),
+          averageActualToEstimatePct: entry.estimates.length ? Math.round(entry.estimates.reduce((sum, value) => sum + value, 0) / entry.estimates.length) : null,
+        })).sort((a, b) => b.completedCount - a.completedCount);
+      };
+      return toolResult(rpc.id, {
+        window: { days, since, through: new Date().toISOString() },
+        sample: { returned: rows.length, limit, mayBeTruncated: rows.length === limit },
+        totals: {
+          completedCount: rows.length,
+          measuredCount: measured.length,
+          estimateComparisonCount: estimatedMeasured.length,
+          averageEstimateMins: average(estimatedMeasured.map(({ row }) => Number(row.estimate_mins))),
+          averageActualMins: average(estimatedMeasured.map(({ actual }) => actual)),
+          averageVarianceMins: estimatedMeasured.length ? average(estimatedMeasured.map(({ row, actual }) => actual - Number(row.estimate_mins))) : null,
+          averageVariancePct: average(variancePct),
+        },
+        byJob: group('job_id'),
+        byTaskType: group('task_type_id'),
+        recentCompleted: rows.map((row) => ({
+          id: row.id,
+          text: row.text,
+          completedAt: row.completed_at,
+          estimateMins: row.estimate_mins,
+          actualMins: actualFor(row),
+          actualSource: actualFor(row) !== null ? row.actual_mins != null ? 'actual_mins' : 'logged_mins' : null,
+          jobId: row.job_id,
+          
+          taskTypeId: row.task_type_id,
+          taskTypeName: row.task_type_id ? typesById.get(row.task_type_id)?.name ?? null : null,
+        })),
+        interpretation: 'Descriptive history only. A missing actual duration is not treated as zero; averages use only records with measured time. This summary does not set future estimates or schedule work.',
+      });
     }
     if (name === 'dokkit_list_tasks') {
       if (!hasOnlyKeys(args, ['limit', 'date', 'timeZone']) ||
