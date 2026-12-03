@@ -4495,6 +4495,32 @@ button.ins-detail-state--error {
   min-width: 0;
   border-top: 1px solid var(--line);
 }
+.selected-day-period {
+  display: grid;
+  min-width: 0;
+  padding: 0 2px;
+  border-bottom: 1px solid var(--line);
+}
+.selected-day-period-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 2px 5px;
+}
+.selected-day-period-heading h3 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 760;
+  letter-spacing: .025em;
+}
+.selected-day-period-heading span {
+  color: var(--ink-muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.selected-day-period .selected-day-item:last-child { border-bottom: 0; }
 .selected-day-item {
   display: grid;
   grid-template-columns: 76px minmax(0, 1fr) auto;
