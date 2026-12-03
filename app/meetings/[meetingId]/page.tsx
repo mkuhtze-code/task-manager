@@ -716,6 +716,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
         </div>
 
         <MeetingObservations
+          id="meeting-observations"
           observations={observations}
           mediaByObservation={mediaByObservation}
           saving={saving}
@@ -832,7 +833,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
           ))}
         </div>
 
-        <section id="meeting-observations" className="ins-detail-section ins-detail-section--notes">
+        <section id="meeting-freeform-notes" className="ins-detail-section ins-detail-section--notes">
           <div className="ins-detail-section__header">
             <h2 className="ins-detail-section__title">Meeting notes</h2>
           </div>
