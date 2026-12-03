@@ -2666,7 +2666,7 @@ export function TodayPage() {
     patternInsight,
     dayDepth,
   } = deriveTodayDayPresentation({
-    ordered,
+    ordered: ordered.filter((task) => !futureDueIds.has(task.id)),
     history,
     clusters,
     now,
