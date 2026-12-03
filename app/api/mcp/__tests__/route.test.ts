@@ -139,18 +139,15 @@ describe('remote MCP transport',()=>{
  it('creates a genuine subtask under an owner-scoped open task with idempotent identity',async()=>{
   const task:any={select:vi.fn(()=>task),eq:vi.fn(()=>task),maybeSingle:vi.fn().mockResolvedValue({data:{id:'11111111-1111-4111-8111-111111111111',status:'pending'},error:null})};
   const subtask:any={select:vi.fn(()=>subtask),eq:vi.fn(()=>subtask),order:vi.fn(()=>subtask),limit:vi.fn(()=>subtask),maybeSingle:vi.fn().mockResolvedValue({data:null,error:null}),insert:vi.fn(()=>subtask),single:vi.fn().mockResolvedValue({data:{id:'7e57b5e4-3c6d-4c5b-8a2f-2e9c2a8f31c7',task_id:'11111111-1111-4111-8111-111111111111',text:'Measure flashing',mins:20,done:false,order_index:0,created_at:'2026-12-03T00:00:00Z'},error:null})};
-  const verify:any={select:vi.fn(()=>verify),eq:vi.fn(()=>verify),single:vi.fn().mockResolvedValue({data:{id:'7e57b5e4-3c6d-4c5b-8a2f-2e9c2a8f31c7',task_id:'11111111-1111-4111-8111-111111111111',text:'Measure flashing',mins:20,done:false,order_index:0},error:null})};
   dbFrom.mockImplementation((table:string)=>table==='tasks'?task:subtask);
   subtask.maybeSingle.mockResolvedValueOnce({data:null,error:null}).mockResolvedValueOnce({data:null,error:null});
   subtask.single.mockResolvedValue({data:{id:'7e57b5e4-3c6d-4c5b-8a2f-2e9c2a8f31c7',task_id:'11111111-1111-4111-8111-111111111111',text:'Measure flashing',mins:20,done:false,order_index:0,created_at:'2026-12-03T00:00:00Z'},error:null});
-  const originalFrom=dbFrom.getMockImplementation();
   dbFrom.mockImplementation((table:string)=>table==='tasks'?task:subtask);
   const response=await POST(request({jsonrpc:'2.0',id:33,method:'tools/call',params:{name:'dokkit_create_subtask',arguments:{taskId:'11111111-1111-4111-8111-111111111111',requestId:'7e57b5e4-3c6d-4c5b-8a2f-2e9c2a8f31c7',text:'Measure flashing',mins:20,confirmed:true}}}));
   const body=await response.json();
   expect(body.result.isError).toBe(false);
   expect(body.result.structuredContent.subtask).toMatchObject({task_id:'11111111-1111-4111-8111-111111111111',text:'Measure flashing',mins:20});
   expect(subtask.insert).toHaveBeenCalledWith(expect.objectContaining({id:'7e57b5e4-3c6d-4c5b-8a2f-2e9c2a8f31c7',user_id:'user-1',task_id:'11111111-1111-4111-8111-111111111111'}));
-  void originalFrom;
  });
  it('does not expose job creation without jobs:manage',async()=>{
   auth.mockResolvedValue({ok:true,userId:'user-1',tokenId:'token-1',scopes:['today:read','jobs:read']});
