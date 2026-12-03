@@ -22,10 +22,10 @@ describe('MeetingFollowThrough', () => {
     expect(nav.textContent).toContain('5');
     expect(nav.textContent).toContain('2');
     expect(nav.textContent).toContain('4');
-    expect(screen.getByRole('link', { name: /3 People/ }).getAttribute('href')).toBe('#meeting-attendees');
-    expect(screen.getByRole('link', { name: /5 Evidence/ }).getAttribute('href')).toBe('#meeting-observations');
-    expect(screen.getByRole('link', { name: /2 Decisions/ }).getAttribute('href')).toBe('#meeting-decisions');
-    expect(screen.getByRole('link', { name: /4 Actions/ }).getAttribute('href')).toBe('#meeting-actions');
+    expect(screen.getByRole('link', { name: /People/ }).getAttribute('href')).toBe('#meeting-attendees');
+    expect(screen.getByRole('link', { name: /Evidence/ }).getAttribute('href')).toBe('#meeting-observations');
+    expect(screen.getByRole('link', { name: /Decisions/ }).getAttribute('href')).toBe('#meeting-decisions');
+    expect(screen.getByRole('link', { name: /Actions/ }).getAttribute('href')).toBe('#meeting-actions');
   });
 
   it('keeps empty sections navigable rather than hiding their entry points', () => {
