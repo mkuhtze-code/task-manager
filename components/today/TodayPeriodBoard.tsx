@@ -89,10 +89,11 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
       loadMins: (overnight?.loadMins ?? 0) + (source?.loadMins ?? 0),
     };
   });
-  const placementSegments = segments.filter(segment => segment.range[0] === segment.range[1]);
+  const futureDueRows = byId.get('future_due')?.rows ?? [];
+  const placementSegments = segments.filter(segment => segment.range[0] === segment.range[1] && segment.id !== 'future_due');
   const placementItemCount = placementSegments.reduce((n, segment) => n + segment.rows.length + segment.commitments.length, 0);
   const allDayCommitments = commitments.filter(item => item.all_day && localDateStr(new Date(item.start_at)) === viewedDate);
-  const dayItemCount = periods.reduce((sum, period) => sum + itemCount(period), 0) + allDayCommitments.length + allDayWorkRows.length + placementItemCount;
+  const dayItemCount = periods.reduce((sum, period) => sum + itemCount(period), 0) + allDayCommitments.length + allDayWorkRows.length + placementItemCount + futureDueRows.length;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [dragTaskId, setDragTaskId] = useState<string | null>(null);
   const [dragPeriodId, setDragPeriodId] = useState<PeriodId | null>(null);
@@ -384,6 +385,31 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
         </div>
       )}
       {dropStatus ? <p className="today-period-board__drop-status" role="status" aria-live="polite">{dropStatus}</p> : null}
+      {!isLoading && futureDueRows.length > 0 ? (
+        <section className="today-future-reminders" aria-label="Due later reminders">
+          <header className="today-future-reminders__heading">
+            <strong>Due later</strong>
+            <span>{futureDueRows.length} {futureDueRows.length === 1 ? 'reminder' : 'reminders'}</span>
+          </header>
+          <p>These reminders stay visible. Dokkit will consider them for placement when their due date arrives.</p>
+          <div className="today-future-reminders__items">
+            {futureDueRows.map((row) => (
+              <button key={row.task.id} type="button" className="today-period-board__task-row" onClick={() => openTask(row.task.id)}>
+                <span className={`today-period-board__task-state is-${row.task.status}`} aria-hidden="true" />
+                <span className="today-period-board__task-copy">
+                  <strong>{row.task.text}</strong>
+                  <small>{[
+                    row.task.due_date ? 'Due ' + new Date(`${row.task.due_date.slice(0, 10)}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : null,
+                    row.jobLabel,
+                    row.task.location_text,
+                  ].filter(Boolean).join(' · ')}</small>
+                </span>
+                <span className="today-period-board__task-chevron" aria-hidden="true">›</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      ) : null}
       {!isLoading && placementItemCount > 0 ? (
         <section className="today-placement-review" data-placement="exceptions" aria-label="Placement exceptions">
           <header className="today-placement-review__heading">
