@@ -98,7 +98,6 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
       const endIso = selectedEnd.toISOString();
       const horizonStartIso = horizonStart.toISOString();
       const queryEndIso = queryEnd.toISOString();
-      const horizonLastDate = addCalendarDays(todayDate, horizonDays - 1);
 
       const [tasksResult, meetingsResult, eventsResult, jobsResult, tripsResult, tripDaysResult, settingsResult, historyResult] = await Promise.all([
         supabase.from('tasks').select('*').eq('user_id', userId).or(future
@@ -153,8 +152,6 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
       const workStartMins = taskMinute(workStart) ?? 480;
       const workEndMins = taskMinute(workEnd) ?? 960;
       const history = (historyResult.data || []) as HistoricalTask[];
-      const trips = (tripsResult.data || []) as Array<{ id: string; name: string | null; intent: string | null; start_date: string; end_date: string }>;
-      const tripDays = (tripDaysResult.data || []) as Array<{ id: string; trip_id: string; date: string }>;
       const activities = (activitiesResult.data || []) as Array<TravelPresenceStop & {
         fixed_time?: string | null;
         time_type?: string | null;
