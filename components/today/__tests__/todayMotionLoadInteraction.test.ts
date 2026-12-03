@@ -14,13 +14,14 @@ describe('Today loading and interaction contract', () => {
   const surfaces = read('app/surfaces.css');
   const components = read('app/components.css');
 
-  it('keeps period selection separate from task-row actions', () => {
-    expect(board).toContain('aria-pressed={active}');
-    expect(board).toContain('setFocusedPeriodId(period.id)');
+  it('renders every day period in one ledger and keeps task actions separate', () => {
+    expect(board).toContain('today-period-board__ledger');
+    expect(board).toContain('today-period-board__period');
+    expect(board).not.toContain('setFocusedPeriodId');
+    expect(board).not.toContain('today-period-board__rest-item');
     expect(board).toContain('onClick={() => openTask(row.task.id)}');
-    expect(board).toContain('today-period-board__focus-stage');
-    expect(board).toContain('today-period-board__rest-item');
-    expect(board).toContain('onClick={() => setFocusedPeriodId(period.id)}');
+    expect(board).toContain('PLACE IN THE DAY');
+    expect(board).toContain('moveSelectedTask(period.id)');
   });
 
   it('shows structural loading placeholders until the task request resolves', () => {
@@ -28,8 +29,8 @@ describe('Today loading and interaction contract', () => {
     expect(page).toContain('setTaskDataReady(true)');
     expect(page).toContain('isLoading={!taskDataReady && tasks.length === 0 && !taskLoadError}');
     expect(dayObject).toContain('isLoading={isLoading}');
-    expect(board).toContain('today-period-board__selector-skeleton');
-    expect(board).toContain('today-period-board__focus-skeleton');
+    expect(board).toContain('today-period-board__ledger-skeleton');
+    expect(board).toContain('today-period-board__period-skeleton');
   });
 
   it('keeps Capture and task actions guarded against repeat activation', () => {
