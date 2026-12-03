@@ -58,9 +58,14 @@ export function deriveTravelDayCommitments(
       href: `/travel/${tripId}`,
       kind: 'travel',
       jobLabel: stop.job_id ?? null,
+      scheduled: start !== null,
     });
 
-    if (start && end && end.getTime() > start.getTime() && (stop.time_type === 'fixed' || stop.presence === 'fixed')) {
+    if (
+      start && end && end.getTime() > start.getTime() &&
+      stop.presence !== 'all_day' && stop.presence !== 'work_hours' &&
+      (stop.time_type === 'fixed' || stop.presence === 'fixed')
+    ) {
       planning.push({ start, end });
     }
   }
