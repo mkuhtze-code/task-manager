@@ -39,7 +39,7 @@ describe('agent proposal review adapter', () => {
     })).toBeNull();
   });
 
-  it('re-resolves job and place links against the authorised graph, not agent-supplied IDs', () => {
+  it('rejects ungrounded agent-supplied Job IDs instead of trying to infer a replacement', () => {
     const result = createAgentCaptureInterpretation({
       source: 'agent',
       batchId: 'batch-grounded',
@@ -55,10 +55,7 @@ describe('agent proposal review adapter', () => {
       jobs: [{ id: 'job-1', name: 'Mellons Bay renovation' }],
       places: [{ id: 'place-1', name: 'Mellons Bay' }],
     });
-    expect(result?.proposals[0]).toMatchObject({
-      jobId: 'job-1',
-      locationText: 'Mellons Bay',
-    });
+    expect(result).toBeNull();
   });
 
   it('preserves an agent-supplied Job and location only after the Job ID is grounded in the owner graph', () => {
