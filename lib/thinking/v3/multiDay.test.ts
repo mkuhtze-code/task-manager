@@ -145,6 +145,28 @@ describe('buildMultiDayAllocation', () => {
     expect(result.unallocatedReasons.later).toContain('beyond the current planning horizon');
   });
 
+  it('marks exhausted horizon work as an exception instead of a defer suggestion', () => {
+    const result = allocate([task('too-large', 90, 0)]);
+    const firstDay = result.days[0];
+
+    expect(result.unallocatedIds).toContain('too-large');
+    expect(firstDay.plan?.byId['too-large']?.fit).toBe('unknown');
+    expect(firstDay.plan?.byId['too-large']?.reason).toContain('No available working-day block');
+    expect(firstDay.plan?.sequence.carryIds).not.toContain('too-large');
+  });
+
+  it('withholds future assignments when future commitments could not be verified', () => {
+    const result = allocate([task('work', 30, 0)], {
+      days: Array.from({ length: 7 }, (_, index) => ({
+        date: ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13'][index],
+        ...(index > 0 ? { unavailableReason: 'Future calendar and Travel commitments could not be verified.' } : {}),
+      })),
+    });
+
+    expect(result.assignments.work.date).toBe('2026-12-07');
+    expect(result.unallocatedIds).toEqual([]);
+  });
+
   it('uses the current time for the first day and never allocates into elapsed time', () => {
     const late = new Date(2026, 11, 7, 8, 45);
     const result = allocate([task('a', 30, 0)], { now: late });
