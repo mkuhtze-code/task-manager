@@ -69,7 +69,8 @@ export function deriveTodayTaskRowModels({
 
   return ordered.map((task, index) => {
     const remainingForThis = remainingForTask(task);
-    const participatesInTodayDemand = visibleTaskIds.has(task.id);\n    if (task.time_role !== 'conditional' && participatesInTodayDemand) cumulative += capacityRemainingById.get(task.id) ?? 0;
+    const participatesInTodayDemand = visibleTaskIds.has(task.id);
+    if (task.time_role !== 'conditional' && participatesInTodayDemand) cumulative += capacityRemainingById.get(task.id) ?? 0;
     // The live-day planner is the authoritative fit answer: it applies the
     // contextual selection and contiguous free-window constraints together.
     // Keep the old cut-line only as a defensive fallback if a row is absent
