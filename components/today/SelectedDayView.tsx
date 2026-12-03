@@ -348,13 +348,11 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
   const label = new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
   return (
     <section className="selected-day-view" data-day-relation={relation} aria-label={`Everything scheduled for ${label}`}>
-      <header className="selected-day-view-heading">
-        <div>
-          <p className="job-detail-kicker">{relation === 'today' ? 'Today' : relation === 'past' ? 'Past day' : 'Upcoming day'}</p>
-          <h2>{label}</h2>
+      {!error ? (
+        <div className="selected-day-view-summary" aria-live="polite">
+          {loading ? 'Loading selected day…' : `${itemCount} item${itemCount === 1 ? '' : 's'}`}
         </div>
-        <span>{loading ? 'Loading…' : `${itemCount} item${itemCount === 1 ? '' : 's'}`}</span>
-      </header>
+      ) : null}
       {error ? <p role="alert" className="empty-state-sub">{error}</p> : null}
       {!loading && !error && itemCount === 0 ? (
         <div className="selected-day-empty">
