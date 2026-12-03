@@ -35,11 +35,13 @@ export function deriveTravelDayCommitments(
   stops: TravelDayStop[],
   date: string,
   tripId: string,
+  options: { includeCompleted?: boolean } = {},
 ): TravelDayCommitments {
   const display: DayObjectCommitment[] = [];
   const planning: Array<{ start: Date; end: Date }> = [];
 
   for (const stop of stops) {
+    if ((stop.status || 'pending') === 'done' && !options.includeCompleted) continue;
     const start = stop.fixed_time ? localClockDate(date, stop.fixed_time) : null;
     const duration = typeof stop.estimate_mins === 'number' && Number.isFinite(stop.estimate_mins)
       ? Math.max(0, Math.round(stop.estimate_mins))
