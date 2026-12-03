@@ -1804,6 +1804,14 @@ export function TodayPage() {
 
   async function applyRealityUpdates(updates: RealityUpdate[]) {
     if (!session) return;
+    const hasUnmeasuredPartial = updates.some(
+      (update) => update.outcome === 'partial' &&
+        (!Number.isFinite(update.remainingMins) || (update.remainingMins ?? 0) <= 0)
+    );
+    if (hasUnmeasuredPartial) {
+      alert('Enter the remaining work estimate for every partial item before reshaping the day.');
+      return;
+    }
     setRealityCheckBusy(true);
     const carryDate = nextWorkSurfaceDate(new Date(), workDays);
     const summary = summarizeReshape(updates);
@@ -1875,8 +1883,9 @@ export function TodayPage() {
             spent += (Date.now() - new Date(task.started_at).getTime()) / 60000;
           }
           spent = u.actualMins != null ? u.actualMins : Math.round(spent);
-          const remaining = u.remainingMins ?? Math.max(5, Math.round(task.estimate_mins / 2));
-          const totalObserved = spent + remaining;
+          // Partial work needs an explicit remaining estimate from the user.
+          // Never derive it as a fraction of the original estimate.
+          const remaining = u.remainingMins!;
 
           const partialPatch: Partial<Task> = {
             status: 'pending',
