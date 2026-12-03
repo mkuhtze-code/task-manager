@@ -52,7 +52,7 @@ describe('remote MCP transport',()=>{
   const response=await POST(request({jsonrpc:'2.0',id:3,method:'tools/list'}));
   const body=await response.json();
   expect(body.result.tools.map((tool:{name:string})=>tool.name)).toEqual([
-   'dokkit_read_day','dokkit_list_jobs','dokkit_create_job','dokkit_create_meeting','dokkit_list_tasks','dokkit_revise_task','dokkit_create_tasks','dokkit_list_inbox','dokkit_revise_inbox_proposal','dokkit_dismiss_inbox_proposals','dokkit_approve_inbox_proposals','dokkit_list_meetings','dokkit_list_travel','dokkit_create_trip',
+   'dokkit_read_day','dokkit_list_jobs','dokkit_create_job','dokkit_create_meeting','dokkit_list_tasks','dokkit_revise_task','dokkit_create_tasks','dokkit_create_structured_tasks','dokkit_list_subtasks','dokkit_create_subtask','dokkit_revise_subtask','dokkit_list_inbox','dokkit_revise_inbox_proposal','dokkit_dismiss_inbox_proposals','dokkit_approve_inbox_proposals','dokkit_list_meetings','dokkit_list_travel','dokkit_create_trip',
   ]);
   expect(body.result.tools.every((tool:{name:string})=>!/(account|profile|preference|security|billing|entitlement|connection)/i.test(tool.name))).toBe(true);
  });
@@ -117,6 +117,40 @@ describe('remote MCP transport',()=>{
   expect(commit).toHaveBeenCalledOnce();
   expect(body.result.structuredContent.status).toBe('committed');
   expect(body.result.structuredContent.committed).toBe(1);
+ });
+ it('creates structured agent tasks without passing natural language through Capture interpretation',async()=>{
+  const proposals=[{proposalId:'agent-task-1',operation:'create',summary:'Call Jordan about warranty',estimateMins:30,jobId:'job-1',locationText:'Mellons Bay'}];
+  const response=await POST(request({jsonrpc:'2.0',id:31,method:'tools/call',params:{name:'dokkit_create_structured_tasks',arguments:{rawText:'Call Jordan about warranty at Mellons Bay',requestId:'7e57b5e4-3c6d-4c5b-8a2f-2e9c2a8f31c7',proposals,confirmed:true}}}));
+  const body=await response.json();
+  expect(body.result.isError).toBe(false);
+  expect(stage).toHaveBeenCalledOnce();
+  const stagedRequest=stage.mock.calls[0][0] as NextRequest;
+  const stagedBody=await stagedRequest.json();
+  expect(stagedBody).toMatchObject({source:'agent',requestId:'7e57b5e4-3c6d-4c5b-8a2f-2e9c2a8f31c7',batch:{source:'agent',rawText:'Call Jordan about warranty at Mellons Bay',proposals}});
+  expect(commit).toHaveBeenCalledOnce();
+ });
+ it('rejects structured agent task writes without confirmation',async()=>{
+  const response=await POST(request({jsonrpc:'2.0',id:32,method:'tools/call',params:{name:'dokkit_create_structured_tasks',arguments:{rawText:'Call Jordan',requestId:'7e57b5e4-3c6d-4c5b-8a2f-2e9c2a8f31c7',proposals:[{proposalId:'p1',operation:'create',summary:'Call Jordan'}]}}}));
+  const body=await response.json();
+  expect(body.result.isError).toBe(true);
+  expect(stage).not.toHaveBeenCalled();
+  expect(commit).not.toHaveBeenCalled();
+ });
+ it('creates a genuine subtask under an owner-scoped open task with idempotent identity',async()=>{
+  const task:any={select:vi.fn(()=>task),eq:vi.fn(()=>task),maybeSingle:vi.fn().mockResolvedValue({data:{id:'task-1',status:'pending'},error:null})};
+  const subtask:any={select:vi.fn(()=>subtask),eq:vi.fn(()=>subtask),order:vi.fn(()=>subtask),limit:vi.fn(()=>subtask),maybeSingle:vi.fn().mockResolvedValue({data:null,error:null}),insert:vi.fn(()=>subtask),single:vi.fn().mockResolvedValue({data:{id:'7e57b5e4-3c6d-4c5b-8a2f-2e9c2a8f31c7',task_id:'task-1',text:'Measure flashing',mins:20,done:false,order_index:0,created_at:'2026-12-03T00:00:00Z'},error:null})};
+  const verify:any={select:vi.fn(()=>verify),eq:vi.fn(()=>verify),single:vi.fn().mockResolvedValue({data:{id:'7e57b5e4-3c6d-4c5b-8a2f-2e9c2a8f31c7',task_id:'task-1',text:'Measure flashing',mins:20,done:false,order_index:0},error:null})};
+  dbFrom.mockImplementation((table:string)=>table==='tasks'?task:subtask);
+  subtask.maybeSingle.mockResolvedValueOnce({data:null,error:null}).mockResolvedValueOnce({data:null,error:null});
+  subtask.single.mockResolvedValue({data:{id:'7e57b5e4-3c6d-4c5b-8a2f-2e9c2a8f31c7',task_id:'task-1',text:'Measure flashing',mins:20,done:false,order_index:0,created_at:'2026-12-03T00:00:00Z'},error:null});
+  const originalFrom=dbFrom.getMockImplementation();
+  dbFrom.mockImplementation((table:string)=>table==='tasks'?task:subtask);
+  const response=await POST(request({jsonrpc:'2.0',id:33,method:'tools/call',params:{name:'dokkit_create_subtask',arguments:{taskId:'task-1',requestId:'7e57b5e4-3c6d-4c5b-8a2f-2e9c2a8f31c7',text:'Measure flashing',mins:20,confirmed:true}}}));
+  const body=await response.json();
+  expect(body.result.isError).toBe(false);
+  expect(body.result.structuredContent.subtask).toMatchObject({task_id:'task-1',text:'Measure flashing',mins:20});
+  expect(subtask.insert).toHaveBeenCalledWith(expect.objectContaining({id:'7e57b5e4-3c6d-4c5b-8a2f-2e9c2a8f31c7',user_id:'user-1',task_id:'task-1'}));
+  void originalFrom;
  });
  it('does not expose job creation without jobs:manage',async()=>{
   auth.mockResolvedValue({ok:true,userId:'user-1',tokenId:'token-1',scopes:['today:read','jobs:read']});
