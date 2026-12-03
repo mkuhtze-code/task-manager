@@ -229,13 +229,13 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
         })),
         ...travelDisplay,
       ];
-      const daySegments = deriveDayObjectSegments(taskRows, dayCommitments, 0, livePlan, date);
+      const daySegments = deriveDayObjectSegments(taskRows, dayCommitments, 0, livePlan ?? undefined, date);
       const allDayItems: DayItem[] = dayCommitments.filter((item) => item.all_day).map((item) => ({
         id: item.id, title: item.title, kind: item.kind === 'calendar' ? 'Calendar' : 'Meeting',
         time: 'All day', href: item.href,
       }));
       const anchors = taskRows.filter((row) => isDayAnchorWorkRow(row)).map((row) => ({
-        id: `task-${row.task.id}`, title: row.task.text, kind: 'All-day work',
+        id: `task-${row.task.id}`, title: row.task.text || 'All-day work', kind: 'All-day work',
         time: null, href: row.task.job_id ? `/jobs/${row.task.job_id}` : undefined,
         done: row.task.status === 'done',
       }));
@@ -255,7 +255,7 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
           : row.task.status === 'done' ? 'Done' : row.task.job_id ? jobs.find((job) => job.id === row.task.job_id)?.name ?? null : null;
         return {
           id: `task-${row.task.id}`,
-          title: row.task.text,
+          title: row.task.text || 'Task',
           kind: 'Task',
           time,
           href: row.task.job_id ? `/jobs/${row.task.job_id}` : undefined,
