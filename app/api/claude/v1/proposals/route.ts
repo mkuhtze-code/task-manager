@@ -112,11 +112,16 @@ export async function POST(request: NextRequest) {
         const same = prior.length === incoming.length && incoming.every((item) => {
           const saved = prior.find((candidate) => candidate.proposalId === item.proposalId);
           return !!saved && saved.operation === item.operation && saved.summary === item.summary &&
+            (saved.sourceText ?? null) === (item.sourceText ?? null) &&
             (saved.existingTaskId ?? null) === (item.existingTaskId ?? null) &&
+            (saved.jobId ?? null) === (item.jobId ?? null) &&
+            (saved.locationText ?? null) === (item.locationText ?? null) &&
             (saved.estimateMins ?? null) === (item.estimateMins ?? null) &&
             (saved.surfaceDate ?? null) === (item.surfaceDate ?? null) &&
             (saved.dueDate ?? null) === (item.dueDate ?? null) &&
-            (saved.intendedTime ?? null) === (item.intendedTime ?? null);
+            (saved.intendedTime ?? null) === (item.intendedTime ?? null) &&
+            (saved.timeRole ?? null) === (item.timeRole ?? null) &&
+            (saved.triggerCondition ?? null) === (item.triggerCondition ?? null);
         });
         if (!same) return NextResponse.json({ error: 'This requestId was already used for different structured proposals.' }, { status: 409 });
       }
@@ -160,6 +165,24 @@ export async function POST(request: NextRequest) {
     .single();
 
   if (saveError || !data) {
+    if (saveError?.code === '23505' && requestId && (source === 'claude' || source === 'agent')) {
+      const { data: raced, error: raceError } = await supabaseAdmin.from('integration_proposals')
+        .select('id,raw_text,proposals,status,created_at,expires_at')
+        .eq('user_id', auth.userId).eq('source', source).eq('request_id', requestId).maybeSingle();
+      if (raceError) return NextResponse.json({ error: 'The task request collided with another write and could not be recovered.' }, { status: 503 });
+      if (raced && raced.raw_text === rawText) {
+        return NextResponse.json({
+          status: raced.status,
+          proposalId: raced.id,
+          createdAt: raced.created_at,
+          expiresAt: raced.expires_at,
+          reviewRequired: raced.status !== 'committed',
+          committed: raced.status === 'committed',
+          message: 'Recovered the existing request after a concurrent retry; no duplicate batch was created.',
+          proposals: Array.isArray(raced.proposals) ? raced.proposals : [],
+        }, { status: 200 });
+      }
+    }
     console.error('[claude-proposals] stage failed', saveError?.message);
     return NextResponse.json({ error: 'Could not stage the proposal for review.' }, { status: 500 });
   }
