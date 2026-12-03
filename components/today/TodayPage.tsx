@@ -833,10 +833,10 @@ export function TodayPage() {
       { data: settings },
       { data: meetingRows },
       { data: eventRows },
-      { data: futureMeetingRows },
-      { data: futureEventRows },
-      { data: futureTripDayRows },
-      { data: futureTripRows },
+      { data: futureMeetingRows, error: futureMeetingsError },
+      { data: futureEventRows, error: futureEventsError },
+      { data: futureTripDayRows, error: futureTripDaysError },
+      { data: futureTripRows, error: futureTripsError },
       { data: jobRows },
       { data: historyRows },
       { data: aliasRows },
@@ -1008,6 +1008,7 @@ export function TodayPage() {
       console.warn('Could not load future Travel commitments for allocation:', futureActivitiesResult.error.message);
     }
     const futureActivities = (futureActivitiesResult.data || []) as Array<TravelPresenceStop & { trip_day_id: string }>;
+    const futurePlanningUnavailable = Boolean(futureMeetingsError || futureEventsError || futureTripDaysError || futureTripsError || futureActivitiesResult.error);
     const planningTaskRows = (taskError ? loadCachedOpenTasks(userId).tasks : (taskRows || [])) as Task[];
     const planningWorkStart = settings?.work_start || '08:00';
     const planningWorkEnd = settings?.work_end || '16:00';
