@@ -188,6 +188,26 @@ export function RealityCheckSheet({ tasks, onClose, onReshape, busy }: Props) {
                           <strong>{outcome === 'done' ? 'Time it took' : 'Time spent so far'}</strong>
                           <span>{sourceLabel && chosenMinutes != null ? `${sourceLabel} · ${fmtMins(chosenMinutes)}` : chosenMinutes != null ? fmtMins(chosenMinutes) : 'Choose a time'}</span>
                         </div>
+                        <div className="reality-actual-entry">
+                          <label htmlFor={`reality-actual-${task.id}`}>Exact time recorded</label>
+                          <div className="reality-remaining-block__control">
+                            <input
+                              id={`reality-actual-${task.id}`}
+                              type="number"
+                              inputMode="numeric"
+                              min={1}
+                              step={1}
+                              value={actualMins[task.id] ?? ''}
+                              aria-invalid={actualMins[task.id] != null && (!Number.isSafeInteger(actualMins[task.id]) || actualMins[task.id]! <= 0)}
+                              disabled={busy}
+                              onChange={(event) => {
+                                const value = event.target.value === '' ? undefined : Number(event.target.value);
+                                setActualMins((previous) => ({ ...previous, [task.id]: value }));
+                              }}
+                            />
+                            <span>minutes</span>
+                          </div>
+                        </div>
                         <div className="reality-mins-options">
                           {(outcome === 'done'
                             ? [
