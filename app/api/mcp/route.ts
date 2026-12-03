@@ -175,7 +175,16 @@ export async function POST(request: NextRequest) {
       const { data: last, error: orderError } = await supabaseAdmin.from('subtasks').select('order_index').eq('user_id', auth.userId).eq('task_id', args.taskId).order('order_index', { ascending: false }).limit(1).maybeSingle();
       if (orderError) throw orderError;
       const { data: created, error: createError } = await supabaseAdmin.from('subtasks').insert({ id: args.requestId, user_id: auth.userId, task_id: args.taskId, text: args.text.trim(), mins: args.mins ?? 0, done: false, order_index: (last?.order_index ?? -1) + 1 }).select('id,task_id,text,mins,done,order_index,created_at').single();
-      if (createError) throw createError;
+      if (createError) {
+        if (createError.code === '23505') {
+          const { data: raced, error: raceError } = await supabaseAdmin.from('subtasks').select('id,task_id,text,mins,done,order_index').eq('id', args.requestId).eq('user_id', auth.userId).maybeSingle();
+          if (raceError) throw raceError;
+          if (raced && raced.task_id === args.taskId && raced.text === args.text.trim() && raced.mins === (args.mins ?? 0)) return toolResult(rpc.id, { subtask: raced, alreadyExisted: true });
+          return toolError(rpc.id, 'This requestId was concurrently used for different subtask details.');
+        }
+        throw createError;
+      }
+      if (!created) throw new Error('Subtask insert returned no record.');
       const { data: verified, error: verifyError } = await supabaseAdmin.from('subtasks').select('id,task_id,text,mins,done,order_index').eq('id', created.id).eq('user_id', auth.userId).single();
       if (verifyError || !verified) throw verifyError ?? new Error('Subtask write could not be verified.');
       return toolResult(rpc.id, { subtask: verified, alreadyExisted: false });
