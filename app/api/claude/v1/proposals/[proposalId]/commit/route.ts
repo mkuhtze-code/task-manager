@@ -85,7 +85,7 @@ export async function POST(request: NextRequest, context: Context) {
   // Email and every other external source retain the owner-only Incoming gate.
   const conversationallyConfirmed = machineAuth.ok &&
     machineAuth.scopes.includes('tasks:manage') &&
-    batch.source === 'claude' &&
+    (batch.source === 'claude' || batch.source === 'agent') &&
     batch.status === 'needs_review' &&
     body.confirmed === true;
   const ownerApprovedIncoming = ownerSessionAuth && batch.status === 'approved';
@@ -129,12 +129,18 @@ export async function POST(request: NextRequest, context: Context) {
     context: graph,
   });
   const groundedById = new Map(groundedPending.map((proposal) => [proposal.proposalId, proposal]));
-  const resolvedPending = resolved.map((proposal) => {
-    const original = groundedById.get(proposal.proposalId);
-    // Explicit task revisions have already validated their exact field allow-list,
-    // workspace Job and target task. Do not re-infer or overwrite those values.
-    return original?.legacyFields?.taskRevision === true ? original : proposal;
-  });
+  const resolvedPending = batch.source === 'agent'
+    // Structured agent proposals have already been validated and grounded at
+    // staging. Re-running natural-language resolution here would undo the
+    // agent's explicit structured decisions. Workspace ownership and open
+    // target checks above are still repeated immediately before commit.
+    ? groundedPending
+    : resolved.map((proposal) => {
+        const original = groundedById.get(proposal.proposalId);
+        // Explicit task revisions have already validated their exact field allow-list,
+        // workspace Job and target task. Do not re-infer or overwrite those values.
+        return original?.legacyFields?.taskRevision === true ? original : proposal;
+      });
   const stagedProposals = [...alreadyCreated, ...resolvedPending];
 
   const { data: orderRow } = await supabaseAdmin.from('tasks')
