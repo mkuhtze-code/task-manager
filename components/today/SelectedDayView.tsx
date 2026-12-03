@@ -35,7 +35,13 @@ type DayItem = {
 type DayGroup = { id: string; label: string; items: DayItem[] };
 type SelectedTaskRow = DayObjectRow & { task: Task };
 
-function addCalendarDays(date: string, amount: number): string {\n  const next = localDayStart(date, '12:00');\n  next.setDate(next.getDate() + amount);\n  return localDateStr(next);\n}\n\nfunction localDayStart(date: string, clock = '00:00') {
+function addCalendarDays(date: string, amount: number): string {
+  const next = localDayStart(date, '12:00');
+  next.setDate(next.getDate() + amount);
+  return localDateStr(next);
+}
+
+function localDayStart(date: string, clock = '00:00') {
   const [year, month, day] = date.split('-').map(Number);
   const [hour, minute] = clock.split(':').map(Number);
   return new Date(year, month - 1, day, hour, minute);
