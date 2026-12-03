@@ -61,6 +61,27 @@ describe('agent proposal review adapter', () => {
     });
   });
 
+  it('preserves an agent-supplied Job and location only after the Job ID is grounded in the owner graph', () => {
+    const result = createAgentCaptureInterpretation({
+      source: 'agent',
+      batchId: 'batch-structured-links',
+      rawText: 'Call Jordan about warranty',
+      proposals: [{
+        ...proposal,
+        jobId: 'job-1',
+        locationText: '12 Munstead Road',
+      }],
+    }, {
+      tasks: [],
+      jobs: [{ id: 'job-1', name: '12 Munstead Flashing' }],
+      places: [],
+    });
+    expect(result?.proposals[0]).toMatchObject({
+      jobId: 'job-1',
+      locationText: '12 Munstead Road',
+    });
+  });
+
   it('accepts updates only for open tasks in the authorised graph', () => {
     const update = {
       ...proposal,
