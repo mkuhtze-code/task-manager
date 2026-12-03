@@ -6346,3 +6346,134 @@ a.selected-day-item:focus-visible {
     transform: none;
   }
 }
+
+
+/* Unified Today ledger: every period is visible in one chronological stack. */
+.today-period-board__ledger {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.today-period-board__period {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: clamp(14px, 3vw, 20px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--surface) 94%, var(--paper));
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+.today-period-board__period[data-empty="true"] {
+  background: color-mix(in srgb, var(--surface) 72%, var(--paper));
+}
+.today-period-board__period[data-drop-active="true"] {
+  outline: 2px solid var(--steel);
+  outline-offset: 2px;
+}
+.today-period-board__period-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.today-period-board__period-heading > div { display: grid; gap: 4px; min-width: 0; }
+.today-period-board__period-heading h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(1.1rem, 4vw, 1.35rem);
+  font-weight: 760;
+  letter-spacing: -.035em;
+  line-height: 1.1;
+}
+.today-period-board__period-heading p {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 11px;
+}
+.today-period-board__period-count {
+  flex: 0 0 auto;
+  color: var(--ink-muted);
+  font-size: 11px;
+  font-weight: 650;
+}
+.today-period-board__period-load {
+  width: 100%;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 9%, var(--paper));
+}
+.today-period-board__period-load > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--steel);
+}
+.today-period-board__period-content {
+  display: grid;
+  min-width: 0;
+}
+.today-period-board__period-content .today-period-board__empty-period {
+  margin: 0;
+  padding: 8px 0 2px;
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+.today-period-board__ledger-skeleton {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.today-period-board__period-skeleton {
+  display: grid;
+  gap: var(--space-2);
+  min-height: 112px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+.today-period-board__period-skeleton span {
+  display: block;
+  width: 42%;
+  min-height: 12px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--ink) 8%, var(--paper));
+}
+.today-period-board__period-skeleton span:nth-child(2) { width: 76%; }
+.today-period-board__period-skeleton span:nth-child(3) { width: 58%; }
+.today-task-sheet__placement {
+  display: grid;
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.today-task-sheet__placement > span {
+  color: var(--ink-muted);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .1em;
+}
+.today-task-sheet__placement > div {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.today-task-sheet__placement button {
+  min-height: 40px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 650;
+}
+@media (max-width: 420px) {
+  .today-task-sheet__placement > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .today-period-board__period { transition: none; }
+}
