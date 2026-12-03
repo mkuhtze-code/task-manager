@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildLiveDayPlan } from '../liveDay';
 import type { Task } from '@/lib/taskTypes';
 import type { HistoricalTask } from '@/lib/taskIntelligence';
+import { buildRuntimeObservations } from '@/lib/thinking/runtimeObservations';
 
 function task(id: string, text: string, estimate: number, dueToday = false): Task {
   return {
@@ -31,6 +32,28 @@ describe('buildLiveDayPlan carry projection', () => {
     expect(plan.byId.inferred.projectedStartMs).toBe(new Date(2026, 10, 5, 9, 0).getTime());
     expect(plan.fitsIds).toContain('inferred');
     expect(plan.pack.placedIds).toContain('inferred');
+  });
+
+  it('does not let a learned defer signal hide work when a free block is available', () => {
+    const history = [
+      { text: 'Prepare site report', actual_mins: 60, created_at: '2026-10-20T09:00:00.000Z', completed_at: '2026-10-21T09:00:00.000Z' },
+      { text: 'Prepare site report', actual_mins: 55, created_at: '2026-10-22T09:00:00.000Z', completed_at: '2026-10-23T09:00:00.000Z' },
+      { text: 'Prepare site report', actual_mins: 58, created_at: '2026-10-24T09:00:00.000Z', completed_at: '2026-10-25T09:00:00.000Z' },
+    ] as HistoricalTask[];
+    const plan = buildLiveDayPlan({
+      now: new Date(2026, 10, 5, 9, 0),
+      openTasks: [task('history-defer', 'Prepare site report', 60)],
+      history,
+      runtime: buildRuntimeObservations(history),
+      remainingWindowMins: 420,
+      workEndMins: 17 * 60,
+    });
+
+    expect(plan.byId['history-defer'].inWindow).toBe(true);
+    expect(plan.fitsIds).toContain('history-defer');
+    expect(plan.overflowIds).not.toContain('history-defer');
+    expect(plan.byId['history-defer'].fit).toBe('possible');
+    expect(plan.byId['history-defer'].reason).toContain('there is room today');
   });
 
   it('does not also place a learned carry candidate into today time windows', () => {
