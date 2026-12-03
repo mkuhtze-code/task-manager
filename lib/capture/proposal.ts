@@ -37,8 +37,6 @@ export type CaptureProposalItem = {
   triggerCondition?: string | null;
   estimateMins?: number | null;
   existingTaskId?: string | null;
-  /** Required concurrency token for structured agent updates. */
-  expectedUpdatedAt?: string;
   jobId?: string | null;
   locationText?: string | null;
   blocked?: boolean;
