@@ -49,12 +49,12 @@ function isProposal(value: unknown): value is CaptureProposalItem {
     (typeof value.estimateMins !== 'number' || !Number.isInteger(value.estimateMins) || value.estimateMins < 0 || value.estimateMins > 1440)
   ) return false;
   const validDate = (date: unknown) => date === undefined || date === null ||
-    (typeof date === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(date) &&
+    (typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) &&
       !Number.isNaN(Date.parse(date + 'T00:00:00.000Z')) &&
       new Date(date + 'T00:00:00.000Z').toISOString().slice(0, 10) === date);
   if (!validDate(value.surfaceDate) || !validDate(value.dueDate)) return false;
   if (value.intendedTime !== undefined && value.intendedTime !== null &&
-    (typeof value.intendedTime !== 'string' || !/^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(value.intendedTime))) return false;
+    (typeof value.intendedTime !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value.intendedTime))) return false;
   if (
     value.timeRole !== undefined &&
     !['act', 'event', 'deadline', 'arrival', 'conditional', 'unknown'].includes(String(value.timeRole))
