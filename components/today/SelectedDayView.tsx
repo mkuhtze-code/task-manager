@@ -11,7 +11,6 @@ import { buildLiveDayPlan } from '@/lib/thinking/v3/liveDay';
 import { buildDayCommitments, computeAvailability } from '@/lib/calendar/planning';
 import {
   DAY_SEGMENTS,
-  commitmentDurationMins,
   commitmentMinute,
   deriveDayObjectSegments,
   isDayAnchorWorkRow,
@@ -51,12 +50,6 @@ function clockLabel(value: string | null | undefined): string | null {
 function timeOfDay(value: string | null | undefined): string | null {
   if (!value) return null;
   return taskMinute(value) == null ? clockLabel(value) : value;
-}
-
-function minuteLabel(minute: number | null): string | null {
-  if (minute == null || !Number.isFinite(minute)) return null;
-  const date = new Date(2000, 0, 1, Math.floor(minute / 60), minute % 60);
-  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
 export default function SelectedDayView({ date, userId }: { date: string; userId: string }) {
