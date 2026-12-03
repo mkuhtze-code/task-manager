@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
 import type { TravelPresenceStop } from '@/lib/travelPresence';
 import { deriveDayTravelProjection } from '@/lib/today/dayTravelProjection';
+import { deriveTravelDayCommitments } from '@/lib/today/travelDayCommitments';
 import { localDateStr as travelLocalDateStr } from '@/lib/travelContext';
 import {
   resolveTodayTravelWindow,
@@ -216,9 +217,12 @@ export function TodayPage() {
   const [selectedDate, setSelectedDate] = useState<string>(() => localDateStr(new Date()));
 
   const [meetings, setMeetings] = useState<Meeting[]>([]);
-  const [travelStopsToday, setTravelStopsToday] = useState<
-    TravelPresenceStop[]
-  >([]);
+  const [travelStopsToday, setTravelStopsToday] = useState<Array<TravelPresenceStop & {
+    fixed_time?: string | null;
+    time_type?: string | null;
+    location_text?: string | null;
+    activity_type?: string | null;
+  }>>([]);
   const [travelTodayContext, setTravelTodayContext] = useState<{
     tripId: string;
     tripName: string;
@@ -2102,7 +2106,7 @@ export function TodayPage() {
       }
       const { data: acts } = await supabase
         .from('activities')
-        .select('id, text, status, stop_kind, presence, estimate_mins, job_id, activity_type')
+        .select('id, text, status, stop_kind, presence, estimate_mins, job_id, activity_type, fixed_time, time_type, location_text')
         .eq('trip_day_id', dayRow.id)
         .eq('user_id', uid);
       if (cancelled) return;
@@ -2228,6 +2232,19 @@ export function TodayPage() {
   });
   const taskCapacity = travelComposition.taskCapacity;
   const travelBlockedMins = travelComposition.blockedMins;
+  const travelDayCommitments = travelTodayContext
+    ? (() => {
+        const projection = deriveTravelDayCommitments(travelStopsToday, todayStr, travelTodayContext.tripId);
+        return {
+          ...projection,
+          display: projection.display.map((item) => {
+            const stop = travelStopsToday.find((candidate) => item.id === 'travel-' + candidate.id);
+            const jobName = stop?.job_id ? jobs.find((job) => job.id === stop.job_id)?.name : null;
+            return { ...item, detail: item.detail || jobName || null };
+          }),
+        };
+      })()
+    : { display: [], planning: [] };
   const travelRegimeLabel = todayTravelRegimeLabel({
     tripName: travelTodayContext?.tripName ?? null,
     tripIntent: travelTodayContext?.intent ?? null,
@@ -2283,7 +2300,7 @@ export function TodayPage() {
               clusters,
               runtime,
               remainingWindowMins: taskCapacity,
-              commitments: dayCommitments,
+              commitments: [...dayCommitments, ...travelDayCommitments.planning],
               now,
               workEndMins: workEndMinutes,
             })
@@ -2339,12 +2356,10 @@ export function TodayPage() {
   // Today is the integrator: manual meetings and calendar commitments are
   // represented together so the day shows the same time object the Meetings
   // surface owns, rather than silently treating meetings as capacity only.
-  const activeCommitments = deriveActiveCommitments({
-    calendarEvents,
-    todayMeetings,
-    jobs,
-    now,
-  });
+  const activeCommitments = [
+    ...deriveActiveCommitments({ calendarEvents, todayMeetings, jobs, now }),
+    ...travelDayCommitments.display,
+  ].sort((a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime());
 
   const overloaded = isWorkDay && minutesLeftToday > 0 && remainingWorkMins > minutesLeftToday;
 
@@ -2363,7 +2378,7 @@ export function TodayPage() {
     history,
     runtime: runtime,
     remainingWindowMins: Math.max(taskCapacity, 0),
-    commitments: dayCommitments,
+    commitments: [...dayCommitments, ...travelDayCommitments.planning],
     workEndMins: workEndMinutes,
     remainingWorkMins,
   });

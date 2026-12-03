@@ -246,6 +246,57 @@ describe('Today day-object contextual follow-ups', () => {
     expect(segments.find((segment) => segment.id === 'unplaced')?.rows.map((item) => item.task.id)).toEqual(['unplaced']);
     expect(segments.find((segment) => segment.id === 'unplaced')?.loadMins).toBe(20);
   });
+
+
+  it('keeps untimed meetings visible without calling them placement failures', () => {
+    const meeting = {
+      id: 'meeting-untimed',
+      title: 'Phone call',
+      start_at: '2026-11-26T12:00:00',
+      end_at: '2026-11-26T12:00:00',
+      all_day: false,
+      href: '/meetings/meeting-untimed',
+      kind: 'meeting' as const,
+      scheduled: false,
+    };
+    const segments = deriveDayObjectSegments([], [meeting], 0, undefined, '2026-11-26');
+    expect(segments.find((segment) => segment.id === 'untimed')?.commitments).toEqual([meeting]);
+    expect(segments.some((segment) => segment.id === 'unplaced')).toBe(false);
+  });
+
+  it('places a fixed-time Travel stop without a duration at its real clock, without reserving invented minutes', () => {
+    const stop = {
+      id: 'travel-point',
+      title: 'Collect keys',
+      start_at: '2026-11-26T10:15:00',
+      end_at: '2026-11-26T10:15:00',
+      all_day: false,
+      href: '/travel/trip-1',
+      kind: 'travel' as const,
+      scheduled: true,
+    };
+    const segments = deriveDayObjectSegments([], [stop], 0, undefined, '2026-11-26');
+    expect(segments.find((segment) => segment.id === 'morning')?.commitments).toEqual([stop]);
+    expect(segments.find((segment) => segment.id === 'morning')?.loadMins).toBe(0);
+    expect(segments.some((segment) => segment.id === 'travel')).toBe(false);
+  });
+
+  it('keeps untimed Travel stops visible in a distinct Travel lane', () => {
+    const stop = {
+      id: 'travel-stop',
+      title: 'Pick up materials',
+      start_at: '2026-11-26T12:00:00',
+      end_at: '2026-11-26T12:00:00',
+      all_day: false,
+      href: '/travel/trip-1',
+      kind: 'travel' as const,
+      detail: 'East Tamaki',
+    };
+    const segments = deriveDayObjectSegments([], [stop], 0, undefined, '2026-11-26');
+    expect(segments.find((segment) => segment.id === 'travel')?.commitments).toEqual([stop]);
+    expect(segments.some((segment) => segment.id === 'unplaced')).toBe(false);
+  });
+
 });
 
 

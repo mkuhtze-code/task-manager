@@ -36,8 +36,12 @@ export type DayObjectCommitment = {
   end_at: string;
   all_day: boolean;
   href?: string;
-  kind?: 'meeting' | 'calendar';
+  kind?: 'meeting' | 'calendar' | 'travel';
+  status?: string | null;
+  detail?: string | null;
   jobLabel?: string | null;
+  /** A zero-duration fixed-time stop is a timed point, not an unplaced item. */
+  scheduled?: boolean;
 };
 
 export type DayObjectSegment<T extends DayObjectRow = DayObjectRow, C extends DayObjectCommitment = DayObjectCommitment> = {
@@ -80,7 +84,7 @@ export function commitmentMinute(value: string): number | null {
 }
 
 export function commitmentDurationMins(commitment: DayObjectCommitment): number {
-  if (commitment.all_day) return 0;
+  if (commitment.all_day || commitment.status === 'done') return 0;
   const minutes = Math.round((new Date(commitment.end_at).getTime() - new Date(commitment.start_at).getTime()) / 60000);
   return Number.isFinite(minutes) ? Math.max(0, minutes) : 0;
 }
@@ -146,13 +150,22 @@ function disposition<T extends DayObjectRow, C extends DayObjectCommitment>(
 function isValidCommitmentRange(commitment: DayObjectCommitment): boolean {
   const start = new Date(commitment.start_at).getTime();
   const end = new Date(commitment.end_at).getTime();
-  return Number.isFinite(start) && Number.isFinite(end) && end > start;
+  return Number.isFinite(start) && Number.isFinite(end) && (end > start || (end === start && commitment.kind === 'travel' && commitment.scheduled === true));
 }
 
 function commitmentOverlapOnDate(commitment: DayObjectCommitment, viewedDate: string): { minute: number; minutes: number } | null {
   const start = new Date(commitment.start_at).getTime();
   const end = new Date(commitment.end_at).getTime();
-  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return null;
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return null;
+  if (end === start) {
+    if (commitment.kind !== 'travel' || commitment.scheduled !== true) return null;
+    const point = new Date(start);
+    const [year, month, day] = viewedDate.split('-').map(Number);
+    const dayStart = new Date(year, month - 1, day).getTime();
+    const dayEnd = new Date(year, month - 1, day + 1).getTime();
+    if (start < dayStart || start >= dayEnd) return null;
+    return { minute: point.getHours() * 60 + point.getMinutes(), minutes: 0 };
+  }
   const [year, month, day] = viewedDate.split('-').map(Number);
   const dayStart = new Date(year, month - 1, day).getTime();
   const dayEnd = new Date(year, month - 1, day + 1).getTime();
@@ -187,7 +200,7 @@ export function deriveDayObjectSegments<
       const overlap = commitmentOverlapOnDate(commitment, viewedDate);
       return overlap !== null && overlap.minute >= segment.range[0] && overlap.minute < segment.range[1];
     });
-    return { ...segment, rows: items, commitments: fixedItems, loadMins: plannedLoad(items, plan) + travelLoad(items, driveFromBaseMins) + fixedItems.reduce((total, c) => total + (commitmentOverlapOnDate(c, viewedDate)?.minutes ?? 0), 0) };
+    return { ...segment, rows: items, commitments: fixedItems, loadMins: plannedLoad(items, plan) + travelLoad(items, driveFromBaseMins) + fixedItems.reduce((total, c) => total + (c.status === 'done' ? 0 : commitmentOverlapOnDate(c, viewedDate)?.minutes ?? 0), 0) };
   });
   const unplaced = dateRows.filter((row) => row.task.time_role === 'conditional' || rowMinute(row, plan, viewedDate) === null);
   const waiting = unplaced.filter((row) => row.task.time_role === 'conditional');
@@ -214,12 +227,17 @@ export function deriveDayObjectSegments<
     const start = new Date(commitment.start_at);
     return Number.isNaN(start.getTime()) || localDateStr(start) === viewedDate;
   });
+  const travelStops = invalidCommitments.filter((commitment) => commitment.kind === 'travel');
+  const untimedCommitments = invalidCommitments.filter((commitment) => commitment.kind !== 'travel' && commitment.scheduled === false);
+  const otherInvalidCommitments = invalidCommitments.filter((commitment) => commitment.kind !== 'travel' && commitment.scheduled !== false);
   const extra = [
+    disposition<T, C>('travel', 'Travel stops', [], travelStops, driveFromBaseMins, plan),
+    disposition<T, C>('untimed', 'Untimed commitments', [], untimedCommitments, driveFromBaseMins, plan),
     disposition<T, C>('carry', 'Can move to another day', carry, [], driveFromBaseMins, plan),
     disposition<T, C>('later', 'Likely later', later, [], driveFromBaseMins, plan),
     disposition<T, C>('blocked', 'Blocked by today plan', blocked, [], driveFromBaseMins, plan),
     disposition<T, C>('waiting', 'Waiting for a trigger', waiting, [], driveFromBaseMins, plan),
-    disposition<T, C>('unplaced', 'Placement exceptions', needsPlacement, invalidCommitments, driveFromBaseMins, plan),
+    disposition<T, C>('unplaced', 'Placement exceptions', needsPlacement, otherInvalidCommitments, driveFromBaseMins, plan),
   ].filter((item): item is DayObjectSegment<T, C> => item !== null);
   return [...segments, ...extra];
 }

@@ -336,7 +336,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                   {entries.map(entry => {
                     if (entry.kind === 'commitment') {
                       const item = entry.item;
-                      const content = <><span>{clockLabel(item.start_at)}</span><strong>{item.title}</strong><small>{fmtMins(commitmentDurationMins(item))}</small></>;
+                      const content = <><span>{clockLabel(item.start_at)}</span><strong>{item.title}</strong><small>{item.status === 'done' ? 'Done' : fmtMins(commitmentDurationMins(item))}{item.detail ? ` · ${item.detail}` : ''}</small></>;
                       return item.href
                         ? <Link key={entry.id} className="today-period-board__commitment" data-kind={item.kind ?? 'calendar'} href={item.href}>{content}</Link>
                         : <div key={entry.id} className="today-period-board__commitment" data-kind={item.kind ?? 'calendar'}>{content}</div>;
