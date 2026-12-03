@@ -65,16 +65,16 @@ describe('agent proposal review adapter', () => {
       rawText: 'Call Jordan about warranty',
       proposals: [{
         ...proposal,
-        jobId: 'job-1',
+        jobId: '22222222-2222-4222-8222-222222222222',
         locationText: '12 Munstead Road',
       }],
     }, {
       tasks: [],
-      jobs: [{ id: 'job-1', name: '12 Munstead Flashing' }],
+      jobs: [{ id: '22222222-2222-4222-8222-222222222222', name: '12 Munstead Flashing' }],
       places: [],
     });
     expect(result?.proposals[0]).toMatchObject({
-      jobId: 'job-1',
+      jobId: '22222222-2222-4222-8222-222222222222',
       locationText: '12 Munstead Road',
     });
   });
@@ -83,20 +83,20 @@ describe('agent proposal review adapter', () => {
     const update = {
       ...proposal,
       operation: 'update' as const,
-      existingTaskId: 'task-1',
+      existingTaskId: '33333333-3333-4333-8333-333333333333',
     };
     const context = {
-      tasks: [{ id: 'task-1', text: 'Call Jordan about warranty', status: 'pending' }],
+      tasks: [{ id: '33333333-3333-4333-8333-333333333333', text: 'Call Jordan about warranty', status: 'pending' }],
       jobs: [],
       places: [],
     };
     const result = createAgentCaptureInterpretation({
       source: 'agent', batchId: 'batch-update', rawText: 'Call Jordan about warranty', proposals: [update],
     }, context);
-    expect(result?.proposals[0]).toMatchObject({ operation: 'update', existingTaskId: 'task-1' });
+    expect(result?.proposals[0]).toMatchObject({ operation: 'update', existingTaskId: '33333333-3333-4333-8333-333333333333' });
     expect(createAgentCaptureInterpretation({
       source: 'agent', batchId: 'batch-update-invalid', rawText: 'Call Jordan about warranty',
-      proposals: [{ ...update, existingTaskId: 'other-user-task' }],
+      proposals: [{ ...update, existingTaskId: '44444444-4444-4444-8444-444444444444' }],
     }, context)).toBeNull();
   });
 
