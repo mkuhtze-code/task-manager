@@ -33,6 +33,7 @@ type DayItem = {
 };
 
 type DayGroup = { id: string; label: string; items: DayItem[] };
+type SelectedTaskRow = DayObjectRow & { task: Task };
 
 function localDayStart(date: string, clock = '00:00') {
   const [year, month, day] = date.split('-').map(Number);
@@ -185,7 +186,7 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
           })
         : null;
 
-      const taskRows: DayObjectRow[] = selectedTasks.map((task) => {
+      const taskRows: SelectedTaskRow[] = selectedTasks.map((task) => {
         const actualClock = task.status === 'done' && task.completed_at && localDateStr(new Date(task.completed_at)) === date
           ? new Date(task.completed_at).toTimeString().slice(0, 5)
           : task.intended_time;
@@ -239,7 +240,7 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
         done: row.task.status === 'done',
       }));
 
-      const toTaskItem = (row: DayObjectRow): DayItem => {
+      const toTaskItem = (row: SelectedTaskRow): DayItem => {
         const plan = livePlan?.byId[row.task.id];
         const projected = plan?.inWindow && plan.projectedStartMs != null
           ? new Date(plan.projectedStartMs)
