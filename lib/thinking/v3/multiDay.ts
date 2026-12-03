@@ -185,7 +185,16 @@ export function buildMultiDayAllocation(params: {
     }
 
     let windows = freeWindows(planningNow, workEndMins, commitments);
-    let reserve = Math.max(0, Math.round(dayInputs.get(date)?.reservedMins ?? 0));
+    const allDayAnchorMins = params.tasks
+      .filter((task) => {
+        if (task.status === 'done' || task.time_role !== 'event' || validClock(task.intended_time) || (task.estimate_mins || 0) < 240) return false;
+        const surfaceDate = parseDate(task.surface_date);
+        const dueDate = parseDate(task.due_date);
+        const fixedDate = surfaceDate ? (surfaceDate >= startDate ? surfaceDate : startDate) : (dueDate && dueDate >= startDate ? dueDate : startDate);
+        return fixedDate === date;
+      })
+      .reduce((total, task) => total + remainingFixedMins(task), 0);
+    let reserve = Math.max(0, Math.round((dayInputs.get(date)?.reservedMins ?? 0) + allDayAnchorMins));
     for (const window of [...windows].reverse()) {
       if (reserve <= 0) break;
       const take = Math.min(window.mins, reserve);
