@@ -6124,3 +6124,24 @@ a.selected-day-item:focus-visible {
   .patterns-shell .pk-card-hit:hover,
   .patterns-shell .pk-card-hit:active { transform: none; }
 }
+
+
+@media (prefers-reduced-motion: reduce) {
+  .account-portal .account-subnav-item,
+  .account-portal .account-meter-fill,
+  .prefs-page .prefs-nav a,
+  .prefs-page .segmented-btn,
+  .prefs-page .sort-option-btn,
+  .prefs-page .day-toggle-btn,
+  .prefs-page .settings-check-row {
+    transition: none;
+  }
+  .account-portal .account-subnav-item:hover,
+  .account-portal .account-subnav-item:active,
+  .prefs-page .prefs-nav a:hover,
+  .prefs-page .sort-option-btn:hover,
+  .prefs-page .settings-check-row:hover,
+  .prefs-page :is(.segmented-btn, .sort-option-btn, .day-toggle-btn, .settings-check-row):active {
+    transform: none;
+  }
+}
