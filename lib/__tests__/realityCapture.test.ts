@@ -95,6 +95,8 @@ describe('Reality Check evidence defaults and validation', () => {
       .toContain('missing its identity');
     expect(validateRealityUpdates([{ taskId: 't1', outcome: 'done', actualMins: 0 }]))
       .toContain('positive whole number');
+    expect(validateRealityUpdates([{ taskId: 't1', outcome: 'done', actualMins: 12.5 }]))
+      .toContain('positive whole number');
   });
 
   it('accepts unmeasured Done outcomes without inventing duration', () => {
