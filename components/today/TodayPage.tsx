@@ -2547,7 +2547,7 @@ export function TodayPage() {
   const weekdayLabel = selectedDateValue.toLocaleDateString(undefined, { weekday: 'long' });
   const dateOnlyLabel = selectedDateValue.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
-  const liveDayPlan = todayAllocationDay?.plan ?? buildLiveDayPlan({
+  const liveDayPlan = buildLiveDayPlan({
     now,
     openTasks: ordered.filter((x) => x.status !== 'done'),
     orderedIds: ordered.filter((x) => x.status !== 'done').map((x) => x.id),
