@@ -28,6 +28,7 @@ import JobFilesPanel from '@/components/JobFilesPanel';
 import JobObservationsPanel from '@/components/JobObservationsPanel';
 import JobSwitcher from '@/components/JobSwitcher';
 import JobWorkPlan from '@/components/jobs/JobWorkPlan';
+import JobFocusBridge from '@/components/jobs/JobFocusBridge';
 import PillReveal from '@/components/PillReveal';
 import JobTripPill from '@/components/JobTripPill';
 import JobSiteDays from '@/components/JobSiteDays';
@@ -886,48 +887,14 @@ export default function JobDetailPage() {
           </section>
 
           {!done && (
-            <section className="job-focus-bridge" aria-label="Next action and Today placement">
-              <div className="job-focus-bridge__copy">
-                <span className="job-focus-bridge__eyebrow">NEXT IN THIS JOB</span>
-                {nextTask ? (
-                  <>
-                    <h2>{nextTask.text}</h2>
-                    <p>
-                      {nextTask.location_text ? nextTask.location_text + ' · ' : ''}
-                      {fmtMins(remainingForTask(nextTask))} remaining
-                      {nextTaskOnToday ? ' · Already on Today' : ' · Not on Today'}
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <h2>Define the next move</h2>
-                    <p>This job has no open task yet. Add one when you are ready to move the work forward.</p>
-                  </>
-                )}
-              </div>
-              <div className="job-focus-bridge__action">
-                {nextTask ? (
-                  nextTaskOnToday ? (
-                    <span className="job-focus-bridge__state" role="status">
-                      <span aria-hidden="true" /> On Today
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      className="btn-steel"
-                      onClick={() => void surfaceOnToday(nextTask.id)}
-                      data-testid="job-next-task-on-today"
-                    >
-                      Put on Today <ChevronIcon size={14} />
-                    </button>
-                  )
-                ) : (
-                  <button type="button" className="btn-steel" onClick={openCapture}>
-                    Add first task <ChevronIcon size={14} />
-                  </button>
-                )}
-              </div>
-            </section>
+            <JobFocusBridge
+              taskText={nextTask?.text ?? null}
+              context={nextTask?.location_text ?? null}
+              remainingLabel={nextTask ? fmtMins(remainingForTask(nextTask)) : null}
+              isOnToday={nextTaskOnToday}
+              onPutOnToday={() => nextTask && void surfaceOnToday(nextTask.id)}
+              onAddTask={openCapture}
+            />
           )}
 
 {!isDesktop && (
