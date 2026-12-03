@@ -275,6 +275,22 @@ describe('Today day-object contextual follow-ups', () => {
     expect(segments.find((segment) => segment.id === 'unplaced')?.rows.map((item) => item.task.id)).toEqual(['unplaced']);
     expect(segments.find((segment) => segment.id === 'unplaced')?.loadMins).toBe(20);
   });
+  it('keeps untimed Travel stops visible in a distinct Travel lane', () => {
+    const stop = {
+      id: 'travel-stop',
+      title: 'Pick up materials',
+      start_at: '2026-11-26T12:00:00',
+      end_at: '2026-11-26T12:00:00',
+      all_day: false,
+      href: '/travel/trip-1',
+      kind: 'travel' as const,
+      detail: 'East Tamaki',
+    };
+    const segments = deriveDayObjectSegments([], [stop], 0, undefined, '2026-11-26');
+    expect(segments.find((segment) => segment.id === 'travel')?.commitments).toEqual([stop]);
+    expect(segments.find((segment) => segment.id === 'unplaced')?.commitments).toEqual([]);
+  });
+
 });
 
 
