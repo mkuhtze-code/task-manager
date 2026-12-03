@@ -16,6 +16,23 @@ function task(id: string, text: string, estimate: number, dueToday = false): Tas
 }
 
 describe('buildLiveDayPlan carry projection', () => {
+  it('uses inferred durations to provisionally place untimed work into real free windows', () => {
+    const plan = buildLiveDayPlan({
+      now: new Date(2026, 10, 5, 9, 0),
+      openTasks: [task('inferred', 'Prepare the site notes', 0)],
+      history: [],
+      remainingWindowMins: 420,
+      workEndMins: 17 * 60,
+    });
+
+    expect(plan.byId.inferred.durationKnown).toBe(false);
+    expect(plan.byId.inferred.estimatedRemainingMins).toBeGreaterThan(0);
+    expect(plan.byId.inferred.inWindow).toBe(true);
+    expect(plan.byId.inferred.projectedStartMs).toBe(new Date(2026, 10, 5, 9, 0).getTime());
+    expect(plan.fitsIds).toContain('inferred');
+    expect(plan.pack.placedIds).toContain('inferred');
+  });
+
   it('does not also place a learned carry candidate into today time windows', () => {
     const history = [
       { text: 'Prepare site report', actual_mins: 60, created_at: '2026-10-20T09:00:00.000Z', completed_at: '2026-10-21T09:00:00.000Z' },
