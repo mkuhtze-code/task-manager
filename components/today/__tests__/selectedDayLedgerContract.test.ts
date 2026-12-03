@@ -31,6 +31,7 @@ describe('Selected day shared-ledger contract', () => {
     expect(page).toContain('deriveTravelDayCommitments(');
     expect(page).toContain('includeCompleted: date < localDateStr(new Date())');
     expect(travelProjection).toContain('scheduled: start !== null');
+    expect(travelProjection).toContain("stop.status !== 'done' && start && end");
     expect(dayObject).toContain("commitment.kind === 'travel' && commitment.scheduled === true");
     expect(travelProjection).toContain("stop.presence !== 'all_day' && stop.presence !== 'work_hours'");
     expect(header).toContain('.filter((c) => !c.all_day && c.scheduled !== false)');
