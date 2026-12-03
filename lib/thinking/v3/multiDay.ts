@@ -245,12 +245,83 @@ export function buildMultiDayAllocation(params: {
     unallocatedReasons[id] = 'No available working-day block in the current planning horizon.';
   }
 
+  const unallocatedIds = [...remaining.keys()];
+  const unallocatedSet = new Set(unallocatedIds);
+  for (const day of dayResults) {
+    if (!day.plan) continue;
+    const exceptionIds = unallocatedIds.filter((id) => {
+      const task = remaining.get(id)!;
+      const surfaceDate = parseDate(task.surface_date);
+      const dueDate = parseDate(task.due_date);
+      const eligibleDate = surfaceDate && surfaceDate >= startDate
+        ? surfaceDate
+        : dueDate && dueDate >= startDate
+          ? dueDate
+          : startDate;
+      return eligibleDate === day.date;
+    });
+    const displayIds = new Set([...day.taskIds, ...exceptionIds]);
+    const tasks = day.plan.tasks
+      .filter((task) => displayIds.has(task.id))
+      .map((task) => {
+        if (!unallocatedSet.has(task.id) || task.fit === 'blocked') return task;
+        return {
+          ...task,
+          fit: 'unknown' as const,
+          fitLabel: 'Not enough evidence' as const,
+          reason: unallocatedReasons[task.id],
+          geometryReason: null,
+          movable: false,
+          protected: true,
+        };
+      });
+    const byId = Object.fromEntries(tasks.map((task) => [task.id, task]));
+    const plannedTaskMins = day.taskIds.reduce(
+      (total, id) => total + (day.plan!.byId[id]?.estimatedRemainingMins ?? 0),
+      0
+    );
+    const status = plannedTaskMins <= 0
+      ? 'clear'
+      : plannedTaskMins > day.availableMins * 0.85
+        ? 'tight'
+        : 'comfortable';
+    day.plan = {
+      ...day.plan,
+      tasks,
+      byId,
+      fitsIds: [...day.taskIds],
+      uncertainIds: tasks.filter((task) => task.fit === 'unknown' || task.fit === 'uncertain' || task.fit === 'needs_context').map((task) => task.id),
+      movableIds: tasks.filter((task) => task.movable && !task.protected).map((task) => task.id),
+      overflowIds: tasks.filter((task) => unallocatedSet.has(task.id) && task.fit !== 'blocked').map((task) => task.id),
+      nextTaskId: day.taskIds[0] ?? null,
+      status,
+      remainingWorkMins: plannedTaskMins,
+      dayRead: status === 'clear'
+        ? 'No work has been allocated to this day.'
+        : status === 'tight'
+          ? 'The allocated work uses most of the available working time.'
+          : 'The allocated work fits within this working day.',
+      sequence: {
+        ...day.plan.sequence,
+        orderedIds: day.plan.sequence.orderedIds.filter((id) => displayIds.has(id)),
+        fitsIds: [...day.taskIds],
+        carryIds: day.plan.sequence.carryIds.filter((id) => displayIds.has(id) && !unallocatedSet.has(id)),
+        unknownIds: day.plan.sequence.unknownIds.filter((id) => displayIds.has(id)),
+        totalLoadMins: tasks.reduce((total, task) => total + task.estimatedRemainingMins, 0),
+      },
+      pack: {
+        ...day.plan.pack,
+        overflowIds: tasks.filter((task) => unallocatedSet.has(task.id) && task.fit !== 'blocked').map((task) => task.id),
+      },
+    };
+  }
+
   return {
     startDate,
     endDate,
     days: dayResults,
     assignments,
-    unallocatedIds: [...remaining.keys()],
+    unallocatedIds,
     unallocatedReasons,
   };
 }
