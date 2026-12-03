@@ -2404,6 +2404,9 @@ export function TodayPage() {
     untimedManualMins, travelBlockedMins, futurePlanningDays,
   ]);
 
+  const futureDueIds = new Set(visibleTasks.filter((task) =>
+    !task.surface_date && !!task.due_date && task.due_date.slice(0, 10) > todayStr
+  ).map((task) => task.id));
   const todayAllocationDay = multiDayAllocation.days.find((day) => day.date === todayStr);
   const todayAssignedIds = new Set<string>([
     ...(todayAllocationDay?.taskIds ?? []),
@@ -2425,11 +2428,12 @@ export function TodayPage() {
       todayAssignedIds.add(task.id);
     }
   }
+  for (const id of futureDueIds) todayAssignedIds.add(id);
   const dayVisibleTasks = visibleTasks.filter((task) => todayAssignedIds.has(task.id));
 
   // Close-out is a first-class stage whenever today's visible work remains unresolved.
   // The More-panel entry stays available as a secondary route.
-  const hasOpenRealityWork = tasksForRealityCheck(dayVisibleTasks).length > 0;
+  const hasOpenRealityWork = tasksForRealityCheck(dayVisibleTasks.filter((task) => !futureDueIds.has(task.id))).length > 0;
   const showRealityCheck = hasOpenRealityWork && selectedDate === todayStr;
 
   const geoAware = sortMode === 'geo_aware';
@@ -2446,7 +2450,10 @@ export function TodayPage() {
   };
 
   const currentBase = geoAware ? determineBase(now, workStart, workEnd, workDays, homeCoords, workCoords) : { coords: null, label: null };
-  const schedulableVisibleTasks = dayVisibleTasks.filter((task) => task.time_role !== 'conditional');
+  const schedulableVisibleTasks = dayVisibleTasks.filter((task) => task.time_role !== 'conditional' && !futureDueIds.has(task.id));
+  const futureDueVisibleTasks = dayVisibleTasks.filter((task) => futureDueIds.has(task.id)).sort((a, b) =>
+    (a.due_date || '').localeCompare(b.due_date || '') || a.order_index - b.order_index
+  );
   const conditionalVisibleTasks = dayVisibleTasks
     .filter((task) => task.time_role === 'conditional')
     .sort((a, b) => a.order_index - b.order_index);
@@ -2466,7 +2473,7 @@ export function TodayPage() {
     } else if (geoAware) {
       // geo_aware selected but no base configured — falls back to manual
       // order rather than pretending a route exists.
-      ordered = [...sortTasks(schedulableVisibleTasks, 'manual'), ...conditionalVisibleTasks];
+      ordered = [...sortTasks(schedulableVisibleTasks, 'manual'), ...conditionalVisibleTasks, ...futureDueVisibleTasks];
     } else {
       const preferredOrderIds =
         sortMode === 'capacity_first'
@@ -2510,7 +2517,7 @@ export function TodayPage() {
     hasRoute,
   } = deriveTodayRoute({
     visibleTasks: schedulableVisibleTasks,
-    orderedTasks: ordered.filter((task) => task.time_role !== 'conditional'),
+    orderedTasks: ordered.filter((task) => task.time_role !== 'conditional' && !futureDueIds.has(task.id)),
     geoAware,
     driveFromBaseMins,
     gpsCoords,
@@ -2549,8 +2556,8 @@ export function TodayPage() {
 
   const liveDayPlan = buildLiveDayPlan({
     now,
-    openTasks: ordered.filter((x) => x.status !== 'done'),
-    orderedIds: ordered.filter((x) => x.status !== 'done').map((x) => x.id),
+    openTasks: ordered.filter((x) => x.status !== 'done' && !futureDueIds.has(x.id)),
+    orderedIds: ordered.filter((x) => x.status !== 'done' && !futureDueIds.has(x.id)).map((x) => x.id),
     history,
     runtime: runtime,
     remainingWindowMins: Math.max(taskCapacity, 0),
@@ -2586,7 +2593,7 @@ export function TodayPage() {
     }
   }
 
-  const openVisible = dayVisibleTasks.filter((x) => x.status !== 'done');
+  const openVisible = dayVisibleTasks.filter((x) => x.status !== 'done' && !futureDueIds.has(x.id));
   const timedOpen = openVisible.filter((x) => x.time_role !== 'conditional' && x.estimate_mins > 0).length;
   const jobIdsWithOpen = new Set(
     openVisible.map((x) => x.job_id).filter(Boolean) as string[]
@@ -2680,7 +2687,7 @@ export function TodayPage() {
 
   const taskRowModels = deriveTodayTaskRowModels({
     ordered,
-    visibleTasks: dayVisibleTasks,
+    visibleTasks: dayVisibleTasks.filter((task) => !futureDueIds.has(task.id)),
     subtasksByTask,
     learnedSuggestions,
     taskCapacity,
@@ -3053,7 +3060,7 @@ export function TodayPage() {
           subs={subtasksByTask[openTask.id] || []}
           remainingForThis={openTaskRemaining}
           liveLogged={openTaskLiveLogged}
-          anyActive={dayVisibleTasks.some((x) => x.status === 'active' && x.estimate_mins > 0)}
+          anyActive={dayVisibleTasks.some((x) => !futureDueIds.has(x.id) && x.status === 'active' && x.estimate_mins > 0)}
           context="today"
           jobs={jobs}
           meetings={meetings}
