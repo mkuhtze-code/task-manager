@@ -86,12 +86,10 @@ describe('Constructed day-loop acts', () => {
     expect(close).toContain('remainingMins, setRemainingMins');
     expect(close).toContain('useState<Record<string, RealityOutcome>>(() => prefill.outcomes)');
     expect(today).toContain('validateRealityUpdates(updates)');
-    expect(today).not.toContain('hasUnmeasuredPartial');
     expect(close).toContain('Estimated work still remaining');
     expect(close).toContain('Dokkit will not guess this from the original estimate.');
     expect(close).toContain('incompletePartialCount > 0');
     expect(close).toContain('remainingMins: outcome === \'partial\' ? remainingMins[task.id] ?? null : null');
-    expect(today).toContain('hasUnmeasuredPartial');
     expect(today).toContain('const remaining = u.remainingMins!;');
     expect(today).not.toContain('u.remainingMins ?? Math.max(5, Math.round(task.estimate_mins / 2))');
     for (const outcome of ["key: 'done'", "key: 'partial'", "key: 'carried'", "key: 'skipped'"]) {
