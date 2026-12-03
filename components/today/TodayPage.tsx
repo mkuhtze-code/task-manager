@@ -94,6 +94,7 @@ import {
 } from '@/lib/timeFormat';
 import {
   buildDayCommitments,
+  computeAvailability,
   remainingTaskCapacityMins,
 } from '@/lib/calendar/planning';
 import {
@@ -241,6 +242,7 @@ export function TodayPage() {
       location: string | null;
     }>
   >([]);
+  const [futurePlanningDays, setFuturePlanningDays] = useState<MultiDayAllocationDayInput[]>([]);
   const [workStart, setWorkStart] = useState('08:00');
   const [workEnd, setWorkEnd] = useState('16:00');
   const [workDays, setWorkDays] = useState<number[]>(DEFAULT_WORK_DAYS);
