@@ -42,7 +42,9 @@ export function deriveTravelDayCommitments(
 
   for (const stop of stops) {
     if ((stop.status || 'pending') === 'done' && !options.includeCompleted) continue;
-    const start = stop.fixed_time ? localClockDate(date, stop.fixed_time) : null;
+    const broadPresence = stop.presence === 'all_day' || stop.presence === 'work_hours';
+    const hasFixedTime = Boolean(stop.fixed_time) && !broadPresence && (stop.time_type === 'fixed' || stop.presence === 'fixed');
+    const start = hasFixedTime ? localClockDate(date, stop.fixed_time!) : null;
     const duration = typeof stop.estimate_mins === 'number' && Number.isFinite(stop.estimate_mins)
       ? Math.max(0, Math.round(stop.estimate_mins))
       : 0;
