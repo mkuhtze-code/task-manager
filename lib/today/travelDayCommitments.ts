@@ -57,8 +57,6 @@ export function deriveTravelDayCommitments(
       href: `/travel/${tripId}`,
       kind: 'travel',
       status: stop.status || 'pending',
-      detail: stop.location_text ?? null,
-      jobLabel: stop.job_id ?? null,
       scheduled: start !== null,
     });
 
