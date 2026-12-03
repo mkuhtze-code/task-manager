@@ -36,12 +36,12 @@ function clockLabel(value: string | null | undefined): string | null {
 }
 
 function validClock(value: unknown): value is string {
-  return typeof value === 'string' && /^([01]\\d|2[0-3]):[0-5]\\d$/.test(value);
+  return typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 }
 
 function timeOfDay(value: string | null | undefined): string | null {
   if (!value) return null;
-  if (/^([01]\\d|2[0-3]):[0-5]\\d$/.test(value)) return value;
+  if (/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) return value;
   return clockLabel(value);
 }
 
