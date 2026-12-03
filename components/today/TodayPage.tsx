@@ -2290,7 +2290,7 @@ export function TodayPage() {
               clusters,
               runtime,
               remainingWindowMins: taskCapacity,
-              commitments: dayCommitments,
+              commitments: [...dayCommitments, ...travelDayCommitments.planning],
               now,
               workEndMins: workEndMinutes,
             })
@@ -2368,7 +2368,7 @@ export function TodayPage() {
     history,
     runtime: runtime,
     remainingWindowMins: Math.max(taskCapacity, 0),
-    commitments: dayCommitments,
+    commitments: [...dayCommitments, ...travelDayCommitments.planning],
     workEndMins: workEndMinutes,
     remainingWorkMins,
   });
