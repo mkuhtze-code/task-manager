@@ -2233,7 +2233,17 @@ export function TodayPage() {
   const taskCapacity = travelComposition.taskCapacity;
   const travelBlockedMins = travelComposition.blockedMins;
   const travelDayCommitments = travelTodayContext
-    ? deriveTravelDayCommitments(travelStopsToday, todayStr, travelTodayContext.tripId)
+    ? (() => {
+        const projection = deriveTravelDayCommitments(travelStopsToday, todayStr, travelTodayContext.tripId);
+        return {
+          ...projection,
+          display: projection.display.map((item) => {
+            const stop = travelStopsToday.find((candidate) => item.id === 'travel-' + candidate.id);
+            const jobName = stop?.job_id ? jobs.find((job) => job.id === stop.job_id)?.name : null;
+            return { ...item, detail: item.detail || jobName || null };
+          }),
+        };
+      })()
     : { display: [], planning: [] };
   const travelRegimeLabel = todayTravelRegimeLabel({
     tripName: travelTodayContext?.tripName ?? null,
