@@ -12,7 +12,9 @@ describe('Multi-day allocation integration contract', () => {
     expect(today).toContain('...futurePlanningDays');
     expect(today).toContain('futurePlanningUnavailable');
     expect(today).toContain('unavailableReason');
-    expect(today).toContain('visibleTasks: dayVisibleTasks');
+    expect(today).toContain('visibleTasks: dayVisibleTasks.filter((task) => !futureDueIds.has(task.id))');
+    expect(today).toContain('futureDueVisibleTasks');
+    expect(today).toContain('futureDueIds');
   });
 
   it('loads future calendar, meeting and Travel commitments before allocation', () => {
@@ -29,6 +31,8 @@ describe('Multi-day allocation integration contract', () => {
     expect(selectedDay).toContain('assignment?.date === date');
     expect(selectedDay).toContain('allocation?.days.find((day) => day.date === date)?.plan ?? null');
     expect(selectedDay).toContain('const selectedTasks = future');
+    const dayObject = readFileSync(join(process.cwd(), 'lib/today/dayObject.ts'), 'utf8');
+    expect(dayObject).toContain("id: 'future_due'");
     expect(selectedDay).not.toContain('.update(');
     expect(selectedDay).not.toContain('.insert(');
   });
