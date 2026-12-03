@@ -166,10 +166,6 @@ function commitmentOverlapOnDate(commitment: DayObjectCommitment, viewedDate: st
   };
 }
 
-function isJobOrPlaceLinked<T extends DayObjectRow>(row: T): boolean {
-  return Boolean(row.task.job_id?.trim() || row.task.location_text?.trim());
-}
-
 export function deriveDayObjectSegments<
   T extends DayObjectRow,
   C extends DayObjectCommitment = DayObjectCommitment,
