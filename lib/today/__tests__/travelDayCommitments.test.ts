@@ -20,11 +20,12 @@ describe('deriveTravelDayCommitments', () => {
 
   it('keeps flexible or unknown-duration stops visible without inventing a timed block', () => {
     const result = deriveTravelDayCommitments([
-      { id: 'stop-2', text: 'Pick up materials', time_type: 'flexible', estimate_mins: 45 },
+      { id: 'stop-2', text: 'Pick up materials', fixed_time: '11:00', time_type: 'flexible', estimate_mins: 45 },
       { id: 'stop-3', text: 'Call site', fixed_time: '14:00', time_type: 'fixed' },
     ], '2026-12-03', 'trip-1');
 
     expect(result.display).toHaveLength(2);
+    expect(result.display[0].scheduled).toBe(false);
     expect(result.planning).toHaveLength(0);
     expect(result.display[0].start_at).toBe(result.display[0].end_at);
     expect(result.display[1].start_at).toBe(result.display[1].end_at);
