@@ -174,7 +174,7 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
       const openTasks = future
         ? selectedTasks.filter((task) => task.status !== 'done' && taskMinute(task.intended_time) == null)
         : [];
-      const livePlan = future && openTasks.length
+      const livePlan = future && isWorkDay && openTasks.length
         ? buildLiveDayPlan({
             now: planStart,
             openTasks,
