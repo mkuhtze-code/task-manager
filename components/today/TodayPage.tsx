@@ -2368,9 +2368,9 @@ export function TodayPage() {
     remainingWorkMins,
   });
 
-  // Only known-duration tasks that the interval packer placed contribute to
-  // the timed plan bar. Overflow and unknown estimates remain visible in the
-  // list but do not pretend to occupy a timed slot.
+  // Typed and inferred durations both support provisional placement. Only
+  // work actually packed into free windows contributes to the planned load;
+  // inferred values remain visibly approximate and are never persisted as times.
   const plannedRemainingWorkMins =
     availability.blockedMinutes +
     untimedManualMins +
