@@ -82,7 +82,12 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
       setError(null);
       const todayDate = localDateStr(new Date());
       const future = date > todayDate;
-      const dayCursor = localDayStart(todayDate, '12:00');\n      let dayOffset = 0;\n      while (localDateStr(dayCursor) < date && dayOffset < 366) {\n        dayCursor.setDate(dayCursor.getDate() + 1);\n        dayOffset++;\n      }
+      const dayCursor = localDayStart(todayDate, '12:00');
+      let dayOffset = 0;
+      while (localDateStr(dayCursor) < date && dayOffset < 366) {
+        dayCursor.setDate(dayCursor.getDate() + 1);
+        dayOffset++;
+      }
       const horizonDays = future ? Math.min(31, Math.max(14, dayOffset + 1)) : 1;
       const horizonStart = localDayStart(todayDate);
       const horizonEnd = localDayStart(addCalendarDays(todayDate, horizonDays));
