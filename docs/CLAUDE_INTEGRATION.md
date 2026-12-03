@@ -74,7 +74,11 @@ The MCP server exposes these scoped Inbox operations:
 - `dokkit_dismiss_inbox_proposals` (`inbox:manage`) — exclude selected proposals. Dismissed proposals cannot be committed.
 - `dokkit_approve_inbox_proposals` (`inbox:manage`) — approve selected external proposals and commit them to the task ledger. This is a real write and must only be called after an explicit user instruction to approve/add those exact items.
 - `dokkit_list_tasks` (`tasks:read`) — read the task ledger.
-- `dokkit_create_tasks` (`tasks:manage`) — run directly requested task creation through Capture and commit in one operation. No manual Incoming approval is required for the exact task request the user gave Claude.
+- `dokkit_create_tasks` (`tasks:manage`) — optional raw-language task creation through Dokkit Capture.
+- `dokkit_create_structured_tasks` (`tasks:manage`) — create tasks from agent-authored structured proposals without a second natural-language interpretation pass.
+- `dokkit_list_subtasks` (`tasks:read`), `dokkit_create_subtask` and `dokkit_revise_subtask` (`tasks:manage`) — read, create and revise genuine child records under a parent task. Subtask creation uses the request UUID as its record ID for idempotent retries. No manual Incoming approval is required for the exact task request the user gave Claude.
+
+Structured task proposals must include one item per intended task, with explicit dates, time, estimate, Job ID and location where known. Original wording is retained as evidence and is not reparsed. A supplied Job ID is accepted only when it exists in the authenticated workspace graph; otherwise normal deterministic grounding may resolve it from the proposal text. Subtasks are created through the dedicated subtask tools rather than flattened into sibling tasks.
 
 Claude should distinguish review language ("show me", "check", "summarise", "what is this?") from authorisation ("approve these", "add these to Dokkit", "dismiss these test emails"). Reviewing alone never grants permission to mutate. If a proposal is ambiguous, blocked, or appears to duplicate existing work, Claude should explain the issue and ask before approval rather than guessing. After a successful operation, it must report the exact committed/dismissed/revised items and any failures. Approval is scoped to explicit proposal IDs in one batch; it does not approve the whole Inbox by default.
 
@@ -82,7 +86,7 @@ OAuth MCP sessions receive the current server allow-list. New legacy keys receiv
 
 ## Direct task execution
 
-Use `dokkit_create_tasks` for direct task creation, `dokkit_create_job` for direct job creation, `dokkit_create_meeting` for direct meeting recording, and `dokkit_create_trip` for trip creation. Each write tool requires an explicit user instruction and `confirmed: true`. The job, meeting, task and trip creation tools also require a stable UUID `requestId`; the server uses it as an idempotency key so a retried machine request cannot create a duplicate. Use `dokkit_create_tasks` when the user directly instructs Claude to create tasks. Use `dokkit_revise_task` for a confirmed edit to an existing open task; do not create a duplicate task to work around a missing revision. This is the authorisation boundary: a request to review, extract, summarise, or suggest work is not permission to write.
+Use `dokkit_create_structured_tasks` when an agent has already interpreted the user's intent into typed task records. This path does not run `interpretCapture`; it validates the structured proposals against the authenticated workspace graph and commits them through Dokkit's shared task writer. Use `dokkit_create_tasks` only when an agent intentionally wants Dokkit's human-language Capture interpreter to process raw text. Use `dokkit_create_job` for direct job creation, `dokkit_create_meeting` for direct meeting recording, and `dokkit_create_trip` for trip creation. Each write tool requires an explicit user instruction and `confirmed: true`. The job, meeting, task and trip creation tools also require a stable UUID `requestId`; the server uses it as an idempotency key so a retried machine request cannot create a duplicate. Use `dokkit_create_tasks` when the user directly instructs Claude to create tasks. Use `dokkit_revise_task` for a confirmed edit to an existing open task; do not create a duplicate task to work around a missing revision. This is the authorisation boundary: a request to review, extract, summarise, or suggest work is not permission to write.
 
 The tool accepts:
 
@@ -95,9 +99,9 @@ The tool accepts:
 }
 ```
 
-Dokkit runs the same deterministic Capture interpreter and resolver used by typed and speech Capture, loads the authenticated workspace graph, grounds job/place/task links, and commits the Claude-originated batch through `commitCaptureProposals` in the same MCP operation. A successful response includes commit status and per-proposal results. Claude must report the actual created task IDs and any unresolved items.
+For the raw-text `dokkit_create_tasks` path, Dokkit runs its deterministic Capture interpreter and resolver before committing. For `dokkit_create_structured_tasks`, the LLM supplies the typed proposal records itself: Dokkit does not call `interpretCapture` or re-run natural-language/entity inference. It validates each supplied Job ID against the authenticated workspace graph, retains explicit location/date/time/estimate fields, then commits through the same `commitCaptureProposals` writer. A successful response includes commit status and per-proposal results. The agent must report actual created task IDs and any unresolved items.
 
-If Capture cannot resolve a proposal safely, if it is blocked, or if a proposed update no longer targets an open task, Dokkit must not force the write. Claude should explain the exact ambiguity and ask the user to clarify. A transient failure returns the staged batch ID so the operation can be investigated or retried without inventing a second task.
+For raw-text Capture, unresolved or blocked proposals remain uncommitted and must be clarified. For structured agent proposals, invalid workspace IDs, invalid fields, blocked items and updates that no longer target an open task are rejected or left uncommitted; Dokkit does not attempt to reinterpret the request. A transient failure returns the staged batch ID so the operation can be investigated or retried without inventing a second task.
 
 This path does not require the user to open Incoming and manually approve work they explicitly asked Claude to create. The generic `dokkit_stage_proposals` and `dokkit_commit_approved_proposals` MCP tools are retired.
 
@@ -108,7 +112,9 @@ Email and other externally sourced proposals remain in Dokkit Incoming. Claude m
 ## Available operational tools
 
 - `dokkit_list_tasks` (`tasks:read`) — read owner-scoped task records and their stored scheduling/status fields.
-- `dokkit_create_tasks` (`tasks:manage`) — run explicitly requested task creation through Capture and commit in one operation.
+- `dokkit_create_tasks` (`tasks:manage`) — run explicitly requested raw-language task creation through Capture.
+- `dokkit_create_structured_tasks` (`tasks:manage`) — commit LLM-interpreted task records directly, without a second language interpretation pass.
+- `dokkit_list_subtasks` (`tasks:read`), `dokkit_create_subtask` and `dokkit_revise_subtask` (`tasks:manage`) — manage genuine child tasks under a parent task.
 - `dokkit_create_job` (`jobs:manage`) — create a user-requested job through the existing job API and entitlement check; requires a stable UUID `requestId` for idempotency.
 - `dokkit_create_meeting` (`meetings:manage`) — record a user-requested meeting through the existing meeting API and entitlement check; requires a stable UUID `requestId` for idempotency. For timed meetings, provide a workspace-local `startTime` (`YYYY-MM-DDTHH:mm`, without an offset) and its IANA `timeZone`; Dokkit converts the wall clock to UTC.
 - `dokkit_create_trip` (`travel:manage`) — create a trip and all calendar days atomically using an idempotent UUID request key.
@@ -126,7 +132,7 @@ There is no generic table/API proxy, arbitrary SQL interface, credential-managem
 ## Safety boundary
 
 - Read requests are scoped to the token owner.
-- Direct task writes require an explicit user instruction and `tasks:manage`; Dokkit Capture and the shared commit engine remain authoritative.
+- Direct task writes require an explicit user instruction and `tasks:manage`. Agents may bypass language interpretation with structured task proposals; Dokkit's owner-scoped validation, shared commit writer and persistence rules remain authoritative.
 - Direct job creation requires an explicit user instruction and `jobs:manage`; direct meeting creation requires an explicit user instruction and `meetings:manage`. Both use the existing server-side domain APIs and entitlement checks.
 - External email and other inbound information remains in Incoming and requires explicit owner approval through `inbox:manage`.
 - No permanent-delete operation is exposed; there is no arbitrary database access.

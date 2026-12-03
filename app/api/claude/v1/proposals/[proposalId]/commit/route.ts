@@ -85,7 +85,7 @@ export async function POST(request: NextRequest, context: Context) {
   // Email and every other external source retain the owner-only Incoming gate.
   const conversationallyConfirmed = machineAuth.ok &&
     machineAuth.scopes.includes('tasks:manage') &&
-    batch.source === 'claude' &&
+    (batch.source === 'claude' || batch.source === 'agent') &&
     batch.status === 'needs_review' &&
     body.confirmed === true;
   const ownerApprovedIncoming = ownerSessionAuth && batch.status === 'approved';
@@ -123,18 +123,26 @@ export async function POST(request: NextRequest, context: Context) {
     }
     return clean;
   });
-  const resolved = resolveCaptureProposals({
-    rawText: batch.raw_text,
-    proposals: groundedPending,
-    context: graph,
-  });
-  const groundedById = new Map(groundedPending.map((proposal) => [proposal.proposalId, proposal]));
-  const resolvedPending = resolved.map((proposal) => {
-    const original = groundedById.get(proposal.proposalId);
-    // Explicit task revisions have already validated their exact field allow-list,
-    // workspace Job and target task. Do not re-infer or overwrite those values.
-    return original?.legacyFields?.taskRevision === true ? original : proposal;
-  });
+  const resolvedPending = batch.source === 'agent'
+    // Structured agent proposals have already been validated and grounded at
+    // staging. Do not invoke Capture's natural-language/entity resolver again.
+    // Workspace ownership and open target checks above are repeated immediately
+    // before commit, so bypassing interpretation does not bypass validation.
+    ? groundedPending
+    : (() => {
+        const resolved = resolveCaptureProposals({
+          rawText: batch.raw_text,
+          proposals: groundedPending,
+          context: graph,
+        });
+        const groundedById = new Map(groundedPending.map((proposal) => [proposal.proposalId, proposal]));
+        return resolved.map((proposal) => {
+          const original = groundedById.get(proposal.proposalId);
+          // Explicit task revisions have already validated their exact field allow-list,
+          // workspace Job and target task. Do not re-infer or overwrite those values.
+          return original?.legacyFields?.taskRevision === true ? original : proposal;
+        });
+      })();
   const stagedProposals = [...alreadyCreated, ...resolvedPending];
 
   const { data: orderRow } = await supabaseAdmin.from('tasks')
@@ -166,8 +174,27 @@ export async function POST(request: NextRequest, context: Context) {
         if (overrides.expectedUpdatedAt) updateQuery = updateQuery.eq('updated_at', overrides.expectedUpdatedAt);
         const { data, error } = await updateQuery.select('id').maybeSingle();
         if (error) throw new Error(error.message);
-        if (!data) throw new Error('The target task is no longer open in this workspace.');
-        return data.id;
+        if (data) return data.id;
+
+        // If the task update committed but the proposal batch outcome did not,
+        // a retry arrives with the old expectedUpdatedAt. Verify the requested
+        // end state before reporting a concurrency conflict.
+        const { data: current, error: currentError } = await supabaseAdmin.from('tasks')
+          .select('id,text,estimate_mins,surface_date,due_date,intended_time,time_role,trigger_condition,location_text,job_id')
+          .eq('id', overrides.updateTaskId).eq('user_id', userId).maybeSingle();
+        if (currentError) throw new Error(currentError.message);
+        const alreadyApplied = !!current &&
+          current.text === patch.text &&
+          current.estimate_mins === patch.estimate_mins &&
+          current.surface_date === patch.surface_date &&
+          current.due_date === patch.due_date &&
+          current.intended_time === patch.intended_time &&
+          current.time_role === patch.time_role &&
+          current.trigger_condition === patch.trigger_condition &&
+          current.location_text === patch.location_text &&
+          current.job_id === patch.job_id;
+        if (alreadyApplied) return current.id;
+        throw new Error('The target task changed after it was read. Refresh it before revising.');
       }
 
       const { data: existing, error: lookupError } = await supabaseAdmin.from('tasks')

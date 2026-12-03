@@ -1,5 +1,5 @@
 import type { CaptureInterpretation, CaptureProposalItem } from './proposal';
-import { resolveCaptureProposals, type CaptureGraphContext } from './resolve';
+import type { CaptureGraphContext } from './resolve';
 
 /**
  * External planners submit the same canonical proposal item shape as Capture.
@@ -27,7 +27,7 @@ function isProposal(value: unknown): value is CaptureProposalItem {
     !value.proposalId.trim() || value.proposalId.length > 128 ||
     typeof value.summary !== 'string' ||
     !value.summary.trim() || value.summary.length > 1000 ||
-    !['create', 'update', 'link'].includes(String(value.operation))
+    !['create', 'link'].includes(String(value.operation))
   ) return false;
 
   const stringFields = [
@@ -36,11 +36,24 @@ function isProposal(value: unknown): value is CaptureProposalItem {
     'blockReason', 'error', 'idempotencyTaskId', 'createdTaskId', 'reason',
   ];
   if (!stringFields.every((field) => optionalString(value[field]))) return false;
+  if (typeof value.sourceText === 'string' && value.sourceText.length > 5000) return false;
+  if (typeof value.locationText === 'string' && value.locationText.length > 500) return false;
+  if (typeof value.triggerCondition === 'string' && value.triggerCondition.length > 500) return false;
+  if (typeof value.blockReason === 'string' && value.blockReason.length > 500) return false;
+  if (typeof value.jobId === 'string' && !/^[0-9a-f-]{36}$/i.test(value.jobId)) return false;
+  if (typeof value.existingTaskId === 'string' && !/^[0-9a-f-]{36}$/i.test(value.existingTaskId)) return false;
   if (
     value.estimateMins !== undefined &&
     value.estimateMins !== null &&
-    (typeof value.estimateMins !== 'number' || !Number.isFinite(value.estimateMins) || value.estimateMins < 0)
+    (typeof value.estimateMins !== 'number' || !Number.isInteger(value.estimateMins) || value.estimateMins < 0 || value.estimateMins > 1440)
   ) return false;
+  const validDate = (date: unknown) => date === undefined || date === null ||
+    (typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+      !Number.isNaN(Date.parse(date + 'T00:00:00.000Z')) &&
+      new Date(date + 'T00:00:00.000Z').toISOString().slice(0, 10) === date);
+  if (!validDate(value.surfaceDate) || !validDate(value.dueDate)) return false;
+  if (value.intendedTime !== undefined && value.intendedTime !== null &&
+    (typeof value.intendedTime !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value.intendedTime))) return false;
   if (
     value.timeRole !== undefined &&
     !['act', 'event', 'deadline', 'arrival', 'conditional', 'unknown'].includes(String(value.timeRole))
@@ -74,51 +87,41 @@ export function createAgentCaptureInterpretation(
   const ids = new Set(proposals.map((proposal) => proposal.proposalId));
   if (ids.size !== proposals.length) return null;
 
-  const openTaskIds = new Set(context.tasks
-    .filter((task) => !['done', 'completed', 'closed'].includes(task.status))
-    .map((task) => task.id));
-  // An agent cannot target an arbitrary or closed task. Existing-task writes
-  // must point to a task already present in the caller's authorised graph.
+  // Task revisions use the dedicated concurrency-safe revise operation.
+  // This batch endpoint is create-only; it cannot target an existing task.
+  if (proposals.some((proposal) => proposal.operation === 'create' && proposal.existingTaskId != null)) return null;
+
+  // Job IDs are accepted only when they belong to the authenticated
+  // workspace graph. No language or entity resolver runs on this path.
   if (proposals.some((proposal) =>
-    (proposal.operation === 'update' && !proposal.existingTaskId) ||
-    (proposal.existingTaskId != null && !openTaskIds.has(proposal.existingTaskId))
+    proposal.jobId != null && !context.jobs.some((job) => job.id === proposal.jobId)
   )) return null;
 
-  // Agent-provided IDs for jobs/places are hints, not grounding. Clear them
-  // and run the same deterministic resolver as Capture against authorised
-  // graph context before any proposal reaches the review surface.
-  const ungrounded = proposals.map((proposal) => {
-    const clean = { ...proposal };
-    delete clean.idempotencyTaskId;
-    return {
-      ...clean,
-      jobId: null,
-      locationText: null,
+  // Structured agent output is already interpreted by the calling LLM.
+  // Do not run Capture's language resolver here: validate IDs against the
+  // authenticated workspace graph, then preserve the supplied fields exactly.
+  const staged = proposals.map((proposal) => {
+    const explicitLocation = typeof proposal.locationText === 'string' && proposal.locationText.trim()
+      ? proposal.locationText.trim()
+      : null;
+    const clean = {
+      ...proposal,
+      jobId: proposal.jobId ?? null,
+      locationText: explicitLocation,
       blocked: proposal.blocked === true || proposal.operation === 'link',
       blockReason: proposal.operation === 'link'
         ? 'Link proposals are not supported by the shared commit path yet.'
         : proposal.blockReason ?? null,
-      createdTaskId: null,
-    };
-  });
-  const resolved = resolveCaptureProposals({
-    rawText: input.rawText,
-    proposals: ungrounded,
-    context,
-  });
-
-  // Agent selection/status flags are not authority. Every item enters review
-  // as pending and selected; the person decides what is actually committed.
-  const staged = resolved.map((proposal) => {
-    const clean = { ...proposal };
-    delete clean.idempotencyTaskId;
-    return {
-      ...clean,
+      legacyFields: explicitLocation
+        ? { ...(proposal.legacyFields ?? {}), explicitAddress: true }
+        : proposal.legacyFields,
       selected: true,
       status: 'pending' as const,
       error: null,
       createdTaskId: null,
     };
+    delete clean.idempotencyTaskId;
+    return clean;
   });
   const actionable = staged.filter((proposal) => !proposal.blocked).length;
   return {

@@ -39,7 +39,7 @@ describe('agent proposal review adapter', () => {
     })).toBeNull();
   });
 
-  it('re-resolves job and place links against the authorised graph, not agent-supplied IDs', () => {
+  it('rejects ungrounded agent-supplied Job IDs instead of trying to infer a replacement', () => {
     const result = createAgentCaptureInterpretation({
       source: 'agent',
       batchId: 'batch-grounded',
@@ -55,31 +55,46 @@ describe('agent proposal review adapter', () => {
       jobs: [{ id: 'job-1', name: 'Mellons Bay renovation' }],
       places: [{ id: 'place-1', name: 'Mellons Bay' }],
     });
+    expect(result).toBeNull();
+  });
+
+  it('preserves an agent-supplied Job and location only after the Job ID is grounded in the owner graph', () => {
+    const result = createAgentCaptureInterpretation({
+      source: 'agent',
+      batchId: 'batch-structured-links',
+      rawText: 'Call Jordan about warranty',
+      proposals: [{
+        ...proposal,
+        jobId: '22222222-2222-4222-8222-222222222222',
+        locationText: '12 Munstead Road',
+      }],
+    }, {
+      tasks: [],
+      jobs: [{ id: '22222222-2222-4222-8222-222222222222', name: '12 Munstead Flashing' }],
+      places: [],
+    });
     expect(result?.proposals[0]).toMatchObject({
-      jobId: 'job-1',
-      locationText: 'Mellons Bay',
+      jobId: '22222222-2222-4222-8222-222222222222',
+      locationText: '12 Munstead Road',
     });
   });
 
-  it('accepts updates only for open tasks in the authorised graph', () => {
+  it('rejects update proposals because revisions use the dedicated concurrency-safe tool', () => {
     const update = {
       ...proposal,
       operation: 'update' as const,
-      existingTaskId: 'task-1',
+      existingTaskId: '33333333-3333-4333-8333-333333333333',
     };
-    const context = {
-      tasks: [{ id: 'task-1', text: 'Call Jordan about warranty', status: 'pending' }],
+    expect(createAgentCaptureInterpretation({
+      source: 'agent',
+      batchId: 'batch-update',
+      rawText: 'Call Jordan about warranty',
+      proposals: [update],
+    }, {
+      tasks: [{ id: '33333333-3333-4333-8333-333333333333', text: 'Call Jordan about warranty', status: 'pending' }],
       jobs: [],
       places: [],
-    };
-    const result = createAgentCaptureInterpretation({
-      source: 'agent', batchId: 'batch-update', rawText: 'Call Jordan about warranty', proposals: [update],
-    }, context);
-    expect(result?.proposals[0]).toMatchObject({ operation: 'update', existingTaskId: 'task-1' });
-    expect(createAgentCaptureInterpretation({
-      source: 'agent', batchId: 'batch-update-invalid', rawText: 'Call Jordan about warranty',
-      proposals: [{ ...update, existingTaskId: 'other-user-task' }],
-    }, context)).toBeNull();
+    })).toBeNull();
   });
 
   it('stages unsupported link proposals as blocked, never as a write', () => {
