@@ -32,7 +32,7 @@ function isProposal(value: unknown): value is CaptureProposalItem {
 
   const stringFields = [
     'actId', 'sourceText', 'surfaceDate', 'dueDate', 'intendedTime',
-    'triggerCondition', 'existingTaskId', 'jobId', 'locationText',
+    'triggerCondition', 'existingTaskId', 'expectedUpdatedAt', 'jobId', 'locationText',
     'blockReason', 'error', 'idempotencyTaskId', 'createdTaskId', 'reason',
   ];
   if (!stringFields.every((field) => optionalString(value[field]))) return false;
@@ -42,6 +42,7 @@ function isProposal(value: unknown): value is CaptureProposalItem {
   if (typeof value.blockReason === 'string' && value.blockReason.length > 500) return false;
   if (typeof value.jobId === 'string' && !/^[0-9a-f-]{36}$/i.test(value.jobId)) return false;
   if (typeof value.existingTaskId === 'string' && !/^[0-9a-f-]{36}$/i.test(value.existingTaskId)) return false;
+  if (value.expectedUpdatedAt !== undefined && (typeof value.expectedUpdatedAt !== 'string' || !Number.isFinite(Date.parse(value.expectedUpdatedAt)))) return false;
   if (
     value.estimateMins !== undefined &&
     value.estimateMins !== null &&
@@ -93,7 +94,7 @@ export function createAgentCaptureInterpretation(
   // An agent cannot target an arbitrary or closed task. Existing-task writes
   // must point to a task already present in the caller's authorised graph.
   if (proposals.some((proposal) =>
-    (proposal.operation === 'update' && !proposal.existingTaskId) ||
+    (proposal.operation === 'update' && (!proposal.existingTaskId || !proposal.expectedUpdatedAt)) ||
     (proposal.existingTaskId != null && !openTaskIds.has(proposal.existingTaskId))
   )) return null;
 
@@ -119,9 +120,11 @@ export function createAgentCaptureInterpretation(
       blockReason: proposal.operation === 'link'
         ? 'Link proposals are not supported by the shared commit path yet.'
         : proposal.blockReason ?? null,
-      legacyFields: explicitLocation
-        ? { ...(proposal.legacyFields ?? {}), explicitAddress: true }
-        : proposal.legacyFields,
+      legacyFields: {
+        ...(proposal.legacyFields ?? {}),
+        ...(explicitLocation ? { explicitAddress: true } : {}),
+        ...(proposal.expectedUpdatedAt ? { expectedUpdatedAt: proposal.expectedUpdatedAt } : {}),
+      },
       selected: true,
       status: 'pending' as const,
       error: null,
