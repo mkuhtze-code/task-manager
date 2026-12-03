@@ -275,7 +275,7 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
           title: item.title,
           kind: item.kind === 'travel' ? 'Travel stop' : item.kind === 'meeting' ? 'Meeting' : 'Calendar',
           time,
-          detail: activity?.location_text || item.jobLabel || (item.kind === 'travel' ? 'Trip stop' : null),
+          detail: activity?.location_text || (activity?.job_id ? jobs.find((job) => job.id === activity.job_id)?.name : null) || item.jobLabel || (item.kind === 'travel' ? 'Trip stop' : null),
           href: item.href,
           done: item.status === 'done',
         };
