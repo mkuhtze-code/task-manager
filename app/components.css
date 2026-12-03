@@ -1163,7 +1163,10 @@ html[data-dokkit-splash-seen="1"] .dokkit-splash-backdrop {
 .today-period-board__focus-loading,
 .today-period-board__focus-content,
 .today-period-board__rest,
-.today-period-board__rest-list { display: grid; min-width: 0; }
+.today-period-board__rest-list,
+.today-period-board__ledger,
+.today-period-board__period,
+.today-period-board__period-content { display: grid; min-width: 0; }
 .today-period-board__focus-heading,
 .today-period-board__rest-heading { display: flex; justify-content: space-between; gap: 12px; min-width: 0; }
 .today-period-board__focus-heading > div,
