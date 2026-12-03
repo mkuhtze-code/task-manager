@@ -259,7 +259,7 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
         for (const tripDay of dayTripDays) {
           const trip = trips.find((item) => item.id === tripDay.trip_id);
           if (!trip) continue;
-          const projection = deriveTravelDayCommitments(dayActivities.filter((activity) => activity.trip_day_id === tripDay.id), date, trip.id);
+          const projection = deriveTravelDayCommitments(dayActivities.filter((activity) => activity.trip_day_id === tripDay.id), date, trip.id, { includeCompleted: date < todayDate });
           travelDisplay.push(...projection.display);
           travelPlanning.push(...projection.planning);
         }
