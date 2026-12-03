@@ -23,6 +23,7 @@ describe('Selected day shared-ledger contract', () => {
     expect(page).toContain('localDateStr(new Date(task.completed_at)) === date');
     expect(page).toContain("'Completed later'");
     expect(page).toContain("'Completion date not recorded'");
+    expect(page).toContain('date <= localDateStr(new Date())');
     expect(page).toContain('Not placed ·');
   });
 
