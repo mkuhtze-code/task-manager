@@ -99,6 +99,15 @@ describe('buildMultiDayAllocation', () => {
     expect(result.days[0].availableMins).toBe(30);
   });
 
+  it('reserves capacity-only travel and untimed-meeting time without fabricating a commitment', () => {
+    const result = allocate([task('flex', 45, 0)], {
+      days: [{ date: '2026-12-07', reservedMins: 30 }],
+    });
+
+    expect(result.days[0].availableMins).toBe(30);
+    expect(result.assignments.flex.date).toBe('2026-12-08');
+  });
+
   it('keeps explicitly clocked work fixed and reserves its interval', () => {
     const fixed = task('fixed', 30, 0, { intended_time: '08:00' });
     const flexible = task('flex', 45, 1);
