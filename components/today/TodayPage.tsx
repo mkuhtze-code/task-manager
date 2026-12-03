@@ -1011,10 +1011,10 @@ export function TodayPage() {
     const planningWorkDays = settings?.work_days?.length ? settings.work_days as number[] : DEFAULT_WORK_DAYS;
     const planningStartMins = timeStringToMinutes(planningWorkStart);
     const planningEndMins = timeStringToMinutes(planningWorkEnd);
-    const futureDays: MultiDayAllocationDayInput[] = [];
+    const planningTodayDate = localDateStr(new Date());\n    const futureDays: MultiDayAllocationDayInput[] = [];
 
     for (let offset = 1; offset < 14; offset++) {
-      const dayStart = new Date(dayStartBase.getFullYear(), dayStartBase.getMonth(), dayStartBase.getDate() + offset);
+      const dayStart = new Date(dayStart.getFullYear(), dayStart.getMonth(), dayStart.getDate() + offset);
       const dayDate = localDateStr(dayStart);
       const dayEnd = new Date(dayStart);
       dayEnd.setDate(dayEnd.getDate() + 1);
@@ -1033,9 +1033,9 @@ export function TodayPage() {
           if (!task.intended_time || !/^\\d{1,2}:\\d{2}$/.test(task.intended_time) || task.estimate_mins <= 0) return false;
           const surfaceDate = task.surface_date?.slice(0, 10);
           const dueDate = task.due_date?.slice(0, 10);
-          const fixedDate = surfaceDate && surfaceDate >= todayStr
+          const fixedDate = surfaceDate && surfaceDate >= planningTodayDate
             ? surfaceDate
-            : dueDate && dueDate >= todayStr ? dueDate : todayStr;
+            : dueDate && dueDate >= planningTodayDate ? dueDate : todayStr;
           return fixedDate === dayDate;
         })
         .map((task) => {
