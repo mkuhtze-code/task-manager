@@ -376,35 +376,50 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
         </div>
       )}
       {dropStatus ? <p className="today-period-board__drop-status" role="status" aria-live="polite">{dropStatus}</p> : null}
-      {!isLoading ? placementSegments.map((segment) => {
-        const count = segment.rows.length + segment.commitments.length;
-        const explanation = segment.id === 'unplaced'
-          ? 'Dokkit could not confirm a suitable free block or the context needed to place this work. Each item shows the reason.'
-          : segment.id === 'waiting'
-              ? 'These actions depend on a trigger, not a clock time.'
-              : segment.id === 'carry'
-                ? 'The day plan suggests moving this work to another day.'
-                : segment.id === 'later'
-                  ? 'The current fit leaves this work for later. Review its placement or timing.'
-                  : 'The current day plan cannot fit this work as placed. Review the task details.';
-        return <section key={segment.id} className="today-placement-review" data-placement={segment.id} aria-label={segment.label}>
-          <header className="today-placement-review__heading"><strong>{segment.label}</strong><span>{count} {count === 1 ? 'item' : 'items'}</span></header>
-          <p>{explanation}</p>
+      {!isLoading && placementItemCount > 0 ? (
+        <section className="today-placement-review" data-placement="exceptions" aria-label="Placement exceptions">
+          <header className="today-placement-review__heading">
+            <strong>Work Dokkit couldn’t place</strong>
+            <span>{placementItemCount} {placementItemCount === 1 ? 'item' : 'items'}</span>
+          </header>
+          <p>Dokkit has checked the available periods. Only work blocked by a real constraint, dependency or missing information stays here.</p>
           <div className="today-placement-review__items">
-            {segment.rows.map((row) => <Fragment key={row.task.id}>
-              <button type="button" draggable={isDesktop && !!onMoveTaskPeriod && row.task.status !== "done"} className="today-period-board__task-row" data-dragging={dragTaskId === row.task.id} data-drop-settled={settledTaskId === row.task.id} data-drop-failed={failedTaskId === row.task.id} data-status={row.task.status} aria-label={`Open task placement: ${row.task.text}. On desktop, drag to a period or press Alt+1 through Alt+4 to move it.`} title={isDesktop ? "Drag to a period · Alt+1 Morning · Alt+2 Midday · Alt+3 Afternoon · Alt+4 Evening" : undefined} onDragStart={(event) => startTaskDrag(event, row.task.id)} onDragEnd={endTaskDrag} onKeyDown={(event) => keyboardMoveTask(event, row.task.id)} onClick={() => openTask(row.task.id)}>
-                <span className={`today-period-board__task-state is-${row.task.status}`} aria-hidden="true" />
-                <span className="today-period-board__task-copy"><strong>{row.task.text}</strong><small>{[row.jobLabel, taskDuration(row), row.task.location_text, liveDayPlan?.byId[row.task.id]?.reason].filter(Boolean).join(' · ')}</small></span>
-                <span className="today-period-board__task-chevron" aria-hidden="true">›</span>
-              </button>
-              {dragTaskId === row.task.id ? <div className="today-period-board__task-placeholder" aria-hidden="true"><span>Move into a period</span></div> : null}
-            </Fragment>)}
-            {segment.commitments.map((item) => item.href
-              ? <Link key={item.id} className="today-period-board__commitment" href={item.href}><strong>{item.title}</strong></Link>
-              : <div key={item.id} className="today-period-board__commitment"><strong>{item.title}</strong></div>)}
+            {placementSegments.flatMap(segment => segment.rows.map(row => ({ segment, row }))).map(({ segment, row }) => (
+              <div key={row.task.id} className="today-placement-review__item" data-reason={segment.id}>
+                <span className="today-placement-review__reason">{segment.label}</span>
+                <button
+                  type="button"
+                  draggable={isDesktop && !!onMoveTaskPeriod && row.task.status !== 'done'}
+                  className="today-period-board__task-row"
+                  data-dragging={dragTaskId === row.task.id}
+                  data-drop-settled={settledTaskId === row.task.id}
+                  data-drop-failed={failedTaskId === row.task.id}
+                  data-status={row.task.status}
+                  aria-label={`Open task placement: ${row.task.text}. On desktop, drag to a period or press Alt+1 through Alt+4 to move it.`}
+                  title={isDesktop ? 'Drag to a period · Alt+1 Morning · Alt+2 Midday · Alt+3 Afternoon · Alt+4 Evening' : undefined}
+                  onDragStart={event => startTaskDrag(event, row.task.id)}
+                  onDragEnd={endTaskDrag}
+                  onKeyDown={event => keyboardMoveTask(event, row.task.id)}
+                  onClick={() => openTask(row.task.id)}
+                >
+                  <span className={`today-period-board__task-state is-${row.task.status}`} aria-hidden="true" />
+                  <span className="today-period-board__task-copy"><strong>{row.task.text}</strong><small>{[row.jobLabel, taskDuration(row), row.task.location_text, liveDayPlan?.byId[row.task.id]?.reason].filter(Boolean).join(' · ')}</small></span>
+                  <span className="today-period-board__task-chevron" aria-hidden="true">›</span>
+                </button>
+                {dragTaskId === row.task.id ? <div className="today-period-board__task-placeholder" aria-hidden="true"><span>Move into a period</span></div> : null}
+              </div>
+            ))}
+            {placementSegments.flatMap(segment => segment.commitments.map(item => ({ segment, item }))).map(({ segment, item }) => (
+              <div key={item.id} className="today-placement-review__item" data-reason={segment.id}>
+                <span className="today-placement-review__reason">{segment.label}</span>
+                {item.href
+                  ? <Link className="today-period-board__commitment" href={item.href}><strong>{item.title}</strong></Link>
+                  : <div className="today-period-board__commitment"><strong>{item.title}</strong></div>}
+              </div>
+            ))}
           </div>
-        </section>;
-      }) : null}
+        </section>
+      ) : null}
       {onCapture ? <div className="today-period-board__capture-float"><button type="button" data-testid="today-capture-primary" aria-label="Capture" onClick={(event) => { if (!captureLockRef.current) { captureLockRef.current = true; const rect = event.currentTarget.getBoundingClientRect(); onCapture({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }); } }} disabled={captureOpen} aria-busy={captureOpen}><span aria-hidden="true">＋</span><strong>{captureOpen ? 'Opening…' : 'Capture'}</strong></button></div> : null}
       {actions && typeof document !== 'undefined' ? createPortal(
         <div className="today-period-board__sheet-backdrop sheet-backdrop" onClick={closeSheet}>
