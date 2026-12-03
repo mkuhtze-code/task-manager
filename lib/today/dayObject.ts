@@ -228,9 +228,11 @@ export function deriveDayObjectSegments<
     return Number.isNaN(start.getTime()) || localDateStr(start) === viewedDate;
   });
   const travelStops = invalidCommitments.filter((commitment) => commitment.kind === 'travel');
-  const otherInvalidCommitments = invalidCommitments.filter((commitment) => commitment.kind !== 'travel');
+  const untimedCommitments = invalidCommitments.filter((commitment) => commitment.kind !== 'travel' && commitment.scheduled === false);
+  const otherInvalidCommitments = invalidCommitments.filter((commitment) => commitment.kind !== 'travel' && commitment.scheduled !== false);
   const extra = [
     disposition<T, C>('travel', 'Travel stops', [], travelStops, driveFromBaseMins, plan),
+    disposition<T, C>('untimed', 'Untimed commitments', [], untimedCommitments, driveFromBaseMins, plan),
     disposition<T, C>('carry', 'Can move to another day', carry, [], driveFromBaseMins, plan),
     disposition<T, C>('later', 'Likely later', later, [], driveFromBaseMins, plan),
     disposition<T, C>('blocked', 'Blocked by today plan', blocked, [], driveFromBaseMins, plan),
