@@ -156,15 +156,16 @@ describe('buildMultiDayAllocation', () => {
   });
 
   it('withholds future assignments when future commitments could not be verified', () => {
-    const result = allocate([task('work', 30, 0)], {
+    const result = allocate([task('work', 90, 0)], {
       days: Array.from({ length: 7 }, (_, index) => ({
         date: ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13'][index],
         ...(index > 0 ? { unavailableReason: 'Future calendar and Travel commitments could not be verified.' } : {}),
       })),
     });
 
-    expect(result.assignments.work.date).toBe('2026-12-07');
-    expect(result.unallocatedIds).toEqual([]);
+    expect(result.assignments.work).toBeUndefined();
+    expect(result.unallocatedIds).toContain('work');
+    expect(result.unallocatedReasons.work).toContain('Placement withheld');
   });
 
   it('uses the current time for the first day and never allocates into elapsed time', () => {
