@@ -6,6 +6,7 @@ describe('Selected day shared-ledger contract', () => {
   const page = readFileSync(join(process.cwd(), 'components/today/SelectedDayView.tsx'), 'utf8');
   const dayObject = readFileSync(join(process.cwd(), 'lib/today/dayObject.ts'), 'utf8');
   const travelProjection = readFileSync(join(process.cwd(), 'lib/today/travelDayCommitments.ts'), 'utf8');
+  const header = readFileSync(join(process.cwd(), 'components/TodayHeader.tsx'), 'utf8');
 
   it('uses the same day segmentation model as the live Today ledger', () => {
     expect(page).toContain('deriveDayObjectSegments(taskRows, dayCommitments, 0, livePlan, date)');
@@ -29,5 +30,6 @@ describe('Selected day shared-ledger contract', () => {
     expect(travelProjection).toContain('scheduled: start !== null');
     expect(dayObject).toContain("commitment.kind === 'travel' && commitment.scheduled === true");
     expect(travelProjection).toContain("stop.presence !== 'all_day' && stop.presence !== 'work_hours'");
+    expect(header).toContain('.filter((c) => !c.all_day && c.scheduled !== false)');
   });
 });
