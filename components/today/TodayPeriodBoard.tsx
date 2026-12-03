@@ -178,6 +178,20 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
   const actionsIntendedTime = actions?.surface_date && actions.surface_date.slice(0, 10) < viewedDate
     ? null
     : actions?.intended_time ?? null;
+  const actionsPlan = actions ? liveDayPlan?.byId[actions.id] : null;
+  const actionsProjectedDate = actionsPlan?.projectedStartMs != null ? new Date(actionsPlan.projectedStartMs) : null;
+  const actionsSuggestedPeriod = actionsProjectedDate
+    ? PERIODS.find(period => {
+        const minute = actionsProjectedDate.getHours() * 60 + actionsProjectedDate.getMinutes();
+        return minute >= period.range[0] && minute < period.range[1];
+      })?.label ?? null
+    : null;
+  const actionsExplicitPeriod = actionsIntendedTime
+    ? PERIODS.find(period => {
+        const minute = taskMinute(actionsIntendedTime);
+        return minute != null && minute >= period.range[0] && minute < period.range[1];
+      })?.label ?? null
+    : null;
   const closeSheet = () => setSelectedId(null);
   const moveSelectedTask = async (periodId: PeriodId) => {
     if (!actions || !onMoveTaskPeriod || actionLockRef.current) return;
@@ -406,11 +420,11 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
             </header>
             <section className="today-task-sheet__facets" aria-label="Task details">
               <div><span>DAY</span><strong>{actions.surface_date || actions.due_date ? new Date(`${actions.surface_date || actions.due_date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : 'Today'}</strong></div>
-              <div><span>TIME</span><strong>{actionsIntendedTime ? fmtClock(actionsIntendedTime) : 'Unscheduled'}</strong></div>
-              <div><span>PERIOD</span><strong>{actions.time_role === 'conditional' ? 'When possible' : actionsIntendedTime ? (Number(actionsIntendedTime.slice(0, 2)) < 11 ? 'Morning' : Number(actionsIntendedTime.slice(0, 2)) < 14 ? 'Midday' : Number(actionsIntendedTime.slice(0, 2)) < 17 ? 'Afternoon' : 'Evening') : 'Flexible'}</strong></div>
-              <div><span>JOB</span><strong>{selected?.jobLabel || 'No job link'}</strong></div>
+              <div><span>TIME</span><strong>{actionsIntendedTime ? fmtClock(actionsIntendedTime) : actionsProjectedDate ? 'Suggested ' + fmtClock(actionsProjectedDate.toTimeString().slice(0, 5)) : 'Unscheduled'}</strong></div>
+              <div><span>PERIOD</span><strong>{actions.time_role === 'conditional' ? 'Waiting for trigger' : actionsExplicitPeriod || actionsSuggestedPeriod || 'Placement exception'}</strong></div>
+              <div><span>JOB</span><strong>{selected?.jobLabel && actions.job_id ? <Link href={`/jobs/${actions.job_id}`}>{selected.jobLabel}</Link> : selected?.jobLabel || 'No job link'}</strong></div>
               <div><span>PLACE</span><strong>{actions.location_text || 'No place set'}</strong></div>
-              <div><span>MINUTES</span><strong>{actions.estimate_mins > 0 ? fmtMins(actions.estimate_mins) : 'Unknown'}</strong></div>
+              <div><span>MINUTES</span><strong>{selected ? taskDuration(selected) : 'Unknown'}</strong></div>
             </section>
             {actions.trigger_condition ? <p className="today-period-board__trigger">Waiting for: {actions.trigger_condition}</p> : null}
             <div className="today-task-sheet__actions">
