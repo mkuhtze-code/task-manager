@@ -16,7 +16,7 @@ import { fmtMeetingWindow } from '@/lib/meetingUtils';
 import type { Job } from '@/lib/jobTypes';
 import type { Subtask, Task } from '@/lib/taskTypes';
 import { fmtMins, localDateStr, parseMins, isScheduledForLater } from '@/lib/timeFormat';
-import { doneTasksOf, groupJobTasks, isJobDone, jobProgress, jobNextTask, onTodayCount } from '@/lib/jobUtils';
+import { doneTasksOf, groupJobTasks, isJobDone, jobProgress, jobNextTask } from '@/lib/jobUtils';
 import { TaskDetailSheet } from '@/components/TaskDetailSheet';
 import { CaptureSheet } from '@/components/CaptureSheet';
 import type { CaptureCommitOverrides } from '@/lib/capture/commit';
@@ -28,6 +28,7 @@ import JobFilesPanel from '@/components/JobFilesPanel';
 import JobObservationsPanel from '@/components/JobObservationsPanel';
 import JobSwitcher from '@/components/JobSwitcher';
 import JobWorkPlan from '@/components/jobs/JobWorkPlan';
+import JobFocusBridge from '@/components/jobs/JobFocusBridge';
 import PillReveal from '@/components/PillReveal';
 import JobTripPill from '@/components/JobTripPill';
 import JobSiteDays from '@/components/JobSiteDays';
@@ -736,8 +737,7 @@ export default function JobDetailPage() {
   const todayStr = localDateStr(new Date());
   const progress = jobProgress(tasks, history, clusters);
   const nextTask = jobNextTask(tasks, todayStr);
-  const todayCount = onTodayCount(tasks, todayStr);
-  const nextNeedsToday = nextTask != null && isScheduledForLater(nextTask, todayStr);
+  const nextTaskOnToday = nextTask != null && !isScheduledForLater(nextTask, todayStr);
   const done = isJobDone(tasks);
   const groups = useMemo(() => groupJobTasks(tasks, todayStr), [tasks, todayStr]);
   const doneTasks = useMemo(() => doneTasksOf(tasks), [tasks]);
@@ -880,24 +880,18 @@ export default function JobDetailPage() {
             )}
           </section>
 
-          {!done && tasks.length > 0 && (
-            <div style={{ padding: '0 var(--space-page, 16px) var(--space-3)', display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <div className="settings-help" style={{ margin: 0, display: 'flex', flexWrap: 'wrap', gap: '6px 12px' }}>
-                {todayCount > 0 && (
-                  <span>{todayCount === 1 ? '1 on Today' : `${todayCount} on Today`}</span>
-                )}
-                {nextTask && !nextNeedsToday && (
-                  <span>Next: {nextTask.text.length > 40 ? nextTask.text.slice(0, 39) + '…' : nextTask.text}</span>
-                )}
-              </div>
-              {nextNeedsToday && nextTask && (
-                <button type="button" className="btn-text" style={{ padding: 0, alignSelf: 'flex-start' }} onClick={() => surfaceOnToday(nextTask.id)}>
-                  Put “{nextTask.text.length > 28 ? nextTask.text.slice(0, 27) + '…' : nextTask.text}” on today
-                </button>
-              )}
-            </div>
+          {!done && (
+            <JobFocusBridge
+              taskText={nextTask?.text ?? null}
+              context={nextTask?.location_text ?? null}
+              remainingLabel={nextTask ? fmtMins(remainingForTask(nextTask)) : null}
+              isOnToday={nextTaskOnToday}
+              onPutOnToday={() => nextTask && void surfaceOnToday(nextTask.id)}
+              onAddTask={openCapture}
+            />
           )}
-{!isDesktop && (
+
+          {!isDesktop && (
             <div className="job-mobile-tabs" role="tablist" aria-label="Job sections">
               <button
                 type="button"

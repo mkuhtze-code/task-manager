@@ -44,6 +44,7 @@ import { useEntitlements } from '@/hooks/useEntitlements';
 import { useProRedirect } from '@/hooks/useProRedirect';
 import MeetingsPlanGate from '@/components/MeetingsPlanGate';
 import ContextLine from '@/components/ContextLine';
+import MeetingFollowThrough from '@/components/meetings/MeetingFollowThrough';
 
 export default function MeetingDetail({ params }: { params: { meetingId: string } }) {
   const meetingId = params.meetingId;
@@ -600,6 +601,13 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
           </p>
         )}
 
+        <MeetingFollowThrough
+          attendeeCount={participants.length}
+          observationCount={observations.length}
+          decisionCount={decisions.length}
+          actionCount={actions.length}
+        />
+
         <MeetingConnections
           meeting={meeting}
           job={linkedJob}
@@ -660,7 +668,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
           }}
         />
 
-        <div className="detail-section ins-detail-section">
+        <div id="meeting-attendees" className="detail-section ins-detail-section">
           <div className="detail-section-title-row ins-detail-section__header">
             <div className="detail-section-title ins-detail-section__title">Attendees</div>
             <button
@@ -708,6 +716,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
         </div>
 
         <MeetingObservations
+          id="meeting-observations"
           observations={observations}
           mediaByObservation={mediaByObservation}
           saving={saving}
@@ -730,7 +739,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
           onPhotoInputChange={cap.onPhotoInputChange}
         />
 
-        <div className="detail-section ins-detail-section">
+        <div id="meeting-decisions" className="detail-section ins-detail-section">
           <div className="detail-section-title-row ins-detail-section__header">
             <div className="detail-section-title ins-detail-section__title">Decisions</div>
             <button
@@ -777,7 +786,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
           ))}
         </div>
 
-        <div className="detail-section ins-detail-section">
+        <div id="meeting-actions" className="detail-section ins-detail-section">
           <div className="detail-section-title-row ins-detail-section__header">
             <div className="detail-section-title ins-detail-section__title">Actions</div>
             <button
@@ -824,7 +833,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
           ))}
         </div>
 
-        <section className="ins-detail-section ins-detail-section--notes">
+        <section id="meeting-freeform-notes" className="ins-detail-section ins-detail-section--notes">
           <div className="ins-detail-section__header">
             <h2 className="ins-detail-section__title">Meeting notes</h2>
           </div>
