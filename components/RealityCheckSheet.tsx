@@ -52,6 +52,10 @@ export function RealityCheckSheet({ tasks, onClose, onReshape, busy }: Props) {
   const actualTotalMins = tasks.reduce((sum, task) => sum + (actualMins[task.id] ?? (task.logged_mins > 0 ? Math.round(task.logged_mins) : 0)), 0);
   const plannedMins = tasks.reduce((sum, task) => sum + Math.max(0, task.estimate_mins || 0), 0);
   const decidedCount = tasks.filter((task) => touched[task.id] === true).length;
+  const invalidActualCount = tasks.filter((task) => {
+    const value = actualMins[task.id];
+    return value != null && (!Number.isSafeInteger(value) || value <= 0);
+  }).length;
   const incompletePartialCount = tasks.filter((task) => {
     const value = remainingMins[task.id];
     return (outcomes[task.id] ?? 'carried') === 'partial' && !(typeof value === 'number' && Number.isSafeInteger(value) && value > 0);
@@ -236,8 +240,8 @@ export function RealityCheckSheet({ tasks, onClose, onReshape, busy }: Props) {
         )}
 
         <footer className="reality-footer day-act-footer ins-day-act-footer">
-          {tasks.length ? <p>{incompletePartialCount > 0 ? `${incompletePartialCount} partial item${incompletePartialCount === 1 ? ' needs' : 's need'} a remaining-time estimate before close-out.` : decidedCount === tasks.length ? 'Every item has an explicit outcome.' : `${tasks.length - decidedCount} item${tasks.length - decidedCount === 1 ? '' : 's'} remain at the safe Carry default unless you choose otherwise.`}</p> : null}
-          <button type="button" className="btn btn-steel" disabled={busy || tasks.length === 0 || incompletePartialCount > 0} onClick={handleReshape}>
+          {tasks.length ? <p>{incompletePartialCount > 0 ? `${incompletePartialCount} partial item${incompletePartialCount === 1 ? ' needs' : 's need'} a remaining-time estimate before close-out.` : invalidActualCount > 0 ? `${invalidActualCount} recorded-time value${invalidActualCount === 1 ? ' needs' : 's need'} a positive whole-minute value.` : decidedCount === tasks.length ? 'Every item has an explicit outcome.' : `${tasks.length - decidedCount} item${tasks.length - decidedCount === 1 ? '' : 's'} remain at the safe Carry default unless you choose otherwise.`}</p> : null}
+          <button type="button" className="btn btn-steel" disabled={busy || tasks.length === 0 || incompletePartialCount > 0 || invalidActualCount > 0} onClick={handleReshape}>
             <span className="sr-only">Save what happened. </span>{busy ? 'Closing day…' : `Commit close-out · ${tasks.length}`}
           </button>
           <button type="button" className="btn-text" onClick={onClose} disabled={busy}>Return without closing</button>
