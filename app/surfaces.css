@@ -4911,6 +4911,89 @@ a.selected-day-item:focus-visible {
   color: #b34d4d;
 }
 
+/* JOB DETAIL — a direct bridge from job context into the day. */
+.job-detail-surface .job-focus-bridge {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 20px;
+  margin: 0 var(--space-page, 16px) 18px;
+  padding: clamp(15px, 2.2vw, 21px);
+  border: 1px solid var(--family-accent-line, color-mix(in srgb, var(--steel) 24%, var(--line)));
+  border-left: 4px solid var(--family-accent, var(--steel));
+  border-radius: 4px 12px 4px 4px;
+  background: linear-gradient(105deg, var(--family-accent-soft, color-mix(in srgb, var(--steel) 7%, var(--surface))), var(--surface) 76%);
+  box-shadow: var(--elevation-paper);
+}
+.job-detail-surface .job-focus-bridge__copy { display: grid; min-width: 0; gap: 5px; }
+.job-detail-surface .job-focus-bridge__eyebrow {
+  color: var(--family-accent, var(--steel));
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: .13em;
+}
+.job-detail-surface .job-focus-bridge h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(17px, 2.4vw, 22px);
+  font-weight: 740;
+  letter-spacing: -.045em;
+  line-height: 1.18;
+  overflow-wrap: anywhere;
+}
+.job-detail-surface .job-focus-bridge p {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.job-detail-surface .job-focus-bridge__action { display: flex; align-items: center; justify-content: flex-end; }
+.job-detail-surface .job-focus-bridge__action .btn-steel {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 0 15px;
+  white-space: nowrap;
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--steel) 55%, #152c82);
+  transition: transform 160ms cubic-bezier(.2,.8,.2,1), box-shadow 160ms ease;
+}
+.job-detail-surface .job-focus-bridge__action .btn-steel:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--steel) 55%, #152c82);
+}
+.job-detail-surface .job-focus-bridge__state {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--family-accent-line, var(--line));
+  border-radius: 4px;
+  background: var(--family-accent-soft, var(--paper));
+  color: var(--family-accent, var(--steel));
+  font-size: 10px;
+  font-weight: 820;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
+.job-detail-surface .job-focus-bridge__state > span {
+  width: 7px; height: 7px; border-radius: 50%; background: currentColor;
+}
+@media (max-width: 600px) {
+  .job-detail-surface .job-focus-bridge {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 13px;
+    margin-inline: 0;
+  }
+  .job-detail-surface .job-focus-bridge__action { justify-content: stretch; }
+  .job-detail-surface .job-focus-bridge__action .btn-steel { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .job-detail-surface .job-focus-bridge__action .btn-steel { transition: none; }
+}
+
 /* DETAIL SURFACES — shared information hierarchy, domain-specific signal. */
 .job-detail-surface { --family-accent: #2451d4; --family-accent-soft: color-mix(in srgb, var(--family-accent) 8%, var(--paper)); --family-accent-line: color-mix(in srgb, var(--family-accent) 25%, var(--line)); }
 .meeting-detail-surface { --family-accent: #8a6bb7; --family-accent-soft: color-mix(in srgb, var(--family-accent) 8%, var(--paper)); --family-accent-line: color-mix(in srgb, var(--family-accent) 25%, var(--line)); }
