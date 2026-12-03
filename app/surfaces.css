@@ -360,6 +360,36 @@
 }
 
 .today-period-board__empty-period,
+.today-future-reminders {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--paper) 98%, var(--steel) 2%);
+}
+.today-future-reminders__heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.today-future-reminders__heading strong {
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 740;
+}
+.today-future-reminders__heading span,
+.today-future-reminders > p {
+  color: var(--ink-muted);
+  font-size: var(--text-xs);
+}
+.today-future-reminders > p { margin: 0; line-height: 1.4; }
+.today-future-reminders__items { display: grid; min-width: 0; }
+.today-future-reminders__items > * { min-width: 0; }
+@media(max-width:420px) { .today-future-reminders { padding: var(--space-2); } }
+
 .today-placement-review {
   min-width: 0;
 }
