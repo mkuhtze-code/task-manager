@@ -102,7 +102,7 @@ export function buildMultiDayAllocation(params: {
   const workDays = params.workDays.length ? new Set(params.workDays) : new Set([1, 2, 3, 4, 5]);
   const workStartMins = clockMinutes(params.workStart, 8 * 60);
   const workEndMins = clockMinutes(params.workEnd, 16 * 60);
-  const dayInputs = new Map((params.days ?? []).map((day) => [day.date, day.commitments ?? []]));
+  const dayInputs = new Map((params.days ?? []).map((day) => [day.date, day]));
   const assignments: Record<string, MultiDayTaskAssignment> = {};
   const unallocatedReasons: Record<string, string> = {};
   const dayResults: MultiDayAllocationDay[] = [];
@@ -155,7 +155,7 @@ export function buildMultiDayAllocation(params: {
     const dayEnd = dateAt(date, params.workEnd);
     const isWorkDay = workDays.has(dayStart.getDay()) && workEndMins > workStartMins;
     const planningNow = offset === 0 && now.getTime() > dayStart.getTime() ? now : dayStart;
-    const commitments = [...(dayInputs.get(date) ?? [])];
+    const commitments = [...(dayInputs.get(date)?.commitments ?? [])];
 
     // Fixed clock tasks are real commitments for the day they belong to.
     for (const task of params.tasks) {
