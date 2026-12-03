@@ -110,7 +110,8 @@ import {
   planOverflowCarry,
   sequenceOrderIdsForOpenTasks,
 } from '@/lib/dayFit';
-import { buildLiveDayPlan } from '@/lib/thinking/v3/liveDay';\nimport { buildMultiDayAllocation, type MultiDayAllocationDayInput } from '@/lib/thinking/v3/multiDay';
+import { buildLiveDayPlan } from '@/lib/thinking/v3/liveDay';
+import { buildMultiDayAllocation, type MultiDayAllocationDayInput } from '@/lib/thinking/v3/multiDay';
 import { estimateContextFrom, useTodayIntelligence } from '@/lib/today/useTodayIntelligence';
 import { isRouteStop, personalVisitEvidenceFromHistory } from '@/lib/today/visitIntent';
 import { TASK_COLUMNS, PASSIVE_TODAY_KEY } from '@/lib/today/constants';
@@ -1011,7 +1012,8 @@ export function TodayPage() {
     const planningWorkDays = settings?.work_days?.length ? settings.work_days as number[] : DEFAULT_WORK_DAYS;
     const planningStartMins = timeStringToMinutes(planningWorkStart);
     const planningEndMins = timeStringToMinutes(planningWorkEnd);
-    const planningTodayDate = localDateStr(new Date());\n    const futureDays: MultiDayAllocationDayInput[] = [];
+    const planningTodayDate = localDateStr(new Date());
+    const futureDays: MultiDayAllocationDayInput[] = [];
 
     for (let offset = 1; offset < 14; offset++) {
       const dayStart = new Date(dayStart.getFullYear(), dayStart.getMonth(), dayStart.getDate() + offset);
@@ -1026,21 +1028,21 @@ export function TodayPage() {
         new Date(event.start_at).getTime() < dayEnd.getTime()
       );
       const baseCommitments = buildDayCommitments({ calendarEvents: dayEvents, meetings: dayMeetings });
-      const isWorkDay = planningWorkDays.includes(dayStart.getDay()) && planningEndMins > planningStartMins;
-      const planStart = new Date(dayStart.getFullYear(), dayStart.getMonth(), dayStart.getDate(), Math.floor(planningStartMins / 60), planningStartMins % 60);
+      const isWorkDay = planningWorkDays.includes(horizonDayStart.getDay()) && planningEndMins > planningStartMins;
+      const planStart = new Date(horizonDayStart.getFullYear(), horizonDayStart.getMonth(), horizonDayStart.getDate(), Math.floor(planningStartMins / 60), planningStartMins % 60);
       const fixedTaskCommitments = planningTaskRows
         .filter((task) => {
-          if (!task.intended_time || !/^\\d{1,2}:\\d{2}$/.test(task.intended_time) || task.estimate_mins <= 0) return false;
+          if (!task.intended_time || !/^\d{1,2}:\d{2}$/.test(task.intended_time) || task.estimate_mins <= 0) return false;
           const surfaceDate = task.surface_date?.slice(0, 10);
           const dueDate = task.due_date?.slice(0, 10);
           const fixedDate = surfaceDate && surfaceDate >= planningTodayDate
             ? surfaceDate
-            : dueDate && dueDate >= planningTodayDate ? dueDate : todayStr;
+            : dueDate && dueDate >= planningTodayDate ? dueDate : planningTodayDate;
           return fixedDate === dayDate;
         })
         .map((task) => {
           const [hour, minute] = task.intended_time!.split(':').map(Number);
-          const start = new Date(dayStart.getFullYear(), dayStart.getMonth(), dayStart.getDate(), hour, minute);
+          const start = new Date(horizonDayStart.getFullYear(), horizonDayStart.getMonth(), horizonDayStart.getDate(), hour, minute);
           return { start, end: new Date(start.getTime() + Math.max(0, task.estimate_mins - task.logged_mins) * 60000) };
         });
       const availability = computeAvailability({
