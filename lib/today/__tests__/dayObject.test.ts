@@ -161,6 +161,18 @@ describe('Today day-object segmentation', () => {
     expect(segments.find((segment) => segment.id === 'unplaced')?.rows.map((item) => item.task.id)).toEqual(['carried']);
   });
 
+  it('keeps future-due reminders visible outside today capacity and placement exceptions', () => {
+    const reminder = {
+      task: { id: 'reminder', intended_time: null, due_date: '2026-11-28', surface_date: null },
+      remainingForThis: 60,
+    };
+    const segments = deriveDayObjectSegments([reminder], [], 0, undefined, '2026-11-26');
+    expect(segments.find((segment) => segment.id === 'future_due')?.rows.map((item) => item.task.id)).toEqual(['reminder']);
+    expect(segments.find((segment) => segment.id === 'future_due')?.loadMins).toBe(0);
+    expect(segments.some((segment) => segment.id === 'unplaced')).toBe(false);
+    expect(segments.flatMap((segment) => segment.rows).filter((item) => item.task.id === 'reminder')).toHaveLength(1);
+  });
+
   it('keeps a task explicitly surfaced on another future date off the viewed day', () => {
     const task = { task: { id: 'tomorrow', intended_time: null, surface_date: '2026-11-27' }, remainingForThis: 30 };
     const segments = deriveDayObjectSegments([task], [], 0, undefined, '2026-11-26');
