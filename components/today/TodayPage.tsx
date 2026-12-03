@@ -2556,7 +2556,7 @@ export function TodayPage() {
   const weekdayLabel = selectedDateValue.toLocaleDateString(undefined, { weekday: 'long' });
   const dateOnlyLabel = selectedDateValue.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
-  const liveDayPlan = buildLiveDayPlan({
+  const rawLiveDayPlan = buildLiveDayPlan({
     now,
     openTasks: ordered.filter((x) => x.status !== 'done' && !futureDueIds.has(x.id)),
     orderedIds: ordered.filter((x) => x.status !== 'done' && !futureDueIds.has(x.id)).map((x) => x.id),
@@ -2567,6 +2567,46 @@ export function TodayPage() {
     workEndMins: workEndMinutes,
     remainingWorkMins,
   });
+  const fixedTodayIds = new Set(Object.values(multiDayAllocation.assignments)
+    .filter((assignment) => assignment.date === todayStr && assignment.fixed)
+    .map((assignment) => assignment.taskId));
+  const fixedTodayPlans = rawLiveDayPlan.tasks
+    .filter((taskPlan) => fixedTodayIds.has(taskPlan.id))
+    .map((taskPlan) => ({
+      ...taskPlan,
+      fit: 'protect' as const,
+      fitLabel: 'Protected' as const,
+      reason: 'Kept at its explicitly recorded time or all-day anchor.',
+      geometryReason: null,
+      movable: false,
+      protected: true,
+      inWindow: true,
+      projectedStartMs: null,
+      projectedEndMs: null,
+    }));
+  const fixedTodayById = Object.fromEntries(fixedTodayPlans.map((taskPlan) => [taskPlan.id, taskPlan]));
+  const fixedTodayMins = fixedTodayPlans.reduce((total, taskPlan) => total + taskPlan.estimatedRemainingMins, 0);
+  const horizonDayPlan = todayAllocationDay?.plan;
+  const liveDayPlan = horizonDayPlan
+    ? {
+        ...horizonDayPlan,
+        tasks: [...horizonDayPlan.tasks, ...fixedTodayPlans],
+        byId: { ...horizonDayPlan.byId, ...fixedTodayById },
+        plannedTaskMins: horizonDayPlan.plannedTaskMins + fixedTodayMins,
+        remainingWorkMins: horizonDayPlan.remainingWorkMins + fixedTodayMins,
+        status: horizonDayPlan.plannedTaskMins + fixedTodayMins > horizonDayPlan.availableMins * 0.85
+          ? 'tight' as const
+          : horizonDayPlan.plannedTaskMins + fixedTodayMins > 0
+            ? 'comfortable' as const
+            : 'clear' as const,
+        dayRead: horizonDayPlan.plannedTaskMins + fixedTodayMins > horizonDayPlan.availableMins * 0.85
+          ? 'The allocated work uses most of the available working time.'
+          : horizonDayPlan.plannedTaskMins + fixedTodayMins > 0
+            ? 'The allocated work fits within this working day.'
+            : 'No work has been allocated to this day.',
+        nextTaskId: horizonDayPlan.nextTaskId ?? fixedTodayPlans[0]?.id ?? null,
+      }
+    : rawLiveDayPlan;
 
   // Typed and inferred durations both support provisional placement. Only
   // work actually packed into free windows contributes to the planned load;
