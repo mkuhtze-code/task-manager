@@ -2677,7 +2677,7 @@ export function TodayPage() {
 
   const taskRowModels = deriveTodayTaskRowModels({
     ordered,
-    visibleTasks,
+    visibleTasks: dayVisibleTasks,
     subtasksByTask,
     learnedSuggestions,
     taskCapacity,
