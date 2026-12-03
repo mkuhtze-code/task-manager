@@ -17,6 +17,7 @@ describe('Selected day shared-ledger contract', () => {
   it('plans future assigned work but preserves past completion evidence', () => {
     expect(page).toContain('buildLiveDayPlan({');
     expect(page).toContain('const future = date > localDateStr(new Date())');
+    expect(page).toContain('const livePlan = future && isWorkDay && openTasks.length');
     expect(page).toContain('completed_at.gte.');
     expect(page).toContain('localDateStr(new Date(task.completed_at)) === date');
     expect(page).toContain('Not placed ·');
