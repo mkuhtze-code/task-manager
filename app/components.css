@@ -2273,3 +2273,165 @@ html[data-dokkit-splash-seen="1"] .dokkit-splash-backdrop {
   :is(.jobs-shell, .meetings-shell, .travel-shell, .job-detail-surface, .meeting-detail-surface, .travel-detail-surface, .incoming-page)
   :is(button, [role="button"], a):active { transform: none; }
 }
+
+
+/* Deep workspaces: the detail body gets the same architectural intent as its header. */
+.job-detail-surface .job-workspace-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.18fr) minmax(280px, .82fr);
+  align-items: start;
+  gap: 18px;
+  margin-top: 17px;
+}
+.job-detail-surface .job-workspace-layout > .ins-detail-section--tasks {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  min-width: 0;
+}
+.job-detail-surface .job-library,
+.job-detail-surface .job-more {
+  min-width: 0;
+  margin: 0 !important;
+  padding: 15px !important;
+  border: 1px solid var(--line);
+  border-radius: 5px 12px 5px 5px;
+  background: var(--surface);
+  box-shadow: var(--elevation-paper);
+}
+.job-detail-surface .job-library {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  padding-top: 15px !important;
+  border-top: 1px solid var(--line) !important;
+}
+.job-detail-surface .job-more {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+.job-detail-surface .job-more > .ins-detail-section {
+  margin: 0 !important;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.job-detail-surface .job-group-label {
+  margin-bottom: 9px;
+  color: var(--surface-accent);
+  font-size: 10px;
+  font-weight: 820;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.job-detail-surface .ins-detail-section--tasks {
+  padding: 16px;
+  border: 1px solid var(--surface-accent-line);
+  border-top: 3px solid var(--surface-accent);
+  border-radius: 4px 13px 4px 4px;
+  background: var(--surface);
+  box-shadow: var(--elevation-paper);
+}
+.job-detail-surface .ins-detail-section--tasks > .ins-detail-section__header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 11px;
+  border-bottom: 1px solid var(--surface-accent-line);
+}
+.job-detail-surface .ins-detail-section--tasks > .ins-detail-section__header .btn {
+  margin-left: auto;
+}
+.job-detail-surface .job-row {
+  border-bottom: 1px solid var(--line);
+  transition: background-color 150ms ease, transform 180ms cubic-bezier(.2,.8,.2,1);
+}
+.job-detail-surface .job-row:active { transform: scale(.995); }
+.job-detail-surface .task-conn-node-meeting {
+  border: 1px solid var(--surface-accent-line);
+  border-radius: 5px;
+  background: var(--surface-accent-soft);
+}
+
+.travel-detail-surface .trip-day-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px 20px;
+  margin: 8px 0 15px;
+  padding: clamp(15px, 3vw, 22px);
+  border: 1px solid var(--surface-accent-line);
+  border-left: 4px solid var(--surface-accent);
+  border-radius: 4px 16px 4px 4px;
+  background: linear-gradient(112deg, var(--surface-accent-soft), var(--surface) 72%);
+  box-shadow: var(--elevation-paper);
+}
+.travel-detail-surface .ins-travel-day__identity { display: grid; gap: 5px; }
+.travel-detail-surface .ins-travel-day__name { display: flex; align-items: baseline; gap: 10px; }
+.travel-detail-surface .ins-travel-day__name h2 { margin: 0; color: var(--ink); font-size: 21px; font-weight: 740; letter-spacing: -.045em; }
+.travel-detail-surface .ins-travel-day__pulse { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 13px; }
+.travel-detail-surface .ins-travel-day__window { color: var(--ink); font-size: 16px; font-variant-numeric: tabular-nums; }
+.travel-detail-surface .ins-travel-day__fit { color: var(--surface-accent); font-size: 11px; font-weight: 720; }
+.travel-detail-surface .ins-travel-day__meta { color: var(--ink-muted); font-size: 10px; }
+.travel-detail-surface .ins-travel-day__primary { display: flex; justify-content: flex-end; }
+.travel-detail-surface .trip-day-add-stop { min-height: 43px; border-radius: 5px; }
+.travel-detail-surface .ins-travel-day__tools { grid-column: 1 / -1; padding-top: 10px; border-top: 1px solid var(--surface-accent-line); }
+.travel-detail-surface .ins-travel-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.travel-detail-surface .ins-travel-tools button {
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--ink-muted);
+  font-size: 11px;
+}
+.travel-detail-surface .ins-travel-tools button:hover {
+  border-color: var(--surface-accent-line);
+  background: var(--surface-accent-soft);
+  color: var(--surface-accent);
+}
+.travel-detail-surface .ins-detail-section--travel-day {
+  display: grid;
+  gap: 0;
+  margin-top: 12px;
+  padding: 16px;
+  border: 1px solid var(--surface-accent-line);
+  border-top: 3px solid var(--surface-accent);
+  border-radius: 4px 13px 4px 4px;
+  background: var(--surface);
+  box-shadow: var(--elevation-paper);
+}
+.travel-detail-surface .ins-travel-stop-row {
+  position: relative;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  transition: background-color 150ms ease, box-shadow 150ms ease;
+}
+.travel-detail-surface .ins-travel-stop-row:last-child { border-bottom: 0; }
+.travel-detail-surface .ins-travel-stop-row__title { color: var(--ink); font-weight: 650; }
+.travel-detail-surface .ins-travel-stop-row__kind {
+  color: var(--surface-accent);
+  font-size: 9px;
+  font-weight: 820;
+  letter-spacing: .08em;
+}
+.travel-detail-surface .ins-travel-stop-row__handle {
+  border-radius: 4px;
+  color: var(--ink-muted);
+}
+.travel-detail-surface .ins-travel-stop-row__handle:active { background: var(--surface-accent-soft); }
+
+@media (max-width: 760px) {
+  .job-detail-surface .job-workspace-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .job-detail-surface .job-workspace-layout > .ins-detail-section--tasks { grid-column: 1; grid-row: auto; }
+  .travel-detail-surface .trip-day-panel { grid-template-columns: minmax(0, 1fr); }
+  .travel-detail-surface .ins-travel-day__primary { justify-content: stretch; }
+  .travel-detail-surface .trip-day-add-stop { width: 100%; }
+  .travel-detail-surface .ins-travel-day__tools { grid-column: 1; }
+}
