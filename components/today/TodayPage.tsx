@@ -2469,6 +2469,7 @@ export function TodayPage() {
       ordered = [
         ...(weaveGeoOrder(structuralOrder as any, geoIds) as Task[]),
         ...conditionalVisibleTasks,
+        ...futureDueVisibleTasks,
       ];
     } else if (geoAware) {
       // geo_aware selected but no base configured — falls back to manual
@@ -2497,11 +2498,12 @@ export function TodayPage() {
           preferredOrderIds
         ),
         ...conditionalVisibleTasks,
+        ...futureDueVisibleTasks,
       ];
     }
   } catch (err) {
     console.error('[TodayPage] order/fit failed', err);
-    ordered = [...sortTasks(schedulableVisibleTasks, 'manual'), ...conditionalVisibleTasks];
+    ordered = [...sortTasks(schedulableVisibleTasks, 'manual'), ...conditionalVisibleTasks, ...futureDueVisibleTasks];
   }
   // Guard: weaveGeoOrder must never leave holes (visit-intent vs lat/lng mismatch).
   ordered = ordered.filter((t): t is Task => t != null && typeof t.id === 'string');
