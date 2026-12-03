@@ -157,7 +157,12 @@ export function buildMultiDayAllocation(params: {
     const dayEnd = dateAt(date, params.workEnd);
     const isWorkDay = workDays.has(dayStart.getDay()) && workEndMins > workStartMins;
     const planningNow = offset === 0 && now.getTime() > dayStart.getTime() ? now : dayStart;
-    const dayInput = dayInputs.get(date);\n    const commitments = [...(dayInput?.commitments ?? [])];\n    if (dayInput?.unavailableReason) {\n      dayResults.push({ date, isWorkDay, availableMins: 0, taskIds: [], plan: null });\n      continue;\n    }
+    const dayInput = dayInputs.get(date);
+    const commitments = [...(dayInput?.commitments ?? [])];
+    if (dayInput?.unavailableReason) {
+      dayResults.push({ date, isWorkDay, availableMins: 0, taskIds: [], plan: null });
+      continue;
+    }
 
     // Fixed clock tasks are real commitments for the day they belong to.
     for (const task of params.tasks) {
