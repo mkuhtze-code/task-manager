@@ -21,7 +21,7 @@ export type SequenceItem = {
   /** Lower = earlier in recommended order. */
   orderIndex: number;
   text?: string;
-  /** False when the user has not supplied a positive typed estimate. */
+  /** False when the estimate is inferred; capacityMins still participates in provisional fit arithmetic. */
   durationKnown?: boolean;
 };
 
@@ -30,7 +30,7 @@ export type SequencePlan = {
   orderedIds: string[];
   /** Items that fit in the remaining window under this order. */
   fitsIds: string[];
-  /** Items whose duration is unknown; excluded from timed capacity arithmetic. */
+  /** Items using inferred rather than user-entered durations; still included in capacity arithmetic. */
   unknownIds: string[];
   /** Flexible / carry_safe items to move if the day is over capacity. */
   carryIds: string[];
@@ -160,7 +160,6 @@ export function planCapacitySequence(params: {
   const fitsIds: string[] = [];
   const unknownIds = ordered.filter((item) => item.durationKnown === false).map((item) => item.id);
   for (const item of ordered) {
-    if (item.durationKnown === false) continue;
     if (load + item.capacityMins <= window + 0.5) {
       fitsIds.push(item.id);
       load += item.capacityMins;
@@ -168,7 +167,7 @@ export function planCapacitySequence(params: {
   }
 
   const totalLoadMins =
-    params.items.reduce((s, i) => s + (i.durationKnown === false ? 0 : i.capacityMins), 0) + incoming;
+    params.items.reduce((s, i) => s + i.capacityMins, 0) + incoming;
 
   const carryIds: string[] = [];
   if (totalLoadMins > window) {

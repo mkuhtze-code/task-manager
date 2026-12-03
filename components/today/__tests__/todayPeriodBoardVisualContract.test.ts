@@ -14,25 +14,24 @@ describe('Today period board structure contract', () => {
   const capture = read('components/CaptureSheet.tsx');
   const globalStyles = read('app/components.css');
 
-  it('keeps four periods in a selector, one focus stage, and a switchable rest-of-day list', () => {
+  it('renders all four periods in one chronological day ledger', () => {
     for (const period of ['morning', 'midday', 'afternoon', 'evening']) {
       expect(daySegments).toContain(`id: '${period}'`);
     }
     expect(board).toContain('DAY_SEGMENTS');
     expect(board).toContain(".filter((segment) => segment.id !== 'overnight')");
-    expect(board).toContain('aria-label="Choose a period"');
-    expect(board).toContain('aria-pressed={active}');
-    expect(board).toContain('setFocusedPeriodId(period.id)');
-    expect(board).toContain('key={focusedPeriod.id}');
-    expect(board).toContain('today-period-board__focus-stage');
+    expect(board).toContain('today-period-board__ledger');
+    expect(board).toContain('today-period-board__period');
+    expect(board).toContain('entries.map(entry');
+    expect(board).toContain('commitmentMinute');
+    expect(board).toContain('data-empty={count === 0}');
     expect(board).toContain('today-period-board__task-row');
     expect(board).toContain('onClick={() => openTask(row.task.id)}');
-    expect(board).toContain('today-period-board__rest');
-    expect(board).toContain('data-empty={itemCount(focusedPeriod) === 0}');
-    expect(board).toContain('No other items');
-    expect(board).toContain('periodLoadLabel(period, allDayWorkRows.length > 0)}</span>');
-    expect(board).toContain("hasDayAnchor ? 'Day anchor'");
-    expect(board).toContain('onClick={() => setFocusedPeriodId(period.id)}');
+    expect(board).toContain('taskTimeLabel(row)');
+    expect(board).toContain("'≈ ' + fmtClock(new Date(projectedStart).toTimeString().slice(0, 5))");
+    expect(board).not.toContain('today-period-board__selector');
+    expect(board).not.toContain('today-period-board__rest');
+    expect(board).toContain('Open capacity');
     expect(board).toContain('data-day-state=');
     expect(board).toContain('data-capacity-state={overloaded ?');
     expect(board).toContain('data-work-state={outsideWorkHours ?');
@@ -42,7 +41,7 @@ describe('Today period board structure contract', () => {
     expect(page).toContain('outsideWorkHours={!isWorkDay}');
     expect(board).toContain('data-density=');
     expect(board).toContain('data-load={periodLoadLabel(period).toLowerCase()}');
-    expect(board).toContain('today-period-board__focus-loading');
+    expect(board).toContain('today-period-board__ledger-skeleton');
     expect(board).not.toContain('today-period-board__period-card');
   });
 
@@ -62,9 +61,11 @@ describe('Today period board structure contract', () => {
     expect(board).not.toContain('today-period-board__outside');
     expect(board).not.toContain('Outside today');
     expect(board).toContain('today-placement-review');
-    expect(board).toContain('data-placement={segment.id}');
-    expect(board).toContain("segment.id === 'unplaced'");
-    expect(board).toContain('Open an item to set its time or period.');
+    expect(board).toContain('data-placement="exceptions"');
+    expect((board.match(/className="today-placement-review"/g) ?? [])).toHaveLength(1);
+    expect(board).toContain('data-reason={segment.id}');
+    expect(board).toContain('Work Dokkit couldn’t place');
+    expect(board).toContain('Only work blocked by a real constraint, dependency or missing information stays here.');
     expect(board).toContain('onClick={() => openTask(row.task.id)}');
     expect(daySegments).toContain('inferredDayPartMinute');
     expect(daySegments).toContain('surface_date');
@@ -127,7 +128,7 @@ describe('Today period board structure contract', () => {
     expect(board).toContain('setDragPeriodId((current) => current === periodId ? current : periodId)');
     expect(board).toContain('dropStartedRef.current = true');
     expect(surfaces).toContain('outline-offset: 2px;');
-    const dropTargetRule = surfaces.match(/\.today-period-board__selector-item\[data-drop-active="true"\]\s*\{([^}]*)\}/)?.[1] ?? '';
+    const dropTargetRule = surfaces.match(/\.today-period-board__period\[data-drop-active="true"\]\s*\{([^}]*)\}/)?.[1] ?? '';
     expect(dropTargetRule).toContain('outline-offset: 2px;');
     expect(dropTargetRule).not.toContain('min-height');
     expect(dropTargetRule).not.toContain('transform');
@@ -159,7 +160,7 @@ describe('Today period board structure contract', () => {
     expect(existsSync(join(process.cwd(), 'components/today/today-period-board.css'))).toBe(false);
     expect(board).not.toContain('today-period-board.css');
     expect(surfaces).not.toMatch(/--tp-(?:ink|paper|steel)(?:-wash)?:/);
-    expect(surfaces).toContain('.today-period-board__focus-stage');
+    expect(surfaces).toContain('.today-period-board__period');
     expect(surfaces).toContain('background: var(--steel);');
     expect(surfaces).toContain('.today-period-board__capture-float > button');
     expect(surfaces).toContain('padding: 8px 140px 8px 10px;');

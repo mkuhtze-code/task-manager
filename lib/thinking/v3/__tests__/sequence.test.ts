@@ -85,7 +85,7 @@ describe('planCapacitySequence', () => {
     expect(plan.carryIds).not.toContain('anchor');
   });
 
-  it('keeps unknown durations out of timed fit and carry arithmetic', () => {
+  it('uses inferred durations in fit arithmetic without auto-carrying inferred tasks', () => {
     const plan = planCapacitySequence({
       items: [
         sequenceItemFromProfile({ id: 'known', capacityMins: 45, urgency: 'neutral', protectFromCarry: true, orderIndex: 0, durationKnown: true }),
@@ -96,7 +96,22 @@ describe('planCapacitySequence', () => {
     });
     expect(plan.fitsIds).toEqual(['short', 'known']);
     expect(plan.unknownIds).toEqual(['unknown']);
-    expect(plan.totalLoadMins).toBe(60);
+    expect(plan.totalLoadMins).toBe(150);
+    expect(plan.carryIds).not.toContain('unknown');
+  });
+
+  it('uses inferred demand to make room by carrying eligible typed work', () => {
+    const plan = planCapacitySequence({
+      items: [
+        sequenceItemFromProfile({ id: 'inferred', capacityMins: 60, urgency: 'neutral', protectFromCarry: true, orderIndex: 0, durationKnown: false }),
+        sequenceItemFromProfile({ id: 'flexible-typed', capacityMins: 60, urgency: 'flexible', protectFromCarry: false, orderIndex: 1, durationKnown: true }),
+      ],
+      remainingWindowMins: 60,
+    });
+
+    expect(plan.totalLoadMins).toBe(120);
+    expect(plan.fitsIds).toContain('inferred');
+    expect(plan.carryIds).toEqual(['flexible-typed']);
   });
 
   it('returns empty carry when everything fits', () => {

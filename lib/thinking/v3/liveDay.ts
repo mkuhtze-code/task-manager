@@ -69,7 +69,7 @@ export type LiveTaskPlan = {
   fitLabel: LiveFitLabel;
   confidence: FitDecision['confidence'] | null;
   estimatedRemainingMins: number;
-  /** False when no positive typed estimate exists; inferred suggestions are not timed allocations. */
+  /** False when the duration is inferred; inferred estimates still support provisional day placement. */
   durationKnown: boolean;
   cumulativeStartMins: number;
   cumulativeEndMins: number;
@@ -385,7 +385,10 @@ export function buildLiveDayPlan(params: {
   });
 
   const sequence = planCapacitySequence({
-    items: sequenceItems,
+    // A blocked task needs information or a constraint change, not a slice of
+    // today's usable capacity. Keep it visible in the day model, but don't let
+    // it force otherwise placeable work into the exception lane.
+    items: sequenceItems.filter((item) => item.fit?.fit !== 'blocked'),
     remainingWindowMins: window,
   });
 
@@ -421,13 +424,16 @@ export function buildLiveDayPlan(params: {
   const largest = largestWindowMins(windows);
 
   const taskById = new Map(open.map((task) => [task.id, task]));
-  const packItems = order.filter((id) => !carrySet.has(id) && taskById.get(id)?.time_role !== 'conditional').map((id) => ({
+  const packItems = order.filter((id) =>
+    !carrySet.has(id) &&
+    taskById.get(id)?.time_role !== 'conditional' &&
+    profiles.get(id)?.fit?.fit !== 'blocked'
+  ).map((id) => ({
     id,
-    // Learned/default estimates may inform a suggestion, but unknown tasks do
-    // not silently become timed allocations until the user supplies an estimate.
-    costMins: (taskById.get(id)?.estimate_mins ?? 0) > 0
-      ? profiles.get(id)?.capacityMins ?? 0
-      : 0,
+    // The engine's inferred duration is sufficient for a provisional placement.
+    // durationKnown remains false so the UI can distinguish inferred from typed
+    // estimates; no clock time is persisted to the task.
+    costMins: profiles.get(id)?.capacityMins ?? 0,
   }));
   const pack = packOrderedIntoWindows(packItems, windows);
   const placedById = new Map(pack.placed.map((p) => [p.id, p]));
@@ -468,10 +474,10 @@ export function buildLiveDayPlan(params: {
     const profile = profiles.get(id);
     if (!profile) continue;
     const durationKnown = (task?.estimate_mins ?? 0) > 0;
-    const cap = durationKnown ? Math.max(0, profile.capacityMins) : 0;
+    const cap = Math.max(0, profile.capacityMins);
     const fit = (profile.fit?.fit ?? 'unknown') as FitState;
     const placement = placedById.get(id);
-    const inWindow = durationKnown && placement != null && !packOverflow.has(id);
+    const inWindow = cap > 0 && placement != null && !packOverflow.has(id);
 
     // Pack failure mode for reasons
     let packFail: 'none' | 'no_window' | 'fragmented' = 'none';
@@ -490,6 +496,9 @@ export function buildLiveDayPlan(params: {
       if (fit === 'blocked') presentFit = 'blocked';
       if (fit === 'protect') presentFit = 'protect';
     }
+    // A learned tendency to defer must not leave work unplaced when a real
+    // free block is available. Geometry wins; history remains an explanation.
+    if (inWindow && fit === 'poor') presentFit = 'possible';
 
     const start = cumulative;
     cumulative += cap;
@@ -498,7 +507,9 @@ export function buildLiveDayPlan(params: {
     const taskGeometryReason = carrySet.has(id) || fit === 'poor' ? null : packGeometryReason(packFail, largest, cap);
     const reason = carrySet.has(id) && !profile.protectFromCarry
       ? 'Your learned work pattern suggests this is a safe candidate to move out of today.'
-      : humanReason(profile, inWindow, packFail, largest, cap);
+      : fit === 'poor' && inWindow
+        ? 'Placed in an available block. Your history suggests this work often moves, but there is room today.'
+        : humanReason(profile, inWindow, packFail, largest, cap);
     // Optional: append projected time when packed and useful
     let finalReason = reason;
     if (inWindow && placement && placement.windowIndex >= 0 && placement.costMins > 0) {
@@ -542,7 +553,6 @@ export function buildLiveDayPlan(params: {
     .filter(
       (t) =>
         t.inWindow &&
-        t.fit !== 'poor' &&
         t.fit !== 'blocked'
     )
     .map((t) => t.id);
@@ -559,14 +569,14 @@ export function buildLiveDayPlan(params: {
     .filter((t) => t.movable && !t.protected)
     .map((t) => t.id);
   const overflowIds = tasks
-    .filter((t) => t.durationKnown && (!t.inWindow || t.fit === 'poor'))
+    .filter((t) => t.estimatedRemainingMins > 0 && !t.inWindow && t.fit !== 'blocked')
     .map((t) => t.id);
 
-  // This is the placed timed load, not the sum of every task (including
-  // overflow). Unknown durations remain visible but do not occupy the bar.
+  // Inferred durations participate in provisional placement and capacity.
+  // durationKnown remains a separate signal for honest UI labelling.
   const fittingSet = new Set(fitsIds);
   const plannedTaskMins = tasks.reduce(
-    (s, t) => s + (t.durationKnown && fittingSet.has(t.id) ? t.estimatedRemainingMins : 0),
+    (s, t) => s + (fittingSet.has(t.id) ? t.estimatedRemainingMins : 0),
     0
   );
   const remainingWorkMins = params.remainingWorkMins ?? sequence.totalLoadMins;

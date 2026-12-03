@@ -130,18 +130,15 @@ describe('C0 foundation ownership', () => {
     expect(board).toContain('allDayWorkRows');
     expect(board).toContain('today-period-board__all-day-work');
     expect(board).toContain("type PeriodId = 'morning' | 'midday' | 'afternoon' | 'evening'");
-    expect(board).toContain('today-period-board__selector');
-    expect(board).toContain('today-period-board__focus-stage');
-    expect(board).toContain('today-period-board__rest');
-    expect(board).toContain('aria-pressed={active}');
-    expect(board).toContain('setFocusedPeriodId(period.id)');
+    expect(board).toContain('today-period-board__ledger');
+    expect(board).toContain('today-period-board__period');
+    expect(board).not.toContain('today-period-board__selector');
+    expect(board).not.toContain('today-period-board__rest');
     expect(board).toContain('today-period-board__task-row');
-    expect(board).toContain('today-period-board__rest-item');
     expect(board).not.toContain('today-period-board.css');
     expect(existsSync(join(process.cwd(), 'components/today/today-period-board.css'))).toBe(false);
-    expect(surfaces).toContain('.today-period-board__selector');
-    expect(surfaces).toContain('.today-period-board__focus-stage');
-    expect(surfaces).toContain('.today-period-board__rest-list');
+    expect(surfaces).toContain('.today-period-board__ledger');
+    expect(surfaces).toContain('.today-period-board__period');
     expect(surfaces).not.toMatch(/--tp-(?:ink|paper|steel)(?:-wash)?:/);
   });
 

@@ -166,10 +166,6 @@ function commitmentOverlapOnDate(commitment: DayObjectCommitment, viewedDate: st
   };
 }
 
-function isJobOrPlaceLinked<T extends DayObjectRow>(row: T): boolean {
-  return Boolean(row.task.job_id?.trim() || row.task.location_text?.trim());
-}
-
 export function deriveDayObjectSegments<
   T extends DayObjectRow,
   C extends DayObjectCommitment = DayObjectCommitment,
@@ -197,18 +193,9 @@ export function deriveDayObjectSegments<
   const waiting = unplaced.filter((row) => row.task.time_role === 'conditional');
   const waitingIds = new Set(waiting.map((row) => row.task.id));
   const schedulableUnplaced = unplaced.filter((row) => !waitingIds.has(row.task.id));
-  // Grounding gives work an operational home when no stronger disposition
-  // exists. Learned defer, carry and blocked states take precedence over
-  // the generic job/place Flexible fallback.
-  const flexible = schedulableUnplaced.filter((row) => {
-    const fit = plan?.byId[row.task.id]?.fit;
-    // Grounding is useful, but must not mask an explicit learned defer,
-    // carry candidate, or fixed-time block.
-    if (fit === 'poor' || fit === 'carry_safe' || fit === 'blocked') return false;
-    return isJobOrPlaceLinked(row) || fit === 'strong' || fit === 'possible';
-  });
-  const flexibleIds = new Set(flexible.map((row) => row.task.id));
-  const unresolved = schedulableUnplaced.filter((row) => !flexibleIds.has(row.task.id));
+  // A job or place link is context, not a placement decision. If the engine
+  // cannot place the task, it must remain an explicit exception with a reason.
+  const unresolved = schedulableUnplaced;
   // Strong learned defer is admitted to Likely later before the broader
   // sequence carry set; otherwise the sequence can swallow the stronger signal.
   const later = unresolved.filter((row) => plan?.byId[row.task.id]?.fit === 'poor');
@@ -232,8 +219,7 @@ export function deriveDayObjectSegments<
     disposition<T, C>('later', 'Likely later', later, [], driveFromBaseMins, plan),
     disposition<T, C>('blocked', 'Blocked by today plan', blocked, [], driveFromBaseMins, plan),
     disposition<T, C>('waiting', 'Waiting for a trigger', waiting, [], driveFromBaseMins, plan),
-    disposition<T, C>('flexible', 'Flexible and same-day work', flexible, [], driveFromBaseMins, plan),
-    disposition<T, C>('unplaced', 'Needs placement', needsPlacement, invalidCommitments, driveFromBaseMins, plan),
+    disposition<T, C>('unplaced', 'Placement exceptions', needsPlacement, invalidCommitments, driveFromBaseMins, plan),
   ].filter((item): item is DayObjectSegment<T, C> => item !== null);
   return [...segments, ...extra];
 }

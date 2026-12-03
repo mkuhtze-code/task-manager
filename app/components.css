@@ -1156,29 +1156,15 @@ html[data-dokkit-splash-seen="1"] .dokkit-splash-backdrop {
 /* Today board structure — visual treatment is owned by surfaces.css. */
 .today-period-board { display: grid; min-width: 0; }
 .today-period-board__all-day { display: flex; flex-wrap: wrap; min-width: 0; }
-.today-period-board__selector,
-.today-period-board__selector-skeleton { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); min-width: 0; }
-.today-period-board__selector-item { display: grid; min-width: 0; align-content: center; justify-items: center; }
-.today-period-board__focus-stage,
-.today-period-board__focus-loading,
-.today-period-board__focus-content,
-.today-period-board__rest,
-.today-period-board__rest-list { display: grid; min-width: 0; }
-.today-period-board__focus-heading,
-.today-period-board__rest-heading { display: flex; justify-content: space-between; gap: 12px; min-width: 0; }
-.today-period-board__focus-heading > div,
-.today-period-board__task-copy,
-.today-period-board__rest-item > span:first-child { min-width: 0; }
-.today-period-board__focus-load { width: 100%; min-width: 0; overflow: hidden; }
-.today-period-board__focus-load > span { display: block; max-width: 100%; }
+.today-period-board__ledger,
+.today-period-board__period,
+.today-period-board__period-content { display: grid; min-width: 0; }
 .today-period-board__commitment,
-.today-period-board__task-row,
-.today-period-board__rest-item { display: flex; min-width: 0; align-items: center; text-align: left; }
-.today-period-board__task-copy { display: grid; flex: 1 1 auto; }
+.today-period-board__task-row { display: flex; min-width: 0; align-items: center; text-align: left; }
+.today-period-board__task-copy { display: grid; flex: 1 1 auto; min-width: 0; }
 .today-period-board__task-state { flex: 0 0 auto; }
 .today-period-board__capture-float { position: fixed; display: flex; justify-content: flex-end; pointer-events: none; }
 .today-period-board__capture-float > button { display: inline-flex; align-items: center; justify-content: center; max-width: 100%; pointer-events: auto; }
-.today-period-board__focus-skeleton { display: grid; min-width: 0; }
 .today-placement-review { min-width: 0; }
 .today-tools-panel { min-width: 0; }
 .today-tools-panel__grid { display: grid; }

@@ -62,7 +62,7 @@ describe('Today day-object segmentation', () => {
     expect(segments.some((segment) => segment.id === 'later')).toBe(false);
   });
 
-  it('keeps high same-day-fit work actionable when no free block can be projected', () => {
+  it('keeps high same-day-fit work in placement exceptions when no free block exists', () => {
     const plan = {
       fitsIds: [],
       byId: {
@@ -76,7 +76,7 @@ describe('Today day-object segmentation', () => {
       sequence: { carryIds: [] },
     } as unknown as LiveDayPlan;
     const segments = deriveDayObjectSegments([row(null, 75, 'sameDay')], [], 0, plan, '2026-11-26');
-    expect(segments.find((segment) => segment.id === 'flexible')?.rows.map((item) => item.task.id)).toEqual(['sameDay']);
+    expect(segments.find((segment) => segment.id === 'unplaced')?.rows.map((item) => item.task.id)).toEqual(['sameDay']);
     expect(segments.some((segment) => segment.id === 'later')).toBe(false);
   });
 
@@ -147,11 +147,11 @@ describe('Today day-object segmentation', () => {
     expect(conditionalSegments.filter((segment) => ['overnight', 'morning', 'midday', 'afternoon', 'evening'].includes(segment.id)).flatMap((segment) => segment.rows)).toEqual([]);
   });
 
-  it('keeps job or place-linked untimed work in an on-board flexible home', () => {
+  it('does not treat job or place context as a placement decision', () => {
     const task = { task: { id: 'site', text: 'Measure the wall', intended_time: null, job_id: 'job-1', location_text: 'Mellons Bay' }, remainingForThis: 90 };
     const segments = deriveDayObjectSegments([task], [], 0, undefined, '2026-11-26');
-    expect(segments.find((segment) => segment.id === 'flexible')?.rows.map((item) => item.task.id)).toEqual(['site']);
-    expect(segments.some((segment) => segment.id === 'unplaced')).toBe(false);
+    expect(segments.find((segment) => segment.id === 'unplaced')?.rows.map((item) => item.task.id)).toEqual(['site']);
+    expect(segments.some((segment) => segment.id === 'flexible')).toBe(false);
   });
 
   it('does not keep a prior day clock time as a live slot after carry-forward', () => {
