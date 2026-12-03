@@ -1,0 +1,69 @@
+import type { DayObjectCommitment } from '@/lib/today/dayObject';
+
+export type TravelDayStop = {
+  id: string;
+  text?: string | null;
+  status?: string | null;
+  estimate_mins?: number | null;
+  job_id?: string | null;
+  fixed_time?: string | null;
+  time_type?: string | null;
+  presence?: string | null;
+  activity_type?: string | null;
+  location_text?: string | null;
+};
+
+export type TravelDayCommitments = {
+  display: DayObjectCommitment[];
+  planning: Array<{ start: Date; end: Date }>;
+};
+
+function localClockDate(date: string, clock: string): Date | null {
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(clock)) return null;
+  const [year, month, day] = date.split('-').map(Number);
+  const [hour, minute] = clock.split(':').map(Number);
+  const value = new Date(year, month - 1, day, hour, minute, 0, 0);
+  return Number.isNaN(value.getTime()) ? null : value;
+}
+
+/**
+ * Project trip activities into the day ledger without changing Travel's source
+ * records or presence rules. Only explicitly fixed, estimated stops constrain
+ * a precise interval; flexible/unknown stops remain visible in the Travel lane.
+ */
+export function deriveTravelDayCommitments(
+  stops: TravelDayStop[],
+  date: string,
+  tripId: string,
+): TravelDayCommitments {
+  const display: DayObjectCommitment[] = [];
+  const planning: Array<{ start: Date; end: Date }> = [];
+
+  for (const stop of stops) {
+    if ((stop.status || 'pending') === 'done') continue;
+    const start = stop.fixed_time ? localClockDate(date, stop.fixed_time) : null;
+    const duration = typeof stop.estimate_mins === 'number' && Number.isFinite(stop.estimate_mins)
+      ? Math.max(0, Math.round(stop.estimate_mins))
+      : 0;
+    const end = start && duration > 0 ? new Date(start.getTime() + duration * 60000) : start;
+    const visibleAnchor = start ?? new Date(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10)), 12);
+    const visibleEnd = end ?? visibleAnchor;
+
+    display.push({
+      id: `travel-${stop.id}`,
+      title: stop.text?.trim() || 'Travel stop',
+      start_at: visibleAnchor.toISOString(),
+      end_at: visibleEnd.toISOString(),
+      all_day: false,
+      href: `/travel/${tripId}`,
+      kind: 'travel',
+      jobLabel: stop.job_id ?? null,
+    });
+
+    if (start && end && end.getTime() > start.getTime() && (stop.time_type === 'fixed' || stop.presence === 'fixed')) {
+      planning.push({ start, end });
+    }
+  }
+
+  return { display, planning };
+}
