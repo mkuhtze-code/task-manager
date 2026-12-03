@@ -20,6 +20,8 @@ export type MultiDayAllocationDayInput = {
   commitments?: MultiDayCommitment[];
   /** Capacity-only reserve for untimed meetings and travel presence. */
   reservedMins?: number;
+  /** Prevent allocation when this day's external commitments are incomplete. */
+  unavailableReason?: string;
 };
 
 export type MultiDayTaskAssignment = {
@@ -237,6 +239,7 @@ export function buildMultiDayAllocation(params: {
     dayResults.push({ date, isWorkDay, availableMins, taskIds: placedIds, plan });
   }
 
+  const horizonUnavailableReason = params.days?.find((day) => day.unavailableReason)?.unavailableReason;
   for (const [id, task] of remaining) {
     if (task.status === 'active') {
       unallocatedReasons[id] = 'Active work stays on its current day; Dokkit will not move it automatically.';
@@ -253,7 +256,6 @@ export function buildMultiDayAllocation(params: {
   }
 
   const unallocatedIds = [...remaining.keys()];
-  const horizonUnavailableReason = params.days?.find((day) => day.unavailableReason)?.unavailableReason;
   const unallocatedSet = new Set(unallocatedIds);
   for (const day of dayResults) {
     if (!day.plan) continue;
