@@ -101,7 +101,7 @@ The tool accepts:
 
 For the raw-text `dokkit_create_tasks` path, Dokkit runs its deterministic Capture interpreter and resolver before committing. For `dokkit_create_structured_tasks`, the LLM supplies the typed proposal records itself: Dokkit does not call `interpretCapture` or re-run natural-language/entity inference. It validates each supplied Job ID against the authenticated workspace graph, validates target task IDs for updates, retains explicit location/date/time/estimate fields, then commits through the same `commitCaptureProposals` writer. A successful response includes commit status and per-proposal results. The agent must report actual created task IDs and any unresolved items.
 
-If Capture cannot resolve a proposal safely, if it is blocked, or if a proposed update no longer targets an open task, Dokkit must not force the write. Claude should explain the exact ambiguity and ask the user to clarify. A transient failure returns the staged batch ID so the operation can be investigated or retried without inventing a second task.
+For raw-text Capture, unresolved or blocked proposals remain uncommitted and must be clarified. For structured agent proposals, invalid workspace IDs, invalid fields, blocked items and updates that no longer target an open task are rejected or left uncommitted; Dokkit does not attempt to reinterpret the request. A transient failure returns the staged batch ID so the operation can be investigated or retried without inventing a second task.
 
 This path does not require the user to open Incoming and manually approve work they explicitly asked Claude to create. The generic `dokkit_stage_proposals` and `dokkit_commit_approved_proposals` MCP tools are retired.
 
@@ -132,7 +132,7 @@ There is no generic table/API proxy, arbitrary SQL interface, credential-managem
 ## Safety boundary
 
 - Read requests are scoped to the token owner.
-- Direct task writes require an explicit user instruction and `tasks:manage`. Agents may bypass language interpretation with structured task proposals; Dokkit's owner-scoped validation, resolver grounding, shared commit writer and persistence rules remain authoritative.
+- Direct task writes require an explicit user instruction and `tasks:manage`. Agents may bypass language interpretation with structured task proposals; Dokkit's owner-scoped validation, shared commit writer and persistence rules remain authoritative.
 - Direct job creation requires an explicit user instruction and `jobs:manage`; direct meeting creation requires an explicit user instruction and `meetings:manage`. Both use the existing server-side domain APIs and entitlement checks.
 - External email and other inbound information remains in Incoming and requires explicit owner approval through `inbox:manage`.
 - No permanent-delete operation is exposed; there is no arbitrary database access.
