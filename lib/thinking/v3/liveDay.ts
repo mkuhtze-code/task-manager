@@ -489,6 +489,9 @@ export function buildLiveDayPlan(params: {
       if (fit === 'blocked') presentFit = 'blocked';
       if (fit === 'protect') presentFit = 'protect';
     }
+    // A learned tendency to defer must not leave work unplaced when a real
+    // free block is available. Geometry wins; history remains an explanation.
+    if (inWindow && fit === 'poor') presentFit = 'possible';
 
     const start = cumulative;
     cumulative += cap;
@@ -497,7 +500,9 @@ export function buildLiveDayPlan(params: {
     const taskGeometryReason = carrySet.has(id) || fit === 'poor' ? null : packGeometryReason(packFail, largest, cap);
     const reason = carrySet.has(id) && !profile.protectFromCarry
       ? 'Your learned work pattern suggests this is a safe candidate to move out of today.'
-      : humanReason(profile, inWindow, packFail, largest, cap);
+      : fit === 'poor' && inWindow
+        ? 'Placed in an available block. Your history suggests this work often moves, but there is room today.'
+        : humanReason(profile, inWindow, packFail, largest, cap);
     // Optional: append projected time when packed and useful
     let finalReason = reason;
     if (inWindow && placement && placement.windowIndex >= 0 && placement.costMins > 0) {
@@ -541,7 +546,6 @@ export function buildLiveDayPlan(params: {
     .filter(
       (t) =>
         t.inWindow &&
-        t.fit !== 'poor' &&
         t.fit !== 'blocked'
     )
     .map((t) => t.id);
@@ -558,7 +562,7 @@ export function buildLiveDayPlan(params: {
     .filter((t) => t.movable && !t.protected)
     .map((t) => t.id);
   const overflowIds = tasks
-    .filter((t) => t.estimatedRemainingMins > 0 && (!t.inWindow || t.fit === 'poor'))
+    .filter((t) => t.estimatedRemainingMins > 0 && !t.inWindow)
     .map((t) => t.id);
 
   // Inferred durations participate in provisional placement and capacity.
