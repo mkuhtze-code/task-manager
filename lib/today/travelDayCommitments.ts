@@ -19,7 +19,7 @@ export type TravelDayCommitments = {
 };
 
 function localClockDate(date: string, clock: string): Date | null {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(clock)) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(clock)) return null;
   const [year, month, day] = date.split('-').map(Number);
   const [hour, minute] = clock.split(':').map(Number);
   const value = new Date(year, month - 1, day, hour, minute, 0, 0);
@@ -63,7 +63,7 @@ export function deriveTravelDayCommitments(
     });
 
     if (
-      start && end && end.getTime() > start.getTime() &&
+      (stop.status || 'pending') !== 'done' && start && end && end.getTime() > start.getTime() &&
       stop.presence !== 'all_day' && stop.presence !== 'work_hours' &&
       (stop.time_type === 'fixed' || stop.presence === 'fixed')
     ) {
