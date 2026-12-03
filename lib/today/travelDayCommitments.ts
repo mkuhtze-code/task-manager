@@ -57,6 +57,7 @@ export function deriveTravelDayCommitments(
       all_day: false,
       href: `/travel/${tripId}`,
       kind: 'travel',
+      detail: stop.location_text ?? null,
       jobLabel: stop.job_id ?? null,
       scheduled: start !== null,
     });
