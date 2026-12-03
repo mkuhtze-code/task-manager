@@ -88,7 +88,7 @@ describe('Capture to Today placement handoff', () => {
 });
 
 describe('Capture placement destinations after reviewed commit', () => {
-  it('routes clocked, all-day, job/place and genuinely unplaced proposals to distinct Today homes', async () => {
+  it('keeps untimed capture out of fake Flexible buckets until the day engine projects it', async () => {
     const proposals: CaptureProposalItem[] = [
       { proposalId: 'morning-edge', operation: 'create', summary: 'Call supplier', surfaceDate: '2026-11-26', intendedTime: '11:59', timeRole: 'act', estimateMins: 20, selected: true, status: 'pending' },
       { proposalId: 'midday-edge', operation: 'create', summary: 'Email Sarah', surfaceDate: '2026-11-26', intendedTime: '12:00', timeRole: 'act', estimateMins: 20, selected: true, status: 'pending' },
@@ -123,9 +123,12 @@ describe('Capture placement destinations after reviewed commit', () => {
     expect(ids('midday')).toContain('task-2');
     expect(ids('afternoon')).toContain('task-3');
     expect(ids('evening')).toContain('task-4');
-    expect(ids('flexible')).toContain('task-6');
+    expect(segments.some((segment) => segment.id === 'flexible')).toBe(false);
+    // This handoff test intentionally omits the live day plan. Without an
+    // engine projection, neither job/place metadata nor an arbitrary fallback
+    // period is allowed to pretend that the task has been placed.
+    expect(ids('unplaced')).toContain('task-6');
     expect(ids('unplaced')).toContain('task-7');
-    expect(segments.some((segment) => segment.id === 'unplaced' && segment.rows.some((row) => row.task.id === 'task-6'))).toBe(false);
   });
 });
 
