@@ -163,7 +163,8 @@ export function buildMultiDayAllocation(params: {
     for (const task of params.tasks) {
       if (task.status === 'done' || !validClock(task.intended_time)) continue;
       const taskDueDate = parseDate(task.due_date);
-      const taskSurfaceDate = parseDate(task.surface_date);\n      const fixedDate = taskSurfaceDate && taskSurfaceDate >= startDate ? taskSurfaceDate : (taskDueDate && taskDueDate >= startDate ? taskDueDate : startDate);
+      const taskSurfaceDate = parseDate(task.surface_date);
+      const fixedDate = taskSurfaceDate && taskSurfaceDate >= startDate ? taskSurfaceDate : (taskDueDate && taskDueDate >= startDate ? taskDueDate : startDate);
       if (fixedDate !== date) continue;
       const [hour, minute] = task.intended_time!.split(':').map(Number);
       const start = dateAt(date, `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`);
