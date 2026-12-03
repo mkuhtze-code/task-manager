@@ -388,7 +388,7 @@ export function buildLiveDayPlan(params: {
     // A blocked task needs information or a constraint change, not a slice of
     // today's usable capacity. Keep it visible in the day model, but don't let
     // it force otherwise placeable work into the exception lane.
-    items: sequenceItems.filter((item) => item.fit?.fit !== 'blocked'),
+    items: sequenceItems.filter((item) => item.fit !== 'blocked'),
     remainingWindowMins: window,
   });
 
