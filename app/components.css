@@ -1,5 +1,3 @@
-@import './surface-family.css';
-
 /* C0 components: structural rules only. No product-specific visual skin. */
 .btn,
 .btn-steel,
@@ -1258,4 +1256,1020 @@ html[data-dokkit-splash-seen="1"] .dokkit-splash-backdrop {
 .incoming-attention:focus-visible {
   outline: 2px solid var(--steel);
   outline-offset: -2px;
+}
+
+
+/* Dokkit surface-family architecture: domain-specific composition and interaction. */
+/*
+ * Dokkit surface family — shared interaction physics and distinct domain character.
+ * This is an intentional composition layer: shared controls behave consistently,
+ * while each surface carries its own accent, rhythm and object treatment.
+ */
+
+.jobs-shell,
+.job-detail-surface {
+  --surface-accent: #2451d4;
+  --surface-accent-soft: color-mix(in srgb, var(--surface-accent) 7%, var(--paper));
+  --surface-accent-line: color-mix(in srgb, var(--surface-accent) 25%, var(--line));
+}
+
+.meetings-shell,
+.meeting-detail-surface {
+  --surface-accent: #7660a8;
+  --surface-accent-soft: color-mix(in srgb, var(--surface-accent) 7%, var(--paper));
+  --surface-accent-line: color-mix(in srgb, var(--surface-accent) 25%, var(--line));
+}
+
+.travel-shell,
+.travel-detail-surface {
+  --surface-accent: #287b75;
+  --surface-accent-soft: color-mix(in srgb, var(--surface-accent) 7%, var(--paper));
+  --surface-accent-line: color-mix(in srgb, var(--surface-accent) 25%, var(--line));
+}
+
+/* Domain identity: the same instrument grammar, three different voices. */
+.jobs-shell .jobs-instrument {
+  position: relative;
+  padding: 20px 0 17px;
+  border-bottom-color: var(--surface-accent-line);
+}
+
+.jobs-shell .jobs-instrument__identity p,
+.jobs-shell .jobs-instrument__readout > strong,
+.jobs-shell .jobs-stage__heading > div > span {
+  color: var(--surface-accent);
+}
+
+.jobs-shell .jobs-instrument__lower {
+  border-top-color: var(--surface-accent-line);
+}
+
+.meetings-shell .ins-surface-instrument--meetings {
+  background:
+    radial-gradient(ellipse at 100% 0%, color-mix(in srgb, var(--surface-accent) 10%, transparent), transparent 48%),
+    linear-gradient(112deg, var(--surface-accent-soft), var(--paper) 68%);
+}
+
+.meetings-shell .ins-surface-instrument--meetings::before {
+  width: 46%;
+  height: 3px;
+  background: var(--surface-accent);
+}
+
+.travel-shell .ins-surface-instrument--travel {
+  background:
+    linear-gradient(90deg, transparent 0 72%, color-mix(in srgb, var(--surface-accent) 5%, transparent) 72% 100%),
+    linear-gradient(112deg, var(--surface-accent-soft), var(--paper) 70%);
+  border-radius: 5px 18px 5px 18px;
+}
+
+.travel-shell .ins-surface-instrument--travel::before {
+  width: 5px;
+  height: auto;
+  bottom: 0;
+  right: auto;
+  background: var(--surface-accent);
+}
+
+.meetings-shell .ins-surface-instrument--meetings .ins-surface-instrument__signal,
+.travel-shell .ins-surface-instrument--travel .ins-surface-instrument__signal {
+  color: var(--surface-accent);
+}
+
+/* Filters are instruments, not browser-default pills. */
+:is(.jobs-shell, .meetings-shell, .travel-shell) .surface-controls--instrument {
+  gap: 9px;
+  padding: 10px 0 12px;
+  border-bottom-color: var(--surface-accent-line);
+}
+
+:is(.jobs-shell, .meetings-shell, .travel-shell) .surface-controls--instrument .segmented-btn {
+  min-height: 40px;
+  padding-inline: 13px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--ink) 3%, var(--paper));
+  color: var(--ink-muted);
+  transition:
+    color 160ms ease,
+    background-color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 180ms cubic-bezier(.2,.8,.2,1),
+    transform 180ms cubic-bezier(.2,.8,.2,1);
+}
+
+:is(.jobs-shell, .meetings-shell, .travel-shell) .surface-controls--instrument .segmented-btn.active {
+  border-color: var(--surface-accent-line);
+  background: var(--surface-accent-soft);
+  color: var(--surface-accent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--surface) 75%, transparent), 0 2px 5px color-mix(in srgb, var(--surface-accent) 8%, transparent);
+}
+
+:is(.jobs-shell, .meetings-shell, .travel-shell) .surface-controls--instrument .surface-search {
+  min-height: 42px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface) 88%, var(--paper));
+  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--ink) 5%, transparent);
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+
+:is(.jobs-shell, .meetings-shell, .travel-shell) .surface-controls--instrument .surface-search:focus {
+  border-color: var(--surface-accent);
+  background: var(--surface);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--surface-accent) 13%, transparent), inset 0 1px 2px color-mix(in srgb, var(--ink) 4%, transparent);
+  outline: none;
+}
+
+/* Surface objects have a shared touch response, not a shared card template. */
+.jobs-shell .jobs-card {
+  border-color: color-mix(in srgb, var(--surface-accent) 16%, var(--line));
+  border-radius: 5px 13px 5px 13px;
+  background: linear-gradient(145deg, var(--surface), var(--paper));
+  box-shadow: 0 2px 5px color-mix(in srgb, var(--ink) 4%, transparent);
+  transition: transform 190ms cubic-bezier(.2,.8,.2,1), border-color 180ms ease, box-shadow 190ms ease, background-color 180ms ease;
+}
+
+.meetings-shell .meeting-section {
+  padding: 0 0 3px;
+}
+
+.meetings-shell .meeting-section-header {
+  padding: 0 2px 8px;
+  border-bottom: 1px solid var(--surface-accent-line);
+}
+
+.meetings-shell .meeting-section-title {
+  color: var(--surface-accent);
+}
+
+.meetings-shell .meeting-list .ins-object-row {
+  position: relative;
+  padding-left: 17px;
+  border-bottom-color: color-mix(in srgb, var(--surface-accent) 15%, var(--line));
+}
+
+.meetings-shell .meeting-list .ins-object-row::before {
+  position: absolute;
+  left: 2px;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  border: 1px solid var(--surface-accent);
+  border-radius: 50%;
+  background: var(--paper);
+  content: "";
+  transform: translateY(-50%);
+}
+
+.travel-shell .trip-section-header {
+  padding: 0 2px 8px;
+  border-bottom: 1px dashed var(--surface-accent-line);
+}
+
+.travel-shell .trip-section-title {
+  color: var(--surface-accent);
+}
+
+.travel-shell .trip-row-maybach {
+  margin-bottom: 5px;
+  padding-left: 8px;
+  border: 1px solid color-mix(in srgb, var(--surface-accent) 16%, var(--line));
+  border-radius: 4px 12px 4px 12px;
+  background: linear-gradient(105deg, var(--surface-accent-soft), var(--surface) 38%);
+}
+
+.travel-shell .trip-row-maybach .trip-row-delete {
+  border-radius: 0 10px 3px 0;
+}
+
+/* Tactile controls: hover has lift; press has travel and a short settling spring. */
+:is(.jobs-shell, .meetings-shell, .travel-shell, .job-detail-surface, .meeting-detail-surface, .travel-detail-surface)
+:is(button, [role="button"], .btn, .btn-steel, a.ins-object-row, a.trip-row-link) {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition:
+    color 150ms ease,
+    background-color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 180ms cubic-bezier(.2,.8,.2,1),
+    transform 180ms cubic-bezier(.2,.8,.2,1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :is(.jobs-shell, .meetings-shell, .travel-shell, .job-detail-surface, .meeting-detail-surface, .travel-detail-surface)
+  :is(button:not(:disabled), [role="button"], .btn, .btn-steel, a.ins-object-row, a.trip-row-link):hover {
+    transform: translateY(-1px);
+  }
+
+  :is(.jobs-shell, .meetings-shell, .travel-shell)
+  .surface-controls--instrument .segmented-btn:hover {
+    border-color: var(--surface-accent-line);
+    background: var(--surface-accent-soft);
+  }
+
+  .jobs-shell .jobs-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--surface-accent-line);
+    box-shadow: 0 9px 22px color-mix(in srgb, var(--surface-accent) 10%, transparent), 0 2px 5px color-mix(in srgb, var(--ink) 5%, transparent);
+  }
+}
+
+:is(.jobs-shell, .meetings-shell, .travel-shell, .job-detail-surface, .meeting-detail-surface, .travel-detail-surface)
+:is(button:not(:disabled), [role="button"], .btn, .btn-steel, a.ins-object-row, a.trip-row-link):active {
+  transform: translateY(1px) scale(.985);
+  transition-duration: 75ms;
+}
+
+:is(.jobs-shell, .meetings-shell, .travel-shell, .job-detail-surface, .meeting-detail-surface, .travel-detail-surface)
+:is(button:focus-visible, [role="button"]:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible) {
+  outline: 2px solid var(--surface-accent, var(--steel));
+  outline-offset: 3px;
+}
+
+/* Reduced motion keeps the same feedback through colour and contrast alone. */
+@media (prefers-reduced-motion: reduce) {
+  :is(.jobs-shell, .meetings-shell, .travel-shell, .job-detail-surface, .meeting-detail-surface, .travel-detail-surface) * {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+
+  :is(.jobs-shell, .meetings-shell, .travel-shell, .job-detail-surface, .meeting-detail-surface, .travel-detail-surface)
+  :is(button, [role="button"], a):hover,
+  :is(.jobs-shell, .meetings-shell, .travel-shell, .job-detail-surface, .meeting-detail-surface, .travel-detail-surface)
+  :is(button, [role="button"], a):active {
+    transform: none;
+  }
+}
+
+@media (max-width: 699px) {
+  .meetings-shell .meeting-list .ins-object-row {
+    padding-left: 16px;
+  }
+
+  .travel-shell .trip-row-maybach {
+    padding-left: 5px;
+  }
+}
+
+
+/* -------------------------------------------------------------------------
+   Surface architecture — full composition pass.
+   The three portfolio surfaces share a reading grammar, not a card template.
+   ------------------------------------------------------------------------- */
+
+/* JOBS — a field register: compact, operational, evidence-forward. */
+.jobs-shell {
+  --surface-accent: #2451d4;
+  --surface-accent-soft: color-mix(in srgb, var(--surface-accent) 8%, var(--paper));
+  --surface-accent-line: color-mix(in srgb, var(--surface-accent) 26%, var(--line));
+}
+.jobs-shell .jobs-instrument {
+  display: grid;
+  gap: 22px;
+  padding: clamp(22px, 4vw, 38px) 0 18px;
+  border-bottom: 1px solid var(--surface-accent-line);
+}
+.jobs-shell .jobs-instrument__hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(190px, .62fr);
+  align-items: end;
+  gap: 24px;
+}
+.jobs-shell .jobs-instrument__identity p,
+.jobs-shell .jobs-instrument__readout > span,
+.jobs-shell .jobs-stage__heading > div > span {
+  color: var(--surface-accent);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .13em;
+}
+.jobs-shell .jobs-instrument__identity h1 {
+  margin: 5px 0 2px;
+  font-size: clamp(2.35rem, 6vw, 4.2rem);
+  font-weight: 760;
+  letter-spacing: -.075em;
+  line-height: .98;
+}
+.jobs-shell .jobs-instrument__identity > span {
+  display: block;
+  margin-top: 9px;
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+.jobs-shell .jobs-instrument__readout {
+  display: grid;
+  justify-items: start;
+  gap: 3px;
+  padding: 12px 0 2px 18px;
+  border-left: 2px solid var(--surface-accent);
+}
+.jobs-shell .jobs-instrument__readout > strong {
+  color: var(--ink);
+  font-size: clamp(2.5rem, 6vw, 4.1rem);
+  font-weight: 720;
+  letter-spacing: -.08em;
+  line-height: .98;
+  font-variant-numeric: tabular-nums;
+}
+.jobs-shell .jobs-instrument__readout > small {
+  max-width: 30ch;
+  margin-top: 5px;
+  color: var(--ink-muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+.jobs-shell .jobs-instrument__lower {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding-top: 13px;
+  border-top: 1px solid var(--surface-accent-line);
+}
+.jobs-shell .jobs-instrument__measures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: clamp(15px, 3vw, 34px);
+}
+.jobs-shell .jobs-instrument__measures > div {
+  display: grid;
+  gap: 2px;
+}
+.jobs-shell .jobs-instrument__measures strong {
+  color: var(--ink);
+  font-size: 19px;
+  font-weight: 730;
+  font-variant-numeric: tabular-nums;
+}
+.jobs-shell .jobs-instrument__measures span {
+  color: var(--ink-muted);
+  font-size: 9px;
+  font-weight: 760;
+  letter-spacing: .1em;
+}
+.jobs-shell .jobs-instrument__action {
+  min-height: 44px;
+  padding-inline: 17px;
+  border-radius: 6px;
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--steel) 55%, #152c82);
+}
+.jobs-shell .jobs-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(240px, .8fr);
+  align-items: center;
+  gap: 12px 20px;
+  padding: 13px 0;
+}
+.jobs-shell .jobs-controls__utility {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 9px;
+  min-width: 0;
+}
+.jobs-shell .jobs-filter-row {
+  min-width: 0;
+}
+.jobs-shell .jobs-stage {
+  margin-top: 26px;
+}
+.jobs-shell .jobs-stage__heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--line);
+}
+.jobs-shell .jobs-stage__heading h2 {
+  margin: 3px 0 0;
+  color: var(--ink);
+  font-size: 19px;
+  font-weight: 720;
+  letter-spacing: -.035em;
+}
+.jobs-shell .jobs-stage__heading > strong {
+  color: var(--ink);
+  font-size: 24px;
+  font-weight: 680;
+  font-variant-numeric: tabular-nums;
+}
+.jobs-shell .jobs-stage__heading > strong small {
+  color: var(--ink-muted);
+  font-size: 9px;
+  letter-spacing: .1em;
+}
+.jobs-shell .jobs-card-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 11px;
+}
+.jobs-shell .jobs-card {
+  display: grid;
+  grid-template-rows: auto auto 1fr auto auto;
+  min-width: 0;
+  min-height: 220px;
+  gap: 12px;
+  padding: 15px 16px 12px;
+  border: 1px solid var(--line);
+  border-left: 3px solid color-mix(in srgb, var(--surface-accent) 54%, var(--line));
+  border-radius: 4px 11px 4px 4px;
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+  box-shadow: var(--elevation-paper);
+}
+.jobs-shell .jobs-card[data-state="complete"] {
+  border-left-color: color-mix(in srgb, var(--ink-muted) 45%, var(--line));
+  background: color-mix(in srgb, var(--surface) 85%, var(--paper));
+}
+.jobs-shell .jobs-card__topline,
+.jobs-shell .jobs-card__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+.jobs-shell .jobs-card__status,
+.jobs-shell .jobs-card__scheduled {
+  color: var(--ink-muted);
+  font-size: 9px;
+  font-weight: 780;
+  letter-spacing: .075em;
+  text-transform: uppercase;
+}
+.jobs-shell .jobs-card__status { display: inline-flex; align-items: center; gap: 6px; }
+.jobs-shell .jobs-card__status > span {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--surface-accent);
+}
+.jobs-shell .jobs-card__status.is-complete > span { background: var(--ink-muted); }
+.jobs-shell .jobs-card__status.is-today { color: var(--surface-accent); }
+.jobs-shell .jobs-card__identity { display: grid; gap: 3px; }
+.jobs-shell .jobs-card__identity strong {
+  color: var(--ink);
+  font-size: clamp(17px, 2vw, 21px);
+  font-weight: 730;
+  letter-spacing: -.045em;
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+}
+.jobs-shell .jobs-card__identity > span {
+  color: var(--ink-muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+.jobs-shell .jobs-card__next {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 9px 10px;
+  border: 1px solid color-mix(in srgb, var(--surface-accent) 16%, var(--line));
+  background: var(--surface-accent-soft);
+}
+.jobs-shell .jobs-card__next-label {
+  color: var(--surface-accent);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .11em;
+}
+.jobs-shell .jobs-card__next strong {
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 630;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.jobs-shell .jobs-card__next small { color: var(--ink-muted); font-size: 10px; }
+.jobs-shell .jobs-card__progress { display: grid; gap: 5px; }
+.jobs-shell .jobs-card__progress-track {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 0;
+  background: var(--line);
+}
+.jobs-shell .jobs-card__progress-track > span {
+  display: block; height: 100%; background: var(--surface-accent);
+  transition: width 360ms cubic-bezier(.2,.8,.2,1);
+}
+.jobs-shell .jobs-card__progress-copy { color: var(--ink-muted); font-size: 10px; }
+.jobs-shell .jobs-card__footer { padding-top: 8px; border-top: 1px solid var(--line); }
+.jobs-shell .jobs-card__task-counts { display: inline-flex; align-items: baseline; gap: 5px; }
+.jobs-shell .jobs-card__task-counts strong { color: var(--ink); font-size: 14px; font-variant-numeric: tabular-nums; }
+.jobs-shell .jobs-card__task-counts small { color: var(--ink-muted); font-size: 8px; font-weight: 800; letter-spacing: .08em; }
+.jobs-shell .jobs-card__task-counts i { width: 3px; height: 3px; margin: 0 3px; border-radius: 50%; background: var(--line); }
+.jobs-shell .jobs-card__evidence { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 8px; color: var(--ink-muted); font-size: 9px; }
+.jobs-shell .jobs-card__evidence strong { color: var(--ink); }
+.jobs-shell .jobs-card__open { color: var(--surface-accent); font-size: 18px; }
+
+/* MEETINGS — an editorial agenda: time, people and follow-through first. */
+.meetings-shell { --surface-accent: #8a6bb7; --surface-accent-soft: color-mix(in srgb, var(--surface-accent) 9%, var(--paper)); --surface-accent-line: color-mix(in srgb, var(--surface-accent) 28%, var(--line)); }
+.meetings-shell .ins-surface-instrument--meetings {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(20px, 3.5vw, 34px);
+  border: 1px solid var(--surface-accent-line);
+  border-radius: 5px 18px 5px 18px;
+  background: linear-gradient(118deg, var(--surface-accent-soft), var(--surface) 72%);
+}
+.meetings-shell .ins-surface-instrument--meetings::before {
+  position: absolute; top: 0; left: 0; bottom: 0;
+  width: 4px; height: auto;
+  background: var(--surface-accent); content: "";
+}
+.meetings-shell .surface-controls {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(180px, .65fr);
+  align-items: center;
+  gap: 10px;
+  padding: 13px 0;
+}
+.meetings-shell .meetings-workspace {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 24px 26px;
+  padding-top: 8px;
+}
+.meetings-shell .meeting-section {
+  min-width: 0;
+  padding: 0;
+}
+.meetings-shell .meeting-section-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 1px 10px;
+  border-bottom: 1px solid var(--surface-accent-line);
+}
+.meetings-shell .meeting-section-title {
+  margin: 0;
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 720;
+  letter-spacing: -.04em;
+}
+.meetings-shell .meeting-section-lede {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 10px;
+  text-align: right;
+}
+.meetings-shell .meeting-list {
+  display: grid;
+  gap: 0;
+  padding-top: 4px;
+}
+.meetings-shell .meeting-list .ins-object-row {
+  position: relative;
+  display: block;
+  min-width: 0;
+  padding: 13px 10px 13px 19px;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  transition: background-color 160ms ease, padding 180ms cubic-bezier(.2,.8,.2,1), transform 180ms ease;
+}
+.meetings-shell .meeting-list .ins-object-row::before {
+  position: absolute; left: 3px; top: 19px;
+  width: 6px; height: 6px;
+  border: 1px solid var(--surface-accent);
+  border-radius: 50%;
+  background: var(--surface);
+  content: "";
+}
+.meetings-shell .meeting-list .ins-object-row:hover {
+  padding-left: 23px;
+  background: var(--surface-accent-soft);
+}
+
+/* TRAVEL — a route ledger: itinerary sequence and geography are the structure. */
+.travel-shell { --surface-accent: #287b75; --surface-accent-soft: color-mix(in srgb, var(--surface-accent) 9%, var(--paper)); --surface-accent-line: color-mix(in srgb, var(--surface-accent) 27%, var(--line)); }
+.travel-shell .ins-surface-instrument--travel {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(22px, 4vw, 38px) clamp(18px, 3vw, 28px);
+  border: 1px solid var(--surface-accent-line);
+  border-radius: 4px 22px 4px 22px;
+  background: linear-gradient(100deg, var(--surface-accent-soft) 0 68%, color-mix(in srgb, var(--surface-accent) 5%, var(--surface)) 68% 100%);
+}
+.travel-shell .ins-surface-instrument--travel::before {
+  position: absolute; top: 0; bottom: 0; left: 0;
+  width: 4px; height: auto; right: auto;
+  background: var(--surface-accent); content: "";
+}
+.travel-shell .surface-controls {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(180px, .65fr);
+  align-items: center;
+  gap: 10px;
+  padding: 13px 0;
+}
+.travel-shell .travel-workspace {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 24px;
+  padding-top: 8px;
+}
+.travel-shell .trip-section-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 2px 9px;
+  border-bottom: 1px dashed var(--surface-accent-line);
+}
+.travel-shell .trip-section-title {
+  margin: 0;
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 720;
+  letter-spacing: -.04em;
+}
+.travel-shell .trip-section-lede { margin: 0; color: var(--ink-muted); font-size: 10px; text-align: right; }
+.travel-shell .trip-list-maybach { display: grid; gap: 8px; padding-top: 9px; }
+.travel-shell .trip-row-maybach {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40px;
+  align-items: stretch;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--surface-accent);
+  border-radius: 4px 13px 4px 4px;
+  background: var(--surface);
+  box-shadow: var(--elevation-paper);
+  transition: transform 190ms cubic-bezier(.2,.8,.2,1), border-color 180ms ease, box-shadow 190ms ease;
+}
+.travel-shell .trip-row-maybach .trip-row-delete {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  border: 0;
+  border-left: 1px solid var(--line);
+  border-radius: 0;
+  background: color-mix(in srgb, var(--paper) 65%, var(--surface));
+  color: var(--ink-muted);
+}
+.travel-shell .trip-row-maybach .trip-row-delete:hover {
+  background: color-mix(in srgb, #b34d4d 12%, var(--surface));
+  color: #b34d4d;
+}
+
+/* DETAIL SURFACES — shared information hierarchy, domain-specific signal. */
+.job-detail-surface { --surface-accent: #2451d4; --surface-accent-soft: color-mix(in srgb, var(--surface-accent) 8%, var(--paper)); --surface-accent-line: color-mix(in srgb, var(--surface-accent) 25%, var(--line)); }
+.meeting-detail-surface { --surface-accent: #8a6bb7; --surface-accent-soft: color-mix(in srgb, var(--surface-accent) 8%, var(--paper)); --surface-accent-line: color-mix(in srgb, var(--surface-accent) 25%, var(--line)); }
+.travel-detail-surface { --surface-accent: #287b75; --surface-accent-soft: color-mix(in srgb, var(--surface-accent) 8%, var(--paper)); --surface-accent-line: color-mix(in srgb, var(--surface-accent) 25%, var(--line)); }
+
+:is(.job-detail-surface, .meeting-detail-surface, .travel-detail-surface) > .app-header {
+  position: relative;
+  margin-bottom: 18px;
+  padding: 14px 0 16px;
+  border-bottom: 1px solid var(--surface-accent-line);
+}
+:is(.job-detail-surface, .meeting-detail-surface, .travel-detail-surface) .app-title {
+  letter-spacing: -.055em;
+}
+.job-detail-surface .job-head {
+  display: grid;
+  gap: 16px;
+  padding: clamp(16px, 3vw, 25px);
+  border: 1px solid var(--surface-accent-line);
+  border-left: 4px solid var(--surface-accent);
+  border-radius: 4px 16px 4px 4px;
+  background: linear-gradient(115deg, var(--surface-accent-soft), var(--surface) 60%);
+  box-shadow: var(--elevation-paper);
+}
+.job-detail-surface .job-head__identity {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.job-detail-surface .job-head__eyebrow {
+  color: var(--surface-accent);
+  font-size: 9px;
+  font-weight: 820;
+  letter-spacing: .13em;
+}
+.job-detail-surface .job-head-context,
+.job-detail-surface .job-head-location { color: var(--ink-muted); font-size: 12px; }
+.job-detail-surface .job-head__metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  padding-top: 13px;
+  border-top: 1px solid var(--surface-accent-line);
+}
+.job-detail-surface .job-head__metrics > div { display: grid; gap: 3px; }
+.job-detail-surface .job-head__metrics strong {
+  color: var(--ink); font-size: clamp(19px, 3vw, 27px); font-weight: 730;
+  letter-spacing: -.06em; font-variant-numeric: tabular-nums;
+}
+.job-detail-surface .job-head__metrics span { color: var(--ink-muted); font-size: 9px; font-weight: 780; letter-spacing: .09em; }
+.job-detail-surface .job-head__progress { height: 5px; overflow: hidden; background: var(--line); }
+.job-detail-surface .job-head__progress > span { display: block; height: 100%; background: var(--surface-accent); transition: width 400ms cubic-bezier(.2,.8,.2,1); }
+.job-detail-surface .job-mobile-tabs {
+  display: flex;
+  gap: 5px;
+  margin: 15px 0;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--paper) 72%, var(--surface));
+}
+.job-detail-surface .job-mobile-tab {
+  flex: 1 1 0;
+  min-height: 40px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+.job-detail-surface .job-mobile-tab.is-active {
+  background: var(--surface);
+  color: var(--surface-accent);
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--ink) 12%, transparent);
+}
+.job-detail-surface .job-workspace-layout { min-width: 0; }
+.meeting-detail-surface .meeting-detail-header {
+  padding: 19px 0 20px;
+  border-bottom: 2px solid var(--surface-accent-line);
+  background: linear-gradient(105deg, var(--surface-accent-soft), transparent 76%);
+}
+.meeting-detail-surface .meeting-detail-title {
+  max-width: 24ch;
+  font-size: clamp(1.7rem, 4vw, 2.7rem);
+  font-weight: 740;
+  line-height: 1.08;
+}
+.meeting-detail-surface .meeting-detail-content {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 14px;
+  padding-top: 12px;
+}
+.meeting-detail-surface .meeting-detail-content > :first-child,
+.meeting-detail-surface .meeting-detail-content > .ins-detail-section--notes {
+  grid-column: 1 / -1;
+}
+.meeting-detail-surface .ins-detail-section,
+.travel-detail-surface .ins-detail-section {
+  min-width: 0;
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 5px 12px 5px 5px;
+  background: var(--surface);
+  box-shadow: var(--elevation-paper);
+}
+.meeting-detail-surface .ins-detail-section__header {
+  margin-bottom: 10px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--surface-accent-line);
+}
+.meeting-detail-surface .ins-detail-section__title { color: var(--ink); font-weight: 720; letter-spacing: -.025em; }
+.meeting-detail-surface .meeting-pill {
+  min-height: 34px;
+  padding-inline: 11px;
+  border: 1px solid var(--surface-accent-line);
+  border-radius: 5px;
+  background: var(--surface-accent-soft);
+  color: var(--surface-accent);
+  font-size: 11px;
+  font-weight: 700;
+}
+.meeting-detail-surface .meeting-pill--primary {
+  border-color: var(--surface-accent);
+  background: var(--surface-accent);
+  color: #fff;
+}
+.meeting-detail-surface .capture-row input,
+.meeting-detail-surface .ins-detail-section input,
+.meeting-detail-surface .ins-detail-section textarea {
+  min-height: 42px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+}
+.meeting-detail-surface .reminder-date-row {
+  min-height: 42px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+}
+.travel-detail-surface .travel-detail-header {
+  padding: 18px 0;
+  border-bottom: 2px solid var(--surface-accent-line);
+  background: linear-gradient(100deg, var(--surface-accent-soft), transparent 78%);
+}
+.travel-detail-surface .travel-detail-title {
+  font-size: clamp(1.8rem, 4vw, 2.8rem);
+  font-weight: 740;
+  letter-spacing: -.06em;
+}
+.travel-detail-surface .trip-day-strip {
+  display: flex;
+  gap: 7px;
+  padding: 12px 0 15px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.travel-detail-surface .trip-day-chip {
+  display: grid;
+  flex: 0 0 66px;
+  min-height: 76px;
+  align-content: center;
+  justify-items: center;
+  gap: 3px;
+  border: 1px solid var(--line);
+  border-radius: 4px 11px 4px 4px;
+  background: var(--surface);
+  color: var(--ink-muted);
+  transition: transform 180ms cubic-bezier(.2,.8,.2,1), border-color 160ms ease, background-color 160ms ease;
+}
+.travel-detail-surface .trip-day-chip.active {
+  border-color: var(--surface-accent);
+  background: var(--surface-accent-soft);
+  color: var(--surface-accent);
+  box-shadow: inset 0 -3px 0 var(--surface-accent);
+}
+.travel-detail-surface .trip-day-chip-num { color: var(--ink); font-size: 20px; font-weight: 740; }
+.travel-detail-surface .trip-day-chip-pos { font-size: 8px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
+.travel-detail-surface .ins-detail-section--travel-day { padding: 16px; border-top: 2px solid var(--surface-accent); }
+.travel-detail-surface .ins-detail-section__header { padding-bottom: 10px; border-bottom: 1px solid var(--surface-accent-line); }
+
+/* INCOMING — a deliberate review queue; approval and information stay distinct. */
+.incoming-page {
+  --surface-accent: #a56b35;
+  --surface-accent-soft: color-mix(in srgb, var(--surface-accent) 8%, var(--paper));
+  --surface-accent-line: color-mix(in srgb, var(--surface-accent) 27%, var(--line));
+  width: min(100%, 1120px);
+  margin-inline: auto;
+  padding: clamp(18px, 4vw, 38px) 0 calc(40px + env(safe-area-inset-bottom, 0px));
+  color: var(--ink);
+}
+.incoming-page__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 22px;
+  padding: 0 0 22px;
+  border-bottom: 2px solid var(--surface-accent-line);
+}
+.incoming-page__identity { max-width: 68ch; }
+.incoming-page__eyebrow {
+  display: block;
+  margin-top: 20px;
+  color: var(--surface-accent);
+  font-size: 9px;
+  font-weight: 820;
+  letter-spacing: .14em;
+}
+.incoming-page__identity h1 {
+  margin: 5px 0 8px;
+  color: var(--ink);
+  font-size: clamp(2.4rem, 6vw, 4.2rem);
+  font-weight: 760;
+  letter-spacing: -.075em;
+  line-height: .98;
+}
+.incoming-page__identity p { max-width: 62ch; margin: 0; color: var(--ink-muted); font-size: 13px; line-height: 1.6; }
+.incoming-page__back { display: inline-flex; align-items: center; gap: 7px; color: var(--ink-muted); font-size: 11px; text-decoration: none; }
+.incoming-page > section { margin-top: 26px; }
+.incoming-page__section-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 11px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--surface-accent-line);
+}
+.incoming-page__section-heading h2 { margin: 0; color: var(--ink); font-size: 19px; font-weight: 730; letter-spacing: -.04em; }
+.incoming-page__count { color: var(--ink-muted); font-size: 10px; font-weight: 720; letter-spacing: .07em; }
+.incoming-page__list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 12px; }
+.incoming-page__item {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--surface-accent);
+  border-radius: 4px 12px 4px 4px;
+  background: var(--surface);
+  box-shadow: var(--elevation-paper);
+}
+.incoming-page__item-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.incoming-page__source { color: var(--surface-accent); font-size: 9px; font-weight: 820; letter-spacing: .09em; text-transform: uppercase; }
+.incoming-page__status { padding: 4px 7px; border: 1px solid var(--line); border-radius: 3px; color: var(--ink-muted); font-size: 9px; font-weight: 700; }
+.incoming-page__item time { color: var(--ink-muted); font-size: 10px; }
+.incoming-page__email-meta { margin: 0; color: var(--ink-muted); font-size: 11px; font-weight: 650; overflow-wrap: anywhere; }
+.incoming-page__raw { margin: 0; color: var(--ink); font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; }
+.incoming-page__proposals { display: grid; gap: 7px; margin: 0; padding: 10px 0 0; border-top: 1px solid var(--line); list-style: none; }
+.incoming-page__proposals li { display: grid; gap: 4px; padding: 8px 9px; border: 1px solid var(--line); border-radius: 4px; background: color-mix(in srgb, var(--paper) 55%, var(--surface)); }
+.incoming-page__proposals li[data-blocked="true"] { border-style: dashed; border-color: color-mix(in srgb, var(--warning) 55%, var(--line)); }
+.incoming-page__proposal-select { display: flex; align-items: flex-start; gap: 9px; color: var(--ink); font-size: 12px; font-weight: 650; line-height: 1.45; }
+.incoming-page__proposal-select input { flex: 0 0 auto; width: 17px; height: 17px; margin: 1px 0 0; accent-color: var(--surface-accent); }
+.incoming-page__proposals li small { padding-left: 26px; color: var(--ink-muted); font-size: 10px; line-height: 1.4; }
+.incoming-page__item-footer { display: grid; gap: 9px; padding-top: 10px; border-top: 1px solid var(--line); }
+.incoming-page__item-footer .btn { width: 100%; min-height: 44px; border-radius: 5px; }
+.incoming-page__empty { padding: 18px; border: 1px dashed var(--surface-accent-line); background: var(--surface-accent-soft); color: var(--ink-muted); font-size: 12px; line-height: 1.5; }
+.incoming-page__empty strong { color: var(--ink); }
+.incoming-page__empty p { margin: 5px 0 0; }
+.incoming-page__notice { padding: 11px 13px; border-left: 3px solid var(--surface-accent); background: var(--surface-accent-soft); color: var(--ink); font-size: 12px; }
+.incoming-page__error { color: #b34d4d; font-size: 12px; }
+
+/* Shared tactile language; each domain keeps its own geometry and accent. */
+:is(.jobs-shell, .meetings-shell, .travel-shell, .job-detail-surface, .meeting-detail-surface, .travel-detail-surface, .incoming-page)
+:is(button:not(:disabled), [role="button"], a.jobs-card, a.ins-object-row, a.trip-row-link, .trip-day-chip, .meeting-pill, .btn) {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition:
+    transform 190ms cubic-bezier(.2,.8,.2,1),
+    box-shadow 190ms cubic-bezier(.2,.8,.2,1),
+    border-color 160ms ease,
+    background-color 160ms ease,
+    color 160ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  :is(.jobs-shell, .meetings-shell, .travel-shell, .job-detail-surface, .meeting-detail-surface, .travel-detail-surface, .incoming-page)
+  :is(button:not(:disabled), [role="button"], a.jobs-card, a.ins-object-row, a.trip-row-link, .trip-day-chip, .meeting-pill, .btn):hover {
+    transform: translateY(-2px);
+  }
+  .jobs-shell .jobs-card:hover,
+  .travel-shell .trip-row-maybach:hover,
+  .incoming-page__item:hover {
+    border-color: var(--surface-accent-line);
+    box-shadow: 0 10px 24px color-mix(in srgb, var(--ink) 10%, transparent);
+  }
+}
+:is(.jobs-shell, .meetings-shell, .travel-shell, .job-detail-surface, .meeting-detail-surface, .travel-detail-surface, .incoming-page)
+:is(button:not(:disabled), [role="button"], a.jobs-card, a.ins-object-row, a.trip-row-link, .trip-day-chip, .meeting-pill, .btn):active {
+  transform: translateY(1px) scale(.985);
+  transition-duration: 70ms;
+}
+:is(.jobs-shell, .meetings-shell, .travel-shell, .job-detail-surface, .meeting-detail-surface, .travel-detail-surface, .incoming-page)
+:is(button:focus-visible, [role="button"]:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible) {
+  outline: 2px solid var(--surface-accent, var(--steel));
+  outline-offset: 3px;
+}
+
+@media (max-width: 760px) {
+  .jobs-shell .jobs-instrument__hero { grid-template-columns: minmax(0, 1fr) minmax(115px, .55fr); gap: 12px; }
+  .jobs-shell .jobs-controls { grid-template-columns: minmax(0, 1fr); }
+  .jobs-shell .jobs-controls__utility { justify-content: stretch; }
+  .jobs-shell .jobs-controls__utility .surface-search { flex: 1 1 auto; min-width: 0; }
+  .jobs-shell .jobs-card-grid,
+  .meetings-shell .meetings-workspace,
+  .travel-shell .travel-workspace,
+  .incoming-page__list { grid-template-columns: minmax(0, 1fr); }
+  .meetings-shell .surface-controls,
+  .travel-shell .surface-controls { grid-template-columns: minmax(0, 1fr); }
+  .meetings-shell .surface-controls .surface-search,
+  .travel-shell .surface-controls .surface-search { width: 100%; }
+  .meeting-detail-surface .meeting-detail-content { grid-template-columns: minmax(0, 1fr); }
+  .meeting-detail-surface .meeting-detail-content > * { grid-column: 1; }
+  .incoming-page__header { flex-direction: column; }
+  .incoming-page__header > button { align-self: flex-start; }
+}
+@media (max-width: 480px) {
+  .jobs-shell .jobs-instrument__hero { grid-template-columns: minmax(0, 1fr); }
+  .jobs-shell .jobs-instrument__readout { grid-template-columns: auto 1fr; align-items: baseline; gap: 5px 10px; padding: 0 0 0 11px; }
+  .jobs-shell .jobs-instrument__readout > strong { font-size: 34px; }
+  .jobs-shell .jobs-instrument__readout > small { grid-column: 1 / -1; }
+  .jobs-shell .jobs-instrument__lower { align-items: flex-start; flex-direction: column; }
+  .jobs-shell .jobs-instrument__measures { width: 100%; justify-content: space-between; gap: 8px; }
+  .jobs-shell .jobs-card { min-height: 0; padding: 13px; }
+  .jobs-shell .jobs-card__footer { align-items: flex-start; }
+  .jobs-shell .jobs-card__evidence { display: none; }
+  .jobs-shell .jobs-card__open { margin-left: auto; }
+  .job-detail-surface .job-head__metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .job-detail-surface .job-head__identity { flex-direction: column; }
+  .incoming-page__item { padding: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.jobs-shell, .meetings-shell, .travel-shell, .job-detail-surface, .meeting-detail-surface, .travel-detail-surface, .incoming-page) *,
+  :is(.jobs-shell, .meetings-shell, .travel-shell, .job-detail-surface, .meeting-detail-surface, .travel-detail-surface, .incoming-page) *::before,
+  :is(.jobs-shell, .meetings-shell, .travel-shell, .job-detail-surface, .meeting-detail-surface, .travel-detail-surface, .incoming-page) *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+  :is(.jobs-shell, .meetings-shell, .travel-shell, .job-detail-surface, .meeting-detail-surface, .travel-detail-surface, .incoming-page)
+  :is(button, [role="button"], a):hover,
+  :is(.jobs-shell, .meetings-shell, .travel-shell, .job-detail-surface, .meeting-detail-surface, .travel-detail-surface, .incoming-page)
+  :is(button, [role="button"], a):active { transform: none; }
 }
