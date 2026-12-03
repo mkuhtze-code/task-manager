@@ -12,6 +12,8 @@ describe('Selected day shared-ledger contract', () => {
     expect(page).toContain('deriveDayObjectSegments(taskRows, dayCommitments, 0, livePlan, date)');
     expect(page).toContain('DAY_SEGMENTS.filter((segment) => segment.id !== \'overnight\')');
     expect(page).toContain('selected-day-period');
+    expect(page).toContain('selected-day-view-summary');
+    expect(page).not.toContain('selected-day-view-heading');
     expect(page).not.toContain('selected-day-view-list\n        {items.map');
   });
 
