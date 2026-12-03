@@ -37,7 +37,7 @@ export function validateRealityUpdates(updates: RealityUpdate[]): string | null 
     if (update.actualMins != null && (!Number.isSafeInteger(update.actualMins) || update.actualMins <= 0)) {
       return 'Recorded time must be a positive whole number of minutes.';
     }
-    if (update.outcome === 'partial' && (!Number.isSafeInteger(update.remainingMins) || (update.remainingMins ?? 0) <= 0)) {
+    if (update.outcome === 'partial' && (typeof update.remainingMins !== 'number' || !Number.isSafeInteger(update.remainingMins) || update.remainingMins <= 0)) {
       return 'Enter a positive whole-minute estimate for the work still remaining.';
     }
   }
