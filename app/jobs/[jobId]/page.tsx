@@ -15,7 +15,7 @@ import type { Meeting } from '@/lib/meetingTypes';
 import { fmtMeetingWindow } from '@/lib/meetingUtils';
 import type { Job } from '@/lib/jobTypes';
 import type { Subtask, Task } from '@/lib/taskTypes';
-import { fmtMins, localDateStr, parseMins, isScheduledForLater } from '@/lib/timeFormat';
+import { fmtMins, localDateStr, parseMins } from '@/lib/timeFormat';
 import { doneTasksOf, groupJobTasks, isJobDone, jobProgress, jobNextTask, onTodayCount } from '@/lib/jobUtils';
 import { TaskDetailSheet } from '@/components/TaskDetailSheet';
 import { CaptureSheet } from '@/components/CaptureSheet';
@@ -738,7 +738,6 @@ export default function JobDetailPage() {
   const progress = jobProgress(tasks, history, clusters);
   const nextTask = jobNextTask(tasks, todayStr);
   const todayCount = onTodayCount(tasks, todayStr);
-  const nextNeedsToday = nextTask != null && isScheduledForLater(nextTask, todayStr);
   const nextTaskOnToday = nextTask != null && (
     nextTask.due_today ||
     nextTask.surface_date === todayStr ||
