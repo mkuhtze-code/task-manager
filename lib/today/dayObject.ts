@@ -39,6 +39,8 @@ export type DayObjectCommitment = {
   kind?: 'meeting' | 'calendar' | 'travel';
   status?: string | null;
   jobLabel?: string | null;
+  /** A zero-duration fixed-time stop is a timed point, not an unplaced item. */
+  scheduled?: boolean;
 };
 
 export type DayObjectSegment<T extends DayObjectRow = DayObjectRow, C extends DayObjectCommitment = DayObjectCommitment> = {
@@ -147,13 +149,22 @@ function disposition<T extends DayObjectRow, C extends DayObjectCommitment>(
 function isValidCommitmentRange(commitment: DayObjectCommitment): boolean {
   const start = new Date(commitment.start_at).getTime();
   const end = new Date(commitment.end_at).getTime();
-  return Number.isFinite(start) && Number.isFinite(end) && end > start;
+  return Number.isFinite(start) && Number.isFinite(end) && (end > start || (end === start && commitment.kind === 'travel' && commitment.scheduled === true));
 }
 
 function commitmentOverlapOnDate(commitment: DayObjectCommitment, viewedDate: string): { minute: number; minutes: number } | null {
   const start = new Date(commitment.start_at).getTime();
   const end = new Date(commitment.end_at).getTime();
-  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return null;
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return null;
+  if (end === start) {
+    if (commitment.kind !== 'travel' || commitment.scheduled !== true) return null;
+    const point = new Date(start);
+    const [year, month, day] = viewedDate.split('-').map(Number);
+    const dayStart = new Date(year, month - 1, day).getTime();
+    const dayEnd = new Date(year, month - 1, day + 1).getTime();
+    if (start < dayStart || start >= dayEnd) return null;
+    return { minute: point.getHours() * 60 + point.getMinutes(), minutes: 0 };
+  }
   const [year, month, day] = viewedDate.split('-').map(Number);
   const dayStart = new Date(year, month - 1, day).getTime();
   const dayEnd = new Date(year, month - 1, day + 1).getTime();
