@@ -194,7 +194,11 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
           ? new Date(task.completed_at).toTimeString().slice(0, 5)
           : task.intended_time;
         return {
-          task: { ...task, intended_time: actualClock },
+          task: {
+            ...task,
+            intended_time: actualClock,
+            ...(task.completed_at && localDateStr(new Date(task.completed_at)) === date ? { surface_date: date } : {}),
+          },
           remainingForThis: Math.max(0, (task.estimate_mins || 0) - (task.logged_mins || 0)),
         };
       });
