@@ -107,10 +107,20 @@ export function createAgentCaptureInterpretation(
     context,
   });
 
-  // Agent selection/status flags are not authority. Every item enters review
-  // as pending and selected; the person decides what is actually committed.
+  // The agent's entity IDs are hints only until checked against the
+  // authenticated workspace graph above. Once grounded, retain structured
+  // fields supplied by the agent instead of forcing them to be rediscovered
+  // from natural language. Freeform locations are values, not authority.
+  const originalById = new Map(proposals.map((proposal) => [proposal.proposalId, proposal]));
   const staged = resolved.map((proposal) => {
-    const clean = { ...proposal };
+    const original = originalById.get(proposal.proposalId);
+    const groundedJobId = original?.jobId && context.jobs.some((job) => job.id === original.jobId)
+      ? original.jobId
+      : proposal.jobId;
+    const explicitLocation = typeof original?.locationText === 'string' && original.locationText.trim()
+      ? original.locationText.trim()
+      : proposal.locationText;
+    const clean = { ...proposal, jobId: groundedJobId, locationText: explicitLocation };
     delete clean.idempotencyTaskId;
     return {
       ...clean,
