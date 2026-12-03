@@ -118,7 +118,7 @@ export function buildMultiDayAllocation(params: {
     }
     const surfaceDate = parseDate(task.surface_date);
     const dueDate = parseDate(task.due_date);
-    const fixedDate = surfaceDate ?? dueDate ?? startDate;
+    const fixedDate = surfaceDate ?? (dueDate && dueDate >= startDate ? dueDate : startDate);
     if (validClock(task.intended_time)) {
       assignments[task.id] = {
         taskId: task.id,
@@ -160,7 +160,7 @@ export function buildMultiDayAllocation(params: {
     // Fixed clock tasks are real commitments for the day they belong to.
     for (const task of params.tasks) {
       if (task.status === 'done' || !validClock(task.intended_time)) continue;
-      const fixedDate = parseDate(task.surface_date) ?? parseDate(task.due_date) ?? startDate;
+      const taskDueDate = parseDate(task.due_date);\n      const fixedDate = parseDate(task.surface_date) ?? (taskDueDate && taskDueDate >= startDate ? taskDueDate : startDate);
       if (fixedDate !== date) continue;
       const [hour, minute] = task.intended_time!.split(':').map(Number);
       const start = dateAt(date, `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`);
