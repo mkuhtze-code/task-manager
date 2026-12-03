@@ -36,6 +36,12 @@ function isProposal(value: unknown): value is CaptureProposalItem {
     'blockReason', 'error', 'idempotencyTaskId', 'createdTaskId', 'reason',
   ];
   if (!stringFields.every((field) => optionalString(value[field]))) return false;
+  if (typeof value.sourceText === 'string' && value.sourceText.length > 5000) return false;
+  if (typeof value.locationText === 'string' && value.locationText.length > 500) return false;
+  if (typeof value.triggerCondition === 'string' && value.triggerCondition.length > 500) return false;
+  if (typeof value.blockReason === 'string' && value.blockReason.length > 500) return false;
+  if (typeof value.jobId === 'string' && !/^[0-9a-f-]{36}$/i.test(value.jobId)) return false;
+  if (typeof value.existingTaskId === 'string' && !/^[0-9a-f-]{36}$/i.test(value.existingTaskId)) return false;
   if (
     value.estimateMins !== undefined &&
     value.estimateMins !== null &&
