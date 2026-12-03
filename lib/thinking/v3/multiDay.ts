@@ -247,10 +247,13 @@ export function buildMultiDayAllocation(params: {
       unallocatedReasons[id] = 'Its date falls beyond the current planning horizon.';
       continue;
     }
-    unallocatedReasons[id] = horizonUnavailableReason\n      ? `Placement withheld: ${horizonUnavailableReason}`\n      : 'No available working-day block in the current planning horizon.';
+    unallocatedReasons[id] = horizonUnavailableReason
+      ? `Placement withheld: ${horizonUnavailableReason}`
+      : 'No available working-day block in the current planning horizon.';
   }
 
-  const unallocatedIds = [...remaining.keys()];\n  const horizonUnavailableReason = params.days?.find((day) => day.unavailableReason)?.unavailableReason;
+  const unallocatedIds = [...remaining.keys()];
+  const horizonUnavailableReason = params.days?.find((day) => day.unavailableReason)?.unavailableReason;
   const unallocatedSet = new Set(unallocatedIds);
   for (const day of dayResults) {
     if (!day.plan) continue;
