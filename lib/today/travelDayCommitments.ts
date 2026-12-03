@@ -66,7 +66,7 @@ export function deriveTravelDayCommitments(
     });
 
     if (
-      (stop.status || 'pending') !== 'done' && start && end && end.getTime() > start.getTime() &&
+      stop.status !== 'done' && start && end && end.getTime() > start.getTime() &&
       stop.presence !== 'all_day' && stop.presence !== 'work_hours' &&
       (stop.time_type === 'fixed' || stop.presence === 'fixed')
     ) {
