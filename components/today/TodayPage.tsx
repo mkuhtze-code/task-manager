@@ -2444,7 +2444,7 @@ export function TodayPage() {
 
   const currentBase = geoAware ? determineBase(now, workStart, workEnd, workDays, homeCoords, workCoords) : { coords: null, label: null };
   const schedulableVisibleTasks = dayVisibleTasks.filter((task) => task.time_role !== 'conditional');
-  const conditionalVisibleTasks = visibleTasks
+  const conditionalVisibleTasks = dayVisibleTasks
     .filter((task) => task.time_role === 'conditional')
     .sort((a, b) => a.order_index - b.order_index);
 
@@ -2544,7 +2544,7 @@ export function TodayPage() {
   const weekdayLabel = selectedDateValue.toLocaleDateString(undefined, { weekday: 'long' });
   const dateOnlyLabel = selectedDateValue.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
-  const liveDayPlan = buildLiveDayPlan({
+  const liveDayPlan = todayAllocationDay?.plan ?? buildLiveDayPlan({
     now,
     openTasks: ordered.filter((x) => x.status !== 'done'),
     orderedIds: ordered.filter((x) => x.status !== 'done').map((x) => x.id),
