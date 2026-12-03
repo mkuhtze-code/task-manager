@@ -185,10 +185,18 @@ export function deriveDayObjectSegments<
 >(
   rows: T[], commitments: C[] = [], driveFromBaseMins = 0, plan?: LiveDayPlan, viewedDate = localDateStr(new Date()),
 ): DayObjectSegment<T, C>[] {
-  // Future surface dates belong to their own day, never to Today overflow.
+  // Future surface dates belong to their own day. Future-due reminders
+  // remain visible, but are not today's work or capacity demand.
+  const futureDueRows = rows.filter((row) => {
+    const dueDate = row.task.due_date?.slice(0, 10);
+    return !row.task.surface_date && Boolean(dueDate && dueDate > viewedDate);
+  });
+  const futureDueIds = new Set(futureDueRows.map((row) => row.task.id));
   const dateRows = rows.filter((row) => {
     const date = row.task.surface_date?.slice(0, 10);
-    return !isDayAnchorWorkRow(row) && (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date <= viewedDate);
+    return !futureDueIds.has(row.task.id) &&
+      !isDayAnchorWorkRow(row) &&
+      (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date <= viewedDate);
   });
   const segments: DayObjectSegment<T, C>[] = DAY_SEGMENTS.map((segment) => {
     const items = dateRows.filter((row) => {
@@ -230,7 +238,11 @@ export function deriveDayObjectSegments<
   const travelStops = invalidCommitments.filter((commitment) => commitment.kind === 'travel');
   const untimedCommitments = invalidCommitments.filter((commitment) => commitment.kind !== 'travel' && commitment.scheduled === false);
   const otherInvalidCommitments = invalidCommitments.filter((commitment) => commitment.kind !== 'travel' && commitment.scheduled !== false);
+  const futureDueSegment: DayObjectSegment<T, C> | null = futureDueRows.length
+    ? { id: 'future_due', label: 'Due later', range: [0, 0], rows: futureDueRows, commitments: [], loadMins: 0 }
+    : null;
   const extra = [
+    futureDueSegment,
     disposition<T, C>('travel', 'Travel stops', [], travelStops, driveFromBaseMins, plan),
     disposition<T, C>('untimed', 'Untimed commitments', [], untimedCommitments, driveFromBaseMins, plan),
     disposition<T, C>('carry', 'Can move to another day', carry, [], driveFromBaseMins, plan),
