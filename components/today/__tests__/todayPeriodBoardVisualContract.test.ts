@@ -27,6 +27,8 @@ describe('Today period board structure contract', () => {
     expect(board).toContain('data-empty={count === 0}');
     expect(board).toContain('today-period-board__task-row');
     expect(board).toContain('onClick={() => openTask(row.task.id)}');
+    expect(board).toContain('taskTimeLabel(row)');
+    expect(board).toContain("'≈ ' + fmtClock(new Date(projectedStart).toTimeString().slice(0, 5))");
     expect(board).not.toContain('today-period-board__selector');
     expect(board).not.toContain('today-period-board__rest');
     expect(board).toContain('Open capacity');
@@ -60,6 +62,7 @@ describe('Today period board structure contract', () => {
     expect(board).not.toContain('Outside today');
     expect(board).toContain('today-placement-review');
     expect(board).toContain('data-placement="exceptions"');
+    expect((board.match(/className="today-placement-review"/g) ?? [])).toHaveLength(1);
     expect(board).toContain('data-reason={segment.id}');
     expect(board).toContain('Work Dokkit couldn’t place');
     expect(board).toContain('Only work blocked by a real constraint, dependency or missing information stays here.');
