@@ -6477,3 +6477,23 @@ a.selected-day-item:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .today-period-board__period { transition: none; }
 }
+
+.today-placement-review__item {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+}
+.today-placement-review__item:last-child { border-bottom: 0; }
+.today-placement-review__reason {
+  color: var(--ink-muted);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.today-placement-review__item .today-period-board__task-row {
+  border: 0;
+  background: transparent;
+}
