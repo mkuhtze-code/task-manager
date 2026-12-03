@@ -60,7 +60,7 @@ function completionDate(task: Task): string | null {
 function wasCompletedOnDay(task: Task, date: string): boolean {
   if (task.status !== 'done') return false;
   const completed = completionDate(task);
-  return completed == null || completed <= date;
+  return completed == null ? date <= localDateStr(new Date()) : completed <= date;
 }
 
 export default function SelectedDayView({ date, userId }: { date: string; userId: string }) {
@@ -115,7 +115,7 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
         const completed = completionDate(task);
         // A task completed before this date was no longer part of that day's
         // work. A task completed after it was still open on the selected day.
-        if (task.status === 'done' && completed && completed < date) return false;
+        if (task.status === 'done' && (completed ? completed < date : date > localDateStr(new Date()))) return false;
         return task.surface_date?.slice(0, 10) === date ||
           (task.due_date?.slice(0, 10) === date && (!task.surface_date || task.surface_date.slice(0, 10) <= date)) ||
           completed === date;
