@@ -36,7 +36,8 @@ export type DayObjectCommitment = {
   end_at: string;
   all_day: boolean;
   href?: string;
-  kind?: 'meeting' | 'calendar';
+  kind?: 'meeting' | 'calendar' | 'travel';
+  status?: string | null;
   jobLabel?: string | null;
 };
 
@@ -80,7 +81,7 @@ export function commitmentMinute(value: string): number | null {
 }
 
 export function commitmentDurationMins(commitment: DayObjectCommitment): number {
-  if (commitment.all_day) return 0;
+  if (commitment.all_day || commitment.status === 'done') return 0;
   const minutes = Math.round((new Date(commitment.end_at).getTime() - new Date(commitment.start_at).getTime()) / 60000);
   return Number.isFinite(minutes) ? Math.max(0, minutes) : 0;
 }
@@ -214,12 +215,15 @@ export function deriveDayObjectSegments<
     const start = new Date(commitment.start_at);
     return Number.isNaN(start.getTime()) || localDateStr(start) === viewedDate;
   });
+  const travelStops = invalidCommitments.filter((commitment) => commitment.kind === 'travel');
+  const otherInvalidCommitments = invalidCommitments.filter((commitment) => commitment.kind !== 'travel');
   const extra = [
+    disposition<T, C>('travel', 'Travel stops', [], travelStops, driveFromBaseMins, plan),
     disposition<T, C>('carry', 'Can move to another day', carry, [], driveFromBaseMins, plan),
     disposition<T, C>('later', 'Likely later', later, [], driveFromBaseMins, plan),
     disposition<T, C>('blocked', 'Blocked by today plan', blocked, [], driveFromBaseMins, plan),
     disposition<T, C>('waiting', 'Waiting for a trigger', waiting, [], driveFromBaseMins, plan),
-    disposition<T, C>('unplaced', 'Placement exceptions', needsPlacement, invalidCommitments, driveFromBaseMins, plan),
+    disposition<T, C>('unplaced', 'Placement exceptions', needsPlacement, otherInvalidCommitments, driveFromBaseMins, plan),
   ].filter((item): item is DayObjectSegment<T, C> => item !== null);
   return [...segments, ...extra];
 }
