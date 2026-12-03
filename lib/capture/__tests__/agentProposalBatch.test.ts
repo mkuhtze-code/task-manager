@@ -79,30 +79,22 @@ describe('agent proposal review adapter', () => {
     });
   });
 
-  it('accepts updates only for open tasks in the authorised graph', () => {
+  it('rejects update proposals because revisions use the dedicated concurrency-safe tool', () => {
     const update = {
       ...proposal,
       operation: 'update' as const,
       existingTaskId: '33333333-3333-4333-8333-333333333333',
-      expectedUpdatedAt: '2026-12-03T07:00:00.000Z',
     };
-    const context = {
+    expect(createAgentCaptureInterpretation({
+      source: 'agent',
+      batchId: 'batch-update',
+      rawText: 'Call Jordan about warranty',
+      proposals: [update],
+    }, {
       tasks: [{ id: '33333333-3333-4333-8333-333333333333', text: 'Call Jordan about warranty', status: 'pending' }],
       jobs: [],
       places: [],
-    };
-    const result = createAgentCaptureInterpretation({
-      source: 'agent', batchId: 'batch-update', rawText: 'Call Jordan about warranty', proposals: [update],
-    }, context);
-    expect(result?.proposals[0]).toMatchObject({ operation: 'update', existingTaskId: '33333333-3333-4333-8333-333333333333' });
-    expect(createAgentCaptureInterpretation({
-      source: 'agent', batchId: 'batch-update-no-version', rawText: 'Call Jordan about warranty',
-      proposals: [{ ...update, expectedUpdatedAt: undefined }],
-    }, context)).toBeNull();
-    expect(createAgentCaptureInterpretation({
-      source: 'agent', batchId: 'batch-update-invalid', rawText: 'Call Jordan about warranty',
-      proposals: [{ ...update, existingTaskId: '44444444-4444-4444-8444-444444444444' }],
-    }, context)).toBeNull();
+    })).toBeNull();
   });
 
   it('stages unsupported link proposals as blocked, never as a write', () => {
