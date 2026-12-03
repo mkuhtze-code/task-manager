@@ -189,7 +189,11 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
         const fixedTaskCommitments = allOpenTasks
           .filter((task) => {
             if (taskMinute(task.intended_time) == null) return false;
-            const surfaceDate = task.surface_date?.slice(0, 10);\n            const dueDate = task.due_date?.slice(0, 10);\n            const fixedDate = surfaceDate\n              ? surfaceDate >= todayDate ? surfaceDate : todayDate\n              : dueDate && dueDate >= todayDate ? dueDate : todayDate;
+            const surfaceDate = task.surface_date?.slice(0, 10);
+            const dueDate = task.due_date?.slice(0, 10);
+            const fixedDate = surfaceDate
+              ? surfaceDate >= todayDate ? surfaceDate : todayDate
+              : dueDate && dueDate >= todayDate ? dueDate : todayDate;
             return fixedDate === dayDate && task.estimate_mins > 0;
           })
           .map((task) => {
