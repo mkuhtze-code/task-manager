@@ -90,8 +90,9 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
 
       const trips = (tripsResult.data || []) as Array<{ id: string; name: string | null; intent: string | null; start_date: string; end_date: string }>;
       const tripDays = (tripDaysResult.data || []) as Array<{ id: string; trip_id: string; date: string }>;
-      const activitiesResult = tripDays.length
-        ? await supabase.from('activities').select('id,text,activity_type,fixed_time,time_type,location_text,trip_day_id,status,stop_kind,presence,estimate_mins,job_id').eq('user_id', userId).in('trip_day_id', tripDays.map((day) => day.id))
+      const validTripDays = tripDays.filter((day) => trips.some((trip) => trip.id === day.trip_id));
+      const activitiesResult = validTripDays.length
+        ? await supabase.from('activities').select('id,text,activity_type,fixed_time,time_type,location_text,trip_day_id,status,stop_kind,presence,estimate_mins,job_id').eq('user_id', userId).in('trip_day_id', validTripDays.map((day) => day.id))
         : { data: [], error: null };
       if (cancelled) return;
       if (activitiesResult.error) {
@@ -147,7 +148,7 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
       }>;
       const travelDisplay: DayObjectCommitment[] = [];
       const travelPlanning: Array<{ start: Date; end: Date }> = [];
-      for (const tripDay of tripDays) {
+      for (const tripDay of validTripDays) {
         const trip = trips.find((item) => item.id === tripDay.trip_id);
         if (!trip) continue;
         const projection = deriveTravelDayCommitments(
@@ -274,7 +275,7 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
           title: item.title,
           kind: item.kind === 'travel' ? 'Travel stop' : item.kind === 'meeting' ? 'Meeting' : 'Calendar',
           time,
-          detail: activity?.location_text || item.jobLabel || (item.kind === 'travel' ? 'Trip stop' : null),
+          detail: activity?.location_text || (activity?.job_id ? jobs.find((job) => job.id === activity.job_id)?.name : null) || (item.kind === 'travel' ? 'Trip stop' : null),
           href: item.href,
           done: item.status === 'done',
         };
@@ -324,7 +325,7 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
   const relation = date < today ? 'past' : date > today ? 'future' : 'today';
   const label = new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
   return (
-    <section className="selected-day-view" data-day-relation={relation} aria-label={`Everything scheduled for ${label}`}>
+    <section className="selected-day-view" data-day-relation={relation} data-day-projection={relation === 'future' ? 'provisional' : 'recorded'} aria-label={`Everything scheduled for ${label}`}>
       <header className="selected-day-view-heading">
         <div>
           <p className="job-detail-kicker">{relation === 'today' ? 'Today' : relation === 'past' ? 'Past day' : 'Upcoming day'}</p>
