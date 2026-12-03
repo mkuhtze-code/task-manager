@@ -635,6 +635,14 @@
 
 /* Act C1 — Job and Meeting drill-in surfaces use the list instrument grammar. */
 .job-detail-surface .job-detail-header,
+.meeting-detail-surface .meeting-detail-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding-block: var(--space-3);
+  border-bottom: 1px solid var(--line);
+}
 .meeting-detail-surface .meeting-follow-through {
   grid-column: 1 / -1;
   display: grid;
@@ -713,15 +721,6 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .meeting-detail-surface .meeting-follow-through__landmarks a { transition: none; }
-}
-
-.meeting-detail-surface .meeting-detail-header {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-width: 0;
-  padding-block: var(--space-3);
-  border-bottom: 1px solid var(--line);
 }
 
 .job-detail-surface .job-detail-header .app-header-left,
