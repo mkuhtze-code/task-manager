@@ -120,7 +120,14 @@ export function createAgentCaptureInterpretation(
     const explicitLocation = typeof original?.locationText === 'string' && original.locationText.trim()
       ? original.locationText.trim()
       : proposal.locationText;
-    const clean = { ...proposal, jobId: groundedJobId, locationText: explicitLocation };
+    const clean = {
+      ...proposal,
+      jobId: groundedJobId,
+      locationText: explicitLocation,
+      legacyFields: explicitLocation
+        ? { ...(original?.legacyFields ?? {}), explicitAddress: true }
+        : original?.legacyFields ?? proposal.legacyFields,
+    };
     delete clean.idempotencyTaskId;
     return {
       ...clean,
