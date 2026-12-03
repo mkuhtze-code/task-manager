@@ -49,11 +49,12 @@ describe('deriveTravelDayCommitments', () => {
     expect(result.planning).toHaveLength(0);
   });
 
-  it('does not show completed stops as open day commitments', () => {
+  it('keeps completed stops as recorded events without reserving future time', () => {
     const result = deriveTravelDayCommitments([
       { id: 'stop-4', text: 'Completed', status: 'done', fixed_time: '09:00', time_type: 'fixed', estimate_mins: 30 },
     ], '2026-12-03', 'trip-1');
-    expect(result.display).toHaveLength(0);
+    expect(result.display).toHaveLength(1);
+    expect(result.display[0].status).toBe('done');
     expect(result.planning).toHaveLength(0);
   });
 
