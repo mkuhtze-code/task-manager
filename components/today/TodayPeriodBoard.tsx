@@ -60,9 +60,9 @@ const rangeLabel = (range: readonly [number, number]) =>
   `${fmtClock(`${String(Math.floor(range[0] / 60)).padStart(2, '0')}:${String(range[0] % 60).padStart(2, '0')}`)} – ${range[1] === 1440 ? '12 am' : fmtClock(`${String(Math.floor(range[1] / 60)).padStart(2, '0')}:${String(range[1] % 60).padStart(2, '0')}`)}`;
 
 const itemCount = (period: Period) => period.rows.length + period.commitments.length;
-const periodLoadLabel = (period: Period, hasDayAnchor = false) => {
+const periodLoadLabel = (period: Period) => {
   const count = itemCount(period);
-  if (!count) return hasDayAnchor ? 'Day anchor' : 'Open';
+  if (!count) return 'Open';
   if (period.loadMins <= 60) return 'Light';
   if (period.loadMins <= 180) return 'Steady';
   return 'Busy';
