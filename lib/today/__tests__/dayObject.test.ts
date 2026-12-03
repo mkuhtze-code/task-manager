@@ -294,7 +294,7 @@ describe('Today day-object contextual follow-ups', () => {
     };
     const segments = deriveDayObjectSegments([], [stop], 0, undefined, '2026-11-26');
     expect(segments.find((segment) => segment.id === 'travel')?.commitments).toEqual([stop]);
-    expect(segments.find((segment) => segment.id === 'unplaced')?.commitments).toEqual([]);
+    expect(segments.some((segment) => segment.id === 'unplaced')).toBe(false);
   });
 
 });
