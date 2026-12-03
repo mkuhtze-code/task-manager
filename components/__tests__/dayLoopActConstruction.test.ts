@@ -84,6 +84,9 @@ describe('Constructed day-loop acts', () => {
     expect(close).toContain('Commit close-out');
     expect(close).toContain('Nothing to close out');
     expect(close).toContain('remainingMins, setRemainingMins');
+    expect(close).toContain('useState<Record<string, RealityOutcome>>(() => prefill.outcomes)');
+    expect(today).toContain('validateRealityUpdates(updates)');
+    expect(today).not.toContain('hasUnmeasuredPartial');
     expect(close).toContain('Estimated work still remaining');
     expect(close).toContain('Dokkit will not guess this from the original estimate.');
     expect(close).toContain('incompletePartialCount > 0');
