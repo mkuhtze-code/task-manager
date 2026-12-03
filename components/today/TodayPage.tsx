@@ -993,6 +993,93 @@ export function TodayPage() {
       }))
     );
 
+    const futureTripDays = (futureTripDayRows || []) as Array<{ id: string; trip_id: string; date: string }>;
+    const futureTrips = (futureTripRows || []) as Array<{ id: string; name: string | null; intent: string | null; start_date: string; end_date: string }>;
+    const futureActivitiesResult = futureTripDays.length
+      ? await supabase.from('activities')
+          .select('id,text,activity_type,fixed_time,time_type,location_text,trip_day_id,status,stop_kind,presence,estimate_mins,job_id')
+          .eq('user_id', userId)
+          .in('trip_day_id', futureTripDays.map((day) => day.id))
+      : { data: [], error: null };
+    if (futureActivitiesResult.error) {
+      console.warn('Could not load future Travel commitments for allocation:', futureActivitiesResult.error.message);
+    }
+    const futureActivities = (futureActivitiesResult.data || []) as Array<TravelPresenceStop & { trip_day_id: string }>;
+    const planningTaskRows = (taskError ? loadCachedOpenTasks(userId).tasks : (taskRows || [])) as Task[];
+    const planningWorkStart = settings?.work_start || '08:00';
+    const planningWorkEnd = settings?.work_end || '16:00';
+    const planningWorkDays = settings?.work_days?.length ? settings.work_days as number[] : DEFAULT_WORK_DAYS;
+    const planningStartMins = timeStringToMinutes(planningWorkStart);
+    const planningEndMins = timeStringToMinutes(planningWorkEnd);
+    const futureDays: MultiDayAllocationDayInput[] = [];
+
+    for (let offset = 1; offset < 14; offset++) {
+      const dayStart = new Date(dayStartBase.getFullYear(), dayStartBase.getMonth(), dayStartBase.getDate() + offset);
+      const dayDate = localDateStr(dayStart);
+      const dayEnd = new Date(dayStart);
+      dayEnd.setDate(dayEnd.getDate() + 1);
+      const dayMeetings = (futureMeetingRows || []).filter((meeting: any) =>
+        meeting.start_time && localDateStr(new Date(meeting.start_time)) === dayDate
+      );
+      const dayEvents = (futureEventRows || []).filter((event: any) =>
+        new Date(event.end_at).getTime() > dayStart.getTime() &&
+        new Date(event.start_at).getTime() < dayEnd.getTime()
+      );
+      const baseCommitments = buildDayCommitments({ calendarEvents: dayEvents, meetings: dayMeetings });
+      const isWorkDay = planningWorkDays.includes(dayStart.getDay()) && planningEndMins > planningStartMins;
+      const planStart = new Date(dayStart.getFullYear(), dayStart.getMonth(), dayStart.getDate(), Math.floor(planningStartMins / 60), planningStartMins % 60);
+      const fixedTaskCommitments = planningTaskRows
+        .filter((task) => {
+          if (!task.intended_time || !/^\\d{1,2}:\\d{2}$/.test(task.intended_time) || task.estimate_mins <= 0) return false;
+          const surfaceDate = task.surface_date?.slice(0, 10);
+          const dueDate = task.due_date?.slice(0, 10);
+          const fixedDate = surfaceDate && surfaceDate >= todayStr
+            ? surfaceDate
+            : dueDate && dueDate >= todayStr ? dueDate : todayStr;
+          return fixedDate === dayDate;
+        })
+        .map((task) => {
+          const [hour, minute] = task.intended_time!.split(':').map(Number);
+          const start = new Date(dayStart.getFullYear(), dayStart.getMonth(), dayStart.getDate(), hour, minute);
+          return { start, end: new Date(start.getTime() + Math.max(0, task.estimate_mins - task.logged_mins) * 60000) };
+        });
+      const availability = computeAvailability({
+        now: planStart,
+        workStartMins: planningStartMins,
+        workEndMins: planningEndMins,
+        isWorkDay,
+        commitments: [...baseCommitments, ...fixedTaskCommitments],
+      });
+      const dayTripDays = futureTripDays.filter((tripDay) => tripDay.date === dayDate);
+      const dayActivities = futureActivities.filter((activity) =>
+        dayTripDays.some((tripDay) => tripDay.id === activity.trip_day_id)
+      );
+      const travelPlanning: Array<{ start: Date; end: Date }> = [];
+      for (const tripDay of dayTripDays) {
+        const trip = futureTrips.find((item) => item.id === tripDay.trip_id);
+        if (!trip) continue;
+        const projection = deriveTravelDayCommitments(
+          dayActivities.filter((activity) => activity.trip_day_id === tripDay.id),
+          dayDate,
+          trip.id
+        );
+        travelPlanning.push(...projection.planning);
+      }
+      const travelProjection = deriveDayTravelProjection({
+        stops: dayActivities,
+        minutesLeftInWorkWindow: isWorkDay ? Math.max(0, planningEndMins - planningStartMins) : 0,
+        fullWorkWindowMins: Math.max(0, planningEndMins - planningStartMins),
+        availableTaskMins: availability.availableMinutes,
+      });
+      const reservedMins = Math.max(0, availability.availableMinutes - travelProjection.taskCapacity);
+      futureDays.push({
+        date: dayDate,
+        commitments: [...baseCommitments, ...travelPlanning],
+        reservedMins,
+      });
+    }
+    setFuturePlanningDays(futureDays);
+
     // The task list, settings and meetings are all in place — the useful
     // UI is rendered from here on, so background work (the geo_aware
     // route calculation) may now start.
