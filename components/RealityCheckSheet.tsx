@@ -23,7 +23,7 @@ const OUTCOMES: { key: RealityOutcome; label: string; description: string }[] = 
   { key: 'done', label: 'Done', description: 'Finished as planned' },
   { key: 'partial', label: 'Partial', description: 'Work remains' },
   { key: 'carried', label: 'Carry', description: 'Move forward' },
-  { key: 'skipped', label: 'Skip', description: 'No longer needed' },
+  { key: 'skipped', label: 'Skip today', description: 'Leave out of today’s plan' },
 ];
 
 /** Reality Check is the close-out act: record the day that happened, not a score. */
@@ -38,8 +38,9 @@ export function RealityCheckSheet({ tasks, onClose, onReshape, busy }: Props) {
   }, []);
 
   const prefill = useMemo(() => buildRealityPrefillMaps(tasks), [tasks]);
-  const [outcomes, setOutcomes] = useState<Record<string, RealityOutcome>>(() => Object.fromEntries(tasks.map((task) => [task.id, 'carried'])) as Record<string, RealityOutcome>);
+  const [outcomes, setOutcomes] = useState<Record<string, RealityOutcome>>(() => prefill.outcomes);
   const [actualMins, setActualMins] = useState<Record<string, number | undefined>>(() => prefill.actualMins);
+  const [remainingMins, setRemainingMins] = useState<Record<string, number | undefined>>({});
   const [touched, setTouched] = useState<Record<string, boolean>>({});
 
   const outcomeCounts = useMemo(() => ({
@@ -51,6 +52,14 @@ export function RealityCheckSheet({ tasks, onClose, onReshape, busy }: Props) {
   const actualTotalMins = tasks.reduce((sum, task) => sum + (actualMins[task.id] ?? (task.logged_mins > 0 ? Math.round(task.logged_mins) : 0)), 0);
   const plannedMins = tasks.reduce((sum, task) => sum + Math.max(0, task.estimate_mins || 0), 0);
   const decidedCount = tasks.filter((task) => touched[task.id] === true).length;
+  const invalidActualCount = tasks.filter((task) => {
+    const value = actualMins[task.id];
+    return value != null && (!Number.isSafeInteger(value) || value <= 0);
+  }).length;
+  const incompletePartialCount = tasks.filter((task) => {
+    const value = remainingMins[task.id];
+    return (outcomes[task.id] ?? 'carried') === 'partial' && !(typeof value === 'number' && Number.isSafeInteger(value) && value > 0);
+  }).length;
   const suggestedCount = tasks.filter((task) => prefill.outcomes[task.id] === 'done').length;
 
   function setOutcome(taskId: string, outcome: RealityOutcome) {
@@ -67,7 +76,7 @@ export function RealityCheckSheet({ tasks, onClose, onReshape, busy }: Props) {
         taskId: task.id,
         outcome,
         actualMins: outcome === 'done' || outcome === 'partial' ? userActual ?? logged ?? null : null,
-        remainingMins: outcome === 'partial' ? Math.max(5, Math.round(task.estimate_mins / 2)) : null,
+        remainingMins: outcome === 'partial' ? remainingMins[task.id] ?? null : null,
       };
     });
     void onReshape(updates);
@@ -153,11 +162,55 @@ export function RealityCheckSheet({ tasks, onClose, onReshape, busy }: Props) {
                         ))}
                       </div>
                     </div>
+                    {outcome === 'partial' ? (
+                      <div className="reality-remaining-block">
+                        <label htmlFor={`reality-remaining-${task.id}`}>Estimated work still remaining</label>
+                        <div className="reality-remaining-block__control">
+                          <input
+                            id={`reality-remaining-${task.id}`}
+                            type="number"
+                            inputMode="numeric"
+                            min={1}
+                            step={1}
+                            aria-invalid={!(typeof remainingMins[task.id] === 'number' && Number.isSafeInteger(remainingMins[task.id]) && remainingMins[task.id]! > 0)}
+                            value={remainingMins[task.id] ?? ''}
+                            disabled={busy}
+                            aria-describedby={`reality-remaining-help-${task.id}`}
+                            onChange={(event) => {
+                              const value = event.target.value === '' ? undefined : Number(event.target.value);
+                              setRemainingMins((previous) => ({ ...previous, [task.id]: value }));
+                            }}
+                          />
+                          <span>minutes</span>
+                        </div>
+                        <small id={`reality-remaining-help-${task.id}`}>Enter the work you believe is still needed, in whole minutes. Dokkit will not guess this from the original estimate.</small>
+                      </div>
+                    ) : null}
                     {(outcome === 'done' || outcome === 'partial') ? (
                       <div className="reality-mins-block">
                         <div className="reality-mins-block__heading">
                           <strong>{outcome === 'done' ? 'Time it took' : 'Time spent so far'}</strong>
                           <span>{sourceLabel && chosenMinutes != null ? `${sourceLabel} · ${fmtMins(chosenMinutes)}` : chosenMinutes != null ? fmtMins(chosenMinutes) : 'Choose a time'}</span>
+                        </div>
+                        <div className="reality-actual-entry">
+                          <label htmlFor={`reality-actual-${task.id}`}>Exact time recorded</label>
+                          <div className="reality-remaining-block__control">
+                            <input
+                              id={`reality-actual-${task.id}`}
+                              type="number"
+                              inputMode="numeric"
+                              min={1}
+                              step={1}
+                              value={actualMins[task.id] ?? ''}
+                              aria-invalid={actualMins[task.id] != null && (!Number.isSafeInteger(actualMins[task.id]) || actualMins[task.id]! <= 0)}
+                              disabled={busy}
+                              onChange={(event) => {
+                                const value = event.target.value === '' ? undefined : Number(event.target.value);
+                                setActualMins((previous) => ({ ...previous, [task.id]: value }));
+                              }}
+                            />
+                            <span>minutes</span>
+                          </div>
                         </div>
                         <div className="reality-mins-options">
                           {(outcome === 'done'
@@ -187,8 +240,8 @@ export function RealityCheckSheet({ tasks, onClose, onReshape, busy }: Props) {
         )}
 
         <footer className="reality-footer day-act-footer ins-day-act-footer">
-          {tasks.length ? <p>{decidedCount === tasks.length ? 'Every item has an explicit outcome.' : `${tasks.length - decidedCount} item${tasks.length - decidedCount === 1 ? '' : 's'} remain at the safe Carry default unless you choose otherwise.`}</p> : null}
-          <button type="button" className="btn btn-steel" disabled={busy || tasks.length === 0} onClick={handleReshape}>
+          {tasks.length ? <p>{incompletePartialCount > 0 ? `${incompletePartialCount} partial item${incompletePartialCount === 1 ? ' needs' : 's need'} a remaining-time estimate before close-out.` : invalidActualCount > 0 ? `${invalidActualCount} recorded-time value${invalidActualCount === 1 ? ' needs' : 's need'} a positive whole-minute value.` : decidedCount === tasks.length ? 'Every item has an explicit outcome.' : `${tasks.length - decidedCount} item${tasks.length - decidedCount === 1 ? '' : 's'} remain at the safe Carry default unless you choose otherwise.`}</p> : null}
+          <button type="button" className="btn btn-steel" disabled={busy || tasks.length === 0 || incompletePartialCount > 0 || invalidActualCount > 0} onClick={handleReshape}>
             <span className="sr-only">Save what happened. </span>{busy ? 'Closing day…' : `Commit close-out · ${tasks.length}`}
           </button>
           <button type="button" className="btn-text" onClick={onClose} disabled={busy}>Return without closing</button>

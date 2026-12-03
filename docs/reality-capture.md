@@ -163,3 +163,16 @@ The product owner reports that the coupled Stage 3 / Stage 4 device run passed i
 | Offline behavior | @mkuhtze-code | 2026-11-08 | Verify queue acceptance and recoverable pending/failed state; coordinate with Stage 4 | [#357](https://github.com/mkuhtze-code/task-manager/issues/357) |
 
 No Stage 3 criterion is marked complete by this ownership entry. Update the acceptance checkboxes only when evidence is attached.
+
+
+## Reality evidence hardening — December 2026
+
+The web close-out flow now treats measured time and remaining work as separate facts:
+
+- Existing timer evidence preselects **Done** as a suggestion, with the recorded minutes visible for confirmation or correction. Untimed tasks remain at the safe Carry default.
+- Done and Partial outcomes allow an exact whole-minute value, alongside quick estimate-relative choices. Empty values remain unknown; the interface does not invent a measured duration.
+- Partial requires a separate positive whole-minute remaining estimate. The original estimate is never halved to manufacture remaining work.
+- The close-out payload is validated before any task mutation. Missing/duplicate task identities and invalid minute values abort the batch.
+- Partial, Carry and Skip remain excluded from clean duration training. Only clean Done evidence can affect duration estimates.
+
+The task model currently has only pending / active / done states. Therefore Skip is still represented as a day-level decision while the task is carried to the next work surface; it is **not** a durable cancellation/archive state. A future task lifecycle design must add a non-destructive dismissed/cancelled state before Skip can mean "no longer needed". Do not interpret the Skip count as task deletion or completion.

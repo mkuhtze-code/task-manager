@@ -26,6 +26,24 @@ export type RealityUpdate = {
   note?: string | null;
 };
 
+/** Validate close-out payloads at both the interface and mutation boundary. */
+export function validateRealityUpdates(updates: RealityUpdate[]): string | null {
+  const seen = new Set<string>();
+  for (const update of updates) {
+    const taskId = update.taskId.trim();
+    if (!taskId) return 'A task is missing its identity. Refresh the day and try again.';
+    if (seen.has(taskId)) return 'A task appears more than once in this close-out. Refresh the day and try again.';
+    seen.add(taskId);
+    if (update.actualMins != null && (!Number.isSafeInteger(update.actualMins) || update.actualMins <= 0)) {
+      return 'Recorded time must be a positive whole number of minutes.';
+    }
+    if (update.outcome === 'partial' && (typeof update.remainingMins !== 'number' || !Number.isSafeInteger(update.remainingMins) || update.remainingMins <= 0)) {
+      return 'Enter a positive whole-minute estimate for the work still remaining.';
+    }
+  }
+  return null;
+}
+
 export type ReshapeSummary = {
   doneCount: number;
   carriedCount: number;
