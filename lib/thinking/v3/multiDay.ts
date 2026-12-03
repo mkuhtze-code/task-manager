@@ -18,6 +18,8 @@ export type MultiDayCommitment = { start: Date; end: Date };
 export type MultiDayAllocationDayInput = {
   date: string;
   commitments?: MultiDayCommitment[];
+  /** Capacity-only reserve for untimed meetings and travel presence. */
+  reservedMins?: number;
 };
 
 export type MultiDayTaskAssignment = {
@@ -160,7 +162,8 @@ export function buildMultiDayAllocation(params: {
     // Fixed clock tasks are real commitments for the day they belong to.
     for (const task of params.tasks) {
       if (task.status === 'done' || !validClock(task.intended_time)) continue;
-      const taskDueDate = parseDate(task.due_date);\n      const fixedDate = parseDate(task.surface_date) ?? (taskDueDate && taskDueDate >= startDate ? taskDueDate : startDate);
+      const taskDueDate = parseDate(task.due_date);
+      const fixedDate = parseDate(task.surface_date) ?? (taskDueDate && taskDueDate >= startDate ? taskDueDate : startDate);
       if (fixedDate !== date) continue;
       const [hour, minute] = task.intended_time!.split(':').map(Number);
       const start = dateAt(date, `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`);
@@ -173,7 +176,15 @@ export function buildMultiDayAllocation(params: {
       continue;
     }
 
-    const windows = freeWindows(planningNow, workEndMins, commitments);
+    let windows = freeWindows(planningNow, workEndMins, commitments);
+    let reserve = Math.max(0, Math.round(dayInputs.get(date)?.reservedMins ?? 0));
+    for (const window of [...windows].reverse()) {
+      if (reserve <= 0) break;
+      const take = Math.min(window.mins, reserve);
+      commitments.push({ start: new Date(window.endMs - take * 60000), end: new Date(window.endMs) });
+      reserve -= take;
+    }
+    windows = freeWindows(planningNow, workEndMins, commitments);
     const availableMins = windows.reduce((total, window) => total + window.mins, 0);
     const eligible = [...remaining.values()].filter((task) => {
       const notBefore = parseDate(task.surface_date) ?? parseDate(task.due_date);
