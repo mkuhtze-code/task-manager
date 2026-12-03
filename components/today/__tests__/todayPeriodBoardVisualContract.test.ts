@@ -59,9 +59,10 @@ describe('Today period board structure contract', () => {
     expect(board).not.toContain('today-period-board__outside');
     expect(board).not.toContain('Outside today');
     expect(board).toContain('today-placement-review');
-    expect(board).toContain('data-placement={segment.id}');
-    expect(board).toContain("segment.id === 'unplaced'");
-    expect(board).toContain('Dokkit could not confirm a suitable free block or the context needed to place this work.');
+    expect(board).toContain('data-placement="exceptions"');
+    expect(board).toContain('data-reason={segment.id}');
+    expect(board).toContain('Work Dokkit couldn’t place');
+    expect(board).toContain('Only work blocked by a real constraint, dependency or missing information stays here.');
     expect(board).toContain('onClick={() => openTask(row.task.id)}');
     expect(daySegments).toContain('inferredDayPartMinute');
     expect(daySegments).toContain('surface_date');
