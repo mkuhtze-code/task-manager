@@ -5486,17 +5486,21 @@ a.selected-day-item:focus-visible {
 
 /* Route entry has a little physical weight; it settles without moving the shell. */
 @keyframes dokkit-surface-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes dokkit-object-settle {
   from { opacity: 0; transform: translateY(9px) scale(.996); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 :is(.jobs-shell, .meetings-shell, .travel-shell, .job-detail-surface, .meeting-detail-surface, .travel-detail-surface, .incoming-page) {
-  animation: dokkit-surface-enter 340ms cubic-bezier(.2,.8,.2,1) both;
+  animation: dokkit-surface-enter 340ms cubic-bezier(.2,.8,.2,1);
 }
 .jobs-shell .jobs-card,
 .meetings-shell .meeting-list .ins-object-row,
 .travel-shell .trip-row-maybach,
 .incoming-page .incoming-page__item {
-  animation: dokkit-surface-enter 380ms cubic-bezier(.2,.8,.2,1) both;
+  animation: dokkit-object-settle 380ms cubic-bezier(.2,.8,.2,1);
 }
 .jobs-shell .jobs-card:nth-child(2),
 .meetings-shell .meeting-list .ins-object-row:nth-child(2),
@@ -5511,3 +5515,21 @@ a.selected-day-item:focus-visible {
 .travel-shell .trip-row-maybach:nth-child(4),
 .incoming-page .incoming-page__item:nth-child(4) { animation-delay: 105ms; }
 
+
+
+/* Motion preferences are applied after entrance rules and never affect layout or focus. */
+@media (prefers-reduced-motion: reduce) {
+  :is(.jobs-shell, .meetings-shell, .travel-shell, .job-detail-surface, .meeting-detail-surface, .travel-detail-surface, .incoming-page) {
+    animation: none;
+  }
+  .jobs-shell .jobs-card,
+  .meetings-shell .meeting-list .ins-object-row,
+  .travel-shell .trip-row-maybach,
+  .incoming-page .incoming-page__item,
+  .jobs-shell .jobs-card:nth-child(n),
+  .meetings-shell .meeting-list .ins-object-row:nth-child(n),
+  .travel-shell .trip-row-maybach:nth-child(n),
+  .incoming-page .incoming-page__item:nth-child(n) {
+    animation: none;
+  }
+}
