@@ -261,7 +261,7 @@ describe('Today day-object contextual follow-ups', () => {
     };
     const segments = deriveDayObjectSegments([], [meeting], 0, undefined, '2026-11-26');
     expect(segments.find((segment) => segment.id === 'untimed')?.commitments).toEqual([meeting]);
-    expect(segments.find((segment) => segment.id === 'unplaced')?.commitments).toEqual([]);
+    expect(segments.some((segment) => segment.id === 'unplaced')).toBe(false);
   });
 
   it('places a fixed-time Travel stop without a duration at its real clock, without reserving invented minutes', () => {
@@ -278,7 +278,7 @@ describe('Today day-object contextual follow-ups', () => {
     const segments = deriveDayObjectSegments([], [stop], 0, undefined, '2026-11-26');
     expect(segments.find((segment) => segment.id === 'morning')?.commitments).toEqual([stop]);
     expect(segments.find((segment) => segment.id === 'morning')?.loadMins).toBe(0);
-    expect(segments.find((segment) => segment.id === 'travel')?.commitments).toEqual([]);
+    expect(segments.some((segment) => segment.id === 'travel')).toBe(false);
   });
 
   it('keeps untimed Travel stops visible in a distinct Travel lane', () => {
