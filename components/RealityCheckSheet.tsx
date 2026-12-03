@@ -38,7 +38,7 @@ export function RealityCheckSheet({ tasks, onClose, onReshape, busy }: Props) {
   }, []);
 
   const prefill = useMemo(() => buildRealityPrefillMaps(tasks), [tasks]);
-  const [outcomes, setOutcomes] = useState<Record<string, RealityOutcome>>(() => Object.fromEntries(tasks.map((task) => [task.id, 'carried'])) as Record<string, RealityOutcome>);
+  const [outcomes, setOutcomes] = useState<Record<string, RealityOutcome>>(() => prefill.outcomes);
   const [actualMins, setActualMins] = useState<Record<string, number | undefined>>(() => prefill.actualMins);
   const [remainingMins, setRemainingMins] = useState<Record<string, number | undefined>>({});
   const [touched, setTouched] = useState<Record<string, boolean>>({});
@@ -52,7 +52,10 @@ export function RealityCheckSheet({ tasks, onClose, onReshape, busy }: Props) {
   const actualTotalMins = tasks.reduce((sum, task) => sum + (actualMins[task.id] ?? (task.logged_mins > 0 ? Math.round(task.logged_mins) : 0)), 0);
   const plannedMins = tasks.reduce((sum, task) => sum + Math.max(0, task.estimate_mins || 0), 0);
   const decidedCount = tasks.filter((task) => touched[task.id] === true).length;
-  const incompletePartialCount = tasks.filter((task) => (outcomes[task.id] ?? 'carried') === 'partial' && !(Number.isFinite(remainingMins[task.id]) && (remainingMins[task.id] ?? 0) > 0)).length;
+  const incompletePartialCount = tasks.filter((task) => {
+    const value = remainingMins[task.id];
+    return (outcomes[task.id] ?? 'carried') === 'partial' && !(typeof value === 'number' && Number.isSafeInteger(value) && value > 0);
+  }).length;
   const suggestedCount = tasks.filter((task) => prefill.outcomes[task.id] === 'done').length;
 
   function setOutcome(taskId: string, outcome: RealityOutcome) {
@@ -164,7 +167,8 @@ export function RealityCheckSheet({ tasks, onClose, onReshape, busy }: Props) {
                             type="number"
                             inputMode="numeric"
                             min={1}
-                            step={5}
+                            step={1}
+                            aria-invalid={!(typeof remainingMins[task.id] === 'number' && Number.isSafeInteger(remainingMins[task.id]) && remainingMins[task.id]! > 0)}
                             value={remainingMins[task.id] ?? ''}
                             disabled={busy}
                             aria-describedby={`reality-remaining-help-${task.id}`}
@@ -175,7 +179,7 @@ export function RealityCheckSheet({ tasks, onClose, onReshape, busy }: Props) {
                           />
                           <span>minutes</span>
                         </div>
-                        <small id={`reality-remaining-help-${task.id}`}>Enter the work you believe is still needed. Dokkit will not guess this from the original estimate.</small>
+                        <small id={`reality-remaining-help-${task.id}`}>Enter the work you believe is still needed, in whole minutes. Dokkit will not guess this from the original estimate.</small>
                       </div>
                     ) : null}
                     {(outcome === 'done' || outcome === 'partial') ? (
