@@ -179,7 +179,7 @@ export function TodayHeader(props: {
   })();
   const workSpan = Math.max(workEndMinutes - workStartMinutes, 1);
   const timeMarkers = commitments
-    .filter((c) => !c.all_day)
+    .filter((c) => !c.all_day && c.scheduled !== false)
     .map((c) => {
       const start = new Date(c.start_at);
       const end = new Date(c.end_at);
