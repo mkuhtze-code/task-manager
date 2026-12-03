@@ -98,9 +98,8 @@ export function createAgentCaptureInterpretation(
     (proposal.existingTaskId != null && !openTaskIds.has(proposal.existingTaskId))
   )) return null;
 
-  // Agent-provided IDs for jobs/places are hints, not grounding. Clear them
-  // and run the same deterministic resolver as Capture against authorised
-  // graph context before any proposal reaches the review surface.
+  // Job IDs are accepted only when they belong to the authenticated
+  // workspace graph. No language or entity resolver runs on this path.
   if (proposals.some((proposal) =>
     proposal.jobId != null && !context.jobs.some((job) => job.id === proposal.jobId)
   )) return null;
