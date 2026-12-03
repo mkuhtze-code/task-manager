@@ -119,7 +119,7 @@ describe('remote MCP transport',()=>{
   expect(body.result.structuredContent.committed).toBe(1);
  });
  it('creates structured agent tasks without passing natural language through Capture interpretation',async()=>{
-  const proposals=[{proposalId:'agent-task-1',operation:'create',summary:'Call Jordan about warranty',estimateMins:30,jobId:'job-1',locationText:'Mellons Bay'}];
+  const proposals=[{proposalId:'agent-task-1',operation:'create',summary:'Call Jordan about warranty',estimateMins:30,jobId:'22222222-2222-4222-8222-222222222222',locationText:'Mellons Bay'}];
   const response=await POST(request({jsonrpc:'2.0',id:31,method:'tools/call',params:{name:'dokkit_create_structured_tasks',arguments:{rawText:'Call Jordan about warranty at Mellons Bay',requestId:'7e57b5e4-3c6d-4c5b-8a2f-2e9c2a8f31c7',proposals,confirmed:true}}}));
   const body=await response.json();
   expect(body.result.isError).toBe(false);
