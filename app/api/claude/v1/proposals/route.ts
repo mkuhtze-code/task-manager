@@ -121,6 +121,9 @@ export async function POST(request: NextRequest) {
             (saved.dueDate ?? null) === (item.dueDate ?? null) &&
             (saved.intendedTime ?? null) === (item.intendedTime ?? null) &&
             (saved.timeRole ?? null) === (item.timeRole ?? null) &&
+            (saved.expectedUpdatedAt ?? null) === (item.expectedUpdatedAt ?? null) &&
+            (saved.blocked ?? false) === (item.blocked ?? false) &&
+            (saved.blockReason ?? null) === (item.blockReason ?? null) &&
             (saved.triggerCondition ?? null) === (item.triggerCondition ?? null);
         });
         if (!same) return NextResponse.json({ error: 'This requestId was already used for different structured proposals.' }, { status: 409 });
