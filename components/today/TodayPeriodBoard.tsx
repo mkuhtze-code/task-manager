@@ -179,8 +179,10 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
   useEffect(() => { actionLockRef.current = false; }, [selectedId]);
   const selected = rowProps.rows.find(row => row.task.id === selectedId) ?? null;
   const taskDuration = (row: TodayTaskRowModel) => {
-    const mins = liveDayPlan?.byId[row.task.id]?.estimatedRemainingMins ?? row.remainingForThis;
-    return Number.isFinite(mins) && mins > 0 ? fmtMins(mins) : row.task.time_role === 'conditional' ? 'When possible' : 'Duration unknown';
+    const taskPlan = liveDayPlan?.byId[row.task.id];
+    const mins = taskPlan?.estimatedRemainingMins ?? row.remainingForThis;
+    if (!Number.isFinite(mins) || mins <= 0) return row.task.time_role === 'conditional' ? 'When possible' : 'Duration unknown';
+    return (taskPlan && !taskPlan.durationKnown ? '≈ ' : '') + fmtMins(mins);
   };
   const openTask = (id: string) => setSelectedId(id);
   const actions = selected ? selected.task : null;
@@ -312,7 +314,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
       {!isLoading ? placementSegments.map((segment) => {
         const count = segment.rows.length + segment.commitments.length;
         const explanation = segment.id === 'unplaced'
-          ? 'No reliable time or day-part is known. Open an item to set its time or period.'
+          ? 'Dokkit could not confirm a suitable free block or the context needed to place this work. Each item shows the reason.'
           : segment.id === 'flexible'
             ? 'Job or place context is known, but no clock time is set. This work stays on today’s board.'
             : segment.id === 'waiting'
@@ -329,7 +331,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
             {segment.rows.map((row) => <Fragment key={row.task.id}>
               <button type="button" draggable={isDesktop && !!onMoveTaskPeriod && row.task.status !== "done"} className="today-period-board__task-row" data-dragging={dragTaskId === row.task.id} data-drop-settled={settledTaskId === row.task.id} data-drop-failed={failedTaskId === row.task.id} data-status={row.task.status} aria-label={`Open task placement: ${row.task.text}. On desktop, drag to a period or press Alt+1 through Alt+4 to move it.`} title={isDesktop ? "Drag to a period · Alt+1 Morning · Alt+2 Midday · Alt+3 Afternoon · Alt+4 Evening" : undefined} onDragStart={(event) => startTaskDrag(event, row.task.id)} onDragEnd={endTaskDrag} onKeyDown={(event) => keyboardMoveTask(event, row.task.id)} onClick={() => openTask(row.task.id)}>
                 <span className={`today-period-board__task-state is-${row.task.status}`} aria-hidden="true" />
-                <span className="today-period-board__task-copy"><strong>{row.task.text}</strong><small>{[row.jobLabel, taskDuration(row), row.task.location_text].filter(Boolean).join(' · ')}</small></span>
+                <span className="today-period-board__task-copy"><strong>{row.task.text}</strong><small>{[row.jobLabel, taskDuration(row), row.task.location_text, liveDayPlan?.byId[row.task.id]?.reason].filter(Boolean).join(' · ')}</small></span>
                 <span className="today-period-board__task-chevron" aria-hidden="true">›</span>
               </button>
               {dragTaskId === row.task.id ? <div className="today-period-board__task-placeholder" aria-hidden="true"><span>Move into a period</span></div> : null}
