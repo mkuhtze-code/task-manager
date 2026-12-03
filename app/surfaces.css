@@ -5482,3 +5482,32 @@ a.selected-day-item:focus-visible {
 :root[data-theme="dark"] .incoming-page {
   --family-accent: #e4ad72;
 }
+
+
+/* Route entry has a little physical weight; it settles without moving the shell. */
+@keyframes dokkit-surface-enter {
+  from { opacity: 0; transform: translateY(9px) scale(.996); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+:is(.jobs-shell, .meetings-shell, .travel-shell, .job-detail-surface, .meeting-detail-surface, .travel-detail-surface, .incoming-page) {
+  animation: dokkit-surface-enter 340ms cubic-bezier(.2,.8,.2,1) both;
+}
+.jobs-shell .jobs-card,
+.meetings-shell .meeting-list .ins-object-row,
+.travel-shell .trip-row-maybach,
+.incoming-page .incoming-page__item {
+  animation: dokkit-surface-enter 380ms cubic-bezier(.2,.8,.2,1) both;
+}
+.jobs-shell .jobs-card:nth-child(2),
+.meetings-shell .meeting-list .ins-object-row:nth-child(2),
+.travel-shell .trip-row-maybach:nth-child(2),
+.incoming-page .incoming-page__item:nth-child(2) { animation-delay: 35ms; }
+.jobs-shell .jobs-card:nth-child(3),
+.meetings-shell .meeting-list .ins-object-row:nth-child(3),
+.travel-shell .trip-row-maybach:nth-child(3),
+.incoming-page .incoming-page__item:nth-child(3) { animation-delay: 70ms; }
+.jobs-shell .jobs-card:nth-child(4),
+.meetings-shell .meeting-list .ins-object-row:nth-child(4),
+.travel-shell .trip-row-maybach:nth-child(4),
+.incoming-page .incoming-page__item:nth-child(4) { animation-delay: 105ms; }
+
