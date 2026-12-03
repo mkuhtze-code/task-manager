@@ -110,7 +110,7 @@ import {
   planOverflowCarry,
   sequenceOrderIdsForOpenTasks,
 } from '@/lib/dayFit';
-import { buildLiveDayPlan } from '@/lib/thinking/v3/liveDay';
+import { buildLiveDayPlan } from '@/lib/thinking/v3/liveDay';\nimport { buildMultiDayAllocation, type MultiDayAllocationDayInput } from '@/lib/thinking/v3/multiDay';
 import { estimateContextFrom, useTodayIntelligence } from '@/lib/today/useTodayIntelligence';
 import { isRouteStop, personalVisitEvidenceFromHistory } from '@/lib/today/visitIntent';
 import { TASK_COLUMNS, PASSIVE_TODAY_KEY } from '@/lib/today/constants';
@@ -724,6 +724,33 @@ export function TodayPage() {
         `start_time.is.null,and(start_time.gte.${dayStart.toISOString()},start_time.lt.${nextDay.toISOString()})`
       );
 
+    const horizonEnd = new Date(nextDay);
+    horizonEnd.setDate(horizonEnd.getDate() + 14);
+    const futureMeetingsPromise = supabase
+      .from('meetings')
+      .select('id, text, duration_mins, start_time, source')
+      .gte('start_time', nextDay.toISOString())
+      .lt('start_time', horizonEnd.toISOString())
+      .neq('source', 'outlook');
+    const futureEventsPromise = supabase
+      .from('calendar_events')
+      .select('id, title, start_at, end_at, all_day, location, status')
+      .neq('status', 'cancelled')
+      .lt('start_at', horizonEnd.toISOString())
+      .gt('end_at', nextDay.toISOString());
+    const tomorrowDate = localDateStr(nextDay);
+    const horizonEndDate = localDateStr(horizonEnd);
+    const futureTripDaysPromise = supabase
+      .from('trip_days')
+      .select('id, trip_id, date')
+      .gte('date', tomorrowDate)
+      .lt('date', horizonEndDate);
+    const futureTripsPromise = supabase
+      .from('trips')
+      .select('id, name, start_date, end_date, intent')
+      .lte('start_date', horizonEndDate)
+      .gte('end_date', tomorrowDate);
+
     // External commitments (synced calendar events) overlapping today feed
     // the same capacity math as meetings. Events are read-only external
     // blocks of time; cancelled ones are excluded so they stop consuming
@@ -803,6 +830,10 @@ export function TodayPage() {
       { data: settings },
       { data: meetingRows },
       { data: eventRows },
+      { data: futureMeetingRows },
+      { data: futureEventRows },
+      { data: futureTripDayRows },
+      { data: futureTripRows },
       { data: jobRows },
       { data: historyRows },
       { data: aliasRows },
@@ -811,6 +842,10 @@ export function TodayPage() {
       settingsPromise,
       meetingsPromise,
       eventsPromise,
+      futureMeetingsPromise,
+      futureEventsPromise,
+      futureTripDaysPromise,
+      futureTripsPromise,
       jobsPromise,
       historyPromise,
       aliasesPromise,
