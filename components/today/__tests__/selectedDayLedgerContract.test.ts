@@ -22,7 +22,7 @@ describe('Selected day shared-ledger contract', () => {
     expect(page).toContain('const future = date > localDateStr(new Date())');
     expect(page).toContain('const livePlan = future && isWorkDay && openTasks.length');
     expect(page).toContain('completed_at.gte.');
-    expect(page).toContain('localDateStr(new Date(task.completed_at)) === date');
+    expect(page).toContain('completionDate(task) === date');
     expect(page).toContain("'Completed later'");
     expect(page).toContain("'Completion date not recorded'");
     expect(page).toContain('date <= localDateStr(new Date())');
