@@ -1,5 +1,5 @@
 import type { CaptureInterpretation, CaptureProposalItem } from './proposal';
-import { resolveCaptureProposals, type CaptureGraphContext } from './resolve';
+import type { CaptureGraphContext } from './resolve';
 
 /**
  * External planners submit the same canonical proposal item shape as Capture.
@@ -39,8 +39,15 @@ function isProposal(value: unknown): value is CaptureProposalItem {
   if (
     value.estimateMins !== undefined &&
     value.estimateMins !== null &&
-    (typeof value.estimateMins !== 'number' || !Number.isFinite(value.estimateMins) || value.estimateMins < 0)
+    (typeof value.estimateMins !== 'number' || !Number.isInteger(value.estimateMins) || value.estimateMins < 0 || value.estimateMins > 1440)
   ) return false;
+  const validDate = (date: unknown) => date === undefined || date === null ||
+    (typeof date === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(date) &&
+      !Number.isNaN(Date.parse(date + 'T00:00:00.000Z')) &&
+      new Date(date + 'T00:00:00.000Z').toISOString().slice(0, 10) === date);
+  if (!validDate(value.surfaceDate) || !validDate(value.dueDate)) return false;
+  if (value.intendedTime !== undefined && value.intendedTime !== null &&
+    (typeof value.intendedTime !== 'string' || !/^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(value.intendedTime))) return false;
   if (
     value.timeRole !== undefined &&
     !['act', 'event', 'deadline', 'arrival', 'conditional', 'unknown'].includes(String(value.timeRole))
@@ -87,55 +94,35 @@ export function createAgentCaptureInterpretation(
   // Agent-provided IDs for jobs/places are hints, not grounding. Clear them
   // and run the same deterministic resolver as Capture against authorised
   // graph context before any proposal reaches the review surface.
-  const ungrounded = proposals.map((proposal) => {
-    const clean = { ...proposal };
-    delete clean.idempotencyTaskId;
-    return {
-      ...clean,
-      jobId: null,
-      locationText: null,
+  if (proposals.some((proposal) =>
+    proposal.jobId != null && !context.jobs.some((job) => job.id === proposal.jobId)
+  )) return null;
+
+  // Structured agent output is already interpreted by the calling LLM.
+  // Do not run Capture's language resolver here: validate IDs against the
+  // authenticated workspace graph, then preserve the supplied fields exactly.
+  const staged = proposals.map((proposal) => {
+    const explicitLocation = typeof proposal.locationText === 'string' && proposal.locationText.trim()
+      ? proposal.locationText.trim()
+      : null;
+    const clean = {
+      ...proposal,
+      jobId: proposal.jobId ?? null,
+      locationText: explicitLocation,
       blocked: proposal.blocked === true || proposal.operation === 'link',
       blockReason: proposal.operation === 'link'
         ? 'Link proposals are not supported by the shared commit path yet.'
         : proposal.blockReason ?? null,
-      createdTaskId: null,
-    };
-  });
-  const resolved = resolveCaptureProposals({
-    rawText: input.rawText,
-    proposals: ungrounded,
-    context,
-  });
-
-  // The agent's entity IDs are hints only until checked against the
-  // authenticated workspace graph above. Once grounded, retain structured
-  // fields supplied by the agent instead of forcing them to be rediscovered
-  // from natural language. Freeform locations are values, not authority.
-  const originalById = new Map(proposals.map((proposal) => [proposal.proposalId, proposal]));
-  const staged = resolved.map((proposal) => {
-    const original = originalById.get(proposal.proposalId);
-    const groundedJobId = original?.jobId && context.jobs.some((job) => job.id === original.jobId)
-      ? original.jobId
-      : proposal.jobId;
-    const explicitLocation = typeof original?.locationText === 'string' && original.locationText.trim()
-      ? original.locationText.trim()
-      : proposal.locationText;
-    const clean = {
-      ...proposal,
-      jobId: groundedJobId,
-      locationText: explicitLocation,
       legacyFields: explicitLocation
-        ? { ...(original?.legacyFields ?? {}), explicitAddress: true }
-        : original?.legacyFields ?? proposal.legacyFields,
-    };
-    delete clean.idempotencyTaskId;
-    return {
-      ...clean,
+        ? { ...(proposal.legacyFields ?? {}), explicitAddress: true }
+        : proposal.legacyFields,
       selected: true,
       status: 'pending' as const,
       error: null,
       createdTaskId: null,
     };
+    delete clean.idempotencyTaskId;
+    return clean;
   });
   const actionable = staged.filter((proposal) => !proposal.blocked).length;
   return {
