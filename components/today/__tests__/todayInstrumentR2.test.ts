@@ -82,9 +82,10 @@ describe('R2 Today composition contract', () => {
     expect(page).toContain('<TodayLiveShell');
     expect(liveShell).toContain('<TodayDayObject {...dayObjectProps} />');
     expect(dayObject).toContain('<TodayPeriodBoard');
-    expect(periodBoard).toContain('today-period-board__selector');
-    expect(periodBoard).toContain('today-period-board__focus-stage');
-    expect(periodBoard).toContain('today-period-board__rest');
+    expect(periodBoard).toContain('today-period-board__ledger');
+    expect(periodBoard).toContain('today-period-board__period');
+    expect(periodBoard).not.toContain('today-period-board__selector');
+    expect(periodBoard).not.toContain('today-period-board__rest');
     for (const residual of ['TodayTaskList', 'TodayStatusCards', 'scheduled-link-row', 'ScheduledSheet']) {
       expect(page).not.toContain(residual);
     }
@@ -97,8 +98,8 @@ describe('R2 Today composition contract', () => {
     expect(page).toContain('<SelectedDayView');
     expect(liveShell).toContain('<TodayDayObject {...dayObjectProps} />');
     expect(dayObject).toContain('<TodayPeriodBoard');
-    expect(periodBoard).toContain('today-period-board__selector-item');
-    expect(periodBoard).toContain('today-period-board__focus-stage');
+    expect(periodBoard).toContain('today-period-board__period');
+    expect(periodBoard).toContain('today-period-board__ledger');
     for (const obsoleteSurface of [
       'today-day-object__timeline',
       'today-day-object__overflow',
@@ -118,7 +119,7 @@ describe('R2 Today composition contract', () => {
     expect(proof).not.toContain('<TodayPeriodBoard');
     expect(proof).toContain('isDesktop={isDesktop}');
     expect(surfaces).toContain('.today-redesign-mobile .ins-today-instrument__reference-header');
-    expect(surfaces).toContain('.today-period-board__focus-stage');
+    expect(surfaces).toContain('.today-period-board__period');
     expect(surfaces).toContain('padding-right: 148px;');
   });
 
