@@ -310,7 +310,7 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
         };
       });
       const dayCommitments: DayObjectCommitment[] = [
-        ...meetings.map((meeting) => {
+        ...meetingsForDay.map((meeting) => {
           const meetingStart = meeting.start_time ? new Date(meeting.start_time) : localDayStart(date, '12:00');
           const meetingEnd = meeting.start_time
             ? new Date(meetingStart.getTime() + Math.max(0, meeting.duration_mins) * 60000)
@@ -328,7 +328,7 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
             jobLabel: meeting.job_id ? jobs.find((job) => job.id === meeting.job_id)?.name ?? null : null,
           };
         }),
-        ...calendarEvents.map((event) => ({
+        ...eventsForDay.map((event) => ({
           id: `event-${event.id}`,
           title: event.title || 'Calendar event',
           start_at: event.start_at,
@@ -424,7 +424,7 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
         ...jobs.filter((job) => job.scheduled_date === date || datedJobIds.has(job.id)).map((job) => ({
           id: `job-${job.id}`, title: job.name, kind: 'Job', detail: job.client, href: `/jobs/${job.id}`,
         })),
-        ...trips.map((trip) => ({ id: `trip-${trip.id}`, title: trip.name || 'Trip', kind: 'Travel', detail: `${trip.start_date} – ${trip.end_date}`, href: `/travel/${trip.id}` })),
+        ...trips.filter((trip) => trip.start_date <= date && trip.end_date >= date).map((trip) => ({ id: `trip-${trip.id}`, title: trip.name || 'Trip', kind: 'Travel', detail: `${trip.start_date} – ${trip.end_date}`, href: `/travel/${trip.id}` })),
       ];
       if (contextItems.length) groups.push({ id: 'context', label: 'Connected work', items: contextItems });
       const count = groups.reduce((sum, group) => sum + group.items.length, 0);
