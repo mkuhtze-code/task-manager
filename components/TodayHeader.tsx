@@ -4,6 +4,7 @@
  * Today banner — a focused command surface for the shape and pace of the day.
  */
 
+import type { DayObjectCommitment } from '@/lib/today/dayObject';
 import { useState, type ReactNode } from 'react';
 import { fmtClock, fmtMins } from '@/lib/timeFormat';
 import GearMenu from '@/components/GearMenu';
@@ -52,16 +53,7 @@ export function TodayHeader(props: {
   selectedDateView?: boolean;
   selectedDateLabel?: 'Past day' | 'Upcoming day';
   userId: string;
-  commitments: Array<{
-    id: string;
-    title: string;
-    start_at: string;
-    end_at: string;
-    all_day: boolean;
-    href?: string;
-    kind?: 'meeting' | 'calendar';
-    jobLabel?: string | null;
-  }>;
+  commitments: DayObjectCommitment[];
   onRealityCheck?: () => void;
   showRealityCheck?: boolean;
   realityCheckMessage?: string | null;
