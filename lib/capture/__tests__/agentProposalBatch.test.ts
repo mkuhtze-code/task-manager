@@ -84,6 +84,7 @@ describe('agent proposal review adapter', () => {
       ...proposal,
       operation: 'update' as const,
       existingTaskId: '33333333-3333-4333-8333-333333333333',
+      expectedUpdatedAt: '2026-12-03T07:00:00.000Z',
     };
     const context = {
       tasks: [{ id: '33333333-3333-4333-8333-333333333333', text: 'Call Jordan about warranty', status: 'pending' }],
