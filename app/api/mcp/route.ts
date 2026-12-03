@@ -17,6 +17,7 @@ type McpTool = { name: string; requiredScope: McpScope; description: string; inp
 
 // Explicit allow-list. Administrative, account, security and preference APIs are never proxied.
 const tools: McpTool[] = [
+  { name: 'dokkit_read_working_context', requiredScope: 'tasks:read', description: 'Read an evidence-based summary of completed work from the authenticated workspace: recent completed tasks, measured time versus estimates, and patterns by Job and task type. Read-only; it does not expose account preferences or security settings.', inputSchema: { type: 'object', properties: { days: { type: 'integer', minimum: 30, maximum: 365 }, limit: { type: 'integer', minimum: 1, maximum: 200 }, jobId: { type: 'string' } }, additionalProperties: false } },
   { name: 'dokkit_read_day', requiredScope: 'today:read', description: 'Read Today, open work, meetings/calendar commitments, travel presence and supported capacity.', inputSchema: { type: 'object', properties: { date: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' }, timeZone: { type: 'string' } }, required: ['date', 'timeZone'], additionalProperties: false } },
   { name: 'dokkit_list_jobs', requiredScope: 'jobs:read', description: 'List the authenticated user’s jobs with client, location and scheduled date.', inputSchema: { type: 'object', properties: { limit: { type: 'integer', minimum: 1, maximum: 100 } }, additionalProperties: false } },
   { name: 'dokkit_create_job', requiredScope: 'jobs:manage', description: 'Create a job the user has explicitly asked you to create, using Dokkit’s existing job API and entitlement checks. This is a real write. Require confirmed:true only after a direct user instruction. No delete operation is available.', inputSchema: { type: 'object', properties: { requestId: { type: 'string', pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$' }, name: { type: 'string', minLength: 1, maxLength: 200 }, client: { type: 'string', maxLength: 200 }, locationText: { type: 'string', maxLength: 500 }, lat: { type: 'number', minimum: -90, maximum: 90 }, lng: { type: 'number', minimum: -180, maximum: 180 }, scheduledDate: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' }, confirmed: { type: 'boolean', const: true } }, required: ['name','requestId','confirmed'], additionalProperties: false } },
@@ -339,6 +340,102 @@ export async function POST(request: NextRequest) {
       }), { params: { proposalId: saved.id } });
       const result = await response.json();
       return jsonRpc(rpc.id, { isError: !response.ok, structuredContent: { approved: true, batchId: saved.id, ...result }, content: [{ type: 'text', text: JSON.stringify({ approved: true, batchId: saved.id, ...result }) }] });
+    }
+    if (name === 'dokkit_read_working_context') {
+      if (!hasOnlyKeys(args, ['days', 'limit', 'jobId']) ||
+          (args.days !== undefined && (!Number.isInteger(args.days) || args.days < 30 || args.days > 365)) ||
+          (args.limit !== undefined && (!Number.isInteger(args.limit) || args.limit < 1 || args.limit > 200)) ||
+          (args.jobId !== undefined && (typeof args.jobId !== 'string' || !/^[0-9a-f-]{36}$/i.test(args.jobId)))) {
+        return toolError(rpc.id, 'Provide only days (30–365), limit (1–200), and an optional valid jobId.');
+      }
+      const days = (args.days as number | undefined) ?? 180;
+      const limit = (args.limit as number | undefined) ?? 100;
+      if (typeof args.jobId === 'string') {
+        const { data: job, error: jobError } = await supabaseAdmin.from('jobs').select('id,name,client').eq('id', args.jobId).eq('user_id', auth.userId).maybeSingle();
+        if (jobError) throw jobError;
+        if (!job) return toolError(rpc.id, 'jobId does not belong to this workspace.');
+      }
+      const since = new Date(Date.now() - days * 86400000).toISOString();
+      let taskQuery = supabaseAdmin.from('tasks')
+        .select('id,text,estimate_mins,actual_mins,logged_mins,task_type_id,job_id,created_at,completed_at')
+        .eq('user_id', auth.userId)
+        .eq('status', 'done')
+        .not('completed_at', 'is', null)
+        .gte('completed_at', since)
+        .order('completed_at', { ascending: false })
+        .limit(limit);
+      if (typeof args.jobId === 'string') taskQuery = taskQuery.eq('job_id', args.jobId);
+      const { data: completedRows, error: taskError } = await taskQuery;
+      if (taskError) throw taskError;
+      const rows = completedRows ?? [];
+      const jobIds = [...new Set(rows.map((row) => row.job_id).filter((id): id is string => typeof id === 'string'))];
+      const typeIds = [...new Set(rows.map((row) => row.task_type_id).filter((id): id is string => typeof id === 'string'))];
+      const [jobResult, typeResult] = await Promise.all([
+        jobIds.length ? supabaseAdmin.from('jobs').select('id,name,client').eq('user_id', auth.userId).in('id', jobIds) : Promise.resolve({ data: [], error: null }),
+        typeIds.length ? supabaseAdmin.from('task_types').select('id,name').eq('user_id', auth.userId).in('id', typeIds) : Promise.resolve({ data: [], error: null }),
+      ]);
+      if (jobResult.error) throw jobResult.error;
+      if (typeResult.error) throw typeResult.error;
+      const jobsById = new Map((jobResult.data ?? []).map((job) => [job.id, job]));
+      const typesById = new Map((typeResult.data ?? []).map((type) => [type.id, type]));
+      const actualFor = (row: (typeof rows)[number]) => {
+        const value = row.actual_mins ?? row.logged_mins;
+        const numeric = typeof value === 'number' ? value : Number(value);
+        return Number.isFinite(numeric) && numeric > 0 ? numeric : null;
+      };
+      const measured = rows.map((row) => ({ row, actual: actualFor(row) })).filter((item): item is { row: (typeof rows)[number]; actual: number } => item.actual !== null);
+      const estimatedMeasured = measured.filter(({ row }) => Number(row.estimate_mins) > 0);
+      const average = (values: number[]) => values.length ? Math.round(values.reduce((sum, value) => sum + value, 0) / values.length) : null;
+      const variancePct = estimatedMeasured.map(({ row, actual }) => ((actual - Number(row.estimate_mins)) / Number(row.estimate_mins)) * 100);
+      const group = (key: 'job_id' | 'task_type_id') => {
+        const groups = new Map<string, { count: number; actuals: number[]; estimates: number[] }>();
+        for (const row of rows) {
+          const id = row[key];
+          if (!id) continue;
+          const entry = groups.get(id) ?? { count: 0, actuals: [], estimates: [] };
+          entry.count += 1;
+          const actual = actualFor(row);
+          if (actual !== null) entry.actuals.push(actual);
+          if (actual !== null && Number(row.estimate_mins) > 0) entry.estimates.push((actual / Number(row.estimate_mins)) * 100);
+          groups.set(id, entry);
+        }
+        return [...groups.entries()].map(([id, entry]) => ({
+          id,
+          name: key === 'job_id' ? jobsById.get(id)?.name ?? null : typesById.get(id)?.name ?? null,
+          completedCount: entry.count,
+          measuredCount: entry.actuals.length,
+          averageActualMins: average(entry.actuals),
+          averageActualToEstimatePct: entry.estimates.length ? Math.round(entry.estimates.reduce((sum, value) => sum + value, 0) / entry.estimates.length) : null,
+        })).sort((a, b) => b.completedCount - a.completedCount);
+      };
+      return toolResult(rpc.id, {
+        window: { days, since, through: new Date().toISOString() },
+        sample: { returned: rows.length, limit, mayBeTruncated: rows.length === limit },
+        totals: {
+          completedCount: rows.length,
+          measuredCount: measured.length,
+          estimateComparisonCount: estimatedMeasured.length,
+          averageEstimateMins: average(estimatedMeasured.map(({ row }) => Number(row.estimate_mins))),
+          averageActualMins: average(estimatedMeasured.map(({ actual }) => actual)),
+          averageVarianceMins: estimatedMeasured.length ? average(estimatedMeasured.map(({ row, actual }) => actual - Number(row.estimate_mins))) : null,
+          averageVariancePct: average(variancePct),
+        },
+        byJob: group('job_id'),
+        byTaskType: group('task_type_id'),
+        recentCompleted: rows.map((row) => ({
+          id: row.id,
+          text: row.text,
+          completedAt: row.completed_at,
+          estimateMins: row.estimate_mins,
+          actualMins: actualFor(row),
+          actualSource: row.actual_mins != null ? 'actual_mins' : row.logged_mins != null ? 'logged_mins' : null,
+          jobId: row.job_id,
+          jobName: row.job_id ? jobsById.get(row.job_id)?.name ?? null : null,
+          taskTypeId: row.task_type_id,
+          taskTypeName: row.task_type_id ? typesById.get(row.task_type_id)?.name ?? null : null,
+        })),
+        interpretation: 'Descriptive history only. A missing actual duration is not treated as zero; averages use only records with measured time. This summary does not set future estimates or schedule work.',
+      });
     }
     if (name === 'dokkit_list_tasks') {
       if (!hasOnlyKeys(args, ['limit', 'date', 'timeZone']) ||
