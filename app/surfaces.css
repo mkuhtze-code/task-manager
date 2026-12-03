@@ -1569,6 +1569,10 @@
 .reality-remaining-block__control input[aria-invalid="true"] { border-color: var(--warning, #b47b3e); box-shadow: 0 0 0 1px color-mix(in srgb, var(--warning, #b47b3e) 22%, transparent); }
 .reality-remaining-block__control span { color: var(--ink-muted); font-size: 10px; }
 .reality-remaining-block > small { color: var(--ink-muted); font-size: 9px; line-height: 1.4; }
+.reality-check-sheet .reality-actual-entry { display: grid; gap: 6px; margin: 8px 0; }
+.reality-actual-entry > label { color: var(--ink-muted); font-size: 10px; font-weight: 750; }
+.reality-actual-entry input { width: 112px; min-height: 40px; padding: 8px 10px; border: 1px solid var(--line-strong, var(--line)); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-variant-numeric: tabular-nums; }
+.reality-actual-entry input[aria-invalid="true"] { border-color: var(--warning, #b47b3e); box-shadow: 0 0 0 1px color-mix(in srgb, var(--warning, #b47b3e) 22%, transparent); }
 .reality-check-sheet .reality-mins-block { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
 .reality-mins-block__heading { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .reality-mins-block__heading strong { color: var(--ink); font-size: 11px; font-weight: 760; }
