@@ -53,6 +53,16 @@ function timeOfDay(value: string | null | undefined): string | null {
   return taskMinute(value) == null ? clockLabel(value) : value;
 }
 
+function completionDate(task: Task): string | null {
+  return task.completed_at ? localDateStr(new Date(task.completed_at)) : null;
+}
+
+function wasCompletedOnDay(task: Task, date: string): boolean {
+  if (task.status !== 'done') return false;
+  const completed = completionDate(task);
+  return completed == null || completed <= date;
+}
+
 export default function SelectedDayView({ date, userId }: { date: string; userId: string }) {
   const [groups, setGroups] = useState<DayGroup[]>([]);
   const [loading, setLoading] = useState(true);
@@ -101,11 +111,15 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
         return;
       }
 
-      const selectedTasks = ((tasksResult.data || []) as Task[]).filter((task) =>
-        task.surface_date?.slice(0, 10) === date ||
-        (task.due_date?.slice(0, 10) === date && (!task.surface_date || task.surface_date.slice(0, 10) <= date)) ||
-        (task.completed_at ? localDateStr(new Date(task.completed_at)) === date : false)
-      );
+      const selectedTasks = ((tasksResult.data || []) as Task[]).filter((task) => {
+        const completed = completionDate(task);
+        // A task completed before this date was no longer part of that day's
+        // work. A task completed after it was still open on the selected day.
+        if (task.status === 'done' && completed && completed < date) return false;
+        return task.surface_date?.slice(0, 10) === date ||
+          (task.due_date?.slice(0, 10) === date && (!task.surface_date || task.surface_date.slice(0, 10) <= date)) ||
+          completed === date;
+      });
       const jobs = (jobsResult.data || []) as Array<{ id: string; name: string; client: string | null; scheduled_date: string | null }>;
       const datedJobIds = new Set(selectedTasks.map((task) => task.job_id).filter(Boolean));
       const meetings = (meetingsResult.data || []) as Meeting[];
@@ -187,14 +201,15 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
         : null;
 
       const taskRows: SelectedTaskRow[] = selectedTasks.map((task) => {
-        const actualClock = task.status === 'done' && task.completed_at && localDateStr(new Date(task.completed_at)) === date
+        const completedOnViewedDay = task.status === 'done' && completionDate(task) === date;
+        const actualClock = completedOnViewedDay && task.completed_at
           ? new Date(task.completed_at).toTimeString().slice(0, 5)
           : task.intended_time;
         return {
           task: {
             ...task,
             intended_time: actualClock,
-            ...(task.completed_at && localDateStr(new Date(task.completed_at)) === date ? { surface_date: date } : {}),
+            ...(completedOnViewedDay ? { surface_date: date } : {}),
           },
           remainingForThis: Math.max(0, (task.estimate_mins || 0) - (task.logged_mins || 0)),
         };
@@ -237,7 +252,7 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
       const anchors = taskRows.filter((row) => isDayAnchorWorkRow(row)).map((row) => ({
         id: `task-${row.task.id}`, title: row.task.text || 'All-day work', kind: 'All-day work',
         time: null, href: row.task.job_id ? `/jobs/${row.task.job_id}` : undefined,
-        done: row.task.status === 'done',
+        done: wasCompletedOnDay(row.task, date),
       }));
 
       const toTaskItem = (row: SelectedTaskRow): DayItem => {
@@ -248,11 +263,18 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
         const time = date > localDateStr(new Date()) && projected
           ? `≈ ${projected.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
           : timeOfDay(row.task.intended_time);
-        const detail = date > localDateStr(new Date()) && plan
-          ? plan.inWindow
-            ? plan.durationKnown ? plan.fitLabel : `Approx. · ${plan.fitLabel}`
-            : `Not placed · ${plan.reason}`
-          : row.task.status === 'done' ? 'Done' : row.task.job_id ? jobs.find((job) => job.id === row.task.job_id)?.name ?? null : null;
+        const completed = completionDate(row.task);
+        const completedLater = row.task.status === 'done' && completed != null && completed > date;
+        const historicalDone = wasCompletedOnDay(row.task, date);
+        const detail = completedLater
+          ? 'Completed later'
+          : row.task.status === 'done' && completed == null
+            ? 'Completion date not recorded'
+            : date > localDateStr(new Date()) && plan
+              ? plan.inWindow
+                ? plan.durationKnown ? plan.fitLabel : `Approx. · ${plan.fitLabel}`
+                : `Not placed · ${plan.reason}`
+              : historicalDone ? 'Done' : row.task.job_id ? jobs.find((job) => job.id === row.task.job_id)?.name ?? null : null;
         return {
           id: `task-${row.task.id}`,
           title: row.task.text || 'Task',
@@ -260,7 +282,7 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
           time,
           href: row.task.job_id ? `/jobs/${row.task.job_id}` : undefined,
           detail,
-          done: row.task.status === 'done',
+          done: historicalDone,
           approximate: Boolean(projected && plan && !plan.durationKnown),
         };
       };
