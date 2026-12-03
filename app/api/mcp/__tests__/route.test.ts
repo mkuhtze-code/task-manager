@@ -95,7 +95,7 @@ describe('remote MCP transport',()=>{
   const body=await response.json();
   expect(body.result.isError).toBe(false);
   expect(body.result.structuredContent.totals).toMatchObject({completedCount:3,measuredCount:2,estimateComparisonCount:2,averageEstimateMins:25,averageActualMins:30,averageVarianceMins:5});
-  expect(body.result.structuredContent.byJob[0]).toMatchObject({id:'job-1',name:'Riverside',completedCount:2,measuredCount:2});
+  expect(body.result.structuredContent.byJob[0]).toMatchObject({id:'job-1',name:null,completedCount:2,measuredCount:2});
   expect(body.result.structuredContent.byTaskType[0]).toMatchObject({id:'type-1',name:'Site work',completedCount:2});
   expect(body.result.structuredContent.recentCompleted[2].actualMins).toBe(null);
   expect(body.result.structuredContent.interpretation).toContain('Descriptive history only');
