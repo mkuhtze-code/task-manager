@@ -82,7 +82,7 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
       setError(null);
       const todayDate = localDateStr(new Date());
       const future = date > todayDate;
-      const dayOffset = Math.max(0, Math.round((localDayStart(date).getTime() - localDayStart(todayDate).getTime()) / 86400000));
+      const dayCursor = localDayStart(todayDate, '12:00');\n      let dayOffset = 0;\n      while (localDateStr(dayCursor) < date && dayOffset < 366) {\n        dayCursor.setDate(dayCursor.getDate() + 1);\n        dayOffset++;\n      }
       const horizonDays = future ? Math.min(31, Math.max(14, dayOffset + 1)) : 1;
       const horizonStart = localDayStart(todayDate);
       const horizonEnd = localDayStart(addCalendarDays(todayDate, horizonDays));
@@ -280,7 +280,7 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
           const assignment = allocation.assignments[task.id];
           const eligibleDate = task.surface_date?.slice(0, 10) ||
             (task.due_date && task.due_date >= todayDate ? task.due_date.slice(0, 10) : todayDate);
-          if (assignment?.date === date || (allocation.unallocatedIds.includes(task.id) && eligibleDate === date)) {
+          if (assignment?.date === date || ((allocation.unallocatedIds.includes(task.id) || task.time_role === 'conditional') && eligibleDate === date)) {
             selectedTaskIds.add(task.id);
           }
         }
