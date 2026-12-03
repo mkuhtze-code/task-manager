@@ -173,6 +173,13 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
     if (!Number.isFinite(mins) || mins <= 0) return row.task.time_role === 'conditional' ? 'When possible' : 'Duration unknown';
     return (taskPlan && !taskPlan.durationKnown ? '≈ ' : '') + fmtMins(mins);
   };
+  const taskTimeLabel = (row: TodayTaskRowModel) => {
+    if (row.task.intended_time && taskMinute(row.task.intended_time) != null) return fmtClock(row.task.intended_time);
+    const projectedStart = liveDayPlan?.byId[row.task.id]?.projectedStartMs;
+    return projectedStart != null && liveDayPlan?.byId[row.task.id]?.inWindow
+      ? '≈ ' + fmtClock(new Date(projectedStart).toTimeString().slice(0, 5))
+      : null;
+  };
   const openTask = (id: string) => setSelectedId(id);
   const actions = selected ? selected.task : null;
   const actionsIntendedTime = actions?.surface_date && actions.surface_date.slice(0, 10) < viewedDate
@@ -334,7 +341,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                         : <div key={entry.id} className="today-period-board__commitment" data-kind={item.kind ?? 'calendar'}>{content}</div>;
                     }
                     const row = entry.row;
-                    const metadata = [row.jobLabel, taskDuration(row), row.task.location_text].filter(Boolean);
+                    const metadata = [taskTimeLabel(row), row.jobLabel, taskDuration(row), row.task.location_text].filter(Boolean);
                     return (
                       <Fragment key={entry.id}>
                         <button
