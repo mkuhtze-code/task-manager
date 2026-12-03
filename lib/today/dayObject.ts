@@ -200,7 +200,7 @@ export function deriveDayObjectSegments<
       const overlap = commitmentOverlapOnDate(commitment, viewedDate);
       return overlap !== null && overlap.minute >= segment.range[0] && overlap.minute < segment.range[1];
     });
-    return { ...segment, rows: items, commitments: fixedItems, loadMins: plannedLoad(items, plan) + travelLoad(items, driveFromBaseMins) + fixedItems.reduce((total, c) => total + (commitmentOverlapOnDate(c, viewedDate)?.minutes ?? 0), 0) };
+    return { ...segment, rows: items, commitments: fixedItems, loadMins: plannedLoad(items, plan) + travelLoad(items, driveFromBaseMins) + fixedItems.reduce((total, c) => total + (c.status === 'done' ? 0 : commitmentOverlapOnDate(c, viewedDate)?.minutes ?? 0), 0) };
   });
   const unplaced = dateRows.filter((row) => row.task.time_role === 'conditional' || rowMinute(row, plan, viewedDate) === null);
   const waiting = unplaced.filter((row) => row.task.time_role === 'conditional');
