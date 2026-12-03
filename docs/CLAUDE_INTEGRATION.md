@@ -99,7 +99,7 @@ The tool accepts:
 }
 ```
 
-Dokkit runs the same deterministic Capture interpreter and resolver used by typed and speech Capture, loads the authenticated workspace graph, grounds job/place/task links, and commits the Claude-originated batch through `commitCaptureProposals` in the same MCP operation. A successful response includes commit status and per-proposal results. Claude must report the actual created task IDs and any unresolved items.
+For the raw-text `dokkit_create_tasks` path, Dokkit runs its deterministic Capture interpreter and resolver before committing. For `dokkit_create_structured_tasks`, the LLM supplies the typed proposal records itself: Dokkit does not call `interpretCapture` or re-run natural-language/entity inference. It validates each supplied Job ID against the authenticated workspace graph, validates target task IDs for updates, retains explicit location/date/time/estimate fields, then commits through the same `commitCaptureProposals` writer. A successful response includes commit status and per-proposal results. The agent must report actual created task IDs and any unresolved items.
 
 If Capture cannot resolve a proposal safely, if it is blocked, or if a proposed update no longer targets an open task, Dokkit must not force the write. Claude should explain the exact ambiguity and ask the user to clarify. A transient failure returns the staged batch ID so the operation can be investigated or retried without inventing a second task.
 
@@ -112,7 +112,9 @@ Email and other externally sourced proposals remain in Dokkit Incoming. Claude m
 ## Available operational tools
 
 - `dokkit_list_tasks` (`tasks:read`) — read owner-scoped task records and their stored scheduling/status fields.
-- `dokkit_create_tasks` (`tasks:manage`) — run explicitly requested task creation through Capture and commit in one operation.
+- `dokkit_create_tasks` (`tasks:manage`) — run explicitly requested raw-language task creation through Capture.
+- `dokkit_create_structured_tasks` (`tasks:manage`) — commit LLM-interpreted task records directly, without a second language interpretation pass.
+- `dokkit_list_subtasks` (`tasks:read`), `dokkit_create_subtask` and `dokkit_revise_subtask` (`tasks:manage`) — manage genuine child tasks under a parent task.
 - `dokkit_create_job` (`jobs:manage`) — create a user-requested job through the existing job API and entitlement check; requires a stable UUID `requestId` for idempotency.
 - `dokkit_create_meeting` (`meetings:manage`) — record a user-requested meeting through the existing meeting API and entitlement check; requires a stable UUID `requestId` for idempotency. For timed meetings, provide a workspace-local `startTime` (`YYYY-MM-DDTHH:mm`, without an offset) and its IANA `timeZone`; Dokkit converts the wall clock to UTC.
 - `dokkit_create_trip` (`travel:manage`) — create a trip and all calendar days atomically using an idempotent UUID request key.
