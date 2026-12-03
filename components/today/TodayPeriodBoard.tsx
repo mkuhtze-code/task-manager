@@ -62,7 +62,7 @@ const rangeLabel = (range: readonly [number, number]) =>
 const itemCount = (period: Period) => period.rows.length + period.commitments.length;
 const periodLoadLabel = (period: Period, hasDayAnchor = false) => {
   const count = itemCount(period);
-  if (!count) return hasDayAnchor ? 'Day anchor' : period.id === 'evening' ? 'Flexible' : 'Clear';
+  if (!count) return hasDayAnchor ? 'Day anchor' : 'Open';
   if (period.loadMins <= 60) return 'Light';
   if (period.loadMins <= 180) return 'Steady';
   return 'Busy';
