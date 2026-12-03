@@ -423,11 +423,10 @@ export function buildLiveDayPlan(params: {
   const taskById = new Map(open.map((task) => [task.id, task]));
   const packItems = order.filter((id) => !carrySet.has(id) && taskById.get(id)?.time_role !== 'conditional').map((id) => ({
     id,
-    // Learned/default estimates may inform a suggestion, but unknown tasks do
-    // not silently become timed allocations until the user supplies an estimate.
-    costMins: (taskById.get(id)?.estimate_mins ?? 0) > 0
-      ? profiles.get(id)?.capacityMins ?? 0
-      : 0,
+    // The engine's inferred duration is sufficient for a provisional placement.
+    // durationKnown remains false so the UI can distinguish inferred from typed
+    // estimates; no clock time is persisted to the task.
+    costMins: profiles.get(id)?.capacityMins ?? 0,
   }));
   const pack = packOrderedIntoWindows(packItems, windows);
   const placedById = new Map(pack.placed.map((p) => [p.id, p]));
@@ -468,10 +467,10 @@ export function buildLiveDayPlan(params: {
     const profile = profiles.get(id);
     if (!profile) continue;
     const durationKnown = (task?.estimate_mins ?? 0) > 0;
-    const cap = durationKnown ? Math.max(0, profile.capacityMins) : 0;
+    const cap = Math.max(0, profile.capacityMins);
     const fit = (profile.fit?.fit ?? 'unknown') as FitState;
     const placement = placedById.get(id);
-    const inWindow = durationKnown && placement != null && !packOverflow.has(id);
+    const inWindow = cap > 0 && placement != null && !packOverflow.has(id);
 
     // Pack failure mode for reasons
     let packFail: 'none' | 'no_window' | 'fragmented' = 'none';
@@ -559,14 +558,14 @@ export function buildLiveDayPlan(params: {
     .filter((t) => t.movable && !t.protected)
     .map((t) => t.id);
   const overflowIds = tasks
-    .filter((t) => t.durationKnown && (!t.inWindow || t.fit === 'poor'))
+    .filter((t) => t.estimatedRemainingMins > 0 && (!t.inWindow || t.fit === 'poor'))
     .map((t) => t.id);
 
-  // This is the placed timed load, not the sum of every task (including
-  // overflow). Unknown durations remain visible but do not occupy the bar.
+  // Inferred durations participate in provisional placement and capacity.
+  // durationKnown remains a separate signal for honest UI labelling.
   const fittingSet = new Set(fitsIds);
   const plannedTaskMins = tasks.reduce(
-    (s, t) => s + (t.durationKnown && fittingSet.has(t.id) ? t.estimatedRemainingMins : 0),
+    (s, t) => s + (fittingSet.has(t.id) ? t.estimatedRemainingMins : 0),
     0
   );
   const remainingWorkMins = params.remainingWorkMins ?? sequence.totalLoadMins;
