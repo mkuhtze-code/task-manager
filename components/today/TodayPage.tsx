@@ -2592,18 +2592,6 @@ export function TodayPage() {
         ...horizonDayPlan,
         tasks: [...horizonDayPlan.tasks, ...fixedTodayPlans],
         byId: { ...horizonDayPlan.byId, ...fixedTodayById },
-        plannedTaskMins: horizonDayPlan.plannedTaskMins + fixedTodayMins,
-        remainingWorkMins: horizonDayPlan.remainingWorkMins + fixedTodayMins,
-        status: horizonDayPlan.plannedTaskMins + fixedTodayMins > horizonDayPlan.availableMins * 0.85
-          ? 'tight' as const
-          : horizonDayPlan.plannedTaskMins + fixedTodayMins > 0
-            ? 'comfortable' as const
-            : 'clear' as const,
-        dayRead: horizonDayPlan.plannedTaskMins + fixedTodayMins > horizonDayPlan.availableMins * 0.85
-          ? 'The allocated work uses most of the available working time.'
-          : horizonDayPlan.plannedTaskMins + fixedTodayMins > 0
-            ? 'The allocated work fits within this working day.'
-            : 'No work has been allocated to this day.',
         nextTaskId: horizonDayPlan.nextTaskId ?? fixedTodayPlans[0]?.id ?? null,
       }
     : rawLiveDayPlan;
@@ -2611,10 +2599,12 @@ export function TodayPage() {
   // Typed and inferred durations both support provisional placement. Only
   // work actually packed into free windows contributes to the planned load;
   // inferred values remain visibly approximate and are never persisted as times.
+  const fixedTaskPlannedMins = horizonDayPlan ? fixedTodayMins : 0;
   const plannedRemainingWorkMins =
     availability.blockedMinutes +
     untimedManualMins +
     liveDayPlan.plannedTaskMins +
+    fixedTaskPlannedMins +
     routeDriveMins +
     travelBlockedMins;
   const trackSpan = Math.max(workEndMinutes - workStartMinutes, 1);
