@@ -123,24 +123,26 @@ export async function POST(request: NextRequest, context: Context) {
     }
     return clean;
   });
-  const resolved = resolveCaptureProposals({
-    rawText: batch.raw_text,
-    proposals: groundedPending,
-    context: graph,
-  });
-  const groundedById = new Map(groundedPending.map((proposal) => [proposal.proposalId, proposal]));
   const resolvedPending = batch.source === 'agent'
     // Structured agent proposals have already been validated and grounded at
-    // staging. Re-running natural-language resolution here would undo the
-    // agent's explicit structured decisions. Workspace ownership and open
-    // target checks above are still repeated immediately before commit.
+    // staging. Do not invoke Capture's natural-language/entity resolver again.
+    // Workspace ownership and open target checks above are repeated immediately
+    // before commit, so bypassing interpretation does not bypass validation.
     ? groundedPending
-    : resolved.map((proposal) => {
-        const original = groundedById.get(proposal.proposalId);
-        // Explicit task revisions have already validated their exact field allow-list,
-        // workspace Job and target task. Do not re-infer or overwrite those values.
-        return original?.legacyFields?.taskRevision === true ? original : proposal;
-      });
+    : (() => {
+        const resolved = resolveCaptureProposals({
+          rawText: batch.raw_text,
+          proposals: groundedPending,
+          context: graph,
+        });
+        const groundedById = new Map(groundedPending.map((proposal) => [proposal.proposalId, proposal]));
+        return resolved.map((proposal) => {
+          const original = groundedById.get(proposal.proposalId);
+          // Explicit task revisions have already validated their exact field allow-list,
+          // workspace Job and target task. Do not re-infer or overwrite those values.
+          return original?.legacyFields?.taskRevision === true ? original : proposal;
+        });
+      })();
   const stagedProposals = [...alreadyCreated, ...resolvedPending];
 
   const { data: orderRow } = await supabaseAdmin.from('tasks')
