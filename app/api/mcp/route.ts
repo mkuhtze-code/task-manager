@@ -430,7 +430,7 @@ export async function POST(request: NextRequest) {
           completedAt: row.completed_at,
           estimateMins: row.estimate_mins,
           actualMins: actualFor(row),
-          actualSource: row.actual_mins != null ? 'actual_mins' : row.logged_mins != null ? 'logged_mins' : null,
+          actualSource: actualFor(row) !== null ? row.actual_mins != null ? 'actual_mins' : 'logged_mins' : null,
           jobId: row.job_id,
           jobName: row.job_id ? jobsById.get(row.job_id)?.name ?? null : null,
           taskTypeId: row.task_type_id,
