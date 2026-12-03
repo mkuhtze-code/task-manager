@@ -16,7 +16,7 @@ import { fmtMeetingWindow } from '@/lib/meetingUtils';
 import type { Job } from '@/lib/jobTypes';
 import type { Subtask, Task } from '@/lib/taskTypes';
 import { fmtMins, localDateStr, parseMins, isScheduledForLater } from '@/lib/timeFormat';
-import { doneTasksOf, groupJobTasks, isJobDone, jobProgress, jobNextTask, onTodayCount } from '@/lib/jobUtils';
+import { doneTasksOf, groupJobTasks, isJobDone, jobProgress, jobNextTask } from '@/lib/jobUtils';
 import { TaskDetailSheet } from '@/components/TaskDetailSheet';
 import { CaptureSheet } from '@/components/CaptureSheet';
 import type { CaptureCommitOverrides } from '@/lib/capture/commit';
@@ -737,7 +737,6 @@ export default function JobDetailPage() {
   const todayStr = localDateStr(new Date());
   const progress = jobProgress(tasks, history, clusters);
   const nextTask = jobNextTask(tasks, todayStr);
-  const todayCount = onTodayCount(tasks, todayStr);
   const nextTaskOnToday = nextTask != null && !isScheduledForLater(nextTask, todayStr);
   const done = isJobDone(tasks);
   const groups = useMemo(() => groupJobTasks(tasks, todayStr), [tasks, todayStr]);
@@ -892,7 +891,7 @@ export default function JobDetailPage() {
             />
           )}
 
-{!isDesktop && (
+          {!isDesktop && (
             <div className="job-mobile-tabs" role="tablist" aria-label="Job sections">
               <button
                 type="button"
