@@ -96,6 +96,10 @@ describe('agent proposal review adapter', () => {
     }, context);
     expect(result?.proposals[0]).toMatchObject({ operation: 'update', existingTaskId: '33333333-3333-4333-8333-333333333333' });
     expect(createAgentCaptureInterpretation({
+      source: 'agent', batchId: 'batch-update-no-version', rawText: 'Call Jordan about warranty',
+      proposals: [{ ...update, expectedUpdatedAt: undefined }],
+    }, context)).toBeNull();
+    expect(createAgentCaptureInterpretation({
       source: 'agent', batchId: 'batch-update-invalid', rawText: 'Call Jordan about warranty',
       proposals: [{ ...update, existingTaskId: '44444444-4444-4444-8444-444444444444' }],
     }, context)).toBeNull();
