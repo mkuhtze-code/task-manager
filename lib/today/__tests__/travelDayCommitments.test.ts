@@ -30,6 +30,25 @@ describe('deriveTravelDayCommitments', () => {
     expect(result.display[1].start_at).toBe(result.display[1].end_at);
   });
 
+  it('keeps a fixed-time stop visible at its clock time even when no duration is known', () => {
+    const result = deriveTravelDayCommitments([
+      { id: 'stop-fixed-point', text: 'Meet site manager', fixed_time: '14:00', time_type: 'fixed' },
+    ], '2026-12-03', 'trip-1');
+
+    expect(result.display[0]).toMatchObject({ scheduled: true, start_at: result.display[0].end_at });
+    expect(result.planning).toHaveLength(0);
+    expect(new Date(result.display[0].start_at).getHours()).toBe(14);
+  });
+
+  it('does not treat broad all-day presence as a precise planning interval', () => {
+    const result = deriveTravelDayCommitments([
+      { id: 'stop-all-day', text: 'On site', fixed_time: '08:00', time_type: 'fixed', presence: 'all_day', estimate_mins: 480 },
+    ], '2026-12-03', 'trip-1');
+
+    expect(result.display).toHaveLength(1);
+    expect(result.planning).toHaveLength(0);
+  });
+
   it('does not show completed stops as open day commitments', () => {
     const result = deriveTravelDayCommitments([
       { id: 'stop-4', text: 'Completed', status: 'done', fixed_time: '09:00', time_type: 'fixed', estimate_mins: 30 },
