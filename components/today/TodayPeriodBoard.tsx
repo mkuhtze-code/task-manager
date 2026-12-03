@@ -174,7 +174,8 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
     return (taskPlan && !taskPlan.durationKnown ? '≈ ' : '') + fmtMins(mins);
   };
   const taskTimeLabel = (row: TodayTaskRowModel) => {
-    if (row.task.intended_time && taskMinute(row.task.intended_time) != null) return fmtClock(row.task.intended_time);
+    const priorDayTime = Boolean(row.task.surface_date && row.task.surface_date.slice(0, 10) < viewedDate);
+    if (!priorDayTime && row.task.intended_time && taskMinute(row.task.intended_time) != null) return fmtClock(row.task.intended_time);
     const projectedStart = liveDayPlan?.byId[row.task.id]?.projectedStartMs;
     return projectedStart != null && liveDayPlan?.byId[row.task.id]?.inWindow
       ? '≈ ' + fmtClock(new Date(projectedStart).toTimeString().slice(0, 5))
@@ -298,7 +299,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                 return {
                   kind: 'task' as const,
                   id: row.task.id,
-                  minute: projectedMinute ?? taskMinute(row.task.intended_time) ?? inferredDayPartMinute(row) ?? period.range[0],
+                  minute: projectedMinute ?? (row.task.surface_date && row.task.surface_date.slice(0, 10) < viewedDate ? null : taskMinute(row.task.intended_time)) ?? inferredDayPartMinute(row) ?? period.range[0],
                   row,
                 };
               }),
