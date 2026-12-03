@@ -351,7 +351,7 @@ export async function POST(request: NextRequest) {
       const days = (args.days as number | undefined) ?? 180;
       const limit = (args.limit as number | undefined) ?? 100;
       if (typeof args.jobId === 'string') {
-        const { data: job, error: jobError } = await supabaseAdmin.from('jobs').select('id,name,client').eq('id', args.jobId).eq('user_id', auth.userId).maybeSingle();
+        const { data: job, error: jobError } = await supabaseAdmin.from('jobs').select('id').eq('id', args.jobId).eq('user_id', auth.userId).maybeSingle();
         if (jobError) throw jobError;
         if (!job) return toolError(rpc.id, 'jobId does not belong to this workspace.');
       }
@@ -368,18 +368,13 @@ export async function POST(request: NextRequest) {
       const { data: completedRows, error: taskError } = await taskQuery;
       if (taskError) throw taskError;
       const rows = completedRows ?? [];
-      const jobIds = [...new Set(rows.map((row) => row.job_id).filter((id): id is string => typeof id === 'string'))];
       const typeIds = [...new Set(rows.map((row) => row.task_type_id).filter((id): id is string => typeof id === 'string'))];
-      const [jobResult, typeResult] = await Promise.all([
-        jobIds.length ? supabaseAdmin.from('jobs').select('id,name,client').eq('user_id', auth.userId).in('id', jobIds) : Promise.resolve({ data: [], error: null }),
-        typeIds.length ? supabaseAdmin.from('task_types').select('id,name').eq('user_id', auth.userId).in('id', typeIds) : Promise.resolve({ data: [], error: null }),
-      ]);
-      if (jobResult.error) throw jobResult.error;
-      if (typeResult.error) throw typeResult.error;
-      const jobsById = new Map<string, { id: string; name: string; client: string | null }>();
-      for (const job of jobResult.data ?? []) jobsById.set(job.id, job);
+      const { data: taskTypes, error: typeError } = typeIds.length
+        ? await supabaseAdmin.from('task_types').select('id,name').eq('user_id', auth.userId).in('id', typeIds)
+        : { data: [], error: null };
+      if (typeError) throw typeError;
       const typesById = new Map<string, { id: string; name: string }>();
-      for (const type of typeResult.data ?? []) typesById.set(type.id, type);
+      for (const type of taskTypes ?? []) typesById.set(type.id, type);
       const actualFor = (row: (typeof rows)[number]) => {
         const value = row.actual_mins ?? row.logged_mins;
         const numeric = typeof value === 'number' ? value : Number(value);
@@ -403,7 +398,7 @@ export async function POST(request: NextRequest) {
         }
         return [...groups.entries()].map(([id, entry]) => ({
           id,
-          name: key === 'job_id' ? jobsById.get(id)?.name ?? null : typesById.get(id)?.name ?? null,
+          name: key === 'job_id' ? null : typesById.get(id)?.name ?? null,
           completedCount: entry.count,
           measuredCount: entry.actuals.length,
           averageActualMins: average(entry.actuals),
@@ -432,7 +427,7 @@ export async function POST(request: NextRequest) {
           actualMins: actualFor(row),
           actualSource: actualFor(row) !== null ? row.actual_mins != null ? 'actual_mins' : 'logged_mins' : null,
           jobId: row.job_id,
-          jobName: row.job_id ? jobsById.get(row.job_id)?.name ?? null : null,
+          
           taskTypeId: row.task_type_id,
           taskTypeName: row.task_type_id ? typesById.get(row.task_type_id)?.name ?? null : null,
         })),
