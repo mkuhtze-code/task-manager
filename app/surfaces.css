@@ -4623,7 +4623,7 @@ a.selected-day-item:focus-visible {
 .jobs-shell .jobs-stage {
   margin-top: 26px;
 }
- .jobs-shell .jobs-stage__heading {
+.jobs-shell .jobs-stage__heading {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
