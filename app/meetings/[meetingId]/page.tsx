@@ -46,7 +46,7 @@ import MeetingsPlanGate from '@/components/MeetingsPlanGate';
 import ContextLine from '@/components/ContextLine';
 import MeetingFollowThrough from '@/components/meetings/MeetingFollowThrough';
 import MeetingEditSheet, { type MeetingRevision } from '@/components/meetings/MeetingEditSheet';
-import { authedPatch } from '@/lib/authedPatch';
+import { authedPatch } from '@/lib/authedFetch';
 
 export default function MeetingDetail({ params }: { params: { meetingId: string } }) {
   const meetingId = params.meetingId;
