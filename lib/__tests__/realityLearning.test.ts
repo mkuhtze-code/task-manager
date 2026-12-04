@@ -6,6 +6,7 @@ import {
   type HistoricalTask,
 } from '@/lib/taskIntelligence';
 import type { Task } from '@/lib/taskTypes';
+import { historyObservationForUpdate, totalEstimateAfterPartial } from '@/lib/realityCapture';
 
 function makeTask(overrides: Partial<Task> = {}): Task {
   return {
@@ -117,25 +118,21 @@ describe('Reality → Planning Learning Loop', () => {
     expect(effectiveEstimate(task.estimate_mins, suggestion)).toBe(165);
   });
 
-  it('D. Partial outcome total duration is spent + remaining', () => {
+  it('D. Partial Reality evidence updates the total effort estimate but is not a clean duration sample', () => {
     const actualSpent = 80;
     const remainingWork = 60;
+    const totalEffortEstimate = totalEstimateAfterPartial(actualSpent, remainingWork);
 
-    // Total required duration observed for this partial completion:
-    const totalObserved = actualSpent + remainingWork; // 140
-    expect(totalObserved).toBe(140);
-    expect(totalObserved).not.toBe(actualSpent);
-
-    // Adding this partial observation into history preserves total duration
-    const history: HistoricalTask[] = Array.from({ length: 5 }, () => ({
-      text: 'Install flashing',
-      actual_mins: totalObserved,
-    }));
-
-    const clusters = buildClusters(history);
-    const suggestion = suggestEstimate('Install flashing', history, clusters);
-
-    expect(suggestion?.suggestedMins).toBe(140);
+    expect(totalEffortEstimate).toBe(140);
+    expect(historyObservationForUpdate(
+      makeTask({ logged_mins: actualSpent }),
+      {
+        taskId: 't-1',
+        outcome: 'partial',
+        actualMins: actualSpent,
+        remainingMins: remainingWork,
+      }
+    )).toBeNull();
   });
 
   it('E. Carry forward does not act as negative learning signal or corrupt history', () => {
