@@ -11,7 +11,7 @@ import type { HistoricalTask } from '@/lib/taskIntelligence';
 import type { Task } from '@/lib/taskTypes';
 import type { RuntimeObservations } from '@/lib/thinking/runtimeObservations';
 import { localDateStr } from '@/lib/timeFormat';
-import { buildLiveDayPlan, freeWindows, type LiveDayPlan } from './liveDay';
+import { buildLiveDayPlan, freeWindows, type LiveDayPlan, type LiveTaskPlan } from './liveDay';
 
 export type MultiDayCommitment = { start: Date; end: Date };
 
@@ -279,7 +279,7 @@ export function buildMultiDayAllocation(params: {
 
     const taskPlans = eligibleDays
       .map((day) => day.plan?.byId[id])
-      .filter((plan): plan is NonNullable<typeof plan> => plan != null);
+      .filter((plan): plan is LiveTaskPlan => plan != null);
     const blockedPlan = taskPlans.find((plan) => plan.fit === 'blocked');
     if (blockedPlan) {
       unallocatedReasons[id] = blockedPlan.reason;
