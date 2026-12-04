@@ -33,7 +33,12 @@ function sameRevision(row: Meeting, patch: Record<string, unknown>) {
 
 export async function PATCH(req: NextRequest, { params }: { params: { meetingId: string } }) {
   const machineAuth = await authenticateClaudeRequest(req, 'meetings:manage');
-  const auth = machineAuth.ok ? { ok: true as const, userId: machineAuth.userId } : await verifyUser(req);
+  // Agent writes must use the MCP revise tool, which enforces confirmed:true,
+  // request replay safety and the canonical operational-service contract.
+  if (machineAuth.ok) {
+    return NextResponse.json({ error: 'Use the confirmed MCP commitment revision workflow for machine writes.' }, { status: 403 });
+  }
+  const auth = await verifyUser(req);
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
   const gate = await assertCanUseMeetings(auth.userId);
