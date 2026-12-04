@@ -61,7 +61,7 @@
     "test:task-actions-persistence": "NODE_ENV=test vitest run lib/today/__tests__/taskActionsPersistence.test.ts",
     "test:date-navigation": "NODE_ENV=test vitest run components/__tests__/surfaceDateCarousel.test.tsx components/__tests__/surfaceDatePicker.test.tsx",
     "test:today-capacity": "NODE_ENV=test vitest run lib/today/__tests__/dayCapacity.test.ts lib/today/__tests__/dayObject.test.ts lib/today/__tests__/capturePlacementHandoff.test.ts lib/__tests__/dayFit.test.ts lib/__tests__/dayLedger.test.ts",
-    "test:reality-learning": "vitest run lib/__tests__/realityCapture.test.ts lib/__tests__/realityLearning.test.ts lib/thinking/v3/multiDay.test.ts",
+    "test:reality-learning": "vitest run lib/__tests__/realityCapture.test.ts lib/__tests__/realityLearning.test.ts lib/thinking/v3/__tests__/sequence.test.ts lib/thinking/v3/liveDay.test.ts lib/thinking/v3/__tests__/liveDay.test.ts lib/thinking/v3/multiDay.test.ts",
     "test:today-header": "NODE_ENV=test vitest run components/__tests__/todayHeaderExperience.test.tsx components/today/__tests__/todayInstrument.test.tsx components/today/__tests__/todayInstrumentR2.test.ts",
     "test:task-object": "NODE_ENV=test vitest run components/__tests__/taskObjectExperience.test.tsx",
     "test:job-object": "NODE_ENV=test vitest run components/__tests__/jobObjectExperience.test.tsx components/jobs/__tests__/jobFocusBridge.test.tsx lib/jobs/__tests__/portfolioReadModel.test.ts",
