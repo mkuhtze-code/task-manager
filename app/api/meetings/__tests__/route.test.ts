@@ -49,6 +49,73 @@ describe('meeting creation API', () => {
     expect(query.insert).toHaveBeenCalledWith(expect.objectContaining({ user_id: 'owner-1', source: 'claude' }));
   });
 
+  it('recovers missing attendees when a meeting creation response is retried', async () => {
+    const meeting = {
+      id: 'meeting-1', text: 'Riverside inspection', duration_mins: 60, start_time: null,
+      job_id: null, location_text: null, lat: null, lng: null, notes: null,
+    };
+    const meetingQuery: any = {
+      select: vi.fn(() => meetingQuery),
+      eq: vi.fn(() => meetingQuery),
+      maybeSingle: vi.fn().mockResolvedValue({ data: meeting, error: null }),
+    };
+    let participantResult: any = { data: [{ name: 'Ben' }], error: null };
+    const participantQuery: any = {
+      select: vi.fn(() => participantQuery),
+      eq: vi.fn(() => participantQuery),
+      insert: vi.fn(() => {
+        participantResult = { data: null, error: null };
+        return participantQuery;
+      }),
+      then: (resolve: (value: unknown) => unknown) => resolve(participantResult),
+    };
+    from.mockImplementation((table: string) => table === 'meetings' ? meetingQuery : participantQuery);
+
+    const response = await POST(request({
+      text: 'Riverside inspection',
+      durationMins: 60,
+      participants: ['Ben', 'Sarah'],
+      requestId: 'a8d79a38-5205-4ca8-bcf9-611a043ac473',
+    }));
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body).toMatchObject({ id: 'meeting-1', alreadyExisted: true });
+    expect(participantQuery.insert).toHaveBeenCalledWith([
+      { user_id: 'owner-1', meeting_id: 'meeting-1', name: 'Sarah' },
+    ]);
+  });
+
+  it('rejects a meeting retry that conflicts with the persisted attendee list', async () => {
+    const meeting = {
+      id: 'meeting-1', text: 'Riverside inspection', duration_mins: 60, start_time: null,
+      job_id: null, location_text: null, lat: null, lng: null, notes: null,
+    };
+    const meetingQuery: any = {
+      select: vi.fn(() => meetingQuery),
+      eq: vi.fn(() => meetingQuery),
+      maybeSingle: vi.fn().mockResolvedValue({ data: meeting, error: null }),
+    };
+    let participantResult: any = { data: [{ name: 'Ben' }], error: null };
+    const participantQuery: any = {
+      select: vi.fn(() => participantQuery),
+      eq: vi.fn(() => participantQuery),
+      insert: vi.fn(() => participantQuery),
+      then: (resolve: (value: unknown) => unknown) => resolve(participantResult),
+    };
+    from.mockImplementation((table: string) => table === 'meetings' ? meetingQuery : participantQuery);
+
+    const response = await POST(request({
+      text: 'Riverside inspection',
+      durationMins: 60,
+      participants: ['Sarah'],
+      requestId: 'a8d79a38-5205-4ca8-bcf9-611a043ac473',
+    }));
+
+    expect(response.status).toBe(409);
+    expect(participantQuery.insert).not.toHaveBeenCalled();
+  });
+
   it('rejects a job link that does not belong to the authenticated owner', async () => {
     const jobQuery: any = {
       select: vi.fn(() => jobQuery),

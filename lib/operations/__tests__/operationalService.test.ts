@@ -11,7 +11,7 @@ vi.mock('@/lib/thinking/evidence/closeCompletionLoop', () => ({ closeCompletionL
 vi.mock('@/lib/starterPack', () => ({ isStarterTask }));
 vi.mock('@/lib/supabaseAdmin', () => ({ supabaseAdmin: {} }));
 
-import { applyTaskLifecycle, OperationalServiceError, reviseJob, reviseTripDay, reviseSubtask, reviseInboxProposal } from '@/lib/operations/operationalService';
+import { applyTaskLifecycle, approveInboxProposals, OperationalServiceError, reviseJob, reviseTripDay, reviseSubtask, reviseInboxProposal } from '@/lib/operations/operationalService';
 
 function makeDb(initialTask: Record<string, unknown>, persistedTask: Record<string, unknown>, transition: Record<string, unknown>) {
   const taskQuery: any = {
@@ -150,6 +150,62 @@ describe('shared task lifecycle service', () => {
 });
 
 
+
+  it('replays a successful lifecycle request before applying its stale version token', async () => {
+    const current = { ...baseTask, status: 'active', started_at: '2026-12-04T08:10:00.000Z', updated_at: '2026-12-04T08:10:00.000Z' };
+    const transition = { alreadyApplied: true, requestReplay: true, measuredMins: null };
+    const { db } = makeDb(current, current, transition);
+    const result = await applyTaskLifecycle('user-1', {
+      taskId: baseTask.id,
+      requestId: '77777777-7777-4777-8777-777777777777',
+      expectedUpdatedAt: baseTask.updated_at,
+      action: 'start',
+    }, db as never);
+
+    expect(db.rpc).toHaveBeenCalledWith('dokkit_task_lifecycle', expect.objectContaining({
+      p_request_id: '77777777-7777-4777-8777-777777777777',
+      p_expected_updated_at: baseTask.updated_at,
+      p_expected_status: 'active',
+      p_expected_started_at: current.started_at,
+    }));
+    expect(result).toMatchObject({ alreadyApplied: true, requestReplay: true, verified: true, task: current });
+  });
+
+  it('rejects a stale lifecycle write when the transactional compare-and-set fails', async () => {
+    const current = { ...baseTask, updated_at: '2026-12-04T08:10:00.000Z' };
+    const { db } = makeDb(current, current, {});
+    db.rpc.mockResolvedValue({
+      data: null,
+      error: { code: '40001', message: 'Task changed before this operation. Refresh the task and try again.' },
+    });
+
+    await expect(applyTaskLifecycle('user-1', {
+      taskId: baseTask.id,
+      requestId: '88888888-8888-4888-8888-888888888888',
+      expectedUpdatedAt: baseTask.updated_at,
+      action: 'start',
+    }, db as never)).rejects.toMatchObject({ name: 'OperationalServiceError', message: expect.stringContaining('Task changed') });
+
+    expect(db.rpc).toHaveBeenCalledWith('dokkit_task_lifecycle', expect.objectContaining({
+      p_expected_updated_at: baseTask.updated_at,
+    }));
+  });
+
+  it('surfaces request-key collisions instead of treating another operation as a replay', async () => {
+    const { db } = makeDb(baseTask, baseTask, {});
+    db.rpc.mockResolvedValue({
+      data: null,
+      error: { code: '23505', message: 'This requestId was already used for a different operation.' },
+    });
+
+    await expect(applyTaskLifecycle('user-1', {
+      taskId: baseTask.id,
+      requestId: '99999999-9999-4999-8999-999999999999',
+      expectedUpdatedAt: baseTask.updated_at,
+      action: 'start',
+    }, db as never)).rejects.toMatchObject({ name: 'OperationalServiceError', message: expect.stringContaining('different operation') });
+  });
+
 describe('versioned entity revisions', () => {
   it('revises a Job with optimistic concurrency and verifies the persisted record', async () => {
     const expectedUpdatedAt = '2026-12-04T08:00:00.000Z';
@@ -273,3 +329,128 @@ describe('subtask and Incoming revision concurrency', () => {
     expect(query.update).not.toHaveBeenCalled();
   });
 });
+
+describe('Incoming approval retry recovery', () => {
+  function makeBatchDb(batch: Record<string, unknown>) {
+    const query: any = {
+      select: vi.fn(() => query),
+      eq: vi.fn(() => query),
+      in: vi.fn(() => query),
+      update: vi.fn(() => query),
+      maybeSingle: vi.fn().mockResolvedValue({ data: batch, error: null }),
+      single: vi.fn().mockResolvedValue({ data: batch, error: null }),
+    };
+    return { db: { from: vi.fn(() => query) }, query };
+  }
+
+  it('replays the same selection after approval changed the batch version', async () => {
+    const batch = {
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      status: 'approved',
+      expires_at: new Date(Date.now() + 60_000).toISOString(),
+      updated_at: '2026-12-04T08:05:00.000Z',
+      proposals: [
+        { proposalId: 'p1', summary: 'First item', status: 'created', selected: false, approvalSelected: true },
+        { proposalId: 'p2', summary: 'Second item', status: 'pending', selected: true, approvalSelected: true },
+        { proposalId: 'p3', summary: 'Not selected', status: 'pending', selected: false, approvalSelected: false },
+      ],
+    };
+    const { db, query } = makeBatchDb(batch);
+    const result = await approveInboxProposals('user-1', {
+      batchId: batch.id,
+      proposalIds: ['p1', 'p2'],
+      expectedUpdatedAt: '2026-12-04T08:00:00.000Z',
+    }, db as never);
+
+    expect(result).toMatchObject({ alreadyApproved: true, alreadyCommitted: false, batchId: batch.id });
+    expect(query.update).not.toHaveBeenCalled();
+  });
+
+  it('replays an already committed selection even after the batch review expiry', async () => {
+    const batch = {
+      id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      status: 'committed',
+      expires_at: '2026-12-01T00:00:00.000Z',
+      updated_at: '2026-12-04T08:05:00.000Z',
+      proposals: [
+        { proposalId: 'p1', summary: 'First item', status: 'created', selected: false, approvalSelected: true },
+        { proposalId: 'p2', summary: 'Second item', status: 'created', selected: false, approvalSelected: true },
+        { proposalId: 'p3', summary: 'Not selected', status: 'pending', selected: false, approvalSelected: false },
+      ],
+    };
+    const { db, query } = makeBatchDb(batch);
+    const result = await approveInboxProposals('user-1', {
+      batchId: batch.id,
+      proposalIds: ['p1', 'p2'],
+      expectedUpdatedAt: '2026-12-04T08:00:00.000Z',
+    }, db as never);
+
+    expect(result).toMatchObject({ alreadyApproved: true, alreadyCommitted: true, batchId: batch.id });
+    expect(query.update).not.toHaveBeenCalled();
+  });
+
+  it('does not treat a different selection as an approval replay', async () => {
+    const batch = {
+      id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+      status: 'approved',
+      expires_at: new Date(Date.now() + 60_000).toISOString(),
+      updated_at: '2026-12-04T08:05:00.000Z',
+      proposals: [
+        { proposalId: 'p1', summary: 'Approved item', status: 'pending', selected: true },
+        { proposalId: 'p2', summary: 'Other item', status: 'pending', selected: false },
+      ],
+    };
+    const { db, query } = makeBatchDb(batch);
+    await expect(approveInboxProposals('user-1', {
+      batchId: batch.id,
+      proposalIds: ['p2'],
+      expectedUpdatedAt: '2026-12-04T08:00:00.000Z',
+    }, db as never)).rejects.toBeInstanceOf(OperationalServiceError);
+    expect(query.update).not.toHaveBeenCalled();
+  });
+
+  it('preserves the exact selected IDs when first approving a batch', async () => {
+    const batch = {
+      id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+      status: 'needs_review',
+      expires_at: new Date(Date.now() + 60_000).toISOString(),
+      updated_at: '2026-12-04T08:00:00.000Z',
+      proposals: [
+        { proposalId: 'p1', summary: 'Already created', status: 'created', selected: false },
+        { proposalId: 'p2', summary: 'Selected item', status: 'pending', selected: false },
+        { proposalId: 'p3', summary: 'Not selected', status: 'pending', selected: true },
+      ],
+    };
+    const saved = { id: batch.id };
+    const verified = { ...batch, status: 'approved', proposals: [
+      { proposalId: 'p1', summary: 'Already created', status: 'created', selected: false },
+      { proposalId: 'p2', summary: 'Selected item', status: 'pending', selected: true },
+      { proposalId: 'p3', summary: 'Not selected', status: 'pending', selected: false },
+    ] };
+    const query: any = {
+      select: vi.fn(() => query),
+      eq: vi.fn(() => query),
+      in: vi.fn(() => query),
+      update: vi.fn(() => query),
+      maybeSingle: vi.fn().mockResolvedValueOnce({ data: batch, error: null }).mockResolvedValueOnce({ data: saved, error: null }),
+      single: vi.fn().mockResolvedValue({ data: verified, error: null }),
+    };
+    const db = { from: vi.fn(() => query) };
+    const result = await approveInboxProposals('user-1', {
+      batchId: batch.id,
+      proposalIds: ['p2'],
+      expectedUpdatedAt: batch.updated_at,
+    }, db as never);
+
+    expect(result).toMatchObject({ alreadyApproved: false, alreadyCommitted: false, batchId: batch.id });
+    expect(query.update).toHaveBeenCalledWith(expect.objectContaining({
+      proposals: [
+        expect.objectContaining({ proposalId: 'p1', selected: false, approvalSelected: false }),
+        expect.objectContaining({ proposalId: 'p2', selected: true, approvalSelected: true }),
+        expect.objectContaining({ proposalId: 'p3', selected: false, approvalSelected: false }),
+      ],
+      status: 'approved',
+    }));
+  });
+});
+

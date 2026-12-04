@@ -42,6 +42,8 @@ export type CaptureProposalItem = {
   blocked?: boolean;
   blockReason?: string | null;
   selected?: boolean;
+  /** Durable fingerprint of the exact Incoming selection approved for commit/retry recovery. */
+  approvalSelected?: boolean;
   status?: 'pending' | 'created' | 'failed' | 'excluded';
   error?: string | null;
   idempotencyTaskId?: string;
