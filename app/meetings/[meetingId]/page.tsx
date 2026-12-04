@@ -46,7 +46,7 @@ import MeetingsPlanGate from '@/components/MeetingsPlanGate';
 import ContextLine from '@/components/ContextLine';
 import MeetingFollowThrough from '@/components/meetings/MeetingFollowThrough';
 import MeetingEditSheet, { type MeetingRevision } from '@/components/meetings/MeetingEditSheet';
-import { authedFetch } from '@/lib/authedFetch';
+import { authedPatch } from '@/lib/authedPatch';
 
 export default function MeetingDetail({ params }: { params: { meetingId: string } }) {
   const meetingId = params.meetingId;
@@ -238,7 +238,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
     setRevisionSaving(true);
     setError(null);
     try {
-      const result = await authedFetch(`/api/meetings/${meeting.id}`, {
+      const result = await authedPatch(`/api/meetings/${meeting.id}`, {
         expectedUpdatedAt: meeting.updated_at,
         ...revision,
       });
@@ -260,7 +260,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
     setError(null);
     try {
       if (!meeting.updated_at) throw new Error('Reload this commitment before changing its Job link.');
-      const result = await authedFetch(`/api/meetings/${meeting.id}`, {
+      const result = await authedPatch(`/api/meetings/${meeting.id}`, {
         expectedUpdatedAt: meeting.updated_at,
         jobId,
       });
@@ -325,7 +325,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
       return;
     }
     try {
-      const result = await authedFetch(`/api/meetings/${meeting.id}`, {
+      const result = await authedPatch(`/api/meetings/${meeting.id}`, {
         expectedUpdatedAt: meeting.updated_at,
         notes: notes.trim() || null,
       });
