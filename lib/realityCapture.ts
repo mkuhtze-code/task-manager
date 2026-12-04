@@ -26,6 +26,29 @@ export type RealityUpdate = {
   note?: string | null;
 };
 
+/**
+ * Store a partial task's full effort budget as spent + explicitly remaining.
+ * Task estimates are total-work estimates; logged_mins is the amount already
+ * spent. Keeping those semantics aligned prevents capacity/display code from
+ * subtracting the same spent minutes twice after a Reality Check.
+ */
+export function totalEstimateAfterPartial(
+  spentMins: number,
+  remainingMins: number
+): number {
+  if (!Number.isSafeInteger(spentMins) || spentMins < 0) {
+    throw new RangeError('Spent minutes must be a non-negative whole number.');
+  }
+  if (!Number.isSafeInteger(remainingMins) || remainingMins <= 0) {
+    throw new RangeError('Remaining minutes must be a positive whole number.');
+  }
+  const total = spentMins + remainingMins;
+  if (!Number.isSafeInteger(total)) {
+    throw new RangeError('Total estimated minutes exceed the supported range.');
+  }
+  return total;
+}
+
 /** Validate close-out payloads at both the interface and mutation boundary. */
 export function validateRealityUpdates(updates: RealityUpdate[]): string | null {
   const seen = new Set<string>();
