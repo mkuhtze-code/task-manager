@@ -582,7 +582,7 @@ export async function GET(request: NextRequest) {
     travel,
     openWork,
     jobs: jobsSummary,
-    writeContract: { scope: 'capture_proposals_only', reviewRequired: true, proposalShape: 'CaptureProposalItem[]', commitAuthority: 'commitCaptureProposals', directConfirmedWrites: 'separate_scoped_tools', autonomousMutation: false },
+    writeContract: { scope: 'capture_and_confirmed_scoped_writes', captureReviewRequired: true, proposalShape: 'CaptureProposalItem[]', commitAuthority: 'commitCaptureProposals', directConfirmedWrites: 'separate_scoped_tools', directWriteConfirmationRequired: true, autonomousMutation: false },
   });
 }
 

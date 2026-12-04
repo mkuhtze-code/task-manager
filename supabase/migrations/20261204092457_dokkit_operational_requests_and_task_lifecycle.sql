@@ -1,3 +1,20 @@
+-- Shared timestamp trigger used by versioned operational records.
+create or replace function public.set_updated_at()
+returns trigger
+language plpgsql
+set search_path = pg_catalog, public
+as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$;
+
+-- Tasks are also versioned so lifecycle transitions can reject stale agent writes.
+alter table public.tasks add column if not exists updated_at timestamptz not null default now();
+drop trigger if exists tasks_set_updated_at on public.tasks;
+create trigger tasks_set_updated_at before update on public.tasks for each row execute function public.set_updated_at();
+
 -- Versioned entity revisions use updated_at as their optimistic-concurrency token.
 alter table public.jobs add column if not exists updated_at timestamptz not null default now();
 alter table public.meetings add column if not exists updated_at timestamptz not null default now();

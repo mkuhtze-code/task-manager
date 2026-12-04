@@ -61,12 +61,13 @@ describe('shared task lifecycle service', () => {
     const result = await applyTaskLifecycle('user-1', {
       taskId: baseTask.id,
       requestId: '22222222-2222-4222-8222-222222222222',
+      expectedUpdatedAt: baseTask.updated_at,
       action: 'start',
     }, db as never);
 
     expect(db.rpc).toHaveBeenCalledWith('dokkit_task_lifecycle', expect.objectContaining({
       p_user_id: 'user-1', p_task_id: baseTask.id, p_action: 'start',
-      p_request_id: '22222222-2222-4222-8222-222222222222', p_expected_status: 'pending',
+      p_request_id: '22222222-2222-4222-8222-222222222222', p_expected_updated_at: baseTask.updated_at, p_expected_status: 'pending',
     }));
     expect(result.task).toEqual(persisted);
     expect(result.verified).toBe(true);
@@ -79,6 +80,7 @@ describe('shared task lifecycle service', () => {
     const result = await applyTaskLifecycle('user-1', {
       taskId: baseTask.id,
       requestId: '33333333-3333-4333-8333-333333333333',
+      expectedUpdatedAt: baseTask.updated_at,
       action: 'stop',
     }, db as never);
 
@@ -98,6 +100,7 @@ describe('shared task lifecycle service', () => {
     const result = await applyTaskLifecycle('user-1', {
       taskId: baseTask.id,
       requestId: '44444444-4444-4444-8444-444444444444',
+      expectedUpdatedAt: baseTask.updated_at,
       action: 'complete',
     }, db as never);
 
@@ -116,10 +119,22 @@ describe('shared task lifecycle service', () => {
     await applyTaskLifecycle('user-1', {
       taskId: baseTask.id,
       requestId: '55555555-5555-4555-8555-555555555555',
+      expectedUpdatedAt: baseTask.updated_at,
       action: 'complete',
     }, db as never);
     expect(closeCompletionLoop).not.toHaveBeenCalled();
     expect(db.rpc).toHaveBeenCalledWith('dokkit_task_lifecycle', expect.objectContaining({ p_actual_mins: null }));
+  });
+
+  it('rejects a lifecycle request without a valid caller version token', async () => {
+    const { db } = makeDb(baseTask, baseTask, {});
+    await expect(applyTaskLifecycle('user-1', {
+      taskId: baseTask.id,
+      requestId: '66666666-6666-4666-8666-666666666666',
+      expectedUpdatedAt: 'not-a-timestamp',
+      action: 'start',
+    }, db as never)).rejects.toBeInstanceOf(OperationalServiceError);
+    expect(db.rpc).not.toHaveBeenCalled();
   });
 
   it('surfaces transactional conflicts instead of claiming success', async () => {
@@ -128,6 +143,7 @@ describe('shared task lifecycle service', () => {
     await expect(applyTaskLifecycle('user-1', {
       taskId: baseTask.id,
       requestId: '66666666-6666-4666-8666-666666666666',
+      expectedUpdatedAt: baseTask.updated_at,
       action: 'start',
     }, db as never)).rejects.toBeInstanceOf(OperationalServiceError);
   });

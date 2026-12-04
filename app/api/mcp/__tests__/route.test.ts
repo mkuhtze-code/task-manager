@@ -54,13 +54,33 @@ describe('remote MCP transport',()=>{
   expect(body.result.tools.map((tool:{name:string})=>tool.name)).toEqual([
    'dokkit_read_day','dokkit_revise_job','dokkit_list_jobs','dokkit_create_job','dokkit_create_meeting','dokkit_list_tasks','dokkit_read_working_context','dokkit_revise_task','dokkit_create_tasks','dokkit_create_structured_tasks','dokkit_list_subtasks','dokkit_create_subtask','dokkit_revise_subtask','dokkit_start_task','dokkit_stop_task','dokkit_complete_task','dokkit_list_inbox','dokkit_revise_inbox_proposal','dokkit_dismiss_inbox_proposals','dokkit_approve_inbox_proposals','dokkit_revise_meeting','dokkit_list_meetings','dokkit_revise_trip_day','dokkit_revise_travel_activity','dokkit_list_travel','dokkit_create_trip',
   ]);
+  const byName=new Map(body.result.tools.map((tool:{name:string;inputSchema:{required?:string[]}})=>[tool.name,tool]));
+  for (const name of ['dokkit_start_task','dokkit_stop_task','dokkit_complete_task']) {
+   expect(byName.get(name)?.inputSchema.required).toContain('expectedUpdatedAt');
+  }
+  expect(byName.get('dokkit_revise_inbox_proposal')?.inputSchema.required).toContain('confirmed');
+  expect(byName.get('dokkit_dismiss_inbox_proposals')?.inputSchema.required).toContain('confirmed');
   expect(body.result.tools.every((tool:{name:string})=>!/(account|profile|preference|security|billing|entitlement|connection)/i.test(tool.name))).toBe(true);
  });
  it('requires explicit confirmation for task lifecycle operations',async()=>{
-  const response=await POST(request({jsonrpc:'2.0',id:19,method:'tools/call',params:{name:'dokkit_start_task',arguments:{taskId:'11111111-1111-4111-8111-111111111111',requestId:'22222222-2222-4222-8222-222222222222'}}}));
+  const response=await POST(request({jsonrpc:'2.0',id:19,method:'tools/call',params:{name:'dokkit_start_task',arguments:{taskId:'11111111-1111-4111-8111-111111111111',requestId:'22222222-2222-4222-8222-222222222222',expectedUpdatedAt:'2026-12-05T00:00:00.000Z'}}}));
   const body=await response.json();
   expect(body.result.isError).toBe(true);
   expect(body.result.content[0].text).toContain('confirmed:true');
+  expect(dbFrom).not.toHaveBeenCalled();
+ });
+ it("requires the caller task version token before lifecycle dispatch",async()=>{
+  const response=await POST(request({jsonrpc:'2.0',id:21,method:'tools/call',params:{name:'dokkit_start_task',arguments:{taskId:'11111111-1111-4111-8111-111111111111',requestId:'22222222-2222-4222-8222-222222222222',confirmed:true}}}));
+  const body=await response.json();
+  expect(body.result.isError).toBe(true);
+  expect(body.result.content[0].text).toContain('expectedUpdatedAt');
+  expect(dbFrom).not.toHaveBeenCalled();
+ });
+ it('requires explicit confirmation for Incoming revision and dismissal',async()=>{
+  const revision=await POST(request({jsonrpc:'2.0',id:22,method:'tools/call',params:{name:'dokkit_revise_inbox_proposal',arguments:{batchId:'11111111-1111-4111-8111-111111111111',proposalId:'p-1',expectedUpdatedAt:'2026-12-05T00:00:00.000Z',changes:{summary:'Revised'}}}}));
+  const dismissal=await POST(request({jsonrpc:'2.0',id:23,method:'tools/call',params:{name:'dokkit_dismiss_inbox_proposals',arguments:{batchId:'11111111-1111-4111-8111-111111111111',expectedUpdatedAt:'2026-12-05T00:00:00.000Z',proposalIds:['p-1']}}}));
+  expect((await revision.json()).result.isError).toBe(true);
+  expect((await dismissal.json()).result.isError).toBe(true);
   expect(dbFrom).not.toHaveBeenCalled();
  });
  it('requires explicit confirmation and a fresh version token for entity revisions',async()=>{
@@ -109,7 +129,7 @@ describe('remote MCP transport',()=>{
   const body=await response.json();
   expect(body.result.isError).toBe(false);
   expect(body.result.structuredContent.totals).toMatchObject({completedCount:3,measuredCount:2,estimateComparisonCount:2,averageEstimateMins:25,averageActualMins:30,averageVarianceMins:5});
-  expect(body.result.structuredContent.byJob[0]).toMatchObject({id:'job-1',name:null,completedCount:2,measuredCount:2});
+  expect(body.result.structuredContent.byJob[0]).toMatchObject({id:'job-1',name:'Riverside',completedCount:2,measuredCount:2});
   expect(body.result.structuredContent.byTaskType[0]).toMatchObject({id:'type-1',name:'Site work',completedCount:2});
   expect(body.result.structuredContent.recentCompleted[2].actualMins).toBe(null);
   expect(body.result.structuredContent.interpretation).toContain('Descriptive history only');
