@@ -93,6 +93,8 @@ describe('Constructed day-loop acts', () => {
     expect(close).toContain('incompletePartialCount > 0');
     expect(close).toContain('remainingMins: outcome === \'partial\' ? remainingMins[task.id] ?? null : null');
     expect(today).toContain('const remaining = u.remainingMins!;');
+    expect(today).toContain('totalEstimateMinsForPartial(spent, remaining)');
+    expect(today).toContain('estimate_mins: totalEstimate');
     expect(today).not.toContain('u.remainingMins ?? Math.max(5, Math.round(task.estimate_mins / 2))');
     for (const outcome of ["key: 'done'", "key: 'partial'", "key: 'carried'", "key: 'skipped'"]) {
       expect(close).toContain(outcome);
