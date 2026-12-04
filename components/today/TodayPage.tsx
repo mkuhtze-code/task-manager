@@ -1881,11 +1881,11 @@ export function TodayPage() {
           if (task.status === 'active' && task.started_at) {
             spent += (Date.now() - new Date(task.started_at).getTime()) / 60000;
           }
-          spent = u.actualMins != null ? u.actualMins : Math.round(spent);
+          spent = Math.max(0, Math.round(u.actualMins != null ? u.actualMins : spent));
           // Partial work needs an explicit remaining estimate from the user.
           // Never derive it as a fraction of the original estimate.
           const remaining = u.remainingMins!;
-          const totalEstimate = totalEstimateAfterPartial(Math.max(0, Math.round(spent)), remaining);
+          const totalEstimate = totalEstimateAfterPartial(spent, remaining);
 
           const partialPatch: Partial<Task> = {
             status: 'pending',
