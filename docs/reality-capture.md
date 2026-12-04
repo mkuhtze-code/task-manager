@@ -172,6 +172,8 @@ The web close-out flow now treats measured time and remaining work as separate f
 - Existing timer evidence preselects **Done** as a suggestion, with the recorded minutes visible for confirmation or correction. Untimed tasks remain at the safe Carry default.
 - Done and Partial outcomes allow an exact whole-minute value, alongside quick estimate-relative choices. Empty values remain unknown; the interface does not invent a measured duration.
 - Partial requires a separate positive whole-minute remaining estimate. The original estimate is never halved to manufacture remaining work.
+- After Partial, `logged_mins` stores time already spent and `estimate_mins` stores the updated total effort budget (`spent + remaining`). This preserves the task model's total-estimate semantics: display and capacity calculations subtract spent time once, rather than treating the remaining estimate as a total and subtracting spent time again.
+- If the task is later completed with cumulative measured time, that full clean completion can train duration memory. The partial observation itself is not treated as a completed-duration sample.
 - The close-out payload is validated before any task mutation. Missing/duplicate task identities and invalid minute values abort the batch.
 - Partial, Carry and Skip remain excluded from clean duration training. Only clean Done evidence can affect duration estimates.
 
