@@ -133,8 +133,8 @@ describe('Dokkit full day intelligence loop', () => {
     expect(periodTaskIds('morning')).toContain('task-' + (morningWriteIndex + 1));
     expect(periodTaskIds('midday')).toContain('task-' + (middayWriteIndex + 1));
     expect(periodTaskIds('afternoon')).toContain('task-' + (afternoonWriteIndex + 1));
-    expect(segments.find((segment) => segment.id === 'flexible')?.rows.map((row) => row.task.id)).toContain('task-' + (flexibleWriteIndex + 1));
-    expect(segments.find((segment) => segment.id === 'unplaced')?.rows ?? []).toHaveLength(0);
+    expect(segments.find((segment) => segment.id === 'unplaced')?.rows.map((row) => row.task.id)).toContain('task-' + (flexibleWriteIndex + 1));
+    expect(segments.some((segment) => segment.id === 'flexible')).toBe(false);
 
     // CAPACITY → use the same Today capacity source and evidence-aware demand seam.
     const now = new Date(2026, 10, 26, 8, 0, 0);
