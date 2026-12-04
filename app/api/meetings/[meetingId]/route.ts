@@ -45,7 +45,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { meetingId:
 
   if (typeof body.expectedUpdatedAt !== 'string' ||
       !Number.isFinite(Date.parse(body.expectedUpdatedAt)) ||
-      !/(?:Z|[+-]\\d{2}:\\d{2})$/i.test(body.expectedUpdatedAt)) {
+      !/(?:Z|[+-][0-9]{2}:[0-9]{2})$/i.test(body.expectedUpdatedAt)) {
     return NextResponse.json({ error: 'expectedUpdatedAt must be copied from the commitment updated_at value.' }, { status: 400 });
   }
 
