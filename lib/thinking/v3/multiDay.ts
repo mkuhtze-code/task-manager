@@ -206,8 +206,9 @@ export function buildMultiDayAllocation(params: {
     const eligible = [...remaining.values()].filter((task) => {
       const notBefore = parseDate(task.surface_date) ?? parseDate(task.due_date);
       if (notBefore && notBefore > date) return false;
-      // An active task belongs to the current day and is never auto-moved.
-      if (task.status === 'active' && date !== startDate) return false;
+      // Active work is already in progress on Today. Do not create a new
+      // projected placement for it or carry it into a future day.
+      if (task.status === 'active') return false;
       return true;
     });
 
