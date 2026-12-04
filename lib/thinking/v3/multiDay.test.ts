@@ -187,7 +187,8 @@ describe('buildMultiDayAllocation', () => {
       due_date: '2026-12-07',
     });
     const result = allocate([deadline]);
-    expect(result.assignments['send quote']).toBeUndefined();
+    expect(result.assignments['send quote']).toMatchObject({ fixed: false });
+    expect(result.assignments['send quote'].projectedStartMs).not.toBe(new Date(2026, 11, 7, 17, 0).getTime());
     expect(result.days[0].taskIds).toContain('send quote');
   });
 
@@ -198,7 +199,8 @@ describe('buildMultiDayAllocation', () => {
     });
     const result = allocate([expiredClock]);
 
-    expect(result.assignments['old timed task']).toBeUndefined();
+    expect(result.assignments['old timed task']).toMatchObject({ fixed: false });
+    expect(result.assignments['old timed task'].projectedStartMs).not.toBe(new Date(2026, 11, 7, 17, 0).getTime());
     expect(result.days[0].taskIds).toContain('old timed task');
     expect(result.days[0].availableMins).toBe(60);
   });
@@ -210,7 +212,8 @@ describe('buildMultiDayAllocation', () => {
       due_date: '2026-12-03',
     });
     const result = allocate([expired]);
-    expect(result.assignments['email Priya']).toBeUndefined();
+    expect(result.assignments['email Priya']).toMatchObject({ fixed: false });
+    expect(result.assignments['email Priya'].projectedStartMs).not.toBe(new Date(2026, 11, 7, 17, 0).getTime());
     expect(result.days[0].taskIds).toContain('email Priya');
   });
 
