@@ -192,7 +192,9 @@ export function historyObservationForUpdate(
       },
     });
 
-    if (resolved.actualMins == null) return null;
+    // Lifecycle soft mins are planning fallbacks, not observed execution. Do not
+    // inject them into in-memory duration history as if the user measured them.
+    if (resolved.source !== 'measured' || resolved.actualMins == null) return null;
 
     return {
       text: task.text,
