@@ -115,6 +115,7 @@ describe('buildMultiDayAllocation', () => {
 
     expect(new Set(result.days[0].taskIds)).toEqual(new Set(['small-a', 'large']));
     expect(result.assignments.large.date).toBe('2026-12-07');
+    expect(result.days[0].plan?.nextTaskId).toBe('large');
     expect(result.assignments['small-a'].date).toBe('2026-12-07');
     expect(result.assignments['small-b'].date).toBe('2026-12-08');
     expect(result.unallocatedIds).toEqual([]);
