@@ -45,6 +45,8 @@ import { useProRedirect } from '@/hooks/useProRedirect';
 import MeetingsPlanGate from '@/components/MeetingsPlanGate';
 import ContextLine from '@/components/ContextLine';
 import MeetingFollowThrough from '@/components/meetings/MeetingFollowThrough';
+import MeetingEditSheet, { type MeetingRevision } from '@/components/meetings/MeetingEditSheet';
+import { authedFetch } from '@/lib/authedFetch';
 
 export default function MeetingDetail({ params }: { params: { meetingId: string } }) {
   const meetingId = params.meetingId;
@@ -61,6 +63,8 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
   const [error, setError] = useState<string | null>(null);
 
   const [meeting, setMeeting] = useState<Meeting | null>(null);
+  const [editingCommitment, setEditingCommitment] = useState(false);
+  const [revisionSaving, setRevisionSaving] = useState(false);
   const [jobName, setJobName] = useState<string | null>(null);
   const [linkedJob, setLinkedJob] = useState<Job | null>(null);
   const [jobTasks, setJobTasks] = useState<{ id: string; text: string; status: string }[]>([]);
@@ -226,22 +230,48 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
     }
   }, [session, meetingId]);
 
+  async function saveCommitmentRevision(revision: MeetingRevision) {
+    if (!meeting?.updated_at) {
+      setError('This commitment has no revision token. Reload it before editing.');
+      return;
+    }
+    setRevisionSaving(true);
+    setError(null);
+    try {
+      const result = await authedFetch(`/api/meetings/${meeting.id}`, {
+        expectedUpdatedAt: meeting.updated_at,
+        ...revision,
+      });
+      if (!result.meeting || !result.verified) throw new Error(result.error || 'The commitment save could not be verified.');
+      setMeeting(result.meeting as Meeting);
+      setNotes(result.meeting.notes || '');
+      setEditingCommitment(false);
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't revise this commitment");
+    } finally {
+      setRevisionSaving(false);
+    }
+  }
+
   async function linkJob(jobId: string | null) {
     if (!meeting || !session) return;
     setLinkingJob(true);
     setError(null);
-    const { error: updErr } = await supabase
-      .from('meetings')
-      .update({ job_id: jobId })
-      .eq('id', meeting.id);
-    setLinkingJob(false);
-    if (updErr) {
-      console.error(updErr);
-      setError("Couldn't update job link");
-      return;
+    try {
+      if (!meeting.updated_at) throw new Error('Reload this commitment before changing its Job link.');
+      const result = await authedFetch(`/api/meetings/${meeting.id}`, {
+        expectedUpdatedAt: meeting.updated_at,
+        jobId,
+      });
+      if (!result.meeting || !result.verified) throw new Error(result.error || "Couldn't verify the Job link");
+      setMeeting(result.meeting as Meeting);
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't update job link");
+    } finally {
+      setLinkingJob(false);
     }
-    setMeeting({ ...meeting, job_id: jobId });
-    await load();
   }
 
   useEffect(() => {
@@ -289,12 +319,22 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
   }, [meeting, session?.user?.id, history, clusters]);
 
   async function saveNotes() {
-    if (!meeting) return;
-    await supabase
-      .from('meetings')
-      .update({ notes: notes.trim() || null })
-      .eq('id', meeting.id);
-    setMeeting((prev) => (prev ? { ...prev, notes: notes.trim() || null } : prev));
+    if (!meeting || notes.trim() === (meeting.notes || '')) return;
+    if (!meeting.updated_at) {
+      setError('Reload this commitment before saving notes.');
+      return;
+    }
+    try {
+      const result = await authedFetch(`/api/meetings/${meeting.id}`, {
+        expectedUpdatedAt: meeting.updated_at,
+        notes: notes.trim() || null,
+      });
+      if (!result.meeting || !result.verified) throw new Error(result.error || "Couldn't verify notes");
+      setMeeting(result.meeting as Meeting);
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't save notes");
+    }
   }
 
   async function addRow(table: string, text: string, textKey = 'text') {
@@ -591,6 +631,11 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
               ...(meeting.location_text ? [{ label: meeting.location_text }] : []),
             ]}
           />
+          <div className="meeting-detail-primary-actions">
+            <span className="meeting-source-tag">{(meeting.kind ?? 'meeting').replace('_', ' ')}</span>
+            <span className="meeting-source-tag">{(meeting.status ?? 'scheduled').replace('_', ' ')}</span>
+            <button type="button" className="meeting-pill meeting-pill--primary" onClick={() => setEditingCommitment(true)}>Edit commitment</button>
+          </div>
         </div>
       </div>
 
@@ -880,6 +925,15 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
         >
           Delete meeting
         </button>
+        {editingCommitment ? (
+          <MeetingEditSheet
+            meeting={meeting}
+            jobs={allJobs}
+            saving={revisionSaving}
+            onClose={() => setEditingCommitment(false)}
+            onSave={saveCommitmentRevision}
+          />
+        ) : null}
       </div>
     </div>
   );
