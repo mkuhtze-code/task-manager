@@ -174,6 +174,7 @@ The web close-out flow now treats measured time and remaining work as separate f
 - Partial requires a separate positive whole-minute remaining estimate. The original estimate is never halved to manufacture remaining work.
 - After Partial, `logged_mins` stores time already spent and `estimate_mins` stores the updated total effort budget (`spent + remaining`). This preserves the task model's total-estimate semantics: display and capacity calculations subtract spent time once, rather than treating the remaining estimate as a total and subtracting spent time again.
 - If the task is later completed with cumulative measured time, that full clean completion can train duration memory. The partial observation itself is not treated as a completed-duration sample.
+- Unmeasured Done outcomes do not add lifecycle-derived soft estimates to the in-memory measured-duration history. Lifecycle structure may still support a planning fallback, but it is not represented as an observed duration.
 - The close-out payload is validated before any task mutation. Missing/duplicate task identities and invalid minute values abort the batch.
 - Partial, Carry and Skip remain excluded from clean duration training. Only clean Done evidence can affect duration estimates.
 
