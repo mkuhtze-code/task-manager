@@ -40,7 +40,7 @@ export async function POST(request: NextRequest) {
     const { data: existing, error: lookupError } = await supabaseAdmin.from('jobs').select('id,name,client,location_text,lat,lng,created_at,scheduled_date').eq('user_id', auth.userId).eq('integration_request_id', requestId).maybeSingle();
     if (lookupError) return NextResponse.json({ error: 'Could not check the existing job request.' }, { status: 503 });
     if (existing) {
-      if (existing.name !== name || existing.client !== (client || null) || existing.location_text !== (locationText || null) || existing.scheduled_date !== scheduledDate) return NextResponse.json({ error: 'This requestId was already used for different job details.' }, { status: 409 });
+      if (existing.name !== name || existing.client !== (client || null) || existing.location_text !== (locationText || null) || existing.lat !== lat || existing.lng !== lng || existing.scheduled_date !== scheduledDate) return NextResponse.json({ error: 'This requestId was already used for different job details.' }, { status: 409 });
       return NextResponse.json({ job: existing, alreadyExisted: true }, { status: 200 });
     }
   }
@@ -56,6 +56,18 @@ export async function POST(request: NextRequest) {
     integration_request_id: machineAuth.ok ? requestId : null,
   }).select('id,name,client,location_text,lat,lng,created_at,scheduled_date').single();
 
+  if (error?.code === '23505' && machineAuth.ok && requestId) {
+    // A concurrent retry may win the unique request-key insert. Read back the
+    // winner and apply the same payload check as the sequential retry path.
+    const { data: existing, error: retryLookupError } = await supabaseAdmin.from('jobs')
+      .select('id,name,client,location_text,lat,lng,created_at,scheduled_date')
+      .eq('user_id', auth.userId).eq('integration_request_id', requestId).maybeSingle();
+    if (retryLookupError) return NextResponse.json({ error: 'The job request may have been saved, but its result could not be verified.' }, { status: 503 });
+    if (existing) {
+      if (existing.name !== name || existing.client !== (client || null) || existing.location_text !== (locationText || null) || existing.lat !== lat || existing.lng !== lng || existing.scheduled_date !== scheduledDate) return NextResponse.json({ error: 'This requestId was already used for different job details.' }, { status: 409 });
+      return NextResponse.json({ job: existing, alreadyExisted: true }, { status: 200 });
+    }
+  }
   if (error || !data) {
     console.error('[api/jobs] create failed', error?.message);
     return NextResponse.json({ error: 'Could not create this job.' }, { status: 500 });

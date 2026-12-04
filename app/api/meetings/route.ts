@@ -19,6 +19,24 @@ type CreateBody = {
   requestId?: string;
 };
 
+async function attachMissingParticipants(userId: string, meetingId: string, participants: string[], verifyExisting = false) {
+  if (!participants.length && !verifyExisting) return {};
+  const { data: existingRows, error: lookupError } = await supabaseAdmin.from('meeting_participants')
+    .select('name').eq('user_id', userId).eq('meeting_id', meetingId);
+  if (lookupError) return { warning: 'The meeting was saved, but attendees could not be verified.' };
+  const existing = new Set((existingRows ?? []).map((row) => row.name));
+  if ([...existing].some((name) => !participants.includes(name))) {
+    return { conflict: true as const };
+  }
+  const missing = participants.filter((name) => !existing.has(name));
+  if (!missing.length) return {};
+  const { error: insertError } = await supabaseAdmin.from('meeting_participants').insert(
+    missing.map((name) => ({ user_id: userId, meeting_id: meetingId, name })),
+  );
+  if (insertError) return { warning: 'The meeting was saved, but one or more attendees could not be attached.' };
+  return {};
+}
+
 /**
  * Create a meeting — entitlement enforced server-side (not only UI).
  */
@@ -59,13 +77,28 @@ export async function POST(req: NextRequest) {
   if (body.startTime != null && (typeof body.startTime !== 'string' || Number.isNaN(Date.parse(body.startTime)))) {
     return NextResponse.json({ error: 'startTime must be a valid date-time or null.' }, { status: 400 });
   }
+  const participants = Array.isArray(body.participants)
+    ? [...new Set(body.participants.filter((name): name is string => typeof name === 'string').map((name) => name.trim()).filter(Boolean))].slice(0, 30)
+    : [];
+  const matchesRequest = (existing: { text: string; duration_mins: number; start_time: string | null; job_id: string | null; location_text: string | null; lat: number | null; lng: number | null; notes: string | null }) =>
+    existing.text === text &&
+    existing.duration_mins === durationMins &&
+    existing.start_time === (body.startTime ?? null) &&
+    existing.job_id === (body.jobId ?? null) &&
+    existing.location_text === (body.locationText ?? null) &&
+    existing.lat === (body.lat ?? null) &&
+    existing.lng === (body.lng ?? null) &&
+    existing.notes === (body.notes ?? null);
+  const recoverExisting = async (existing: { id: string } & Parameters<typeof matchesRequest>[0]) => {
+    if (!matchesRequest(existing)) return NextResponse.json({ error: 'This requestId was already used for different meeting details.' }, { status: 409 });
+    const attendeeResult = await attachMissingParticipants(auth.userId, existing.id, participants, true);
+    if ('conflict' in attendeeResult && attendeeResult.conflict) return NextResponse.json({ error: 'This requestId was already used with a different attendee list.' }, { status: 409 });
+    return NextResponse.json({ id: existing.id, alreadyExisted: true, ...attendeeResult }, { status: 200 });
+  };
   if (machineAuth.ok && body.requestId) {
     const { data: existing, error: lookupError } = await supabaseAdmin.from('meetings').select('id,text,duration_mins,start_time,job_id,location_text,lat,lng,notes').eq('user_id', auth.userId).eq('integration_request_id', body.requestId).maybeSingle();
     if (lookupError) return NextResponse.json({ error: 'Could not check the existing meeting request.' }, { status: 503 });
-    if (existing) {
-      if (existing.text !== text || existing.duration_mins !== durationMins || existing.start_time !== (body.startTime ?? null) || existing.job_id !== (body.jobId ?? null) || existing.location_text !== (body.locationText ?? null) || existing.lat !== (body.lat ?? null) || existing.lng !== (body.lng ?? null) || existing.notes !== (body.notes ?? null)) return NextResponse.json({ error: 'This requestId was already used for different meeting details.' }, { status: 409 });
-      return NextResponse.json({ id: existing.id, alreadyExisted: true }, { status: 200 });
-    }
+    if (existing) return recoverExisting(existing);
   }
   if (body.lat != null && (typeof body.lat !== 'number' || !Number.isFinite(body.lat) || Math.abs(body.lat) > 90)) return NextResponse.json({ error: 'lat must be between -90 and 90.' }, { status: 400 });
   if (body.lng != null && (typeof body.lng !== 'number' || !Number.isFinite(body.lng) || Math.abs(body.lng) > 180)) return NextResponse.json({ error: 'lng must be between -180 and 180.' }, { status: 400 });
@@ -88,6 +121,14 @@ export async function POST(req: NextRequest) {
     .select('id')
     .single();
 
+  if (error?.code === '23505' && machineAuth.ok && body.requestId) {
+    // Recover the winning insert when two copies of the same MCP request race.
+    const { data: existing, error: retryLookupError } = await supabaseAdmin.from('meetings')
+      .select('id,text,duration_mins,start_time,job_id,location_text,lat,lng,notes')
+      .eq('user_id', auth.userId).eq('integration_request_id', body.requestId).maybeSingle();
+    if (retryLookupError) return NextResponse.json({ error: 'The meeting request may have been saved, but its result could not be verified.' }, { status: 503 });
+    if (existing) return recoverExisting(existing);
+  }
   if (error || !data) {
     console.error('[api/meetings] insert', error);
     return NextResponse.json(
@@ -96,19 +137,10 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const participants = Array.isArray(body.participants)
-    ? [...new Set(body.participants.filter((name): name is string => typeof name === 'string').map((name) => name.trim()).filter(Boolean))].slice(0, 30)
-    : [];
-  if (participants.length) {
-    const { error: participantError } = await supabaseAdmin.from('meeting_participants').insert(
-      participants.map((name) => ({ user_id: auth.userId, meeting_id: data.id, name }))
-    );
-    if (participantError) {
-      console.error('[api/meetings] participant insert', participantError.message);
-      return NextResponse.json({ id: data.id, warning: 'The meeting was saved, but one or more attendees could not be attached.' }, { status: 201 });
-    }
+  const attendeeResult = await attachMissingParticipants(auth.userId, data.id, participants);
+  if ('conflict' in attendeeResult && attendeeResult.conflict) {
+    return NextResponse.json({ id: data.id, warning: 'The meeting was saved, but attendee state needs review.' }, { status: 201 });
   }
-
-  return NextResponse.json({ id: data.id, alreadyExisted: false });
+  return NextResponse.json({ id: data.id, alreadyExisted: false, ...attendeeResult });
 }
 

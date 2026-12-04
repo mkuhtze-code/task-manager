@@ -194,6 +194,20 @@ describe('commitCaptureProposals — one proposal write path', () => {
     expect(second.results[0]).toMatchObject({ status: 'created', taskId: 'task-created' });
   });
 
+  it('preserves the Incoming approval fingerprint when a selected proposal is committed', async () => {
+    const result = await commitCaptureProposals({
+      rawText: 'Call Ben',
+      proposals: [proposal({ approvalSelected: true })],
+      write,
+    });
+
+    expect(result.proposals[0]).toMatchObject({
+      status: 'created',
+      selected: false,
+      approvalSelected: true,
+    });
+  });
+
   it('assigns and returns an idempotency ID before the write attempt', async () => {
     write.mockRejectedValueOnce(new Error('offline'));
     const result = await commitCaptureProposals({

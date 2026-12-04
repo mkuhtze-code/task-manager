@@ -23,14 +23,21 @@ function reject(message: string): never {
   throw new OperationalServiceError(message);
 }
 
-async function loadEditableBatch(db: DbClient, userId: string, batchId: string) {
+async function loadEditableBatch(
+  db: DbClient,
+  userId: string,
+  batchId: string,
+  allowedStatuses: string[] = ['needs_review', 'approved'],
+) {
   const { data: batch, error } = await db.from('integration_proposals')
     .select('id,status,expires_at,proposals,updated_at')
     .eq('id', batchId).eq('user_id', userId)
-    .in('status', ['needs_review', 'approved']).maybeSingle();
+    .in('status', allowedStatuses).maybeSingle();
   if (error) throw error;
   if (!batch) reject('Incoming batch not found or no longer editable.');
-  if (new Date(batch.expires_at).getTime() <= Date.now()) reject('This Incoming batch has expired.');
+  // A committed batch remains replayable after its review expiry; it is never
+  // reopened or mutated by this read-only recovery path.
+  if (batch.status !== 'committed' && new Date(batch.expires_at).getTime() <= Date.now()) reject('This Incoming batch has expired.');
   if (!Array.isArray(batch.proposals)) reject('Stored proposal data is invalid.');
   return batch;
 }
@@ -408,10 +415,10 @@ export async function reviseInboxProposal(
   if (batch.updated_at !== input.expectedUpdatedAt) reject('This Incoming batch changed since it was read. Refresh it before revising.');
   let found = false;
   const proposals = (batch.proposals as CaptureProposalItem[]).map((proposal) => {
-    if (proposal.proposalId !== input.proposalId) return proposal;
+    if (proposal.proposalId !== input.proposalId) return { ...proposal, approvalSelected: false };
     found = true;
-    if (proposal.status === 'created' || proposal.status === 'excluded') return proposal;
-    const revised = { ...proposal, ...changes, status: 'pending' as const, error: null } as CaptureProposalItem;
+    if (proposal.status === 'created' || proposal.status === 'excluded') return { ...proposal, approvalSelected: false };
+    const revised = { ...proposal, ...changes, status: 'pending' as const, error: null, approvalSelected: false } as CaptureProposalItem;
     if (typeof changes.existingTaskId === 'string') revised.operation = 'update';
     return revised;
   });
@@ -445,8 +452,8 @@ export async function dismissInboxProposals(
   if ([...ids].some((id) => !known.has(id))) reject('A proposalId does not belong to this batch.');
   const dismissedCount = current.filter((proposal) => ids.has(proposal.proposalId) && proposal.status !== 'created' && proposal.status !== 'excluded').length;
   const proposals = current.map((proposal) => ids.has(proposal.proposalId) && proposal.status !== 'created'
-    ? { ...proposal, selected: false, status: 'excluded' as const }
-    : proposal);
+    ? { ...proposal, selected: false, approvalSelected: false, status: 'excluded' as const }
+    : { ...proposal, approvalSelected: false });
   const remaining = proposals.some((proposal) => proposal.status !== 'created' && proposal.status !== 'excluded');
   const { data: saved, error } = await db.from('integration_proposals')
     .update({ proposals, status: remaining ? 'needs_review' : 'cancelled', approved_at: null, updated_at: new Date().toISOString() })
@@ -465,20 +472,49 @@ export async function approveInboxProposals(
   input: { batchId: string; proposalIds: string[]; expectedUpdatedAt: string },
   db: DbClient = supabaseAdmin,
 ) {
-  const batch = await loadEditableBatch(db, userId, input.batchId);
-  if (batch.updated_at !== input.expectedUpdatedAt) reject('This Incoming batch changed since it was read. Refresh it before approving.');
+  const batch = await loadEditableBatch(db, userId, input.batchId, ['needs_review', 'approved', 'committed']);
   const ids = new Set(input.proposalIds);
   const current = batch.proposals as CaptureProposalItem[];
   const known = new Map(current.map((proposal) => [proposal.proposalId, proposal]));
   if ([...ids].some((id) => !known.has(id))) reject('A proposalId does not belong to this batch.');
+
+  // A completed approval can be retried after the MCP response was lost. It
+  // is safe to replay only when every requested proposal is already created.
+  if (batch.status === 'committed') {
+    const hasApprovalFingerprint = current.some((proposal) => proposal.approvalSelected !== undefined);
+    const approvedIds = current.filter((proposal) => proposal.approvalSelected === true).map((proposal) => proposal.proposalId);
+    if (![...ids].every((id) => known.get(id)?.status === 'created') ||
+        (hasApprovalFingerprint && (ids.size !== approvedIds.length || [...ids].some((id) => !approvedIds.includes(id))))) {
+      reject('This Incoming batch is already committed; the requested proposals were not all part of that commit.');
+    }
+    return { batchId: batch.id, batch, alreadyApproved: true, alreadyCommitted: true };
+  }
+
+  // Approval changes the batch updated_at before the task commit begins. If a
+  // response is lost in that gap, accept a retry only when the exact same
+  // proposal selection is still recorded on the approved batch.
+  if (batch.status === 'approved') {
+    const hasApprovalFingerprint = current.some((proposal) => proposal.approvalSelected !== undefined);
+    const selectedIds = current.filter((proposal) => hasApprovalFingerprint
+      ? proposal.approvalSelected === true
+      : proposal.selected === true
+    ).map((proposal) => proposal.proposalId);
+    if (ids.size !== selectedIds.length || [...ids].some((id) => !selectedIds.includes(id))) {
+      reject('This Incoming batch is already approved with a different selection. Refresh it before continuing.');
+    }
+    return { batchId: batch.id, batch, alreadyApproved: true, alreadyCommitted: false };
+  }
+
+  if (batch.updated_at !== input.expectedUpdatedAt) reject('This Incoming batch changed since it was read. Refresh it before approving.');
   const blocked = [...ids].some((id) => {
     const proposal = known.get(id);
     return proposal?.blocked || proposal?.status === 'excluded' || proposal?.status === 'created';
   });
   if (blocked) reject('Blocked, dismissed or already-created proposals cannot be approved. Revise or select eligible proposals.');
-  const proposals = current.map((proposal) => proposal.status === 'created' || proposal.status === 'excluded'
-    ? { ...proposal, selected: false }
-    : { ...proposal, selected: ids.has(proposal.proposalId) });
+  const proposals = current.map((proposal) => {
+    const selected = proposal.status !== 'excluded' && ids.has(proposal.proposalId);
+    return { ...proposal, selected, approvalSelected: selected };
+  });
   const { data: saved, error } = await db.from('integration_proposals')
     .update({ proposals, status: 'approved', approved_at: new Date().toISOString(), updated_at: new Date().toISOString() })
     .eq('id', input.batchId).eq('user_id', userId).eq('status', batch.status).eq('updated_at', input.expectedUpdatedAt)
@@ -488,7 +524,7 @@ export async function approveInboxProposals(
   const { data: verified, error: verifyError } = await db.from('integration_proposals')
     .select('id,status,proposals,approved_at').eq('id', input.batchId).eq('user_id', userId).single();
   if (verifyError || !verified) throw verifyError ?? new Error('Incoming approval could not be verified.');
-  return { batchId: saved.id, batch: verified };
+  return { batchId: saved.id, batch: verified, alreadyApproved: false, alreadyCommitted: false };
 }
 
 
