@@ -20,6 +20,7 @@ import {
 } from '@/lib/today/dayObject';
 import { deriveDayTravelProjection } from '@/lib/today/dayTravelProjection';
 import { deriveTravelDayCommitments } from '@/lib/today/travelDayCommitments';
+import { projectCommitments } from '@/lib/commitments/project';
 
 type DayItem = {
   id: string;
@@ -321,39 +322,32 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
           remainingForThis: Math.max(0, (task.estimate_mins || 0) - (task.logged_mins || 0)),
         };
       });
-      const dayCommitments: DayObjectCommitment[] = [
-        ...meetingsForDay.map((meeting) => {
-          const meetingStart = meeting.start_time ? new Date(meeting.start_time) : localDayStart(date, '12:00');
-          const meetingEnd = meeting.start_time
-            ? new Date(meetingStart.getTime() + Math.max(0, meeting.duration_mins) * 60000)
-            : meetingStart;
+      const dayCommitments: DayObjectCommitment[] = projectCommitments({
+        meetings: meetingsForDay,
+        calendarEvents: eventsForDay,
+      })
+        .filter((item) => item.status !== 'cancelled' && item.status !== 'completed' && item.status !== 'no_show')
+        .map((item) => {
+          const startAt = item.startAt ?? localDayStart(date, '12:00').toISOString();
           return {
-            id: `meeting-${meeting.id}`,
-            title: meeting.text || 'Meeting',
-            start_at: meetingStart.toISOString(),
-            end_at: meetingEnd.toISOString(),
-            all_day: false,
-            href: `/meetings/${meeting.id}`,
-            kind: 'meeting' as const,
-            status: 'pending',
-            scheduled: Boolean(meeting.start_time),
-            jobLabel: meeting.job_id ? jobs.find((job) => job.id === meeting.job_id)?.name ?? null : null,
+            id: item.id,
+            title: item.title,
+            start_at: startAt,
+            end_at: item.endAt ?? startAt,
+            all_day: item.allDay,
+            href: item.href ?? undefined,
+            kind: item.origin === 'dokkit' ? 'meeting' as const : 'calendar' as const,
+            status: item.status,
+            scheduled: item.scheduled,
+            commitmentType: item.kind,
+            detail: item.location,
+            jobLabel: item.jobId ? jobs.find((job) => job.id === item.jobId)?.name ?? null : null,
           };
-        }),
-        ...eventsForDay.map((event) => ({
-          id: `event-${event.id}`,
-          title: event.title || 'Calendar event',
-          start_at: event.start_at,
-          end_at: event.end_at,
-          all_day: event.all_day,
-          kind: 'calendar' as const,
-          status: 'pending',
-        })),
-        ...travelDisplay,
-      ];
+        });
+      dayCommitments.push(...travelDisplay);
       const daySegments = deriveDayObjectSegments(taskRows, dayCommitments, 0, livePlan ?? undefined, date);
       const allDayItems: DayItem[] = dayCommitments.filter((item) => item.all_day).map((item) => ({
-        id: item.id, title: item.title, kind: item.kind === 'calendar' ? 'Calendar' : 'Meeting',
+        id: item.id, title: item.title, kind: item.kind === 'calendar' ? 'Calendar' : item.commitmentType === 'appointment' ? 'Appointment' : item.commitmentType === 'call' ? 'Call' : item.commitmentType === 'inspection' ? 'Inspection' : item.commitmentType === 'event' ? 'Event' : item.commitmentType === 'booking' ? 'Booking' : 'Meeting',
         time: 'All day', href: item.href,
       }));
       const anchors = taskRows.filter((row) => isDayAnchorWorkRow(row)).map((row) => ({
@@ -402,11 +396,11 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
         return {
           id: item.id,
           title: item.title,
-          kind: item.kind === 'travel' ? 'Travel stop' : item.kind === 'meeting' ? 'Meeting' : 'Calendar',
+          kind: item.kind === 'travel' ? 'Travel stop' : item.kind === 'meeting' ? (item.commitmentType === 'appointment' ? 'Appointment' : item.commitmentType === 'call' ? 'Call' : item.commitmentType === 'inspection' ? 'Inspection' : item.commitmentType === 'event' ? 'Event' : item.commitmentType === 'booking' ? 'Booking' : 'Meeting') : 'Calendar',
           time,
           detail: activity?.location_text || (activity?.job_id ? jobs.find((job) => job.id === activity.job_id)?.name : null) || item.jobLabel || (item.kind === 'travel' ? 'Trip stop' : null),
           href: item.href,
-          done: item.status === 'done',
+          done: item.status === 'done' || item.status === 'completed',
         };
       };
 

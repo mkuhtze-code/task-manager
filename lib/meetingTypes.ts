@@ -1,10 +1,11 @@
-// A Meeting is a block of time where people came together around a Job. The
-// meeting row itself is the existing `meetings` table, extended additively:
-// Today already counts it (start_time + duration_mins) and Outlook sync
-// writes into it (source), so a Meeting is one identity shared by every
-// surface — never a parallel copy. Everything beyond that identity lives in
-// the related tables below, captured first and interpreted later.
-export type MeetingSource = 'manual' | 'outlook';
+// A Meeting is a Dokkit-owned commitment and its conversation record. It may
+// relate to a Job, but that relationship is optional. Provider-owned calendar
+// events remain in calendar_events and are projected into the same commitment
+// read model without creating a second Dokkit meeting record.
+export type MeetingSource = 'manual' | 'claude' | 'outlook';
+
+export type CommitmentKind = 'appointment' | 'meeting' | 'call' | 'inspection' | 'event' | 'booking' | 'other';
+export type CommitmentStatus = 'scheduled' | 'tentative' | 'completed' | 'cancelled' | 'no_show';
 
 export type Meeting = {
   id: string;
@@ -27,6 +28,11 @@ export type Meeting = {
   notes: string | null;
   // Derived minutes seam. Null in V1; a future derivation step fills it.
   summary: string | null;
+  /** Domain category; optional until the additive category migration is deployed. */
+  kind?: CommitmentKind | null;
+  /** Explicit lifecycle; optional while reading legacy rows. */
+  status?: CommitmentStatus | null;
+  updated_at?: string;
 };
 
 // One person involved in the meeting. There is no Person entity in Dokkit

@@ -37,6 +37,7 @@ export type DayObjectCommitment = {
   all_day: boolean;
   href?: string;
   kind?: 'meeting' | 'calendar' | 'travel';
+  commitmentType?: string;
   status?: string | null;
   detail?: string | null;
   jobLabel?: string | null;
