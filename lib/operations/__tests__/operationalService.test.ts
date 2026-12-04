@@ -151,6 +151,14 @@ describe('shared task lifecycle service', () => {
 
 
 
+describe('task lifecycle retry semantics', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    fetchDurationMemory.mockResolvedValue({ history: [], clusters: [] });
+    closeCompletionLoop.mockReturnValue({ actualForDb: 34, trainMins: 34, source: 'measured', durationTrainingBlocked: false });
+    isStarterTask.mockReturnValue(false);
+  });
+
   it('replays a successful lifecycle request before applying its stale version token', async () => {
     const current = { ...baseTask, status: 'active', started_at: '2026-12-04T08:10:00.000Z', updated_at: '2026-12-04T08:10:00.000Z' };
     const transition = { alreadyApplied: true, requestReplay: true, measuredMins: null };
@@ -205,6 +213,7 @@ describe('shared task lifecycle service', () => {
       action: 'start',
     }, db as never)).rejects.toMatchObject({ name: 'OperationalServiceError', message: expect.stringContaining('different operation') });
   });
+});
 
 describe('versioned entity revisions', () => {
   it('revises a Job with optimistic concurrency and verifies the persisted record', async () => {
