@@ -277,22 +277,37 @@ export function largestWindowMins(windows: number[] | FreeWindow[]): number {
 }
 
 /**
- * Ordered first-fit into free windows.
- * Preserves sequence order. Tasks are atomic (one contiguous block).
+ * Pack atomic tasks into real free windows.
+ *
+ * Priority groups remain authoritative; within a group, larger blocks are
+ * packed first so a small task cannot strand a larger task that would fit.
+ * Results retain the caller's input order for stable presentation.
  * costMins <= 0 are treated as placed without consuming a window.
  */
 export function packOrderedIntoWindows(
-  ordered: Array<{ id: string; costMins: number }>,
+  ordered: Array<{ id: string; costMins: number; priority?: number }>,
   windowsIn: FreeWindow[]
 ): PackResult {
   const windows: FreeWindow[] = windowsIn.map((w) => ({ ...w }));
-  const placed: PackedPlacement[] = [];
-  const overflowIds: string[] = [];
+  const placements = new Map<string, PackedPlacement>();
+  const overflow = new Set<string>();
+  const ranked = ordered
+    .map((item, index) => ({
+      ...item,
+      index,
+      cost: Math.max(0, Math.round(item.costMins)),
+      priority: item.priority ?? 0,
+    }))
+    .sort(
+      (a, b) =>
+        a.priority - b.priority ||
+        b.cost - a.cost ||
+        a.index - b.index
+    );
 
-  for (const item of ordered) {
-    const cost = Math.max(0, Math.round(item.costMins));
-    if (cost <= 0) {
-      placed.push({
+  for (const item of ranked) {
+    if (item.cost <= 0) {
+      placements.set(item.id, {
         id: item.id,
         windowIndex: -1,
         startMs: windows[0]?.startMs ?? 0,
@@ -305,29 +320,36 @@ export function packOrderedIntoWindows(
     let packed = false;
     for (let i = 0; i < windows.length; i++) {
       const w = windows[i];
-      if (w.mins + 0.5 >= cost) {
+      if (w.mins + 0.5 >= item.cost) {
         const startMs = w.startMs;
-        const endMs = startMs + cost * 60000;
-        placed.push({
+        const endMs = startMs + item.cost * 60000;
+        placements.set(item.id, {
           id: item.id,
           windowIndex: i,
           startMs,
           endMs,
-          costMins: cost,
+          costMins: item.cost,
         });
-        // Consume from the front of this window (back-to-back in order)
+        // Consume from the front of this window.
         w.startMs = endMs;
         w.mins = Math.max(0, Math.round((w.endMs - w.startMs) / 60000));
         packed = true;
         break;
       }
     }
-    if (!packed) overflowIds.push(item.id);
+    if (!packed) overflow.add(item.id);
   }
+
+  const placed = ordered
+    .map((item) => placements.get(item.id))
+    .filter((placement): placement is PackedPlacement => placement != null);
+  const overflowIds = ordered
+    .filter((item) => overflow.has(item.id))
+    .map((item) => item.id);
 
   return {
     placed,
-    placedIds: placed.map((p) => p.id),
+    placedIds: placed.map((placement) => placement.id),
     overflowIds,
     windowsRemaining: windows.filter((w) => w.mins > 0),
   };
@@ -424,17 +446,43 @@ export function buildLiveDayPlan(params: {
   const largest = largestWindowMins(windows);
 
   const taskById = new Map(open.map((task) => [task.id, task]));
+  const explicitOrder = Boolean(params.orderedIds && params.orderedIds.length > 0);
+  const packFitRank: Record<string, number> = {
+    protect: 0,
+    strong: 1,
+    possible: 2,
+    uncertain: 3,
+    unknown: 4,
+    needs_context: 4,
+    poor: 5,
+    blocked: 6,
+    carry_safe: 7,
+  };
   const packItems = order.filter((id) =>
     !carrySet.has(id) &&
     taskById.get(id)?.time_role !== 'conditional' &&
     profiles.get(id)?.fit?.fit !== 'blocked'
-  ).map((id) => ({
-    id,
-    // The engine's inferred duration is sufficient for a provisional placement.
-    // durationKnown remains false so the UI can distinguish inferred from typed
-    // estimates; no clock time is persisted to the task.
-    costMins: profiles.get(id)?.capacityMins ?? 0,
-  }));
+  ).map((id, index) => {
+    const profile = profiles.get(id);
+    const urgencyRank = !profile || profile.protectFromCarry
+      ? 0
+      : profile.urgency === 'anchor'
+        ? 1
+        : profile.urgency === 'neutral'
+          ? 2
+          : 3;
+    const fitRank = packFitRank[profile?.fit?.fit ?? 'unknown'] ?? 4;
+    return {
+      id,
+      // The engine's inferred duration is sufficient for a provisional placement.
+      // durationKnown remains false so the UI can distinguish inferred from typed
+      // estimates; no clock time is persisted to the task.
+      costMins: profile?.capacityMins ?? 0,
+      // Explicit manual/geo ordering remains authoritative. Automatic sequencing
+      // uses the same urgency/fit tiers, then packs larger tasks first per tier.
+      priority: explicitOrder ? index : urgencyRank * 10 + fitRank,
+    };
+  });
   const pack = packOrderedIntoWindows(packItems, windows);
   const placedById = new Map(pack.placed.map((p) => [p.id, p]));
   const packOverflow = new Set(pack.overflowIds);
@@ -592,8 +640,16 @@ export function buildLiveDayPlan(params: {
     status = 'tight';
   else status = 'comfortable';
 
+  const nextPlacedTask = tasks
+    .filter((t) =>
+      taskById.get(t.id)?.time_role !== 'conditional' &&
+      t.inWindow &&
+      t.projectedStartMs != null
+    )
+    .sort((a, b) => (a.projectedStartMs ?? 0) - (b.projectedStartMs ?? 0))[0];
   const nextTaskId =
-    tasks.find((t) => taskById.get(t.id)?.time_role !== 'conditional' && (t.fit === 'protect' || t.inWindow))?.id ??
+    nextPlacedTask?.id ??
+    tasks.find((t) => taskById.get(t.id)?.time_role !== 'conditional' && t.fit === 'protect')?.id ??
     tasks.find((t) => taskById.get(t.id)?.time_role !== 'conditional')?.id ??
     null;
 
