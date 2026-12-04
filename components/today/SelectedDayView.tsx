@@ -344,9 +344,10 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
             jobLabel: item.jobId ? jobs.find((job) => job.id === item.jobId)?.name ?? null : null,
           };
         });
+      dayCommitments.push(...travelDisplay);
       const daySegments = deriveDayObjectSegments(taskRows, dayCommitments, 0, livePlan ?? undefined, date);
       const allDayItems: DayItem[] = dayCommitments.filter((item) => item.all_day).map((item) => ({
-        id: item.id, title: item.title, kind: item.kind === 'calendar' ? 'Calendar' : 'Meeting',
+        id: item.id, title: item.title, kind: item.kind === 'calendar' ? 'Calendar' : item.commitmentType === 'appointment' ? 'Appointment' : item.commitmentType === 'call' ? 'Call' : item.commitmentType === 'inspection' ? 'Inspection' : item.commitmentType === 'event' ? 'Event' : item.commitmentType === 'booking' ? 'Booking' : 'Meeting',
         time: 'All day', href: item.href,
       }));
       const anchors = taskRows.filter((row) => isDayAnchorWorkRow(row)).map((row) => ({
