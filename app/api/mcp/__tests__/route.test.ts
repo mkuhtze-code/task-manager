@@ -52,9 +52,23 @@ describe('remote MCP transport',()=>{
   const response=await POST(request({jsonrpc:'2.0',id:3,method:'tools/list'}));
   const body=await response.json();
   expect(body.result.tools.map((tool:{name:string})=>tool.name)).toEqual([
-   'dokkit_read_day','dokkit_list_jobs','dokkit_create_job','dokkit_create_meeting','dokkit_list_tasks','dokkit_read_working_context','dokkit_revise_task','dokkit_create_tasks','dokkit_create_structured_tasks','dokkit_list_subtasks','dokkit_create_subtask','dokkit_revise_subtask','dokkit_list_inbox','dokkit_revise_inbox_proposal','dokkit_dismiss_inbox_proposals','dokkit_approve_inbox_proposals','dokkit_list_meetings','dokkit_list_travel','dokkit_create_trip',
+   'dokkit_read_day','dokkit_revise_job','dokkit_list_jobs','dokkit_create_job','dokkit_create_meeting','dokkit_list_tasks','dokkit_read_working_context','dokkit_revise_task','dokkit_create_tasks','dokkit_create_structured_tasks','dokkit_list_subtasks','dokkit_create_subtask','dokkit_revise_subtask','dokkit_start_task','dokkit_stop_task','dokkit_complete_task','dokkit_list_inbox','dokkit_revise_inbox_proposal','dokkit_dismiss_inbox_proposals','dokkit_approve_inbox_proposals','dokkit_revise_meeting','dokkit_list_meetings','dokkit_revise_trip_day','dokkit_revise_travel_activity','dokkit_list_travel','dokkit_create_trip',
   ]);
   expect(body.result.tools.every((tool:{name:string})=>!/(account|profile|preference|security|billing|entitlement|connection)/i.test(tool.name))).toBe(true);
+ });
+ it('requires explicit confirmation for task lifecycle operations',async()=>{
+  const response=await POST(request({jsonrpc:'2.0',id:19,method:'tools/call',params:{name:'dokkit_start_task',arguments:{taskId:'11111111-1111-4111-8111-111111111111',requestId:'22222222-2222-4222-8222-222222222222'}}}));
+  const body=await response.json();
+  expect(body.result.isError).toBe(true);
+  expect(body.result.content[0].text).toContain('confirmed:true');
+  expect(dbFrom).not.toHaveBeenCalled();
+ });
+ it('requires explicit confirmation and a fresh version token for entity revisions',async()=>{
+  const response=await POST(request({jsonrpc:'2.0',id:20,method:'tools/call',params:{name:'dokkit_revise_job',arguments:{jobId:'11111111-1111-4111-8111-111111111111',expectedUpdatedAt:'2026-12-04T08:00:00.000Z',changes:{name:'Revised job'}}}}));
+  const body=await response.json();
+  expect(body.result.isError).toBe(true);
+  expect(body.result.content[0].text).toContain('confirmed:true');
+  expect(dbFrom).not.toHaveBeenCalled();
  });
  it('does not expose job reads to a credential without jobs:read',async()=>{
   auth.mockImplementation(async (_request:unknown, scope:string)=>scope==='today:read'?{ok:false,status:403,error:'missing'}:scope==='jobs:read'?{ok:false,status:403,error:'missing'}:{ok:true,userId:'user-1',tokenId:'token-1',scopes:['today:read']});
