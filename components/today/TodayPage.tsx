@@ -103,6 +103,7 @@ import {
   tasksForRealityCheck,
   historyObservationForUpdate,
   validateRealityUpdates,
+  totalEstimateAfterPartial,
   saveDayClose,
   consumeMorningPlanMessage,
   noteOpenRealityWindow,
@@ -1880,16 +1881,17 @@ export function TodayPage() {
           if (task.status === 'active' && task.started_at) {
             spent += (Date.now() - new Date(task.started_at).getTime()) / 60000;
           }
-          spent = u.actualMins != null ? u.actualMins : Math.round(spent);
+          spent = Math.max(0, Math.round(u.actualMins != null ? u.actualMins : spent));
           // Partial work needs an explicit remaining estimate from the user.
           // Never derive it as a fraction of the original estimate.
           const remaining = u.remainingMins!;
+          const totalEstimate = totalEstimateAfterPartial(spent, remaining);
 
           const partialPatch: Partial<Task> = {
             status: 'pending',
             started_at: null,
             logged_mins: spent,
-            estimate_mins: remaining,
+            estimate_mins: totalEstimate,
             surface_date: carryDate,
             due_today: false,
           };
@@ -1912,7 +1914,7 @@ export function TodayPage() {
                     status: 'pending' as const,
                     started_at: null,
                     logged_mins: spent,
-                    estimate_mins: remaining,
+                    estimate_mins: totalEstimate,
                     surface_date: carryDate,
                     due_today: false,
                   }
