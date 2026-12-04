@@ -1,9 +1,7 @@
-// A Meeting is a block of time where people came together around a Job. The
-// meeting row itself is the existing `meetings` table, extended additively:
-// Today already counts it (start_time + duration_mins) and Outlook sync
-// writes into it (source), so a Meeting is one identity shared by every
-// surface — never a parallel copy. Everything beyond that identity lives in
-// the related tables below, captured first and interpreted later.
+// A Meeting is a Dokkit-owned commitment and its conversation record. It may
+// relate to a Job, but that relationship is optional. Provider-owned calendar
+// events remain in calendar_events and are projected into the same commitment
+// read model without creating a second Dokkit meeting record.
 export type MeetingSource = 'manual' | 'outlook';
 
 export type Meeting = {

@@ -5,6 +5,7 @@ import {
   computeAvailability,
 } from '@/lib/calendar/planning';
 import { isScheduledForLater, localDateStr, timeStringToMinutes } from '@/lib/timeFormat';
+import { projectCommitments } from '@/lib/commitments/project';
 
 export type TodayCalendarEvent = {
   id: string;
@@ -143,39 +144,30 @@ type DeriveActiveCommitmentsInput = {
   now: Date;
 };
 
-/** Build the shared time-ordered calendar/meeting rows shown on Today. */
+/** Build the shared time-ordered commitment projection shown on Today. */
 export function deriveActiveCommitments({
   calendarEvents,
   todayMeetings,
   jobs,
   now,
 }: DeriveActiveCommitmentsInput) {
-  return [
-    ...calendarEvents
-      .filter((event) => new Date(event.end_at).getTime() > now.getTime())
-      .map((event) => ({
-        ...event,
-        kind: 'calendar' as const,
-      })),
-    ...todayMeetings
-      .filter((meeting) => meeting.source !== 'outlook' && Boolean(meeting.start_time))
-      .map((meeting) => {
-        const start = new Date(meeting.start_time!);
-        const end = new Date(start.getTime() + meeting.duration_mins * 60000);
-        return {
-          id: `meeting-${meeting.id}`,
-          title: meeting.text || 'Meeting',
-          start_at: start.toISOString(),
-          end_at: end.toISOString(),
-          all_day: false,
-          href: `/meetings/${meeting.id}`,
-          kind: 'meeting' as const,
-          jobLabel: meeting.job_id
-            ? jobs.find((job) => job.id === meeting.job_id)?.name ?? null
-            : null,
-        };
-      }),
-  ].sort(
-    (a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime()
-  );
+  return projectCommitments({ meetings: todayMeetings, calendarEvents })
+    .filter((item) =>
+      item.status !== 'cancelled' && item.status !== 'completed' && item.status !== 'no_show' &&
+      item.startAt !== null && item.endAt !== null && new Date(item.endAt).getTime() > now.getTime()
+    )
+    .map((item) => ({
+      id: item.id,
+      title: item.title,
+      start_at: item.startAt!,
+      end_at: item.endAt!,
+      all_day: item.allDay,
+      href: item.href ?? undefined,
+      kind: item.origin === 'dokkit' ? 'meeting' as const : 'calendar' as const,
+      status: item.status,
+      detail: item.location,
+      jobLabel: item.jobId ? jobs.find((job) => job.id === item.jobId)?.name ?? null : null,
+      commitmentType: item.kind,
+      scheduled: item.scheduled,
+    }));
 }
