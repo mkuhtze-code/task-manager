@@ -60,6 +60,15 @@ describe('buildMultiDayAllocation', () => {
     expect(tasks.every((item) => item.surface_date === null && item.due_today === false)).toBe(true);
   });
 
+  it('allocates only the explicit remaining effort after a partial Reality Check', () => {
+    const partial = task('partial', 60, 0, { logged_mins: 35, surface_date: '2026-12-07' });
+    const result = allocate([partial]);
+
+    expect(result.assignments.partial.date).toBe('2026-12-07');
+    expect(result.days[0].plan?.byId.partial?.estimatedRemainingMins).toBe(25);
+    expect(result.days[0].taskIds).toContain('partial');
+  });
+
   it('does not allocate work on non-working days', () => {
     const tasks = [task('a', 45, 0), task('b', 45, 1)];
     const result = allocate(tasks, { horizonDays: 6 });
