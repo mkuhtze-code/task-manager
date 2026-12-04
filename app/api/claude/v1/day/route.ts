@@ -107,7 +107,7 @@ export async function GET(request: NextRequest) {
 
   const plannerSourceTasks = taskResult.data ?? [];
   const tasks = plannerSourceTasks.filter((task) => !task.surface_date || task.surface_date.slice(0, 10) <= day);
-  const meetings = (meetingResult.data ?? []).filter((meeting) => meeting.source !== 'outlook');
+  const meetings = (meetingResult.data ?? []).filter((meeting) => meeting.source !== 'outlook' && !['cancelled', 'completed', 'no_show'].includes(meeting.status ?? 'scheduled'));
   const events = (eventResult.data ?? []).filter((event) => event.status !== 'cancelled');
   const jobs = jobResult.data ?? [];
   const settings = savedSettings;
@@ -295,7 +295,7 @@ export async function GET(request: NextRequest) {
     const untimedMeetingReserve = day === today ? meetings
       .filter((meeting) => !meeting.start_time)
       .reduce((sum, meeting) => sum + Math.max(0, Number(meeting.duration_mins || 0)), 0) : 0;
-    const futureMeetingRows = futureMeetingResult.data ?? [];
+    const futureMeetingRows = (futureMeetingResult.data ?? []).filter((meeting: any) => !['cancelled', 'completed', 'no_show'].includes(meeting.status ?? 'scheduled'));
     const futureEventRows = futureEventResult.data ?? [];
     const futureTrips = Array.isArray(futureTripResult.data) ? futureTripResult.data : [];
     const futureTripIds = [...new Set(futureTrips.map((item: any) => item.id).filter(Boolean))];
