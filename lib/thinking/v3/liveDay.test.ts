@@ -68,6 +68,39 @@ describe('packOrderedIntoWindows', () => {
     expect(pack.placed[2].windowIndex).toBe(1);
   });
 
+  it('packs the largest feasible task first within the same priority group', () => {
+    const windows = [
+      { startMs: 0, endMs: 40 * 60000, mins: 40 },
+      { startMs: 70 * 60000, endMs: 100 * 60000, mins: 30 },
+    ];
+    const pack = packOrderedIntoWindows(
+      [
+        { id: 'small-a', costMins: 30 },
+        { id: 'small-b', costMins: 30 },
+        { id: 'large', costMins: 40 },
+      ],
+      windows
+    );
+
+    expect(pack.placedIds).toEqual(['small-a', 'large']);
+    expect(pack.overflowIds).toEqual(['small-b']);
+    expect(pack.placed.reduce((total, placement) => total + placement.costMins, 0)).toBe(70);
+  });
+
+  it('preserves explicit priority before optimizing task size', () => {
+    const windows = [{ startMs: 0, endMs: 40 * 60000, mins: 40 }];
+    const pack = packOrderedIntoWindows(
+      [
+        { id: 'protected-small', costMins: 30, priority: 0 },
+        { id: 'flexible-large', costMins: 40, priority: 1 },
+      ],
+      windows
+    );
+
+    expect(pack.placedIds).toEqual(['protected-small']);
+    expect(pack.overflowIds).toEqual(['flexible-large']);
+  });
+
   it('overflows when no contiguous block is large enough', () => {
     // Σ free = 90, but max contiguous = 50 → 70m task cannot fit
     const windows = [
@@ -174,7 +207,7 @@ describe('buildLiveDayPlan contextual fit selection', () => {
       orderedIds: ['known', 'unknown'],
       history: [],
       remainingWindowMins: 30,
-      workEndMins: 10 * 60,
+      workEndMins: 9 * 60 + 30,
       remainingWorkMins: 15,
     });
 

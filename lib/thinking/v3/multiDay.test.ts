@@ -89,6 +89,38 @@ describe('buildMultiDayAllocation', () => {
     expect(learned.days[1].plan?.byId['Install flashing']?.estimatedRemainingMins).toBeGreaterThan(45);
   });
 
+  it('uses available blocks more completely before assigning work to a later day', () => {
+    const tasks = [
+      task('small-a', 30, 0),
+      task('small-b', 30, 1),
+      task('large', 40, 2),
+    ];
+    const result = buildMultiDayAllocation({
+      startDate: '2026-12-07',
+      now: new Date(2026, 11, 7, 7, 0),
+      horizonDays: 7,
+      workDays: [1, 2, 3, 4, 5],
+      workStart: '09:00',
+      workEnd: '11:10',
+      tasks,
+      history: [],
+      days: [{
+        date: '2026-12-07',
+        commitments: [
+          { start: new Date(2026, 11, 7, 9, 40), end: new Date(2026, 11, 7, 10, 10) },
+          { start: new Date(2026, 11, 7, 10, 40), end: new Date(2026, 11, 7, 11, 10) },
+        ],
+      }],
+    });
+
+    expect(new Set(result.days[0].taskIds)).toEqual(new Set(['small-a', 'large']));
+    expect(result.assignments.large.date).toBe('2026-12-07');
+    expect(result.days[0].plan?.nextTaskId).toBe('large');
+    expect(result.assignments['small-a'].date).toBe('2026-12-07');
+    expect(result.assignments['small-b'].date).toBe('2026-12-08');
+    expect(result.unallocatedIds).toEqual([]);
+  });
+
   it('does not allocate work on non-working days', () => {
     const tasks = [task('a', 45, 0), task('b', 45, 1)];
     const result = allocate(tasks, { horizonDays: 6 });
@@ -191,7 +223,7 @@ describe('buildMultiDayAllocation', () => {
 
     expect(result.unallocatedIds).toContain('too-large');
     expect(firstDay.plan?.byId['too-large']?.fit).toBe('unknown');
-    expect(firstDay.plan?.byId['too-large']?.reason).toContain('No available working-day block');
+    expect(firstDay.plan?.byId['too-large']?.reason).toContain('Needs about 90m uninterrupted');
     expect(firstDay.plan?.sequence.carryIds).not.toContain('too-large');
   });
 

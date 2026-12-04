@@ -11,7 +11,7 @@ import type { HistoricalTask } from '@/lib/taskIntelligence';
 import type { Task } from '@/lib/taskTypes';
 import type { RuntimeObservations } from '@/lib/thinking/runtimeObservations';
 import { localDateStr } from '@/lib/timeFormat';
-import { buildLiveDayPlan, freeWindows, type LiveDayPlan } from './liveDay';
+import { buildLiveDayPlan, freeWindows, type LiveDayPlan, type LiveTaskPlan } from './liveDay';
 
 export type MultiDayCommitment = { start: Date; end: Date };
 
@@ -249,7 +249,6 @@ export function buildMultiDayAllocation(params: {
     dayResults.push({ date, isWorkDay, availableMins, taskIds: placedIds, plan });
   }
 
-  const horizonUnavailableReason = params.days?.find((day) => day.unavailableReason)?.unavailableReason;
   for (const [id, task] of remaining) {
     if (task.status === 'active') {
       unallocatedReasons[id] = 'Active work stays on its current day; Dokkit will not move it automatically.';
@@ -260,9 +259,53 @@ export function buildMultiDayAllocation(params: {
       unallocatedReasons[id] = 'Its date falls beyond the current planning horizon.';
       continue;
     }
-    unallocatedReasons[id] = horizonUnavailableReason
-      ? `Placement withheld: ${horizonUnavailableReason}`
-      : 'No available working-day block in the current planning horizon.';
+
+    const eligibleStart = notBefore && notBefore > startDate ? notBefore : startDate;
+    const eligibleDays = dayResults.filter(
+      (day) => day.date >= eligibleStart && day.isWorkDay
+    );
+    const unavailableDay = eligibleDays.find(
+      (day) => dayInputs.get(day.date)?.unavailableReason
+    );
+    if (unavailableDay) {
+      unallocatedReasons[id] =
+        `Placement withheld: ${dayInputs.get(unavailableDay.date)?.unavailableReason}`;
+      continue;
+    }
+    if (eligibleDays.length === 0) {
+      unallocatedReasons[id] = 'No configured working day falls within the current planning horizon.';
+      continue;
+    }
+
+    const taskPlans = eligibleDays
+      .map((day) => day.plan?.byId[id])
+      .filter((plan): plan is LiveTaskPlan => plan != null);
+    const blockedPlan = taskPlans.find((plan) => plan.fit === 'blocked');
+    if (blockedPlan) {
+      unallocatedReasons[id] = blockedPlan.reason;
+      continue;
+    }
+
+    const estimatedMins = Math.max(
+      0,
+      ...taskPlans.map((plan) => plan.estimatedRemainingMins)
+    );
+    const largestFreeBlock = Math.max(
+      0,
+      ...eligibleDays.flatMap((day) =>
+        (day.plan?.freeWindows ?? []).map((window) => window.mins)
+      )
+    );
+    if (largestFreeBlock <= 0) {
+      unallocatedReasons[id] =
+        'No free working-time block remains on an eligible working day in the current planning horizon.';
+    } else if (estimatedMins > largestFreeBlock) {
+      unallocatedReasons[id] =
+        `Needs about ${estimatedMins}m uninterrupted; the largest free block in the current planning horizon is ${largestFreeBlock}m.`;
+    } else {
+      unallocatedReasons[id] =
+        `Suitable blocks were allocated to higher-priority work; this needs about ${estimatedMins}m uninterrupted.`;
+    }
   }
 
   const unallocatedIds = [...remaining.keys()];
@@ -290,7 +333,9 @@ export function buildMultiDayAllocation(params: {
           fit: 'unknown' as const,
           fitLabel: 'Not enough evidence' as const,
           reason: unallocatedReasons[task.id],
-          geometryReason: null,
+          geometryReason: /uninterrupted|Suitable blocks/.test(unallocatedReasons[task.id])
+            ? unallocatedReasons[task.id]
+            : task.geometryReason,
           movable: false,
           protected: true,
         };
@@ -313,7 +358,7 @@ export function buildMultiDayAllocation(params: {
       uncertainIds: tasks.filter((task) => task.fit === 'unknown' || task.fit === 'uncertain' || task.fit === 'needs_context').map((task) => task.id),
       movableIds: tasks.filter((task) => task.movable && !task.protected).map((task) => task.id),
       overflowIds: tasks.filter((task) => unallocatedSet.has(task.id) && task.fit !== 'blocked').map((task) => task.id),
-      nextTaskId: day.taskIds[0] ?? null,
+      nextTaskId: day.plan.nextTaskId ?? day.taskIds[0] ?? null,
       status,
       remainingWorkMins: plannedTaskMins,
       dayRead: status === 'clear'
