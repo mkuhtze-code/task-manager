@@ -44,6 +44,23 @@ export function validateRealityUpdates(updates: RealityUpdate[]): string | null 
   return null;
 }
 
+/**
+ * Convert an explicit remaining-work estimate into the task's cumulative
+ * estimate. Task capacity and display calculations subtract logged minutes
+ * from estimate_mins, so storing only the remaining value would subtract
+ * the already-spent time a second time.
+ *
+ * Call after validateRealityUpdates has accepted the positive whole-minute
+ * remaining value. Spent minutes are rounded to the same whole-minute
+ * precision used by the task ledger.
+ */
+export function totalEstimateMinsForPartial(
+  spentMins: number,
+  remainingMins: number
+): number {
+  return Math.max(0, Math.round(spentMins)) + remainingMins;
+}
+
 export type ReshapeSummary = {
   doneCount: number;
   carriedCount: number;
