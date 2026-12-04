@@ -2,7 +2,10 @@
 // relate to a Job, but that relationship is optional. Provider-owned calendar
 // events remain in calendar_events and are projected into the same commitment
 // read model without creating a second Dokkit meeting record.
-export type MeetingSource = 'manual' | 'outlook';
+export type MeetingSource = 'manual' | 'claude' | 'outlook';
+
+export type CommitmentKind = 'appointment' | 'meeting' | 'call' | 'inspection' | 'event' | 'booking' | 'other';
+export type CommitmentStatus = 'scheduled' | 'tentative' | 'completed' | 'cancelled' | 'no_show';
 
 export type Meeting = {
   id: string;
@@ -25,6 +28,11 @@ export type Meeting = {
   notes: string | null;
   // Derived minutes seam. Null in V1; a future derivation step fills it.
   summary: string | null;
+  /** Domain category; optional until the additive category migration is deployed. */
+  kind?: CommitmentKind | null;
+  /** Explicit lifecycle; optional while reading legacy rows. */
+  status?: CommitmentStatus | null;
+  updated_at?: string;
 };
 
 // One person involved in the meeting. There is no Person entity in Dokkit
