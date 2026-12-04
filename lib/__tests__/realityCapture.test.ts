@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Task } from '@/lib/taskTypes';
-import { tasksForRealityCheck, buildRealityPrefillMaps, validateRealityUpdates } from '@/lib/realityCapture';
+import { tasksForRealityCheck, buildRealityPrefillMaps, validateRealityUpdates, totalEstimateAfterPartial } from '@/lib/realityCapture';
 
 function task(overrides: Partial<Task> = {}): Task {
   return {
@@ -97,6 +97,13 @@ describe('Reality Check evidence defaults and validation', () => {
       .toContain('positive whole number');
     expect(validateRealityUpdates([{ taskId: 't1', outcome: 'done', actualMins: 12.5 }]))
       .toContain('positive whole number');
+  });
+
+  it('keeps partial estimates as total effort so spent time is subtracted only once', () => {
+    expect(totalEstimateAfterPartial(35, 25)).toBe(60);
+    expect(totalEstimateAfterPartial(0, 25)).toBe(25);
+    expect(() => totalEstimateAfterPartial(1.5, 25)).toThrow('non-negative whole number');
+    expect(() => totalEstimateAfterPartial(10, 0)).toThrow('positive whole number');
   });
 
   it('accepts unmeasured Done outcomes without inventing duration', () => {
