@@ -69,6 +69,26 @@ describe('buildMultiDayAllocation', () => {
     expect(result.days[0].taskIds).toContain('partial');
   });
 
+  it('uses clean completion history to reconsider a future-day allocation', () => {
+    const work = task('Install flashing', 30, 0);
+    const dayInputs = [
+      { date: '2026-12-07', reservedMins: 15 },
+      { date: '2026-12-08' },
+    ];
+    const typedOnly = allocate([work], { days: dayInputs });
+    const learned = allocate([work], {
+      days: dayInputs,
+      history: Array.from({ length: 8 }, () => ({
+        text: 'Install flashing',
+        actual_mins: 60,
+      })),
+    });
+
+    expect(typedOnly.assignments['Install flashing'].date).toBe('2026-12-07');
+    expect(learned.assignments['Install flashing'].date).toBe('2026-12-08');
+    expect(learned.days[1].plan?.byId['Install flashing']?.estimatedRemainingMins).toBeGreaterThan(45);
+  });
+
   it('does not allocate work on non-working days', () => {
     const tasks = [task('a', 45, 0), task('b', 45, 1)];
     const result = allocate(tasks, { horizonDays: 6 });
