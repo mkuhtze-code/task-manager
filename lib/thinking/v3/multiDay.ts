@@ -123,7 +123,7 @@ export function buildMultiDayAllocation(params: {
     const surfaceDate = parseDate(task.surface_date);
     const dueDate = parseDate(task.due_date);
     const fixedDate = surfaceDate ? (surfaceDate >= startDate ? surfaceDate : startDate) : (dueDate && dueDate >= startDate ? dueDate : startDate);
-    if (validClock(task.intended_time)) {
+    if (validClock(task.intended_time) && task.time_role !== 'deadline' && !(dueDate && dueDate < startDate)) {
       assignments[task.id] = {
         taskId: task.id,
         date: fixedDate,
@@ -131,7 +131,9 @@ export function buildMultiDayAllocation(params: {
         projectedStartMs: null,
         projectedEndMs: null,
         durationKnown: task.estimate_mins > 0,
-        reason: 'Kept at its explicitly recorded time.',
+        reason: task.time_role === 'event' && remainingFixedMins(task) <= 0
+          ? 'Kept at its recorded start; duration is unknown, so the remaining work window is protected.'
+          : 'Kept at its explicitly recorded time.',
       };
       continue;
     }
@@ -168,15 +170,23 @@ export function buildMultiDayAllocation(params: {
 
     // Fixed clock tasks are real commitments for the day they belong to.
     for (const task of params.tasks) {
-      if (task.status === 'done' || !validClock(task.intended_time)) continue;
+      if (task.status === 'done' || task.time_role === 'deadline' || !validClock(task.intended_time)) continue;
       const taskDueDate = parseDate(task.due_date);
+      if (taskDueDate && taskDueDate < startDate) continue;
       const taskSurfaceDate = parseDate(task.surface_date);
       const fixedDate = taskSurfaceDate ? (taskSurfaceDate >= startDate ? taskSurfaceDate : startDate) : (taskDueDate && taskDueDate >= startDate ? taskDueDate : startDate);
       if (fixedDate !== date) continue;
       const [hour, minute] = task.intended_time!.split(':').map(Number);
       const start = dateAt(date, `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`);
       const mins = remainingFixedMins(task);
-      if (mins > 0) commitments.push({ start, end: new Date(start.getTime() + mins * 60000) });
+      if (mins > 0) {
+        commitments.push({ start, end: new Date(start.getTime() + mins * 60000) });
+      } else if (task.time_role === 'event') {
+        // A recorded event start with no duration must not silently overlap
+        // flexible work. Protect the remaining work window rather than
+        // inventing an end time or treating the event as a zero-minute task.
+        commitments.push({ start, end: dayEnd });
+      }
     }
 
     if (!isWorkDay || planningNow.getTime() >= dayEnd.getTime()) {

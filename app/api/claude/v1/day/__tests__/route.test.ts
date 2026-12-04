@@ -156,6 +156,49 @@ describe('read-only day API travel projection', () => {
     expect(body.capacity).toMatchObject({ availableMins: 0, travelBlockedMins: 420 });
   });
 
+  it('exposes requested-day placements from the deterministic planner', async () => {
+    const originalFrom = mocks.from.getMockImplementation();
+    const task = {
+      id: 'planner-task', text: 'Prepare quote', original_input: 'Prepare quote',
+      status: 'pending', source: 'planned', estimate_mins: 45, logged_mins: 0,
+      surface_date: '2026-12-02', due_date: null, intended_time: null, time_role: 'act',
+      job_id: null, location_text: null, order_index: 0, created_at: '2026-12-01T20:00:00.000Z',
+      started_at: null, due_today: false,
+    };
+    mocks.from.mockImplementation((table: string) => table === 'tasks' ? query([task]) : table === 'trips' ? query(null) : table === 'trip_days' || table === 'activities' ? query([]) : originalFrom?.(table) ?? query([]));
+    const response = await GET(new NextRequest('https://dokkit.space/app/api/claude/v1/day?date=2026-12-02&timeZone=UTC'));
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.dayPlan).toMatchObject({
+      authority: 'deterministic_multi_day_allocator',
+      scope: '14_day_horizon',
+      requestedDate: '2026-12-02',
+      placedTaskIds: ['planner-task'],
+    });
+    expect(body.dayPlan.days).toHaveLength(14);
+    expect(body.dayPlan.days[0]).toMatchObject({ date: '2026-12-02', placedTaskIds: ['planner-task'] });
+    expect(body.dayPlan.assignments).toEqual(expect.arrayContaining([expect.objectContaining({ taskId: 'planner-task', fixed: false })]));
+  });
+
+  it('keeps deadline clock metadata out of timed placement and returns it separately', async () => {
+    const originalFrom = mocks.from.getMockImplementation();
+    const task = {
+      id: 'deadline-task', text: 'Send quote', original_input: 'Send quote by 5pm',
+      status: 'pending', source: 'planned', estimate_mins: 30, logged_mins: 0,
+      surface_date: '2026-12-02', due_date: '2026-12-02', intended_time: '17:00',
+      time_role: 'deadline', job_id: null, location_text: null, order_index: 0,
+      created_at: '2026-12-01T20:00:00.000Z', started_at: null, due_today: false,
+    };
+    mocks.from.mockImplementation((table: string) => table === 'tasks' ? query([task]) : table === 'trips' ? query(null) : table === 'trip_days' || table === 'activities' ? query([]) : originalFrom?.(table) ?? query([]));
+    const response = await GET(new NextRequest('https://dokkit.space/app/api/claude/v1/day?date=2026-12-02&timeZone=UTC'));
+    const body = await response.json();
+
+    expect(body.openWork[0]).toMatchObject({ intendedTime: null, deadlineTime: '17:00', period: null });
+    expect(body.dayPlan.placedTaskIds).toContain('deadline-task');
+    expect(body.dayPlan.assignments).toEqual(expect.arrayContaining([expect.objectContaining({ taskId: 'deadline-task', fixed: false })]));
+  });
+
   it('keeps trip stops out of task creation and preserves explicit stop and Job locations separately', async () => {
     const request = new NextRequest(
       'https://dokkit.space/app/api/claude/v1/day?date=2026-12-02&timeZone=UTC',

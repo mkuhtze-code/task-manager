@@ -180,6 +180,61 @@ describe('buildMultiDayAllocation', () => {
     expect(result.assignments['site-day'].projectedStartMs).toBeNull();
   });
 
+  it('keeps deadline clock times as due metadata rather than fixed work appointments', () => {
+    const deadline = task('send quote', 30, 0, {
+      time_role: 'deadline',
+      intended_time: '17:00',
+      due_date: '2026-12-07',
+    });
+    const result = allocate([deadline]);
+    expect(result.assignments['send quote']).toBeUndefined();
+    expect(result.days[0].taskIds).toContain('send quote');
+  });
+
+  it('does not reserve a future block for a non-deadline clock whose due date has expired', () => {
+    const expiredClock = task('old timed task', 30, 0, {
+      intended_time: '17:00',
+      due_date: '2026-12-03',
+    });
+    const result = allocate([expiredClock]);
+
+    expect(result.assignments['old timed task']).toBeUndefined();
+    expect(result.days[0].taskIds).toContain('old timed task');
+    expect(result.days[0].availableMins).toBe(60);
+  });
+
+  it('does not project an expired deadline clock as a future fixed placement', () => {
+    const expired = task('email Priya', 30, 0, {
+      time_role: 'deadline',
+      intended_time: '17:00',
+      due_date: '2026-12-03',
+    });
+    const result = allocate([expired]);
+    expect(result.assignments['email Priya']).toBeUndefined();
+    expect(result.days[0].taskIds).toContain('email Priya');
+  });
+
+  it('protects the remaining work window for a timed event with unknown duration', () => {
+    const event = task('Christmas party', 0, 0, {
+      time_role: 'event',
+      intended_time: '14:00',
+    });
+    const flexible = task('flexible work', 240, 1);
+    const result = allocate([event, flexible], {
+      workStart: '08:00',
+      workEnd: '16:00',
+    });
+
+    expect(result.assignments['Christmas party']).toMatchObject({
+      date: '2026-12-07',
+      fixed: true,
+      reason: expect.stringContaining('duration is unknown'),
+    });
+    expect(result.days[0].availableMins).toBe(360);
+    expect(result.assignments['flexible work'].date).toBe('2026-12-07');
+    expect(result.assignments['flexible work'].projectedEndMs).toBeLessThanOrEqual(new Date(2026, 11, 7, 14, 0).getTime());
+  });
+
   it('keeps explicitly clocked work fixed and reserves its interval', () => {
     const fixed = task('fixed', 30, 0, { intended_time: '08:00' });
     const flexible = task('flex', 45, 1);
