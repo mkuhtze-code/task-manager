@@ -5,6 +5,7 @@ import type { Job } from '@/lib/jobTypes';
 import type { CommitmentKind, CommitmentStatus, Meeting } from '@/lib/meetingTypes';
 import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
+import LocationAutocomplete from '@/components/LocationAutocomplete';
 
 export type MeetingRevision = {
   text: string;
@@ -14,6 +15,8 @@ export type MeetingRevision = {
   startTime: string | null;
   jobId: string | null;
   locationText: string | null;
+  lat: number | null;
+  lng: number | null;
 };
 
 function localInputValue(value: string | null) {
@@ -41,6 +44,9 @@ export default function MeetingEditSheet(props: {
   const [duration, setDuration] = useState(String(meeting.duration_mins || 30));
   const [jobId, setJobId] = useState(meeting.job_id ?? '');
   const [location, setLocation] = useState(meeting.location_text ?? '');
+  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(
+    meeting.lat != null && meeting.lng != null ? { lat: meeting.lat, lng: meeting.lng } : null
+  );
   const [error, setError] = useState('');
   const kindLabels = useMemo(() => ({
     appointment: 'Appointment', meeting: 'Meeting', call: 'Call',
@@ -61,6 +67,8 @@ export default function MeetingEditSheet(props: {
       startTime: when ? new Date(when).toISOString() : null,
       jobId: jobId || null,
       locationText: location.trim() || null,
+      lat: coords?.lat ?? null,
+      lng: coords?.lng ?? null,
     });
   }
 
@@ -92,7 +100,15 @@ export default function MeetingEditSheet(props: {
           {jobs.map((job) => <option key={job.id} value={job.id}>{job.name}</option>)}
         </select>
         <label className="settings-label" htmlFor="commitment-edit-location">Location</label>
-        <input id="commitment-edit-location" value={location} onChange={(event) => setLocation(event.target.value)} placeholder="Address, venue or call location" />
+        <LocationAutocomplete
+          value={location}
+          placeholder="Address, venue or call location"
+          onChange={(value) => { setLocation(value); setCoords(null); }}
+          onPlaceSelected={(place) => {
+            setLocation(place.formattedAddress);
+            setCoords({ lat: place.lat, lng: place.lng });
+          }}
+        />
         {error ? <p role="alert" style={{ color: 'var(--hazard)', fontSize: 12 }}>{error}</p> : null}
         <div className="capture-row">
           <button type="button" className="btn btn-steel" style={{ flex: 1 }} disabled={saving} onClick={() => void submit()}>{saving ? 'Saving…' : 'Save commitment'}</button>
