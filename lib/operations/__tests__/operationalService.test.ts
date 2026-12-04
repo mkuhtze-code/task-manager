@@ -11,7 +11,7 @@ vi.mock('@/lib/thinking/evidence/closeCompletionLoop', () => ({ closeCompletionL
 vi.mock('@/lib/starterPack', () => ({ isStarterTask }));
 vi.mock('@/lib/supabaseAdmin', () => ({ supabaseAdmin: {} }));
 
-import { applyTaskLifecycle, approveInboxProposals, OperationalServiceError, reviseJob, reviseTripDay, reviseSubtask, reviseInboxProposal } from '@/lib/operations/operationalService';
+import { applyTaskLifecycle, approveInboxProposals, OperationalServiceError, reviseJob, reviseTripDay, reviseSubtask, reviseInboxProposal, reviseMeeting } from '@/lib/operations/operationalService';
 
 function makeDb(initialTask: Record<string, unknown>, persistedTask: Record<string, unknown>, transition: Record<string, unknown>) {
   const taskQuery: any = {
@@ -336,6 +336,18 @@ describe('subtask and Incoming revision concurrency', () => {
       batchId: batch.id, proposalId: 'p1', expectedUpdatedAt: '2026-12-04T08:00:00.000Z', changes: { summary: 'Changed' },
     }, db as never)).rejects.toBeInstanceOf(OperationalServiceError);
     expect(query.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('Meeting commitment revision', () => {
+  it('rejects unsupported commitment categories before touching the database', async () => {
+    const db = { from: vi.fn() };
+    await expect(reviseMeeting('user-1', {
+      meetingId: '11111111-1111-4111-8111-111111111111',
+      expectedUpdatedAt: '2026-12-04T08:00:00.000Z',
+      changes: { kind: 'invalid' as never },
+    }, db as never)).rejects.toBeInstanceOf(OperationalServiceError);
+    expect(db.from).not.toHaveBeenCalled();
   });
 });
 

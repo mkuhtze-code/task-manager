@@ -95,7 +95,7 @@ export async function GET(request: NextRequest) {
     supabaseQueryJobs(auth.userId),
     supabaseQueryTravelTrip(auth.userId, day),
     fetchDurationHistory(supabaseAdmin, auth.userId, 250),
-    supabaseAdmin.from('meetings').select('id,text,duration_mins,start_time,source,job_id,location_text').eq('user_id', auth.userId).gte('start_time', dayEnd.toISOString()).lt('start_time', horizonEnd.toISOString()).neq('source', 'outlook'),
+    supabaseAdmin.from('meetings').select('id,text,kind,status,duration_mins,start_time,source,job_id,location_text').eq('user_id', auth.userId).gte('start_time', dayEnd.toISOString()).lt('start_time', horizonEnd.toISOString()).neq('source', 'outlook'),
     supabaseAdmin.from('calendar_events').select('id,title,start_at,end_at,all_day,location,status').eq('user_id', auth.userId).neq('status', 'cancelled').lt('start_at', horizonEnd.toISOString()).gt('end_at', dayEnd.toISOString()),
     supabaseAdmin.from('trips').select('id,name,start_date,end_date,intent').eq('user_id', auth.userId).lte('start_date', horizonEndLabel).gte('end_date', nextDayLabel.toISOString().slice(0, 10)),
   ]);
@@ -593,7 +593,7 @@ async function supabaseQueryTasks(userId: string) {
 }
 async function supabaseQueryMeetings(userId: string, start: string, end: string) {
   return supabaseAdmin.from('meetings')
-    .select('id,text,duration_mins,start_time,source,job_id,location_text')
+    .select('id,text,kind,status,duration_mins,start_time,source,job_id,location_text')
     .eq('user_id', userId).or('start_time.is.null,and(start_time.gte.' + start + ',start_time.lt.' + end + ')');
 }
 async function supabaseQueryEvents(userId: string, start: string, end: string) {

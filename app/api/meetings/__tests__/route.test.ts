@@ -49,6 +49,19 @@ describe('meeting creation API', () => {
     expect(query.insert).toHaveBeenCalledWith(expect.objectContaining({ user_id: 'owner-1', source: 'claude' }));
   });
 
+  it('creates a typed appointment with an explicit tentative state', async () => {
+    const response = await POST(request({ text: 'Dentist', kind: 'appointment', status: 'tentative', requestId: 'a8d79a38-5205-4ca8-bcf9-611a043ac473' }));
+    expect(response.status).toBe(200);
+    const query = from.mock.results[0].value;
+    expect(query.insert).toHaveBeenCalledWith(expect.objectContaining({ kind: 'appointment', status: 'tentative' }));
+  });
+
+  it('rejects unsupported commitment categories before writing', async () => {
+    const response = await POST(request({ text: 'Dentist', kind: 'not-a-kind', requestId: 'a8d79a38-5205-4ca8-bcf9-611a043ac473' }));
+    expect(response.status).toBe(400);
+    expect(from).not.toHaveBeenCalled();
+  });
+
   it('recovers missing attendees when a meeting creation response is retried', async () => {
     const meeting = {
       id: 'meeting-1', text: 'Riverside inspection', duration_mins: 60, start_time: null,

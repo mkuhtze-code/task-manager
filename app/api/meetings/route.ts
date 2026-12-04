@@ -3,11 +3,14 @@ import { verifyUser } from '@/lib/verifyUser';
 import { authenticateClaudeRequest } from '@/lib/claudeAuth';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { assertCanUseMeetings } from '@/lib/billing/serverEntitlements';
+import type { CommitmentKind, CommitmentStatus } from '@/lib/meetingTypes';
 
 export const runtime = 'nodejs';
 
 type CreateBody = {
   text?: string;
+  kind?: CommitmentKind;
+  status?: CommitmentStatus;
   durationMins?: number;
   startTime?: string | null;
   jobId?: string | null;
@@ -60,6 +63,12 @@ export async function POST(req: NextRequest) {
   }
 
   const text = (body.text || '').trim();
+  const validKinds: CommitmentKind[] = ['appointment', 'meeting', 'call', 'inspection', 'event', 'booking', 'other'];
+  const validStatuses: CommitmentStatus[] = ['scheduled', 'tentative', 'completed', 'cancelled', 'no_show'];
+  const kind = body.kind ?? 'meeting';
+  const status = body.status ?? 'scheduled';
+  if (!validKinds.includes(kind)) return NextResponse.json({ error: 'kind must be a supported commitment category.' }, { status: 400 });
+  if (!validStatuses.includes(status)) return NextResponse.json({ error: 'status must be a supported commitment lifecycle state.' }, { status: 400 });
   if (machineAuth.ok && (!body.requestId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.requestId))) return NextResponse.json({ error: 'A stable UUID requestId is required for Claude meeting creation.' }, { status: 400 });
   if (!text) {
     return NextResponse.json({ error: 'Meeting text is required' }, { status: 400 });
@@ -80,8 +89,10 @@ export async function POST(req: NextRequest) {
   const participants = Array.isArray(body.participants)
     ? [...new Set(body.participants.filter((name): name is string => typeof name === 'string').map((name) => name.trim()).filter(Boolean))].slice(0, 30)
     : [];
-  const matchesRequest = (existing: { text: string; duration_mins: number; start_time: string | null; job_id: string | null; location_text: string | null; lat: number | null; lng: number | null; notes: string | null }) =>
+  const matchesRequest = (existing: { text: string; kind?: string; status?: string; duration_mins: number; start_time: string | null; job_id: string | null; location_text: string | null; lat: number | null; lng: number | null; notes: string | null }) =>
     existing.text === text &&
+    (existing.kind ?? 'meeting') === kind &&
+    (existing.status ?? 'scheduled') === status &&
     existing.duration_mins === durationMins &&
     existing.start_time === (body.startTime ?? null) &&
     existing.job_id === (body.jobId ?? null) &&
@@ -96,7 +107,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ id: existing.id, alreadyExisted: true, ...attendeeResult }, { status: 200 });
   };
   if (machineAuth.ok && body.requestId) {
-    const { data: existing, error: lookupError } = await supabaseAdmin.from('meetings').select('id,text,duration_mins,start_time,job_id,location_text,lat,lng,notes').eq('user_id', auth.userId).eq('integration_request_id', body.requestId).maybeSingle();
+    const { data: existing, error: lookupError } = await supabaseAdmin.from('meetings').select('id,text,kind,status,duration_mins,start_time,job_id,location_text,lat,lng,notes').eq('user_id', auth.userId).eq('integration_request_id', body.requestId).maybeSingle();
     if (lookupError) return NextResponse.json({ error: 'Could not check the existing meeting request.' }, { status: 503 });
     if (existing) return recoverExisting(existing);
   }
@@ -108,6 +119,8 @@ export async function POST(req: NextRequest) {
     .insert({
       user_id: auth.userId,
       text,
+      kind,
+      status,
       duration_mins: durationMins,
       start_time: body.startTime ?? null,
       source: machineAuth.ok ? 'claude' : 'manual',
@@ -124,7 +137,7 @@ export async function POST(req: NextRequest) {
   if (error?.code === '23505' && machineAuth.ok && body.requestId) {
     // Recover the winning insert when two copies of the same MCP request race.
     const { data: existing, error: retryLookupError } = await supabaseAdmin.from('meetings')
-      .select('id,text,duration_mins,start_time,job_id,location_text,lat,lng,notes')
+      .select('id,text,kind,status,duration_mins,start_time,job_id,location_text,lat,lng,notes')
       .eq('user_id', auth.userId).eq('integration_request_id', body.requestId).maybeSingle();
     if (retryLookupError) return NextResponse.json({ error: 'The meeting request may have been saved, but its result could not be verified.' }, { status: 503 });
     if (existing) return recoverExisting(existing);

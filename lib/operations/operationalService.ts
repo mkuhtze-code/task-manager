@@ -256,7 +256,7 @@ export async function reviseJob(
 
 export async function reviseMeeting(
   userId: string,
-  input: { meetingId: string; expectedUpdatedAt: string; changes: { text?: string; durationMins?: number; startAt?: string | null; jobId?: string | null; locationText?: string | null; lat?: number | null; lng?: number | null; notes?: string | null; summary?: string | null } },
+  input: { meetingId: string; expectedUpdatedAt: string; changes: { text?: string; kind?: 'appointment' | 'meeting' | 'call' | 'inspection' | 'event' | 'booking' | 'other'; status?: 'scheduled' | 'tentative' | 'completed' | 'cancelled' | 'no_show'; durationMins?: number; startAt?: string | null; jobId?: string | null; locationText?: string | null; lat?: number | null; lng?: number | null; notes?: string | null; summary?: string | null } },
   db: DbClient = supabaseAdmin,
 ) {
   if (!validTimestamp(input.expectedUpdatedAt)) reject('expectedUpdatedAt must be the timestamp returned by dokkit_list_meetings.');
@@ -265,6 +265,14 @@ export async function reviseMeeting(
   if (changes.text !== undefined) {
     if (typeof changes.text !== 'string' || !changes.text.trim() || changes.text.length > 300) reject('Meeting title must contain 1–300 characters.');
     patch.text = changes.text.trim();
+  }
+  if (changes.kind !== undefined) {
+    if (!['appointment','meeting','call','inspection','event','booking','other'].includes(changes.kind)) reject('kind must be a supported commitment category.');
+    patch.kind = changes.kind;
+  }
+  if (changes.status !== undefined) {
+    if (!['scheduled','tentative','completed','cancelled','no_show'].includes(changes.status)) reject('status must be a supported commitment lifecycle state.');
+    patch.status = changes.status;
   }
   if (changes.durationMins !== undefined) {
     if (!Number.isInteger(changes.durationMins) || changes.durationMins < 1 || changes.durationMins > 1440) reject('durationMins must be an integer from 1 to 1440.');

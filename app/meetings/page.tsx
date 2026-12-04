@@ -175,6 +175,7 @@ export default function MeetingsHome() {
     try {
       const json = await authedFetch('/api/meetings', {
         text: payload.text,
+        kind: payload.kind,
         durationMins: payload.durationMins,
         startTime: payload.startTime,
         jobId: payload.jobId,
@@ -226,7 +227,7 @@ export default function MeetingsHome() {
     (meeting: Meeting) => {
       if (!searchTerm) return true;
       const job = jobName(meeting.job_id);
-      return [meeting.text, meeting.location_text, meeting.source, job]
+      return [meeting.text, meeting.kind, meeting.location_text, meeting.source, job]
         .filter(Boolean)
         .some((value) =>
           String(value).toLowerCase().includes(searchTerm)
@@ -363,7 +364,7 @@ export default function MeetingsHome() {
   const totalVisible = sections.reduce((s, sec) => s + sec.items.length, 0);
 
   const filterCounts = {
-    all: meetings.length,
+    all: meetings.filter((meeting) => meeting.status !== 'cancelled').length,
     upcoming:
       surface.live.length +
       surface.today.length +
