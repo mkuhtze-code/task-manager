@@ -1884,12 +1884,16 @@ export function TodayPage() {
           // Partial work needs an explicit remaining estimate from the user.
           // Never derive it as a fraction of the original estimate.
           const remaining = u.remainingMins!;
+          // estimate_mins is cumulative: both display and capacity subtract
+          // logged_mins. Store spent + remaining so the explicit remaining
+          // estimate survives that subtraction exactly once.
+          const totalEstimate = totalEstimateMinsForPartial(spent, remaining);
 
           const partialPatch: Partial<Task> = {
             status: 'pending',
             started_at: null,
             logged_mins: spent,
-            estimate_mins: remaining,
+            estimate_mins: totalEstimate,
             surface_date: carryDate,
             due_today: false,
           };
@@ -1912,7 +1916,7 @@ export function TodayPage() {
                     status: 'pending' as const,
                     started_at: null,
                     logged_mins: spent,
-                    estimate_mins: remaining,
+                    estimate_mins: totalEstimate,
                     surface_date: carryDate,
                     due_today: false,
                   }
