@@ -57,6 +57,15 @@ describe('dayFit',
     expect(r.inferred).toBe(false);
   });
 
+  it('subtracts partial work already logged from the total effort estimate once', () => {
+    const r = capacityMinsForTask(
+      task({ estimate_mins: 60, logged_mins: 35, text: 'Update website' }),
+      []
+    );
+    expect(r.mins).toBe(25);
+    expect(r.inferred).toBe(false);
+  });
+
   it('marks high same-day history as anchor',
  () => {
     const history: HistoricalTask[] = [
