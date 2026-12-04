@@ -91,8 +91,8 @@ describe('Day intelligence product path', () => {
     expect(segments.find((segment) => segment.id === 'morning')?.rows.map((row) => row.task.id)).toContain('morning-call');
     expect(segments.find((segment) => segment.id === 'midday')?.rows.map((row) => row.task.id)).toContain('midday-email');
     expect(segments.find((segment) => segment.id === 'afternoon')?.rows.map((row) => row.task.id)).toContain('afternoon-invoice');
-    expect(segments.find((segment) => segment.id === 'flexible')?.rows.map((row) => row.task.id)).toContain('flexible-job-work');
-    expect(segments.find((segment) => segment.id === 'unplaced')?.rows ?? []).toHaveLength(0);
+    expect(segments.find((segment) => segment.id === 'unplaced')?.rows.map((row) => row.task.id)).toContain('flexible-job-work');
+    expect(segments.some((segment) => segment.id === 'flexible')).toBe(false);
 
     // This is the exact selector supplied to RealityCheckSheet by TodayPage.
     expect(tasksForRealityCheck(tasks, TODAY).map((task) => task.id)).toEqual(tasks.map((task) => task.id));
@@ -139,7 +139,9 @@ describe('Day intelligence product path', () => {
     expect(board).toContain('isDayAnchorWorkRow');
     expect(board).toContain('deriveDayObjectSegments');
     expect(board).toContain('today-period-board__all-day-work');
-    expect(board).toContain("segment.id === 'flexible'");
-    expect(board).toContain('data-placement={segment.id}');
+    expect(board).toContain('placementSegments');
+    expect(board).toContain('Work Dokkit couldn’t place');
+    expect(board).toContain('data-placement="exceptions"');
+    expect(board).toContain('data-reason={segment.id}');
   });
 });

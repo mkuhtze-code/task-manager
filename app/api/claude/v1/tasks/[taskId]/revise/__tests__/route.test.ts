@@ -54,14 +54,14 @@ describe('Claude task revision endpoint', () => {
   });
 
   it('stages an update-shaped Capture proposal and delegates the write to the shared commit route', async () => {
-    const { insert } = setup();
+    const { existing } = setup();
     const response = await POST(request({
       confirmed: true, requestId, expectedUpdatedAt: updatedAt,
       changes: { estimateMins: 60, locationText: '897 Ridge Road, Riverhead', timeRole: 'act', dueDate: '2026-12-03', surfaceDate: null },
     }), { params: { taskId } });
     expect(response.status).toBe(200);
     expect((await response.json()).updated).toBe(true);
-    expect(insert.insert).toHaveBeenCalledWith(expect.objectContaining({
+    expect(existing.insert).toHaveBeenCalledWith(expect.objectContaining({
       source: 'claude', request_id: requestId, status: 'needs_review',
       proposals: [expect.objectContaining({
         operation: 'update', existingTaskId: taskId, estimateMins: 60,

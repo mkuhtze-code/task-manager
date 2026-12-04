@@ -166,7 +166,7 @@ describe('Capture intelligence C3 — adversarial corpus', () => {
     expect(proposals.some((proposal) => proposal.locationText === 'Hobson Street')).toBe(true);
   });
 
-  it('keeps two independently grounded job tasks in Flexible, never unplaced', () => {
+  it('keeps two independently grounded job tasks in placement exceptions until a period is justified', () => {
     const { proposals } = resolved('At Mellons Bay, prepare the materials. At Riverside Apartments, invoice James.');
     const rows = proposals.map((proposal, index) => ({
       task: {
@@ -182,11 +182,10 @@ describe('Capture intelligence C3 — adversarial corpus', () => {
       remainingForThis: proposal.estimateMins ?? 30,
     })).filter((row) => !isDayAnchorWorkRow(row));
     const segments = deriveDayObjectSegments(rows, [], 0, undefined, TODAY);
-    const flexible = segments.find((segment) => segment.id === 'flexible')?.rows ?? [];
     const unplaced = segments.find((segment) => segment.id === 'unplaced')?.rows ?? [];
-    expect(flexible.some((row) => /materials/i.test(row.task.text ?? ''))).toBe(true);
-    expect(flexible.some((row) => /James/i.test(row.task.text ?? ''))).toBe(true);
-    expect(unplaced).toHaveLength(0);
+    expect(unplaced.some((row) => /materials/i.test(row.task.text ?? '') && row.task.job_id === 'job-mellons')).toBe(true);
+    expect(unplaced.some((row) => /James/i.test(row.task.text ?? '') && row.task.job_id === 'job-riverside')).toBe(true);
+    expect(segments.some((segment) => segment.id === 'flexible')).toBe(false);
   });
 
   it('keeps situational anchors isolated from dated action siblings', () => {

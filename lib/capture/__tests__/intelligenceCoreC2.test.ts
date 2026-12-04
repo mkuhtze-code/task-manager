@@ -194,8 +194,9 @@ describe('Capture intelligence core C2 — golden dump corpus', () => {
     const segments = deriveDayObjectSegments(rows.filter((row) => !isDayAnchorWorkRow(row)), [], 0, undefined, TODAY);
     expect(dayAnchors).toHaveLength(1);
     expect(segments.find((segment) => segment.id === 'midday')?.rows.map((row) => row.task.text)).toContain('Call Jordan');
-    expect(segments.find((segment) => segment.id === 'flexible')?.rows.some((row) => row.task.text?.includes('Prepare site materials'))).toBe(true);
-    expect(segments.find((segment) => segment.id === 'unplaced')?.rows.some((row) => row.task.text?.includes('Sort the paperwork'))).toBe(true);
-    expect(segments.find((segment) => segment.id === 'unplaced')?.rows.some((row) => row.task.text?.includes('Prepare site materials'))).toBe(false);
+    const placementExceptions = segments.find((segment) => segment.id === 'unplaced')?.rows ?? [];
+    expect(placementExceptions.some((row) => row.task.text?.includes('Prepare site materials'))).toBe(true);
+    expect(placementExceptions.some((row) => row.task.text?.includes('Sort the paperwork'))).toBe(true);
+    expect(segments.some((segment) => segment.id === 'flexible')).toBe(false);
   });
 });
