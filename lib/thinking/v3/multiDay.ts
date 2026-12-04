@@ -358,7 +358,7 @@ export function buildMultiDayAllocation(params: {
       uncertainIds: tasks.filter((task) => task.fit === 'unknown' || task.fit === 'uncertain' || task.fit === 'needs_context').map((task) => task.id),
       movableIds: tasks.filter((task) => task.movable && !task.protected).map((task) => task.id),
       overflowIds: tasks.filter((task) => unallocatedSet.has(task.id) && task.fit !== 'blocked').map((task) => task.id),
-      nextTaskId: day.taskIds[0] ?? null,
+      nextTaskId: day.plan.nextTaskId ?? day.taskIds[0] ?? null,
       status,
       remainingWorkMins: plannedTaskMins,
       dayRead: status === 'clear'
