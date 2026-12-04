@@ -139,6 +139,67 @@ export function orderSequenceItems(items: SequenceItem[]): SequenceItem[] {
 }
 
 /**
+ * Choose the smallest total carry that actually clears the capacity excess.
+ * Ties prefer later user-order items, leaving earlier work in place.
+ *
+ * Exact bounded subset-sum is cheap for normal day-sized candidate sets. A
+ * deterministic largest-first fallback protects runtime on pathological input.
+ */
+function selectCarryCandidates(candidates: SequenceItem[], excessMins: number): string[] {
+  if (candidates.length === 0) return [];
+
+  const ordered = [...candidates].sort(
+    (a, b) => b.orderIndex - a.orderIndex || b.capacityMins - a.capacityMins
+  );
+  const maxCost = Math.max(...ordered.map((item) => Math.max(0, Math.round(item.capacityMins))));
+  const limit = Math.ceil(excessMins + maxCost);
+
+  if (ordered.length > 80 || limit > 20000) {
+    const fallback = [...ordered].sort(
+      (a, b) => b.capacityMins - a.capacityMins || b.orderIndex - a.orderIndex
+    );
+    const selected: string[] = [];
+    let remaining = excessMins;
+    for (const item of fallback) {
+      if (remaining <= 0) break;
+      selected.push(item.id);
+      remaining -= Math.max(0, Math.round(item.capacityMins));
+    }
+    return selected;
+  }
+
+  const states = new Map<number, number[]>([[0, []]]);
+  for (let index = 0; index < ordered.length; index++) {
+    const cost = Math.max(0, Math.round(ordered[index].capacityMins));
+    if (cost <= 0) continue;
+    const snapshot = [...states.entries()];
+    for (const [sum, chosen] of snapshot) {
+      const next = sum + cost;
+      if (next <= limit && !states.has(next)) {
+        states.set(next, [...chosen, index]);
+      }
+    }
+  }
+
+  let bestSum = Number.POSITIVE_INFINITY;
+  let best: number[] | null = null;
+  for (const [sum, chosen] of states) {
+    if (sum < excessMins) continue;
+    if (
+      sum < bestSum ||
+      (sum === bestSum && (best == null || chosen.length < best.length))
+    ) {
+      bestSum = sum;
+      best = chosen;
+    }
+  }
+
+  // If safe candidates cannot clear the excess, carrying all of them is the
+  // only honest way to represent the remaining pressure.
+  return (best ?? ordered.map((_, index) => index)).map((index) => ordered[index].id);
+}
+
+/**
  * Plan which open items fit the remaining window and which may carry.
  */
 export function planCapacitySequence(params: {
@@ -171,29 +232,19 @@ export function planCapacitySequence(params: {
 
   const carryIds: string[] = [];
   if (totalLoadMins > window) {
-    const candidates = ordered
-      .filter(
-        (i) =>
-          i.durationKnown !== false &&
-          !protect.has(i.id) &&
-          !i.protectFromCarry &&
-          (i.urgency === 'flexible' || i.fit === 'carry_safe')
-      )
-      .sort((a, b) => {
-        const bySize = b.capacityMins - a.capacityMins;
-        if (bySize !== 0) return bySize;
-        return a.orderIndex - b.orderIndex;
-      });
+    const candidates = ordered.filter(
+      (i) =>
+        i.durationKnown !== false &&
+        !protect.has(i.id) &&
+        !i.protectFromCarry &&
+        (i.urgency === 'flexible' || i.fit === 'carry_safe')
+    );
 
-    let excess = totalLoadMins - window;
-    for (const c of candidates) {
-      if (excess <= 0) break;
-      carryIds.push(c.id);
-      excess -= c.capacityMins;
-    }
+    const excess = totalLoadMins - window;
+    carryIds.push(...selectCarryCandidates(candidates, excess));
     if (carryIds.length > 0) {
       reasons.push(`carry ${carryIds.length} flexible item(s) to free capacity`);
-    } else if (excess > 0) {
+    } else {
       reasons.push('day over capacity; nothing safe to auto-carry');
     }
   }
