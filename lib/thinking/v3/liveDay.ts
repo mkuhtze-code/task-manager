@@ -616,8 +616,16 @@ export function buildLiveDayPlan(params: {
   const movableIds = tasks
     .filter((t) => t.movable && !t.protected)
     .map((t) => t.id);
+  // An inferred duration may support provisional placement, but it is not
+  // strong enough to label an unplaced task as definite overflow.
   const overflowIds = tasks
-    .filter((t) => t.estimatedRemainingMins > 0 && !t.inWindow && t.fit !== 'blocked')
+    .filter(
+      (t) =>
+        t.durationKnown &&
+        t.estimatedRemainingMins > 0 &&
+        !t.inWindow &&
+        t.fit !== 'blocked'
+    )
     .map((t) => t.id);
 
   // Inferred durations participate in provisional placement and capacity.
