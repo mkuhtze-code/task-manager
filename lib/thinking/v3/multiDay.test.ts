@@ -179,6 +179,15 @@ describe('buildMultiDayAllocation', () => {
     expect(result.unallocatedReasons.work).toContain('Placement withheld');
   });
 
+  it('allocates a partially completed task using its explicit remaining effort, not remaining minus spent twice', () => {
+    // Reality Check stores a cumulative estimate: 35 minutes spent + 60 remaining.
+    const partial = task('partial', 95, 0, { logged_mins: 35 });
+    const result = allocate([partial], { workEnd: '10:00' });
+
+    expect(result.assignments.partial.date).toBe('2026-12-07');
+    expect(result.days[0].plan?.byId.partial?.estimatedRemainingMins).toBe(60);
+  });
+
   it('uses the current time for the first day and never allocates into elapsed time', () => {
     const late = new Date(2026, 11, 7, 8, 45);
     const result = allocate([task('a', 30, 0)], { now: late });
