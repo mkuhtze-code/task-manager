@@ -114,6 +114,38 @@ describe('planCapacitySequence', () => {
     expect(plan.carryIds).toEqual(['flexible-typed']);
   });
 
+  it('carries the minimum sufficient flexible load instead of the largest task', () => {
+    const plan = planCapacitySequence({
+      items: [
+        sequenceItemFromProfile({
+          id: 'anchor',
+          capacityMins: 30,
+          urgency: 'anchor',
+          protectFromCarry: true,
+          orderIndex: 0,
+        }),
+        sequenceItemFromProfile({
+          id: 'flex-40',
+          capacityMins: 40,
+          urgency: 'flexible',
+          protectFromCarry: false,
+          orderIndex: 1,
+        }),
+        sequenceItemFromProfile({
+          id: 'flex-30',
+          capacityMins: 30,
+          urgency: 'flexible',
+          protectFromCarry: false,
+          orderIndex: 2,
+        }),
+      ],
+      remainingWindowMins: 70,
+    });
+
+    expect(plan.totalLoadMins).toBe(100);
+    expect(plan.carryIds).toEqual(['flex-30']);
+  });
+
   it('returns empty carry when everything fits', () => {
     const plan = planCapacitySequence({
       items: [
