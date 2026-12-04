@@ -175,4 +175,6 @@ The web close-out flow now treats measured time and remaining work as separate f
 - The close-out payload is validated before any task mutation. Missing/duplicate task identities and invalid minute values abort the batch.
 - Partial, Carry and Skip remain excluded from clean duration training. Only clean Done evidence can affect duration estimates.
 
+Partial reshape preserves the task ledger's cumulative estimate invariant. If 35 minutes have been spent and 60 minutes remain, the task stores a 95-minute cumulative estimate alongside 35 logged minutes. Display and capacity then both resolve to 60 minutes remaining; the explicit remaining value is not reduced by the already-recorded work a second time. The multi-day allocator consumes that same remaining-work calculation.
+
 The task model currently has only pending / active / done states. Therefore Skip is still represented as a day-level decision while the task is carried to the next work surface; it is **not** a durable cancellation/archive state. A future task lifecycle design must add a non-destructive dismissed/cancelled state before Skip can mean "no longer needed". Do not interpret the Skip count as task deletion or completion.
