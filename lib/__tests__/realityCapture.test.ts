@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Task } from '@/lib/taskTypes';
-import { tasksForRealityCheck, buildRealityPrefillMaps, validateRealityUpdates, totalEstimateAfterPartial } from '@/lib/realityCapture';
+import { tasksForRealityCheck, buildRealityPrefillMaps, validateRealityUpdates, totalEstimateAfterPartial, historyObservationForUpdate } from '@/lib/realityCapture';
 
 function task(overrides: Partial<Task> = {}): Task {
   return {
@@ -75,6 +75,20 @@ describe('Reality Check evidence defaults and validation', () => {
     ]);
     expect(maps.outcomes).toEqual({ timed: 'done', untimed: 'carried' });
     expect(maps.actualMins.timed).toBe(35);
+  });
+
+  it('does not promote lifecycle fallback estimates into measured duration history', () => {
+    const unmeasured = historyObservationForUpdate(
+      task({ estimate_mins: 30, logged_mins: 0 }),
+      { taskId: 't1', outcome: 'done', actualMins: null }
+    );
+    const measured = historyObservationForUpdate(
+      task({ estimate_mins: 30, logged_mins: 18 }),
+      { taskId: 't1', outcome: 'done', actualMins: 18 }
+    );
+
+    expect(unmeasured).toBeNull();
+    expect(measured?.actual_mins).toBe(18);
   });
 
   it('requires explicit positive whole-minute remaining work for partial outcomes', () => {
