@@ -102,6 +102,7 @@ import {
   summarizeReshape,
   tasksForRealityCheck,
   historyObservationForUpdate,
+  totalEstimateMinsForPartial,
   validateRealityUpdates,
   saveDayClose,
   consumeMorningPlanMessage,
