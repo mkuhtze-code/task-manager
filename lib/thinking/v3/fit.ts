@@ -212,9 +212,9 @@ export function decideTaskFit(input: FitInput): FitDecision {
       durationLevel,
     };
   }
-  // Due today is a signal; learned same-day/carry behaviour and capacity
-  // still decide whether this work is protected or can move.
-  if (input.dueToday) reasons.push('due today');
+  // A reached due date is a signal; on later planning days this may be overdue,
+  // not literally due today. Learned behaviour and capacity still decide fit.
+  if (input.dueToday) reasons.push('due date reached');
 
   const sameDayEvidenceSamples = (input.sameDaySamples ?? 0) > 0
     ? input.sameDaySamples!

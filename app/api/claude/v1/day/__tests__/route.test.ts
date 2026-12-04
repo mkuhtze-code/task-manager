@@ -211,8 +211,9 @@ describe('read-only day API travel projection', () => {
     expect(body.travel.stops[0].location).toBe('Mellons Bay');
     expect(body.travel.stops[0].job.location).toBe('Mellons Bay');
     expect(body.writeContract).toMatchObject({
-      scope: 'capture_proposals_only',
-      reviewRequired: true,
+      scope: 'capture_and_confirmed_scoped_writes',
+      captureReviewRequired: true,
+      directWriteConfirmationRequired: true,
       directConfirmedWrites: 'separate_scoped_tools',
       autonomousMutation: false,
     });

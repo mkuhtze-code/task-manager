@@ -47,10 +47,10 @@ describe('decideTaskFit', () => {
       duration: null,
     });
     expect(d.fit).toBe('carry_safe');
-    expect(d.reasons).toContain('due today');
+    expect(d.reasons).toContain('due date reached');
   });
 
-  it('does not bypass neutral protection when due today but learning is absent', () => {
+  it('does not bypass neutral protection when the due date has been reached but learning is absent', () => {
     const d = decideTaskFit({
       capacityMins: 90, remainingWindowMins: 40, sameDayRate: null,
       protectFromCarry: true, dueToday: true, hasIntendedTime: false,

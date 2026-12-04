@@ -501,13 +501,16 @@ export type TaskLifecycleAction = 'start' | 'stop' | 'complete';
  */
 export async function applyTaskLifecycle(
   userId: string,
-  input: { taskId: string; requestId: string; action: TaskLifecycleAction },
+  input: { taskId: string; requestId: string; expectedUpdatedAt: string; action: TaskLifecycleAction },
   db: DbClient = supabaseAdmin,
 ) {
   const { data: task, error: taskError } = await db.from('tasks').select('*')
     .eq('id', input.taskId).eq('user_id', userId).maybeSingle();
   if (taskError) throw taskError;
   if (!task) reject('Task not found in this workspace.');
+  if (!validTimestamp(input.expectedUpdatedAt)) reject('expectedUpdatedAt must be copied from the task updated_at value.');
+  // The transactional RPC checks the token after its idempotency receipt lookup:
+  // successful retries must replay even though the first write advanced updated_at.
 
   const now = new Date().toISOString();
   let actualMins: number | null = null;
@@ -570,7 +573,7 @@ export async function applyTaskLifecycle(
     p_action: input.action,
     p_request_id: input.requestId,
     p_now: now,
-    p_expected_updated_at: task.updated_at ?? null,
+    p_expected_updated_at: input.expectedUpdatedAt,
     p_expected_status: task.status,
     p_expected_started_at: task.started_at ?? null,
     p_actual_mins: input.action === 'complete' ? actualMins : null,
