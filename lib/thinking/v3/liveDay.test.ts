@@ -207,7 +207,7 @@ describe('buildLiveDayPlan contextual fit selection', () => {
       orderedIds: ['known', 'unknown'],
       history: [],
       remainingWindowMins: 30,
-      workEndMins: 10 * 60,
+      workEndMins: 9 * 60 + 30,
       remainingWorkMins: 15,
     });
 
