@@ -5,6 +5,13 @@ import { deriveTodayCapacity, isTaskDemandForDay } from '@/lib/today/dayCapacity
 import { DAY_SEGMENTS, inferredDayPartMinute, taskMinute } from '@/lib/today/dayObject';
 import { deriveDayTravelProjection } from '@/lib/today/dayTravelProjection';
 import { resolveTodayTravelWindow } from '@/lib/today/travelRegime';
+import type { Task } from '@/lib/taskTypes';
+import { buildMultiDayAllocation } from '@/lib/thinking/v3/multiDay';
+import { buildRuntimeObservations } from '@/lib/thinking/runtimeObservations';
+import { fetchDurationHistory } from '@/lib/thinking/loadDurationHistory';
+import { computeAvailability, buildDayCommitments } from '@/lib/calendar/planning';
+import { deriveTravelDayCommitments } from '@/lib/today/travelDayCommitments';
+import { profileFromSettings } from '@/lib/userProfile';
 
 export const runtime = 'nodejs';
 
@@ -55,7 +62,7 @@ export async function GET(request: NextRequest) {
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
   const { data: savedSettings, error: settingsLookupError } = await supabaseAdmin
-    .from('user_settings').select('timezone,work_start,work_end,work_days').eq('user_id', auth.userId).maybeSingle();
+    .from('user_settings').select('timezone,work_start,work_end,work_days,role,work_type,carry_style,day_shape,soft_cost_scale,same_day_protection,jobs_emphasis,travel_emphasis,meetings_emphasis,onboarding_answers').eq('user_id', auth.userId).maybeSingle();
   if (settingsLookupError) {
     console.error('[claude-day] settings lookup failed', settingsLookupError.message);
     return NextResponse.json({ error: 'Could not read workspace settings.' }, { status: 500 });
@@ -76,13 +83,21 @@ export async function GET(request: NextRequest) {
   const nextDayLabel = new Date(day + 'T12:00:00Z');
   nextDayLabel.setUTCDate(nextDayLabel.getUTCDate() + 1);
   const dayEnd = zonedBoundary(nextDayLabel.toISOString().slice(0, 10), '00:00', timeZone);
+  const horizonEndLabelDate = new Date(day + 'T12:00:00Z');
+  horizonEndLabelDate.setUTCDate(horizonEndLabelDate.getUTCDate() + 14);
+  const horizonEndLabel = horizonEndLabelDate.toISOString().slice(0, 10);
+  const horizonEnd = zonedBoundary(horizonEndLabel, '00:00', timeZone);
 
-  const [taskResult, meetingResult, eventResult, jobResult, tripResult] = await Promise.all([
+  const [taskResult, meetingResult, eventResult, jobResult, tripResult, durationHistory, futureMeetingResult, futureEventResult, futureTripResult] = await Promise.all([
     supabaseQueryTasks(auth.userId),
     supabaseQueryMeetings(auth.userId, dayStart.toISOString(), dayEnd.toISOString()),
     supabaseQueryEvents(auth.userId, dayStart.toISOString(), dayEnd.toISOString()),
     supabaseQueryJobs(auth.userId),
     supabaseQueryTravelTrip(auth.userId, day),
+    fetchDurationHistory(supabaseAdmin, auth.userId, 250),
+    supabaseAdmin.from('meetings').select('id,text,duration_mins,start_time,source,job_id,location_text').eq('user_id', auth.userId).gte('start_time', dayEnd.toISOString()).lt('start_time', horizonEnd.toISOString()).neq('source', 'outlook'),
+    supabaseAdmin.from('calendar_events').select('id,title,start_at,end_at,all_day,location,status').eq('user_id', auth.userId).neq('status', 'cancelled').lt('start_at', horizonEnd.toISOString()).gt('end_at', dayEnd.toISOString()),
+    supabaseAdmin.from('trips').select('id,name,start_date,end_date,intent').eq('user_id', auth.userId).lte('start_date', horizonEndLabel).gte('end_date', nextDayLabel.toISOString().slice(0, 10)),
   ]);
   const failure = [taskResult, meetingResult, eventResult, jobResult, tripResult].find((result) => result.error);
   if (failure?.error) {
@@ -90,7 +105,8 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Could not read the day ledger.' }, { status: 500 });
   }
 
-  const tasks = (taskResult.data ?? []).filter((task) => !task.surface_date || task.surface_date.slice(0, 10) <= day);
+  const plannerSourceTasks = taskResult.data ?? [];
+  const tasks = plannerSourceTasks.filter((task) => !task.surface_date || task.surface_date.slice(0, 10) <= day);
   const meetings = (meetingResult.data ?? []).filter((meeting) => meeting.source !== 'outlook');
   const events = (eventResult.data ?? []).filter((event) => event.status !== 'cancelled');
   const jobs = jobResult.data ?? [];
@@ -178,6 +194,7 @@ export async function GET(request: NextRequest) {
     workEnd: string;
   } = null;
   let travelProjection: ReturnType<typeof deriveDayTravelProjection> | null = null;
+  let dayPlan: Record<string, unknown> | null = null;
 
   // Today uses the remaining work window. Future dates use the full saved
   // work window from its start; past dates do not pretend to have available
@@ -241,6 +258,198 @@ export async function GET(request: NextRequest) {
       workStart: travelWindow.startClock,
       workEnd: travelWindow.endClock,
     };
+
+    // Use the same deterministic allocation engine as Today and Selected Day.
+    // This read-only snapshot exposes actual requested-day placements, not a
+    // separately reconstructed approximation of task placement.
+    const plannerTasks = plannerSourceTasks.map((task, index) => ({
+      ...task,
+      source: task.source === 'came_up' || task.source === 'starter' ? task.source : 'planned',
+      estimate_mins: Number(task.estimate_mins || 0),
+      logged_mins: Number(task.logged_mins || 0),
+      started_at: task.started_at ?? null,
+      due_today: Boolean(task.due_today),
+      order_index: Number(task.order_index ?? index),
+      created_at: task.created_at ?? new Date(0).toISOString(),
+      surface_date: task.surface_date ?? null,
+      intended_time: (task.surface_date && task.surface_date.slice(0, 10) < day) || (task.due_date && task.due_date.slice(0, 10) < day) ? null : task.intended_time ?? null,
+      location_text: task.location_text ?? null,
+      lat: null,
+      lng: null,
+      requires_visit: null,
+      drive_mins_to_next: 0,
+      route_polyline: null,
+      info: '',
+      job_id: task.job_id ?? null,
+      original_input: task.original_input ?? null,
+      time_role: task.time_role ?? null,
+      trigger_condition: task.trigger_condition ?? null,
+    })) as Task[];
+    const plannerCommitments = [
+      ...localMeetings.filter((meeting) => meeting.start_time).map((meeting) => ({
+        start: new Date(meeting.start_time as string),
+        end: new Date(new Date(meeting.start_time as string).getTime() + Number(meeting.duration_mins || 0) * 60000),
+      })),
+      ...localEvents.map((event) => ({ start: new Date(event.start_at), end: new Date(event.end_at) })),
+    ];
+    const untimedMeetingReserve = day === today ? meetings
+      .filter((meeting) => !meeting.start_time)
+      .reduce((sum, meeting) => sum + Math.max(0, Number(meeting.duration_mins || 0)), 0) : 0;
+    const futureMeetingRows = futureMeetingResult.data ?? [];
+    const futureEventRows = futureEventResult.data ?? [];
+    const futureTrips = Array.isArray(futureTripResult.data) ? futureTripResult.data : [];
+    const futureTripIds = [...new Set(futureTrips.map((item: any) => item.id).filter(Boolean))];
+    const futureTripDayResult = futureTripIds.length
+      ? await supabaseAdmin.from('trip_days').select('id,trip_id,date').in('trip_id', futureTripIds).gte('date', nextDayLabel.toISOString().slice(0, 10)).lt('date', horizonEndLabel)
+      : { data: [], error: null };
+    const futureTripDays = Array.isArray(futureTripDayResult.data) ? futureTripDayResult.data : [];
+    const futureActivitiesResult = futureTripDays.length
+      ? await supabaseAdmin.from('activities').select('id,text,activity_type,fixed_time,time_type,location_text,trip_day_id,status,stop_kind,presence,estimate_mins,job_id').eq('user_id', auth.userId).in('trip_day_id', futureTripDays.map((item: any) => item.id))
+      : { data: [], error: null };
+    const futureActivities = futureActivitiesResult.data ?? [];
+    const futurePlanningUnavailable = Boolean(
+      futureMeetingResult.error || futureEventResult.error || futureTripResult.error ||
+      futureTripDayResult.error || futureActivitiesResult.error
+    );
+    const planningStartMins = Number(travelWindow.startClock.slice(0, 2)) * 60 + Number(travelWindow.startClock.slice(3, 5));
+    const planningEndMins = Number(travelWindow.endClock.slice(0, 2)) * 60 + Number(travelWindow.endClock.slice(3, 5));
+    const futureDays = [];
+    for (let offset = 1; offset < 14; offset += 1) {
+      const futureDateObj = new Date(day + 'T12:00:00Z');
+      futureDateObj.setUTCDate(futureDateObj.getUTCDate() + offset);
+      const futureDate = futureDateObj.toISOString().slice(0, 10);
+      const futureStart = zonedBoundary(futureDate, '00:00', timeZone);
+      const futureEndDateObj = new Date(futureDate + 'T12:00:00Z');
+      futureEndDateObj.setUTCDate(futureEndDateObj.getUTCDate() + 1);
+      const futureEnd = zonedBoundary(futureEndDateObj.toISOString().slice(0, 10), '00:00', timeZone);
+      const dayMeetings = futureMeetingRows.filter((meeting: any) =>
+        meeting.start_time && dateParts(new Date(meeting.start_time), timeZone).year + '-' +
+          dateParts(new Date(meeting.start_time), timeZone).month + '-' +
+          dateParts(new Date(meeting.start_time), timeZone).day === futureDate
+      ).map((meeting: any) => ({
+        ...meeting,
+        start_time: meeting.start_time ? localizeInstant(meeting.start_time, timeZone).toISOString() : null,
+      }));
+      const dayEvents = futureEventRows.filter((event: any) =>
+        new Date(event.end_at).getTime() > futureStart.getTime() &&
+        new Date(event.start_at).getTime() < futureEnd.getTime()
+      ).map((event: any) => ({
+        ...event,
+        start_at: localizeInstant(event.start_at, timeZone).toISOString(),
+        end_at: localizeInstant(event.end_at, timeZone).toISOString(),
+      }));
+      const commitmentsForDay = buildDayCommitments({ calendarEvents: dayEvents, meetings: dayMeetings });
+      const futureDayStart = localWallDate(futureDate, travelWindow.startClock.slice(0, 2), travelWindow.startClock.slice(3, 5));
+      const isWorkDay = settings.work_days.includes(futureDayStart.getDay()) && planningEndMins > planningStartMins;
+      const fixedTaskCommitments = plannerTasks
+        .filter((task) => {
+          if (!task.intended_time || !/^\d{1,2}:\d{2}$/.test(task.intended_time) || task.estimate_mins <= 0 || task.time_role === 'deadline') return false;
+          const surfaceDate = task.surface_date?.slice(0, 10);
+          const dueDate = task.due_date?.slice(0, 10);
+          if (dueDate && dueDate < day) return false;
+          const fixedDate = surfaceDate ? (surfaceDate >= day ? surfaceDate : day) : (dueDate && dueDate >= day ? dueDate : day);
+          return fixedDate === futureDate;
+        })
+        .map((task) => {
+          const [hour, minute] = task.intended_time!.split(':').map(Number);
+          const startAt = localWallDate(futureDate, String(hour).padStart(2, '0'), String(minute).padStart(2, '0'));
+          return { start: startAt, end: new Date(startAt.getTime() + Math.max(0, task.estimate_mins - task.logged_mins) * 60000) };
+        });
+      const availability = computeAvailability({
+        now: futureDayStart,
+        workStartMins: planningStartMins,
+        workEndMins: planningEndMins,
+        isWorkDay,
+        commitments: [...commitmentsForDay, ...fixedTaskCommitments],
+      });
+      const dayTripDays = futureTripDays.filter((tripDay: any) => tripDay.date === futureDate);
+      const dayActivities = futureActivities.filter((activity: any) =>
+        dayTripDays.some((tripDay: any) => tripDay.id === activity.trip_day_id)
+      );
+      const travelCommitments = dayTripDays.flatMap((tripDay: any) => {
+        const tripRow = futureTrips.find((item: any) => item.id === tripDay.trip_id);
+        return tripRow
+          ? deriveTravelDayCommitments(dayActivities.filter((activity: any) => activity.trip_day_id === tripDay.id), futureDate, tripRow.id).planning
+          : [];
+      });
+      const futureTravel = deriveDayTravelProjection({
+        stops: dayActivities,
+        minutesLeftInWorkWindow: isWorkDay ? Math.max(0, planningEndMins - planningStartMins) : 0,
+        fullWorkWindowMins: Math.max(0, planningEndMins - planningStartMins),
+        availableTaskMins: availability.availableMinutes,
+      });
+      futureDays.push({
+        date: futureDate,
+        commitments: [...commitmentsForDay, ...travelCommitments],
+        reservedMins: Math.max(0, availability.availableMinutes - futureTravel.taskCapacity),
+        ...(futurePlanningUnavailable ? { unavailableReason: 'Future calendar and Travel commitments could not be verified.' } : {}),
+      });
+    }
+    const planningProfile = profileFromSettings(settings ?? {});
+    const allocation = buildMultiDayAllocation({
+      startDate: day,
+      now: wallNow,
+      horizonDays: 14,
+      workDays: settings.work_days,
+      workStart: travelWindow.startClock,
+      workEnd: travelWindow.endClock,
+      tasks: plannerTasks,
+      history: durationHistory,
+      runtime: buildRuntimeObservations(durationHistory, {
+        userId: auth.userId,
+        updatedAt: new Date().toISOString(),
+        timezone: timeZone,
+        softFloorMins: planningProfile.softFloorBaseMins,
+        anchorSameDayRate: planningProfile.anchorSameDayRate,
+        flexibleSameDayRate: planningProfile.flexibleSameDayRate,
+      }),
+      days: [{
+        date: day,
+        commitments: plannerCommitments,
+        reservedMins: untimedMeetingReserve + Math.max(0, travelProjection.blockedMins),
+      }, ...futureDays],
+    });
+    const requestedPlanDay = allocation.days.find((item) => item.date === day);
+    const toAssignment = (assignment: (typeof allocation.assignments)[string]) => ({
+      taskId: assignment.taskId,
+      date: assignment.date,
+      fixed: assignment.fixed,
+      projectedStartAt: assignment.projectedStartMs == null ? null : new Date(assignment.projectedStartMs).toISOString(),
+      projectedEndAt: assignment.projectedEndMs == null ? null : new Date(assignment.projectedEndMs).toISOString(),
+      durationKnown: assignment.durationKnown,
+      reason: assignment.reason,
+    });
+    const assignments = Object.values(allocation.assignments).map(toAssignment);
+    dayPlan = {
+      authority: 'deterministic_multi_day_allocator',
+      scope: '14_day_horizon',
+      requestedDate: day,
+      startDate: allocation.startDate,
+      endDate: allocation.endDate,
+      days: allocation.days.map((item) => ({
+        date: item.date,
+        isWorkDay: item.isWorkDay,
+        availableMins: item.availableMins,
+        placedTaskIds: [
+          ...item.taskIds,
+          ...Object.values(allocation.assignments).filter((assignment) => assignment.date === item.date && assignment.fixed).map((assignment) => assignment.taskId),
+        ],
+      })),
+      placedTaskIds: [
+        ...(requestedPlanDay?.taskIds ?? []),
+        ...Object.values(allocation.assignments).filter((assignment) => assignment.date === day && assignment.fixed).map((assignment) => assignment.taskId),
+      ],
+      assignments,
+      unplaced: allocation.unallocatedIds.map((taskId) => ({
+        taskId,
+        reason: allocation.unallocatedReasons[taskId] ?? 'No placement was produced within the planning horizon.',
+      })),
+      freeWindows: (requestedPlanDay?.plan?.freeWindows ?? []).map((window) => ({
+        startAt: new Date(window.startMs).toISOString(),
+        endAt: new Date(window.endMs).toISOString(),
+        minutes: window.mins,
+      })),
+    };
   }
 
   const periods = DAY_SEGMENTS
@@ -255,7 +464,8 @@ export async function GET(request: NextRequest) {
     const surfaceDate = task.surface_date?.slice(0, 10) ?? null;
     const isCarriedForward = surfaceDate !== null && surfaceDate < day;
     // A clock time belongs to the day on which the task was surfaced.
-    const intendedTime = isCarriedForward ? null : task.intended_time ?? null;
+    const deadlineTime = task.time_role === 'deadline' ? task.intended_time ?? null : null;
+    const intendedTime = isCarriedForward || task.time_role === 'deadline' || (task.due_date && task.due_date.slice(0, 10) < day) ? null : task.intended_time ?? null;
     const explicitMinute = taskMinute(intendedTime);
     const inferredMinute = !isCarriedForward && explicitMinute == null
       ? inferredDayPartMinute({
@@ -291,6 +501,7 @@ export async function GET(request: NextRequest) {
       durationKnown: Number(task.estimate_mins || 0) > 0,
       dueDate: task.due_date ?? null,
       intendedTime,
+      deadlineTime,
       period,
       timeRole: task.time_role ?? null,
       surfaceDate,
@@ -365,6 +576,7 @@ export async function GET(request: NextRequest) {
     timeZone,
     generatedAt: new Date().toISOString(),
     capacity,
+    dayPlan,
     periods,
     commitments,
     travel,
@@ -376,7 +588,7 @@ export async function GET(request: NextRequest) {
 
 async function supabaseQueryTasks(userId: string) {
   return supabaseAdmin.from('tasks')
-    .select('id,text,original_input,status,estimate_mins,logged_mins,surface_date,due_date,intended_time,time_role,job_id,location_text,order_index,created_at,updated_at,started_at')
+    .select('id,text,original_input,status,source,estimate_mins,logged_mins,surface_date,due_date,intended_time,time_role,trigger_condition,job_id,location_text,order_index,created_at,updated_at,started_at,due_today')
     .eq('user_id', userId).neq('status', 'done').order('order_index', { ascending: true });
 }
 async function supabaseQueryMeetings(userId: string, start: string, end: string) {
