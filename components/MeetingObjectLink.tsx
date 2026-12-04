@@ -30,6 +30,7 @@ export default function MeetingObjectLink({
     pressure === 'now' ? 'live' :
     pressure === 'soon' ? 'soon' :
     pressure === 'done' ? 'past' : 'upcoming';
+  const kindLabel = meeting.kind && meeting.kind !== 'meeting' ? meeting.kind.replace('_', ' ') : null;
   const accessibleState = openActionCount > 0
     ? ', ' + openActionCount + ' open actions'
     : hasNotes || hasSummary ? ', captured' : '';
@@ -45,7 +46,7 @@ export default function MeetingObjectLink({
       identity={meeting.text}
       glance={<span title={relativeLine || undefined}>{timeWindow} · {stateLabel}{openActionCount > 0 ? ' · ' + openActionCount + ' open' : ''}</span>}
       context={[jobName, meeting.location_text].filter(Boolean).join(' · ') || null}
-      trailing={meeting.source === 'outlook' ? <span className="meeting-source-tag" title="Outlook calendar" aria-label="From Outlook">Outlook</span> : null}
+      trailing={<span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>{kindLabel ? <span className="meeting-source-tag">{kindLabel}</span> : null}{meeting.source === 'outlook' ? <span className="meeting-source-tag" title="Outlook calendar" aria-label="From Outlook">Outlook</span> : null}</span>}
     />
   );
 }

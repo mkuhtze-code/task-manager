@@ -55,3 +55,15 @@ Meeting observations and decisions remain evidence. A meeting action is promoted
 - No permanent-delete or account/security/preferences capability is added to MCP.
 - All machine writes remain explicit, confirmed and version-checked.
 - Migrations are additive and must preserve existing meeting, participant, observation, decision, action and media records.
+
+
+## Commitment categories and lifecycle (first implementation slice)
+
+The canonical Dokkit-owned commitment row carries:
+
+- `kind`: appointment, meeting, call, inspection, event, booking or other
+- `status`: scheduled, tentative, completed, cancelled or no_show
+
+Both fields are additive with safe defaults (`meeting` and `scheduled`) for existing records. Source remains provenance and is not overloaded to represent category. The create form and MCP create/revise contracts use the same enumerations. Today reads the category and lifecycle fields from the same record; cancelled commitments do not consume Today capacity, and completed/no-show records are classified as earlier work.
+
+External calendar events remain provider-owned and read-only. This pass does not mutate provider records or change their sync identity.

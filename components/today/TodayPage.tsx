@@ -725,7 +725,7 @@ export function TodayPage() {
     nextDay.setDate(nextDay.getDate() + 1);
     const meetingsPromise = supabase
       .from('meetings')
-      .select('id, text, duration_mins, start_time, source')
+      .select('id, text, kind, status, duration_mins, start_time, source, job_id, location_text')
       .or(
         `start_time.is.null,and(start_time.gte.${dayStart.toISOString()},start_time.lt.${nextDay.toISOString()})`
       );
@@ -734,7 +734,7 @@ export function TodayPage() {
     horizonEnd.setDate(horizonEnd.getDate() + 14);
     const futureMeetingsPromise = supabase
       .from('meetings')
-      .select('id, text, duration_mins, start_time, source')
+      .select('id, text, kind, status, duration_mins, start_time, source, job_id, location_text')
       .gte('start_time', nextDay.toISOString())
       .lt('start_time', horizonEnd.toISOString())
       .neq('source', 'outlook');

@@ -58,6 +58,8 @@ describe('remote MCP transport',()=>{
   for (const name of ['dokkit_start_task','dokkit_stop_task','dokkit_complete_task']) {
    expect(byName.get(name)?.inputSchema.required).toContain('expectedUpdatedAt');
   }
+  expect(byName.get('dokkit_create_meeting')?.inputSchema.properties).toHaveProperty('kind');
+  expect(byName.get('dokkit_revise_meeting')?.inputSchema.properties).toHaveProperty('changes');
   expect(byName.get('dokkit_revise_inbox_proposal')?.inputSchema.required).toContain('confirmed');
   expect(byName.get('dokkit_dismiss_inbox_proposals')?.inputSchema.required).toContain('confirmed');
   expect(body.result.tools.every((tool:{name:string})=>!/(account|profile|preference|security|billing|entitlement|connection)/i.test(tool.name))).toBe(true);

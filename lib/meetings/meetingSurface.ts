@@ -182,6 +182,14 @@ export function classifyMeeting(
     leavesBehind,
   };
 
+  if (meeting.status === 'completed' || meeting.status === 'no_show') {
+    const startMs = meeting.start_time ? new Date(meeting.start_time).getTime() : null;
+    const validStart = startMs !== null && Number.isFinite(startMs);
+    const endMs = validStart ? startMs + durationMins * 60000 : null;
+    const rel = validStart ? buildRelativeLine('past', startMs, endMs, nowMs, now) : { line: 'Completed', minsToBoundary: null };
+    return { ...base, phase: 'past', phaseLabel: meeting.status === 'no_show' ? 'Did not attend' : 'Completed', pressure: openActionCount > 0 ? 'open' : 'done', startMs: validStart ? startMs : null, endMs, relativeLine: rel.line, minsToBoundary: null };
+  }
+
   if (!meeting.start_time) {
     return {
       ...base,
@@ -319,6 +327,7 @@ export function buildMeetingsSurfaceModel(params: {
   const past: Meeting[] = [];
 
   for (const m of params.meetings) {
+    if (m.status === 'cancelled') continue;
     const model = classifyMeeting(m, now, openMap[m.id] ?? 0);
     rows[m.id] = model;
     switch (model.phase) {

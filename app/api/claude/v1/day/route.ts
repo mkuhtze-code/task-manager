@@ -95,7 +95,7 @@ export async function GET(request: NextRequest) {
     supabaseQueryJobs(auth.userId),
     supabaseQueryTravelTrip(auth.userId, day),
     fetchDurationHistory(supabaseAdmin, auth.userId, 250),
-    supabaseAdmin.from('meetings').select('id,text,duration_mins,start_time,source,job_id,location_text').eq('user_id', auth.userId).gte('start_time', dayEnd.toISOString()).lt('start_time', horizonEnd.toISOString()).neq('source', 'outlook'),
+    supabaseAdmin.from('meetings').select('id,text,kind,status,duration_mins,start_time,source,job_id,location_text').eq('user_id', auth.userId).gte('start_time', dayEnd.toISOString()).lt('start_time', horizonEnd.toISOString()).neq('source', 'outlook'),
     supabaseAdmin.from('calendar_events').select('id,title,start_at,end_at,all_day,location,status').eq('user_id', auth.userId).neq('status', 'cancelled').lt('start_at', horizonEnd.toISOString()).gt('end_at', dayEnd.toISOString()),
     supabaseAdmin.from('trips').select('id,name,start_date,end_date,intent').eq('user_id', auth.userId).lte('start_date', horizonEndLabel).gte('end_date', nextDayLabel.toISOString().slice(0, 10)),
   ]);
@@ -107,7 +107,7 @@ export async function GET(request: NextRequest) {
 
   const plannerSourceTasks = taskResult.data ?? [];
   const tasks = plannerSourceTasks.filter((task) => !task.surface_date || task.surface_date.slice(0, 10) <= day);
-  const meetings = (meetingResult.data ?? []).filter((meeting) => meeting.source !== 'outlook');
+  const meetings = (meetingResult.data ?? []).filter((meeting) => meeting.source !== 'outlook' && !['cancelled', 'completed', 'no_show'].includes(meeting.status ?? 'scheduled'));
   const events = (eventResult.data ?? []).filter((event) => event.status !== 'cancelled');
   const jobs = jobResult.data ?? [];
   const settings = savedSettings;
@@ -295,7 +295,7 @@ export async function GET(request: NextRequest) {
     const untimedMeetingReserve = day === today ? meetings
       .filter((meeting) => !meeting.start_time)
       .reduce((sum, meeting) => sum + Math.max(0, Number(meeting.duration_mins || 0)), 0) : 0;
-    const futureMeetingRows = futureMeetingResult.data ?? [];
+    const futureMeetingRows = (futureMeetingResult.data ?? []).filter((meeting: any) => !['cancelled', 'completed', 'no_show'].includes(meeting.status ?? 'scheduled'));
     const futureEventRows = futureEventResult.data ?? [];
     const futureTrips = Array.isArray(futureTripResult.data) ? futureTripResult.data : [];
     const futureTripIds = [...new Set(futureTrips.map((item: any) => item.id).filter(Boolean))];
@@ -593,7 +593,7 @@ async function supabaseQueryTasks(userId: string) {
 }
 async function supabaseQueryMeetings(userId: string, start: string, end: string) {
   return supabaseAdmin.from('meetings')
-    .select('id,text,duration_mins,start_time,source,job_id,location_text')
+    .select('id,text,kind,status,duration_mins,start_time,source,job_id,location_text')
     .eq('user_id', userId).or('start_time.is.null,and(start_time.gte.' + start + ',start_time.lt.' + end + ')');
 }
 async function supabaseQueryEvents(userId: string, start: string, end: string) {

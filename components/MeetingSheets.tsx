@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import type { Job } from '@/lib/jobTypes';
 import type { CapturedMedia } from '@/lib/meetingCapture';
+import type { CommitmentKind } from '@/lib/meetingTypes';
 import { parseMins, localDateStr } from '@/lib/timeFormat';
 import { parseMeetingInput, combineDateAndTime, meetingPrefillFacets, resolveMeetingSubmitFacets } from '@/lib/meetingUtils';
 import type { JobLocationCandidate } from '@/lib/unifiedInput/resolve';
@@ -18,6 +19,7 @@ import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
 
 export type NewMeetingPayload = {
   text: string;
+  kind: CommitmentKind;
   durationMins: number;
   startTime: string | null;
   jobId: string | null;
@@ -51,6 +53,9 @@ export function NewMeetingSheet(props: {
   const today = localDateStr(new Date());
 
   const [text, setText] = useState(initialText);
+  const [kind, setKind] = useState<CommitmentKind>('meeting');
+  const kindLabels: Record<CommitmentKind, string> = { appointment: 'Appointment', meeting: 'Meeting', call: 'Call', inspection: 'Inspection', event: 'Event', booking: 'Booking', other: 'Commitment' };
+  const commitmentLabel = kindLabels[kind];
   const [durationInput, setDurationInput] = useState('30m');
   const [dateInput, setDateInput] = useState(initialDate || today);
   const [timeInput, setTimeInput] = useState(initialTime);
@@ -115,6 +120,7 @@ export function NewMeetingSheet(props: {
     );
     onCreate({
       text: title,
+      kind,
       durationMins: mins,
       startTime: combineDateAndTime(finalFacets.date, finalFacets.clock),
       jobId,
@@ -133,14 +139,21 @@ export function NewMeetingSheet(props: {
     <div className="sheet-backdrop" onClick={onClose}>
       <div ref={dialogRef} className="capture-sheet new-meeting-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Record a meeting">
         <div className="task-detail-header ins-detail-sheet-header" style={{ marginBottom: 0 }}>
-          <div className="settings-panel-title">Record a meeting</div>
+          <div className="settings-panel-title">Record a commitment</div>
           <SheetDismiss onDismiss={onClose} label="Close" />
         </div>
 
-        <p className="job-detail-kicker">Meeting</p>
+        <p className="job-detail-kicker">{commitmentLabel}</p>
         <p style={{ fontSize: 12, color: 'var(--ink-soft)', margin: '0 0 10px', lineHeight: 1.4 }}>
           Give this meeting a starting point.
         </p>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <label className="settings-label" htmlFor="new-commitment-kind">Type</label>
+          <select id="new-commitment-kind" value={kind} onChange={(event) => setKind(event.target.value as CommitmentKind)}>
+            <option value="meeting">Meeting</option><option value="appointment">Appointment</option><option value="call">Call</option><option value="inspection">Inspection</option><option value="booking">Booking</option><option value="event">Event</option><option value="other">Other commitment</option>
+          </select>
+        </div>
 
         <div className="capture-text-row">
           <input
@@ -150,7 +163,7 @@ export function NewMeetingSheet(props: {
             onKeyDown={(e) => { if (e.key === 'Enter') submit(); }}
             id="new-meeting-text"
             aria-label="Meeting description"
-            placeholder="e.g. Meeting with Tim at Belgium Rd tomorrow at 2pm"
+            placeholder="e.g. Dentist tomorrow at 2pm, supplier call Friday, site inspection…"
             autoFocus
           />
           <MicButton
@@ -315,7 +328,7 @@ export function NewMeetingSheet(props: {
         )}
 
         <div className="capture-row">
-          <button className="btn btn-steel" style={{ flex: 1 }} onClick={submit} disabled={saving}>{saving ? 'Saving…' : 'Add meeting'}</button>
+          <button className="btn btn-steel" style={{ flex: 1 }} onClick={submit} disabled={saving}>{saving ? 'Saving…' : `Add ${commitmentLabel.toLowerCase()}`}</button>
           <button className="btn-text ux-button ux-button--quiet" onClick={onClose}>Cancel</button>
         </div>
       </div>
