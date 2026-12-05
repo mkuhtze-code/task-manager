@@ -64,4 +64,4 @@ The shared transition engine now has a workspace-day adapter exposed through `do
 - The first window remains unknown because the workspace day has no single universal opening boundary.
 - Travel context is surfaced when available, while saved Trip-local route feasibility remains the responsibility of `dokkit_assess_travel_day`, which preserves its own Trip timezone and itinerary order.
 
-This is a read-only MCP operation. It does not write, reorder, schedule, geocode or fetch routes. The response explicitly identifies that route evidence was not assessed and directs agents to the Trip-local Travel assessment rather than treating missing evidence as zero.
+This is a read-only MCP operation. It does not write, reorder, schedule, geocode or fetch routes. The response identifies when saved Trip-local route evidence is used and directs agents to the Trip-local Travel assessment for the full itinerary work-window analysis. Missing evidence is never treated as zero.
