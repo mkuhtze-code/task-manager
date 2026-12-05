@@ -90,12 +90,14 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
     locatedInOrder: rowProps.locatedInOrder,
     geoAware: rowProps.geoAware,
     driveFromBaseMins: rowProps.driveFromBaseMins,
+    baseDriveKnown: rowProps.baseDriveKnown,
+    verifiedRouteLegIds: rowProps.verifiedRouteLegIds,
     // Today has no single authoritative workday opening boundary. Do not
     // treat midnight or a guessed work start as available travel time.
     dayStartMins: null,
     viewedDate,
     liveDayPlan,
-  }), [dayRows, commitments, rowProps.locatedInOrder, rowProps.geoAware, rowProps.driveFromBaseMins, viewedDate, liveDayPlan]);
+  }), [dayRows, commitments, rowProps.locatedInOrder, rowProps.geoAware, rowProps.driveFromBaseMins, rowProps.baseDriveKnown, rowProps.verifiedRouteLegIds, viewedDate, liveDayPlan]);
   const transitionByTarget = new Map(transitions.map((transition) => [transition.to.id, transition]));
   const arrivalLabel = (id: string, hasPlace: boolean) => {
     const transition = transitionByTarget.get(id);
