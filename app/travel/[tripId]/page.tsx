@@ -62,6 +62,7 @@ import { allowCreate, classifyCaptureDockOutcome } from '@/lib/engine/dockOutcom
 import { buildTravelEngineContext, resolveScheduledDayAnchor, selectInitialTripDay } from '@/lib/travel/travelContext';
 import { buildGoogleMapsDirectionsUrl, displayDriveEstimate } from '@/lib/travel/driveLegs';
 import { assessTravelDayWithMeetings, remainingMeetingMinutes } from '@/lib/travel/travelDaySequence';
+import { clockInTimeZone, zonedWallTimeToIso } from '@/lib/travel/travelTime';
 
 type Trip = {
   id: string;
@@ -167,38 +168,6 @@ function localDateISO(date = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
-
-function zonedWallTimeToIso(dateStr: string, timeStr: string, timeZone: string): string {
-  const [year, month, day] = dateStr.split('-').map(Number);
-  const [hour, minute, second] = timeStr.split(':').map(Number);
-  const target = Date.UTC(year, month - 1, day, hour, minute, second || 0);
-  const formatter = new Intl.DateTimeFormat('en-CA', {
-    timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
-  });
-  let candidate = target;
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    const parts = Object.fromEntries(formatter.formatToParts(new Date(candidate)).map((part) => [part.type, part.value]));
-    const represented = Date.UTC(
-      Number(parts.year), Number(parts.month) - 1, Number(parts.day),
-      Number(parts.hour), Number(parts.minute), Number(parts.second),
-    );
-    const next = target - (represented - candidate);
-    if (next === candidate) break;
-    candidate = next;
-  }
-  return new Date(candidate).toISOString();
-}
-
-function clockInTimeZone(timestamp: string | null, timeZone: string): string | null {
-  if (!timestamp || !Number.isFinite(new Date(timestamp).getTime())) return null;
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-  }).formatToParts(new Date(timestamp));
-  const hour = parts.find((part) => part.type === 'hour')?.value;
-  const minute = parts.find((part) => part.type === 'minute')?.value;
-  return hour && minute ? `${hour}:${minute}` : null;
-}
 
 function timeStringToMinutes(t: string): number {
   const [h, m] = t.split(':').map((n) => parseInt(n, 10));
