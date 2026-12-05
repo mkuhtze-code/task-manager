@@ -424,48 +424,6 @@ html[data-surface='desktop'] .app-shell.desk-trip-detail > .surface-nav {
   color: #b45309;
 }
 
-.trip-day-meetings {
-  margin: 8px 0 12px;
-}
-
-.trip-day-meetings-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.trip-day-meeting-link {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 12px 14px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--line);
-  background: var(--paper);
-  text-decoration: none;
-  color: inherit;
-  transition: background 0.15s ease;
-}
-
-.trip-day-meeting-link:hover {
-  background: rgba(26, 41, 51, 0.04);
-}
-
-.trip-day-meeting-title {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.trip-day-meeting-meta {
-  font-size: var(--text-sm);
-  color: var(--ink-muted);
-}
-
-
 /* The trip → day → stop breadcrumb must remain readable in a narrow sheet. */
 .travel-stop-identity-line {
   flex-wrap: wrap;
@@ -815,4 +773,14 @@ html[data-surface='desktop'] .app-shell.desk-trip-detail > .task-list {
   color: var(--ink-muted);
   font-size: 11px;
   line-height: 1.4;
+}
+
+.trip-stop-arrival-tight {
+  color: #98600e;
+  font-weight: 600;
+}
+.travel-sequence-loading {
+  padding: 12px 0;
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
 }
