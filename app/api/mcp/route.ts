@@ -583,7 +583,7 @@ export async function POST(request: NextRequest) {
     }
     if (name === 'dokkit_list_travel') {
       if (!hasOnlyKeys(args, ['startDate', 'endDate']) || !validDate(args.startDate) || !validDate(args.endDate) || args.endDate < args.startDate) return toolError(rpc.id, 'Provide a valid inclusive startDate and endDate (YYYY-MM-DD).');
-      const { data: trips, error: tripError } = await supabaseAdmin.from('trips').select('id,name,start_date,end_date,intent,updated_at').eq('user_id', auth.userId).lte('start_date', args.endDate).gte('end_date', args.startDate).order('start_date', { ascending: true }).limit(100);
+      const { data: trips, error: tripError } = await supabaseAdmin.from('trips').select('id,name,start_date,end_date,intent,time_zone,updated_at').eq('user_id', auth.userId).lte('start_date', args.endDate).gte('end_date', args.startDate).order('start_date', { ascending: true }).limit(100);
       if (tripError) throw tripError;
       const tripIds = (trips ?? []).map((trip) => trip.id);
       const { data: days, error: dayError } = tripIds.length ? await supabaseAdmin.from('trip_days').select('id,trip_id,date,day_start,day_end,arrival_time,departure_time,notes,base_location_text,base_lat,base_lng,drive_from_base_mins,route_polyline,updated_at').in('trip_id', tripIds).gte('date', args.startDate).lte('date', args.endDate).order('date', { ascending: true }) : { data: [], error: null };
