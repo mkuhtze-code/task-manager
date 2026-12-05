@@ -1734,6 +1734,16 @@ export default function TripDayView() {
               updatedAt={trip.updated_at}
               onSaved={(timeZone, updatedAt) => {
                 setTrip((current) => current ? { ...current, time_zone: timeZone, updated_at: updatedAt } : current);
+                if (session?.user?.id) {
+                  const cached = loadCachedTravelSnapshot(session.user.id, trip.id);
+                  cacheTravelSnapshot(session.user.id, {
+                    id: trip.id,
+                    trip: { ...trip, time_zone: timeZone, updated_at: updatedAt } as unknown as Record<string, unknown>,
+                    tripDays: tripDays as unknown as Array<Record<string, unknown>>,
+                    selectedDayId,
+                    activitiesByDay: cached?.activitiesByDay ?? {},
+                  });
+                }
                 setTravelTimeZone(timeZone);
                 setDayMeetingsRetry((value) => value + 1);
               }}
