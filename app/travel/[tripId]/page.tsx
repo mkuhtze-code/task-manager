@@ -1591,18 +1591,6 @@ export default function TripDayView() {
       ? selectedDay.drive_from_base_mins
       : null)
     : 0;
-  const fixedTimeConflicts = useMemo(
-    () => findFixedTimeConflicts(sortedActivities as any, dayStartMinutes, baseDriveForFeasibility),
-    [sortedActivities, dayStartMinutes, baseDriveForFeasibility]
-  );
-  const unverifiableFixedTimes = useMemo(
-    () => findUnverifiableFixedTimeStops(
-      sortedActivities as any,
-      !!selectedDay && selectedDay.base_lat != null && selectedDay.base_lng != null && (selectedDay.drive_from_base_mins || 0) <= 0,
-    ),
-    [sortedActivities, selectedDay],
-  );
-
   // One deterministic sequence now assesses itinerary stops and linked meetings.
   // A cross-surface leg stays unknown until the route provider supplies evidence.
   const meetingTravelAssessment = useMemo(() => assessTravelDayWithMeetings({
@@ -1621,6 +1609,14 @@ export default function TripDayView() {
       durationMins: meeting.durationMins ?? 45,
     })),
   }), [dayStartMinutes, dayEndMinutes, baseDriveForFeasibility, sortedActivities, dayMeetings]);
+  const fixedTimeConflicts = useMemo(
+    () => Object.fromEntries(meetingTravelAssessment.assessment.hardConflictIds.map((id) => [id, true])),
+    [meetingTravelAssessment],
+  );
+  const unverifiableFixedTimes = useMemo(
+    () => Object.fromEntries(meetingTravelAssessment.assessment.unverifiableIds.map((id) => [id, true])),
+    [meetingTravelAssessment],
+  );
   const meetingTravelAssessments = useMemo(
     () => Object.fromEntries(meetingTravelAssessment.meetings.map((meeting) => [meeting.id, meeting.status])),
     [meetingTravelAssessment],
