@@ -1243,6 +1243,8 @@ export function TodayPage() {
   const {
     gpsCoords,
     driveFromBaseMins,
+    baseDriveKnown,
+    verifiedRouteLegIds,
     basePolyline,
     returnLabel,
     recalculatingRoute,
@@ -2893,6 +2895,8 @@ export function TodayPage() {
           rows: taskRowModels,
           geoAware,
           driveFromBaseMins,
+          baseDriveKnown,
+          verifiedRouteLegIds,
           originLabel,
           returnLabel,
           locatedInOrder,

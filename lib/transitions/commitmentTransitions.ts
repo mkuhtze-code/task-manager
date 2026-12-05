@@ -27,7 +27,7 @@ export type CommitmentTransitionInput = {
   kind: Exclude<TransitionEndpointKind, 'base'>;
   /** Local wall-clock minute for a fixed start; null means not time-anchored. */
   fixedStartMins: number | null;
-  durationMins: number;
+  durationMins: number | null;
   /** Incoming movement estimate. Null means evidence is unavailable. */
   incomingTravelMins: number | null;
   evidenceSource?: Exclude<TransitionEvidenceSource, 'unknown'>;
@@ -57,7 +57,7 @@ export type CommitmentTransition = {
  * fabricated clock positions.
  */
 export function assessCommitmentTransitions(args: {
-  dayStartMins: number;
+  dayStartMins: number | null;
   items: CommitmentTransitionInput[];
   tightThresholdMins?: number;
 }): CommitmentTransition[] {
@@ -82,12 +82,14 @@ export function assessCommitmentTransitions(args: {
       if (previous) {
         if (previous.fixedStartMins !== null && Number.isFinite(previous.fixedStartMins)) {
           const previousStart = previous.fixedStartMins;
-          const previousDuration = Number.isFinite(previous.durationMins)
+          const previousDuration = typeof previous.durationMins === 'number' && Number.isFinite(previous.durationMins)
             ? Math.max(0, Math.round(previous.durationMins))
-            : 0;
-          availableMins = item.fixedStartMins - (previousStart + previousDuration);
+            : null;
+          if (previousDuration !== null) {
+            availableMins = item.fixedStartMins - (previousStart + previousDuration);
+          }
         }
-      } else {
+      } else if (typeof args.dayStartMins === 'number' && Number.isFinite(args.dayStartMins)) {
         availableMins = item.fixedStartMins - args.dayStartMins;
       }
     }

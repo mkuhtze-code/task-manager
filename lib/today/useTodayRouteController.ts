@@ -52,6 +52,8 @@ export function useTodayRouteController({
 }: UseTodayRouteControllerInput) {
   const [gpsCoords, setGpsCoords] = useState<Coords | null>(null);
   const [driveFromBaseMins, setDriveFromBaseMins] = useState(0);
+  const [baseDriveKnown, setBaseDriveKnown] = useState(false);
+  const [verifiedRouteLegIds, setVerifiedRouteLegIds] = useState<string[]>([]);
   const [basePolyline, setBasePolyline] = useState<string | null>(null);
   const [returnLabel, setReturnLabel] = useState<string | null>(null);
   const [recalculatingRoute, setRecalculatingRoute] = useState(false);
@@ -59,10 +61,14 @@ export function useTodayRouteController({
   const recalcSeqRef = useRef(0);
 
   async function recalcRoute() {
+    const seq = ++recalcSeqRef.current;
     if (sortMode !== 'geo_aware' || !session) {
       setDriveFromBaseMins(0);
+      setBaseDriveKnown(false);
+      setVerifiedRouteLegIds([]);
       setBasePolyline(null);
       setReturnLabel(null);
+      setRecalculatingRoute(false);
       return;
     }
 
@@ -70,8 +76,11 @@ export function useTodayRouteController({
     if (!base.coords || !base.label) {
       setRouteError('Set a home or work address in Preferences to enable route-aware capacity.');
       setDriveFromBaseMins(0);
+      setBaseDriveKnown(false);
+      setVerifiedRouteLegIds([]);
       setBasePolyline(null);
       setReturnLabel(null);
+      setRecalculatingRoute(false);
       return;
     }
 
@@ -101,14 +110,19 @@ export function useTodayRouteController({
     if (located.length === 0) {
       setRouteError(null);
       setDriveFromBaseMins(0);
+      setBaseDriveKnown(false);
+      setVerifiedRouteLegIds([]);
       setBasePolyline(null);
       setReturnLabel(null);
+      setRecalculatingRoute(false);
       return;
     }
 
-    const seq = ++recalcSeqRef.current;
     setRecalculatingRoute(true);
     setRouteError(null);
+    // Old cached task legs must not be mistaken for evidence from this route run.
+    setBaseDriveKnown(false);
+    setVerifiedRouteLegIds([]);
 
     try {
       const gps = await getGpsPosition();
@@ -128,11 +142,17 @@ export function useTodayRouteController({
         remainingTaskMins,
         ...(gps ? { origin: { lat: gps.lat, lng: gps.lng } } : {}),
       });
-      if (seq !== recalcSeqRef.current) return;
+      if (seq !== recalcSeqRef.current || sortMode !== 'geo_aware' || !session) return;
 
       if (json.error) {
         setRouteError(json.error);
       } else {
+        setBaseDriveKnown(typeof json.driveFromBaseMins === 'number' && Number.isFinite(json.driveFromBaseMins));
+        setVerifiedRouteLegIds(Array.isArray(json.legs)
+          ? json.legs.filter((leg: { id?: unknown; drive_mins_to_next?: unknown }) =>
+              typeof leg?.id === 'string' && typeof leg.drive_mins_to_next === 'number' && Number.isFinite(leg.drive_mins_to_next)
+            ).map((leg: { id: string }) => leg.id)
+          : []);
         setDriveFromBaseMins(json.driveFromBaseMins || 0);
         setBasePolyline(json.basePolyline || null);
         setReturnLabel(json.returnLabel || null);
@@ -160,7 +180,11 @@ export function useTodayRouteController({
     if (sortMode === 'geo_aware' && session && todayDataReady) {
       recalcRoute();
     } else if (!(sortMode === 'geo_aware' && session)) {
+      recalcSeqRef.current += 1;
+      setRecalculatingRoute(false);
       setDriveFromBaseMins(0);
+      setBaseDriveKnown(false);
+      setVerifiedRouteLegIds([]);
       setBasePolyline(null);
       setGpsCoords(null);
       setReturnLabel(null);
@@ -174,6 +198,8 @@ export function useTodayRouteController({
   return {
     gpsCoords,
     driveFromBaseMins,
+    baseDriveKnown,
+    verifiedRouteLegIds,
     basePolyline,
     returnLabel,
     recalculatingRoute,

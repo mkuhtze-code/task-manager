@@ -9,6 +9,7 @@ import { commitmentDurationMins, commitmentMinute, deriveDayObjectSegments, infe
 import { fmtClock, fmtMins, localDateStr } from '@/lib/timeFormat';
 import type { LiveDayPlan } from '@/lib/thinking/v3/liveDay';
 import type { Task } from '@/lib/taskTypes';
+import { deriveTodayCommitmentTransitions } from '@/lib/today/todayCommitmentTransitions';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
 
@@ -19,6 +20,8 @@ type Props = {
   isDesktop: boolean;
   rowProps: TodayFigureMarksProps & {
     driveFromBaseMins: number;
+    baseDriveKnown: boolean;
+    verifiedRouteLegIds: string[];
     onComplete: (id: string) => void;
     onStart: (id: string) => void;
     onStop: (id: string) => void;
@@ -81,6 +84,29 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
   const allDayWorkRows = useMemo(() => rowProps.rows.filter((row) => belongsOnViewedDay(row) && isDayAnchorWorkRow(row)), [rowProps.rows, viewedDate]);
   const dayRows = useMemo(() => rowProps.rows.filter((row) => belongsOnViewedDay(row) && !isDayAnchorWorkRow(row)), [rowProps.rows, viewedDate]);
   const segments = useMemo(() => deriveDayObjectSegments(dayRows, commitments, rowProps.driveFromBaseMins, liveDayPlan, viewedDate), [dayRows, commitments, rowProps.driveFromBaseMins, liveDayPlan, viewedDate]);
+  const transitions = useMemo(() => deriveTodayCommitmentTransitions({
+    rows: dayRows,
+    commitments,
+    locatedInOrder: rowProps.locatedInOrder,
+    geoAware: rowProps.geoAware,
+    driveFromBaseMins: rowProps.driveFromBaseMins,
+    baseDriveKnown: rowProps.baseDriveKnown,
+    verifiedRouteLegIds: rowProps.verifiedRouteLegIds,
+    // Today has no single authoritative workday opening boundary. Do not
+    // treat midnight or a guessed work start as available travel time.
+    dayStartMins: null,
+    viewedDate,
+    liveDayPlan,
+  }), [dayRows, commitments, rowProps.locatedInOrder, rowProps.geoAware, rowProps.driveFromBaseMins, rowProps.baseDriveKnown, rowProps.verifiedRouteLegIds, viewedDate, liveDayPlan]);
+  const transitionByTarget = new Map(transitions.map((transition) => [transition.to.id, transition]));
+  const arrivalLabel = (id: string, hasPlace: boolean) => {
+    const transition = transitionByTarget.get(id);
+    if (!transition || transition.status === 'clear') return null;
+    if (transition.status === 'conflict') return 'Arrival conflict';
+    if (transition.status === 'tight') return 'Tight arrival';
+    if (transition.evidence.status === 'unknown') return hasPlace ? 'Route unverified' : null;
+    return hasPlace ? 'Arrival window unknown' : null;
+  };
   const byId = new Map(segments.map(segment => [segment.id, segment]));
   const periods: Period[] = PERIODS.map(period => {
     const source = byId.get(period.id);
@@ -343,7 +369,8 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                   {entries.map(entry => {
                     if (entry.kind === 'commitment') {
                       const item = entry.item;
-                      const content = <><span>{clockLabel(item.start_at, item.timeLabel)}</span><strong>{item.title}</strong><small>{item.status === 'done' ? 'Done' : fmtMins(commitmentDurationMins(item))}{item.detail ? ` · ${item.detail}` : ''}</small></>;
+                      const arrival = arrivalLabel(item.id, item.kind === 'travel' || Boolean(item.detail));
+                      const content = <><span>{clockLabel(item.start_at, item.timeLabel)}</span><strong>{item.title}</strong><small>{item.status === 'done' ? 'Done' : fmtMins(commitmentDurationMins(item))}{item.detail ? ` · ${item.detail}` : ''}{arrival ? <span className="today-period-board__arrival" data-status={transitionByTarget.get(item.id)?.status}> · {arrival}</span> : null}</small></>;
                       return (
                         <div key={entry.id} className="today-period-board__commitment-entry">
                           {item.href
@@ -354,7 +381,8 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                       );
                     }
                     const row = entry.row;
-                    const metadata = [taskTimeLabel(row), row.jobLabel, taskDuration(row), row.task.location_text].filter(Boolean);
+                    const arrival = arrivalLabel(row.task.id, Boolean(row.task.location_text));
+                    const metadata = [taskTimeLabel(row), row.jobLabel, taskDuration(row), row.task.location_text, arrival].filter(Boolean);
                     return (
                       <Fragment key={entry.id}>
                         <button

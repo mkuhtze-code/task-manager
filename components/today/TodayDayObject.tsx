@@ -23,6 +23,8 @@ type TodayDayObjectProps = {
   isDesktop: boolean;
   rowProps: TodayFigureMarksProps & {
     driveFromBaseMins: number;
+    baseDriveKnown: boolean;
+    verifiedRouteLegIds: string[];
     onComplete: (taskId: string) => void;
     onStart: (taskId: string) => void;
     onStop: (taskId: string) => void;
