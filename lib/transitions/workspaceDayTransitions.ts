@@ -171,8 +171,8 @@ export function assessWorkspaceDayTransitions(input: {
 
   const travel = input.travel;
   const tripLocalDayMatches = travel?.trip?.localDate === input.day && travel?.day?.date === input.day;
-  if (tripLocalDayMatches && Array.isArray(travel?.stops)) {
-    for (const stop of travel.stops) {
+  if (tripLocalDayMatches) {
+    for (const stop of travel?.stops ?? []) {
       if (stop.status === 'done' || stop.presence === 'all_day' || stop.timeType !== 'fixed') continue;
       const startMinute = clockMinute(stop.fixedTime);
       const routeIndex = typeof stop.orderIndex === 'number' && Number.isInteger(stop.orderIndex) && stop.orderIndex >= 0
