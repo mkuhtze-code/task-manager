@@ -19,7 +19,7 @@ export type TravelImpactChange =
   | { operation: 'move'; sourceTripDayId: string; targetTripDayId: string; activityId: string };
 
 function validClock(value: string): boolean {
-  return /^([01]\\d|2[0-3]):[0-5]\\d$/.test(value);
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 }
 function counts(items: CommitmentTransition[]) {
   return items.reduce((result, item) => {
@@ -80,7 +80,7 @@ export function previewTravelDayChange(snapshots: TravelImpactSnapshot[], change
     day.stops.push({ id: 'preview:' + change.proposalId, title: change.title, place: change.place ?? null, fixedTime: change.fixedTime, durationMins: change.durationMins ?? 0, driveMinsToNext: null, sourceOrderIndex: day.stops.length });
   } else if (change.operation === 'update') {
     const day = projected.get(change.targetTripDayId)!;
-    const index = day.stops.findIndex((stop) => stop.id === change.activityId);
+    let index = day.stops.findIndex((stop) => stop.id === change.activityId);
     if (index < 0) throw new Error('The Travel activity is not present on the target Trip day.');
     let current = day.stops[index];
     const locationChanged = change.place !== undefined && change.place !== current.place;

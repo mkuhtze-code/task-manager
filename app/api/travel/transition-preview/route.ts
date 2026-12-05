@@ -44,7 +44,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'A fixed Travel stop create requires proposalId, title and Trip-local fixedTime.' }, { status: 400 });
   }
   if ((operation === 'update' || operation === 'move') && !validId(change.activityId)) return NextResponse.json({ error: 'A valid activityId is required.' }, { status: 400 });
-  if (operation === 'update' && change.fixedTime !== undefined && change.fixedTime !== null && (typeof change.fixedTime !== 'string' || !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(change.fixedTime))) {
+  if (operation === 'update' && change.fixedTime !== undefined && change.fixedTime !== null && (typeof change.fixedTime !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(change.fixedTime))) {
     return NextResponse.json({ error: 'fixedTime must be a Trip-local HH:mm value or null.' }, { status: 400 });
   }
   if (change.place !== undefined && change.place !== null && (typeof change.place !== 'string' || change.place.length > 500)) return NextResponse.json({ error: 'place must be a string of at most 500 characters, null, or omitted.' }, { status: 400 });

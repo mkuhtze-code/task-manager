@@ -3195,7 +3195,7 @@ export function TodayPage() {
                 targetId: id, targetDate: surfaceDate, startMinute: timeStringToMinutes(existing.intended_time!),
                 durationMins: Math.max(0, mins - (existing.logged_mins || 0)), place: locationText, title: text,
               }, async () => updateTask(id, text, mins, surfaceDate, locationText, lat, lng, requiresVisit),
-              '/api/transitions/preview-transfer', { sourceDate: existing.surface_date.slice(0, 10) });
+              '/api/transitions/preview-transfer', { sourceDate: existing.surface_date!.slice(0, 10) });
             }
             if (sameFixedDay) {
               return transitionReview.reviewBeforeCommit(existing.surface_date!, {
