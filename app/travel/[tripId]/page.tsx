@@ -1605,6 +1605,7 @@ export default function TripDayView() {
       fixedTime: activity.time_type === 'fixed' ? activity.fixed_time : null,
       durationMins: activity.status === 'done' ? 0 : activity.estimate_mins,
       driveMinsToNext: activity.drive_mins_to_next > 0 ? activity.drive_mins_to_next : null,
+      sourceOrderIndex: activities.findIndex((source) => source.id === activity.id),
     })),
     meetings: dayMeetings.map((meeting) => ({
       id: meeting.id,
