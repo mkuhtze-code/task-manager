@@ -40,6 +40,15 @@ describe('shared Travel day sequence', () => {
     expect(result.assessment.totalKnownDriveMins).toBe(35);
   });
 
+  it('uses an explicitly supplied workspace-local meeting clock instead of the server timezone', () => {
+    const result = assessTravelDayWithMeetings({
+      dayStartMins: 8 * 60, dayEndMins: 18 * 60, baseDriveMins: 0, stops: [],
+      meetings: [{ id: 'local-meeting', startAt: '2026-12-05T20:00:00.000Z', startTimeLocal: '09:00', durationMins: 30 }],
+    });
+    expect(result.meetings[0].status).toBe('clear');
+    expect(result.meetings[0].slackMins).toBe(60);
+  });
+
   it('does not turn a missing meeting route into a zero-minute route or a hard conflict', () => {
     const result = assessTravelDayWithMeetings({
       dayStartMins: 9 * 60,
