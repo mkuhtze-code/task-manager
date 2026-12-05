@@ -47,6 +47,7 @@ export default function MeetingsHome() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [meetings, setMeetings] = useState<Meeting[]>([]);
+  const [calendarEvents, setCalendarEvents] = useState<{ id: string; title: string; start_at: string; end_at: string; all_day: boolean; location: string | null; status: string | null }[]>([]);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [openActionsByMeeting, setOpenActionsByMeeting] = useState<
     Record<string, number>
@@ -121,6 +122,7 @@ export default function MeetingsHome() {
       .from('meetings')
       .select('*')
       .eq('user_id', userId)
+      .neq('source', 'outlook')
       .order('created_at', { ascending: false });
 
     if (meetingErr) {
@@ -134,6 +136,26 @@ export default function MeetingsHome() {
       .from('jobs')
       .select('*')
       .eq('user_id', userId);
+
+    // Provider-owned calendar events stay read-only and retain their provider
+    // identity. Legacy Outlook meeting mirrors are excluded above to prevent
+    // showing the same commitment twice.
+    const calendarStart = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+    const calendarEnd = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString();
+    const { data: eventRows, error: eventError } = await supabase
+      .from('calendar_events')
+      .select('id,title,start_at,end_at,all_day,location,status')
+      .eq('user_id', userId)
+      .neq('status', 'cancelled')
+      .lt('start_at', calendarEnd)
+      .gt('end_at', calendarStart)
+      .order('start_at', { ascending: true });
+    if (eventError) {
+      console.warn('[Meetings] external calendar events unavailable', eventError);
+      setCalendarEvents([]);
+    } else {
+      setCalendarEvents((eventRows ?? []) as typeof calendarEvents);
+    }
 
     const openMap: Record<string, number> = {};
     try {
@@ -361,7 +383,17 @@ export default function MeetingsHome() {
     );
   }, [listFilter, surface, filterBucket]);
 
-  const totalVisible = sections.reduce((s, sec) => s + sec.items.length, 0);
+  const visibleCalendarEvents = useMemo(
+    () => calendarEvents.filter((event) => {
+      const date = localDateStr(new Date(event.start_at));
+      if (selectedDate && date !== selectedDate) return false;
+      if (searchTerm && ![event.title, event.location].filter(Boolean).some((value) => String(value).toLowerCase().includes(searchTerm))) return false;
+      return true;
+    }),
+    [calendarEvents, selectedDate, searchTerm]
+  );
+  const hasVisibleCalendar = listFilter !== 'past' && visibleCalendarEvents.length > 0;
+  const totalVisible = sections.reduce((s, sec) => s + sec.items.length, 0) + (hasVisibleCalendar ? visibleCalendarEvents.length : 0);
 
   const filterCounts = {
     all: meetings.filter((meeting) => meeting.status !== 'cancelled').length,
@@ -433,7 +465,7 @@ export default function MeetingsHome() {
 
       {loading ? (
         <InstrumentLoadingState label="Loading conversations" />
-      ) : meetings.length === 0 ? (
+      ) : meetings.length === 0 && !hasVisibleCalendar ? (
         <div className="empty-state meetings-empty ins-surface-state ins-surface-state--empty"><span className="ins-surface-state__mark" aria-hidden="true" />
           <div className="empty-state-title">No conversations yet</div>
           <div className="empty-state-sub">
@@ -459,6 +491,30 @@ export default function MeetingsHome() {
               <div className="meeting-list ins-object-list">{sec.items.map(renderRow)}</div>
             </section>
           ))}
+          {hasVisibleCalendar ? (
+            <section className="meeting-section ins-list-section" aria-label="External calendar commitments">
+              <header className="meeting-section-header">
+                <h2 className="meeting-section-title">External calendar</h2>
+                <p className="meeting-section-lede">Provider-owned · read-only in Dokkit</p>
+              </header>
+              <div className="meeting-list ins-object-list">
+                {visibleCalendarEvents.map((event) => {
+                  const start = new Date(event.start_at);
+                  const end = new Date(event.end_at);
+                  const time = event.all_day ? 'All day' : start.toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' · ' + end.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+                  return (
+                    <div key={'calendar:' + event.id} className="meeting-row surface-object" data-commitment-origin="provider">
+                      <div className="surface-object__main">
+                        <div className="surface-object__identity">{event.title || 'Calendar event'}</div>
+                        <div className="surface-object__glance">{time}{event.location ? ' · ' + event.location : ''}</div>
+                      </div>
+                      <span className="meeting-source-tag">External</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          ) : null}
         </div>
       )}
 

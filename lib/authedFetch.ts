@@ -43,3 +43,19 @@ export async function authedGet<T = Record<string, unknown>>(
   }
   return { ok: res.ok, status: res.status, data };
 }
+
+
+/** Authenticated PATCH — used for version-checked edits to canonical records. */
+export async function authedPatch(url: string, body: any) {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  const res = await fetch(apiUrl(url), {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(body ?? {}),
+  });
+  return res.json();
+}
