@@ -1,7 +1,7 @@
 export type MobilityStopKind = 'job' | 'meeting' | 'task' | 'appointment' | 'supplier' | 'home' | 'office' | 'travel';
 export type MobilityStop = {
   id: string; label: string; kind: MobilityStopKind; lat: number | null; lng: number | null;
-  durationMins: number; fixedStartAt?: string | null; fixedEndAt?: string | null; completed?: boolean;
+  durationMins: number | null; fixedStartAt?: string | null; fixedEndAt?: string | null; completed?: boolean;
 };
 export type MobilityLeg = {
   fromId: string; toId: string; durationMins: number; distanceMeters?: number | null;
@@ -22,7 +22,7 @@ export type DailyMobilityPlan = {
 const key = (from: string, to: string) => from + '->' + to;
 const validCoords = (s: MobilityStop) => s.lat !== null && s.lng !== null &&
   Number.isFinite(s.lat) && Number.isFinite(s.lng) && s.lat >= -90 && s.lat <= 90 && s.lng >= -180 && s.lng <= 180;
-const validDuration = (n: number) => Number.isFinite(n) && n >= 0 && n <= 1440;
+const validDuration = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 1440;
 const time = (value?: string | null) => value ? Date.parse(value) : Number.NaN;
 
 /** Read-only daily planner. Fixed commitments remain chronological anchors. */
