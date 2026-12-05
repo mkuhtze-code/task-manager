@@ -17,7 +17,7 @@ function validateText(value: unknown, label: string, max: number, required = fal
 function validateTimestamp(value: unknown, label: string): string | null | undefined {
   if (value === undefined) return undefined;
   if (value === null) return null;
-  if (typeof value !== 'string' || !Number.isFinite(Date.parse(value))) reject(label + ' must be a valid ISO timestamp or null.');
+  if (typeof value !== 'string' || !Number.isFinite(Date.parse(value))) return reject(label + ' must be a valid ISO timestamp or null.');
   return value;
 }
 async function ownedTrip(db: DbClient, userId: string, tripId: string) {
@@ -34,7 +34,7 @@ async function validateLinks(db: DbClient, userId: string, tripId: string, tripD
   if (activityId) {
     const { data, error } = await db.from('activities').select('id,trip_day_id,user_id').eq('id', activityId).eq('user_id', userId).maybeSingle();
     if (error) throw error;
-    if (!data) reject('activityId does not belong to this workspace.');
+    if (!data) return reject('activityId does not belong to this workspace.');
     const { data: day, error: dayError } = await db.from('trip_days').select('trip_id').eq('id', data.trip_day_id).maybeSingle();
     if (dayError) throw dayError;
     if (!day || day.trip_id !== tripId || (tripDayId && data.trip_day_id !== tripDayId)) reject('activityId must belong to the selected Trip and trip day.');
