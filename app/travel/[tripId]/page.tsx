@@ -24,7 +24,7 @@ import TripStopRow from '@/components/TripStopRow';
 import TripDayMeetings from '@/components/TripDayMeetings';
 import MapView from '@/components/MapView';
 import { TravelLeg } from '@/components/TravelLeg';
-import { sortActivities, findFixedTimeConflicts, findUnverifiableFixedTimeStops, SortMode as TravelSortMode } from '@/lib/travelSort';
+import { sortActivities, SortMode as TravelSortMode } from '@/lib/travelSort';
 import {
   CheckIcon,
   ChevronIcon,
