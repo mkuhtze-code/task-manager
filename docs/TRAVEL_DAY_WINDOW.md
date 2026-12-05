@@ -55,3 +55,18 @@ This contract is deterministic and local to travel day-window arithmetic. It doe
 - `lib/travel/__tests__/travelContext.test.ts`: afternoon/evening arrivals, early departures, same-day zero usable time, and unshifted `HH:mm` arithmetic.
 - `lib/today/__tests__/travelRegime.test.ts`: landing-buffer/work-hours intersection, early departure intersection, zero-length after-hours arrival, and protection against stale/personal flight anchors.
 - CI/build scripts already include `test:travel-day` and `test:today-travel`; S7's `test:travel-plan` remains in the configured build/CI pipeline.
+
+
+## Trip-local timezone contract (Stage S9)
+
+- Every Trip owns an IANA `time_zone`. Existing trips are backfilled once from the workspace timezone; trips created through the transactional creation RPC inherit the workspace timezone at creation.
+- The Trip timezone is authoritative for the itinerary's calendar-day boundaries, linked meeting lookup, local meeting display, current-day detection and remaining-time arithmetic. A later change to the workspace timezone does not move an existing Trip's clock.
+- Meetings remain canonical UTC instants. Travel converts those instants into the saved Trip timezone for day membership and wall-clock feasibility; changing a Trip timezone never rewrites meeting timestamps.
+- The Travel UI exposes the Trip clock beside the trip identity. A timezone change is validated as an IANA identifier, uses the Trip's `updated_at` concurrency token, and is verified after save. It is unavailable in offline mode.
+- MCP `dokkit_assess_travel_day` reads the saved Trip timezone. Its optional `timeZone` input exists only for legacy records without a saved value; it cannot override a persisted Trip timezone. `dokkit_set_trip_timezone` requires `travel:manage`, a current version token, and explicit confirmation.
+- This contract does not alter stored `trip_days.date` or `HH:mm` wall-clock values. Changing the timezone changes their interpretation as a local itinerary clock; it does not shift the underlying calendar date or clock text.
+
+### S9 regression coverage
+
+- `app/api/trips/[tripId]/timezone/__tests__/route.test.ts`: IANA validation, current-version requirement, and verified save.
+- `app/api/mcp/__tests__/route.test.ts`: scoped timezone revision tool and saved-Trip-timezone precedence over caller input.
