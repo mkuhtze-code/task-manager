@@ -3189,6 +3189,14 @@ export function TodayPage() {
           onSave={async (id, text, mins, surfaceDate, locationText, lat, lng, requiresVisit) => {
             const existing = tasks.find((task) => task.id === id);
             const sameFixedDay = existing?.intended_time && existing.surface_date && surfaceDate === existing.surface_date;
+            const movedFixedDay = existing?.intended_time && existing.surface_date && surfaceDate && surfaceDate !== existing.surface_date;
+            if (movedFixedDay) {
+              return transitionReview.reviewBeforeCommit(undefined, {
+                targetId: id, targetDate: surfaceDate, startMinute: timeStringToMinutes(existing.intended_time!),
+                durationMins: Math.max(0, mins - (existing.logged_mins || 0)), place: locationText, title: text,
+              }, async () => updateTask(id, text, mins, surfaceDate, locationText, lat, lng, requiresVisit),
+              '/api/transitions/preview-transfer', { sourceDate: existing.surface_date.slice(0, 10) });
+            }
             if (sameFixedDay) {
               return transitionReview.reviewBeforeCommit(existing.surface_date!, {
                 operation: 'update', targetId: id, startMinute: timeStringToMinutes(existing.intended_time!),
