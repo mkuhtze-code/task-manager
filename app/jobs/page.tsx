@@ -291,7 +291,7 @@ export default function JobsHome() {
   }
 
   const todayStr = localDateStr(new Date());
-  const transitionDay = selectedDate ?? todayStr;
+  const transitionDay = selectedDate;
   const transitionContext = useSurfaceTransitionAssessment(transitionDay, Boolean(session?.user?.id) && !loading && canJobs);
 
   const sorted = useMemo(
