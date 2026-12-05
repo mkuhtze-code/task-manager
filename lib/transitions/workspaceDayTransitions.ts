@@ -84,7 +84,7 @@ export type WorkspaceDayTransitionAssessment = {
 
 function clockMinute(value: unknown): number | null {
   if (typeof value !== 'string') return null;
-  const match = value.match(/^(\\d{1,2}):([0-5]\\d)(?::[0-5]\\d)?$/);
+  const match = value.match(/^(\d{1,2}):([0-5]\d)(?::[0-5]\d)?$/);
   if (!match) return null;
   const hour = Number(match[1]);
   if (hour < 0 || hour > 23) return null;
