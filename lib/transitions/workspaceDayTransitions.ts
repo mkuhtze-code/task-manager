@@ -206,7 +206,7 @@ export function assessWorkspaceDayTransitions(input: {
     return a.id.localeCompare(b.id);
   });
   const baseDrive = tripLocalDayMatches ? travel?.day?.baseDriveMins : null;
-  const baseDriveKnown = typeof baseDrive === 'number' && Number.isFinite(baseDrive) && baseDrive >= 0;
+  const baseDriveKnown = typeof baseDrive === 'number' && Number.isFinite(baseDrive) && baseDrive > 0;
   const items = sequence.map((item, index) => {
     const previous = index > 0 ? sequence[index - 1] : null;
     let incomingTravelMins: number | null = null;
@@ -221,7 +221,7 @@ export function assessWorkspaceDayTransitions(input: {
         item.routeIndex === previous.routeIndex + 1 &&
         typeof previous.driveMinsToNext === 'number' &&
         Number.isFinite(previous.driveMinsToNext) &&
-        previous.driveMinsToNext >= 0
+        previous.driveMinsToNext > 0
       ) {
         incomingTravelMins = previous.driveMinsToNext;
         evidenceSource = 'saved_itinerary';
