@@ -14,7 +14,6 @@ import { applyTaskLifecycle, approveInboxProposals, createSubtask, dismissInboxP
 import { assessTravelDayWithMeetings } from '@/lib/travel/travelDaySequence';
 import { sortActivities, type SortMode } from '@/lib/travelSort';
 import { resolveScheduledDayAnchor } from '@/lib/travel/travelContext';
-import { parseTravelClock } from '@/lib/travel/travelFeasibility';
 
 export const runtime = 'nodejs';
 const RESOURCE_METADATA_URL = 'https://www.dokkit.space/app/.well-known/oauth-protected-resource/api/mcp';
