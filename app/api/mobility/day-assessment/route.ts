@@ -97,6 +97,7 @@ export async function GET(request: NextRequest) {
 
   for (const task of taskResult.data ?? []) {
     if (task.time_role === 'conditional' || (!task.requires_visit && task.lat == null && task.lng == null)) continue;
+    if (task.requires_visit) requiredOnsiteStopIds.push('task:' + task.id);
     const job = task.job_id ? jobs.get(task.job_id) : null;
     const location = coords('task:' + task.id, task.text, task.lat ?? job?.lat, task.lng ?? job?.lng);
     if (!location) {
@@ -109,7 +110,7 @@ export async function GET(request: NextRequest) {
     const proposedFixedAt = fixed ? zonedBoundary(day, fixed, timeZone) : null;
     const fixedStartAt = proposedFixedAt && (day !== today || proposedFixedAt.getTime() >= now.getTime()) ? proposedFixedAt.toISOString() : null;
     addStop({ id: location.id, label: task.text, kind: 'task', lat: location.lat, lng: location.lng,
-      durationMins: duration, fixedStartAt }, Boolean(task.requires_visit));
+      durationMins: duration, fixedStartAt }, false);
   }
   for (const meeting of meetingResult.data ?? []) {
     if (meeting.source === 'outlook' || ['cancelled','completed','no_show'].includes(meeting.status ?? 'scheduled') || (day === today && meeting.start_time && Date.parse(meeting.start_time) < now.getTime())) continue;
@@ -128,9 +129,10 @@ export async function GET(request: NextRequest) {
   }
   for (const job of jobResult.data ?? []) {
     if (job.scheduled_date !== day) continue;
+    requiredOnsiteStopIds.push('job:' + job.id);
     if (stops.some((stop) => stop.id === 'job:' + job.id)) continue;
     if (job.lat == null || job.lng == null) { if (job.location_text) unresolved.push({ id: job.id, title: job.name, reason: 'Scheduled Job has no confirmed coordinates.' }); continue; }
-    addStop({ id: 'job:' + job.id, label: job.name, kind: 'job', lat: job.lat, lng: job.lng, durationMins: 60 }, true);
+    addStop({ id: 'job:' + job.id, label: job.name, kind: 'job', lat: job.lat, lng: job.lng, durationMins: 60 }, false);
   }
 
   const homeStartPoint = coords('home-start', 'Home', settings?.home_lat, settings?.home_lng);
@@ -186,7 +188,7 @@ export async function GET(request: NextRequest) {
   const officeCandidate = officeStart && homeEnd ? { start: officeStart as MobilityStop, returnTo: homeEnd as MobilityStop, legs, commuteToStart: commuteToOffice } : null;
   const assessment = assessDailyMobilityDay({
     day, dayStartAt: startAt.toISOString(), nowAt: now.toISOString(), stops,
-    requiredOnsiteStopIds: requiredOnsiteStopIds.map((id) => id.startsWith('task:') ? id : id),
+    requiredOnsiteStopIds: [...new Set(requiredOnsiteStopIds)],
     home: homeCandidate!, office: officeCandidate!, generatedAt,
   });
   return NextResponse.json({
