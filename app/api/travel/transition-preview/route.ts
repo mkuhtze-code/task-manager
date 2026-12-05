@@ -52,6 +52,8 @@ export async function POST(request: Request) {
   if (operation === 'update' && change.fixedTime !== undefined && change.fixedTime !== null && (typeof change.fixedTime !== 'string' || !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(change.fixedTime))) {
     return NextResponse.json({ error: 'fixedTime must be a Trip-local HH:mm value or null.' }, { status: 400 });
   }
+  if (change.place !== undefined && change.place !== null && (typeof change.place !== 'string' || change.place.length > 500)) return NextResponse.json({ error: 'place must be a string of at most 500 characters, null, or omitted.' }, { status: 400 });
+  if (change.title !== undefined && (typeof change.title !== 'string' || change.title.length > 500)) return NextResponse.json({ error: 'title must be a string of at most 500 characters.' }, { status: 400 });
   if (change.durationMins !== undefined && change.durationMins !== null && (!Number.isInteger(change.durationMins) || Number(change.durationMins) < 0 || Number(change.durationMins) > 1440)) {
     return NextResponse.json({ error: 'durationMins must be null or an integer from 0 to 1440.' }, { status: 400 });
   }
@@ -78,7 +80,7 @@ export async function POST(request: Request) {
     const end = zonedWallTimeToIso(nextDate(day.date), '00:00', timeZone);
     const [stopResult, meetingResult, jobResult] = await Promise.all([
       supabaseAdmin.from('activities')
-        .select('id,text,fixed_time,time_type,estimate_mins,drive_mins_to_next,order_index,status')
+        .select('id,text,location_text,fixed_time,time_type,estimate_mins,drive_mins_to_next,order_index,status')
         .eq('trip_day_id', day.id).eq('user_id', auth.userId).neq('status', 'done').order('order_index', { ascending: true }),
       supabaseAdmin.from('meetings')
         .select('id,start_time,duration_mins,status,source')
@@ -92,6 +94,7 @@ export async function POST(request: Request) {
     const stops = (stopResult.data ?? []).map((stop) => ({
       id: stop.id,
       title: stop.text,
+      place: stop.location_text ?? null,
       fixedTime: stop.time_type === 'fixed' ? stop.fixed_time : null,
       durationMins: Math.max(0, Number(stop.estimate_mins ?? 0)),
       driveMinsToNext: typeof stop.drive_mins_to_next === 'number' && stop.drive_mins_to_next > 0 ? stop.drive_mins_to_next : null,
