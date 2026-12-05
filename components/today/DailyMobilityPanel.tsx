@@ -21,6 +21,7 @@ function PlanSummary({ label, plan, timeZone, geometry, pinnedStopIds, onMove, s
   label: string; plan: Plan; timeZone: string; geometry?: { encodedPolyline: string } | null;
   pinnedStopIds: string[]; onMove: (id: string, direction: -1 | 1) => void; savingOrder: boolean;
 }) {
+  const orderableStops = plan.stops.filter((item) => !item.stop.fixedStartAt && /^(task|meeting|job):/.test(item.stop.id));
   return <div className="daily-mobility-mode">
     <div className="daily-mobility-mode-head"><strong>{label}</strong><span>{plan.totalDriveMins == null ? 'Route incomplete' : `${plan.totalDriveMins} min driving`}</span></div>
     <div className="daily-mobility-mode-status">{plan.status.replace('_', ' ')}</div>
@@ -32,9 +33,9 @@ function PlanSummary({ label, plan, timeZone, geometry, pinnedStopIds, onMove, s
       <span>{item.driveFromPreviousMins == null ? 'Travel time unverified' : 'Drive ' + item.driveFromPreviousMins + ' min'}{item.arrivalAt ? ' · Arrive ' + new Intl.DateTimeFormat('en-NZ', { timeZone, hour: 'numeric', minute: '2-digit' }).format(new Date(item.arrivalAt)) : ''}</span>
       {item.waitBeforeStartMins > 0 && <small>Wait {item.waitBeforeStartMins} min</small>}
       {item.slackBeforeFixedStartMins !== null && <small>{item.slackBeforeFixedStartMins < 0 ? 'Late by ' + Math.abs(item.slackBeforeFixedStartMins) + ' min' : item.slackBeforeFixedStartMins + ' min arrival margin'}</small>}
-      {!item.stop.fixedStartAt && <div className="daily-mobility-order-actions">
-        <button type="button" aria-label={`Move ${item.stop.label} earlier`} disabled={savingOrder || index === 0} onClick={() => onMove(item.stop.id, -1)}>↑</button>
-        <button type="button" aria-label={`Move ${item.stop.label} later`} disabled={savingOrder || index === plan.stops.length - 1} onClick={() => onMove(item.stop.id, 1)}>↓</button>
+      {orderableStops.some((candidate) => candidate.stop.id === item.stop.id) && <div className="daily-mobility-order-actions">
+        <button type="button" aria-label={`Move ${item.stop.label} earlier`} disabled={savingOrder || orderableStops.findIndex((candidate) => candidate.stop.id === item.stop.id) === 0} onClick={() => onMove(item.stop.id, -1)}>↑</button>
+        <button type="button" aria-label={`Move ${item.stop.label} later`} disabled={savingOrder || orderableStops.findIndex((candidate) => candidate.stop.id === item.stop.id) === orderableStops.length - 1} onClick={() => onMove(item.stop.id, 1)}>↓</button>
       </div>}
     </li>)}</ol>}
     {plan.notes.length > 0 && <p>{plan.notes.join(' ')}</p>}
@@ -62,7 +63,7 @@ export default function DailyMobilityPanel({ date }: { date: string }) {
   async function moveStop(mode: 'home' | 'office', stopId: string, direction: -1 | 1) {
     const plan = payload?.assessment?.[mode];
     if (!plan) return;
-    const ids = plan.stops.map((item) => item.stop.id);
+    const ids = plan.stops.filter((item) => !item.stop.fixedStartAt && /^(task|meeting|job):/.test(item.stop.id)).map((item) => item.stop.id);
     const index = ids.indexOf(stopId);
     const next = index + direction;
     if (index < 0 || next < 0 || next >= ids.length) return;
