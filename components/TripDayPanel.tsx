@@ -13,6 +13,7 @@ type Props = {
   fitLabel: string;
   conflictCount: number;
   meetingCount: number;
+  meetingDataState: 'loading' | 'ready' | 'error';
   stopCount: number;
   knownDriveMins: number;
   unknownLegCount: number;
@@ -40,7 +41,7 @@ function formatMins(minutes: number): string {
 }
 
 export default function TripDayPanel({
-  dayAnchor, dayLabel = 'Trip day', dateLabel, flightScheduled, fitLabel, conflictCount, meetingCount,
+  dayAnchor, dayLabel = 'Trip day', dateLabel, flightScheduled, fitLabel, conflictCount, meetingCount, meetingDataState,
   stopCount, knownDriveMins, unknownLegCount, tightCount, projectedEndMins, dayEndOverrunMins,
   daySheetOpen, onOpenDaySheet, onAddStop, secondary,
 }: Props) {
@@ -69,7 +70,7 @@ export default function TripDayPanel({
           <strong className="ins-travel-day__window">{windowGlance}</strong>
           <span className="ins-travel-day__fit">{fitLabel}</span>
           <span className="ins-travel-day__meta">
-            {conflictCount > 0 ? `${conflictCount} conflict${conflictCount === 1 ? '' : 's'}` : 'No conflicts'}
+            {meetingDataState === 'loading' ? 'Checking linked meetings' : meetingDataState === 'error' ? 'Meeting checks unavailable' : conflictCount > 0 ? `${conflictCount} conflict${conflictCount === 1 ? '' : 's'}` : 'No conflicts'}
             {tightCount > 0 ? ` · ${tightCount} tight arrival${tightCount === 1 ? '' : 's'}` : ''}
             {meetingCount > 0 ? ` · ${meetingCount} meeting${meetingCount === 1 ? '' : 's'}` : ''}
           </span>
@@ -90,7 +91,7 @@ export default function TripDayPanel({
           <span>{unknownLegCount === 1 ? 'unverified leg' : 'unverified legs'}</span>
         </div>
         <div className="trip-day-plan-glance__item">
-          <strong className="mono">{projectedEndMins === null ? '—' : formatClockMinutes(projectedEndMins)}</strong>
+          <strong className="mono">{sequenceCount === 0 || projectedEndMins === null ? '—' : formatClockMinutes(projectedEndMins)}</strong>
           <span>projected finish</span>
         </div>
       </div>

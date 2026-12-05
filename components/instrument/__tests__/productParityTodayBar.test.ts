@@ -23,7 +23,6 @@ describe('Product parity — Today is the floor', () => {
   const loadingState = read('components/instrument/InstrumentLoadingState.tsx');
   const jobObservations = read('components/JobObservationsPanel.tsx');
   const jobFiles = read('components/JobFilesPanel.tsx');
-  const tripDayMeetings = read('components/TripDayMeetings.tsx');
 
   it('Jobs uses its purpose-built card register and an explicit retry state', () => {
     expect(jobs).toContain('jobs-card-grid');
@@ -106,11 +105,13 @@ describe('Product parity — Today is the floor', () => {
     expect(tripDetail).toContain('ins-detail-state--error');
   });
 
-  it('Trip day meetings have independent loading and recoverable error states', () => {
-    expect(tripDayMeetings).toContain('InstrumentLoadingState');
-    expect(tripDayMeetings).toContain('Day meetings couldn\'t load');
-    expect(tripDayMeetings).toContain('setRetryKey((key) => key + 1)');
-    expect(tripDayMeetings).toContain('ins-detail-state--error');
+  it('Travel renders meetings inside the shared deterministic day sequence', () => {
+    expect(tripDetail).toContain('TravelMeetingSequenceRow');
+    expect(tripDetail).toContain('meetingTravelAssessment.assessment.stops.map');
+    expect(tripDetail).toContain('Linked meetings couldn’t load');
+    expect(tripDetail).not.toContain('TripDayMeetings');
+    expect(read('components/TravelMeetingSequenceRow.tsx')).toContain('latestDepartureMins');
+    expect(read('components/TravelMeetingSequenceRow.tsx')).toContain('Route unverified');
   });
 
   it('TodayHeader remains mounted only for the Today route while peer routes share the dock owner', () => {

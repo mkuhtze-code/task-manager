@@ -25,6 +25,8 @@ type Props = {
   rowStyle: CSSProperties;
   conflict: boolean;
   routeUnverifiable: boolean;
+  tightArrival?: boolean;
+  latestDepartureLabel?: string | null;
   manualSort: boolean;
   workLabel: string | null;
   driveGlanceLabel: string | null;
@@ -53,7 +55,7 @@ function shortKind(kind: StopKind | null | undefined): string {
 }
 
 export default function TripStopRow({
-  activity: a, flightDetailLabel, rowStyle, conflict, routeUnverifiable, manualSort, workLabel, driveGlanceLabel,
+  activity: a, flightDetailLabel, rowStyle, conflict, routeUnverifiable, tightArrival = false, latestDepartureLabel = null, manualSort, workLabel, driveGlanceLabel,
   driveLabel, driveDetail, mapsUrl, onComplete, onOpen, onNearbyDrive,
   onPointerDown, onPointerMove, onPointerUp, fmtMins, fmtClock, onRowRef,
 }: Props) {
@@ -69,7 +71,7 @@ export default function TripStopRow({
               <span className="stop-kind-mark ins-travel-stop-row__kind">{shortKind(a.stop_kind)}</span>
               {a.text}
             </div>
-            {((a.location_text && a.lat == null) || conflict || routeUnverifiable) && (
+            {((a.location_text && a.lat == null) || conflict || routeUnverifiable || tightArrival) && (
               <div className="activity-meta ins-travel-stop-row__meta">
                 {a.location_text && a.lat == null && (
                   <span className="activity-meta-loc" title={a.location_text}>
@@ -80,6 +82,7 @@ export default function TripStopRow({
                 )}
                 {conflict && <span className="activity-meta-conflict">won't make it</span>}
                 {!conflict && routeUnverifiable && <span className="trip-stop-drive-unknown">drive time unverified</span>}
+                {!conflict && tightArrival && <span className="trip-stop-arrival-tight">tight arrival{latestDepartureLabel ? ` · leave by ${latestDepartureLabel}` : ''}</span>}
               </div>
             )}
             {a.activity_type === 'flight' && flightDetailLabel && <div className="trip-stop-work-label">{flightDetailLabel}</div>}

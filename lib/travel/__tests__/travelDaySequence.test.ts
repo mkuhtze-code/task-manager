@@ -24,6 +24,20 @@ describe('shared Travel day sequence', () => {
     expect(result.assessment.hardConflictIds).toEqual([]);
   });
 
+  it('does not apply the base-to-first-stop route to a meeting inserted before that stop', () => {
+    const result = assessTravelDayWithMeetings({
+      dayStartMins: 8 * 60,
+      dayEndMins: 18 * 60,
+      baseDriveMins: 15,
+      stops: [{ id: 'first-stop', fixedTime: '12:00', durationMins: 30, driveMinsToNext: null, sourceOrderIndex: 0 }],
+      meetings: [{ id: 'morning-meeting', startAt: '2026-12-05T10:00:00', startTimeLocal: '10:00', durationMins: 45 }],
+    });
+    expect(result.assessment.stops.map((item) => item.id)).toEqual(['morning-meeting', 'first-stop']);
+    expect(result.meetings[0].status).toBe('unverifiable');
+    expect(result.assessment.totalKnownDriveMins).toBe(0);
+    expect(result.assessment.unknownLegCount).toBe(2);
+  });
+
   it('preserves known travel legs only while their original adjacent stops remain adjacent', () => {
     const result = assessTravelDayWithMeetings({
       dayStartMins: 8 * 60,
@@ -38,6 +52,23 @@ describe('shared Travel day sequence', () => {
     expect(result.assessment.stops[0].incomingDriveMins).toBe(10);
     expect(result.assessment.stops[1].incomingDriveMins).toBe(25);
     expect(result.assessment.totalKnownDriveMins).toBe(35);
+  });
+
+  it('does not reuse a saved route leg after view sorting breaks persisted adjacency', () => {
+    const result = assessTravelDayWithMeetings({
+      dayStartMins: 8 * 60,
+      dayEndMins: 18 * 60,
+      baseDriveMins: 10,
+      stops: [
+        { id: 'first', durationMins: 20, driveMinsToNext: 35, sourceOrderIndex: 0 },
+        { id: 'third', durationMins: 20, driveMinsToNext: null, sourceOrderIndex: 2 },
+        { id: 'second', durationMins: 20, driveMinsToNext: 15, sourceOrderIndex: 1 },
+      ],
+      meetings: [],
+    });
+    expect(result.assessment.stops.map((item) => item.incomingDriveMins)).toEqual([10, null, null]);
+    expect(result.assessment.totalKnownDriveMins).toBe(10);
+    expect(result.assessment.unknownLegCount).toBe(2);
   });
 
   it('uses an explicitly supplied workspace-local meeting clock instead of the server timezone', () => {
@@ -70,6 +101,12 @@ describe('Travel day meeting occupancy', () => {
       { id: 'current', startAt: '2026-12-05T10:00:00', durationMins: 60 },
       { id: 'later', startAt: '2026-12-05T12:00:00', durationMins: 45 },
     ], 10 * 60 + 20, true)).toBe(85);
+  });
+
+  it('uses the workspace timezone when calculating the remaining portion of an in-progress meeting', () => {
+    expect(remainingMeetingMinutes([
+      { id: 'current', startAt: '2026-12-04T21:00:00.000Z', durationMins: 60 },
+    ], 10 * 60 + 20, true, 'Pacific/Auckland')).toBe(40);
   });
 
   it('counts the full duration for a future selected day', () => {

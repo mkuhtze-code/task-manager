@@ -12,7 +12,8 @@ import { POST as reviseTask } from '@/app/api/claude/v1/tasks/[taskId]/revise/ro
 import type { CaptureProposalItem } from '@/lib/capture/proposal';
 import { applyTaskLifecycle, approveInboxProposals, createSubtask, dismissInboxProposals, OperationalServiceError, reviseInboxProposal, reviseSubtask, reviseJob, reviseMeeting, reviseTripDay, reviseTravelActivity } from '@/lib/operations/operationalService';
 import { assessTravelDayWithMeetings } from '@/lib/travel/travelDaySequence';
-import { parseTravelClock } from '@/lib/travel/travelFeasibility';
+import { sortActivities, type SortMode } from '@/lib/travelSort';
+import { resolveScheduledDayAnchor } from '@/lib/travel/travelContext';
 
 export const runtime = 'nodejs';
 const RESOURCE_METADATA_URL = 'https://www.dokkit.space/app/.well-known/oauth-protected-resource/api/mcp';
@@ -47,7 +48,7 @@ const tools: McpTool[] = [
   { name: 'dokkit_revise_trip_day', requiredScope: 'travel:manage', description: 'Revise a Trip day date, work window, notes, base location or arrival/departure times. Date must remain within the parent Trip. Uses expectedUpdatedAt and returns the verified saved Trip day. Requires direct user instruction and confirmed:true.', inputSchema: { type: 'object', properties: { tripDayId: { type: 'string' }, expectedUpdatedAt: { type: 'string' }, changes: { type: 'object', properties: { date: { type: 'string' }, dayStart: { type: 'string' }, dayEnd: { type: 'string' }, notes: { type: ['string','null'] }, baseLocationText: { type: ['string','null'] }, baseLat: { type: ['number','null'] }, baseLng: { type: ['number','null'] }, driveFromBaseMins: { type: ['integer','null'] }, arrivalTime: { type: ['string','null'] }, departureTime: { type: ['string','null'] } }, additionalProperties: false }, confirmed: { type: 'boolean', const: true } }, required: ['tripDayId','expectedUpdatedAt','changes','confirmed'], additionalProperties: false } },
   { name: 'dokkit_revise_travel_activity', requiredScope: 'travel:manage', description: 'Revise a Trip activity title, type, estimate, order, location, status, time, presence or Job link. Uses expectedUpdatedAt and returns the verified saved activity. Requires direct user instruction and confirmed:true.', inputSchema: { type: 'object', properties: { activityId: { type: 'string' }, expectedUpdatedAt: { type: 'string' }, changes: { type: 'object', properties: { text: { type: 'string' }, activityType: { type: 'string', enum: ['stop','drive','flight','other'] }, estimateMins: { type: 'integer' }, driveMinsToNext: { type: 'integer' }, locationText: { type: ['string','null'] }, orderIndex: { type: 'integer' }, status: { type: 'string', enum: ['pending','done'] }, lat: { type: ['number','null'] }, lng: { type: ['number','null'] }, timeType: { type: 'string', enum: ['flexible','fixed'] }, fixedTime: { type: ['string','null'] }, stopKind: { type: 'string', enum: ['work','leisure','food','stay','other'] }, presence: { type: 'string', enum: ['all_day','work_hours','fixed','duration'] }, jobId: { type: ['string','null'] } }, additionalProperties: false }, confirmed: { type: 'boolean', const: true } }, required: ['activityId','expectedUpdatedAt','changes','confirmed'], additionalProperties: false } },
   { name: 'dokkit_list_travel', requiredScope: 'travel:read', description: 'List trips, trip days and stops for an inclusive date range.', inputSchema: { type: 'object', properties: { startDate: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' }, endDate: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' } }, required: ['startDate', 'endDate'], additionalProperties: false } },
-  { name: 'dokkit_assess_travel_day', requiredScope: 'travel:read', description: 'Run Dokkit’s deterministic Travel day-sequence assessment for one owned trip day, including linked itinerary stops and workspace-local meetings. Returns clear/tight/conflict/unverifiable outcomes, latest departure and slack where evidence supports them. Missing route evidence remains unknown; this tool is read-only and never reorders or changes the itinerary.', inputSchema: { type: 'object', properties: { tripDayId: { type: 'string' }, timeZone: { type: 'string', minLength: 1, maxLength: 100 } }, required: ['tripDayId','timeZone'], additionalProperties: false } },
+  { name: 'dokkit_assess_travel_day', requiredScope: 'travel:read', description: 'Run Dokkit’s deterministic Travel day-sequence assessment for one owned trip day, including linked itinerary stops and workspace-local meetings. Returns the exact ordered stop/meeting sequence with per-item timing, route confidence, latest departure and slack where evidence supports them, plus day-level feasibility. Missing route evidence remains unknown. Missing route evidence remains unknown; this tool is read-only and never reorders or changes the itinerary.', inputSchema: { type: 'object', properties: { tripDayId: { type: 'string' }, timeZone: { type: 'string', minLength: 1, maxLength: 100 } }, required: ['tripDayId','timeZone'], additionalProperties: false } },
   { name: 'dokkit_create_trip', requiredScope: 'travel:manage', description: 'Create a trip and all calendar days atomically through Dokkit’s travel API. Use only after a direct user instruction. Supply a stable UUID requestId so retries cannot duplicate the trip. No delete operation is available.', inputSchema: { type: 'object', properties: { requestId: { type: 'string', pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$' }, name: { type: 'string', minLength: 1, maxLength: 200 }, startDate: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' }, endDate: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' }, intent: { type: 'string', enum: ['work','personal'] }, confirmed: { type: 'boolean', const: true } }, required: ['requestId','name','startDate','endDate','confirmed'], additionalProperties: false } },
 ];
 
@@ -440,7 +441,7 @@ export async function POST(request: NextRequest) {
     if (name === 'dokkit_assess_travel_day') {
       if (!hasOnlyKeys(args, ['tripDayId', 'timeZone']) || typeof args.tripDayId !== 'string' || !/^[0-9a-f-]{36}$/i.test(args.tripDayId) || typeof args.timeZone !== 'string' || !args.timeZone.trim() || args.timeZone.length > 100) return toolError(rpc.id, 'A valid tripDayId and IANA timeZone are required.');
       const { data: day, error: dayError } = await supabaseAdmin.from('trip_days')
-        .select('id,trip_id,date,day_start,day_end,drive_from_base_mins,updated_at')
+        .select('id,trip_id,date,day_start,day_end,arrival_time,departure_time,drive_from_base_mins,base_lat,base_lng,updated_at')
         .eq('id', args.tripDayId).maybeSingle();
       if (dayError) throw dayError;
       if (!day) return toolError(rpc.id, 'Trip day not found in this workspace.');
@@ -448,13 +449,15 @@ export async function POST(request: NextRequest) {
         .select('id').eq('id', day.trip_id).eq('user_id', auth.userId).maybeSingle();
       if (tripError) throw tripError;
       if (!trip) return toolError(rpc.id, 'Trip day not found in this workspace.');
-      const dayStartMins = parseTravelClock(day.day_start);
-      const dayEndMins = parseTravelClock(day.day_end);
-      if (dayStartMins === null || dayEndMins === null || dayEndMins <= dayStartMins) return toolError(rpc.id, 'This trip day has no valid saved work window. Dokkit cannot assess feasibility without it.');
       const { data: stops, error: stopsError } = await supabaseAdmin.from('activities')
-        .select('id,text,activity_type,estimate_mins,status,order_index,drive_mins_to_next,time_type,fixed_time,stop_kind,presence')
-        .eq('trip_day_id', day.id).eq('user_id', auth.userId).order('order_index', { ascending: true });
+        .select('id,text,activity_type,estimate_mins,status,order_index,drive_mins_to_next,time_type,fixed_time,stop_kind,presence,lat,lng')
+        .eq('trip_day_id', day.id).eq('user_id', auth.userId).neq('status', 'done').order('order_index', { ascending: true });
       if (stopsError) throw stopsError;
+      const hasScheduledFlight = (stops ?? []).some((stop) => stop.activity_type === 'flight');
+      const dayAnchor = resolveScheduledDayAnchor(day, hasScheduledFlight);
+      const dayStartMins = dayAnchor.windowStartMins;
+      const dayEndMins = dayAnchor.windowEndMins;
+      if (!Number.isFinite(dayStartMins) || !Number.isFinite(dayEndMins) || dayEndMins <= dayStartMins) return toolError(rpc.id, 'This trip day has no valid saved work window. Dokkit cannot assess feasibility without it.');
       const startUtc = zonedLocalDateTimeToUtc(day.date + 'T00:00', args.timeZone);
       const nextDate = new Date(day.date + 'T00:00:00.000Z');
       nextDate.setUTCDate(nextDate.getUTCDate() + 1);
@@ -463,17 +466,34 @@ export async function POST(request: NextRequest) {
       const { data: meetings, error: meetingsError } = await supabaseAdmin.from('meetings')
         .select('id,start_time,duration_mins,text,status')
         .eq('user_id', auth.userId).gte('start_time', startUtc).lt('start_time', endUtc)
-        .in('status', ['scheduled', 'tentative']).order('start_time', { ascending: true }).limit(100);
+        .in('status', ['scheduled', 'tentative']).order('start_time', { ascending: true });
       if (meetingsError) throw meetingsError;
+      const { data: settings } = await supabaseAdmin.from('user_settings')
+        .select('travel_sort_mode').eq('user_id', auth.userId).maybeSingle();
+      const sortMode = (settings?.travel_sort_mode || 'manual') as SortMode;
+      const referencePoint = day.base_lat != null && day.base_lng != null
+        ? { lat: day.base_lat, lng: day.base_lng } : null;
+      const orderedStops = sortActivities((stops ?? []).map((stop) => ({
+        id: stop.id,
+        text: stop.text,
+        time_type: stop.time_type,
+        fixed_time: stop.fixed_time,
+        estimate_mins: stop.estimate_mins ?? 0,
+        drive_mins_to_next: stop.drive_mins_to_next ?? 0,
+        order_index: stop.order_index,
+        lat: stop.lat ?? null,
+        lng: stop.lng ?? null,
+      })), sortMode, referencePoint);
       const assessed = assessTravelDayWithMeetings({
         dayStartMins,
         dayEndMins,
-        baseDriveMins: day.drive_from_base_mins ?? null,
-        stops: (stops ?? []).map((stop) => ({
+        baseDriveMins: day.base_lat != null && day.base_lng != null && day.drive_from_base_mins != null && day.drive_from_base_mins > 0 ? day.drive_from_base_mins : null,
+        stops: orderedStops.map((stop) => ({
           id: stop.id,
           fixedTime: stop.time_type === 'fixed' ? stop.fixed_time : null,
-          durationMins: stop.status === 'done' ? 0 : (stop.estimate_mins ?? 0),
-          driveMinsToNext: stop.drive_mins_to_next ?? null,
+          durationMins: (stops ?? []).find((row) => row.id === stop.id)?.status === 'done' ? 0 : stop.estimate_mins,
+          driveMinsToNext: stop.drive_mins_to_next > 0 ? stop.drive_mins_to_next : null,
+          sourceOrderIndex: (stops ?? []).findIndex((source) => source.id === stop.id),
         })),
         meetings: (meetings ?? []).map((meeting) => ({
           id: meeting.id,
@@ -482,11 +502,50 @@ export async function POST(request: NextRequest) {
           durationMins: meeting.duration_mins ?? 45,
         })),
       });
+      const stopById = new Map((stops ?? []).map((stop) => [stop.id, stop]));
+      const meetingById = new Map((meetings ?? []).map((meeting) => [meeting.id, meeting]));
+      const meetingAssessmentById = new Map(assessed.meetings.map((meeting) => [meeting.id, meeting]));
+      const sequence: Array<Record<string, unknown>> = assessed.assessment.stops.flatMap<Record<string, unknown>>((item, sequenceIndex) => {
+        const stop = stopById.get(item.id);
+        if (stop) return [{
+          sequenceIndex,
+          kind: 'stop' as const,
+          id: stop.id,
+          title: stop.text,
+          activityType: stop.activity_type,
+          status: item.status,
+          fixedTime: stop.time_type === 'fixed' ? stop.fixed_time : null,
+          durationMins: stop.status === 'done' ? 0 : (stop.estimate_mins ?? 0),
+          incomingDriveMins: item.incomingDriveMins,
+          earliestArrivalMins: item.earliestArrivalMins,
+          slackMins: item.slackMins,
+          latestDepartureMins: item.latestDepartureMins,
+        }];
+        const meeting = meetingById.get(item.id);
+        if (!meeting) return [];
+        const meetingAssessment = meetingAssessmentById.get(meeting.id);
+        return [{
+          sequenceIndex,
+          kind: 'meeting' as const,
+          id: meeting.id,
+          title: meeting.text,
+          startAt: meeting.start_time,
+          startTimeLocal: localClockForInstant(meeting.start_time, args.timeZone as string),
+          durationMins: meeting.duration_mins ?? 45,
+          status: meetingAssessment?.status ?? 'unverifiable',
+          incomingDriveMins: item.incomingDriveMins,
+          earliestArrivalMins: item.earliestArrivalMins,
+          slackMins: meetingAssessment?.slackMins ?? null,
+          latestDepartureMins: meetingAssessment?.latestDepartureMins ?? null,
+        }];
+      });
       return toolResult(rpc.id, {
-        tripDay: { id: day.id, tripId: day.trip_id, date: day.date, dayStart: day.day_start, dayEnd: day.day_end, updatedAt: day.updated_at },
+        tripDay: { id: day.id, tripId: day.trip_id, date: day.date, dayStart: day.day_start, dayEnd: day.day_end, arrivalTime: day.arrival_time, departureTime: day.departure_time, updatedAt: day.updated_at },
         timeZone: args.timeZone,
         itineraryOrderPreserved: true,
+        sortMode,
         persistedRecordsChanged: false,
+        sequence,
         assessment: assessed.assessment,
         meetings: assessed.meetings,
         evidence: {

@@ -7,6 +7,7 @@ import TravelInstrument from '@/components/travel/TravelInstrument';
 import TravelToolsStrip from '@/components/travel/TravelToolsStrip';
 import TripDayPanel from '@/components/TripDayPanel';
 import TripStopRow from '@/components/TripStopRow';
+import TravelMeetingSequenceRow from '@/components/TravelMeetingSequenceRow';
 
 afterEach(() => cleanup());
 
@@ -30,7 +31,7 @@ describe('R4.2 Travel Instrument visual contract', () => {
     const onAddStop = vi.fn();
     const dayAnchor = { arrivalMins: 780, departureMins: null, windowStartMins: 825, windowEndMins: 1020, usableMins: 195, source: 'arrival' as const };
     render(
-      <TripDayPanel dayLabel="Tuesday" dateLabel="Oct 20" dayAnchor={dayAnchor} flightScheduled fitLabel="Fits · 45m spare" conflictCount={0} meetingCount={1} stopCount={3} knownDriveMins={42} unknownLegCount={1} tightCount={1} projectedEndMins={1020} dayEndOverrunMins={0} daySheetOpen={false} onOpenDaySheet={() => {}} onAddStop={onAddStop}
+      <TripDayPanel dayLabel="Tuesday" dateLabel="Oct 20" dayAnchor={dayAnchor} flightScheduled fitLabel="Fits · 45m spare" conflictCount={0} meetingCount={1} meetingDataState="ready" stopCount={3} knownDriveMins={42} unknownLegCount={1} tightCount={1} projectedEndMins={1020} dayEndOverrunMins={0} daySheetOpen={false} onOpenDaySheet={() => {}} onAddStop={onAddStop}
         secondary={<TravelToolsStrip onFindPlace={() => {}} onOpenVault={() => {}} onOpenMap={() => {}} onOpenStay={() => {}} onEditDates={() => {}} datesOpen={false} sortLabel="Fit" onCycleSort={() => {}} onOpenLibrary={() => {}} />}
       />
     );
@@ -46,6 +47,18 @@ describe('R4.2 Travel Instrument visual contract', () => {
   });
 
 
+
+  it('renders meetings as first-class items with route evidence in the unified day sequence', () => {
+    render(<TravelMeetingSequenceRow id="meeting-1" title="Supplier review" startAt="2026-12-05T10:00:00" startTimeLocal="10:00" durationMins={45} status="tight" slackMins={15} latestDepartureMins={555} />);
+    expect(screen.getByTestId('travel-meeting-meeting-1')).toBeTruthy();
+    expect(screen.getByText('Meeting')).toBeTruthy();
+    expect(screen.getByText('Tight arrival')).toBeTruthy();
+    expect(screen.getByText('10:00a–10:45a · 45m')).toBeTruthy();
+    expect(screen.getByText('Leave by 9:15a')).toBeTruthy();
+    expect(screen.getByText('15m arrival margin')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Supplier review' }).getAttribute('href')).toBe('/meetings/meeting-1');
+  });
+
   it('keeps stop completion, detail, Maps and reorder affordances reachable', () => {
     const onComplete = vi.fn();
     const onOpen = vi.fn();
@@ -55,7 +68,7 @@ describe('R4.2 Travel Instrument visual contract', () => {
     render(
       <TripStopRow
         activity={{ id: 'stop-1', text: 'Supplier pickup', activity_type: 'stop', estimate_mins: 30, drive_mins_to_next: 15, location_text: '12 Test Road', lat: -27.4, stop_kind: 'work', presence: 'duration', time_type: 'flexible', fixed_time: null }}
-        flightDetailLabel={null} rowStyle={{}} conflict={false} routeUnverifiable={false} manualSort workLabel="Job · Site fitout"
+        flightDetailLabel={null} rowStyle={{}} conflict={false} routeUnverifiable={false} tightArrival latestDepartureLabel="9:15a" manualSort workLabel="Job · Site fitout"
         driveGlanceLabel="15m" driveLabel="15m" driveDetail="Drive to next stop" mapsUrl="https://maps.google.com/"
         onComplete={onComplete} onOpen={onOpen} onNearbyDrive={() => {}} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp}
         fmtMins={(n) => `${n}m`} fmtClock={(t) => t} />
@@ -68,6 +81,7 @@ describe('R4.2 Travel Instrument visual contract', () => {
     expect(onPointerDown).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('link', { name: /Open in Maps/ }).getAttribute('href')).toBe('https://maps.google.com/');
     expect(screen.getByText('Job · Site fitout')).toBeTruthy();
+    expect(screen.getByText('tight arrival · leave by 9:15a')).toBeTruthy();
     expect(document.querySelector('.ins-travel-stop-row__main')).toBeTruthy();
   });
 

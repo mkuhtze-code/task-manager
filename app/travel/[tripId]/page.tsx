@@ -21,7 +21,7 @@ import DaySheet from '@/components/DaySheet';
 import TripDayPanel from '@/components/TripDayPanel';
 import TravelToolsStrip from '@/components/travel/TravelToolsStrip';
 import TripStopRow from '@/components/TripStopRow';
-import TripDayMeetings from '@/components/TripDayMeetings';
+import TravelMeetingSequenceRow from '@/components/TravelMeetingSequenceRow';
 import MapView from '@/components/MapView';
 import { TravelLeg } from '@/components/TravelLeg';
 import { sortActivities, SortMode as TravelSortMode } from '@/lib/travelSort';
@@ -62,6 +62,7 @@ import { allowCreate, classifyCaptureDockOutcome } from '@/lib/engine/dockOutcom
 import { buildTravelEngineContext, resolveScheduledDayAnchor, selectInitialTripDay } from '@/lib/travel/travelContext';
 import { buildGoogleMapsDirectionsUrl, displayDriveEstimate } from '@/lib/travel/driveLegs';
 import { assessTravelDayWithMeetings, remainingMeetingMinutes } from '@/lib/travel/travelDaySequence';
+import { clockInTimeZone, dateInTimeZone, zonedWallTimeToIso } from '@/lib/travel/travelTime';
 
 type Trip = {
   id: string;
@@ -158,13 +159,6 @@ function formatClockMinutes(minutes: number): string {
   const hour24 = Math.floor(normalized / 60);
   const minute = normalized % 60;
   return `${hour24 % 12 || 12}:${String(minute).padStart(2, '0')}${hour24 >= 12 ? 'p' : 'a'}`;
-}
-
-function localDateISO(date = new Date()): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
 }
 
 function timeStringToMinutes(t: string): number {
@@ -686,9 +680,13 @@ export default function TripDayView() {
 
     const [travelSortMode, setTravelSortMode] = useState<TravelSortMode>('manual');
   const [daySheetOpen, setDaySheetOpen] = useState(false);
+  const [travelTimeZone, setTravelTimeZone] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
   const [dayMeetings, setDayMeetings] = useState<
     Array<{ id: string; text: string; startAt: string | null; durationMins?: number }>
   >([]);
+  const [dayMeetingsLoading, setDayMeetingsLoading] = useState(true);
+  const [dayMeetingsError, setDayMeetingsError] = useState(false);
+  const [dayMeetingsRetry, setDayMeetingsRetry] = useState(0);
   const dayMeetingCount = dayMeetings.length;
   const dayStripRef = useRef<HTMLDivElement | null>(null);
     const swipeRef = useRef<{ x: number; y: number; active: boolean } | null>(null);
@@ -779,9 +777,15 @@ export default function TripDayView() {
       return;
     }
 
+    const { data: settings } = await supabase
+      .from('user_settings').select('travel_sort_mode, timezone').eq('user_id', userId).maybeSingle();
+    const workspaceTimeZone = settings?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    setTravelTimeZone(workspaceTimeZone);
+    if (settings?.travel_sort_mode) setTravelSortMode(settings.travel_sort_mode as TravelSortMode);
+
     setTrip(tripRow);
     setTripDays(dayRows || []);
-    const todayStr = localDateISO();
+    const todayStr = dateInTimeZone(new Date(), workspaceTimeZone);
     const initialDay = selectInitialTripDay(dayRows as TripDay[], todayStr);
     const selected = initialDay?.id ?? dayRows[dayRows.length - 1]?.id ?? null;
     setSelectedDayId(selected);
@@ -794,9 +798,6 @@ export default function TripDayView() {
     });
     setOfflineView(false);
 
-    const { data: settings } = await supabase
-      .from('user_settings').select('travel_sort_mode').eq('user_id', userId).maybeSingle();
-    if (settings?.travel_sort_mode) setTravelSortMode(settings.travel_sort_mode as TravelSortMode);
   }
 
     useEffect(() => {
@@ -1560,15 +1561,16 @@ export default function TripDayView() {
   const dayAnchor = resolveScheduledDayAnchor(selectedDay ?? {}, hasScheduledFlight);
   const dayStartMinutes = selectedDay ? dayAnchor.windowStartMins : 0;
   const dayEndMinutes = selectedDay ? dayAnchor.windowEndMins : 0;
-  const nowMinutesOfDay = now.getHours() * 60 + now.getMinutes();
+  const nowClock = clockInTimeZone(now.toISOString(), travelTimeZone) || '00:00';
+  const nowMinutesOfDay = timeStringToMinutes(nowClock);
 
-  const todayStr = localDateISO(now);
+  const todayStr = dateInTimeZone(now, travelTimeZone);
   const isToday = selectedDay?.date === todayStr;
   const minutesLeftToday = isToday ? Math.max(dayEndMinutes - Math.max(nowMinutesOfDay, dayStartMinutes), 0) : Math.max(dayEndMinutes - dayStartMinutes, 0);
 
   const driveFromBase = selectedDay?.drive_from_base_mins || 0;
-  const meetingPlannedMins = remainingMeetingMinutes(dayMeetings, nowMinutesOfDay, isToday);
-  const plannedMins = driveFromBase + activities.reduce((sum, a) => sum + a.estimate_mins + a.drive_mins_to_next, 0) + meetingPlannedMins;
+  const meetingPlannedMins = remainingMeetingMinutes(dayMeetings, nowMinutesOfDay, isToday, travelTimeZone);
+  const plannedMins = driveFromBase + activities.reduce((sum, a) => sum + (a.status === 'done' ? 0 : a.estimate_mins) + a.drive_mins_to_next, 0) + meetingPlannedMins;
   const overloaded = minutesLeftToday > 0 && plannedMins > minutesLeftToday;
   const spareMins = minutesLeftToday - plannedMins;
 
@@ -1601,15 +1603,17 @@ export default function TripDayView() {
     stops: sortedActivities.map((activity) => ({
       id: activity.id,
       fixedTime: activity.time_type === 'fixed' ? activity.fixed_time : null,
-      durationMins: activity.estimate_mins,
+      durationMins: activity.status === 'done' ? 0 : activity.estimate_mins,
       driveMinsToNext: activity.drive_mins_to_next > 0 ? activity.drive_mins_to_next : null,
+      sourceOrderIndex: activities.findIndex((source) => source.id === activity.id),
     })),
     meetings: dayMeetings.map((meeting) => ({
       id: meeting.id,
       startAt: meeting.startAt,
+      startTimeLocal: clockInTimeZone(meeting.startAt, travelTimeZone),
       durationMins: meeting.durationMins ?? 45,
     })),
-  }), [dayStartMinutes, dayEndMinutes, baseDriveForFeasibility, sortedActivities, dayMeetings]);
+  }), [dayStartMinutes, dayEndMinutes, baseDriveForFeasibility, sortedActivities, dayMeetings, travelTimeZone]);
   const fixedTimeConflicts = useMemo(
     () => Object.fromEntries(meetingTravelAssessment.assessment.hardConflictIds.map((id) => [id, true])),
     [meetingTravelAssessment],
@@ -1627,23 +1631,36 @@ export default function TripDayView() {
   useEffect(() => {
     if (!session?.user?.id || !selectedDay?.date) {
       setDayMeetings([]);
+      setDayMeetingsLoading(false);
+      setDayMeetingsError(false);
       return;
     }
     const uid = session.user.id;
     const dateStr = selectedDay.date;
     let cancelled = false;
+    setDayMeetingsLoading(true);
+    setDayMeetingsError(false);
     void (async () => {
-      const dayStart = `${dateStr}T00:00:00`;
-      const dayEnd = `${dateStr}T23:59:59.999`;
-      const { data } = await supabase
+      const nextDate = new Date(`${dateStr}T12:00:00Z`);
+      nextDate.setUTCDate(nextDate.getUTCDate() + 1);
+      const nextDateStr = nextDate.toISOString().slice(0, 10);
+      const dayStart = zonedWallTimeToIso(dateStr, '00:00:00', travelTimeZone);
+      const dayEnd = zonedWallTimeToIso(nextDateStr, '00:00:00', travelTimeZone);
+      const { data, error: meetingsError } = await supabase
         .from('meetings')
         .select('id, text, start_time, duration_mins')
         .eq('user_id', uid)
+        .in('status', ['scheduled', 'tentative'])
         .gte('start_time', dayStart)
-        .lte('start_time', dayEnd)
-        .order('start_time', { ascending: true })
-        .limit(20);
+        .lt('start_time', dayEnd)
+        .order('start_time', { ascending: true });
       if (cancelled) return;
+      if (meetingsError) {
+        setDayMeetings([]);
+        setDayMeetingsError(true);
+        setDayMeetingsLoading(false);
+        return;
+      }
       const rows = (data || []).map(
         (m: { id: string; text: string; start_time: string | null; duration_mins?: number }) => ({
           id: m.id,
@@ -1653,11 +1670,12 @@ export default function TripDayView() {
         })
       );
       setDayMeetings(rows);
+      setDayMeetingsLoading(false);
     })();
     return () => {
       cancelled = true;
     };
-  }, [session?.user?.id, selectedDay?.date]);
+  }, [session?.user?.id, selectedDay?.date, dayMeetingsRetry, travelTimeZone]);
 
   const openActivity = openActivityId ? activities.find((a) => a.id === openActivityId) || null : null;
   const orderedIds = activities.map((a) => a.id);
@@ -1760,11 +1778,16 @@ export default function TripDayView() {
           dateLabel={fmtDayLabel(selectedDay.date).date}
           dayAnchor={dayAnchor}
           flightScheduled={hasScheduledFlight}
-          fitLabel={minutesLeftToday > 0
-            ? overloaded ? `Over by ${fmtMins(-spareMins)}` : `Fits · ${fmtMins(Math.max(0, spareMins))} spare`
-            : 'Day window passed'}
+          fitLabel={dayMeetingsLoading
+            ? 'Checking linked meetings…'
+            : dayMeetingsError
+              ? 'Meeting data unavailable · fit incomplete'
+              : minutesLeftToday > 0
+                ? overloaded ? `Over by ${fmtMins(-spareMins)}` : `Fits · ${fmtMins(Math.max(0, spareMins))} spare`
+                : 'Day window passed'}
           conflictCount={Object.values(fixedTimeConflicts).filter(Boolean).length}
           meetingCount={dayMeetingCount}
+          meetingDataState={dayMeetingsLoading ? 'loading' : dayMeetingsError ? 'error' : 'ready'}
           stopCount={activities.length}
           knownDriveMins={meetingTravelAssessment.assessment.totalKnownDriveMins}
           unknownLegCount={meetingTravelAssessment.assessment.unknownLegCount}
@@ -1817,29 +1840,31 @@ export default function TripDayView() {
           <span className="ins-detail-section__meta">{activities.length} {activities.length === 1 ? 'stop' : 'stops'}</span>
         </div>
 
-        {session?.user?.id && selectedDay && (
-          <TripDayMeetings userId={session.user.id} dateStr={selectedDay.date} assessments={meetingTravelAssessments} />
+        {dayMeetingsLoading && <div className="travel-sequence-loading" role="status">Checking linked meetings…</div>}
+        {dayMeetingsError && (
+          <button type="button" className="ins-detail-state ins-detail-state--error" onClick={() => setDayMeetingsRetry((value) => value + 1)}>
+            Linked meetings couldn’t load · Retry
+          </button>
         )}
-
-        {activities.length === 0 && (
+        {!dayMeetingsLoading && !dayMeetingsError && activities.length === 0 && dayMeetings.length === 0 && (
           <div className="empty-state ins-detail-empty">
             <div className="empty-state-title">
               Nothing planned for {selectedDay ? fmtDayLabel(selectedDay.date).weekday : 'this day'} yet
             </div>
             <div className="empty-state-sub">
-              Add your first stop — Dokkit works out the route and how the day fits.
+              Add a stop or schedule a meeting — Dokkit will assess how the day fits together.
             </div>
           </div>
         )}
 
-        {selectedDay && selectedDay.base_location_text && activities.length > 0 && (
+        {selectedDay && selectedDay.base_location_text && meetingTravelAssessment.assessment.stops.length > 0 && (
           (() => {
             const startLeg = legs.find((l) => l.insertIndex === 0 && l.fromId === null);
             const known = !!startLeg && startLeg.directMins > 0;
             return (
               <TravelLeg
                 label={known ? displayDriveEstimate(startLeg!.directMins) : displayDriveEstimate(null)}
-                detail={`Drive from ${selectedDay.base_location_text}`}
+                detail={`Travel from ${selectedDay.base_location_text}`}
                 action={known ? (
                   <button onClick={() => findNearby(startLeg!)} aria-label="Find something nearby on this drive">
                     <CompassIcon size={12} /> Nearby
@@ -1849,69 +1874,97 @@ export default function TripDayView() {
             );
           })()
         )}
-        {sortedActivities.map((a, idx) => {
-          let rowStyle: React.CSSProperties = {};
-          if (dragState) {
-            if (a.id === dragState.id) {
-              rowStyle = {
-                transform: `translateY(${dragState.offsetY}px) scale(1.02)`,
-                transition: 'none',
-                zIndex: 30,
-                position: 'relative',
-                boxShadow: '0 10px 24px rgba(26,41,51,0.3)',
-              };
-            } else {
-              const { originalIndex, currentIndex, rowHeight } = dragState;
-              let shift = 0;
-              if (originalIndex < currentIndex && idx > originalIndex && idx <= currentIndex) shift = -1;
-              else if (originalIndex > currentIndex && idx >= currentIndex && idx < originalIndex) shift = 1;
-              rowStyle = {
-                transform: `translateY(${shift * rowHeight}px)`,
-                transition: 'transform 0.2s var(--ease)',
-                position: 'relative',
-                zIndex: 1,
-              };
+        {!dayMeetingsLoading && <div className="travel-unified-sequence" data-testid="travel-unified-sequence" aria-label="Unified day sequence">
+          {meetingTravelAssessment.assessment.stops.map((assessed, sequenceIndex) => {
+            const meeting = dayMeetings.find((item) => item.id === assessed.id);
+            if (meeting) {
+              const meetingAssessment = meetingTravelAssessment.meetings.find((item) => item.id === meeting.id);
+              return (
+                <TravelMeetingSequenceRow
+                  key={`meeting:${meeting.id}`}
+                  id={meeting.id}
+                  title={meeting.text}
+                  startAt={meeting.startAt}
+                  startTimeLocal={clockInTimeZone(meeting.startAt, travelTimeZone)}
+                  durationMins={meeting.durationMins ?? 45}
+                  status={meetingAssessment?.status ?? 'unverifiable'}
+                  slackMins={meetingAssessment?.slackMins ?? null}
+                  latestDepartureMins={meetingAssessment?.latestDepartureMins ?? null}
+                />
+              );
             }
-          }
 
-          const legAfterThis = legs.find((l) => l.fromId === a.id);
-          const nextStop = legAfterThis ? activities.find((x) => x.id === legAfterThis.toId) : null;
-          const conflict = !!fixedTimeConflicts[a.id];
+            const a = sortedActivities.find((activity) => activity.id === assessed.id);
+            if (!a) return null;
+            const idx = sortedActivities.findIndex((activity) => activity.id === a.id);
+            let rowStyle: React.CSSProperties = {};
+            if (dragState) {
+              if (a.id === dragState.id) {
+                rowStyle = {
+                  transform: `translateY(${dragState.offsetY}px) scale(1.02)`,
+                  transition: 'none',
+                  zIndex: 30,
+                  position: 'relative',
+                  boxShadow: '0 10px 24px rgba(26,41,51,0.3)',
+                };
+              } else {
+                const { originalIndex, currentIndex, rowHeight } = dragState;
+                let shift = 0;
+                if (originalIndex < currentIndex && idx > originalIndex && idx <= currentIndex) shift = -1;
+                else if (originalIndex > currentIndex && idx >= currentIndex && idx < originalIndex) shift = 1;
+                rowStyle = {
+                  transform: `translateY(${shift * rowHeight}px)`,
+                  transition: 'transform 0.2s var(--ease)',
+                  position: 'relative',
+                  zIndex: 1,
+                };
+              }
+            }
 
-          return (
-            <TripStopRow
-              key={a.id}
-              activity={a}
-              flightDetailLabel={a.activity_type === 'flight' ? formatFlightDetailLabel(flightDetailsByActivity[a.id]) : null}
-              rowStyle={rowStyle}
-              conflict={conflict}
-              routeUnverifiable={!!unverifiableFixedTimes[a.id]}
-              manualSort={travelSortMode === 'manual'}
-              workLabel={a.job_id
-                ? `Job · ${jobs.find((job) => job.id === a.job_id)?.name || 'Linked job'}`
-                : a.stop_kind === 'work' ? 'Work site' : null}
-              driveGlanceLabel={travelSortMode !== 'manual'
-                ? (idx < sortedActivities.length - 1 || (idx === sortedActivities.length - 1 && !!selectedDay?.base_location_text) ? 'unknown' : null)
-                : legAfterThis
-                  ? legAfterThis.directMins > 0 ? displayDriveEstimate(legAfterThis.directMins) : displayDriveEstimate(null)
-                  : a.drive_mins_to_next > 0 ? displayDriveEstimate(a.drive_mins_to_next)
-                  : idx < sortedActivities.length - 1 || (idx === sortedActivities.length - 1 && !!selectedDay?.base_location_text) ? 'unknown' : null}
-              mapsUrl={buildGoogleMapsDirectionsUrl({ lat: a.lat, lng: a.lng, locationText: a.location_text, label: a.text })}
-              driveLabel={travelSortMode === 'manual' && legAfterThis && legAfterThis.directMins > 0 ? fmtMins(legAfterThis.directMins) : null}
-              driveDetail={travelSortMode === 'manual' && legAfterThis && legAfterThis.directMins > 0
-                ? `Drive to ${nextStop?.location_text || nextStop?.text || 'the next stop'}` : null}
-              onComplete={() => completeActivity(a.id)}
-              onOpen={() => setOpenActivityId(a.id)}
-              onNearbyDrive={() => legAfterThis && findNearby(legAfterThis)}
-              onPointerDown={(e) => handleDragHandlePointerDown(e, a.id, orderedIds)}
-              onPointerMove={handleDragHandlePointerMove}
-              onPointerUp={handleDragHandlePointerUp}
-              fmtMins={fmtMins}
-              fmtClock={fmtClock}
-              onRowRef={(el) => { rowElsRef.current[a.id] = el; }}
-            />
-          );
-        })}
+            const legAfterThis = legs.find((l) => l.fromId === a.id);
+            const nextStop = legAfterThis ? activities.find((x) => x.id === legAfterThis.toId) : null;
+            const conflict = !!fixedTimeConflicts[a.id];
+
+            return (
+              <TripStopRow
+                key={a.id}
+                activity={a}
+                flightDetailLabel={a.activity_type === 'flight' ? formatFlightDetailLabel(flightDetailsByActivity[a.id]) : null}
+                rowStyle={rowStyle}
+                conflict={conflict}
+                routeUnverifiable={!!unverifiableFixedTimes[a.id]}
+                tightArrival={meetingTravelAssessment.assessment.tightIds.includes(a.id)}
+                latestDepartureLabel={(() => {
+                  const assessment = meetingTravelAssessment.assessment.stops.find((item) => item.id === a.id);
+                  return assessment?.latestDepartureMins == null ? null : formatClockMinutes(assessment.latestDepartureMins);
+                })()}
+                manualSort={travelSortMode === 'manual'}
+                workLabel={a.job_id
+                  ? `Job · ${jobs.find((job) => job.id === a.job_id)?.name || 'Linked job'}`
+                  : a.stop_kind === 'work' ? 'Work site' : null}
+                driveGlanceLabel={travelSortMode !== 'manual'
+                  ? (sequenceIndex < meetingTravelAssessment.assessment.stops.length - 1 ? 'unknown' : null)
+                  : legAfterThis
+                    ? legAfterThis.directMins > 0 ? displayDriveEstimate(legAfterThis.directMins) : displayDriveEstimate(null)
+                    : a.drive_mins_to_next > 0 ? displayDriveEstimate(a.drive_mins_to_next)
+                    : idx < sortedActivities.length - 1 || (idx === sortedActivities.length - 1 && !!selectedDay?.base_location_text) ? 'unknown' : null}
+                mapsUrl={buildGoogleMapsDirectionsUrl({ lat: a.lat, lng: a.lng, locationText: a.location_text, label: a.text })}
+                driveLabel={travelSortMode === 'manual' && legAfterThis && legAfterThis.directMins > 0 ? fmtMins(legAfterThis.directMins) : null}
+                driveDetail={travelSortMode === 'manual' && legAfterThis && legAfterThis.directMins > 0
+                  ? `Drive to ${nextStop?.location_text || nextStop?.text || 'the next stop'}` : null}
+                onComplete={() => completeActivity(a.id)}
+                onOpen={() => setOpenActivityId(a.id)}
+                onNearbyDrive={() => legAfterThis && findNearby(legAfterThis)}
+                onPointerDown={(e) => handleDragHandlePointerDown(e, a.id, orderedIds)}
+                onPointerMove={handleDragHandlePointerMove}
+                onPointerUp={handleDragHandlePointerUp}
+                fmtMins={fmtMins}
+                fmtClock={fmtClock}
+                onRowRef={(el) => { rowElsRef.current[a.id] = el; }}
+              />
+            );
+          })}
+        </div>}
       </div>
 
 

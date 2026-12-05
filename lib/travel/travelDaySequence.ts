@@ -1,10 +1,13 @@
 import { analyzeTravelDay, parseTravelClock, type TravelDayAssessment } from '@/lib/travel/travelFeasibility';
+import { clockInTimeZone } from '@/lib/travel/travelTime';
 
 export type TravelDaySequenceStop = {
   id: string;
   fixedTime?: string | null;
   durationMins: number;
   driveMinsToNext: number | null;
+  /** Position in the persisted itinerary before any view sorting. */
+  sourceOrderIndex?: number;
 };
 
 export type TravelDaySequenceMeeting = {
@@ -41,7 +44,7 @@ export function assessTravelDayWithMeetings(args: {
   const items: Item[] = args.stops.map((stop, originalIndex) => ({
     kind: 'stop',
     stop,
-    originalIndex,
+    originalIndex: stop.sourceOrderIndex ?? originalIndex,
     fixedMins: parseTravelClock(stop.fixedTime),
   }));
 
@@ -75,7 +78,9 @@ export function assessTravelDayWithMeetings(args: {
       // itinerary list; their capacity cost is accounted for separately.
       driveFromPreviousMins = null;
     } else if (index === 0) {
-      driveFromPreviousMins = args.baseDriveMins;
+      // Base→first-stop evidence belongs only to the persisted first stop.
+      // A meeting or a view-sorted later stop cannot inherit that route.
+      driveFromPreviousMins = item.kind === 'stop' && item.originalIndex === 0 ? args.baseDriveMins : null;
     } else {
       const previous = items[index - 1];
       driveFromPreviousMins =
@@ -125,13 +130,15 @@ export function remainingMeetingMinutes(
   meetings: TravelDaySequenceMeeting[],
   nowMinutes: number,
   isToday: boolean,
+  timeZone?: string,
 ): number {
   return meetings.reduce((sum, meeting) => {
     const duration = Number.isFinite(meeting.durationMins) ? Math.max(0, meeting.durationMins ?? 45) : 45;
     if (!isToday || !meeting.startAt) return sum + duration;
     const start = new Date(meeting.startAt);
     if (!Number.isFinite(start.getTime())) return sum + duration;
-    const startMins = start.getHours() * 60 + start.getMinutes();
+    const zonedClock = timeZone ? clockInTimeZone(meeting.startAt, timeZone) : null;
+    const startMins = zonedClock ? parseTravelClock(zonedClock) ?? start.getHours() * 60 + start.getMinutes() : start.getHours() * 60 + start.getMinutes();
     return sum + Math.max(0, startMins + duration - Math.max(nowMinutes, startMins));
   }, 0);
 }
