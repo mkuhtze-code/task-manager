@@ -83,6 +83,7 @@ export function deriveTodayCommitmentTransitions(args: {
     if (task.status === 'done' || task.time_role === 'conditional') continue;
     if (task.surface_date && task.surface_date.slice(0, 10) > args.viewedDate) continue;
     if (task.surface_date && task.surface_date.slice(0, 10) < args.viewedDate) continue;
+    if (!task.surface_date && task.due_date && task.due_date.slice(0, 10) > args.viewedDate) continue;
     const minute = taskMinute(task.intended_time);
     if (minute === null) continue;
     const plannedDuration = args.liveDayPlan?.byId[task.id]?.estimatedRemainingMins;
