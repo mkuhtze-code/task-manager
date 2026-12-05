@@ -114,6 +114,33 @@ describe('workspace day transition assessment', () => {
     });
   });
 
+  it('converts Trip-local fixed times into the requested workspace timezone before merging', () => {
+    const result = assessWorkspaceDayTransitions({
+      day: '2026-12-05',
+      timeZone: 'Pacific/Honolulu',
+      openWork: [],
+      jobs: [],
+      commitments: [{
+        id: 'meeting-1', type: 'meeting', title: 'Client call',
+        startAt: '2026-12-05T10:45:00.000Z', endAt: '2026-12-05T11:00:00.000Z',
+      }],
+      travel: {
+        present: true,
+        trip: { id: 'trip-1', timeZone: 'Pacific/Auckland', localDate: '2026-12-05' },
+        day: { id: 'trip-day-1', date: '2026-12-05', baseDriveMins: null },
+        stops: [{
+          id: 'stop-1', title: 'Late Auckland stop', status: 'pending',
+          estimateMins: 15, timeType: 'fixed', fixedTime: '23:30',
+          driveMinsToNext: null, orderIndex: 0,
+        }],
+      },
+    });
+    expect(result.sequence.map((item) => item.id)).toEqual(['stop-1', 'meeting-1']);
+    expect(result.sequence[0].startMinute).toBe(30);
+    expect(result.sequence[1].startMinute).toBe(45);
+    expect(result.transitions[1]).toMatchObject({ availableMins: 0, status: 'unverifiable' });
+  });
+
   it('keeps saved route evidence unknown when a fixed Meeting shares a Travel stop clock', () => {
     const result = assessWorkspaceDayTransitions({
       ...base,
