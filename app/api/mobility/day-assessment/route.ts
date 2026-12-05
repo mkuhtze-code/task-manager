@@ -134,7 +134,8 @@ export async function GET(request: NextRequest) {
     requiredOnsiteStopIds.push('job:' + job.id);
     if (stops.some((stop) => stop.id === 'job:' + job.id)) continue;
     if (job.lat == null || job.lng == null) { if (job.location_text) unresolved.push({ id: job.id, title: job.name, reason: 'Scheduled Job has no confirmed coordinates.' }); continue; }
-    addStop({ id: 'job:' + job.id, label: job.name, kind: 'job', lat: job.lat, lng: job.lng, durationMins: 60 }, false);
+    unresolved.push({ id: job.id, title: job.name, reason: 'The Job has a confirmed location, but no visit duration is recorded. It is kept out of timed route sequencing rather than assigned an assumed duration.' });
+    addStop({ id: 'job:' + job.id, label: job.name, kind: 'job', lat: job.lat, lng: job.lng, durationMins: null }, false);
   }
 
   const homeStartPoint = coords('home-start', 'Home', settings?.home_lat, settings?.home_lng);
