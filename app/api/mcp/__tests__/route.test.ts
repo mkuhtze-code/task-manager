@@ -66,7 +66,7 @@ describe('remote MCP transport',()=>{
  });
 
  it('returns the same ordered stop and meeting sequence used by the Travel planner',async()=>{
-  const day={id:'day-1',trip_id:'trip-1',date:'2026-12-05',day_start:'08:00',day_end:'18:00',drive_from_base_mins:15,updated_at:'2026-12-01T00:00:00.000Z'};
+  const day={id:'day-1',trip_id:'trip-1',date:'2026-12-05',day_start:'08:00',day_end:'18:00',drive_from_base_mins:15,base_lat:-36.8,base_lng:174.7,updated_at:'2026-12-01T00:00:00.000Z'};
   const stop={id:'stop-1',text:'Harbour site',activity_type:'stop',estimate_mins:30,status:'pending',order_index:0,drive_mins_to_next:20,time_type:'fixed',fixed_time:'12:00',stop_kind:'work',presence:'duration'};
   const meeting={id:'meeting-1',text:'Supplier review',start_time:'2026-12-04T21:30:00.000Z',duration_mins:45,status:'scheduled'};
   dbFrom.mockImplementation((table:string)=>{
