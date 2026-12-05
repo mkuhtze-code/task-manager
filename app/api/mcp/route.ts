@@ -555,7 +555,7 @@ export async function POST(request: NextRequest) {
           id: meeting.id,
           title: meeting.text,
           startAt: meeting.start_time,
-          startTimeLocal: localClockForInstant(meeting.start_time, args.timeZone as string),
+          startTimeLocal: localClockForInstant(meeting.start_time, tripTimeZone),
           durationMins: meeting.duration_mins ?? 45,
           status: meetingAssessment?.status ?? 'unverifiable',
           incomingDriveMins: item.incomingDriveMins,
