@@ -8,6 +8,7 @@ import { POST as createJob } from '@/app/api/jobs/route';
 import { POST as createMeeting } from '@/app/api/meetings/route';
 import { POST as promoteMeetingAction } from '@/app/api/meetings/actions/[actionId]/promote/route';
 import { POST as createTrip } from '@/app/api/trips/route';
+import { PATCH as reviseTripTimeZone } from '@/app/api/trips/[tripId]/timezone/route';
 import { POST as reviseTask } from '@/app/api/claude/v1/tasks/[taskId]/revise/route';
 import type { CaptureProposalItem } from '@/lib/capture/proposal';
 import { applyTaskLifecycle, approveInboxProposals, createSubtask, dismissInboxProposals, OperationalServiceError, reviseInboxProposal, reviseSubtask, reviseJob, reviseMeeting, reviseTripDay, reviseTravelActivity } from '@/lib/operations/operationalService';
@@ -45,10 +46,11 @@ const tools: McpTool[] = [
   { name: 'dokkit_approve_inbox_proposals', requiredScope: 'inbox:manage', description: 'Approve selected proposals in an unexpired Incoming batch and immediately commit them to the Dokkit task ledger. Use only when the user explicitly instructs you to approve/add these items. This is a real write.', inputSchema: { type: 'object', properties: { batchId: { type: 'string' }, expectedUpdatedAt: { type: 'string' }, proposalIds: { type: 'array', minItems: 1, maxItems: 50, items: { type: 'string' } }, confirmed: { type: 'boolean', const: true } }, required: ['batchId','expectedUpdatedAt','proposalIds','confirmed'], additionalProperties: false } },
   { name: 'dokkit_revise_meeting', requiredScope: 'meetings:manage', description: 'Revise a Dokkit-owned commitment category, lifecycle, title, duration, start time, Job link, location or notes. Uses expectedUpdatedAt to reject stale writes and returns the verified saved Meeting. Requires direct user instruction and confirmed:true.', inputSchema: { type: 'object', properties: { meetingId: { type: 'string' }, expectedUpdatedAt: { type: 'string' }, changes: { type: 'object', properties: { text: { type: 'string' }, kind: { type: 'string', enum: ['appointment','meeting','call','inspection','event','booking','other'] }, status: { type: 'string', enum: ['scheduled','tentative','completed','cancelled','no_show'] }, durationMins: { type: 'integer' }, startAt: { type: ['string','null'] }, jobId: { type: ['string','null'] }, locationText: { type: ['string','null'] }, lat: { type: ['number','null'] }, lng: { type: ['number','null'] }, notes: { type: ['string','null'] }, summary: { type: ['string','null'] } }, additionalProperties: false }, confirmed: { type: 'boolean', const: true } }, required: ['meetingId','expectedUpdatedAt','changes','confirmed'], additionalProperties: false } },
   { name: 'dokkit_list_meetings', requiredScope: 'meetings:read', description: 'List meetings and attendees for an inclusive workspace-local date range. Supply an IANA timeZone; each result includes the local start time and whether the title clock conflicts with the stored meeting time.', inputSchema: { type: 'object', properties: { startDate: { type: 'string' }, endDate: { type: 'string' }, timeZone: { type: 'string' } }, required: ['startDate', 'endDate', 'timeZone'], additionalProperties: false } },
+  { name: 'dokkit_set_trip_timezone', requiredScope: 'travel:manage', description: 'Set the authoritative IANA timezone for a Trip. This controls the local clock used for trip days and linked commitments; existing appointment instants are not changed. Uses expectedUpdatedAt and requires a direct user instruction plus confirmed:true.', inputSchema: { type: 'object', properties: { tripId: { type: 'string' }, expectedUpdatedAt: { type: 'string' }, timeZone: { type: 'string', minLength: 1, maxLength: 100 }, confirmed: { type: 'boolean', const: true } }, required: ['tripId','expectedUpdatedAt','timeZone','confirmed'], additionalProperties: false } },
   { name: 'dokkit_revise_trip_day', requiredScope: 'travel:manage', description: 'Revise a Trip day date, work window, notes, base location or arrival/departure times. Date must remain within the parent Trip. Uses expectedUpdatedAt and returns the verified saved Trip day. Requires direct user instruction and confirmed:true.', inputSchema: { type: 'object', properties: { tripDayId: { type: 'string' }, expectedUpdatedAt: { type: 'string' }, changes: { type: 'object', properties: { date: { type: 'string' }, dayStart: { type: 'string' }, dayEnd: { type: 'string' }, notes: { type: ['string','null'] }, baseLocationText: { type: ['string','null'] }, baseLat: { type: ['number','null'] }, baseLng: { type: ['number','null'] }, driveFromBaseMins: { type: ['integer','null'] }, arrivalTime: { type: ['string','null'] }, departureTime: { type: ['string','null'] } }, additionalProperties: false }, confirmed: { type: 'boolean', const: true } }, required: ['tripDayId','expectedUpdatedAt','changes','confirmed'], additionalProperties: false } },
   { name: 'dokkit_revise_travel_activity', requiredScope: 'travel:manage', description: 'Revise a Trip activity title, type, estimate, order, location, status, time, presence or Job link. Uses expectedUpdatedAt and returns the verified saved activity. Requires direct user instruction and confirmed:true.', inputSchema: { type: 'object', properties: { activityId: { type: 'string' }, expectedUpdatedAt: { type: 'string' }, changes: { type: 'object', properties: { text: { type: 'string' }, activityType: { type: 'string', enum: ['stop','drive','flight','other'] }, estimateMins: { type: 'integer' }, driveMinsToNext: { type: 'integer' }, locationText: { type: ['string','null'] }, orderIndex: { type: 'integer' }, status: { type: 'string', enum: ['pending','done'] }, lat: { type: ['number','null'] }, lng: { type: ['number','null'] }, timeType: { type: 'string', enum: ['flexible','fixed'] }, fixedTime: { type: ['string','null'] }, stopKind: { type: 'string', enum: ['work','leisure','food','stay','other'] }, presence: { type: 'string', enum: ['all_day','work_hours','fixed','duration'] }, jobId: { type: ['string','null'] } }, additionalProperties: false }, confirmed: { type: 'boolean', const: true } }, required: ['activityId','expectedUpdatedAt','changes','confirmed'], additionalProperties: false } },
   { name: 'dokkit_list_travel', requiredScope: 'travel:read', description: 'List trips, trip days and stops for an inclusive date range.', inputSchema: { type: 'object', properties: { startDate: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' }, endDate: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' } }, required: ['startDate', 'endDate'], additionalProperties: false } },
-  { name: 'dokkit_assess_travel_day', requiredScope: 'travel:read', description: 'Run Dokkit’s deterministic Travel day-sequence assessment for one owned trip day, including linked itinerary stops and workspace-local meetings. Returns the exact ordered stop/meeting sequence with per-item timing, route confidence, latest departure and slack where evidence supports them, plus day-level feasibility. Missing route evidence remains unknown. Missing route evidence remains unknown; this tool is read-only and never reorders or changes the itinerary.', inputSchema: { type: 'object', properties: { tripDayId: { type: 'string' }, timeZone: { type: 'string', minLength: 1, maxLength: 100 } }, required: ['tripDayId','timeZone'], additionalProperties: false } },
+  { name: 'dokkit_assess_travel_day', requiredScope: 'travel:read', description: 'Run Dokkit’s deterministic Travel day-sequence assessment for one owned trip day, including linked itinerary stops and meetings interpreted in the Trip’s saved local timezone. Returns the exact ordered stop/meeting sequence with per-item timing, route confidence, latest departure and slack where evidence supports them, plus day-level feasibility. Missing route evidence remains unknown; this tool is read-only and never reorders or changes the itinerary.', inputSchema: { type: 'object', properties: { tripDayId: { type: 'string' }, timeZone: { type: 'string', minLength: 1, maxLength: 100, description: 'Optional legacy fallback; the saved Trip timezone is authoritative.' } }, required: ['tripDayId'], additionalProperties: false } },
   { name: 'dokkit_create_trip', requiredScope: 'travel:manage', description: 'Create a trip and all calendar days atomically through Dokkit’s travel API. Use only after a direct user instruction. Supply a stable UUID requestId so retries cannot duplicate the trip. No delete operation is available.', inputSchema: { type: 'object', properties: { requestId: { type: 'string', pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$' }, name: { type: 'string', minLength: 1, maxLength: 200 }, startDate: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' }, endDate: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' }, intent: { type: 'string', enum: ['work','personal'] }, confirmed: { type: 'boolean', const: true } }, required: ['requestId','name','startDate','endDate','confirmed'], additionalProperties: false } },
 ];
 
@@ -204,6 +206,25 @@ export async function POST(request: NextRequest) {
       const result = await response.json();
       if (!response.ok) return toolError(rpc.id, typeof result.error === 'string' ? result.error : 'The meeting action could not be promoted.');
       return toolResult(rpc.id, result);
+    }
+    if (name === 'dokkit_set_trip_timezone') {
+      if (!hasOnlyKeys(args, ['tripId','expectedUpdatedAt','timeZone','confirmed']) ||
+          typeof args.tripId !== 'string' || !/^[0-9a-f-]{36}$/i.test(args.tripId) ||
+          typeof args.expectedUpdatedAt !== 'string' || !Number.isFinite(Date.parse(args.expectedUpdatedAt)) ||
+          typeof args.timeZone !== 'string' || args.timeZone.length > 100 || args.confirmed !== true) {
+        return toolError(rpc.id, 'Trip timezone revision requires tripId, expectedUpdatedAt, a valid IANA timeZone and confirmed:true after a direct user instruction.');
+      }
+      try { new Intl.DateTimeFormat('en-US', { timeZone: args.timeZone }).format(new Date(0)); }
+      catch { return toolError(rpc.id, 'timeZone must be a valid IANA timezone.'); }
+      const timezoneRequest = new NextRequest(new URL('/app/api/trips/' + encodeURIComponent(args.tripId) + '/timezone', request.url), {
+        method: 'PATCH',
+        headers: { authorization: request.headers.get('authorization') ?? '', 'content-type': 'application/json' },
+        body: JSON.stringify({ timeZone: args.timeZone, expectedUpdatedAt: args.expectedUpdatedAt }),
+      });
+      const timezoneResponse = await reviseTripTimeZone(timezoneRequest, { params: { tripId: args.tripId } });
+      const timezoneResult = await timezoneResponse.json();
+      if (!timezoneResponse.ok) return toolError(rpc.id, typeof timezoneResult.error === 'string' ? timezoneResult.error : 'Trip timezone could not be saved.');
+      return toolResult(rpc.id, timezoneResult);
     }
     if (['dokkit_revise_job','dokkit_revise_meeting','dokkit_revise_trip_day','dokkit_revise_travel_activity'].includes(name)) {
       const idKey = name === 'dokkit_revise_job' ? 'jobId' : name === 'dokkit_revise_meeting' ? 'meetingId' : name === 'dokkit_revise_trip_day' ? 'tripDayId' : 'activityId';
@@ -439,14 +460,14 @@ export async function POST(request: NextRequest) {
       return toolResult(rpc.id, { dateRange: { startDate: args.startDate, endDate: args.endDate }, timeZone: args.timeZone, meetings });
     }
     if (name === 'dokkit_assess_travel_day') {
-      if (!hasOnlyKeys(args, ['tripDayId', 'timeZone']) || typeof args.tripDayId !== 'string' || !/^[0-9a-f-]{36}$/i.test(args.tripDayId) || typeof args.timeZone !== 'string' || !args.timeZone.trim() || args.timeZone.length > 100) return toolError(rpc.id, 'A valid tripDayId and IANA timeZone are required.');
+      if (!hasOnlyKeys(args, ['tripDayId', 'timeZone']) || typeof args.tripDayId !== 'string' || !/^[0-9a-f-]{36}$/i.test(args.tripDayId) || (args.timeZone !== undefined && (typeof args.timeZone !== 'string' || !args.timeZone.trim() || args.timeZone.length > 100))) return toolError(rpc.id, 'A valid tripDayId is required; an optional timeZone is accepted only as a legacy fallback.');
       const { data: day, error: dayError } = await supabaseAdmin.from('trip_days')
         .select('id,trip_id,date,day_start,day_end,arrival_time,departure_time,drive_from_base_mins,base_lat,base_lng,updated_at')
         .eq('id', args.tripDayId).maybeSingle();
       if (dayError) throw dayError;
       if (!day) return toolError(rpc.id, 'Trip day not found in this workspace.');
       const { data: trip, error: tripError } = await supabaseAdmin.from('trips')
-        .select('id').eq('id', day.trip_id).eq('user_id', auth.userId).maybeSingle();
+        .select('id,time_zone').eq('id', day.trip_id).eq('user_id', auth.userId).maybeSingle();
       if (tripError) throw tripError;
       if (!trip) return toolError(rpc.id, 'Trip day not found in this workspace.');
       const { data: stops, error: stopsError } = await supabaseAdmin.from('activities')
@@ -458,11 +479,15 @@ export async function POST(request: NextRequest) {
       const dayStartMins = dayAnchor.windowStartMins;
       const dayEndMins = dayAnchor.windowEndMins;
       if (!Number.isFinite(dayStartMins) || !Number.isFinite(dayEndMins) || dayEndMins <= dayStartMins) return toolError(rpc.id, 'This trip day has no valid saved work window. Dokkit cannot assess feasibility without it.');
-      const startUtc = zonedLocalDateTimeToUtc(day.date + 'T00:00', args.timeZone);
+      const tripTimeZone = typeof trip.time_zone === 'string' && trip.time_zone ? trip.time_zone : args.timeZone as string | undefined;
+      if (!tripTimeZone) return toolError(rpc.id, 'This Trip has no saved timezone. Set its timezone before assessing the day.');
+      try { new Intl.DateTimeFormat('en-US', { timeZone: tripTimeZone }).format(new Date(0)); }
+      catch { return toolError(rpc.id, 'The saved Trip timezone is invalid. Correct it before assessing the day.'); }
+      const startUtc = zonedLocalDateTimeToUtc(day.date + 'T00:00', tripTimeZone);
       const nextDate = new Date(day.date + 'T00:00:00.000Z');
       nextDate.setUTCDate(nextDate.getUTCDate() + 1);
-      const endUtc = zonedLocalDateTimeToUtc(nextDate.toISOString().slice(0, 10) + 'T00:00', args.timeZone);
-      if (!startUtc || !endUtc) return toolError(rpc.id, 'The supplied IANA timeZone could not be used to resolve this trip day.');
+      const endUtc = zonedLocalDateTimeToUtc(nextDate.toISOString().slice(0, 10) + 'T00:00', tripTimeZone);
+      if (!startUtc || !endUtc) return toolError(rpc.id, 'The saved Trip timezone could not be used to resolve this trip day.');
       const { data: meetings, error: meetingsError } = await supabaseAdmin.from('meetings')
         .select('id,start_time,duration_mins,text,status')
         .eq('user_id', auth.userId).gte('start_time', startUtc).lt('start_time', endUtc)
@@ -498,7 +523,7 @@ export async function POST(request: NextRequest) {
         meetings: (meetings ?? []).map((meeting) => ({
           id: meeting.id,
           startAt: meeting.start_time,
-          startTimeLocal: localClockForInstant(meeting.start_time, args.timeZone as string),
+          startTimeLocal: localClockForInstant(meeting.start_time, tripTimeZone),
           durationMins: meeting.duration_mins ?? 45,
         })),
       });
@@ -530,7 +555,7 @@ export async function POST(request: NextRequest) {
           id: meeting.id,
           title: meeting.text,
           startAt: meeting.start_time,
-          startTimeLocal: localClockForInstant(meeting.start_time, args.timeZone as string),
+          startTimeLocal: localClockForInstant(meeting.start_time, tripTimeZone),
           durationMins: meeting.duration_mins ?? 45,
           status: meetingAssessment?.status ?? 'unverifiable',
           incomingDriveMins: item.incomingDriveMins,
@@ -541,7 +566,7 @@ export async function POST(request: NextRequest) {
       });
       return toolResult(rpc.id, {
         tripDay: { id: day.id, tripId: day.trip_id, date: day.date, dayStart: day.day_start, dayEnd: day.day_end, arrivalTime: day.arrival_time, departureTime: day.departure_time, updatedAt: day.updated_at },
-        timeZone: args.timeZone,
+        timeZone: tripTimeZone,
         itineraryOrderPreserved: true,
         sortMode,
         persistedRecordsChanged: false,
@@ -558,7 +583,7 @@ export async function POST(request: NextRequest) {
     }
     if (name === 'dokkit_list_travel') {
       if (!hasOnlyKeys(args, ['startDate', 'endDate']) || !validDate(args.startDate) || !validDate(args.endDate) || args.endDate < args.startDate) return toolError(rpc.id, 'Provide a valid inclusive startDate and endDate (YYYY-MM-DD).');
-      const { data: trips, error: tripError } = await supabaseAdmin.from('trips').select('id,name,start_date,end_date,intent,updated_at').eq('user_id', auth.userId).lte('start_date', args.endDate).gte('end_date', args.startDate).order('start_date', { ascending: true }).limit(100);
+      const { data: trips, error: tripError } = await supabaseAdmin.from('trips').select('id,name,start_date,end_date,intent,time_zone,updated_at').eq('user_id', auth.userId).lte('start_date', args.endDate).gte('end_date', args.startDate).order('start_date', { ascending: true }).limit(100);
       if (tripError) throw tripError;
       const tripIds = (trips ?? []).map((trip) => trip.id);
       const { data: days, error: dayError } = tripIds.length ? await supabaseAdmin.from('trip_days').select('id,trip_id,date,day_start,day_end,arrival_time,departure_time,notes,base_location_text,base_lat,base_lng,drive_from_base_mins,route_polyline,updated_at').in('trip_id', tripIds).gte('date', args.startDate).lte('date', args.endDate).order('date', { ascending: true }) : { data: [], error: null };

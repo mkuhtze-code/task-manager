@@ -244,6 +244,7 @@ create table if not exists trips (
   name text not null,
   start_date date not null,
   end_date date not null,
+  time_zone text not null default 'UTC',
   created_at timestamptz not null default now()
 );
 

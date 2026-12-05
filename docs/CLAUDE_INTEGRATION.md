@@ -129,6 +129,8 @@ Email and other externally sourced proposals remain in Dokkit Incoming. Claude m
 - `dokkit_list_subtasks` (`tasks:read`), `dokkit_create_subtask` and `dokkit_revise_subtask` (`tasks:manage`) — manage genuine child tasks under a parent task.
 - `dokkit_create_job` (`jobs:manage`) — create a user-requested job through the existing job API and entitlement check; requires a stable UUID `requestId` for idempotency.
 - `dokkit_create_meeting` (`meetings:manage`) — record a user-requested meeting through the existing meeting API and entitlement check; requires a stable UUID `requestId` for idempotency. For timed meetings, provide a workspace-local `startTime` (`YYYY-MM-DDTHH:mm`, without an offset) and its IANA `timeZone`; Dokkit converts the wall clock to UTC.
+
+- `dokkit_set_trip_timezone` (`travel:manage`) — change a Trip's authoritative IANA timezone using its current `updatedAt` token and explicit confirmation. This changes how trip-local dates and clocks are interpreted; it never rewrites meeting UTC instants.
 - `dokkit_create_trip` (`travel:manage`) — create a trip and all calendar days atomically using an idempotent UUID request key.
 - `dokkit_read_day` (`today:read`) — read Today, meetings/calendar commitments, travel presence and the supported capacity snapshot.
 
@@ -151,7 +153,7 @@ There is no generic table/API proxy, arbitrary SQL interface, credential-managem
 - No permanent-delete operation is exposed; there is no arbitrary database access.
 - The app's task mutation and Capture commit paths remain authoritative.
 - Never fabricate estimates, time windows, capacity, job links or place links. Missing evidence remains missing and must be reviewed.
-- Agents should assess a trip day before recommending schedule changes. Use `dokkit_assess_travel_day` with the trip-day ID and the trip's IANA time zone; do not infer a route from coordinates or reorder stops on the agent's own authority. Any proposed revision must use the existing versioned Travel mutation tools and explicit user authorisation.
+- Agents should assess a trip day before recommending schedule changes. Use `dokkit_assess_travel_day` with the trip-day ID; the saved Trip timezone is authoritative. Use `dokkit_set_trip_timezone` only when the user explicitly asks to change it; do not infer a route from coordinates or reorder stops on the agent's own authority. Any proposed revision must use the existing versioned Travel mutation tools and explicit user authorisation.
 
 
 ## Inbound email
@@ -218,7 +220,7 @@ Supabase currently supports standard OIDC scopes rather than custom API scopes. 
 - `dokkit_create_trip` (`travel:manage`) — create a trip and all of its calendar days atomically; a UUID request key makes retries safe.
 - `dokkit_list_meetings` (`meetings:read`) — read meetings and attendees in a bounded workspace-local date range. Always supply an IANA `timeZone`; results retain the UTC instant and add `startTimeLocal`, `timeZone`, and `titleTimeMismatch` so title/time disagreements are visible.
 - `dokkit_list_travel` (`travel:read`) — read trips, days and stops in a bounded date range.
-- `dokkit_assess_travel_day` (`travel:read`) — run the same deterministic day-sequence feasibility engine used by Travel, including workspace-local meetings and known route evidence. It returns the exact ordered stop/meeting sequence with per-item timing, route confidence, slack/latest departure, plus day-level feasibility. It is read-only, preserves itinerary order and never turns missing route evidence into zero.
+- `dokkit_assess_travel_day` (`travel:read`) — run the same deterministic day-sequence feasibility engine used by Travel, including meetings interpreted in the Trip's saved IANA timezone and known route evidence. A caller-supplied timezone cannot override the saved Trip clock. It returns the exact ordered stop/meeting sequence with per-item timing, route confidence, slack/latest departure, plus day-level feasibility. It is read-only, preserves itinerary order and never turns missing route evidence into zero.
 - `dokkit_create_trip` (`travel:manage`) — create a trip and its full date range atomically.
 - `dokkit_list_inbox` (`inbox:read`) — read Incoming batches and linked email metadata.
 - `dokkit_revise_inbox_proposal`, `dokkit_dismiss_inbox_proposals`, and `dokkit_approve_inbox_proposals` (`inbox:manage`) — manage selected external proposals. Approval is a real task write and requires the user's explicit instruction.
