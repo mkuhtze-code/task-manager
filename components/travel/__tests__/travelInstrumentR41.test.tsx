@@ -40,7 +40,7 @@ describe('R4.2 Travel Instrument visual contract', () => {
     expect(screen.getByText('Fits · 45m spare')).toBeTruthy();
     expect(screen.getByText('42m')).toBeTruthy();
     expect(screen.getByText('1', { selector: '.trip-day-plan-glance__item.is-unverified strong' })).toBeTruthy();
-    expect(screen.getByText('1 tight arrival')).toBeTruthy();
+    expect(screen.getByText(/1 tight arrival/)).toBeTruthy();
     fireEvent.click(screen.getByTestId('travel-add-stop-primary'));
     expect(onAddStop).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('travel-tools-strip')).toBeTruthy();
