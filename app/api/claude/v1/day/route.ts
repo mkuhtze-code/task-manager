@@ -19,6 +19,10 @@ export const runtime = 'nodejs';
 type DayTravelStop = Parameters<typeof deriveDayTravelProjection>[0]['stops'][number] & {
   activity_type?: string | null;
   location_text?: string | null;
+  time_type?: string | null;
+  fixed_time?: string | null;
+  drive_mins_to_next?: number | null;
+  order_index?: number | null;
 };
 
 function dateParts(date: Date, timeZone: string) {
@@ -129,7 +133,7 @@ export async function GET(request: NextRequest) {
   if (trip) {
     const travelDayResult = await supabaseAdmin
       .from('trip_days')
-      .select('id,date,day_start,day_end,arrival_time,departure_time')
+      .select('id,date,day_start,day_end,arrival_time,departure_time,drive_from_base_mins')
       .eq('trip_id', trip.id)
       .eq('date', trip.local_date)
       .maybeSingle();
@@ -141,7 +145,7 @@ export async function GET(request: NextRequest) {
     if (travelDay) {
       const travelStopsResult = await supabaseAdmin
         .from('activities')
-        .select('id,text,status,stop_kind,presence,estimate_mins,job_id,activity_type,location_text')
+        .select('id,text,status,stop_kind,presence,estimate_mins,job_id,activity_type,location_text,time_type,fixed_time,drive_mins_to_next,order_index')
         .eq('trip_day_id', travelDay.id)
         .eq('user_id', auth.userId)
         .order('order_index', { ascending: true });
@@ -551,6 +555,7 @@ export async function GET(request: NextRequest) {
         dayEnd: travelDay.day_end,
         arrivalTime: travelDay.arrival_time,
         departureTime: travelDay.departure_time,
+        baseDriveMins: travelDay.drive_from_base_mins ?? null,
       },
       stops: travelStops.map((stop) => ({
         id: stop.id,
@@ -559,6 +564,10 @@ export async function GET(request: NextRequest) {
         stopKind: stop.stop_kind,
         presence: stop.presence,
         estimateMins: stop.estimate_mins,
+        timeType: stop.time_type ?? null,
+        fixedTime: stop.fixed_time ?? null,
+        driveMinsToNext: stop.drive_mins_to_next ?? null,
+        orderIndex: stop.order_index ?? null,
         location: stop.location_text ?? null,
         job: stop.job_id ? {
           id: stop.job_id,
