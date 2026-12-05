@@ -1613,7 +1613,7 @@ export default function TripDayView() {
       startTimeLocal: clockInTimeZone(meeting.startAt, travelTimeZone),
       durationMins: meeting.durationMins ?? 45,
     })),
-  }), [dayStartMinutes, dayEndMinutes, baseDriveForFeasibility, sortedActivities, dayMeetings]);
+  }), [dayStartMinutes, dayEndMinutes, baseDriveForFeasibility, sortedActivities, dayMeetings, travelTimeZone]);
   const fixedTimeConflicts = useMemo(
     () => Object.fromEntries(meetingTravelAssessment.assessment.hardConflictIds.map((id) => [id, true])),
     [meetingTravelAssessment],
