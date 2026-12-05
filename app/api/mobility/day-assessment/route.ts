@@ -50,7 +50,7 @@ export async function GET(request: NextRequest) {
   if (requestedDate && !validDate(requestedDate)) return NextResponse.json({ error: 'date must be YYYY-MM-DD.' }, { status: 400 });
 
   const { data: settings, error: settingsError } = await supabaseAdmin.from('user_settings')
-    .select('timezone,work_start,home_location_text,home_lat,home_lng,work_location_text,work_lat,work_lng,work_location_preferences,daily_work_location_overrides')
+    .select('timezone,work_start,home_location_text,home_lat,home_lng,work_location_text,work_lat,work_lng,work_location_preferences,daily_work_location_overrides,daily_mobility_route_orders')
     .eq('user_id', auth.userId).maybeSingle();
   if (settingsError) return NextResponse.json({ error: 'Could not read private mobility settings.' }, { status: 503 });
   const timeZone = settings?.timezone || 'UTC';
@@ -192,6 +192,7 @@ export async function GET(request: NextRequest) {
   const assessment = assessDailyMobilityDay({
     day, dayStartAt: startAt.toISOString(), nowAt: now.toISOString(), stops,
     requiredOnsiteStopIds: [...new Set(requiredOnsiteStopIds)],
+    pinnedOrderIds: (() => { const orders = settings?.daily_mobility_route_orders; const value = orders && typeof orders === 'object' && !Array.isArray(orders) ? (orders as Record<string, unknown>)[day] : null; return Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : []; })(),
     home: homeCandidate!, office: officeCandidate!, generatedAt,
   });
   const redactHomeAnchor = (plan: typeof assessment.home) => ({
@@ -207,6 +208,7 @@ export async function GET(request: NextRequest) {
   };
   return NextResponse.json({
     schemaVersion: 1, assessment: publicAssessment, unresolved, commitmentsConsidered: stops.length, workLocation,
+    pinnedStopIds: (() => { const orders = settings?.daily_mobility_route_orders; const value = orders && typeof orders === 'object' && !Array.isArray(orders) ? (orders as Record<string, unknown>)[day] : null; return Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : []; })(),
     provider: stops.length ? 'google_routes_traffic_aware' : 'none',
     routeAssumptions: { departureAt: startAt.toISOString(), configuredWorkStart: configuredStartAt.toISOString(), workStart: settings?.work_start || '08:00', timeZone,
       privateAnchorsUsed: true, rawAnchorAddressesReturned: false },
