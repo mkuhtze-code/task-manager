@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/verifyUser';
+import { authenticateClaudeRequest } from '@/lib/claudeAuth';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 
 export const runtime = 'nodejs';
@@ -18,7 +19,10 @@ export async function PATCH(
   request: NextRequest,
   context: { params: Promise<{ tripId: string }> | { tripId: string } },
 ) {
-  const auth = await verifyUser(request);
+  const machineAuth = await authenticateClaudeRequest(request, 'travel:manage');
+  const auth = machineAuth.ok
+    ? { ok: true as const, userId: machineAuth.userId }
+    : await verifyUser(request);
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
   const { tripId } = await context.params;
