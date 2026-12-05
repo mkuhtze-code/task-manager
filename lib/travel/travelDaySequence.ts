@@ -43,19 +43,18 @@ export function assessTravelDayWithMeetings(args: {
     fixedMins: parseTravelClock(stop.fixedTime),
   }));
 
-  const meetings = args.meetings
-    .map((meeting) => {
-      if (!meeting.startAt) return null;
-      const instant = new Date(meeting.startAt);
-      if (!Number.isFinite(instant.getTime())) return null;
-      return {
-        kind: 'meeting' as const,
-        meeting,
-        fixedMins: instant.getHours() * 60 + instant.getMinutes(),
-      };
-    })
-    .filter((item): item is NonNullable<typeof item> => item !== null)
-    .sort((a, b) => a.fixedMins - b.fixedMins || a.meeting.id.localeCompare(b.meeting.id));
+  const meetings: Array<{ kind: 'meeting'; meeting: TravelDaySequenceMeeting; fixedMins: number }> = [];
+  for (const meeting of args.meetings) {
+    if (!meeting.startAt) continue;
+    const instant = new Date(meeting.startAt);
+    if (!Number.isFinite(instant.getTime())) continue;
+    meetings.push({
+      kind: 'meeting',
+      meeting,
+      fixedMins: instant.getHours() * 60 + instant.getMinutes(),
+    });
+  }
+  meetings.sort((a, b) => a.fixedMins - b.fixedMins || a.meeting.id.localeCompare(b.meeting.id));
 
   for (const meeting of meetings) {
     const nextAnchor = items.findIndex((item) =>
@@ -98,9 +97,11 @@ export function assessTravelDayWithMeetings(args: {
     assessment,
     meetings: meetings.map(({ meeting }) => {
       const result = byId.get(meeting.id);
+      const status: TravelDayMeetingAssessment['status'] =
+        result && result.status !== 'flexible' ? result.status : 'unverifiable';
       return {
         id: meeting.id,
-        status: result?.status === 'flexible' ? 'unverifiable' : result?.status ?? 'unverifiable',
+        status,
         slackMins: result?.slackMins ?? null,
         latestDepartureMins: result?.latestDepartureMins ?? null,
       };
