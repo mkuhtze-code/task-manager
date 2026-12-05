@@ -1,3 +1,5 @@
+import { analyzeTravelDay } from '@/lib/travel/travelFeasibility';
+
 export type SortableActivity = {
   id: string;
   text: string;
@@ -22,10 +24,8 @@ function haversineMeters(a: { lat: number; lng: number }, b: { lat: number; lng:
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 
-// Sorts flexible items by the chosen mode, leaves fixed items exactly
-// where they already sit (by order_index) — this is the "honest v1":
-// no auto-slotting of flexible items into gaps around fixed anchors,
-// just reordering the flexible ones among themselves.
+// Fixed items retain their chronological slots; flexible items reorder only
+// among flexible slots. This is deliberately not an automatic scheduler.
 export function sortActivities(
   activities: SortableActivity[],
   mode: SortMode,
@@ -33,7 +33,6 @@ export function sortActivities(
 ): SortableActivity[] {
   const fixed = activities.filter((a) => a.time_type === 'fixed');
   const flexible = activities.filter((a) => a.time_type === 'flexible');
-
   let sortedFlexible = [...flexible];
 
   if (mode === 'manual') {
@@ -42,89 +41,74 @@ export function sortActivities(
     sortedFlexible.sort((a, b) => {
       if (a.lat == null || a.lng == null) return 1;
       if (b.lat == null || b.lng == null) return -1;
-      const distA = haversineMeters(referencePoint, { lat: a.lat, lng: a.lng });
-      const distB = haversineMeters(referencePoint, { lat: b.lat, lng: b.lng });
-      return distA - distB;
+      return haversineMeters(referencePoint, { lat: a.lat, lng: a.lng }) -
+        haversineMeters(referencePoint, { lat: b.lat, lng: b.lng });
     });
   } else if (mode === 'what_fits') {
-    // Same shape as Dokkit's capacity_first: shorter/cheaper items surface
-    // first so the day fills predictably rather than front-loading the
-    // longest activity and pushing everything else into overflow.
-    sortedFlexible.sort((a, b) => (a.estimate_mins + a.drive_mins_to_next) - (b.estimate_mins + b.drive_mins_to_next));
+    sortedFlexible.sort((a, b) =>
+      (a.estimate_mins + a.drive_mins_to_next) - (b.estimate_mins + b.drive_mins_to_next));
   } else {
     sortedFlexible.sort((a, b) => a.order_index - b.order_index);
   }
 
-  // Fixed items stay in their original relative position among
-  // themselves (chronological by time), flexible items are woven back
-  // in at the same relative slots they occupied before sorting — this
-  // keeps a fixed dinner reservation from jumping around the list while
-  // still letting flexible items reorder around it.
   const fixedSorted = [...fixed].sort((a, b) => (a.fixed_time || '').localeCompare(b.fixed_time || ''));
   const original = [...activities].sort((a, b) => a.order_index - b.order_index);
-
   const result: SortableActivity[] = [];
   let flexPtr = 0;
   let fixedPtr = 0;
   for (const orig of original) {
-    if (orig.time_type === 'fixed') {
-      result.push(fixedSorted[fixedPtr]);
-      fixedPtr++;
-    } else {
-      result.push(sortedFlexible[flexPtr]);
-      flexPtr++;
-    }
+    if (orig.time_type === 'fixed') result.push(fixedSorted[fixedPtr++]);
+    else result.push(sortedFlexible[flexPtr++]);
   }
   return result;
 }
 
-// A fixed item conflicts if the running total of everything scheduled
-// before it (in list order) would still be in progress when its fixed
-// time arrives. dayStartMinutes anchors the walk-through to the day's
-// actual effective start (arrival time, if set).
+/**
+ * Hard conflicts are emitted only when the known minimum arrival is already
+ * later than the fixed time. A missing leg is unknown, not a zero-minute drive.
+ */
 export function findFixedTimeConflicts(
   orderedActivities: SortableActivity[],
-  dayStartMinutes: number
+  dayStartMinutes: number,
+  driveFromBaseMins: number | null = 0,
 ): Record<string, boolean> {
-  const conflicts: Record<string, boolean> = {};
-  let runningMinutes = dayStartMinutes;
-
-  for (const a of orderedActivities) {
-    if (a.time_type === 'fixed' && a.fixed_time) {
-      const [h, m] = a.fixed_time.split(':').map((n) => parseInt(n, 10));
-      const fixedMinutes = h * 60 + m;
-      if (runningMinutes > fixedMinutes) {
-        conflicts[a.id] = true;
-      }
-      runningMinutes = fixedMinutes + a.estimate_mins + a.drive_mins_to_next;
-    } else {
-      runningMinutes += a.estimate_mins + a.drive_mins_to_next;
-    }
-  }
-  return conflicts;
+  const assessment = analyzeTravelDay({
+    dayStartMins: dayStartMinutes,
+    dayEndMins: Number.POSITIVE_INFINITY,
+    stops: orderedActivities.map((activity, index) => ({
+      id: activity.id,
+      fixedTime: activity.time_type === 'fixed' ? activity.fixed_time : null,
+      durationMins: activity.estimate_mins,
+      driveFromPreviousMins: index === 0
+        ? driveFromBaseMins
+        : orderedActivities[index - 1].drive_mins_to_next > 0
+          ? orderedActivities[index - 1].drive_mins_to_next
+          : null,
+    })),
+  });
+  return Object.fromEntries(assessment.hardConflictIds.map((id) => [id, true]));
 }
 
-
 /**
- * Fixed-time stops after an unknown drive are unverifiable, not automatically
- * impossible. Keep this separate from hard conflicts so the UI doesn't claim
- * a plan will fail when the route duration is simply missing.
+ * Fixed-time stops after a missing drive are unverifiable, not automatically
+ * impossible. Keep this separate from hard conflicts.
  */
 export function findUnverifiableFixedTimeStops(
   orderedActivities: SortableActivity[],
   baseDriveUnknown = false,
 ): Record<string, boolean> {
   const result: Record<string, boolean> = {};
-  let unknownDriveBefore = false;
+  let unknownDriveBefore = baseDriveUnknown;
 
   orderedActivities.forEach((activity, index) => {
-    if (activity.time_type === 'fixed' && activity.fixed_time && (unknownDriveBefore || (index === 0 && baseDriveUnknown))) {
+    if (activity.time_type === 'fixed' && activity.fixed_time && unknownDriveBefore) {
       result[activity.id] = true;
     }
     if (index < orderedActivities.length - 1 && activity.drive_mins_to_next <= 0) {
       unknownDriveBefore = true;
     }
+    // A fixed-time anchor restores clock certainty for later sequence items.
+    if (activity.time_type === 'fixed' && activity.fixed_time) unknownDriveBefore = false;
   });
-
   return result;
 }

@@ -1585,9 +1585,14 @@ export default function TripDayView() {
     [activities, travelSortMode, referencePoint]
   );
 
+  const baseDriveForFeasibility = selectedDay?.base_lat != null && selectedDay.base_lng != null
+    ? (selectedDay.drive_from_base_mins != null && selectedDay.drive_from_base_mins > 0
+      ? selectedDay.drive_from_base_mins
+      : null)
+    : 0;
   const fixedTimeConflicts = useMemo(
-    () => findFixedTimeConflicts(sortedActivities as any, dayStartMinutes),
-    [sortedActivities, dayStartMinutes]
+    () => findFixedTimeConflicts(sortedActivities as any, dayStartMinutes, baseDriveForFeasibility),
+    [sortedActivities, dayStartMinutes, baseDriveForFeasibility]
   );
   const unverifiableFixedTimes = useMemo(
     () => findUnverifiableFixedTimeStops(
