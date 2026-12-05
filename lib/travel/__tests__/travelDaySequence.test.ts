@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assessTravelDayWithMeetings } from '@/lib/travel/travelDaySequence';
+import { assessTravelDayWithMeetings, remainingMeetingMinutes } from '@/lib/travel/travelDaySequence';
 
 describe('shared Travel day sequence', () => {
   it('keeps itinerary order and marks an unverified meeting transition honestly', () => {
@@ -51,5 +51,21 @@ describe('shared Travel day sequence', () => {
     expect(result.meetings[0].status).toBe('unverifiable');
     expect(result.meetings[0].latestDepartureMins).toBeNull();
     expect(result.assessment.hardConflictIds).toEqual([]);
+  });
+});
+
+describe('Travel day meeting occupancy', () => {
+  it('counts only the remaining portion of an in-progress meeting today', () => {
+    expect(remainingMeetingMinutes([
+      { id: 'past', startAt: '2026-12-05T08:00:00', durationMins: 30 },
+      { id: 'current', startAt: '2026-12-05T10:00:00', durationMins: 60 },
+      { id: 'later', startAt: '2026-12-05T12:00:00', durationMins: 45 },
+    ], 10 * 60 + 20, true)).toBe(85);
+  });
+
+  it('counts the full duration for a future selected day', () => {
+    expect(remainingMeetingMinutes([
+      { id: 'meeting', startAt: '2026-12-06T10:00:00', durationMins: 60 },
+    ], 15 * 60, false)).toBe(60);
   });
 });
