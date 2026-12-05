@@ -366,10 +366,18 @@ export default function JobDetailPage() {
       return true;
     };
     const existing = tasks.find((task) => task.id === id);
+    const startMinute = existing?.intended_time
+      ? Number(existing.intended_time.slice(0, 2)) * 60 + Number(existing.intended_time.slice(3, 5))
+      : null;
+    if (existing?.intended_time && existing.surface_date && surfaceDate && surfaceDate !== existing.surface_date) {
+      return transitionReview.reviewBeforeCommit(undefined, {
+        targetId: id, targetDate: surfaceDate.slice(0, 10), startMinute: startMinute!,
+        durationMins: Math.max(0, mins - (existing.logged_mins || 0)), place: locationText, title: text,
+      }, persist, '/api/transitions/preview-transfer', { sourceDate: existing.surface_date.slice(0, 10) });
+    }
     if (existing?.intended_time && existing.surface_date && surfaceDate === existing.surface_date) {
       return transitionReview.reviewBeforeCommit(existing.surface_date, {
-        operation: 'update', targetId: id,
-        startMinute: Number(existing.intended_time.slice(0, 2)) * 60 + Number(existing.intended_time.slice(3, 5)),
+        operation: 'update', targetId: id, startMinute: startMinute!,
         durationMins: Math.max(0, mins - (existing.logged_mins || 0)), place: locationText,
       }, persist);
     }
