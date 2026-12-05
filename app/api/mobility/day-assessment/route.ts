@@ -58,8 +58,10 @@ export async function GET(request: NextRequest) {
   }
   const today = localDateStrInTimeZone(new Date(), timeZone);
   const day = requestedDate ?? today;
-  const startAt = zonedBoundary(day, settings?.work_start || '08:00', timeZone);
-  if (!Number.isFinite(startAt.getTime())) return NextResponse.json({ error: 'Workspace work-start time is invalid.' }, { status: 500 });
+  const configuredStartAt = zonedBoundary(day, settings?.work_start || '08:00', timeZone);
+  if (!Number.isFinite(configuredStartAt.getTime())) return NextResponse.json({ error: 'Workspace work-start time is invalid.' }, { status: 500 });
+  const now = new Date();
+  const startAt = day === today && configuredStartAt.getTime() < now.getTime() ? now : configuredStartAt;
 
   const [taskResult, meetingResult, eventResult, jobResult] = await Promise.all([
     supabaseAdmin.from('tasks')
@@ -104,12 +106,13 @@ export async function GET(request: NextRequest) {
     const duration = mins(Number(task.estimate_mins || 0) - Number(task.logged_mins || 0));
     if (duration == null) { unresolved.push({ id: task.id, title: task.text, reason: 'A usable remaining duration is not recorded.' }); continue; }
     const fixed = task.intended_time && task.time_role !== 'deadline' ? task.intended_time : null;
-    const fixedStartAt = fixed ? zonedBoundary(day, fixed, timeZone).toISOString() : null;
+    const proposedFixedAt = fixed ? zonedBoundary(day, fixed, timeZone) : null;
+    const fixedStartAt = proposedFixedAt && (day !== today || proposedFixedAt.getTime() >= now.getTime()) ? proposedFixedAt.toISOString() : null;
     addStop({ id: location.id, label: task.text, kind: 'task', lat: location.lat, lng: location.lng,
       durationMins: duration, fixedStartAt }, Boolean(task.requires_visit || task.job_id));
   }
   for (const meeting of meetingResult.data ?? []) {
-    if (meeting.source === 'outlook' || ['cancelled','completed','no_show'].includes(meeting.status ?? 'scheduled')) continue;
+    if (meeting.source === 'outlook' || ['cancelled','completed','no_show'].includes(meeting.status ?? 'scheduled') || (day === today && meeting.start_time && Date.parse(meeting.start_time) < now.getTime())) continue;
     const location = coords('meeting:' + meeting.id, meeting.text, meeting.lat, meeting.lng);
     if (!location) { if (meeting.location_text || meeting.job_id) unresolved.push({ id: meeting.id, title: meeting.text, reason: 'Meeting location has no confirmed coordinates.' }); continue; }
     const duration = mins(meeting.duration_mins);
@@ -178,14 +181,14 @@ export async function GET(request: NextRequest) {
   const homeCandidate = homeStart && homeEnd ? { start: homeStart as MobilityStop, returnTo: homeEnd as MobilityStop, legs } : null;
   const officeCandidate = officeStart && officeEnd ? { start: officeStart as MobilityStop, returnTo: officeEnd as MobilityStop, legs } : null;
   const assessment = assessDailyMobilityDay({
-    day, dayStartAt: startAt.toISOString(), nowAt: new Date().toISOString(), stops,
+    day, dayStartAt: startAt.toISOString(), nowAt: now.toISOString(), stops,
     requiredOnsiteStopIds: requiredOnsiteStopIds.map((id) => id.startsWith('task:') ? id : id),
     home: homeCandidate!, office: officeCandidate!, generatedAt,
   });
   return NextResponse.json({
     schemaVersion: 1, assessment, unresolved, commitmentsConsidered: stops.length,
     provider: stops.length ? 'google_routes_traffic_aware' : 'none',
-    routeAssumptions: { departureAt: startAt.toISOString(), workStart: settings?.work_start || '08:00', timeZone,
+    routeAssumptions: { departureAt: startAt.toISOString(), configuredWorkStart: configuredStartAt.toISOString(), workStart: settings?.work_start || '08:00', timeZone,
       privateAnchorsUsed: true, rawAnchorAddressesReturned: false },
   }, { headers: { 'Cache-Control': 'private, no-store' } });
 }
