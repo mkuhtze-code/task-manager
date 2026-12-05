@@ -76,7 +76,7 @@ export async function GET(request: NextRequest) {
       .lt('start_at', zonedBoundary(calendarDateOffset(day, 1), '00:00', timeZone).toISOString())
       .gt('end_at', zonedBoundary(day, '00:00', timeZone).toISOString()),
     supabaseAdmin.from('jobs').select('id,name,location_text,lat,lng,scheduled_date')
-      .eq('user_id', auth.userId).eq('scheduled_date', day),
+      .eq('user_id', auth.userId),
   ]);
   const failed = [taskResult, meetingResult, eventResult, jobResult].find((result) => result.error);
   if (failed?.error) {
@@ -88,7 +88,7 @@ export async function GET(request: NextRequest) {
   const unresolved: Array<{ id: string; title: string; reason: string }> = [];
   const requiredOnsiteStopIds: string[] = [];
   const addStop = (stop: MobilityStop, requiredOnsite = false) => {
-    if (stops.length >= 8) { unresolved.push({ id: stop.id, title: stop.label, reason: 'Daily route limit reached; commitment remains in Dokkit.' }); return; }
+    if (stops.length >= 6 { unresolved.push({ id: stop.id, title: stop.label, reason: 'Daily route limit reached; commitment remains in Dokkit.' }); return; }
     stops.push(stop);
     if (requiredOnsite) requiredOnsiteStopIds.push(stop.id);
   };
