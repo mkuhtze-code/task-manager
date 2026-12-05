@@ -620,7 +620,7 @@ async function supabaseQueryEvents(userId: string, start: string, end: string) {
     .lt('start_at', end).gt('end_at', start);
 }
 async function supabaseQueryJobs(userId: string) {
-  return supabaseAdmin.from('jobs').select('id,name,location_text').eq('user_id', userId);
+  return supabaseAdmin.from('jobs').select('id,name,location_text,scheduled_date').eq('user_id', userId);
 }
 async function supabaseQueryTravelTrip(userId: string, day: string, useTripLocalToday: boolean) {
   const { data, error } = await supabaseAdmin.from('trips')
