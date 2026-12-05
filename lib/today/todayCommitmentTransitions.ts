@@ -70,7 +70,7 @@ export function deriveTodayCommitmentTransitions(args: {
 }): CommitmentTransition[] {
   type Entry = {
     id: string;
-    kind: 'task' | 'meeting' | 'calendar' | 'travel';
+    kind: 'task' | 'meeting' | 'calendar' | 'travel_stop';
     minute: number;
     durationMins: number | null;
     row?: TodayTransitionRow;
@@ -109,7 +109,7 @@ export function deriveTodayCommitmentTransitions(args: {
     if (!window) continue;
     entries.push({
       id: commitment.id,
-      kind: commitment.kind === 'travel' ? 'travel' : commitment.kind === 'meeting' ? 'meeting' : 'calendar',
+      kind: commitment.kind === 'travel' ? 'travel_stop' : commitment.kind === 'meeting' ? 'meeting' : 'calendar',
       minute: window.minute,
       durationMins: window.durationMins,
       commitment,
@@ -142,7 +142,7 @@ export function deriveTodayCommitmentTransitions(args: {
 
     return {
       id: entry.id,
-      kind: entry.kind === 'travel' ? 'travel_stop' : entry.kind,
+      kind: entry.kind,
       fixedStartMins: entry.minute,
       durationMins: entry.durationMins,
       incomingTravelMins,
