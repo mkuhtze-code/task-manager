@@ -9,10 +9,10 @@ describe('shared Travel day sequence', () => {
       baseDriveMins: 15,
       stops: [
         { id: 'site-a', durationMins: 45, driveMinsToNext: 20 },
-        { id: 'site-b', fixedTime: '11:00', durationMins: 30, driveMinsToNext: 15 },
+        { id: 'site-b', fixedTime: '12:00', durationMins: 30, driveMinsToNext: 15 },
       ],
       meetings: [
-        { id: 'meeting-1', startAt: '2026-12-05T21:30:00.000Z', durationMins: 45 },
+        { id: 'meeting-1', startAt: '2026-12-05T10:30:00', durationMins: 45 },
       ],
     });
     expect(result.assessment.stops.map((stop) => stop.id)).toEqual(['site-a', 'meeting-1', 'site-b']);
