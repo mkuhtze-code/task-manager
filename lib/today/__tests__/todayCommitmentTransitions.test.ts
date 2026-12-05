@@ -126,6 +126,27 @@ describe('Today universal commitment transitions', () => {
     expect(transitions[1].evidence).toMatchObject({ status: 'unknown', durationMins: null });
   });
 
+  it('does not promote flexible Travel stops into fixed-time anchors', () => {
+    const transitions = deriveTodayCommitmentTransitions({
+      ...base,
+      rows: [],
+      commitments: [{
+        id: 'flexible-travel',
+        title: 'Pick up materials',
+        start_at: '2026-12-05T12:00:00.000Z',
+        end_at: '2026-12-05T12:00:00.000Z',
+        all_day: false,
+        kind: 'travel',
+        calendarDate: '2026-12-05',
+        localStartMinute: 720,
+        localEndMinute: 720,
+        scheduled: false,
+        timeLabel: 'Flexible',
+      }],
+    });
+    expect(transitions).toEqual([]);
+  });
+
   it('does not reinterpret a Travel stop from another Trip-local date in the device timezone', () => {
     const transitions = deriveTodayCommitmentTransitions({
       ...base,
