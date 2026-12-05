@@ -1,4 +1,5 @@
 import { assessCommitmentTransitions, type CommitmentTransition } from '@/lib/transitions/commitmentTransitions';
+import { zonedWallTimeToIso } from '@/lib/travel/travelTime';
 
 type DayTask = {
   id: string;
@@ -170,11 +171,24 @@ export function assessWorkspaceDayTransitions(input: {
   }
 
   const travel = input.travel;
-  const tripLocalDayMatches = travel?.trip?.localDate === input.day && travel?.day?.date === input.day;
+  const tripTimeZone = travel?.trip?.timeZone;
+  let tripTimeZoneValid = false;
+  if (typeof tripTimeZone === 'string' && tripTimeZone.trim()) {
+    try {
+      new Intl.DateTimeFormat('en', { timeZone: tripTimeZone });
+      tripTimeZoneValid = true;
+    } catch {
+      tripTimeZoneValid = false;
+    }
+  }
+  const tripLocalDayMatches = tripTimeZoneValid && travel?.trip?.localDate === input.day && travel?.day?.date === input.day;
   if (tripLocalDayMatches) {
     for (const stop of travel?.stops ?? []) {
       if (stop.status === 'done' || stop.presence === 'all_day' || stop.timeType !== 'fixed') continue;
-      const startMinute = clockMinute(stop.fixedTime);
+      const tripClockMinute = clockMinute(stop.fixedTime);
+      if (tripClockMinute === null || typeof stop.fixedTime !== 'string' || typeof tripTimeZone !== 'string') continue;
+      const tripInstant = zonedWallTimeToIso(input.day, stop.fixedTime, tripTimeZone);
+      const startMinute = localMinute(tripInstant, input.timeZone, input.day);
       const routeIndex = typeof stop.orderIndex === 'number' && Number.isInteger(stop.orderIndex) && stop.orderIndex >= 0
         ? stop.orderIndex
         : undefined;
