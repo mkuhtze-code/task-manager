@@ -39,7 +39,25 @@ describe('remote MCP transport',()=>{
   auth.mockResolvedValue({ok:true,userId:'user-1',tokenId:'token-1',scopes:['today:read']});
   const response=await POST(request({jsonrpc:'2.0',id:1,method:'tools/list'}));
   const body=await response.json();
-  expect(body.result.tools.map((tool:{name:string})=>tool.name)).toEqual(['dokkit_read_day','dokkit_assess_day_transitions']);
+  expect(body.result.tools.map((tool:{name:string})=>tool.name)).toEqual(['dokkit_read_day','dokkit_assess_day_transitions','dokkit_preview_day_change']);
+ });
+ it('previews a proposed day change read-only with the today:read scope',async()=>{
+  auth.mockResolvedValue({ok:true,userId:'user-1',tokenId:'token-1',scopes:['today:read']});
+  readDay.mockResolvedValue(new Response(JSON.stringify({
+   day:'2026-12-06',timeZone:'Pacific/Auckland',openWork:[],commitments:[],jobs:[],travel:null,
+  }),{headers:{'content-type':'application/json'}}));
+  const response=await POST(request({jsonrpc:'2.0',id:4,method:'tools/call',params:{
+   name:'dokkit_preview_day_change',
+   arguments:{date:'2026-12-06',timeZone:'Pacific/Auckland',change:{
+    operation:'create',proposalId:'proposal-1',kind:'meeting',title:'Supplier call',startMinute:600,durationMins:30,
+   }},
+  }}));
+  const body=await response.json();
+  expect(body.result.isError).not.toBe(true);
+  expect(body.result.structuredContent).toMatchObject({authority:'preview_only',persistedRecordsChanged:false});
+  expect(readDay).toHaveBeenCalledTimes(1);
+  expect(stage).not.toHaveBeenCalled();
+  expect(commit).not.toHaveBeenCalled();
  });
  it('rejects calls outside the credential scopes before dispatch',async()=>{
   auth.mockResolvedValue({ok:true,userId:'user-1',tokenId:'token-1',scopes:['today:read']});
@@ -53,7 +71,7 @@ describe('remote MCP transport',()=>{
   const response=await POST(request({jsonrpc:'2.0',id:3,method:'tools/list'}));
   const body=await response.json();
   expect(body.result.tools.map((tool:{name:string})=>tool.name)).toEqual([
-   'dokkit_read_day','dokkit_assess_day_transitions','dokkit_revise_job','dokkit_list_jobs','dokkit_create_job','dokkit_promote_meeting_action','dokkit_create_meeting','dokkit_list_tasks','dokkit_read_working_context','dokkit_revise_task','dokkit_create_tasks','dokkit_create_structured_tasks','dokkit_list_subtasks','dokkit_create_subtask','dokkit_revise_subtask','dokkit_start_task','dokkit_stop_task','dokkit_complete_task','dokkit_list_inbox','dokkit_revise_inbox_proposal','dokkit_dismiss_inbox_proposals','dokkit_approve_inbox_proposals','dokkit_revise_meeting','dokkit_list_meetings','dokkit_set_trip_timezone','dokkit_revise_trip_day','dokkit_revise_travel_activity','dokkit_list_travel','dokkit_assess_travel_day','dokkit_create_trip',
+   'dokkit_read_day','dokkit_assess_day_transitions','dokkit_preview_day_change','dokkit_revise_job','dokkit_list_jobs','dokkit_create_job','dokkit_promote_meeting_action','dokkit_create_meeting','dokkit_list_tasks','dokkit_read_working_context','dokkit_revise_task','dokkit_create_tasks','dokkit_create_structured_tasks','dokkit_list_subtasks','dokkit_create_subtask','dokkit_revise_subtask','dokkit_start_task','dokkit_stop_task','dokkit_complete_task','dokkit_list_inbox','dokkit_revise_inbox_proposal','dokkit_dismiss_inbox_proposals','dokkit_approve_inbox_proposals','dokkit_revise_meeting','dokkit_list_meetings','dokkit_set_trip_timezone','dokkit_revise_trip_day','dokkit_revise_travel_activity','dokkit_list_travel','dokkit_assess_travel_day','dokkit_create_trip',
   ]);
   const byName=new Map(body.result.tools.map((tool:{name:string;inputSchema:{required?:string[]}})=>[tool.name,tool]));
   for (const name of ['dokkit_start_task','dokkit_stop_task','dokkit_complete_task']) {

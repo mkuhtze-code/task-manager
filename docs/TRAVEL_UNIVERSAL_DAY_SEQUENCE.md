@@ -65,3 +65,17 @@ The shared transition engine now has a workspace-day adapter exposed through `do
 - Fixed-time Travel stops are included only when the saved Trip-local date matches the requested day. A Meeting, Task or Calendar commitment between two stops breaks reuse of their saved route leg. `dokkit_assess_travel_day` remains available for the full Trip-local work-window assessment and authoritative itinerary sequence.
 
 This is a read-only MCP operation. It does not write, reorder, schedule, geocode or fetch routes. The response identifies when saved Trip-local route evidence is used and directs agents to the Trip-local Travel assessment for the full itinerary work-window analysis. Missing evidence is never treated as zero.
+
+
+## Transition-aware planning and revision (Stage T4)
+
+The shared `previewWorkspaceDayChange` projection simulates one proposed fixed-time Task, Meeting or Calendar creation/revision against the canonical workspace-day sequence. It returns before/after transition status counts and the transitions whose feasibility or route evidence changes.
+
+- Preview input uses a workspace-local minute (0–1439), a known duration or explicit unknown duration, and an optional place.
+- New commitments use a preview-only identity; no canonical ID is fabricated or persisted.
+- Saved route evidence is retained only when the same endpoints remain adjacent and their locations remain unchanged. Moving an item can break adjacency; changing a location invalidates affected incoming/outgoing route evidence.
+- Missing route evidence remains unknown. The preview does not fetch routes, geocode, reorder commitments, move other records, or commit anything.
+- The authenticated `POST /api/transitions/preview` endpoint exposes the projection to UI review surfaces.
+- MCP `dokkit_preview_day_change` exposes the same deterministic projection under `today:read`. It is a read-only assessment; a separate authorized mutation tool and explicit user confirmation are still required to save a change.
+
+This first preview contract covers one fixed-time create/revision at a time. Multi-day moves, all-day changes, deletions and automatic reshuffling are not inferred.

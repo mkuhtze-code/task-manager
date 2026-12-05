@@ -16,6 +16,7 @@ import { assessTravelDayWithMeetings } from '@/lib/travel/travelDaySequence';
 import { sortActivities, type SortMode } from '@/lib/travelSort';
 import { resolveScheduledDayAnchor } from '@/lib/travel/travelContext';
 import { assessWorkspaceDayTransitions } from '@/lib/transitions/workspaceDayTransitions';
+import { previewWorkspaceDayChange } from '@/lib/transitions/transitionImpactPreview';
 
 export const runtime = 'nodejs';
 const RESOURCE_METADATA_URL = 'https://www.dokkit.space/app/.well-known/oauth-protected-resource/api/mcp';
@@ -26,6 +27,7 @@ type McpTool = { name: string; requiredScope: McpScope; description: string; inp
 const tools: McpTool[] = [
   { name: 'dokkit_read_day', requiredScope: 'today:read', description: 'Read Today, open work, meetings/calendar commitments, travel presence and supported capacity.', inputSchema: { type: 'object', properties: { date: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' }, timeZone: { type: 'string' } }, required: ['date', 'timeZone'], additionalProperties: false } },
   { name: 'dokkit_assess_day_transitions', requiredScope: 'today:read', description: 'Assess the fixed-time workspace day across explicit Tasks, Meetings and Calendar commitments using Dokkit’s shared deterministic transition engine. Includes linked Job context and date-only Jobs without inventing appointment times. Saved Trip-local route legs are reused only when explicit and adjacent in both itinerary order and the merged day sequence; use dokkit_assess_travel_day for the full Trip-local work-window assessment. Read-only.', inputSchema: { type: 'object', properties: { date: { type: 'string', pattern: '^\\\\d{4}-\\\\d{2}-\\\\d{2}$' }, timeZone: { type: 'string', minLength: 1, maxLength: 100 } }, required: ['date', 'timeZone'], additionalProperties: false } },
+  { name: 'dokkit_preview_day_change', requiredScope: 'today:read', description: 'Preview downstream transition impact for a proposed fixed-time Task, Meeting or Calendar create/revision. Deterministic and read-only; no writes, reordering or invented routes. Location changes and broken itinerary adjacency invalidate affected saved route evidence.', inputSchema: { type: 'object', properties: { date: { type: 'string' }, timeZone: { type: 'string', minLength: 1, maxLength: 100 }, change: { type: 'object', properties: { operation: { type: 'string', enum: ['create','update'] }, proposalId: { type: 'string', minLength: 1, maxLength: 100 }, kind: { type: 'string', enum: ['task','meeting','calendar'] }, targetId: { type: 'string', minLength: 1, maxLength: 100 }, title: { type: 'string', maxLength: 300 }, startMinute: { type: 'integer', minimum: 0, maximum: 1439 }, durationMins: { type: ['integer','null'], minimum: 0, maximum: 1440 }, place: { type: ['string','null'], maxLength: 500 } }, required: ['operation','startMinute'], additionalProperties: false } }, required: ['date','timeZone','change'], additionalProperties: false } },
   { name: 'dokkit_revise_job', requiredScope: 'jobs:manage', description: 'Revise an existing Job using its expectedUpdatedAt concurrency token. Supports name, client, location, coordinates and scheduled date; returns the verified saved Job. Requires direct user instruction and confirmed:true.', inputSchema: { type: 'object', properties: { jobId: { type: 'string' }, expectedUpdatedAt: { type: 'string' }, changes: { type: 'object', properties: { name: { type: 'string' }, client: { type: ['string','null'] }, locationText: { type: ['string','null'] }, lat: { type: ['number','null'] }, lng: { type: ['number','null'] }, scheduledDate: { type: ['string','null'] } }, additionalProperties: false }, confirmed: { type: 'boolean', const: true } }, required: ['jobId','expectedUpdatedAt','changes','confirmed'], additionalProperties: false } },
   { name: 'dokkit_list_jobs', requiredScope: 'jobs:read', description: 'List the authenticated user’s jobs with client, location and scheduled date.', inputSchema: { type: 'object', properties: { limit: { type: 'integer', minimum: 1, maximum: 100 } }, additionalProperties: false } },
   { name: 'dokkit_create_job', requiredScope: 'jobs:manage', description: 'Create a job the user has explicitly asked you to create, using Dokkit’s existing job API and entitlement checks. This is a real write. Require confirmed:true only after a direct user instruction. No delete operation is available.', inputSchema: { type: 'object', properties: { requestId: { type: 'string', pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$' }, name: { type: 'string', minLength: 1, maxLength: 200 }, client: { type: 'string', maxLength: 200 }, locationText: { type: 'string', maxLength: 500 }, lat: { type: 'number', minimum: -90, maximum: 90 }, lng: { type: 'number', minimum: -180, maximum: 180 }, scheduledDate: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' }, confirmed: { type: 'boolean', const: true } }, required: ['name','requestId','confirmed'], additionalProperties: false } },
@@ -599,6 +601,39 @@ export async function POST(request: NextRequest) {
     const authorization = request.headers.get('authorization') || '';
     const headers = new Headers({ authorization, 'content-type': 'application/json' });
     let response: Response;
+    if (name === 'dokkit_preview_day_change') {
+      if (!hasOnlyKeys(args, ['date', 'timeZone', 'change']) || !validDate(args.date) ||
+          typeof args.timeZone !== 'string' || !args.timeZone.trim() || args.timeZone.length > 100 ||
+          !args.change || typeof args.change !== 'object' || Array.isArray(args.change)) return toolError(rpc.id, 'A valid date, IANA timeZone and proposed change are required.');
+      try { new Intl.DateTimeFormat('en', { timeZone: args.timeZone }).format(new Date(0)); }
+      catch { return toolError(rpc.id, 'timeZone must be a valid IANA time-zone name.'); }
+      const change = args.change as Record<string, unknown>;
+      if (change.operation === 'create') {
+        if (!hasOnlyKeys(change, ['operation','proposalId','kind','title','startMinute','durationMins','place']) ||
+            typeof change.proposalId !== 'string' || !change.proposalId.trim() || change.proposalId.length > 100 ||
+            !['task','meeting','calendar'].includes(String(change.kind)) ||
+            typeof change.title !== 'string' || !change.title.trim() || change.title.length > 300 ||
+            !Number.isInteger(change.startMinute) || Number(change.startMinute) < 0 || Number(change.startMinute) > 1439) return toolError(rpc.id, 'A new commitment preview requires proposalId, kind, title and a local startMinute.');
+      } else if (change.operation === 'update') {
+        if (!hasOnlyKeys(change, ['operation','targetId','title','startMinute','durationMins','place']) ||
+            typeof change.targetId !== 'string' || !change.targetId.trim() || change.targetId.length > 100 ||
+            !Number.isInteger(change.startMinute) || Number(change.startMinute) < 0 || Number(change.startMinute) > 1439) return toolError(rpc.id, 'A revision preview requires targetId and a local startMinute.');
+      } else return toolError(rpc.id, 'Only create and update previews are supported.');
+      if (change.durationMins !== undefined && change.durationMins !== null && (!Number.isFinite(change.durationMins) || Number(change.durationMins) < 0 || Number(change.durationMins) > 1440)) return toolError(rpc.id, 'durationMins must be between 0 and 1440, or null when unknown.');
+      if (change.place !== undefined && change.place !== null && (typeof change.place !== 'string' || change.place.length > 500)) return toolError(rpc.id, 'place must be a string, null, or omitted.');
+      if (change.title !== undefined && (typeof change.title !== 'string' || change.title.length > 300)) return toolError(rpc.id, 'title must be a string of at most 300 characters.');
+      const url = new URL('/app/api/claude/v1/day', request.url);
+      url.searchParams.set('date', args.date); url.searchParams.set('timeZone', args.timeZone);
+      const dayResponse = await readDay(new NextRequest(url, { headers }));
+      if (!dayResponse.ok) {
+        const failure = await dayResponse.json().catch(() => ({}));
+        return toolError(rpc.id, typeof failure.error === 'string' ? failure.error : 'The workspace day could not be read.');
+      }
+      const dayData = await dayResponse.json();
+      const baseline = assessWorkspaceDayTransitions({ day: dayData.day, timeZone: dayData.timeZone, openWork: dayData.openWork ?? [], commitments: dayData.commitments ?? [], jobs: dayData.jobs ?? [], travel: dayData.travel ?? null });
+      try { return toolResult(rpc.id, previewWorkspaceDayChange(baseline, change as never)); }
+      catch (error) { return toolError(rpc.id, error instanceof Error ? error.message : 'The proposed change could not be assessed.'); }
+    }
     if (name === 'dokkit_assess_day_transitions') {
       if (!hasOnlyKeys(args, ['date', 'timeZone']) || !validDate(args.date) || typeof args.timeZone !== 'string' || !args.timeZone.trim() || args.timeZone.length > 100) {
         return toolError(rpc.id, 'A valid date and IANA timeZone are required.');
