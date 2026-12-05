@@ -377,7 +377,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                       );
                     }
                     const row = entry.row;
-                    const arrival = arrivalLabel(row.task.id, Boolean(row.task.location_text || row.task.lat != null || row.task.lng != null));
+                    const arrival = arrivalLabel(row.task.id, Boolean(row.task.location_text));
                     const metadata = [taskTimeLabel(row), row.jobLabel, taskDuration(row), row.task.location_text, arrival].filter(Boolean);
                     return (
                       <Fragment key={entry.id}>
