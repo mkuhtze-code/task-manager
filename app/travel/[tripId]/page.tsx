@@ -1156,7 +1156,7 @@ export default function TripDayView() {
       }
       const reviewed = await transitionReview.reviewBeforeCommit(undefined, {
         operation: 'create', targetTripDayId: selectedDay.id, proposalId: created.id,
-        title: created.text, fixedTime: created.fixed_time, durationMins: created.estimate_mins,
+        title: created.text, fixedTime: created.fixed_time, durationMins: created.estimate_mins, place: created.location_text,
       }, persistCreate, '/api/travel/transition-preview');
       if (!reviewed) return;
     } else {
