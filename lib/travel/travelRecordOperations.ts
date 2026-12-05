@@ -71,7 +71,7 @@ export async function createTravelRecord(userId: string, input: {
   await ownedTrip(db, userId, input.tripId);
   await validateLinks(db, userId, input.tripId, input.tripDayId, input.activityId);
   const payload = { trip_id: input.tripId, trip_day_id: input.tripDayId ?? null, activity_id: input.activityId ?? null, record_kind: input.recordKind, doc_type: input.docType, title: title.trim(), body: body ?? null, reference_code: referenceCode ?? null, carrier: carrier ?? null, location_text: locationText ?? null, starts_at: startsAt ?? null, ends_at: endsAt ?? null, source: 'manual' };
-  const { data: existing, error: lookupError } = await db.from('travel_documents').select('id,user_id,trip_id,trip_day_id,activity_id,record_kind,doc_type,title,body,reference_code,carrier,location_text,starts_at,ends_at').eq('id', input.requestId).eq('user_id', userId).maybeSingle();
+  const { data: existing, error: lookupError } = await db.from('travel_documents').select('id,user_id,trip_id,trip_day_id,activity_id,record_kind,doc_type,title,body,reference_code,carrier,location_text,starts_at,ends_at,source').eq('id', input.requestId).eq('user_id', userId).maybeSingle();
   if (lookupError) throw lookupError;
   if (existing) {
     const same = Object.entries(payload).every(([key, value]) => (existing as Record<string, unknown>)[key] === value);
@@ -115,11 +115,11 @@ export async function reviseTravelRecord(userId: string, input: {
   }
   if (c.startsAt !== undefined) patch.starts_at = validateTimestamp(c.startsAt, 'startsAt');
   if (c.endsAt !== undefined) patch.ends_at = validateTimestamp(c.endsAt, 'endsAt');
-  const nextStarts = (patch.starts_at ?? current.starts_at) as string | null;
-  const nextEnds = (patch.ends_at ?? current.ends_at) as string | null;
+  const nextStarts = ('starts_at' in patch ? patch.starts_at : current.starts_at) as string | null;
+  const nextEnds = ('ends_at' in patch ? patch.ends_at : current.ends_at) as string | null;
   if (nextStarts && nextEnds && Date.parse(nextEnds) < Date.parse(nextStarts)) reject('endsAt cannot precede startsAt.');
-  const nextDay = (patch.trip_day_id ?? current.trip_day_id) as string | null;
-  const nextActivity = (patch.activity_id ?? current.activity_id) as string | null;
+  const nextDay = ('trip_day_id' in patch ? patch.trip_day_id : current.trip_day_id) as string | null;
+  const nextActivity = ('activity_id' in patch ? patch.activity_id : current.activity_id) as string | null;
   await validateLinks(db, userId, current.trip_id, nextDay, nextActivity);
   const { data, error } = await db.from('travel_documents').update({ ...patch, updated_at: new Date().toISOString() })
     .eq('id', input.recordId).eq('user_id', userId).eq('updated_at', input.expectedUpdatedAt)
