@@ -191,8 +191,19 @@ export async function GET(request: NextRequest) {
     requiredOnsiteStopIds: [...new Set(requiredOnsiteStopIds)],
     home: homeCandidate!, office: officeCandidate!, generatedAt,
   });
+  const redactHomeAnchor = (plan: typeof assessment.home) => ({
+    ...plan,
+    stops: plan.stops.map((item) => item.stop.id === 'home-return'
+      ? { ...item, stop: { ...item.stop, lat: null, lng: null } }
+      : item),
+  });
+  const publicAssessment = {
+    ...assessment,
+    home: redactHomeAnchor(assessment.home),
+    office: redactHomeAnchor(assessment.office),
+  };
   return NextResponse.json({
-    schemaVersion: 1, assessment, unresolved, commitmentsConsidered: stops.length,
+    schemaVersion: 1, assessment: publicAssessment, unresolved, commitmentsConsidered: stops.length,
     provider: stops.length ? 'google_routes_traffic_aware' : 'none',
     routeAssumptions: { departureAt: startAt.toISOString(), configuredWorkStart: configuredStartAt.toISOString(), workStart: settings?.work_start || '08:00', timeZone,
       privateAnchorsUsed: true, rawAnchorAddressesReturned: false },
