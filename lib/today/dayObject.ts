@@ -31,6 +31,7 @@ export type DayObjectRow = {
 
 export type DayObjectCommitment = {
   id: string;
+  recordId?: string;
   title: string;
   start_at: string;
   end_at: string;
