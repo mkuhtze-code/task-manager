@@ -214,7 +214,7 @@ describe('workspace day transition assessment', () => {
       openWork: [],
       commitments: [{
         id: 'wrong-local-day', type: 'meeting', title: 'Late meeting',
-        startAt: '2026-12-05T10:00:00.000Z', endAt: '2026-12-05T11:00:00.000Z',
+        startAt: '2026-12-04T10:00:00.000Z', endAt: '2026-12-04T11:00:00.000Z',
       }],
     });
     expect(result.sequence).toEqual([]);
