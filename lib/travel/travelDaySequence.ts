@@ -1,4 +1,5 @@
 import { analyzeTravelDay, parseTravelClock, type TravelDayAssessment } from '@/lib/travel/travelFeasibility';
+import { clockInTimeZone } from '@/lib/travel/travelTime';
 
 export type TravelDaySequenceStop = {
   id: string;
@@ -132,13 +133,8 @@ export function remainingMeetingMinutes(
     if (!isToday || !meeting.startAt) return sum + duration;
     const start = new Date(meeting.startAt);
     if (!Number.isFinite(start.getTime())) return sum + duration;
-    let startMins = start.getHours() * 60 + start.getMinutes();
-    if (timeZone) {
-      const parts = new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(start);
-      const hour = Number(parts.find((part) => part.type === 'hour')?.value);
-      const minute = Number(parts.find((part) => part.type === 'minute')?.value);
-      if (Number.isFinite(hour) && Number.isFinite(minute)) startMins = hour * 60 + minute;
-    }
+    const zonedClock = timeZone ? clockInTimeZone(meeting.startAt, timeZone) : null;
+    const startMins = zonedClock ? parseTravelClock(zonedClock) ?? start.getHours() * 60 + start.getMinutes() : start.getHours() * 60 + start.getMinutes();
     return sum + Math.max(0, startMins + duration - Math.max(nowMinutes, startMins));
   }, 0);
 }
