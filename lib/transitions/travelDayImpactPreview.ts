@@ -38,13 +38,20 @@ function assess(snapshot: TravelImpactSnapshot) {
 }
 function changedTransitions(before: CommitmentTransition[], after: CommitmentTransition[]) {
   const previous = new Map(before.map((item) => [item.id, item]));
-  return after.map((item) => {
+  const nextIds = new Set(after.map((item) => item.id));
+  const revised = after.map((item) => {
     const old = previous.get(item.id) ?? null;
     const changed = !old || old.status !== item.status || old.slackMins !== item.slackMins ||
       old.availableMins !== item.availableMins || old.evidence.status !== item.evidence.status ||
       old.evidence.durationMins !== item.evidence.durationMins;
     return { transitionId: item.id, before: old, after: item, changed };
   }).filter((item) => item.changed);
+  const removed = before.filter((item) => !nextIds.has(item.id)).map((item) => ({
+    transitionId: item.id, before: item,
+    after: { ...item, status: 'unverifiable' as const, slackMins: null, availableMins: null, requiredMins: null, evidence: { status: 'unknown' as const, source: 'unknown' as const, durationMins: null } },
+    changed: true, changeType: 'removed' as const,
+  }));
+  return [...revised, ...removed];
 }
 
 /** Read-only simulation across one or two Trip-local days. No route is calculated or inferred. */
