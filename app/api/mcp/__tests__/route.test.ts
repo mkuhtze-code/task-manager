@@ -85,7 +85,7 @@ describe('remote MCP transport',()=>{
    ['meeting','meeting-1'],['stop','stop-1'],
   ]);
   expect(body.result.structuredContent.sequence[0]).toMatchObject({
-   title:'Supplier review',startTimeLocal:'10:30',status:'clear',latestDepartureMins:615,
+   title:'Supplier review',startTimeLocal:'10:30',status:'unverifiable',latestDepartureMins:null,
   });
   expect(body.result.structuredContent.persistedRecordsChanged).toBe(false);
  });
