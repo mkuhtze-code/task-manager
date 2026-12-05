@@ -61,12 +61,14 @@ export function useTodayRouteController({
   const recalcSeqRef = useRef(0);
 
   async function recalcRoute() {
+    const seq = ++recalcSeqRef.current;
     if (sortMode !== 'geo_aware' || !session) {
       setDriveFromBaseMins(0);
       setBaseDriveKnown(false);
       setVerifiedRouteLegIds([]);
       setBasePolyline(null);
       setReturnLabel(null);
+      setRecalculatingRoute(false);
       return;
     }
 
@@ -78,6 +80,7 @@ export function useTodayRouteController({
       setVerifiedRouteLegIds([]);
       setBasePolyline(null);
       setReturnLabel(null);
+      setRecalculatingRoute(false);
       return;
     }
 
@@ -111,10 +114,10 @@ export function useTodayRouteController({
       setVerifiedRouteLegIds([]);
       setBasePolyline(null);
       setReturnLabel(null);
+      setRecalculatingRoute(false);
       return;
     }
 
-    const seq = ++recalcSeqRef.current;
     setRecalculatingRoute(true);
     setRouteError(null);
     // Old cached task legs must not be mistaken for evidence from this route run.
@@ -139,7 +142,7 @@ export function useTodayRouteController({
         remainingTaskMins,
         ...(gps ? { origin: { lat: gps.lat, lng: gps.lng } } : {}),
       });
-      if (seq !== recalcSeqRef.current) return;
+      if (seq !== recalcSeqRef.current || sortMode !== 'geo_aware' || !session) return;
 
       if (json.error) {
         setRouteError(json.error);
@@ -177,6 +180,8 @@ export function useTodayRouteController({
     if (sortMode === 'geo_aware' && session && todayDataReady) {
       recalcRoute();
     } else if (!(sortMode === 'geo_aware' && session)) {
+      recalcSeqRef.current += 1;
+      setRecalculatingRoute(false);
       setDriveFromBaseMins(0);
       setBaseDriveKnown(false);
       setVerifiedRouteLegIds([]);
