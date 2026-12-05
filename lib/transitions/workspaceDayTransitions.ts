@@ -33,22 +33,46 @@ type DayJob = {
   scheduledDate?: string | null;
 };
 
+type DayTravelStop = {
+  id: string;
+  title: string;
+  status?: string | null;
+  estimateMins?: number | null;
+  timeType?: string | null;
+  fixedTime?: string | null;
+  driveMinsToNext?: number | null;
+  orderIndex?: number | null;
+  location?: string | null;
+  job?: { id: string; name?: string | null; location?: string | null } | null;
+};
+
+type DayTravelContext = {
+  present?: boolean;
+  trip?: { id: string; name?: string | null; timeZone?: string | null; localDate?: string | null } | null;
+  day?: { id: string; date: string; baseDriveMins?: number | null } | null;
+  stops?: DayTravelStop[];
+};
+
+type SequenceItem = {
+  id: string;
+  kind: 'task' | 'meeting' | 'calendar' | 'travel_stop';
+  title: string;
+  startMinute: number;
+  durationMins: number | null;
+  jobContext: { id: string; name: string | null; location: string | null } | null;
+  place: string | null;
+  routeIndex?: number;
+  driveMinsToNext?: number | null;
+};
+
 export type WorkspaceDayTransitionAssessment = {
   day: string;
   timeZone: string;
   transitions: CommitmentTransition[];
-  sequence: Array<{
-    id: string;
-    kind: 'task' | 'meeting' | 'calendar';
-    title: string;
-    startMinute: number;
-    durationMins: number | null;
-    jobContext: { id: string; name: string | null; location: string | null } | null;
-    place: string | null;
-  }>;
+  sequence: SequenceItem[];
   dateOnlyJobs: Array<{ id: string; name: string; location: string | null; scheduledDate: string }>;
   evidence: {
-    routeEvidence: 'not_assessed';
+    routeEvidence: 'saved_itinerary_when_adjacent' | 'not_assessed';
     firstWindow: 'unknown';
     missingTravelEvidenceRemainsUnknown: true;
     note: string;
@@ -80,11 +104,10 @@ function localMinute(instant: string, timeZone: string, day: string): number | n
 }
 
 /**
- * Assess the fixed-time workspace day for MCP from the canonical day-read
- * projection. Job dates remain date-only context; they are never promoted to
- * clock appointments. Travel route feasibility remains owned by the
- * trip-local Travel assessment until its exact stop anchors are available in
- * the shared day projection.
+ * Assess one workspace-local day using the canonical day-read projection.
+ * Date-only Jobs remain context, not clock appointments. Travel stop anchors
+ * use the saved Trip-local wall clock; saved itinerary legs survive only when
+ * the corresponding stops remain adjacent in both itinerary and day order.
  */
 export function assessWorkspaceDayTransitions(input: {
   day: string;
@@ -92,9 +115,10 @@ export function assessWorkspaceDayTransitions(input: {
   openWork: DayTask[];
   commitments: DayCommitment[];
   jobs: DayJob[];
+  travel?: DayTravelContext | null;
 }): WorkspaceDayTransitionAssessment {
   const jobsById = new Map(input.jobs.map((job) => [job.id, job]));
-  const sequence: WorkspaceDayTransitionAssessment['sequence'] = [];
+  const sequence: SequenceItem[] = [];
 
   for (const task of input.openWork) {
     if (
@@ -142,18 +166,69 @@ export function assessWorkspaceDayTransitions(input: {
     });
   }
 
+  const travel = input.travel;
+  const tripLocalDayMatches = travel?.trip?.localDate === input.day && travel?.day?.date === input.day;
+  if (tripLocalDayMatches && Array.isArray(travel?.stops)) {
+    for (const stop of travel.stops) {
+      if (stop.status === 'done' || stop.timeType !== 'fixed') continue;
+      const startMinute = clockMinute(stop.fixedTime);
+      const routeIndex = typeof stop.orderIndex === 'number' && Number.isInteger(stop.orderIndex) && stop.orderIndex >= 0
+        ? stop.orderIndex
+        : undefined;
+      if (startMinute === null || routeIndex === undefined) continue;
+      const duration = typeof stop.estimateMins === 'number' && Number.isFinite(stop.estimateMins) && stop.estimateMins >= 0
+        ? stop.estimateMins
+        : null;
+      const job = stop.job?.id ? jobsById.get(stop.job.id) : undefined;
+      sequence.push({
+        id: stop.id,
+        kind: 'travel_stop',
+        title: stop.title,
+        startMinute,
+        durationMins: duration,
+        jobContext: job ? { id: job.id, name: job.name, location: job.location ?? null } :
+          stop.job ? { id: stop.job.id, name: stop.job.name ?? null, location: stop.job.location ?? null } : null,
+        place: stop.location ?? null,
+        routeIndex,
+        driveMinsToNext: stop.driveMinsToNext ?? null,
+      });
+    }
+  }
+
   sequence.sort((a, b) => a.startMinute - b.startMinute || a.id.localeCompare(b.id));
-  const transitions = assessCommitmentTransitions({
-    dayStartMins: null,
-    items: sequence.map((item) => ({
+  const baseDrive = tripLocalDayMatches ? travel?.day?.baseDriveMins : null;
+  const baseDriveKnown = typeof baseDrive === 'number' && Number.isFinite(baseDrive) && baseDrive >= 0;
+  const items = sequence.map((item, index) => {
+    const previous = index > 0 ? sequence[index - 1] : null;
+    let incomingTravelMins: number | null = null;
+    let evidenceSource: 'saved_itinerary' | undefined;
+    if (item.kind === 'travel_stop') {
+      if (!previous && item.routeIndex === 0 && baseDriveKnown) {
+        incomingTravelMins = baseDrive;
+        evidenceSource = 'saved_itinerary';
+      } else if (
+        previous?.kind === 'travel_stop' &&
+        previous.routeIndex !== undefined &&
+        item.routeIndex === previous.routeIndex + 1 &&
+        typeof previous.driveMinsToNext === 'number' &&
+        Number.isFinite(previous.driveMinsToNext) &&
+        previous.driveMinsToNext >= 0
+      ) {
+        incomingTravelMins = previous.driveMinsToNext;
+        evidenceSource = 'saved_itinerary';
+      }
+    }
+    return {
       id: item.id,
       kind: item.kind,
       fixedStartMins: item.startMinute,
       durationMins: item.durationMins,
-      incomingTravelMins: null,
-    })),
+      incomingTravelMins,
+      evidenceSource,
+    };
   });
 
+  const transitions = assessCommitmentTransitions({ dayStartMins: null, items });
   return {
     day: input.day,
     timeZone: input.timeZone,
@@ -168,10 +243,10 @@ export function assessWorkspaceDayTransitions(input: {
         scheduledDate: job.scheduledDate,
       })),
     evidence: {
-      routeEvidence: 'not_assessed',
+      routeEvidence: tripLocalDayMatches ? 'saved_itinerary_when_adjacent' : 'not_assessed',
       firstWindow: 'unknown',
       missingTravelEvidenceRemainsUnknown: true,
-      note: 'This assessment uses fixed-time Tasks, Meetings and Calendar commitments only. Job dates are date-only context, not appointments. It does not calculate routes; use dokkit_assess_travel_day for saved Trip-local route evidence. Unknown movement remains unknown.',
+      note: 'Fixed-time Tasks, Meetings, Calendar commitments and Trip-local Travel stops share one ordered assessment. Saved Travel legs are reused only when adjacent in both itinerary order and the merged day sequence. Job dates remain date-only context. No routes are calculated; missing movement evidence remains unknown.',
     },
   };
 }
