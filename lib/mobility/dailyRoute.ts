@@ -133,13 +133,31 @@ export function planDailyMobility(input: {
     append(anchor, index < fixed.length);
   }
   if (!anchors.length && Number.isFinite(cursorMs)) {
-    while (remaining.length) {
-      const next = remaining.map((stop) => ({ stop, leg: legMap.get(key(cursorId, stop.id)) }))
-        .filter((item) => item.leg && validDuration(item.leg.durationMins) && validDuration(item.stop.durationMins))
-        .sort((a,b) => (a.leg!.durationMins-b.leg!.durationMins) || a.stop.id.localeCompare(b.stop.id))[0];
-      if (!next) break;
-      append(next.stop, false);
-      remaining.splice(remaining.findIndex((s)=>s.id===next.stop.id),1);
+    const best: { value: { stops: MobilityStop[]; driveMins: number; tieBreak: string } | null } = { value: null };
+    const search = (fromId: string, atMs: number, candidates: MobilityStop[], path: MobilityStop[], driveMins: number) => {
+      const tieBreak = path.map((stop) => stop.id).join('|');
+      if (!best.value || path.length > best.value.stops.length ||
+          (path.length === best.value.stops.length && driveMins < best.value.driveMins) ||
+          (path.length === best.value.stops.length && driveMins === best.value.driveMins && tieBreak < best.value.tieBreak)) {
+        best.value = { stops: [...path], driveMins, tieBreak };
+      }
+      for (let candidateIndex = 0; candidateIndex < candidates.length; candidateIndex++) {
+        const candidate = candidates[candidateIndex];
+        const leg = legMap.get(key(fromId, candidate.id));
+        if (!leg || !validDuration(leg.durationMins) || !validDuration(candidate.durationMins)) continue;
+        search(
+          candidate.id,
+          atMs + (leg.durationMins + candidate.durationMins) * 60000,
+          candidates.filter((_, candidatePosition) => candidatePosition !== candidateIndex),
+          [...path, candidate],
+          driveMins + leg.durationMins,
+        );
+      }
+    };
+    search(cursorId, cursorMs, remaining, [], 0);
+    for (const stop of best.value?.stops ?? []) {
+      append(stop, false);
+      remaining.splice(remaining.findIndex((candidate) => candidate.id === stop.id), 1);
     }
   }
   if (remaining.length) {
