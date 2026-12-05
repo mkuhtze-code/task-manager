@@ -3139,10 +3139,18 @@ export function TodayPage() {
               }
             };
             if (revision.startTime && (revision.status === 'scheduled' || revision.status === 'tentative')) {
-              await transitionReview.reviewBeforeCommit(undefined, {
-                operation: 'update', targetId: editingCommitment.id, startAt: revision.startTime,
-                durationMins: revision.durationMins, place: revision.locationText,
-              }, persist);
+              if (editingCommitment.start_time) {
+                await transitionReview.reviewBeforeCommit(undefined, {
+                  targetId: editingCommitment.id, startAt: revision.startTime,
+                  durationMins: revision.durationMins, place: revision.locationText, title: revision.text,
+                }, persist, '/api/transitions/preview-transfer', { sourceAt: editingCommitment.start_time });
+              } else {
+                await transitionReview.reviewBeforeCommit(undefined, {
+                  operation: 'create', proposalId: editingCommitment.id, kind: 'meeting',
+                  title: revision.text || editingCommitment.text, startAt: revision.startTime,
+                  durationMins: revision.durationMins, place: revision.locationText,
+                }, persist);
+              }
               return;
             }
             await persist();
@@ -3181,6 +3189,14 @@ export function TodayPage() {
           onSave={async (id, text, mins, surfaceDate, locationText, lat, lng, requiresVisit) => {
             const existing = tasks.find((task) => task.id === id);
             const sameFixedDay = existing?.intended_time && existing.surface_date && surfaceDate === existing.surface_date;
+            const movedFixedDay = existing?.intended_time && existing.surface_date && surfaceDate && surfaceDate !== existing.surface_date;
+            if (movedFixedDay) {
+              return transitionReview.reviewBeforeCommit(undefined, {
+                targetId: id, targetDate: surfaceDate, startMinute: timeStringToMinutes(existing.intended_time!),
+                durationMins: Math.max(0, mins - (existing.logged_mins || 0)), place: locationText, title: text,
+              }, async () => updateTask(id, text, mins, surfaceDate, locationText, lat, lng, requiresVisit),
+              '/api/transitions/preview-transfer', { sourceDate: existing.surface_date!.slice(0, 10) });
+            }
             if (sameFixedDay) {
               return transitionReview.reviewBeforeCommit(existing.surface_date!, {
                 operation: 'update', targetId: id, startMinute: timeStringToMinutes(existing.intended_time!),

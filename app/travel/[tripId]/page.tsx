@@ -64,6 +64,7 @@ import { buildTravelEngineContext, resolveScheduledDayAnchor, selectInitialTripD
 import { buildGoogleMapsDirectionsUrl, displayDriveEstimate } from '@/lib/travel/driveLegs';
 import { assessTravelDayWithMeetings, remainingMeetingMinutes } from '@/lib/travel/travelDaySequence';
 import { clockInTimeZone, dateInTimeZone, zonedWallTimeToIso } from '@/lib/travel/travelTime';
+import { useTransitionImpactReview } from '@/hooks/useTransitionImpactReview';
 
 type Trip = {
   id: string;
@@ -639,6 +640,7 @@ export default function TripDayView() {
   const { entitlements, loading: entLoading } = useEntitlements(session?.user?.id);
   const canTravel = entitlements.canUseTravel;
   useProRedirect(!entLoading && Boolean(session), canTravel, 'travel');
+  const transitionReview = useTransitionImpactReview();
   const [trip, setTrip] = useState<Trip | null>(null);
   const [tripDays, setTripDays] = useState<TripDay[]>([]);
   const [selectedDayId, setSelectedDayId] = useState<string | null>(null);
@@ -1126,26 +1128,39 @@ export default function TripDayView() {
       presence: capturePresence,
       job_id: captureStopKind === 'work' ? effectiveJobId : null,
     } as Activity;
-    queueTravelMutation(session.user.id, 'upsert', created as unknown as Record<string, unknown>);
-    const nextActivities = [...activities, created];
-    setActivities(nextActivities);
-    cacheTravelDayActivities(session.user.id, tripId, selectedDayId, nextActivities as unknown as Array<Record<string, unknown>>);
-    setCaptureText('');
-    setCaptureLocation('');
-    setCaptureCoords(null);
-    setCaptureEstimate('30m');
-    setCaptureTimeType('flexible');
-    setCaptureFixedTime('');
-    setCaptureStopKind('leisure');
-    setCapturePresence('duration');
-    setCaptureJobId(null);
-    // Keep an advisory visible after the stop is queued; otherwise the same
-    // gesture would create successfully but erase the warning before paint.
-    setCaptureEngineMsg(dockAdvisoryMessage);
-    setCaptureOpen(!!dockAdvisoryMessage);
-    if (typeof navigator === 'undefined' || navigator.onLine !== false) {
-      const sync = await flushSyncQueue(session.user.id);
-      if (sync.failed === 0 && created.lat != null) await recalculateDay();
+    const persistCreate = async () => {
+      queueTravelMutation(session.user.id, 'upsert', created as unknown as Record<string, unknown>);
+      const nextActivities = [...activities, created];
+      setActivities(nextActivities);
+      cacheTravelDayActivities(session.user.id, tripId, selectedDayId, nextActivities as unknown as Array<Record<string, unknown>>);
+      setCaptureText('');
+      setCaptureLocation('');
+      setCaptureCoords(null);
+      setCaptureEstimate('30m');
+      setCaptureTimeType('flexible');
+      setCaptureFixedTime('');
+      setCaptureStopKind('leisure');
+      setCapturePresence('duration');
+      setCaptureJobId(null);
+      setCaptureEngineMsg(dockAdvisoryMessage);
+      setCaptureOpen(!!dockAdvisoryMessage);
+      if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+        const sync = await flushSyncQueue(session.user.id);
+        if (sync.failed === 0 && created.lat != null) await recalculateDay();
+      }
+    };
+    if (created.time_type === 'fixed' && created.fixed_time && selectedDay) {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        setError('Connect to review the Trip-day impact before saving a fixed-time stop.');
+        return;
+      }
+      const reviewed = await transitionReview.reviewBeforeCommit(undefined, {
+        operation: 'create', targetTripDayId: selectedDay.id, proposalId: created.id,
+        title: created.text, fixedTime: created.fixed_time, durationMins: created.estimate_mins, place: created.location_text,
+      }, persistCreate, '/api/travel/transition-preview');
+      if (!reviewed) return;
+    } else {
+      await persistCreate();
     }
   }
 
@@ -1178,15 +1193,32 @@ export default function TripDayView() {
       time_type: timeType, fixed_time: fixedTime, stop_kind: stopKind, presence, job_id: jobId,
     };
     if (!session?.user?.id) return;
-    queueTravelMutation(session.user.id, 'update', patch);
-    const nextActivities = activities.map((row) => row.id === id ? { ...row, ...patch } as Activity : row);
-    setActivities(nextActivities);
-    if (selectedDayId) cacheTravelDayActivities(session.user.id, tripId, selectedDayId, nextActivities as unknown as Array<Record<string, unknown>>);
-    if (typeof navigator === 'undefined' || navigator.onLine !== false) {
-      const sync = await flushSyncQueue(session.user.id);
-      if (sync.failed === 0) await recalculateDay();
+    const persistUpdate = async () => {
+      queueTravelMutation(session.user.id, 'update', patch);
+      const nextActivities = activities.map((row) => row.id === id ? { ...row, ...patch } as Activity : row);
+      setActivities(nextActivities);
+      if (selectedDayId) cacheTravelDayActivities(session.user.id, tripId, selectedDayId, nextActivities as unknown as Array<Record<string, unknown>>);
+      if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+        const sync = await flushSyncQueue(session.user.id);
+        if (sync.failed === 0) await recalculateDay();
+      } else {
+        recalculateDay();
+      }
+    };
+    const existing = activities.find((row) => row.id === id);
+    if ((timeType === 'fixed' && fixedTime) || existing?.time_type === 'fixed') {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        setError('Connect to review the Trip-day impact before saving a fixed-time stop.');
+        return;
+      }
+      const reviewed = await transitionReview.reviewBeforeCommit(undefined, {
+        operation: 'update', targetTripDayId: selectedDayId, activityId: id,
+        fixedTime: timeType === 'fixed' ? fixedTime : null, durationMins: estimateMins,
+        place: location || null, title: text,
+      }, persistUpdate, '/api/travel/transition-preview');
+      if (!reviewed) return;
     } else {
-      recalculateDay();
+      await persistUpdate();
     }
   }
 
@@ -1279,20 +1311,30 @@ export default function TripDayView() {
     }
     const sourceActivities = activities.filter((item) => item.id !== id).map((item, index) => ({ ...item, order_index: index, drive_mins_to_next: 0, route_polyline: null }));
     const moved = { ...activity, trip_day_id: newTripDayId, order_index: targetActivities.length, drive_mins_to_next: 0, route_polyline: null };
-    queueTravelMutation(session.user.id, 'update', { id, trip_day_id: newTripDayId, order_index: moved.order_index, drive_mins_to_next: 0, route_polyline: null });
-    sourceActivities.forEach((item) => queueTravelMutation(session.user.id, 'update', { id: item.id, order_index: item.order_index, drive_mins_to_next: 0, route_polyline: null }));
-    const reindexedTargetActivities = targetActivities.filter((item) => item.id !== id).map((item, index) => ({ ...item, order_index: index, drive_mins_to_next: 0, route_polyline: null }));
-    reindexedTargetActivities.forEach((item) => queueTravelMutation(session.user.id, 'update', { id: item.id, order_index: item.order_index, drive_mins_to_next: 0, route_polyline: null }));
-    setActivities(sourceActivities);
-    cacheTravelDayActivities(session.user.id, tripId, activity.trip_day_id, sourceActivities as unknown as Array<Record<string, unknown>>);
-    cacheTravelDayActivities(session.user.id, tripId, newTripDayId, [...reindexedTargetActivities, moved] as unknown as Array<Record<string, unknown>>);
-    if (typeof navigator === 'undefined' || navigator.onLine !== false) {
-      const result = await flushSyncQueue(session.user.id);
-      if (result.failed === 0) {
-        await Promise.all([activity.trip_day_id, newTripDayId].map((trip_day_id) => authedFetch('/api/travel/calculate-day', { trip_day_id })));
-        await loadActivities();
+    const persistMove = async () => {
+      queueTravelMutation(session.user.id, 'update', { id, trip_day_id: newTripDayId, order_index: moved.order_index, drive_mins_to_next: 0, route_polyline: null });
+      sourceActivities.forEach((item) => queueTravelMutation(session.user.id, 'update', { id: item.id, order_index: item.order_index, drive_mins_to_next: 0, route_polyline: null }));
+      const reindexedTargetActivities = targetActivities.filter((item) => item.id !== id).map((item, index) => ({ ...item, order_index: index, drive_mins_to_next: 0, route_polyline: null }));
+      reindexedTargetActivities.forEach((item) => queueTravelMutation(session.user.id, 'update', { id: item.id, order_index: item.order_index, drive_mins_to_next: 0, route_polyline: null }));
+      setActivities(sourceActivities);
+      cacheTravelDayActivities(session.user.id, tripId, activity.trip_day_id, sourceActivities as unknown as Array<Record<string, unknown>>);
+      cacheTravelDayActivities(session.user.id, tripId, newTripDayId, [...reindexedTargetActivities, moved] as unknown as Array<Record<string, unknown>>);
+      if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+        const result = await flushSyncQueue(session.user.id);
+        if (result.failed === 0) {
+          await Promise.all([activity.trip_day_id, newTripDayId].map((trip_day_id) => authedFetch('/api/travel/calculate-day', { trip_day_id })));
+          await loadActivities();
+        }
       }
+    };
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      setError('Connect to review both Trip days before moving this stop.');
+      return;
     }
+    const reviewed = await transitionReview.reviewBeforeCommit(undefined, {
+      operation: 'move', sourceTripDayId: activity.trip_day_id, targetTripDayId: newTripDayId, activityId: id,
+    }, persistMove, '/api/travel/transition-preview');
+    if (!reviewed) return;
   }
 
   // A Library item was scheduled into tripDayId by the LibrarySheet, which
@@ -1722,6 +1764,7 @@ export default function TripDayView() {
 
   return (
     <div className={`app-shell travel-detail-surface${isDesktop ? ' desk-trip-detail' : ''}`}>
+      {transitionReview.dialog}
       <div className="app-header travel-detail-header ins-detail-instrument ins-detail-instrument--travel">
         <div className="app-header-left">
           <UpLink href="/travel" label="Travel" />

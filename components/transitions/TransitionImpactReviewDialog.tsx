@@ -8,11 +8,13 @@ type ReviewState =
       result: {
         impacts: Array<{
           transitionId: string;
+          changeType?: 'removed';
           after: { from: { id: string }; to: { id: string }; status: string; slackMins: number | null };
         }>;
         sequence: Array<{ id: string; title: string }>;
         baselineStatusCounts: Record<string, number>;
         projectedStatusCounts: Record<string, number>;
+        dateOnlyChanges?: Array<{ jobId: string; title: string; fromDate: string | null; toDate: string | null; note?: string; sourceDayJobs?: Array<{ id: string; name: string }>; destinationDayJobs?: Array<{ id: string; name: string }> }>;
       };
     };
 
@@ -49,7 +51,7 @@ export default function TransitionImpactReviewDialog(props: {
           </>
         ) : (
           <>
-            <p style={{ margin: '0 0 14px' }}>This change affects {state.result.impacts.length} transition{state.result.impacts.length === 1 ? '' : 's'} in the day sequence.</p>
+            <p style={{ margin: '0 0 14px' }}>{state.result.dateOnlyChanges?.length ? 'Review the date-only Job anchor change. No appointment time or clock window is being created.' : `This change affects ${state.result.impacts.length} transition${state.result.impacts.length === 1 ? '' : 's'} in the day sequence.`}</p>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,minmax(0,1fr))', gap: 8, marginBottom: 18 }}>
               {['clear','tight','conflict','unverifiable'].map((key) => (
                 <div key={key} style={{ border: '1px solid rgba(26,41,51,.16)', borderRadius: 8, padding: 9 }}>
@@ -58,6 +60,15 @@ export default function TransitionImpactReviewDialog(props: {
                 </div>
               ))}
             </div>
+            {state.result.dateOnlyChanges?.map((change) => (
+              <div key={change.jobId} style={{ border: '1px solid rgba(26,41,51,.16)', borderRadius: 8, padding: 12, marginBottom: 12 }}>
+                <div style={{ fontSize: 13, fontWeight: 650 }}>{change.title} · date-only Job</div>
+                <div style={{ fontSize: 12, opacity: .78, marginTop: 4 }}>{change.fromDate || 'Unscheduled'} → {change.toDate || 'Unscheduled'}</div>
+                <div style={{ fontSize: 12, opacity: .7, marginTop: 4 }}>{change.note || 'The Job remains date-only and is not assigned a time.'}</div>
+                {change.sourceDayJobs?.length ? <div style={{ fontSize: 12, opacity: .7, marginTop: 6 }}>Other Jobs on source date: {change.sourceDayJobs.map((job) => job.name).join(', ')}</div> : null}
+                {change.destinationDayJobs?.length ? <div style={{ fontSize: 12, opacity: .7, marginTop: 4 }}>Other Jobs on destination date: {change.destinationDayJobs.map((job) => job.name).join(', ')}</div> : null}
+              </div>
+            ))}
             <div style={{ display: 'grid', gap: 8 }}>
               {state.result.impacts.map((impact) => {
                 const from = impact.after.from.id === 'day-base' ? 'Day start' : sequenceTitles.get(impact.after.from.id) || 'Previous commitment';
@@ -66,7 +77,7 @@ export default function TransitionImpactReviewDialog(props: {
                   impact.after.slackMins < 0 ? Math.abs(impact.after.slackMins) + ' min short' : impact.after.slackMins + ' min margin';
                 return (
                   <div key={impact.transitionId} style={{ borderTop: '1px solid rgba(26,41,51,.16)', paddingTop: 10 }}>
-                    <div style={{ fontSize: 13, fontWeight: 650 }}>{from} → {to}</div>
+                    <div style={{ fontSize: 13, fontWeight: 650 }}>{impact.changeType === 'removed' ? 'A transition was removed from the source day' : `${from} → ${to}`}</div>
                     <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', fontSize: 12, opacity: .78, marginTop: 3 }}>
                       <span>{labels[impact.after.status] || impact.after.status}</span>
                       <span>{slack}</span>

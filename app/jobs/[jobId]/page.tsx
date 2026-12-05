@@ -262,19 +262,27 @@ export default function JobDetailPage() {
   }
 
   async function saveJob(name: string, client: string, locationText: string, lat: number | null, lng: number | null, scheduledDate: string | null) {
-    setSaving(true);
-    const { error: err } = await supabase
-      .from('jobs')
-      .update({ name, client: client || null, location_text: locationText || null, lat, lng, scheduled_date: scheduledDate })
-      .eq('id', jobId)
-      .eq('user_id', session.user.id);
-    setSaving(false);
-    if (err) {
-      console.error(err);
+    const persist = async () => {
+      setSaving(true);
+      const { error: err } = await supabase
+        .from('jobs')
+        .update({ name, client: client || null, location_text: locationText || null, lat, lng, scheduled_date: scheduledDate })
+        .eq('id', jobId)
+        .eq('user_id', session.user.id);
+      setSaving(false);
+      if (err) {
+        console.error(err);
+        return false;
+      }
+      setJob((prev) => (prev ? { ...prev, name, client, location_text: locationText, lat, lng, scheduled_date: scheduledDate } : prev));
+      setEditOpen(false);
+      return true;
+    };
+    if (job && scheduledDate !== (job.scheduled_date ?? null)) {
+      await transitionReview.reviewBeforeCommit(undefined, { jobId, scheduledDate }, persist, '/api/transitions/job-date-preview');
       return;
     }
-    setJob((prev) => (prev ? { ...prev, name, client, location_text: locationText, lat, lng, scheduled_date: scheduledDate } : prev));
-    setEditOpen(false);
+    await persist();
   }
 
   async function deleteJob() {
@@ -358,10 +366,18 @@ export default function JobDetailPage() {
       return true;
     };
     const existing = tasks.find((task) => task.id === id);
+    const startMinute = existing?.intended_time
+      ? Number(existing.intended_time.slice(0, 2)) * 60 + Number(existing.intended_time.slice(3, 5))
+      : null;
+    if (existing?.intended_time && existing.surface_date && surfaceDate && surfaceDate !== existing.surface_date) {
+      return transitionReview.reviewBeforeCommit(undefined, {
+        targetId: id, targetDate: surfaceDate.slice(0, 10), startMinute: startMinute!,
+        durationMins: Math.max(0, mins - (existing.logged_mins || 0)), place: locationText, title: text,
+      }, persist, '/api/transitions/preview-transfer', { sourceDate: existing.surface_date.slice(0, 10) });
+    }
     if (existing?.intended_time && existing.surface_date && surfaceDate === existing.surface_date) {
       return transitionReview.reviewBeforeCommit(existing.surface_date, {
-        operation: 'update', targetId: id,
-        startMinute: Number(existing.intended_time.slice(0, 2)) * 60 + Number(existing.intended_time.slice(3, 5)),
+        operation: 'update', targetId: id, startMinute: startMinute!,
         durationMins: Math.max(0, mins - (existing.logged_mins || 0)), place: locationText,
       }, persist);
     }

@@ -7,11 +7,13 @@ import TransitionImpactReviewDialog from '@/components/transitions/TransitionImp
 type PreviewResult = {
   impacts: Array<{
     transitionId: string;
+    changeType?: 'removed';
     after: { from: { id: string }; to: { id: string }; status: string; slackMins: number | null };
   }>;
   sequence: Array<{ id: string; title: string }>;
   baselineStatusCounts: Record<string, number>;
   projectedStatusCounts: Record<string, number>;
+  dateOnlyChanges?: Array<{ jobId: string; title: string; fromDate: string | null; toDate: string | null; note?: string; sourceDayJobs?: Array<{ id: string; name: string }>; destinationDayJobs?: Array<{ id: string; name: string }> }>;
 };
 
 type PendingCommit = { commit: () => Promise<unknown>; resolve: (saved: boolean) => void };
@@ -28,10 +30,13 @@ export function useTransitionImpactReview() {
     date: string | undefined,
     change: Record<string, unknown>,
     commit: () => Promise<unknown>,
+    endpoint = '/api/transitions/preview',
+    extraBody: Record<string, unknown> = {},
   ): Promise<boolean> => {
     setState({ kind: 'loading' });
     try {
-      const result = await authedFetch('/api/transitions/preview', {
+      const result = await authedFetch(endpoint, {
+        ...extraBody,
         ...(date ? { date } : {}),
         change,
       });
@@ -39,7 +44,7 @@ export function useTransitionImpactReview() {
         setState({ kind: 'error', message: result?.error || 'The schedule impact could not be assessed. No changes were saved.' });
         return false;
       }
-      if (result.impacts.length === 0) {
+      if (result.impacts.length === 0 && (!Array.isArray(result.dateOnlyChanges) || result.dateOnlyChanges.length === 0)) {
         setState(null);
         const saved = await commit();
         return saved !== false;
