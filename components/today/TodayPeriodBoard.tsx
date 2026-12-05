@@ -33,6 +33,7 @@ type Props = {
   commitments?: DayObjectCommitment[];
   liveDayPlan?: LiveDayPlan;
   onMoveTaskPeriod?: (taskId: string, period: PeriodId) => Promise<boolean>;
+  onEditCommitment?: (meetingId: string) => void;
   onCapture?: (origin: { x: number; y: number }) => void;
   captureOpen?: boolean;
   isLoading?: boolean;
@@ -72,7 +73,7 @@ const clockLabel = (value: string) => {
   return fmtClock(`${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`);
 };
 
-export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWorkHours = false, isDesktop, rowProps, commitments = [], liveDayPlan, onMoveTaskPeriod, onCapture, captureOpen = false, isLoading = false, onCarry, onDismissMetadata }: Props) {
+export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWorkHours = false, isDesktop, rowProps, commitments = [], liveDayPlan, onMoveTaskPeriod, onEditCommitment, onCapture, captureOpen = false, isLoading = false, onCarry, onDismissMetadata }: Props) {
   const viewedDate = localDateStr(new Date());
   const belongsOnViewedDay = (row: TodayTaskRowModel) => !row.task.surface_date || row.task.surface_date.slice(0, 10) <= viewedDate;
   const allDayWorkRows = useMemo(() => rowProps.rows.filter((row) => belongsOnViewedDay(row) && isDayAnchorWorkRow(row)), [rowProps.rows, viewedDate]);
@@ -273,9 +274,12 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
       ) : null}
       {allDayCommitments.length ? (
         <div className="today-period-board__all-day" aria-label="All-day commitments" data-count={allDayCommitments.length}>
-          {allDayCommitments.map(item => item.href
-            ? <Link key={item.id} className="today-period-board__all-day-item" href={item.href}>{item.title}</Link>
-            : <span key={item.id} className="today-period-board__all-day-item">{item.title}</span>)}
+          {allDayCommitments.map(item => (
+            <div key={item.id} className="today-period-board__all-day-entry">
+              {item.href ? <Link className="today-period-board__all-day-item" href={item.href}>{item.title}</Link> : <span className="today-period-board__all-day-item">{item.title}</span>}
+              {item.recordId && onEditCommitment ? <button type="button" className="today-period-board__commitment-edit" onClick={() => onEditCommitment(item.recordId!)}>Edit</button> : null}
+            </div>
+          ))}
         </div>
       ) : null}
       {isLoading && !taskLoadError ? (
@@ -338,9 +342,14 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                     if (entry.kind === 'commitment') {
                       const item = entry.item;
                       const content = <><span>{clockLabel(item.start_at)}</span><strong>{item.title}</strong><small>{item.status === 'done' ? 'Done' : fmtMins(commitmentDurationMins(item))}{item.detail ? ` · ${item.detail}` : ''}</small></>;
-                      return item.href
-                        ? <Link key={entry.id} className="today-period-board__commitment" data-kind={item.kind ?? 'calendar'} href={item.href}>{content}</Link>
-                        : <div key={entry.id} className="today-period-board__commitment" data-kind={item.kind ?? 'calendar'}>{content}</div>;
+                      return (
+                        <div key={entry.id} className="today-period-board__commitment-entry">
+                          {item.href
+                            ? <Link className="today-period-board__commitment" data-kind={item.kind ?? 'calendar'} href={item.href}>{content}</Link>
+                            : <div className="today-period-board__commitment" data-kind={item.kind ?? 'calendar'}>{content}</div>}
+                          {item.recordId && onEditCommitment ? <button type="button" className="today-period-board__commitment-edit" onClick={() => onEditCommitment(item.recordId!)}>Edit</button> : null}
+                        </div>
+                      );
                     }
                     const row = entry.row;
                     const metadata = [taskTimeLabel(row), row.jobLabel, taskDuration(row), row.task.location_text].filter(Boolean);
@@ -446,9 +455,12 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
             {placementSegments.flatMap(segment => segment.commitments.map(item => ({ segment, item }))).map(({ segment, item }) => (
               <div key={item.id} className="today-placement-review__item" data-reason={segment.id}>
                 <span className="today-placement-review__reason">{segment.label}</span>
-                {item.href
-                  ? <Link className="today-period-board__commitment" href={item.href}><strong>{item.title}</strong></Link>
-                  : <div className="today-period-board__commitment"><strong>{item.title}</strong></div>}
+                <div className="today-period-board__commitment-entry">
+                  {item.href
+                    ? <Link className="today-period-board__commitment" href={item.href}><strong>{item.title}</strong></Link>
+                    : <div className="today-period-board__commitment"><strong>{item.title}</strong></div>}
+                  {item.recordId && onEditCommitment ? <button type="button" className="today-period-board__commitment-edit" onClick={() => onEditCommitment(item.recordId!)}>Edit</button> : null}
+                </div>
               </div>
             ))}
           </div>

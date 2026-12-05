@@ -14,6 +14,7 @@ import {
 } from '@/lib/today/travelRegime';
 import ContextLine from '@/components/ContextLine';
 import { TaskDetailSheet } from '@/components/TaskDetailSheet';
+import MeetingEditSheet, { type MeetingRevision } from '@/components/meetings/MeetingEditSheet';
 import { TodayLiveShell } from '@/components/today/TodayLiveShell';
 import type { DroppedEmail } from '@/lib/capture/parseDroppedEmail';
 import { deriveActiveCommitments, deriveTodayCapacity, sumRemainingTaskDemand } from '@/lib/today/dayCapacity';
@@ -74,7 +75,7 @@ import { resolveJobAndLocation, deriveAliasTerm, type JobLocationResolution, typ
 import type { SurfaceEvent, Surface } from '@/lib/thinking/types';
 import { determineBase, nearestNeighborOrder, weaveGeoOrder, type Coords } from '@/lib/todayRoute';
 import { sortTasks } from '@/lib/taskSort';
-import { authedFetch, apiUrl } from '@/lib/authedFetch';
+import { authedFetch, authedPatch, apiUrl } from '@/lib/authedFetch';
 import {
   INITIALIZED_FOR_KEY,
   DEFAULT_WORK_DAYS,
@@ -221,6 +222,8 @@ export function TodayPage() {
   const [selectedDate, setSelectedDate] = useState<string>(() => localDateStr(new Date()));
 
   const [meetings, setMeetings] = useState<Meeting[]>([]);
+  const [editingCommitment, setEditingCommitment] = useState<Meeting | null>(null);
+  const [commitmentSaving, setCommitmentSaving] = useState(false);
   const [travelStopsToday, setTravelStopsToday] = useState<Array<TravelPresenceStop & {
     fixed_time?: string | null;
     time_type?: string | null;
@@ -725,7 +728,7 @@ export function TodayPage() {
     nextDay.setDate(nextDay.getDate() + 1);
     const meetingsPromise = supabase
       .from('meetings')
-      .select('id, text, kind, status, duration_mins, start_time, source, job_id, location_text')
+      .select('id, text, kind, status, duration_mins, start_time, source, job_id, location_text, lat, lng, notes, updated_at')
       .or(
         `start_time.is.null,and(start_time.gte.${dayStart.toISOString()},start_time.lt.${nextDay.toISOString()})`
       );
@@ -2777,6 +2780,11 @@ export function TodayPage() {
 
       <TodayLiveShell
         commitments={activeCommitments}
+        onEditCommitment={(meetingId) => {
+          const record = meetings.find((item) => item.id === meetingId);
+          if (record?.updated_at) setEditingCommitment(record);
+          else if (record) alert('Refresh Today before editing this commitment.');
+        }}
         travelRegimeLabel={travelRegimeLabel}
         travelTripId={travelTodayContext?.tripId ?? null}
         travelTripName={travelTodayContext?.tripName ?? null}
@@ -3068,6 +3076,37 @@ export function TodayPage() {
           travelMins={routeDriveMins > 0 ? routeDriveMins : null}
         />
       )}
+
+      {editingCommitment ? (
+        <MeetingEditSheet
+          meeting={editingCommitment}
+          jobs={jobs}
+          saving={commitmentSaving}
+          onClose={() => { if (!commitmentSaving) setEditingCommitment(null); }}
+          onSave={async (revision: MeetingRevision) => {
+            if (commitmentSaving || !editingCommitment.updated_at) return;
+            setCommitmentSaving(true);
+            try {
+              const result = await authedPatch(`/api/meetings/${editingCommitment.id}`, {
+                ...revision,
+                expectedUpdatedAt: editingCommitment.updated_at,
+              });
+              if (!result?.verified || !result?.meeting) {
+                alert(result?.error || 'The commitment could not be saved. Refresh and try again.');
+                return;
+              }
+              setMeetings((current) => current.map((item) => item.id === editingCommitment.id ? result.meeting as Meeting : item));
+              setEditingCommitment(null);
+              refreshDayModel();
+            } catch (error) {
+              console.error('Could not revise Today commitment:', error);
+              alert('The commitment could not be saved. Its previous details were kept.');
+            } finally {
+              setCommitmentSaving(false);
+            }
+          }}
+        />
+      ) : null}
 
       {openTask && (
         <TaskDetailSheet

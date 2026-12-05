@@ -78,6 +78,14 @@ export type Meeting = {
   source: string;
   /** Present when loaded for cross-surface context (desktop connections). */
   job_id?: string | null;
+  /** Optional commitment fields loaded by Today for direct revision. */
+  kind?: 'appointment' | 'meeting' | 'call' | 'inspection' | 'event' | 'booking' | 'other' | null;
+  status?: 'scheduled' | 'tentative' | 'completed' | 'cancelled' | 'no_show' | null;
+  location_text?: string | null;
+  lat?: number | null;
+  lng?: number | null;
+  notes?: string | null;
+  updated_at?: string;
 };
 
 export type SortMode = 'capacity_first' | 'due_today_first' | 'manual' | 'oldest_first' | 'newest_first' | 'geo_aware';

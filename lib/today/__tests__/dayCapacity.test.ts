@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deriveTodayCapacity, sumRemainingTaskDemand, type TodayCalendarEvent } from '@/lib/today/dayCapacity';
+import { deriveActiveCommitments, deriveTodayCapacity, sumRemainingTaskDemand, type TodayCalendarEvent } from '@/lib/today/dayCapacity';
 import type { Meeting, Task } from '@/lib/taskTypes';
 
 function eventAt(now: Date, startHour: number, endHour: number, id = `event-${startHour}-${endHour}`): TodayCalendarEvent {
@@ -146,5 +146,40 @@ describe('Today capacity integration', () => {
     expect(result.untimedManualMins).toBe(45);
     expect(result.availability.availableMinutes).toBe(480);
     expect(result.taskCapacity).toBe(435);
+  });
+});
+
+
+describe('Today commitment identity handoff', () => {
+  it('retains the canonical Dokkit meeting ID for inline revision while provider events remain read-only', () => {
+    const now = new Date('2026-12-05T08:00:00.000Z');
+    const result = deriveActiveCommitments({
+      now,
+      jobs: [],
+      todayMeetings: [{
+        id: 'meeting-42',
+        text: 'Site inspection',
+        duration_mins: 60,
+        start_time: '2026-12-05T10:00:00.000Z',
+        source: 'manual',
+        job_id: null,
+        location_text: 'Riverside',
+        kind: 'inspection',
+        status: 'scheduled',
+      } as Meeting],
+      calendarEvents: [{
+        id: 'provider-42',
+        title: 'External event',
+        start_at: '2026-12-05T11:00:00.000Z',
+        end_at: '2026-12-05T11:30:00.000Z',
+        all_day: false,
+        location: null,
+      }],
+    });
+
+    expect(result).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 'meeting-meeting-42', recordId: 'meeting-42', href: '/meetings/meeting-42' }),
+      expect.objectContaining({ id: 'event-provider-42', recordId: undefined, href: undefined }),
+    ]));
   });
 });
