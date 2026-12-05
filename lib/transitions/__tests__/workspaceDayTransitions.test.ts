@@ -119,7 +119,7 @@ describe('workspace day transition assessment', () => {
       ...base,
       openWork: [],
       commitments: [{
-        id: 'meeting-at-stop', type: 'meeting', title: 'Client review',
+        id: 'zz-meeting-at-stop', type: 'meeting', title: 'Client review',
         startAt: '2026-12-04T22:00:00.000Z', endAt: '2026-12-04T22:30:00.000Z',
       }],
       travel: {
@@ -132,7 +132,7 @@ describe('workspace day transition assessment', () => {
         ],
       },
     });
-    expect(result.sequence.map((item) => item.id)).toContain('meeting-at-stop');
+    expect(result.sequence.map((item) => item.id)).toContain('zz-meeting-at-stop');
     const secondStopTransition = result.transitions.find((item) => item.to.id === 'stop-2');
     expect(secondStopTransition?.evidence).toMatchObject({ status: 'unknown', durationMins: null });
   });
