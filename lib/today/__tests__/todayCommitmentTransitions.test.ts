@@ -22,6 +22,8 @@ const base = {
   locatedInOrder: [{ id: 'a', drive_mins_to_next: 20 }, { id: 'b' }],
   geoAware: true,
   driveFromBaseMins: 15,
+  baseDriveKnown: true,
+  verifiedRouteLegIds: ['a'],
   dayStartMins: null,
   viewedDate: '2026-12-05',
 };
@@ -111,6 +113,17 @@ describe('Today universal commitment transitions', () => {
       status: 'unverifiable',
     });
     expect(transitions[0].to.id).toBe('travel-stop');
+  });
+
+  it('does not trust stale cached task legs or a default zero base drive without fresh verification', () => {
+    const transitions = deriveTodayCommitmentTransitions({
+      ...base,
+      baseDriveKnown: false,
+      verifiedRouteLegIds: [],
+      rows: [row('a', '09:00', 30, 0), row('b', '10:00', 30)],
+    });
+    expect(transitions[0].evidence).toMatchObject({ status: 'unknown', durationMins: null });
+    expect(transitions[1].evidence).toMatchObject({ status: 'unknown', durationMins: null });
   });
 
   it('does not use route legs when Today is not in geo-aware mode', () => {
