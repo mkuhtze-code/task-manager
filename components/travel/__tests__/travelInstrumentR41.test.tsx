@@ -7,6 +7,7 @@ import TravelInstrument from '@/components/travel/TravelInstrument';
 import TravelToolsStrip from '@/components/travel/TravelToolsStrip';
 import TripDayPanel from '@/components/TripDayPanel';
 import TripStopRow from '@/components/TripStopRow';
+import TravelMeetingSequenceRow from '@/components/TravelMeetingSequenceRow';
 
 afterEach(() => cleanup());
 
@@ -45,6 +46,17 @@ describe('R4.2 Travel Instrument visual contract', () => {
     expect(screen.getByTestId('travel-tools-strip')).toBeTruthy();
   });
 
+
+
+  it('renders meetings as first-class items with route evidence in the unified day sequence', () => {
+    render(<TravelMeetingSequenceRow id="meeting-1" title="Supplier review" startAt="2026-12-05T10:00:00" durationMins={45} status="tight" slackMins={15} latestDepartureMins={555} />);
+    expect(screen.getByTestId('travel-meeting-meeting-1')).toBeTruthy();
+    expect(screen.getByText('Meeting')).toBeTruthy();
+    expect(screen.getByText('Tight arrival')).toBeTruthy();
+    expect(screen.getByText('Leave by 9:15a')).toBeTruthy();
+    expect(screen.getByText('15m arrival margin')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Supplier review' }).getAttribute('href')).toBe('/meetings/meeting-1');
+  });
 
   it('keeps stop completion, detail, Maps and reorder affordances reachable', () => {
     const onComplete = vi.fn();
