@@ -37,7 +37,7 @@ function coords(id: string, label: string, lat: unknown, lng: unknown): Mobility
   return { id, label, lat, lng };
 }
 
-type RouteGeometry = { encodedPolyline: string; distanceMeters: number | null; durationMins: number | null; calculatedAt: string; source: 'google_routes_traffic_aware' };
+type RouteGeometry = { encodedPolyline: string; mapImageDataUrl: string | null; distanceMeters: number | null; durationMins: number | null; calculatedAt: string; source: 'google_routes_traffic_aware' };
 async function calculateRouteGeometry(
   points: MobilityCoordinate[],
   departureAt: string,
@@ -70,7 +70,28 @@ async function calculateRouteGeometry(
     const encodedPolyline = route?.polyline?.encodedPolyline;
     if (!encodedPolyline) return null;
     const seconds = typeof route.duration === 'string' ? Number(route.duration.replace(/s$/, '')) : Number.NaN;
-    return { encodedPolyline, distanceMeters: typeof route.distanceMeters === 'number' ? route.distanceMeters : null,
+    let mapImageDataUrl: string | null = null;
+    try {
+      const mapUrl = new URL('https://maps.googleapis.com/maps/api/staticmap');
+      mapUrl.searchParams.set('size', '640x320');
+      mapUrl.searchParams.set('scale', '2');
+      mapUrl.searchParams.set('maptype', 'roadmap');
+      mapUrl.searchParams.set('path', 'weight:5|color:0x2451d4|enc:' + encodedPolyline);
+      intermediates.forEach((point, index) => {
+        mapUrl.searchParams.append('markers', 'label:' + String(index + 1) + '|' + point.lat + ',' + point.lng);
+      });
+      mapUrl.searchParams.set('key', apiKey);
+      const mapResponse = await fetch(mapUrl.toString(), { signal: AbortSignal.timeout(8000) });
+      if (mapResponse.ok && (mapResponse.headers.get('content-type') || '').startsWith('image/')) {
+        const bytes = Buffer.from(await mapResponse.arrayBuffer());
+        mapImageDataUrl = 'data:image/png;base64,' + bytes.toString('base64');
+      } else {
+        console.warn('[mobility.day-assessment] static map image unavailable; retaining route geometry preview');
+      }
+    } catch {
+      console.warn('[mobility.day-assessment] static map image request unavailable; retaining route geometry preview');
+    }
+    return { encodedPolyline, mapImageDataUrl, distanceMeters: typeof route.distanceMeters === 'number' ? route.distanceMeters : null,
       durationMins: Number.isFinite(seconds) ? Math.ceil(seconds / 60) : null,
       calculatedAt: new Date().toISOString(), source: 'google_routes_traffic_aware' };
   } catch (error) {
