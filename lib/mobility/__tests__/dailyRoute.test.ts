@@ -19,6 +19,13 @@ describe('daily mobility route planning',()=>{
   const r=planDailyMobility({dayStartAt:'2026-12-07T08:00:00+13:00',start,stops:[job],legs:[]});
   expect(r.status).toBe('unverifiable'); expect(r.totalDriveMins).toBeNull(); expect(r.unverifiedLegs).toContain('home->job-a');
  });
+ it('does not fabricate a dwell duration for a located Job visit',()=>{
+  const unknownDuration={...job,durationMins:null};
+  const r=planDailyMobility({dayStartAt:'2026-12-07T08:00:00+13:00',start,stops:[unknownDuration],legs:[leg('home','job-a',12)]});
+  expect(r.stops).toHaveLength(0);
+  expect(r.unverifiedLegs).toContain('unplaced:job-a');
+  expect(r.status).toBe('unverifiable');
+ });
  it('keeps unlocated stops visible as unlocated',()=>{
   const r=planDailyMobility({dayStartAt:'2026-12-07T08:00:00+13:00',start,stops:[{...job,lat:null,lng:null}],legs:[]});
   expect(r.unlocatedStopIds).toEqual(['job-a']); expect(r.status).toBe('unverifiable');
