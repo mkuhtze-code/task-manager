@@ -1923,6 +1923,11 @@ export default function TripDayView() {
                 rowStyle={rowStyle}
                 conflict={conflict}
                 routeUnverifiable={!!unverifiableFixedTimes[a.id]}
+                tightArrival={meetingTravelAssessment.assessment.tightIds.includes(a.id)}
+                latestDepartureLabel={(() => {
+                  const assessment = meetingTravelAssessment.assessment.stops.find((item) => item.id === a.id);
+                  return assessment?.latestDepartureMins == null ? null : formatClockMinutes(assessment.latestDepartureMins);
+                })()}
                 manualSort={travelSortMode === 'manual'}
                 workLabel={a.job_id
                   ? `Job · ${jobs.find((job) => job.id === a.job_id)?.name || 'Linked job'}`
