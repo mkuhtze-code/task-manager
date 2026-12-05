@@ -20,6 +20,12 @@ describe('travel day feasibility', () => {
     expect(unknown.hardConflictIds).toEqual([]);
     expect(unknown.unverifiableIds).toEqual(['uncertain']);
     expect(unknown.stops[0].latestDepartureMins).toBeNull();
+
+    const certain = analyzeTravelDay({ dayStartMins: 540, dayEndMins: 1020, stops: [
+      { id: 'already-late', durationMins: 75, driveFromPreviousMins: 0 },
+      { id: 'unknown-but-impossible', fixedTime: '10:00', durationMins: 30, driveFromPreviousMins: null },
+    ] });
+    expect(certain.hardConflictIds).toEqual(['unknown-but-impossible']);
   });
   it('uses a fixed appointment as a clock anchor after an unknown route', () => {
     const result = analyzeTravelDay({ dayStartMins: 480, dayEndMins: 1020, stops: [
