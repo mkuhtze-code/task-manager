@@ -124,6 +124,7 @@ export async function GET(request: NextRequest) {
     unresolved.push({ id: event.id, title: event.title, reason: 'Calendar location is text-only and has not been confirmed as coordinates.' });
   }
   for (const job of jobResult.data ?? []) {
+    if (job.scheduled_date !== day) continue;
     if (stops.some((stop) => stop.id === 'job:' + job.id)) continue;
     if (!job.lat || !job.lng) { if (job.location_text) unresolved.push({ id: job.id, title: job.name, reason: 'Scheduled Job has no confirmed coordinates.' }); continue; }
     addStop({ id: 'job:' + job.id, label: job.name, kind: 'job', lat: job.lat, lng: job.lng, durationMins: 60 }, true);
