@@ -19,12 +19,12 @@ function commitmentWindow(
   viewedDate: string,
 ): { minute: number; durationMins: number } | null {
   if (commitment.all_day || commitment.status === 'done') return null;
-  if (
-    commitment.kind === 'travel' &&
-    commitment.calendarDate === viewedDate &&
-    typeof commitment.localStartMinute === 'number' &&
-    Number.isFinite(commitment.localStartMinute)
-  ) {
+  if (commitment.kind === 'travel' && commitment.calendarDate) {
+    if (
+      commitment.calendarDate !== viewedDate ||
+      typeof commitment.localStartMinute !== 'number' ||
+      !Number.isFinite(commitment.localStartMinute)
+    ) return null;
     const end = typeof commitment.localEndMinute === 'number' && Number.isFinite(commitment.localEndMinute)
       ? commitment.localEndMinute
       : commitment.localStartMinute;
