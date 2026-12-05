@@ -65,7 +65,9 @@ export function analyzeTravelDay(args: {
       slack = earliest === null ? null : fixed - earliest;
       latestDeparture = incoming == null || !Number.isFinite(incoming) || incoming < 0
         ? null : fixed - Math.round(incoming);
-      if (earliest !== null && earliest > fixed) status = 'conflict';
+      // Even when a leg is unknown, cursor is a known lower bound. If
+      // that minimum already misses the appointment, the conflict is certain.
+      if (cursor > fixed) status = 'conflict';
       else if (!pathKnown) status = 'unverifiable';
       else status = slack !== null && slack <= 15 ? 'tight' : 'clear';
       cursor = Math.max(cursor, fixed);
