@@ -24,6 +24,20 @@ describe('shared Travel day sequence', () => {
     expect(result.assessment.hardConflictIds).toEqual([]);
   });
 
+  it('does not apply the base-to-first-stop route to a meeting inserted before that stop', () => {
+    const result = assessTravelDayWithMeetings({
+      dayStartMins: 8 * 60,
+      dayEndMins: 18 * 60,
+      baseDriveMins: 15,
+      stops: [{ id: 'first-stop', fixedTime: '12:00', durationMins: 30, driveMinsToNext: null, sourceOrderIndex: 0 }],
+      meetings: [{ id: 'morning-meeting', startAt: '2026-12-05T10:00:00', startTimeLocal: '10:00', durationMins: 45 }],
+    });
+    expect(result.assessment.stops.map((item) => item.id)).toEqual(['morning-meeting', 'first-stop']);
+    expect(result.meetings[0].status).toBe('unverifiable');
+    expect(result.assessment.totalKnownDriveMins).toBe(0);
+    expect(result.assessment.unknownLegCount).toBe(2);
+  });
+
   it('preserves known travel legs only while their original adjacent stops remain adjacent', () => {
     const result = assessTravelDayWithMeetings({
       dayStartMins: 8 * 60,
