@@ -161,14 +161,6 @@ function formatClockMinutes(minutes: number): string {
   return `${hour24 % 12 || 12}:${String(minute).padStart(2, '0')}${hour24 >= 12 ? 'p' : 'a'}`;
 }
 
-function localDateISO(date = new Date()): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
-
 function timeStringToMinutes(t: string): number {
   const [h, m] = t.split(':').map((n) => parseInt(n, 10));
   return h * 60 + m;
@@ -785,9 +777,15 @@ export default function TripDayView() {
       return;
     }
 
+    const { data: settings } = await supabase
+      .from('user_settings').select('travel_sort_mode, timezone').eq('user_id', userId).maybeSingle();
+    const workspaceTimeZone = settings?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    setTravelTimeZone(workspaceTimeZone);
+    if (settings?.travel_sort_mode) setTravelSortMode(settings.travel_sort_mode as TravelSortMode);
+
     setTrip(tripRow);
     setTripDays(dayRows || []);
-    const todayStr = localDateISO();
+    const todayStr = dateInTimeZone(new Date(), workspaceTimeZone);
     const initialDay = selectInitialTripDay(dayRows as TripDay[], todayStr);
     const selected = initialDay?.id ?? dayRows[dayRows.length - 1]?.id ?? null;
     setSelectedDayId(selected);
@@ -800,10 +798,6 @@ export default function TripDayView() {
     });
     setOfflineView(false);
 
-    const { data: settings } = await supabase
-      .from('user_settings').select('travel_sort_mode, timezone').eq('user_id', userId).maybeSingle();
-    if (settings?.travel_sort_mode) setTravelSortMode(settings.travel_sort_mode as TravelSortMode);
-    if (settings?.timezone) setTravelTimeZone(settings.timezone);
   }
 
     useEffect(() => {
