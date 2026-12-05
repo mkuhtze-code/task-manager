@@ -46,7 +46,7 @@ import MeetingsPlanGate from '@/components/MeetingsPlanGate';
 import ContextLine from '@/components/ContextLine';
 import MeetingFollowThrough from '@/components/meetings/MeetingFollowThrough';
 import MeetingEditSheet, { type MeetingRevision } from '@/components/meetings/MeetingEditSheet';
-import { authedPatch } from '@/lib/authedFetch';
+import { authedFetch, authedPatch } from '@/lib/authedFetch';
 
 export default function MeetingDetail({ params }: { params: { meetingId: string } }) {
   const meetingId = params.meetingId;
@@ -81,6 +81,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
   const [addingPerson, setAddingPerson] = useState(false);
   const [addingDecision, setAddingDecision] = useState(false);
   const [addingAction, setAddingAction] = useState(false);
+  const [promotingActionId, setPromotingActionId] = useState<string | null>(null);
   const [participantInput, setParticipantInput] = useState('');
   const [decisionInput, setDecisionInput] = useState('');
   const [actionInput, setActionInput] = useState('');
@@ -391,6 +392,23 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
     await addRow('meeting_actions', actionInput);
     setActionInput('');
     setAddingAction(false);
+  }
+
+  async function promoteAction(action: MeetingAction) {
+    if (action.task_id || promotingActionId) return;
+    setPromotingActionId(action.id);
+    setError(null);
+    try {
+      const result = await authedFetch(`/api/meetings/actions/${action.id}/promote`, {});
+      if (!result.task?.id || !result.verified) {
+        throw new Error(result.error || 'The task promotion could not be verified.');
+      }
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not add this action to the task ledger.');
+    } finally {
+      setPromotingActionId(null);
+    }
   }
 
   async function addObservation(draft: {
@@ -866,11 +884,25 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
           {actions.map((a) => (
             <div key={a.id} className="reminder-date-row">
               <span>{a.text}</span>
+              {a.task_id ? (
+                <span className="meeting-source-tag" aria-label="Added to task ledger">In task ledger</span>
+              ) : (
+                <button
+                  type="button"
+                  className="meeting-pill meeting-pill--primary"
+                  disabled={Boolean(promotingActionId)}
+                  onClick={() => void promoteAction(a)}
+                >
+                  {promotingActionId === a.id ? 'Adding…' : 'Add to tasks'}
+                </button>
+              )}
               <button
                 type="button"
                 className="btn-text"
                 aria-label="Remove"
                 onClick={() => void removeRow('meeting_actions', a.id)}
+                disabled={Boolean(a.task_id)}
+                title={a.task_id ? 'Remove the task link from the task ledger before removing this action.' : undefined}
               >
                 <TrashIcon size={14} />
               </button>
