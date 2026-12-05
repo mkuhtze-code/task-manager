@@ -194,15 +194,6 @@ export async function POST(request: NextRequest) {
     if (name === 'dokkit_revise_subtask') {
       if (!hasOnlyKeys(args, ['taskId','subtaskId','expectedUpdatedAt','changes','confirmed']) || typeof args.expectedUpdatedAt !== 'string' || !Number.isFinite(Date.parse(args.expectedUpdatedAt)) || typeof args.taskId !== 'string' || !/^[0-9a-f-]{36}$/i.test(args.taskId) || typeof args.subtaskId !== 'string' || !/^[0-9a-f-]{36}$/i.test(args.subtaskId) || !args.changes || typeof args.changes !== 'object' || Array.isArray(args.changes) || args.confirmed !== true) return toolError(rpc.id, 'Subtask revision requires taskId, subtaskId, changes and confirmed:true.');
       const changes = args.changes as Record<string, unknown>;
-      if (name === 'dokkit_revise_job' && changes.scheduledDate !== undefined) {
-        const { data: currentJob, error: currentJobError } = await supabaseAdmin.from('jobs').select('scheduled_date').eq('id', args.jobId).eq('user_id', auth.userId).maybeSingle();
-        if (currentJobError || !currentJob) return toolError(rpc.id, 'The current Job date could not be verified.');
-        if ((currentJob.scheduled_date ?? null) !== changes.scheduledDate && args.impactReviewed !== true) return toolError(rpc.id, 'Preview the date-only Job change with dokkit_preview_job_date_change, review the result with the user, then retry with impactReviewed:true and confirmed:true.');
-      }
-      if (name === 'dokkit_revise_travel_activity' &&
-          ['fixedTime','timeType','estimateMins','locationText','orderIndex','tripDayId'].some((key) => changes[key] !== undefined) &&
-          args.impactReviewed !== true) return toolError(rpc.id, 'Preview the Trip-local impact with dokkit_preview_travel_change, review it with the user, then retry with impactReviewed:true and confirmed:true.');
-
       if (!hasOnlyKeys(changes, ['text','mins','done']) || Object.keys(changes).length === 0) return toolError(rpc.id, 'Only text, mins and done can be revised.');
       if ('text' in changes && (typeof changes.text !== 'string' || !changes.text.trim() || changes.text.length > 500)) return toolError(rpc.id, 'Subtask text must contain 1–500 characters.');
       if ('mins' in changes && (!Number.isInteger(changes.mins) || (changes.mins as number) < 0 || (changes.mins as number) > 1440)) return toolError(rpc.id, 'Subtask mins must be an integer from 0 to 1440.');
@@ -247,6 +238,15 @@ export async function POST(request: NextRequest) {
       const idKey = name === 'dokkit_revise_job' ? 'jobId' : name === 'dokkit_revise_meeting' ? 'meetingId' : name === 'dokkit_revise_trip_day' ? 'tripDayId' : 'activityId';
       if (!hasOnlyKeys(args, [idKey,'expectedUpdatedAt','changes','confirmed','impactReviewed']) || typeof args[idKey] !== 'string' || !/^[0-9a-f-]{36}$/i.test(args[idKey]) || typeof args.expectedUpdatedAt !== 'string' || !Number.isFinite(Date.parse(args.expectedUpdatedAt)) || !args.changes || typeof args.changes !== 'object' || Array.isArray(args.changes) || args.confirmed !== true) return toolError(rpc.id, 'Entity revision requires its id, expectedUpdatedAt, changes and confirmed:true after a direct user instruction.');
       const changes = args.changes as Record<string, unknown>;
+      if (name === 'dokkit_revise_job' && changes.scheduledDate !== undefined) {
+        const { data: currentJob, error: currentJobError } = await supabaseAdmin.from('jobs').select('scheduled_date').eq('id', args.jobId).eq('user_id', auth.userId).maybeSingle();
+        if (currentJobError || !currentJob) return toolError(rpc.id, 'The current Job date could not be verified.');
+        if ((currentJob.scheduled_date ?? null) !== changes.scheduledDate && args.impactReviewed !== true) return toolError(rpc.id, 'Preview the date-only Job change with dokkit_preview_job_date_change, review the result with the user, then retry with impactReviewed:true and confirmed:true.');
+      }
+      if (name === 'dokkit_revise_travel_activity' &&
+          ['fixedTime','timeType','estimateMins','locationText','orderIndex','tripDayId'].some((key) => changes[key] !== undefined) &&
+          args.impactReviewed !== true) return toolError(rpc.id, 'Preview the Trip-local impact with dokkit_preview_travel_change, review it with the user, then retry with impactReviewed:true and confirmed:true.');
+
       const allowed = name === 'dokkit_revise_job'
         ? ['name','client','locationText','lat','lng','scheduledDate']
         : name === 'dokkit_revise_meeting'
