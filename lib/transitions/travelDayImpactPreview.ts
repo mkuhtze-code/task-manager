@@ -15,7 +15,7 @@ export type TravelImpactSnapshot = {
 
 export type TravelImpactChange =
   | { operation: 'create'; targetTripDayId: string; proposalId: string; title: string; fixedTime: string; durationMins: number | null; place?: string | null }
-  | { operation: 'update'; targetTripDayId: string; activityId: string; fixedTime?: string | null; durationMins?: number | null; place?: string | null; title?: string }
+  | { operation: 'update'; targetTripDayId: string; activityId: string; fixedTime?: string | null; durationMins?: number | null; place?: string | null; title?: string; orderIndex?: number; driveMinsToNext?: number | null }
   | { operation: 'move'; sourceTripDayId: string; targetTripDayId: string; activityId: string };
 
 function validClock(value: string): boolean {
@@ -65,6 +65,8 @@ export function previewTravelDayChange(snapshots: TravelImpactSnapshot[], change
   } else if (change.operation === 'update') {
     if (!change.activityId.trim() || (change.fixedTime !== undefined && change.fixedTime !== null && !validClock(change.fixedTime))) throw new Error('A valid activityId and Trip-local fixedTime are required.');
     if (change.durationMins !== undefined && change.durationMins !== null && (!Number.isInteger(change.durationMins) || change.durationMins < 0 || change.durationMins > 1440)) throw new Error('durationMins must be null or an integer from 0 to 1440.');
+    if (change.orderIndex !== undefined && (!Number.isInteger(change.orderIndex) || change.orderIndex < 0 || change.orderIndex > 10000)) throw new Error('orderIndex must be an integer from 0 to 10000.');
+    if (change.driveMinsToNext !== undefined && change.driveMinsToNext !== null && (!Number.isInteger(change.driveMinsToNext) || change.driveMinsToNext < 0 || change.driveMinsToNext > 1440)) throw new Error('driveMinsToNext must be null or an integer from 0 to 1440.');
   } else {
     if (!change.activityId.trim() || !byId.has(change.sourceTripDayId) || change.sourceTripDayId === change.targetTripDayId) throw new Error('A move requires distinct source and target Trip days and an activityId.');
   }
@@ -80,13 +82,24 @@ export function previewTravelDayChange(snapshots: TravelImpactSnapshot[], change
     const day = projected.get(change.targetTripDayId)!;
     const index = day.stops.findIndex((stop) => stop.id === change.activityId);
     if (index < 0) throw new Error('The Travel activity is not present on the target Trip day.');
-    const current = day.stops[index];
+    let current = day.stops[index];
     const locationChanged = change.place !== undefined && change.place !== current.place;
+    const orderChanged = change.orderIndex !== undefined && change.orderIndex !== index;
+    if (orderChanged) {
+      const [reordered] = day.stops.splice(index, 1);
+      const nextIndex = Math.min(change.orderIndex!, day.stops.length);
+      day.stops.splice(nextIndex, 0, reordered);
+      day.baseDriveMins = null;
+      day.stops = day.stops.map((stop, position) => ({ ...stop, sourceOrderIndex: position, driveMinsToNext: null }));
+      index = nextIndex;
+      current = day.stops[index];
+    }
     day.stops[index] = {
       ...current,
       ...(change.title !== undefined ? { title: change.title } : {}),
       ...(change.place !== undefined ? { place: change.place } : {}),
       ...(locationChanged ? { driveMinsToNext: null } : {}),
+      ...(change.driveMinsToNext !== undefined ? { driveMinsToNext: change.driveMinsToNext } : {}),
       ...(change.fixedTime !== undefined ? { fixedTime: change.fixedTime } : {}),
       ...(change.durationMins !== undefined ? { durationMins: change.durationMins ?? 0 } : {}),
     };
