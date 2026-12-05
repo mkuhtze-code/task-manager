@@ -44,6 +44,11 @@ export type DayObjectCommitment = {
   jobLabel?: string | null;
   /** A zero-duration fixed-time stop is a timed point, not an unplaced item. */
   scheduled?: boolean;
+  /** Trip-local calendar placement, independent of the device timezone. */
+  calendarDate?: string;
+  localStartMinute?: number;
+  localEndMinute?: number;
+  timeLabel?: string;
 };
 
 export type DayObjectSegment<T extends DayObjectRow = DayObjectRow, C extends DayObjectCommitment = DayObjectCommitment> = {
@@ -79,7 +84,8 @@ function plannedLoad<T extends DayObjectRow>(items: T[], plan?: LiveDayPlan): nu
   }, 0);
 }
 
-export function commitmentMinute(value: string): number | null {
+export function commitmentMinute(value: string, localStartMinute?: number): number | null {
+  if (typeof localStartMinute === 'number' && Number.isFinite(localStartMinute)) return localStartMinute;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return null;
   return date.getHours() * 60 + date.getMinutes();
@@ -152,10 +158,17 @@ function disposition<T extends DayObjectRow, C extends DayObjectCommitment>(
 function isValidCommitmentRange(commitment: DayObjectCommitment): boolean {
   const start = new Date(commitment.start_at).getTime();
   const end = new Date(commitment.end_at).getTime();
-  return Number.isFinite(start) && Number.isFinite(end) && (end > start || (end === start && commitment.kind === 'travel' && commitment.scheduled === true));
+  return (commitment.kind === 'travel' && commitment.calendarDate != null && typeof commitment.localStartMinute === 'number') || (Number.isFinite(start) && Number.isFinite(end) && (end > start || (end === start && commitment.kind === 'travel' && commitment.scheduled === true)));
 }
 
 function commitmentOverlapOnDate(commitment: DayObjectCommitment, viewedDate: string): { minute: number; minutes: number } | null {
+  if (commitment.kind === 'travel' && commitment.calendarDate && typeof commitment.localStartMinute === 'number') {
+    if (commitment.calendarDate !== viewedDate) return null;
+    return {
+      minute: commitment.localStartMinute,
+      minutes: Math.max(0, (commitment.localEndMinute ?? commitment.localStartMinute) - commitment.localStartMinute),
+    };
+  }
   const start = new Date(commitment.start_at).getTime();
   const end = new Date(commitment.end_at).getTime();
   if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return null;

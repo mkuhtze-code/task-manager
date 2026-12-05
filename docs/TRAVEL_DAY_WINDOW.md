@@ -70,3 +70,14 @@ This contract is deterministic and local to travel day-window arithmetic. It doe
 
 - `app/api/trips/[tripId]/timezone/__tests__/route.test.ts`: IANA validation, current-version requirement, and verified save.
 - `app/api/mcp/__tests__/route.test.ts`: scoped timezone revision tool and saved-Trip-timezone precedence over caller input.
+
+
+## Today and agent handoff (Stage S9)
+
+- The persisted `trips.time_zone` is authoritative when deciding which trip day is active. Today searches only a narrow date envelope around the workspace date, then resolves each candidate's current calendar date in that candidate Trip's saved IANA timezone.
+- Today reads the matching `trip_days.date` and projects fixed-time Travel stops as real instants in the Trip timezone. Flexible stops remain visible at a Trip-local midday anchor and do not become fixed capacity reservations.
+- If the Trip-local date differs from the workspace's current day, Today keeps the active-trip wayfinding context but does not display those other-day stops in the workspace-day ledger or subtract them from its capacity.
+- Flight-derived work-window anchors are converted from the Trip timezone into the device clock used by Today capacity. If a boundary crosses into a different calendar date or cannot be resolved, Today does not force it into a single-day work window.
+- The read-only MCP day response exposes the Trip timezone and Trip-local date. When the Trip-local date differs from the requested workspace day, it may still report the active Trip context, but it must not subtract that other day's Travel presence from the requested day's capacity.
+- Calendar-date arithmetic is performed on ISO date labels, independently of the device timezone. Trip-local wall clocks are resolved with IANA timezone rules; nonexistent daylight-saving wall times remain unresolved rather than being silently shifted.
+- These integrations do not rewrite stored trip-day dates, activity clock strings, meeting UTC instants, or task placement. They do not mutate the itinerary or schedule work.

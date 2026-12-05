@@ -6,7 +6,7 @@ import { supabase } from '@/lib/supabaseClient';
 import type { TravelPresenceStop } from '@/lib/travelPresence';
 import { deriveDayTravelProjection } from '@/lib/today/dayTravelProjection';
 import { deriveTravelDayCommitments } from '@/lib/today/travelDayCommitments';
-import { localDateStr as travelLocalDateStr } from '@/lib/travelContext';
+import { calendarDateOffset, convertTripDayClocksToTimeZone, localDateStrInTimeZone } from '@/lib/travelContext';
 import {
   resolveTodayTravelWindow,
   todayTravelRegimeLabel,
@@ -234,6 +234,8 @@ export function TodayPage() {
     tripId: string;
     tripName: string;
     intent: 'work' | 'personal' | null;
+    timeZone: string;
+    localDate: string;
     day: TodayTravelDay;
     flightScheduled: boolean;
   } | null>(null);
@@ -2193,27 +2195,36 @@ export function TodayPage() {
     const uid = session.user.id;
     let cancelled = false;
     void (async () => {
-      const todayStr = travelLocalDateStr();
-      const { data: trip } = await supabase
+      // Workspace and Trip calendars can be on different dates at the same instant.
+      // Search a narrow date envelope, then decide activity using each Trip's
+      // persisted IANA timezone (never the device/workspace clock).
+      const workspaceDate = localDateStr(new Date());
+      const { data: tripCandidates } = await supabase
         .from('trips')
-        .select('id, name, intent')
+        .select('id, name, intent, time_zone, start_date, end_date')
         .eq('user_id', uid)
-        .lte('start_date', todayStr)
-        .gte('end_date', todayStr)
-        .order('start_date', { ascending: true })
-        .limit(1)
-        .maybeSingle();
+        .lte('start_date', calendarDateOffset(workspaceDate, 2))
+        .gte('end_date', calendarDateOffset(workspaceDate, -2))
+        .order('start_date', { ascending: false })
+        .limit(10);
       if (cancelled) return;
+      const trip = (tripCandidates ?? []).map((candidate) => {
+        const timeZone = candidate.time_zone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+        return { candidate, timeZone, localDate: localDateStrInTimeZone(new Date(), timeZone) };
+      }).find(({ candidate, localDate }) =>
+        localDate >= candidate.start_date && localDate <= candidate.end_date
+      );
       if (!trip) {
         setTravelStopsToday([]);
         setTravelTodayContext(null);
         return;
       }
+      const { candidate, timeZone, localDate } = trip;
       const { data: dayRow } = await supabase
         .from('trip_days')
         .select('id, day_start, day_end, arrival_time, departure_time')
-        .eq('trip_id', trip.id)
-        .eq('date', todayStr)
+        .eq('trip_id', candidate.id)
+        .eq('date', localDate)
         .maybeSingle();
       if (cancelled) return;
       if (!dayRow) {
@@ -2229,9 +2240,11 @@ export function TodayPage() {
       if (cancelled) return;
       setTravelStopsToday(acts || []);
       setTravelTodayContext({
-        tripId: trip.id,
-        tripName: trip.name || 'Trip',
-        intent: trip.intent === 'work' || trip.intent === 'personal' ? trip.intent : null,
+        tripId: candidate.id,
+        tripName: candidate.name || 'Trip',
+        intent: candidate.intent === 'work' || candidate.intent === 'personal' ? candidate.intent : null,
+        timeZone,
+        localDate,
         day: {
           day_start: dayRow.day_start,
           day_end: dayRow.day_end,
@@ -2302,10 +2315,21 @@ export function TodayPage() {
   // Capture draft commits and other unrelated Today state changes should not
   // rerun the calendar/capacity projection. Its inputs are stable while the
   // user types; recompute only when planning inputs or the clock snapshot change.
+  const travelDayMatchesToday = travelTodayContext?.localDate === localDateStr(now);
+  const deviceTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  const todayTravelDayClock = travelDayMatchesToday && travelTodayContext
+    ? convertTripDayClocksToTimeZone(
+        travelTodayContext.day,
+        travelTodayContext.localDate,
+        travelTodayContext.timeZone,
+        deviceTimeZone,
+        localDateStr(now),
+      )
+    : null;
   const todayTravelWindow = resolveTodayTravelWindow({
-    tripIntent: travelTodayContext?.intent ?? null,
-    day: travelTodayContext?.day ?? null,
-    flightScheduled: travelTodayContext?.flightScheduled ?? false,
+    tripIntent: todayTravelDayClock ? travelTodayContext?.intent ?? null : null,
+    day: todayTravelDayClock,
+    flightScheduled: !!todayTravelDayClock && !!travelTodayContext?.flightScheduled,
     workStart,
     workEnd,
   });
@@ -2342,7 +2366,8 @@ export function TodayPage() {
   } = todayCapacity;
 
   const travelComposition = deriveDayTravelProjection({
-    stops: travelStopsToday,
+    // Never subtract a different Trip-local calendar day from this workspace day.
+    stops: travelDayMatchesToday ? travelStopsToday : [],
     minutesLeftInWorkWindow: minutesLeftToday,
     fullWorkWindowMins: Math.max(workEndMinutes - workStartMinutes, 1),
     availableTaskMins: baseTaskCapacity,
@@ -2351,7 +2376,7 @@ export function TodayPage() {
   const travelBlockedMins = travelComposition.blockedMins;
   const travelDayCommitments = travelTodayContext
     ? (() => {
-        const projection = deriveTravelDayCommitments(travelStopsToday, todayStr, travelTodayContext.tripId);
+        const projection = deriveTravelDayCommitments(travelStopsToday, travelTodayContext.localDate, travelTodayContext.tripId, { timeZone: travelTodayContext.timeZone });
         return {
           ...projection,
           display: projection.display.map((item) => {

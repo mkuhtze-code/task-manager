@@ -17,7 +17,7 @@ import { GET } from '../route';
 
 function query(data: unknown, error: unknown = null) {
   const builder: any = {};
-  for (const method of ['select', 'eq', 'neq', 'or', 'lt', 'gt', 'lte', 'gte', 'order', 'limit']) {
+  for (const method of ['select', 'eq', 'neq', 'or', 'in', 'lt', 'gt', 'lte', 'gte', 'order', 'limit']) {
     builder[method] = vi.fn(() => builder);
   }
   builder.maybeSingle = vi.fn(async () => ({ data, error }));
@@ -68,7 +68,7 @@ describe('read-only day API travel projection', () => {
       }],
       calendar_events: [],
       jobs: [{ id: 'job-1', name: 'Riverside', location_text: 'Mellons Bay' }],
-      trips: { id: 'trip-1', name: 'Riverside site day', intent: 'work' },
+      trips: [{ id: 'trip-1', name: 'Riverside site day', intent: 'work', time_zone: 'Pacific/Auckland', start_date: '2026-12-02', end_date: '2026-12-02' }],
       trip_days: {
         id: 'trip-day-1',
         date: '2026-12-02',
@@ -106,7 +106,7 @@ describe('read-only day API travel projection', () => {
 
     expect(response.status).toBe(200);
     expect(body.travel).toMatchObject({
-      trip: { id: 'trip-1', name: 'Riverside site day', intent: 'work' },
+      trip: { id: 'trip-1', name: 'Riverside site day', intent: 'work', timeZone: 'Pacific/Auckland', localDate: '2026-12-02' },
       day: { id: 'trip-day-1', date: '2026-12-02' },
       stops: [{
         id: 'stop-1',
@@ -135,6 +135,56 @@ describe('read-only day API travel projection', () => {
       job: { id: 'job-1', name: 'Riverside', location: 'Mellons Bay' },
       place: null,
     });
+  });
+
+  it('uses the active Trip-local date when workspace and destination dates differ', async () => {
+    vi.setSystemTime(new Date('2026-12-02T11:30:00.000Z'));
+    mocks.from.mockImplementation((table: string) => {
+      if (table === 'trips') return query([{
+        id: 'trip-1',
+        name: 'Auckland site day',
+        intent: 'work',
+        time_zone: 'Pacific/Auckland',
+        start_date: '2026-12-03',
+        end_date: '2026-12-03',
+      }]);
+      if (table === 'trip_days') return query({
+        id: 'trip-day-3',
+        date: '2026-12-03',
+        day_start: '08:00',
+        day_end: '16:00',
+        arrival_time: null,
+        departure_time: null,
+      });
+      if (table === 'activities') return query([{
+        id: 'stop-3',
+        text: 'Work on site',
+        status: 'pending',
+        stop_kind: 'work',
+        presence: 'all_day',
+        estimate_mins: 480,
+        job_id: null,
+        activity_type: 'stop',
+        location_text: null,
+      }]);
+      return query(table === 'user_settings' ? {
+        timezone: 'UTC', work_start: '08:00', work_end: '16:00', work_days: [3],
+      } : []);
+    });
+
+    const response = await GET(new NextRequest('https://dokkit.space/app/api/claude/v1/day?timeZone=UTC'));
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.day).toBe('2026-12-02');
+    expect(body.travel).toMatchObject({
+      trip: { id: 'trip-1', timeZone: 'Pacific/Auckland', localDate: '2026-12-03' },
+      day: { id: 'trip-day-3', date: '2026-12-03' },
+    });
+    // The following Trip-local day is visible to the agent, but must not
+    // consume capacity belonging to the workspace's current calendar day.
+    expect(body.travel.impact).toBeNull();
+    expect(body.capacity.travelBlockedMins).toBe(0);
   });
 
   it('returns only travel presence impact when the credential lacks travel:read', async () => {
