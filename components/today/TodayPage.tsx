@@ -728,7 +728,7 @@ export function TodayPage() {
     nextDay.setDate(nextDay.getDate() + 1);
     const meetingsPromise = supabase
       .from('meetings')
-      .select('id, text, kind, status, duration_mins, start_time, source, job_id, location_text')
+      .select('id, text, kind, status, duration_mins, start_time, source, job_id, location_text, lat, lng, notes, updated_at')
       .or(
         `start_time.is.null,and(start_time.gte.${dayStart.toISOString()},start_time.lt.${nextDay.toISOString()})`
       );
@@ -2782,7 +2782,8 @@ export function TodayPage() {
         commitments={activeCommitments}
         onEditCommitment={(meetingId) => {
           const record = meetings.find((item) => item.id === meetingId);
-          if (record) setEditingCommitment(record);
+          if (record?.updated_at) setEditingCommitment(record);
+          else if (record) alert('Refresh Today before editing this commitment.');
         }}
         travelRegimeLabel={travelRegimeLabel}
         travelTripId={travelTodayContext?.tripId ?? null}
