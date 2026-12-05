@@ -689,6 +689,9 @@ export default function TripDayView() {
   const [dayMeetings, setDayMeetings] = useState<
     Array<{ id: string; text: string; startAt: string | null; durationMins?: number }>
   >([]);
+  const [dayMeetingsLoading, setDayMeetingsLoading] = useState(true);
+  const [dayMeetingsError, setDayMeetingsError] = useState(false);
+  const [dayMeetingsRetry, setDayMeetingsRetry] = useState(0);
   const dayMeetingCount = dayMeetings.length;
   const dayStripRef = useRef<HTMLDivElement | null>(null);
     const swipeRef = useRef<{ x: number; y: number; active: boolean } | null>(null);
@@ -1627,15 +1630,19 @@ export default function TripDayView() {
   useEffect(() => {
     if (!session?.user?.id || !selectedDay?.date) {
       setDayMeetings([]);
+      setDayMeetingsLoading(false);
+      setDayMeetingsError(false);
       return;
     }
     const uid = session.user.id;
     const dateStr = selectedDay.date;
     let cancelled = false;
+    setDayMeetingsLoading(true);
+    setDayMeetingsError(false);
     void (async () => {
       const dayStart = `${dateStr}T00:00:00`;
       const dayEnd = `${dateStr}T23:59:59.999`;
-      const { data } = await supabase
+      const { data, error: meetingsError } = await supabase
         .from('meetings')
         .select('id, text, start_time, duration_mins')
         .eq('user_id', uid)
@@ -1644,6 +1651,12 @@ export default function TripDayView() {
         .order('start_time', { ascending: true })
         .limit(20);
       if (cancelled) return;
+      if (meetingsError) {
+        setDayMeetings([]);
+        setDayMeetingsError(true);
+        setDayMeetingsLoading(false);
+        return;
+      }
       const rows = (data || []).map(
         (m: { id: string; text: string; start_time: string | null; duration_mins?: number }) => ({
           id: m.id,
@@ -1653,11 +1666,12 @@ export default function TripDayView() {
         })
       );
       setDayMeetings(rows);
+      setDayMeetingsLoading(false);
     })();
     return () => {
       cancelled = true;
     };
-  }, [session?.user?.id, selectedDay?.date]);
+  }, [session?.user?.id, selectedDay?.date, dayMeetingsRetry]);
 
   const openActivity = openActivityId ? activities.find((a) => a.id === openActivityId) || null : null;
   const orderedIds = activities.map((a) => a.id);
@@ -1817,7 +1831,13 @@ export default function TripDayView() {
           <span className="ins-detail-section__meta">{activities.length} {activities.length === 1 ? 'stop' : 'stops'}</span>
         </div>
 
-        {activities.length === 0 && dayMeetings.length === 0 && (
+        {dayMeetingsLoading && <div className="travel-sequence-loading" role="status">Checking linked meetings…</div>}
+        {dayMeetingsError && (
+          <button type="button" className="ins-detail-state ins-detail-state--error" onClick={() => setDayMeetingsRetry((value) => value + 1)}>
+            Linked meetings couldn’t load · Retry
+          </button>
+        )}
+        {!dayMeetingsLoading && !dayMeetingsError && activities.length === 0 && dayMeetings.length === 0 && (
           <div className="empty-state ins-detail-empty">
             <div className="empty-state-title">
               Nothing planned for {selectedDay ? fmtDayLabel(selectedDay.date).weekday : 'this day'} yet
@@ -1845,7 +1865,7 @@ export default function TripDayView() {
             );
           })()
         )}
-        <div className="travel-unified-sequence" data-testid="travel-unified-sequence" aria-label="Unified day sequence">
+        {!dayMeetingsLoading && !dayMeetingsError && <div className="travel-unified-sequence" data-testid="travel-unified-sequence" aria-label="Unified day sequence">
           {meetingTravelAssessment.assessment.stops.map((assessed, sequenceIndex) => {
             const meeting = dayMeetings.find((item) => item.id === assessed.id);
             if (meeting) {
