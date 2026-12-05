@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { authedFetch } from '@/lib/authedFetch';
+import { authedPatch } from '@/lib/authedFetch';
 
 const COMMON_TIME_ZONES = [
   'Pacific/Auckland','Pacific/Chatham','Australia/Sydney','Australia/Melbourne','Australia/Brisbane',
@@ -35,7 +35,7 @@ export default function TripTimeZoneControl(props: {
     setSaving(true);
     setError('');
     try {
-      const result = await authedFetch(`/api/trips/${props.tripId}/timezone`, {
+      const result = await authedPatch(`/api/trips/${props.tripId}/timezone`, {
         timeZone: value.trim(),
         expectedUpdatedAt: props.updatedAt,
       });
