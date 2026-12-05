@@ -5,17 +5,18 @@ import type { WorkspaceDayTransitionAssessment } from '@/lib/transitions/workspa
 
 type Payload = { assessment: WorkspaceDayTransitionAssessment; error?: string };
 
-export function useSurfaceTransitionAssessment(day: string, enabled: boolean) {
+export function useSurfaceTransitionAssessment(day: string | null, enabled: boolean) {
   const [assessment, setAssessment] = useState<WorkspaceDayTransitionAssessment | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    if (!enabled || !day) {
+    if (!enabled) {
       setAssessment(null); setLoading(false); setError(null); return;
     }
     let active = true;
     setLoading(true); setError(null);
-    void authedGet<Payload>('/api/transitions/day?date=' + encodeURIComponent(day))
+    const query = day ? '?date=' + encodeURIComponent(day) : '';
+    void authedGet<Payload>('/api/transitions/day' + query)
       .then(({ ok, data }) => {
         if (!active) return;
         if (!ok || !data?.assessment) {

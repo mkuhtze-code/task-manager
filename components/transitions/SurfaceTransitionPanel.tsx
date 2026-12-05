@@ -18,7 +18,7 @@ export default function SurfaceTransitionPanel(props: {
   assessment: WorkspaceDayTransitionAssessment | null;
   loading: boolean;
   error: string | null;
-  day: string;
+  day: string | null;
   surface: 'jobs' | 'meetings';
 }) {
   const { assessment, loading, error, day, surface } = props;
@@ -28,7 +28,7 @@ export default function SurfaceTransitionPanel(props: {
   return (
     <section className="surface-transition-panel ins-list-section" aria-label={title} data-testid={surface + '-transition-panel'}>
       <header className="surface-transition-panel__header">
-        <div><span className="surface-transition-panel__eyebrow">SHARED TRANSITION ENGINE · {day}</span><h2>{title}</h2></div>
+        <div><span className="surface-transition-panel__eyebrow">SHARED TRANSITION ENGINE · {assessment?.day ?? day ?? 'WORKSPACE TODAY'}</span><h2>{title}</h2></div>
         <span className="surface-transition-panel__count">
           {loading ? 'Checking' : assessment ? String(assessment.transitions.length).padStart(2, '0') + ' LINKS' : 'READ ONLY'}
         </span>
