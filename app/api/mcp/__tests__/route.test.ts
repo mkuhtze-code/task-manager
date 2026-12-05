@@ -52,7 +52,7 @@ describe('remote MCP transport',()=>{
   const response=await POST(request({jsonrpc:'2.0',id:3,method:'tools/list'}));
   const body=await response.json();
   expect(body.result.tools.map((tool:{name:string})=>tool.name)).toEqual([
-   'dokkit_read_day','dokkit_revise_job','dokkit_list_jobs','dokkit_create_job','dokkit_promote_meeting_action','dokkit_create_meeting','dokkit_list_tasks','dokkit_read_working_context','dokkit_revise_task','dokkit_create_tasks','dokkit_create_structured_tasks','dokkit_list_subtasks','dokkit_create_subtask','dokkit_revise_subtask','dokkit_start_task','dokkit_stop_task','dokkit_complete_task','dokkit_list_inbox','dokkit_revise_inbox_proposal','dokkit_dismiss_inbox_proposals','dokkit_approve_inbox_proposals','dokkit_revise_meeting','dokkit_list_meetings','dokkit_revise_trip_day','dokkit_revise_travel_activity','dokkit_list_travel','dokkit_create_trip',
+   'dokkit_read_day','dokkit_revise_job','dokkit_list_jobs','dokkit_create_job','dokkit_promote_meeting_action','dokkit_create_meeting','dokkit_list_tasks','dokkit_read_working_context','dokkit_revise_task','dokkit_create_tasks','dokkit_create_structured_tasks','dokkit_list_subtasks','dokkit_create_subtask','dokkit_revise_subtask','dokkit_start_task','dokkit_stop_task','dokkit_complete_task','dokkit_list_inbox','dokkit_revise_inbox_proposal','dokkit_dismiss_inbox_proposals','dokkit_approve_inbox_proposals','dokkit_revise_meeting','dokkit_list_meetings','dokkit_revise_trip_day','dokkit_revise_travel_activity','dokkit_list_travel','dokkit_assess_travel_day','dokkit_create_trip',
   ]);
   const byName=new Map(body.result.tools.map((tool:{name:string;inputSchema:{required?:string[]}})=>[tool.name,tool]));
   for (const name of ['dokkit_start_task','dokkit_stop_task','dokkit_complete_task']) {
@@ -146,6 +146,27 @@ describe('remote MCP transport',()=>{
   expect(body.result.structuredContent.meetings[0]).toMatchObject({startTimeLocal:'09:00',titleTimeMismatch:true});
  });
 
+ it('assesses an owned Travel day with local meetings through the shared deterministic engine',async()=>{
+  const day={id:'11111111-1111-4111-8111-111111111111',trip_id:'22222222-2222-4222-8222-222222222222',date:'2026-12-06',day_start:'08:00',day_end:'18:00',drive_from_base_mins:0,updated_at:'2026-12-01T00:00:00.000Z'};
+  const tables:any={
+   trip_days:{data:day},
+   trips:{data:{id:day.trip_id}},
+   activities:{data:[{id:'stop-1',time_type:'fixed',fixed_time:'13:00',estimate_mins:30,status:'pending',drive_mins_to_next:null,order_index:0}]},
+   meetings:{data:[{id:'meeting-1',start_time:'2026-12-05T21:00:00.000Z',duration_mins:45,text:'Site appointment',status:'scheduled'}]},
+  };
+  dbFrom.mockImplementation((table:string)=>{
+   const q:any={select:vi.fn(()=>q),eq:vi.fn(()=>q),gte:vi.fn(()=>q),lt:vi.fn(()=>q),in:vi.fn(()=>q),order:vi.fn(()=>q),limit:vi.fn(()=>Promise.resolve({data:tables[table]?.data??[],error:null})),maybeSingle:vi.fn(()=>Promise.resolve({data:tables[table]?.data??null,error:null}))};
+   return q;
+  });
+  const response=await POST(request({jsonrpc:'2.0',id:42,method:'tools/call',params:{name:'dokkit_assess_travel_day',arguments:{tripDayId:day.id,timeZone:'Pacific/Auckland'}}}));
+  const body=await response.json();
+  expect(body.result.isError).toBe(false);
+  expect(body.result.structuredContent.persistedRecordsChanged).toBe(false);
+  expect(body.result.structuredContent.meetings[0]).toMatchObject({id:'meeting-1',status:'clear',slackMins:60});
+  expect(body.result.structuredContent.evidence.unknownRoutesRemainUnknown).toBe(true);
+  expect(dbFrom).toHaveBeenCalledWith('trip_days');
+  expect(dbFrom).toHaveBeenCalledWith('trips');
+ });
  it('does not expose the retired generic proposal stage or commit tools',async()=>{
   const response=await POST(request({jsonrpc:'2.0',id:5,method:'tools/call',params:{name:'dokkit_commit_approved_proposals',arguments:{proposalId:'p-1',confirmed:true}}}));
   const body=await response.json();
