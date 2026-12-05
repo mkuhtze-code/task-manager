@@ -32,7 +32,7 @@ export default function TravelMeetingSequenceRow({
 }: Props) {
   const startMinutes = startTimeLocal ? Number(startTimeLocal.slice(0, 2)) * 60 + Number(startTimeLocal.slice(3, 5)) : null;
   const timing = startMinutes === null || !Number.isFinite(startMinutes)
-    ? 'Time unavailable'
+    ? startAt ? 'Time unavailable in workspace timezone' : 'Time unavailable'
     : `${clock(startMinutes)}–${clock(startMinutes + durationMins)} · ${durationMins}m`;
   const departure = latestDepartureMins === null ? null : `Leave by ${clock(latestDepartureMins)}`;
   const slack = slackMins === null ? null : slackMins < 0
