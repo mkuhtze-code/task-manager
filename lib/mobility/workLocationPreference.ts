@@ -43,7 +43,7 @@ export function resolveWorkLocationForDate(input: {
 export function mergeDailyWorkLocationOverride(
   current: unknown,
   date: string,
-  choice: WorkLocationChoice,
+  choice: WorkLocationChoice | null,
   today: string,
 ): DailyWorkLocationOverrides {
   const existing = current && typeof current === 'object' && !Array.isArray(current)
@@ -55,6 +55,7 @@ export function mergeDailyWorkLocationOverride(
       merged[key] = value as WorkLocationChoice;
     }
   }
-  merged[date] = choice;
+  if (choice === null) delete merged[date];
+  else merged[date] = choice;
   return merged;
 }
