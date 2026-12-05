@@ -44,33 +44,47 @@ export async function POST(request: Request) {
   } catch {
     return NextResponse.json({ error: 'Invalid JSON body.' }, { status: 400 });
   }
-  if (Object.keys(body).some((key) => !['sourceAt','change'].includes(key)) || typeof body.sourceAt !== 'string' || !Number.isFinite(Date.parse(body.sourceAt)) ||
-      !body.change || typeof body.change !== 'object' || Array.isArray(body.change)) return NextResponse.json({ error: 'A sourceDate and fixed commitment change are required.' }, { status: 400 });
+  if (Object.keys(body).some((key) => !['sourceAt','sourceDate','change'].includes(key)) ||
+      !body.change || typeof body.change !== 'object' || Array.isArray(body.change)) return NextResponse.json({ error: 'A source date or instant and fixed commitment change are required.' }, { status: 400 });
   const change = body.change as Record<string, unknown>;
-  if (Object.keys(change).some((key) => !['targetId','startAt','durationMins','title','place'].includes(key)) ||
+  if (Object.keys(change).some((key) => !['targetId','startAt','targetDate','startMinute','durationMins','title','place'].includes(key)) ||
       typeof change.targetId !== 'string' || !/^[0-9a-f-]{36}$/i.test(change.targetId) ||
-      typeof change.startAt !== 'string' || !Number.isFinite(Date.parse(change.startAt)) ||
-      (change.durationMins !== null && (!Number.isInteger(change.durationMins) || Number(change.durationMins) < 0 || Number(change.durationMins) > 1440)) ||
+      (change.durationMins !== undefined && change.durationMins !== null && (!Number.isInteger(change.durationMins) || Number(change.durationMins) < 0 || Number(change.durationMins) > 1440)) ||
       (change.title !== undefined && (typeof change.title !== 'string' || change.title.length > 300)) ||
       (change.place !== undefined && change.place !== null && (typeof change.place !== 'string' || change.place.length > 500))) {
-    return NextResponse.json({ error: 'The transfer requires a valid targetId, absolute startAt and optional duration, title and place.' }, { status: 400 });
+    return NextResponse.json({ error: 'The transfer requires a valid targetId and optional duration, title and place.' }, { status: 400 });
   }
-  const initial = await readAssessment(request, undefined, machineAuth.ok);
-  if (!initial.response.ok || !initial.data.assessment) return NextResponse.json({ error: 'The workspace day and timezone could not be read.' }, { status: initial.response.status || 503 });
-  const zone = initial.data.assessment.timeZone;
-  if (typeof zone !== 'string') return NextResponse.json({ error: 'The workspace timezone is unavailable.' }, { status: 503 });
-  const localParts = (instant: string) => {
-    const parts = new Intl.DateTimeFormat('en-CA', {
-      timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit',
-      hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-    }).formatToParts(new Date(instant));
-    return Object.fromEntries(parts.filter((part) => part.type !== 'literal').map((part) => [part.type, part.value]));
-  };
-  const sourceParts = localParts(body.sourceAt);
-  const targetParts = localParts(change.startAt);
-  const sourceDate = sourceParts.year + '-' + sourceParts.month + '-' + sourceParts.day;
-  const targetDate = targetParts.year + '-' + targetParts.month + '-' + targetParts.day;
-  const startMinute = Number(targetParts.hour) * 60 + Number(targetParts.minute);
+  let sourceDate: string;
+  let targetDate: string;
+  let startMinute: number;
+  const absoluteMode = typeof body.sourceAt === 'string' && Number.isFinite(Date.parse(body.sourceAt)) &&
+    typeof change.startAt === 'string' && Number.isFinite(Date.parse(change.startAt));
+  const wallClockMode = validDate(body.sourceDate) && validDate(change.targetDate) &&
+    Number.isInteger(change.startMinute) && Number(change.startMinute) >= 0 && Number(change.startMinute) <= 1439;
+  if (absoluteMode) {
+    const initial = await readAssessment(request, undefined, machineAuth.ok);
+    if (!initial.response.ok || !initial.data.assessment) return NextResponse.json({ error: 'The workspace day and timezone could not be read.' }, { status: initial.response.status || 503 });
+    const zone = initial.data.assessment.timeZone;
+    if (typeof zone !== 'string') return NextResponse.json({ error: 'The workspace timezone is unavailable.' }, { status: 503 });
+    const localParts = (instant: string) => {
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+      }).formatToParts(new Date(instant));
+      return Object.fromEntries(parts.filter((part) => part.type !== 'literal').map((part) => [part.type, part.value]));
+    };
+    const sourceParts = localParts(body.sourceAt as string);
+    const targetParts = localParts(change.startAt as string);
+    sourceDate = sourceParts.year + '-' + sourceParts.month + '-' + sourceParts.day;
+    targetDate = targetParts.year + '-' + targetParts.month + '-' + targetParts.day;
+    startMinute = Number(targetParts.hour) * 60 + Number(targetParts.minute);
+  } else if (wallClockMode) {
+    sourceDate = body.sourceDate as string;
+    targetDate = change.targetDate as string;
+    startMinute = Number(change.startMinute);
+  } else {
+    return NextResponse.json({ error: 'Supply sourceAt and startAt instants, or sourceDate, targetDate and startMinute workspace-local values.' }, { status: 400 });
+  }
   if (!validDate(sourceDate) || !validDate(targetDate)) return NextResponse.json({ error: 'The source or destination workspace-local date could not be resolved.' }, { status: 400 });
   const destination = await readAssessment(request, targetDate, machineAuth.ok);
   if (!destination.response.ok || !destination.data.assessment) return NextResponse.json({ error: 'The destination day assessment could not be read.' }, { status: destination.response.status || 503 });
