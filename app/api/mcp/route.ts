@@ -450,15 +450,15 @@ export async function POST(request: NextRequest) {
         .select('id').eq('id', day.trip_id).eq('user_id', auth.userId).maybeSingle();
       if (tripError) throw tripError;
       if (!trip) return toolError(rpc.id, 'Trip day not found in this workspace.');
+      const { data: stops, error: stopsError } = await supabaseAdmin.from('activities')
+        .select('id,text,activity_type,estimate_mins,status,order_index,drive_mins_to_next,time_type,fixed_time,stop_kind,presence,lat,lng')
+        .eq('trip_day_id', day.id).eq('user_id', auth.userId).order('order_index', { ascending: true });
+      if (stopsError) throw stopsError;
       const hasScheduledFlight = (stops ?? []).some((stop) => stop.activity_type === 'flight');
       const dayAnchor = resolveScheduledDayAnchor(day, hasScheduledFlight);
       const dayStartMins = dayAnchor.windowStartMins;
       const dayEndMins = dayAnchor.windowEndMins;
       if (!Number.isFinite(dayStartMins) || !Number.isFinite(dayEndMins) || dayEndMins <= dayStartMins) return toolError(rpc.id, 'This trip day has no valid saved work window. Dokkit cannot assess feasibility without it.');
-      const { data: stops, error: stopsError } = await supabaseAdmin.from('activities')
-        .select('id,text,activity_type,estimate_mins,status,order_index,drive_mins_to_next,time_type,fixed_time,stop_kind,presence,lat,lng')
-        .eq('trip_day_id', day.id).eq('user_id', auth.userId).order('order_index', { ascending: true });
-      if (stopsError) throw stopsError;
       const startUtc = zonedLocalDateTimeToUtc(day.date + 'T00:00', args.timeZone);
       const nextDate = new Date(day.date + 'T00:00:00.000Z');
       nextDate.setUTCDate(nextDate.getUTCDate() + 1);
