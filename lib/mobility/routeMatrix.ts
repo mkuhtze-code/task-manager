@@ -35,7 +35,7 @@ export function normalizeGoogleRouteMatrix(elements: unknown, locations: Mobilit
     const from = locations[Number(item.originIndex)];
     const to = locations[Number(item.destinationIndex)];
     if (!from || !to) throw new Error('Route provider returned an out-of-range matrix index.');
-    const status = item.condition === 'ROUTE_EXISTS' ? 'ok' : item.condition === 'ROUTE_NOT_FOUND' ? 'no_route' : 'error';
+    const status: MobilityMatrixResult['status'] = item.condition === 'ROUTE_EXISTS' ? 'ok' : item.condition === 'ROUTE_NOT_FOUND' ? 'no_route' : 'error';
     const durationSeconds = typeof item.duration === 'string' ? Number(item.duration.replace(/s$/, '')) : Number.NaN;
     const staticSeconds = typeof item.staticDuration === 'string' ? Number(item.staticDuration.replace(/s$/, '')) : Number.NaN;
     return {
