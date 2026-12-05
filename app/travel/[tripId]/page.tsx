@@ -1765,7 +1765,7 @@ export default function TripDayView() {
             : 'Day window passed'}
           conflictCount={Object.values(fixedTimeConflicts).filter(Boolean).length}
           meetingCount={dayMeetingCount}
-          stopCount={activities.filter((activity) => activity.status !== 'done').length}
+          stopCount={activities.length}
           knownDriveMins={meetingTravelAssessment.assessment.totalKnownDriveMins}
           unknownLegCount={meetingTravelAssessment.assessment.unknownLegCount}
           tightCount={meetingTravelAssessment.assessment.tightIds.length}
