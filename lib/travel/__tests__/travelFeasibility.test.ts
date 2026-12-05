@@ -34,7 +34,8 @@ describe('travel day feasibility', () => {
       { id: 'next', fixedTime: '11:00', durationMins: 15, driveFromPreviousMins: 15 },
     ] });
     expect(result.unverifiableIds).toEqual(['anchor']);
-    expect(result.stops[2]).toMatchObject({ status: 'clear', earliestArrivalMins: 645, slackMins: 15 });
+    expect(result.stops[2]).toMatchObject({ status: 'tight', earliestArrivalMins: 645, slackMins: 15 });
+    expect(result.tightIds).toEqual(['next']);
   });
   it('reports day-end overrun only when the full path is known', () => {
     const result = analyzeTravelDay({ dayStartMins: 480, dayEndMins: 600, stops: [
