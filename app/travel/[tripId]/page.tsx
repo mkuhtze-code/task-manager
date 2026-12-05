@@ -764,6 +764,9 @@ export default function TripDayView() {
       const cached = loadCachedTravelSnapshot(userId, tripId);
       if (cached?.trip && cached.tripDays.length) {
         setTrip(cached.trip as unknown as Trip);
+        const cachedZone = (cached.trip as Record<string, unknown>).time_zone;
+        const fallbackZone = typeof cachedZone === 'string' && cachedZone ? cachedZone : Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+        setTravelTimeZone(fallbackZone);
         setTripDays(cached.tripDays as unknown as TripDay[]);
         const cachedSelected = cached.selectedDayId && cached.tripDays.some((day) => day.id === cached.selectedDayId)
           ? cached.selectedDayId
@@ -1725,7 +1728,7 @@ export default function TripDayView() {
           <div className="travel-detail-identity">
             <p className="ins-travel-eyebrow">Movement / Trip</p>
             <h1 className="app-title travel-detail-title">{trip.name}</h1>
-            <TripTimeZoneControl
+            {!offlineView && trip.updated_at ? <TripTimeZoneControl
               tripId={trip.id}
               timeZone={trip.time_zone || travelTimeZone}
               updatedAt={trip.updated_at}
@@ -1734,7 +1737,7 @@ export default function TripDayView() {
                 setTravelTimeZone(timeZone);
                 setDayMeetingsRetry((value) => value + 1);
               }}
-            />
+            /> : null}
           </div>
         </div>
       </div>
