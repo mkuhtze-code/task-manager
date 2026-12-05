@@ -57,8 +57,8 @@ describe('Trip-local calendar helpers', () => {
   });
 
   it('rejects malformed calendar labels and wall clocks', () => {
-    expect(calendarDateOffset('05-12-2026', 1)).toThrow();
-    expect(calendarDateOffset('2026-02-31', 1)).toThrow();
+    expect(() => calendarDateOffset('05-12-2026', 1)).toThrow();
+    expect(() => calendarDateOffset('2026-02-31', 1)).toThrow();
     expect(zonedDateTime('2026-12-05', '25:00', 'Europe/London')).toBeNull();
     expect(zonedDateTime('2026-02-31', '09:30', 'Europe/London')).toBeNull();
     // The UK clock jumps over 01:00–01:59 on this date.
