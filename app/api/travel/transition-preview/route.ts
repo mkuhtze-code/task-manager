@@ -114,7 +114,7 @@ export async function POST(request: Request) {
       baseDriveMins: typeof day.drive_from_base_mins === 'number' && Number.isFinite(day.drive_from_base_mins) && day.drive_from_base_mins >= 0 ? day.drive_from_base_mins : null,
       stops,
       meetings,
-      dateOnlyJobs: (jobResult.data ?? []).map((job) => ({ id: job.id, name: job.name, scheduledDate: job.scheduled_date })),
+      dateOnlyJobs: (jobResult.data ?? []).map((job) => ({ id: job.id, name: job.name, scheduledDate: day.date })),
     });
   }
   try {
