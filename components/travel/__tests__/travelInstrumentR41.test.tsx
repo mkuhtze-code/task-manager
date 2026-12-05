@@ -67,7 +67,7 @@ describe('R4.2 Travel Instrument visual contract', () => {
     render(
       <TripStopRow
         activity={{ id: 'stop-1', text: 'Supplier pickup', activity_type: 'stop', estimate_mins: 30, drive_mins_to_next: 15, location_text: '12 Test Road', lat: -27.4, stop_kind: 'work', presence: 'duration', time_type: 'flexible', fixed_time: null }}
-        flightDetailLabel={null} rowStyle={{}} conflict={false} routeUnverifiable={false} manualSort workLabel="Job · Site fitout"
+        flightDetailLabel={null} rowStyle={{}} conflict={false} routeUnverifiable={false} tightArrival latestDepartureLabel="9:15a" manualSort workLabel="Job · Site fitout"
         driveGlanceLabel="15m" driveLabel="15m" driveDetail="Drive to next stop" mapsUrl="https://maps.google.com/"
         onComplete={onComplete} onOpen={onOpen} onNearbyDrive={() => {}} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp}
         fmtMins={(n) => `${n}m`} fmtClock={(t) => t} />
@@ -80,6 +80,7 @@ describe('R4.2 Travel Instrument visual contract', () => {
     expect(onPointerDown).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('link', { name: /Open in Maps/ }).getAttribute('href')).toBe('https://maps.google.com/');
     expect(screen.getByText('Job · Site fitout')).toBeTruthy();
+    expect(screen.getByText('tight arrival · leave by 9:15a')).toBeTruthy();
     expect(document.querySelector('.ins-travel-stop-row__main')).toBeTruthy();
   });
 
