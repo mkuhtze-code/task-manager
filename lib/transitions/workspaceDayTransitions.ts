@@ -206,6 +206,7 @@ export function assessWorkspaceDayTransitions(input: {
     return a.id.localeCompare(b.id);
   });
   const baseDrive = tripLocalDayMatches ? travel?.day?.baseDriveMins : null;
+  // These persisted columns default to zero, so zero cannot prove a verified leg.
   const baseDriveKnown = typeof baseDrive === 'number' && Number.isFinite(baseDrive) && baseDrive > 0;
   const items = sequence.map((item, index) => {
     const previous = index > 0 ? sequence[index - 1] : null;
