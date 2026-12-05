@@ -21,6 +21,7 @@ import { resolveScheduledDayAnchor } from '@/lib/travel/travelContext';
 import { assessWorkspaceDayTransitions } from '@/lib/transitions/workspaceDayTransitions';
 import { previewWorkspaceDayChange } from '@/lib/transitions/transitionImpactPreview';
 import { createTravelRecord, listTravelRecords, reviseTravelRecord } from '@/lib/travel/travelRecordOperations';
+import { GET as assessMobilityDay } from '@/app/api/mobility/day-assessment/route';
 
 export const runtime = 'nodejs';
 const RESOURCE_METADATA_URL = 'https://www.dokkit.space/app/.well-known/oauth-protected-resource/api/mcp';
@@ -30,6 +31,7 @@ type McpTool = { name: string; requiredScope: McpScope; description: string; inp
 // Explicit allow-list. Administrative, account, security and preference APIs are never proxied.
 const tools: McpTool[] = [
   { name: 'dokkit_read_day', requiredScope: 'today:read', description: 'Read Today, open work, meetings/calendar commitments, travel presence and supported capacity.', inputSchema: { type: 'object', properties: { date: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' }, timeZone: { type: 'string' } }, required: ['date', 'timeZone'], additionalProperties: false } },
+  { name: 'dokkit_assess_daily_mobility', requiredScope: 'today:read', description: 'Read-only traffic-aware Home-versus-Office assessment using confirmed-coordinate Tasks, Meetings and scheduled Jobs. Returns unresolved items without exposing private anchor addresses; never changes the schedule.', inputSchema: { type: 'object', properties: { date: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' } }, additionalProperties: false } },
   { name: 'dokkit_assess_day_transitions', requiredScope: 'today:read', description: 'Assess the fixed-time workspace day across explicit Tasks, Meetings and Calendar commitments using Dokkit’s shared deterministic transition engine. Includes linked Job context and date-only Jobs without inventing appointment times. Saved Trip-local route legs are reused only when explicit and adjacent in both itinerary order and the merged day sequence; use dokkit_assess_travel_day for the full Trip-local work-window assessment. Read-only.', inputSchema: { type: 'object', properties: { date: { type: 'string', pattern: '^\\\\d{4}-\\\\d{2}-\\\\d{2}$' }, timeZone: { type: 'string', minLength: 1, maxLength: 100 } }, required: ['date', 'timeZone'], additionalProperties: false } },
   { name: 'dokkit_preview_day_change', requiredScope: 'today:read', description: 'Preview downstream transition impact for a proposed fixed-time Task, Meeting or Calendar create/revision. Deterministic and read-only; no writes, reordering or invented routes. Location changes and broken itinerary adjacency invalidate affected saved route evidence.', inputSchema: { type: 'object', properties: { date: { type: 'string' }, timeZone: { type: 'string', minLength: 1, maxLength: 100 }, change: { type: 'object', properties: { operation: { type: 'string', enum: ['create','update'] }, proposalId: { type: 'string', minLength: 1, maxLength: 100 }, kind: { type: 'string', enum: ['task','meeting','calendar'] }, targetId: { type: 'string', minLength: 1, maxLength: 100 }, title: { type: 'string', maxLength: 300 }, startMinute: { type: 'integer', minimum: 0, maximum: 1439 }, durationMins: { type: ['integer','null'], minimum: 0, maximum: 1440 }, place: { type: ['string','null'], maxLength: 500 } }, required: ['operation','startMinute'], additionalProperties: false } }, required: ['date','timeZone','change'], additionalProperties: false } },
   { name: 'dokkit_preview_travel_change', requiredScope: 'travel:read', description: 'Preview a fixed Travel stop create/revision or a cross-day move against both affected Trip-local day sequences, including linked meetings and saved route evidence. Returns date-only Job context without inventing clock times. Read-only; no records are changed and missing route evidence remains unknown.', inputSchema: { type: 'object', properties: { change: { type: 'object', properties: { operation: { type: 'string', enum: ['create','update','move'] }, targetTripDayId: { type: 'string' }, sourceTripDayId: { type: 'string' }, activityId: { type: 'string' }, proposalId: { type: 'string' }, title: { type: 'string' }, fixedTime: { type: ['string','null'], description: 'Trip-local HH:mm wall clock.' }, durationMins: { type: ['integer','null'], minimum: 0, maximum: 1440 }, place: { type: ['string','null'] }, orderIndex: { type: 'integer', minimum: 0, maximum: 10000 }, driveMinsToNext: { type: ['integer','null'], minimum: 0, maximum: 1440 } }, required: ['operation','targetTripDayId'], additionalProperties: false } }, required: ['change'], additionalProperties: false } },
@@ -701,6 +703,15 @@ export async function POST(request: NextRequest) {
       const baseline = assessWorkspaceDayTransitions({ day: dayData.day, timeZone: dayData.timeZone, openWork: dayData.openWork ?? [], commitments: dayData.commitments ?? [], jobs: dayData.jobs ?? [], travel: dayData.travel ?? null });
       try { return toolResult(rpc.id, previewWorkspaceDayChange(baseline, change as never)); }
       catch (error) { return toolError(rpc.id, error instanceof Error ? error.message : 'The proposed change could not be assessed.'); }
+    }
+    if (name === 'dokkit_assess_daily_mobility') {
+      if (!hasOnlyKeys(args, ['date']) || (args.date !== undefined && !validDate(args.date))) return toolError(rpc.id, 'Only an optional valid workspace-local date is accepted.');
+      const url = new URL('/app/api/mobility/day-assessment', request.url);
+      if (args.date) url.searchParams.set('date', args.date);
+      const mobilityResponse = await assessMobilityDay(new NextRequest(url, { headers: { authorization: request.headers.get('authorization') || '' } }));
+      const mobilityData = await mobilityResponse.json().catch(() => ({}));
+      if (!mobilityResponse.ok) return toolError(rpc.id, typeof mobilityData.error === 'string' ? mobilityData.error : 'Daily mobility could not be assessed.');
+      return toolResult(rpc.id, mobilityData);
     }
     if (name === 'dokkit_assess_day_transitions') {
       if (!hasOnlyKeys(args, ['date', 'timeZone']) || !validDate(args.date) || typeof args.timeZone !== 'string' || !args.timeZone.trim() || args.timeZone.length > 100) {

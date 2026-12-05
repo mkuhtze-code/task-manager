@@ -139,6 +139,7 @@ import {
   isOnline,
 } from '@/lib/offline';
 import { useSurfaceReturnState } from '@/hooks/useSurfaceReturnState';
+import DailyMobilityPanel from '@/components/today/DailyMobilityPanel';
 
 /** Authenticated Today surface — mounted only after authReady && session. */
 
@@ -2806,6 +2807,8 @@ export function TodayPage() {
       ) : (
       <>
       
+
+      <DailyMobilityPanel key={selectedDate} date={selectedDate} />
 
       <TodayLiveShell
         commitments={activeCommitments}
