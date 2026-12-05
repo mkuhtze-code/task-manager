@@ -1,0 +1,112 @@
+import { assessTravelDayWithMeetings, type TravelDaySequenceMeeting, type TravelDaySequenceStop } from '@/lib/travel/travelDaySequence';
+import type { CommitmentTransition } from '@/lib/transitions/commitmentTransitions';
+
+export type TravelImpactSnapshot = {
+  tripDayId: string;
+  date: string;
+  timeZone: string;
+  dayStartMins: number;
+  dayEndMins: number;
+  baseDriveMins: number | null;
+  stops: TravelDaySequenceStop[];
+  meetings: TravelDaySequenceMeeting[];
+  dateOnlyJobs: Array<{ id: string; name: string; scheduledDate: string }>;
+};
+
+export type TravelImpactChange =
+  | { operation: 'create'; targetTripDayId: string; proposalId: string; title: string; fixedTime: string; durationMins: number | null; place?: string | null }
+  | { operation: 'update'; targetTripDayId: string; activityId: string; fixedTime?: string | null; durationMins?: number | null; place?: string | null; title?: string }
+  | { operation: 'move'; sourceTripDayId: string; targetTripDayId: string; activityId: string };
+
+function validClock(value: string): boolean {
+  return /^([01]\\d|2[0-3]):[0-5]\\d$/.test(value);
+}
+function counts(items: CommitmentTransition[]) {
+  return items.reduce((result, item) => {
+    result[item.status] += 1;
+    return result;
+  }, { clear: 0, tight: 0, conflict: 0, unverifiable: 0 });
+}
+function assess(snapshot: TravelImpactSnapshot) {
+  return assessTravelDayWithMeetings({
+    dayStartMins: snapshot.dayStartMins,
+    dayEndMins: snapshot.dayEndMins,
+    baseDriveMins: snapshot.baseDriveMins,
+    stops: snapshot.stops,
+    meetings: snapshot.meetings,
+  });
+}
+function changedTransitions(before: CommitmentTransition[], after: CommitmentTransition[]) {
+  const previous = new Map(before.map((item) => [item.id, item]));
+  return after.map((item) => {
+    const old = previous.get(item.id) ?? null;
+    const changed = !old || old.status !== item.status || old.slackMins !== item.slackMins ||
+      old.availableMins !== item.availableMins || old.evidence.status !== item.evidence.status ||
+      old.evidence.durationMins !== item.evidence.durationMins;
+    return { transitionId: item.id, before: old, after: item, changed };
+  }).filter((item) => item.changed);
+}
+
+/** Read-only simulation across one or two Trip-local days. No route is calculated or inferred. */
+export function previewTravelDayChange(snapshots: TravelImpactSnapshot[], change: TravelImpactChange) {
+  const byId = new Map(snapshots.map((snapshot) => [snapshot.tripDayId, snapshot]));
+  const target = byId.get(change.targetTripDayId);
+  if (!target) throw new Error('The target Trip day is not part of this preview.');
+  if (change.operation === 'create') {
+    if (!change.proposalId.trim() || !change.title.trim() || !validClock(change.fixedTime)) throw new Error('A new fixed Travel stop requires a proposalId, title and Trip-local HH:mm time.');
+    if (change.durationMins !== null && (!Number.isInteger(change.durationMins) || change.durationMins < 0 || change.durationMins > 1440)) throw new Error('durationMins must be null or an integer from 0 to 1440.');
+  } else if (change.operation === 'update') {
+    if (!change.activityId.trim() || (change.fixedTime !== undefined && change.fixedTime !== null && !validClock(change.fixedTime))) throw new Error('A valid activityId and Trip-local fixedTime are required.');
+    if (change.durationMins !== undefined && change.durationMins !== null && (!Number.isInteger(change.durationMins) || change.durationMins < 0 || change.durationMins > 1440)) throw new Error('durationMins must be null or an integer from 0 to 1440.');
+  } else {
+    if (!change.activityId.trim() || !byId.has(change.sourceTripDayId) || change.sourceTripDayId === change.targetTripDayId) throw new Error('A move requires distinct source and target Trip days and an activityId.');
+  }
+
+  const before = snapshots.map((snapshot) => ({ snapshot, result: assess(snapshot) }));
+  const projected = new Map(snapshots.map((snapshot) => [snapshot.tripDayId, { ...snapshot, stops: snapshot.stops.map((stop) => ({ ...stop })) }]));
+  if (change.operation === 'create') {
+    const day = projected.get(change.targetTripDayId)!;
+    if (day.stops.some((stop) => stop.id === 'preview:' + change.proposalId)) throw new Error('proposalId already exists in this preview.');
+    day.stops.push({ id: 'preview:' + change.proposalId, fixedTime: change.fixedTime, durationMins: change.durationMins ?? 0, driveMinsToNext: null, sourceOrderIndex: day.stops.length });
+  } else if (change.operation === 'update') {
+    const day = projected.get(change.targetTripDayId)!;
+    const index = day.stops.findIndex((stop) => stop.id === change.activityId);
+    if (index < 0) throw new Error('The Travel activity is not present on the target Trip day.');
+    const current = day.stops[index];
+    day.stops[index] = {
+      ...current,
+      ...(change.fixedTime !== undefined ? { fixedTime: change.fixedTime } : {}),
+      ...(change.durationMins !== undefined ? { durationMins: change.durationMins ?? 0 } : {}),
+    };
+  } else {
+    const source = projected.get(change.sourceTripDayId)!;
+    const index = source.stops.findIndex((stop) => stop.id === change.activityId);
+    if (index < 0) throw new Error('The Travel activity is not present on the source Trip day.');
+    const [moved] = source.stops.splice(index, 1);
+    const destination = projected.get(change.targetTripDayId)!;
+    destination.stops.push({ ...moved, driveMinsToNext: null, sourceOrderIndex: destination.stops.length });
+    source.stops = source.stops.map((stop, i) => ({ ...stop, sourceOrderIndex: i, driveMinsToNext: null }));
+  }
+
+  const days = [...projected.values()].map((snapshot) => {
+    const prior = before.find((item) => item.snapshot.tripDayId === snapshot.tripDayId)!.result;
+    const next = assess(snapshot);
+    return {
+      tripDayId: snapshot.tripDayId,
+      date: snapshot.date,
+      beforeStatusCounts: counts(prior.transitions),
+      projectedStatusCounts: counts(next.transitions),
+      impacts: changedTransitions(prior.transitions, next.transitions),
+      dateOnlyJobs: snapshot.dateOnlyJobs,
+      sequence: next.assessment.stops,
+    };
+  });
+  return {
+    operation: change.operation,
+    days,
+    authority: 'preview_only' as const,
+    persistedRecordsChanged: false as const,
+    routeEvidence: 'saved_only' as const,
+    note: 'Trip-local preview only. Saved route evidence is reused only where itinerary adjacency remains valid. Moved or changed legs become unknown; no routes, times or distances are invented. Date-only Jobs remain date-only context and are not converted into timed appointments.',
+  };
+}
