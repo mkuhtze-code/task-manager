@@ -12,6 +12,7 @@ type PreviewResult = {
   sequence: Array<{ id: string; title: string }>;
   baselineStatusCounts: Record<string, number>;
   projectedStatusCounts: Record<string, number>;
+  dateOnlyChanges?: Array<{ jobId: string; title: string; fromDate: string | null; toDate: string | null; note?: string }>;
 };
 
 type PendingCommit = { commit: () => Promise<unknown>; resolve: (saved: boolean) => void };
@@ -42,7 +43,7 @@ export function useTransitionImpactReview() {
         setState({ kind: 'error', message: result?.error || 'The schedule impact could not be assessed. No changes were saved.' });
         return false;
       }
-      if (result.impacts.length === 0) {
+      if (result.impacts.length === 0 && (!Array.isArray(result.dateOnlyChanges) || result.dateOnlyChanges.length === 0)) {
         setState(null);
         const saved = await commit();
         return saved !== false;
