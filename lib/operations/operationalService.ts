@@ -361,7 +361,7 @@ export async function reviseTripDay(
 
 export async function reviseTravelActivity(
   userId: string,
-  input: { activityId: string; expectedUpdatedAt: string; changes: { text?: string; activityType?: 'stop' | 'drive' | 'flight' | 'other'; estimateMins?: number; driveMinsToNext?: number; locationText?: string | null; orderIndex?: number; status?: 'pending' | 'done'; lat?: number | null; lng?: number | null; timeType?: 'flexible' | 'fixed'; fixedTime?: string | null; stopKind?: 'work' | 'leisure' | 'food' | 'stay' | 'other'; presence?: 'all_day' | 'work_hours' | 'fixed' | 'duration'; jobId?: string | null; tripDayId?: string } },
+  input: { activityId: string; expectedUpdatedAt: string; changes: { text?: string; activityType?: 'stop' | 'drive' | 'flight' | 'other'; estimateMins?: number; driveMinsToNext?: number; locationText?: string | null; orderIndex?: number; status?: 'pending' | 'done'; lat?: number | null; lng?: number | null; timeType?: 'flexible' | 'fixed'; fixedTime?: string | null; stopKind?: 'work' | 'leisure' | 'food' | 'stay' | 'other'; presence?: 'all_day' | 'work_hours' | 'fixed' | 'duration'; jobId?: string | null } },
   db: DbClient = supabaseAdmin,
 ) {
   if (!validTimestamp(input.expectedUpdatedAt)) reject('expectedUpdatedAt must be the timestamp returned by dokkit_list_travel.');
@@ -376,14 +376,6 @@ export async function reviseTravelActivity(
   if (!trip) reject('Travel activity does not belong to this workspace.');
   const changes = input.changes;
   const patch: RevisionPatch = {};
-  if (changes.tripDayId !== undefined) {
-    if (typeof changes.tripDayId !== 'string' || !/^[0-9a-f-]{36}$/i.test(changes.tripDayId)) reject('tripDayId must be a valid Trip-day id.');
-    const { data: targetDay, error: targetDayError } = await db.from('trip_days').select('id,trip_id')
-      .eq('id', changes.tripDayId).eq('trip_id', trip.id).maybeSingle();
-    if (targetDayError) throw targetDayError;
-    if (!targetDay) reject('The target Trip day must belong to the same Trip.');
-    patch.trip_day_id = targetDay.id;
-  }
   if (changes.text !== undefined) { if (typeof changes.text !== 'string' || !changes.text.trim() || changes.text.length > 500) reject('Activity text must contain 1–500 characters.'); patch.text = changes.text.trim(); }
   if (changes.activityType !== undefined) { if (!['stop','drive','flight','other'].includes(changes.activityType)) reject('Unsupported activityType.'); patch.activity_type = changes.activityType; }
   for (const [source,target] of [['estimateMins','estimate_mins'],['driveMinsToNext','drive_mins_to_next'],['orderIndex','order_index']] as const) if (changes[source] !== undefined) {
@@ -406,8 +398,7 @@ export async function reviseTravelActivity(
   if (changes.presence !== undefined) { if (!['all_day','work_hours','fixed','duration'].includes(changes.presence)) reject('Unsupported presence.'); patch.presence = changes.presence; }
   if (changes.jobId !== undefined) { if (!validateJobLink(changes.jobId)) reject('jobId must be a valid Job id or null.'); await assertOwnedJob(db, userId, changes.jobId); patch.job_id = changes.jobId; }
   if (!Object.keys(patch).length) reject('At least one supported Travel activity field must be revised.');
-  const verifiedTripDayId = typeof patch.trip_day_id === 'string' ? patch.trip_day_id : current.trip_day_id;
-  return applyVersionedRevision(db, 'activities', userId, input.activityId, input.expectedUpdatedAt, patch, { column: 'trip_day_id', value: verifiedTripDayId });
+  return applyVersionedRevision(db, 'activities', userId, input.activityId, input.expectedUpdatedAt, patch, { column: 'trip_day_id', value: current.trip_day_id });
 }
 
 export async function reviseInboxProposal(
