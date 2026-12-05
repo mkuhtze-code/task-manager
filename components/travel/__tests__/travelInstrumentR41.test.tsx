@@ -31,7 +31,7 @@ describe('R4.2 Travel Instrument visual contract', () => {
     const onAddStop = vi.fn();
     const dayAnchor = { arrivalMins: 780, departureMins: null, windowStartMins: 825, windowEndMins: 1020, usableMins: 195, source: 'arrival' as const };
     render(
-      <TripDayPanel dayLabel="Tuesday" dateLabel="Oct 20" dayAnchor={dayAnchor} flightScheduled fitLabel="Fits · 45m spare" conflictCount={0} meetingCount={1} stopCount={3} knownDriveMins={42} unknownLegCount={1} tightCount={1} projectedEndMins={1020} dayEndOverrunMins={0} daySheetOpen={false} onOpenDaySheet={() => {}} onAddStop={onAddStop}
+      <TripDayPanel dayLabel="Tuesday" dateLabel="Oct 20" dayAnchor={dayAnchor} flightScheduled fitLabel="Fits · 45m spare" conflictCount={0} meetingCount={1} meetingDataState="ready" stopCount={3} knownDriveMins={42} unknownLegCount={1} tightCount={1} projectedEndMins={1020} dayEndOverrunMins={0} daySheetOpen={false} onOpenDaySheet={() => {}} onAddStop={onAddStop}
         secondary={<TravelToolsStrip onFindPlace={() => {}} onOpenVault={() => {}} onOpenMap={() => {}} onOpenStay={() => {}} onEditDates={() => {}} datesOpen={false} sortLabel="Fit" onCycleSort={() => {}} onOpenLibrary={() => {}} />}
       />
     );
