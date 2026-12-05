@@ -460,7 +460,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                     ? <Link className="today-period-board__commitment" href={item.href}><strong>{item.title}</strong></Link>
                     : <div className="today-period-board__commitment"><strong>{item.title}</strong></div>}
                   {item.recordId && onEditCommitment ? <button type="button" className="today-period-board__commitment-edit" onClick={() => onEditCommitment(item.recordId!)}>Edit</button> : null}
-                </div>}
+                </div>
               </div>
             ))}
           </div>
