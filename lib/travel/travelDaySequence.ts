@@ -66,13 +66,20 @@ export function assessTravelDayWithMeetings(args: {
 
   const sequence = items.map((item, index) => {
     let driveFromPreviousMins: number | null;
-    if (index === 0) {
+    if (item.kind === 'stop' && meetings.length > 0 && item.fixedMins === null) {
+      // Flexible stops have no committed clock position. They must not create
+      // false appointment conflicts merely because they appear earlier in the
+      // itinerary list; their capacity cost is accounted for separately.
+      driveFromPreviousMins = null;
+    } else if (index === 0) {
       driveFromPreviousMins = args.baseDriveMins;
     } else {
       const previous = items[index - 1];
       driveFromPreviousMins =
         item.kind === 'stop' &&
         previous.kind === 'stop' &&
+        previous.fixedMins !== null &&
+        item.fixedMins !== null &&
         item.originalIndex === previous.originalIndex + 1
           ? previous.stop.driveMinsToNext
           : null;
@@ -82,7 +89,9 @@ export function assessTravelDayWithMeetings(args: {
       fixedTime: item.kind === 'stop'
         ? item.stop.fixedTime ?? null
         : `${String(Math.floor(item.fixedMins / 60)).padStart(2, '0')}:${String(item.fixedMins % 60).padStart(2, '0')}`,
-      durationMins: item.kind === 'stop' ? item.stop.durationMins : item.meeting.durationMins,
+      durationMins: item.kind === 'stop'
+        ? meetings.length > 0 && item.fixedMins === null ? 0 : item.stop.durationMins
+        : item.meeting.durationMins,
       driveFromPreviousMins,
     };
   });
