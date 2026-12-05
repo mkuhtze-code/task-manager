@@ -228,6 +228,9 @@ export function assessWorkspaceDayTransitions(input: {
     };
   });
 
+  const hasSavedTravelEvidence = baseDriveKnown || sequence.some((item) =>
+    item.kind === 'travel_stop' && typeof item.driveMinsToNext === 'number' && Number.isFinite(item.driveMinsToNext) && item.driveMinsToNext >= 0,
+  );
   const transitions = assessCommitmentTransitions({ dayStartMins: null, items });
   return {
     day: input.day,
@@ -243,7 +246,7 @@ export function assessWorkspaceDayTransitions(input: {
         scheduledDate: job.scheduledDate,
       })),
     evidence: {
-      routeEvidence: tripLocalDayMatches ? 'saved_itinerary_when_adjacent' : 'not_assessed',
+      routeEvidence: tripLocalDayMatches && hasSavedTravelEvidence ? 'saved_itinerary_when_adjacent' : 'not_assessed',
       firstWindow: 'unknown',
       missingTravelEvidenceRemainsUnknown: true,
       note: 'Fixed-time Tasks, Meetings, Calendar commitments and Trip-local Travel stops share one ordered assessment. Saved Travel legs are reused only when adjacent in both itinerary order and the merged day sequence. Job dates remain date-only context. No routes are calculated; missing movement evidence remains unknown.',
