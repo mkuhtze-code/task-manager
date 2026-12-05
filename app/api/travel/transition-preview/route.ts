@@ -37,7 +37,7 @@ export async function POST(request: Request) {
   const ids = operation === 'move' ? [change.sourceTripDayId, change.targetTripDayId] :
     [change.targetTripDayId];
   if (!['create','update','move'].includes(String(operation)) || ids.some((id) => !validId(id)) ||
-      Object.keys(change).some((key) => !['operation','targetTripDayId','sourceTripDayId','activityId','proposalId','title','fixedTime','durationMins','place'].includes(key))) {
+      Object.keys(change).some((key) => !['operation','targetTripDayId','sourceTripDayId','activityId','proposalId','title','fixedTime','durationMins','place','orderIndex','driveMinsToNext'].includes(key))) {
     return NextResponse.json({ error: 'Only valid Travel stop create, update and cross-day move previews are supported.' }, { status: 400 });
   }
   if (operation === 'create' && (typeof change.proposalId !== 'string' || !change.proposalId.trim() || typeof change.title !== 'string' || !change.title.trim() || typeof change.fixedTime !== 'string')) {
@@ -49,6 +49,8 @@ export async function POST(request: Request) {
   }
   if (change.place !== undefined && change.place !== null && (typeof change.place !== 'string' || change.place.length > 500)) return NextResponse.json({ error: 'place must be a string of at most 500 characters, null, or omitted.' }, { status: 400 });
   if (change.title !== undefined && (typeof change.title !== 'string' || change.title.length > 500)) return NextResponse.json({ error: 'title must be a string of at most 500 characters.' }, { status: 400 });
+  if (change.orderIndex !== undefined && (!Number.isInteger(change.orderIndex) || Number(change.orderIndex) < 0 || Number(change.orderIndex) > 10000)) return NextResponse.json({ error: 'orderIndex must be an integer from 0 to 10000.' }, { status: 400 });
+  if (change.driveMinsToNext !== undefined && change.driveMinsToNext !== null && (!Number.isInteger(change.driveMinsToNext) || Number(change.driveMinsToNext) < 0 || Number(change.driveMinsToNext) > 1440)) return NextResponse.json({ error: 'driveMinsToNext must be null or an integer from 0 to 1440.' }, { status: 400 });
   if (change.durationMins !== undefined && change.durationMins !== null && (!Number.isInteger(change.durationMins) || Number(change.durationMins) < 0 || Number(change.durationMins) > 1440)) {
     return NextResponse.json({ error: 'durationMins must be null or an integer from 0 to 1440.' }, { status: 400 });
   }
