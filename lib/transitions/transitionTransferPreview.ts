@@ -47,12 +47,21 @@ export function previewWorkspaceDayTransfer(
   const afterDestination = assess(destinationSequence);
   const makeImpacts = (before: CommitmentTransition[], after: CommitmentTransition[]) => {
     const prior = new Map(before.map((item) => [item.id, item]));
-    return after.map((item) => {
+    const nextIds = new Set(after.map((item) => item.id));
+    const revised = after.map((item) => {
       const old = prior.get(item.id) ?? null;
       const changed = !old || old.status !== item.status || old.slackMins !== item.slackMins ||
         old.availableMins !== item.availableMins || old.evidence.status !== item.evidence.status;
       return { transitionId: item.id, before: old, after: item, changed };
     }).filter((item) => item.changed);
+    const removed = before.filter((item) => !nextIds.has(item.id)).map((item) => ({
+      transitionId: item.id,
+      before: item,
+      after: { ...item, status: 'unverifiable' as const, slackMins: null, availableMins: null, requiredMins: null, evidence: { status: 'unknown' as const, source: 'unknown' as const, durationMins: null } },
+      changed: true,
+      changeType: 'removed' as const,
+    }));
+    return [...revised, ...removed];
   };
   const days = [
     { day: source.day, role: 'source' as const, beforeStatusCounts: counts(beforeSource), projectedStatusCounts: counts(afterSource), impacts: makeImpacts(beforeSource, afterSource), dateOnlyJobs: source.dateOnlyJobs, sequence: sourceSequence.map((item) => ({ id: item.id, title: item.title })) },
@@ -73,6 +82,6 @@ export function previewWorkspaceDayTransfer(
     authority: 'preview_only' as const,
     persistedRecordsChanged: false as const,
     routeEvidence: 'invalidated_for_moved_commitment' as const,
-    note: 'Both workspace-local days were assessed. The moved commitment keeps its explicit time and duration; route evidence at the source and destination boundaries is unknown until verified again. Date-only Jobs remain date-only and are not assigned appointment times.',
+    note: 'Both workspace-local days were assessed. The moved commitment keeps its explicit time and duration; route evidence in both affected day sequences is unknown until verified again. Date-only Jobs remain date-only and are not assigned appointment times.',
   };
 }
