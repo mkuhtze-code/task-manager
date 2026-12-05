@@ -24,7 +24,7 @@ import TripStopRow from '@/components/TripStopRow';
 import TripDayMeetings from '@/components/TripDayMeetings';
 import MapView from '@/components/MapView';
 import { TravelLeg } from '@/components/TravelLeg';
-import { sortActivities, findFixedTimeConflicts, findUnverifiableFixedTimeStops, SortMode as TravelSortMode } from '@/lib/travelSort';
+import { sortActivities, SortMode as TravelSortMode } from '@/lib/travelSort';
 import {
   CheckIcon,
   ChevronIcon,
@@ -61,6 +61,7 @@ import {
 import { allowCreate, classifyCaptureDockOutcome } from '@/lib/engine/dockOutcome';
 import { buildTravelEngineContext, resolveScheduledDayAnchor, selectInitialTripDay } from '@/lib/travel/travelContext';
 import { buildGoogleMapsDirectionsUrl, displayDriveEstimate } from '@/lib/travel/driveLegs';
+import { assessTravelDayWithMeetings, remainingMeetingMinutes } from '@/lib/travel/travelDaySequence';
 
 type Trip = {
   id: string;
@@ -1566,7 +1567,8 @@ export default function TripDayView() {
   const minutesLeftToday = isToday ? Math.max(dayEndMinutes - Math.max(nowMinutesOfDay, dayStartMinutes), 0) : Math.max(dayEndMinutes - dayStartMinutes, 0);
 
   const driveFromBase = selectedDay?.drive_from_base_mins || 0;
-  const plannedMins = driveFromBase + activities.reduce((sum, a) => sum + a.estimate_mins + a.drive_mins_to_next, 0);
+  const meetingPlannedMins = remainingMeetingMinutes(dayMeetings, nowMinutesOfDay, isToday);
+  const plannedMins = driveFromBase + activities.reduce((sum, a) => sum + a.estimate_mins + a.drive_mins_to_next, 0) + meetingPlannedMins;
   const overloaded = minutesLeftToday > 0 && plannedMins > minutesLeftToday;
   const spareMins = minutesLeftToday - plannedMins;
 
@@ -1589,19 +1591,37 @@ export default function TripDayView() {
     ? (selectedDay.drive_from_base_mins != null && selectedDay.drive_from_base_mins > 0
       ? selectedDay.drive_from_base_mins
       : null)
-    : 0;
+    : null;
+  // One deterministic sequence now assesses itinerary stops and linked meetings.
+  // A cross-surface leg stays unknown until the route provider supplies evidence.
+  const meetingTravelAssessment = useMemo(() => assessTravelDayWithMeetings({
+    dayStartMins: dayStartMinutes,
+    dayEndMins: dayEndMinutes,
+    baseDriveMins: baseDriveForFeasibility,
+    stops: sortedActivities.map((activity) => ({
+      id: activity.id,
+      fixedTime: activity.time_type === 'fixed' ? activity.fixed_time : null,
+      durationMins: activity.estimate_mins,
+      driveMinsToNext: activity.drive_mins_to_next > 0 ? activity.drive_mins_to_next : null,
+    })),
+    meetings: dayMeetings.map((meeting) => ({
+      id: meeting.id,
+      startAt: meeting.startAt,
+      durationMins: meeting.durationMins ?? 45,
+    })),
+  }), [dayStartMinutes, dayEndMinutes, baseDriveForFeasibility, sortedActivities, dayMeetings]);
   const fixedTimeConflicts = useMemo(
-    () => findFixedTimeConflicts(sortedActivities as any, dayStartMinutes, baseDriveForFeasibility),
-    [sortedActivities, dayStartMinutes, baseDriveForFeasibility]
+    () => Object.fromEntries(meetingTravelAssessment.assessment.hardConflictIds.map((id) => [id, true])),
+    [meetingTravelAssessment],
   );
   const unverifiableFixedTimes = useMemo(
-    () => findUnverifiableFixedTimeStops(
-      sortedActivities as any,
-      !!selectedDay && selectedDay.base_lat != null && selectedDay.base_lng != null && (selectedDay.drive_from_base_mins || 0) <= 0,
-    ),
-    [sortedActivities, selectedDay],
+    () => Object.fromEntries(meetingTravelAssessment.assessment.unverifiableIds.map((id) => [id, true])),
+    [meetingTravelAssessment],
   );
-
+  const meetingTravelAssessments = useMemo(
+    () => Object.fromEntries(meetingTravelAssessment.meetings.map((meeting) => [meeting.id, meeting.status] as const)),
+    [meetingTravelAssessment],
+  );
 
   // Meetings on selected trip day — full rows for capacity ANSWER + count for UI.
   useEffect(() => {
@@ -1792,7 +1812,7 @@ export default function TripDayView() {
         </div>
 
         {session?.user?.id && selectedDay && (
-          <TripDayMeetings userId={session.user.id} dateStr={selectedDay.date} />
+          <TripDayMeetings userId={session.user.id} dateStr={selectedDay.date} assessments={meetingTravelAssessments} />
         )}
 
         {activities.length === 0 && (

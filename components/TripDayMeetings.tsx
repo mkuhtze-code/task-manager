@@ -24,8 +24,9 @@ export default function TripDayMeetings(props: {
   userId: string;
   /** YYYY-MM-DD local trip day */
   dateStr: string;
+  assessments?: Record<string, 'clear' | 'tight' | 'conflict' | 'unverifiable'>;
 }) {
-  const { userId, dateStr } = props;
+  const { userId, dateStr, assessments = {} } = props;
   const [rows, setRows] = useState<DayMeeting[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -96,6 +97,7 @@ export default function TripDayMeetings(props: {
               <span className="trip-day-meeting-title">{m.text}</span>
               <span className="trip-day-meeting-meta mono">
                 {fmtMeetingWindow(m.start_time, m.duration_mins)}
+                {assessments[m.id] ? ` · ${assessments[m.id] === 'conflict' ? 'Travel conflict' : assessments[m.id] === 'tight' ? 'Tight arrival' : assessments[m.id] === 'clear' ? 'Route checked' : 'Travel unverified'}` : ''}
               </span>
             </Link>
           </li>
