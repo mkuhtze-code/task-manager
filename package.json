@@ -67,7 +67,7 @@
     "test:job-object": "NODE_ENV=test vitest run components/__tests__/jobObjectExperience.test.tsx components/jobs/__tests__/jobFocusBridge.test.tsx lib/jobs/__tests__/portfolioReadModel.test.ts",
     "test:meeting-object": "NODE_ENV=test vitest run components/__tests__/meetingObjectExperience.test.tsx components/meetings/__tests__/meetingFollowThrough.test.tsx",
     "test:travel-object": "NODE_ENV=test vitest run components/__tests__/travelObjectExperience.test.tsx",
-    "test:travel-day": "vitest run lib/travel/__tests__/travelContext.test.ts lib/travel/__tests__/travelDocuments.test.ts lib/travel/__tests__/travelDaySequence.test.ts lib/transitions/__tests__/commitmentTransitions.test.ts",
+    "test:travel-day": "vitest run lib/travel/__tests__/travelContext.test.ts lib/travel/__tests__/travelDocuments.test.ts lib/travel/__tests__/travelDaySequence.test.ts lib/transitions/__tests__/commitmentTransitions.test.ts lib/today/__tests__/todayCommitmentTransitions.test.ts",
     "test:canonical-object-visual": "NODE_ENV=test vitest run components/__tests__/canonicalObjectVisualGrammar.test.ts",
     "test:dialog-a11y": "NODE_ENV=test vitest run hooks/__tests__/useDialogA11y.test.tsx",
     "test:pill-reveal-a11y": "NODE_ENV=test vitest run components/__tests__/pillRevealA11y.test.tsx",
