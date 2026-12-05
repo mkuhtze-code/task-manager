@@ -27,6 +27,12 @@ describe('daily mobility route planning',()=>{
   const r=planDailyMobility({dayStartAt:'2026-12-07T08:00:00+13:00',start,stops:[{...job,completed:true}],legs:[]});
   expect(r.status).toBe('empty'); expect(r.scheduleMutated).toBe(false);
  });
+ it('routes flexible-only days when no fixed commitment exists',()=>{
+  const b={...job,id:'job-b',label:'Project B'};
+  const r=planDailyMobility({dayStartAt:'2026-12-07T08:00:00+13:00',start,stops:[b,job],legs:[leg('home','job-a',5),leg('home','job-b',8),leg('job-a','job-b',7)]});
+  expect(r.stops.map(x=>x.stop.id)).toEqual(['job-a','job-b']);
+  expect(r.notes).toContain('No return anchor was supplied; drive totals cover the located stops only.');
+ });
  it('uses deterministic tie-breaking for equally short insertions',()=>{
   const b={...job,id:'job-b',label:'Project B'};
   const r=planDailyMobility({dayStartAt:'2026-12-07T08:00:00+13:00',start,stops:[b,job],legs:[leg('home','job-a',5),leg('home','job-b',5),leg('job-a','meeting',5),leg('job-b','meeting',5)]});
