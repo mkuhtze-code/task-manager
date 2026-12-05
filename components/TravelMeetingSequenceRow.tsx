@@ -1,12 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { fmtMeetingWindow } from '@/lib/meetingUtils';
 
 type Props = {
   id: string;
   title: string;
   startAt: string | null;
+  startTimeLocal: string | null;
   durationMins: number;
   status: 'clear' | 'tight' | 'conflict' | 'unverifiable';
   slackMins: number | null;
@@ -28,9 +28,12 @@ const STATUS_LABEL: Record<Props['status'], string> = {
 };
 
 export default function TravelMeetingSequenceRow({
-  id, title, startAt, durationMins, status, slackMins, latestDepartureMins,
+  id, title, startAt, startTimeLocal, durationMins, status, slackMins, latestDepartureMins,
 }: Props) {
-  const timing = startAt ? fmtMeetingWindow(startAt, durationMins) : 'Time unavailable';
+  const startMinutes = startTimeLocal ? Number(startTimeLocal.slice(0, 2)) * 60 + Number(startTimeLocal.slice(3, 5)) : null;
+  const timing = startMinutes === null || !Number.isFinite(startMinutes)
+    ? 'Time unavailable'
+    : `${clock(startMinutes)}–${clock(startMinutes + durationMins)} · ${durationMins}m`;
   const departure = latestDepartureMins === null ? null : `Leave by ${clock(latestDepartureMins)}`;
   const slack = slackMins === null ? null : slackMins < 0
     ? `${Math.abs(slackMins)}m late`
