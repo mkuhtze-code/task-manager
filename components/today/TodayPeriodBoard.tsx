@@ -20,6 +20,8 @@ type Props = {
   isDesktop: boolean;
   rowProps: TodayFigureMarksProps & {
     driveFromBaseMins: number;
+    baseDriveKnown: boolean;
+    verifiedRouteLegIds: string[];
     onComplete: (id: string) => void;
     onStart: (id: string) => void;
     onStop: (id: string) => void;
