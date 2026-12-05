@@ -54,3 +54,5 @@
 .daily-mobility-order-actions{display:flex;gap:4px;margin-top:5px}
 .daily-mobility-order-actions button{width:25px;height:23px;border:1px solid var(--line);border-radius:5px;background:var(--surface-raised,#fff);color:var(--ink);font-size:13px;line-height:1}
 .daily-mobility-order-actions button:disabled{opacity:.3}
+
+.daily-mobility-map-image{display:block;width:100%;height:auto;aspect-ratio:2/1;object-fit:cover}
