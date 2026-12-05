@@ -249,7 +249,7 @@ export async function GET(request: NextRequest) {
       .filter((task) => !!task.intended_time && !(task.surface_date && task.surface_date.slice(0, 10) < day))
       .reduce((sum, task) => sum + Math.max(0, Number(task.estimate_mins || 0) - Number(task.logged_mins || 0)), 0);
     const unestimatedTaskCount = dayTasks.filter((task) => Number(task.estimate_mins || 0) <= 0).length;
-    const availableMins = Math.max(0, Math.round(travelProjection.taskCapacity));
+    const availableMins = Math.max(0, Math.round(travelProjection?.taskCapacity ?? derived.taskCapacity));
     const status = unestimatedTaskCount > 0 ? null :
       recordedEstimateDemandMins === 0 ? 'clear' :
       recordedEstimateDemandMins > availableMins ? 'overloaded' :
@@ -259,7 +259,7 @@ export async function GET(request: NextRequest) {
       recordedEstimateDemandMins,
       placedTaskEstimateMins,
       unestimatedTaskCount,
-      travelBlockedMins: travelProjection.blockedMins,
+      travelBlockedMins: travelProjection?.blockedMins ?? 0,
       status,
       workStart: travelWindow.startClock,
       workEnd: travelWindow.endClock,
@@ -412,7 +412,7 @@ export async function GET(request: NextRequest) {
       days: [{
         date: day,
         commitments: plannerCommitments,
-        reservedMins: untimedMeetingReserve + Math.max(0, travelProjection.blockedMins),
+        reservedMins: untimedMeetingReserve + Math.max(0, travelProjection?.blockedMins ?? 0),
       }, ...futureDays],
     });
     const requestedPlanDay = allocation.days.find((item) => item.date === day);
