@@ -88,7 +88,7 @@ export async function GET(request: NextRequest) {
   const unresolved: Array<{ id: string; title: string; reason: string }> = [];
   const requiredOnsiteStopIds: string[] = [];
   const addStop = (stop: MobilityStop, requiredOnsite = false) => {
-    if (stops.length >= 6 { unresolved.push({ id: stop.id, title: stop.label, reason: 'Daily route limit reached; commitment remains in Dokkit.' }); return; }
+    if (stops.length >= 6) { unresolved.push({ id: stop.id, title: stop.label, reason: 'Daily route limit reached; commitment remains in Dokkit.' }); return; }
     stops.push(stop);
     if (requiredOnsite) requiredOnsiteStopIds.push(stop.id);
   };
