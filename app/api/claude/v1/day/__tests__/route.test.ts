@@ -17,7 +17,7 @@ import { GET } from '../route';
 
 function query(data: unknown, error: unknown = null) {
   const builder: any = {};
-  for (const method of ['select', 'eq', 'neq', 'or', 'lt', 'gt', 'lte', 'gte', 'order', 'limit']) {
+  for (const method of ['select', 'eq', 'neq', 'or', 'in', 'lt', 'gt', 'lte', 'gte', 'order', 'limit']) {
     builder[method] = vi.fn(() => builder);
   }
   builder.maybeSingle = vi.fn(async () => ({ data, error }));
