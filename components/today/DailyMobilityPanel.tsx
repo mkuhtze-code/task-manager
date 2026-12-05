@@ -3,22 +3,40 @@
 import { useEffect, useState } from 'react';
 import { authedFetch, authedGet } from '@/lib/authedFetch';
 import './DailyMobilityPanel.css';
+import DailyMobilityMap from './DailyMobilityMap';
 
-type Plan = { status: string; totalDriveMins: number | null; stops: Array<{ stop: { id: string; label: string }; arrivalAt: string | null; driveFromPreviousMins: number | null; waitBeforeStartMins: number; slackBeforeFixedStartMins: number | null }>; unlocatedStopIds: string[]; unverifiedLegs: string[]; conflicts: Array<{ stopId: string; lateByMins: number }> ; notes: string[] };
+type Plan = { status: string; totalDriveMins: number | null; stops: Array<{ stop: { id: string; label: string; lat?: number | null; lng?: number | null; fixedStartAt?: string | null }; arrivalAt: string | null; driveFromPreviousMins: number | null; waitBeforeStartMins: number; slackBeforeFixedStartMins: number | null }>; unlocatedStopIds: string[]; unverifiedLegs: string[]; conflicts: Array<{ stopId: string; lateByMins: number }> ; notes: string[] };
 type WorkLocation = { preference: 'home' | 'office' | 'flexible'; override: 'home' | 'office' | 'flexible' | null; intended: 'home' | 'office' | 'flexible'; source: 'date_override' | 'weekday_preference'; requiresUserChoice: boolean };
 type Payload = {
   assessment?: { home: Plan; office: Plan; comparison: { travelDifferenceMins: number | null; lowerTravelOption: string | null; homeBased: { feasible: boolean }; officeBased: { feasible: boolean } } };
   workLocation?: WorkLocation;
   routeAssumptions?: { timeZone: string; departureAt: string; configuredWorkStart: string };
   unresolved?: Array<{ id: string; title: string; reason: string }>;
+  pinnedStopIds?: string[];
+  routeGeometry?: { home?: { encodedPolyline: string } | null; office?: { encodedPolyline: string } | null };
   error?: string;
 };
 
-function PlanSummary({ label, plan, timeZone }: { label: string; plan: Plan; timeZone: string }) {
+function PlanSummary({ label, plan, timeZone, geometry, pinnedStopIds, onMove, savingOrder }: {
+  label: string; plan: Plan; timeZone: string; geometry?: { encodedPolyline: string } | null;
+  pinnedStopIds: string[]; onMove: (id: string, direction: -1 | 1) => void; savingOrder: boolean;
+}) {
   return <div className="daily-mobility-mode">
     <div className="daily-mobility-mode-head"><strong>{label}</strong><span>{plan.totalDriveMins == null ? 'Route incomplete' : `${plan.totalDriveMins} min driving`}</span></div>
     <div className="daily-mobility-mode-status">{plan.status.replace('_', ' ')}</div>
-    {plan.stops.length > 0 && <ol>{plan.stops.map((item) => <li key={item.stop.id}><strong>{item.stop.label}</strong><span>{item.driveFromPreviousMins == null ? 'Travel time unverified' : 'Drive ' + item.driveFromPreviousMins + ' min'}{item.arrivalAt ? ' · Arrive ' + new Intl.DateTimeFormat('en-NZ', { timeZone, hour: 'numeric', minute: '2-digit' }).format(new Date(item.arrivalAt)) : ''}</span>{item.waitBeforeStartMins > 0 && <small>Wait {item.waitBeforeStartMins} min</small>}{item.slackBeforeFixedStartMins !== null && <small>{item.slackBeforeFixedStartMins < 0 ? 'Late by ' + Math.abs(item.slackBeforeFixedStartMins) + ' min' : item.slackBeforeFixedStartMins + ' min arrival margin'}</small>}</li>)}</ol>}
+    <DailyMobilityMap encodedPolyline={geometry?.encodedPolyline} stops={plan.stops.map((item) => ({
+      id: item.stop.id, label: item.stop.label, lat: item.stop.lat ?? null, lng: item.stop.lng ?? null,
+    }))} label={label} />
+    {plan.stops.length > 0 && <ol className="daily-mobility-stop-list">{plan.stops.map((item, index) => <li key={item.stop.id}>
+      <strong>{item.stop.label}{pinnedStopIds.includes(item.stop.id) ? ' · Pinned' : ''}</strong>
+      <span>{item.driveFromPreviousMins == null ? 'Travel time unverified' : 'Drive ' + item.driveFromPreviousMins + ' min'}{item.arrivalAt ? ' · Arrive ' + new Intl.DateTimeFormat('en-NZ', { timeZone, hour: 'numeric', minute: '2-digit' }).format(new Date(item.arrivalAt)) : ''}</span>
+      {item.waitBeforeStartMins > 0 && <small>Wait {item.waitBeforeStartMins} min</small>}
+      {item.slackBeforeFixedStartMins !== null && <small>{item.slackBeforeFixedStartMins < 0 ? 'Late by ' + Math.abs(item.slackBeforeFixedStartMins) + ' min' : item.slackBeforeFixedStartMins + ' min arrival margin'}</small>}
+      {!item.stop.fixedStartAt && <div className="daily-mobility-order-actions">
+        <button type="button" aria-label={`Move ${item.stop.label} earlier`} disabled={savingOrder || index === 0} onClick={() => onMove(item.stop.id, -1)}>↑</button>
+        <button type="button" aria-label={`Move ${item.stop.label} later`} disabled={savingOrder || index === plan.stops.length - 1} onClick={() => onMove(item.stop.id, 1)}>↓</button>
+      </div>}
+    </li>)}</ol>}
     {plan.notes.length > 0 && <p>{plan.notes.join(' ')}</p>}
   </div>;
 }
@@ -28,17 +46,36 @@ export default function DailyMobilityPanel({ date }: { date: string }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [savingLocation, setSavingLocation] = useState(false);
+  const [savingOrder, setSavingOrder] = useState(false);
+  const [pinnedStopIds, setPinnedStopIds] = useState<string[]>([]);
   useEffect(() => { setPayload(null); setError(''); }, [date]);
   async function assess() {
     setLoading(true); setError('');
     try {
       const result = await authedGet<Payload>(`/api/mobility/day-assessment?date=${encodeURIComponent(date)}`);
       if (!result.ok) { setError(result.data.error || 'Daily mobility could not be assessed.'); setPayload(null); }
-      else setPayload(result.data);
+      else { setPayload(result.data); setPinnedStopIds(result.data.pinnedStopIds || []); }
     } catch { setError('Daily mobility could not be assessed. Check your connection and try again.'); setPayload(null); }
     finally { setLoading(false); }
   }
   const assessment = payload?.assessment;
+  async function moveStop(mode: 'home' | 'office', stopId: string, direction: -1 | 1) {
+    const plan = payload?.assessment?.[mode];
+    if (!plan) return;
+    const ids = plan.stops.map((item) => item.stop.id);
+    const index = ids.indexOf(stopId);
+    const next = index + direction;
+    if (index < 0 || next < 0 || next >= ids.length) return;
+    [ids[index], ids[next]] = [ids[next], ids[index]];
+    setSavingOrder(true); setError('');
+    try {
+      const result = await authedFetch('/api/mobility/route-order', { date, stopIds: ids });
+      if (!result?.ok) { setError(result?.error || 'The route order was not saved.'); return; }
+      setPinnedStopIds(ids);
+      await assess();
+    } catch { setError('The route order could not be saved. Check your connection and try again.'); }
+    finally { setSavingOrder(false); }
+  }
   async function setDailyWorkLocation(workLocation: 'home' | 'office' | 'flexible' | null) {
     setSavingLocation(true); setError('');
     try {
@@ -69,8 +106,8 @@ export default function DailyMobilityPanel({ date }: { date: string }) {
         </div>
       </div>}
       <div className="daily-mobility-modes">
-        <PlanSummary label="Home" plan={assessment.home} timeZone={payload?.routeAssumptions?.timeZone || "UTC"} />
-        <PlanSummary label="Office" plan={assessment.office} timeZone={payload?.routeAssumptions?.timeZone || "UTC"} />
+        <PlanSummary label="Home" plan={assessment.home} timeZone={payload?.routeAssumptions?.timeZone || "UTC"} geometry={payload?.routeGeometry?.home} pinnedStopIds={pinnedStopIds} savingOrder={savingOrder} onMove={(id, direction) => void moveStop("home", id, direction)} />
+        <PlanSummary label="Office" plan={assessment.office} timeZone={payload?.routeAssumptions?.timeZone || "UTC"} geometry={payload?.routeGeometry?.office} pinnedStopIds={pinnedStopIds} savingOrder={savingOrder} onMove={(id, direction) => void moveStop("office", id, direction)} />
       </div>
       {payload?.routeAssumptions && <p className="daily-mobility-route-assumption">
         Departure assumption: {new Intl.DateTimeFormat('en-NZ', { timeZone: payload.routeAssumptions.timeZone, hour: 'numeric', minute: '2-digit' }).format(new Date(payload.routeAssumptions.departureAt))} ({payload.routeAssumptions.timeZone}). Estimates use traffic-aware routing where available; they are not confirmed journeys.
