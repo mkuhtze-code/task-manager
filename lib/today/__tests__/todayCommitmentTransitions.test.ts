@@ -108,7 +108,7 @@ describe('Today universal commitment transitions', () => {
     });
     expect(transitions[0]).toMatchObject({
       id: 'day-base->travel-stop',
-      to: { kind: 'travel' },
+      to: { kind: 'travel_stop' },
       availableMins: null,
       status: 'unverifiable',
     });
