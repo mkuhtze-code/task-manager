@@ -129,6 +129,8 @@ Email and other externally sourced proposals remain in Dokkit Incoming. Claude m
 - `dokkit_list_subtasks` (`tasks:read`), `dokkit_create_subtask` and `dokkit_revise_subtask` (`tasks:manage`) — manage genuine child tasks under a parent task.
 - `dokkit_create_job` (`jobs:manage`) — create a user-requested job through the existing job API and entitlement check; requires a stable UUID `requestId` for idempotency.
 - `dokkit_create_meeting` (`meetings:manage`) — record a user-requested meeting through the existing meeting API and entitlement check; requires a stable UUID `requestId` for idempotency. For timed meetings, provide a workspace-local `startTime` (`YYYY-MM-DDTHH:mm`, without an offset) and its IANA `timeZone`; Dokkit converts the wall clock to UTC.
+
+- `dokkit_set_trip_timezone` (`travel:manage`) — change a Trip's authoritative IANA timezone using its current `updatedAt` token and explicit confirmation. This changes how trip-local dates and clocks are interpreted; it never rewrites meeting UTC instants.
 - `dokkit_create_trip` (`travel:manage`) — create a trip and all calendar days atomically using an idempotent UUID request key.
 - `dokkit_read_day` (`today:read`) — read Today, meetings/calendar commitments, travel presence and the supported capacity snapshot.
 
