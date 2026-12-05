@@ -1,21 +1,25 @@
 'use client';
 
-import { useState } from 'react';
-import { authedGet } from '@/lib/authedFetch';
+import { useEffect, useState } from 'react';
+import { authedFetch, authedGet } from '@/lib/authedFetch';
 import './DailyMobilityPanel.css';
 
-type Plan = { status: string; totalDriveMins: number | null; stops: Array<{ stop: { id: string; label: string }; arrivalAt: string | null }>; unlocatedStopIds: string[]; unverifiedLegs: string[]; conflicts: Array<{ stopId: string; lateByMins: number }> };
+type Plan = { status: string; totalDriveMins: number | null; stops: Array<{ stop: { id: string; label: string }; arrivalAt: string | null; driveFromPreviousMins: number | null; waitBeforeStartMins: number; slackBeforeFixedStartMins: number | null }>; unlocatedStopIds: string[]; unverifiedLegs: string[]; conflicts: Array<{ stopId: string; lateByMins: number }> ; notes: string[] };
+type WorkLocation = { preference: 'home' | 'office' | 'flexible'; override: 'home' | 'office' | 'flexible' | null; intended: 'home' | 'office' | 'flexible'; source: 'date_override' | 'weekday_preference'; requiresUserChoice: boolean };
 type Payload = {
   assessment?: { home: Plan; office: Plan; comparison: { travelDifferenceMins: number | null; lowerTravelOption: string | null; homeBased: { feasible: boolean }; officeBased: { feasible: boolean } } };
+  workLocation?: WorkLocation;
+  routeAssumptions?: { timeZone: string; departureAt: string; configuredWorkStart: string };
   unresolved?: Array<{ id: string; title: string; reason: string }>;
   error?: string;
 };
 
-function PlanSummary({ label, plan }: { label: string; plan: Plan }) {
+function PlanSummary({ label, plan, timeZone }: { label: string; plan: Plan; timeZone: string }) {
   return <div className="daily-mobility-mode">
     <div className="daily-mobility-mode-head"><strong>{label}</strong><span>{plan.totalDriveMins == null ? 'Route incomplete' : `${plan.totalDriveMins} min driving`}</span></div>
     <div className="daily-mobility-mode-status">{plan.status.replace('_', ' ')}</div>
-    {plan.stops.length > 0 && <ol>{plan.stops.map((item) => <li key={item.stop.id}>{item.stop.label}</li>)}</ol>}
+    {plan.stops.length > 0 && <ol>{plan.stops.map((item) => <li key={item.stop.id}><strong>{item.stop.label}</strong><span>{item.driveFromPreviousMins == null ? 'Travel time unverified' : 'Drive ' + item.driveFromPreviousMins + ' min'}{item.arrivalAt ? ' · Arrive ' + new Intl.DateTimeFormat('en-NZ', { timeZone, hour: 'numeric', minute: '2-digit' }).format(new Date(item.arrivalAt)) : ''}</span>{item.waitBeforeStartMins > 0 && <small>Wait {item.waitBeforeStartMins} min</small>}{item.slackBeforeFixedStartMins !== null && <small>{item.slackBeforeFixedStartMins < 0 ? 'Late by ' + Math.abs(item.slackBeforeFixedStartMins) + ' min' : item.slackBeforeFixedStartMins + ' min arrival margin'}</small>}</li>)}</ol>}
+    {plan.notes.length > 0 && <p>{plan.notes.join(' ')}</p>}
   </div>;
 }
 
@@ -23,6 +27,8 @@ export default function DailyMobilityPanel({ date }: { date: string }) {
   const [payload, setPayload] = useState<Payload | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [savingLocation, setSavingLocation] = useState(false);
+  useEffect(() => { setPayload(null); setError(''); }, [date]);
   async function assess() {
     setLoading(true); setError('');
     try {
@@ -33,6 +39,17 @@ export default function DailyMobilityPanel({ date }: { date: string }) {
     finally { setLoading(false); }
   }
   const assessment = payload?.assessment;
+  async function setDailyWorkLocation(workLocation: 'home' | 'office' | 'flexible' | null) {
+    setSavingLocation(true); setError('');
+    try {
+      const result = await authedFetch('/api/mobility/day-assessment', { date, workLocation });
+      if (!result?.ok) { setError(result?.error || 'The daily work-location intention was not saved.'); return; }
+      await assess();
+    } catch {
+      setError('The daily work-location intention could not be saved. Check your connection and try again.');
+    } finally { setSavingLocation(false); }
+  }
+  const locationLabel = (value?: string | null) => value === 'home' ? 'Home' : value === 'office' ? 'Office' : 'No default';
   return <section className="daily-mobility-panel" aria-label="Daily mobility">
     <div className="daily-mobility-panel-head">
       <div><span className="daily-mobility-eyebrow">MOVEMENT</span><h2>Daily mobility</h2></div>
@@ -41,10 +58,23 @@ export default function DailyMobilityPanel({ date }: { date: string }) {
     {!assessment && !error && <p>Compare Home and Office against today’s located visits and fixed commitments. Nothing is moved or rescheduled.</p>}
     {error && <p className="daily-mobility-error">{error}</p>}
     {assessment && <>
+      {payload?.workLocation && <div className="daily-mobility-intention">
+        <div><span className="daily-mobility-intention-label">WORK LOCATION</span><strong>Intended base: {locationLabel(payload.workLocation.intended)}</strong></div>
+        <p>Weekday default: {locationLabel(payload.workLocation.preference)}{payload.workLocation.override ? ' · This date: ' + locationLabel(payload.workLocation.override) : ' · Using weekday default'}</p>
+        <div className="daily-mobility-intention-actions">
+          <button type="button" onClick={() => void setDailyWorkLocation('home')} disabled={savingLocation || (payload.workLocation?.intended === 'home' && payload.workLocation?.override === 'home')}>Work from Home today</button>
+          <button type="button" onClick={() => void setDailyWorkLocation('office')} disabled={savingLocation || (payload.workLocation?.intended === 'office' && payload.workLocation?.override === 'office')}>Work from Office today</button>
+          <button type="button" className="quiet" onClick={() => void setDailyWorkLocation(null)} disabled={savingLocation || payload.workLocation.override === null}>Use weekday default</button>
+          <button type="button" className="quiet" onClick={() => void setDailyWorkLocation('flexible')} disabled={savingLocation || payload.workLocation.override === 'flexible'}>No default today</button>
+        </div>
+      </div>}
       <div className="daily-mobility-modes">
-        <PlanSummary label="Home" plan={assessment.home} />
-        <PlanSummary label="Office" plan={assessment.office} />
+        <PlanSummary label="Home" plan={assessment.home} timeZone={payload?.routeAssumptions?.timeZone || "UTC"} />
+        <PlanSummary label="Office" plan={assessment.office} timeZone={payload?.routeAssumptions?.timeZone || "UTC"} />
       </div>
+      {payload?.routeAssumptions && <p className="daily-mobility-route-assumption">
+        Departure assumption: {new Intl.DateTimeFormat('en-NZ', { timeZone: payload.routeAssumptions.timeZone, hour: 'numeric', minute: '2-digit' }).format(new Date(payload.routeAssumptions.departureAt))} ({payload.routeAssumptions.timeZone}). Estimates use traffic-aware routing where available; they are not confirmed journeys.
+      </p>}
       <p className="daily-mobility-comparison">
         {assessment.comparison.travelDifferenceMins == null
           ? 'A reliable travel comparison is not available yet.'

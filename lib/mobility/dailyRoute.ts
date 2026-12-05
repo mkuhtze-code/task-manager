@@ -1,7 +1,7 @@
 export type MobilityStopKind = 'job' | 'meeting' | 'task' | 'appointment' | 'supplier' | 'home' | 'office' | 'travel';
 export type MobilityStop = {
   id: string; label: string; kind: MobilityStopKind; lat: number | null; lng: number | null;
-  durationMins: number; fixedStartAt?: string | null; fixedEndAt?: string | null; completed?: boolean;
+  durationMins: number | null; fixedStartAt?: string | null; fixedEndAt?: string | null; completed?: boolean;
 };
 export type MobilityLeg = {
   fromId: string; toId: string; durationMins: number; distanceMeters?: number | null;
@@ -22,7 +22,7 @@ export type DailyMobilityPlan = {
 const key = (from: string, to: string) => from + '->' + to;
 const validCoords = (s: MobilityStop) => s.lat !== null && s.lng !== null &&
   Number.isFinite(s.lat) && Number.isFinite(s.lng) && s.lat >= -90 && s.lat <= 90 && s.lng >= -180 && s.lng <= 180;
-const validDuration = (n: number) => Number.isFinite(n) && n >= 0 && n <= 1440;
+const validDuration = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 1440;
 const time = (value?: string | null) => value ? Date.parse(value) : Number.NaN;
 
 /** Read-only daily planner. Fixed commitments remain chronological anchors. */
@@ -86,30 +86,78 @@ export function planDailyMobility(input: {
 
   for (let index=0; index<anchors.length; index++) {
     const anchor = anchors[index];
-    while (remaining.length) {
-      const candidates = remaining.map((candidate) => {
-        const first = legMap.get(key(cursorId,candidate.id)), second = legMap.get(key(candidate.id,anchor.id));
-        if (!Number.isFinite(cursorMs) || !validDuration(candidate.durationMins) || !first || !second || !validDuration(first.durationMins) || !validDuration(second.durationMins)) return null;
-        const arrivalAtAnchor = cursorMs + (first.durationMins+candidate.durationMins+second.durationMins)*60000;
-        const anchorStart = time(anchor.fixedStartAt);
-        if (Number.isFinite(anchorStart) && arrivalAtAnchor > anchorStart) return null;
-        return { candidate, cost: first.durationMins+second.durationMins };
-      }).filter((v): v is NonNullable<typeof v> => v !== null)
-        .sort((a,b)=>a.cost-b.cost || a.candidate.id.localeCompare(b.candidate.id));
-      if (!candidates[0]) break;
-      append(candidates[0].candidate,false);
-      remaining.splice(remaining.findIndex((s)=>s.id===candidates[0].candidate.id),1);
+    const best: { value: { stops: MobilityStop[]; driveMins: number; tieBreak: string } | null } = { value: null };
+    const anchorStart = time(anchor.fixedStartAt);
+    const search = (
+      fromId: string,
+      atMs: number,
+      candidates: MobilityStop[],
+      path: MobilityStop[],
+      driveMins: number,
+    ) => {
+      const finalLeg = legMap.get(key(fromId, anchor.id));
+      if (Number.isFinite(atMs) && finalLeg && validDuration(finalLeg.durationMins)) {
+        const arrivalAtAnchor = atMs + finalLeg.durationMins * 60000;
+        if (!Number.isFinite(anchorStart) || arrivalAtAnchor <= anchorStart) {
+          const totalDrive = driveMins + finalLeg.durationMins;
+          const tieBreak = path.map((stop) => stop.id).join('|');
+          if (!best.value || path.length > best.value.stops.length ||
+              (path.length === best.value.stops.length && totalDrive < best.value.driveMins) ||
+              (path.length === best.value.stops.length && totalDrive === best.value.driveMins && tieBreak < best.value.tieBreak)) {
+            best.value = { stops: [...path], driveMins: totalDrive, tieBreak };
+          }
+        }
+      }
+      if (!Number.isFinite(atMs)) return;
+      for (let candidateIndex = 0; candidateIndex < candidates.length; candidateIndex++) {
+        const candidate = candidates[candidateIndex];
+        const leg = legMap.get(key(fromId, candidate.id));
+        if (!leg || !validDuration(leg.durationMins) || !validDuration(candidate.durationMins)) continue;
+        const arrivalAtCandidate = atMs + leg.durationMins * 60000;
+        const departureAtCandidate = arrivalAtCandidate + candidate.durationMins * 60000;
+        search(
+          candidate.id,
+          departureAtCandidate,
+          candidates.filter((_, candidatePosition) => candidatePosition !== candidateIndex),
+          [...path, candidate],
+          driveMins + leg.durationMins,
+        );
+      }
+    };
+    search(cursorId, cursorMs, remaining, [], 0);
+    const selectedStops = best.value?.stops ?? [];
+    for (const stop of selectedStops) {
+      append(stop, false);
+      remaining.splice(remaining.findIndex((candidate) => candidate.id === stop.id), 1);
     }
-    append(anchor,index<fixed.length);
+    append(anchor, index < fixed.length);
   }
   if (!anchors.length && Number.isFinite(cursorMs)) {
-    while (remaining.length) {
-      const next = remaining.map((stop) => ({ stop, leg: legMap.get(key(cursorId, stop.id)) }))
-        .filter((item) => item.leg && validDuration(item.leg.durationMins) && validDuration(item.stop.durationMins))
-        .sort((a,b) => (a.leg!.durationMins-b.leg!.durationMins) || a.stop.id.localeCompare(b.stop.id))[0];
-      if (!next) break;
-      append(next.stop, false);
-      remaining.splice(remaining.findIndex((s)=>s.id===next.stop.id),1);
+    const best: { value: { stops: MobilityStop[]; driveMins: number; tieBreak: string } | null } = { value: null };
+    const search = (fromId: string, atMs: number, candidates: MobilityStop[], path: MobilityStop[], driveMins: number) => {
+      const tieBreak = path.map((stop) => stop.id).join('|');
+      if (!best.value || path.length > best.value.stops.length ||
+          (path.length === best.value.stops.length && driveMins < best.value.driveMins) ||
+          (path.length === best.value.stops.length && driveMins === best.value.driveMins && tieBreak < best.value.tieBreak)) {
+        best.value = { stops: [...path], driveMins, tieBreak };
+      }
+      for (let candidateIndex = 0; candidateIndex < candidates.length; candidateIndex++) {
+        const candidate = candidates[candidateIndex];
+        const leg = legMap.get(key(fromId, candidate.id));
+        if (!leg || !validDuration(leg.durationMins) || !validDuration(candidate.durationMins)) continue;
+        search(
+          candidate.id,
+          atMs + (leg.durationMins + candidate.durationMins) * 60000,
+          candidates.filter((_, candidatePosition) => candidatePosition !== candidateIndex),
+          [...path, candidate],
+          driveMins + leg.durationMins,
+        );
+      }
+    };
+    search(cursorId, cursorMs, remaining, [], 0);
+    for (const stop of best.value?.stops ?? []) {
+      append(stop, false);
+      remaining.splice(remaining.findIndex((candidate) => candidate.id === stop.id), 1);
     }
   }
   if (remaining.length) {

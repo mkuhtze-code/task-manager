@@ -6,6 +6,7 @@ import { assessDailyMobilityDay } from '@/lib/mobility/dailyAssessment';
 import { buildGoogleRouteMatrixPayload, normalizeGoogleRouteMatrix, type MobilityCoordinate } from '@/lib/mobility/routeMatrix';
 import type { MobilityLeg, MobilityStop } from '@/lib/mobility/dailyRoute';
 import { calendarDateOffset, localDateStrInTimeZone } from '@/lib/travelContext';
+import { mergeDailyWorkLocationOverride, resolveWorkLocationForDate, type WorkLocationChoice } from '@/lib/mobility/workLocationPreference';
 
 export const runtime = 'nodejs';
 
@@ -49,7 +50,7 @@ export async function GET(request: NextRequest) {
   if (requestedDate && !validDate(requestedDate)) return NextResponse.json({ error: 'date must be YYYY-MM-DD.' }, { status: 400 });
 
   const { data: settings, error: settingsError } = await supabaseAdmin.from('user_settings')
-    .select('timezone,work_start,home_location_text,home_lat,home_lng,work_location_text,work_lat,work_lng')
+    .select('timezone,work_start,home_location_text,home_lat,home_lng,work_location_text,work_lat,work_lng,work_location_preferences,daily_work_location_overrides')
     .eq('user_id', auth.userId).maybeSingle();
   if (settingsError) return NextResponse.json({ error: 'Could not read private mobility settings.' }, { status: 503 });
   const timeZone = settings?.timezone || 'UTC';
@@ -58,6 +59,7 @@ export async function GET(request: NextRequest) {
   }
   const today = localDateStrInTimeZone(new Date(), timeZone);
   const day = requestedDate ?? today;
+  const workLocation = resolveWorkLocationForDate({ date: day, weekdayPreferences: settings?.work_location_preferences, dailyOverrides: settings?.daily_work_location_overrides });
   const configuredStartAt = zonedBoundary(day, settings?.work_start || '08:00', timeZone);
   if (!Number.isFinite(configuredStartAt.getTime())) return NextResponse.json({ error: 'Workspace work-start time is invalid.' }, { status: 500 });
   const now = new Date();
@@ -132,7 +134,8 @@ export async function GET(request: NextRequest) {
     requiredOnsiteStopIds.push('job:' + job.id);
     if (stops.some((stop) => stop.id === 'job:' + job.id)) continue;
     if (job.lat == null || job.lng == null) { if (job.location_text) unresolved.push({ id: job.id, title: job.name, reason: 'Scheduled Job has no confirmed coordinates.' }); continue; }
-    addStop({ id: 'job:' + job.id, label: job.name, kind: 'job', lat: job.lat, lng: job.lng, durationMins: 60 }, false);
+    unresolved.push({ id: job.id, title: job.name, reason: 'The Job has a confirmed location, but no visit duration is recorded. It is kept out of timed route sequencing rather than assigned an assumed duration.' });
+    addStop({ id: 'job:' + job.id, label: job.name, kind: 'job', lat: job.lat, lng: job.lng, durationMins: null }, false);
   }
 
   const homeStartPoint = coords('home-start', 'Home', settings?.home_lat, settings?.home_lng);
@@ -144,7 +147,7 @@ export async function GET(request: NextRequest) {
   if (!homeStart || !officeStart || !homeEnd) {
     return NextResponse.json({ error: 'Set confirmed Home and Office locations in Preferences before comparing workday routes.', missingAnchors: {
       home: !homeStart, office: !officeStart,
-    }, day, timeZone, unresolved }, { status: 409, headers: { 'Cache-Control': 'private, no-store' } });
+    }, day, timeZone, workLocation, unresolved }, { status: 409, headers: { 'Cache-Control': 'private, no-store' } });
   }
 
   const matrixPoints: MobilityCoordinate[] = [homeStart, homeEnd, officeStart, ...stops.map((stop) => ({
@@ -203,9 +206,50 @@ export async function GET(request: NextRequest) {
     office: redactHomeAnchor(assessment.office),
   };
   return NextResponse.json({
-    schemaVersion: 1, assessment: publicAssessment, unresolved, commitmentsConsidered: stops.length,
+    schemaVersion: 1, assessment: publicAssessment, unresolved, commitmentsConsidered: stops.length, workLocation,
     provider: stops.length ? 'google_routes_traffic_aware' : 'none',
     routeAssumptions: { departureAt: startAt.toISOString(), configuredWorkStart: configuredStartAt.toISOString(), workStart: settings?.work_start || '08:00', timeZone,
       privateAnchorsUsed: true, rawAnchorAddressesReturned: false },
+  }, { headers: { 'Cache-Control': 'private, no-store' } });
+}
+
+export async function POST(request: NextRequest) {
+  const auth = await verifyUser(request);
+  if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+  const { allowed } = await checkRateLimit(`user:${auth.userId}:mobility-work-location`);
+  if (!allowed) return NextResponse.json({ error: 'Too many work-location changes. Try again shortly.' }, { status: 429 });
+  const body = await request.json().catch(() => null) as Record<string, unknown> | null;
+  if (!body || typeof body.date !== 'string' || !validDate(body.date) ||
+      !(body.workLocation === null || body.workLocation === 'home' || body.workLocation === 'office' || body.workLocation === 'flexible')) {
+    return NextResponse.json({ error: 'A valid date and workLocation (home, office, flexible, or null to use the weekday default) are required.' }, { status: 400 });
+  }
+  const { data: settings, error: readError } = await supabaseAdmin.from('user_settings')
+    .select('timezone,work_location_preferences,daily_work_location_overrides')
+    .eq('user_id', auth.userId).maybeSingle();
+  if (readError) return NextResponse.json({ error: 'Could not read work-location settings.' }, { status: 503 });
+  const timeZone = settings?.timezone || 'UTC';
+  try { new Intl.DateTimeFormat('en', { timeZone }); } catch {
+    return NextResponse.json({ error: 'Workspace timezone is invalid.' }, { status: 500 });
+  }
+  const today = localDateStrInTimeZone(new Date(), timeZone);
+  const overrides = mergeDailyWorkLocationOverride(
+    settings?.daily_work_location_overrides,
+    body.date,
+    body.workLocation as WorkLocationChoice | null,
+    today,
+  );
+  const { error: saveError } = await supabaseAdmin.from('user_settings').upsert({
+    user_id: auth.userId,
+    daily_work_location_overrides: overrides,
+  }, { onConflict: 'user_id' });
+  if (saveError) return NextResponse.json({ error: 'Could not save the daily work-location intention.' }, { status: 503 });
+  return NextResponse.json({
+    ok: true,
+    workLocation: resolveWorkLocationForDate({
+      date: body.date,
+      weekdayPreferences: (settings as Record<string, unknown> | null)?.work_location_preferences,
+      dailyOverrides: overrides,
+    }),
+    persisted: true,
   }, { headers: { 'Cache-Control': 'private, no-store' } });
 }
