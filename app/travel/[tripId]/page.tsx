@@ -1567,7 +1567,16 @@ export default function TripDayView() {
   const minutesLeftToday = isToday ? Math.max(dayEndMinutes - Math.max(nowMinutesOfDay, dayStartMinutes), 0) : Math.max(dayEndMinutes - dayStartMinutes, 0);
 
   const driveFromBase = selectedDay?.drive_from_base_mins || 0;
-  const plannedMins = driveFromBase + activities.reduce((sum, a) => sum + a.estimate_mins + a.drive_mins_to_next, 0);
+  const meetingPlannedMins = dayMeetings.reduce((sum, meeting) => {
+    const duration = Math.max(0, meeting.durationMins ?? 45);
+    if (!isToday || !meeting.startAt) return sum + duration;
+    const start = new Date(meeting.startAt);
+    if (!Number.isFinite(start.getTime())) return sum + duration;
+    const startMins = start.getHours() * 60 + start.getMinutes();
+    const endMins = startMins + duration;
+    return sum + Math.max(0, endMins - Math.max(nowMinutesOfDay, startMins));
+  }, 0);
+  const plannedMins = driveFromBase + activities.reduce((sum, a) => sum + a.estimate_mins + a.drive_mins_to_next, 0) + meetingPlannedMins;
   const overloaded = minutesLeftToday > 0 && plannedMins > minutesLeftToday;
   const spareMins = minutesLeftToday - plannedMins;
 
