@@ -78,7 +78,9 @@ export function assessTravelDayWithMeetings(args: {
       // itinerary list; their capacity cost is accounted for separately.
       driveFromPreviousMins = null;
     } else if (index === 0) {
-      driveFromPreviousMins = args.baseDriveMins;
+      // Base→first-stop evidence belongs only to the persisted first stop.
+      // A meeting or a view-sorted later stop cannot inherit that route.
+      driveFromPreviousMins = item.kind === 'stop' && item.originalIndex === 0 ? args.baseDriveMins : null;
     } else {
       const previous = items[index - 1];
       driveFromPreviousMins =
