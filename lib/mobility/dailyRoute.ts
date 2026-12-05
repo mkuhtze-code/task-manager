@@ -55,7 +55,7 @@ export function planDailyMobility(input: {
 
   const append = (stop: MobilityStop, fixedAnchor: boolean) => {
     const leg = legMap.get(key(cursorId, stop.id));
-    if (!leg || !validDuration(leg.durationMins) || !Number.isFinite(cursorMs)) {
+    if (!leg || !validDuration(leg.durationMins) || !validDuration(stop.durationMins) || !Number.isFinite(cursorMs)) {
       unverifiedLegs.push(key(cursorId, stop.id));
       planned.push({ stop, sequence: planned.length+1, arrivalAt: null, departureAt: null,
         driveFromPreviousMins: null, waitBeforeStartMins: 0, slackBeforeFixedStartMins: null, evidence: 'unknown' });
@@ -112,7 +112,12 @@ export function planDailyMobility(input: {
       remaining.splice(remaining.findIndex((s)=>s.id===next.stop.id),1);
     }
   }
-  if (remaining.length) unverifiedLegs.push(...remaining.map((s)=>'unplaced:'+s.id));
+  if (remaining.length) {
+    for (const stop of remaining) {
+      if (!legMap.has(key(cursorId, stop.id))) unverifiedLegs.push(key(cursorId, stop.id));
+      unverifiedLegs.push('unplaced:'+stop.id);
+    }
+  }
   const notes: string[] = [];
   if (unlocatedStopIds.length) notes.push('Some commitments have no confirmed coordinates and are excluded from route ordering.');
   if (remaining.length) notes.push('Some flexible stops could not be placed without missing route evidence or violating a fixed arrival.');
