@@ -66,6 +66,14 @@ describe('remote MCP transport',()=>{
   expect(body.result.tools.every((tool:{name:string})=>!/(account|profile|preference|security|billing|entitlement|connection)/i.test(tool.name))).toBe(true);
  });
 
+ it('exposes a confirmed trip-local timezone revision through the travel:manage scope',async()=>{
+  reviseTripTimezone.mockResolvedValue(new Response(JSON.stringify({trip:{id:'trip-1',time_zone:'Europe/London',updated_at:'2026-12-05T02:00:00.000Z'},verified:true}),{status:200,headers:{'content-type':'application/json'}}));
+  const response=await POST(request({jsonrpc:'2.0',id:30,method:'tools/call',params:{name:'dokkit_set_trip_timezone',arguments:{tripId:'11111111-1111-4111-8111-111111111111',expectedUpdatedAt:'2026-12-05T01:00:00.000Z',timeZone:'Europe/London',confirmed:true}}}));
+  const body=await response.json();
+  expect(body.result.isError).toBe(false);
+  expect(body.result.structuredContent.trip.time_zone).toBe('Europe/London');
+  expect(reviseTripTimezone).toHaveBeenCalledTimes(1);
+ });
  it('uses the saved Trip timezone rather than a caller-supplied workspace timezone',async()=>{
   const day={id:'day-1',trip_id:'trip-1',date:'2026-12-05',day_start:'08:00',day_end:'18:00',drive_from_base_mins:15,base_lat:-36.8,base_lng:174.7,updated_at:'2026-12-01T00:00:00.000Z'};
   const stop={id:'stop-1',text:'Harbour site',activity_type:'stop',estimate_mins:30,status:'pending',order_index:0,drive_mins_to_next:20,time_type:'fixed',fixed_time:'12:00',stop_kind:'work',presence:'duration'};
