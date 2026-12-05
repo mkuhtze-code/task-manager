@@ -5,6 +5,7 @@ describe('mobility route matrix',()=>{
   expect(validateMobilityLocations([{id:'a',lat:-36.8,lng:174.7},{id:'b',lat:-36.9,lng:174.8}])).toHaveLength(2);
   expect(()=>validateMobilityLocations([{id:'a',lat:91,lng:0},{id:'b',lat:0,lng:0}])).toThrow();
   expect(()=>validateMobilityLocations([{id:'a',lat:0,lng:0},{id:'a',lat:1,lng:1}])).toThrow();
+  expect(()=>validateMobilityLocations(Array.from({length:11},(_,i)=>({id:String(i),lat:0,lng:i})))).toThrow('between 2 and 10');
  });
  it('requests traffic-aware driving estimates at the supplied departure time',()=>{
   const locations=validateMobilityLocations([{id:'home',lat:-36.8,lng:174.7},{id:'job',lat:-36.9,lng:174.8}]);
