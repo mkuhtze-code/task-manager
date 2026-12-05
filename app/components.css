@@ -1163,6 +1163,20 @@ html[data-dokkit-splash-seen="1"] .dokkit-splash-backdrop {
 .today-period-board__task-row { display: flex; min-width: 0; align-items: center; text-align: left; }
 .today-period-board__task-copy { display: grid; flex: 1 1 auto; min-width: 0; }
 .today-period-board__task-state { flex: 0 0 auto; }
+
+.today-period-board__commitment-entry,
+.today-period-board__all-day-entry { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.today-period-board__commitment-entry > .today-period-board__commitment { flex: 1 1 auto; min-width: 0; }
+.today-period-board__commitment-edit {
+  flex: 0 0 auto; border: 1px solid var(--line); border-radius: var(--radius-sm);
+  background: var(--surface); color: var(--ink-muted); padding: 5px 9px;
+  font: inherit; font-size: 11px; font-weight: 650; cursor: pointer;
+}
+.today-period-board__commitment-edit:hover,
+.today-period-board__commitment-edit:focus-visible {
+  border-color: var(--steel); color: var(--steel); outline: none;
+}
+
 .today-period-board__capture-float { position: fixed; display: flex; justify-content: flex-end; pointer-events: none; }
 .today-period-board__capture-float > button { display: inline-flex; align-items: center; justify-content: center; max-width: 100%; pointer-events: auto; }
 .today-placement-review { min-width: 0; }
