@@ -4,6 +4,12 @@ export type SavedPlace = {
   name: string;
   keywords: string[];
   note: string | null;
+  location_kind?: 'project' | 'supplier' | 'depot' | 'other';
+  location_text?: string | null;
+  lat?: number | null;
+  lng?: number | null;
+  provider_place_id?: string | null;
+  location_verified_at?: string | null;
   created_at: string;
   updated_at: string;
 };
