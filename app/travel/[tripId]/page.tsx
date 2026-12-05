@@ -1885,6 +1885,7 @@ export default function TripDayView() {
                   id={meeting.id}
                   title={meeting.text}
                   startAt={meeting.startAt}
+                  startTimeLocal={clockInTimeZone(meeting.startAt, travelTimeZone)}
                   durationMins={meeting.durationMins ?? 45}
                   status={meetingAssessment?.status ?? 'unverifiable'}
                   slackMins={meetingAssessment?.slackMins ?? null}
