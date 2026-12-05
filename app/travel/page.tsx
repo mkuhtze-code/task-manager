@@ -25,6 +25,7 @@ import {
 } from '@/lib/travel/travelSurface';
 import TravelInstrument from '@/components/travel/TravelInstrument';
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
+import DailyMobilityPanel from '@/components/today/DailyMobilityPanel';
 
 type TravelListFilter = 'active' | 'upcoming' | 'past' | 'all';
 
@@ -434,6 +435,8 @@ export default function TravelHome() {
         canCreate={canTravel}
         onPlanTrip={openCreate}
       />
+
+      <DailyMobilityPanel date={selectedDate || todayStr} />
 
       <div className="surface-controls surface-controls--instrument" data-surface-controls="travel">
         {!loading ? <SurfaceDatePicker selectedDate={selectedDate} onChange={setSelectedDate} /> : null}
