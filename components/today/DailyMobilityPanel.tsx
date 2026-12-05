@@ -13,19 +13,19 @@ type Payload = {
   routeAssumptions?: { timeZone: string; departureAt: string; configuredWorkStart: string };
   unresolved?: Array<{ id: string; title: string; reason: string }>;
   pinnedStopIds?: string[];
-  routeGeometry?: { home?: { encodedPolyline: string } | null; office?: { encodedPolyline: string } | null };
+  routeGeometry?: { home?: { encodedPolyline: string; mapImageDataUrl?: string | null } | null; office?: { encodedPolyline: string; mapImageDataUrl?: string | null } | null };
   error?: string;
 };
 
 function PlanSummary({ label, plan, timeZone, geometry, pinnedStopIds, onMove, savingOrder }: {
-  label: string; plan: Plan; timeZone: string; geometry?: { encodedPolyline: string } | null;
+  label: string; plan: Plan; timeZone: string; geometry?: { encodedPolyline: string; mapImageDataUrl?: string | null } | null;
   pinnedStopIds: string[]; onMove: (id: string, direction: -1 | 1) => void; savingOrder: boolean;
 }) {
   const orderableStops = plan.stops.filter((item) => !item.stop.fixedStartAt && /^(task|meeting|job):/.test(item.stop.id));
   return <div className="daily-mobility-mode">
     <div className="daily-mobility-mode-head"><strong>{label}</strong><span>{plan.totalDriveMins == null ? 'Route incomplete' : `${plan.totalDriveMins} min driving`}</span></div>
     <div className="daily-mobility-mode-status">{plan.status.replace('_', ' ')}</div>
-    <DailyMobilityMap encodedPolyline={geometry?.encodedPolyline} stops={plan.stops.map((item) => ({
+    <DailyMobilityMap encodedPolyline={geometry?.encodedPolyline} mapImageDataUrl={geometry?.mapImageDataUrl} stops={plan.stops.map((item) => ({
       id: item.stop.id, label: item.stop.label, lat: item.stop.lat ?? null, lng: item.stop.lng ?? null,
     }))} label={label} />
     {plan.stops.length > 0 && <ol className="daily-mobility-stop-list">{plan.stops.map((item) => <li key={item.stop.id}>
