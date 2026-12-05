@@ -5,7 +5,7 @@ export type MobilityMatrixResult = {
   source: 'traffic_aware'; calculatedAt: string;
 };
 export function validateMobilityLocations(value: unknown): MobilityCoordinate[] {
-  if (!Array.isArray(value) || value.length < 2 || value.length > 12) throw new Error('Supply between 2 and 12 located stops.');
+  if (!Array.isArray(value) || value.length < 2 || value.length > 10) throw new Error('Supply between 2 and 10 located stops.');
   const ids = new Set<string>();
   return value.map((raw) => {
     if (!raw || typeof raw !== 'object') throw new Error('Each stop must include a location.');
