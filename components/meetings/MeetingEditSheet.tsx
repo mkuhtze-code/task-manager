@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import type { Job } from '@/lib/jobTypes';
-import type { CommitmentKind, CommitmentStatus, Meeting } from '@/lib/meetingTypes';
+import type { CommitmentKind, CommitmentStatus } from '@/lib/meetingTypes';
 import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import LocationAutocomplete from '@/components/LocationAutocomplete';
@@ -28,8 +28,22 @@ function localInputValue(value: string | null) {
     'T' + pad(date.getHours()) + ':' + pad(date.getMinutes());
 }
 
+type MeetingEditRecord = {
+  id: string;
+  text: string;
+  duration_mins: number;
+  start_time: string | null;
+  job_id?: string | null;
+  kind?: CommitmentKind | null;
+  status?: CommitmentStatus | null;
+  location_text?: string | null;
+  lat?: number | null;
+  lng?: number | null;
+  updated_at?: string;
+};
+
 export default function MeetingEditSheet(props: {
-  meeting: Meeting;
+  meeting: MeetingEditRecord;
   jobs: Job[];
   saving: boolean;
   onClose: () => void;
