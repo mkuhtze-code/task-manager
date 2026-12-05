@@ -44,6 +44,16 @@ describe('Trip-local transition impact preview', () => {
     expect(result.note).toContain('Date-only Jobs remain date-only');
   });
 
+  it('previews itinerary reordering and preserves an explicit zero-minute drive leg', () => {
+    const result = previewTravelDayChange([source], {
+      operation: 'update', targetTripDayId: 'day-source', activityId: 'stop-b',
+      orderIndex: 0, driveMinsToNext: 0,
+    });
+    expect(result.days[0].sequence.map((item) => item.id)).toEqual(['stop-b', 'stop-a']);
+    expect(result.authority).toBe('preview_only');
+    expect(result.persistedRecordsChanged).toBe(false);
+  });
+
   it('rejects cross-trip or missing-activity moves instead of approximating them', () => {
     expect(() => previewTravelDayChange([source], {
       operation: 'move', sourceTripDayId: 'day-source', targetTripDayId: 'missing', activityId: 'stop-a',
