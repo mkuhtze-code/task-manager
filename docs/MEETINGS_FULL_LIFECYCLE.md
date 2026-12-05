@@ -24,7 +24,7 @@ This pass strengthens the canonical Dokkit-owned commitment record and the Meeti
 
 This is not a claim that every cross-surface workflow is complete. The following require a separate verified implementation and acceptance pass:
 
-1. Promote a meeting action into one canonical task through the existing Capture/task writer, then link it via `meeting_actions.task_id` with retry safety.
+1. Run acceptance testing for meeting-action promotion across task identity, Today/Jobs projection and retry/concurrency behaviour.
 2. Expose the same revision controls directly from Today rather than requiring navigation to the canonical detail page.
 3. Confirm location/time revisions refresh all relevant travel projections and inspect travel edge cases.
 4. Expand acceptance coverage for simultaneous edits, stale tokens, retry-after-success, calendar overlap, all-day events, timezone boundaries, and status transitions.
@@ -33,8 +33,22 @@ This is not a claim that every cross-surface workflow is complete. The following
 ## Acceptance invariants
 
 - A Dokkit commitment has one stable record ID across Meetings, Today and MCP.
+- A promoted meeting action uses its action UUID as the canonical task UUID; retry and concurrent promotion converge on one task, linked by `meeting_actions.task_id`.
+- Promotion uses the shared Capture commit executor; it does not create a second meeting-specific task record.
+- MCP promotion requires `tasks:manage` and `confirmed:true`; it cannot mutate account, security, preferences or permanent-delete capabilities.
 - A provider event remains a provider event; it is not copied into `meetings`.
 - A stale revision never overwrites a newer one.
 - A completed, cancelled or no-show commitment does not consume active Today capacity.
 - A missing time is not invented by the revision endpoint.
 - A failed or unverifiable write is never reported as successful.
+
+
+## Meeting action → task ledger (first implementation)
+
+- Each unpromoted action now has an explicit **Add to tasks** operation on the canonical meeting detail.
+- Promotion validates the authenticated owner, meeting, linked Job and action; the action description is retained as the task title.
+- The shared Capture commit executor is the only task commit path. The action UUID is used as the task UUID, so repeated requests and concurrent clicks converge on one task identity.
+- After the task write, Dokkit links `meeting_actions.task_id` with a compare-and-set update and reads the task back before reporting success. If task creation succeeds but linking cannot be verified, the UI receives an error and can safely retry.
+- A promoted action remains visible in the meeting record as **In task ledger**; it cannot be removed from the meeting while its canonical task link exists.
+- MCP exposes `dokkit_promote_meeting_action` under `tasks:manage`; the tool requires `confirmed:true` after a direct user instruction. The browser operation is an explicit user click.
+- The task inherits the meeting's Job and location context. It remains unscheduled unless a date/time was explicitly supplied elsewhere; the system does not invent a deadline.
