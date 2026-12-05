@@ -82,15 +82,26 @@ describe('remote MCP transport',()=>{
     allDay:false,jobId:'job-1',place:null,
    }],
    jobs:[{id:'job-1',name:'Riverside',location:'12 River Road',scheduledDate:'2026-12-05'}],
-   travel:null,
+   travel:{
+    present:true,
+    trip:{id:'trip-1',name:'North Island',timeZone:'Pacific/Auckland',localDate:'2026-12-05'},
+    day:{id:'trip-day-1',date:'2026-12-05',baseDriveMins:0},
+    stops:[
+     {id:'stop-1',title:'Collect materials',status:'pending',estimateMins:15,timeType:'fixed',fixedTime:'11:00',driveMinsToNext:20,orderIndex:0,location:'Depot'},
+     {id:'stop-2',title:'Riverside site',status:'pending',estimateMins:30,timeType:'fixed',fixedTime:'12:00',driveMinsToNext:null,orderIndex:1,location:'12 River Road'},
+    ],
+    impact:{blockedMins:45},
+   },
   }),{headers:{'content-type':'application/json'}}));
   const response=await POST(request({jsonrpc:'2.0',id:40,method:'tools/call',params:{name:'dokkit_assess_day_transitions',arguments:{date:'2026-12-05',timeZone:'Pacific/Auckland'}}}));
   const body=await response.json();
   expect(body.result.isError).toBe(false);
-  expect(body.result.structuredContent.transitions).toHaveLength(2);
-  expect(body.result.structuredContent.sequence.map((item:{id:string})=>item.id)).toEqual(['task-1','meeting-1']);
+  expect(body.result.structuredContent.transitions).toHaveLength(4);
+  expect(body.result.structuredContent.sequence.map((item:{id:string})=>item.id)).toEqual(['task-1','meeting-1','stop-1','stop-2']);
   expect(body.result.structuredContent.sequence[1].jobContext).toMatchObject({id:'job-1',name:'Riverside'});
   expect(body.result.structuredContent.dateOnlyJobs).toEqual([{id:'job-1',name:'Riverside',location:'12 River Road',scheduledDate:'2026-12-05'}]);
+  expect(body.result.structuredContent.transitions[3].evidence).toMatchObject({status:'known',source:'saved_itinerary',durationMins:20});
+  expect(body.result.structuredContent.travelContext.stops).toHaveLength(2);
   expect(body.result.structuredContent.persistedRecordsChanged).toBe(false);
   expect(readDay).toHaveBeenCalledOnce();
  });
