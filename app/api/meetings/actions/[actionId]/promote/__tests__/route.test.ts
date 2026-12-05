@@ -53,11 +53,13 @@ describe('meeting action promotion', () => {
     const actionLink = query(linked);
     const meetingRead = query(meeting);
     const taskRead = query(task);
+    const jobRead = query({ id: 'job-1' });
     let actionCalls = 0;
     from.mockImplementation((table: string) => {
       if (table === 'meeting_actions') return ++actionCalls === 1 ? actionRead : actionLink;
       if (table === 'meetings') return meetingRead;
       if (table === 'tasks') return taskRead;
+      if (table === 'jobs') return jobRead;
       throw new Error('Unexpected table: ' + table);
     });
     commitCaptureProposals.mockResolvedValue({
