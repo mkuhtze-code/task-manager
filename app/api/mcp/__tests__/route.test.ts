@@ -190,7 +190,7 @@ describe('remote MCP transport',()=>{
   const day={id:'11111111-1111-4111-8111-111111111111',trip_id:'22222222-2222-4222-8222-222222222222',date:'2026-12-06',day_start:'08:00',day_end:'18:00',drive_from_base_mins:0,updated_at:'2026-12-01T00:00:00.000Z'};
   const tables:any={
    trip_days:{data:day},
-   trips:{data:{id:day.trip_id}},
+   trips:{data:{id:day.trip_id,time_zone:'Pacific/Auckland'}},
    activities:{data:[{id:'stop-1',time_type:'fixed',fixed_time:'13:00',estimate_mins:30,status:'pending',drive_mins_to_next:null,order_index:0}]},
    meetings:{data:[{id:'meeting-1',start_time:'2026-12-05T21:00:00.000Z',duration_mins:45,text:'Site appointment',status:'scheduled'}]},
   };
