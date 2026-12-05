@@ -51,7 +51,7 @@ describe('shared commitment transition assessment', () => {
       items: [{
         id: 'inspection',
         kind: 'meeting',
-        fixedStartMins: 9 * 60,
+        fixedStartMins: 8 * 60 + 30,
         durationMins: 30,
         incomingTravelMins: 25,
       }],
