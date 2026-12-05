@@ -13,6 +13,12 @@ type Props = {
   fitLabel: string;
   conflictCount: number;
   meetingCount: number;
+  stopCount: number;
+  knownDriveMins: number;
+  unknownLegCount: number;
+  tightCount: number;
+  projectedEndMins: number | null;
+  dayEndOverrunMins: number | null;
   daySheetOpen: boolean;
   onOpenDaySheet: () => void;
   onAddStop: () => void;
@@ -34,8 +40,9 @@ function formatMins(minutes: number): string {
 }
 
 export default function TripDayPanel({
-  dayAnchor, dayLabel = 'Trip day', dateLabel, flightScheduled, fitLabel, conflictCount, meetingCount, daySheetOpen,
-  onOpenDaySheet, onAddStop, secondary,
+  dayAnchor, dayLabel = 'Trip day', dateLabel, flightScheduled, fitLabel, conflictCount, meetingCount,
+  stopCount, knownDriveMins, unknownLegCount, tightCount, projectedEndMins, dayEndOverrunMins,
+  daySheetOpen, onOpenDaySheet, onAddStop, secondary,
 }: Props) {
   const windowStart = formatClockMinutes(dayAnchor.windowStartMins);
   const windowEnd = formatClockMinutes(dayAnchor.windowEndMins);
@@ -48,6 +55,7 @@ export default function TripDayPanel({
   const windowGlance = flightScheduled
     ? `Flight · ${flightContext}`
     : `Day window · ${windowStart}–${windowEnd} · ${formatMins(dayAnchor.usableMins)} usable`;
+  const sequenceCount = stopCount + meetingCount;
 
   return (
     <section className="trip-day-panel ins-travel-day-instrument ins-detail-section" aria-label="Selected trip day" data-testid="travel-trip-day-instrument">
@@ -62,10 +70,36 @@ export default function TripDayPanel({
           <span className="ins-travel-day__fit">{fitLabel}</span>
           <span className="ins-travel-day__meta">
             {conflictCount > 0 ? `${conflictCount} conflict${conflictCount === 1 ? '' : 's'}` : 'No conflicts'}
+            {tightCount > 0 ? ` · ${tightCount} tight arrival${tightCount === 1 ? '' : 's'}` : ''}
             {meetingCount > 0 ? ` · ${meetingCount} meeting${meetingCount === 1 ? '' : 's'}` : ''}
           </span>
         </div>
       </div>
+
+      <div className="trip-day-plan-glance" aria-label="Day plan evidence">
+        <div className="trip-day-plan-glance__item">
+          <strong className="mono">{sequenceCount}</strong>
+          <span>sequence items</span>
+        </div>
+        <div className="trip-day-plan-glance__item">
+          <strong className="mono">{formatMins(knownDriveMins)}</strong>
+          <span>known drive</span>
+        </div>
+        <div className={unknownLegCount > 0 ? 'trip-day-plan-glance__item is-unverified' : 'trip-day-plan-glance__item'}>
+          <strong className="mono">{unknownLegCount}</strong>
+          <span>{unknownLegCount === 1 ? 'unverified leg' : 'unverified legs'}</span>
+        </div>
+        <div className="trip-day-plan-glance__item">
+          <strong className="mono">{projectedEndMins === null ? '—' : formatClockMinutes(projectedEndMins)}</strong>
+          <span>projected finish</span>
+        </div>
+      </div>
+      {dayEndOverrunMins !== null && dayEndOverrunMins > 0 ? (
+        <p className="trip-day-plan-warning" role="status">
+          The assessed sequence runs {formatMins(dayEndOverrunMins)} past the day window
+        </p>
+      ) : null}
+
       <div className="ins-travel-day__primary">
         <button type="button" className="btn btn-steel trip-day-add-stop" onClick={onAddStop} data-testid="travel-add-stop-primary">
           <PlusIcon size={16} /> Add stop
