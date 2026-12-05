@@ -91,7 +91,7 @@ export default function TripDayPanel({
           <span>{unknownLegCount === 1 ? 'unverified leg' : 'unverified legs'}</span>
         </div>
         <div className="trip-day-plan-glance__item">
-          <strong className="mono">{projectedEndMins === null ? '—' : formatClockMinutes(projectedEndMins)}</strong>
+          <strong className="mono">{sequenceCount === 0 || projectedEndMins === null ? '—' : formatClockMinutes(projectedEndMins)}</strong>
           <span>projected finish</span>
         </div>
       </div>
