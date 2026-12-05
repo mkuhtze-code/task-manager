@@ -61,6 +61,8 @@ export function deriveTodayCommitmentTransitions(args: {
   locatedInOrder: RouteTask[];
   geoAware: boolean;
   driveFromBaseMins: number;
+  baseDriveKnown: boolean;
+  verifiedRouteLegIds: string[];
   dayStartMins: number | null;
   viewedDate: string;
   liveDayPlan?: LiveDayPlan;
@@ -76,6 +78,7 @@ export function deriveTodayCommitmentTransitions(args: {
   };
 
   const routeIndex = new Map(args.locatedInOrder.map((task, index) => [task.id, index]));
+  const verifiedRouteLegIds = new Set(args.verifiedRouteLegIds);
   const entries: Entry[] = [];
 
   for (const row of args.rows) {
@@ -120,7 +123,7 @@ export function deriveTodayCommitmentTransitions(args: {
     let evidenceSource: 'saved_itinerary' | 'verified_provider' | undefined;
 
     if (entry.kind === 'task' && args.geoAware) {
-      if (!previous && entry.routeIndex === 0 && Number.isFinite(args.driveFromBaseMins) && args.driveFromBaseMins >= 0) {
+      if (!previous && entry.routeIndex === 0 && args.baseDriveKnown && Number.isFinite(args.driveFromBaseMins) && args.driveFromBaseMins >= 0) {
         incomingTravelMins = args.driveFromBaseMins;
         evidenceSource = 'verified_provider';
       } else if (
@@ -129,7 +132,7 @@ export function deriveTodayCommitmentTransitions(args: {
         entry.routeIndex === previous.routeIndex + 1
       ) {
         const leg = previous.row?.task.drive_mins_to_next;
-        if (typeof leg === 'number' && Number.isFinite(leg) && leg >= 0) {
+        if (verifiedRouteLegIds.has(previous.id) && typeof leg === 'number' && Number.isFinite(leg) && leg >= 0) {
           incomingTravelMins = leg;
           evidenceSource = 'verified_provider';
         }
