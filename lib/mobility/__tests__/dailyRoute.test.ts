@@ -10,6 +10,17 @@ describe('daily mobility route planning',()=>{
   expect(r.status).toBe('ready'); expect(r.stops.map(x=>x.stop.id)).toEqual(['job-a','meeting']);
   expect(r.stops[1].arrivalAt).toBe('2026-12-06T20:25:00.000Z'); expect(r.scheduleMutated).toBe(false);
  });
+ it('finds a feasible two-stop order instead of committing to the nearest first stop',()=>{
+  const a={...job,id:'job-a',label:'Project A',durationMins:10};
+  const b={...job,id:'job-b',label:'Project B',durationMins:10};
+  const fixed={...meeting,fixedStartAt:'2026-12-07T09:00:00+13:00'};
+  const r=planDailyMobility({dayStartAt:'2026-12-07T08:00:00+13:00',start,stops:[a,b,fixed],legs:[
+   leg('home','job-a',1),leg('home','job-b',10),leg('job-a','job-b',50),leg('job-b','job-a',1),
+   leg('job-a','meeting',1),leg('job-b','meeting',1),leg('home','meeting',30),
+  ]});
+  expect(r.stops.map((item)=>item.stop.id)).toEqual(['job-b','job-a','meeting']);
+  expect(r.status).toBe('ready');
+ });
  it('keeps fixed commitments in order and reports late arrival conflicts',()=>{
   const late={...meeting,fixedStartAt:'2026-12-07T08:05:00+13:00'};
   const r=planDailyMobility({dayStartAt:'2026-12-07T08:00:00+13:00',start,stops:[late],legs:[leg('home','meeting',20)]});
