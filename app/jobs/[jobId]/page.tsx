@@ -18,6 +18,7 @@ import type { Subtask, Task } from '@/lib/taskTypes';
 import { fmtMins, localDateStr, parseMins, isScheduledForLater } from '@/lib/timeFormat';
 import { doneTasksOf, groupJobTasks, isJobDone, jobProgress, jobNextTask } from '@/lib/jobUtils';
 import { TaskDetailSheet } from '@/components/TaskDetailSheet';
+import { useTransitionImpactReview } from '@/hooks/useTransitionImpactReview';
 import { CaptureSheet } from '@/components/CaptureSheet';
 import type { CaptureCommitOverrides } from '@/lib/capture/commit';
 import { JobEditSheet } from '@/components/JobSheets';
@@ -65,6 +66,7 @@ export default function JobDetailPage() {
   const { isDesktop } = useSurfaceMode();
 
   const [session, setSession] = useState<any>(null);
+  const transitionReview = useTransitionImpactReview();
   const { entitlements, loading: entLoading } = useEntitlements(session?.user?.id);
   const canJobs = entitlements.canUseJobs;
   useProRedirect(!entLoading && Boolean(session), canJobs, 'jobs');
@@ -343,18 +345,27 @@ export default function JobDetailPage() {
   }
 
   async function updateTask(id: string, text: string, mins: number, surfaceDate: string | null, locationText: string | null, lat: number | null, lng: number | null): Promise<boolean> {
-    const { error } = await supabase
-      .from('tasks')
-      .update({ text, estimate_mins: mins, surface_date: surfaceDate, location_text: locationText, lat, lng })
-      .eq('id', id);
-    if (error) {
-      console.error('[job-task] save failed', { taskId: id, message: error.message });
-      return false;
+    const persist = async () => {
+      const { error } = await supabase
+        .from('tasks')
+        .update({ text, estimate_mins: mins, surface_date: surfaceDate, location_text: locationText, lat, lng })
+        .eq('id', id);
+      if (error) {
+        console.error('[job-task] save failed', { taskId: id, message: error.message });
+        return false;
+      }
+      setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, text, estimate_mins: mins, surface_date: surfaceDate, location_text: locationText, lat, lng } : t)));
+      return true;
+    };
+    const existing = tasks.find((task) => task.id === id);
+    if (existing?.intended_time && existing.surface_date && surfaceDate === existing.surface_date) {
+      return transitionReview.reviewBeforeCommit(existing.surface_date, {
+        operation: 'update', targetId: id,
+        startMinute: Number(existing.intended_time.slice(0, 2)) * 60 + Number(existing.intended_time.slice(3, 5)),
+        durationMins: Math.max(0, mins - (existing.logged_mins || 0)), place: locationText,
+      }, persist);
     }
-    setTasks((prev) =>
-      prev.map((t) => (t.id === id ? { ...t, text, estimate_mins: mins, surface_date: surfaceDate, location_text: locationText, lat, lng } : t))
-    );
-    return true;
+    return persist();
   }
 
   async function saveTaskInfo(id: string, info: string) {
@@ -1067,6 +1078,7 @@ export default function JobDetailPage() {
 
           </div>
 
+          {transitionReview.dialog}
           {openTask && (
             <TaskDetailSheet
               presentation={isDesktop ? 'pane' : 'sheet'}
