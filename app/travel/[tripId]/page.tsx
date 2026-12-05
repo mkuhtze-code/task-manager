@@ -1949,7 +1949,7 @@ export default function TripDayView() {
               />
             );
           })}
-        </div>
+        </div>}
       </div>
 
 
