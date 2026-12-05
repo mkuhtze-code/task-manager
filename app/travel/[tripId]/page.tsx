@@ -1782,9 +1782,13 @@ export default function TripDayView() {
           dateLabel={fmtDayLabel(selectedDay.date).date}
           dayAnchor={dayAnchor}
           flightScheduled={hasScheduledFlight}
-          fitLabel={minutesLeftToday > 0
-            ? overloaded ? `Over by ${fmtMins(-spareMins)}` : `Fits · ${fmtMins(Math.max(0, spareMins))} spare`
-            : 'Day window passed'}
+          fitLabel={dayMeetingsLoading
+            ? 'Checking linked meetings…'
+            : dayMeetingsError
+              ? 'Meeting data unavailable · fit incomplete'
+              : minutesLeftToday > 0
+                ? overloaded ? `Over by ${fmtMins(-spareMins)}` : `Fits · ${fmtMins(Math.max(0, spareMins))} spare`
+                : 'Day window passed'}
           conflictCount={Object.values(fixedTimeConflicts).filter(Boolean).length}
           meetingCount={dayMeetingCount}
           stopCount={activities.length}
