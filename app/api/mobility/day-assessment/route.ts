@@ -136,24 +136,23 @@ export async function GET(request: NextRequest) {
   const homeStartPoint = coords('home-start', 'Home', settings?.home_lat, settings?.home_lng);
   const homeEndPoint = coords('home-return', 'Return Home', settings?.home_lat, settings?.home_lng);
   const officeStartPoint = coords('office-start', 'Office', settings?.work_lat, settings?.work_lng);
-  const officeEndPoint = coords('office-return', 'Return Office', settings?.work_lat, settings?.work_lng);
   const homeStart = homeStartPoint ? { ...homeStartPoint, kind: 'home' as const, durationMins: 0 } : null;
   const homeEnd = homeEndPoint ? { ...homeEndPoint, kind: 'home' as const, durationMins: 0 } : null;
   const officeStart = officeStartPoint ? { ...officeStartPoint, kind: 'office' as const, durationMins: 0 } : null;
-  const officeEnd = officeEndPoint ? { ...officeEndPoint, kind: 'office' as const, durationMins: 0 } : null;
-  if (!homeStart || !officeStart || !homeEnd || !officeEnd) {
+  if (!homeStart || !officeStart || !homeEnd) {
     return NextResponse.json({ error: 'Set confirmed Home and Office locations in Preferences before comparing workday routes.', missingAnchors: {
       home: !homeStart, office: !officeStart,
     }, day, timeZone, unresolved }, { status: 409, headers: { 'Cache-Control': 'private, no-store' } });
   }
 
-  const matrixPoints: MobilityCoordinate[] = [homeStart, homeEnd, officeStart, officeEnd, ...stops.map((stop) => ({
+  const matrixPoints: MobilityCoordinate[] = [homeStart, homeEnd, officeStart, ...stops.map((stop) => ({
     id: stop.id, label: stop.label, lat: stop.lat!, lng: stop.lng!,
   }))];
   const uniquePoints = matrixPoints.filter((point, index) => matrixPoints.findIndex((other) => other.id === point.id) === index);
   const apiKey = process.env.GOOGLE_MAPS_API_KEY;
   if (stops.length && !apiKey) return NextResponse.json({ error: 'Traffic-aware routing is not configured.' }, { status: 503 });
   let legs: MobilityLeg[] = [];
+  let commuteToOffice: MobilityLeg | null = null;
   const generatedAt = new Date().toISOString();
   if (uniquePoints.length >= 2 && apiKey) {
     try {
@@ -169,6 +168,11 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ error: 'Traffic-aware route calculation is temporarily unavailable.' }, { status: 502 });
       }
       const normalized = normalizeGoogleRouteMatrix(await provider.json(), uniquePoints, generatedAt);
+      const commute = normalized.find((leg) => leg.fromId === 'home-start' && leg.toId === 'office-start' && leg.status === 'ok' && leg.durationMins != null);
+      commuteToOffice = commute?.durationMins == null ? null : {
+        fromId: commute.fromId, toId: commute.toId, durationMins: commute.durationMins,
+        distanceMeters: commute.distanceMeters, source: 'traffic_aware', calculatedAt: commute.calculatedAt,
+      };
       legs = normalized.filter((leg) => leg.status === 'ok' && leg.durationMins != null).map((leg) => ({
         fromId: leg.fromId, toId: leg.toId, durationMins: leg.durationMins!, distanceMeters: leg.distanceMeters,
         source: 'traffic_aware', calculatedAt: leg.calculatedAt,
@@ -179,7 +183,7 @@ export async function GET(request: NextRequest) {
     }
   }
   const homeCandidate = homeStart && homeEnd ? { start: homeStart as MobilityStop, returnTo: homeEnd as MobilityStop, legs } : null;
-  const officeCandidate = officeStart && officeEnd ? { start: officeStart as MobilityStop, returnTo: officeEnd as MobilityStop, legs } : null;
+  const officeCandidate = officeStart && homeEnd ? { start: officeStart as MobilityStop, returnTo: homeEnd as MobilityStop, legs, commuteToStart: commuteToOffice } : null;
   const assessment = assessDailyMobilityDay({
     day, dayStartAt: startAt.toISOString(), nowAt: now.toISOString(), stops,
     requiredOnsiteStopIds: requiredOnsiteStopIds.map((id) => id.startsWith('task:') ? id : id),
