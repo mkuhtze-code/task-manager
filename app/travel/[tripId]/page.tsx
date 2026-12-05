@@ -1603,7 +1603,7 @@ export default function TripDayView() {
     stops: sortedActivities.map((activity) => ({
       id: activity.id,
       fixedTime: activity.time_type === 'fixed' ? activity.fixed_time : null,
-      durationMins: activity.estimate_mins,
+      durationMins: activity.status === 'done' ? 0 : activity.estimate_mins,
       driveMinsToNext: activity.drive_mins_to_next > 0 ? activity.drive_mins_to_next : null,
     })),
     meetings: dayMeetings.map((meeting) => ({
