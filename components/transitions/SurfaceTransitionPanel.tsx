@@ -8,11 +8,12 @@ function duration(value: number | null): string {
   const minutes = value % 60;
   return minutes ? hours + 'h ' + minutes + 'm' : hours + 'h';
 }
-function statusLabel(status: string): string {
-  if (status === 'conflict') return 'Arrival conflict';
-  if (status === 'tight') return 'Tight arrival';
-  if (status === 'clear') return 'Clear window';
-  return 'Travel unverified';
+function statusLabel(transition: WorkspaceDayTransitionAssessment['transitions'][number]): string {
+  if (transition.status === 'conflict') return 'Arrival conflict';
+  if (transition.status === 'tight') return 'Tight arrival';
+  if (transition.status === 'clear') return 'Clear window';
+  if (transition.evidence.status === 'unknown' && transition.availableMins !== null) return 'Route unverified';
+  return 'Arrival window unknown';
 }
 export default function SurfaceTransitionPanel(props: {
   assessment: WorkspaceDayTransitionAssessment | null;
@@ -50,9 +51,9 @@ export default function SurfaceTransitionPanel(props: {
                   <span>{from?.title ?? 'Day opening'}</span><span aria-hidden="true">→</span><strong>{to?.title ?? transition.to.id}</strong>
                 </div>
                 <div className="surface-transition-panel__detail">
-                  <span className={'surface-transition-panel__status surface-transition-panel__status--' + status}>{statusLabel(status)}</span>
+                  <span className={'surface-transition-panel__status surface-transition-panel__status--' + status}>{statusLabel(transition)}</span>
                   <span>{transition.evidence.status === 'known' ? 'Saved movement ' + duration(transition.evidence.durationMins) : 'Movement time unknown'}</span>
-                  <span>{transition.availableMins === null ? 'Schedule window unknown' : duration(transition.availableMins) + ' available'}</span>
+                  <span>{transition.availableMins === null ? 'Schedule window unknown' : transition.availableMins < 0 ? duration(Math.abs(transition.availableMins)) + ' overlap' : duration(transition.availableMins) + ' available'}</span>
                   {transition.slackMins !== null ? <span>{transition.slackMins < 0 ? duration(Math.abs(transition.slackMins)) + ' short' : duration(transition.slackMins) + ' spare'}</span> : null}
                 </div>
               </article>

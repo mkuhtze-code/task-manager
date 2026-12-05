@@ -235,7 +235,7 @@ export default function MeetingsHome() {
     [jobs]
   );
 
-  const transitionDay = selectedDate;
+  const transitionDay = selectedDate ?? localDateStr(now);
   const transitionContext = useSurfaceTransitionAssessment(transitionDay, Boolean(session?.user?.id) && !loading && canMeetings);
 
   const surface = useMemo(
