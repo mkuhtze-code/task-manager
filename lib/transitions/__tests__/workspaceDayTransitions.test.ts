@@ -91,7 +91,7 @@ describe('workspace day transition assessment', () => {
       travel: {
         present: true,
         trip: { id: 'trip-1', name: 'North Island', timeZone: 'Pacific/Auckland', localDate: '2026-12-05' },
-        day: { id: 'trip-day-1', date: '2026-12-05', baseDriveMins: 0 },
+        day: { id: 'trip-day-1', date: '2026-12-05', baseDriveMins: 15 },
         stops: [
           { id: 'stop-1', title: 'Collect materials', status: 'pending', estimateMins: 15, timeType: 'fixed', fixedTime: '10:00', driveMinsToNext: 20, orderIndex: 0 },
           { id: 'stop-2', title: 'Riverside site', status: 'pending', estimateMins: 30, timeType: 'fixed', fixedTime: '11:00', driveMinsToNext: null, orderIndex: 1 },
@@ -101,7 +101,7 @@ describe('workspace day transition assessment', () => {
     expect(result.sequence.map((item) => item.id)).toEqual(['stop-1', 'stop-2']);
     expect(result.transitions[0]).toMatchObject({
       id: 'day-base->stop-1',
-      evidence: { status: 'known', source: 'saved_itinerary', durationMins: 0 },
+      evidence: { status: 'known', source: 'saved_itinerary', durationMins: 15 },
       availableMins: null,
       status: 'unverifiable',
     });
@@ -112,6 +112,26 @@ describe('workspace day transition assessment', () => {
       slackMins: 25,
       status: 'clear',
     });
+  });
+
+  it('does not treat default-zero Travel route fields as verified evidence', () => {
+    const result = assessWorkspaceDayTransitions({
+      ...base,
+      openWork: [],
+      commitments: [],
+      travel: {
+        present: true,
+        trip: { id: 'trip-1', timeZone: 'Pacific/Auckland', localDate: '2026-12-05' },
+        day: { id: 'trip-day-1', date: '2026-12-05', baseDriveMins: 0 },
+        stops: [
+          { id: 'stop-1', title: 'First site', status: 'pending', estimateMins: 15, timeType: 'fixed', fixedTime: '10:00', driveMinsToNext: 0, orderIndex: 0 },
+          { id: 'stop-2', title: 'Second site', status: 'pending', estimateMins: 30, timeType: 'fixed', fixedTime: '11:00', driveMinsToNext: 0, orderIndex: 1 },
+        ],
+      },
+    });
+    expect(result.transitions[0].evidence).toMatchObject({ status: 'unknown', source: 'unknown', durationMins: null });
+    expect(result.transitions[1].evidence).toMatchObject({ status: 'unknown', source: 'unknown', durationMins: null });
+    expect(result.evidence.routeEvidence).toBe('not_assessed');
   });
 
   it('breaks a saved Travel leg when a Meeting is inserted between its stops', () => {
