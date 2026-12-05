@@ -10,7 +10,7 @@ export type TravelDaySequenceStop = {
 export type TravelDaySequenceMeeting = {
   id: string;
   startAt: string | null;
-  durationMins: number;
+  durationMins?: number;
 };
 
 export type TravelDayMeetingAssessment = {
@@ -78,8 +78,7 @@ export function assessTravelDayWithMeetings(args: {
       driveFromPreviousMins =
         item.kind === 'stop' &&
         previous.kind === 'stop' &&
-        previous.fixedMins !== null &&
-        item.fixedMins !== null &&
+        (meetings.length === 0 || (previous.fixedMins !== null && item.fixedMins !== null)) &&
         item.originalIndex === previous.originalIndex + 1
           ? previous.stop.driveMinsToNext
           : null;
@@ -91,7 +90,7 @@ export function assessTravelDayWithMeetings(args: {
         : `${String(Math.floor(item.fixedMins / 60)).padStart(2, '0')}:${String(item.fixedMins % 60).padStart(2, '0')}`,
       durationMins: item.kind === 'stop'
         ? meetings.length > 0 && item.fixedMins === null ? 0 : item.stop.durationMins
-        : item.meeting.durationMins,
+        : item.meeting.durationMins ?? 45,
       driveFromPreviousMins,
     };
   });
@@ -125,7 +124,7 @@ export function remainingMeetingMinutes(
   isToday: boolean,
 ): number {
   return meetings.reduce((sum, meeting) => {
-    const duration = Number.isFinite(meeting.durationMins) ? Math.max(0, meeting.durationMins) : 0;
+    const duration = Number.isFinite(meeting.durationMins) ? Math.max(0, meeting.durationMins ?? 45) : 45;
     if (!isToday || !meeting.startAt) return sum + duration;
     const start = new Date(meeting.startAt);
     if (!Number.isFinite(start.getTime())) return sum + duration;
