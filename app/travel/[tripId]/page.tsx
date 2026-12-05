@@ -1765,6 +1765,12 @@ export default function TripDayView() {
             : 'Day window passed'}
           conflictCount={Object.values(fixedTimeConflicts).filter(Boolean).length}
           meetingCount={dayMeetingCount}
+          stopCount={activities.filter((activity) => activity.status !== 'done').length}
+          knownDriveMins={meetingTravelAssessment.assessment.totalKnownDriveMins}
+          unknownLegCount={meetingTravelAssessment.assessment.unknownLegCount}
+          tightCount={meetingTravelAssessment.assessment.tightIds.length}
+          projectedEndMins={meetingTravelAssessment.assessment.projectedEndMins}
+          dayEndOverrunMins={meetingTravelAssessment.assessment.dayEndOverrunMins}
           daySheetOpen={daySheetOpen}
           onOpenDaySheet={() => setDaySheetOpen(true)}
           onAddStop={() => setCaptureOpen(true)}
