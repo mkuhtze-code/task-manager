@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { verifyUser } from '@/lib/verifyUser';
+import { authenticateClaudeRequest } from '@/lib/claudeAuth';
 
 export const runtime = 'nodejs';
 
@@ -12,7 +13,8 @@ function validDate(value: unknown): value is string | null {
 }
 
 export async function POST(request: Request) {
-  const auth = await verifyUser(request);
+  const machineAuth = await authenticateClaudeRequest(request, 'jobs:read');
+  const auth = machineAuth.ok ? { ok: true as const, userId: machineAuth.userId } : await verifyUser(request);
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
   let body: Record<string, unknown>;
   try {
