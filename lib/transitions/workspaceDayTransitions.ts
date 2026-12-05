@@ -1,5 +1,5 @@
 import { assessCommitmentTransitions, type CommitmentTransition } from '@/lib/transitions/commitmentTransitions';
-import { zonedWallTimeToIso } from '@/lib/travel/travelTime';
+import { clockInTimeZone, dateInTimeZone, zonedWallTimeToIso } from '@/lib/travel/travelTime';
 
 type DayTask = {
   id: string;
@@ -188,6 +188,11 @@ export function assessWorkspaceDayTransitions(input: {
       const tripClockMinute = clockMinute(stop.fixedTime);
       if (tripClockMinute === null || typeof stop.fixedTime !== 'string' || typeof tripTimeZone !== 'string') continue;
       const tripInstant = zonedWallTimeToIso(input.day, stop.fixedTime, tripTimeZone);
+      const tripInstantDate = new Date(tripInstant);
+      if (
+        dateInTimeZone(tripInstantDate, tripTimeZone) !== input.day ||
+        clockInTimeZone(tripInstant, tripTimeZone) !== stop.fixedTime.slice(0, 5)
+      ) continue;
       const startMinute = localMinute(tripInstant, input.timeZone, input.day);
       const routeIndex = typeof stop.orderIndex === 'number' && Number.isInteger(stop.orderIndex) && stop.orderIndex >= 0
         ? stop.orderIndex
