@@ -1,5 +1,6 @@
 import { analyzeTravelDay, parseTravelClock, type TravelDayAssessment } from '@/lib/travel/travelFeasibility';
 import { clockInTimeZone } from '@/lib/travel/travelTime';
+import { assessCommitmentTransitions, type CommitmentTransition } from '@/lib/transitions/commitmentTransitions';
 
 export type TravelDaySequenceStop = {
   id: string;
@@ -37,7 +38,7 @@ export function assessTravelDayWithMeetings(args: {
   baseDriveMins: number | null;
   stops: TravelDaySequenceStop[];
   meetings: TravelDaySequenceMeeting[];
-}): { assessment: TravelDayAssessment; meetings: TravelDayMeetingAssessment[] } {
+}): { assessment: TravelDayAssessment; meetings: TravelDayMeetingAssessment[]; transitions: CommitmentTransition[] } {
   type Item =
     | { kind: 'stop'; stop: TravelDaySequenceStop; originalIndex: number; fixedMins: number | null }
     | { kind: 'meeting'; meeting: TravelDaySequenceMeeting; fixedMins: number };
@@ -78,9 +79,14 @@ export function assessTravelDayWithMeetings(args: {
       // itinerary list; their capacity cost is accounted for separately.
       driveFromPreviousMins = null;
     } else if (index === 0) {
-      // Base→first-stop evidence belongs only to the persisted first stop.
-      // A meeting or a view-sorted later stop cannot inherit that route.
-      driveFromPreviousMins = item.kind === 'stop' && item.originalIndex === 0 ? args.baseDriveMins : null;
+      // The saved base leg describes the first persisted Travel stop, not a
+      // chronologically earlier meeting inserted into the display sequence.
+      // When there are no Travel stops, an explicitly supplied base leg may
+      // still describe the first meeting. Explicit zero remains valid evidence.
+      driveFromPreviousMins =
+        item.kind === 'stop' || args.stops.length === 0
+          ? args.baseDriveMins
+          : null;
     } else {
       const previous = items[index - 1];
       driveFromPreviousMins =
@@ -93,6 +99,7 @@ export function assessTravelDayWithMeetings(args: {
     }
     return {
       id: item.kind === 'stop' ? item.stop.id : item.meeting.id,
+      kind: item.kind === 'stop' ? 'travel_stop' as const : 'meeting' as const,
       fixedTime: item.kind === 'stop'
         ? item.stop.fixedTime ?? null
         : `${String(Math.floor(item.fixedMins / 60)).padStart(2, '0')}:${String(item.fixedMins % 60).padStart(2, '0')}`,
@@ -100,6 +107,7 @@ export function assessTravelDayWithMeetings(args: {
         ? meetings.length > 0 && item.fixedMins === null ? 0 : item.stop.durationMins
         : item.meeting.durationMins ?? 45,
       driveFromPreviousMins,
+      incomingTravelMins: driveFromPreviousMins,
     };
   });
 
@@ -109,8 +117,20 @@ export function assessTravelDayWithMeetings(args: {
     stops: sequence,
   });
   const byId = new Map(assessment.stops.map((stop) => [stop.id, stop]));
+  const transitions = assessCommitmentTransitions({
+    dayStartMins: args.dayStartMins,
+    items: sequence.map((item) => ({
+      id: item.id,
+      kind: item.kind,
+      fixedStartMins: parseTravelClock(item.fixedTime),
+      durationMins: item.durationMins,
+      incomingTravelMins: item.incomingTravelMins,
+      evidenceSource: item.incomingTravelMins === null ? undefined : 'saved_itinerary' as const,
+    })),
+  });
   return {
     assessment,
+    transitions,
     meetings: meetings.map(({ meeting }) => {
       const result = byId.get(meeting.id);
       const status: TravelDayMeetingAssessment['status'] =

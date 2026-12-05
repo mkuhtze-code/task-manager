@@ -571,6 +571,7 @@ export async function POST(request: NextRequest) {
         sortMode,
         persistedRecordsChanged: false,
         sequence,
+        transitions: assessed.transitions,
         assessment: assessed.assessment,
         meetings: assessed.meetings,
         evidence: {

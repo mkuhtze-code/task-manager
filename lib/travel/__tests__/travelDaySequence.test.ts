@@ -22,6 +22,12 @@ describe('shared Travel day sequence', () => {
       latestDepartureMins: null,
     });
     expect(result.assessment.hardConflictIds).toEqual([]);
+    expect(result.transitions).toHaveLength(3);
+    expect(result.transitions[1]).toMatchObject({
+      id: 'site-a->meeting-1',
+      evidence: { status: 'unknown', source: 'unknown', durationMins: null },
+      status: 'unverifiable',
+    });
   });
 
   it('does not apply the base-to-first-stop route to a meeting inserted before that stop', () => {
