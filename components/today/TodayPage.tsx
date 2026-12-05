@@ -3139,10 +3139,18 @@ export function TodayPage() {
               }
             };
             if (revision.startTime && (revision.status === 'scheduled' || revision.status === 'tentative')) {
-              await transitionReview.reviewBeforeCommit(undefined, {
-                operation: 'update', targetId: editingCommitment.id, startAt: revision.startTime,
-                durationMins: revision.durationMins, place: revision.locationText,
-              }, persist);
+              if (editingCommitment.start_time) {
+                await transitionReview.reviewBeforeCommit(undefined, {
+                  targetId: editingCommitment.id, startAt: revision.startTime,
+                  durationMins: revision.durationMins, place: revision.locationText, title: revision.text,
+                }, persist, '/api/transitions/preview-transfer', { sourceAt: editingCommitment.start_time });
+              } else {
+                await transitionReview.reviewBeforeCommit(undefined, {
+                  operation: 'create', proposalId: editingCommitment.id, kind: 'meeting',
+                  title: revision.text || editingCommitment.text, startAt: revision.startTime,
+                  durationMins: revision.durationMins, place: revision.locationText,
+                }, persist);
+              }
               return;
             }
             await persist();
