@@ -19,6 +19,19 @@ function validMinute(value: number): boolean {
 /** Deterministic, read-only simulation. It never writes, reorders, or invents routes. */
 export function previewWorkspaceDayChange(baseline: WorkspaceDayTransitionAssessment, change: DayChangePreviewInput) {
   if (!validMinute(change.startMinute)) throw new Error('startMinute must be a local minute between 0 and 1439.');
+  if (change.operation === 'create' &&
+      (typeof change.proposalId !== 'string' || !change.proposalId.trim() || change.proposalId.length > 100 ||
+       !['task','meeting','calendar'].includes(change.kind) || typeof change.title !== 'string' || !change.title.trim() || change.title.length > 300)) {
+    throw new Error('A new commitment preview requires a valid proposalId, kind and title.');
+  }
+  if (change.operation === 'update' &&
+      (typeof change.targetId !== 'string' || !change.targetId.trim() || change.targetId.length > 100 ||
+       (change.title !== undefined && (typeof change.title !== 'string' || change.title.length > 300)))) {
+    throw new Error('A revision preview requires a valid targetId and optional title.');
+  }
+  if (change.place !== undefined && change.place !== null &&
+      (typeof change.place !== 'string' || change.place.length > 500)) throw new Error('place must be a string of at most 500 characters, null, or omitted.');
+
   if (change.operation === 'create' && (!change.proposalId.trim() || !change.title.trim())) throw new Error('A proposalId and title are required for a new commitment.');
   if (change.durationMins !== null && change.durationMins !== undefined &&
       (!Number.isFinite(change.durationMins) || change.durationMins < 0 || change.durationMins > 1440)) {
