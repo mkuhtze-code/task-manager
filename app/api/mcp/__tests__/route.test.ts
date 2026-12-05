@@ -41,6 +41,12 @@ describe('remote MCP transport',()=>{
   const body=await response.json();
   expect(body.result.tools.map((tool:{name:string})=>tool.name)).toEqual(['dokkit_read_day','dokkit_assess_day_transitions','dokkit_preview_day_change']);
  });
+ it('exposes Trip-local change previews only with travel:read scope',async()=>{
+  auth.mockResolvedValue({ok:true,userId:'user-1',tokenId:'token-1',scopes:['travel:read']});
+  const response=await POST(request({jsonrpc:'2.0',id:2,method:'tools/list'}));
+  const body=await response.json();
+  expect(body.result.tools.map((tool:{name:string})=>tool.name)).toContain('dokkit_preview_travel_change');
+ });
  it('previews a proposed day change read-only with the today:read scope',async()=>{
   auth.mockResolvedValue({ok:true,userId:'user-1',tokenId:'token-1',scopes:['today:read']});
   readDay.mockResolvedValue(new Response(JSON.stringify({
