@@ -505,7 +505,7 @@ export async function POST(request: NextRequest) {
       const stopById = new Map((stops ?? []).map((stop) => [stop.id, stop]));
       const meetingById = new Map((meetings ?? []).map((meeting) => [meeting.id, meeting]));
       const meetingAssessmentById = new Map(assessed.meetings.map((meeting) => [meeting.id, meeting]));
-      const sequence = assessed.assessment.stops.flatMap((item, sequenceIndex) => {
+      const sequence: Array<Record<string, unknown>> = assessed.assessment.stops.flatMap<Record<string, unknown>>((item, sequenceIndex) => {
         const stop = stopById.get(item.id);
         if (stop) return [{
           sequenceIndex,
