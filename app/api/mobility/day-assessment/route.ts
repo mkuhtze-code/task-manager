@@ -112,6 +112,7 @@ export async function GET(request: NextRequest) {
   const { allowed } = await checkRateLimit(`user:${auth.userId}:mobility-day-assessment`);
   if (!allowed) return NextResponse.json({ error: 'Too many mobility assessments. Try again shortly.' }, { status: 429 });
   const requestedDate = request.nextUrl.searchParams.get('date');
+  const includeMap = request.nextUrl.searchParams.get('includeMap') === '1';
   if (requestedDate && !validDate(requestedDate)) return NextResponse.json({ error: 'date must be YYYY-MM-DD.' }, { status: 400 });
 
   const { data: settings, error: settingsError } = await supabaseAdmin.from('user_settings')
@@ -271,7 +272,7 @@ export async function GET(request: NextRequest) {
     home: redactHomeAnchor(assessment.home),
     office: redactHomeAnchor(assessment.office),
   };
-  const routeGeometry = apiKey ? await Promise.all([
+  const routeGeometry = includeMap && apiKey ? await Promise.all([
     calculateRouteGeometry([
       homeStartPoint!,
       ...assessment.home.stops.filter((item) => item.arrivalAt && item.stop.kind !== 'home').map((item) => ({ id: item.stop.id, label: item.stop.label, lat: item.stop.lat!, lng: item.stop.lng! })),
