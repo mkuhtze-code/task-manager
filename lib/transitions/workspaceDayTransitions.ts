@@ -205,6 +205,9 @@ export function assessWorkspaceDayTransitions(input: {
     }
     return a.id.localeCompare(b.id);
   });
+  const minuteCounts = new Map<number, number>();
+  for (const item of sequence) minuteCounts.set(item.startMinute, (minuteCounts.get(item.startMinute) ?? 0) + 1);
+  const hasUniqueClockAnchor = (minute: number) => minuteCounts.get(minute) === 1;
   const baseDrive = tripLocalDayMatches ? travel?.day?.baseDriveMins : null;
   // These persisted columns default to zero, so zero cannot prove a verified leg.
   const baseDriveKnown = typeof baseDrive === 'number' && Number.isFinite(baseDrive) && baseDrive > 0;
@@ -213,13 +216,15 @@ export function assessWorkspaceDayTransitions(input: {
     let incomingTravelMins: number | null = null;
     let evidenceSource: 'saved_itinerary' | undefined;
     if (item.kind === 'travel_stop') {
-      if (!previous && item.routeIndex === 0 && baseDriveKnown) {
+      if (!previous && item.routeIndex === 0 && baseDriveKnown && hasUniqueClockAnchor(item.startMinute)) {
         incomingTravelMins = baseDrive;
         evidenceSource = 'saved_itinerary';
       } else if (
         previous?.kind === 'travel_stop' &&
         previous.routeIndex !== undefined &&
         item.routeIndex === previous.routeIndex + 1 &&
+        hasUniqueClockAnchor(previous.startMinute) &&
+        hasUniqueClockAnchor(item.startMinute) &&
         typeof previous.driveMinsToNext === 'number' &&
         Number.isFinite(previous.driveMinsToNext) &&
         previous.driveMinsToNext > 0
