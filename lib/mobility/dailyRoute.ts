@@ -105,6 +105,7 @@ export function planDailyMobility(input: {
   const notes: string[] = [];
   if (unlocatedStopIds.length) notes.push('Some commitments have no confirmed coordinates and are excluded from route ordering.');
   if (remaining.length) notes.push('Some flexible stops could not be placed without missing route evidence or violating a fixed arrival.');
+  if (!end) notes.push('No return anchor was supplied; drive totals cover the located stops only.');
   if (hasBaseline) notes.push('At least one leg uses baseline rather than traffic-aware duration.');
   if (unverifiedLegs.length) notes.push('Unknown route legs remain unknown; no zero-minute travel assumptions were made.');
   if (input.nowAt && Number.isFinite(time(input.nowAt)) && time(input.nowAt)>startMs) notes.push('The requested day start is earlier than the current time.');
