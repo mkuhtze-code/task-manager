@@ -71,7 +71,7 @@ describe('remote MCP transport',()=>{
   const meeting={id:'meeting-1',text:'Supplier review',start_time:'2026-12-04T21:30:00.000Z',duration_mins:45,status:'scheduled'};
   dbFrom.mockImplementation((table:string)=>{
    const query:any={
-    select:vi.fn(()=>query),eq:vi.fn(()=>query),gte:vi.fn(()=>query),lt:vi.fn(()=>query),in:vi.fn(()=>query),
+    select:vi.fn(()=>query),eq:vi.fn(()=>query),neq:vi.fn(()=>query),gte:vi.fn(()=>query),lt:vi.fn(()=>query),in:vi.fn(()=>query),
     maybeSingle:vi.fn(()=>Promise.resolve({data:table==='trip_days'?day:table==='trips'?{id:'trip-1'}:null,error:null})),
     order:vi.fn(()=>Promise.resolve({data:table==='activities'?[stop]:table==='meetings'?[meeting]:[],error:null})),
     limit:vi.fn(()=>Promise.resolve({data:[],error:null})),
