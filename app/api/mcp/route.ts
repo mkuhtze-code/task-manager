@@ -451,7 +451,7 @@ export async function POST(request: NextRequest) {
       if (!trip) return toolError(rpc.id, 'Trip day not found in this workspace.');
       const { data: stops, error: stopsError } = await supabaseAdmin.from('activities')
         .select('id,text,activity_type,estimate_mins,status,order_index,drive_mins_to_next,time_type,fixed_time,stop_kind,presence,lat,lng')
-        .eq('trip_day_id', day.id).eq('user_id', auth.userId).order('order_index', { ascending: true });
+        .eq('trip_day_id', day.id).eq('user_id', auth.userId).neq('status', 'done').order('order_index', { ascending: true });
       if (stopsError) throw stopsError;
       const hasScheduledFlight = (stops ?? []).some((stop) => stop.activity_type === 'flight');
       const dayAnchor = resolveScheduledDayAnchor(day, hasScheduledFlight);
