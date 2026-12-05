@@ -195,7 +195,13 @@ export function assessWorkspaceDayTransitions(input: {
     }
   }
 
-  sequence.sort((a, b) => a.startMinute - b.startMinute || a.id.localeCompare(b.id));
+  sequence.sort((a, b) => {
+    if (a.startMinute !== b.startMinute) return a.startMinute - b.startMinute;
+    if (a.kind === 'travel_stop' && b.kind === 'travel_stop') {
+      return (a.routeIndex ?? Number.MAX_SAFE_INTEGER) - (b.routeIndex ?? Number.MAX_SAFE_INTEGER);
+    }
+    return a.id.localeCompare(b.id);
+  });
   const baseDrive = tripLocalDayMatches ? travel?.day?.baseDriveMins : null;
   const baseDriveKnown = typeof baseDrive === 'number' && Number.isFinite(baseDrive) && baseDrive >= 0;
   const items = sequence.map((item, index) => {
