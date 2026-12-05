@@ -493,6 +493,7 @@ export async function POST(request: NextRequest) {
           fixedTime: stop.time_type === 'fixed' ? stop.fixed_time : null,
           durationMins: (stops ?? []).find((row) => row.id === stop.id)?.status === 'done' ? 0 : stop.estimate_mins,
           driveMinsToNext: stop.drive_mins_to_next > 0 ? stop.drive_mins_to_next : null,
+          sourceOrderIndex: (stops ?? []).findIndex((source) => source.id === stop.id),
         })),
         meetings: (meetings ?? []).map((meeting) => ({
           id: meeting.id,
