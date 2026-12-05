@@ -463,7 +463,7 @@ export async function POST(request: NextRequest) {
       const { data: meetings, error: meetingsError } = await supabaseAdmin.from('meetings')
         .select('id,start_time,duration_mins,text,status')
         .eq('user_id', auth.userId).gte('start_time', startUtc).lt('start_time', endUtc)
-        .in('status', ['scheduled', 'tentative']).order('start_time', { ascending: true }).limit(100);
+        .in('status', ['scheduled', 'tentative']).order('start_time', { ascending: true });
       if (meetingsError) throw meetingsError;
       const assessed = assessTravelDayWithMeetings({
         dayStartMins,
