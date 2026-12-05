@@ -69,3 +69,15 @@ describe('Travel day meeting occupancy', () => {
     ], 15 * 60, false)).toBe(60);
   });
 });
+
+it('does not treat an unanchored flexible stop as an immovable commitment before a meeting', () => {
+  const result = assessTravelDayWithMeetings({
+    dayStartMins: 9 * 60,
+    dayEndMins: 17 * 60,
+    baseDriveMins: 0,
+    stops: [{ id: 'flex', durationMins: 120, driveMinsToNext: 20 }],
+    meetings: [{ id: 'meeting', startAt: '2026-12-05T10:00:00', durationMins: 30 }],
+  });
+  expect(result.meetings[0].status).toBe('unverifiable');
+  expect(result.assessment.hardConflictIds).toEqual([]);
+});
