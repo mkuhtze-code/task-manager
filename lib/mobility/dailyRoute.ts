@@ -55,7 +55,7 @@ export function planDailyMobility(input: {
 
   const append = (stop: MobilityStop, fixedAnchor: boolean) => {
     const leg = legMap.get(key(cursorId, stop.id));
-    if (!leg || !validDuration(leg.durationMins)) {
+    if (!leg || !validDuration(leg.durationMins) || !Number.isFinite(cursorMs)) {
       unverifiedLegs.push(key(cursorId, stop.id));
       planned.push({ stop, sequence: planned.length+1, arrivalAt: null, departureAt: null,
         driveFromPreviousMins: null, waitBeforeStartMins: 0, slackBeforeFixedStartMins: null, evidence: 'unknown' });
