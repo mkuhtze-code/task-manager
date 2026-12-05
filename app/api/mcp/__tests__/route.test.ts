@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
-const {auth,readDay,stage,commit,createJob,createMeeting,createTrip,reviseTask,dbFrom}=vi.hoisted(()=>({auth:vi.fn(),readDay:vi.fn(),stage:vi.fn(),commit:vi.fn(),createJob:vi.fn(),createMeeting:vi.fn(),createTrip:vi.fn(),reviseTask:vi.fn(),dbFrom:vi.fn()}));
+const {auth,readDay,stage,commit,createJob,createMeeting,createTrip,reviseTask,reviseTripTimezone,dbFrom}=vi.hoisted(()=>({auth:vi.fn(),readDay:vi.fn(),stage:vi.fn(),commit:vi.fn(),createJob:vi.fn(),createMeeting:vi.fn(),createTrip:vi.fn(),reviseTask:vi.fn(),reviseTripTimezone:vi.fn(),dbFrom:vi.fn()}));
 vi.mock('@/lib/supabaseAdmin',()=>({supabaseAdmin:{from:(...args:unknown[])=>dbFrom(...args)}}));
 vi.mock('@/lib/claudeAuth',()=>({authenticateClaudeRequest:(...args:unknown[])=>auth(...args)}));
 vi.mock('@/app/api/claude/v1/day/route',()=>({GET:(...args:unknown[])=>readDay(...args)}));
@@ -10,6 +10,7 @@ vi.mock('@/app/api/claude/v1/proposals/[proposalId]/commit/route',()=>({POST:(..
 vi.mock('@/app/api/jobs/route',()=>({POST:(...args:unknown[])=>createJob(...args)}));
 vi.mock('@/app/api/meetings/route',()=>({POST:(...args:unknown[])=>createMeeting(...args)}));
 vi.mock('@/app/api/trips/route',()=>({POST:(...args:unknown[])=>createTrip(...args)}));
+vi.mock('@/app/api/trips/[tripId]/timezone/route',()=>({PATCH:(...args:unknown[])=>reviseTripTimezone(...args)}));
 vi.mock('@/app/api/claude/v1/tasks/[taskId]/revise/route',()=>({POST:(...args:unknown[])=>reviseTask(...args)}));
 
 import { POST } from '@/app/api/mcp/route';
@@ -52,7 +53,7 @@ describe('remote MCP transport',()=>{
   const response=await POST(request({jsonrpc:'2.0',id:3,method:'tools/list'}));
   const body=await response.json();
   expect(body.result.tools.map((tool:{name:string})=>tool.name)).toEqual([
-   'dokkit_read_day','dokkit_revise_job','dokkit_list_jobs','dokkit_create_job','dokkit_promote_meeting_action','dokkit_create_meeting','dokkit_list_tasks','dokkit_read_working_context','dokkit_revise_task','dokkit_create_tasks','dokkit_create_structured_tasks','dokkit_list_subtasks','dokkit_create_subtask','dokkit_revise_subtask','dokkit_start_task','dokkit_stop_task','dokkit_complete_task','dokkit_list_inbox','dokkit_revise_inbox_proposal','dokkit_dismiss_inbox_proposals','dokkit_approve_inbox_proposals','dokkit_revise_meeting','dokkit_list_meetings','dokkit_revise_trip_day','dokkit_revise_travel_activity','dokkit_list_travel','dokkit_assess_travel_day','dokkit_create_trip',
+   'dokkit_read_day','dokkit_revise_job','dokkit_list_jobs','dokkit_create_job','dokkit_promote_meeting_action','dokkit_create_meeting','dokkit_list_tasks','dokkit_read_working_context','dokkit_revise_task','dokkit_create_tasks','dokkit_create_structured_tasks','dokkit_list_subtasks','dokkit_create_subtask','dokkit_revise_subtask','dokkit_start_task','dokkit_stop_task','dokkit_complete_task','dokkit_list_inbox','dokkit_revise_inbox_proposal','dokkit_dismiss_inbox_proposals','dokkit_approve_inbox_proposals','dokkit_revise_meeting','dokkit_list_meetings','dokkit_set_trip_timezone','dokkit_revise_trip_day','dokkit_revise_travel_activity','dokkit_list_travel','dokkit_assess_travel_day','dokkit_create_trip',
   ]);
   const byName=new Map(body.result.tools.map((tool:{name:string;inputSchema:{required?:string[]}})=>[tool.name,tool]));
   for (const name of ['dokkit_start_task','dokkit_stop_task','dokkit_complete_task']) {
@@ -65,14 +66,14 @@ describe('remote MCP transport',()=>{
   expect(body.result.tools.every((tool:{name:string})=>!/(account|profile|preference|security|billing|entitlement|connection)/i.test(tool.name))).toBe(true);
  });
 
- it('returns the same ordered stop and meeting sequence used by the Travel planner',async()=>{
+ it('uses the saved Trip timezone rather than a caller-supplied workspace timezone',async()=>{
   const day={id:'day-1',trip_id:'trip-1',date:'2026-12-05',day_start:'08:00',day_end:'18:00',drive_from_base_mins:15,base_lat:-36.8,base_lng:174.7,updated_at:'2026-12-01T00:00:00.000Z'};
   const stop={id:'stop-1',text:'Harbour site',activity_type:'stop',estimate_mins:30,status:'pending',order_index:0,drive_mins_to_next:20,time_type:'fixed',fixed_time:'12:00',stop_kind:'work',presence:'duration'};
-  const meeting={id:'meeting-1',text:'Supplier review',start_time:'2026-12-04T21:30:00.000Z',duration_mins:45,status:'scheduled'};
+  const meeting={id:'meeting-1',text:'Supplier review',start_time:'2026-12-05T09:30:00.000Z',duration_mins:45,status:'scheduled'};
   dbFrom.mockImplementation((table:string)=>{
    const query:any={
     select:vi.fn(()=>query),eq:vi.fn(()=>query),neq:vi.fn(()=>query),gte:vi.fn(()=>query),lt:vi.fn(()=>query),in:vi.fn(()=>query),
-    maybeSingle:vi.fn(()=>Promise.resolve({data:table==='trip_days'?day:table==='trips'?{id:'trip-1'}:null,error:null})),
+    maybeSingle:vi.fn(()=>Promise.resolve({data:table==='trip_days'?day:table==='trips'?{id:'trip-1',time_zone:'Europe/London'}:null,error:null})),
     order:vi.fn(()=>Promise.resolve({data:table==='activities'?[stop]:table==='meetings'?[meeting]:[],error:null})),
     limit:vi.fn(()=>Promise.resolve({data:[],error:null})),
    };
@@ -85,7 +86,7 @@ describe('remote MCP transport',()=>{
    ['meeting','meeting-1'],['stop','stop-1'],
   ]);
   expect(body.result.structuredContent.sequence[0]).toMatchObject({
-   title:'Supplier review',startTimeLocal:'10:30',status:'unverifiable',latestDepartureMins:null,
+   title:'Supplier review',startTimeLocal:'09:30',status:'unverifiable',latestDepartureMins:null,
   });
   expect(body.result.structuredContent.persistedRecordsChanged).toBe(false);
  });
