@@ -78,7 +78,7 @@ export async function POST(request: Request) {
     const end = zonedWallTimeToIso(nextDate(day.date), '00:00', timeZone);
     const [stopResult, meetingResult, jobResult] = await Promise.all([
       supabaseAdmin.from('activities')
-        .select('id,fixed_time,time_type,estimate_mins,drive_mins_to_next,order_index,status')
+        .select('id,text,fixed_time,time_type,estimate_mins,drive_mins_to_next,order_index,status')
         .eq('trip_day_id', day.id).eq('user_id', auth.userId).neq('status', 'done').order('order_index', { ascending: true }),
       supabaseAdmin.from('meetings')
         .select('id,start_time,duration_mins,status,source')
@@ -91,6 +91,7 @@ export async function POST(request: Request) {
     if (failed?.error) return NextResponse.json({ error: 'Could not load the full Trip-day context.' }, { status: 503 });
     const stops = (stopResult.data ?? []).map((stop) => ({
       id: stop.id,
+      title: stop.text,
       fixedTime: stop.time_type === 'fixed' ? stop.fixed_time : null,
       durationMins: Math.max(0, Number(stop.estimate_mins ?? 0)),
       driveMinsToNext: typeof stop.drive_mins_to_next === 'number' && stop.drive_mins_to_next > 0 ? stop.drive_mins_to_next : null,
