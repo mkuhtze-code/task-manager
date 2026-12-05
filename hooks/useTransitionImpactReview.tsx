@@ -13,7 +13,7 @@ type PreviewResult = {
   sequence: Array<{ id: string; title: string }>;
   baselineStatusCounts: Record<string, number>;
   projectedStatusCounts: Record<string, number>;
-  dateOnlyChanges?: Array<{ jobId: string; title: string; fromDate: string | null; toDate: string | null; note?: string }>;
+  dateOnlyChanges?: Array<{ jobId: string; title: string; fromDate: string | null; toDate: string | null; note?: string; sourceDayJobs?: Array<{ id: string; name: string }>; destinationDayJobs?: Array<{ id: string; name: string }> }>;
 };
 
 type PendingCommit = { commit: () => Promise<unknown>; resolve: (saved: boolean) => void };
