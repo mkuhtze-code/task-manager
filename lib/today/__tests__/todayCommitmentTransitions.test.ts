@@ -81,6 +81,7 @@ describe('Today universal commitment transitions', () => {
         { task: { id: 'done', intended_time: '12:00', status: 'done' }, remainingForThis: 0 },
         { task: { id: 'carried', intended_time: '13:00', surface_date: '2026-12-04', status: 'open' }, remainingForThis: 20 },
         { task: { id: 'future', intended_time: '14:00', surface_date: '2026-12-06', status: 'open' }, remainingForThis: 20 },
+        { task: { id: 'future-due', intended_time: '15:00', due_date: '2026-12-06', status: 'open' }, remainingForThis: 20 },
       ],
     });
     expect(transitions).toEqual([]);
