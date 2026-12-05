@@ -53,7 +53,7 @@ describe('remote MCP transport',()=>{
   const response=await POST(request({jsonrpc:'2.0',id:3,method:'tools/list'}));
   const body=await response.json();
   expect(body.result.tools.map((tool:{name:string})=>tool.name)).toEqual([
-   'dokkit_read_day','dokkit_revise_job','dokkit_list_jobs','dokkit_create_job','dokkit_promote_meeting_action','dokkit_create_meeting','dokkit_list_tasks','dokkit_read_working_context','dokkit_revise_task','dokkit_create_tasks','dokkit_create_structured_tasks','dokkit_list_subtasks','dokkit_create_subtask','dokkit_revise_subtask','dokkit_start_task','dokkit_stop_task','dokkit_complete_task','dokkit_list_inbox','dokkit_revise_inbox_proposal','dokkit_dismiss_inbox_proposals','dokkit_approve_inbox_proposals','dokkit_revise_meeting','dokkit_list_meetings','dokkit_set_trip_timezone','dokkit_revise_trip_day','dokkit_revise_travel_activity','dokkit_list_travel','dokkit_assess_travel_day','dokkit_create_trip',
+   'dokkit_read_day','dokkit_assess_day_transitions','dokkit_revise_job','dokkit_list_jobs','dokkit_create_job','dokkit_promote_meeting_action','dokkit_create_meeting','dokkit_list_tasks','dokkit_read_working_context','dokkit_revise_task','dokkit_create_tasks','dokkit_create_structured_tasks','dokkit_list_subtasks','dokkit_create_subtask','dokkit_revise_subtask','dokkit_start_task','dokkit_stop_task','dokkit_complete_task','dokkit_list_inbox','dokkit_revise_inbox_proposal','dokkit_dismiss_inbox_proposals','dokkit_approve_inbox_proposals','dokkit_revise_meeting','dokkit_list_meetings','dokkit_set_trip_timezone','dokkit_revise_trip_day','dokkit_revise_travel_activity','dokkit_list_travel','dokkit_assess_travel_day','dokkit_create_trip',
   ]);
   const byName=new Map(body.result.tools.map((tool:{name:string;inputSchema:{required?:string[]}})=>[tool.name,tool]));
   for (const name of ['dokkit_start_task','dokkit_stop_task','dokkit_complete_task']) {
@@ -66,6 +66,34 @@ describe('remote MCP transport',()=>{
   expect(body.result.tools.every((tool:{name:string})=>!/(account|profile|preference|security|billing|entitlement|connection)/i.test(tool.name))).toBe(true);
  });
 
+ it('exposes the shared workspace-day transition assessment through today:read',async()=>{
+  readDay.mockResolvedValueOnce(new Response(JSON.stringify({
+   day:'2026-12-05',
+   timeZone:'Pacific/Auckland',
+   openWork:[{
+    id:'task-1',title:'Prepare quote',status:'open',intendedTime:'09:00',timeRole:'act',
+    surfaceDate:'2026-12-05',isCarriedForward:false,placementState:'timed',
+    remainingEstimateMins:30,durationKnown:true,
+    job:{id:'job-1',name:'Riverside',location:'12 River Road'},place:null,
+   }],
+   commitments:[{
+    id:'meeting-1',type:'meeting',title:'Site inspection',
+    startAt:'2026-12-04T21:00:00.000Z',endAt:'2026-12-04T21:45:00.000Z',
+    allDay:false,jobId:'job-1',place:null,
+   }],
+   jobs:[{id:'job-1',name:'Riverside',location:'12 River Road',scheduledDate:'2026-12-05'}],
+   travel:null,
+  }),{headers:{'content-type':'application/json'}}));
+  const response=await POST(request({jsonrpc:'2.0',id:40,method:'tools/call',params:{name:'dokkit_assess_day_transitions',arguments:{date:'2026-12-05',timeZone:'Pacific/Auckland'}}}));
+  const body=await response.json();
+  expect(body.result.isError).toBe(false);
+  expect(body.result.structuredContent.transitions).toHaveLength(2);
+  expect(body.result.structuredContent.sequence.map((item:{id:string})=>item.id)).toEqual(['task-1','meeting-1']);
+  expect(body.result.structuredContent.sequence[1].jobContext).toMatchObject({id:'job-1',name:'Riverside'});
+  expect(body.result.structuredContent.dateOnlyJobs).toEqual([{id:'job-1',name:'Riverside',location:'12 River Road',scheduledDate:'2026-12-05'}]);
+  expect(body.result.structuredContent.persistedRecordsChanged).toBe(false);
+  expect(readDay).toHaveBeenCalledOnce();
+ });
  it('exposes a confirmed trip-local timezone revision through the travel:manage scope',async()=>{
   reviseTripTimezone.mockResolvedValue(new Response(JSON.stringify({trip:{id:'trip-1',time_zone:'Europe/London',updated_at:'2026-12-05T02:00:00.000Z'},verified:true}),{status:200,headers:{'content-type':'application/json'}}));
   const response=await POST(request({jsonrpc:'2.0',id:30,method:'tools/call',params:{name:'dokkit_set_trip_timezone',arguments:{tripId:'11111111-1111-4111-8111-111111111111',expectedUpdatedAt:'2026-12-05T01:00:00.000Z',timeZone:'Europe/London',confirmed:true}}}));
