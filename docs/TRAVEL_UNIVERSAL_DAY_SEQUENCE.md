@@ -37,3 +37,18 @@ Each transition keeps three facts separate:
 The engine is pure and read-only. It does not geocode, fetch routes, reorder commitments, write records, or infer a schedule for flexible items. It is additive to the existing Travel day assessment: the existing deterministic assessment remains authoritative for its current per-stop status, while the transition list exposes a reusable, cross-surface contract.
 
 The MCP `dokkit_assess_travel_day` response exposes this same transition list, so agents receive the same evidence and feasibility boundaries as the Travel domain. Future Job, Meeting, Today and other commitment adapters should call this engine rather than introduce surface-specific transition arithmetic.
+
+
+## Today transition integration (Stage T2)
+
+Today now builds a single read-only transition sequence from explicit fixed-time task anchors and scheduled Meeting, Calendar and Travel commitments. It reuses the shared transition engine rather than adding Today-specific feasibility arithmetic.
+
+- Only persisted task clock times and actual commitment windows are treated as fixed anchors. Projected starts, inferred day-parts, conditional work, completed tasks and carried-forward clock values are not promoted into commitments.
+- Existing task route evidence is carried forward only when the two located tasks remain adjacent in the saved route order and also remain adjacent in the merged chronological sequence.
+- A Meeting, Calendar commitment or Travel stop breaks task-route adjacency. Dokkit does not reuse a route leg across an intervening commitment.
+- Trip-local Travel wall-clock anchors are read from their saved local date/minute fields.
+- Today has no single authoritative workday opening boundary, so the first transition's available window remains unknown. Midnight and guessed workday starts are not substituted.
+- A missing previous commitment duration keeps the following available window unknown.
+- Today surfaces tight/conflicting arrivals and route/window uncertainty beside the affected fixed-time item. The adapter is read-only and does not fetch routes, geocode, reorder, schedule or mutate records.
+
+This is the first live Today consumer of the universal transition contract. Job- and Meeting-owned adapters and agent-facing cross-surface assessment remain subsequent stages.
