@@ -1,0 +1,109 @@
+import { analyzeTravelDay, parseTravelClock, type TravelDayAssessment } from '@/lib/travel/travelFeasibility';
+
+export type TravelDaySequenceStop = {
+  id: string;
+  fixedTime?: string | null;
+  durationMins: number;
+  driveMinsToNext: number | null;
+};
+
+export type TravelDaySequenceMeeting = {
+  id: string;
+  startAt: string | null;
+  durationMins: number;
+};
+
+export type TravelDayMeetingAssessment = {
+  id: string;
+  status: 'clear' | 'tight' | 'conflict' | 'unverifiable';
+  slackMins: number | null;
+  latestDepartureMins: number | null;
+};
+
+/**
+ * Merge existing itinerary stops with linked meetings without inventing order
+ * or route evidence. The itinerary's stop order is immutable; timed meetings
+ * are inserted before the next later fixed itinerary anchor. Any new
+ * cross-surface transition is unknown until a real route estimate exists.
+ */
+export function assessTravelDayWithMeetings(args: {
+  dayStartMins: number;
+  dayEndMins: number;
+  baseDriveMins: number | null;
+  stops: TravelDaySequenceStop[];
+  meetings: TravelDaySequenceMeeting[];
+}): { assessment: TravelDayAssessment; meetings: TravelDayMeetingAssessment[] } {
+  type Item =
+    | { kind: 'stop'; stop: TravelDaySequenceStop; originalIndex: number; fixedMins: number | null }
+    | { kind: 'meeting'; meeting: TravelDaySequenceMeeting; fixedMins: number };
+  const items: Item[] = args.stops.map((stop, originalIndex) => ({
+    kind: 'stop',
+    stop,
+    originalIndex,
+    fixedMins: parseTravelClock(stop.fixedTime),
+  }));
+
+  const meetings = args.meetings
+    .map((meeting) => {
+      if (!meeting.startAt) return null;
+      const instant = new Date(meeting.startAt);
+      if (!Number.isFinite(instant.getTime())) return null;
+      return {
+        kind: 'meeting' as const,
+        meeting,
+        fixedMins: instant.getHours() * 60 + instant.getMinutes(),
+      };
+    })
+    .filter((item): item is NonNullable<typeof item> => item !== null)
+    .sort((a, b) => a.fixedMins - b.fixedMins || a.meeting.id.localeCompare(b.meeting.id));
+
+  for (const meeting of meetings) {
+    const nextAnchor = items.findIndex((item) =>
+      item.kind === 'stop' && item.fixedMins !== null && item.fixedMins > meeting.fixedMins
+    );
+    if (nextAnchor >= 0) items.splice(nextAnchor, 0, meeting);
+    else items.push(meeting);
+  }
+
+  const sequence = items.map((item, index) => {
+    let driveFromPreviousMins: number | null;
+    if (index === 0) {
+      driveFromPreviousMins = args.baseDriveMins;
+    } else {
+      const previous = items[index - 1];
+      driveFromPreviousMins =
+        item.kind === 'stop' &&
+        previous.kind === 'stop' &&
+        item.originalIndex === previous.originalIndex + 1
+          ? previous.stop.driveMinsToNext
+          : null;
+    }
+    return {
+      id: item.kind === 'stop' ? item.stop.id : item.meeting.id,
+      fixedTime: item.kind === 'stop'
+        ? item.stop.fixedTime ?? null
+        : `${String(Math.floor(item.fixedMins / 60)).padStart(2, '0')}:${String(item.fixedMins % 60).padStart(2, '0')}`,
+      durationMins: item.kind === 'stop' ? item.stop.durationMins : item.meeting.durationMins,
+      driveFromPreviousMins,
+    };
+  });
+
+  const assessment = analyzeTravelDay({
+    dayStartMins: args.dayStartMins,
+    dayEndMins: args.dayEndMins,
+    stops: sequence,
+  });
+  const byId = new Map(assessment.stops.map((stop) => [stop.id, stop]));
+  return {
+    assessment,
+    meetings: meetings.map(({ meeting }) => {
+      const result = byId.get(meeting.id);
+      return {
+        id: meeting.id,
+        status: result?.status === 'flexible' ? 'unverifiable' : result?.status ?? 'unverifiable',
+        slackMins: result?.slackMins ?? null,
+        latestDepartureMins: result?.latestDepartureMins ?? null,
+      };
+    }),
+  };
+}
