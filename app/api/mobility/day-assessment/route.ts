@@ -126,14 +126,18 @@ export async function GET(request: NextRequest) {
   for (const job of jobResult.data ?? []) {
     if (job.scheduled_date !== day) continue;
     if (stops.some((stop) => stop.id === 'job:' + job.id)) continue;
-    if (!job.lat || !job.lng) { if (job.location_text) unresolved.push({ id: job.id, title: job.name, reason: 'Scheduled Job has no confirmed coordinates.' }); continue; }
+    if (job.lat == null || job.lng == null) { if (job.location_text) unresolved.push({ id: job.id, title: job.name, reason: 'Scheduled Job has no confirmed coordinates.' }); continue; }
     addStop({ id: 'job:' + job.id, label: job.name, kind: 'job', lat: job.lat, lng: job.lng, durationMins: 60 }, true);
   }
 
-  const homeStart = coords('home-start', 'Home', settings?.home_lat, settings?.home_lng);
-  const homeEnd = coords('home-return', 'Return Home', settings?.home_lat, settings?.home_lng);
-  const officeStart = coords('office-start', 'Office', settings?.work_lat, settings?.work_lng);
-  const officeEnd = coords('office-return', 'Return Office', settings?.work_lat, settings?.work_lng);
+  const homeStartPoint = coords('home-start', 'Home', settings?.home_lat, settings?.home_lng);
+  const homeEndPoint = coords('home-return', 'Return Home', settings?.home_lat, settings?.home_lng);
+  const officeStartPoint = coords('office-start', 'Office', settings?.work_lat, settings?.work_lng);
+  const officeEndPoint = coords('office-return', 'Return Office', settings?.work_lat, settings?.work_lng);
+  const homeStart = homeStartPoint ? { ...homeStartPoint, kind: 'home' as const, durationMins: 0 } : null;
+  const homeEnd = homeEndPoint ? { ...homeEndPoint, kind: 'home' as const, durationMins: 0 } : null;
+  const officeStart = officeStartPoint ? { ...officeStartPoint, kind: 'office' as const, durationMins: 0 } : null;
+  const officeEnd = officeEndPoint ? { ...officeEndPoint, kind: 'office' as const, durationMins: 0 } : null;
   if (!homeStart || !officeStart || !homeEnd || !officeEnd) {
     return NextResponse.json({ error: 'Set confirmed Home and Office locations in Preferences before comparing workday routes.', missingAnchors: {
       home: !homeStart, office: !officeStart,
@@ -154,7 +158,7 @@ export async function GET(request: NextRequest) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': apiKey,
           'X-Goog-FieldMask': 'originIndex,destinationIndex,duration,staticDuration,distanceMeters,condition,status' },
-        body: JSON.stringify(buildGoogleRouteMatrixPayload(uniquePoints, generatedAt)),
+        body: JSON.stringify(buildGoogleRouteMatrixPayload(uniquePoints, startAt.toISOString())),
         signal: AbortSignal.timeout(12000),
       });
       if (!provider.ok) {
