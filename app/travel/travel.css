@@ -695,3 +695,42 @@ html[data-surface='desktop'] .app-shell.desk-trip-detail > .task-list {
   .find-place-result { align-items: flex-start; }
   .find-place-result-actions .btn { font-size: 12px; }
 }
+
+
+/* Travel day planner: expose what the deterministic sequence actually knows. */
+.trip-day-plan-glance {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  padding: 10px 0 2px;
+  border-top: 1px solid var(--line);
+}
+.trip-day-plan-glance__item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.trip-day-plan-glance__item strong {
+  color: var(--ink);
+  font-size: var(--text-md);
+  font-weight: 700;
+  line-height: 1.1;
+}
+.trip-day-plan-glance__item span {
+  color: var(--ink-muted);
+  font-size: 10px;
+  line-height: 1.25;
+}
+.trip-day-plan-glance__item.is-unverified strong,
+.trip-day-plan-warning {
+  color: #a15c13;
+}
+.trip-day-plan-warning {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+@media (max-width: 420px) {
+  .trip-day-plan-glance { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 10px; }
+}
