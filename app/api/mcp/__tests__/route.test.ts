@@ -41,6 +41,24 @@ describe('remote MCP transport',()=>{
   const body=await response.json();
   expect(body.result.tools.map((tool:{name:string})=>tool.name)).toEqual(['dokkit_read_day','dokkit_assess_day_transitions','dokkit_preview_day_change']);
  });
+ it('previews a proposed day change read-only with the today:read scope',async()=>{
+  auth.mockResolvedValue({ok:true,userId:'user-1',tokenId:'token-1',scopes:['today:read']});
+  readDay.mockResolvedValue(new Response(JSON.stringify({
+   day:'2026-12-06',timeZone:'Pacific/Auckland',openWork:[],commitments:[],jobs:[],travel:null,
+  }),{headers:{'content-type':'application/json'}}));
+  const response=await POST(request({jsonrpc:'2.0',id:4,method:'tools/call',params:{
+   name:'dokkit_preview_day_change',
+   arguments:{date:'2026-12-06',timeZone:'Pacific/Auckland',change:{
+    operation:'create',proposalId:'proposal-1',kind:'meeting',title:'Supplier call',startMinute:600,durationMins:30,
+   }},
+  }}));
+  const body=await response.json();
+  expect(body.result.isError).not.toBe(true);
+  expect(body.result.structuredContent).toMatchObject({authority:'preview_only',persistedRecordsChanged:false});
+  expect(readDay).toHaveBeenCalledTimes(1);
+  expect(stage).not.toHaveBeenCalled();
+  expect(commit).not.toHaveBeenCalled();
+ });
  it('rejects calls outside the credential scopes before dispatch',async()=>{
   auth.mockResolvedValue({ok:true,userId:'user-1',tokenId:'token-1',scopes:['today:read']});
   const response=await POST(request({jsonrpc:'2.0',id:2,method:'tools/call',params:{name:'dokkit_create_tasks',arguments:{rawText:'Call Ben tomorrow at 9',confirmed:true}}}));
