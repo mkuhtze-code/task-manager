@@ -9,15 +9,16 @@ type WorkLocation = { preference: 'home' | 'office' | 'flexible'; override: 'hom
 type Payload = {
   assessment?: { home: Plan; office: Plan; comparison: { travelDifferenceMins: number | null; lowerTravelOption: string | null; homeBased: { feasible: boolean }; officeBased: { feasible: boolean } } };
   workLocation?: WorkLocation;
+  routeAssumptions?: { timeZone: string; departureAt: string; configuredWorkStart: string };
   unresolved?: Array<{ id: string; title: string; reason: string }>;
   error?: string;
 };
 
-function PlanSummary({ label, plan }: { label: string; plan: Plan }) {
+function PlanSummary({ label, plan, timeZone }: { label: string; plan: Plan; timeZone: string }) {
   return <div className="daily-mobility-mode">
     <div className="daily-mobility-mode-head"><strong>{label}</strong><span>{plan.totalDriveMins == null ? 'Route incomplete' : `${plan.totalDriveMins} min driving`}</span></div>
     <div className="daily-mobility-mode-status">{plan.status.replace('_', ' ')}</div>
-    {plan.stops.length > 0 && <ol>{plan.stops.map((item) => <li key={item.stop.id}><strong>{item.stop.label}</strong><span>{item.driveFromPreviousMins == null ? 'Travel time unverified' : 'Drive ' + item.driveFromPreviousMins + ' min'}{item.arrivalAt ? ' · Arrive ' + new Date(item.arrivalAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : ''}</span>{item.waitBeforeStartMins > 0 && <small>Wait {item.waitBeforeStartMins} min</small>}{item.slackBeforeFixedStartMins !== null && <small>{item.slackBeforeFixedStartMins < 0 ? 'Late by ' + Math.abs(item.slackBeforeFixedStartMins) + ' min' : item.slackBeforeFixedStartMins + ' min arrival margin'}</small>}</li>)}</ol>}
+    {plan.stops.length > 0 && <ol>{plan.stops.map((item) => <li key={item.stop.id}><strong>{item.stop.label}</strong><span>{item.driveFromPreviousMins == null ? 'Travel time unverified' : 'Drive ' + item.driveFromPreviousMins + ' min'}{item.arrivalAt ? ' · Arrive ' + new Intl.DateTimeFormat('en-NZ', { timeZone, hour: 'numeric', minute: '2-digit' }).format(new Date(item.arrivalAt)) : ''}</span>{item.waitBeforeStartMins > 0 && <small>Wait {item.waitBeforeStartMins} min</small>}{item.slackBeforeFixedStartMins !== null && <small>{item.slackBeforeFixedStartMins < 0 ? 'Late by ' + Math.abs(item.slackBeforeFixedStartMins) + ' min' : item.slackBeforeFixedStartMins + ' min arrival margin'}</small>}</li>)}</ol>}
   </div>;
 }
 
@@ -65,8 +66,8 @@ export default function DailyMobilityPanel({ date }: { date: string }) {
         </div>
       </div>}
       <div className="daily-mobility-modes">
-        <PlanSummary label="Home" plan={assessment.home} />
-        <PlanSummary label="Office" plan={assessment.office} />
+        <PlanSummary label="Home" plan={assessment.home} timeZone={payload?.routeAssumptions?.timeZone || "UTC"} />
+        <PlanSummary label="Office" plan={assessment.office} timeZone={payload?.routeAssumptions?.timeZone || "UTC"} />
       </div>
       <p className="daily-mobility-comparison">
         {assessment.comparison.travelDifferenceMins == null
