@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { supabase } from '@/lib/supabaseClient';
 import { authedFetch } from '@/lib/authedFetch';
 import TripDateRangeEditor from '@/components/TripDateRangeEditor';
+import TripTimeZoneControl from '@/components/TripTimeZoneControl';
 import { cacheTravelDayActivities, cacheTravelSnapshot, loadCachedTravelSnapshot, queueTravelMutation, reconcileCachedTravelDay, registerTravelSyncHandler } from '@/lib/travel/travelOffline';
 import { flushSyncQueue, startSyncOnReconnect, subscribeOnline } from '@/lib/offline';
 import LocationAutocomplete from '@/components/LocationAutocomplete';
@@ -70,6 +71,8 @@ type Trip = {
   start_date: string;
   end_date: string;
   intent?: 'work' | 'personal' | null;
+  time_zone: string;
+  updated_at: string;
 };
 
 type TripDay = {
@@ -780,12 +783,13 @@ export default function TripDayView() {
     const { data: settings } = await supabase
       .from('user_settings').select('travel_sort_mode, timezone').eq('user_id', userId).maybeSingle();
     const workspaceTimeZone = settings?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-    setTravelTimeZone(workspaceTimeZone);
+    const tripTimeZone = tripRow.time_zone || workspaceTimeZone;
+    setTravelTimeZone(tripTimeZone);
     if (settings?.travel_sort_mode) setTravelSortMode(settings.travel_sort_mode as TravelSortMode);
 
     setTrip(tripRow);
     setTripDays(dayRows || []);
-    const todayStr = dateInTimeZone(new Date(), workspaceTimeZone);
+    const todayStr = dateInTimeZone(new Date(), tripTimeZone);
     const initialDay = selectInitialTripDay(dayRows as TripDay[], todayStr);
     const selected = initialDay?.id ?? dayRows[dayRows.length - 1]?.id ?? null;
     setSelectedDayId(selected);
@@ -1721,6 +1725,16 @@ export default function TripDayView() {
           <div className="travel-detail-identity">
             <p className="ins-travel-eyebrow">Movement / Trip</p>
             <h1 className="app-title travel-detail-title">{trip.name}</h1>
+            <TripTimeZoneControl
+              tripId={trip.id}
+              timeZone={trip.time_zone || travelTimeZone}
+              updatedAt={trip.updated_at}
+              onSaved={(timeZone, updatedAt) => {
+                setTrip((current) => current ? { ...current, time_zone: timeZone, updated_at: updatedAt } : current);
+                setTravelTimeZone(timeZone);
+                setDayMeetingsRetry((value) => value + 1);
+              }}
+            />
           </div>
         </div>
       </div>
