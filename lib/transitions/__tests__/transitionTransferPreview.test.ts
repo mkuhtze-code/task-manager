@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest';
+import { assessWorkspaceDayTransitions } from '@/lib/transitions/workspaceDayTransitions';
+import { previewWorkspaceDayTransfer } from '@/lib/transitions/transitionTransferPreview';
+
+const source = assessWorkspaceDayTransitions({
+  day: '2026-12-06', timeZone: 'Pacific/Auckland',
+  openWork: [{ id: 'task-a', title: 'Prepare materials', status: 'open', intendedTime: '09:00', timeRole: 'act', surfaceDate: '2026-12-06', placementState: 'timed', remainingEstimateMins: 30, durationKnown: true }],
+  commitments: [{ id: 'meeting-a', type: 'meeting', title: 'Client meeting', startAt: '2026-12-05T22:00:00.000Z', endAt: '2026-12-05T23:00:00.000Z' }],
+  jobs: [{ id: 'job-a', name: 'Riverside', scheduledDate: '2026-12-06' }],
+});
+const destination = assessWorkspaceDayTransitions({
+  day: '2026-12-07', timeZone: 'Pacific/Auckland',
+  openWork: [{ id: 'task-b', title: 'Install fixtures', status: 'open', intendedTime: '10:00', timeRole: 'act', surfaceDate: '2026-12-07', placementState: 'timed', remainingEstimateMins: 60, durationKnown: true }],
+  commitments: [],
+  jobs: [{ id: 'job-b', name: 'Harbour', scheduledDate: '2026-12-07' }],
+});
+
+describe('workspace transition day transfer preview', () => {
+  it('assesses source and destination days without moving or mutating the commitment', () => {
+    const result = previewWorkspaceDayTransfer(source, destination, {
+      targetId: 'task-a', startMinute: 540, durationMins: 30,
+    });
+    expect(result.days.map((day) => day.role)).toEqual(['source','destination']);
+    expect(result.days[0].sequence.map((item) => item.id)).toEqual(['meeting-a']);
+    expect(result.days[1].sequence.map((item) => item.id)).toEqual(['task-a','task-b']);
+    expect(result.days[0].dateOnlyJobs).toEqual(source.dateOnlyJobs);
+    expect(result.days[1].dateOnlyJobs).toEqual(destination.dateOnlyJobs);
+    expect(result.authority).toBe('preview_only');
+    expect(result.persistedRecordsChanged).toBe(false);
+    expect(source.sequence.map((item) => item.id)).toEqual(['task-a','meeting-a']);
+  });
+
+  it('rejects same-day and missing-source transfers', () => {
+    expect(() => previewWorkspaceDayTransfer(source, source, { targetId: 'task-a', startMinute: 540, durationMins: 30 })).toThrow();
+    expect(() => previewWorkspaceDayTransfer(source, destination, { targetId: 'missing', startMinute: 540, durationMins: 30 })).toThrow();
+  });
+});
