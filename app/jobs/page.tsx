@@ -28,6 +28,8 @@ import { useSurfaceReturnState } from '@/hooks/useSurfaceReturnState';
 import { registerDesktopPrimaryAction } from '@/lib/captureOpen';
 import { JobsInstrument } from '@/components/jobs/JobsInstrument';
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
+import { useSurfaceTransitionAssessment } from '@/hooks/useSurfaceTransitionAssessment';
+import SurfaceTransitionPanel from '@/components/transitions/SurfaceTransitionPanel';
 
 type JobsListFilter = 'open' | 'done' | 'all';
 
@@ -289,6 +291,8 @@ export default function JobsHome() {
   }
 
   const todayStr = localDateStr(new Date());
+  const transitionDay = selectedDate;
+  const transitionContext = useSurfaceTransitionAssessment(transitionDay, Boolean(session?.user?.id) && !loading && canJobs);
 
   const sorted = useMemo(
     () => sortJobsForOverview(jobs, tasksByJob),
@@ -510,6 +514,8 @@ export default function JobsHome() {
           </div>
         </div>
       )}
+
+      {!loading && !entLoading ? <SurfaceTransitionPanel assessment={transitionContext.assessment} loading={transitionContext.loading} error={transitionContext.error} day={transitionDay} surface="jobs" /> : null}
 
       {loading || entLoading ? (
         <InstrumentLoadingState label="Loading jobs" />
