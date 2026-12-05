@@ -734,3 +734,85 @@ html[data-surface='desktop'] .app-shell.desk-trip-detail > .task-list {
 @media (max-width: 420px) {
   .trip-day-plan-glance { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 10px; }
 }
+
+
+/* Travel unified sequence: meetings are first-class scheduled items, not a detached list. */
+.travel-unified-sequence {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.travel-sequence-meeting {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 12px 10px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--paper-raised, var(--paper));
+}
+.travel-sequence-meeting__rail {
+  display: flex;
+  justify-content: center;
+  padding-top: 4px;
+}
+.travel-sequence-meeting__rail span {
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--steel);
+  border-radius: 50%;
+  background: var(--paper);
+}
+.travel-sequence-meeting__body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.travel-sequence-meeting__eyebrow,
+.travel-sequence-meeting__evidence {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  color: var(--ink-muted);
+  font-size: 10px;
+  line-height: 1.35;
+}
+.travel-sequence-meeting__eyebrow {
+  justify-content: space-between;
+  text-transform: uppercase;
+  letter-spacing: .055em;
+}
+.travel-sequence-meeting__title {
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 650;
+  line-height: 1.3;
+  text-decoration: none;
+}
+.travel-sequence-meeting__title:hover { text-decoration: underline; text-underline-offset: 2px; }
+.travel-sequence-meeting__meta {
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+}
+.travel-sequence-meeting__status {
+  font-weight: 650;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.travel-sequence-meeting__status--clear { color: #28634b; }
+.travel-sequence-meeting__status--tight,
+.travel-sequence-meeting__status--unverifiable { color: #98600e; }
+.travel-sequence-meeting__status--conflict { color: #b42318; }
+.travel-sequence-meeting--conflict { border-color: rgba(180, 35, 24, .42); }
+.travel-sequence-meeting--tight,
+.travel-sequence-meeting--unverifiable { border-color: rgba(152, 96, 14, .35); }
+.travel-sequence-meeting__note {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
