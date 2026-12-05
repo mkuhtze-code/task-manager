@@ -28,7 +28,7 @@ function PlanSummary({ label, plan, timeZone, geometry, pinnedStopIds, onMove, s
     <DailyMobilityMap encodedPolyline={geometry?.encodedPolyline} stops={plan.stops.map((item) => ({
       id: item.stop.id, label: item.stop.label, lat: item.stop.lat ?? null, lng: item.stop.lng ?? null,
     }))} label={label} />
-    {plan.stops.length > 0 && <ol className="daily-mobility-stop-list">{plan.stops.map((item, index) => <li key={item.stop.id}>
+    {plan.stops.length > 0 && <ol className="daily-mobility-stop-list">{plan.stops.map((item) => <li key={item.stop.id}>
       <strong>{item.stop.label}{pinnedStopIds.includes(item.stop.id) ? ' · Pinned' : ''}</strong>
       <span>{item.driveFromPreviousMins == null ? 'Travel time unverified' : 'Drive ' + item.driveFromPreviousMins + ' min'}{item.arrivalAt ? ' · Arrive ' + new Intl.DateTimeFormat('en-NZ', { timeZone, hour: 'numeric', minute: '2-digit' }).format(new Date(item.arrivalAt)) : ''}</span>
       {item.waitBeforeStartMins > 0 && <small>Wait {item.waitBeforeStartMins} min</small>}
