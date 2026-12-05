@@ -134,6 +134,20 @@ describe('Today period board structure contract', () => {
     expect(dropTargetRule).not.toContain('transform');
   });
 
+  it('keeps Dokkit commitments directly editable from Today through the canonical revision path', () => {
+    expect(board).toContain('onEditCommitment?: (meetingId: string) => void');
+    expect(board).toContain('today-period-board__commitment-edit');
+    expect(board).toContain('onEditCommitment(item.recordId!)');
+    expect(page).toContain("import MeetingEditSheet, { type MeetingRevision }");
+    expect(page).toContain("authedPatch(`/api/meetings/${editingCommitment.id}`");
+    expect(page).toContain('expectedUpdatedAt: editingCommitment.updated_at');
+    expect(page).toContain('setMeetings((current) => current.map');
+    expect(page).toContain('refreshDayModel()');
+    expect(page).toContain('updated_at');
+    expect(dayObject).toContain('onEditCommitment={onEditCommitment}');
+    expect(globalStyles).toContain('.today-period-board__commitment-edit');
+  });
+
   it('keeps capacity presentation on the shared Today surface foundation', () => {
     const capacity = read('lib/todayCapacityPresentation.ts');
     const gauge = read('components/today/TodayCapacityGauge.tsx');
