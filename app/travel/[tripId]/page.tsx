@@ -1591,7 +1591,7 @@ export default function TripDayView() {
     ? (selectedDay.drive_from_base_mins != null && selectedDay.drive_from_base_mins > 0
       ? selectedDay.drive_from_base_mins
       : null)
-    : 0;
+    : null;
   // One deterministic sequence now assesses itinerary stops and linked meetings.
   // A cross-surface leg stays unknown until the route provider supplies evidence.
   const meetingTravelAssessment = useMemo(() => assessTravelDayWithMeetings({
