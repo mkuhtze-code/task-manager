@@ -12,6 +12,7 @@ import { fetchDurationHistory } from '@/lib/thinking/loadDurationHistory';
 import { computeAvailability, buildDayCommitments } from '@/lib/calendar/planning';
 import { deriveTravelDayCommitments } from '@/lib/today/travelDayCommitments';
 import { profileFromSettings } from '@/lib/userProfile';
+import { calendarDateOffset, localDateStrInTimeZone } from '@/lib/travelContext';
 
 export const runtime = 'nodejs';
 
@@ -93,7 +94,7 @@ export async function GET(request: NextRequest) {
     supabaseQueryMeetings(auth.userId, dayStart.toISOString(), dayEnd.toISOString()),
     supabaseQueryEvents(auth.userId, dayStart.toISOString(), dayEnd.toISOString()),
     supabaseQueryJobs(auth.userId),
-    supabaseQueryTravelTrip(auth.userId, day),
+    supabaseQueryTravelTrip(auth.userId, day, requestedDay === null),
     fetchDurationHistory(supabaseAdmin, auth.userId, 250),
     supabaseAdmin.from('meetings').select('id,text,kind,status,duration_mins,start_time,source,job_id,location_text').eq('user_id', auth.userId).gte('start_time', dayEnd.toISOString()).lt('start_time', horizonEnd.toISOString()).neq('source', 'outlook'),
     supabaseAdmin.from('calendar_events').select('id,title,start_at,end_at,all_day,location,status').eq('user_id', auth.userId).neq('status', 'cancelled').lt('start_at', horizonEnd.toISOString()).gt('end_at', dayEnd.toISOString()),
@@ -130,7 +131,7 @@ export async function GET(request: NextRequest) {
       .from('trip_days')
       .select('id,date,day_start,day_end,arrival_time,departure_time')
       .eq('trip_id', trip.id)
-      .eq('date', day)
+      .eq('date', trip.local_date)
       .maybeSingle();
     if (travelDayResult.error) {
       console.error('[claude-day] travel day lookup failed', travelDayResult.error.message);
@@ -154,8 +155,8 @@ export async function GET(request: NextRequest) {
 
   const travelWindow = resolveTodayTravelWindow({
     tripIntent: trip?.intent === 'work' || trip?.intent === 'personal' ? trip.intent : null,
-    day: travelDay,
-    flightScheduled: travelStops.some((stop) => stop.activity_type === 'flight'),
+    day: travelDay?.date === day ? travelDay : null,
+    flightScheduled: travelDay?.date === day && travelStops.some((stop) => stop.activity_type === 'flight'),
     workStart: settings?.work_start || '08:00',
     workEnd: settings?.work_end || '16:00',
   });
@@ -226,12 +227,17 @@ export async function GET(request: NextRequest) {
       workEnd: travelWindow.endClock,
       clampToWorkStart: travelWindow.flightShaped,
     });
-    travelProjection = deriveDayTravelProjection({
-      stops: travelStops,
-      minutesLeftInWorkWindow: derived.minutesLeftToday,
-      fullWorkWindowMins: Math.max(derived.workEndMinutes - derived.workStartMinutes, 1),
-      availableTaskMins: derived.taskCapacity,
-    });
+    // A Trip-local calendar date can differ from the workspace date near
+    // midnight. Never apply tomorrow's (or yesterday's) travel presence to
+    // this workspace-day capacity calculation.
+    if (travelDay?.date === day) {
+      travelProjection = deriveDayTravelProjection({
+        stops: travelStops,
+        minutesLeftInWorkWindow: derived.minutesLeftToday,
+        fullWorkWindowMins: Math.max(derived.workEndMinutes - derived.workStartMinutes, 1),
+        availableTaskMins: derived.taskCapacity,
+      });
+    }
     const dayTasks = derived.visibleTasks.filter((task) =>
       task.status !== 'done' &&
       task.time_role !== 'conditional' &&
@@ -536,7 +542,7 @@ export async function GET(request: NextRequest) {
   const travel = trip && travelDay ? {
     present: true,
     ...(canReadTravelDetails ? {
-      trip: { id: trip.id, name: trip.name, intent: trip.intent ?? null },
+      trip: { id: trip.id, name: trip.name, intent: trip.intent ?? null, timeZone: trip.time_zone, localDate: trip.local_date },
       day: {
         id: travelDay.id,
         date: travelDay.date,
@@ -605,13 +611,23 @@ async function supabaseQueryEvents(userId: string, start: string, end: string) {
 async function supabaseQueryJobs(userId: string) {
   return supabaseAdmin.from('jobs').select('id,name,location_text').eq('user_id', userId);
 }
-async function supabaseQueryTravelTrip(userId: string, day: string) {
-  return supabaseAdmin.from('trips')
-    .select('id,name,intent')
+async function supabaseQueryTravelTrip(userId: string, day: string, useTripLocalToday: boolean) {
+  const { data, error } = await supabaseAdmin.from('trips')
+    .select('id,name,intent,time_zone,start_date,end_date')
     .eq('user_id', userId)
-    .lte('start_date', day)
-    .gte('end_date', day)
-    .order('start_date', { ascending: true })
-    .limit(1)
-    .maybeSingle();
+    .lte('start_date', useTripLocalToday ? calendarDateOffset(day, 2) : day)
+    .gte('end_date', useTripLocalToday ? calendarDateOffset(day, -2) : day)
+    .order('start_date', { ascending: false })
+    .limit(10);
+  if (error) return { data: null, error };
+  const active = (data ?? []).map((candidate) => {
+    const timeZone = candidate.time_zone || 'UTC';
+    const localDate = useTripLocalToday
+      ? localDateStrInTimeZone(new Date(), timeZone)
+      : day;
+    return { ...candidate, local_date: localDate };
+  }).find((candidate) =>
+    candidate.local_date >= candidate.start_date && candidate.local_date <= candidate.end_date
+  );
+  return { data: active ?? null, error: null };
 }

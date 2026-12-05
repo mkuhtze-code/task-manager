@@ -68,7 +68,9 @@ const periodLoadLabel = (period: Period) => {
   if (period.loadMins <= 180) return 'Steady';
   return 'Busy';
 };
-const clockLabel = (value: string) => {
+const clockLabel = (value: string, timeLabel?: string) => {
+  if (timeLabel === 'Flexible' || timeLabel === 'All day' || timeLabel === 'Time unresolved') return timeLabel;
+  if (timeLabel && /^([01]\d|2[0-3]):[0-5]\d$/.test(timeLabel)) return fmtClock(timeLabel);
   const date = new Date(value);
   return fmtClock(`${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`);
 };
@@ -293,7 +295,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
               ...period.commitments.map(item => ({
                 kind: 'commitment' as const,
                 id: item.id,
-                minute: commitmentMinute(item.start_at) ?? period.range[0],
+                minute: commitmentMinute(item.start_at, item.localStartMinute) ?? period.range[0],
                 item,
               })),
               ...period.rows.map(row => {
@@ -341,7 +343,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                   {entries.map(entry => {
                     if (entry.kind === 'commitment') {
                       const item = entry.item;
-                      const content = <><span>{clockLabel(item.start_at)}</span><strong>{item.title}</strong><small>{item.status === 'done' ? 'Done' : fmtMins(commitmentDurationMins(item))}{item.detail ? ` · ${item.detail}` : ''}</small></>;
+                      const content = <><span>{clockLabel(item.start_at, item.timeLabel)}</span><strong>{item.title}</strong><small>{item.status === 'done' ? 'Done' : fmtMins(commitmentDurationMins(item))}{item.detail ? ` · ${item.detail}` : ''}</small></>;
                       return (
                         <div key={entry.id} className="today-period-board__commitment-entry">
                           {item.href

@@ -1,4 +1,5 @@
 import type { DayObjectCommitment } from '@/lib/today/dayObject';
+import { zonedDateTime } from '@/lib/travelContext';
 
 export type TravelDayStop = {
   id: string;
@@ -18,7 +19,8 @@ export type TravelDayCommitments = {
   planning: Array<{ start: Date; end: Date }>;
 };
 
-function localClockDate(date: string, clock: string): Date | null {
+function localClockDate(date: string, clock: string, timeZone?: string): Date | null {
+  if (timeZone) return zonedDateTime(date, clock, timeZone);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(clock)) return null;
   const [year, month, day] = date.split('-').map(Number);
   const [hour, minute] = clock.split(':').map(Number);
@@ -35,7 +37,7 @@ export function deriveTravelDayCommitments(
   stops: TravelDayStop[],
   date: string,
   tripId: string,
-  options: { includeCompleted?: boolean } = {},
+  options: { includeCompleted?: boolean; timeZone?: string } = {},
 ): TravelDayCommitments {
   const display: DayObjectCommitment[] = [];
   const planning: Array<{ start: Date; end: Date }> = [];
@@ -44,13 +46,19 @@ export function deriveTravelDayCommitments(
     if ((stop.status || 'pending') === 'done' && !options.includeCompleted) continue;
     const broadPresence = stop.presence === 'all_day' || stop.presence === 'work_hours';
     const hasFixedTime = Boolean(stop.fixed_time) && !broadPresence && (stop.time_type === 'fixed' || stop.presence === 'fixed');
-    const start = hasFixedTime ? localClockDate(date, stop.fixed_time!) : null;
+    const start = hasFixedTime ? localClockDate(date, stop.fixed_time!, options.timeZone) : null;
     const duration = typeof stop.estimate_mins === 'number' && Number.isFinite(stop.estimate_mins)
       ? Math.max(0, Math.round(stop.estimate_mins))
       : 0;
     const end = start && duration > 0 ? new Date(start.getTime() + duration * 60000) : start;
-    const visibleAnchor = start ?? new Date(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10)), 12);
+    const visibleAnchor = start ?? localClockDate(date, '12:00', options.timeZone) ?? new Date(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10)), 12);
     const visibleEnd = end ?? visibleAnchor;
+
+    const localStartMinute = hasFixedTime && start
+      ? Number(stop.fixed_time!.slice(0, 2)) * 60 + Number(stop.fixed_time!.slice(3, 5))
+      : 12 * 60;
+    const localEndMinute = hasFixedTime && start ? localStartMinute + duration : localStartMinute;
+    const timeLabel = broadPresence ? 'All day' : hasFixedTime ? (start ? stop.fixed_time! : 'Time unresolved') : 'Flexible';
 
     display.push({
       id: `travel-${stop.id}`,
@@ -63,6 +71,10 @@ export function deriveTravelDayCommitments(
       status: stop.status || 'pending',
       detail: stop.location_text ?? null,
       scheduled: start !== null,
+      calendarDate: date,
+      localStartMinute,
+      localEndMinute,
+      timeLabel,
     });
 
     if (
