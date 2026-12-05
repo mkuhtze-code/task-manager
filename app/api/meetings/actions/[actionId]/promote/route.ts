@@ -30,7 +30,7 @@ export async function POST(request: NextRequest, { params }: Context) {
   } else {
     const auth = await verifyUser(request);
     if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
-    userId = userId;
+    userId = auth.userId;
   }
 
   const gate = await assertCanUseMeetings(userId);
