@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { authedFetch, authedGet } from '@/lib/authedFetch';
 import './DailyMobilityPanel.css';
 
-type Plan = { status: string; totalDriveMins: number | null; stops: Array<{ stop: { id: string; label: string }; arrivalAt: string | null }>; unlocatedStopIds: string[]; unverifiedLegs: string[]; conflicts: Array<{ stopId: string; lateByMins: number }> };
+type Plan = { status: string; totalDriveMins: number | null; stops: Array<{ stop: { id: string; label: string }; arrivalAt: string | null; driveFromPreviousMins: number | null; waitBeforeStartMins: number; slackBeforeFixedStartMins: number | null }>; unlocatedStopIds: string[]; unverifiedLegs: string[]; conflicts: Array<{ stopId: string; lateByMins: number }> ; notes: string[] };
 type WorkLocation = { preference: 'home' | 'office' | 'flexible'; override: 'home' | 'office' | 'flexible' | null; intended: 'home' | 'office' | 'flexible'; source: 'date_override' | 'weekday_preference'; requiresUserChoice: boolean };
 type Payload = {
   assessment?: { home: Plan; office: Plan; comparison: { travelDifferenceMins: number | null; lowerTravelOption: string | null; homeBased: { feasible: boolean }; officeBased: { feasible: boolean } } };
@@ -17,7 +17,7 @@ function PlanSummary({ label, plan }: { label: string; plan: Plan }) {
   return <div className="daily-mobility-mode">
     <div className="daily-mobility-mode-head"><strong>{label}</strong><span>{plan.totalDriveMins == null ? 'Route incomplete' : `${plan.totalDriveMins} min driving`}</span></div>
     <div className="daily-mobility-mode-status">{plan.status.replace('_', ' ')}</div>
-    {plan.stops.length > 0 && <ol>{plan.stops.map((item) => <li key={item.stop.id}>{item.stop.label}</li>)}</ol>}
+    {plan.stops.length > 0 && <ol>{plan.stops.map((item) => <li key={item.stop.id}><strong>{item.stop.label}</strong><span>{item.driveFromPreviousMins == null ? 'Travel time unverified' : 'Drive ' + item.driveFromPreviousMins + ' min'}{item.arrivalAt ? ' · Arrive ' + new Date(item.arrivalAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : ''}</span>{item.waitBeforeStartMins > 0 && <small>Wait {item.waitBeforeStartMins} min</small>}{item.slackBeforeFixedStartMins !== null && <small>{item.slackBeforeFixedStartMins < 0 ? 'Late by ' + Math.abs(item.slackBeforeFixedStartMins) + ' min' : item.slackBeforeFixedStartMins + ' min arrival margin'}</small>}</li>)}</ol>}
   </div>;
 }
 
