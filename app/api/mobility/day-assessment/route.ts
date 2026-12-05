@@ -78,8 +78,10 @@ async function calculateRouteGeometry(
       mapUrl.searchParams.set('scale', '2');
       mapUrl.searchParams.set('maptype', 'roadmap');
       mapUrl.searchParams.set('path', 'weight:5|color:0x2451d4|enc:' + encodedPolyline);
-      intermediates.forEach((point, index) => {
-        mapUrl.searchParams.append('markers', 'label:' + String(index + 1) + '|' + point.lat + ',' + point.lng);
+      let stopNumber = 0;
+      intermediates.forEach((point) => {
+        const markerLabel = point.id === 'office-start' ? 'O' : String(++stopNumber);
+        mapUrl.searchParams.append('markers', 'label:' + markerLabel + '|' + point.lat + ',' + point.lng);
       });
       mapUrl.searchParams.set('key', apiKey);
       const mapResponse = await fetch(mapUrl.toString(), { signal: AbortSignal.timeout(8000) });
