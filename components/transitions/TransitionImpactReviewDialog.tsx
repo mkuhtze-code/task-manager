@@ -74,7 +74,7 @@ export default function TransitionImpactReviewDialog(props: {
                   impact.after.slackMins < 0 ? Math.abs(impact.after.slackMins) + ' min short' : impact.after.slackMins + ' min margin';
                 return (
                   <div key={impact.transitionId} style={{ borderTop: '1px solid rgba(26,41,51,.16)', paddingTop: 10 }}>
-                    <div style={{ fontSize: 13, fontWeight: 650 }}>{from} → {to}</div>
+                    <div style={{ fontSize: 13, fontWeight: 650 }}>{impact.changeType === 'removed' ? 'A transition was removed from the source day' : `${from} → ${to}`}</div>
                     <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', fontSize: 12, opacity: .78, marginTop: 3 }}>
                       <span>{labels[impact.after.status] || impact.after.status}</span>
                       <span>{slack}</span>
