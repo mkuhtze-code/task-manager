@@ -257,7 +257,7 @@ export function assessWorkspaceDayTransitions(input: {
       routeEvidence: tripLocalDayMatches && hasSavedTravelEvidence ? 'saved_itinerary_when_adjacent' : 'not_assessed',
       firstWindow: 'unknown',
       missingTravelEvidenceRemainsUnknown: true,
-      note: 'Fixed-time Tasks, Meetings, Calendar commitments and Trip-local Travel stops share one ordered assessment. Saved Travel legs are reused only when adjacent in both itinerary order and the merged day sequence. Job dates remain date-only context. No routes are calculated; missing movement evidence remains unknown.',
+      note: 'Fixed-time Tasks, Meetings, Calendar commitments and Trip-local Travel stops share one ordered assessment. Positive saved Travel legs are reused only when adjacent in both itinerary order and the merged day sequence. Persisted zero defaults remain unknown because the schema has no provenance flag to distinguish an explicit zero. Job dates remain date-only context. No routes are calculated; missing movement evidence remains unknown.',
     },
   };
 }
