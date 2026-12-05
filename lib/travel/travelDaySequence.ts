@@ -79,9 +79,14 @@ export function assessTravelDayWithMeetings(args: {
       // itinerary list; their capacity cost is accounted for separately.
       driveFromPreviousMins = null;
     } else if (index === 0) {
-      // The base leg applies to the first item in the assessed sequence.
-      // A zero-minute value is valid only when explicitly supplied by the caller.
-      driveFromPreviousMins = args.baseDriveMins;
+      // The saved base leg describes the first persisted Travel stop, not a
+      // chronologically earlier meeting inserted into the display sequence.
+      // When there are no Travel stops, an explicitly supplied base leg may
+      // still describe the first meeting. Explicit zero remains valid evidence.
+      driveFromPreviousMins =
+        item.kind === 'stop' || args.stops.length === 0
+          ? args.baseDriveMins
+          : null;
     } else {
       const previous = items[index - 1];
       driveFromPreviousMins =
