@@ -72,6 +72,12 @@ describe('Travel day meeting occupancy', () => {
     ], 10 * 60 + 20, true)).toBe(85);
   });
 
+  it('uses the workspace timezone when calculating the remaining portion of an in-progress meeting', () => {
+    expect(remainingMeetingMinutes([
+      { id: 'current', startAt: '2026-12-04T21:00:00.000Z', durationMins: 60 },
+    ], 10 * 60 + 20, true, 'Pacific/Auckland')).toBe(40);
+  });
+
   it('counts the full duration for a future selected day', () => {
     expect(remainingMeetingMinutes([
       { id: 'meeting', startAt: '2026-12-06T10:00:00', durationMins: 60 },
