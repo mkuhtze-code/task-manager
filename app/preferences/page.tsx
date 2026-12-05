@@ -14,14 +14,14 @@ import type { MeetingExportPreferences } from '@/lib/meetingExport';
 import { DEFAULT_MEETING_EXPORT_PREFS, normalizeMeetingExportPrefs } from '@/lib/meetingExport';
 import type { SequentialFitEodPolicy } from '@/lib/today/sequentialFit';
 
-const DAY_OPTIONS: { label: string; value: number }[] = [
-  { label: 'M', value: 1 },
-  { label: 'T', value: 2 },
-  { label: 'W', value: 3 },
-  { label: 'T', value: 4 },
-  { label: 'F', value: 5 },
-  { label: 'S', value: 6 },
-  { label: 'S', value: 0 },
+const DAY_OPTIONS: { label: string; name: string; value: number }[] = [
+  { label: 'M', name: 'Monday', value: 1 },
+  { label: 'T', name: 'Tuesday', value: 2 },
+  { label: 'W', name: 'Wednesday', value: 3 },
+  { label: 'T', name: 'Thursday', value: 4 },
+  { label: 'F', name: 'Friday', value: 5 },
+  { label: 'S', name: 'Saturday', value: 6 },
+  { label: 'S', name: 'Sunday', value: 0 },
 ];
 
 // The existing read-only Microsoft Calendar journey is available now that
@@ -72,6 +72,7 @@ export default function Preferences() {
   const [workStart, setWorkStart] = useState('08:00');
   const [workEnd, setWorkEnd] = useState('16:00');
   const [workDays, setWorkDays] = useState<number[]>([1, 2, 3, 4, 5]);
+  const [workLocationPreferences, setWorkLocationPreferences] = useState<Record<string, 'home' | 'office' | 'flexible'>>({});
   const [notificationStyle, setNotificationStyle] = useState<'default' | 'silent'>('default');
   const [notifStatus, setNotifStatus] = useState('');
   const [savedMsg, setSavedMsg] = useState('');
@@ -171,7 +172,7 @@ export default function Preferences() {
     const userId = session.user.id;
     const { data: settings } = await supabase
       .from('user_settings')
-      .select('work_start, work_end, work_days, notification_style, sort_mode, today_fit_eod_policy, theme, home_location_text, home_lat, home_lng, work_location_text, work_lat, work_lng, meeting_export_prefs')
+      .select('work_start, work_end, work_days, work_location_preferences, notification_style, sort_mode, today_fit_eod_policy, theme, home_location_text, home_lat, home_lng, work_location_text, work_lat, work_lng, meeting_export_prefs')
       .eq('user_id', userId)
       .maybeSingle();
     if (settings) {
@@ -183,6 +184,8 @@ export default function Preferences() {
       setWorkStart(settings.work_start || '08:00');
       setWorkEnd(settings.work_end || '16:00');
       setWorkDays(settings.work_days && settings.work_days.length > 0 ? settings.work_days : [1, 2, 3, 4, 5]);
+      const locationPrefs = settings.work_location_preferences && typeof settings.work_location_preferences === 'object' ? settings.work_location_preferences : {};
+      setWorkLocationPreferences(Object.fromEntries(Object.entries(locationPrefs).map(([day, value]) => [day, value === 'home' || value === 'office' ? value : 'flexible'])));
       setNotificationStyle(settings.notification_style || 'default');
       const storedTheme = (settings.theme as Theme) || 'system';
       setTheme(storedTheme);
@@ -410,11 +413,13 @@ export default function Preferences() {
       workStart,
       workEnd,
       workDays: [...workDays],
+      workLocationPreferences: { ...workLocationPreferences },
     };
     const error = await persistUserSettings({
       work_start: nextWorkHours.workStart,
       work_end: nextWorkHours.workEnd,
       work_days: nextWorkHours.workDays,
+      work_location_preferences: workLocationPreferences,
     });
 
     if (error) {
@@ -718,12 +723,32 @@ export default function Preferences() {
           {DAY_OPTIONS.map((d) => (
             <button
               key={d.value}
+              type="button"
               className={workDays.includes(d.value) ? 'day-toggle-btn active' : 'day-toggle-btn'}
               onClick={() => toggleDay(d.value)}
-              aria-label={d.label}
+              aria-label={d.name}
+              aria-pressed={workDays.includes(d.value)}
             >
               {d.label}
             </button>
+          ))}
+        </div>
+        <div className="workday-location-preferences">
+          <span className="settings-label">Usual work location</span>
+          <p className="settings-hint">A starting preference for each working day. The actual day can always be different.</p>
+          {DAY_OPTIONS.filter((d) => workDays.includes(d.value)).map((d) => (
+            <label className="workday-location-row" key={d.value}>
+              <span>{d.name}</span>
+              <select
+                value={workLocationPreferences[String(d.value)] ?? 'flexible'}
+                onChange={(event) => setWorkLocationPreferences((current) => ({ ...current, [String(d.value)]: event.target.value as 'home' | 'office' | 'flexible' }))}
+                aria-label={d.name + ' usual work location'}
+              >
+                <option value="home">Work from home</option>
+                <option value="office">Work from office</option>
+                <option value="flexible">No default</option>
+              </select>
+            </label>
           ))}
         </div>
 
