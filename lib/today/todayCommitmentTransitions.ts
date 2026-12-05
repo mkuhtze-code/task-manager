@@ -18,7 +18,7 @@ function commitmentWindow(
   commitment: DayObjectCommitment,
   viewedDate: string,
 ): { minute: number; durationMins: number } | null {
-  if (commitment.all_day || commitment.status === 'done') return null;
+  if (commitment.all_day || commitment.status === 'done' || commitment.scheduled === false) return null;
   if (commitment.kind === 'travel' && commitment.calendarDate) {
     if (
       commitment.scheduled !== true ||
