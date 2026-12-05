@@ -13,6 +13,7 @@ import type { CaptureProposalItem } from '@/lib/capture/proposal';
 import { applyTaskLifecycle, approveInboxProposals, createSubtask, dismissInboxProposals, OperationalServiceError, reviseInboxProposal, reviseSubtask, reviseJob, reviseMeeting, reviseTripDay, reviseTravelActivity } from '@/lib/operations/operationalService';
 import { assessTravelDayWithMeetings } from '@/lib/travel/travelDaySequence';
 import { sortActivities, type SortMode } from '@/lib/travelSort';
+import { resolveScheduledDayAnchor } from '@/lib/travel/travelContext';
 import { parseTravelClock } from '@/lib/travel/travelFeasibility';
 
 export const runtime = 'nodejs';
@@ -441,7 +442,7 @@ export async function POST(request: NextRequest) {
     if (name === 'dokkit_assess_travel_day') {
       if (!hasOnlyKeys(args, ['tripDayId', 'timeZone']) || typeof args.tripDayId !== 'string' || !/^[0-9a-f-]{36}$/i.test(args.tripDayId) || typeof args.timeZone !== 'string' || !args.timeZone.trim() || args.timeZone.length > 100) return toolError(rpc.id, 'A valid tripDayId and IANA timeZone are required.');
       const { data: day, error: dayError } = await supabaseAdmin.from('trip_days')
-        .select('id,trip_id,date,day_start,day_end,drive_from_base_mins,base_lat,base_lng,updated_at')
+        .select('id,trip_id,date,day_start,day_end,arrival_time,departure_time,drive_from_base_mins,base_lat,base_lng,updated_at')
         .eq('id', args.tripDayId).maybeSingle();
       if (dayError) throw dayError;
       if (!day) return toolError(rpc.id, 'Trip day not found in this workspace.');
@@ -449,9 +450,11 @@ export async function POST(request: NextRequest) {
         .select('id').eq('id', day.trip_id).eq('user_id', auth.userId).maybeSingle();
       if (tripError) throw tripError;
       if (!trip) return toolError(rpc.id, 'Trip day not found in this workspace.');
-      const dayStartMins = parseTravelClock(day.day_start);
-      const dayEndMins = parseTravelClock(day.day_end);
-      if (dayStartMins === null || dayEndMins === null || dayEndMins <= dayStartMins) return toolError(rpc.id, 'This trip day has no valid saved work window. Dokkit cannot assess feasibility without it.');
+      const hasScheduledFlight = (stops ?? []).some((stop) => stop.activity_type === 'flight');
+      const dayAnchor = resolveScheduledDayAnchor(day, hasScheduledFlight);
+      const dayStartMins = dayAnchor.windowStartMins;
+      const dayEndMins = dayAnchor.windowEndMins;
+      if (!Number.isFinite(dayStartMins) || !Number.isFinite(dayEndMins) || dayEndMins <= dayStartMins) return toolError(rpc.id, 'This trip day has no valid saved work window. Dokkit cannot assess feasibility without it.');
       const { data: stops, error: stopsError } = await supabaseAdmin.from('activities')
         .select('id,text,activity_type,estimate_mins,status,order_index,drive_mins_to_next,time_type,fixed_time,stop_kind,presence,lat,lng')
         .eq('trip_day_id', day.id).eq('user_id', auth.userId).order('order_index', { ascending: true });
@@ -485,7 +488,7 @@ export async function POST(request: NextRequest) {
       const assessed = assessTravelDayWithMeetings({
         dayStartMins,
         dayEndMins,
-        baseDriveMins: day.drive_from_base_mins ?? null,
+        baseDriveMins: day.base_lat != null && day.base_lng != null && day.drive_from_base_mins != null && day.drive_from_base_mins > 0 ? day.drive_from_base_mins : null,
         stops: orderedStops.map((stop) => ({
           id: stop.id,
           fixedTime: stop.time_type === 'fixed' ? stop.fixed_time : null,
@@ -537,7 +540,7 @@ export async function POST(request: NextRequest) {
         }];
       });
       return toolResult(rpc.id, {
-        tripDay: { id: day.id, tripId: day.trip_id, date: day.date, dayStart: day.day_start, dayEnd: day.day_end, updatedAt: day.updated_at },
+        tripDay: { id: day.id, tripId: day.trip_id, date: day.date, dayStart: day.day_start, dayEnd: day.day_end, arrivalTime: day.arrival_time, departureTime: day.departure_time, updatedAt: day.updated_at },
         timeZone: args.timeZone,
         itineraryOrderPreserved: true,
         sortMode,
