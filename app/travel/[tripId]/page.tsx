@@ -61,6 +61,7 @@ import {
 import { allowCreate, classifyCaptureDockOutcome } from '@/lib/engine/dockOutcome';
 import { buildTravelEngineContext, resolveScheduledDayAnchor, selectInitialTripDay } from '@/lib/travel/travelContext';
 import { buildGoogleMapsDirectionsUrl, displayDriveEstimate } from '@/lib/travel/driveLegs';
+import { assessTravelDayWithMeetings } from '@/lib/travel/travelDaySequence';
 
 type Trip = {
   id: string;
@@ -1602,6 +1603,28 @@ export default function TripDayView() {
     [sortedActivities, selectedDay],
   );
 
+  // One deterministic sequence now assesses itinerary stops and linked meetings.
+  // A cross-surface leg stays unknown until the route provider supplies evidence.
+  const meetingTravelAssessment = useMemo(() => assessTravelDayWithMeetings({
+    dayStartMins: dayStartMinutes,
+    dayEndMins: dayEndMinutes,
+    baseDriveMins: baseDriveForFeasibility,
+    stops: sortedActivities.map((activity) => ({
+      id: activity.id,
+      fixedTime: activity.time_type === 'fixed' ? activity.fixed_time : null,
+      durationMins: activity.estimate_mins,
+      driveMinsToNext: activity.drive_mins_to_next > 0 ? activity.drive_mins_to_next : null,
+    })),
+    meetings: dayMeetings.map((meeting) => ({
+      id: meeting.id,
+      startAt: meeting.startAt,
+      durationMins: meeting.durationMins ?? 45,
+    })),
+  }), [dayStartMinutes, dayEndMinutes, baseDriveForFeasibility, sortedActivities, dayMeetings]);
+  const meetingTravelAssessments = useMemo(
+    () => Object.fromEntries(meetingTravelAssessment.meetings.map((meeting) => [meeting.id, meeting.status])),
+    [meetingTravelAssessment],
+  );
 
   // Meetings on selected trip day — full rows for capacity ANSWER + count for UI.
   useEffect(() => {
@@ -1792,7 +1815,7 @@ export default function TripDayView() {
         </div>
 
         {session?.user?.id && selectedDay && (
-          <TripDayMeetings userId={session.user.id} dateStr={selectedDay.date} />
+          <TripDayMeetings userId={session.user.id} dateStr={selectedDay.date} assessments={meetingTravelAssessments} />
         )}
 
         {activities.length === 0 && (
