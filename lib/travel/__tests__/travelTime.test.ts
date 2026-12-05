@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clockInTimeZone, zonedWallTimeToIso } from '@/lib/travel/travelTime';
+import { clockInTimeZone, dateInTimeZone, zonedWallTimeToIso } from '@/lib/travel/travelTime';
 
 describe('Travel timezone boundaries', () => {
   it('converts a local calendar day into the correct UTC interval', () => {
@@ -15,6 +15,10 @@ describe('Travel timezone boundaries', () => {
 
   it('returns a meeting clock in the configured workspace timezone', () => {
     expect(clockInTimeZone('2026-12-04T11:30:00.000Z', 'Pacific/Auckland')).toBe('00:30');
+  });
+
+  it('resolves the current calendar date in the workspace timezone', () => {
+    expect(dateInTimeZone(new Date('2026-12-04T11:30:00.000Z'), 'Pacific/Auckland')).toBe('2026-12-05');
   });
 
   it('falls back safely for an invalid stored timezone', () => {
