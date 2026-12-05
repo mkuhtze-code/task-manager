@@ -52,3 +52,16 @@ Today now builds a single read-only transition sequence from explicit fixed-time
 - Today surfaces tight/conflicting arrivals and route/window uncertainty beside the affected fixed-time item. The adapter is read-only and does not fetch routes, geocode, reorder, schedule or mutate records.
 
 This is the first live Today consumer of the universal transition contract. Job- and Meeting-owned adapters and agent-facing cross-surface assessment remain subsequent stages.
+
+## Workspace day assessment and MCP integration (Stage T3)
+
+The shared transition engine now has a workspace-day adapter exposed through `dokkit_assess_day_transitions` (`today:read`). It reads the canonical day projection and merges explicit fixed-time Tasks with timed Meetings and Calendar commitments in the requested IANA timezone.
+
+- Only explicit timed Tasks, scheduled Meeting records and timed Calendar commitments enter the sequence. Projected placements, inferred day-parts, carried-forward times, conditional work, deadlines and all-day commitments are excluded.
+- Meetings linked to a Job retain that Job's saved name and location as context. A linked Job location is not treated as a route estimate or silently copied into the Meeting's own place.
+- Jobs with a matching `scheduled_date` are returned as date-only anchors. They are deliberately not inserted into a clock sequence because Jobs have no authoritative appointment time.
+- The adapter uses the same deterministic transition engine as Today and Travel. Schedule gaps are calculated only when the preceding commitment duration is known; route evidence remains unknown unless a dedicated assessment has verified it.
+- The first window remains unknown because the workspace day has no single universal opening boundary.
+- Travel context is surfaced when available, while saved Trip-local route feasibility remains the responsibility of `dokkit_assess_travel_day`, which preserves its own Trip timezone and itinerary order.
+
+This is a read-only MCP operation. It does not write, reorder, schedule, geocode or fetch routes. The response explicitly identifies that route evidence was not assessed and directs agents to the Trip-local Travel assessment rather than treating missing evidence as zero.
