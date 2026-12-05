@@ -45,7 +45,7 @@ export async function POST(request: NextRequest) {
   if (body.stopIds.length) orders[body.date] = body.stopIds;
   else delete orders[body.date];
   const { error: saveError } = await supabaseAdmin.from('user_settings')
-    .update({ daily_mobility_route_orders: orders }).eq('user_id', auth.userId);
+    .upsert({ user_id: auth.userId, daily_mobility_route_orders: orders }, { onConflict: 'user_id' });
   if (saveError) return NextResponse.json({ error: 'Could not save the route order.' }, { status: 503 });
   return NextResponse.json({ ok: true, date: body.date, stopIds: body.stopIds, persisted: true },
     { headers: { 'Cache-Control': 'private, no-store' } });
