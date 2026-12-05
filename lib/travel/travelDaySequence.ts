@@ -125,13 +125,20 @@ export function remainingMeetingMinutes(
   meetings: TravelDaySequenceMeeting[],
   nowMinutes: number,
   isToday: boolean,
+  timeZone?: string,
 ): number {
   return meetings.reduce((sum, meeting) => {
     const duration = Number.isFinite(meeting.durationMins) ? Math.max(0, meeting.durationMins ?? 45) : 45;
     if (!isToday || !meeting.startAt) return sum + duration;
     const start = new Date(meeting.startAt);
     if (!Number.isFinite(start.getTime())) return sum + duration;
-    const startMins = start.getHours() * 60 + start.getMinutes();
+    let startMins = start.getHours() * 60 + start.getMinutes();
+    if (timeZone) {
+      const parts = new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(start);
+      const hour = Number(parts.find((part) => part.type === 'hour')?.value);
+      const minute = Number(parts.find((part) => part.type === 'minute')?.value);
+      if (Number.isFinite(hour) && Number.isFinite(minute)) startMins = hour * 60 + minute;
+    }
     return sum + Math.max(0, startMins + duration - Math.max(nowMinutes, startMins));
   }, 0);
 }
