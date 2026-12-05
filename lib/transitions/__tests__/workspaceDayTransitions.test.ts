@@ -114,6 +114,29 @@ describe('workspace day transition assessment', () => {
     });
   });
 
+  it('keeps saved route evidence unknown when a fixed Meeting shares a Travel stop clock', () => {
+    const result = assessWorkspaceDayTransitions({
+      ...base,
+      openWork: [],
+      commitments: [{
+        id: 'meeting-at-stop', type: 'meeting', title: 'Client review',
+        startAt: '2026-12-04T22:00:00.000Z', endAt: '2026-12-04T22:30:00.000Z',
+      }],
+      travel: {
+        present: true,
+        trip: { id: 'trip-1', timeZone: 'Pacific/Auckland', localDate: '2026-12-05' },
+        day: { id: 'trip-day-1', date: '2026-12-05', baseDriveMins: null },
+        stops: [
+          { id: 'stop-1', title: 'First site', status: 'pending', estimateMins: 15, timeType: 'fixed', fixedTime: '10:00', driveMinsToNext: 20, orderIndex: 0 },
+          { id: 'stop-2', title: 'Second site', status: 'pending', estimateMins: 30, timeType: 'fixed', fixedTime: '11:00', orderIndex: 1 },
+        ],
+      },
+    });
+    expect(result.sequence.map((item) => item.id)).toContain('meeting-at-stop');
+    const secondStopTransition = result.transitions.find((item) => item.to.id === 'stop-2');
+    expect(secondStopTransition?.evidence).toMatchObject({ status: 'unknown', durationMins: null });
+  });
+
   it('does not treat default-zero Travel route fields as verified evidence', () => {
     const result = assessWorkspaceDayTransitions({
       ...base,
