@@ -124,3 +124,10 @@
   .prefs-content { gap: 22px; }
   .prefs-content .settings-panel { padding: 14px; }
 }
+
+.workday-location-preferences { display: grid; gap: 8px; padding-top: 4px; }
+.workday-location-row { display: grid; grid-template-columns: minmax(90px,1fr) minmax(150px,220px); align-items: center; gap: 12px; color: var(--ink); font-size: 13px; font-weight: 600; }
+.workday-location-row select { width: 100%; min-height: 38px; padding: 0 10px; }
+@media (max-width: 480px) {
+  .workday-location-row { grid-template-columns: minmax(75px,1fr) minmax(145px,1.4fr); gap: 8px; }
+}
