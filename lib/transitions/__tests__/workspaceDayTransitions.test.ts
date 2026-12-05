@@ -76,6 +76,61 @@ describe('workspace day transition assessment', () => {
     });
   });
 
+  it('reuses saved Travel legs only between adjacent Trip-local stops in the merged sequence', () => {
+    const result = assessWorkspaceDayTransitions({
+      ...base,
+      openWork: [],
+      commitments: [],
+      travel: {
+        present: true,
+        trip: { id: 'trip-1', name: 'North Island', timeZone: 'Pacific/Auckland', localDate: '2026-12-05' },
+        day: { id: 'trip-day-1', date: '2026-12-05', baseDriveMins: 0 },
+        stops: [
+          { id: 'stop-1', title: 'Collect materials', status: 'pending', estimateMins: 15, timeType: 'fixed', fixedTime: '10:00', driveMinsToNext: 20, orderIndex: 0 },
+          { id: 'stop-2', title: 'Riverside site', status: 'pending', estimateMins: 30, timeType: 'fixed', fixedTime: '11:00', driveMinsToNext: null, orderIndex: 1 },
+        ],
+      },
+    });
+    expect(result.sequence.map((item) => item.id)).toEqual(['stop-1', 'stop-2']);
+    expect(result.transitions[0]).toMatchObject({
+      id: 'day-base->stop-1',
+      evidence: { status: 'known', source: 'saved_itinerary', durationMins: 0 },
+      availableMins: null,
+      status: 'unverifiable',
+    });
+    expect(result.transitions[1]).toMatchObject({
+      id: 'stop-1->stop-2',
+      evidence: { status: 'known', source: 'saved_itinerary', durationMins: 20 },
+      availableMins: 45,
+      slackMins: 25,
+      status: 'clear',
+    });
+  });
+
+  it('breaks a saved Travel leg when a Meeting is inserted between its stops', () => {
+    const result = assessWorkspaceDayTransitions({
+      ...base,
+      openWork: [],
+      commitments: [{
+        id: 'meeting-between', type: 'meeting', title: 'Client review',
+        startAt: '2026-12-04T21:30:00.000Z', endAt: '2026-12-04T21:45:00.000Z',
+      }],
+      travel: {
+        present: true,
+        trip: { id: 'trip-1', timeZone: 'Pacific/Auckland', localDate: '2026-12-05' },
+        day: { id: 'trip-day-1', date: '2026-12-05', baseDriveMins: null },
+        stops: [
+          { id: 'stop-1', title: 'First site', status: 'pending', estimateMins: 15, timeType: 'fixed', fixedTime: '10:00', driveMinsToNext: 20, orderIndex: 0 },
+          { id: 'stop-2', title: 'Second site', status: 'pending', estimateMins: 30, timeType: 'fixed', fixedTime: '11:00', orderIndex: 1 },
+        ],
+      },
+    });
+    expect(result.sequence.map((item) => item.id)).toEqual(['stop-1', 'meeting-between', 'stop-2']);
+    expect(result.transitions[1].evidence).toMatchObject({ status: 'unknown', durationMins: null });
+    expect(result.transitions[2].evidence).toMatchObject({ status: 'unknown', durationMins: null });
+    expect(result.transitions[2].status).toBe('unverifiable');
+  });
+
   it('does not place a commitment on the requested day using UTC date when its local date differs', () => {
     const result = assessWorkspaceDayTransitions({
       ...base,
