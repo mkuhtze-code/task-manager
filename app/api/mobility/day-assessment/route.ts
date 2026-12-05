@@ -223,7 +223,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'A valid date and workLocation (home, office, flexible, or null to use the weekday default) are required.' }, { status: 400 });
   }
   const { data: settings, error: readError } = await supabaseAdmin.from('user_settings')
-    .select('timezone,daily_work_location_overrides')
+    .select('timezone,work_location_preferences,daily_work_location_overrides')
     .eq('user_id', auth.userId).maybeSingle();
   if (readError) return NextResponse.json({ error: 'Could not read work-location settings.' }, { status: 503 });
   const timeZone = settings?.timezone || 'UTC';
