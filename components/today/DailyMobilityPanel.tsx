@@ -21,11 +21,11 @@ function PlanSummary({ label, plan, timeZone, geometry, pinnedStopIds, onMove, s
   label: string; plan: Plan; timeZone: string; geometry?: { encodedPolyline: string; mapImageDataUrl?: string | null } | null;
   pinnedStopIds: string[]; onMove: (id: string, direction: -1 | 1) => void; savingOrder: boolean;
 }) {
-  const orderableStops = plan.stops.filter((item) => !item.stop.fixedStartAt && /^(task|meeting|job):/.test(item.stop.id));
+  const orderableStops = plan.stops.filter((item) => item.arrivalAt && !item.stop.fixedStartAt && /^(task|meeting|job):/.test(item.stop.id));
   return <div className="daily-mobility-mode">
     <div className="daily-mobility-mode-head"><strong>{label}</strong><span>{plan.totalDriveMins == null ? 'Route incomplete' : `${plan.totalDriveMins} min driving`}</span></div>
     <div className="daily-mobility-mode-status">{plan.status.replace('_', ' ')}</div>
-    <DailyMobilityMap encodedPolyline={geometry?.encodedPolyline} mapImageDataUrl={geometry?.mapImageDataUrl} stops={plan.stops.map((item) => ({
+    <DailyMobilityMap encodedPolyline={geometry?.encodedPolyline} mapImageDataUrl={geometry?.mapImageDataUrl} stops={plan.stops.filter((item) => item.arrivalAt).map((item) => ({
       id: item.stop.id, label: item.stop.label, lat: item.stop.lat ?? null, lng: item.stop.lng ?? null,
     }))} label={label} />
     {plan.stops.length > 0 && <ol className="daily-mobility-stop-list">{plan.stops.map((item) => <li key={item.stop.id}>
@@ -63,7 +63,7 @@ export default function DailyMobilityPanel({ date }: { date: string }) {
   async function moveStop(mode: 'home' | 'office', stopId: string, direction: -1 | 1) {
     const plan = payload?.assessment?.[mode];
     if (!plan) return;
-    const ids = plan.stops.filter((item) => !item.stop.fixedStartAt && /^(task|meeting|job):/.test(item.stop.id)).map((item) => item.stop.id);
+    const ids = plan.stops.filter((item) => item.arrivalAt && !item.stop.fixedStartAt && /^(task|meeting|job):/.test(item.stop.id)).map((item) => item.stop.id);
     const index = ids.indexOf(stopId);
     const next = index + direction;
     if (index < 0 || next < 0 || next >= ids.length) return;
