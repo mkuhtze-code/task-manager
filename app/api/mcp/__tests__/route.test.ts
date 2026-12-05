@@ -64,6 +64,32 @@ describe('remote MCP transport',()=>{
   expect(byName.get('dokkit_dismiss_inbox_proposals')?.inputSchema.required).toContain('confirmed');
   expect(body.result.tools.every((tool:{name:string})=>!/(account|profile|preference|security|billing|entitlement|connection)/i.test(tool.name))).toBe(true);
  });
+
+ it('returns the same ordered stop and meeting sequence used by the Travel planner',async()=>{
+  const day={id:'day-1',trip_id:'trip-1',date:'2026-12-05',day_start:'08:00',day_end:'18:00',drive_from_base_mins:15,updated_at:'2026-12-01T00:00:00.000Z'};
+  const stop={id:'stop-1',text:'Harbour site',activity_type:'stop',estimate_mins:30,status:'pending',order_index:0,drive_mins_to_next:20,time_type:'fixed',fixed_time:'12:00',stop_kind:'work',presence:'duration'};
+  const meeting={id:'meeting-1',text:'Supplier review',start_time:'2026-12-04T21:30:00.000Z',duration_mins:45,status:'scheduled'};
+  dbFrom.mockImplementation((table:string)=>{
+   const query:any={
+    select:vi.fn(()=>query),eq:vi.fn(()=>query),gte:vi.fn(()=>query),lt:vi.fn(()=>query),in:vi.fn(()=>query),
+    maybeSingle:vi.fn(()=>Promise.resolve({data:table==='trip_days'?day:table==='trips'?{id:'trip-1'}:null,error:null})),
+    order:vi.fn(()=>table==='activities'?Promise.resolve({data:[stop],error:null}):query),
+    limit:vi.fn(()=>Promise.resolve({data:table==='meetings'?[meeting]:[],error:null})),
+   };
+   return query;
+  });
+  const response=await POST(request({jsonrpc:'2.0',id:31,method:'tools/call',params:{name:'dokkit_assess_travel_day',arguments:{tripDayId:'11111111-1111-4111-8111-111111111111',timeZone:'Pacific/Auckland'}}}));
+  const body=await response.json();
+  expect(body.result.isError).toBe(false);
+  expect(body.result.structuredContent.sequence.map((item:{kind:string;id:string})=>[item.kind,item.id])).toEqual([
+   ['meeting','meeting-1'],['stop','stop-1'],
+  ]);
+  expect(body.result.structuredContent.sequence[0]).toMatchObject({
+   title:'Supplier review',startTimeLocal:'10:30',status:'clear',latestDepartureMins:615,
+  });
+  expect(body.result.structuredContent.persistedRecordsChanged).toBe(false);
+ });
+
  it('requires explicit confirmation for task lifecycle operations',async()=>{
   const response=await POST(request({jsonrpc:'2.0',id:19,method:'tools/call',params:{name:'dokkit_start_task',arguments:{taskId:'11111111-1111-4111-8111-111111111111',requestId:'22222222-2222-4222-8222-222222222222',expectedUpdatedAt:'2026-12-05T00:00:00.000Z'}}}));
   const body=await response.json();
