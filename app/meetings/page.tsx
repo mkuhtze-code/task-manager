@@ -28,6 +28,8 @@ import { useSurfaceReturnState } from '@/hooks/useSurfaceReturnState';
 import { registerDesktopPrimaryAction } from '@/lib/captureOpen';
 import { MeetingsInstrument } from '@/components/meetings/MeetingsInstrument';
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
+import { useSurfaceTransitionAssessment } from '@/hooks/useSurfaceTransitionAssessment';
+import SurfaceTransitionPanel from '@/components/transitions/SurfaceTransitionPanel';
 
 type MeetingsListFilter = 'all' | 'upcoming' | 'past';
 
@@ -232,6 +234,9 @@ export default function MeetingsHome() {
       id ? jobs.find((j) => j.id === id)?.name ?? null : null,
     [jobs]
   );
+
+  const transitionDay = selectedDate ?? localDateStr(now);
+  const transitionContext = useSurfaceTransitionAssessment(transitionDay, Boolean(session?.user?.id) && !loading && canMeetings);
 
   const surface = useMemo(
     () =>
@@ -450,6 +455,8 @@ export default function MeetingsHome() {
 
         <input className="surface-search" type="search" aria-label="Search meetings" placeholder="Search meetings" value={search} onChange={(event) => setSearch(event.target.value)} />
       </div>
+
+      <SurfaceTransitionPanel assessment={transitionContext.assessment} loading={transitionContext.loading} error={transitionContext.error} day={transitionDay} surface="meetings" />
 
       {error ? (
         <button
