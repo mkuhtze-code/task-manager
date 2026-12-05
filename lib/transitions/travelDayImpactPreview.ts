@@ -8,7 +8,7 @@ export type TravelImpactSnapshot = {
   dayStartMins: number;
   dayEndMins: number;
   baseDriveMins: number | null;
-  stops: TravelDaySequenceStop[];
+  stops: Array<TravelDaySequenceStop & { title?: string }>;
   meetings: TravelDaySequenceMeeting[];
   dateOnlyJobs: Array<{ id: string; name: string; scheduledDate: string }>;
 };
@@ -98,12 +98,24 @@ export function previewTravelDayChange(snapshots: TravelImpactSnapshot[], change
       projectedStatusCounts: counts(next.transitions),
       impacts: changedTransitions(prior.transitions, next.transitions),
       dateOnlyJobs: snapshot.dateOnlyJobs,
-      sequence: next.assessment.stops,
+      sequence: snapshot.stops.map((stop) => ({ id: stop.id, title: stop.title ?? stop.id })),
     };
   });
+  const baselineStatusCounts = { clear: 0, tight: 0, conflict: 0, unverifiable: 0 };
+  const projectedStatusCounts = { clear: 0, tight: 0, conflict: 0, unverifiable: 0 };
+  for (const day of days) {
+    for (const key of Object.keys(baselineStatusCounts) as Array<keyof typeof baselineStatusCounts>) {
+      baselineStatusCounts[key] += day.beforeStatusCounts[key];
+      projectedStatusCounts[key] += day.projectedStatusCounts[key];
+    }
+  }
   return {
     operation: change.operation,
     days,
+    baselineStatusCounts,
+    projectedStatusCounts,
+    impacts: days.flatMap((day) => day.impacts),
+    sequence: days.flatMap((day) => day.sequence),
     authority: 'preview_only' as const,
     persistedRecordsChanged: false as const,
     routeEvidence: 'saved_only' as const,
