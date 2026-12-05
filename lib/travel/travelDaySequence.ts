@@ -107,3 +107,19 @@ export function assessTravelDayWithMeetings(args: {
     }),
   };
 }
+
+/** Remaining meeting occupancy for the selected Travel day, in local wall-clock minutes. */
+export function remainingMeetingMinutes(
+  meetings: TravelDaySequenceMeeting[],
+  nowMinutes: number,
+  isToday: boolean,
+): number {
+  return meetings.reduce((sum, meeting) => {
+    const duration = Number.isFinite(meeting.durationMins) ? Math.max(0, meeting.durationMins) : 0;
+    if (!isToday || !meeting.startAt) return sum + duration;
+    const start = new Date(meeting.startAt);
+    if (!Number.isFinite(start.getTime())) return sum + duration;
+    const startMins = start.getHours() * 60 + start.getMinutes();
+    return sum + Math.max(0, startMins + duration - Math.max(nowMinutes, startMins));
+  }, 0);
+}
