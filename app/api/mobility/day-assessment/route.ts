@@ -44,6 +44,7 @@ async function calculateRouteGeometry(
   apiKey: string,
 ): Promise<RouteGeometry | null> {
   if (points.length < 2) return null;
+  if (points.length === 2 && points[0].lat === points[1].lat && points[0].lng === points[1].lng) return null;
   const [origin, ...tail] = points;
   const destination = tail[tail.length - 1];
   const intermediates = tail.slice(0, -1);
