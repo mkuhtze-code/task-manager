@@ -54,8 +54,15 @@ describe('workspace day transition assessment', () => {
         { id: 'carried', title: 'Carried', intendedTime: '11:00', placementState: 'timed', isCarriedForward: true },
         { id: 'conditional', title: 'Conditional', intendedTime: '12:00', placementState: 'timed', timeRole: 'conditional' },
         { id: 'deadline', title: 'Deadline', intendedTime: '13:00', placementState: 'timed', timeRole: 'deadline' },
+        { id: 'future-due', title: 'Future reminder', intendedTime: '14:00', placementState: 'timed', dueDate: '2026-12-06' },
       ],
       commitments: [{ ...base.commitments[0], id: 'all-day', allDay: true }],
+      travel: {
+        present: true,
+        trip: { id: 'trip-1', timeZone: 'Pacific/Auckland', localDate: '2026-12-05' },
+        day: { id: 'trip-day-1', date: '2026-12-05', baseDriveMins: null },
+        stops: [{ id: 'all-day-stop', title: 'Work all day', status: 'pending', presence: 'all_day', timeType: 'fixed', fixedTime: '09:00', orderIndex: 0 }],
+      },
     });
     expect(result.sequence).toEqual([]);
     expect(result.transitions).toEqual([]);
