@@ -32,15 +32,15 @@ describe('shared commitment transition assessment', () => {
       dayStartMins: 8 * 60,
       items: [
         { id: 'meeting-a', kind: 'meeting', fixedStartMins: 9 * 60, durationMins: 60, incomingTravelMins: 15 },
-        { id: 'job-b', kind: 'job', fixedStartMins: 10 * 60 + 45, durationMins: 90, incomingTravelMins: 30 },
+        { id: 'job-b', kind: 'job', fixedStartMins: 10 * 60 + 15, durationMins: 90, incomingTravelMins: 30 },
       ],
     });
 
     expect(transitions[1]).toMatchObject({
       id: 'meeting-a->job-b',
-      requiredMins: 90,
-      availableMins: 45,
-      slackMins: -45,
+      requiredMins: 30,
+      availableMins: 15,
+      slackMins: -15,
       status: 'conflict',
     });
   });
