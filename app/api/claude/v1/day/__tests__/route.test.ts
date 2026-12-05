@@ -76,6 +76,7 @@ describe('read-only day API travel projection', () => {
         day_end: '16:00',
         arrival_time: null,
         departure_time: null,
+        drive_from_base_mins: 0,
       },
       activities: [{
         id: 'stop-1',
@@ -87,6 +88,10 @@ describe('read-only day API travel projection', () => {
         job_id: 'job-1',
         activity_type: 'stop',
         location_text: 'Mellons Bay',
+        time_type: 'flexible',
+        fixed_time: null,
+        drive_mins_to_next: 0,
+        order_index: 0,
       }],
     };
 
@@ -107,11 +112,15 @@ describe('read-only day API travel projection', () => {
     expect(response.status).toBe(200);
     expect(body.travel).toMatchObject({
       trip: { id: 'trip-1', name: 'Riverside site day', intent: 'work', timeZone: 'Pacific/Auckland', localDate: '2026-12-02' },
-      day: { id: 'trip-day-1', date: '2026-12-02' },
+      day: { id: 'trip-day-1', date: '2026-12-02', baseDriveMins: 0 },
       stops: [{
         id: 'stop-1',
         title: 'Work on site all day',
         location: 'Mellons Bay',
+        timeType: 'flexible',
+        fixedTime: null,
+        driveMinsToNext: 0,
+        orderIndex: 0,
         job: { id: 'job-1', name: 'Riverside', location: 'Mellons Bay' },
       }],
       impact: { mode: 'all_day', blockedMins: 420, requestedBlockedMins: 480, workStopCount: 1 },

@@ -52,3 +52,16 @@ Today now builds a single read-only transition sequence from explicit fixed-time
 - Today surfaces tight/conflicting arrivals and route/window uncertainty beside the affected fixed-time item. The adapter is read-only and does not fetch routes, geocode, reorder, schedule or mutate records.
 
 This is the first live Today consumer of the universal transition contract. Job- and Meeting-owned adapters and agent-facing cross-surface assessment remain subsequent stages.
+
+## Workspace day assessment and MCP integration (Stage T3)
+
+The shared transition engine now has a workspace-day adapter exposed through `dokkit_assess_day_transitions` (`today:read`). It reads the canonical day projection and merges explicit fixed-time Tasks with timed Meetings and Calendar commitments in the requested IANA timezone.
+
+- Only explicit timed Tasks, scheduled Meeting records and timed Calendar commitments enter the sequence. Projected placements, inferred day-parts, carried-forward times, conditional work, deadlines and all-day commitments are excluded.
+- Meetings linked to a Job retain that Job's saved name and location as context. A linked Job location is not treated as a route estimate or silently copied into the Meeting's own place.
+- Jobs with a matching `scheduled_date` are returned as date-only anchors. They are deliberately not inserted into a clock sequence because Jobs have no authoritative appointment time.
+- The adapter uses the same deterministic transition engine as Today and Travel. Schedule gaps are calculated only when the preceding commitment duration is known. Positive saved Travel base/stop legs are used only when the adjacent Travel stops remain adjacent in the merged chronological sequence. Persisted zero values remain unknown because the schema defaults these columns to zero and has no provenance flag to distinguish an explicit zero.
+- The first window remains unknown because the workspace day has no single universal opening boundary.
+- Fixed-time Travel stops are included only when the saved Trip-local date matches the requested day. A Meeting, Task or Calendar commitment between two stops breaks reuse of their saved route leg. `dokkit_assess_travel_day` remains available for the full Trip-local work-window assessment and authoritative itinerary sequence.
+
+This is a read-only MCP operation. It does not write, reorder, schedule, geocode or fetch routes. The response identifies when saved Trip-local route evidence is used and directs agents to the Trip-local Travel assessment for the full itinerary work-window analysis. Missing evidence is never treated as zero.
