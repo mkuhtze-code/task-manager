@@ -128,6 +128,7 @@ export async function GET(request: NextRequest) {
     day_end: string | null;
     arrival_time: string | null;
     departure_time: string | null;
+    drive_from_base_mins: number | null;
   } | null = null;
   let travelStops: DayTravelStop[] = [];
   if (trip) {
