@@ -126,6 +126,41 @@ describe('Today universal commitment transitions', () => {
     expect(transitions[1].evidence).toMatchObject({ status: 'unknown', durationMins: null });
   });
 
+  it('does not reinterpret a Travel stop from another Trip-local date in the device timezone', () => {
+    const transitions = deriveTodayCommitmentTransitions({
+      ...base,
+      rows: [],
+      commitments: [{
+        id: 'other-trip-day',
+        title: 'Airport transfer',
+        start_at: '2026-12-05T09:00:00',
+        end_at: '2026-12-05T10:00:00',
+        all_day: false,
+        kind: 'travel',
+        calendarDate: '2026-12-06',
+        localStartMinute: 600,
+        localEndMinute: 660,
+      }],
+    });
+    expect(transitions).toEqual([]);
+  });
+
+  it('does not calculate a schedule gap when the previous commitment duration is unknown', () => {
+    const transitions = deriveTodayCommitmentTransitions({
+      ...base,
+      rows: [
+        { task: { id: 'a', intended_time: '09:00', status: 'open', drive_mins_to_next: 20 }, remainingForThis: Number.NaN },
+        row('b', '10:00', 30),
+      ],
+    });
+    expect(transitions[1]).toMatchObject({
+      id: 'a->b',
+      evidence: { status: 'known', durationMins: 20 },
+      availableMins: null,
+      status: 'unverifiable',
+    });
+  });
+
   it('does not use route legs when Today is not in geo-aware mode', () => {
     const transitions = deriveTodayCommitmentTransitions({
       ...base,
