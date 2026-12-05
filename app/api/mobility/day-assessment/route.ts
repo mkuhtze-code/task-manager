@@ -273,12 +273,12 @@ export async function GET(request: NextRequest) {
   const routeGeometry = apiKey ? await Promise.all([
     calculateRouteGeometry([
       homeStartPoint!,
-      ...assessment.home.stops.filter((item) => item.arrivalAt).map((item) => ({ id: item.stop.id, label: item.stop.label, lat: item.stop.lat!, lng: item.stop.lng! })),
+      ...assessment.home.stops.filter((item) => item.arrivalAt && item.stop.kind !== 'home').map((item) => ({ id: item.stop.id, label: item.stop.label, lat: item.stop.lat!, lng: item.stop.lng! })),
       homeEndPoint!,
     ], startAt.toISOString(), apiKey),
     calculateRouteGeometry([
       homeStartPoint!, officeStartPoint!,
-      ...assessment.office.stops.filter((item) => item.arrivalAt).map((item) => ({ id: item.stop.id, label: item.stop.label, lat: item.stop.lat!, lng: item.stop.lng! })),
+      ...assessment.office.stops.filter((item) => item.arrivalAt && item.stop.kind !== 'home').map((item) => ({ id: item.stop.id, label: item.stop.label, lat: item.stop.lat!, lng: item.stop.lng! })),
       homeEndPoint!,
     ], startAt.toISOString(), apiKey),
   ]) : [null, null];
