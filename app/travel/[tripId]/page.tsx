@@ -62,7 +62,7 @@ import { allowCreate, classifyCaptureDockOutcome } from '@/lib/engine/dockOutcom
 import { buildTravelEngineContext, resolveScheduledDayAnchor, selectInitialTripDay } from '@/lib/travel/travelContext';
 import { buildGoogleMapsDirectionsUrl, displayDriveEstimate } from '@/lib/travel/driveLegs';
 import { assessTravelDayWithMeetings, remainingMeetingMinutes } from '@/lib/travel/travelDaySequence';
-import { clockInTimeZone, zonedWallTimeToIso } from '@/lib/travel/travelTime';
+import { clockInTimeZone, dateInTimeZone, zonedWallTimeToIso } from '@/lib/travel/travelTime';
 
 type Trip = {
   id: string;
@@ -1567,14 +1567,15 @@ export default function TripDayView() {
   const dayAnchor = resolveScheduledDayAnchor(selectedDay ?? {}, hasScheduledFlight);
   const dayStartMinutes = selectedDay ? dayAnchor.windowStartMins : 0;
   const dayEndMinutes = selectedDay ? dayAnchor.windowEndMins : 0;
-  const nowMinutesOfDay = now.getHours() * 60 + now.getMinutes();
+  const nowClock = clockInTimeZone(now.toISOString(), travelTimeZone) || '00:00';
+  const nowMinutesOfDay = timeStringToMinutes(nowClock);
 
-  const todayStr = localDateISO(now);
+  const todayStr = dateInTimeZone(now, travelTimeZone);
   const isToday = selectedDay?.date === todayStr;
   const minutesLeftToday = isToday ? Math.max(dayEndMinutes - Math.max(nowMinutesOfDay, dayStartMinutes), 0) : Math.max(dayEndMinutes - dayStartMinutes, 0);
 
   const driveFromBase = selectedDay?.drive_from_base_mins || 0;
-  const meetingPlannedMins = remainingMeetingMinutes(dayMeetings, nowMinutesOfDay, isToday);
+  const meetingPlannedMins = remainingMeetingMinutes(dayMeetings, nowMinutesOfDay, isToday, travelTimeZone);
   const plannedMins = driveFromBase + activities.reduce((sum, a) => sum + a.estimate_mins + a.drive_mins_to_next, 0) + meetingPlannedMins;
   const overloaded = minutesLeftToday > 0 && plannedMins > minutesLeftToday;
   const spareMins = minutesLeftToday - plannedMins;
