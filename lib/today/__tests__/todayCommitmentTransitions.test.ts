@@ -1,0 +1,124 @@
+import { describe, expect, it } from 'vitest';
+import { deriveTodayCommitmentTransitions } from '@/lib/today/todayCommitmentTransitions';
+
+const row = (id: string, time: string, duration: number, drive?: number, location = true) => ({
+  task: {
+    id,
+    text: id,
+    intended_time: time,
+    surface_date: '2026-12-05',
+    status: 'open',
+    time_role: 'act',
+    location_text: location ? 'Site ' + id : null,
+    drive_mins_to_next: drive ?? null,
+  },
+  remainingForThis: duration,
+  isLocated: location,
+  locatedIdx: 0,
+});
+
+const base = {
+  commitments: [],
+  locatedInOrder: [{ id: 'a', drive_mins_to_next: 20 }, { id: 'b' }],
+  geoAware: true,
+  driveFromBaseMins: 15,
+  dayStartMins: null,
+  viewedDate: '2026-12-05',
+};
+
+describe('Today universal commitment transitions', () => {
+  it('uses saved route evidence only for adjacent located tasks and keeps the day opening unknown', () => {
+    const transitions = deriveTodayCommitmentTransitions({
+      ...base,
+      rows: [row('a', '09:00', 30, 20), row('b', '10:00', 30)],
+    });
+    expect(transitions).toHaveLength(2);
+    expect(transitions[0]).toMatchObject({
+      id: 'day-base->a',
+      evidence: { status: 'known', source: 'verified_provider', durationMins: 15 },
+      availableMins: null,
+      status: 'unverifiable',
+    });
+    expect(transitions[1]).toMatchObject({
+      id: 'a->b',
+      evidence: { status: 'known', source: 'verified_provider', durationMins: 20 },
+      availableMins: 30,
+      slackMins: 10,
+      status: 'tight',
+    });
+  });
+
+  it('breaks route adjacency when a meeting is inserted between located tasks', () => {
+    const transitions = deriveTodayCommitmentTransitions({
+      ...base,
+      rows: [row('a', '09:00', 30, 20), row('b', '11:00', 30)],
+      commitments: [{
+        id: 'meeting-1',
+        title: 'Supplier review',
+        start_at: '2026-12-05T10:00:00',
+        end_at: '2026-12-05T10:30:00',
+        all_day: false,
+        kind: 'meeting',
+        detail: 'Supplier office',
+      }],
+    });
+    expect(transitions.map((item) => item.id)).toEqual([
+      'day-base->a',
+      'a->meeting-1',
+      'meeting-1->b',
+    ]);
+    expect(transitions[1].evidence.status).toBe('unknown');
+    expect(transitions[2].evidence.status).toBe('unknown');
+    expect(transitions[2].status).toBe('unverifiable');
+  });
+
+  it('does not promote projected, inferred, conditional, completed or carried times into fixed anchors', () => {
+    const transitions = deriveTodayCommitmentTransitions({
+      ...base,
+      rows: [
+        row('projected', 'not-a-clock', 30),
+        { task: { id: 'conditional', intended_time: '11:00', time_role: 'conditional', status: 'open' }, remainingForThis: 20 },
+        { task: { id: 'done', intended_time: '12:00', status: 'done' }, remainingForThis: 0 },
+        { task: { id: 'carried', intended_time: '13:00', surface_date: '2026-12-04', status: 'open' }, remainingForThis: 20 },
+        { task: { id: 'future', intended_time: '14:00', surface_date: '2026-12-06', status: 'open' }, remainingForThis: 20 },
+      ],
+    });
+    expect(transitions).toEqual([]);
+  });
+
+  it('uses Trip-local wall-clock anchors for Travel commitments', () => {
+    const transitions = deriveTodayCommitmentTransitions({
+      ...base,
+      rows: [],
+      commitments: [{
+        id: 'travel-stop',
+        title: 'Collect keys',
+        start_at: '2026-12-05T00:00:00.000Z',
+        end_at: '2026-12-05T00:00:00.000Z',
+        all_day: false,
+        kind: 'travel',
+        calendarDate: '2026-12-05',
+        localStartMinute: 780,
+        localEndMinute: 810,
+        scheduled: true,
+      }],
+    });
+    expect(transitions[0]).toMatchObject({
+      id: 'day-base->travel-stop',
+      to: { kind: 'travel' },
+      fixedStartMins: undefined,
+      availableMins: null,
+      status: 'unverifiable',
+    });
+    expect(transitions[0].to.id).toBe('travel-stop');
+  });
+
+  it('does not use route legs when Today is not in geo-aware mode', () => {
+    const transitions = deriveTodayCommitmentTransitions({
+      ...base,
+      geoAware: false,
+      rows: [row('a', '09:00', 30, 20)],
+    });
+    expect(transitions[0].evidence.status).toBe('unknown');
+  });
+});
