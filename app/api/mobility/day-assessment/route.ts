@@ -36,6 +36,49 @@ function coords(id: string, label: string, lat: unknown, lng: unknown): Mobility
       typeof lng !== 'number' || !Number.isFinite(lng) || lng < -180 || lng > 180) return null;
   return { id, label, lat, lng };
 }
+
+type RouteGeometry = { encodedPolyline: string; distanceMeters: number | null; durationMins: number | null; calculatedAt: string; source: 'google_routes_traffic_aware' };
+async function calculateRouteGeometry(
+  points: MobilityCoordinate[],
+  departureAt: string,
+  apiKey: string,
+): Promise<RouteGeometry | null> {
+  if (points.length < 2) return null;
+  const [origin, ...tail] = points;
+  const destination = tail[tail.length - 1];
+  const intermediates = tail.slice(0, -1);
+  try {
+    const response = await fetch('https://routes.googleapis.com/directions/v2:computeRoutes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': apiKey,
+        'X-Goog-FieldMask': 'routes.polyline.encodedPolyline,routes.distanceMeters,routes.duration' },
+      body: JSON.stringify({
+        origin: { location: { latLng: { latitude: origin.lat, longitude: origin.lng } } },
+        destination: { location: { latLng: { latitude: destination.lat, longitude: destination.lng } } },
+        intermediates: intermediates.map((point) => ({ location: { latLng: { latitude: point.lat, longitude: point.lng } } })),
+        travelMode: 'DRIVE', routingPreference: 'TRAFFIC_AWARE_OPTIMAL',
+        departureTime: departureAt, polylineQuality: 'HIGH',
+      }),
+      signal: AbortSignal.timeout(12000),
+    });
+    if (!response.ok) {
+      console.error('[mobility.day-assessment] route geometry provider failure', response.status);
+      return null;
+    }
+    const payload = await response.json() as { routes?: Array<{ polyline?: { encodedPolyline?: string }; distanceMeters?: number; duration?: string }> };
+    const route = payload.routes?.[0];
+    const encodedPolyline = route?.polyline?.encodedPolyline;
+    if (!encodedPolyline) return null;
+    const seconds = typeof route.duration === 'string' ? Number(route.duration.replace(/s$/, '')) : Number.NaN;
+    return { encodedPolyline, distanceMeters: typeof route.distanceMeters === 'number' ? route.distanceMeters : null,
+      durationMins: Number.isFinite(seconds) ? Math.ceil(seconds / 60) : null,
+      calculatedAt: new Date().toISOString(), source: 'google_routes_traffic_aware' };
+  } catch (error) {
+    console.error('[mobility.day-assessment] route geometry request failed', error);
+    return null;
+  }
+}
+
 function mins(value: unknown): number | null {
   const n = Number(value);
   return Number.isFinite(n) && n > 0 && n <= 1440 ? Math.ceil(n) : null;
@@ -206,9 +249,22 @@ export async function GET(request: NextRequest) {
     home: redactHomeAnchor(assessment.home),
     office: redactHomeAnchor(assessment.office),
   };
+  const routeGeometry = apiKey ? await Promise.all([
+    calculateRouteGeometry([
+      homeStartPoint!,
+      ...assessment.home.stops.filter((item) => item.arrivalAt).map((item) => ({ id: item.stop.id, label: item.stop.label, lat: item.stop.lat!, lng: item.stop.lng! })),
+      homeEndPoint!,
+    ], startAt.toISOString(), apiKey),
+    calculateRouteGeometry([
+      homeStartPoint!, officeStartPoint!,
+      ...assessment.office.stops.filter((item) => item.arrivalAt).map((item) => ({ id: item.stop.id, label: item.stop.label, lat: item.stop.lat!, lng: item.stop.lng! })),
+      homeEndPoint!,
+    ], startAt.toISOString(), apiKey),
+  ]) : [null, null];
   return NextResponse.json({
     schemaVersion: 1, assessment: publicAssessment, unresolved, commitmentsConsidered: stops.length, workLocation,
     pinnedStopIds: (() => { const orders = settings?.daily_mobility_route_orders; const value = orders && typeof orders === 'object' && !Array.isArray(orders) ? (orders as Record<string, unknown>)[day] : null; return Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : []; })(),
+    routeGeometry: { home: routeGeometry[0], office: routeGeometry[1] },
     provider: stops.length ? 'google_routes_traffic_aware' : 'none',
     routeAssumptions: { departureAt: startAt.toISOString(), configuredWorkStart: configuredStartAt.toISOString(), workStart: settings?.work_start || '08:00', timeZone,
       privateAnchorsUsed: true, rawAnchorAddressesReturned: false },
