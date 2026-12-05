@@ -221,6 +221,9 @@ Supabase currently supports standard OIDC scopes rather than custom API scopes. 
 - `dokkit_create_meeting` (`meetings:manage`) — record a meeting after explicit user instruction; requires a stable UUID `requestId` for idempotency.
 - `dokkit_create_trip` (`travel:manage`) — create a trip and all of its calendar days atomically; a UUID request key makes retries safe.
 - `dokkit_list_meetings` (`meetings:read`) — read meetings and attendees in a bounded workspace-local date range. Always supply an IANA `timeZone`; results retain the UTC instant and add `startTimeLocal`, `timeZone`, and `titleTimeMismatch` so title/time disagreements are visible.
+- `dokkit_list_travel_records` (`travel:read`) — read typed Trip vault evidence (flight, accommodation, ground transport, reservation, activity, insurance, correspondence, note, other).
+- `dokkit_create_travel_record` (`travel:manage`) — create a typed vault record with stable UUID requestId and explicit confirmation. It does not create an itinerary stop.
+- `dokkit_revise_travel_record` (`travel:manage`) — revise a vault record using expectedUpdatedAt and explicit confirmation. Trip/day/activity links are checked against workspace ownership.
 - `dokkit_list_travel` (`travel:read`) — read trips, days and stops in a bounded date range.
 - `dokkit_assess_travel_day` (`travel:read`) — run the same deterministic day-sequence feasibility engine used by Travel, including meetings interpreted in the Trip's saved IANA timezone and known route evidence. A caller-supplied timezone cannot override the saved Trip clock. It returns the exact ordered stop/meeting sequence with per-item timing, route confidence, slack/latest departure, plus day-level feasibility. It is read-only, preserves itinerary order and never turns missing route evidence into zero.
 - `dokkit_create_trip` (`travel:manage`) — create a trip and its full date range atomically.

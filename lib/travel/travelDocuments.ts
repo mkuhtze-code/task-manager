@@ -3,6 +3,17 @@
  * Deterministic helpers only; no LLM.
  */
 
+export type TravelRecordKind =
+  | 'flight'
+  | 'accommodation'
+  | 'ground_transport'
+  | 'reservation'
+  | 'activity'
+  | 'insurance'
+  | 'correspondence'
+  | 'note'
+  | 'other';
+
 export type TravelDocType =
   | 'flight'
   | 'booking'
@@ -10,6 +21,35 @@ export type TravelDocType =
   | 'email'
   | 'note'
   | 'other';
+
+/** Classify the operational meaning of evidence without changing its document type. */
+export function inferTravelRecordKind(docType: TravelDocType, rawText: string): TravelRecordKind {
+  const text = rawText.toLowerCase();
+  if (docType === 'flight') return 'flight';
+  if (/\b(?:hotel|motel|accommodation|check.?in|check.?out|airbnb|apartment stay)\b/.test(text)) return 'accommodation';
+  if (/\b(?:rental car|hire car|car hire|taxi|uber|transfer|shuttle|train|rail|bus|ferry|parking)\b/.test(text)) return 'ground_transport';
+  if (/\b(?:insurance|policy number|travel cover)\b/.test(text)) return 'insurance';
+  if (/\b(?:tour|excursion|museum|ticketed event|activity booking)\b/.test(text)) return 'activity';
+  if (docType === 'email') return 'correspondence';
+  if (docType === 'booking' || docType === 'ticket') return 'reservation';
+  if (docType === 'note') return 'note';
+  return 'other';
+}
+
+export function travelRecordKindLabel(kind: TravelRecordKind | null | undefined): string {
+  const labels: Record<TravelRecordKind, string> = {
+    flight: 'Flight',
+    accommodation: 'Accommodation',
+    ground_transport: 'Ground transport',
+    reservation: 'Reservation',
+    activity: 'Activity',
+    insurance: 'Insurance',
+    correspondence: 'Correspondence',
+    note: 'Note',
+    other: 'Other',
+  };
+  return kind ? labels[kind] ?? 'Other' : 'Unclassified';
+}
 
 export type TravelDocSource = 'manual' | 'paste' | 'speech' | 'upload';
 
@@ -19,6 +59,7 @@ export type TravelDocument = {
   trip_id: string;
   trip_day_id: string | null;
   doc_type: TravelDocType;
+  record_kind?: TravelRecordKind;
   title: string;
   body: string | null;
   reference_code: string | null;
@@ -38,6 +79,7 @@ export type TravelDocumentInsert = {
   trip_id: string;
   user_id: string;
   doc_type: TravelDocType;
+  record_kind?: TravelRecordKind;
   title: string;
   body?: string | null;
   reference_code?: string | null;

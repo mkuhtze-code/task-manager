@@ -4,6 +4,8 @@ import {
   extractFlightSchedule,
   findMatchingFlightActivity,
   findMatchingStayActivity,
+  inferTravelRecordKind,
+  travelRecordKindLabel,
   interpretTravelPaste,
   sortTravelDocumentsForTimeline,
 } from '../travelDocuments';
@@ -40,6 +42,20 @@ describe('interpretTravelPaste', () => {
   });
 });
 
+
+describe('typed Travel record classification', () => {
+  it('distinguishes accommodation, ground transport, insurance, activities and correspondence', () => {
+    expect(inferTravelRecordKind('booking', 'Hotel check-in at QT Wellington')).toBe('accommodation');
+    expect(inferTravelRecordKind('booking', 'Rental car pickup confirmation')).toBe('ground_transport');
+    expect(inferTravelRecordKind('booking', 'Travel insurance policy number AB123')).toBe('insurance');
+    expect(inferTravelRecordKind('booking', 'Guided tour reservation')).toBe('activity');
+    expect(inferTravelRecordKind('email', 'Your itinerary has changed')).toBe('correspondence');
+    expect(inferTravelRecordKind('flight', 'NZ512')).toBe('flight');
+    expect(inferTravelRecordKind('note', 'Remember passport')).toBe('note');
+    expect(travelRecordKindLabel('ground_transport')).toBe('Ground transport');
+    expect(travelRecordKindLabel(null)).toBe('Unclassified');
+  });
+});
 
 describe('travel vault bridges', () => {
   it('builds a stay as a non-task all-day stop with a quiet location link', () => {
