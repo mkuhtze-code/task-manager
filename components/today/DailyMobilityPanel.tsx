@@ -39,7 +39,7 @@ export default function DailyMobilityPanel({ date }: { date: string }) {
     finally { setLoading(false); }
   }
   const assessment = payload?.assessment;
-  async function setDailyWorkLocation(workLocation: 'home' | 'office' | null) {
+  async function setDailyWorkLocation(workLocation: 'home' | 'office' | 'flexible' | null) {
     setSavingLocation(true); setError('');
     try {
       const result = await authedFetch('/api/mobility/day-assessment', { date, workLocation });
@@ -65,6 +65,7 @@ export default function DailyMobilityPanel({ date }: { date: string }) {
           <button type="button" onClick={() => void setDailyWorkLocation('home')} disabled={savingLocation || (payload.workLocation?.intended === 'home' && payload.workLocation?.override === 'home')}>Work from Home today</button>
           <button type="button" onClick={() => void setDailyWorkLocation('office')} disabled={savingLocation || (payload.workLocation?.intended === 'office' && payload.workLocation?.override === 'office')}>Work from Office today</button>
           <button type="button" className="quiet" onClick={() => void setDailyWorkLocation(null)} disabled={savingLocation || payload.workLocation.override === null}>Use weekday default</button>
+          <button type="button" className="quiet" onClick={() => void setDailyWorkLocation('flexible')} disabled={savingLocation || payload.workLocation.override === 'flexible'}>No default today</button>
         </div>
       </div>}
       <div className="daily-mobility-modes">
