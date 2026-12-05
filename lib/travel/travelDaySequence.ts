@@ -10,6 +10,8 @@ export type TravelDaySequenceStop = {
 export type TravelDaySequenceMeeting = {
   id: string;
   startAt: string | null;
+  /** Workspace-local wall clock, supplied by the caller at the timezone boundary. */
+  startTimeLocal?: string | null;
   durationMins?: number;
 };
 
@@ -45,14 +47,15 @@ export function assessTravelDayWithMeetings(args: {
 
   const meetings: Array<{ kind: 'meeting'; meeting: TravelDaySequenceMeeting; fixedMins: number }> = [];
   for (const meeting of args.meetings) {
+    const localMinutes = parseTravelClock(meeting.startTimeLocal);
+    if (localMinutes !== null) {
+      meetings.push({ kind: 'meeting', meeting, fixedMins: localMinutes });
+      continue;
+    }
     if (!meeting.startAt) continue;
     const instant = new Date(meeting.startAt);
     if (!Number.isFinite(instant.getTime())) continue;
-    meetings.push({
-      kind: 'meeting',
-      meeting,
-      fixedMins: instant.getHours() * 60 + instant.getMinutes(),
-    });
+    meetings.push({ kind: 'meeting', meeting, fixedMins: instant.getHours() * 60 + instant.getMinutes() });
   }
   meetings.sort((a, b) => a.fixedMins - b.fixedMins || a.meeting.id.localeCompare(b.meeting.id));
 
