@@ -58,7 +58,7 @@ export async function POST(request: NextRequest, { params }: Context) {
   }
 
   const { data: meeting, error: meetingError } = await supabaseAdmin.from('meetings')
-    .select('id,job_id,location_text').eq('id', action.meeting_id).eq('user_id', userId).maybeSingle();
+    .select('id,job_id,location_text,lat,lng').eq('id', action.meeting_id).eq('user_id', userId).maybeSingle();
   if (meetingError) return NextResponse.json({ error: 'Could not load the parent commitment.' }, { status: 503 });
   if (!meeting) return NextResponse.json({ error: 'The parent commitment is no longer available.' }, { status: 404 });
 
@@ -116,8 +116,8 @@ export async function POST(request: NextRequest, { params }: Context) {
         due_date: null,
         intended_time: null,
         location_text: overrides.locationText,
-        lat: null,
-        lng: null,
+        lat: meeting.lat ?? null,
+        lng: meeting.lng ?? null,
         requires_visit: null,
         drive_mins_to_next: 0,
         route_polyline: null,
