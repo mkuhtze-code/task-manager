@@ -86,7 +86,7 @@ export function planDailyMobility(input: {
 
   for (let index=0; index<anchors.length; index++) {
     const anchor = anchors[index];
-    let best: { stops: MobilityStop[]; driveMins: number; tieBreak: string } | null = null;
+    const best: { value: { stops: MobilityStop[]; driveMins: number; tieBreak: string } | null } = { value: null };
     const anchorStart = time(anchor.fixedStartAt);
     const search = (
       fromId: string,
@@ -101,10 +101,10 @@ export function planDailyMobility(input: {
         if (!Number.isFinite(anchorStart) || arrivalAtAnchor <= anchorStart) {
           const totalDrive = driveMins + finalLeg.durationMins;
           const tieBreak = path.map((stop) => stop.id).join('|');
-          if (!best || path.length > best.stops.length ||
-              (path.length === best.stops.length && totalDrive < best.driveMins) ||
-              (path.length === best.stops.length && totalDrive === best.driveMins && tieBreak < best.tieBreak)) {
-            best = { stops: [...path], driveMins: totalDrive, tieBreak };
+          if (!best.value || path.length > best.value.stops.length ||
+              (path.length === best.value.stops.length && totalDrive < best.value.driveMins) ||
+              (path.length === best.value.stops.length && totalDrive === best.value.driveMins && tieBreak < best.value.tieBreak)) {
+            best.value = { stops: [...path], driveMins: totalDrive, tieBreak };
           }
         }
       }
@@ -125,7 +125,7 @@ export function planDailyMobility(input: {
       }
     };
     search(cursorId, cursorMs, remaining, [], 0);
-    const selectedStops = best?.stops ?? [];
+    const selectedStops = best.value?.stops ?? [];
     for (const stop of selectedStops) {
       append(stop, false);
       remaining.splice(remaining.findIndex((candidate) => candidate.id === stop.id), 1);
