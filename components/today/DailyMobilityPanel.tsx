@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { authedFetch, authedGet } from '@/lib/authedFetch';
 import './DailyMobilityPanel.css';
 
@@ -19,6 +19,7 @@ function PlanSummary({ label, plan, timeZone }: { label: string; plan: Plan; tim
     <div className="daily-mobility-mode-head"><strong>{label}</strong><span>{plan.totalDriveMins == null ? 'Route incomplete' : `${plan.totalDriveMins} min driving`}</span></div>
     <div className="daily-mobility-mode-status">{plan.status.replace('_', ' ')}</div>
     {plan.stops.length > 0 && <ol>{plan.stops.map((item) => <li key={item.stop.id}><strong>{item.stop.label}</strong><span>{item.driveFromPreviousMins == null ? 'Travel time unverified' : 'Drive ' + item.driveFromPreviousMins + ' min'}{item.arrivalAt ? ' · Arrive ' + new Intl.DateTimeFormat('en-NZ', { timeZone, hour: 'numeric', minute: '2-digit' }).format(new Date(item.arrivalAt)) : ''}</span>{item.waitBeforeStartMins > 0 && <small>Wait {item.waitBeforeStartMins} min</small>}{item.slackBeforeFixedStartMins !== null && <small>{item.slackBeforeFixedStartMins < 0 ? 'Late by ' + Math.abs(item.slackBeforeFixedStartMins) + ' min' : item.slackBeforeFixedStartMins + ' min arrival margin'}</small>}</li>)}</ol>}
+    {plan.notes.length > 0 && <p>{plan.notes.join(' ')}</p>}
   </div>;
 }
 
@@ -27,6 +28,7 @@ export default function DailyMobilityPanel({ date }: { date: string }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [savingLocation, setSavingLocation] = useState(false);
+  useEffect(() => { setPayload(null); setError(''); }, [date]);
   async function assess() {
     setLoading(true); setError('');
     try {
@@ -69,6 +71,9 @@ export default function DailyMobilityPanel({ date }: { date: string }) {
         <PlanSummary label="Home" plan={assessment.home} timeZone={payload?.routeAssumptions?.timeZone || "UTC"} />
         <PlanSummary label="Office" plan={assessment.office} timeZone={payload?.routeAssumptions?.timeZone || "UTC"} />
       </div>
+      {payload?.routeAssumptions && <p className="daily-mobility-route-assumption">
+        Departure assumption: {new Intl.DateTimeFormat('en-NZ', { timeZone: payload.routeAssumptions.timeZone, hour: 'numeric', minute: '2-digit' }).format(new Date(payload.routeAssumptions.departureAt))} ({payload.routeAssumptions.timeZone}). Estimates use traffic-aware routing where available; they are not confirmed journeys.
+      </p>}
       <p className="daily-mobility-comparison">
         {assessment.comparison.travelDifferenceMins == null
           ? 'A reliable travel comparison is not available yet.'
