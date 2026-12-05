@@ -7,6 +7,7 @@ type DayTask = {
   intendedTime?: string | null;
   timeRole?: string | null;
   surfaceDate?: string | null;
+  dueDate?: string | null;
   isCarriedForward?: boolean;
   placementState?: string;
   remainingEstimateMins?: number | null;
@@ -37,6 +38,7 @@ type DayTravelStop = {
   id: string;
   title: string;
   status?: string | null;
+  presence?: string | null;
   estimateMins?: number | null;
   timeType?: string | null;
   fixedTime?: string | null;
@@ -125,6 +127,7 @@ export function assessWorkspaceDayTransitions(input: {
       task.status === 'done' ||
       task.isCarriedForward ||
       task.surfaceDate && task.surfaceDate.slice(0, 10) !== input.day ||
+      !task.surfaceDate && task.dueDate && task.dueDate.slice(0, 10) > input.day ||
       task.placementState !== 'timed' ||
       task.timeRole === 'conditional' ||
       task.timeRole === 'deadline'
@@ -170,7 +173,7 @@ export function assessWorkspaceDayTransitions(input: {
   const tripLocalDayMatches = travel?.trip?.localDate === input.day && travel?.day?.date === input.day;
   if (tripLocalDayMatches && Array.isArray(travel?.stops)) {
     for (const stop of travel.stops) {
-      if (stop.status === 'done' || stop.timeType !== 'fixed') continue;
+      if (stop.status === 'done' || stop.presence === 'all_day' || stop.timeType !== 'fixed') continue;
       const startMinute = clockMinute(stop.fixedTime);
       const routeIndex = typeof stop.orderIndex === 'number' && Number.isInteger(stop.orderIndex) && stop.orderIndex >= 0
         ? stop.orderIndex
@@ -234,9 +237,7 @@ export function assessWorkspaceDayTransitions(input: {
     };
   });
 
-  const hasSavedTravelEvidence = baseDriveKnown || sequence.some((item) =>
-    item.kind === 'travel_stop' && typeof item.driveMinsToNext === 'number' && Number.isFinite(item.driveMinsToNext) && item.driveMinsToNext >= 0,
-  );
+  const hasSavedTravelEvidence = items.some((item) => item.evidenceSource === 'saved_itinerary');
   const transitions = assessCommitmentTransitions({ dayStartMins: null, items });
   return {
     day: input.day,
