@@ -28,10 +28,13 @@ export function useTransitionImpactReview() {
     date: string | undefined,
     change: Record<string, unknown>,
     commit: () => Promise<unknown>,
+    endpoint = '/api/transitions/preview',
+    extraBody: Record<string, unknown> = {},
   ): Promise<boolean> => {
     setState({ kind: 'loading' });
     try {
-      const result = await authedFetch('/api/transitions/preview', {
+      const result = await authedFetch(endpoint, {
+        ...extraBody,
         ...(date ? { date } : {}),
         change,
       });
