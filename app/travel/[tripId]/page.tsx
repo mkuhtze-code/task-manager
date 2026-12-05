@@ -1618,7 +1618,7 @@ export default function TripDayView() {
     [meetingTravelAssessment],
   );
   const meetingTravelAssessments = useMemo(
-    () => Object.fromEntries(meetingTravelAssessment.meetings.map((meeting) => [meeting.id, meeting.status])),
+    () => Object.fromEntries(meetingTravelAssessment.meetings.map((meeting) => [meeting.id, meeting.status] as const)),
     [meetingTravelAssessment],
   );
 
