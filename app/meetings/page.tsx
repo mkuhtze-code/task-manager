@@ -30,6 +30,7 @@ import { MeetingsInstrument } from '@/components/meetings/MeetingsInstrument';
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import { useSurfaceTransitionAssessment } from '@/hooks/useSurfaceTransitionAssessment';
 import SurfaceTransitionPanel from '@/components/transitions/SurfaceTransitionPanel';
+import { useTransitionImpactReview } from '@/hooks/useTransitionImpactReview';
 
 type MeetingsListFilter = 'all' | 'upcoming' | 'past';
 
@@ -60,6 +61,7 @@ export default function MeetingsHome() {
     useState<MeetingsListFilter>('all');
   const [search, setSearch] = useState('');
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const transitionReview = useTransitionImpactReview();
 
   useSurfaceReturnState(
     session?.user?.id ? `dokkit.surface-return.${session.user.id}.meetings.v1` : null,
@@ -192,41 +194,40 @@ export default function MeetingsHome() {
 
   async function createMeeting(payload: NewMeetingPayload) {
     if (!canMeetings) return;
-
-    setSaving(true);
-    setError(null);
-
-    try {
-      const json = await authedFetch('/api/meetings', {
-        text: payload.text,
-        kind: payload.kind,
-        durationMins: payload.durationMins,
-        startTime: payload.startTime,
-        jobId: payload.jobId,
-        locationText: payload.locationText,
-        lat: payload.lat,
-        lng: payload.lng,
-        notes: payload.notes,
-      });
-
-      if (!json.id) {
-        console.error('Meeting insert failed', json);
-        setError(
-          json.error === 'Meetings requires a Dokkit plan'
-            ? 'Meetings requires a Dokkit plan'
-            : "Couldn't record the meeting"
-        );
-        return;
+    const persist = async () => {
+      setSaving(true);
+      setError(null);
+      try {
+        const json = await authedFetch('/api/meetings', {
+          text: payload.text, kind: payload.kind, durationMins: payload.durationMins,
+          startTime: payload.startTime, jobId: payload.jobId, locationText: payload.locationText,
+          lat: payload.lat, lng: payload.lng, notes: payload.notes,
+        });
+        if (!json.id) {
+          console.error('Meeting insert failed', json);
+          setError(json.error === 'Meetings requires a Dokkit plan' ? 'Meetings requires a Dokkit plan' : "Couldn't record the meeting");
+          return false;
+        }
+        setNewMeetingOpen(false);
+        router.push(`/meetings/${json.id}`);
+        return true;
+      } catch (e) {
+        console.error('Meeting insert failed', e);
+        setError("Couldn't record the meeting");
+        return false;
+      } finally {
+        setSaving(false);
       }
-
-      setNewMeetingOpen(false);
-      router.push(`/meetings/${json.id}`);
-    } catch (e) {
-      console.error('Meeting insert failed', e);
-      setError("Couldn't record the meeting");
-    } finally {
-      setSaving(false);
+    };
+    if (payload.startTime) {
+      await transitionReview.reviewBeforeCommit(undefined, {
+        operation: 'create', proposalId: `meeting-${Date.now()}`, kind: 'meeting',
+        title: payload.text, startAt: payload.startTime, durationMins: payload.durationMins,
+        place: payload.locationText,
+      }, persist);
+      return;
     }
+    await persist();
   }
 
   const jobName = useCallback(
@@ -525,6 +526,7 @@ export default function MeetingsHome() {
         </div>
       )}
 
+      {transitionReview.dialog}
       {newMeetingOpen ? (
         <NewMeetingSheet
           saving={saving}

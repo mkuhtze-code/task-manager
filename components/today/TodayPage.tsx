@@ -54,6 +54,7 @@ import {
   dayOrderHint,
 } from '@/lib/surfaceCopy';
 import { persistNavOrder } from '@/components/DesktopProductNav';
+import { useTransitionImpactReview } from '@/hooks/useTransitionImpactReview';
 
 import {
   defaultUserProfile,
@@ -154,6 +155,7 @@ function makeLocalTaskId(): string {
 
 export function TodayPage() {
   const router = useRouter();
+  const transitionReview = useTransitionImpactReview();
   const { session, setSignInError } = useTodayAuth();
   const now = useNow(5000);
 
@@ -3114,29 +3116,41 @@ export function TodayPage() {
           onClose={() => { if (!commitmentSaving) setEditingCommitment(null); }}
           onSave={async (revision: MeetingRevision) => {
             if (commitmentSaving || !editingCommitment.updated_at) return;
-            setCommitmentSaving(true);
-            try {
-              const result = await authedPatch(`/api/meetings/${editingCommitment.id}`, {
-                ...revision,
-                expectedUpdatedAt: editingCommitment.updated_at,
-              });
-              if (!result?.verified || !result?.meeting) {
-                alert(result?.error || 'The commitment could not be saved. Refresh and try again.');
-                return;
+            const persist = async () => {
+              setCommitmentSaving(true);
+              try {
+                const result = await authedPatch(`/api/meetings/${editingCommitment.id}`, {
+                  ...revision, expectedUpdatedAt: editingCommitment.updated_at,
+                });
+                if (!result?.verified || !result?.meeting) {
+                  alert(result?.error || 'The commitment could not be saved. Refresh and try again.');
+                  return false;
+                }
+                setMeetings((current) => current.map((item) => item.id === editingCommitment.id ? result.meeting as Meeting : item));
+                setEditingCommitment(null);
+                refreshDayModel();
+                return true;
+              } catch (error) {
+                console.error('Could not revise Today commitment:', error);
+                alert('The commitment could not be saved. Its previous details were kept.');
+                return false;
+              } finally {
+                setCommitmentSaving(false);
               }
-              setMeetings((current) => current.map((item) => item.id === editingCommitment.id ? result.meeting as Meeting : item));
-              setEditingCommitment(null);
-              refreshDayModel();
-            } catch (error) {
-              console.error('Could not revise Today commitment:', error);
-              alert('The commitment could not be saved. Its previous details were kept.');
-            } finally {
-              setCommitmentSaving(false);
+            };
+            if (revision.startTime && (revision.status === 'scheduled' || revision.status === 'tentative')) {
+              await transitionReview.reviewBeforeCommit(undefined, {
+                operation: 'update', targetId: editingCommitment.id, startAt: revision.startTime,
+                durationMins: revision.durationMins, place: revision.locationText,
+              }, persist);
+              return;
             }
+            await persist();
           }}
         />
       ) : null}
 
+      {transitionReview.dialog}
       {openTask && (
         <TaskDetailSheet
           presentation={isDesktop ? 'pane' : 'sheet'}
@@ -3164,7 +3178,17 @@ export function TodayPage() {
           }
           onOpenSibling={(id) => setOpenTaskId(id)}
           onClose={() => setOpenTaskId(null)}
-          onSave={updateTask}
+          onSave={async (id, text, mins, surfaceDate, locationText, lat, lng, requiresVisit) => {
+            const existing = tasks.find((task) => task.id === id);
+            const sameFixedDay = existing?.intended_time && existing.surface_date && surfaceDate === existing.surface_date;
+            if (sameFixedDay) {
+              return transitionReview.reviewBeforeCommit(existing.surface_date!, {
+                operation: 'update', targetId: id, startMinute: timeStringToMinutes(existing.intended_time!),
+                durationMins: Math.max(0, mins - (existing.logged_mins || 0)), place: locationText,
+              }, async () => updateTask(id, text, mins, surfaceDate, locationText, lat, lng, requiresVisit));
+            }
+            return updateTask(id, text, mins, surfaceDate, locationText, lat, lng, requiresVisit);
+          }}
           onComplete={completeTask}
           onStart={startTask}
           onStop={stopTask}

@@ -47,6 +47,7 @@ import ContextLine from '@/components/ContextLine';
 import MeetingFollowThrough from '@/components/meetings/MeetingFollowThrough';
 import MeetingEditSheet, { type MeetingRevision } from '@/components/meetings/MeetingEditSheet';
 import { authedFetch, authedPatch } from '@/lib/authedFetch';
+import { useTransitionImpactReview } from '@/hooks/useTransitionImpactReview';
 
 export default function MeetingDetail({ params }: { params: { meetingId: string } }) {
   const meetingId = params.meetingId;
@@ -61,6 +62,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const transitionReview = useTransitionImpactReview();
 
   const [meeting, setMeeting] = useState<Meeting | null>(null);
   const [editingCommitment, setEditingCommitment] = useState(false);
@@ -236,23 +238,34 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
       setError('This commitment has no revision token. Reload it before editing.');
       return;
     }
-    setRevisionSaving(true);
-    setError(null);
-    try {
-      const result = await authedPatch(`/api/meetings/${meeting.id}`, {
-        expectedUpdatedAt: meeting.updated_at,
-        ...revision,
-      });
-      if (!result.meeting || !result.verified) throw new Error(result.error || 'The commitment save could not be verified.');
-      setMeeting(result.meeting as Meeting);
-      setNotes(result.meeting.notes || '');
-      setEditingCommitment(false);
-      await load();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't revise this commitment");
-    } finally {
-      setRevisionSaving(false);
+    const persist = async () => {
+      setRevisionSaving(true);
+      setError(null);
+      try {
+        const result = await authedPatch(`/api/meetings/${meeting.id}`, {
+          expectedUpdatedAt: meeting.updated_at, ...revision,
+        });
+        if (!result.meeting || !result.verified) throw new Error(result.error || 'The commitment save could not be verified.');
+        setMeeting(result.meeting as Meeting);
+        setNotes(result.meeting.notes || '');
+        setEditingCommitment(false);
+        await load();
+        return true;
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Couldn't revise this commitment");
+        return false;
+      } finally {
+        setRevisionSaving(false);
+      }
+    };
+    if (revision.startTime && (revision.status === 'scheduled' || revision.status === 'tentative')) {
+      await transitionReview.reviewBeforeCommit(undefined, {
+        operation: 'update', targetId: meeting.id, startAt: revision.startTime,
+        durationMins: revision.durationMins, place: revision.locationText,
+      }, persist);
+      return;
     }
+    await persist();
   }
 
   async function linkJob(jobId: string | null) {
@@ -957,6 +970,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
         >
           Delete meeting
         </button>
+        {transitionReview.dialog}
         {editingCommitment ? (
           <MeetingEditSheet
             meeting={meeting}

@@ -1,0 +1,87 @@
+'use client';
+
+type ReviewState =
+  | { kind: 'loading' }
+  | { kind: 'error'; message: string }
+  | {
+      kind: 'preview';
+      result: {
+        impacts: Array<{
+          transitionId: string;
+          after: { from: { id: string }; to: { id: string }; status: string; slackMins: number | null };
+        }>;
+        sequence: Array<{ id: string; title: string }>;
+        baselineStatusCounts: Record<string, number>;
+        projectedStatusCounts: Record<string, number>;
+      };
+    };
+
+const labels: Record<string, string> = {
+  clear: 'Clear', tight: 'Tight arrival', conflict: 'Conflict', unverifiable: 'Route or timing unknown',
+};
+
+export default function TransitionImpactReviewDialog(props: {
+  state: ReviewState;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  const { state, onConfirm, onCancel } = props;
+  const title = state.kind === 'loading' ? 'Checking day impact' :
+    state.kind === 'error' ? 'Impact check unavailable' : 'Review the day impact';
+  const sequenceTitles = state.kind === 'preview'
+    ? new Map(state.result.sequence.map((item) => [item.id, item.title]))
+    : new Map<string, string>();
+
+  return (
+    <div role="presentation" onClick={state.kind === 'loading' ? undefined : onCancel}
+      style={{ position: 'fixed', inset: 0, zIndex: 10050, background: 'rgba(10,18,24,.58)', display: 'grid', placeItems: 'center', padding: 20 }}>
+      <section role="dialog" aria-modal="true" aria-labelledby="transition-impact-title"
+        onClick={(event) => event.stopPropagation()}
+        style={{ width: 'min(560px, 100%)', maxHeight: 'min(82vh, 760px)', overflow: 'auto', background: 'var(--surface, #f1efe6)', color: 'var(--ink, #1a2933)', border: '1px solid rgba(26,41,51,.18)', borderRadius: 14, padding: 22, boxShadow: '0 24px 80px rgba(0,0,0,.28)' }}>
+        <div style={{ fontSize: 11, letterSpacing: '.12em', textTransform: 'uppercase', opacity: .65, marginBottom: 8 }}>Dokkit · review before save</div>
+        <h2 id="transition-impact-title" style={{ margin: '0 0 12px', fontSize: 22, fontWeight: 650 }}>{title}</h2>
+        {state.kind === 'loading' ? (
+          <p style={{ margin: 0 }}>Assessing the proposed change against the current day. Nothing has been saved.</p>
+        ) : state.kind === 'error' ? (
+          <>
+            <p style={{ margin: '0 0 18px' }}>{state.message}</p>
+            <button type="button" onClick={onCancel}>Return to editing</button>
+          </>
+        ) : (
+          <>
+            <p style={{ margin: '0 0 14px' }}>This change affects {state.result.impacts.length} transition{state.result.impacts.length === 1 ? '' : 's'} in the day sequence.</p>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,minmax(0,1fr))', gap: 8, marginBottom: 18 }}>
+              {['clear','tight','conflict','unverifiable'].map((key) => (
+                <div key={key} style={{ border: '1px solid rgba(26,41,51,.16)', borderRadius: 8, padding: 9 }}>
+                  <div style={{ fontSize: 10, opacity: .65 }}>{labels[key]}</div>
+                  <div style={{ fontSize: 18, fontVariantNumeric: 'tabular-nums' }}>{state.result.baselineStatusCounts[key] ?? 0} → {state.result.projectedStatusCounts[key] ?? 0}</div>
+                </div>
+              ))}
+            </div>
+            <div style={{ display: 'grid', gap: 8 }}>
+              {state.result.impacts.map((impact) => {
+                const from = impact.after.from.id === 'day-base' ? 'Day start' : sequenceTitles.get(impact.after.from.id) || 'Previous commitment';
+                const to = sequenceTitles.get(impact.after.to.id) || 'Next commitment';
+                const slack = impact.after.slackMins === null ? 'Timing margin unknown' :
+                  impact.after.slackMins < 0 ? Math.abs(impact.after.slackMins) + ' min short' : impact.after.slackMins + ' min margin';
+                return (
+                  <div key={impact.transitionId} style={{ borderTop: '1px solid rgba(26,41,51,.16)', paddingTop: 10 }}>
+                    <div style={{ fontSize: 13, fontWeight: 650 }}>{from} → {to}</div>
+                    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', fontSize: 12, opacity: .78, marginTop: 3 }}>
+                      <span>{labels[impact.after.status] || impact.after.status}</span>
+                      <span>{slack}</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 22 }}>
+              <button type="button" onClick={onCancel}>Keep editing</button>
+              <button type="button" onClick={onConfirm}>Continue and save</button>
+            </div>
+          </>
+        )}
+      </section>
+    </div>
+  );
+}
