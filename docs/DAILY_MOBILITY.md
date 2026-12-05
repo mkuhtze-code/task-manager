@@ -15,7 +15,7 @@ The mobility engine is a deterministic, read-only planning projection over confi
 The first pass inserts flexible located stops into gaps before fixed commitments using the lowest evidenced incremental drive cost that preserves the next fixed arrival. This is a deterministic heuristic, not a claim of globally optimal routing. Stops that cannot be placed remain explicitly unplaced. A later pass can replace the heuristic with a bounded route-matrix optimizer without changing the stop/evidence contract.
 
 ## Work-from-home versus office
-The engine accepts either Home or Office as the selected start/end anchor. It does not autonomously select a workplace. A future workday assessment can compare both candidate plans and expose commute cost, site coverage and fixed on-site commitments for user review.
+The engine accepts either Home or Office as the selected start/end anchor. The workday assessment compares independently calculated Home-based and Office-based plans, checks required on-site commitments against both candidates, and reports the travel-time difference when both routes are evidenced and feasible. It never chooses a work location; the result is explicitly for user review.
 
 
 ## Reusable destinations
