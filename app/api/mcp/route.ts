@@ -195,7 +195,7 @@ export async function POST(request: NextRequest) {
     }
     if (name === 'dokkit_promote_meeting_action') {
       if (!hasOnlyKeys(args, ['actionId','confirmed']) || typeof args.actionId !== 'string' || !/^[0-9a-f-]{36}$/i.test(args.actionId) || args.confirmed !== true) return toolError(rpc.id, 'Meeting action promotion requires a valid actionId and confirmed:true after a direct user instruction.');
-      const promotionRequest = new NextRequest(new URL('/app/api/meetings/actions/' + args.actionId + '/promote', request.url), { method: 'POST', headers: request.headers, body: JSON.stringify({ confirmed: true }) });
+      const promotionRequest = new NextRequest(new URL('/app/api/meetings/actions/' + args.actionId + '/promote', request.url), { method: 'POST', headers: { authorization: request.headers.get('authorization') ?? '', 'content-type': 'application/json' }, body: JSON.stringify({ confirmed: true }) });
       const response = await promoteMeetingAction(promotionRequest, { params: { actionId: args.actionId } });
       const result = await response.json();
       if (!response.ok) return toolError(rpc.id, typeof result.error === 'string' ? result.error : 'The meeting action could not be promoted.');
