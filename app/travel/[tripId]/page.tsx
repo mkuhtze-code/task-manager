@@ -167,6 +167,39 @@ function localDateISO(date = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
+
+function zonedWallTimeToIso(dateStr: string, timeStr: string, timeZone: string): string {
+  const [year, month, day] = dateStr.split('-').map(Number);
+  const [hour, minute, second] = timeStr.split(':').map(Number);
+  const target = Date.UTC(year, month - 1, day, hour, minute, second || 0);
+  const formatter = new Intl.DateTimeFormat('en-CA', {
+    timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+  });
+  let candidate = target;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const parts = Object.fromEntries(formatter.formatToParts(new Date(candidate)).map((part) => [part.type, part.value]));
+    const represented = Date.UTC(
+      Number(parts.year), Number(parts.month) - 1, Number(parts.day),
+      Number(parts.hour), Number(parts.minute), Number(parts.second),
+    );
+    const next = target - (represented - candidate);
+    if (next === candidate) break;
+    candidate = next;
+  }
+  return new Date(candidate).toISOString();
+}
+
+function clockInTimeZone(timestamp: string | null, timeZone: string): string | null {
+  if (!timestamp || !Number.isFinite(new Date(timestamp).getTime())) return null;
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(new Date(timestamp));
+  const hour = parts.find((part) => part.type === 'hour')?.value;
+  const minute = parts.find((part) => part.type === 'minute')?.value;
+  return hour && minute ? `${hour}:${minute}` : null;
+}
+
 function timeStringToMinutes(t: string): number {
   const [h, m] = t.split(':').map((n) => parseInt(n, 10));
   return h * 60 + m;
@@ -686,6 +719,7 @@ export default function TripDayView() {
 
     const [travelSortMode, setTravelSortMode] = useState<TravelSortMode>('manual');
   const [daySheetOpen, setDaySheetOpen] = useState(false);
+  const [travelTimeZone, setTravelTimeZone] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
   const [dayMeetings, setDayMeetings] = useState<
     Array<{ id: string; text: string; startAt: string | null; durationMins?: number }>
   >([]);
@@ -798,8 +832,9 @@ export default function TripDayView() {
     setOfflineView(false);
 
     const { data: settings } = await supabase
-      .from('user_settings').select('travel_sort_mode').eq('user_id', userId).maybeSingle();
+      .from('user_settings').select('travel_sort_mode, timezone').eq('user_id', userId).maybeSingle();
     if (settings?.travel_sort_mode) setTravelSortMode(settings.travel_sort_mode as TravelSortMode);
+    if (settings?.timezone) setTravelTimeZone(settings.timezone);
   }
 
     useEffect(() => {
@@ -1610,6 +1645,7 @@ export default function TripDayView() {
     meetings: dayMeetings.map((meeting) => ({
       id: meeting.id,
       startAt: meeting.startAt,
+      startTimeLocal: clockInTimeZone(meeting.startAt, travelTimeZone),
       durationMins: meeting.durationMins ?? 45,
     })),
   }), [dayStartMinutes, dayEndMinutes, baseDriveForFeasibility, sortedActivities, dayMeetings]);
@@ -1640,16 +1676,19 @@ export default function TripDayView() {
     setDayMeetingsLoading(true);
     setDayMeetingsError(false);
     void (async () => {
-      const dayStart = `${dateStr}T00:00:00`;
-      const dayEnd = `${dateStr}T23:59:59.999`;
+      const nextDate = new Date(`${dateStr}T12:00:00Z`);
+      nextDate.setUTCDate(nextDate.getUTCDate() + 1);
+      const nextDateStr = nextDate.toISOString().slice(0, 10);
+      const dayStart = zonedWallTimeToIso(dateStr, '00:00:00', travelTimeZone);
+      const dayEnd = zonedWallTimeToIso(nextDateStr, '00:00:00', travelTimeZone);
       const { data, error: meetingsError } = await supabase
         .from('meetings')
         .select('id, text, start_time, duration_mins')
         .eq('user_id', uid)
         .gte('start_time', dayStart)
-        .lte('start_time', dayEnd)
+        .lt('start_time', dayEnd)
         .order('start_time', { ascending: true })
-        .limit(20);
+;
       if (cancelled) return;
       if (meetingsError) {
         setDayMeetings([]);
@@ -1671,7 +1710,7 @@ export default function TripDayView() {
     return () => {
       cancelled = true;
     };
-  }, [session?.user?.id, selectedDay?.date, dayMeetingsRetry]);
+  }, [session?.user?.id, selectedDay?.date, dayMeetingsRetry, travelTimeZone]);
 
   const openActivity = openActivityId ? activities.find((a) => a.id === openActivityId) || null : null;
   const orderedIds = activities.map((a) => a.id);
