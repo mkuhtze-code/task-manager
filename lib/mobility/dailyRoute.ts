@@ -60,6 +60,7 @@ export function planDailyMobility(input: {
       planned.push({ stop, sequence: planned.length+1, arrivalAt: null, departureAt: null,
         driveFromPreviousMins: null, waitBeforeStartMins: 0, slackBeforeFixedStartMins: null, evidence: 'unknown' });
       cursorId = stop.id;
+      cursorMs = Number.NaN;
       return;
     }
     const arrivalMs = cursorMs + leg.durationMins*60000;
@@ -88,7 +89,7 @@ export function planDailyMobility(input: {
     while (remaining.length) {
       const candidates = remaining.map((candidate) => {
         const first = legMap.get(key(cursorId,candidate.id)), second = legMap.get(key(candidate.id,anchor.id));
-        if (!first || !second || !validDuration(first.durationMins) || !validDuration(second.durationMins)) return null;
+        if (!Number.isFinite(cursorMs) || !validDuration(candidate.durationMins) || !first || !second || !validDuration(first.durationMins) || !validDuration(second.durationMins)) return null;
         const arrivalAtAnchor = cursorMs + (first.durationMins+candidate.durationMins+second.durationMins)*60000;
         const anchorStart = time(anchor.fixedStartAt);
         if (Number.isFinite(anchorStart) && arrivalAtAnchor > anchorStart) return null;
@@ -100,6 +101,16 @@ export function planDailyMobility(input: {
       remaining.splice(remaining.findIndex((s)=>s.id===candidates[0].candidate.id),1);
     }
     append(anchor,index<fixed.length);
+  }
+  if (!anchors.length && Number.isFinite(cursorMs)) {
+    while (remaining.length) {
+      const next = remaining.map((stop) => ({ stop, leg: legMap.get(key(cursorId, stop.id)) }))
+        .filter((item) => item.leg && validDuration(item.leg.durationMins) && validDuration(item.stop.durationMins))
+        .sort((a,b) => (a.leg!.durationMins-b.leg!.durationMins) || a.stop.id.localeCompare(b.stop.id))[0];
+      if (!next) break;
+      append(next.stop, false);
+      remaining.splice(remaining.findIndex((s)=>s.id===next.stop.id),1);
+    }
   }
   if (remaining.length) unverifiedLegs.push(...remaining.map((s)=>'unplaced:'+s.id));
   const notes: string[] = [];
