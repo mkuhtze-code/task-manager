@@ -21,6 +21,7 @@ function commitmentWindow(
   if (commitment.all_day || commitment.status === 'done') return null;
   if (commitment.kind === 'travel' && commitment.calendarDate) {
     if (
+      commitment.scheduled !== true ||
       commitment.calendarDate !== viewedDate ||
       typeof commitment.localStartMinute !== 'number' ||
       !Number.isFinite(commitment.localStartMinute)
