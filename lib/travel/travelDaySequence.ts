@@ -6,6 +6,8 @@ export type TravelDaySequenceStop = {
   fixedTime?: string | null;
   durationMins: number;
   driveMinsToNext: number | null;
+  /** Position in the persisted itinerary before any view sorting. */
+  sourceOrderIndex?: number;
 };
 
 export type TravelDaySequenceMeeting = {
@@ -42,7 +44,7 @@ export function assessTravelDayWithMeetings(args: {
   const items: Item[] = args.stops.map((stop, originalIndex) => ({
     kind: 'stop',
     stop,
-    originalIndex,
+    originalIndex: stop.sourceOrderIndex ?? originalIndex,
     fixedMins: parseTravelClock(stop.fixedTime),
   }));
 
