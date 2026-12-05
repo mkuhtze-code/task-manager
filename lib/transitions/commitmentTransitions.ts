@@ -73,10 +73,9 @@ export function assessCommitmentTransitions(args: {
     const rawTravel = item.incomingTravelMins;
     const known = typeof rawTravel === 'number' && Number.isFinite(rawTravel) && rawTravel >= 0;
     const travelMins = known ? Math.round(rawTravel) : null;
-    const durationBefore = previous
-      ? (Number.isFinite(previous.durationMins) ? Math.max(0, Math.round(previous.durationMins)) : 0)
-      : 0;
-    const requiredMins = known ? durationBefore + (travelMins ?? 0) : null;
+    // availableMins is measured from the previous commitment's end, so the
+    // requirement here is movement only (not the previous commitment again).
+    const requiredMins = known ? travelMins : null;
 
     let availableMins: number | null = null;
     if (item.fixedStartMins !== null && Number.isFinite(item.fixedStartMins)) {
