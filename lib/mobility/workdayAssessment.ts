@@ -7,6 +7,8 @@ export type WorkdayModeAssessment = {
   travelDifferenceMins: number | null;
   lowerTravelOption: WorkdayMode | 'equal' | null;
   requiredOnsiteStopIds: string[];
+  homeMissingRequiredOnsiteStopIds: string[];
+  officeMissingRequiredOnsiteStopIds: string[];
   missingRequiredOnsiteStopIds: string[];
   decision: 'user_review';
   autonomousChoice: null;
@@ -21,7 +23,8 @@ export function assessWorkdayModes(input: {
   const required = [...new Set(input.requiredOnsiteStopIds ?? [])];
   const homeStops = new Set(input.homePlan.stops.map((item) => item.stop.id));
   const officeStops = new Set(input.officePlan.stops.map((item) => item.stop.id));
-  const missing = required.filter((id) => !homeStops.has(id));
+  const homeMissing = required.filter((id) => !homeStops.has(id));
+  const officeMissing = required.filter((id) => !officeStops.has(id));
   const homeFeasible = input.homePlan.status === 'ready' || input.homePlan.status === 'tight';
   const officeFeasible = input.officePlan.status === 'ready' || input.officePlan.status === 'tight';
   const homeDrive = input.homePlan.totalDriveMins;
@@ -29,12 +32,14 @@ export function assessWorkdayModes(input: {
   const comparable = homeDrive != null && officeDrive != null && homeFeasible && officeFeasible;
   const difference = comparable ? Math.abs(homeDrive - officeDrive) : null;
   return {
-    homeBased: { feasible: homeFeasible && missing.length === 0, driveMins: homeDrive, status: input.homePlan.status },
-    officeBased: { feasible: officeFeasible, driveMins: officeDrive, status: input.officePlan.status },
+    homeBased: { feasible: homeFeasible && homeMissing.length === 0, driveMins: homeDrive, status: input.homePlan.status },
+    officeBased: { feasible: officeFeasible && officeMissing.length === 0, driveMins: officeDrive, status: input.officePlan.status },
     travelDifferenceMins: difference,
     lowerTravelOption: !comparable ? null : homeDrive === officeDrive ? 'equal' : homeDrive < officeDrive ? 'home_based' : 'office_based',
     requiredOnsiteStopIds: required,
-    missingRequiredOnsiteStopIds: missing,
+    homeMissingRequiredOnsiteStopIds: homeMissing,
+    officeMissingRequiredOnsiteStopIds: officeMissing,
+    missingRequiredOnsiteStopIds: [...new Set([...homeMissing, ...officeMissing])],
     decision: 'user_review',
     autonomousChoice: null,
   };
