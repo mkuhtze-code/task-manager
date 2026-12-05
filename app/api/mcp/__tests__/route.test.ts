@@ -97,6 +97,11 @@ describe('remote MCP transport',()=>{
    title:'Supplier review',startTimeLocal:'09:30',status:'unverifiable',latestDepartureMins:null,
   });
   expect(body.result.structuredContent.persistedRecordsChanged).toBe(false);
+  expect(body.result.structuredContent.transitions).toHaveLength(2);
+  expect(body.result.structuredContent.transitions[0]).toMatchObject({
+   id:'day-base->meeting-1', status:'unverifiable',
+   evidence:{status:'unknown',source:'unknown',durationMins:null},
+  });
  });
 
  it('requires explicit confirmation for task lifecycle operations',async()=>{
