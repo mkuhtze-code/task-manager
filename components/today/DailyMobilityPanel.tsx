@@ -53,7 +53,7 @@ export default function DailyMobilityPanel({ date }: { date: string }) {
   async function assess() {
     setLoading(true); setError('');
     try {
-      const result = await authedGet<Payload>(`/api/mobility/day-assessment?date=${encodeURIComponent(date)}`);
+      const result = await authedGet<Payload>(`/api/mobility/day-assessment?date=${encodeURIComponent(date)}&includeMap=1`);
       if (!result.ok) { setError(result.data.error || 'Daily mobility could not be assessed.'); setPayload(null); }
       else { setPayload(result.data); setPinnedStopIds(result.data.pinnedStopIds || []); }
     } catch { setError('Daily mobility could not be assessed. Check your connection and try again.'); setPayload(null); }
