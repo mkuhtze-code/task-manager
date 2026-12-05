@@ -1687,8 +1687,7 @@ export default function TripDayView() {
         .eq('user_id', uid)
         .gte('start_time', dayStart)
         .lt('start_time', dayEnd)
-        .order('start_time', { ascending: true })
-;
+        .order('start_time', { ascending: true });
       if (cancelled) return;
       if (meetingsError) {
         setDayMeetings([]);
