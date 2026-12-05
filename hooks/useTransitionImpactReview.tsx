@@ -7,6 +7,7 @@ import TransitionImpactReviewDialog from '@/components/transitions/TransitionImp
 type PreviewResult = {
   impacts: Array<{
     transitionId: string;
+    changeType?: 'removed';
     after: { from: { id: string }; to: { id: string }; status: string; slackMins: number | null };
   }>;
   sequence: Array<{ id: string; title: string }>;
