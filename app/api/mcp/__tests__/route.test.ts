@@ -195,7 +195,7 @@ describe('remote MCP transport',()=>{
    meetings:{data:[{id:'meeting-1',start_time:'2026-12-05T21:00:00.000Z',duration_mins:45,text:'Site appointment',status:'scheduled'}]},
   };
   dbFrom.mockImplementation((table:string)=>{
-   const q:any={select:vi.fn(()=>q),eq:vi.fn(()=>q),neq:vi.fn(()=>q),gte:vi.fn(()=>q),lt:vi.fn(()=>q),in:vi.fn(()=>q),order:vi.fn(()=>q),limit:vi.fn(()=>Promise.resolve({data:tables[table]?.data??[],error:null})),maybeSingle:vi.fn(()=>Promise.resolve({data:tables[table]?.data??null,error:null}))};
+   const q:any={select:vi.fn(()=>q),eq:vi.fn(()=>q),neq:vi.fn(()=>q),gte:vi.fn(()=>q),lt:vi.fn(()=>q),in:vi.fn(()=>q),order:vi.fn(()=>q),then:(resolve:any,reject:any)=>Promise.resolve({data:tables[table]?.data??[],error:null}).then(resolve,reject),limit:vi.fn(()=>Promise.resolve({data:tables[table]?.data??[],error:null})),maybeSingle:vi.fn(()=>Promise.resolve({data:tables[table]?.data??null,error:null}))};
    return q;
   });
   const response=await POST(request({jsonrpc:'2.0',id:42,method:'tools/call',params:{name:'dokkit_assess_travel_day',arguments:{tripDayId:day.id,timeZone:'Pacific/Auckland'}}}));
