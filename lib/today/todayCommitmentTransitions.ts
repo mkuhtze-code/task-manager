@@ -8,7 +8,7 @@ import type { LiveDayPlan } from '@/lib/thinking/v3/liveDay';
 type RouteTask = { id: string; drive_mins_to_next?: number | null };
 
 type TodayTransitionRow = DayObjectRow & {
-  task: DayObjectRow['task'] & {
+  task: Omit<DayObjectRow['task'], 'drive_mins_to_next'> & {
     status?: string;
     drive_mins_to_next?: number | null;
   };
