@@ -1,4 +1,6 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
+import { GET as readClaudeDay } from '@/app/api/claude/v1/day/route';
+import { assessWorkspaceDayTransitions } from '@/lib/transitions/workspaceDayTransitions';
 import { GET as readDay } from '@/app/api/transitions/day/route';
 import { verifyUser } from '@/lib/verifyUser';
 import { authenticateClaudeRequest } from '@/lib/claudeAuth';
@@ -12,13 +14,21 @@ function validDate(value: unknown): value is string {
   const date = new Date(value + 'T00:00:00.000Z');
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
-async function readAssessment(request: Request, date?: string) {
+async function readAssessment(request: Request, date?: string, machine = false) {
   const url = new URL(request.url);
-  url.pathname = '/app/api/transitions/day';
+  url.pathname = machine ? '/app/api/claude/v1/day' : '/app/api/transitions/day';
   url.search = '';
   if (date) url.searchParams.set('date', date);
-  const response = await readDay(new Request(url, { headers: request.headers }));
+  const response = machine
+    ? await readClaudeDay(new NextRequest(url, { headers: request.headers }))
+    : await readDay(new Request(url, { headers: request.headers }));
   const data = await response.json().catch(() => ({}));
+  if (machine && response.ok) {
+    data.assessment = assessWorkspaceDayTransitions({
+      day: data.day, timeZone: data.timeZone, openWork: data.openWork ?? [],
+      commitments: data.commitments ?? [], jobs: data.jobs ?? [], travel: data.travel ?? null,
+    });
+  }
   return { response, data };
 }
 
@@ -45,7 +55,7 @@ export async function POST(request: Request) {
       (change.place !== undefined && change.place !== null && (typeof change.place !== 'string' || change.place.length > 500))) {
     return NextResponse.json({ error: 'The transfer requires a valid targetId, absolute startAt and optional duration, title and place.' }, { status: 400 });
   }
-  const initial = await readAssessment(request);
+  const initial = await readAssessment(request, undefined, machineAuth.ok);
   if (!initial.response.ok || !initial.data.assessment) return NextResponse.json({ error: 'The workspace day and timezone could not be read.' }, { status: initial.response.status || 503 });
   const zone = initial.data.assessment.timeZone;
   if (typeof zone !== 'string') return NextResponse.json({ error: 'The workspace timezone is unavailable.' }, { status: 503 });
@@ -62,7 +72,7 @@ export async function POST(request: Request) {
   const targetDate = targetParts.year + '-' + targetParts.month + '-' + targetParts.day;
   const startMinute = Number(targetParts.hour) * 60 + Number(targetParts.minute);
   if (!validDate(sourceDate) || !validDate(targetDate)) return NextResponse.json({ error: 'The source or destination workspace-local date could not be resolved.' }, { status: 400 });
-  const destination = await readAssessment(request, targetDate);
+  const destination = await readAssessment(request, targetDate, machineAuth.ok);
   if (!destination.response.ok || !destination.data.assessment) return NextResponse.json({ error: 'The destination day assessment could not be read.' }, { status: destination.response.status || 503 });
   try {
     const durationMins = change.durationMins === undefined ? null : change.durationMins as number | null;
@@ -72,7 +82,7 @@ export async function POST(request: Request) {
         title: change.title as string | undefined, place: change.place as string | null | undefined,
       }), { headers: { 'Cache-Control': 'private, no-store' } });
     }
-    const source = await readAssessment(request, sourceDate);
+    const source = await readAssessment(request, sourceDate, machineAuth.ok);
     if (!source.response.ok || !source.data.assessment) return NextResponse.json({ error: 'The source day assessment could not be read.' }, { status: source.response.status || 503 });
     return NextResponse.json(previewWorkspaceDayTransfer(source.data.assessment, destination.data.assessment, {
       targetId: change.targetId, startMinute, durationMins,
