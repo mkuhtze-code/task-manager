@@ -8,7 +8,7 @@ export type TravelImpactSnapshot = {
   dayStartMins: number;
   dayEndMins: number;
   baseDriveMins: number | null;
-  stops: Array<TravelDaySequenceStop & { title?: string }>;
+  stops: Array<TravelDaySequenceStop & { title?: string; place?: string | null }>;
   meetings: TravelDaySequenceMeeting[];
   dateOnlyJobs: Array<{ id: string; name: string; scheduledDate: string }>;
 };
@@ -67,23 +67,33 @@ export function previewTravelDayChange(snapshots: TravelImpactSnapshot[], change
   if (change.operation === 'create') {
     const day = projected.get(change.targetTripDayId)!;
     if (day.stops.some((stop) => stop.id === 'preview:' + change.proposalId)) throw new Error('proposalId already exists in this preview.');
-    day.stops.push({ id: 'preview:' + change.proposalId, fixedTime: change.fixedTime, durationMins: change.durationMins ?? 0, driveMinsToNext: null, sourceOrderIndex: day.stops.length });
+    if (day.stops.length) day.stops[day.stops.length - 1] = { ...day.stops[day.stops.length - 1], driveMinsToNext: null };
+    day.stops.push({ id: 'preview:' + change.proposalId, title: change.title, place: change.place ?? null, fixedTime: change.fixedTime, durationMins: change.durationMins ?? 0, driveMinsToNext: null, sourceOrderIndex: day.stops.length });
   } else if (change.operation === 'update') {
     const day = projected.get(change.targetTripDayId)!;
     const index = day.stops.findIndex((stop) => stop.id === change.activityId);
     if (index < 0) throw new Error('The Travel activity is not present on the target Trip day.');
     const current = day.stops[index];
+    const locationChanged = change.place !== undefined && change.place !== current.place;
     day.stops[index] = {
       ...current,
+      ...(change.title !== undefined ? { title: change.title } : {}),
+      ...(change.place !== undefined ? { place: change.place } : {}),
+      ...(locationChanged ? { driveMinsToNext: null } : {}),
       ...(change.fixedTime !== undefined ? { fixedTime: change.fixedTime } : {}),
       ...(change.durationMins !== undefined ? { durationMins: change.durationMins ?? 0 } : {}),
     };
+    if (locationChanged && index > 0) day.stops[index - 1] = { ...day.stops[index - 1], driveMinsToNext: null };
+    if (locationChanged && index === 0) day.baseDriveMins = null;
   } else {
     const source = projected.get(change.sourceTripDayId)!;
     const index = source.stops.findIndex((stop) => stop.id === change.activityId);
     if (index < 0) throw new Error('The Travel activity is not present on the source Trip day.');
     const [moved] = source.stops.splice(index, 1);
+    if (index === 0) source.baseDriveMins = null;
     const destination = projected.get(change.targetTripDayId)!;
+    if (destination.stops.length) destination.stops[destination.stops.length - 1] = { ...destination.stops[destination.stops.length - 1], driveMinsToNext: null };
+    if (destination.stops.length === 0) destination.baseDriveMins = null;
     destination.stops.push({ ...moved, driveMinsToNext: null, sourceOrderIndex: destination.stops.length });
     source.stops = source.stops.map((stop, i) => ({ ...stop, sourceOrderIndex: i, driveMinsToNext: null }));
   }
