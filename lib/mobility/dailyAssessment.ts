@@ -5,6 +5,8 @@ export type MobilityDayCandidate = {
   start: MobilityStop;
   returnTo: MobilityStop;
   legs: MobilityLeg[];
+  /** Optional commute leg before the workday starts (Home → Office). */
+  commuteToStart?: MobilityLeg | null;
 };
 
 export type DailyMobilityAssessment = {
@@ -35,8 +37,8 @@ export function assessDailyMobilityDay(input: {
   generatedAt?: string;
 }): DailyMobilityAssessment {
   const sharedStops = input.stops.map((stop) => ({ ...stop }));
-  const build = (candidate: MobilityDayCandidate): DailyMobilityPlan =>
-    planDailyMobility({
+  const build = (candidate: MobilityDayCandidate, includeCommute = false): DailyMobilityPlan => {
+    const plan = planDailyMobility({
       dayStartAt: input.dayStartAt,
       nowAt: input.nowAt,
       start: candidate.start,
@@ -44,8 +46,28 @@ export function assessDailyMobilityDay(input: {
       stops: sharedStops,
       legs: candidate.legs,
     });
+    if (!includeCommute) return plan;
+    const commute = candidate.commuteToStart;
+    if (!commute || !Number.isFinite(commute.durationMins) || commute.durationMins < 0 || commute.durationMins > 1440) {
+      return {
+        ...plan,
+        status: plan.status === 'conflict' ? 'conflict' : 'unverifiable',
+        totalDriveMins: null,
+        totalDistanceMeters: null,
+        unverifiedLegs: [...plan.unverifiedLegs, commute ? commute.fromId + '->' + commute.toId : 'home->office'],
+        notes: [...plan.notes, 'The Home-to-Office commute is not verified; Office comparison is incomplete.'],
+      };
+    }
+    return {
+      ...plan,
+      totalDriveMins: plan.totalDriveMins == null ? null : plan.totalDriveMins + commute.durationMins,
+      totalDistanceMeters: plan.totalDistanceMeters == null || commute.distanceMeters == null
+        ? null : plan.totalDistanceMeters + commute.distanceMeters,
+      notes: [...plan.notes, 'Driving total includes the Home-to-Office commute before work.'],
+    };
+  };
   const home = build(input.home);
-  const office = build(input.office);
+  const office = build(input.office, true);
   return {
     day: input.day,
     home,
