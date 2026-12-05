@@ -13,7 +13,7 @@ type ReviewState =
         sequence: Array<{ id: string; title: string }>;
         baselineStatusCounts: Record<string, number>;
         projectedStatusCounts: Record<string, number>;
-        dateOnlyChanges?: Array<{ jobId: string; title: string; fromDate: string | null; toDate: string | null; note?: string }>;
+        dateOnlyChanges?: Array<{ jobId: string; title: string; fromDate: string | null; toDate: string | null; note?: string; sourceDayJobs?: Array<{ id: string; name: string }>; destinationDayJobs?: Array<{ id: string; name: string }> }>;
       };
     };
 
@@ -64,6 +64,8 @@ export default function TransitionImpactReviewDialog(props: {
                 <div style={{ fontSize: 13, fontWeight: 650 }}>{change.title} · date-only Job</div>
                 <div style={{ fontSize: 12, opacity: .78, marginTop: 4 }}>{change.fromDate || 'Unscheduled'} → {change.toDate || 'Unscheduled'}</div>
                 <div style={{ fontSize: 12, opacity: .7, marginTop: 4 }}>{change.note || 'The Job remains date-only and is not assigned a time.'}</div>
+                {change.sourceDayJobs?.length ? <div style={{ fontSize: 12, opacity: .7, marginTop: 6 }}>Other Jobs on source date: {change.sourceDayJobs.map((job) => job.name).join(', ')}</div> : null}
+                {change.destinationDayJobs?.length ? <div style={{ fontSize: 12, opacity: .7, marginTop: 4 }}>Other Jobs on destination date: {change.destinationDayJobs.map((job) => job.name).join(', ')}</div> : null}
               </div>
             ))}
             <div style={{ display: 'grid', gap: 8 }}>
