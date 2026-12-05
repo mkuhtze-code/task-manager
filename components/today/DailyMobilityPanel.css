@@ -33,3 +33,5 @@
 .daily-mobility-stop-list li span{margin-top:2px;color:var(--ink-muted,#68747c);font-size:10px}
 .daily-mobility-stop-list li small{margin-top:2px;color:var(--ink-muted,#68747c);font-size:10px}
 .daily-mobility-mode>p{margin-top:8px;font-size:10px}
+
+.daily-mobility-route-assumption{font-size:10px!important;line-height:1.45!important;color:var(--ink-muted,#68747c)!important}
