@@ -1570,7 +1570,7 @@ export default function TripDayView() {
 
   const driveFromBase = selectedDay?.drive_from_base_mins || 0;
   const meetingPlannedMins = remainingMeetingMinutes(dayMeetings, nowMinutesOfDay, isToday, travelTimeZone);
-  const plannedMins = driveFromBase + activities.reduce((sum, a) => sum + a.estimate_mins + a.drive_mins_to_next, 0) + meetingPlannedMins;
+  const plannedMins = driveFromBase + activities.reduce((sum, a) => sum + (a.status === 'done' ? 0 : a.estimate_mins) + a.drive_mins_to_next, 0) + meetingPlannedMins;
   const overloaded = minutesLeftToday > 0 && plannedMins > minutesLeftToday;
   const spareMins = minutesLeftToday - plannedMins;
 
