@@ -2808,7 +2808,7 @@ export function TodayPage() {
       <>
       
 
-      <DailyMobilityPanel date={selectedDate} />
+      <DailyMobilityPanel key={selectedDate} date={selectedDate} />
 
       <TodayLiveShell
         commitments={activeCommitments}
