@@ -13,6 +13,7 @@ type ReviewState =
         sequence: Array<{ id: string; title: string }>;
         baselineStatusCounts: Record<string, number>;
         projectedStatusCounts: Record<string, number>;
+        dateOnlyChanges?: Array<{ jobId: string; title: string; fromDate: string | null; toDate: string | null; note?: string }>;
       };
     };
 
@@ -49,7 +50,7 @@ export default function TransitionImpactReviewDialog(props: {
           </>
         ) : (
           <>
-            <p style={{ margin: '0 0 14px' }}>This change affects {state.result.impacts.length} transition{state.result.impacts.length === 1 ? '' : 's'} in the day sequence.</p>
+            <p style={{ margin: '0 0 14px' }}>{state.result.dateOnlyChanges?.length ? 'Review the date-only Job anchor change. No appointment time or clock window is being created.' : `This change affects ${state.result.impacts.length} transition${state.result.impacts.length === 1 ? '' : 's'} in the day sequence.`}</p>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,minmax(0,1fr))', gap: 8, marginBottom: 18 }}>
               {['clear','tight','conflict','unverifiable'].map((key) => (
                 <div key={key} style={{ border: '1px solid rgba(26,41,51,.16)', borderRadius: 8, padding: 9 }}>
@@ -58,6 +59,13 @@ export default function TransitionImpactReviewDialog(props: {
                 </div>
               ))}
             </div>
+            {state.result.dateOnlyChanges?.map((change) => (
+              <div key={change.jobId} style={{ border: '1px solid rgba(26,41,51,.16)', borderRadius: 8, padding: 12, marginBottom: 12 }}>
+                <div style={{ fontSize: 13, fontWeight: 650 }}>{change.title} · date-only Job</div>
+                <div style={{ fontSize: 12, opacity: .78, marginTop: 4 }}>{change.fromDate || 'Unscheduled'} → {change.toDate || 'Unscheduled'}</div>
+                <div style={{ fontSize: 12, opacity: .7, marginTop: 4 }}>{change.note || 'The Job remains date-only and is not assigned a time.'}</div>
+              </div>
+            ))}
             <div style={{ display: 'grid', gap: 8 }}>
               {state.result.impacts.map((impact) => {
                 const from = impact.after.from.id === 'day-base' ? 'Day start' : sequenceTitles.get(impact.after.from.id) || 'Previous commitment';
