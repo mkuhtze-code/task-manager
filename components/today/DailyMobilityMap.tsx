@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 
 type Stop = { id: string; label: string; lat: number | null; lng: number | null };
-type Props = { encodedPolyline?: string | null; stops: Stop[]; label: string };
+type Props = { encodedPolyline?: string | null; mapImageDataUrl?: string | null; stops: Stop[]; label: string };
 
 function decodePolyline(encoded: string): Array<[number, number]> {
   const points: Array<[number, number]> = [];
@@ -24,7 +24,7 @@ function mercator(lat: number, lng: number): [number, number] {
   const sin = Math.sin(safeLat * Math.PI / 180);
   return [lng, Math.log((1 + sin) / (1 - sin)) / 2];
 }
-export default function DailyMobilityMap({ encodedPolyline, stops, label }: Props) {
+export default function DailyMobilityMap({ encodedPolyline, mapImageDataUrl, stops, label }: Props) {
   const drawing = useMemo(() => {
     if (!encodedPolyline) return null;
     const route = decodePolyline(encodedPolyline);
@@ -48,6 +48,7 @@ export default function DailyMobilityMap({ encodedPolyline, stops, label }: Prop
       start: project(projected[0]), end: project(projected[projected.length - 1]),
     };
   }, [encodedPolyline, stops]);
+  if (mapImageDataUrl) return <figure className="daily-mobility-map"><img className="daily-mobility-map-image" src={mapImageDataUrl} alt={label + ' road map with calculated route and stop markers'} /><figcaption><span><i className="start" />Start</span><span><i className="stop" />Numbered stops</span><span><i className="finish" />Return</span><small>Google Maps road map · traffic-aware route estimate</small></figcaption></figure>;
   if (!drawing) return <div className="daily-mobility-map-unavailable">Road geometry is not available for this route. The stop sequence remains available below.</div>;
   return <figure className="daily-mobility-map">
     <svg viewBox="0 0 720 280" role="img" aria-label={label + ' route map with calculated road geometry'}>
