@@ -262,19 +262,27 @@ export default function JobDetailPage() {
   }
 
   async function saveJob(name: string, client: string, locationText: string, lat: number | null, lng: number | null, scheduledDate: string | null) {
-    setSaving(true);
-    const { error: err } = await supabase
-      .from('jobs')
-      .update({ name, client: client || null, location_text: locationText || null, lat, lng, scheduled_date: scheduledDate })
-      .eq('id', jobId)
-      .eq('user_id', session.user.id);
-    setSaving(false);
-    if (err) {
-      console.error(err);
+    const persist = async () => {
+      setSaving(true);
+      const { error: err } = await supabase
+        .from('jobs')
+        .update({ name, client: client || null, location_text: locationText || null, lat, lng, scheduled_date: scheduledDate })
+        .eq('id', jobId)
+        .eq('user_id', session.user.id);
+      setSaving(false);
+      if (err) {
+        console.error(err);
+        return false;
+      }
+      setJob((prev) => (prev ? { ...prev, name, client, location_text: locationText, lat, lng, scheduled_date: scheduledDate } : prev));
+      setEditOpen(false);
+      return true;
+    };
+    if (job && scheduledDate !== (job.scheduled_date ?? null)) {
+      await transitionReview.reviewBeforeCommit(undefined, { jobId, scheduledDate }, persist, '/api/transitions/job-date-preview');
       return;
     }
-    setJob((prev) => (prev ? { ...prev, name, client, location_text: locationText, lat, lng, scheduled_date: scheduledDate } : prev));
-    setEditOpen(false);
+    await persist();
   }
 
   async function deleteJob() {
