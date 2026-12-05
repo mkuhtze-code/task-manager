@@ -92,7 +92,7 @@ export async function POST(request: Request) {
       place: stop.location_text ?? null,
       fixedTime: stop.time_type === 'fixed' ? stop.fixed_time : null,
       durationMins: Math.max(0, Number(stop.estimate_mins ?? 0)),
-      driveMinsToNext: typeof stop.drive_mins_to_next === 'number' && stop.drive_mins_to_next > 0 ? stop.drive_mins_to_next : null,
+      driveMinsToNext: typeof stop.drive_mins_to_next === 'number' && Number.isFinite(stop.drive_mins_to_next) && stop.drive_mins_to_next >= 0 ? stop.drive_mins_to_next : null,
       sourceOrderIndex: stop.order_index,
     }));
     const meetings = (meetingResult.data ?? [])
@@ -109,7 +109,7 @@ export async function POST(request: Request) {
       timeZone,
       dayStartMins: parseTravelClock(day.day_start) ?? 0,
       dayEndMins: parseTravelClock(day.day_end) ?? 1440,
-      baseDriveMins: typeof day.drive_from_base_mins === 'number' && day.drive_from_base_mins > 0 ? day.drive_from_base_mins : null,
+      baseDriveMins: typeof day.drive_from_base_mins === 'number' && Number.isFinite(day.drive_from_base_mins) && day.drive_from_base_mins >= 0 ? day.drive_from_base_mins : null,
       stops,
       meetings,
       dateOnlyJobs: (jobResult.data ?? []).map((job) => ({ id: job.id, name: job.name, scheduledDate: job.scheduled_date })),
