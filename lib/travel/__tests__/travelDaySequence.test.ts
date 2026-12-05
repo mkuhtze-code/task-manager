@@ -40,6 +40,23 @@ describe('shared Travel day sequence', () => {
     expect(result.assessment.totalKnownDriveMins).toBe(35);
   });
 
+  it('does not reuse a saved route leg after view sorting breaks persisted adjacency', () => {
+    const result = assessTravelDayWithMeetings({
+      dayStartMins: 8 * 60,
+      dayEndMins: 18 * 60,
+      baseDriveMins: 10,
+      stops: [
+        { id: 'first', durationMins: 20, driveMinsToNext: 35, sourceOrderIndex: 0 },
+        { id: 'third', durationMins: 20, driveMinsToNext: null, sourceOrderIndex: 2 },
+        { id: 'second', durationMins: 20, driveMinsToNext: 15, sourceOrderIndex: 1 },
+      ],
+      meetings: [],
+    });
+    expect(result.assessment.stops.map((item) => item.incomingDriveMins)).toEqual([10, null, null]);
+    expect(result.assessment.totalKnownDriveMins).toBe(10);
+    expect(result.assessment.unknownLegCount).toBe(2);
+  });
+
   it('uses an explicitly supplied workspace-local meeting clock instead of the server timezone', () => {
     const result = assessTravelDayWithMeetings({
       dayStartMins: 8 * 60, dayEndMins: 18 * 60, baseDriveMins: 0, stops: [],
