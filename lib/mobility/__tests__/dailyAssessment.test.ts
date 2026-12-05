@@ -10,7 +10,8 @@ const leg = (fromId: string, toId: string, durationMins: number): MobilityLeg =>
   fromId, toId, durationMins, distanceMeters: durationMins * 1000, source: 'traffic_aware', calculatedAt: '2026-12-07T07:00:00+13:00',
 });
 const homeLegs = [leg('home','site-1',10), leg('site-1','meeting-1',15), leg('meeting-1','home-return',20), leg('home','meeting-1',20)];
-const officeLegs = [leg('office','site-1',20), leg('site-1','meeting-1',25), leg('meeting-1','office-return',25), leg('office','meeting-1',35)];
+const officeLegs = [leg('office','site-1',20), leg('site-1','meeting-1',25), leg('meeting-1','home-return',25)];
+const homeToOffice = leg('home','office',40);
 
 describe('daily mobility assessment orchestration', () => {
   it('compares Home and Office using the same real commitment IDs', () => {
@@ -18,11 +19,13 @@ describe('daily mobility assessment orchestration', () => {
       day: '2026-12-07', dayStartAt: '2026-12-07T08:00:00+13:00',
       stops: [site, meeting], requiredOnsiteStopIds: ['site-1'],
       home: { start: home, returnTo: { ...home, id: 'home-return' }, legs: homeLegs },
-      office: { start: office, returnTo: { ...office, id: 'office-return' }, legs: officeLegs },
+      office: { start: office, returnTo: { ...home, id: 'home-return' }, legs: officeLegs, commuteToStart: { ...homeToOffice, fromId: 'home', toId: 'office' } },
       generatedAt: '2026-12-07T07:00:00+13:00',
     });
     expect(result.home.stops.map((item) => item.stop.id)).toEqual(['site-1','meeting-1','home-return']);
-    expect(result.office.stops.map((item) => item.stop.id)).toEqual(['site-1','meeting-1','office-return']);
+    expect(result.office.stops.map((item) => item.stop.id)).toEqual(['site-1','meeting-1','home-return']);
+    expect(result.office.totalDriveMins).toBe(110);
+    expect(result.comparison.travelDifferenceMins).toBe(65);
     expect(result.comparison.decision).toBe('user_review');
     expect(result.comparison.autonomousChoice).toBeNull();
     expect(result.stopIds).toEqual(['site-1','meeting-1']);
@@ -33,7 +36,7 @@ describe('daily mobility assessment orchestration', () => {
     const result = assessDailyMobilityDay({
       day: '2026-12-07', dayStartAt: '2026-12-07T08:00:00+13:00', stops: [site, meeting],
       home: { start: home, returnTo: { ...home, id: 'home-return' }, legs: [] },
-      office: { start: office, returnTo: { ...office, id: 'office-return' }, legs: [] },
+      office: { start: office, returnTo: { ...home, id: 'home-return' }, legs: [], commuteToStart: null },
     });
     expect(result.home.status).toBe('unverifiable');
     expect(result.office.status).toBe('unverifiable');
@@ -47,7 +50,7 @@ describe('daily mobility assessment orchestration', () => {
     assessDailyMobilityDay({
       day: '2026-12-07', dayStartAt: '2026-12-07T08:00:00+13:00', stops,
       home: { start: home, returnTo: { ...home, id: 'home-return' }, legs: homeLegs },
-      office: { start: office, returnTo: { ...office, id: 'office-return' }, legs: officeLegs },
+      office: { start: office, returnTo: { ...home, id: 'home-return' }, legs: officeLegs, commuteToStart: homeToOffice },
     });
     expect(JSON.stringify(stops)).toBe(before);
   });
