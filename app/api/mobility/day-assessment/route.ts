@@ -96,7 +96,7 @@ export async function GET(request: NextRequest) {
   };
 
   for (const task of taskResult.data ?? []) {
-    if (task.time_role === 'conditional') continue;
+    if (task.time_role === 'conditional' || (!task.requires_visit && task.lat == null && task.lng == null)) continue;
     const job = task.job_id ? jobs.get(task.job_id) : null;
     const location = coords('task:' + task.id, task.text, task.lat ?? job?.lat, task.lng ?? job?.lng);
     if (!location) {
@@ -109,7 +109,7 @@ export async function GET(request: NextRequest) {
     const proposedFixedAt = fixed ? zonedBoundary(day, fixed, timeZone) : null;
     const fixedStartAt = proposedFixedAt && (day !== today || proposedFixedAt.getTime() >= now.getTime()) ? proposedFixedAt.toISOString() : null;
     addStop({ id: location.id, label: task.text, kind: 'task', lat: location.lat, lng: location.lng,
-      durationMins: duration, fixedStartAt }, Boolean(task.requires_visit || task.job_id));
+      durationMins: duration, fixedStartAt }, Boolean(task.requires_visit));
   }
   for (const meeting of meetingResult.data ?? []) {
     if (meeting.source === 'outlook' || ['cancelled','completed','no_show'].includes(meeting.status ?? 'scheduled') || (day === today && meeting.start_time && Date.parse(meeting.start_time) < now.getTime())) continue;
