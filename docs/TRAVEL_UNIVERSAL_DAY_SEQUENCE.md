@@ -22,3 +22,18 @@ This pass wires the shared assessment into the Travel trip-day meeting list. It 
 
 ## Validation
 The test file `lib/travel/__tests__/travelDaySequence.test.ts` covers itinerary-order preservation, retention of valid adjacent route evidence, and unknown cross-surface transitions.
+
+
+## Universal transition contract (Stage T1)
+
+The shared `lib/transitions/commitmentTransitions.ts` engine represents movement between ordered commitments independently of their surface. Endpoints can be Travel stops, Meetings, Jobs, Tasks or calendar commitments; the Travel sequence adapter currently supplies Travel stops and linked Meetings.
+
+Each transition keeps three facts separate:
+
+- **Evidence:** known or unknown, with its source and duration. Missing evidence remains unknown; a numeric zero is retained only when explicitly supplied.
+- **Schedule window:** available minutes between the previous commitment's end and the next fixed start. The first transition uses the day's effective opening boundary.
+- **Feasibility:** clear, tight (15 minutes or less by default), conflict (known requirement exceeds the available window), or unverifiable (route evidence or a fixed schedule anchor is missing).
+
+The engine is pure and read-only. It does not geocode, fetch routes, reorder commitments, write records, or infer a schedule for flexible items. It is additive to the existing Travel day assessment: the existing deterministic assessment remains authoritative for its current per-stop status, while the transition list exposes a reusable, cross-surface contract.
+
+The MCP `dokkit_assess_travel_day` response exposes this same transition list, so agents receive the same evidence and feasibility boundaries as the Travel domain. Future Job, Meeting, Today and other commitment adapters should call this engine rather than introduce surface-specific transition arithmetic.
