@@ -21,7 +21,7 @@ import DaySheet from '@/components/DaySheet';
 import TripDayPanel from '@/components/TripDayPanel';
 import TravelToolsStrip from '@/components/travel/TravelToolsStrip';
 import TripStopRow from '@/components/TripStopRow';
-import TripDayMeetings from '@/components/TripDayMeetings';
+import TravelMeetingSequenceRow from '@/components/TravelMeetingSequenceRow';
 import MapView from '@/components/MapView';
 import { TravelLeg } from '@/components/TravelLeg';
 import { sortActivities, SortMode as TravelSortMode } from '@/lib/travelSort';
@@ -1817,29 +1817,25 @@ export default function TripDayView() {
           <span className="ins-detail-section__meta">{activities.length} {activities.length === 1 ? 'stop' : 'stops'}</span>
         </div>
 
-        {session?.user?.id && selectedDay && (
-          <TripDayMeetings userId={session.user.id} dateStr={selectedDay.date} assessments={meetingTravelAssessments} />
-        )}
-
-        {activities.length === 0 && (
+        {activities.length === 0 && dayMeetings.length === 0 && (
           <div className="empty-state ins-detail-empty">
             <div className="empty-state-title">
               Nothing planned for {selectedDay ? fmtDayLabel(selectedDay.date).weekday : 'this day'} yet
             </div>
             <div className="empty-state-sub">
-              Add your first stop — Dokkit works out the route and how the day fits.
+              Add a stop or schedule a meeting — Dokkit will assess how the day fits together.
             </div>
           </div>
         )}
 
-        {selectedDay && selectedDay.base_location_text && activities.length > 0 && (
+        {selectedDay && selectedDay.base_location_text && meetingTravelAssessment.assessment.stops.length > 0 && (
           (() => {
             const startLeg = legs.find((l) => l.insertIndex === 0 && l.fromId === null);
             const known = !!startLeg && startLeg.directMins > 0;
             return (
               <TravelLeg
                 label={known ? displayDriveEstimate(startLeg!.directMins) : displayDriveEstimate(null)}
-                detail={`Drive from ${selectedDay.base_location_text}`}
+                detail={`Travel from ${selectedDay.base_location_text}`}
                 action={known ? (
                   <button onClick={() => findNearby(startLeg!)} aria-label="Find something nearby on this drive">
                     <CompassIcon size={12} /> Nearby
@@ -1849,69 +1845,91 @@ export default function TripDayView() {
             );
           })()
         )}
-        {sortedActivities.map((a, idx) => {
-          let rowStyle: React.CSSProperties = {};
-          if (dragState) {
-            if (a.id === dragState.id) {
-              rowStyle = {
-                transform: `translateY(${dragState.offsetY}px) scale(1.02)`,
-                transition: 'none',
-                zIndex: 30,
-                position: 'relative',
-                boxShadow: '0 10px 24px rgba(26,41,51,0.3)',
-              };
-            } else {
-              const { originalIndex, currentIndex, rowHeight } = dragState;
-              let shift = 0;
-              if (originalIndex < currentIndex && idx > originalIndex && idx <= currentIndex) shift = -1;
-              else if (originalIndex > currentIndex && idx >= currentIndex && idx < originalIndex) shift = 1;
-              rowStyle = {
-                transform: `translateY(${shift * rowHeight}px)`,
-                transition: 'transform 0.2s var(--ease)',
-                position: 'relative',
-                zIndex: 1,
-              };
+        <div className="travel-unified-sequence" data-testid="travel-unified-sequence" aria-label="Unified day sequence">
+          {meetingTravelAssessment.assessment.stops.map((assessed, sequenceIndex) => {
+            const meeting = dayMeetings.find((item) => item.id === assessed.id);
+            if (meeting) {
+              const meetingAssessment = meetingTravelAssessment.meetings.find((item) => item.id === meeting.id);
+              return (
+                <TravelMeetingSequenceRow
+                  key={`meeting:${meeting.id}`}
+                  id={meeting.id}
+                  title={meeting.text}
+                  startAt={meeting.startAt}
+                  durationMins={meeting.durationMins ?? 45}
+                  status={meetingAssessment?.status ?? 'unverifiable'}
+                  slackMins={meetingAssessment?.slackMins ?? null}
+                  latestDepartureMins={meetingAssessment?.latestDepartureMins ?? null}
+                />
+              );
             }
-          }
 
-          const legAfterThis = legs.find((l) => l.fromId === a.id);
-          const nextStop = legAfterThis ? activities.find((x) => x.id === legAfterThis.toId) : null;
-          const conflict = !!fixedTimeConflicts[a.id];
+            const a = sortedActivities.find((activity) => activity.id === assessed.id);
+            if (!a) return null;
+            const idx = sortedActivities.findIndex((activity) => activity.id === a.id);
+            let rowStyle: React.CSSProperties = {};
+            if (dragState) {
+              if (a.id === dragState.id) {
+                rowStyle = {
+                  transform: `translateY(${dragState.offsetY}px) scale(1.02)`,
+                  transition: 'none',
+                  zIndex: 30,
+                  position: 'relative',
+                  boxShadow: '0 10px 24px rgba(26,41,51,0.3)',
+                };
+              } else {
+                const { originalIndex, currentIndex, rowHeight } = dragState;
+                let shift = 0;
+                if (originalIndex < currentIndex && idx > originalIndex && idx <= currentIndex) shift = -1;
+                else if (originalIndex > currentIndex && idx >= currentIndex && idx < originalIndex) shift = 1;
+                rowStyle = {
+                  transform: `translateY(${shift * rowHeight}px)`,
+                  transition: 'transform 0.2s var(--ease)',
+                  position: 'relative',
+                  zIndex: 1,
+                };
+              }
+            }
 
-          return (
-            <TripStopRow
-              key={a.id}
-              activity={a}
-              flightDetailLabel={a.activity_type === 'flight' ? formatFlightDetailLabel(flightDetailsByActivity[a.id]) : null}
-              rowStyle={rowStyle}
-              conflict={conflict}
-              routeUnverifiable={!!unverifiableFixedTimes[a.id]}
-              manualSort={travelSortMode === 'manual'}
-              workLabel={a.job_id
-                ? `Job · ${jobs.find((job) => job.id === a.job_id)?.name || 'Linked job'}`
-                : a.stop_kind === 'work' ? 'Work site' : null}
-              driveGlanceLabel={travelSortMode !== 'manual'
-                ? (idx < sortedActivities.length - 1 || (idx === sortedActivities.length - 1 && !!selectedDay?.base_location_text) ? 'unknown' : null)
-                : legAfterThis
-                  ? legAfterThis.directMins > 0 ? displayDriveEstimate(legAfterThis.directMins) : displayDriveEstimate(null)
-                  : a.drive_mins_to_next > 0 ? displayDriveEstimate(a.drive_mins_to_next)
-                  : idx < sortedActivities.length - 1 || (idx === sortedActivities.length - 1 && !!selectedDay?.base_location_text) ? 'unknown' : null}
-              mapsUrl={buildGoogleMapsDirectionsUrl({ lat: a.lat, lng: a.lng, locationText: a.location_text, label: a.text })}
-              driveLabel={travelSortMode === 'manual' && legAfterThis && legAfterThis.directMins > 0 ? fmtMins(legAfterThis.directMins) : null}
-              driveDetail={travelSortMode === 'manual' && legAfterThis && legAfterThis.directMins > 0
-                ? `Drive to ${nextStop?.location_text || nextStop?.text || 'the next stop'}` : null}
-              onComplete={() => completeActivity(a.id)}
-              onOpen={() => setOpenActivityId(a.id)}
-              onNearbyDrive={() => legAfterThis && findNearby(legAfterThis)}
-              onPointerDown={(e) => handleDragHandlePointerDown(e, a.id, orderedIds)}
-              onPointerMove={handleDragHandlePointerMove}
-              onPointerUp={handleDragHandlePointerUp}
-              fmtMins={fmtMins}
-              fmtClock={fmtClock}
-              onRowRef={(el) => { rowElsRef.current[a.id] = el; }}
-            />
-          );
-        })}
+            const legAfterThis = legs.find((l) => l.fromId === a.id);
+            const nextStop = legAfterThis ? activities.find((x) => x.id === legAfterThis.toId) : null;
+            const conflict = !!fixedTimeConflicts[a.id];
+
+            return (
+              <TripStopRow
+                key={a.id}
+                activity={a}
+                flightDetailLabel={a.activity_type === 'flight' ? formatFlightDetailLabel(flightDetailsByActivity[a.id]) : null}
+                rowStyle={rowStyle}
+                conflict={conflict}
+                routeUnverifiable={!!unverifiableFixedTimes[a.id]}
+                manualSort={travelSortMode === 'manual'}
+                workLabel={a.job_id
+                  ? `Job · ${jobs.find((job) => job.id === a.job_id)?.name || 'Linked job'}`
+                  : a.stop_kind === 'work' ? 'Work site' : null}
+                driveGlanceLabel={travelSortMode !== 'manual'
+                  ? (sequenceIndex < meetingTravelAssessment.assessment.stops.length - 1 ? 'unknown' : null)
+                  : legAfterThis
+                    ? legAfterThis.directMins > 0 ? displayDriveEstimate(legAfterThis.directMins) : displayDriveEstimate(null)
+                    : a.drive_mins_to_next > 0 ? displayDriveEstimate(a.drive_mins_to_next)
+                    : idx < sortedActivities.length - 1 || (idx === sortedActivities.length - 1 && !!selectedDay?.base_location_text) ? 'unknown' : null}
+                mapsUrl={buildGoogleMapsDirectionsUrl({ lat: a.lat, lng: a.lng, locationText: a.location_text, label: a.text })}
+                driveLabel={travelSortMode === 'manual' && legAfterThis && legAfterThis.directMins > 0 ? fmtMins(legAfterThis.directMins) : null}
+                driveDetail={travelSortMode === 'manual' && legAfterThis && legAfterThis.directMins > 0
+                  ? `Drive to ${nextStop?.location_text || nextStop?.text || 'the next stop'}` : null}
+                onComplete={() => completeActivity(a.id)}
+                onOpen={() => setOpenActivityId(a.id)}
+                onNearbyDrive={() => legAfterThis && findNearby(legAfterThis)}
+                onPointerDown={(e) => handleDragHandlePointerDown(e, a.id, orderedIds)}
+                onPointerMove={handleDragHandlePointerMove}
+                onPointerUp={handleDragHandlePointerUp}
+                fmtMins={fmtMins}
+                fmtClock={fmtClock}
+                onRowRef={(el) => { rowElsRef.current[a.id] = el; }}
+              />
+            );
+          })}
+        </div>
       </div>
 
 
