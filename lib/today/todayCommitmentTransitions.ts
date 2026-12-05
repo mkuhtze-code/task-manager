@@ -142,7 +142,7 @@ export function deriveTodayCommitmentTransitions(args: {
 
     return {
       id: entry.id,
-      kind: entry.kind,
+      kind: entry.kind === 'travel' ? 'travel_stop' : entry.kind,
       fixedStartMins: entry.minute,
       durationMins: entry.durationMins,
       incomingTravelMins,
