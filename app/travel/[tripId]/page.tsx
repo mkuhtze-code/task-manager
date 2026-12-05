@@ -1654,6 +1654,7 @@ export default function TripDayView() {
         .from('meetings')
         .select('id, text, start_time, duration_mins')
         .eq('user_id', uid)
+        .in('status', ['scheduled', 'tentative'])
         .gte('start_time', dayStart)
         .lt('start_time', dayEnd)
         .order('start_time', { ascending: true });
@@ -1872,7 +1873,7 @@ export default function TripDayView() {
             );
           })()
         )}
-        {!dayMeetingsLoading && !dayMeetingsError && <div className="travel-unified-sequence" data-testid="travel-unified-sequence" aria-label="Unified day sequence">
+        {!dayMeetingsLoading && <div className="travel-unified-sequence" data-testid="travel-unified-sequence" aria-label="Unified day sequence">
           {meetingTravelAssessment.assessment.stops.map((assessed, sequenceIndex) => {
             const meeting = dayMeetings.find((item) => item.id === assessed.id);
             if (meeting) {
