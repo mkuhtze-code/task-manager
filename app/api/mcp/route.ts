@@ -12,6 +12,7 @@ import { POST as reviseTask } from '@/app/api/claude/v1/tasks/[taskId]/revise/ro
 import type { CaptureProposalItem } from '@/lib/capture/proposal';
 import { applyTaskLifecycle, approveInboxProposals, createSubtask, dismissInboxProposals, OperationalServiceError, reviseInboxProposal, reviseSubtask, reviseJob, reviseMeeting, reviseTripDay, reviseTravelActivity } from '@/lib/operations/operationalService';
 import { assessTravelDayWithMeetings } from '@/lib/travel/travelDaySequence';
+import { sortActivities, type SortMode } from '@/lib/travelSort';
 import { parseTravelClock } from '@/lib/travel/travelFeasibility';
 
 export const runtime = 'nodejs';
@@ -440,7 +441,7 @@ export async function POST(request: NextRequest) {
     if (name === 'dokkit_assess_travel_day') {
       if (!hasOnlyKeys(args, ['tripDayId', 'timeZone']) || typeof args.tripDayId !== 'string' || !/^[0-9a-f-]{36}$/i.test(args.tripDayId) || typeof args.timeZone !== 'string' || !args.timeZone.trim() || args.timeZone.length > 100) return toolError(rpc.id, 'A valid tripDayId and IANA timeZone are required.');
       const { data: day, error: dayError } = await supabaseAdmin.from('trip_days')
-        .select('id,trip_id,date,day_start,day_end,drive_from_base_mins,updated_at')
+        .select('id,trip_id,date,day_start,day_end,drive_from_base_mins,base_lat,base_lng,updated_at')
         .eq('id', args.tripDayId).maybeSingle();
       if (dayError) throw dayError;
       if (!day) return toolError(rpc.id, 'Trip day not found in this workspace.');
@@ -452,7 +453,7 @@ export async function POST(request: NextRequest) {
       const dayEndMins = parseTravelClock(day.day_end);
       if (dayStartMins === null || dayEndMins === null || dayEndMins <= dayStartMins) return toolError(rpc.id, 'This trip day has no valid saved work window. Dokkit cannot assess feasibility without it.');
       const { data: stops, error: stopsError } = await supabaseAdmin.from('activities')
-        .select('id,text,activity_type,estimate_mins,status,order_index,drive_mins_to_next,time_type,fixed_time,stop_kind,presence')
+        .select('id,text,activity_type,estimate_mins,status,order_index,drive_mins_to_next,time_type,fixed_time,stop_kind,presence,lat,lng')
         .eq('trip_day_id', day.id).eq('user_id', auth.userId).order('order_index', { ascending: true });
       if (stopsError) throw stopsError;
       const startUtc = zonedLocalDateTimeToUtc(day.date + 'T00:00', args.timeZone);
@@ -465,15 +466,31 @@ export async function POST(request: NextRequest) {
         .eq('user_id', auth.userId).gte('start_time', startUtc).lt('start_time', endUtc)
         .in('status', ['scheduled', 'tentative']).order('start_time', { ascending: true });
       if (meetingsError) throw meetingsError;
+      const { data: settings } = await supabaseAdmin.from('user_settings')
+        .select('travel_sort_mode').eq('user_id', auth.userId).maybeSingle();
+      const sortMode = (settings?.travel_sort_mode || 'manual') as SortMode;
+      const referencePoint = day.base_lat != null && day.base_lng != null
+        ? { lat: day.base_lat, lng: day.base_lng } : null;
+      const orderedStops = sortActivities((stops ?? []).map((stop) => ({
+        id: stop.id,
+        text: stop.text,
+        time_type: stop.time_type,
+        fixed_time: stop.fixed_time,
+        estimate_mins: stop.estimate_mins ?? 0,
+        drive_mins_to_next: stop.drive_mins_to_next ?? 0,
+        order_index: stop.order_index,
+        lat: stop.lat ?? null,
+        lng: stop.lng ?? null,
+      })), sortMode, referencePoint);
       const assessed = assessTravelDayWithMeetings({
         dayStartMins,
         dayEndMins,
         baseDriveMins: day.drive_from_base_mins ?? null,
-        stops: (stops ?? []).map((stop) => ({
+        stops: orderedStops.map((stop) => ({
           id: stop.id,
           fixedTime: stop.time_type === 'fixed' ? stop.fixed_time : null,
-          durationMins: stop.status === 'done' ? 0 : (stop.estimate_mins ?? 0),
-          driveMinsToNext: stop.drive_mins_to_next ?? null,
+          durationMins: (stops ?? []).find((row) => row.id === stop.id)?.status === 'done' ? 0 : stop.estimate_mins,
+          driveMinsToNext: stop.drive_mins_to_next > 0 ? stop.drive_mins_to_next : null,
         })),
         meetings: (meetings ?? []).map((meeting) => ({
           id: meeting.id,
@@ -523,6 +540,7 @@ export async function POST(request: NextRequest) {
         tripDay: { id: day.id, tripId: day.trip_id, date: day.date, dayStart: day.day_start, dayEnd: day.day_end, updatedAt: day.updated_at },
         timeZone: args.timeZone,
         itineraryOrderPreserved: true,
+        sortMode,
         persistedRecordsChanged: false,
         sequence,
         assessment: assessed.assessment,
