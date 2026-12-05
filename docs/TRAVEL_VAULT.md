@@ -55,3 +55,37 @@ Run in Supabase SQL editor (or your migration pipeline):
 Vault stores **evidence** of the trip. Itinerary stays in days/activities. Jobs stay the home of work files; vault holds travel artefacts. Flights may bridge both when the user opts in.
 
 T2 acceptance tests for stay drafts, idempotent activity matching, and chronological evidence ordering live in `lib/travel/__tests__/travelDocuments.test.ts` and run through `test:travel-day`.
+
+## Typed trip logistics records (2026-12-06)
+
+The existing `travel_documents` vault now carries a separate `record_kind` classification while retaining its original `doc_type` and evidence semantics. This is deliberately additive: it does not create a second itinerary or a parallel booking database.
+
+Supported kinds:
+- `flight`
+- `accommodation`
+- `ground_transport`
+- `reservation`
+- `activity`
+- `insurance`
+- `correspondence`
+- `note`
+- `other`
+
+The current vault capture infers a kind deterministically from the document type and visible text. The classification is metadata, not a claim that a provider booking has been verified. Users and agents can correct it.
+
+### MCP operational contract
+
+- `dokkit_list_travel_records` reads records for one owned Trip.
+- `dokkit_create_travel_record` writes a typed evidence record using a stable UUID `requestId`; retries with the same payload are idempotent.
+- `dokkit_revise_travel_record` requires the current `expectedUpdatedAt` and an explicit `confirmed:true`.
+- Trip, Trip-day and activity links are validated against workspace ownership and parent Trip consistency.
+- Record changes do not create, move, reorder or reschedule itinerary activities. Those remain separate Travel operations and continue through the Trip-local impact-review flow.
+- Administrative, account, security and preference data remain outside MCP.
+
+### Migration
+
+Apply `supabase/migrations/20261206_travel_record_kinds.sql` before deploying the application commit. Existing rows are backfilled from their existing `doc_type`; ambiguous legacy bookings remain reservations rather than being guessed as accommodation or transport.
+
+### Scheduling authority
+
+`record_kind` is classification for retrieval, presentation and agent reasoning. It is not itself a timed commitment, does not consume Today capacity, and does not establish that a provider booking is confirmed. Only an explicitly linked itinerary activity or canonical Meeting participates in the existing scheduling and transition engines. A document's `starts_at` / `ends_at` are evidence metadata and must not be promoted into schedule constraints without an explicit user-approved itinerary link.

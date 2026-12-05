@@ -18,6 +18,8 @@ import {
   buildStayActivityDraft,
   combineLocalDateAndTime,
   docTypeLabel,
+  inferTravelRecordKind,
+  travelRecordKindLabel,
   extractFlightSchedule,
   formatVaultWhen,
   interpretTravelPaste,
@@ -352,6 +354,7 @@ export default function TravelVaultSheet({
       user_id: userId,
       trip_id: tripId,
       doc_type: docType,
+      record_kind: inferTravelRecordKind(docType, [t, bodyText, place].join(' ')),
       title: t,
       body: bodyText,
       reference_code: reference.trim() || null,
@@ -783,7 +786,7 @@ export default function TravelVaultSheet({
                     }}
                   >
                     <div style={{ fontSize: 11, color: 'var(--ink-muted)', marginBottom: 2 }}>
-                      {docTypeLabel(d.doc_type)}
+                      {docTypeLabel(d.doc_type)} · {travelRecordKindLabel(d.record_kind)}
                       {d.reference_code ? ` · ${d.reference_code}` : ''}
                       {d.activity_id ? ' · on itinerary' : ''}
                       {d.storage_path ? ' · file' : ''}
