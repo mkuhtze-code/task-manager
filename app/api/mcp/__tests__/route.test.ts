@@ -73,8 +73,8 @@ describe('remote MCP transport',()=>{
    const query:any={
     select:vi.fn(()=>query),eq:vi.fn(()=>query),gte:vi.fn(()=>query),lt:vi.fn(()=>query),in:vi.fn(()=>query),
     maybeSingle:vi.fn(()=>Promise.resolve({data:table==='trip_days'?day:table==='trips'?{id:'trip-1'}:null,error:null})),
-    order:vi.fn(()=>table==='activities'?Promise.resolve({data:[stop],error:null}):query),
-    limit:vi.fn(()=>Promise.resolve({data:table==='meetings'?[meeting]:[],error:null})),
+    order:vi.fn(()=>Promise.resolve({data:table==='activities'?[stop]:table==='meetings'?[meeting]:[],error:null})),
+    limit:vi.fn(()=>Promise.resolve({data:[],error:null})),
    };
    return query;
   });
