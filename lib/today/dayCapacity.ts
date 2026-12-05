@@ -158,6 +158,7 @@ export function deriveActiveCommitments({
     )
     .map((item) => ({
       id: item.id,
+      recordId: item.origin === 'dokkit' ? item.recordId : undefined,
       title: item.title,
       start_at: item.startAt!,
       end_at: item.endAt!,
