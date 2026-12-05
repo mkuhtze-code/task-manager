@@ -620,6 +620,7 @@ export async function POST(request: NextRequest) {
         openWork: dayData.openWork ?? [],
         commitments: dayData.commitments ?? [],
         jobs: dayData.jobs ?? [],
+        travel: dayData.travel ?? null,
       });
       return toolResult(rpc.id, {
         ...assessment,
@@ -628,6 +629,7 @@ export async function POST(request: NextRequest) {
           impact: dayData.travel.impact ?? null,
           trip: dayData.travel.trip ?? null,
           day: dayData.travel.day ?? null,
+          stops: dayData.travel.stops ?? [],
           note: 'Use dokkit_assess_travel_day for the saved Trip-local stop sequence and route evidence.',
         } : null,
         authority: 'read_only',
