@@ -108,6 +108,7 @@ export async function reviseTravelRecord(userId: string, input: {
   if (!current) reject('Travel record was not found in this workspace.');
   if (current.updated_at !== input.expectedUpdatedAt) reject('Travel record changed since it was read. Refresh it before retrying.');
   const c = input.changes;
+  const patch: Record<string, unknown> = {};
   if (c.recordKind !== undefined && !KINDS.includes(c.recordKind)) reject('recordKind is unsupported.');
   if (c.bookingStatus !== undefined) {
     if (!TRAVEL_BOOKING_STATUSES.includes(c.bookingStatus)) reject('bookingStatus is unsupported.');
@@ -121,7 +122,6 @@ export async function reviseTravelRecord(userId: string, input: {
   if (c.providerName !== undefined) patch.provider_name = validateText(c.providerName, 'providerName', 160);
   if (c.statusNote !== undefined) patch.status_note = validateText(c.statusNote, 'statusNote', 1200);
   if (c.docType !== undefined && !DOC_TYPES.includes(c.docType)) reject('docType is unsupported.');
-  const patch: Record<string, unknown> = {};
   if (c.tripDayId !== undefined) patch.trip_day_id = c.tripDayId;
   if (c.activityId !== undefined) patch.activity_id = c.activityId;
   if (c.recordKind !== undefined) patch.record_kind = c.recordKind;
