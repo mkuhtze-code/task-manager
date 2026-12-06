@@ -31,7 +31,6 @@ import JobSwitcher from '@/components/JobSwitcher';
 import { DesktopWorkspaceSlot } from '@/components/DesktopWorkspace';
 import JobWorkPlan from '@/components/jobs/JobWorkPlan';
 import JobFocusBridge from '@/components/jobs/JobFocusBridge';
-import PillReveal from '@/components/PillReveal';
 import JobTripPill from '@/components/JobTripPill';
 import JobSiteDays from '@/components/JobSiteDays';
 import {
@@ -877,34 +876,7 @@ export default function JobDetailPage() {
           {session?.user?.id && (
             <JobTripPill userId={session.user.id} />
           )}
-          {isDesktop && job && (
-            <PillReveal label="Meetings" count={jobMeetings.length} align="end">
-              <div className="job-meetings-popover">
-                {jobMeetings.length === 0 ? (
-                  <p className="job-meetings-popover-empty">No meetings linked to this job yet.</p>
-                ) : (
-                  jobMeetings.map((m) => {
-                    const past =
-                      m.start_time != null && new Date(m.start_time).getTime() < Date.now();
-                    return (
-                      <Link
-                        key={m.id}
-                        href={`/meetings/${m.id}`}
-                        className="task-conn-node task-conn-node-meeting"
-                        style={{ textDecoration: 'none' }}
-                      >
-                        <span className="task-conn-kind">{past ? 'Past' : 'Meeting'}</span>
-                        <span className="task-conn-title">{m.text}</span>
-                        <span className="task-conn-meta mono">
-                          {fmtMeetingWindow(m.start_time, m.duration_mins)}
-                        </span>
-                      </Link>
-                    );
-                  })
-                )}
-              </div>
-            </PillReveal>
-          )}
+
         </div>
       </div>
 
