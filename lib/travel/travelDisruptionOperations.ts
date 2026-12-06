@@ -27,17 +27,18 @@ async function loadTripContext(db: DbClient, userId: string, tripId: string) {
   const { data: trip, error: tripError } = await db.from('trips').select('id,time_zone').eq('id', tripId).eq('user_id', userId).maybeSingle();
   if (tripError) throw tripError;
   if (!trip) return reject('Trip does not belong to this workspace.');
+  const timeZone = trip.time_zone || 'UTC';
   const { data: days, error: daysError } = await db.from('trip_days').select('id,date').eq('trip_id', tripId).order('date');
   if (daysError) throw daysError;
   const dayIds = (days ?? []).map((day) => day.id);
-  if (!dayIds.length) return { timeZone: trip.time_zone || 'UTC', days: [], activities: [] as DisruptionActivity[] };
+  if (!dayIds.length) return { timeZone, days: [], activities: [] as DisruptionActivity[] };
   const { data: activities, error: activitiesError } = await db.from('activities')
     .select('id,trip_day_id,text,order_index,status,time_type,fixed_time')
     .eq('user_id', userId).in('trip_day_id', dayIds).order('order_index');
   if (activitiesError) throw activitiesError;
   const dateByDay = new Map((days ?? []).map((day) => [day.id, day.date]));
   return {
-    timeZone: trip.time_zone || 'UTC',
+    timeZone,
     days: days ?? [],
     activities: (activities ?? []).map((item) => ({
       id: item.id, tripDayId: item.trip_day_id, date: dateByDay.get(item.trip_day_id) ?? '',
