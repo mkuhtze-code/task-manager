@@ -369,6 +369,8 @@ export default function TravelVaultSheet({
       storage_path: storagePath ?? existingDoc?.storage_path ?? null,
       original_filename: originalFilename ?? existingDoc?.original_filename ?? null,
       source,
+      provider_name: carrier.trim() || null,
+      evidence_status: file ? 'documented' : 'unverified',
       updated_at: new Date().toISOString(),
     };
     const { error: err } = existingDoc
