@@ -34,7 +34,7 @@ async function loadTripContext(db: DbClient, userId: string, tripId: string) {
   const dayIds = (days ?? []).map((day) => day.id);
   if (!dayIds.length) return { timeZone, days: [], activities: [] as DisruptionActivity[] };
   const { data: activities, error: activitiesError } = await db.from('activities')
-    .select('id,trip_day_id,text,order_index,status,time_type,fixed_time')
+    .select('id,trip_day_id,text,order_index,status,time_type,fixed_time,lat,lng')
     .eq('user_id', userId).in('trip_day_id', dayIds).order('order_index');
   if (activitiesError) throw activitiesError;
   const dateByDay = new Map((days ?? []).map((day) => [day.id, day.date]));
@@ -44,7 +44,7 @@ async function loadTripContext(db: DbClient, userId: string, tripId: string) {
     activities: (activities ?? []).map((item) => ({
       id: item.id, tripDayId: item.trip_day_id, date: dateByDay.get(item.trip_day_id) ?? '',
       text: item.text, orderIndex: item.order_index, status: item.status,
-      timeType: item.time_type, fixedTime: item.fixed_time,
+      timeType: item.time_type, fixedTime: item.fixed_time, lat: item.lat, lng: item.lng,
     })) as DisruptionActivity[],
   };
 }
@@ -230,11 +230,44 @@ export async function assessTravelDisruptionRecovery(
     .sort((a, b) => a.date.localeCompare(b.date) || a.orderIndex - b.orderIndex)[0] ?? null : null;
   const nextFixedAt = next ? zonedDateTime(next.date, (next.fixedTime as string).slice(0, 5), context.timeZone)?.toISOString() ?? null : null;
   const { assessTravelRecoveryOptions } = await import('@/lib/travel/travelRecoveryPlanning');
-  const assessment = assessTravelRecoveryOptions(input.options.map((option) => ({
+  const origin = linked && typeof linked.lat === 'number' && typeof linked.lng === 'number'
+    ? { lat: linked.lat, lng: linked.lng } : null;
+  const destination = next && typeof next.lat === 'number' && typeof next.lng === 'number'
+    ? { lat: next.lat, lng: next.lng } : null;
+  const validCoords = (point: { lat: number; lng: number } | null) => !!point &&
+    Number.isFinite(point.lat) && point.lat >= -90 && point.lat <= 90 &&
+    Number.isFinite(point.lng) && point.lng >= -180 && point.lng <= 180;
+  const routeEstimate = async (departureAt: string | null): Promise<number | null> => {
+    if (!validCoords(origin) || !validCoords(destination) || !departureAt || !process.env.GOOGLE_MAPS_API_KEY) return null;
+    const from = origin;
+    const to = destination;
+    if (!from || !to) return null;
+    try {
+      const response = await fetch('https://routes.googleapis.com/directions/v2:computeRoutes', {
+        method: 'POST', signal: AbortSignal.timeout(10000),
+        headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': process.env.GOOGLE_MAPS_API_KEY,
+          'X-Goog-FieldMask': 'routes.duration' },
+        body: JSON.stringify({
+          origin: { location: { latLng: { latitude: from.lat, longitude: from.lng } } },
+          destination: { location: { latLng: { latitude: to.lat, longitude: to.lng } } },
+          travelMode: 'DRIVE', routingPreference: 'TRAFFIC_AWARE_OPTIMAL',
+          departureTime: new Date(departureAt).toISOString(),
+        }),
+      });
+      if (!response.ok) return null;
+      const payload = await response.json() as { routes?: Array<{ duration?: string }> };
+      const seconds = Number.parseInt((payload.routes?.[0]?.duration ?? '').replace(/s$/, ''), 10);
+      return Number.isFinite(seconds) && seconds >= 0 ? Math.ceil(seconds / 60) : null;
+    } catch { return null; }
+  };
+  const enrichedOptions = await Promise.all(input.options.map(async (option) => ({
     ...option,
+    calculatedTransferEstimateMins: option.transferEstimateMins == null
+      ? await routeEstimate(option.proposedArrivalAt) : null,
     nextFixedAt,
     nextFixedTitle: next?.text ?? null,
   })));
+  const assessment = assessTravelRecoveryOptions(enrichedOptions);
   return {
     tripId: input.tripId,
     disruption: {

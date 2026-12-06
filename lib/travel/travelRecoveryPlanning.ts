@@ -6,6 +6,8 @@ export type RecoveryOptionInput = {
   nextFixedTitle: string | null;
   /** User-entered estimate only. It is never treated as verified route evidence. */
   transferEstimateMins?: number | null;
+  /** Traffic-aware estimate calculated from saved activity coordinates. */
+  calculatedTransferEstimateMins?: number | null;
   bookingUrl?: string | null;
   sourceLabel?: string | null;
 };
@@ -19,6 +21,7 @@ export type RecoveryOptionAssessment = {
   nextFixedTitle: string | null;
   availableWindowMins: number | null;
   transferEstimateMins: number | null;
+  transferEstimateSource: 'manual' | 'traffic_aware' | 'unknown';
   estimatedMarginMins: number | null;
   status: 'conflict' | 'tight' | 'route_unverified' | 'unknown';
   bookingUrl: string | null;
@@ -66,7 +69,13 @@ export function assessTravelRecoveryOptions(options: RecoveryOptionInput[]) {
     const availableWindowMins = arrival !== null && next !== null
       ? Math.round((next - arrival) / 60000)
       : null;
-    const transferEstimateMins = option.transferEstimateMins ?? null;
+    const calculated = option.calculatedTransferEstimateMins ?? null;
+    if (calculated !== null && (!Number.isInteger(calculated) || calculated < 0 || calculated > 1440)) {
+      throw new Error('calculatedTransferEstimateMins must be null or an integer from 0 to 1440.');
+    }
+    const transferEstimateMins = option.transferEstimateMins ?? calculated;
+    const transferEstimateSource: RecoveryOptionAssessment['transferEstimateSource'] =
+      option.transferEstimateMins != null ? 'manual' : calculated != null ? 'traffic_aware' : 'unknown';
     const estimatedMarginMins = availableWindowMins !== null && transferEstimateMins !== null
       ? availableWindowMins - transferEstimateMins
       : null;
@@ -80,9 +89,9 @@ export function assessTravelRecoveryOptions(options: RecoveryOptionInput[]) {
     const explanation = status === 'conflict'
       ? 'This arrival is at or after the next fixed commitment. The option conflicts with the saved itinerary.'
       : status === 'tight'
-        ? 'The remaining window is 30 minutes or less after the supplied transfer estimate, or before any transfer estimate can be confirmed.'
+        ? 'The remaining window is 30 minutes or less after the available transfer estimate, or before any transfer estimate can be calculated.'
         : status === 'route_unverified'
-          ? 'A positive window remains, but transfer and route feasibility are not verified. Treat this as an option to investigate, not a safe connection.'
+          ? 'A positive window remains, but transfer and route feasibility are not verified by booking or transport providers. Treat this as an option to investigate, not a safe connection.'
           : 'Arrival or next-commitment timing is missing or invalid, so downstream timing cannot be assessed.';
     return {
       id: option.id,
@@ -93,6 +102,7 @@ export function assessTravelRecoveryOptions(options: RecoveryOptionInput[]) {
       nextFixedTitle: option.nextFixedTitle,
       availableWindowMins,
       transferEstimateMins,
+      transferEstimateSource,
       estimatedMarginMins,
       status,
       bookingUrl: safeBookingUrl(option.bookingUrl),
@@ -114,7 +124,7 @@ export function assessTravelRecoveryOptions(options: RecoveryOptionInput[]) {
     }, { conflict: 0, tight: 0, route_unverified: 0, unknown: 0 }),
     recommendation: null,
     authority: 'user_review' as const,
-    routeEvidence: 'unverified' as const,
+    routeEvidence: assessments.some((option) => option.transferEstimateSource === 'traffic_aware') ? 'traffic_aware_estimate_unverified' as const : 'unverified' as const,
     bookingMutation: false as const,
     itineraryMutation: false as const,
     note: 'Options are ordered for comparison only. No option is declared safe or selected. Booking links open external provider pages for user review; no booking, cancellation or itinerary change is performed.',
