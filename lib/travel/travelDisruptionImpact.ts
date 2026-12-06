@@ -90,7 +90,7 @@ export function assessTravelDisruptionImpact(input: {
       explanation: 'The linked activity is already marked done. The disruption is retained as history; no downstream projection was made.' };
   }
   const original = zonedWallClockEpoch(input.originalEndAt ?? null, input.timeZone);
-  const revised = zonedWallClockEpoch(input.revisedEndAt ?? input.originalEndAt ?? null, input.timeZone);
+  const revised = zonedWallClockEpoch(input.revisedEndAt ?? null, input.timeZone);
   const shift = input.originalEndAt && input.revisedEndAt
     ? Math.round((Date.parse(input.revisedEndAt) - Date.parse(input.originalEndAt)) / 60000)
     : null;
