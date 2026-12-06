@@ -135,7 +135,7 @@ export default function TravelDisruptionPanel({
         body: JSON.stringify({
           requestId: crypto.randomUUID(), kind, title: title.trim(), details: details.trim() || null,
           travelDocumentId: selectedRecord?.id ?? null, activityId: selectedRecord?.activity_id ?? null,
-          sourceKind: 'manual', originalStartAt: selectedRecord?.starts_at ?? null,
+          sourceKind: selectedRecord?.storage_path ? 'document' : 'manual', originalStartAt: selectedRecord?.starts_at ?? null,
           originalEndAt: selectedRecord?.ends_at ?? null, revisedEndAt, confirmed: true,
         }),
       });
