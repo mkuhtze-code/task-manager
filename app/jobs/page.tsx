@@ -30,6 +30,8 @@ import { JobsInstrument } from '@/components/jobs/JobsInstrument';
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import { useSurfaceTransitionAssessment } from '@/hooks/useSurfaceTransitionAssessment';
 import SurfaceTransitionPanel from '@/components/transitions/SurfaceTransitionPanel';
+import { useSurfaceMode } from '@/hooks/useSurfaceMode';
+import { DesktopWorkspaceSlot } from '@/components/DesktopWorkspace';
 
 type JobsListFilter = 'open' | 'done' | 'all';
 
@@ -45,6 +47,7 @@ const EMPTY_EVIDENCE: JobEvidenceSummary = {
 
 export default function JobsHome() {
   const router = useRouter();
+  const { isDesktop } = useSurfaceMode();
 
   const [session, setSession] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -480,6 +483,87 @@ export default function JobsHome() {
 
   return (
     <div className="app-shell jobs-shell" data-surface-root="jobs">
+      {isDesktop ? (
+        <>
+          <DesktopWorkspaceSlot region="navigator">
+            <div className="desk-jobs-register">
+              <div className="desk-jobs-register__heading">
+                <span>JOBS</span>
+                <strong>Portfolio register</strong>
+                <small>{filtered.length} of {sorted.length} jobs</small>
+              </div>
+              <label className="desk-jobs-register__search">
+                <span>Find work</span>
+                <input type="search" aria-label="Search jobs, tasks and evidence" placeholder="Job, client, location…" value={search} onChange={(event) => setSearch(event.target.value)} />
+              </label>
+              <div className="desk-jobs-register__filters" role="group" aria-label="Filter jobs">
+                {([
+                  ['open', 'Open', openCount],
+                  ['done', 'Done', doneCount],
+                  ['all', 'All', sorted.length],
+                ] as const).map(([key, label, count]) => (
+                  <button key={key} type="button" className={listFilter === key ? 'is-active' : ''} aria-pressed={listFilter === key} onClick={() => setListFilter(key)}>
+                    <span>{label}</span><strong>{count}</strong>
+                  </button>
+                ))}
+              </div>
+              <div className="desk-jobs-register__date">
+                <SurfaceDatePicker selectedDate={selectedDate} onChange={setSelectedDate} label="Filter jobs by date" />
+                {selectedDate ? <button type="button" onClick={() => setSelectedDate(null)}>Clear date</button> : null}
+              </div>
+              <nav className="desk-jobs-register__list" aria-label="Job register">
+                {filtered.map((job) => {
+                  const jobTasks = tasksByJob[job.id] || [];
+                  const openTasks = jobTasks.filter((task) => task.status !== 'done');
+                  const done = isJobDone(jobTasks);
+                  return (
+                    <Link key={job.id} href={'/jobs/' + job.id} className="desk-jobs-register__item">
+                      <span className="desk-jobs-register__status" data-state={done ? 'done' : 'open'} />
+                      <span className="desk-jobs-register__item-copy">
+                        <strong>{job.name}</strong>
+                        <small>{job.client || job.location_text || (done ? 'Completed' : 'No client set')}</small>
+                      </span>
+                      <span className="desk-jobs-register__count">{openTasks.length}</span>
+                    </Link>
+                  );
+                })}
+                {!filtered.length ? <p className="desk-jobs-register__empty">No matching Jobs</p> : null}
+              </nav>
+            </div>
+          </DesktopWorkspaceSlot>
+          <DesktopWorkspaceSlot region="inspector">
+            <div className="desk-jobs-overview">
+              <div className="desk-jobs-overview__heading">
+                <span>PORTFOLIO</span>
+                <strong>Work at a glance</strong>
+              </div>
+              <div className="desk-jobs-overview__metrics">
+                <div><strong>{openCount}</strong><span>Open Jobs</span></div>
+                <div><strong>{activeTodayCount}</strong><span>Active today</span></div>
+                <div><strong>{doneCount}</strong><span>Completed</span></div>
+                <div><strong>{unstartedCount}</strong><span>Not started</span></div>
+              </div>
+              <section className="desk-jobs-overview__section">
+                <h2>Current focus</h2>
+                <p>{spotlightJobName ? spotlightJobName + ' has work scheduled today.' : 'No Job has work scheduled today.'}</p>
+              </section>
+              <section className="desk-jobs-overview__section">
+                <h2>Drive configuration</h2>
+                <p>Manage Drive roots, folder layouts and Job routing without changing existing Drive contents.</p>
+                <Link href="/preferences#prefs-drive">Open Jobs &amp; Drive settings</Link>
+              </section>
+              {selectedDate ? (
+                <section className="desk-jobs-overview__section">
+                  <h2>Commitment transitions</h2>
+                  <SurfaceTransitionPanel assessment={transitionContext.assessment} loading={transitionContext.loading} error={transitionContext.error} day={transitionDay} surface="jobs" />
+                </section>
+              ) : (
+                <p className="desk-jobs-overview__hint">Choose a date in the register to inspect commitment transitions.</p>
+              )}
+            </div>
+          </DesktopWorkspaceSlot>
+        </>
+      ) : null}
       <JobsInstrument activeTodayCount={activeTodayCount} openCount={openCount} unstartedCount={unstartedCount} doneCount={doneCount} spotlightJobName={spotlightJobName} canCreate={canJobs} loading={loading || entLoading} onCreate={() => setNewJobOpen(true)} />
 
       {error && (
@@ -495,7 +579,7 @@ export default function JobsHome() {
         </button>
       )}
 
-      {!loading && !entLoading && (
+      {!isDesktop && !loading && !entLoading && (
         <div className="surface-controls surface-controls--instrument jobs-controls" data-surface-controls="jobs">
           <ExperienceFilterBar
             ariaLabel="Job filters"
@@ -515,7 +599,7 @@ export default function JobsHome() {
         </div>
       )}
 
-      {!loading && !entLoading ? <SurfaceTransitionPanel assessment={transitionContext.assessment} loading={transitionContext.loading} error={transitionContext.error} day={transitionDay} surface="jobs" /> : null}
+      {!isDesktop && !loading && !entLoading ? <SurfaceTransitionPanel assessment={transitionContext.assessment} loading={transitionContext.loading} error={transitionContext.error} day={transitionDay} surface="jobs" /> : null}
 
       {loading || entLoading ? (
         <InstrumentLoadingState label="Loading jobs" />
