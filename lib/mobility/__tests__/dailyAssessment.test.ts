@@ -44,6 +44,29 @@ describe('daily mobility assessment orchestration', () => {
     expect(result.home.totalDriveMins).toBeNull();
   });
 
+  it('assesses the configured Home route when Office is not configured', () => {
+    const result = assessDailyMobilityDay({
+      day: '2026-12-07', dayStartAt: '2026-12-07T08:00:00+13:00', stops: [site, meeting],
+      home: { start: home, returnTo: { ...home, id: 'home-return' }, legs: homeLegs },
+      office: null,
+    });
+    expect(result.home).not.toBeNull();
+    expect(result.home?.status).toBe('ready');
+    expect(result.office).toBeNull();
+    expect(result.comparison).toBeNull();
+    expect(result.scheduleMutated).toBe(false);
+  });
+
+  it('assesses the configured Home route when Office is not configured', () => {
+    const result = assessDailyMobilityDay({
+      day: '2026-12-07', dayStartAt: '2026-12-07T08:00:00+13:00', stops: [site, meeting],
+      home: { start: home, returnTo: { ...home, id: 'home-return' }, legs: homeLegs },
+      office: null,
+    });
+    expect(result.home).not.toBeNull();
+    expect(result.office).toBeNull();
+  });
+
   it('does not mutate the supplied commitments', () => {
     const stops = [site, meeting];
     const before = JSON.stringify(stops);
