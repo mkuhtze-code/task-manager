@@ -9,6 +9,7 @@ type Disruption = {
   title: string;
   details: string | null;
   status: string;
+  updated_at: string;
   evidence_status: string;
   observed_at: string;
   impact_snapshot: {
@@ -70,6 +71,7 @@ export default function TravelDisruptionPanel({
   const [loading, setLoading] = useState(true);
   const [reporting, setReporting] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [recordId, setRecordId] = useState('');
   const [kind, setKind] = useState<string>('delay');
   const [title, setTitle] = useState('');
@@ -101,6 +103,22 @@ export default function TravelDisruptionPanel({
   function startReport() {
     setError(''); setMessage(''); setRecordId(''); setKind('delay'); setTitle(''); setDetails(''); setRevisedArrival('');
     setReporting(true);
+  }
+
+  async function updateStatus(item: Disruption, status: 'acknowledged' | 'resolved' | 'dismissed') {
+    setUpdatingId(item.id); setError(''); setMessage('');
+    try {
+      const response = await fetch(`/api/travel/${encodeURIComponent(tripId)}/disruptions`, {
+        method: 'PATCH', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ disruptionId: item.id, expectedUpdatedAt: item.updated_at, status, confirmed: true }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.disruption) throw new Error(result.error || 'Disruption review status could not be updated.');
+      setItems((previous) => previous.map((entry) => entry.id === item.id ? result.disruption : entry));
+      setMessage(`Disruption marked ${status}.`);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Disruption review status could not be updated.');
+    } finally { setUpdatingId(null); }
   }
 
   async function submit() {
@@ -189,10 +207,17 @@ export default function TravelDisruptionPanel({
                 <span style={{ fontSize: 10, textTransform: 'uppercase', color: 'var(--ink-muted)' }}>{item.impact_snapshot?.status?.replaceAll('_', ' ') ?? item.status}</span>
               </div>
               <div style={{ fontSize: 11, color: 'var(--ink-muted)', marginTop: 3 }}>
-                {item.kind.replaceAll('_', ' ')} · {item.evidence_status.replaceAll('_', ' ')} · {new Date(item.observed_at).toLocaleString()}
+                {item.kind.replaceAll('_', ' ')} · {item.evidence_status.replaceAll('_', ' ')} · {new Intl.DateTimeFormat('en-NZ', { timeZone, dateStyle: 'medium', timeStyle: 'short' }).format(new Date(item.observed_at))} · {item.status.replaceAll('_', ' ')}
               </div>
               {item.impact_snapshot?.explanation ? <p style={{ fontSize: 12, margin: '6px 0 0' }}>{item.impact_snapshot.explanation}</p> : null}
               {item.impact_snapshot?.nextFixedActivityTitle ? <p style={{ fontSize: 11, margin: '4px 0 0', color: 'var(--ink-muted)' }}>Next fixed stop: {item.impact_snapshot.nextFixedActivityTitle}</p> : null}
+              {item.status === 'open' || item.status === 'acknowledged' ? (
+                <div style={{ display: 'flex', gap: 8, marginTop: 7, flexWrap: 'wrap' }}>
+                  {item.status === 'open' ? <button type="button" className="btn-text" disabled={updatingId === item.id} onClick={() => void updateStatus(item, 'acknowledged')}>Acknowledge</button> : null}
+                  <button type="button" className="btn-text" disabled={updatingId === item.id} onClick={() => void updateStatus(item, 'resolved')}>Resolve</button>
+                  <button type="button" className="btn-text" disabled={updatingId === item.id} onClick={() => void updateStatus(item, 'dismissed')}>Dismiss</button>
+                </div>
+              ) : null}
             </article>
           ))}
         </div>
