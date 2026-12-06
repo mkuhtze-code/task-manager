@@ -89,3 +89,16 @@ Apply `supabase/migrations/20261206_travel_record_kinds.sql` before deploying th
 ### Scheduling authority
 
 `record_kind` is classification for retrieval, presentation and agent reasoning. It is not itself a timed commitment, does not consume Today capacity, and does not establish that a provider booking is confirmed. Only an explicitly linked itinerary activity or canonical Meeting participates in the existing scheduling and transition engines. A document's `starts_at` / `ends_at` are evidence metadata and must not be promoted into schedule constraints without an explicit user-approved itinerary link.
+
+## Travel operations engine (2026-12-06)
+
+The typed vault now has a provider-neutral booking lifecycle. Each record carries a user-stated booking status (unconfirmed, held, confirmed, changed, cancelled, completed) independently from its evidence state (unverified, documented, provider_verified, disputed, stale).
+
+- Status changes follow deterministic transition rules. Cancelled and completed records are terminal; replacements are new records, not silent reopenings.
+- User-entered or agent-entered confirmed is a booking status, not provider verification.
+- An attachment can support the documented evidence state. The application and MCP cannot claim provider_verified; that state is reserved for a future trusted provider adapter.
+- Provider name and status notes are descriptive metadata. They do not establish a live provider connection.
+- UI and MCP writes use the same operation service, travel:manage, explicit confirmation and expectedUpdatedAt concurrency checks on revisions.
+- Lifecycle changes never create, move or reschedule itinerary activities. A user must separately approve any itinerary bridge through the existing review-first flow.
+
+Apply supabase/migrations/20261206150000_travel_booking_lifecycle.sql before deploying this application change.

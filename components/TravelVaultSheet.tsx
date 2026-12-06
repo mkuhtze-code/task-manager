@@ -11,6 +11,7 @@ import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
+import { TRAVEL_BOOKING_STATUSES, validateTravelBookingTransition, type TravelBookingStatus } from '@/lib/travel/travelBookingLifecycle';
 import { PlusIcon, TrashIcon } from '@/components/icons';
 import {
   TRAVEL_DOC_TYPE_OPTIONS,
@@ -74,6 +75,7 @@ export default function TravelVaultSheet({
   const [checkoutDate, setCheckoutDate] = useState('');
   const [addStayToItinerary, setAddStayToItinerary] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [statusUpdatingId, setStatusUpdatingId] = useState<string | null>(null);
   /** Flights stay in the vault unless explicitly connected to the itinerary. */
   const [addToItinerary, setAddToItinerary] = useState(false);
   const [shapeDay, setShapeDay] = useState(false);
@@ -367,6 +369,8 @@ export default function TravelVaultSheet({
       storage_path: storagePath ?? existingDoc?.storage_path ?? null,
       original_filename: originalFilename ?? existingDoc?.original_filename ?? null,
       source,
+      provider_name: carrier.trim() || null,
+      evidence_status: file || existingDoc?.storage_path ? 'documented' : 'unverified',
       updated_at: new Date().toISOString(),
     };
     const { error: err } = existingDoc
@@ -411,6 +415,22 @@ export default function TravelVaultSheet({
     setAdding(false);
     resetForm();
     await load();
+  }
+  async function updateBookingStatus(doc: TravelDocument, nextStatus: TravelBookingStatus) {
+    const currentStatus = doc.booking_status ?? 'unconfirmed';
+    const transition = validateTravelBookingTransition(currentStatus, nextStatus);
+    if (!transition.ok) { setError(transition.reason); return; }
+    if (currentStatus === nextStatus) return;
+    setStatusUpdatingId(doc.id); setError('');
+    const response = await fetch(`/api/travel/records/${encodeURIComponent(doc.id)}/lifecycle`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ expectedUpdatedAt: doc.updated_at, bookingStatus: nextStatus, confirmed: true }),
+    });
+    const result = await response.json();
+    setStatusUpdatingId(null);
+    if (!response.ok || !result.record) { setError(result.error || 'Travel record could not be updated.'); return; }
+    setDocs((previous) => previous.map((item) => item.id === doc.id ? result.record as TravelDocument : item));
+    setStatusMsg('Booking status updated. Itinerary timing was not changed.');
   }
   async function openAttachment(doc: TravelDocument) {
     if (!doc.storage_path) {
@@ -786,7 +806,7 @@ export default function TravelVaultSheet({
                     }}
                   >
                     <div style={{ fontSize: 11, color: 'var(--ink-muted)', marginBottom: 2 }}>
-                      {docTypeLabel(d.doc_type)} · {travelRecordKindLabel(d.record_kind)}
+                      {docTypeLabel(d.doc_type)} · {travelRecordKindLabel(d.record_kind)}{['flight','accommodation','ground_transport','reservation','activity'].includes(d.record_kind ?? 'other') ? ` · ${(d.booking_status ?? 'unconfirmed').replace('_', ' ')}` : ''}
                       {d.reference_code ? ` · ${d.reference_code}` : ''}
                       {d.activity_id ? ' · on itinerary' : ''}
                       {d.storage_path ? ' · file' : ''}
@@ -834,6 +854,21 @@ export default function TravelVaultSheet({
                 </div>
                 {open ? (
                   <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--line)' }}>
+{['flight','accommodation','ground_transport','reservation','activity'].includes(d.record_kind ?? 'other') ? (
+                    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', gap: 8, marginBottom: 10 }}>
+                      <label className="field-label">Booking status
+                        <select className="field-input" value={d.booking_status ?? 'unconfirmed'} disabled={statusUpdatingId === d.id}
+                          onChange={(event) => updateBookingStatus(d, event.target.value as TravelBookingStatus)}>
+                          {TRAVEL_BOOKING_STATUSES.filter((status) => validateTravelBookingTransition(d.booking_status ?? 'unconfirmed', status).ok).map((status) => <option key={status} value={status}>{status.replace('_', ' ')}</option>)}
+                        </select>
+                      </label>
+                      <div><div className="field-label">Evidence</div><div style={{ fontSize: 13, paddingTop: 8, color: 'var(--ink-muted)' }}>
+                        {(d.evidence_status ?? (d.storage_path ? 'documented' : 'unverified')).replace('_', ' ')}
+                      </div></div>
+                    </div>
+                    ) : null}
+                    {d.provider_name ? <p style={{ fontSize: 12, color: 'var(--ink-muted)', margin: '0 0 6px' }}>Provider · {d.provider_name}</p> : null}
+                    {d.status_note ? <p style={{ fontSize: 12, color: 'var(--ink-muted)', margin: '0 0 10px' }}>{d.status_note}</p> : null}
                     {d.body ? (
                       <pre
                         style={{
