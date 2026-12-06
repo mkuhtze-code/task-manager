@@ -18,8 +18,8 @@ describe('mobility route matrix',()=>{
   const result=normalizeGoogleRouteMatrix([
    {originIndex:0,destinationIndex:1,condition:'ROUTE_EXISTS',duration:'900s',staticDuration:'600s',distanceMeters:12000},
    {originIndex:1,destinationIndex:0,condition:'ROUTE_NOT_FOUND'}
-  ],locations,'2026-12-07T07:00:00Z');
-  expect(result[0]).toMatchObject({fromId:'home',toId:'job',durationMins:15,staticDurationMins:10,distanceMeters:12000,status:'ok'});
+  ],locations,'2026-12-07T07:00:00Z','2026-12-07T08:00:00+13:00');
+  expect(result[0]).toMatchObject({fromId:'home',toId:'job',durationMins:15,staticDurationMins:10,distanceMeters:12000,status:'ok',evidence:{status:'available',source:'traffic_aware',provider:'google_route_matrix',departureAt:'2026-12-07T08:00:00+13:00'}});
   expect(result[1]).toMatchObject({fromId:'job',toId:'home',durationMins:null,status:'no_route'});
  });
 });

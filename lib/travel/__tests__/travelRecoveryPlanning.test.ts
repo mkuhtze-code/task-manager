@@ -32,6 +32,24 @@ describe('Travel recovery option assessment', () => {
     expect(result.options[0].estimatedMarginMins).toBe(30);
     expect(result.options[0].status).toBe('tight');
     expect(result.routeEvidence).toBe('unverified');
+    expect(result.options[0].transferEvidence).toMatchObject({ status: 'available', source: 'manual', provider: 'user', durationMins: 150 });
+  });
+
+  it('preserves provider, departure and baseline provenance for calculated transfers', () => {
+    const result = assessTravelRecoveryOptions([{
+      id: 'traffic', label: 'Traffic-aware option', proposedArrivalAt: '2026-12-10T09:00:00.000Z',
+      nextFixedAt, nextFixedTitle: 'Meeting', calculatedTransferEstimateMins: 35,
+      calculatedTransferEvidence: {
+        status: 'available', source: 'traffic_aware', provider: 'google_routes',
+        durationMins: 35, baselineDurationMins: 24, distanceMeters: 18000,
+        departureAt: '2026-12-10T09:00:00.000Z', calculatedAt: '2026-12-10T08:30:00.000Z', reason: null,
+      },
+    }]);
+    expect(result.options[0].transferEvidence).toMatchObject({
+      status: 'available', source: 'traffic_aware', provider: 'google_routes',
+      durationMins: 35, baselineDurationMins: 24, distanceMeters: 18000,
+      departureAt: '2026-12-10T09:00:00.000Z',
+    });
   });
 
   it('keeps missing timing unknown and rejects invalid transfer estimates', () => {

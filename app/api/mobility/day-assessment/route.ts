@@ -236,7 +236,7 @@ export async function GET(request: NextRequest) {
         console.error('[mobility.day-assessment] route provider failure', provider.status);
         return NextResponse.json({ error: 'Traffic-aware route calculation is temporarily unavailable.' }, { status: 502 });
       }
-      const normalized = normalizeGoogleRouteMatrix(await provider.json(), uniquePoints, generatedAt);
+      const normalized = normalizeGoogleRouteMatrix(await provider.json(), uniquePoints, generatedAt, startAt.toISOString());
       const commute = normalized.find((leg) => leg.fromId === 'home-start' && leg.toId === 'office-start' && leg.status === 'ok' && leg.durationMins != null);
       commuteToOffice = commute?.durationMins == null ? null : {
         fromId: commute.fromId, toId: commute.toId, durationMins: commute.durationMins,
