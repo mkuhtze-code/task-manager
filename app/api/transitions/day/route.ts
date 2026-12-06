@@ -3,6 +3,7 @@ import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { verifyUser } from '@/lib/verifyUser';
 import { assessWorkspaceDayTransitions } from '@/lib/transitions/workspaceDayTransitions';
 import { calendarDateOffset, localDateStrInTimeZone } from '@/lib/travelContext';
+import { listTravelDisruptions } from '@/lib/travel/travelDisruptionOperations';
 
 export const runtime = 'nodejs';
 
@@ -126,8 +127,31 @@ export async function GET(request: Request) {
         .select('id,text,status,presence,estimate_mins,time_type,fixed_time,drive_mins_to_next,order_index,location_text,job_id')
         .eq('trip_day_id', tripDay.id).eq('user_id', auth.userId).order('order_index', { ascending: true });
       if (stopsError) return NextResponse.json({ error: 'Could not read Travel stops.' }, { status: 503 });
+      let disruptionSignals: NonNullable<Parameters<typeof assessWorkspaceDayTransitions>[0]['travel']>['disruptions'] = [];
+      try {
+        const disruptionResult = await listTravelDisruptions(auth.userId, { tripId: matchingTrip.id, limit: 100 });
+        const stopIds = new Set((stops ?? []).map((stop) => stop.id));
+        disruptionSignals = disruptionResult.disruptions
+          .filter((item) => item.status === 'open' || item.status === 'acknowledged')
+          .filter((item) => {
+            const impact = item.impact_snapshot as { nextFixedActivityId?: string | null } | null;
+            return item.trip_day_id === tripDay.id || (item.activity_id && stopIds.has(item.activity_id)) ||
+              (impact?.nextFixedActivityId && stopIds.has(impact.nextFixedActivityId));
+          })
+          .map((item) => ({
+            id: item.id, tripId: item.trip_id, tripName: matchingTrip.name ?? null,
+            tripDayId: item.trip_day_id ?? null, activityId: item.activity_id ?? null,
+            title: item.title, kind: item.kind, status: item.status as 'open' | 'acknowledged',
+            evidenceStatus: item.evidence_status, observedAt: item.observed_at,
+            impact: item.impact_snapshot as unknown as import('@/lib/travel/travelDisruptionImpact').TravelDisruptionImpact,
+          }));
+      } catch (error) {
+        console.error('[surface-transitions] disruption assessment failed', error);
+        return NextResponse.json({ error: 'Could not assess Travel disruptions.' }, { status: 503 });
+      }
       travel = {
         present: true,
+        disruptions: disruptionSignals,
         trip: { id: matchingTrip.id, name: matchingTrip.name, timeZone: matchingTrip.resolvedZone, localDate: day },
         day: { id: tripDay.id, date: tripDay.date, baseDriveMins: tripDay.drive_from_base_mins ?? null },
         stops: (stops ?? []).map((stop) => {
@@ -143,7 +167,7 @@ export async function GET(request: Request) {
       };
     }
   }
-  const assessment = assessWorkspaceDayTransitions({ day, timeZone, openWork, commitments, jobs, travel });
+  const assessment = assessWorkspaceDayTransitions({ day, timeZone, openWork, commitments, jobs, travel, disruptions: travel?.disruptions ?? [] });
   return NextResponse.json({
     schemaVersion: 1, authority: 'read_only', generatedAt: new Date().toISOString(), assessment,
   }, { headers: { 'Cache-Control': 'private, no-store' } });

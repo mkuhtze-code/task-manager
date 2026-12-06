@@ -1,5 +1,6 @@
 import { assessCommitmentTransitions, type CommitmentTransition } from '@/lib/transitions/commitmentTransitions';
 import { clockInTimeZone, dateInTimeZone, zonedWallTimeToIso } from '@/lib/travel/travelTime';
+import type { TravelDisruptionImpact } from '@/lib/travel/travelDisruptionImpact';
 
 type DayTask = {
   id: string;
@@ -49,11 +50,26 @@ type DayTravelStop = {
   job?: { id: string; name?: string | null; location?: string | null } | null;
 };
 
+type DayDisruptionSignal = {
+  id: string;
+  tripId: string;
+  tripName: string | null;
+  tripDayId: string | null;
+  activityId: string | null;
+  title: string;
+  kind: string;
+  status: 'open' | 'acknowledged';
+  evidenceStatus: string;
+  observedAt: string;
+  impact: TravelDisruptionImpact;
+};
+
 type DayTravelContext = {
   present?: boolean;
   trip?: { id: string; name?: string | null; timeZone?: string | null; localDate?: string | null } | null;
   day?: { id: string; date: string; baseDriveMins?: number | null } | null;
   stops?: DayTravelStop[];
+  disruptions?: DayDisruptionSignal[];
 };
 
 type SequenceItem = {
@@ -72,6 +88,7 @@ export type WorkspaceDayTransitionAssessment = {
   day: string;
   timeZone: string;
   transitions: CommitmentTransition[];
+  disruptions: DayDisruptionSignal[];
   sequence: SequenceItem[];
   dateOnlyJobs: Array<{ id: string; name: string; location: string | null; scheduledDate: string }>;
   evidence: {
@@ -119,6 +136,7 @@ export function assessWorkspaceDayTransitions(input: {
   commitments: DayCommitment[];
   jobs: DayJob[];
   travel?: DayTravelContext | null;
+  disruptions?: DayDisruptionSignal[];
 }): WorkspaceDayTransitionAssessment {
   const jobsById = new Map(input.jobs.map((job) => [job.id, job]));
   const sequence: SequenceItem[] = [];
@@ -268,6 +286,7 @@ export function assessWorkspaceDayTransitions(input: {
     day: input.day,
     timeZone: input.timeZone,
     transitions,
+    disruptions: input.disruptions ?? travel?.disruptions ?? [],
     sequence,
     dateOnlyJobs: input.jobs
       .filter((job): job is DayJob & { scheduledDate: string } => job.scheduledDate?.slice(0, 10) === input.day)

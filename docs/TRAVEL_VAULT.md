@@ -116,3 +116,7 @@ Trip disruption reports are stored separately from booking records and itinerary
 - Manual reports remain unverified; a linked attachment can support documented evidence. Provider-verified evidence is not available until a trusted provider adapter exists.
 
 The same list/report/review operations are available through MCP as `dokkit_list_travel_disruptions`, `dokkit_report_travel_disruption` and `dokkit_update_travel_disruption`, using `travel:read` and `travel:manage`.
+
+## Cross-surface disruption awareness
+
+Active (open or acknowledged) disruptions linked to a Trip day or affecting its next fixed stop are projected into the shared workspace-day assessment. They appear on Today and in the Jobs/Meetings transition panel, with evidence provenance and the current downstream impact. The same assessment is included in MCP `dokkit_assess_day_transitions`; `dokkit_read_day` includes the disruption details only when the token also has `travel:read`. These are read-only signals: no booking, itinerary, task, meeting or job is changed.
