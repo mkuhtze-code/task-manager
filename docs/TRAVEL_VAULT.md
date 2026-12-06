@@ -143,3 +143,17 @@ The read-only recovery comparison is now connected to saved Trip data:
 - Comparison output is read-only. It does not select an option, verify a route, mutate the itinerary, book, cancel or rebook. Provider links are external review only.
 
 The comparison is deliberately limited to the next fixed commitment in this pass. Full multi-commitment cascade simulation, live provider alternatives and reviewed execution remain later work.
+
+
+## Persisted Trip route evidence
+
+Trip route refreshes retain the shared route-evidence envelope alongside the legacy minute and polyline columns:
+
+- `trip_days.base_route_evidence` records the route from the day base to the first pending stop.
+- `activities.route_evidence` records the route from that stop to the next stop; the final stop records the return-to-base leg when a base is configured.
+- Each envelope retains availability, source, provider, traffic-aware duration, baseline duration, distance, departure time, calculation time and an explicit unknown reason.
+- Missing coordinates, missing base locations and unavailable route results are represented as unknown. The legacy numeric fields remain for existing UI consumers; a stored zero in those fields is not route evidence.
+- A provider request failure still aborts before any route writes, preserving the previous saved route evidence. A successful refresh replaces stale evidence with the newly calculated available or unknown state.
+- Google Routes estimates are traffic-aware driving estimates, not confirmed travel, booking or transfer-provider facts.
+
+Apply `supabase/migrations/20261206180000_travel_route_evidence.sql` before deploying the application commit.
