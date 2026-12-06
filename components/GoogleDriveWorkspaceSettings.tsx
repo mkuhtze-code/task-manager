@@ -23,6 +23,40 @@ const STARTER_LAYOUT = [
   ] },
 ];
 
+function updateFolderNode(nodes: DriveFolderNode[], key: string, patch: Partial<DriveFolderNode>): DriveFolderNode[] {
+  return nodes.map((node) => node.key === key
+    ? { ...node, ...patch }
+    : { ...node, ...(node.children ? { children: updateFolderNode(node.children, key, patch) } : {}) });
+}
+function appendFolderNode(nodes: DriveFolderNode[], parentKey: string | null, node: DriveFolderNode): DriveFolderNode[] {
+  if (!parentKey) return [...nodes, node];
+  return nodes.map((current) => current.key === parentKey
+    ? { ...current, children: [...(current.children || []), node] }
+    : { ...current, ...(current.children ? { children: appendFolderNode(current.children, parentKey, node) } : {}) });
+}
+function removeFolderNode(nodes: DriveFolderNode[], key: string): DriveFolderNode[] {
+  return nodes.filter((node) => node.key !== key).map((node) => ({
+    ...node,
+    ...(node.children ? { children: removeFolderNode(node.children, key) } : {}),
+  }));
+}
+function folderKeys(nodes: DriveFolderNode[]): Set<string> {
+  const keys = new Set<string>();
+  const visit = (items: DriveFolderNode[]) => items.forEach((node) => {
+    keys.add(node.key);
+    if (node.children) visit(node.children);
+  });
+  visit(nodes);
+  return keys;
+}
+function makeFolderKey(name: string, used: Set<string>): string {
+  const base = name.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 54) || 'folder';
+  let key = base;
+  let suffix = 2;
+  while (used.has(key)) key = base.slice(0, 58 - String(suffix).length) + '-' + suffix++;
+  return key;
+}
+
 export default function GoogleDriveWorkspaceSettings() {
   const [connections, setConnections] = useState<Connection[]>([]);
   const [roots, setRoots] = useState<Root[]>([]);
@@ -32,12 +66,15 @@ export default function GoogleDriveWorkspaceSettings() {
   const [message, setMessage] = useState('');
   const [selectedConnection, setSelectedConnection] = useState('');
   const [templateName, setTemplateName] = useState('Standard job');
-  const [templateJson, setTemplateJson] = useState(JSON.stringify(STARTER_LAYOUT, null, 2));
+  const [folderLayout, setFolderLayout] = useState<DriveFolderNode[]>(STARTER_LAYOUT);
   const [ruleName, setRuleName] = useState('General jobs');
   const [ruleRoot, setRuleRoot] = useState('');
   const [ruleTemplate, setRuleTemplate] = useState('');
   const [rulePriority, setRulePriority] = useState('100');
-  const [ruleCriteria, setRuleCriteria] = useState('{}');
+  const [matchJobName, setMatchJobName] = useState('');
+  const [matchClient, setMatchClient] = useState('');
+  const [matchLocation, setMatchLocation] = useState('');
+  const [matchJobTypes, setMatchJobTypes] = useState('');
 
   const authHeaders = useCallback(async () => {
     const { data } = await supabase.auth.getSession();
@@ -128,11 +165,9 @@ export default function GoogleDriveWorkspaceSettings() {
   }
 
   async function saveTemplate() {
-    let layout: unknown;
-    try { layout = JSON.parse(templateJson); } catch { setMessage('Folder layout must be valid JSON.'); return; }
-    if (!Array.isArray(layout)) { setMessage('Folder layout must be a JSON array.'); return; }
-    const validation = validateDriveFolderLayout(layout as DriveFolderNode[]);
+    const validation = validateDriveFolderLayout(folderLayout);
     if (!validation.valid) { setMessage(validation.errors.slice(0, 3).join(' · ')); return; }
+    const layout = folderLayout;
     const { data: user } = await supabase.auth.getUser();
     if (!user.user) return;
     setBusy(true);
@@ -148,14 +183,21 @@ export default function GoogleDriveWorkspaceSettings() {
   }
 
   async function saveRule() {
-    let criteria: Record<string, unknown>;
-    try { criteria = JSON.parse(ruleCriteria); } catch { setMessage('Routing criteria must be valid JSON.'); return; }
+    const criteria: Record<string, unknown> = {};
+    if (matchJobName.trim()) criteria.jobNameIncludes = matchJobName.trim();
+    if (matchClient.trim()) criteria.clientIncludes = matchClient.trim();
+    if (matchLocation.trim()) criteria.locationIncludes = matchLocation.trim();
+    const jobTypes = matchJobTypes.split(',').map((value) => value.trim()).filter(Boolean);
+    if (jobTypes.length) criteria.jobTypeIn = Array.from(new Set(jobTypes));
+    const priority = Number(rulePriority);
+    if (!ruleName.trim()) { setMessage('Give this routing rule a name.'); return; }
+    if (!Number.isInteger(priority) || priority < 0 || priority > 100000) { setMessage('Priority must be a whole number from 0 to 100000.'); return; }
     if (!ruleRoot) { setMessage('Select a root for this routing rule.'); return; }
     const { data: user } = await supabase.auth.getUser();
     if (!user.user) return;
     setBusy(true);
     const { error } = await supabase.from('drive_routing_rules').insert({
-      user_id: user.user.id, name: ruleName.trim(), priority: Number(rulePriority),
+      user_id: user.user.id, name: ruleName.trim(), priority,
       match_criteria: criteria, root_id: ruleRoot, template_id: ruleTemplate || null, is_enabled: true,
     });
     setMessage(error ? 'Could not save routing rule: ' + error.message : 'Routing rule saved.');
@@ -172,6 +214,29 @@ export default function GoogleDriveWorkspaceSettings() {
     setMessage(response.ok ? 'Google Drive disconnected. Existing folder links were retained.' : data.error || 'Could not disconnect Google Drive.');
     setBusy(false); await load();
   }
+
+  const addFolder = (parentKey: string | null) => {
+    const name = 'New folder';
+    const key = makeFolderKey(name, folderKeys(folderLayout));
+    setFolderLayout((current) => appendFolderNode(current, parentKey, { key, name }));
+  };
+
+  const renderFolderNodes = (nodes: DriveFolderNode[], depth = 0): React.ReactNode => nodes.map((node) => (
+    <div className="drive-tree-node" key={node.key}>
+      <div className="drive-tree-node__row" style={{ paddingLeft: depth * 18 }}>
+        <span className="drive-tree-node__grip" aria-hidden="true">↳</span>
+        <input
+          aria-label={'Folder name for ' + node.key}
+          value={node.name}
+          maxLength={100}
+          onChange={(event) => setFolderLayout((current) => updateFolderNode(current, node.key, { name: event.target.value }))}
+        />
+        <button type="button" disabled={depth >= 5} onClick={() => addFolder(node.key)}>Add subfolder</button>
+        <button type="button" aria-label={'Remove ' + node.name} onClick={() => setFolderLayout((current) => removeFolderNode(current, node.key))}>Remove</button>
+      </div>
+      {node.children?.length ? <div className="drive-tree-node__children">{renderFolderNodes(node.children, depth + 1)}</div> : null}
+    </div>
+  ));
 
   return (
     <div className="prefs-section" id="prefs-drive">
@@ -207,10 +272,26 @@ export default function GoogleDriveWorkspaceSettings() {
         <p className="settings-help">Define any nested folder structure. Stable keys preserve meaning when you rename display labels. Saving a layout does not create or move folders.</p>
         <label className="settings-label" htmlFor="drive-template-name">Layout name</label>
         <input id="drive-template-name" value={templateName} onChange={(event) => setTemplateName(event.target.value)} />
-        <label className="settings-label" htmlFor="drive-template-json">Folder structure (JSON)</label>
-        <textarea id="drive-template-json" rows={9} value={templateJson} onChange={(event) => setTemplateJson(event.target.value)} spellCheck={false} />
-        <button className="btn btn-ghost" type="button" disabled={busy || !templateName.trim()} onClick={() => void saveTemplate()}>Save folder layout</button>
-        {templates.map((template) => <div className="settings-help" key={template.id}>{template.name} · v{template.version} · {Array.isArray(template.folder_layout) ? template.folder_layout.length : 0} top-level folders</div>)}
+        <div className="drive-layout-editor" aria-label="Folder layout editor">
+          <div className="drive-layout-editor__toolbar">
+            <span>{folderLayout.length} top-level folders · nested to 6 levels</span>
+            <button type="button" className="btn btn-ghost" onClick={() => addFolder(null)}>Add folder</button>
+          </div>
+          {folderLayout.length ? renderFolderNodes(folderLayout) : <p className="settings-help">This layout is empty. Add a folder to start.</p>}
+        </div>
+        <button className="btn btn-steel ux-button ux-button--primary" type="button" disabled={busy || !templateName.trim()} onClick={() => void saveTemplate()}>Save new layout version</button>
+        <div className="drive-layout-editor__saved">
+          {templates.map((template) => (
+            <div className="drive-layout-editor__saved-row" key={template.id}>
+              <span><strong>{template.name}</strong><small>Version {template.version} · {Array.isArray(template.folder_layout) ? template.folder_layout.length : 0} root folders</small></span>
+              <button type="button" className="btn btn-ghost" onClick={() => {
+                if (!Array.isArray(template.folder_layout)) return;
+                setTemplateName(template.name);
+                setFolderLayout(template.folder_layout as DriveFolderNode[]);
+              }}>Edit layout</button>
+            </div>
+          ))}
+        </div>
       </div>
       <div className="settings-panel">
         <div className="settings-panel-title">Job folder routing</div>
@@ -227,10 +308,27 @@ export default function GoogleDriveWorkspaceSettings() {
         <select id="drive-rule-template" value={ruleTemplate} onChange={(event) => setRuleTemplate(event.target.value)}>
           <option value="">No template</option>{templates.map((template) => <option key={template.id} value={template.id}>{template.name}</option>)}
         </select>
-        <label className="settings-label" htmlFor="drive-rule-criteria">Match criteria (JSON)</label>
-        <textarea id="drive-rule-criteria" rows={5} value={ruleCriteria} onChange={(event) => setRuleCriteria(event.target.value)} spellCheck={false} />
+        <div className="drive-rule-builder">
+          <p className="settings-help">Leave a field blank to ignore it. A rule matches only when every filled condition matches.</p>
+          <label className="settings-label" htmlFor="drive-match-job">Job name contains</label>
+          <input id="drive-match-job" value={matchJobName} onChange={(event) => setMatchJobName(event.target.value)} placeholder="e.g. renovation" />
+          <label className="settings-label" htmlFor="drive-match-client">Client contains</label>
+          <input id="drive-match-client" value={matchClient} onChange={(event) => setMatchClient(event.target.value)} placeholder="e.g. Acme" />
+          <label className="settings-label" htmlFor="drive-match-location">Location contains</label>
+          <input id="drive-match-location" value={matchLocation} onChange={(event) => setMatchLocation(event.target.value)} placeholder="e.g. North Shore" />
+          <label className="settings-label" htmlFor="drive-match-type">Job types (comma separated)</label>
+          <input id="drive-match-type" value={matchJobTypes} onChange={(event) => setMatchJobTypes(event.target.value)} placeholder="e.g. renovation, maintenance" />
+        </div>
         <button className="btn btn-ghost" type="button" disabled={busy || !ruleName.trim() || !ruleRoot} onClick={() => void saveRule()}>Add routing rule</button>
-        {rules.map((rule) => <div className="settings-help" key={rule.id}>{rule.priority} · {rule.name} · {rule.is_enabled ? 'Enabled' : 'Disabled'}</div>)}
+        <div className="drive-rule-list">
+          {rules.map((rule) => (
+            <div className="drive-rule-list__row" key={rule.id}>
+              <span className="drive-rule-list__priority">{rule.priority}</span>
+              <span><strong>{rule.name}</strong><small>{rule.is_enabled ? 'Enabled' : 'Disabled'} · {roots.find((root) => root.id === rule.root_id)?.name || 'Missing root'} · {templates.find((template) => template.id === rule.template_id)?.name || 'No layout'}</small></span>
+            </div>
+          ))}
+          {!rules.length ? <p className="settings-help">No routing rules yet.</p> : null}
+        </div>
       </div>
       {message && <div className="settings-status" role="status">{message}</div>}
     </div>
