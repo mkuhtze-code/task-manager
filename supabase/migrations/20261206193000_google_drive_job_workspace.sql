@@ -16,7 +16,8 @@ create table if not exists public.google_drive_connections (
   last_error text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  unique (user_id, provider_account_id)
+  unique (user_id, provider_account_id),
+  unique (id, user_id)
 );
 
 alter table public.google_drive_connections enable row level security;
@@ -26,7 +27,7 @@ alter table public.google_drive_connections enable row level security;
 create table if not exists public.drive_roots (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
-  connection_id uuid not null references public.google_drive_connections(id) on delete cascade,
+  connection_id uuid not null,
   name text not null check (length(trim(name)) > 0),
   folder_id text not null,
   drive_id text,
@@ -38,6 +39,8 @@ create table if not exists public.drive_roots (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (connection_id, folder_id),
+  unique (id, user_id),
+  foreign key (connection_id, user_id) references public.google_drive_connections(id, user_id) on delete cascade,
   unique (user_id, route_key),
   check (
     (location_kind = 'my_drive' and drive_id is null)
@@ -67,7 +70,8 @@ create table if not exists public.drive_folder_templates (
   is_active boolean not null default true,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  unique (user_id, template_key)
+  unique (user_id, template_key),
+  unique (id, user_id)
 );
 
 alter table public.drive_folder_templates enable row level security;
@@ -84,11 +88,13 @@ create table if not exists public.drive_routing_rules (
   priority integer not null default 100,
   match_criteria jsonb not null default '{}'::jsonb
     check (jsonb_typeof(match_criteria) = 'object'),
-  root_id uuid not null references public.drive_roots(id) on delete restrict,
-  template_id uuid references public.drive_folder_templates(id) on delete restrict,
+  root_id uuid not null,
+  template_id uuid,
   is_enabled boolean not null default true,
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  foreign key (root_id, user_id) references public.drive_roots(id, user_id) on delete restrict,
+  foreign key (template_id, user_id) references public.drive_folder_templates(id, user_id) on delete restrict
 );
 
 create index if not exists drive_routing_rules_user_priority_idx
@@ -105,9 +111,9 @@ create table if not exists public.job_drive_links (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   job_id uuid not null references public.jobs(id) on delete cascade,
-  connection_id uuid not null references public.google_drive_connections(id) on delete cascade,
-  root_id uuid references public.drive_roots(id) on delete set null,
-  template_id uuid references public.drive_folder_templates(id) on delete set null,
+  connection_id uuid not null,
+  root_id uuid,
+  template_id uuid,
   drive_folder_id text not null,
   drive_id text,
   folder_name text not null,
@@ -117,7 +123,10 @@ create table if not exists public.job_drive_links (
   last_verified_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  unique (user_id, job_id, connection_id)
+  unique (user_id, job_id, connection_id),
+  foreign key (connection_id, user_id) references public.google_drive_connections(id, user_id) on delete cascade,
+  foreign key (root_id, user_id) references public.drive_roots(id, user_id) on delete set null (root_id),
+  foreign key (template_id, user_id) references public.drive_folder_templates(id, user_id) on delete set null (template_id)
 );
 
 create index if not exists job_drive_links_job_idx
