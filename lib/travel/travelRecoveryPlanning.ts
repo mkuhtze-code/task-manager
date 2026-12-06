@@ -103,7 +103,7 @@ export function assessTravelRecoveryOptions(options: RecoveryOptionInput[]) {
   const priority = { conflict: 0, tight: 1, route_unverified: 2, unknown: 3 };
   const ranked = [...assessments].sort((a, b) =>
     priority[a.status] - priority[b.status] ||
-    (b.estimatedMarginMins ?? Number.NEGATIVE_INFINITY) - (a.estimatedMarginMins ?? Number.NEGATIVE_INFINITY),
+    (b.estimatedMarginMins ?? b.availableWindowMins ?? Number.NEGATIVE_INFINITY) - (a.estimatedMarginMins ?? a.availableWindowMins ?? Number.NEGATIVE_INFINITY),
   );
   return {
     options: assessments,
