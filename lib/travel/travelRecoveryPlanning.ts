@@ -1,3 +1,4 @@
+import { manualRouteEvidence, routeEvidenceFromGoogleRoutes, unknownRouteEvidence, type RouteEvidence } from '@/lib/routing/routeEvidence';
 export type RecoveryOptionInput = {
   id: string;
   label: string;
@@ -8,6 +9,7 @@ export type RecoveryOptionInput = {
   transferEstimateMins?: number | null;
   /** Traffic-aware estimate calculated from saved activity coordinates. */
   calculatedTransferEstimateMins?: number | null;
+  calculatedTransferEvidence?: RouteEvidence | null;
   bookingUrl?: string | null;
   sourceLabel?: string | null;
 };
@@ -22,6 +24,7 @@ export type RecoveryOptionAssessment = {
   availableWindowMins: number | null;
   transferEstimateMins: number | null;
   transferEstimateSource: 'manual' | 'traffic_aware' | 'unknown';
+  transferEvidence: RouteEvidence;
   estimatedMarginMins: number | null;
   status: 'conflict' | 'tight' | 'route_unverified' | 'unknown';
   bookingUrl: string | null;
@@ -76,6 +79,11 @@ export function assessTravelRecoveryOptions(options: RecoveryOptionInput[]) {
     const transferEstimateMins = option.transferEstimateMins ?? calculated;
     const transferEstimateSource: RecoveryOptionAssessment['transferEstimateSource'] =
       option.transferEstimateMins != null ? 'manual' : calculated != null ? 'traffic_aware' : 'unknown';
+    const transferEvidence = option.transferEstimateMins != null
+      ? manualRouteEvidence(option.transferEstimateMins)
+      : calculated != null && option.calculatedTransferEvidence?.status === 'available'
+        ? option.calculatedTransferEvidence
+        : unknownRouteEvidence('No usable transfer route evidence was available.');
     const estimatedMarginMins = availableWindowMins !== null && transferEstimateMins !== null
       ? availableWindowMins - transferEstimateMins
       : null;
