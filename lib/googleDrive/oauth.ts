@@ -1,0 +1,21 @@
+import { randomBytes, timingSafeEqual } from 'crypto';
+import { encryptToken, decryptToken } from '@/lib/calendar/tokens';
+export const GOOGLE_DRIVE_STATE_COOKIE = 'dokkit_google_drive_state';
+export const GOOGLE_DRIVE_USER_COOKIE = 'dokkit_google_drive_user';
+export const GOOGLE_DRIVE_COOKIE_PATH = '/app/api/auth/google-drive';
+export const GOOGLE_DRIVE_SCOPES = ['openid', 'email', 'https://www.googleapis.com/auth/drive.file'];
+export function createGoogleDriveState() { return randomBytes(32).toString('base64url'); }
+export function encodeGoogleDriveState(state: string) { return String(Date.now()) + '.' + state; }
+export function verifyGoogleDriveState(cookie: string | undefined, state: string | null) {
+ if (!cookie || !state) return false;
+ const dot = cookie.indexOf('.');
+ if (dot < 1) return false;
+ const issuedAt = Number(cookie.slice(0, dot)), expected = cookie.slice(dot + 1), age = Date.now() - issuedAt;
+ if (!Number.isFinite(issuedAt) || age < 0 || age > 600000) return false;
+ const a = Buffer.from(expected), b = Buffer.from(state);
+ return a.length === b.length && timingSafeEqual(a, b);
+}
+export function googleDriveCookieOptions() { return { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax' as const, path: GOOGLE_DRIVE_COOKIE_PATH, maxAge: 600 }; }
+export function encryptGoogleDriveToken(value: string) { return encryptToken(value); }
+export function decryptGoogleDriveToken(value: string) { return decryptToken(value); }
+export function googleDriveRedirectUri(origin: string) { return origin + '/app/api/auth/google-drive/callback'; }
