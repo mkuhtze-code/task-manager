@@ -1,34 +1,54 @@
 'use client';
 
+import type { ReactNode } from 'react';
+
+export type DesktopWorkspaceSurface = 'jobs' | 'meetings' | 'travel';
+
 /**
- * Master–detail workspace for desktop surfaces.
+ * Shared desktop object workspace.
  *
- * Layout:
- *   ┌ secondary (list) ──┬ main (full detail) ──┐
- *   │ compact rows       │ selected item / empty │
- *   └────────────────────┴───────────────────────┘
- *
- * Primary nav stays in DesktopSidebar. Each page owns what goes in
- * secondary vs main. On handheld, callers should not mount this —
- * keep the existing single-column mobile UI.
+ * The shell owns the global product rail. Each domain surface supplies the
+ * optional object navigator and inspector while retaining its own domain
+ * components and data ownership. Mobile continues to use its existing route
+ * composition and does not mount this component.
  */
 export default function DesktopWorkspace({
-  secondary,
+  surface,
   main,
-  secondaryLabel = 'Items',
+  navigator,
+  inspector,
+  navigatorLabel,
+  inspectorLabel,
 }: {
-  secondary: React.ReactNode;
-  main: React.ReactNode;
-  secondaryLabel?: string;
+  surface: DesktopWorkspaceSurface;
+  main: ReactNode;
+  navigator?: ReactNode;
+  inspector?: ReactNode;
+  navigatorLabel?: string;
+  inspectorLabel?: string;
 }) {
   return (
-    <div className="desk-workspace">
-      <aside className="desk-secondary" aria-label={secondaryLabel}>
-        <div className="desk-secondary-scroll">{secondary}</div>
-      </aside>
-      <section className="desk-pane" aria-label="Detail">
-        <div className="desk-pane-scroll">{main}</div>
+    <div
+      className="desk-workspace"
+      data-workspace-surface={surface}
+      data-has-navigator={navigator ? 'true' : 'false'}
+      data-has-inspector={inspector ? 'true' : 'false'}
+    >
+      {navigator ? (
+        <aside className="desk-workspace__navigator" aria-label={navigatorLabel ?? `${surface} navigation`}>
+          <div className="desk-workspace__region-scroll">{navigator}</div>
+        </aside>
+      ) : null}
+
+      <section className="desk-workspace__main" aria-label={`${surface} workspace`}>
+        <div className="desk-workspace__region-scroll">{main}</div>
       </section>
+
+      {inspector ? (
+        <aside className="desk-workspace__inspector" aria-label={inspectorLabel ?? 'Contextual details'}>
+          <div className="desk-workspace__region-scroll">{inspector}</div>
+        </aside>
+      ) : null}
     </div>
   );
 }
