@@ -760,8 +760,9 @@ export async function POST(request: NextRequest) {
         disruptions: (dayData.travel?.disruptions ?? []).map((item: Record<string, unknown>) => ({
           id: item.id, tripId: item.tripId, tripName: dayData.travel?.trip?.name ?? null,
           tripDayId: item.tripDayId, activityId: item.activityId, title: item.title, kind: item.kind,
-          status: item.status, evidenceStatus: item.evidenceStatus, observedAt: item.observedAt,
-          impact: item.impact,
+          status: item.status as 'open' | 'acknowledged', evidenceStatus: item.evidenceStatus as string,
+          observedAt: item.observedAt as string,
+          impact: item.impact as import('@/lib/travel/travelDisruptionImpact').TravelDisruptionImpact,
         })),
       });
       return toolResult(rpc.id, {
