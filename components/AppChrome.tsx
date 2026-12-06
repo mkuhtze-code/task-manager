@@ -12,6 +12,7 @@ import { useTodayAuth } from '@/hooks/useTodayAuth';
 import { useTodayHeaderState } from '@/components/today/TodayHeaderState';
 import DesktopContextStrip from '@/components/DesktopContextStrip';
 import DesktopSidebar from '@/components/DesktopSidebar';
+import DesktopWorkspace, { type DesktopWorkspaceSurface } from '@/components/DesktopWorkspace';
 import { useSurfaceMode } from '@/hooks/useSurfaceMode';
 import AppShell, { type InstrumentLens } from '@/components/instrument/AppShell';
 import SystemDock from '@/components/instrument/SystemDock';
@@ -139,7 +140,12 @@ export default function AppChrome({
               id="main-content"
               role="main"
             >
-              {children}
+              {pathname !== '/' && (pathname.startsWith('/jobs') || pathname.startsWith('/meetings') || pathname.startsWith('/travel')) ? (
+                <DesktopWorkspace
+                  surface={(pathname.startsWith('/jobs') ? 'jobs' : pathname.startsWith('/meetings') ? 'meetings' : 'travel') as DesktopWorkspaceSurface}
+                  main={children}
+                />
+              ) : children}
             </div>
           </AppShell>
         </div>
