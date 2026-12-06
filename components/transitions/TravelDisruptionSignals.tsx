@@ -21,7 +21,7 @@ export default function TravelDisruptionSignals({
           <span className="surface-transition-panel__eyebrow">TRAVEL · LIVE OPERATIONAL SIGNALS</span>
           <h2>{compact ? 'Travel changes' : 'Disruption impact'}</h2>
         </div>
-        <span className="surface-transition-panel__count">{String(signals.length).padStart(2, '0')} OPEN</span>
+        <span className="surface-transition-panel__count">{String(signals.length).padStart(2, '0')} ACTIVE</span>
       </header>
       <div className="surface-transition-panel__rows">
         {signals.map((signal) => (
