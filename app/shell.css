@@ -403,7 +403,7 @@
 
 
 /* Desktop workspace v1 — domain pages provide navigator, canvas and inspector. */
-.desk-main-body:has(.desk-workspace) {
+.desk-main-body--workspace {
   display: flex;
   min-height: 0;
   padding: 0;
