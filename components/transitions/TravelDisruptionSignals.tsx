@@ -2,6 +2,13 @@
 
 import type { WorkspaceDayTransitionAssessment } from '@/lib/transitions/workspaceDayTransitions';
 
+function tone(severity: string): string {
+  if (severity === 'critical') return 'conflict';
+  if (severity === 'action_required') return 'tight';
+  if (severity === 'watch') return 'unverifiable';
+  return 'clear';
+}
+
 function label(value: string): string {
   return value.replace(/_/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
@@ -33,7 +40,7 @@ export default function TravelDisruptionSignals({
               {signal.impact.linkedActivityTitle ? <strong>{signal.impact.linkedActivityTitle}</strong> : null}
             </div>
             <div className="surface-transition-panel__detail">
-              <span className={'surface-transition-panel__status surface-transition-panel__status--' + signal.impact.severity}>
+              <span className={'surface-transition-panel__status surface-transition-panel__status--' + tone(signal.impact.severity)}>
                 {label(signal.impact.status)}
               </span>
               <span>Evidence: {label(signal.evidenceStatus)}</span>
