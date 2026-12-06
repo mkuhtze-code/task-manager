@@ -32,5 +32,9 @@ alter table public.travel_documents
   add constraint travel_documents_status_note_length_check
   check (status_note is null or length(status_note) <= 1200);
 
+update public.travel_documents
+set evidence_status = 'documented', evidence_checked_at = updated_at
+where storage_path is not null and evidence_status = 'unverified';
+
 create index if not exists travel_documents_trip_status_idx
   on public.travel_documents (trip_id, booking_status, starts_at);
