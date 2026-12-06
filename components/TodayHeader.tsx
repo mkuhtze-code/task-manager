@@ -79,6 +79,7 @@ export function TodayHeader(props: {
     taskSubsTotal?: number;
   } | null;
   dayDepth?: TodayDayDepth | null;
+  moreContent?: ReactNode;
   patternInsight?: {
     taskText: string;
     patternLabel: string;
@@ -118,6 +119,7 @@ export function TodayHeader(props: {
     deskContext = null,
     dayDepth = null,
     patternInsight = null,
+    moreContent = null,
   } = props;
 
   const [toolsOpen, setToolsOpen] = useState(false);
@@ -260,6 +262,7 @@ export function TodayHeader(props: {
                       </button>
                     ) : null}
                   </div>
+                  {moreContent ? <div className="today-tools-panel__mobility">{moreContent}</div> : null}
                   <div className="today-tools-panel__settings"><span>Settings</span><GearMenu userId={userId} /></div>
                 </section>
               ) : null}
@@ -333,6 +336,7 @@ export function TodayHeader(props: {
             ) : null}
           </div>
 
+          {moreContent ? <div className="today-tools-panel__mobility">{moreContent}</div> : null}
           {!selectedDateView ? <button className="today-tools-panel__context-toggle" type="button" aria-expanded={depthOpen} onClick={() => setDepthOpen((value) => !value)}>{depthOpen ? 'Hide day context' : 'Day context'}</button> : null}
         </section> : null}
       </header>
@@ -568,6 +572,8 @@ export function TodayHeader(props: {
           ) : null}
 
 
+
+          {moreContent ? <div className="today-tools-panel__mobility">{moreContent}</div> : null}
 
           {geoAware ? (
             <div className="today-tools-geo">

@@ -2796,6 +2796,7 @@ export function TodayPage() {
         deskContext={deskContext}
         dayDepth={dayDepth}
         patternInsight={patternInsight}
+        moreContent={!selectedDateView ? <DailyMobilityPanel key={selectedDate} date={selectedDate} /> : null}
       />
 
 
@@ -2807,8 +2808,6 @@ export function TodayPage() {
       ) : (
       <>
       
-
-      <DailyMobilityPanel key={selectedDate} date={selectedDate} />
 
       <TodayLiveShell
         commitments={activeCommitments}

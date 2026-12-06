@@ -159,6 +159,16 @@ describe('compact mobile Today composition', () => {
     expect(props.onDockIt).not.toHaveBeenCalled();
   });
 
+  it('keeps Daily Mobility inside More rather than the primary Today flow', () => {
+    const { props } = renderMobileTodayHeader();
+    cleanup();
+    const { container } = render(<TodayHeader {...props} moreContent={<section aria-label="Daily mobility">Mobility assessment</section>} />);
+    expect(screen.queryByRole('region', { name: 'Daily mobility' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
+    expect(screen.getByRole('region', { name: 'Daily mobility' })).toBeTruthy();
+    expect(container.querySelector('[data-testid="today-tools-panel"]')?.contains(screen.getByRole('region', { name: 'Daily mobility' }))).toBe(true);
+  });
+
   it('reveals settings and route tools inside the single overflow panel', () => {
     const { props } = renderMobileTodayHeader();
 
