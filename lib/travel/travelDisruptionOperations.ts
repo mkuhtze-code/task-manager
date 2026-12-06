@@ -143,8 +143,10 @@ export async function createTravelDisruption(userId: string, input: {
   if (existing) {
     const same = existing.trip_id === input.tripId && existing.travel_document_id === travelDocumentId
       && existing.activity_id === linkedActivityId && existing.kind === input.kind
-      && existing.title === payload.title && existing.original_end_at === originalEndAt
-      && existing.revised_end_at === revisedEndAt;
+      && existing.title === payload.title && existing.details === details && existing.source_kind === sourceKind
+      && existing.provider_reference === providerReference && existing.original_start_at === originalStartAt
+      && existing.original_end_at === originalEndAt && existing.revised_start_at === revisedStartAt
+      && existing.revised_end_at === revisedEndAt && existing.effective_at === effectiveAt;
     if (!same) reject('This requestId was already used for different disruption details.');
     return { disruption: existing, impact: existing.impact_snapshot, alreadyExisted: true, itineraryChanged: false };
   }
