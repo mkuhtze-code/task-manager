@@ -2,10 +2,15 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { verifyUser } from '@/lib/verifyUser';
 import { checkRateLimit } from '@/lib/ratelimit';
-import { computeGoogleDriveRoute } from '@/lib/routing/routeEvidence';
+import {
+  computeGoogleDriveRoute,
+  routeEvidenceFromGoogleRoutes,
+  unknownRouteEvidence,
+  type RouteEvidence,
+} from '@/lib/routing/routeEvidence';
 
 type Coords = { lat: number; lng: number };
-type RouteLeg = { mins: number; polyline: string | null };
+type RouteLeg = { mins: number; polyline: string | null; evidence: RouteEvidence };
 
 function validCoords(value: { lat?: unknown; lng?: unknown }): value is Coords {
   return typeof value.lat === 'number' && Number.isFinite(value.lat) && value.lat >= -90 && value.lat <= 90 &&
@@ -16,7 +21,11 @@ function validCoords(value: { lat?: unknown; lng?: unknown }): value is Coords {
 async function computeRouteLeg(origin: Coords, destination: Coords): Promise<RouteLeg | null> {
   const route = await computeGoogleDriveRoute({ origin, destination, timeoutMs: 12000 });
   if (!route) return null;
-  return { mins: route.durationMins, polyline: route.encodedPolyline };
+  return {
+    mins: route.durationMins,
+    polyline: route.encodedPolyline,
+    evidence: routeEvidenceFromGoogleRoutes(route),
+  };
 }
 
 export async function POST(req: NextRequest) {
@@ -59,9 +68,10 @@ export async function POST(req: NextRequest) {
   const hasBase = validCoords({ lat: tripDay.base_lat, lng: tripDay.base_lng });
   const skipped: string[] = [];
   const unknownLegs: Array<{ from: string; to: string; reason: string }> = [];
-  const updates: Array<{ id: string; drive_mins_to_next: number; route_polyline: string | null }> = [];
+  const updates: Array<{ id: string; drive_mins_to_next: number; route_polyline: string | null; route_evidence: RouteEvidence }> = [];
   let driveFromBaseMins: number | null = null;
   let baseRoutePolyline: string | null = null;
+  let baseRouteEvidence: RouteEvidence | null = null;
 
   if (stops.length > 0 && !process.env.GOOGLE_MAPS_API_KEY) {
     return NextResponse.json({ error: 'Google Routes is not configured. Existing route estimates were preserved.' }, { status: 503 });
@@ -69,7 +79,7 @@ export async function POST(req: NextRequest) {
 
   // Compute every provider-backed leg before changing any saved route evidence.
   // A timeout, HTTP error or malformed provider response therefore leaves the
-  // existing itinerary estimates and polylines untouched.
+  // existing itinerary estimates, polylines and evidence envelopes untouched.
   try {
     const baseLegPromise = hasBase && stops.length > 0 && validCoords(stops[0])
       ? computeRouteLeg({ lat: tripDay.base_lat as number, lng: tripDay.base_lng as number }, { lat: stops[0].lat, lng: stops[0].lng })
@@ -90,20 +100,19 @@ export async function POST(req: NextRequest) {
       baseLegPromise, Promise.all(betweenLegPromises), returnLegPromise,
     ]);
 
-    if (hasBase && stops.length > 0) {
+    if (stops.length > 0) {
       if (baseLeg) {
         driveFromBaseMins = baseLeg.mins;
         baseRoutePolyline = baseLeg.polyline;
+        baseRouteEvidence = baseLeg.evidence;
       } else {
+        const reason = hasBase
+          ? (validCoords(stops[0]) ? 'route-unavailable' : 'destination-unmapped')
+          : (tripDay.base_location_text ? 'base-unmapped' : 'base-not-configured');
         skipped.push(stops[0].text);
-        unknownLegs.push({
-          from: tripDay.base_location_text || 'base', to: stops[0].text,
-          reason: validCoords(stops[0]) ? 'route-unavailable' : 'destination-unmapped',
-        });
+        unknownLegs.push({ from: tripDay.base_location_text || 'base', to: stops[0].text, reason });
+        baseRouteEvidence = unknownRouteEvidence(reason);
       }
-    } else if (!hasBase && stops.length > 0 && tripDay.base_location_text) {
-      skipped.push(stops[0].text);
-      unknownLegs.push({ from: tripDay.base_location_text, to: stops[0].text, reason: 'base-unmapped' });
     }
 
     for (let i = 0; i < betweenLegs.length; i += 1) {
@@ -111,31 +120,33 @@ export async function POST(req: NextRequest) {
       const from = stops[i];
       const to = stops[i + 1];
       if (leg) {
-        updates.push({ id: from.id, drive_mins_to_next: leg.mins, route_polyline: leg.polyline });
+        updates.push({ id: from.id, drive_mins_to_next: leg.mins, route_polyline: leg.polyline, route_evidence: leg.evidence });
       } else {
+        const reason = validCoords(from) && validCoords(to) ? 'route-unavailable' : 'stop-unmapped';
         skipped.push(to.text);
-        unknownLegs.push({
-          from: from.text, to: to.text,
-          reason: validCoords(from) && validCoords(to) ? 'route-unavailable' : 'stop-unmapped',
-        });
-        updates.push({ id: from.id, drive_mins_to_next: 0, route_polyline: null });
+        unknownLegs.push({ from: from.text, to: to.text, reason });
+        updates.push({ id: from.id, drive_mins_to_next: 0, route_polyline: null, route_evidence: unknownRouteEvidence(reason) });
       }
     }
 
     if (stops.length > 0) {
       const last = stops[stops.length - 1];
       if (hasBase) {
-        if (returnLeg) updates.push({ id: last.id, drive_mins_to_next: returnLeg.mins, route_polyline: returnLeg.polyline });
-        else {
+        if (returnLeg) {
+          updates.push({ id: last.id, drive_mins_to_next: returnLeg.mins, route_polyline: returnLeg.polyline, route_evidence: returnLeg.evidence });
+        } else {
+          const reason = validCoords(last) ? 'route-unavailable' : 'stop-unmapped';
           skipped.push(last.text);
-          unknownLegs.push({
-            from: last.text, to: tripDay.base_location_text || 'base',
-            reason: validCoords(last) ? 'route-unavailable' : 'stop-unmapped',
-          });
+          unknownLegs.push({ from: last.text, to: tripDay.base_location_text || 'base', reason });
+          updates.push({ id: last.id, drive_mins_to_next: 0, route_polyline: null, route_evidence: unknownRouteEvidence(reason) });
         }
       } else {
-        // No return base is defined; do not retain an obsolete final leg.
-        updates.push({ id: last.id, drive_mins_to_next: 0, route_polyline: null });
+        // There is no return destination. Clear obsolete geometry and record why
+        // a return estimate is unavailable rather than persisting a false zero.
+        updates.push({
+          id: last.id, drive_mins_to_next: 0, route_polyline: null,
+          route_evidence: unknownRouteEvidence('return-base-not-configured'),
+        });
       }
     }
   } catch (error) {
@@ -148,11 +159,14 @@ export async function POST(req: NextRequest) {
   }
 
   // Persist the complete newly calculated state only after all provider calls
-  // have settled. Unknown legs are explicitly cleared so stale evidence cannot
-  // survive a successful refresh.
+  // have settled. Unknown legs are explicit; they cannot inherit stale evidence.
   const stopWrites = await Promise.all(updates.map((update) =>
     supabaseAdmin.from('activities')
-      .update({ drive_mins_to_next: update.drive_mins_to_next, route_polyline: update.route_polyline })
+      .update({
+        drive_mins_to_next: update.drive_mins_to_next,
+        route_polyline: update.route_polyline,
+        route_evidence: update.route_evidence,
+      })
       .eq('id', update.id),
   ));
   if (stopWrites.some((result) => result.error)) {
@@ -164,7 +178,11 @@ export async function POST(req: NextRequest) {
 
   if (stops.length > 0 || hasBase) {
     const { error: baseWriteError } = await supabaseAdmin.from('trip_days')
-      .update({ drive_from_base_mins: driveFromBaseMins ?? 0, route_polyline: baseRoutePolyline })
+      .update({
+        drive_from_base_mins: driveFromBaseMins ?? 0,
+        route_polyline: baseRoutePolyline,
+        base_route_evidence: baseRouteEvidence ?? unknownRouteEvidence('no-pending-stops'),
+      })
       .eq('id', body.trip_day_id);
     if (baseWriteError) {
       return NextResponse.json({
@@ -175,7 +193,11 @@ export async function POST(req: NextRequest) {
   }
 
   return NextResponse.json({
-    ok: true, driveFromBaseMins, legsComputed: updates.filter((item) => item.drive_mins_to_next > 0).length,
-    skipped, unknownLegs, providerEvidenceUpdated: true,
+    ok: true,
+    driveFromBaseMins,
+    legsComputed: updates.filter((item) => item.route_evidence.status === 'available').length + (baseRouteEvidence?.status === 'available' ? 1 : 0),
+    skipped,
+    unknownLegs,
+    providerEvidenceUpdated: true,
   });
 }
