@@ -18,7 +18,7 @@ Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in the deployment environment. Reg
 - OAuth state is random, short-lived, HttpOnly, SameSite=Lax and timing-safe validated.
 - User identity is bound to the callback through a short-lived HttpOnly cookie.
 - Google account email is verified through Google's userinfo endpoint.
-- Access and refresh tokens are encrypted before persistence and never returned to browser clients.
+- Access and refresh tokens are encrypted before persistence. The Picker endpoint returns only a short-lived access token to the authenticated browser session so Google Picker can present the user's explicit folder-selection UI; refresh tokens are never returned.
 - Status exposes metadata only; all connection reads and mutations are scoped to the authenticated Dokkit user.
 - Disconnect revokes the local connection credentials but retains Drive root and Job link metadata. It never deletes Drive files.
 
