@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { verifyUser } from '@/lib/verifyUser';
 import { checkRateLimit } from '@/lib/ratelimit';
+import { computeGoogleDriveRoute } from '@/lib/routing/routeEvidence';
 
 type Coords = { lat: number; lng: number };
 type RouteLeg = { mins: number; polyline: string | null };
@@ -13,36 +14,9 @@ function validCoords(value: { lat?: unknown; lng?: unknown }): value is Coords {
 
 /** Provider failures throw so callers never replace saved evidence with a failed refresh. */
 async function computeRouteLeg(origin: Coords, destination: Coords): Promise<RouteLeg | null> {
-  const apiKey = process.env.GOOGLE_MAPS_API_KEY;
-  if (!apiKey) throw new Error('Google Routes is not configured.');
-
-  const res = await fetch('https://routes.googleapis.com/directions/v2:computeRoutes', {
-    method: 'POST',
-    signal: AbortSignal.timeout(12_000),
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Goog-Api-Key': apiKey,
-      'X-Goog-FieldMask': 'routes.duration,routes.polyline.encodedPolyline',
-    },
-    body: JSON.stringify({
-      origin: { location: { latLng: { latitude: origin.lat, longitude: origin.lng } } },
-      destination: { location: { latLng: { latitude: destination.lat, longitude: destination.lng } } },
-      travelMode: 'DRIVE',
-    }),
-  });
-  if (!res.ok) throw new Error(`Google Routes returned HTTP ${res.status}.`);
-
-  let data: { routes?: Array<{ duration?: string; polyline?: { encodedPolyline?: string } }> };
-  try {
-    data = await res.json();
-  } catch {
-    throw new Error('Google Routes returned an unreadable response.');
-  }
-  const route = data.routes?.[0];
-  if (!route?.duration) return null;
-  const seconds = Number.parseInt(String(route.duration).replace(/s$/, ''), 10);
-  if (!Number.isFinite(seconds) || seconds < 0) throw new Error('Google Routes returned an invalid duration.');
-  return { mins: Math.round(seconds / 60), polyline: route.polyline?.encodedPolyline || null };
+  const route = await computeGoogleDriveRoute({ origin, destination, timeoutMs: 12000 });
+  if (!route) return null;
+  return { mins: route.durationMins, polyline: route.encodedPolyline };
 }
 
 export async function POST(req: NextRequest) {
