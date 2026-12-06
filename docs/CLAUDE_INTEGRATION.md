@@ -242,3 +242,7 @@ Unauthenticated MCP requests return HTTP 401 with a `WWW-Authenticate: Bearer re
 `https://mmxazcmhckngolecgyxw.supabase.co/.well-known/oauth-authorization-server/auth/v1`
 
 OAuth authorization uses the Supabase consent API methods `getAuthorizationDetails`, `approveAuthorization`, and `denyAuthorization`; Dokkit does not implement its own token issuer.
+
+### Travel disruption awareness in day reads
+
+When an MCP token has both `today:read` and `travel:read`, `dokkit_read_day` includes active Trip disruption evidence in its Travel context. `dokkit_assess_day_transitions` carries the same evidence and deterministic impact into the shared workspace-day assessment. The UI's authenticated day-transition endpoint supplies the same signals to Today, Jobs and Meetings. Open and acknowledged disruptions are included when linked to the requested Trip day or when their next fixed Trip activity falls on that day. Evidence provenance remains explicit; route and transfer time are never inferred. These reads do not mutate any record.
