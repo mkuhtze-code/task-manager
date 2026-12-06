@@ -40,7 +40,7 @@ describe('shared route evidence', () => {
     const fetcher = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
       expect(JSON.parse(String(init?.body))).toMatchObject({
         travelMode: 'DRIVE', routingPreference: 'TRAFFIC_AWARE_OPTIMAL',
-        departureTime: departureAt,
+        departureTime: new Date(departureAt).toISOString(),
       });
       return new Response(JSON.stringify({ routes: [{
         duration: '901s', staticDuration: '721s', distanceMeters: 12000,
