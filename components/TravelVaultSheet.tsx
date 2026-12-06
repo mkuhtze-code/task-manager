@@ -11,6 +11,7 @@ import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
+import { TRAVEL_BOOKING_STATUSES, validateTravelBookingTransition, type TravelBookingStatus } from '@/lib/travel/travelBookingLifecycle';
 import { PlusIcon, TrashIcon } from '@/components/icons';
 import {
   TRAVEL_DOC_TYPE_OPTIONS,
@@ -74,6 +75,7 @@ export default function TravelVaultSheet({
   const [checkoutDate, setCheckoutDate] = useState('');
   const [addStayToItinerary, setAddStayToItinerary] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [statusUpdatingId, setStatusUpdatingId] = useState<string | null>(null);
   /** Flights stay in the vault unless explicitly connected to the itinerary. */
   const [addToItinerary, setAddToItinerary] = useState(false);
   const [shapeDay, setShapeDay] = useState(false);
@@ -411,6 +413,21 @@ export default function TravelVaultSheet({
     setAdding(false);
     resetForm();
     await load();
+  }
+  async function updateBookingStatus(doc: TravelDocument, nextStatus: TravelBookingStatus) {
+    const currentStatus = doc.booking_status ?? 'unconfirmed';
+    const transition = validateTravelBookingTransition(currentStatus, nextStatus);
+    if (!transition.ok) { setError(transition.reason); return; }
+    if (currentStatus === nextStatus) return;
+    setStatusUpdatingId(doc.id); setError('');
+    const now = new Date().toISOString();
+    const { data, error: updateError } = await supabase.from('travel_documents')
+      .update({ booking_status: nextStatus, status_updated_at: now, updated_at: now })
+      .eq('id', doc.id).eq('user_id', userId).eq('updated_at', doc.updated_at).select('*').maybeSingle();
+    setStatusUpdatingId(null);
+    if (updateError || !data) { setError(updateError?.message || 'This record changed elsewhere. Refresh the vault and try again.'); return; }
+    setDocs((previous) => previous.map((item) => item.id === doc.id ? data as TravelDocument : item));
+    setStatusMsg('Booking status updated. Itinerary timing was not changed.');
   }
   async function openAttachment(doc: TravelDocument) {
     if (!doc.storage_path) {
@@ -786,7 +803,7 @@ export default function TravelVaultSheet({
                     }}
                   >
                     <div style={{ fontSize: 11, color: 'var(--ink-muted)', marginBottom: 2 }}>
-                      {docTypeLabel(d.doc_type)} · {travelRecordKindLabel(d.record_kind)}
+                      {docTypeLabel(d.doc_type)} · {travelRecordKindLabel(d.record_kind)} · {(d.booking_status ?? 'unconfirmed').replace('_', ' ')}
                       {d.reference_code ? ` · ${d.reference_code}` : ''}
                       {d.activity_id ? ' · on itinerary' : ''}
                       {d.storage_path ? ' · file' : ''}
@@ -834,6 +851,19 @@ export default function TravelVaultSheet({
                 </div>
                 {open ? (
                   <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--line)' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', gap: 8, marginBottom: 10 }}>
+                      <label className="field-label">Booking status
+                        <select className="field-input" value={d.booking_status ?? 'unconfirmed'} disabled={statusUpdatingId === d.id}
+                          onChange={(event) => updateBookingStatus(d, event.target.value as TravelBookingStatus)}>
+                          {TRAVEL_BOOKING_STATUSES.map((status) => <option key={status} value={status}>{status.replace('_', ' ')}</option>)}
+                        </select>
+                      </label>
+                      <div><div className="field-label">Evidence</div><div style={{ fontSize: 13, paddingTop: 8, color: 'var(--ink-muted)' }}>
+                        {(d.evidence_status ?? (d.storage_path ? 'documented' : 'unverified')).replace('_', ' ')}
+                      </div></div>
+                    </div>
+                    {d.provider_name ? <p style={{ fontSize: 12, color: 'var(--ink-muted)', margin: '0 0 6px' }}>Provider · {d.provider_name}</p> : null}
+                    {d.status_note ? <p style={{ fontSize: 12, color: 'var(--ink-muted)', margin: '0 0 10px' }}>{d.status_note}</p> : null}
                     {d.body ? (
                       <pre
                         style={{
