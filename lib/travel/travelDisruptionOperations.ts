@@ -215,7 +215,7 @@ export async function assessTravelDisruptionRecovery(
     .select('id,trip_id,user_id,activity_id,kind,status,title,evidence_status,updated_at')
     .eq('id', input.disruptionId).eq('trip_id', input.tripId).eq('user_id', userId).maybeSingle();
   if (disruptionError) throw disruptionError;
-  if (!disruption) reject('Disruption does not belong to this Trip.');
+  if (!disruption) throw new OperationalServiceError('Disruption does not belong to this Trip.');
   if (!['open', 'acknowledged'].includes(disruption.status)) reject('Recovery comparison is available only for active disruptions.');
 
   const context = await loadTripContext(db, userId, input.tripId);
