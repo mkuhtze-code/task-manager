@@ -144,6 +144,7 @@ export async function POST(req: NextRequest) {
           from: from.text, to: to.text,
           reason: validCoords(from) && validCoords(to) ? 'route-unavailable' : 'stop-unmapped',
         });
+        updates.push({ id: from.id, drive_mins_to_next: 0, route_polyline: null });
       }
     }
 
