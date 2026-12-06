@@ -60,7 +60,19 @@ export async function listTravelDisruptions(
     .eq('user_id', userId).eq('trip_id', input.tripId)
     .order('observed_at', { ascending: false }).limit(limit);
   if (error) throw error;
-  return { tripId: input.tripId, disruptions: data ?? [], returnedCount: data?.length ?? 0, limit, readOnly: true };
+  const context = await loadTripContext(db, userId, input.tripId);
+  const disruptions = (data ?? []).map((item) => {
+    if (item.status === 'resolved' || item.status === 'dismissed') return item;
+    const linkedActivity = item.activity_id
+      ? context.activities.find((activity) => activity.id === item.activity_id) ?? null
+      : null;
+    const impact = assessTravelDisruptionImpact({
+      kind: item.kind as TravelDisruptionKind, timeZone: context.timeZone, linkedActivity,
+      itinerary: context.activities, originalEndAt: item.original_end_at, revisedEndAt: item.revised_end_at,
+    });
+    return { ...item, impact_snapshot: impact, impact_assessed_at: new Date().toISOString() };
+  });
+  return { tripId: input.tripId, disruptions, returnedCount: disruptions.length, limit, readOnly: true };
 }
 
 export async function createTravelDisruption(userId: string, input: {
@@ -109,6 +121,9 @@ export async function createTravelDisruption(userId: string, input: {
     ? context.activities.find((item) => item.id === linkedActivityId) ?? null
     : null;
   if (linkedActivityId && !linkedActivity) reject('activityId must belong to this Trip.');
+  if (linkedActivity && tripDayId && linkedActivity.tripDayId !== tripDayId) {
+    reject('A disruption linked to a Trip-day record must reference an activity on that same day.');
+  }
   tripDayId = linkedActivity?.tripDayId ?? tripDayId;
   const impact = assessTravelDisruptionImpact({
     kind: input.kind, timeZone: context.timeZone, linkedActivity,
