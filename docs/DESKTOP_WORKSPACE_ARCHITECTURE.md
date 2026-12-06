@@ -19,7 +19,7 @@ The navigator and inspector are optional. A surface should not render empty colu
 - 1440px and wider: navigator + main canvas + inspector can coexist.
 - 1100–1439px: navigator + canvas; inspector becomes an overlay.
 - 768–1099px: compact navigator + canvas; inspector becomes an overlay.
-- Below 768px: the desktop frame is not mounted. Existing mobile route composition remains authoritative.
+- Mobile mode: the desktop frame is not mounted; existing mobile route composition remains authoritative. If desktop mode is explicitly selected at a narrow viewport, the frame collapses to a single column.
 
 Today is deliberately excluded. It remains a day cockpit with its own information hierarchy.
 
