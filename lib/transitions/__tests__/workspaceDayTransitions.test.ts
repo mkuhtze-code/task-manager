@@ -38,6 +38,38 @@ describe('workspace day transition assessment', () => {
     });
   });
 
+  it('carries active Travel disruption evidence into the shared workspace assessment', () => {
+    const disruption = {
+      id: 'disruption-1',
+      tripId: 'trip-1',
+      tripName: 'North Island',
+      tripDayId: 'trip-day-1',
+      activityId: 'flight-1',
+      title: 'Flight delayed',
+      kind: 'delay',
+      status: 'open' as const,
+      evidenceStatus: 'documented',
+      observedAt: '2026-12-05T08:00:00.000Z',
+      impact: {
+        status: 'conflict' as const,
+        severity: 'critical' as const,
+        linkedActivityId: 'flight-1',
+        linkedActivityTitle: 'Flight',
+        timingShiftMins: 75,
+        nextFixedActivityId: 'meeting-1',
+        nextFixedActivityTitle: 'Client meeting',
+        baselineWindowMins: 60,
+        projectedWindowMins: -15,
+        routeEvidence: 'not_assessed' as const,
+        explanation: 'The revised arrival conflicts with the next fixed activity.',
+        itineraryChanged: false as const,
+      },
+    };
+    const result = assessWorkspaceDayTransitions({ ...base, disruptions: [disruption] });
+    expect(result.disruptions).toEqual([disruption]);
+    expect(result.disruptions[0].impact.status).toBe('conflict');
+  });
+
   it('keeps date-only Jobs outside the timed sequence', () => {
     const result = assessWorkspaceDayTransitions(base);
     expect(result.dateOnlyJobs).toEqual([{
