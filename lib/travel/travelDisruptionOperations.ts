@@ -1,5 +1,6 @@
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { zonedDateTime } from '@/lib/travelContext';
+import { computeGoogleDriveRoute } from '@/lib/routing/routeEvidence';
 import { OperationalServiceError } from '@/lib/operations/operationalService';
 import { assessTravelDisruptionImpact, type DisruptionActivity, type TravelDisruptionKind } from '@/lib/travel/travelDisruptionImpact';
 import { TRAVEL_DISRUPTION_STATUSES, validateTravelDisruptionStatusTransition, type TravelDisruptionStatus } from '@/lib/travel/travelDisruptionLifecycle';
@@ -238,27 +239,18 @@ export async function assessTravelDisruptionRecovery(
     Number.isFinite(point.lat) && point.lat >= -90 && point.lat <= 90 &&
     Number.isFinite(point.lng) && point.lng >= -180 && point.lng <= 180;
   const routeEstimate = async (departureAt: string | null): Promise<number | null> => {
-    if (!validCoords(origin) || !validCoords(destination) || !departureAt || !process.env.GOOGLE_MAPS_API_KEY) return null;
-    const from = origin;
-    const to = destination;
-    if (!from || !to) return null;
+    if (!validCoords(origin) || !validCoords(destination) || !departureAt) return null;
     try {
-      const response = await fetch('https://routes.googleapis.com/directions/v2:computeRoutes', {
-        method: 'POST', signal: AbortSignal.timeout(10000),
-        headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': process.env.GOOGLE_MAPS_API_KEY,
-          'X-Goog-FieldMask': 'routes.duration' },
-        body: JSON.stringify({
-          origin: { location: { latLng: { latitude: from.lat, longitude: from.lng } } },
-          destination: { location: { latLng: { latitude: to.lat, longitude: to.lng } } },
-          travelMode: 'DRIVE', routingPreference: 'TRAFFIC_AWARE_OPTIMAL',
-          departureTime: new Date(departureAt).toISOString(),
-        }),
+      const route = await computeGoogleDriveRoute({
+        origin: origin!,
+        destination: destination!,
+        departureAt,
+        timeoutMs: 10000,
       });
-      if (!response.ok) return null;
-      const payload = await response.json() as { routes?: Array<{ duration?: string }> };
-      const seconds = Number.parseInt((payload.routes?.[0]?.duration ?? '').replace(/s$/, ''), 10);
-      return Number.isFinite(seconds) && seconds >= 0 ? Math.ceil(seconds / 60) : null;
-    } catch { return null; }
+      return route?.durationMins ?? null;
+    } catch {
+      return null;
+    }
   };
   const enrichedOptions = await Promise.all(input.options.map(async (option) => ({
     ...option,
