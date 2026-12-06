@@ -36,6 +36,15 @@ describe('Travel disruption impact', () => {
     expect(result.routeEvidence).toBe('not_assessed');
   });
 
+  it('does not assume the old arrival time when no revised time was supplied', () => {
+    const result = assessTravelDisruptionImpact({
+      kind: 'delay', timeZone: 'Pacific/Auckland', linkedActivity: flight, itinerary: [flight, next],
+      originalEndAt: '2026-12-09T22:00:00.000Z',
+    });
+    expect(result.status).toBe('unknown');
+    expect(result.projectedWindowMins).toBeNull();
+  });
+
   it('keeps unlinked disruption evidence separate from the itinerary', () => {
     const result = assessTravelDisruptionImpact({ kind: 'weather', timeZone: 'Pacific/Auckland', linkedActivity: null, itinerary: [] });
     expect(result.status).toBe('no_linked_activity');
