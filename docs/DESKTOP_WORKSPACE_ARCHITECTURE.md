@@ -1,6 +1,6 @@
 # Desktop workspace architecture — v1
 
-Status: implementation foundation
+Status: implementation in progress — shared frame and Jobs detail reference migration
 
 ## Direction
 
@@ -45,12 +45,12 @@ Do not preserve a conflicting desktop-only page composition merely because it al
 
 ## Rollout
 
-1. Shared frame and responsive geometry (this pass).
-2. Jobs as the reference workspace: register, selected Job canvas, task/evidence/Drive inspector.
+1. Shared frame, responsive geometry and Jobs detail reference migration (this pass): sibling Job register, anchor-based section navigation, primary Job canvas, and related site-day/meeting inspector.
+2. Complete Jobs portfolio register, Drive/file routing and inspector consolidation.
 3. Meetings: register, meeting canvas, linked people/actions inspector.
 4. Travel: trip/day navigator, itinerary canvas, stop/booking/recovery inspector.
 5. Shared quick switcher, keyboard model, inspector lifecycle and URL restoration.
 6. Remove superseded page-specific desktop layouts and duplicate CSS after all three migrations.
 7. Authenticated desktop interaction and screenshot acceptance at 1024, 1280, 1440 and 1920px. Preserve the mobile acceptance tour.
 
-This foundation does not claim that any surface has completed migration or visual acceptance.
+Meetings and Travel remain unmigrated. The Jobs reference migration is source-level only until authenticated desktop interaction and screenshot acceptance are completed.
