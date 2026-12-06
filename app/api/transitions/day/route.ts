@@ -133,14 +133,17 @@ export async function GET(request: Request) {
         const stopIds = new Set((stops ?? []).map((stop) => stop.id));
         disruptionSignals = disruptionResult.disruptions
           .filter((item) => item.status === 'open' || item.status === 'acknowledged')
-          .filter((item) => item.trip_day_id === tripDay.id || (item.activity_id && stopIds.has(item.activity_id)) ||
-            (item.impact_snapshot?.nextFixedActivityId && stopIds.has(item.impact_snapshot.nextFixedActivityId)))
+          .filter((item) => {
+            const impact = item.impact_snapshot as { nextFixedActivityId?: string | null } | null;
+            return item.trip_day_id === tripDay.id || (item.activity_id && stopIds.has(item.activity_id)) ||
+              (impact?.nextFixedActivityId && stopIds.has(impact.nextFixedActivityId));
+          })
           .map((item) => ({
             id: item.id, tripId: item.trip_id, tripName: matchingTrip.name ?? null,
             tripDayId: item.trip_day_id ?? null, activityId: item.activity_id ?? null,
-            title: item.title, kind: item.kind, status: item.status,
+            title: item.title, kind: item.kind, status: item.status as 'open' | 'acknowledged',
             evidenceStatus: item.evidence_status, observedAt: item.observed_at,
-            impact: item.impact_snapshot,
+            impact: item.impact_snapshot as unknown as import('@/lib/travel/travelDisruptionImpact').TravelDisruptionImpact,
           }));
       } catch (error) {
         console.error('[surface-transitions] disruption assessment failed', error);
