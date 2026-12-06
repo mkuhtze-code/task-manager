@@ -57,7 +57,7 @@ export async function createTravelRecord(userId: string, input: {
   requestId: string; tripId: string; tripDayId?: string | null; activityId?: string | null;
   recordKind: TravelRecordKind; docType: TravelDocType; title: string; body?: string | null;
   referenceCode?: string | null; carrier?: string | null; locationText?: string | null;
-  startsAt?: string | null; endsAt?: string | null;
+  startsAt?: string | null; endsAt?: string | null; bookingStatus?: TravelBookingStatus; providerName?: string | null; statusNote?: string | null;
 }, db: DbClient = supabaseAdmin) {
   if (!UUID.test(input.requestId) || !UUID.test(input.tripId)) reject('requestId and tripId must be valid UUIDs.');
   if (!KINDS.includes(input.recordKind) || !DOC_TYPES.includes(input.docType)) reject('recordKind or docType is unsupported.');
@@ -97,8 +97,8 @@ export async function reviseTravelRecord(userId: string, input: {
   recordId: string; expectedUpdatedAt: string; changes: Partial<{
     tripDayId: string | null; activityId: string | null; recordKind: TravelRecordKind; docType: TravelDocType;
     title: string; body: string | null; referenceCode: string | null; carrier: string | null;
-    locationText: string | null; startsAt: string | null; endsAt: string | null;
-  }>;
+    locationText: string | null; startsAt: string | null; endsAt: string | null; bookingStatus: TravelBookingStatus; providerName: string | null; statusNote: string | null;
+  }>
 }, db: DbClient = supabaseAdmin) {
   if (!UUID.test(input.recordId) || !Number.isFinite(Date.parse(input.expectedUpdatedAt))) reject('recordId and expectedUpdatedAt are required.');
   const allowed = ['tripDayId','activityId','recordKind','docType','title','body','referenceCode','carrier','locationText','startsAt','endsAt','bookingStatus','providerName','statusNote'];
