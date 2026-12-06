@@ -24,4 +24,8 @@ Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in the deployment environment. Reg
 
 
 ## Drive workspace configuration
-The Preferences > Jobs & Drive section supports multiple selected roots, user-defined nested folder templates and priority-ordered routing rules. Picker selection is verified server-side against Drive before a root is persisted. My Drive roots store no driveId; Shared Drive roots retain the provider driveId. Folder templates are configuration only: this pass does not provision folders, move files or apply a template to an existing Job. Those operations require a separate preview-and-confirm workflow.
+The Preferences > Jobs & Drive section supports multiple selected roots, user-defined nested folder templates through a visual tree editor, and priority-ordered routing rules through a visual criteria builder. Folder layout names can be changed independently from stable keys; the editor validates the same nesting, count and key constraints as the deterministic configuration module. Routing rules expose Job name, client, location and Job type conditions; filled conditions are conjunctive.
+
+Picker selection is verified server-side before a root is persisted. My Drive roots store no driveId; Shared Drive roots retain the provider driveId.
+
+Job detail supports linking an existing Drive folder through Google Picker. The server re-verifies that the selected item is a folder visible to the selected connected account before writing the stable Drive folder ID to job_drive_links. Unlinking removes only the Dokkit association; the Drive folder and its contents are retained. This pass does not provision folders, move files or apply a template to an existing Job. Those operations still require a separate preview-and-confirm workflow.
