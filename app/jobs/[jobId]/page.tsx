@@ -838,7 +838,7 @@ export default function JobDetailPage() {
             </div>
           </DesktopWorkspaceSlot>
           <DesktopWorkspaceSlot region="inspector">
-            <div className="desk-job-inspector">
+            <div className="desk-job-inspector" id="job-related">
               <div className="desk-job-inspector__heading">
                 <span className="desk-job-inspector__eyebrow">JOB CONTEXT</span>
                 <strong>Connections</strong>
