@@ -467,7 +467,7 @@ describe('Capture Dock UI authorization boundary', () => {
         idempotencyTaskId: expect.any(String),
       }),
     );
-    expect(screen.getByText(/1 item added/i)).toBeTruthy();
+    expect(await screen.findByText(/1 item added/i)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Back to Today' }));
     expect(mocks.onClose).toHaveBeenCalled();
   });
