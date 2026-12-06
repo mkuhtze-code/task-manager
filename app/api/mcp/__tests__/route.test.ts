@@ -84,7 +84,7 @@ describe('remote MCP transport',()=>{
   const response=await POST(request({jsonrpc:'2.0',id:3,method:'tools/list'}));
   const body=await response.json();
   expect(body.result.tools.map((tool:{name:string})=>tool.name)).toEqual([
-   'dokkit_read_day','dokkit_assess_day_transitions','dokkit_preview_day_change','dokkit_preview_travel_change','dokkit_preview_job_date_change','dokkit_preview_day_transfer','dokkit_revise_job','dokkit_list_jobs','dokkit_create_job','dokkit_promote_meeting_action','dokkit_create_meeting','dokkit_list_tasks','dokkit_read_working_context','dokkit_revise_task','dokkit_create_tasks','dokkit_create_structured_tasks','dokkit_list_subtasks','dokkit_create_subtask','dokkit_revise_subtask','dokkit_start_task','dokkit_stop_task','dokkit_complete_task','dokkit_list_inbox','dokkit_revise_inbox_proposal','dokkit_dismiss_inbox_proposals','dokkit_approve_inbox_proposals','dokkit_revise_meeting','dokkit_list_meetings','dokkit_set_trip_timezone','dokkit_revise_trip_day','dokkit_revise_travel_activity','dokkit_list_travel','dokkit_list_travel_records','dokkit_create_travel_record','dokkit_revise_travel_record','dokkit_assess_travel_day','dokkit_create_trip',
+   'dokkit_read_day','dokkit_assess_day_transitions','dokkit_preview_day_change','dokkit_preview_travel_change','dokkit_preview_job_date_change','dokkit_preview_day_transfer','dokkit_revise_job','dokkit_list_jobs','dokkit_create_job','dokkit_promote_meeting_action','dokkit_create_meeting','dokkit_list_tasks','dokkit_read_working_context','dokkit_revise_task','dokkit_create_tasks','dokkit_create_structured_tasks','dokkit_list_subtasks','dokkit_create_subtask','dokkit_revise_subtask','dokkit_start_task','dokkit_stop_task','dokkit_complete_task','dokkit_list_inbox','dokkit_revise_inbox_proposal','dokkit_dismiss_inbox_proposals','dokkit_approve_inbox_proposals','dokkit_revise_meeting','dokkit_list_meetings','dokkit_set_trip_timezone','dokkit_revise_trip_day','dokkit_revise_travel_activity','dokkit_list_travel','dokkit_list_travel_records','dokkit_create_travel_record','dokkit_revise_travel_record','dokkit_assess_travel_day','dokkit_assess_travel_recovery','dokkit_create_trip',
   ]);
   const byName=new Map(body.result.tools.map((tool:{name:string;inputSchema:{required?:string[]}})=>[tool.name,tool]));
   for (const name of ['dokkit_start_task','dokkit_stop_task','dokkit_complete_task']) {
@@ -440,4 +440,15 @@ describe('remote MCP transport',()=>{
   const body=await response.json();
   expect(body.error.code).toBe(-32602);
  });
+ it('rejects malformed recovery candidates before loading Trip data',async()=>{
+  auth.mockResolvedValue({ok:true,userId:'user-1',tokenId:'token-1',scopes:['travel:read']});
+  const response=await POST(request({jsonrpc:'2.0',id:42,method:'tools/call',params:{
+   name:'dokkit_assess_travel_recovery',
+   arguments:{tripId:'00000000-0000-4000-8000-000000000001',disruptionId:'00000000-0000-4000-8000-000000000002',options:[{id:'x',label:'Bad',proposedArrivalAt:null,nextFixedAt:'2026-12-10T12:00:00.000Z'}]},
+  }}));
+  const body=await response.json();
+  expect(body.result.isError).toBe(true);
+  expect(body.result.content[0].text).toContain('supported fields');
+ });
+
 });
