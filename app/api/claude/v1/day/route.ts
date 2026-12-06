@@ -13,6 +13,7 @@ import { computeAvailability, buildDayCommitments } from '@/lib/calendar/plannin
 import { deriveTravelDayCommitments } from '@/lib/today/travelDayCommitments';
 import { profileFromSettings } from '@/lib/userProfile';
 import { calendarDateOffset, localDateStrInTimeZone } from '@/lib/travelContext';
+import { listTravelDisruptions } from '@/lib/travel/travelDisruptionOperations';
 
 export const runtime = 'nodejs';
 
@@ -545,6 +546,26 @@ export async function GET(request: NextRequest) {
   });
 
   const canReadTravelDetails = auth.scopes.includes('travel:read');
+  let travelDisruptions: Array<Record<string, unknown>> = [];
+  if (trip && travelDay && canReadTravelDetails) {
+    try {
+      const result = await listTravelDisruptions(auth.userId, { tripId: trip.id, limit: 100 });
+      const stopIds = new Set(travelStops.map((stop) => stop.id));
+      travelDisruptions = result.disruptions
+        .filter((item) => item.status === 'open' || item.status === 'acknowledged')
+        .filter((item) => item.trip_day_id === travelDay.id || (item.activity_id && stopIds.has(item.activity_id)) ||
+          (item.impact_snapshot?.nextFixedActivityId && stopIds.has(item.impact_snapshot.nextFixedActivityId)))
+        .map((item) => ({
+          id: item.id, tripId: item.trip_id, tripDayId: item.trip_day_id ?? null,
+          activityId: item.activity_id ?? null, title: item.title, kind: item.kind,
+          status: item.status, evidenceStatus: item.evidence_status, observedAt: item.observed_at,
+          impact: item.impact_snapshot,
+        }));
+    } catch (error) {
+      console.error('[claude-day] Travel disruption assessment failed', error);
+      return NextResponse.json({ error: 'Could not assess Travel disruptions.' }, { status: 500 });
+    }
+  }
   const travel = trip && travelDay ? {
     present: true,
     ...(canReadTravelDetails ? {
@@ -558,6 +579,7 @@ export async function GET(request: NextRequest) {
         departureTime: travelDay.departure_time,
         baseDriveMins: travelDay.drive_from_base_mins ?? null,
       },
+      disruptions: travelDisruptions,
       stops: travelStops.map((stop) => ({
         id: stop.id,
         title: stop.text,
