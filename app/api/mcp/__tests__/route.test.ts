@@ -46,6 +46,7 @@ describe('remote MCP transport',()=>{
   const response=await POST(request({jsonrpc:'2.0',id:2,method:'tools/list'}));
   const body=await response.json();
   expect(body.result.tools.map((tool:{name:string})=>tool.name)).toContain('dokkit_preview_travel_change');
+  expect(body.result.tools.map((tool:{name:string})=>tool.name)).toContain('dokkit_assess_travel_recovery');
  });
  it('exposes date-only Job previews only with jobs:read scope',async()=>{
   auth.mockResolvedValue({ok:true,userId:'user-1',tokenId:'token-1',scopes:['jobs:read']});
