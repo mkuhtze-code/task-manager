@@ -1,6 +1,6 @@
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { zonedDateTime } from '@/lib/travelContext';
-import { computeGoogleDriveRoute } from '@/lib/routing/routeEvidence';
+import { computeGoogleDriveRoute, routeEvidenceFromGoogleRoutes, unknownRouteEvidence } from '@/lib/routing/routeEvidence';
 import { OperationalServiceError } from '@/lib/operations/operationalService';
 import { assessTravelDisruptionImpact, type DisruptionActivity, type TravelDisruptionKind } from '@/lib/travel/travelDisruptionImpact';
 import { TRAVEL_DISRUPTION_STATUSES, validateTravelDisruptionStatusTransition, type TravelDisruptionStatus } from '@/lib/travel/travelDisruptionLifecycle';
@@ -238,7 +238,7 @@ export async function assessTravelDisruptionRecovery(
   const validCoords = (point: { lat: number; lng: number } | null) => !!point &&
     Number.isFinite(point.lat) && point.lat >= -90 && point.lat <= 90 &&
     Number.isFinite(point.lng) && point.lng >= -180 && point.lng <= 180;
-  const routeEstimate = async (departureAt: string | null): Promise<number | null> => {
+  const routeEstimate = async (departureAt: string | null) => {
     if (!validCoords(origin) || !validCoords(destination) || !departureAt) return null;
     try {
       const route = await computeGoogleDriveRoute({
@@ -247,18 +247,23 @@ export async function assessTravelDisruptionRecovery(
         departureAt,
         timeoutMs: 10000,
       });
-      return route?.durationMins ?? null;
+      return route ?? null;
     } catch {
       return null;
     }
   };
-  const enrichedOptions = await Promise.all(input.options.map(async (option) => ({
-    ...option,
-    calculatedTransferEstimateMins: option.transferEstimateMins == null
-      ? await routeEstimate(option.proposedArrivalAt) : null,
-    nextFixedAt,
-    nextFixedTitle: next?.text ?? null,
-  })));
+  const enrichedOptions = await Promise.all(input.options.map(async (option) => {
+    const route = option.transferEstimateMins == null ? await routeEstimate(option.proposedArrivalAt) : null;
+    return {
+      ...option,
+      calculatedTransferEstimateMins: route?.durationMins ?? null,
+      calculatedTransferEvidence: route
+        ? routeEvidenceFromGoogleRoutes(route)
+        : unknownRouteEvidence('Traffic-aware transfer route could not be calculated from saved location evidence.'),
+      nextFixedAt,
+      nextFixedTitle: next?.text ?? null,
+    };
+  }));
   const assessment = assessTravelRecoveryOptions(enrichedOptions);
   return {
     tripId: input.tripId,
