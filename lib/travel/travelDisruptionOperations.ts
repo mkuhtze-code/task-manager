@@ -183,3 +183,78 @@ export async function updateTravelDisruptionStatus(userId: string, input: {
   if (!data) reject('Travel disruption changed while it was being saved. Refresh it before retrying.');
   return { disruption: data, alreadyApplied: false, verified: true };
 }
+
+
+/**
+ * Compare user-supplied recovery candidates against the next fixed activity
+ * in an owned Trip. Candidate timing is assessed against persisted itinerary
+ * context; callers cannot replace the downstream commitment used for comparison.
+ */
+export async function assessTravelDisruptionRecovery(
+  userId: string,
+  input: {
+    tripId: string;
+    disruptionId: string;
+    options: Array<{
+      id: string;
+      label: string;
+      proposedArrivalAt: string | null;
+      transferEstimateMins?: number | null;
+      bookingUrl?: string | null;
+      sourceLabel?: string | null;
+    }>;
+  },
+  db: DbClient = supabaseAdmin,
+) {
+  if (!UUID.test(input.tripId) || !UUID.test(input.disruptionId)) reject('tripId and disruptionId must be valid UUIDs.');
+  if (!Array.isArray(input.options) || input.options.length < 1 || input.options.length > 20) {
+    reject('Supply between 1 and 20 recovery options.');
+  }
+  const { data: disruption, error: disruptionError } = await db.from('travel_disruptions')
+    .select('id,trip_id,user_id,activity_id,kind,status,title,evidence_status,updated_at')
+    .eq('id', input.disruptionId).eq('trip_id', input.tripId).eq('user_id', userId).maybeSingle();
+  if (disruptionError) throw disruptionError;
+  if (!disruption) reject('Disruption does not belong to this Trip.');
+  if (!['open', 'acknowledged'].includes(disruption.status)) reject('Recovery comparison is available only for active disruptions.');
+
+  const context = await loadTripContext(db, userId, input.tripId);
+  const linked = disruption.activity_id
+    ? context.activities.find((activity) => activity.id === disruption.activity_id) ?? null
+    : null;
+  const next = linked ? context.activities
+    .filter((activity) =>
+      (activity.date > linked.date || (activity.date === linked.date && activity.orderIndex > linked.orderIndex)) &&
+      activity.status !== 'done' && activity.timeType === 'fixed' && !!activity.fixedTime,
+    )
+    .sort((a, b) => a.date.localeCompare(b.date) || a.orderIndex - b.orderIndex)[0] ?? null : null;
+  const nextFixedAt = next ? zonedDateTime(next.date, (next.fixedTime as string).slice(0, 5), context.timeZone)?.toISOString() ?? null : null;
+  const { assessTravelRecoveryOptions } = await import('@/lib/travel/travelRecoveryPlanning');
+  const assessment = assessTravelRecoveryOptions(input.options.map((option) => ({
+    ...option,
+    nextFixedAt,
+    nextFixedTitle: next?.text ?? null,
+  })));
+  return {
+    tripId: input.tripId,
+    disruption: {
+      id: disruption.id,
+      title: disruption.title,
+      kind: disruption.kind,
+      status: disruption.status,
+      evidenceStatus: disruption.evidence_status,
+      linkedActivityId: linked?.id ?? null,
+      linkedActivityTitle: linked?.text ?? null,
+    },
+    downstreamCommitment: next ? {
+      activityId: next.id,
+      title: next.text,
+      tripDate: next.date,
+      tripLocalTime: next.fixedTime,
+      absoluteTime: nextFixedAt,
+      timeZone: context.timeZone,
+    } : null,
+    ...assessment,
+    readOnly: true as const,
+    persistedRecordsChanged: false as const,
+  };
+}
