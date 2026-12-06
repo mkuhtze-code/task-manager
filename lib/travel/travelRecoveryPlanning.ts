@@ -111,6 +111,7 @@ export function assessTravelRecoveryOptions(options: RecoveryOptionInput[]) {
       availableWindowMins,
       transferEstimateMins,
       transferEstimateSource,
+      transferEvidence,
       estimatedMarginMins,
       status,
       bookingUrl: safeBookingUrl(option.bookingUrl),
