@@ -370,7 +370,7 @@ export default function TravelVaultSheet({
       original_filename: originalFilename ?? existingDoc?.original_filename ?? null,
       source,
       provider_name: carrier.trim() || null,
-      evidence_status: file ? 'documented' : 'unverified',
+      evidence_status: file || existingDoc?.storage_path ? 'documented' : 'unverified',
       updated_at: new Date().toISOString(),
     };
     const { error: err } = existingDoc
@@ -806,7 +806,7 @@ export default function TravelVaultSheet({
                     }}
                   >
                     <div style={{ fontSize: 11, color: 'var(--ink-muted)', marginBottom: 2 }}>
-                      {docTypeLabel(d.doc_type)} · {travelRecordKindLabel(d.record_kind)} · {(d.booking_status ?? 'unconfirmed').replace('_', ' ')}
+                      {docTypeLabel(d.doc_type)} · {travelRecordKindLabel(d.record_kind)}{['flight','accommodation','ground_transport','reservation','activity'].includes(d.record_kind ?? 'other') ? ` · ${(d.booking_status ?? 'unconfirmed').replace('_', ' ')}` : ''}
                       {d.reference_code ? ` · ${d.reference_code}` : ''}
                       {d.activity_id ? ' · on itinerary' : ''}
                       {d.storage_path ? ' · file' : ''}
