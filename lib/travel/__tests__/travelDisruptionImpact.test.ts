@@ -30,7 +30,7 @@ describe('Travel disruption impact', () => {
   it('marks a short connection window as tight and does not claim a route is verified', () => {
     const result = assessTravelDisruptionImpact({
       kind: 'delay', timeZone: 'Pacific/Auckland', linkedActivity: flight, itinerary: [flight, next],
-      originalEndAt: '2026-12-09T21:00:00.000Z', revisedEndAt: '2026-12-09T23:40:00.000Z',
+      originalEndAt: '2026-12-09T21:00:00.000Z', revisedEndAt: '2026-12-09T22:40:00.000Z',
     });
     expect(result.status).toBe('tight');
     expect(result.routeEvidence).toBe('not_assessed');
