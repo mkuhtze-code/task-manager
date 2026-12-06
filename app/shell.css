@@ -435,6 +435,10 @@
   background: var(--paper);
 }
 
+.desk-workspace__main > .desk-workspace__region-scroll {
+  padding: var(--space-4);
+}
+
 .desk-workspace__inspector {
   border-left: 1px solid var(--line);
   background: var(--surface);
