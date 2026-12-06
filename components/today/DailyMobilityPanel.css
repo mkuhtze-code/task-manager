@@ -35,3 +35,24 @@
 .daily-mobility-mode>p{margin-top:8px;font-size:10px}
 
 .daily-mobility-route-assumption{font-size:10px!important;line-height:1.45!important;color:var(--ink-muted,#68747c)!important}
+
+.daily-mobility-map{margin:10px 0 4px;overflow:hidden;border:1px solid var(--line-subtle,rgba(26,41,51,.12));border-radius:9px;background:linear-gradient(135deg,#f5f4ee 0%,#e9edf0 100%)}
+.daily-mobility-map svg{display:block;width:100%;height:auto;min-height:150px}
+.daily-mobility-map-route-shadow{fill:none;stroke:rgba(26,41,51,.16);stroke-width:12;stroke-linecap:round;stroke-linejoin:round}
+.daily-mobility-map-route{fill:none;stroke:#2451d4;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
+.daily-mobility-map-anchor{fill:#1a2933;stroke:#fff;stroke-width:3}
+.daily-mobility-map-finish{fill:#fff;stroke:#1a2933;stroke-width:3}
+.daily-mobility-map-stop{fill:#2451d4;stroke:#fff;stroke-width:2}
+.daily-mobility-map-stop-number{fill:#fff;text-anchor:middle;font:700 9px Inter,sans-serif}
+.daily-mobility-map figcaption{display:flex;flex-wrap:wrap;align-items:center;gap:9px;padding:7px 9px;border-top:1px solid rgba(26,41,51,.1);color:var(--ink-muted,#68747c);font-size:9px}
+.daily-mobility-map figcaption span{display:inline-flex;align-items:center;gap:4px}
+.daily-mobility-map figcaption i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#1a2933}
+.daily-mobility-map figcaption i.stop{background:#2451d4}
+.daily-mobility-map figcaption i.finish{background:#fff;border:1px solid #1a2933}
+.daily-mobility-map figcaption small{margin-left:auto}
+.daily-mobility-map-unavailable{margin:10px 0;padding:14px;border:1px dashed var(--line);border-radius:9px;color:var(--ink-muted);font-size:10px}
+.daily-mobility-order-actions{display:flex;gap:4px;margin-top:5px}
+.daily-mobility-order-actions button{width:25px;height:23px;border:1px solid var(--line);border-radius:5px;background:var(--surface-raised,#fff);color:var(--ink);font-size:13px;line-height:1}
+.daily-mobility-order-actions button:disabled{opacity:.3}
+
+.daily-mobility-map-image{display:block;width:100%;height:auto;aspect-ratio:2/1;object-fit:cover}

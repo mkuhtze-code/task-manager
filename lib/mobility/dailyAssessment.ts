@@ -32,6 +32,7 @@ export function assessDailyMobilityDay(input: {
   nowAt?: string;
   stops: MobilityStop[];
   requiredOnsiteStopIds?: string[];
+  pinnedOrderIds?: string[];
   home: MobilityDayCandidate;
   office: MobilityDayCandidate;
   generatedAt?: string;
@@ -45,6 +46,7 @@ export function assessDailyMobilityDay(input: {
       end: candidate.returnTo,
       stops: sharedStops,
       legs: candidate.legs,
+      pinnedOrderIds: input.pinnedOrderIds,
     });
     if (!includeCommute) return plan;
     const commute = candidate.commuteToStart;

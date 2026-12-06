@@ -28,7 +28,7 @@ const time = (value?: string | null) => value ? Date.parse(value) : Number.NaN;
 /** Read-only daily planner. Fixed commitments remain chronological anchors. */
 export function planDailyMobility(input: {
   dayStartAt: string; start: MobilityStop; end?: MobilityStop | null;
-  stops: MobilityStop[]; legs: MobilityLeg[]; nowAt?: string;
+  stops: MobilityStop[]; legs: MobilityLeg[]; nowAt?: string; pinnedOrderIds?: string[];
 }): DailyMobilityPlan {
   const empty = (status: MobilityPlanStatus, notes: string[] = []): DailyMobilityPlan => ({
     status, stops: [], totalDriveMins: null, totalDistanceMeters: null, unlocatedStopIds: [],
@@ -111,6 +111,8 @@ export function planDailyMobility(input: {
       if (!Number.isFinite(atMs)) return;
       for (let candidateIndex = 0; candidateIndex < candidates.length; candidateIndex++) {
         const candidate = candidates[candidateIndex];
+        const pinnedIndex = input.pinnedOrderIds?.indexOf(candidate.id) ?? -1;
+        if (pinnedIndex > 0 && input.pinnedOrderIds!.slice(0, pinnedIndex).some((id) => candidates.some((item) => item.id === id))) continue;
         const leg = legMap.get(key(fromId, candidate.id));
         if (!leg || !validDuration(leg.durationMins) || !validDuration(candidate.durationMins)) continue;
         const arrivalAtCandidate = atMs + leg.durationMins * 60000;
@@ -143,6 +145,8 @@ export function planDailyMobility(input: {
       }
       for (let candidateIndex = 0; candidateIndex < candidates.length; candidateIndex++) {
         const candidate = candidates[candidateIndex];
+        const pinnedIndex = input.pinnedOrderIds?.indexOf(candidate.id) ?? -1;
+        if (pinnedIndex > 0 && input.pinnedOrderIds!.slice(0, pinnedIndex).some((id) => candidates.some((item) => item.id === id))) continue;
         const leg = legMap.get(key(fromId, candidate.id));
         if (!leg || !validDuration(leg.durationMins) || !validDuration(candidate.durationMins)) continue;
         search(

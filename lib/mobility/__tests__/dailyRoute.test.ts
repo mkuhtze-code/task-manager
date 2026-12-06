@@ -56,4 +56,13 @@ describe('daily mobility route planning',()=>{
   const r=planDailyMobility({dayStartAt:'2026-12-07T08:00:00+13:00',start,stops:[b,job],legs:[leg('home','job-a',5),leg('home','job-b',5),leg('job-a','meeting',5),leg('job-b','meeting',5)]});
   expect(r.stops[0].stop.id).toBe('job-a');
  });
+ it('respects a user-pinned order even when another order has a shorter drive',()=>{
+  const a={...job,id:'job-a',label:'Project A',durationMins:10};
+  const b={...job,id:'job-b',label:'Project B',durationMins:10};
+  const r=planDailyMobility({dayStartAt:'2026-12-07T08:00:00+13:00',start,stops:[a,b],pinnedOrderIds:['job-b','job-a'],legs:[
+   leg('home','job-a',1),leg('home','job-b',20),leg('job-a','job-b',1),leg('job-b','job-a',1),
+  ]});
+  expect(r.stops.map((item)=>item.stop.id)).toEqual(['job-b','job-a']);
+ });
+
 });

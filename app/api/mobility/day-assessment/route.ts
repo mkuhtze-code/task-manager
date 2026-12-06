@@ -36,6 +36,73 @@ function coords(id: string, label: string, lat: unknown, lng: unknown): Mobility
       typeof lng !== 'number' || !Number.isFinite(lng) || lng < -180 || lng > 180) return null;
   return { id, label, lat, lng };
 }
+
+type RouteGeometry = { encodedPolyline: string; mapImageDataUrl: string | null; distanceMeters: number | null; durationMins: number | null; calculatedAt: string; source: 'google_routes_traffic_aware' };
+async function calculateRouteGeometry(
+  points: MobilityCoordinate[],
+  departureAt: string,
+  apiKey: string,
+): Promise<RouteGeometry | null> {
+  if (points.length < 2) return null;
+  if (points.length === 2 && points[0].lat === points[1].lat && points[0].lng === points[1].lng) return null;
+  const [origin, ...tail] = points;
+  const destination = tail[tail.length - 1];
+  const intermediates = tail.slice(0, -1);
+  try {
+    const response = await fetch('https://routes.googleapis.com/directions/v2:computeRoutes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': apiKey,
+        'X-Goog-FieldMask': 'routes.polyline.encodedPolyline,routes.distanceMeters,routes.duration' },
+      body: JSON.stringify({
+        origin: { location: { latLng: { latitude: origin.lat, longitude: origin.lng } } },
+        destination: { location: { latLng: { latitude: destination.lat, longitude: destination.lng } } },
+        intermediates: intermediates.map((point) => ({ location: { latLng: { latitude: point.lat, longitude: point.lng } } })),
+        travelMode: 'DRIVE', routingPreference: 'TRAFFIC_AWARE_OPTIMAL',
+        departureTime: departureAt, polylineQuality: 'HIGH',
+      }),
+      signal: AbortSignal.timeout(12000),
+    });
+    if (!response.ok) {
+      console.error('[mobility.day-assessment] route geometry provider failure', response.status);
+      return null;
+    }
+    const payload = await response.json() as { routes?: Array<{ polyline?: { encodedPolyline?: string }; distanceMeters?: number; duration?: string }> };
+    const route = payload.routes?.[0];
+    const encodedPolyline = route?.polyline?.encodedPolyline;
+    if (!encodedPolyline) return null;
+    const seconds = typeof route.duration === 'string' ? Number(route.duration.replace(/s$/, '')) : Number.NaN;
+    let mapImageDataUrl: string | null = null;
+    try {
+      const mapUrl = new URL('https://maps.googleapis.com/maps/api/staticmap');
+      mapUrl.searchParams.set('size', '640x320');
+      mapUrl.searchParams.set('scale', '2');
+      mapUrl.searchParams.set('maptype', 'roadmap');
+      mapUrl.searchParams.set('path', 'weight:5|color:0x2451d4|enc:' + encodedPolyline);
+      let stopNumber = 0;
+      intermediates.forEach((point) => {
+        const markerLabel = point.id === 'office-start' ? 'O' : String(++stopNumber);
+        mapUrl.searchParams.append('markers', 'label:' + markerLabel + '|' + point.lat + ',' + point.lng);
+      });
+      mapUrl.searchParams.set('key', apiKey);
+      const mapResponse = await fetch(mapUrl.toString(), { signal: AbortSignal.timeout(8000) });
+      if (mapResponse.ok && (mapResponse.headers.get('content-type') || '').startsWith('image/')) {
+        const bytes = Buffer.from(await mapResponse.arrayBuffer());
+        mapImageDataUrl = 'data:image/png;base64,' + bytes.toString('base64');
+      } else {
+        console.warn('[mobility.day-assessment] static map image unavailable; retaining route geometry preview');
+      }
+    } catch {
+      console.warn('[mobility.day-assessment] static map image request unavailable; retaining route geometry preview');
+    }
+    return { encodedPolyline, mapImageDataUrl, distanceMeters: typeof route.distanceMeters === 'number' ? route.distanceMeters : null,
+      durationMins: Number.isFinite(seconds) ? Math.ceil(seconds / 60) : null,
+      calculatedAt: new Date().toISOString(), source: 'google_routes_traffic_aware' };
+  } catch (error) {
+    console.error('[mobility.day-assessment] route geometry request failed', error);
+    return null;
+  }
+}
+
 function mins(value: unknown): number | null {
   const n = Number(value);
   return Number.isFinite(n) && n > 0 && n <= 1440 ? Math.ceil(n) : null;
@@ -47,10 +114,11 @@ export async function GET(request: NextRequest) {
   const { allowed } = await checkRateLimit(`user:${auth.userId}:mobility-day-assessment`);
   if (!allowed) return NextResponse.json({ error: 'Too many mobility assessments. Try again shortly.' }, { status: 429 });
   const requestedDate = request.nextUrl.searchParams.get('date');
+  const includeMap = request.nextUrl.searchParams.get('includeMap') === '1';
   if (requestedDate && !validDate(requestedDate)) return NextResponse.json({ error: 'date must be YYYY-MM-DD.' }, { status: 400 });
 
   const { data: settings, error: settingsError } = await supabaseAdmin.from('user_settings')
-    .select('timezone,work_start,home_location_text,home_lat,home_lng,work_location_text,work_lat,work_lng,work_location_preferences,daily_work_location_overrides')
+    .select('timezone,work_start,home_location_text,home_lat,home_lng,work_location_text,work_lat,work_lng,work_location_preferences,daily_work_location_overrides,daily_mobility_route_orders')
     .eq('user_id', auth.userId).maybeSingle();
   if (settingsError) return NextResponse.json({ error: 'Could not read private mobility settings.' }, { status: 503 });
   const timeZone = settings?.timezone || 'UTC';
@@ -192,6 +260,7 @@ export async function GET(request: NextRequest) {
   const assessment = assessDailyMobilityDay({
     day, dayStartAt: startAt.toISOString(), nowAt: now.toISOString(), stops,
     requiredOnsiteStopIds: [...new Set(requiredOnsiteStopIds)],
+    pinnedOrderIds: (() => { const orders = settings?.daily_mobility_route_orders; const value = orders && typeof orders === 'object' && !Array.isArray(orders) ? (orders as Record<string, unknown>)[day] : null; return Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : []; })(),
     home: homeCandidate!, office: officeCandidate!, generatedAt,
   });
   const redactHomeAnchor = (plan: typeof assessment.home) => ({
@@ -205,8 +274,22 @@ export async function GET(request: NextRequest) {
     home: redactHomeAnchor(assessment.home),
     office: redactHomeAnchor(assessment.office),
   };
+  const routeGeometry = includeMap && apiKey ? await Promise.all([
+    calculateRouteGeometry([
+      homeStartPoint!,
+      ...assessment.home.stops.filter((item) => item.arrivalAt && item.stop.kind !== 'home').map((item) => ({ id: item.stop.id, label: item.stop.label, lat: item.stop.lat!, lng: item.stop.lng! })),
+      homeEndPoint!,
+    ], startAt.toISOString(), apiKey),
+    calculateRouteGeometry([
+      homeStartPoint!, officeStartPoint!,
+      ...assessment.office.stops.filter((item) => item.arrivalAt && item.stop.kind !== 'home').map((item) => ({ id: item.stop.id, label: item.stop.label, lat: item.stop.lat!, lng: item.stop.lng! })),
+      homeEndPoint!,
+    ], startAt.toISOString(), apiKey),
+  ]) : [null, null];
   return NextResponse.json({
     schemaVersion: 1, assessment: publicAssessment, unresolved, commitmentsConsidered: stops.length, workLocation,
+    pinnedStopIds: (() => { const orders = settings?.daily_mobility_route_orders; const value = orders && typeof orders === 'object' && !Array.isArray(orders) ? (orders as Record<string, unknown>)[day] : null; return Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : []; })(),
+    routeGeometry: { home: routeGeometry[0], office: routeGeometry[1] },
     provider: stops.length ? 'google_routes_traffic_aware' : 'none',
     routeAssumptions: { departureAt: startAt.toISOString(), configuredWorkStart: configuredStartAt.toISOString(), workStart: settings?.work_start || '08:00', timeZone,
       privateAnchorsUsed: true, rawAnchorAddressesReturned: false },
