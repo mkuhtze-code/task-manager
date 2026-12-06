@@ -98,7 +98,7 @@ export async function reviseTravelRecord(userId: string, input: {
     tripDayId: string | null; activityId: string | null; recordKind: TravelRecordKind; docType: TravelDocType;
     title: string; body: string | null; referenceCode: string | null; carrier: string | null;
     locationText: string | null; startsAt: string | null; endsAt: string | null; bookingStatus: TravelBookingStatus; providerName: string | null; statusNote: string | null;
-  }>
+  }>;
 }, db: DbClient = supabaseAdmin) {
   if (!UUID.test(input.recordId) || !Number.isFinite(Date.parse(input.expectedUpdatedAt))) reject('recordId and expectedUpdatedAt are required.');
   const allowed = ['tripDayId','activityId','recordKind','docType','title','body','referenceCode','carrier','locationText','startsAt','endsAt','bookingStatus','providerName','statusNote'];
