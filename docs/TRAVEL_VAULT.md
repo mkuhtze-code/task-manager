@@ -120,3 +120,15 @@ The same list/report/review operations are available through MCP as `dokkit_list
 ## Cross-surface disruption awareness
 
 Active (open or acknowledged) disruptions linked to a Trip day or affecting its next fixed stop are projected into the shared workspace-day assessment. They appear on Today and in the Jobs/Meetings transition panel, with evidence provenance and the current downstream impact. The same assessment is included in MCP `dokkit_assess_day_transitions`; `dokkit_read_day` includes the disruption details only when the token also has `travel:read`. These are read-only signals: no booking, itinerary, task, meeting or job is changed.
+
+
+## Disruption recovery planning foundation
+
+The recovery comparison engine accepts up to 20 explicitly supplied alternatives and compares each proposed arrival with the next fixed commitment. It reports overlap, short windows, unverified windows and missing timing independently. User-entered transfer estimates can expose a tighter margin but never become verified route evidence.
+
+- Alternatives are comparison candidates, not recommendations; the engine returns no selected option.
+- Optional booking URLs are accepted only over HTTPS and are exposed as external review links. Dokkit does not submit bookings, cancel reservations or alter the itinerary.
+- Unknown arrival/commitment timing remains unknown. A positive window is not described as safe without trusted transfer evidence.
+- The engine is pure and deterministic. It performs no provider calls, route calculation, database writes or MCP actions.
+
+This is the recovery-assessment foundation. The next integration pass should load real Trip disruption and itinerary context, present comparable alternatives in the Travel surface, and expose the same read-only comparison through MCP before any separately reviewed user action.
