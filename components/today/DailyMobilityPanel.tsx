@@ -5,10 +5,11 @@ import { authedFetch, authedGet } from '@/lib/authedFetch';
 import './DailyMobilityPanel.css';
 import DailyMobilityMap from './DailyMobilityMap';
 
-type Plan = { status: string; totalDriveMins: number | null; stops: Array<{ stop: { id: string; label: string; lat?: number | null; lng?: number | null; fixedStartAt?: string | null }; arrivalAt: string | null; driveFromPreviousMins: number | null; waitBeforeStartMins: number; slackBeforeFixedStartMins: number | null }>; unlocatedStopIds: string[]; unverifiedLegs: string[]; conflicts: Array<{ stopId: string; lateByMins: number }> ; notes: string[] };
+type Plan = { status: string; totalDriveMins: number | null; stops: Array<{ stop: { id: string; label: string; lat?: number | null; lng?: number | null; fixedStartAt?: string | null }; arrivalAt: string | null; driveFromPreviousMins: number | null; waitBeforeStartMins: number; slackBeforeFixedStartMins: number | null }>; unlocatedStopIds: string[]; unverifiedLegs: string[]; conflicts: Array<{ stopId: string; lateByMins: number }>; notes: string[] };
 type WorkLocation = { preference: 'home' | 'office' | 'flexible'; override: 'home' | 'office' | 'flexible' | null; intended: 'home' | 'office' | 'flexible'; source: 'date_override' | 'weekday_preference'; requiresUserChoice: boolean };
 type Payload = {
-  assessment?: { home: Plan; office: Plan; comparison: { travelDifferenceMins: number | null; lowerTravelOption: string | null; homeBased: { feasible: boolean }; officeBased: { feasible: boolean } } };
+  assessment?: { home: Plan | null; office: Plan | null; comparison: { travelDifferenceMins: number | null; lowerTravelOption: string | null; homeBased: { feasible: boolean }; officeBased: { feasible: boolean } } | null };
+  missingAnchors?: { home: boolean; office: boolean };
   workLocation?: WorkLocation;
   routeAssumptions?: { timeZone: string; departureAt: string; configuredWorkStart: string };
   unresolved?: Array<{ id: string; title: string; reason: string }>;
@@ -25,9 +26,7 @@ function PlanSummary({ label, plan, timeZone, geometry, pinnedStopIds, onMove, s
   return <div className="daily-mobility-mode">
     <div className="daily-mobility-mode-head"><strong>{label}</strong><span>{plan.totalDriveMins == null ? 'Route incomplete' : `${plan.totalDriveMins} min driving`}</span></div>
     <div className="daily-mobility-mode-status">{plan.status.replace('_', ' ')}</div>
-    <DailyMobilityMap encodedPolyline={geometry?.encodedPolyline} mapImageDataUrl={geometry?.mapImageDataUrl} stops={plan.stops.filter((item) => item.arrivalAt).map((item) => ({
-      id: item.stop.id, label: item.stop.label, lat: item.stop.lat ?? null, lng: item.stop.lng ?? null,
-    }))} label={label} />
+    <DailyMobilityMap encodedPolyline={geometry?.encodedPolyline} mapImageDataUrl={geometry?.mapImageDataUrl} stops={plan.stops.filter((item) => item.arrivalAt).map((item) => ({ id: item.stop.id, label: item.stop.label, lat: item.stop.lat ?? null, lng: item.stop.lng ?? null }))} label={label} />
     {plan.stops.length > 0 && <ol className="daily-mobility-stop-list">{plan.stops.map((item) => <li key={item.stop.id}>
       <strong>{item.stop.label}{pinnedStopIds.includes(item.stop.id) ? ' · Pinned' : ''}</strong>
       <span>{item.driveFromPreviousMins == null ? 'Travel time unverified' : 'Drive ' + item.driveFromPreviousMins + ' min'}{item.arrivalAt ? ' · Arrive ' + new Intl.DateTimeFormat('en-NZ', { timeZone, hour: 'numeric', minute: '2-digit' }).format(new Date(item.arrivalAt)) : ''}</span>
@@ -64,16 +63,14 @@ export default function DailyMobilityPanel({ date }: { date: string }) {
     const plan = payload?.assessment?.[mode];
     if (!plan) return;
     const ids = plan.stops.filter((item) => item.arrivalAt && !item.stop.fixedStartAt && /^(task|meeting|job):/.test(item.stop.id)).map((item) => item.stop.id);
-    const index = ids.indexOf(stopId);
-    const next = index + direction;
+    const index = ids.indexOf(stopId), next = index + direction;
     if (index < 0 || next < 0 || next >= ids.length) return;
     [ids[index], ids[next]] = [ids[next], ids[index]];
     setSavingOrder(true); setError('');
     try {
       const result = await authedFetch('/api/mobility/route-order', { date, stopIds: ids });
       if (!result?.ok) { setError(result?.error || 'The route order was not saved.'); return; }
-      setPinnedStopIds(ids);
-      await assess();
+      setPinnedStopIds(ids); await assess();
     } catch { setError('The route order could not be saved. Check your connection and try again.'); }
     finally { setSavingOrder(false); }
   }
@@ -83,9 +80,8 @@ export default function DailyMobilityPanel({ date }: { date: string }) {
       const result = await authedFetch('/api/mobility/day-assessment', { date, workLocation });
       if (!result?.ok) { setError(result?.error || 'The daily work-location intention was not saved.'); return; }
       await assess();
-    } catch {
-      setError('The daily work-location intention could not be saved. Check your connection and try again.');
-    } finally { setSavingLocation(false); }
+    } catch { setError('The daily work-location intention could not be saved. Check your connection and try again.'); }
+    finally { setSavingLocation(false); }
   }
   const locationLabel = (value?: string | null) => value === 'home' ? 'Home' : value === 'office' ? 'Office' : 'No default';
   return <section className="daily-mobility-panel" aria-label="Daily mobility">
@@ -107,18 +103,15 @@ export default function DailyMobilityPanel({ date }: { date: string }) {
         </div>
       </div>}
       <div className="daily-mobility-modes">
-        <PlanSummary label="Home" plan={assessment.home} timeZone={payload?.routeAssumptions?.timeZone || "UTC"} geometry={payload?.routeGeometry?.home} pinnedStopIds={pinnedStopIds} savingOrder={savingOrder} onMove={(id, direction) => void moveStop("home", id, direction)} />
-        <PlanSummary label="Office" plan={assessment.office} timeZone={payload?.routeAssumptions?.timeZone || "UTC"} geometry={payload?.routeGeometry?.office} pinnedStopIds={pinnedStopIds} savingOrder={savingOrder} onMove={(id, direction) => void moveStop("office", id, direction)} />
+        {assessment.home ? <PlanSummary label="Home" plan={assessment.home} timeZone={payload?.routeAssumptions?.timeZone || 'UTC'} geometry={payload?.routeGeometry?.home} pinnedStopIds={pinnedStopIds} savingOrder={savingOrder} onMove={(id, direction) => void moveStop('home', id, direction)} /> : <p className="daily-mobility-error">Home route unavailable. Add confirmed Home coordinates in Preferences to assess this option.</p>}
+        {assessment.office ? <PlanSummary label="Office" plan={assessment.office} timeZone={payload?.routeAssumptions?.timeZone || 'UTC'} geometry={payload?.routeGeometry?.office} pinnedStopIds={pinnedStopIds} savingOrder={savingOrder} onMove={(id, direction) => void moveStop('office', id, direction)} /> : <p className="daily-mobility-error">Office route unavailable. Add confirmed Office coordinates in Preferences to assess this option.</p>}
       </div>
-      {payload?.routeAssumptions && <p className="daily-mobility-route-assumption">
-        Departure assumption: {new Intl.DateTimeFormat('en-NZ', { timeZone: payload.routeAssumptions.timeZone, hour: 'numeric', minute: '2-digit' }).format(new Date(payload.routeAssumptions.departureAt))} ({payload.routeAssumptions.timeZone}). Estimates use traffic-aware routing where available; they are not confirmed journeys.
-      </p>}
-      <p className="daily-mobility-comparison">
-        {assessment.comparison.travelDifferenceMins == null
-          ? 'A reliable travel comparison is not available yet.'
-          : `${assessment.comparison.travelDifferenceMins} min difference in total driving. ${assessment.comparison.lowerTravelOption === 'equal' ? 'Both routes are equal.' : assessment.comparison.lowerTravelOption === 'home_based' ? 'Home has less driving.' : 'Office has less driving.'}`}
+      {assessment.comparison && <p className="daily-mobility-comparison">
+        {assessment.comparison.travelDifferenceMins == null ? 'A reliable travel comparison is not available yet.' :
+          `${assessment.comparison.travelDifferenceMins} min difference in total driving. ${assessment.comparison.lowerTravelOption === 'equal' ? 'Both routes are equal.' : assessment.comparison.lowerTravelOption === 'home_based' ? 'Home has less driving.' : 'Office has less driving.'}`}
         {' '}Work location remains your decision.
-      </p>
+      </p>}
+      {payload?.routeAssumptions && <p className="daily-mobility-route-assumption">Departure assumption: {new Intl.DateTimeFormat('en-NZ', { timeZone: payload.routeAssumptions.timeZone, hour: 'numeric', minute: '2-digit' }).format(new Date(payload.routeAssumptions.departureAt))} ({payload.routeAssumptions.timeZone}). Estimates use traffic-aware routing where available; they are not confirmed journeys.</p>}
       {payload?.unresolved && payload.unresolved.length > 0 && <details><summary>{payload.unresolved.length} item{payload.unresolved.length === 1 ? '' : 's'} not routable</summary><ul>{payload.unresolved.map((item) => <li key={item.id}><strong>{item.title}</strong> — {item.reason}</li>)}</ul></details>}
     </>}
   </section>;
