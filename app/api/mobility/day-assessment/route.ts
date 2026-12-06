@@ -212,15 +212,11 @@ export async function GET(request: NextRequest) {
   const homeStart = homeStartPoint ? { ...homeStartPoint, kind: 'home' as const, durationMins: 0 } : null;
   const homeEnd = homeEndPoint ? { ...homeEndPoint, kind: 'home' as const, durationMins: 0 } : null;
   const officeStart = officeStartPoint ? { ...officeStartPoint, kind: 'office' as const, durationMins: 0 } : null;
-  if (!homeStart || !officeStart || !homeEnd) {
-    return NextResponse.json({ error: 'Set confirmed Home and Office locations in Preferences before comparing workday routes.', missingAnchors: {
-      home: !homeStart, office: !officeStart,
-    }, day, timeZone, workLocation, unresolved }, { status: 409, headers: { 'Cache-Control': 'private, no-store' } });
-  }
-
-  const matrixPoints: MobilityCoordinate[] = [homeStart, homeEnd, officeStart, ...stops.map((stop) => ({
-    id: stop.id, label: stop.label, lat: stop.lat!, lng: stop.lng!,
-  }))];
+  const missingAnchors = { home: !homeStart || !homeEnd, office: !officeStart || !homeEnd };
+  const matrixPoints: MobilityCoordinate[] = [
+    ...(homeStart ? [homeStart] : []), ...(homeEnd ? [homeEnd] : []), ...(officeStart ? [officeStart] : []),
+    ...stops.map((stop) => ({ id: stop.id, label: stop.label, lat: stop.lat!, lng: stop.lng! })),
+  ];
   const uniquePoints = matrixPoints.filter((point, index) => matrixPoints.findIndex((other) => other.id === point.id) === index);
   const apiKey = process.env.GOOGLE_MAPS_API_KEY;
   if (stops.length && !apiKey) return NextResponse.json({ error: 'Traffic-aware routing is not configured.' }, { status: 503 });
@@ -256,38 +252,39 @@ export async function GET(request: NextRequest) {
     }
   }
   const homeCandidate = homeStart && homeEnd ? { start: homeStart as MobilityStop, returnTo: homeEnd as MobilityStop, legs } : null;
-  const officeCandidate = officeStart && homeEnd ? { start: officeStart as MobilityStop, returnTo: homeEnd as MobilityStop, legs, commuteToStart: commuteToOffice } : null;
+  const officeCandidate = officeStart && homeEnd ? { start: officeStart as MobilityStop, returnTo: homeEnd as MobilityStop, legs,
+    commuteToStart: homeStart ? commuteToOffice : null } : null;
   const assessment = assessDailyMobilityDay({
     day, dayStartAt: startAt.toISOString(), nowAt: now.toISOString(), stops,
     requiredOnsiteStopIds: [...new Set(requiredOnsiteStopIds)],
     pinnedOrderIds: (() => { const orders = settings?.daily_mobility_route_orders; const value = orders && typeof orders === 'object' && !Array.isArray(orders) ? (orders as Record<string, unknown>)[day] : null; return Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : []; })(),
-    home: homeCandidate!, office: officeCandidate!, generatedAt,
+    home: homeCandidate, office: officeCandidate, generatedAt,
   });
-  const redactHomeAnchor = (plan: typeof assessment.home) => ({
+  const redactHomeAnchor = (plan: typeof assessment.home) => plan ? ({
     ...plan,
     stops: plan.stops.map((item) => item.stop.id === 'home-return'
       ? { ...item, stop: { ...item.stop, lat: null, lng: null } }
       : item),
-  });
+  }) : null;
   const publicAssessment = {
     ...assessment,
     home: redactHomeAnchor(assessment.home),
     office: redactHomeAnchor(assessment.office),
   };
   const routeGeometry = includeMap && apiKey ? await Promise.all([
-    calculateRouteGeometry([
-      homeStartPoint!,
+    assessment.home && homeStartPoint && homeEndPoint ? calculateRouteGeometry([
+      homeStartPoint,
       ...assessment.home.stops.filter((item) => item.arrivalAt && item.stop.kind !== 'home').map((item) => ({ id: item.stop.id, label: item.stop.label, lat: item.stop.lat!, lng: item.stop.lng! })),
-      homeEndPoint!,
-    ], startAt.toISOString(), apiKey),
-    calculateRouteGeometry([
-      homeStartPoint!, officeStartPoint!,
+      homeEndPoint,
+    ], startAt.toISOString(), apiKey) : Promise.resolve(null),
+    assessment.office && homeStartPoint && officeStartPoint && homeEndPoint ? calculateRouteGeometry([
+      homeStartPoint, officeStartPoint,
       ...assessment.office.stops.filter((item) => item.arrivalAt && item.stop.kind !== 'home').map((item) => ({ id: item.stop.id, label: item.stop.label, lat: item.stop.lat!, lng: item.stop.lng! })),
-      homeEndPoint!,
-    ], startAt.toISOString(), apiKey),
+      homeEndPoint,
+    ], startAt.toISOString(), apiKey) : Promise.resolve(null),
   ]) : [null, null];
   return NextResponse.json({
-    schemaVersion: 1, assessment: publicAssessment, unresolved, commitmentsConsidered: stops.length, workLocation,
+    schemaVersion: 1, assessment: publicAssessment, missingAnchors, unresolved, commitmentsConsidered: stops.length, workLocation,
     pinnedStopIds: (() => { const orders = settings?.daily_mobility_route_orders; const value = orders && typeof orders === 'object' && !Array.isArray(orders) ? (orders as Record<string, unknown>)[day] : null; return Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : []; })(),
     routeGeometry: { home: routeGeometry[0], office: routeGeometry[1] },
     provider: stops.length ? 'google_routes_traffic_aware' : 'none',
