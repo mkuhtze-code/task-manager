@@ -87,6 +87,7 @@ export default function JobDrivePanel({ jobId }: { jobId: string }) {
         .enableFeature(window.google.picker.Feature.SUPPORT_DRIVES)
         .setOAuthToken(config.accessToken).setDeveloperKey(config.apiKey).setAppId(config.appId)
         .setCallback((data: any) => {
+          if (data.action === window.google.picker.Action.CANCEL) { setBusy(false); return; }
           if (data.action !== window.google.picker.Action.PICKED) return;
           const selected = data.docs?.[0];
           if (!selected?.id) { setMessage('No folder was selected.'); setBusy(false); return; }
