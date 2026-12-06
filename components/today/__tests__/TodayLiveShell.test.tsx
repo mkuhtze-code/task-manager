@@ -5,6 +5,10 @@ import type { ComponentProps } from 'react';
 import { TodayLiveShell } from '@/components/today/TodayLiveShell';
 import { TodayDayObject } from '@/components/today/TodayDayObject';
 
+vi.mock('@/hooks/useSurfaceTransitionAssessment', () => ({
+  useSurfaceTransitionAssessment: () => ({ assessment: null, loading: false, error: null }),
+}));
+
 vi.mock('@/components/today/TodayDayObject', () => ({
   TodayDayObject: () => <div data-testid="today-day-object-contract">Day figure</div>,
 }));
