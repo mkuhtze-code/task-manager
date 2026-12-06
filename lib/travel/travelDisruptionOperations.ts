@@ -1,0 +1,141 @@
+import { supabaseAdmin } from '@/lib/supabaseAdmin';
+import { OperationalServiceError } from '@/lib/operations/operationalService';
+import { assessTravelDisruptionImpact, type DisruptionActivity, type TravelDisruptionKind } from '@/lib/travel/travelDisruptionImpact';
+
+type DbClient = typeof supabaseAdmin;
+type SourceKind = 'manual' | 'document' | 'email';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const KINDS: TravelDisruptionKind[] = ['delay','cancellation','schedule_change','missed_connection','booking_change','closure','weather','other'];
+const reject = (message: string): never => { throw new OperationalServiceError(message); };
+
+function textValue(value: unknown, name: string, max: number, required = false): string | null {
+  if (value === undefined || value === null) {
+    if (required) reject(name + ' is required.');
+    return null;
+  }
+  if (typeof value !== 'string' || value.length > max || (required && !value.trim())) reject(name + ' is invalid.');
+  return value as string;
+}
+function timestamp(value: unknown, name: string): string | null {
+  if (value === undefined || value === null || value === '') return null;
+  if (typeof value !== 'string' || !Number.isFinite(Date.parse(value))) reject(name + ' must be an ISO timestamp.');
+  return value;
+}
+
+async function loadTripContext(db: DbClient, userId: string, tripId: string) {
+  const { data: trip, error: tripError } = await db.from('trips').select('id,time_zone').eq('id', tripId).eq('user_id', userId).maybeSingle();
+  if (tripError) throw tripError;
+  if (!trip) reject('Trip does not belong to this workspace.');
+  const { data: days, error: daysError } = await db.from('trip_days').select('id,date').eq('trip_id', tripId).order('date');
+  if (daysError) throw daysError;
+  const dayIds = (days ?? []).map((day) => day.id);
+  if (!dayIds.length) return { timeZone: trip.time_zone || 'UTC', days: [], activities: [] as DisruptionActivity[] };
+  const { data: activities, error: activitiesError } = await db.from('activities')
+    .select('id,trip_day_id,text,order_index,status,time_type,fixed_time')
+    .eq('user_id', userId).in('trip_day_id', dayIds).order('order_index');
+  if (activitiesError) throw activitiesError;
+  const dateByDay = new Map((days ?? []).map((day) => [day.id, day.date]));
+  return {
+    timeZone: trip.time_zone || 'UTC',
+    days: days ?? [],
+    activities: (activities ?? []).map((item) => ({
+      id: item.id, tripDayId: item.trip_day_id, date: dateByDay.get(item.trip_day_id) ?? '',
+      text: item.text, orderIndex: item.order_index, status: item.status,
+      timeType: item.time_type, fixedTime: item.fixed_time,
+    })) as DisruptionActivity[],
+  };
+}
+
+export async function listTravelDisruptions(
+  userId: string, input: { tripId: string; limit?: number }, db: DbClient = supabaseAdmin,
+) {
+  if (!UUID.test(input.tripId)) reject('tripId must be a valid UUID.');
+  const limit = input.limit ?? 100;
+  if (!Number.isInteger(limit) || limit < 1 || limit > 200) reject('limit must be between 1 and 200.');
+  const { data: trip, error: tripError } = await db.from('trips').select('id').eq('id', input.tripId).eq('user_id', userId).maybeSingle();
+  if (tripError) throw tripError;
+  if (!trip) reject('Trip does not belong to this workspace.');
+  const { data, error } = await db.from('travel_disruptions').select('*')
+    .eq('user_id', userId).eq('trip_id', input.tripId)
+    .order('observed_at', { ascending: false }).limit(limit);
+  if (error) throw error;
+  return { tripId: input.tripId, disruptions: data ?? [], returnedCount: data?.length ?? 0, limit, readOnly: true };
+}
+
+export async function createTravelDisruption(userId: string, input: {
+  requestId: string; tripId: string; kind: TravelDisruptionKind; title: string;
+  details?: string | null; travelDocumentId?: string | null; activityId?: string | null;
+  sourceKind?: SourceKind; providerReference?: string | null; observedAt?: string | null;
+  effectiveAt?: string | null; originalStartAt?: string | null; originalEndAt?: string | null;
+  revisedStartAt?: string | null; revisedEndAt?: string | null;
+}, db: DbClient = supabaseAdmin) {
+  if (!UUID.test(input.requestId) || !UUID.test(input.tripId)) reject('requestId and tripId must be valid UUIDs.');
+  if (!KINDS.includes(input.kind)) reject('kind is unsupported.');
+  const title = textValue(input.title, 'title', 200, true) as string;
+  const details = textValue(input.details, 'details', 4000);
+  const providerReference = textValue(input.providerReference, 'providerReference', 160);
+  const sourceKind = input.sourceKind ?? 'manual';
+  if (!['manual','document','email'].includes(sourceKind)) reject('sourceKind is unsupported.');
+  const travelDocumentId = input.travelDocumentId ?? null;
+  const requestedActivityId = input.activityId ?? null;
+  if (travelDocumentId && !UUID.test(travelDocumentId)) reject('travelDocumentId must be a UUID.');
+  if (requestedActivityId && !UUID.test(requestedActivityId)) reject('activityId must be a UUID.');
+  const observedAt = timestamp(input.observedAt, 'observedAt') ?? new Date().toISOString();
+  const effectiveAt = timestamp(input.effectiveAt, 'effectiveAt');
+  const originalStartAt = timestamp(input.originalStartAt, 'originalStartAt');
+  const originalEndAt = timestamp(input.originalEndAt, 'originalEndAt');
+  const revisedStartAt = timestamp(input.revisedStartAt, 'revisedStartAt');
+  const revisedEndAt = timestamp(input.revisedEndAt, 'revisedEndAt');
+  if (originalStartAt && originalEndAt && Date.parse(originalEndAt) < Date.parse(originalStartAt)) reject('originalEndAt cannot precede originalStartAt.');
+  if (revisedStartAt && revisedEndAt && Date.parse(revisedEndAt) < Date.parse(revisedStartAt)) reject('revisedEndAt cannot precede revisedStartAt.');
+
+  const context = await loadTripContext(db, userId, input.tripId);
+  let linkedActivityId = requestedActivityId;
+  let tripDayId: string | null = null;
+  let evidenceStatus: 'unverified' | 'documented' = 'unverified';
+  if (travelDocumentId) {
+    const { data: doc, error } = await db.from('travel_documents')
+      .select('id,trip_id,user_id,activity_id,trip_day_id,storage_path')
+      .eq('id', travelDocumentId).eq('user_id', userId).maybeSingle();
+    if (error) throw error;
+    if (!doc || doc.trip_id !== input.tripId) reject('travelDocumentId must belong to the selected Trip.');
+    if (linkedActivityId && doc.activity_id && linkedActivityId !== doc.activity_id) reject('activityId conflicts with the linked Travel record activity.');
+    linkedActivityId = linkedActivityId ?? doc.activity_id;
+    tripDayId = doc.trip_day_id;
+    if (doc.storage_path && sourceKind !== 'manual') evidenceStatus = 'documented';
+  }
+  const linkedActivity = linkedActivityId
+    ? context.activities.find((item) => item.id === linkedActivityId) ?? null
+    : null;
+  if (linkedActivityId && !linkedActivity) reject('activityId must belong to this Trip.');
+  tripDayId = linkedActivity?.tripDayId ?? tripDayId;
+  const impact = assessTravelDisruptionImpact({
+    kind: input.kind, timeZone: context.timeZone, linkedActivity,
+    itinerary: context.activities, originalEndAt, revisedEndAt,
+  });
+  const payload = {
+    user_id: userId, trip_id: input.tripId, travel_document_id: travelDocumentId,
+    activity_id: linkedActivityId, trip_day_id: tripDayId, request_id: input.requestId,
+    kind: input.kind, status: 'open', source_kind: sourceKind, evidence_status: evidenceStatus,
+    title: title.trim(), details, provider_reference: providerReference, observed_at: observedAt,
+    effective_at: effectiveAt, original_start_at: originalStartAt, original_end_at: originalEndAt,
+    revised_start_at: revisedStartAt, revised_end_at: revisedEndAt, impact_snapshot: impact,
+  };
+  const { data: existing, error: existingError } = await db.from('travel_disruptions')
+    .select('*').eq('user_id', userId).eq('request_id', input.requestId).maybeSingle();
+  if (existingError) throw existingError;
+  if (existing) {
+    const same = existing.trip_id === input.tripId && existing.travel_document_id === travelDocumentId
+      && existing.activity_id === linkedActivityId && existing.kind === input.kind
+      && existing.title === payload.title && existing.original_end_at === originalEndAt
+      && existing.revised_end_at === revisedEndAt;
+    if (!same) reject('This requestId was already used for different disruption details.');
+    return { disruption: existing, impact: existing.impact_snapshot, alreadyExisted: true, itineraryChanged: false };
+  }
+  const { data, error } = await db.from('travel_disruptions').insert(payload).select('*').single();
+  if (error) {
+    if (error.code === '23505') reject('This requestId was concurrently used. Read the Trip disruptions before retrying.');
+    throw error;
+  }
+  return { disruption: data, impact, alreadyExisted: false, itineraryChanged: false };
+}
