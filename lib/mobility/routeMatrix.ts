@@ -1,8 +1,9 @@
+import { routeEvidenceFromGoogleMatrix, type RouteEvidence } from '@/lib/routing/routeEvidence';
 export type MobilityCoordinate = { id: string; lat: number; lng: number; label?: string };
 export type MobilityMatrixResult = {
   fromId: string; toId: string; durationMins: number | null; staticDurationMins: number | null;
   distanceMeters: number | null; status: 'ok' | 'no_route' | 'error';
-  source: 'traffic_aware'; calculatedAt: string;
+  source: 'traffic_aware'; calculatedAt: string; evidence: RouteEvidence;
 };
 export function validateMobilityLocations(value: unknown): MobilityCoordinate[] {
   if (!Array.isArray(value) || value.length < 2 || value.length > 10) throw new Error('Supply between 2 and 10 located stops.');
@@ -28,7 +29,7 @@ export function buildGoogleRouteMatrixPayload(locations: MobilityCoordinate[], d
     ...(departureAt ? { departureTime: departureAt } : {}),
   };
 }
-export function normalizeGoogleRouteMatrix(elements: unknown, locations: MobilityCoordinate[], calculatedAt: string): MobilityMatrixResult[] {
+export function normalizeGoogleRouteMatrix(elements: unknown, locations: MobilityCoordinate[], calculatedAt: string, departureAt: string | null = null): MobilityMatrixResult[] {
   if (!Array.isArray(elements)) throw new Error('Route provider returned an invalid matrix.');
   return elements.map((raw) => {
     const item = raw as Record<string, unknown>;
@@ -38,12 +39,14 @@ export function normalizeGoogleRouteMatrix(elements: unknown, locations: Mobilit
     const status: MobilityMatrixResult['status'] = item.condition === 'ROUTE_EXISTS' ? 'ok' : item.condition === 'ROUTE_NOT_FOUND' ? 'no_route' : 'error';
     const durationSeconds = typeof item.duration === 'string' ? Number(item.duration.replace(/s$/, '')) : Number.NaN;
     const staticSeconds = typeof item.staticDuration === 'string' ? Number(item.staticDuration.replace(/s$/, '')) : Number.NaN;
+    const durationMins = status === 'ok' && Number.isFinite(durationSeconds) && durationSeconds >= 0 ? Math.ceil(durationSeconds/60) : null;
+    const staticDurationMins = status === 'ok' && Number.isFinite(staticSeconds) && staticSeconds >= 0 ? Math.ceil(staticSeconds/60) : null;
+    const distanceMeters = status === 'ok' && typeof item.distanceMeters === 'number' && Number.isFinite(item.distanceMeters) && item.distanceMeters >= 0 ? item.distanceMeters : null;
     return {
       fromId: from.id, toId: to.id,
-      durationMins: status === 'ok' && Number.isFinite(durationSeconds) ? Math.ceil(durationSeconds/60) : null,
-      staticDurationMins: status === 'ok' && Number.isFinite(staticSeconds) ? Math.ceil(staticSeconds/60) : null,
-      distanceMeters: status === 'ok' && typeof item.distanceMeters === 'number' ? item.distanceMeters : null,
+      durationMins, staticDurationMins, distanceMeters,
       status, source: 'traffic_aware' as const, calculatedAt,
+      evidence: routeEvidenceFromGoogleMatrix({ durationMins, baselineDurationMins: staticDurationMins, distanceMeters, departureAt, calculatedAt }),
     };
   }).filter((leg) => leg.fromId !== leg.toId);
 }
