@@ -1,0 +1,27 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { createGoogleDriveState, encodeGoogleDriveState, verifyGoogleDriveState, GOOGLE_DRIVE_SCOPES, googleDriveRedirectUri } from '@/lib/googleDrive/oauth';
+
+describe('Google Drive OAuth', () => {
+ const originalNow = Date.now;
+ afterEach(() => { Date.now = originalNow; });
+ it('creates random high-entropy state values', () => {
+  expect(createGoogleDriveState()).not.toBe(createGoogleDriveState());
+ });
+ it('accepts only the matching state within its ten-minute window', () => {
+  Date.now = () => 1_000_000;
+  const state = createGoogleDriveState();
+  const cookie = encodeGoogleDriveState(state);
+  expect(verifyGoogleDriveState(cookie, state)).toBe(true);
+  expect(verifyGoogleDriveState(cookie, 'wrong')).toBe(false);
+  expect(verifyGoogleDriveState(cookie, null)).toBe(false);
+  Date.now = () => 1_601_000;
+  expect(verifyGoogleDriveState(cookie, state)).toBe(false);
+ });
+ it('requests the narrow Drive file scope rather than full Drive access', () => {
+  expect(GOOGLE_DRIVE_SCOPES).toContain('https://www.googleapis.com/auth/drive.file');
+  expect(GOOGLE_DRIVE_SCOPES).not.toContain('https://www.googleapis.com/auth/drive');
+ });
+ it('uses the app-prefixed callback route', () => {
+  expect(googleDriveRedirectUri('https://dokkit.space')).toBe('https://dokkit.space/app/api/auth/google-drive/callback');
+ });
+});
