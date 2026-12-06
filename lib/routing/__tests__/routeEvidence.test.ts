@@ -36,10 +36,11 @@ describe('shared route evidence', () => {
   });
 
   it('uses the shared traffic-aware provider request and normalizes route details', async () => {
+    const departureAt = '2026-12-06T19:00:00Z';
     const fetcher = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
       expect(JSON.parse(String(init?.body))).toMatchObject({
         travelMode: 'DRIVE', routingPreference: 'TRAFFIC_AWARE_OPTIMAL',
-        departureTime: '2026-12-07T08:00:00.000Z',
+        departureTime: departureAt,
       });
       return new Response(JSON.stringify({ routes: [{
         duration: '901s', staticDuration: '721s', distanceMeters: 12000,
@@ -48,7 +49,7 @@ describe('shared route evidence', () => {
     }) as unknown as typeof fetch;
     const result = await computeGoogleDriveRoute({
       origin: { lat: -36.8, lng: 174.7 }, destination: { lat: -36.9, lng: 174.8 },
-      departureAt: '2026-12-06T19:00:00Z', apiKey: 'test-key', fetcher,
+      departureAt, apiKey: 'test-key', fetcher,
     });
     expect(result).toMatchObject({
       durationMins: 16, baselineDurationMins: 13, distanceMeters: 12000,
