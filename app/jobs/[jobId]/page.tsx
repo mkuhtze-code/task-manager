@@ -28,6 +28,7 @@ import { ChevronIcon, MapPinIcon } from '@/components/icons';
 import JobFilesPanel from '@/components/JobFilesPanel';
 import JobObservationsPanel from '@/components/JobObservationsPanel';
 import JobSwitcher from '@/components/JobSwitcher';
+import { DesktopWorkspaceSlot } from '@/components/DesktopWorkspace';
 import JobWorkPlan from '@/components/jobs/JobWorkPlan';
 import JobFocusBridge from '@/components/jobs/JobFocusBridge';
 import PillReveal from '@/components/PillReveal';
@@ -812,6 +813,57 @@ export default function JobDetailPage() {
 
   return (
     <div className={`app-shell job-detail-surface${isDesktop && openTask ? ' has-desk-detail' : ''}${isDesktop ? ' desk-job-detail' : ''}`}>
+      {isDesktop && job ? (
+        <>
+          <DesktopWorkspaceSlot region="navigator">
+            <div className="desk-job-navigator">
+              <div className="desk-job-navigator__heading">
+                <span className="desk-job-navigator__eyebrow">JOBS</span>
+                <strong>Workspace</strong>
+              </div>
+              <nav className="desk-job-navigator__register" aria-label="Jobs">
+                {jobs.map((item) => (
+                  <Link key={item.id} href={'/jobs/' + item.id} className={'desk-job-navigator__job' + (item.id === jobId ? ' is-active' : '')} aria-current={item.id === jobId ? 'page' : undefined}>
+                    <span className="desk-job-navigator__job-name">{item.name}</span>
+                    {item.client ? <span className="desk-job-navigator__job-meta">{item.client}</span> : null}
+                  </Link>
+                ))}
+              </nav>
+              <div className="desk-job-navigator__divider" />
+              <nav className="desk-job-navigator__sections" aria-label="Current job sections">
+                <a href="#job-tasks">Tasks</a>
+                <a href="#job-evidence">Evidence &amp; files</a>
+                <a href="#job-related">Related work</a>
+              </nav>
+            </div>
+          </DesktopWorkspaceSlot>
+          <DesktopWorkspaceSlot region="inspector">
+            <div className="desk-job-inspector">
+              <div className="desk-job-inspector__heading">
+                <span className="desk-job-inspector__eyebrow">JOB CONTEXT</span>
+                <strong>Connections</strong>
+              </div>
+              <section className="desk-job-inspector__section">
+                <h2>Site days</h2>
+                {session?.user?.id ? <JobSiteDays jobId={jobId} userId={session.user.id} /> : null}
+              </section>
+              <section className="desk-job-inspector__section">
+                <h2>Meetings <span>{jobMeetings.length}</span></h2>
+                {jobMeetings.length ? (
+                  <div className="desk-job-inspector__meetings">
+                    {jobMeetings.map((meeting) => (
+                      <Link key={meeting.id} href={'/meetings/' + meeting.id} className="desk-job-inspector__meeting">
+                        <strong>{meeting.text}</strong>
+                        <span>{fmtMeetingWindow(meeting.start_time, meeting.duration_mins)}</span>
+                      </Link>
+                    ))}
+                  </div>
+                ) : <p className="desk-job-inspector__empty">No linked meetings</p>}
+              </section>
+            </div>
+          </DesktopWorkspaceSlot>
+        </>
+      ) : null}
       <div className="app-header job-detail-header ins-detail-instrument ins-detail-instrument--job">
         <div className="app-header-left" style={{ minWidth: 0, flex: 1 }}>
           <UpLink href="/jobs" label="Jobs" />
@@ -956,7 +1008,7 @@ export default function JobDetailPage() {
             </div>
           )}
 
-          <div className="job-workspace-layout">
+          <div className="job-workspace-layout" id="job-tasks">
           {(isDesktop || mobileTab === 'tasks') && (
           <JobWorkPlan
             isDesktop={isDesktop}
@@ -1016,7 +1068,7 @@ export default function JobDetailPage() {
 
           {(isDesktop || mobileTab === 'evidence') && (
             <div
-              className="job-library"
+              className="job-library" id="job-evidence"
               style={{
                 marginTop: isDesktop ? 8 : 4,
                 paddingTop: isDesktop ? 8 : 4,
@@ -1041,8 +1093,8 @@ export default function JobDetailPage() {
             </div>
           )}
 
-          {(isDesktop || mobileTab === 'more') && (
-            <div className="job-more ins-detail-section" style={{ marginTop: 4 }}>
+          {(!isDesktop && mobileTab === 'more') && (
+            <div className="job-more ins-detail-section" id="job-related" style={{ marginTop: 4 }}>
               {session?.user?.id && (
                 <section className="job-site-days-section ins-detail-section" style={{ marginBottom: 16 }}>
                   <JobSiteDays jobId={jobId} userId={session.user.id} />
