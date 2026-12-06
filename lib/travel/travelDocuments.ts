@@ -66,12 +66,6 @@ export type TravelDocument = {
   status_note?: string | null;
   status_updated_at?: string;
   evidence_checked_at?: string | null;
-  booking_status?: import('@/lib/travel/travelBookingLifecycle').TravelBookingStatus;
-  evidence_status?: import('@/lib/travel/travelBookingLifecycle').TravelEvidenceStatus;
-  provider_name?: string | null;
-  status_note?: string | null;
-  status_updated_at?: string;
-  evidence_checked_at?: string | null;
   title: string;
   body: string | null;
   reference_code: string | null;
