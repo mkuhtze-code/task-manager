@@ -112,7 +112,7 @@ Trip disruption reports are stored separately from booking records and itinerary
 - The impact engine compares revised arrival time in the saved Trip timezone with the next fixed itinerary commitment. It distinguishes a timing conflict, a 30-minute-or-less window, an unverified route window, and insufficient evidence.
 - A positive time window is not treated as a verified connection: route/transfer duration is not inferred.
 - Cancellation never removes the linked itinerary activity. The report explicitly identifies that activity for user review.
-- Reports are append-only in this pass; there is no autonomous rebooking, cancellation, reordering, schedule adjustment or route fetch.
+- Disruption reports have an explicit review lifecycle (open → acknowledged → resolved/dismissed). Resolved and dismissed reports are terminal; a new event is recorded if circumstances change. There is no autonomous rebooking, cancellation, reordering, schedule adjustment or route fetch.
 - Manual reports remain unverified; a linked attachment can support documented evidence. Provider-verified evidence is not available until a trusted provider adapter exists.
 
-The same list/report operations are available through MCP as `dokkit_list_travel_disruptions` and `dokkit_report_travel_disruption`, using `travel:read` and `travel:manage` respectively.
+The same list/report/review operations are available through MCP as `dokkit_list_travel_disruptions`, `dokkit_report_travel_disruption` and `dokkit_update_travel_disruption`, using `travel:read` and `travel:manage`.
