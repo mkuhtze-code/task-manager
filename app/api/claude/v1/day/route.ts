@@ -553,8 +553,11 @@ export async function GET(request: NextRequest) {
       const stopIds = new Set(travelStops.map((stop) => stop.id));
       travelDisruptions = result.disruptions
         .filter((item) => item.status === 'open' || item.status === 'acknowledged')
-        .filter((item) => item.trip_day_id === travelDay.id || (item.activity_id && stopIds.has(item.activity_id)) ||
-          (item.impact_snapshot?.nextFixedActivityId && stopIds.has(item.impact_snapshot.nextFixedActivityId)))
+        .filter((item) => {
+          const impact = item.impact_snapshot as { nextFixedActivityId?: string | null } | null;
+          return item.trip_day_id === travelDay.id || (item.activity_id && stopIds.has(item.activity_id)) ||
+            (impact?.nextFixedActivityId && stopIds.has(impact.nextFixedActivityId));
+        })
         .map((item) => ({
           id: item.id, tripId: item.trip_id, tripDayId: item.trip_day_id ?? null,
           activityId: item.activity_id ?? null, title: item.title, kind: item.kind,
