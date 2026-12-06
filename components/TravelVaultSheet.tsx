@@ -854,6 +854,7 @@ export default function TravelVaultSheet({
                 </div>
                 {open ? (
                   <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--line)' }}>
+{['flight','accommodation','ground_transport','reservation','activity'].includes(d.record_kind ?? 'other') ? (
                     <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', gap: 8, marginBottom: 10 }}>
                       <label className="field-label">Booking status
                         <select className="field-input" value={d.booking_status ?? 'unconfirmed'} disabled={statusUpdatingId === d.id}
@@ -865,6 +866,7 @@ export default function TravelVaultSheet({
                         {(d.evidence_status ?? (d.storage_path ? 'documented' : 'unverified')).replace('_', ' ')}
                       </div></div>
                     </div>
+                    ) : null}
                     {d.provider_name ? <p style={{ fontSize: 12, color: 'var(--ink-muted)', margin: '0 0 6px' }}>Provider · {d.provider_name}</p> : null}
                     {d.status_note ? <p style={{ fontSize: 12, color: 'var(--ink-muted)', margin: '0 0 10px' }}>{d.status_note}</p> : null}
                     {d.body ? (
