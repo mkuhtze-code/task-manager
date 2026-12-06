@@ -161,7 +161,7 @@ export async function createTravelDisruption(userId: string, input: {
 
 
 export async function updateTravelDisruptionStatus(userId: string, input: {
-  disruptionId: string; expectedUpdatedAt: string; status: TravelDisruptionStatus;
+  disruptionId: string; expectedUpdatedAt: string; status: TravelDisruptionStatus; tripId?: string;
 }, db: DbClient = supabaseAdmin) {
   if (!UUID.test(input.disruptionId) || !Number.isFinite(Date.parse(input.expectedUpdatedAt))) reject('disruptionId and expectedUpdatedAt are required.');
   if (!TRAVEL_DISRUPTION_STATUSES.includes(input.status)) reject('status is unsupported.');
@@ -169,6 +169,7 @@ export async function updateTravelDisruptionStatus(userId: string, input: {
     .select('*').eq('id', input.disruptionId).eq('user_id', userId).maybeSingle();
   if (readError) throw readError;
   if (!current) reject('Travel disruption was not found in this workspace.');
+  if (input.tripId && current.trip_id !== input.tripId) reject('Travel disruption does not belong to the selected Trip.');
   if (current.updated_at !== input.expectedUpdatedAt) reject('Travel disruption changed since it was read. Refresh it before retrying.');
   const transition = validateTravelDisruptionStatusTransition(current.status as TravelDisruptionStatus, input.status);
   if (!transition.ok) reject(transition.reason);
