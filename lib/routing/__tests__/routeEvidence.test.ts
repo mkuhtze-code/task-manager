@@ -3,6 +3,7 @@ import {
   computeGoogleDriveRoute,
   manualRouteEvidence,
   routeEvidenceFromGoogleMatrix,
+  routeEvidenceFromGoogleRoutes,
   unknownRouteEvidence,
 } from '../routeEvidence';
 
@@ -70,6 +71,20 @@ describe('shared route evidence', () => {
     await expect(computeGoogleDriveRoute({
       origin: { lat: 0, lng: 0 }, destination: { lat: 1, lng: 1 }, apiKey: 'x', fetcher,
     })).rejects.toThrow('HTTP 503');
+  });
+
+  it('produces a persistence-ready Trip evidence envelope with provider provenance', () => {
+    const evidence = routeEvidenceFromGoogleRoutes({
+      durationMins: 22, baselineDurationMins: 16, distanceMeters: 14500,
+      encodedPolyline: 'trip-polyline', departureAt: '2026-12-07T08:00:00+13:00',
+      calculatedAt: '2026-12-06T20:00:00.000Z', provider: 'google_routes', source: 'traffic_aware',
+    });
+    expect(evidence).toEqual({
+      status: 'available', source: 'traffic_aware', provider: 'google_routes',
+      durationMins: 22, baselineDurationMins: 16, distanceMeters: 14500,
+      departureAt: '2026-12-07T08:00:00+13:00',
+      calculatedAt: '2026-12-06T20:00:00.000Z', reason: null,
+    });
   });
 
   it('returns unknown rather than fabricating a zero duration when no route is returned', async () => {
