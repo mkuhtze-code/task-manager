@@ -17,8 +17,8 @@ The navigator and inspector are optional. A surface should not render empty colu
 ## Responsive contract
 
 - 1440px and wider: navigator + main canvas + inspector can coexist.
-- 1100–1439px: navigator + canvas; inspector becomes an overlay.
-- 768–1099px: compact navigator + canvas; inspector becomes an overlay.
+- 1100–1439px: compact navigator and main canvas; inspector moves into a stacked context region below the canvas.
+- 768–1099px: narrow navigator and main canvas; inspector remains in document flow below the canvas rather than obscuring work.
 - Mobile mode: the desktop frame is not mounted; existing mobile route composition remains authoritative. If desktop mode is explicitly selected at a narrow viewport, the frame collapses to a single column.
 
 Today is deliberately excluded. It remains a day cockpit with its own information hierarchy.
@@ -45,7 +45,7 @@ Do not preserve a conflicting desktop-only page composition merely because it al
 
 ## Rollout
 
-1. Shared frame, responsive geometry and Jobs detail reference migration (this pass): sibling Job register, anchor-based section navigation, primary Job canvas, and related site-day/meeting inspector.
+1. Shared frame, responsive geometry and Jobs detail reference migration: sibling Job register, anchor-based section navigation, primary Job canvas, and related site-day/meeting inspector.
 2. Complete Jobs portfolio register, Drive/file routing and inspector consolidation.
 3. Meetings: register, meeting canvas, linked people/actions inspector.
 4. Travel: trip/day navigator, itinerary canvas, stop/booking/recovery inspector.
