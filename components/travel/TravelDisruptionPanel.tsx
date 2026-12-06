@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { TravelDocument } from '@/lib/travel/travelDocuments';
+import TravelRecoveryComparison from '@/components/travel/TravelRecoveryComparison';
 
 type Disruption = {
   id: string;
@@ -211,6 +212,7 @@ export default function TravelDisruptionPanel({
               </div>
               {item.impact_snapshot?.explanation ? <p style={{ fontSize: 12, margin: '6px 0 0' }}>{item.impact_snapshot.explanation}</p> : null}
               {item.impact_snapshot?.nextFixedActivityTitle ? <p style={{ fontSize: 11, margin: '4px 0 0', color: 'var(--ink-muted)' }}>Next fixed stop: {item.impact_snapshot.nextFixedActivityTitle}</p> : null}
+              {item.status === 'open' || item.status === 'acknowledged' ? <TravelRecoveryComparison tripId={tripId} disruptionId={item.id} timeZone={timeZone} /> : null}
               {item.status === 'open' || item.status === 'acknowledged' ? (
                 <div style={{ display: 'flex', gap: 8, marginTop: 7, flexWrap: 'wrap' }}>
                   {item.status === 'open' ? <button type="button" className="btn-text" disabled={updatingId === item.id} onClick={() => void updateStatus(item, 'acknowledged')}>Acknowledge</button> : null}
