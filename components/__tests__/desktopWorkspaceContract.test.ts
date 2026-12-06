@@ -10,6 +10,8 @@ describe('desktop workspace foundation', () => {
     expect(component).toContain('desk-workspace__inspector');
     expect(component).toContain('navigator?: ReactNode');
     expect(component).toContain('inspector?: ReactNode');
+    expect(component).toContain('DesktopWorkspaceSlot');
+    expect(component).toContain('DesktopWorkspaceRegionContext');
   });
 
   it('defines responsive desktop breakpoints and leaves mobile composition alone', () => {
@@ -27,5 +29,11 @@ describe('desktop workspace foundation', () => {
     expect(chrome).toContain("pathname.startsWith('/meetings')");
     expect(chrome).toContain("pathname.startsWith('/travel')");
     expect(chrome).toContain("pathname === '/'");
+    const jobDetail = readFileSync('app/jobs/[jobId]/page.tsx', 'utf8');
+    expect(jobDetail).toContain('region="navigator"');
+    expect(jobDetail).toContain('region="inspector"');
+    expect(jobDetail).toContain('desk-job-navigator__register');
+    expect(jobDetail).toContain('desk-job-inspector__meetings');
+    expect(jobDetail).toContain("(!isDesktop && mobileTab === 'more')");
   });
 });
