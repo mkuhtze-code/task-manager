@@ -20,13 +20,13 @@ function textValue(value: unknown, name: string, max: number, required = false):
 function timestamp(value: unknown, name: string): string | null {
   if (value === undefined || value === null || value === '') return null;
   if (typeof value !== 'string' || !Number.isFinite(Date.parse(value))) reject(name + ' must be an ISO timestamp.');
-  return value;
+  return value as string;
 }
 
 async function loadTripContext(db: DbClient, userId: string, tripId: string) {
   const { data: trip, error: tripError } = await db.from('trips').select('id,time_zone').eq('id', tripId).eq('user_id', userId).maybeSingle();
   if (tripError) throw tripError;
-  if (!trip) reject('Trip does not belong to this workspace.');
+  if (!trip) return reject('Trip does not belong to this workspace.');
   const { data: days, error: daysError } = await db.from('trip_days').select('id,date').eq('trip_id', tripId).order('date');
   if (daysError) throw daysError;
   const dayIds = (days ?? []).map((day) => day.id);
@@ -111,7 +111,7 @@ export async function createTravelDisruption(userId: string, input: {
       .select('id,trip_id,user_id,activity_id,trip_day_id,storage_path')
       .eq('id', travelDocumentId).eq('user_id', userId).maybeSingle();
     if (error) throw error;
-    if (!doc || doc.trip_id !== input.tripId) reject('travelDocumentId must belong to the selected Trip.');
+    if (!doc || doc.trip_id !== input.tripId) return reject('travelDocumentId must belong to the selected Trip.');
     if (linkedActivityId && doc.activity_id && linkedActivityId !== doc.activity_id) reject('activityId conflicts with the linked Travel record activity.');
     linkedActivityId = linkedActivityId ?? doc.activity_id;
     tripDayId = doc.trip_day_id;
