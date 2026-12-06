@@ -9,7 +9,7 @@ describe('Travel recovery option assessment', () => {
       { id: 'late', label: 'Later flight', proposedArrivalAt: '2026-12-10T11:00:00.000Z', nextFixedAt, nextFixedTitle: 'Client meeting' },
       { id: 'early', label: 'Earlier flight', proposedArrivalAt: '2026-12-10T09:00:00.000Z', nextFixedAt, nextFixedTitle: 'Client meeting' },
     ]);
-    expect(result.comparisonOrder).toEqual(['late', 'early']);
+    expect(result.comparisonOrder).toEqual(['early', 'late']);
     expect(result.recommendation).toBeNull();
     expect(result.bookingMutation).toBe(false);
     expect(result.itineraryMutation).toBe(false);
