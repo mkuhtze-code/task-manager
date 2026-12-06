@@ -95,8 +95,12 @@ export function DesktopWorkspaceSlot({
   useEffect(() => {
     if (!registerRegion) return;
     registerRegion(region, children);
-    return () => registerRegion(region, null);
   }, [registerRegion, region, children]);
+
+  useEffect(() => {
+    if (!registerRegion) return;
+    return () => registerRegion(region, null);
+  }, [registerRegion, region]);
 
   return null;
 }
