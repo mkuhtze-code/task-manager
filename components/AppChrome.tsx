@@ -136,7 +136,7 @@ export default function AppChrome({
             dock={null}
           >
             <div
-              className="desk-main-body"
+              className={`desk-main-body${pathname !== '/' && (pathname.startsWith('/jobs') || pathname.startsWith('/meetings') || pathname.startsWith('/travel')) ? ' desk-main-body--workspace' : ''}`}
               id="main-content"
               role="main"
             >
