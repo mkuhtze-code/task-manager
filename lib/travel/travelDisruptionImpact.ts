@@ -15,6 +15,8 @@ export type DisruptionActivity = {
   status: 'pending' | 'done';
   timeType: 'flexible' | 'fixed';
   fixedTime: string | null;
+  lat?: number | null;
+  lng?: number | null;
 };
 
 export type TravelDisruptionImpact = {
