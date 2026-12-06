@@ -1,5 +1,6 @@
 'use client';
 import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
+import TravelDisruptionPanel from '@/components/travel/TravelDisruptionPanel';
 
 /**
  * Trip vault — store flights, bookings, tickets, emails, notes on a trip.
@@ -42,6 +43,7 @@ type Props = {
   tripId: string;
   tripName: string;
   userId: string;
+  timeZone: string;
   /** Trip days for matching flight date → itinerary day */
   tripDays?: TripDayRef[];
   onClose: () => void;
@@ -57,6 +59,7 @@ export default function TravelVaultSheet({
   tripId,
   tripName,
   userId,
+  timeZone,
   tripDays = [],
   onClose,
   onItineraryChanged,
@@ -761,6 +764,8 @@ export default function TravelVaultSheet({
             </div>
           </div>
         )}
+
+        <TravelDisruptionPanel tripId={tripId} timeZone={timeZone} records={docs} />
 
         {loading ? (
           <p style={{ fontSize: 13, color: 'var(--ink-muted)' }}>Loading…</p>
