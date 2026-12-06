@@ -160,7 +160,9 @@ describe('compact mobile Today composition', () => {
   });
 
   it('keeps Daily Mobility inside More rather than the primary Today flow', () => {
-    const { container } = render(<TodayHeader {...renderMobileTodayHeader().props} moreContent={<section aria-label="Daily mobility">Mobility assessment</section>} />);
+    const { props } = renderMobileTodayHeader();
+    cleanup();
+    const { container } = render(<TodayHeader {...props} moreContent={<section aria-label="Daily mobility">Mobility assessment</section>} />);
     expect(screen.queryByRole('region', { name: 'Daily mobility' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'More' }));
     expect(screen.getByRole('region', { name: 'Daily mobility' })).toBeTruthy();
