@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
+import { validateDriveFolderLayout, type DriveFolderNode } from '@/lib/jobs/googleDriveConfig';
 
 type Connection = { id: string; connected_email: string | null; connection_status: string };
 type Root = { id: string; name: string; folder_id: string; drive_id: string | null; location_kind: string; route_key: string | null; is_default: boolean; is_active: boolean };
@@ -130,14 +131,18 @@ export default function GoogleDriveWorkspaceSettings() {
     let layout: unknown;
     try { layout = JSON.parse(templateJson); } catch { setMessage('Folder layout must be valid JSON.'); return; }
     if (!Array.isArray(layout)) { setMessage('Folder layout must be a JSON array.'); return; }
+    const validation = validateDriveFolderLayout(layout as DriveFolderNode[]);
+    if (!validation.valid) { setMessage(validation.errors.slice(0, 3).join(' · ')); return; }
     const { data: user } = await supabase.auth.getUser();
     if (!user.user) return;
     setBusy(true);
     const key = templateName.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
-    const { error } = await supabase.from('drive_folder_templates').upsert({
-      user_id: user.user.id, name: templateName.trim(), template_key: key || 'job-layout',
-      folder_layout: layout, version: 1, is_active: true, updated_at: new Date().toISOString(),
-    }, { onConflict: 'user_id,template_key' });
+    const templateKey = key || 'job-layout';
+    const existing = templates.find((template) => template.template_key === templateKey);
+    const write = existing
+      ? await supabase.from('drive_folder_templates').update({ name: templateName.trim(), folder_layout: layout, version: existing.version + 1, updated_at: new Date().toISOString() }).eq('id', existing.id)
+      : await supabase.from('drive_folder_templates').insert({ user_id: user.user.id, name: templateName.trim(), template_key: templateKey, folder_layout: layout, version: 1, is_active: true });
+    const error = write.error;
     setMessage(error ? 'Could not save folder layout: ' + error.message : 'Folder layout saved.');
     setBusy(false); await load();
   }
