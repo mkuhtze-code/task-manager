@@ -95,7 +95,7 @@ export function assessTravelDisruptionImpact(input: {
     ? Math.round((Date.parse(input.revisedEndAt) - Date.parse(input.originalEndAt)) / 60000)
     : null;
   const candidates = input.itinerary
-    .filter((item) => item.date >= linked.date && item.status !== 'done' && item.timeType === 'fixed' && item.fixedTime && item.id !== linked.id)
+    .filter((item) => (item.date > linked.date || (item.date === linked.date && item.orderIndex > linked.orderIndex)) && item.status !== 'done' && item.timeType === 'fixed' && item.fixedTime && item.id !== linked.id)
     .sort((a, b) => a.date.localeCompare(b.date) || a.orderIndex - b.orderIndex);
   const next = candidates[0] ?? null;
   const nextEpoch = next ? wallClockEpoch(next.date, next.fixedTime as string) : null;
