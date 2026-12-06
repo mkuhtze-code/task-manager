@@ -2302,6 +2302,7 @@ export default function TripDayView() {
           tripId={tripId}
           tripName={trip.name}
           userId={session.user.id}
+          timeZone={trip.time_zone || travelTimeZone}
           tripDays={tripDays.map((d) => ({ id: d.id, date: d.date }))}
           onClose={() => setVaultOpen(false)}
           onItineraryChanged={async ({ tripDayId, dayDate }) => {
