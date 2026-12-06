@@ -131,4 +131,15 @@ The recovery comparison engine accepts up to 20 explicitly supplied alternatives
 - Unknown arrival/commitment timing remains unknown. A positive window is not described as safe without trusted transfer evidence.
 - The engine is pure and deterministic. It performs no provider calls, route calculation, database writes or MCP actions.
 
-This is the recovery-assessment foundation. The next integration pass should load real Trip disruption and itinerary context, present comparable alternatives in the Travel surface, and expose the same read-only comparison through MCP before any separately reviewed user action.
+## Recovery comparison integration
+
+The read-only recovery comparison is now connected to saved Trip data:
+
+- `POST /api/travel/[tripId]/recovery` accepts an active `disruptionId` and up to 20 user-supplied alternatives. The API does not accept a caller-supplied downstream commitment.
+- The operation service verifies Trip ownership and active disruption status, resolves the linked itinerary activity, and loads the next pending fixed activity from the saved Trip itinerary.
+- The downstream commitment is converted from its Trip-local date and wall clock using the saved IANA timezone. Ambiguous or invalid local times remain unknown rather than being shifted through the server timezone.
+- The Trip Disruptions panel now offers a recovery comparison workspace with multiple arrival candidates, optional manual transfer estimates and optional provider links.
+- MCP exposes the same assessment as `dokkit_assess_travel_recovery` under `travel:read`. Agents supply candidate alternatives; Dokkit supplies the authoritative next fixed commitment.
+- Comparison output is read-only. It does not select an option, verify a route, mutate the itinerary, book, cancel or rebook. Provider links are external review only.
+
+The comparison is deliberately limited to the next fixed commitment in this pass. Full multi-commitment cascade simulation, live provider alternatives and reviewed execution remain later work.
