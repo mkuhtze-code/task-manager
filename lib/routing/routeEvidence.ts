@@ -130,3 +130,12 @@ export async function computeGoogleDriveRoute(input: {
     source: 'traffic_aware',
   };
 }
+
+export function routeEvidenceFromGoogleRoutes(route: GoogleDriveRouteResult): RouteEvidence {
+  return {
+    status: 'available', source: route.source, provider: route.provider,
+    durationMins: route.durationMins, baselineDurationMins: route.baselineDurationMins,
+    distanceMeters: route.distanceMeters, departureAt: route.departureAt,
+    calculatedAt: route.calculatedAt, reason: null,
+  };
+}
