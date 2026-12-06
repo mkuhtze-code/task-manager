@@ -1,6 +1,7 @@
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { OperationalServiceError } from '@/lib/operations/operationalService';
 import { assessTravelDisruptionImpact, type DisruptionActivity, type TravelDisruptionKind } from '@/lib/travel/travelDisruptionImpact';
+import { TRAVEL_DISRUPTION_STATUSES, validateTravelDisruptionStatusTransition, type TravelDisruptionStatus } from '@/lib/travel/travelDisruptionLifecycle';
 
 type DbClient = typeof supabaseAdmin;
 type SourceKind = 'manual' | 'document' | 'email';
@@ -138,4 +139,28 @@ export async function createTravelDisruption(userId: string, input: {
     throw error;
   }
   return { disruption: data, impact, alreadyExisted: false, itineraryChanged: false };
+}
+
+
+export async function updateTravelDisruptionStatus(userId: string, input: {
+  disruptionId: string; expectedUpdatedAt: string; status: TravelDisruptionStatus;
+}, db: DbClient = supabaseAdmin) {
+  if (!UUID.test(input.disruptionId) || !Number.isFinite(Date.parse(input.expectedUpdatedAt))) reject('disruptionId and expectedUpdatedAt are required.');
+  if (!TRAVEL_DISRUPTION_STATUSES.includes(input.status)) reject('status is unsupported.');
+  const { data: current, error: readError } = await db.from('travel_disruptions')
+    .select('*').eq('id', input.disruptionId).eq('user_id', userId).maybeSingle();
+  if (readError) throw readError;
+  if (!current) reject('Travel disruption was not found in this workspace.');
+  if (current.updated_at !== input.expectedUpdatedAt) reject('Travel disruption changed since it was read. Refresh it before retrying.');
+  const transition = validateTravelDisruptionStatusTransition(current.status as TravelDisruptionStatus, input.status);
+  if (!transition.ok) reject(transition.reason);
+  if (current.status === input.status) return { disruption: current, alreadyApplied: true, verified: true };
+  const now = new Date().toISOString();
+  const { data, error } = await db.from('travel_disruptions').update({
+    status: input.status, resolved_at: input.status === 'resolved' ? now : null, updated_at: now,
+  }).eq('id', input.disruptionId).eq('user_id', userId).eq('updated_at', input.expectedUpdatedAt)
+    .select('*').maybeSingle();
+  if (error) throw error;
+  if (!data) reject('Travel disruption changed while it was being saved. Refresh it before retrying.');
+  return { disruption: data, alreadyApplied: false, verified: true };
 }
