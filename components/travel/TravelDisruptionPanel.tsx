@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { TravelDocument } from '@/lib/travel/travelDocuments';
 
 type Disruption = {
@@ -84,7 +84,7 @@ export default function TravelDisruptionPanel({
   );
   const selectedRecord = operationalRecords.find((record) => record.id === recordId) ?? null;
 
-  async function load() {
+  const load = useCallback(async () => {
     setLoading(true);
     try {
       const response = await fetch(`/api/travel/${encodeURIComponent(tripId)}/disruptions`);
@@ -94,9 +94,9 @@ export default function TravelDisruptionPanel({
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not load disruption history.');
     } finally { setLoading(false); }
-  }
+  }, [tripId]);
 
-  useEffect(() => { void load(); }, [tripId]);
+  useEffect(() => { void load(); }, [load]);
 
   function startReport() {
     setError(''); setMessage(''); setRecordId(''); setKind('delay'); setTitle(''); setDetails(''); setRevisedArrival('');
