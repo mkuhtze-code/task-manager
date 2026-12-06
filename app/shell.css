@@ -400,3 +400,268 @@
 @keyframes incoming-mail-attention{0%,82%,100%{box-shadow:0 0 0 0 rgba(36,81,212,0)}84%,90%{box-shadow:0 0 10px 1px rgba(36,81,212,.16)}86%,88%{box-shadow:0 0 12px 2px rgba(36,81,212,.20)}}
 @media(prefers-reduced-motion:reduce){.ins-system-dock__incoming{animation:none}}
 
+
+
+/* Desktop workspace v1 — domain pages provide navigator, canvas and inspector. */
+.desk-main-body--workspace {
+  display: flex;
+  min-height: 0;
+  padding: 0;
+}
+
+.desk-workspace {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  color: var(--ink);
+}
+
+.desk-workspace__navigator,
+.desk-workspace__main,
+.desk-workspace__inspector {
+  min-width: 0;
+  min-height: 0;
+}
+
+.desk-workspace__navigator {
+  border-right: 1px solid var(--line);
+  background: color-mix(in srgb, var(--paper) 78%, var(--surface));
+}
+
+.desk-workspace__main {
+  min-width: 0;
+  background: var(--paper);
+}
+
+.desk-workspace__main > .desk-workspace__region-scroll {
+  padding: var(--space-4);
+}
+
+.desk-workspace__inspector {
+  border-left: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.desk-workspace__region-scroll {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.desk-workspace[data-has-navigator="true"] {
+  grid-template-columns: 224px minmax(0, 1fr);
+}
+
+.desk-workspace[data-has-inspector="true"]:not([data-has-navigator="true"]) {
+  grid-template-columns: minmax(0, 1fr) 320px;
+}
+
+.desk-workspace[data-has-navigator="true"][data-has-inspector="true"] {
+  grid-template-columns: 224px minmax(420px, 1fr) 320px;
+}
+
+@media (min-width: 1100px) and (max-width: 1439px) {
+  .desk-workspace[data-has-navigator="true"] {
+    grid-template-columns: 196px minmax(0, 1fr);
+  }
+
+  .desk-workspace[data-has-navigator="true"] .desk-workspace__navigator {
+    grid-row: 1 / span 2;
+  }
+
+  .desk-workspace[data-has-navigator="true"] .desk-workspace__inspector {
+    grid-column: 2;
+    position: static;
+    width: auto;
+    border-top: 1px solid var(--line);
+    border-left: 0;
+    box-shadow: none;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1099px) {
+  .desk-workspace[data-has-navigator="true"] {
+    grid-template-columns: 176px minmax(0, 1fr);
+  }
+
+  .desk-workspace[data-has-navigator="true"] .desk-workspace__navigator {
+    grid-row: 1 / span 2;
+  }
+
+  .desk-workspace[data-has-inspector="true"] .desk-workspace__inspector {
+    grid-column: 2;
+    position: static;
+    width: auto;
+    border-top: 1px solid var(--line);
+    border-left: 0;
+    box-shadow: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .desk-workspace {
+    display: block;
+  }
+}
+
+
+/* Jobs reference workspace — compact register and contextual inspector. */
+.desk-job-navigator,
+.desk-job-inspector {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 16px 12px;
+}
+
+.desk-job-navigator__heading,
+.desk-job-inspector__heading {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 2px 8px 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.desk-job-navigator__heading strong,
+.desk-job-inspector__heading strong {
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 720;
+  letter-spacing: -0.025em;
+}
+
+.desk-job-navigator__eyebrow,
+.desk-job-inspector__eyebrow {
+  color: var(--ink-muted);
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: 0.12em;
+}
+
+.desk-job-navigator__register,
+.desk-job-navigator__sections,
+.desk-job-inspector__meetings {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.desk-job-navigator__job,
+.desk-job-navigator__sections a {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 9px 10px;
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  text-decoration: none;
+  transition: background 140ms ease, color 140ms ease;
+}
+
+.desk-job-navigator__job:hover,
+.desk-job-navigator__sections a:hover {
+  background: color-mix(in srgb, var(--steel) 7%, var(--paper));
+}
+
+.desk-job-navigator__job.is-active {
+  background: color-mix(in srgb, var(--steel) 10%, var(--paper));
+  box-shadow: inset 2px 0 0 var(--steel);
+}
+
+.desk-job-navigator__job-name {
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.desk-job-navigator__job-meta {
+  overflow: hidden;
+  color: var(--ink-muted);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.desk-job-navigator__divider {
+  height: 1px;
+  margin: 2px 8px;
+  background: var(--line);
+}
+
+.desk-job-navigator__sections a {
+  min-height: 36px;
+  justify-content: center;
+  color: var(--ink-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.desk-job-inspector__section {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+  padding: 0 4px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.desk-job-inspector__section h2 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.015em;
+}
+
+.desk-job-inspector__section h2 span,
+.desk-job-inspector__meeting span,
+.desk-job-inspector__empty {
+  color: var(--ink-muted);
+  font-size: 10px;
+  font-weight: 450;
+}
+
+.desk-job-inspector__meeting {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.desk-job-inspector__meeting strong {
+  overflow: hidden;
+  font-size: 11px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+}
+
+.desk-job-inspector__empty {
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .desk-job-navigator__job,
+  .desk-job-navigator__sections a {
+    transition: none;
+  }
+}
