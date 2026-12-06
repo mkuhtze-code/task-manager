@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import type { WorkspaceDayTransitionAssessment } from '@/lib/transitions/workspaceDayTransitions';
 
 function tone(severity: string): string {
@@ -44,6 +45,7 @@ export default function TravelDisruptionSignals({
                 {label(signal.impact.status)}
               </span>
               <span>Evidence: {label(signal.evidenceStatus)}</span>
+              <Link href={'/travel/' + signal.tripId}>Open Trip</Link>
               {signal.impact.nextFixedActivityTitle ? <span>Next fixed: {signal.impact.nextFixedActivityTitle}</span> : null}
               {signal.impact.projectedWindowMins !== null ? <span>{signal.impact.projectedWindowMins < 0 ? Math.abs(signal.impact.projectedWindowMins) + 'm overlap' : signal.impact.projectedWindowMins + 'm before next commitment'}</span> : null}
             </div>
