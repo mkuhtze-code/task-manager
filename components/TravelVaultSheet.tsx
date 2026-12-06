@@ -420,13 +420,14 @@ export default function TravelVaultSheet({
     if (!transition.ok) { setError(transition.reason); return; }
     if (currentStatus === nextStatus) return;
     setStatusUpdatingId(doc.id); setError('');
-    const now = new Date().toISOString();
-    const { data, error: updateError } = await supabase.from('travel_documents')
-      .update({ booking_status: nextStatus, status_updated_at: now, updated_at: now })
-      .eq('id', doc.id).eq('user_id', userId).eq('updated_at', doc.updated_at).select('*').maybeSingle();
+    const response = await fetch(`/api/travel/records/${encodeURIComponent(doc.id)}/lifecycle`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ expectedUpdatedAt: doc.updated_at, bookingStatus: nextStatus, confirmed: true }),
+    });
+    const result = await response.json();
     setStatusUpdatingId(null);
-    if (updateError || !data) { setError(updateError?.message || 'This record changed elsewhere. Refresh the vault and try again.'); return; }
-    setDocs((previous) => previous.map((item) => item.id === doc.id ? data as TravelDocument : item));
+    if (!response.ok || !result.record) { setError(result.error || 'Travel record could not be updated.'); return; }
+    setDocs((previous) => previous.map((item) => item.id === doc.id ? result.record as TravelDocument : item));
     setStatusMsg('Booking status updated. Itinerary timing was not changed.');
   }
   async function openAttachment(doc: TravelDocument) {
@@ -855,7 +856,7 @@ export default function TravelVaultSheet({
                       <label className="field-label">Booking status
                         <select className="field-input" value={d.booking_status ?? 'unconfirmed'} disabled={statusUpdatingId === d.id}
                           onChange={(event) => updateBookingStatus(d, event.target.value as TravelBookingStatus)}>
-                          {TRAVEL_BOOKING_STATUSES.map((status) => <option key={status} value={status}>{status.replace('_', ' ')}</option>)}
+                          {TRAVEL_BOOKING_STATUSES.filter((status) => validateTravelBookingTransition(d.booking_status ?? 'unconfirmed', status).ok).map((status) => <option key={status} value={status}>{status.replace('_', ' ')}</option>)}
                         </select>
                       </label>
                       <div><div className="field-label">Evidence</div><div style={{ fontSize: 13, paddingTop: 8, color: 'var(--ink-muted)' }}>
