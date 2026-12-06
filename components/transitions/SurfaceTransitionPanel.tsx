@@ -1,5 +1,6 @@
 'use client';
 import type { WorkspaceDayTransitionAssessment } from '@/lib/transitions/workspaceDayTransitions';
+import TravelDisruptionSignals from '@/components/transitions/TravelDisruptionSignals';
 
 function duration(value: number | null): string {
   if (value === null) return 'Unknown';
@@ -36,6 +37,7 @@ export default function SurfaceTransitionPanel(props: {
       </header>
       {loading ? <p className="surface-transition-panel__empty">Assessing fixed commitments…</p> : null}
       {!loading && error ? <p className="surface-transition-panel__empty" role="status">{error}</p> : null}
+      {!loading && !error && assessment?.disruptions?.length ? <TravelDisruptionSignals signals={assessment.disruptions} /> : null}
       {!loading && !error && assessment && sequence.length === 0 ? (
         <p className="surface-transition-panel__empty">No fixed-time commitments are recorded for this date. Flexible and date-only items remain outside the timed sequence.</p>
       ) : null}
