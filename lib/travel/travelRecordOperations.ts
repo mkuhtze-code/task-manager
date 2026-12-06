@@ -79,7 +79,8 @@ export async function createTravelRecord(userId: string, input: {
   const { data: existing, error: lookupError } = await db.from('travel_documents').select('id,user_id,trip_id,trip_day_id,activity_id,record_kind,doc_type,title,body,reference_code,carrier,location_text,starts_at,ends_at,source,booking_status,evidence_status,provider_name,status_note').eq('id', input.requestId).eq('user_id', userId).maybeSingle();
   if (lookupError) throw lookupError;
   if (existing) {
-    const same = Object.entries(payload).every(([key, value]) => (existing as Record<string, unknown>)[key] === value);
+    const lifecycleMutable = new Set(['booking_status','evidence_status','status_note']);
+    const same = Object.entries(payload).filter(([key]) => !lifecycleMutable.has(key)).every(([key, value]) => (existing as Record<string, unknown>)[key] === value);
     if (!same) reject('This requestId was already used for different Travel record details.');
     return { record: existing, alreadyExisted: true, verified: true };
   }
