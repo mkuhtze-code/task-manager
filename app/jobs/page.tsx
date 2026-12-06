@@ -30,6 +30,8 @@ import { JobsInstrument } from '@/components/jobs/JobsInstrument';
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import { useSurfaceTransitionAssessment } from '@/hooks/useSurfaceTransitionAssessment';
 import SurfaceTransitionPanel from '@/components/transitions/SurfaceTransitionPanel';
+import { useSurfaceMode } from '@/hooks/useSurfaceMode';
+import { DesktopWorkspaceSlot } from '@/components/DesktopWorkspace';
 
 type JobsListFilter = 'open' | 'done' | 'all';
 
@@ -45,6 +47,7 @@ const EMPTY_EVIDENCE: JobEvidenceSummary = {
 
 export default function JobsHome() {
   const router = useRouter();
+  const { isDesktop } = useSurfaceMode();
 
   const [session, setSession] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -515,7 +518,7 @@ export default function JobsHome() {
         </div>
       )}
 
-      {!loading && !entLoading ? <SurfaceTransitionPanel assessment={transitionContext.assessment} loading={transitionContext.loading} error={transitionContext.error} day={transitionDay} surface="jobs" /> : null}
+      {!isDesktop && !loading && !entLoading ? <SurfaceTransitionPanel assessment={transitionContext.assessment} loading={transitionContext.loading} error={transitionContext.error} day={transitionDay} surface="jobs" /> : null}
 
       {loading || entLoading ? (
         <InstrumentLoadingState label="Loading jobs" />
