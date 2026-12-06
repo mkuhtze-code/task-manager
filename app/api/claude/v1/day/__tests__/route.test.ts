@@ -4,10 +4,14 @@ import { NextRequest } from 'next/server';
 const mocks = vi.hoisted(() => ({
   from: vi.fn(),
   authenticate: vi.fn(),
+  listTravelDisruptions: vi.fn(),
 }));
 
 vi.mock('@/lib/supabaseAdmin', () => ({
   supabaseAdmin: { from: (...args: unknown[]) => mocks.from(...args) },
+}));
+vi.mock('@/lib/travel/travelDisruptionOperations', () => ({
+  listTravelDisruptions: (...args: unknown[]) => mocks.listTravelDisruptions(...args),
 }));
 vi.mock('@/lib/claudeAuth', () => ({
   authenticateClaudeRequest: (...args: unknown[]) => mocks.authenticate(...args),
@@ -32,6 +36,7 @@ describe('read-only day API travel projection', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-02T08:00:00.000Z'));
     mocks.authenticate.mockResolvedValue({ ok: true, userId: 'user-1', scopes: ['today:read', 'travel:read'] });
+    mocks.listTravelDisruptions.mockResolvedValue({ disruptions: [] });
 
     const dataByTable: Record<string, unknown> = {
       user_settings: {
