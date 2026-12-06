@@ -102,3 +102,17 @@ The typed vault now has a provider-neutral booking lifecycle. Each record carrie
 - Lifecycle changes never create, move or reschedule itinerary activities. A user must separately approve any itinerary bridge through the existing review-first flow.
 
 Apply supabase/migrations/20261206150000_travel_booking_lifecycle.sql before deploying this application change.
+
+## Disruption intelligence (2026-12-06)
+
+Trip disruption reports are stored separately from booking records and itinerary activities. The report captures the event, its source/evidence classification, observed/effective times, original and revised schedule windows, and a deterministic impact snapshot.
+
+- Supported reports include delays, cancellations, schedule changes, missed connections, booking changes, closures and weather.
+- Reports may link to an existing vault record and its itinerary activity. Ownership and Trip membership are checked on the server.
+- The impact engine compares revised arrival time in the saved Trip timezone with the next fixed itinerary commitment. It distinguishes a timing conflict, a 30-minute-or-less window, an unverified route window, and insufficient evidence.
+- A positive time window is not treated as a verified connection: route/transfer duration is not inferred.
+- Cancellation never removes the linked itinerary activity. The report explicitly identifies that activity for user review.
+- Reports are append-only in this pass; there is no autonomous rebooking, cancellation, reordering, schedule adjustment or route fetch.
+- Manual reports remain unverified; a linked attachment can support documented evidence. Provider-verified evidence is not available until a trusted provider adapter exists.
+
+The same list/report operations are available through MCP as `dokkit_list_travel_disruptions` and `dokkit_report_travel_disruption`, using `travel:read` and `travel:manage` respectively.
