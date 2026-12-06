@@ -239,14 +239,17 @@ export async function assessTravelDisruptionRecovery(
     Number.isFinite(point.lng) && point.lng >= -180 && point.lng <= 180;
   const routeEstimate = async (departureAt: string | null): Promise<number | null> => {
     if (!validCoords(origin) || !validCoords(destination) || !departureAt || !process.env.GOOGLE_MAPS_API_KEY) return null;
+    const from = origin;
+    const to = destination;
+    if (!from || !to) return null;
     try {
       const response = await fetch('https://routes.googleapis.com/directions/v2:computeRoutes', {
         method: 'POST', signal: AbortSignal.timeout(10000),
         headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': process.env.GOOGLE_MAPS_API_KEY,
           'X-Goog-FieldMask': 'routes.duration' },
         body: JSON.stringify({
-          origin: { location: { latLng: { latitude: origin.lat, longitude: origin.lng } } },
-          destination: { location: { latLng: { latitude: destination.lat, longitude: destination.lng } } },
+          origin: { location: { latLng: { latitude: from.lat, longitude: from.lng } } },
+          destination: { location: { latLng: { latitude: to.lat, longitude: to.lng } } },
           travelMode: 'DRIVE', routingPreference: 'TRAFFIC_AWARE_OPTIMAL',
           departureTime: new Date(departureAt).toISOString(),
         }),
