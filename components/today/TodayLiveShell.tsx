@@ -3,6 +3,8 @@
 import type { ComponentProps } from 'react';
 import Link from 'next/link';
 import { TodayDayObject } from '@/components/today/TodayDayObject';
+import { useSurfaceTransitionAssessment } from '@/hooks/useSurfaceTransitionAssessment';
+import TravelDisruptionSignals from '@/components/transitions/TravelDisruptionSignals';
 
 type TodayLiveShellProps = ComponentProps<typeof TodayDayObject> & {
   travelRegimeLabel?: string | null;
@@ -21,6 +23,7 @@ export function TodayLiveShell({
   travelTripName,
   ...dayObjectProps
 }: TodayLiveShellProps) {
+  const transitionContext = useSurfaceTransitionAssessment(null, true);
   return (
     <div className="today-live-shell" data-testid="today-live-shell">
       {travelRegimeLabel && travelTripId && travelTripName ? (
@@ -31,6 +34,7 @@ export function TodayLiveShell({
           </Link>
         </div>
       ) : null}
+      {transitionContext.assessment?.disruptions?.length ? <TravelDisruptionSignals signals={transitionContext.assessment.disruptions} compact /> : null}
       <TodayDayObject {...dayObjectProps} />
     </div>
   );
