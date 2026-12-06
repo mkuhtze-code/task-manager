@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { supabase } from '@/lib/supabaseClient';
 
 type DriveLink = {
@@ -150,7 +151,7 @@ export default function JobDrivePanel({ jobId }: { jobId: string }) {
           </button>
         </div>
       ) : !loading ? (
-        <a className="job-drive-panel__settings-link" href="/preferences#prefs-drive">Connect Google Drive in Preferences</a>
+        <Link className="job-drive-panel__settings-link" href="/preferences#prefs-drive">Connect Google Drive in Preferences</Link>
       ) : null}
       {message ? <p className="job-drive-panel__message" role="status">{message}</p> : null}
     </section>
