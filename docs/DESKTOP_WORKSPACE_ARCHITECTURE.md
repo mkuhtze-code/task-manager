@@ -1,0 +1,56 @@
+# Desktop workspace architecture — v1
+
+Status: implementation foundation
+
+## Direction
+
+Desktop is a purpose-built operational workspace, not a larger mobile page and not a generic project-management dashboard.
+
+The persistent global navigation remains owned by `AppChrome` / `DesktopSidebar`. Jobs, Meetings and Travel progressively adopt one shared object-workspace frame with three optional regions:
+
+1. **Object navigator** — the local register or hierarchy for the active surface.
+2. **Workspace canvas** — the selected object and its primary work.
+3. **Contextual inspector** — details and secondary actions for the current selection.
+
+The navigator and inspector are optional. A surface should not render empty columns or invent content merely to fill the frame.
+
+## Responsive contract
+
+- 1440px and wider: navigator + main canvas + inspector can coexist.
+- 1100–1439px: navigator + canvas; inspector becomes an overlay.
+- 768–1099px: compact navigator + canvas; inspector becomes an overlay.
+- Below 768px: the desktop frame is not mounted. Existing mobile route composition remains authoritative.
+
+Today is deliberately excluded. It remains a day cockpit with its own information hierarchy.
+
+## Ownership and navigation
+
+- The shell owns global product navigation and global status.
+- A domain surface owns its object navigator, selection, content and inspector.
+- Selection must be URL-backed; browser Back/Forward must restore the selected object.
+- Cross-surface links must preserve object identity and provide a clear return path.
+- The shared frame owns geometry and scroll regions, not domain data or business rules.
+
+## Interaction contract
+
+- Every pane has a meaningful accessible label.
+- Pane scrolling is independent and bounded to the workspace viewport.
+- Keyboard selection and Escape behaviour remain domain-owned until a shared contract is proven.
+- Drag-and-drop is never the only way to perform an operation.
+- Inspector actions must retain the same explicit confirmation and review gates as their mobile equivalents.
+
+## Legacy replacement rule
+
+Do not preserve a conflicting desktop-only page composition merely because it already exists. Migrate the domain surface onto the shared frame, move capabilities into the correct region, then delete obsolete wrappers and selectors. Do not remove capability or weaken permission gates during migration.
+
+## Rollout
+
+1. Shared frame and responsive geometry (this pass).
+2. Jobs as the reference workspace: register, selected Job canvas, task/evidence/Drive inspector.
+3. Meetings: register, meeting canvas, linked people/actions inspector.
+4. Travel: trip/day navigator, itinerary canvas, stop/booking/recovery inspector.
+5. Shared quick switcher, keyboard model, inspector lifecycle and URL restoration.
+6. Remove superseded page-specific desktop layouts and duplicate CSS after all three migrations.
+7. Authenticated desktop interaction and screenshot acceptance at 1024, 1280, 1440 and 1920px. Preserve the mobile acceptance tour.
+
+This foundation does not claim that any surface has completed migration or visual acceptance.
