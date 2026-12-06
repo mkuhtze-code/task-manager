@@ -81,7 +81,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ t
   try {
     const result = await updateTravelDisruptionStatus(auth.userId, {
       disruptionId: body.disruptionId, expectedUpdatedAt: body.expectedUpdatedAt,
-      status: body.status as TravelDisruptionStatus,
+      status: body.status as TravelDisruptionStatus, tripId,
     });
     return NextResponse.json(result);
   } catch (error) {
