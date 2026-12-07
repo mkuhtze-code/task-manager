@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
+import { apiUrl } from '@/lib/authedFetch';
 import { validateDriveFolderLayout, type DriveFolderNode } from '@/lib/jobs/googleDriveConfig';
 
 type Connection = { id: string; connected_email: string | null; connection_status: string };
@@ -84,7 +85,7 @@ export default function GoogleDriveWorkspaceSettings() {
   const load = useCallback(async () => {
     const headers = await authHeaders();
     if (!headers) return;
-    const status = await fetch('/app/api/auth/google-drive/status', { headers });
+    const status = await fetch(apiUrl('/api/auth/google-drive/status'), { headers });
     const statusData = await status.json().catch(() => ({}));
     if (status.ok) {
       const next = (statusData.connections || []) as Connection[];
@@ -112,8 +113,8 @@ export default function GoogleDriveWorkspaceSettings() {
     if (!headers) { setMessage('Sign in again before connecting Google Drive.'); return; }
     setBusy(true); setMessage('');
     try {
-      const response = await fetch('/app/api/auth/google-drive/connect', { method: 'POST', headers });
-      const data = await response.json();
+      const response = await fetch(apiUrl('/api/auth/google-drive/connect'), { method: 'POST', headers });
+      const data = await response.json().catch(() => ({}));
       if (!response.ok || !data.url) throw new Error(data.error || 'Could not start Google Drive connection.');
       window.location.assign(data.url);
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Could not connect Google Drive.'); setBusy(false); }
@@ -125,7 +126,7 @@ export default function GoogleDriveWorkspaceSettings() {
     if (!headers) { setMessage('Sign in again before selecting a folder.'); return; }
     setBusy(true); setMessage('');
     try {
-      const response = await fetch('/app/api/auth/google-drive/picker-token', { method: 'POST', headers, body: JSON.stringify({ connectionId: selectedConnection }) });
+      const response = await fetch(apiUrl('/api/auth/google-drive/picker-token'), { method: 'POST', headers, body: JSON.stringify({ connectionId: selectedConnection }) });
       const config = await response.json();
       if (!response.ok) throw new Error(config.error || 'Google Picker is unavailable.');
       const loadScript = (src: string) => new Promise<void>((resolve, reject) => {
@@ -147,7 +148,7 @@ export default function GoogleDriveWorkspaceSettings() {
           const selected = data.docs?.[0];
           if (!selected?.id) { setMessage('No folder was selected.'); setBusy(false); return; }
           const saveHeaders = await authHeaders();
-          const saved = await fetch('/app/api/auth/google-drive/roots', {
+          const saved = await fetch(apiUrl('/api/auth/google-drive/roots'), {
             method: 'POST', headers: saveHeaders || headers,
             body: JSON.stringify({ connectionId: selectedConnection, folderId: selected.id }),
           });
@@ -209,7 +210,7 @@ export default function GoogleDriveWorkspaceSettings() {
     if (!headers) return;
     if (!window.confirm('Disconnect this Google account? Existing Drive roots and Job links will be retained.')) return;
     setBusy(true);
-    const response = await fetch('/app/api/auth/google-drive/disconnect', { method: 'POST', headers, body: JSON.stringify({ connectionId }) });
+    const response = await fetch(apiUrl('/api/auth/google-drive/disconnect'), { method: 'POST', headers, body: JSON.stringify({ connectionId }) });
     const data = await response.json().catch(() => ({}));
     setMessage(response.ok ? 'Google Drive disconnected. Existing folder links were retained.' : data.error || 'Could not disconnect Google Drive.');
     setBusy(false); await load();
@@ -250,7 +251,7 @@ export default function GoogleDriveWorkspaceSettings() {
             <button className="btn btn-ghost" type="button" disabled={busy} onClick={() => void disconnect(connection.id)}>Disconnect</button>
           </div>
         )) : <p className="settings-help">No Google Drive account connected.</p>}
-        <button className="btn btn-steel ux-button ux-button--primary" type="button" disabled={busy} onClick={() => void connect()}>{connections.length ? 'Connect another account' : 'Connect Google Drive'}</button>
+        <button className="btn btn-steel ux-button ux-button--primary" type="button" disabled={busy} onClick={() => void connect()}>{busy ? 'Opening Google…' : connections.length ? 'Connect another account' : 'Connect Google Drive'}</button>
         {connections.length > 0 && (
           <>
             <label className="settings-label" htmlFor="drive-connection">Account for folder selection</label>
