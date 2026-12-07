@@ -27,7 +27,8 @@ Today is deliberately excluded. It remains a day cockpit with its own informatio
 
 - The shell owns global product navigation and global status.
 - A domain surface owns its object navigator, selection, content and inspector.
-- Selection must be URL-backed; browser Back/Forward must restore the selected object.
+- Selection is URL-backed by the canonical Job, Meeting and Trip detail routes; browser Back/Forward restores the selected object through normal route history.
+- The shared inspector open/closed state and width remain stable while moving between Jobs, Meetings and Travel inside the desktop shell.
 - Cross-surface links must preserve object identity and provide a clear return path.
 - The shared frame owns geometry and scroll regions, not domain data or business rules.
 
@@ -61,3 +62,16 @@ Jobs, Meetings and Travel workspace migrations are source-level only until authe
 The desktop shell provides a global quick-navigation launcher from the settings rail and with Ctrl/Cmd+K. It supports destination filtering, permission-scoped record search across the signed-in user's Jobs, Meetings and Trips, arrow-key selection, Enter to navigate, Escape to dismiss, focus management and accessible dialog/list semantics. Record search is debounced, bounded per domain and uses the existing Supabase row-level security context; it does not build a second persistent object cache. Results open the existing canonical detail URLs.
 
 The launcher is navigation only. It does not create, edit, complete, delete or otherwise mutate domain records. Existing route IDs remain the canonical selected-object identity, so browser history continues to own object-level back/forward navigation. Tasks, observations, meeting actions and individual Travel stops are not yet indexed; they should be added only with explicit destination semantics and the same ownership/permission guarantees.
+
+
+## Shared inspector lifecycle — v1
+
+The workspace frame now owns one inspector lifecycle across Jobs, Meetings and Travel:
+
+- Close the inspector without losing the current route or its domain-owned selection.
+- Reopen it from the main canvas using the shared **Show context** control.
+- Resize it on wide desktop layouts using the divider or keyboard arrow keys; width is bounded to 300–520px.
+- Keep the open/closed state and chosen width while navigating between the three workspace surfaces because the frame is mounted by the persistent application shell.
+- At narrower desktop breakpoints the inspector remains in the document flow and the resize handle is hidden; mobile composition remains unchanged.
+
+The inspector's contents, tabs and domain actions remain owned by each domain page. The frame does not mutate records or infer a new selection. The selected record remains encoded in its canonical URL, so browser history remains the source of truth for object navigation.
