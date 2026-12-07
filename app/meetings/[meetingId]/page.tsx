@@ -679,10 +679,10 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
               </div>
               {desktopInspectorTab === 'outcomes' ? <div className="desk-meeting-inspector__body">
                 <div className="desk-meeting-inspector__metrics"><div><strong>{observations.length}</strong><span>Observations</span></div><div><strong>{decisions.length}</strong><span>Decisions</span></div><div><strong>{actions.length}</strong><span>Actions</span></div></div>
-                <section><h2>Decisions recorded</h2>{decisions.length ? decisions.slice(0, 5).map((item) => <p key={item.id}>{item.text}</p>) : <small>No decisions recorded.</small>}</section>
-                <section><h2>Follow-through</h2>{actions.length ? actions.slice(0, 8).map((item) => <div key={item.id} className="desk-meeting-inspector__action"><span>{item.text}</span><small>{item.task_id ? 'In task ledger' : 'Not yet placed'}</small></div>) : <small>No actions recorded.</small>}</section>
+                <section id="meeting-decisions"><h2>Decisions recorded</h2>{decisions.length ? decisions.slice(0, 5).map((item) => <p key={item.id}>{item.text}</p>) : <small>No decisions recorded.</small>}</section>
+                <section id="meeting-actions"><h2>Follow-through</h2>{actions.length ? actions.slice(0, 8).map((item) => <div key={item.id} className="desk-meeting-inspector__action"><span>{item.text}</span><small>{item.task_id ? 'In task ledger' : 'Not yet placed'}</small></div>) : <small>No actions recorded.</small>}</section>
               </div> : null}
-              {desktopInspectorTab === 'people' ? <div className="desk-meeting-inspector__body"><section><h2>Attendees <span>{participants.length}</span></h2>{participants.length ? participants.map((person) => <p key={person.id}>{person.name}</p>) : <small>No attendees listed.</small>}</section></div> : null}
+              {desktopInspectorTab === 'people' ? <div className="desk-meeting-inspector__body"><section id="meeting-attendees"><h2>Attendees <span>{participants.length}</span></h2>{participants.length ? participants.map((person) => <p key={person.id}>{person.name}</p>) : <small>No attendees listed.</small>}</section></div> : null}
               {desktopInspectorTab === 'context' ? <div className="desk-meeting-inspector__body">
                 <section><h2>Linked Job</h2>{linkedJob ? <Link href={`/jobs/${linkedJob.id}`}>{linkedJob.name}</Link> : <small>No Job linked</small>}</section>
                 <section><h2>Location</h2><p>{meeting.location_text || 'No location recorded'}</p></section>
@@ -791,7 +791,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
           }}
         />
 
-        <div id="meeting-attendees" className="detail-section ins-detail-section">
+        <div id={!isDesktop ? "meeting-attendees" : undefined} className="detail-section ins-detail-section">
           <div className="detail-section-title-row ins-detail-section__header">
             <div className="detail-section-title ins-detail-section__title">Attendees</div>
             <button
@@ -862,7 +862,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
           onPhotoInputChange={cap.onPhotoInputChange}
         />
 
-        <div id="meeting-decisions" className="detail-section ins-detail-section">
+        <div id={!isDesktop ? "meeting-decisions" : undefined} className="detail-section ins-detail-section">
           <div className="detail-section-title-row ins-detail-section__header">
             <div className="detail-section-title ins-detail-section__title">Decisions</div>
             <button
@@ -909,7 +909,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
           ))}
         </div>
 
-        <div id="meeting-actions" className="detail-section ins-detail-section">
+        <div id={!isDesktop ? "meeting-actions" : undefined} className="detail-section ins-detail-section">
           <div className="detail-section-title-row ins-detail-section__header">
             <div className="detail-section-title ins-detail-section__title">Actions</div>
             <button
