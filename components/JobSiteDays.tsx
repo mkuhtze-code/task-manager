@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
+import DesktopContextLink from '@/components/DesktopContextLink';
 import { supabase } from '@/lib/supabaseClient';
 import { presenceLabel } from '@/lib/travelStopTypes';
 import type { JobSiteDayRow } from '@/lib/travelPresence';
@@ -162,7 +162,7 @@ export default function JobSiteDays(props: { jobId: string; userId: string }) {
       <ul className="job-site-days-list">
         {rows.map((row) => (
           <li key={row.activityId} className="job-site-day-row">
-            <Link href={`/travel/${row.tripId}`} className="job-site-day-link">
+            <DesktopContextLink href={`/travel/${row.tripId}`} className="job-site-day-link">
               <span className="job-site-day-date mono">{fmtDate(row.date)}</span>
               <span className="job-site-day-body">
                 <span className="job-site-day-title">{row.stopText}</span>
@@ -172,7 +172,7 @@ export default function JobSiteDays(props: { jobId: string; userId: string }) {
                   {row.status === 'done' ? ' · done' : ''}
                 </span>
               </span>
-            </Link>
+            </DesktopContextLink>
           </li>
         ))}
       </ul>

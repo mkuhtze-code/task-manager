@@ -1,5 +1,9 @@
 'use client';
 
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { desktopWorkspaceReturnLabel, desktopWorkspaceReturnPath } from '@/lib/desktop/workspaceNavigation';
+
 import {
   createContext,
   useCallback,
@@ -49,6 +53,12 @@ export default function DesktopWorkspace({
   inspectorLabel?: string;
 }) {
   const [registered, setRegistered] = useState<Partial<Record<DesktopWorkspaceRegion, ReactNode>>>({});
+  const pathname = usePathname() || '/';
+  const [returnPath, setReturnPath] = useState<string | null>(null);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    setReturnPath(desktopWorkspaceReturnPath(params.get('workspaceFrom')));
+  }, [pathname]);
   const [inspectorOpen, setInspectorOpen] = useState(true);
   const [inspectorWidth, setInspectorWidth] = useState(344);
   const registerRegion = useCallback<RegisterRegion>((region, content) => {
@@ -105,6 +115,13 @@ export default function DesktopWorkspace({
 
           <section className="desk-workspace__main" aria-label={`${surface} workspace`}>
             <div className="desk-workspace__region-scroll">
+              {returnPath ? (
+                <div className="desk-workspace__return">
+                  <Link href={returnPath} aria-label={`Return to ${desktopWorkspaceReturnLabel(returnPath)}`}>
+                    <span aria-hidden="true">←</span> Back to {desktopWorkspaceReturnLabel(returnPath)}
+                  </Link>
+                </div>
+              ) : null}
               {hasInspector && !inspectorOpen ? (
                 <div className="desk-workspace__main-tools">
                   <button
