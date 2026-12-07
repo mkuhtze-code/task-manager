@@ -217,6 +217,7 @@ export function OnboardingScreen(props: {
         type="button"
         className={props.selected ? 'onboard-choice selected' : 'onboard-choice'}
         onClick={props.onClick}
+        aria-pressed={props.selected}
       >
         {props.children}
       </button>
