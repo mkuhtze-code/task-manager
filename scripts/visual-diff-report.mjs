@@ -2,9 +2,12 @@
  * Summarise Playwright visual failures for a CI log.
  *
  * A pixel ratio tells you a surface moved; it never tells you what moved. For each
- * failed screenshot this prints the bounding box of the changed pixels and the
- * dominant colour on each side, which is usually enough to name the culprit without
- * downloading the report artifact.
+ * failed screenshot this compares the expected and actual images pixel by pixel and
+ * prints the bounding box of what changed, with the colours on each side. That is
+ * usually enough to name the culprit without downloading the report artifact.
+ *
+ * The `-diff.png` Playwright writes is not usable for this: it paints the whole
+ * canvas, so trimming it reports the entire image.
  *
  * Usage: node scripts/visual-diff-report.mjs test-results
  */
@@ -18,18 +21,28 @@ function readPng(file) {
   return PNG.sync.read(fs.readFileSync(file));
 }
 
-/** Bounding box of every non-transparent pixel in a Playwright diff image. */
-function diffBox(png) {
+/** Per-channel distance below which two pixels are treated as equal. */
+const CHANNEL_TOLERANCE = 12;
+
+/** Bounding box of the pixels that differ between two same-sized images. */
+function diffBox(expected, actual) {
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -1;
   let maxY = -1;
   let count = 0;
-  for (let y = 0; y < png.height; y += 1) {
-    for (let x = 0; x < png.width; x += 1) {
-      const alpha = png.data[(png.width * y + x) * 4 + 3];
-      if (alpha === 0) continue;
+  const points = [];
+  for (let y = 0; y < expected.height && y < actual.height; y += 1) {
+    for (let x = 0; x < expected.width && x < actual.width; x += 1) {
+      const i = (expected.width * y + x) * 4;
+      const delta = Math.max(
+        Math.abs(expected.data[i] - actual.data[i]),
+        Math.abs(expected.data[i + 1] - actual.data[i + 1]),
+        Math.abs(expected.data[i + 2] - actual.data[i + 2]),
+      );
+      if (delta <= CHANNEL_TOLERANCE) continue;
       count += 1;
+      if (points.length < 20000) points.push(i);
       if (x < minX) minX = x;
       if (y < minY) minY = y;
       if (x > maxX) maxX = x;
@@ -37,18 +50,15 @@ function diffBox(png) {
     }
   }
   if (count === 0) return null;
-  return { x: minX, y: minY, w: maxX - minX + 1, h: maxY - minY + 1, count };
+  return { x: minX, y: minY, w: maxX - minX + 1, h: maxY - minY + 1, count, points };
 }
 
-/** The few colours that cover most of a region, so a shift is visible at a glance. */
-function dominantColours(png, box, limit = 3) {
+/** The few colours that cover most of the changed pixels, on one side. */
+function dominantColours(png, points, limit = 3) {
   const tally = new Map();
-  for (let y = box.y; y < box.y + box.h; y += 1) {
-    for (let x = box.x; x < box.x + box.w; x += 1) {
-      const i = (png.width * y + x) * 4;
-      const key = `${png.data[i]},${png.data[i + 1]},${png.data[i + 2]}`;
-      tally.set(key, (tally.get(key) ?? 0) + 1);
-    }
+  for (const i of points) {
+    const key = `${png.data[i]},${png.data[i + 1]},${png.data[i + 2]}`;
+    tally.set(key, (tally.get(key) ?? 0) + 1);
   }
   return [...tally.entries()]
     .sort((a, b) => b[1] - a[1])
@@ -67,25 +77,26 @@ function dirs(dir) {
 let reported = 0;
 for (const dir of dirs(root)) {
   const files = fs.readdirSync(dir);
-  const diffName = files.find((f) => f.endsWith('-diff.png'));
-  if (!diffName) continue;
+  const expectedName = files.find((f) => f.endsWith('-expected.png'));
   const actualName = files.find((f) => f.endsWith('-actual.png'));
+  if (!expectedName || !actualName) continue;
   const label = path.basename(dir);
   try {
-    const box = diffBox(readPng(path.join(dir, diffName)));
+    const expected = readPng(path.join(dir, expectedName));
+    const actual = readPng(path.join(dir, actualName));
+    const box = diffBox(expected, actual);
     if (!box) {
-      console.log(`${label}: diff image has no marked pixels`);
+      console.log(`${label}: images match within tolerance`);
       continue;
     }
-    const parts = [`${label}: ${box.w}x${box.h}+${box.x}+${box.y}`];
-    if (actualName) {
-      const actual = readPng(path.join(dir, actualName));
-      parts.push(`actual ${dominantColours(actual, box).join(' ')}`);
-    }
-    console.log(parts.join(' | '));
+    console.log(
+      `${label}: ${box.w}x${box.h}+${box.x}+${box.y} (${box.count} px) | ` +
+        `expected ${dominantColours(expected, box.points).join(' ')} | ` +
+        `actual ${dominantColours(actual, box.points).join(' ')}`,
+    );
     reported += 1;
   } catch (error) {
-    console.log(`${label}: could not read diff (${error.message})`);
+    console.log(`${label}: could not compare (${error.message})`);
   }
 }
 console.log(`reported ${reported} diff(s)`);
