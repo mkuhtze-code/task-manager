@@ -100,7 +100,7 @@ jobs:
           cache: 'npm'
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --silent
 
       - name: Install Chromium
         # The runner image already carries the browser's system libraries. Piping
@@ -112,7 +112,9 @@ jobs:
       # The suite screenshots a production build, not `next dev`, so what is
       # captured is what ships. Validation gates run in the quality job.
       - name: Build
-        run: npx next build
+        # The route table alone is ~120 lines of build output; redirecting it keeps
+        # the log short enough that the test failures that follow are reachable.
+        run: npx next build > next-build.log 2>&1 || { tail -40 next-build.log; exit 1; }
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
           NEXT_PUBLIC_SUPABASE_ANON_KEY: public-anon-key-for-ci
