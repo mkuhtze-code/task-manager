@@ -100,10 +100,10 @@ type metrics never depend on a CDN. Two things need more than that:
   container. The stylesheet appends a suite-only `:root:root` override that pins the
   mono role to the JetBrains Mono bytes already vendored here, so baselines are
   comparable. Production is untouched.
-- **Pictographs.** Arrows (`→`, `←`) sit outside every subset's `unicode-range` in
-  the Google stylesheet, so they would fall through to whichever system font happens
-  to carry them. A second face, `Dokkit Pinned Symbols`, routes `U+2190-21FF` and
-  friends to the pinned Inter bytes, and the pinned sans/mono stacks name it.
+- **Pictographs.** Arrows (`→`, `←`) sit outside every vendored subset, so they
+  still come from the platform font. It is a single glyph, well inside the 1% diff
+  allowance, and none of the vendored files carry it — so it stays unpinned rather
+  than being papered over.
 
 If a new glyph renders differently between machines, the fix is to pin the font that
 carries it, not to raise the diff threshold.

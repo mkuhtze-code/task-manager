@@ -234,20 +234,11 @@
  * The suite therefore pins the mono role to the JetBrains Mono bytes vendored
  * next to this file, which the app already downloads.
  *
- * Arrows and other pictographs sit outside every subset's `unicode-range`, so
- * they would fall through to a system font. The second face below routes them to
- * the same pinned Inter bytes, so the glyph is the same on every machine.
+ * Arrows (U+2190-21FF) sit outside every vendored subset, so they still come from
+ * the platform sans font. That is one glyph rather than a line of text, and it is
+ * well under the 1% diff allowance; there is no vendored face to pin it to, and
+ * pretending otherwise would be worse than the handful of pixels.
  * ------------------------------------------------------------------------- */
-@font-face {
-  font-family: 'Dokkit Pinned Symbols';
-  font-style: normal;
-  font-weight: 400 800;
-  font-display: block;
-  src: url(https://dokkit-visual-fonts.test/UcCo3FwrK3iLTcviYwY.woff2) format('woff2');
-  unicode-range: U+2190-21FF, U+2212, U+2215, U+25A0-25FF;
-}
-
 :root:root {
-  --font-sans: Inter, 'Dokkit Pinned Symbols', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', 'Dokkit Pinned Symbols', ui-monospace, monospace;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 }
