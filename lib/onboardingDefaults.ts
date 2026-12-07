@@ -113,55 +113,42 @@ function buildSummaryLines(
   }
 ): string[] {
   const lines: string[] = [];
-  const { role, workType } = answers;
 
-  if (role === 'professional' && workType === 'trades_field') {
-    lines.push('Jobs are front and centre — multi-day work stays visible without heavy project structure.');
-    lines.push('Capacity includes realistic room for travel and the way site work actually unfolds.');
-  } else if (role === 'professional' && workType === 'client_services') {
-    lines.push('Jobs are available for client work, but you’re not forced into heavy structure.');
-    lines.push('Capacity protects focus time while still leaving room for calls and changes.');
-  } else if (role === 'professional' && workType === 'creative') {
-    lines.push('Larger pieces of work can live as Jobs so they don’t get lost.');
-    lines.push('Capacity tries to protect deeper blocks while still accounting for admin.');
-  } else if (role === 'student') {
-    lines.push('Simple task lists first. Subjects can be light containers if helpful.');
-    lines.push('Capacity protects study blocks and treats fixed classes as anchors.');
-  } else if (role === 'personal') {
-    lines.push('No heavy structure — just one calm place for the things you need to remember.');
-    lines.push('Capacity is gentle. The goal is clarity, not packing the day.');
+  if (flags.jobsEmphasis === 'heavy') {
+    lines.push('Jobs are prominent in your workspace, suited to work that spans sites or multiple days.');
+  } else if (flags.jobsEmphasis === 'medium') {
+    lines.push('Jobs are easy to reach when a piece of work needs its own context.');
+  } else if (flags.jobsEmphasis === 'off') {
+    lines.push('The workspace starts task-first, without pushing project structure.');
   } else {
-    lines.push('Jobs are available but not pushed. You can keep things simple.');
-    lines.push('Capacity tries to protect focused work while remaining honest about interruptions.');
-  }
-
-  if (flags.sameDayProtection === 'high') {
-    lines.push('Same-day work is protected more strongly; other items can still move cleanly.');
-  } else if (flags.sameDayProtection === 'low') {
-    lines.push('Things that usually move will carry forward without friction.');
-  } else {
-    lines.push('Some work stays same-day; other work can move without friction.');
+    lines.push('Jobs remain available without taking over the workspace.');
   }
 
   if (flags.highTravel) {
-    lines.push('Travel and locations are given more weight in the plan.');
+    lines.push('Travel-aware ordering is enabled so locations matter when arranging the day.');
   }
   if (flags.highMeetings) {
-    lines.push('Meetings count clearly against the day.');
+    lines.push('Meetings receive stronger visual emphasis in the workspace.');
   }
-  if (answers.hasFixedCommitments === 'yes' || answers.hasFixedCommitments === 'sometimes') {
-    lines.push('Fixed commitments get stronger protection when Dokkit decides what work can fit around them.');
+
+  if (flags.sameDayProtection === 'high') {
+    lines.push('Same-day work starts with stronger protection; flexible work can still move.');
+  } else if (flags.sameDayProtection === 'low') {
+    lines.push('The starting carry preference is flexible, so unfinished work can move forward cleanly.');
+  } else {
+    lines.push('The starting carry preference is balanced between same-day and flexible work.');
   }
+
   if (answers.studentPressures?.length) {
-    lines.push('Initial study-task estimates include a small buffer for assessment-heavy work.');
-  }
-  if (answers.helpWith?.includes('rolling_over') && answers.carryStyle === 'unsure') {
-    lines.push('Unfinished work starts with stronger same-day protection until Dokkit learns your pattern.');
+    lines.push('Untimed study work starts with a slightly larger estimate floor for assessment-heavy tasks.');
+  } else if (answers.dayFeel === 'interrupt_driven' || answers.dayShape === 'one_location_interruptions') {
+    lines.push('Untimed work starts with a larger estimate floor to account for interruption-heavy days.');
+  } else if (answers.helpWith?.includes('work_life_balance')) {
+    lines.push('Untimed work starts with a little more room, helping avoid an overfilled plan.');
   }
 
   return lines.slice(0, 4);
 }
-
 /** Short label for the confirmation header. */
 export function getOnboardingHeadline(answers: OnboardingAnswers): string {
   const map: Record<UserRole, string> = {
