@@ -32,6 +32,7 @@ export default function DesktopQuickSwitcher() {
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const wasOpenRef = useRef(false);
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -59,10 +60,12 @@ export default function DesktopQuickSwitcher() {
 
   useEffect(() => {
     if (open) {
+      wasOpenRef.current = true;
       setQuery('');
       setActiveIndex(0);
       requestAnimationFrame(() => inputRef.current?.focus());
-    } else {
+    } else if (wasOpenRef.current) {
+      wasOpenRef.current = false;
       triggerRef.current?.focus({ preventScroll: true });
     }
   }, [open]);
@@ -74,6 +77,34 @@ export default function DesktopQuickSwitcher() {
   function navigate(path: string) {
     setOpen(false);
     if (path !== pathname) router.push(path);
+  }
+
+  function handleDialogKeyDown(event: React.KeyboardEvent<HTMLElement>) {
+    if (event.key === 'Tab') {
+      const focusable = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('input, button:not(:disabled)'));
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first?.focus();
+      }
+      return;
+    }
+    if (event.defaultPrevented) return;
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      setActiveIndex((current) => Math.min(current + 1, filtered.length - 1));
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      setActiveIndex((current) => Math.max(0, current - 1));
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      const selected = filtered[activeIndex];
+      if (selected) navigate(selected.path);
+    }
   }
 
   function handleInputKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
@@ -116,7 +147,7 @@ export default function DesktopQuickSwitcher() {
             if (event.target === event.currentTarget) setOpen(false);
           }}
         >
-          <section className="desk-quick-switcher__dialog" role="dialog" aria-modal="true" aria-label="Quick navigation">
+          <section className="desk-quick-switcher__dialog" role="dialog" aria-modal="true" aria-label="Quick navigation" onKeyDown={handleDialogKeyDown}>
             <div className="desk-quick-switcher__search">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                 <circle cx="10.8" cy="10.8" r="6.8" />
