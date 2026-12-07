@@ -121,20 +121,19 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: service-role-key-for-ci
 
       - name: Visual and interaction tests
-        # A rendering change can break all 48 baselines at once, and 48 failure
-        # blocks push the useful detail past any log viewer. Stop after the first
-        # few; the uploaded report still holds every diff.
-        run: npx playwright test --max-failures=5
-
-      # A ratio tells you a surface moved; the bounding box tells you what moved.
-      # Trimming the diff image reports the changed region's size and origin.
-      - name: Describe visual diffs
-        if: failure()
+        # A rendering change can break all 48 baselines at once. Keep the log to a
+        # summary plus each diff's bounding box: 48 full failure blocks push the
+        # useful detail past any log viewer, and the report artifact keeps it all.
         run: |
+          set +e
+          npx playwright test --max-failures=5 > visual-tests.log 2>&1
+          status=$?
+          grep -E "^ +[0-9]+\) |pixels \\(ratio|Snapshot:" visual-tests.log | sed 's/^ *//' | head -40
           for f in test-results/*/*-diff.png; do
             [ -e "$f" ] || continue
-            echo "$(basename "$(dirname "$f")") -> $(identify -format '%wx%h at +%X+%Y' -trim "$f" 2>&1 | head -1)"
+            echo "BBOX $(basename "$(dirname "$f")") $(identify -format '%wx%h+%X+%Y' -trim "$f" 2>&1 | head -1)"
           done
+          exit $status
 
       - name: Upload Playwright report
         if: always()
