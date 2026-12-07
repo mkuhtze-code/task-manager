@@ -2,23 +2,13 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import type { MouseEventHandler, ReactNode } from 'react';
+import type { ComponentProps } from 'react';
 import { withDesktopWorkspaceReturn } from '@/lib/desktop/workspaceNavigation';
 
-export default function DesktopContextLink({
-  href,
-  className,
-  children,
-  onClick,
-  title,
-}: {
-  href: string;
-  className?: string;
-  children: ReactNode;
-  onClick?: MouseEventHandler<HTMLAnchorElement>;
-  title?: string;
-}) {
+type Props = Omit<ComponentProps<typeof Link>, 'href'> & { href: string };
+
+export default function DesktopContextLink({ href, ...props }: Props) {
   const pathname = usePathname() || '/';
   const destination = withDesktopWorkspaceReturn(href, pathname);
-  return <Link href={destination} className={className} onClick={onClick} title={title}>{children}</Link>;
+  return <Link href={destination} {...props} />;
 }
