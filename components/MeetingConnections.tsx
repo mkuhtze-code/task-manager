@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import DesktopContextLink from '@/components/DesktopContextLink';
 import type { Meeting } from '@/lib/meetingTypes';
 import type { Job } from '@/lib/jobTypes';
 import { fmtMeetingWindow } from '@/lib/meetingUtils';
@@ -64,7 +65,7 @@ export function MeetingConnections(props: {
         )}
 
         {hasJob && job && (
-          <Link href={`/jobs/${job.id}`} className="task-conn-node task-conn-node-job">
+          <DesktopContextLink href={`/jobs/${job.id}`} className="task-conn-node task-conn-node-job">
             <span className="task-conn-kind">Job</span>
             <span className="task-conn-title">{job.name}</span>
             {job.client ? (
@@ -72,7 +73,7 @@ export function MeetingConnections(props: {
             ) : (
               <span className="task-conn-meta">Open workspace →</span>
             )}
-          </Link>
+          </DesktopContextLink>
         )}
 
         {!hasJob && onLinkJob && allJobs.length > 0 && (
