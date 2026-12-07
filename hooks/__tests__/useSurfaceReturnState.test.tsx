@@ -6,6 +6,7 @@ import { useSurfaceReturnState } from '@/hooks/useSurfaceReturnState';
 const KEY = 'dokkit.surface-return.test.v1';
 
 beforeEach(() => {
+  document.body.innerHTML = '';
   window.sessionStorage.clear();
   Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 });
   vi.restoreAllMocks();
