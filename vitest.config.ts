@@ -18,5 +18,7 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'node',
+    // Playwright owns these: they run against a built app in a real browser.
+    exclude: ['**/node_modules/**', 'tests/visual/**'],
   },
 });

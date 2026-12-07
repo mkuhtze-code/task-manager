@@ -1,0 +1,89 @@
+import { defineConfig } from '@playwright/test';
+
+/**
+ * Dokkit visual + interaction suite.
+ *
+ * Runs against a production build (`next start`) so screenshots match what ships.
+ * The app is served under basePath `/app`, hence the `/app` prefix on every route.
+ *
+ * Matrix: 8 surfaces x 3 viewports x 2 themes.
+ *   360  — phone, document flow
+ *   900  — stacked inspector band
+ *   1440 — bounded desktop panes
+ */
+const PORT = Number(process.env.VISUAL_PORT ?? 3100);
+// Origin only. The app's basePath `/app` is part of every route instead of the
+// baseURL, because `page.goto('/preferences')` would otherwise discard it and
+// silently screenshot a 404 rendered inside the app shell.
+const BASE_URL = `http://127.0.0.1:${PORT}`;
+
+export const VIEWPORTS = [
+  { name: '360', width: 360, height: 800 },
+  { name: '900', width: 900, height: 1000 },
+  { name: '1440', width: 1440, height: 900 },
+] as const;
+
+export const THEMES = ['light', 'dark'] as const;
+
+export default defineConfig({
+  testDir: './tests/visual',
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 1 : 0,
+  workers: process.env.CI ? 2 : undefined,
+  timeout: 60_000,
+  reporter: process.env.CI
+    ? [['list'], ['html', { open: 'never', outputFolder: 'visual-report' }]]
+    : [['list']],
+  snapshotPathTemplate: '{testDir}/__screenshots__/{testFileName}/{arg}-{projectName}{ext}',
+  expect: {
+    toHaveScreenshot: {
+      // Sub-pixel AA noise is expected on a font-rendered surface; a real layout
+      // regression moves far more than 1% of pixels.
+      maxDiffPixelRatio: 0.01,
+      threshold: 0.2,
+      animations: 'disabled',
+      caret: 'hide',
+      scale: 'css',
+    },
+  },
+  use: {
+    baseURL: BASE_URL,
+    locale: 'en-GB',
+    timezoneId: 'Europe/London',
+    deviceScaleFactor: 1,
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+  },
+  projects: [
+    ...THEMES.flatMap((theme) =>
+      VIEWPORTS.map((viewport) => ({
+        name: `${theme}-${viewport.name}`,
+        metadata: { theme, viewport: viewport.name },
+        testMatch: /surfaces\.spec\.ts/,
+        use: { viewport: { width: viewport.width, height: viewport.height } },
+      }))
+    ),
+    // Behaviour does not need the full matrix: one desktop viewport is enough to
+    // prove sheets open, themes switch and the shell survives resizing.
+    {
+      name: 'interactions',
+      testMatch: /interactions\.spec\.ts/,
+      metadata: { theme: 'light', viewport: '1440' },
+      use: { viewport: { width: 1440, height: 900 } },
+    },
+  ],
+  webServer: process.env.VISUAL_BASE_URL
+    ? undefined
+    : {
+        command: `npx next start -p ${PORT}`,
+        url: `${BASE_URL}/app`,
+        reuseExistingServer: !process.env.CI,
+        timeout: 180_000,
+        env: {
+          NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL ?? 'https://example.supabase.co',
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? 'public-anon-key-for-ci',
+          SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY ?? 'service-role-key-for-ci',
+        },
+      },
+});

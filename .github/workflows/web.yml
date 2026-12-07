@@ -80,3 +80,50 @@ jobs:
           path: '*.log'
           if-no-files-found: ignore
           retention-days: 7
+
+  visual:
+    name: Visual + interaction (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      # The suite screenshots a production build, not `next dev`, so what is
+      # captured is what ships. Validation gates run in the quality job.
+      - name: Build
+        run: npx next build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: public-anon-key-for-ci
+          SUPABASE_SERVICE_ROLE_KEY: service-role-key-for-ci
+
+      - name: Visual and interaction tests
+        run: npx playwright test
+
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-${{ github.run_id }}
+          path: |
+            visual-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 7
