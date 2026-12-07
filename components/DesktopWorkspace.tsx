@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { desktopWorkspaceReturnLabel, desktopWorkspaceReturnPath } from '@/lib/desktop/workspaceNavigation';
+import { parseDesktopWorkspaceLayout, serializeDesktopWorkspaceLayout } from '@/lib/desktop/workspaceLayout';
 
 import {
   createContext,
@@ -61,6 +62,34 @@ export default function DesktopWorkspace({
   }, [pathname]);
   const [inspectorOpen, setInspectorOpen] = useState(true);
   const [inspectorWidth, setInspectorWidth] = useState(344);
+  const [layoutReady, setLayoutReady] = useState(false);
+
+  useEffect(() => {
+    try {
+      const saved = parseDesktopWorkspaceLayout(
+        window.sessionStorage.getItem('dokkit.desktop-workspace.layout.v1'),
+      );
+      if (saved) {
+        setInspectorOpen(saved.inspectorOpen);
+        setInspectorWidth(saved.inspectorWidth);
+      }
+    } catch {
+      // Workspace layout is optional presentation state.
+    }
+    setLayoutReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!layoutReady) return;
+    try {
+      window.sessionStorage.setItem(
+        'dokkit.desktop-workspace.layout.v1',
+        serializeDesktopWorkspaceLayout({ inspectorOpen, inspectorWidth }),
+      );
+    } catch {
+      // Storage restrictions must not block workspace use.
+    }
+  }, [inspectorOpen, inspectorWidth, layoutReady]);
   const registerRegion = useCallback<RegisterRegion>((region, content) => {
     setRegistered((current) => {
       if (content === null) {
