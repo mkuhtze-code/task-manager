@@ -126,6 +126,16 @@ jobs:
         # few; the uploaded report still holds every diff.
         run: npx playwright test --max-failures=5
 
+      # A ratio tells you a surface moved; the bounding box tells you what moved.
+      # Trimming the diff image reports the changed region's size and origin.
+      - name: Describe visual diffs
+        if: failure()
+        run: |
+          for f in test-results/*/*-diff.png; do
+            [ -e "$f" ] || continue
+            echo "$(basename "$(dirname "$f")") -> $(identify -format '%wx%h at +%X+%Y' -trim "$f" 2>&1 | head -1)"
+          done
+
       - name: Upload Playwright report
         if: always()
         uses: actions/upload-artifact@v4
