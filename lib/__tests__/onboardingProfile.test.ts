@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getOnboardingDefaults } from '@/lib/onboardingDefaults';
-import { profileFromAnswers, profileFromSettings } from '@/lib/userProfile';
+import { profileFromSettings } from '@/lib/userProfile';
 import type { OnboardingAnswers } from '@/lib/onboardingTypes';
 
 describe('onboarding profile defaults', () => {
