@@ -42,12 +42,13 @@ describe('Product parity — Today is the floor', () => {
     }
   });
 
-  it('date navigation is composed inside the same Meetings and Travel control cluster', () => {
+  it('date navigation remains available in the desktop register and mobile control cluster', () => {
     for (const page of [meetings, travel]) {
       const controls = page.indexOf('data-surface-controls=');
-      const datePicker = page.indexOf('<SurfaceDatePicker');
       expect(controls).toBeGreaterThanOrEqual(0);
-      expect(datePicker).toBeGreaterThan(controls);
+      const mobileControls = page.slice(controls);
+      expect(mobileControls.indexOf('<SurfaceDatePicker')).toBeGreaterThan(0);
+      expect(page).toContain('desk-meetings-register__date');
     }
     expect(surfaces).toContain('.surface-controls--instrument > .surface-date-picker-pill');
   });
