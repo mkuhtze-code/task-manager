@@ -14,12 +14,31 @@ import { stubBackend, gotoSurface, settle } from './support/app';
 // Markers are copy that every breakpoint renders, so the same assertion holds at
 // 360, 900 and 1440. Nav labels ("Meetings") are no good: the sidebar carries them
 // on every surface, so they would match anything.
+// `seed` is a row from tests/visual/fixtures/data.ts that must be on screen.
+// The marker proves the surface loaded; the seed proves its *data* did. Without
+// it, a slow server render was screenshot mid-fill and the diff looked like a
+// layout change across the whole content column.
 const SURFACES = [
-  { name: 'today', path: '/app', marker: /Midday/ },
-  { name: 'jobs', path: '/app/jobs', marker: /Every job\. Its work, place and progress/ },
-  { name: 'meetings', path: '/app/meetings', marker: /MEETING INTELLIGENCE|CONVERSATION RECORD/i },
-  { name: 'travel', path: '/app/travel', marker: /Daily mobility/ },
-  { name: 'incoming', path: '/app/incoming', marker: /Work arriving from email and connected tools/ },
+  { name: 'today', path: '/app', marker: /Midday/, seed: 'Site visit' },
+  {
+    name: 'jobs',
+    path: '/app/jobs',
+    marker: /Every job\. Its work, place and progress/,
+    seed: 'Bramble Close bathroom',
+  },
+  {
+    name: 'meetings',
+    path: '/app/meetings',
+    marker: /MEETING INTELLIGENCE|CONVERSATION RECORD/i,
+    seed: 'Survey with the Bramble builder',
+  },
+  { name: 'travel', path: '/app/travel', marker: /Daily mobility/, seed: 'Bristol site week' },
+  {
+    name: 'incoming',
+    path: '/app/incoming',
+    marker: /Work arriving from email and connected tools/,
+    seed: 'tile delivery',
+  },
   // The learning summary is analytics-only vocabulary and survives both states.
   { name: 'analytics', path: '/app/analytics', marker: /How Dokkit learns from reality|Trusted/i },
   { name: 'preferences', path: '/app/preferences', marker: /How Dokkit behaves for you/ },
@@ -39,6 +58,12 @@ for (const surface of SURFACES) {
     // A fixed settle is not enough: Today and Meetings paint an empty shell first
     // and fill in after their reads resolve, which used to screenshot as a blank page.
     await expect(page.locator('body')).toContainText(surface.marker, { timeout: 15_000 });
+    // The shell is up; wait for the seeded rows to be painted too, then let any
+    // in-flight fetch finish before the fonts settle.
+    if ('seed' in surface && surface.seed) {
+      await expect(page.locator('body')).toContainText(surface.seed, { timeout: 15_000 });
+    }
+    await page.waitForLoadState('networkidle').catch(() => {});
     await settle(page);
 
     // Guard 1: this is the intended surface, not an error page or a gate redirect.
