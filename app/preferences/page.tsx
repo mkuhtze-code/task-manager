@@ -10,7 +10,6 @@ import Link from 'next/link';
 import { useEntitlements } from '@/hooks/useEntitlements';
 import LocationAutocomplete from '@/components/LocationAutocomplete';
 import SavedPlacesPanel from '@/components/SavedPlacesPanel';
-import GoogleDriveWorkspaceSettings from '@/components/GoogleDriveWorkspaceSettings';
 import type { MeetingExportPreferences } from '@/lib/meetingExport';
 import { DEFAULT_MEETING_EXPORT_PREFS, normalizeMeetingExportPrefs } from '@/lib/meetingExport';
 import type { SequentialFitEodPolicy } from '@/lib/today/sequentialFit';
@@ -683,7 +682,6 @@ export default function Preferences() {
             <a href="#prefs-day">Work pattern</a>
             <a href="#prefs-today">Today behavior</a>
             <a href="#prefs-meetings">Meetings &amp; calendar</a>
-            <a href="#prefs-drive">Jobs &amp; Drive</a>
             <a href="#prefs-places">Saved places</a>
             <a href="#prefs-alerts">Notifications</a>
           </nav>
@@ -1033,8 +1031,6 @@ export default function Preferences() {
         </div>
       )
       )}
-
-        <GoogleDriveWorkspaceSettings />
 
         <div className="prefs-section" id="prefs-places">
           <div className="prefs-section-label">Saved places</div>

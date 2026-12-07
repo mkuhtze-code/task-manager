@@ -5,7 +5,7 @@ import { checkRateLimit, getClientIp } from '@/lib/ratelimit';
 import { API_BASE_PATH } from '@/lib/authedFetch';
 import { logError } from '@/lib/logError';
 export async function GET(req: NextRequest) {
- const preferences = req.nextUrl.origin + API_BASE_PATH + '/preferences';
+ const preferences = req.nextUrl.origin + API_BASE_PATH + '/connections';
  const clear = (res: NextResponse) => { for (const name of [GOOGLE_DRIVE_STATE_COOKIE, GOOGLE_DRIVE_USER_COOKIE]) res.cookies.set(name, '', { ...googleDriveCookieOptions(), maxAge: 0, path: GOOGLE_DRIVE_COOKIE_PATH }); return res; };
  const { allowed } = await checkRateLimit('ip:' + getClientIp(req) + ':google-drive-callback');
  if (!allowed) return clear(NextResponse.redirect(preferences + '?drive=error'));
