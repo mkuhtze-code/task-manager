@@ -4,6 +4,10 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import { HAS_SIGNED_IN_KEY } from '@/lib/taskTypes';
 import { useAuth } from '@/lib/auth/AuthContext';
+import {
+  getAppRedirectUrl,
+  getPasswordRecoveryRedirectUrl,
+} from '@/lib/auth/redirectUrls';
 
 /**
  * Today auth UX: session comes from AuthProvider (layout boundary).
@@ -38,7 +42,7 @@ export function useTodayAuth() {
     e.preventDefault();
     setSignInError('');
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}`,
+      redirectTo: getPasswordRecoveryRedirectUrl(window.location.origin),
     });
     if (error) {
       setSignInError(error.message);
@@ -52,7 +56,7 @@ export function useTodayAuth() {
     setSignInError('');
     const { error } = await supabase.auth.signInWithOtp({
       email,
-      options: { emailRedirectTo: `${window.location.origin}` },
+      options: { emailRedirectTo: getAppRedirectUrl(window.location.origin) },
     });
     if (error) {
       setSignInError(
@@ -68,7 +72,7 @@ export function useTodayAuth() {
     setSignInError('');
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: `${window.location.origin}` },
+      options: { redirectTo: getAppRedirectUrl(window.location.origin) },
     });
     if (error) {
       setSignInError('Failed to sign in with Google.');
