@@ -42,51 +42,10 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // 2) Set onboarded alone — smallest possible write.
-  const { error: flagError } = await supabaseAdmin
-    .from('user_settings')
-    .update({ onboarded: true })
-    .eq('user_id', userId);
-  if (flagError) {
-    console.error('[complete-onboarding] set onboarded', flagError);
-    return NextResponse.json(
-      {
-        error: `Could not set onboarded: ${flagError.message}. If the column is missing, run the onboarding migrations.`,
-      },
-      { status: 500 }
-    );
-  }
+  // Persist the complete profile before marking onboarding complete. A user must
+  // never be allowed past setup when their answers were not actually saved.
 
-  // 3) Verify with a separate read (do not rely on RETURNING alone).
-  const { data: row, error: readError } = await supabaseAdmin
-    .from('user_settings')
-    .select('onboarded')
-    .eq('user_id', userId)
-    .maybeSingle();
-
-  if (readError) {
-    console.error('[complete-onboarding] read back', readError);
-    return NextResponse.json({ error: `Could not verify onboarded: ${readError.message}` }, { status: 500 });
-  }
-
-  if (!row) {
-    return NextResponse.json(
-      { error: 'user_settings row missing after upsert. Check Supabase project and service role key.' },
-      { status: 500 }
-    );
-  }
-
-  if (row.onboarded !== true) {
-    return NextResponse.json(
-      {
-        error:
-          'onboarded is still false after update. A database trigger may be resetting it (e.g. force_onboarding_for_test_user). Run the SQL in complete-onboarding-fix.sql.',
-      },
-      { status: 500 }
-    );
-  }
-
-  // 4) Best-effort profile / hours / priors — failure here must not reopen onboarding.
+  // 2) Persist profile, hours and derived priors before setting onboarded.
   const profilePatch: Record<string, unknown> = {};
   const copy = (key: string) => {
     if (body[key] !== undefined) profilePatch[key] = body[key];
@@ -118,10 +77,33 @@ export async function POST(req: NextRequest) {
       .update(profilePatch)
       .eq('user_id', userId);
     if (profileError) {
-      // Log but succeed — user is onboarded.
-      console.error('[complete-onboarding] profile patch (non-fatal)', profileError);
+      console.error('[complete-onboarding] profile patch failed', profileError);
+      return NextResponse.json(
+        { error: 'Your setup could not be saved completely. Nothing has been marked as finished; please try again.' },
+        { status: 500 }
+      );
     }
   }
 
-  return NextResponse.json({ ok: true, onboarded: true });
+  // 3) Only now mark onboarding complete and verify the persisted flag.
+  const { error: flagError } = await supabaseAdmin
+    .from('user_settings')
+    .update({ onboarded: true })
+    .eq('user_id', userId);
+  if (flagError) {
+    console.error('[complete-onboarding] set onboarded', flagError);
+    return NextResponse.json({ error: 'Your profile was saved, but setup could not be completed. Please retry.' }, { status: 500 });
+  }
+
+  const { data: row, error: readError } = await supabaseAdmin
+    .from('user_settings')
+    .select('onboarded')
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (readError || row?.onboarded !== true) {
+    console.error('[complete-onboarding] verify onboarded', readError);
+    return NextResponse.json({ error: 'Your setup could not be verified. Please retry.' }, { status: 500 });
+  }
+
+  return NextResponse.json({ ok: true, onboarded: true, profileSaved: true });
 }
