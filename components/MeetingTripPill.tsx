@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
+import DesktopContextLink from '@/components/DesktopContextLink';
 import { supabase } from '@/lib/supabaseClient';
 import { dateStrFromIso, type ActiveTripSummary } from '@/lib/travelContext';
 import PillReveal from '@/components/PillReveal';
@@ -47,7 +47,7 @@ export default function MeetingTripPill(props: {
           This meeting falls during <strong>{trip.name}</strong> (
           {trip.start_date} – {trip.end_date}).
         </p>
-        <Link
+        <DesktopContextLink
           href={`/travel/${trip.id}`}
           className="task-conn-node task-conn-node-meeting"
           style={{ textDecoration: 'none' }}
@@ -55,7 +55,7 @@ export default function MeetingTripPill(props: {
           <span className="task-conn-kind">Trip</span>
           <span className="task-conn-title">{trip.name}</span>
           <span className="task-conn-meta mono">Open itinerary →</span>
-        </Link>
+        </DesktopContextLink>
       </div>
     </PillReveal>
   );
