@@ -40,6 +40,17 @@ describe('desktop workspace foundation', () => {
     expect(jobDetail).toContain("desktopInspectorTab === 'drive'");
     expect(jobDetail).toContain('<JobDrivePanel jobId={jobId} />');
     expect(jobDetail).toContain("!isDesktop && mobileTab === 'evidence'");
+    const meetings = readFileSync('app/meetings/page.tsx', 'utf8');
+    expect(meetings).toContain('desk-meetings-register');
+    expect(meetings).toContain('desk-meetings-overview');
+    expect(meetings).toContain('region="navigator"');
+    expect(meetings).toContain('region="inspector"');
+    expect(meetings).toContain('registerMeetings');
+    const meetingDetail = readFileSync('app/meetings/[meetingId]/page.tsx', 'utf8');
+    expect(meetingDetail).toContain('desk-meeting-navigator');
+    expect(meetingDetail).toContain('desk-meeting-inspector');
+    expect(meetingDetail).toContain("desktopInspectorTab === 'people'");
+    expect(meetingDetail).toContain("desktopInspectorTab === 'outcomes'");
     const portfolio = readFileSync('app/jobs/page.tsx', 'utf8');
     expect(portfolio).toContain('desk-jobs-register');
     expect(portfolio).toContain('desk-jobs-overview');

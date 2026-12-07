@@ -7,6 +7,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { supabase } from '@/lib/supabaseClient';
 import type { Meeting } from '@/lib/meetingTypes';
 import type { Job } from '@/lib/jobTypes';
@@ -31,6 +32,8 @@ import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingSta
 import { useSurfaceTransitionAssessment } from '@/hooks/useSurfaceTransitionAssessment';
 import SurfaceTransitionPanel from '@/components/transitions/SurfaceTransitionPanel';
 import { useTransitionImpactReview } from '@/hooks/useTransitionImpactReview';
+import { useSurfaceMode } from '@/hooks/useSurfaceMode';
+import { DesktopWorkspaceSlot } from '@/components/DesktopWorkspace';
 
 type MeetingsListFilter = 'all' | 'upcoming' | 'past';
 
@@ -44,6 +47,7 @@ function fmtDur(mins: number): string {
 
 export default function MeetingsHome() {
   const router = useRouter();
+  const { isDesktop } = useSurfaceMode();
   // 15s — live “ends in” stays honest without thrashing the tree
   const now = useNow(15_000);
   const [session, setSession] = useState<any>(null);
@@ -401,6 +405,16 @@ export default function MeetingsHome() {
   const hasVisibleCalendar = listFilter !== 'past' && visibleCalendarEvents.length > 0;
   const totalVisible = sections.reduce((s, sec) => s + sec.items.length, 0) + (hasVisibleCalendar ? visibleCalendarEvents.length : 0);
 
+  const registerMeetings = useMemo(() => {
+    const ordered = [...surface.live, ...surface.today, ...surface.upcoming, ...surface.flexible, ...surface.pastNeedingFollowUp, ...surface.past];
+    const seen = new Set<string>();
+    return ordered.filter((meeting) => {
+      if (seen.has(meeting.id) || !matchesSearch(meeting)) return false;
+      seen.add(meeting.id);
+      return !selectedDate || Boolean(meeting.start_time && localDateStr(new Date(meeting.start_time)) === selectedDate);
+    });
+  }, [surface, matchesSearch, selectedDate]);
+
   const filterCounts = {
     all: meetings.filter((meeting) => meeting.status !== 'cancelled').length,
     upcoming:
@@ -439,9 +453,39 @@ export default function MeetingsHome() {
 
   return (
     <div className="app-shell meetings-shell" data-surface-root="meetings">
+      {isDesktop ? (
+        <>
+          <DesktopWorkspaceSlot region="navigator">
+            <aside className="desk-meetings-register">
+              <header className="desk-meetings-register__heading"><span>OBJECT REGISTER</span><strong>Meetings</strong><small>{registerMeetings.length} records in this view</small></header>
+              <label className="desk-meetings-register__search"><span>Find a meeting</span><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Title, Job or place" /></label>
+              <div className="desk-meetings-register__filters" aria-label="Meeting register filters">
+                {([['all', 'All', filterCounts.all], ['upcoming', 'Ahead', filterCounts.upcoming], ['past', 'Past', filterCounts.past]] as const).map(([key, label, count]) => <button key={key} type="button" className={listFilter === key ? 'is-active' : ''} aria-pressed={listFilter === key} onClick={() => setListFilter(key)}><strong>{count}</strong><span>{label}</span></button>)}
+              </div>
+              <div className="desk-meetings-register__date"><span>Day</span><SurfaceDatePicker selectedDate={selectedDate} onChange={setSelectedDate} /></div>
+              <nav className="desk-meetings-register__list" aria-label="Meeting records">
+                {registerMeetings.length ? registerMeetings.map((meeting) => {
+                  const row = surface.rows[meeting.id];
+                  return <Link key={meeting.id} href={`/meetings/${meeting.id}`} className="desk-meetings-register__item"><span className="desk-meetings-register__item-copy"><strong>{meeting.text || 'Untitled meeting'}</strong><small>{fmtMeetingWindow(meeting.start_time, meeting.duration_mins)}{jobName(meeting.job_id) ? ` · ${jobName(meeting.job_id)}` : ''}</small></span><span className="desk-meetings-register__item-meta">{row?.openActionCount ? `${row.openActionCount} open` : (meeting.kind ?? 'meeting').replace('_', ' ')}</span></Link>;
+                }) : <p className="desk-meetings-register__empty">No matching meetings.</p>}
+              </nav>
+            </aside>
+          </DesktopWorkspaceSlot>
+          <DesktopWorkspaceSlot region="inspector">
+            <aside className="desk-meetings-overview">
+              <header className="desk-meetings-overview__heading"><span>MEETING INTELLIGENCE</span><strong>Follow-through</strong></header>
+              <div className="desk-meetings-overview__metrics"><div><strong>{surface.live.length}</strong><span>In progress</span></div><div><strong>{surface.today.length}</strong><span>Today</span></div><div><strong>{surface.upcoming.length + surface.flexible.length}</strong><span>Ahead / unscheduled</span></div><div><strong>{surface.openLoopCount}</strong><span>Open actions</span></div></div>
+              <section className="desk-meetings-overview__section"><h2>Time committed today</h2><strong>{fmtDur(surface.todayLoadMins) || 'None'}</strong><p>Fixed meeting time currently on the day</p></section>
+              <section className="desk-meetings-overview__section"><h2>Next conversation</h2>{surface.next ? <Link href={`/meetings/${surface.next.id}`}>{surface.next.text || 'Untitled meeting'}<small>{surface.nextRelative || fmtMeetingWindow(surface.next.start_time, surface.next.duration_mins)}</small></Link> : <p>No upcoming conversation is recorded.</p>}</section>
+              <section className="desk-meetings-overview__section"><h2>Open loops</h2><p>{surface.openLoopCount ? `${surface.openLoopCount} actions have not yet been placed into the task ledger.` : 'No unpromoted meeting actions.'}</p></section>
+              <SurfaceTransitionPanel assessment={transitionContext.assessment} loading={transitionContext.loading} error={transitionContext.error} day={transitionDay} surface="meetings" />
+            </aside>
+          </DesktopWorkspaceSlot>
+        </>
+      ) : null}
       <MeetingsInstrument liveCount={surface.live.length} todayCount={surface.today.length} upcomingCount={surface.upcoming.length} flexibleCount={surface.flexible.length} pulseMeta={surface.pulseMeta || null} pulseAttention={surface.pulseAttention} canRecord={canMeetings} onRecord={() => setNewMeetingOpen(true)} />
 
-      <div className="surface-controls surface-controls--instrument" data-surface-controls="meetings">
+      {!isDesktop ? <div className="surface-controls surface-controls--instrument" data-surface-controls="meetings">
         {!loading ? <SurfaceDatePicker selectedDate={selectedDate} onChange={setSelectedDate} /> : null}
         <ExperienceFilterBar
             ariaLabel="Meeting filters"
@@ -455,9 +499,9 @@ export default function MeetingsHome() {
           />
 
         <input className="surface-search" type="search" aria-label="Search meetings" placeholder="Search meetings" value={search} onChange={(event) => setSearch(event.target.value)} />
-      </div>
+      </div> : null}
 
-      <SurfaceTransitionPanel assessment={transitionContext.assessment} loading={transitionContext.loading} error={transitionContext.error} day={transitionDay} surface="meetings" />
+      {!isDesktop ? <SurfaceTransitionPanel assessment={transitionContext.assessment} loading={transitionContext.loading} error={transitionContext.error} day={transitionDay} surface="meetings" /> : null}
 
       {error ? (
         <button
