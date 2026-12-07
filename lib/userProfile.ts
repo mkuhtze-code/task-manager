@@ -14,6 +14,10 @@ import { BASE_SOFT_FLOOR_MINS } from '@/lib/thinking/calibration';
 export type SameDayProtection = 'low' | 'medium' | 'high';
 export type JobsEmphasis = 'off' | 'light' | 'medium' | 'heavy';
 
+const VALID_SORT_MODES: SortMode[] = [
+  'capacity_first', 'due_today_first', 'manual', 'oldest_first', 'newest_first', 'geo_aware',
+];
+
 /** Runtime profile used by capacity, carry, and UI emphasis. */
 export type UserProfile = {
   role: string | null;
@@ -151,8 +155,8 @@ export function profileFromSettings(row: {
     if (typeof row.meetings_emphasis === 'boolean') {
       fromAnswers.meetingsEmphasis = row.meetings_emphasis;
     }
-    if (row.sort_mode === 'geo_aware' || row.sort_mode === 'capacity_first') {
-      fromAnswers.suggestedSortMode = row.sort_mode;
+    if (row.sort_mode && VALID_SORT_MODES.includes(row.sort_mode as SortMode)) {
+      fromAnswers.suggestedSortMode = row.sort_mode as SortMode;
     }
     return fromAnswers;
   }
