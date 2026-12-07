@@ -6,12 +6,19 @@ type PersistedSurfaceState<T> = {
   version: 1;
   state: T;
   scrollY: number;
+  scrollRegions?: Record<string, number>;
 };
 
 type PendingWrite = {
   key: string;
   timer: number;
 };
+
+const SCROLL_REGION_SELECTORS = {
+  navigator: '.desk-workspace__navigator .desk-workspace__region-scroll',
+  main: '.desk-workspace__main .desk-workspace__region-scroll',
+  inspector: '.desk-workspace__inspector .desk-workspace__region-scroll',
+} as const;
 
 function readSnapshot<T>(key: string): PersistedSurfaceState<T> | null {
   try {
@@ -33,6 +40,25 @@ function readSnapshot<T>(key: string): PersistedSurfaceState<T> | null {
   }
 }
 
+function readScrollRegions(): Record<string, number> | undefined {
+  const positions: Record<string, number> = {};
+  for (const [region, selector] of Object.entries(SCROLL_REGION_SELECTORS)) {
+    const element = document.querySelector<HTMLElement>(selector);
+    if (element) positions[region] = Math.max(0, element.scrollTop || 0);
+  }
+  return Object.keys(positions).length ? positions : undefined;
+}
+
+function restoreScrollRegions(positions?: Record<string, number>) {
+  if (!positions) return;
+  for (const [region, selector] of Object.entries(SCROLL_REGION_SELECTORS)) {
+    const position = positions[region];
+    if (typeof position !== 'number' || !Number.isFinite(position) || position < 0) continue;
+    const element = document.querySelector<HTMLElement>(selector);
+    if (element) element.scrollTop = position;
+  }
+}
+
 function writeSnapshot<T>(key: string, snapshot: PersistedSurfaceState<T>) {
   try {
     window.sessionStorage.setItem(key, JSON.stringify(snapshot));
@@ -42,7 +68,7 @@ function writeSnapshot<T>(key: string, snapshot: PersistedSurfaceState<T>) {
 }
 
 /**
- * Preserve a surface's small, non-sensitive view state and scroll position
+ * Preserve a surface's small, non-sensitive view state and scroll positions
  * across client-side navigation. Data and drafts remain owned by their normal
  * stores; this hook only restores presentation state after the surface is ready.
  */
@@ -71,13 +97,20 @@ export function useSurfaceReturnState<T>(
 
     restoreRef.current(snapshot.state);
 
-    // Mark restored only after the frame executes so Strict Mode's simulated
-    // effect cleanup can cancel and safely reschedule this work.
-    const frame = window.requestAnimationFrame(() => {
+    // Two frames allow restored filters and registered workspace regions to render
+    // before scroll offsets are applied, avoiding clamping against an empty pane.
+    let secondFrame = 0;
+    const firstFrame = window.requestAnimationFrame(() => {
       window.scrollTo(0, snapshot.scrollY);
-      restoredKeyRef.current = key;
+      secondFrame = window.requestAnimationFrame(() => {
+        restoreScrollRegions(snapshot.scrollRegions);
+        restoredKeyRef.current = key;
+      });
     });
-    return () => window.cancelAnimationFrame(frame);
+    return () => {
+      window.cancelAnimationFrame(firstFrame);
+      if (secondFrame) window.cancelAnimationFrame(secondFrame);
+    };
   }, [key, ready]);
 
   useEffect(() => {
@@ -96,6 +129,7 @@ export function useSurfaceReturnState<T>(
         version: 1,
         state: stateRef.current,
         scrollY: Math.max(0, window.scrollY || 0),
+        scrollRegions: readScrollRegions(),
       };
       const timer = window.setTimeout(() => {
         writeSnapshot(key, snapshot);
