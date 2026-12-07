@@ -108,6 +108,51 @@ describe('useSurfaceReturnState', () => {
     }));
   });
 
+  it('restores independent desktop navigator, main and inspector scroll positions', async () => {
+    document.body.innerHTML = `
+      <aside class="desk-workspace__navigator"><div class="desk-workspace__region-scroll"></div></aside>
+      <section class="desk-workspace__main"><div class="desk-workspace__region-scroll"></div></section>
+      <aside class="desk-workspace__inspector"><div class="desk-workspace__region-scroll"></div></aside>
+    `;
+    window.sessionStorage.setItem(KEY, JSON.stringify({
+      version: 1,
+      state: { filter: 'all' },
+      scrollY: 0,
+      scrollRegions: { navigator: 140, main: 520, inspector: 75 },
+    }));
+
+    const restore = vi.fn();
+    renderHook(() => useSurfaceReturnState(KEY, { filter: 'open' }, restore, true));
+
+    await waitFor(() => {
+      const panes = document.querySelectorAll<HTMLElement>('.desk-workspace__region-scroll');
+      expect(panes[0].scrollTop).toBe(140);
+      expect(panes[1].scrollTop).toBe(520);
+      expect(panes[2].scrollTop).toBe(75);
+    });
+  });
+
+  it('saves only the workspace panes that exist on the current surface', async () => {
+    document.body.innerHTML = `
+      <aside class="desk-workspace__navigator"><div class="desk-workspace__region-scroll"></div></aside>
+      <section class="desk-workspace__main"><div class="desk-workspace__region-scroll"></div></section>
+    `;
+    const panes = document.querySelectorAll<HTMLElement>('.desk-workspace__region-scroll');
+    panes[0].scrollTop = 210;
+    panes[1].scrollTop = 430;
+
+    const { unmount } = renderHook(() =>
+      useSurfaceReturnState(KEY, { filter: 'open' }, vi.fn(), true),
+    );
+    act(() => unmount());
+
+    await waitFor(() => {
+      expect(JSON.parse(window.sessionStorage.getItem(KEY) || 'null')).toMatchObject({
+        scrollRegions: { navigator: 210, main: 430 },
+      });
+    });
+  });
+
   it('ignores malformed or incompatible snapshots', async () => {
     window.sessionStorage.setItem(KEY, JSON.stringify({ version: 9, state: {}, scrollY: -1 }));
     const restore = vi.fn();
