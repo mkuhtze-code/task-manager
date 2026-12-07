@@ -1,6 +1,6 @@
 # Desktop workspace architecture — v1
 
-Status: implementation in progress — shared frame, Jobs and Meetings migration
+Status: implementation in progress — shared frame and all three domain workspace migrations
 
 ## Direction
 
@@ -48,9 +48,9 @@ Do not preserve a conflicting desktop-only page composition merely because it al
 1. Shared frame, responsive geometry and Jobs detail reference migration: sibling Job register, anchor-based section navigation, primary Job canvas, and related site-day/meeting inspector.
 2. Jobs portfolio register, tabbed evidence/connections/Drive inspector, verified existing-folder links, visual folder-tree editor and visual routing-rule builder (this pass).
 3. Meetings: register, meeting canvas, linked people/actions inspector (this pass).
-4. Travel: trip/day navigator, itinerary canvas, stop/booking/recovery inspector.
+4. Travel: trip register, trip/day navigator, itinerary canvas, route evidence and trip-record actions in the contextual inspector (initial desktop migration).
 5. Shared quick switcher, keyboard model, inspector lifecycle and URL restoration.
 6. Remove superseded page-specific desktop layouts and duplicate CSS after all three migrations.
 7. Authenticated desktop interaction and screenshot acceptance at 1024, 1280, 1440 and 1920px. Preserve the mobile acceptance tour.
 
-Travel remains unmigrated. Jobs and Meetings workspace migrations are source-level only until authenticated desktop interaction and screenshot acceptance are completed.
+Jobs, Meetings and Travel workspace migrations are source-level only until authenticated desktop interaction and screenshot acceptance are completed. Travel's existing stop, booking, vault, disruption and recovery workflows remain domain-owned; this pass relocates navigation and contextual access without replacing those workflows.
