@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
+import { supabase } from '@/lib/supabaseClient';
 
 type Destination = {
   label: string;
@@ -11,6 +12,17 @@ type Destination = {
   keywords: string;
   glyph: string;
 };
+
+type RecordResult = {
+  label: string;
+  description: string;
+  path: string;
+  group: 'Records';
+  kind: 'Job' | 'Meeting' | 'Trip';
+  glyph: string;
+};
+
+type LauncherResult = Destination | RecordResult;
 
 const DESTINATIONS: Destination[] = [
   { label: 'Today', description: 'Your day, commitments and available time', path: '/', group: 'Workspace', keywords: 'day plan tasks schedule home', glyph: 'T' },
@@ -30,17 +42,99 @@ export default function DesktopQuickSwitcher() {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
+  const [recordResults, setRecordResults] = useState<RecordResult[]>([]);
+  const [recordQuery, setRecordQuery] = useState('');
+  const [searchingRecords, setSearchingRecords] = useState(false);
+  const [recordSearchFailed, setRecordSearchFailed] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const wasOpenRef = useRef(false);
 
-  const filtered = useMemo(() => {
+  const filteredDestinations = useMemo(() => {
     const needle = query.trim().toLowerCase();
     if (!needle) return DESTINATIONS;
     return DESTINATIONS.filter((item) =>
       `${item.label} ${item.description} ${item.keywords}`.toLowerCase().includes(needle)
     );
   }, [query]);
+
+  const results: LauncherResult[] = useMemo(() => {
+    const needle = query.trim();
+    if (needle.length < 2) return filteredDestinations;
+    return [...filteredDestinations, ...(recordQuery === needle ? recordResults : [])];
+  }, [filteredDestinations, query, recordQuery, recordResults]);
+
+  useEffect(() => {
+    const needle = query.trim();
+    if (!open || needle.length < 2) {
+      setRecordResults([]);
+      setRecordQuery('');
+      setSearchingRecords(false);
+      setRecordSearchFailed(false);
+      return;
+    }
+
+    let current = true;
+    const timer = window.setTimeout(async () => {
+      setSearchingRecords(true);
+      setRecordQuery('');
+      setRecordSearchFailed(false);
+      const { data: userResult, error: userError } = await supabase.auth.getUser();
+      if (!current) return;
+      const userId = userResult.user?.id;
+      if (userError || !userId) {
+        setRecordResults([]);
+        setRecordQuery(needle);
+        setRecordSearchFailed(true);
+        setSearchingRecords(false);
+        return;
+      }
+
+      const pattern = `%${needle.replace(/[%,]/g, ' ').trim()}%`;
+      const [jobs, meetings, trips] = await Promise.all([
+        supabase.from('jobs').select('id,name').eq('user_id', userId).ilike('name', pattern).order('created_at', { ascending: false }).limit(6),
+        supabase.from('meetings').select('id,text,start_time,location_text').eq('user_id', userId).neq('source', 'outlook').ilike('text', pattern).order('created_at', { ascending: false }).limit(6),
+        supabase.from('trips').select('id,name,start_date,end_date').eq('user_id', userId).ilike('name', pattern).order('start_date', { ascending: true }).limit(6),
+      ]);
+      if (!current) return;
+
+      const failed = Boolean(jobs.error && meetings.error && trips.error);
+      setRecordSearchFailed(failed);
+      setRecordResults([
+        ...(jobs.data ?? []).map((job) => ({
+          label: job.name || 'Untitled Job',
+          description: 'Job',
+          path: `/jobs/${job.id}`,
+          group: 'Records' as const,
+          kind: 'Job' as const,
+          glyph: 'J',
+        })),
+        ...(meetings.data ?? []).map((meeting) => ({
+          label: meeting.text || 'Untitled meeting',
+          description: [meeting.start_time ? new Date(meeting.start_time).toLocaleDateString() : null, meeting.location_text].filter(Boolean).join(' · ') || 'Meeting',
+          path: `/meetings/${meeting.id}`,
+          group: 'Records' as const,
+          kind: 'Meeting' as const,
+          glyph: 'M',
+        })),
+        ...(trips.data ?? []).map((trip) => ({
+          label: trip.name || 'Untitled trip',
+          description: [trip.start_date, trip.end_date].filter(Boolean).join(' – ') || 'Trip',
+          path: `/travel/${trip.id}`,
+          group: 'Records' as const,
+          kind: 'Trip' as const,
+          glyph: 'R',
+        })),
+      ]);
+      setRecordQuery(needle);
+      setSearchingRecords(false);
+    }, 180);
+
+    return () => {
+      current = false;
+      window.clearTimeout(timer);
+    };
+  }, [open, query]);
 
   useEffect(() => {
     function handleGlobalKeyDown(event: KeyboardEvent) {
@@ -71,8 +165,8 @@ export default function DesktopQuickSwitcher() {
   }, [open]);
 
   useEffect(() => {
-    setActiveIndex((current) => Math.min(current, Math.max(0, filtered.length - 1)));
-  }, [filtered.length]);
+    setActiveIndex((current) => Math.min(current, Math.max(0, results.length - 1)));
+  }, [results.length]);
 
   function navigate(path: string) {
     setOpen(false);
@@ -96,13 +190,13 @@ export default function DesktopQuickSwitcher() {
     if (event.defaultPrevented) return;
     if (event.key === 'ArrowDown') {
       event.preventDefault();
-      setActiveIndex((current) => Math.min(current + 1, filtered.length - 1));
+      setActiveIndex((current) => Math.min(current + 1, results.length - 1));
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
       setActiveIndex((current) => Math.max(0, current - 1));
     } else if (event.key === 'Enter') {
       event.preventDefault();
-      const selected = filtered[activeIndex];
+      const selected = results[activeIndex];
       if (selected) navigate(selected.path);
     }
   }
@@ -110,13 +204,13 @@ export default function DesktopQuickSwitcher() {
   function handleInputKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
     if (event.key === 'ArrowDown') {
       event.preventDefault();
-      setActiveIndex((current) => Math.min(current + 1, filtered.length - 1));
+      setActiveIndex((current) => Math.min(current + 1, results.length - 1));
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
       setActiveIndex((current) => Math.max(0, current - 1));
     } else if (event.key === 'Enter') {
       event.preventDefault();
-      const selected = filtered[activeIndex];
+      const selected = results[activeIndex];
       if (selected) navigate(selected.path);
     }
   }
@@ -162,50 +256,50 @@ export default function DesktopQuickSwitcher() {
                   setActiveIndex(0);
                 }}
                 onKeyDown={handleInputKeyDown}
-                placeholder="Search destinations"
-                aria-label="Search destinations"
+                placeholder="Search Dokkit"
+                aria-label="Search Dokkit"
                 aria-controls="desk-quick-switcher-results"
                 aria-expanded="true"
                 role="combobox"
                 aria-autocomplete="list"
               />
             </div>
-            <div className="desk-quick-switcher__list" id="desk-quick-switcher-results" role="listbox" aria-label="Destinations">
-              {filtered.length ? (
-                (['Workspace', 'System'] as const).map((group) => {
-                  const items = filtered.filter((item) => item.group === group);
-                  if (!items.length) return null;
-                  return (
-                    <div key={group}>
-                      <div className="desk-quick-switcher__group">{group}</div>
-                      {items.map((item) => {
-                        const index = filtered.indexOf(item);
-                        const active = index === activeIndex;
-                        return (
-                          <button
-                            key={item.path}
-                            type="button"
-                            role="option"
-                            aria-selected={active}
-                            className="desk-quick-switcher__option"
-                            onMouseEnter={() => setActiveIndex(index)}
-                            onClick={() => navigate(item.path)}
-                          >
-                            <span className="desk-quick-switcher__icon" aria-hidden="true">{item.glyph}</span>
-                            <span className="desk-quick-switcher__copy">
-                              <strong>{item.label}</strong>
-                              <small>{item.description}</small>
-                            </span>
-                            {item.path === pathname ? <kbd>Current</kbd> : null}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  );
-                })
-              ) : (
-                <div className="desk-quick-switcher__empty">No destinations match “{query}”.</div>
-              )}
+            <div className="desk-quick-switcher__list" id="desk-quick-switcher-results" role="listbox" aria-label="Destinations and records">
+              {(['Workspace', 'Records', 'System'] as const).map((group) => {
+                const items = results.filter((item) => item.group === group);
+                if (!items.length) return null;
+                return (
+                  <div key={group}>
+                    <div className="desk-quick-switcher__group">{group}</div>
+                    {items.map((item) => {
+                      const index = results.indexOf(item);
+                      const active = index === activeIndex;
+                      return (
+                        <button
+                          key={item.path}
+                          type="button"
+                          role="option"
+                          aria-selected={active}
+                          className="desk-quick-switcher__option"
+                          onMouseEnter={() => setActiveIndex(index)}
+                          onClick={() => navigate(item.path)}
+                        >
+                          <span className="desk-quick-switcher__icon" aria-hidden="true">{item.glyph}</span>
+                          <span className="desk-quick-switcher__copy">
+                            <strong>{item.label}</strong>
+                            <small>{item.description}</small>
+                          </span>
+                          {'kind' in item ? <kbd>{item.kind}</kbd> : item.path === pathname ? <kbd>Current</kbd> : null}
+                        </button>
+                      );
+                    })}
+                  </div>
+                );
+              })}
+              {searchingRecords ? <div className="desk-quick-switcher__empty">Searching Jobs, Meetings and Trips…</div> : null}
+              {!results.length && !searchingRecords ? (
+                <div className="desk-quick-switcher__empty">{recordSearchFailed ? 'Record search is unavailable. Try again.' : 'No destinations or records match this search.'}</div>
+              ) : null}
             </div>
             <footer className="desk-quick-switcher__footer">
               <span><kbd>↑</kbd> <kbd>↓</kbd> Select</span>

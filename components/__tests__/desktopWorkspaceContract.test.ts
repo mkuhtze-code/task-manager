@@ -16,6 +16,14 @@ describe('desktop workspace foundation', () => {
     expect(launcher).toContain('aria-modal="true"');
     expect(launcher).toContain('Today');
     expect(launcher).toContain('Travel');
+    expect(launcher).toContain("supabase.from('jobs')");
+    expect(launcher).toContain("supabase.from('meetings')");
+    expect(launcher).toContain("supabase.from('trips')");
+    expect(launcher).toContain(".eq('user_id', userId)");
+    expect(launcher).toContain('Searching Jobs, Meetings and Trips');
+    expect(launcher).toContain("path: \`/jobs/\${job.id}\`");
+    expect(launcher).toContain("path: \`/meetings/\${meeting.id}\`");
+    expect(launcher).toContain("path: \`/travel/\${trip.id}\`");
     expect(css).toContain('.desk-quick-switcher__dialog');
   });
 
