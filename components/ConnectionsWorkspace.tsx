@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { authedFetch, authedGet, apiUrl } from '@/lib/authedFetch';
 import { supabase } from '@/lib/supabaseClient';
+import GoogleDriveWorkspaceSettings from '@/components/GoogleDriveWorkspaceSettings';
 
 type Mailbox = { address: string; local_part?: string; allow_from?: string[] | null; created_at: string } | null;
 
@@ -117,6 +118,7 @@ export default function ConnectionsWorkspace() {
         {!loading ? <div className="incoming-page__sender-rules"><label htmlFor="connections-mailbox-alias">Personal address <span>(letters, numbers, dots or hyphens)</span></label><div className="incoming-page__sender-row"><input id="connections-mailbox-alias" value={mailboxAlias} onChange={(event) => setMailboxAlias(event.target.value)} placeholder="milesk" maxLength={30} /><button type="button" className="btn btn-secondary" disabled={busy || !mailboxAlias.trim()} onClick={() => void (mailbox ? saveMailboxAlias() : createMailbox())}>{mailbox ? 'Save address' : 'Create address'}</button></div><small>Your address will end in @inbox.dokkit.space. Address names must be unique.</small></div> : null}
         {mailbox ? <div className="incoming-page__sender-rules"><label htmlFor="connections-allow-from">Accepted senders <span>(comma-separated email addresses)</span></label><div className="incoming-page__sender-row"><input id="connections-allow-from" value={mailFrom} onChange={(event) => setMailFrom(event.target.value)} placeholder="Leave blank to accept any sender" /><button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void saveAllowFrom()}>Save sender rule</button></div><small>{mailbox.allow_from?.length ? 'Only these senders can submit work to this address.' : 'Any sender can submit work to this private address. Attachments are not processed.'}</small></div> : null}
       </section>
+      <GoogleDriveWorkspaceSettings />
       <section className="incoming-page__mailbox">
         <div className="incoming-page__mailbox-copy"><span>AI ASSISTANTS & MCP</span><strong>Claude and connected agents</strong><small>Manage OAuth access, legacy API keys and the Dokkit MCP connection.</small></div>
         <div className="incoming-page__mailbox-actions"><Link className="btn btn-steel" href="/integrations/claude">Manage Claude & MCP</Link></div>
