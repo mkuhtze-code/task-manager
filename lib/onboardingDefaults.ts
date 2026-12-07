@@ -23,8 +23,20 @@ export function getOnboardingDefaults(answers: OnboardingAnswers): OnboardingDef
     softCostScale = 1.25;
   } else if (role === 'student') {
     softCostScale = 0.95;
+    // Assessment-heavy periods tend to contain larger, less interruptible work.
+    if ((answers.studentPressures ?? []).some((p) => ['assignments', 'exams', 'research', 'group_projects'].includes(p))) {
+      softCostScale = 1.05;
+    }
   } else if (role === 'personal') {
     softCostScale = 0.85;
+  }
+
+  // The day-shape answers tune the initial estimate floor. These remain
+  // conservative priors and are replaced by observed task durations.
+  if (dayShape === 'one_location_interruptions' || answers.dayFeel === 'interrupt_driven') {
+    softCostScale = Math.max(softCostScale, 1.1);
+  } else if (answers.dayFeel === 'project_based') {
+    softCostScale = Math.max(softCostScale, 1.05);
   }
 
   // ── Same-day protection ─────────────────────────────────────────
@@ -57,6 +69,14 @@ export function getOnboardingDefaults(answers: OnboardingAnswers): OnboardingDef
     dayEaters.includes('meetings') ||
     workType === 'client_services' ||
     role === 'knowledge_worker';
+
+  // Unexpected work is a strong signal that Jobs should be easier to reach,
+  // without forcing a project workflow on users who did not select one.
+  if (
+    role === 'professional' &&
+    dayEaters.includes('unexpected_jobs') &&
+    jobsEmphasis === 'light'
+  ) jobsEmphasis = 'medium';
 
   // ── Summary lines for confirmation screen ───────────────────────
   const summaryLines = buildSummaryLines(answers, {
@@ -121,6 +141,12 @@ function buildSummaryLines(
   }
   if (flags.highMeetings) {
     lines.push('Meetings count clearly against the day.');
+  }
+  if (answers.hasFixedCommitments === 'yes' || answers.hasFixedCommitments === 'sometimes') {
+    lines.push('Your planning defaults leave fixed commitments in control of the available day.');
+  }
+  if (answers.helpWith?.includes('rolling_over')) {
+    lines.push('Carry decisions are tuned to make unfinished work easier to disposition deliberately.');
   }
 
   return lines.slice(0, 4);
