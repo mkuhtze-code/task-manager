@@ -745,3 +745,49 @@
 .drive-rule-builder input{width:100%;margin-bottom:8px;padding:8px 9px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--paper);color:var(--ink);font:inherit;font-size:11px}
 .drive-rule-list__row{justify-content:flex-start;padding:9px 0;border-bottom:1px solid var(--line)}
 .drive-rule-list__priority{display:grid;place-items:center;width:28px;height:28px;flex:0 0 28px;border:1px solid var(--line);border-radius:var(--radius-sm);color:var(--ink-muted);font-size:10px;font-variant-numeric:tabular-nums}
+
+/* Meetings desktop workspace — register, conversation canvas and inspector. */
+.desk-meetings-register,.desk-meetings-overview,.desk-meeting-navigator,.desk-meeting-inspector{display:flex;flex-direction:column;gap:13px;min-width:0;padding:16px 12px}
+.desk-meetings-register__heading,.desk-meetings-overview__heading,.desk-meeting-navigator__heading,.desk-meeting-inspector__heading{display:flex;flex-direction:column;gap:4px;padding:2px 8px 11px;border-bottom:1px solid var(--line)}
+.desk-meetings-register__heading>span,.desk-meetings-overview__heading>span,.desk-meeting-navigator__heading>span,.desk-meeting-inspector__heading>span{color:var(--ink-muted);font-size:9px;font-weight:750;letter-spacing:.12em}
+.desk-meetings-register__heading strong,.desk-meetings-overview__heading strong,.desk-meeting-navigator__heading strong,.desk-meeting-inspector__heading strong{color:var(--ink);font-size:15px;font-weight:720;letter-spacing:-.025em}
+.desk-meetings-register__heading small{color:var(--ink-muted);font-size:10px}
+.desk-meetings-register__search{display:flex;flex-direction:column;gap:5px;padding:0 6px}
+.desk-meetings-register__search span,.desk-meetings-register__date>span{color:var(--ink-muted);font-size:10px;font-weight:650}
+.desk-meetings-register__search input{width:100%;min-width:0;padding:9px 10px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--paper);color:var(--ink);font:inherit;font-size:11px}
+.desk-meetings-register__filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.desk-meetings-register__filters button{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;padding:8px;border:1px solid var(--line);border-radius:var(--radius-sm);background:transparent;color:var(--ink-muted);cursor:pointer;font:inherit;font-size:10px}
+.desk-meetings-register__filters button strong{color:var(--ink);font-size:15px;font-variant-numeric:tabular-nums}
+.desk-meetings-register__filters button.is-active{border-color:color-mix(in srgb,var(--steel) 55%,var(--line));background:color-mix(in srgb,var(--steel) 8%,var(--paper));color:var(--ink)}
+.desk-meetings-register__date{display:flex;flex-direction:column;gap:5px;padding:0 6px 10px;border-bottom:1px solid var(--line)}
+.desk-meetings-register__list,.desk-meeting-navigator__list{display:flex;flex-direction:column;gap:3px;min-width:0}
+.desk-meetings-register__item,.desk-meeting-navigator__item{display:flex;flex-direction:column;gap:4px;min-width:0;padding:9px 10px;border-radius:var(--radius-sm);color:var(--ink);text-decoration:none}
+.desk-meetings-register__item:hover,.desk-meeting-navigator__item:hover{background:color-mix(in srgb,var(--steel) 7%,var(--paper))}
+.desk-meetings-register__item-copy{display:flex;flex-direction:column;gap:4px;min-width:0}
+.desk-meetings-register__item strong,.desk-meeting-navigator__item strong{overflow:hidden;font-size:11px;font-weight:650;text-overflow:ellipsis;white-space:nowrap}
+.desk-meetings-register__item small,.desk-meeting-navigator__item small,.desk-meetings-register__item-meta{color:var(--ink-muted);font-size:9px}
+.desk-meetings-register__item-meta{align-self:flex-start}
+.desk-meetings-register__empty,.desk-meeting-navigator__empty{padding:8px;color:var(--ink-muted);font-size:11px}
+.desk-meetings-overview__metrics,.desk-meeting-inspector__metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.desk-meetings-overview__metrics>div,.desk-meeting-inspector__metrics>div{display:flex;flex-direction:column;gap:4px;padding:11px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--paper)}
+.desk-meetings-overview__metrics strong,.desk-meeting-inspector__metrics strong{color:var(--ink);font-size:21px;font-weight:700;font-variant-numeric:tabular-nums}
+.desk-meetings-overview__metrics span,.desk-meeting-inspector__metrics span{color:var(--ink-muted);font-size:10px}
+.desk-meetings-overview__section,.desk-meeting-inspector__body section{display:flex;flex-direction:column;gap:7px;padding:0 4px 13px;border-bottom:1px solid var(--line)}
+.desk-meetings-overview__section h2,.desk-meeting-inspector__body h2{display:flex;justify-content:space-between;gap:8px;margin:0;color:var(--ink);font-size:11px;font-weight:750}
+.desk-meetings-overview__section>strong{font-size:20px;font-variant-numeric:tabular-nums}
+.desk-meetings-overview__section p,.desk-meeting-inspector__body p,.desk-meeting-inspector__body small{margin:0;color:var(--ink-muted);font-size:10px;line-height:1.5}
+.desk-meetings-overview__section a,.desk-meeting-inspector__body a{display:flex;flex-direction:column;gap:4px;color:var(--steel);font-size:11px;font-weight:650;text-decoration:none}
+.desk-meetings-overview__section a small{color:var(--ink-muted);font-size:9px}
+.desk-meeting-navigator__divider{height:1px;margin:2px 8px;background:var(--line)}
+.desk-meeting-navigator__sections{display:flex;flex-direction:column;gap:3px}
+.desk-meeting-navigator__sections a{padding:8px 10px;border-radius:var(--radius-sm);color:var(--ink-muted);font-size:11px;font-weight:600;text-decoration:none}
+.desk-meeting-navigator__sections a:hover{background:color-mix(in srgb,var(--steel) 7%,var(--paper));color:var(--ink)}
+.desk-meeting-inspector__tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.desk-meeting-inspector__tabs button{padding:8px 4px;border:0;border-radius:var(--radius-sm);background:transparent;color:var(--ink-muted);cursor:pointer;font:inherit;font-size:10px;font-weight:650}
+.desk-meeting-inspector__tabs button.is-active{background:color-mix(in srgb,var(--steel) 10%,var(--paper));color:var(--ink)}
+.desk-meeting-inspector__body{display:flex;flex-direction:column;gap:12px;min-width:0}
+.desk-meeting-inspector__action{display:flex;flex-direction:column;gap:3px;padding:8px 0;border-bottom:1px solid var(--line)}
+.desk-meeting-inspector__action span{color:var(--ink);font-size:10px;line-height:1.45}
+.desk-meeting-inspector__action small{color:var(--ink-muted);font-size:9px}
+@media(min-width:768px){.meetings-shell>.surface-controls{display:none}.meeting-detail-content #meeting-attendees,.meeting-detail-content #meeting-decisions,.meeting-detail-content #meeting-actions{display:none}}
+@media(prefers-reduced-motion:reduce){.desk-meetings-register__item,.desk-meeting-navigator__item{transition:none}}
