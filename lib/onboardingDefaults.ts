@@ -38,12 +38,19 @@ export function getOnboardingDefaults(answers: OnboardingAnswers): OnboardingDef
   } else if (answers.dayFeel === 'project_based') {
     softCostScale = Math.max(softCostScale, 1.05);
   }
+  if (answers.helpWith?.includes('work_life_balance')) {
+    softCostScale = Math.max(softCostScale, 1.05);
+  }
 
   // ── Same-day protection ─────────────────────────────────────────
   let sameDayProtection: OnboardingDefaults['sameDayProtection'] = 'medium';
   if (carry === 'prefer_same_day') sameDayProtection = 'high';
   else if (carry === 'mostly_moves') sameDayProtection = 'low';
   else if (role === 'personal') sameDayProtection = 'low';
+  if (
+    carry === 'unsure' &&
+    (answers.hasFixedCommitments === 'yes' || answers.helpWith?.includes('rolling_over'))
+  ) sameDayProtection = 'high';
 
   // ── Jobs emphasis ───────────────────────────────────────────────
   let jobsEmphasis: OnboardingDefaults['jobsEmphasis'] = 'light';
@@ -143,10 +150,13 @@ function buildSummaryLines(
     lines.push('Meetings count clearly against the day.');
   }
   if (answers.hasFixedCommitments === 'yes' || answers.hasFixedCommitments === 'sometimes') {
-    lines.push('Your planning defaults leave fixed commitments in control of the available day.');
+    lines.push('Fixed commitments get stronger protection when Dokkit decides what work can fit around them.');
   }
-  if (answers.helpWith?.includes('rolling_over')) {
-    lines.push('Carry decisions are tuned to make unfinished work easier to disposition deliberately.');
+  if (answers.studentPressures?.length) {
+    lines.push('Initial study-task estimates include a small buffer for assessment-heavy work.');
+  }
+  if (answers.helpWith?.includes('rolling_over') && answers.carryStyle === 'unsure') {
+    lines.push('Unfinished work starts with stronger same-day protection until Dokkit learns your pattern.');
   }
 
   return lines.slice(0, 4);
