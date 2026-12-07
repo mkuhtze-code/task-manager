@@ -128,7 +128,7 @@ export function TodayDayObject({
         onDragLeave={isDesktop && onEmailDrop ? event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setEmailDragActive(false); } : undefined}
         onDrop={isDesktop && onEmailDrop ? event => { if (isInternalTaskDrag(Array.from(event.dataTransfer.types))) { event.stopPropagation(); return; } event.preventDefault(); event.stopPropagation(); dragDepth.current = 0; setEmailDragActive(false); void readDroppedEmail(event.dataTransfer).then(parsed => { if (parsed) onEmailDropRef.current?.(parsed); }); } : undefined}
       >
-        {emailDragActive ? <div className="today-email-drop-veil" role="status"><span className="today-email-drop-veil__mark">＋</span><strong>Add to Dokkit</strong><span>Release to interpret the email and review what belongs in your day</span></div> : null}
+        {emailDragActive ? <div className="today-email-drop-veil" role="status"><span className="today-email-drop-veil__mark">+</span><strong>Add to Dokkit</strong><span>Release to interpret the email and review what belongs in your day</span></div> : null}
         <TodayPeriodBoard
           taskLoadError={taskLoadError}
           overloaded={overloaded}

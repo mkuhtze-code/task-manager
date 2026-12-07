@@ -480,7 +480,7 @@ export default function TravelHome() {
                 })}
                 {!sections.some((section) => section.items.length > 0) ? <p className="desk-travel-register__empty">No trips match this view.</p> : null}
               </nav>
-              <button type="button" className="desk-travel-register__create" onClick={openCreate}>＋ Plan a trip</button>
+              <button type="button" className="desk-travel-register__create" onClick={openCreate}>+ Plan a trip</button>
             </aside>
           </DesktopWorkspaceSlot>
           <DesktopWorkspaceSlot region="inspector">
