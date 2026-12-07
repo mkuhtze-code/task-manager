@@ -23,6 +23,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '20'
+          # Requires package-lock.json to be committed and in sync.
+          cache: 'npm'
 
       # npm 10.8.2 can crash in Arborist peer-set resolution ("edgesOut")
       # with this dependency graph. npm 11.6.0+ includes the upstream fix.
@@ -33,7 +35,9 @@ jobs:
         run: npm install --global npm@11.19.1 2>&1 | tee npm-update.log
 
       - name: Install dependencies
-        run: npm install 2>&1 | tee install.log
+        # npm ci installs exactly the committed lockfile and fails if it drifts
+        # from package.json, so a green run means the same tree as every other run.
+        run: npm ci 2>&1 | tee install.log
 
       # The complete repository suite is a required CI gate. Known failures
       # must be fixed before merging rather than hidden behind phase-specific checks.
@@ -74,5 +78,67 @@ jobs:
         with:
           name: web-ci-diagnostics-${{ github.run_id }}
           path: '*.log'
+          if-no-files-found: ignore
+          retention-days: 7
+
+  visual:
+    name: Visual + interaction (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci --silent
+
+      - name: Install Chromium
+        # The runner image already carries the browser's system libraries. Piping
+        # the output through tail keeps ~1,500 lines of apt noise out of the log,
+        # which is what buried the test failures when this job first went red.
+        # `bash` here is -e -o pipefail, so a failed install still fails the step.
+        run: npx playwright install --with-deps chromium 2>&1 | tail -20
+
+      # The suite screenshots a production build, not `next dev`, so what is
+      # captured is what ships. Validation gates run in the quality job.
+      - name: Build
+        # The route table alone is ~120 lines of build output; redirecting it keeps
+        # the log short enough that the test failures that follow are reachable.
+        run: npx next build > next-build.log 2>&1 || { tail -40 next-build.log; exit 1; }
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: public-anon-key-for-ci
+          SUPABASE_SERVICE_ROLE_KEY: service-role-key-for-ci
+
+      - name: Visual and interaction tests
+        # A rendering change can break all 48 baselines at once. Keep the log to a
+        # summary plus each diff's bounding box: 48 full failure blocks push the
+        # useful detail past any log viewer, and the report artifact keeps it all.
+        run: |
+          set +e
+          npx playwright test --max-failures=5 > visual-tests.log 2>&1
+          status=$?
+          grep -E "^ +[0-9]+\) |pixels \\(ratio|Snapshot:" visual-tests.log | sed 's/^ *//' | head -40
+          node scripts/visual-diff-report.mjs test-results || true
+          exit $status
+
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-${{ github.run_id }}
+          path: |
+            visual-report/
+            test-results/
           if-no-files-found: ignore
           retention-days: 7

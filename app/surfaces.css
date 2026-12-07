@@ -6624,3 +6624,39 @@ a.selected-day-item:focus-visible {
   .surface-transition-panel { padding: 13px; }
   .surface-transition-panel__route { flex-wrap: wrap; }
 }
+
+/* Active-trip awareness banner (TravelAwarenessBanner).
+ * It is a <button>, so it has to opt back into the document's type: a button
+ * without `font: inherit` renders in the browser's default form font, which is a
+ * different typeface on every operating system. */
+.travel-aware-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  margin: 0 0 var(--space-3, 12px);
+  padding: 10px 14px;
+  border: 1px solid var(--line-strong, rgba(26, 41, 51, .24));
+  border-radius: var(--radius-md, 12px);
+  background: color-mix(in srgb, var(--steel, #2451d4) 6%, transparent);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.travel-aware-banner:hover { border-color: var(--steel, #2451d4); }
+.travel-aware-banner-top { display: flex; align-items: center; gap: 8px; }
+.travel-aware-banner-title {
+  flex: 1; min-width: 0;
+  font-size: 13px; font-weight: 700; letter-spacing: -.01em;
+}
+.travel-aware-banner-meta { font-weight: 600; color: var(--ink-muted, #5b646b); }
+.travel-aware-banner-chev { color: var(--ink-muted, #5b646b); font-weight: 700; }
+.travel-aware-banner-sub {
+  padding-left: 18px;
+  overflow: hidden;
+  color: var(--ink-muted, #5b646b);
+  font-size: 12px; line-height: 1.35;
+  text-overflow: ellipsis; white-space: nowrap;
+}
+.travel-aware-banner-until { color: var(--ink-muted, #5b646b); }

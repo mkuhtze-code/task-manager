@@ -11,6 +11,6 @@ export default function SurfaceInstrument(p:SurfaceInstrumentProps) {
    <div className="ins-surface-instrument__identity"><p className="ins-surface-instrument__eyebrow">{p.kicker}</p><h1>{p.title}</h1></div>
    <div className="ins-surface-instrument__readout" aria-live="polite" data-testid={p.readoutTestId}><span className="ins-surface-instrument__readout-label">{p.signalLabel}</span><strong className="ins-surface-instrument__signal" data-testid={p.signalTestId}>{p.signal}</strong>{p.meta?<span className="ins-surface-instrument__meta" data-attention={p.metaAttention?'true':'false'}>{p.meta}</span>:null}</div>
   </div>
-  <div className="ins-surface-instrument__command"><span className="ins-surface-instrument__command-context">{p.surface==='jobs'?'WORK REGISTER':p.surface==='meetings'?'CONVERSATION RECORD':'MOVEMENT PLAN'}</span>{p.onPrimary&&p.primaryLabel?<button type="button" className="btn-steel ins-surface-instrument__action" onClick={p.onPrimary} data-testid={p.primaryTestId}><span aria-hidden="true">＋</span>{p.primaryLabel}</button>:null}</div>
+  <div className="ins-surface-instrument__command"><span className="ins-surface-instrument__command-context">{p.surface==='jobs'?'WORK REGISTER':p.surface==='meetings'?'CONVERSATION RECORD':'MOVEMENT PLAN'}</span>{p.onPrimary&&p.primaryLabel?<button type="button" className="btn-steel ins-surface-instrument__action" onClick={p.onPrimary} data-testid={p.primaryTestId}><span aria-hidden="true">+</span>{p.primaryLabel}</button>:null}</div>
  </section>;
 }

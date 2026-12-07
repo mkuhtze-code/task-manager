@@ -3,5 +3,9 @@
 .next/
 node_modules/
 next-env.d.ts
-package-lock.json
 tsconfig.tsbuildinfo
+
+# Playwright output (baselines under tests/visual/__screenshots__ are committed)
+test-results/
+visual-report/
+playwright-report/
