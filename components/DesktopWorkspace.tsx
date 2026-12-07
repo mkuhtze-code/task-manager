@@ -8,6 +8,7 @@ import {
   useMemo,
   useState,
   type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
@@ -78,7 +79,7 @@ export default function DesktopWorkspace({
     }
   }
 
-  function resizeFromKeyboard(event: React.KeyboardEvent<HTMLDivElement>) {
+  function resizeFromKeyboard(event: ReactKeyboardEvent<HTMLDivElement>) {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();
     const delta = event.key === 'ArrowLeft' ? 16 : -16;
