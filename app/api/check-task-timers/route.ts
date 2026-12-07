@@ -18,7 +18,16 @@ function fmtMinsServer(mins: number): string {
   return r === 0 ? `${h}h` : `${h}h ${r}m`;
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const expectedSecret = process.env.CRON_CHECK_SECRET;
+  const suppliedSecret = req.nextUrl.searchParams.get('secret');
+
+  // This route performs a global admin-backed sweep. It must only be invoked
+  // by the configured cron caller; a missing secret configuration fails closed.
+  if (!expectedSecret || suppliedSecret !== expectedSecret) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
   const now = new Date();
 
   const { data: activeTasks, error } = await supabaseAdmin

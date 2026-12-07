@@ -35,12 +35,10 @@ jobs:
       - name: Install dependencies
         run: npm install 2>&1 | tee install.log
 
-      # Keep the broad repository suite visible while its known baseline failures
-      # are repaired separately. The phase-specific regression gates below and
-      # the production build remain blocking.
-      - name: Full test suite (blocking)
+      # The complete repository suite is a required CI gate. Known failures
+      # must be fixed before merging rather than hidden behind phase-specific checks.
+      - name: Full test suite
         run: npm test 2>&1 | tee full-suite.log
-        continue-on-error: true
 
       - name: Day intelligence product loop (review → board → capacity → close)
         run: npx vitest run lib/capture/__tests__/enrich.test.ts lib/enrichment/__tests__/captureProposalSchema.test.ts lib/today/__tests__/dayIntelligenceLoop.test.ts lib/today/dayPresentation.test.ts lib/today/__tests__/dayCapacity.test.ts lib/todayCapacityProgress.test.ts components/__tests__/dayIntelligenceProductPath.test.ts components/__tests__/todayHeaderExperience.test.tsx components/__tests__/dayLoopActConstruction.test.ts components/today/__tests__/todayHeaderCompact.test.tsx 2>&1 | tee day-intelligence-product-loop.log
