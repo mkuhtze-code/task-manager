@@ -56,7 +56,7 @@ describe('onboarding profile defaults', () => {
       travel_emphasis: false,
       meetings_emphasis: true,
       same_day_protection: 'low',
-      sort_mode: 'capacity_first',
+      sort_mode: 'due_today_first',
       soft_cost_scale: 1.15,
     });
 
@@ -64,7 +64,7 @@ describe('onboarding profile defaults', () => {
     expect(profile.travelEmphasis).toBe(false);
     expect(profile.meetingsEmphasis).toBe(true);
     expect(profile.sameDayProtection).toBe('low');
-    expect(profile.suggestedSortMode).toBe('capacity_first');
+    expect(profile.suggestedSortMode).toBe('due_today_first');
     expect(profile.softCostScale).toBe(1.15);
   });
 });
