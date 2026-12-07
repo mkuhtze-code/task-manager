@@ -103,7 +103,11 @@ jobs:
         run: npm ci
 
       - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+        # The runner image already carries the browser's system libraries. Piping
+        # the output through tail keeps ~1,500 lines of apt noise out of the log,
+        # which is what buried the test failures when this job first went red.
+        # `bash` here is -e -o pipefail, so a failed install still fails the step.
+        run: npx playwright install --with-deps chromium 2>&1 | tail -20
 
       # The suite screenshots a production build, not `next dev`, so what is
       # captured is what ships. Validation gates run in the quality job.
@@ -115,7 +119,10 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: service-role-key-for-ci
 
       - name: Visual and interaction tests
-        run: npx playwright test
+        # A rendering change can break all 48 baselines at once, and 48 failure
+        # blocks push the useful detail past any log viewer. Stop after the first
+        # few; the uploaded report still holds every diff.
+        run: npx playwright test --max-failures=5
 
       - name: Upload Playwright report
         if: always()
