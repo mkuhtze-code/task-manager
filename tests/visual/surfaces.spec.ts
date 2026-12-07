@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { preparePage } from './support/session';
-import { stubBackend, gotoSurface, settle } from './support/app';
+import { stubBackend, gotoSurface, settle, settleChrome } from './support/app';
 
 /**
  * The eight key surfaces, captured at every viewport and in both themes.
@@ -65,6 +65,10 @@ for (const surface of SURFACES) {
     }
     await page.waitForLoadState('networkidle').catch(() => {});
     await settle(page);
+    // The dock shows its Incoming action once the proposal count arrives; the
+    // fixtures always provide pending work, except on Incoming itself, which
+    // suppresses the action by design.
+    await settleChrome(page, !surface.path.startsWith('/app/incoming'));
 
     // Guard 1: this is the intended surface, not an error page or a gate redirect.
     const body = await page.evaluate(() => document.body.innerText);

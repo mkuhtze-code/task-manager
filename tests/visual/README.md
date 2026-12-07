@@ -87,6 +87,33 @@ review the diff rather than editing rows to make a failing run pass.
 The clock is frozen (`page.clock.setFixedTime`) so dates and "Today" do not move
 between runs.
 
+## Fonts are pinned, including the platform fallbacks
+
+`fixtures/fonts/` holds the exact woff2 files the app requests from Google Fonts,
+and `support/fonts.ts` serves them locally for the `<link>` in `app/layout.tsx`, so
+type metrics never depend on a CDN. Two things need more than that:
+
+- **The mono role.** `--font-mono` in `app/tokens.css` is `ui-monospace`, which is
+  the operating system's monospace font — deliberately, so Dokkit reads natively on
+  each platform. The trade-off is that it is a *different font on every machine*, and a
+  mono label re-wraps by a character or two between a Mac, a runner and this
+  container. The stylesheet appends a suite-only `:root:root` override that pins the
+  mono role to the JetBrains Mono bytes already vendored here, so baselines are
+  comparable. Production is untouched.
+- **Pictographs.** Arrows (`→`, `←`) sit outside every subset's `unicode-range` in
+  the Google stylesheet, so they would fall through to whichever system font happens
+  to carry them. A second face, `Dokkit Pinned Symbols`, routes `U+2190-21FF` and
+  friends to the pinned Inter bytes, and the pinned sans/mono stacks name it.
+
+If a new glyph renders differently between machines, the fix is to pin the font that
+carries it, not to raise the diff threshold.
+
+The chrome also has to finish loading before a capture: `SystemDock` fetches the
+pending-proposal count and only then shows its Incoming action, which changes how
+many tabs the dock holds and how far their labels truncate. `settleChrome` waits for
+that state (`data-has-incoming`) before the screenshot, so a slow runner cannot
+photograph the dock on either side of one request.
+
 ## Baselines are generated on Linux (CI), never on macOS
 
 Screenshot baselines are produced by Chromium on Linux, which is also what CI runs.

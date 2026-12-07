@@ -176,6 +176,27 @@ export async function settle(page: Page) {
   await page.waitForTimeout(250);
 }
 
+/**
+ * Waits until the app chrome has finished its own asynchronous work.
+ *
+ * The instrument dock loads the pending-proposal count and only then shows the
+ * Incoming action, which changes how many tabs the dock holds and how far each
+ * label is truncated. That is one request, so a screenshot taken either side of
+ * it differs across the whole bottom bar; waiting for the dock to report its
+ * final state makes the capture the same every time.
+ */
+export async function settleChrome(page: Page, expectIncoming: boolean) {
+  await page.waitForFunction(
+    (want) => {
+      const dock = document.querySelector('[data-instrument-dock]') as HTMLElement | null;
+      if (!dock) return true;
+      return dock.dataset.hasIncoming === String(want);
+    },
+    expectIncoming,
+    { timeout: 15_000 }
+  );
+}
+
 /** Navigates to a surface under the app's `/app` basePath and settles. */
 export async function gotoSurface(page: Page, path: string) {
   await page.goto(path, { waitUntil: 'load' });
