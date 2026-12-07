@@ -43,6 +43,7 @@ export default function DesktopQuickSwitcher() {
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const [recordResults, setRecordResults] = useState<RecordResult[]>([]);
+  const [recordQuery, setRecordQuery] = useState('');
   const [searchingRecords, setSearchingRecords] = useState(false);
   const [recordSearchFailed, setRecordSearchFailed] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -60,13 +61,14 @@ export default function DesktopQuickSwitcher() {
   const results: LauncherResult[] = useMemo(() => {
     const needle = query.trim();
     if (needle.length < 2) return filteredDestinations;
-    return [...filteredDestinations, ...recordResults];
-  }, [filteredDestinations, query, recordResults]);
+    return [...filteredDestinations, ...(recordQuery === needle ? recordResults : [])];
+  }, [filteredDestinations, query, recordQuery, recordResults]);
 
   useEffect(() => {
     const needle = query.trim();
     if (!open || needle.length < 2) {
       setRecordResults([]);
+      setRecordQuery('');
       setSearchingRecords(false);
       setRecordSearchFailed(false);
       return;
@@ -75,12 +77,14 @@ export default function DesktopQuickSwitcher() {
     let current = true;
     const timer = window.setTimeout(async () => {
       setSearchingRecords(true);
+      setRecordQuery('');
       setRecordSearchFailed(false);
       const { data: userResult, error: userError } = await supabase.auth.getUser();
       if (!current) return;
       const userId = userResult.user?.id;
       if (userError || !userId) {
         setRecordResults([]);
+        setRecordQuery(needle);
         setRecordSearchFailed(true);
         setSearchingRecords(false);
         return;
@@ -122,6 +126,7 @@ export default function DesktopQuickSwitcher() {
           glyph: 'R',
         })),
       ]);
+      setRecordQuery(needle);
       setSearchingRecords(false);
     }, 180);
 
