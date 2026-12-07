@@ -1513,7 +1513,7 @@
 .capture-gemini-suggestion__copy small { color: var(--ink-muted); font-size: 9px; line-height: 1.35; }
 .capture-gemini-suggestion__actions { display: flex; flex: 0 0 auto; gap: 5px; }
 .capture-gemini-suggestion__actions button { min-height: 32px; padding: 0 9px; border: 1px solid var(--line); border-radius: 7px; background: var(--paper); color: var(--ink); font-size: 9px; font-weight: 780; }
-.capture-gemini-suggestion__actions button:first-child { border-color: color-mix(in srgb, var(--blue) 42%, var(--line)); color: var(--blue); }
+.capture-gemini-suggestion__actions button:first-child { border-color: color-mix(in srgb, var(--steel) 42%, var(--line)); color: var(--steel); }
 .capture-gemini-suggestion__decision { flex: 0 0 auto; color: var(--ink-muted); font-size: 9px; font-weight: 760; }
 .capture-gemini-suggestion[data-state="ignored"] { opacity: .65; }
 @media (max-width: 359px) {
@@ -3477,8 +3477,8 @@ button.ins-detail-state--error {
 /* Capture speech — live dictation state stays inside the dump workspace. */
 .capture-speech-live{display:flex;align-items:center;gap:9px;min-width:0;margin:8px 0 0;padding:8px 11px;border:1px solid var(--line);border-radius:10px;color:var(--ink-muted);font-size:12px;line-height:1.4}
 .capture-speech-live>span:first-child{flex:0 0 auto;font-weight:800}
-.capture-speech-live--listening{border-color:color-mix(in srgb,var(--blue,#2451d4) 38%,var(--line));color:var(--ink)}
-.capture-speech-live--listening>span:first-child{color:var(--blue,#2451d4);animation:capture-speech-pulse 1.2s ease-in-out infinite}
+.capture-speech-live--listening{border-color:color-mix(in srgb,var(--steel) 38%,var(--line));color:var(--ink)}
+.capture-speech-live--listening>span:first-child{color:var(--steel);animation:capture-speech-pulse 1.2s ease-in-out infinite}
 .capture-speech-live--processing{color:var(--ink)}
 .capture-speech-live--denied,.capture-speech-live--error,.capture-speech-live--unsupported{border-color:color-mix(in srgb,var(--warning,#d97706) 35%,var(--line))}
 @keyframes capture-speech-pulse{50%{opacity:.35}}

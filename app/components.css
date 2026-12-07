@@ -183,7 +183,8 @@ label,
 
 .sheet-panel,
 .capture-sheet,
-.task-detail-sheet {
+.task-detail-sheet,
+.meeting-export-sheet {
   position: relative;
   width: 100%;
   max-width: 560px;
@@ -419,6 +420,7 @@ html[data-dokkit-splash-seen="1"] .dokkit-splash-backdrop {
 .sheet-panel,
 .capture-sheet,
 .task-detail-sheet,
+.meeting-export-sheet,
 .ins-depth-sheet {
   width: min(100%, 600px);
   max-height: min(92dvh, 900px);
@@ -1207,6 +1209,13 @@ html[data-dokkit-splash-seen="1"] .dokkit-splash-backdrop {
   font-family: var(--font-sans); isolation: isolate;
 }
 .gear-dropdown:popover-open { display: flex; flex-direction: column; gap: 2px; }
+
+/* Shared utility: tabular figures for times, durations, IDs and counts. */
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
 .gear-dropdown-item {
   display: flex; width: 100%; min-height: 42px; align-items: center; padding: 0 11px;
   border: 0; border-radius: 6px; background: transparent; color: var(--ink);
