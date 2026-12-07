@@ -857,3 +857,30 @@
 .desk-workspace__main .travel-detail-surface>.task-list{flex:1 0 auto;min-height:0;overflow:visible;margin:0;padding:12px 20px 28px}
 .desk-workspace__main .travel-detail-surface>.trip-day-panel{margin:0}
 @media(prefers-reduced-motion:reduce){.desk-travel-register__item,.desk-trip-navigator__days button,.desk-trip-inspector__stop{transition:none}}
+
+
+/* Global desktop quick navigation. */
+.desk-quick-switcher{position:relative;margin:12px 4px 18px}
+.desk-quick-switcher__trigger{display:flex;width:100%;min-height:38px;align-items:center;gap:9px;padding:0 10px;border:1px solid var(--line);border-radius:var(--radius-sm);background:color-mix(in srgb,var(--paper) 88%,var(--ink) 4%);color:var(--ink-muted);cursor:pointer;font:inherit;font-size:11px;text-align:left}
+.desk-quick-switcher__trigger:hover{border-color:color-mix(in srgb,var(--steel) 45%,var(--line));color:var(--ink)}
+.desk-quick-switcher__trigger svg{width:15px;height:15px;flex:0 0 auto}
+.desk-quick-switcher__trigger kbd{margin-left:auto;padding:2px 5px;border:1px solid var(--line);border-radius:4px;background:var(--paper);color:var(--ink-muted);font:10px ui-monospace,monospace}
+.desk-quick-switcher__backdrop{position:fixed;z-index:10000;inset:0;display:flex;align-items:flex-start;justify-content:center;padding: min(18vh,140px) 20px 24px;background:rgba(12,20,28,.42);backdrop-filter:blur(3px)}
+.desk-quick-switcher__dialog{width:min(560px,100%);max-height:min(620px,72vh);display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--line);border-radius:12px;background:var(--paper);box-shadow:0 24px 80px rgba(0,0,0,.28)}
+.desk-quick-switcher__search{display:flex;align-items:center;gap:12px;padding:17px 18px;border-bottom:1px solid var(--line)}
+.desk-quick-switcher__search svg{width:18px;height:18px;flex:0 0 auto;color:var(--ink-muted)}
+.desk-quick-switcher__search input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:var(--ink);font:inherit;font-size:15px}
+.desk-quick-switcher__search input::placeholder{color:var(--ink-muted)}
+.desk-quick-switcher__list{display:flex;flex-direction:column;gap:3px;overflow-y:auto;padding:9px}
+.desk-quick-switcher__group{padding:9px 10px 5px;color:var(--ink-muted);font-size:9px;font-weight:750;letter-spacing:.1em;text-transform:uppercase}
+.desk-quick-switcher__option{display:grid;grid-template-columns:32px minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;min-height:48px;padding:7px 10px;border:0;border-radius:7px;background:transparent;color:var(--ink);cursor:pointer;text-align:left}
+.desk-quick-switcher__option:hover,.desk-quick-switcher__option[aria-selected="true"]{background:color-mix(in srgb,var(--steel) 10%,var(--paper))}
+.desk-quick-switcher__icon{display:grid;width:30px;height:30px;place-items:center;border:1px solid var(--line);border-radius:7px;color:var(--steel);font-size:12px;font-weight:750}
+.desk-quick-switcher__copy{display:flex;min-width:0;flex-direction:column;gap:3px}
+.desk-quick-switcher__copy strong{font-size:12px;font-weight:650}
+.desk-quick-switcher__copy small{color:var(--ink-muted);font-size:10px}
+.desk-quick-switcher__option kbd{color:var(--ink-muted);font:10px ui-monospace,monospace}
+.desk-quick-switcher__empty{padding:24px 12px;color:var(--ink-muted);font-size:12px;text-align:center}
+.desk-quick-switcher__footer{display:flex;align-items:center;gap:14px;padding:10px 15px;border-top:1px solid var(--line);color:var(--ink-muted);font-size:10px}
+.desk-quick-switcher__footer kbd{padding:2px 4px;border:1px solid var(--line);border-radius:4px;color:var(--ink);font:10px ui-monospace,monospace}
+@media(prefers-reduced-motion:reduce){.desk-quick-switcher__option{transition:none}}

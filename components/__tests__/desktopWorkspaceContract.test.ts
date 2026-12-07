@@ -2,6 +2,23 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 describe('desktop workspace foundation', () => {
+  it('provides a global keyboard-accessible quick navigation launcher', () => {
+    const launcher = readFileSync('components/DesktopQuickSwitcher.tsx', 'utf8');
+    const sidebar = readFileSync('components/DesktopSidebar.tsx', 'utf8');
+    const css = readFileSync('app/shell.css', 'utf8');
+    expect(sidebar).toContain('<DesktopQuickSwitcher />');
+    expect(launcher).toContain("event.key.toLowerCase() === 'k'");
+    expect(launcher).toContain('event.metaKey || event.ctrlKey');
+    expect(launcher).toContain("event.key === 'ArrowDown'");
+    expect(launcher).toContain("event.key === 'ArrowUp'");
+    expect(launcher).toContain("event.key === 'Enter'");
+    expect(launcher).toContain("event.key === 'Escape'");
+    expect(launcher).toContain('aria-modal="true"');
+    expect(launcher).toContain('Today');
+    expect(launcher).toContain('Travel');
+    expect(css).toContain('.desk-quick-switcher__dialog');
+  });
+
   it('defines the three optional workspace regions without owning domain data', () => {
     const component = readFileSync('components/DesktopWorkspace.tsx', 'utf8');
     expect(component).toContain("export type DesktopWorkspaceSurface = 'jobs' | 'meetings' | 'travel'");

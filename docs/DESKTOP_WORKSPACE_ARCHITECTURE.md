@@ -54,3 +54,10 @@ Do not preserve a conflicting desktop-only page composition merely because it al
 7. Authenticated desktop interaction and screenshot acceptance at 1024, 1280, 1440 and 1920px. Preserve the mobile acceptance tour.
 
 Jobs, Meetings and Travel workspace migrations are source-level only until authenticated desktop interaction and screenshot acceptance are completed. Travel's existing stop, booking, vault, disruption and recovery workflows remain domain-owned; this pass relocates navigation and contextual access without replacing those workflows.
+
+
+## Global interaction layer — initial implementation
+
+The desktop shell now provides a global quick-navigation launcher from the settings rail and with Ctrl/Cmd+K. It supports text filtering, arrow-key selection, Enter to navigate, Escape to dismiss, focus management and explicit accessible dialog/list semantics. The initial index covers product and system destinations; domain-object search is deliberately a later extension so it can use each domain's authoritative, permission-scoped data rather than a duplicated client-side cache.
+
+The launcher is navigation only. It does not create, edit, complete, delete or otherwise mutate domain records. Existing route IDs remain the canonical selected-object identity, so browser history continues to own object-level back/forward navigation.
