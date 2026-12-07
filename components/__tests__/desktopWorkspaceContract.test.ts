@@ -51,6 +51,23 @@ describe('desktop workspace foundation', () => {
     expect(meetingDetail).toContain('desk-meeting-inspector');
     expect(meetingDetail).toContain("desktopInspectorTab === 'people'");
     expect(meetingDetail).toContain("desktopInspectorTab === 'outcomes'");
+    const travel = readFileSync('app/travel/page.tsx', 'utf8');
+    expect(travel).toContain('desk-travel-register');
+    expect(travel).toContain('desk-travel-overview');
+    expect(travel).toContain('region="navigator"');
+    expect(travel).toContain('region="inspector"');
+    expect(travel).toContain('sections.flatMap');
+    const tripDetail = readFileSync('app/travel/[tripId]/page.tsx', 'utf8');
+    expect(tripDetail).toContain('desk-trip-navigator');
+    expect(tripDetail).toContain('desk-trip-inspector');
+    expect(tripDetail).toContain('Trip day navigator');
+    expect(tripDetail).toContain('Movement evidence');
+    expect(tripDetail).toContain('setOpenActivityId(activity.id)');
+    expect(tripDetail).not.toContain('desk-trip-detail');
+    const travelCss = readFileSync('app/travel/travel.css', 'utf8');
+    expect(travelCss).not.toContain('.app-shell.desk-trip-detail');
+    expect(readFileSync('app/shell.css', 'utf8')).toContain('.desk-trip-inspector__metrics');
+
     const portfolio = readFileSync('app/jobs/page.tsx', 'utf8');
     expect(portfolio).toContain('desk-jobs-register');
     expect(portfolio).toContain('desk-jobs-overview');
