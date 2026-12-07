@@ -38,7 +38,10 @@ export function getOnboardingDefaults(answers: OnboardingAnswers): OnboardingDef
   } else if (answers.dayFeel === 'project_based') {
     softCostScale = Math.max(softCostScale, 1.05);
   }
-  if (answers.helpWith?.includes('work_life_balance')) {
+  if (
+    answers.helpWith?.includes('work_life_balance') ||
+    dayEaters.some((item) => ['admin', 'waiting', 'deep_work_interruptions'].includes(item))
+  ) {
     softCostScale = Math.max(softCostScale, 1.05);
   }
 
@@ -61,7 +64,7 @@ export function getOnboardingDefaults(answers: OnboardingAnswers): OnboardingDef
   } else if (role === 'student' || role === 'personal') {
     jobsEmphasis = 'off';
   } else if (role === 'knowledge_worker') {
-    jobsEmphasis = 'light';
+    jobsEmphasis = answers.helpWith?.includes('one_calm_place') ? 'off' : 'light';
   }
 
   // ── Travel & Meetings ───────────────────────────────────────────
