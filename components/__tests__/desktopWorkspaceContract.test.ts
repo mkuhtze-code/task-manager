@@ -39,6 +39,28 @@ describe('desktop workspace foundation', () => {
     expect(component).toContain('DesktopWorkspaceRegionContext');
   });
 
+  it('provides one shared, accessible inspector lifecycle across desktop surfaces', () => {
+    const component = readFileSync('components/DesktopWorkspace.tsx', 'utf8');
+    const css = readFileSync('app/shell.css', 'utf8');
+    expect(component).toContain('inspectorOpen');
+    expect(component).toContain('setInspectorOpen(false)');
+    expect(component).toContain('setInspectorOpen(true)');
+    expect(component).toContain('aria-label="Close context panel"');
+    expect(component).toContain('aria-controls="desk-workspace-inspector"');
+    expect(component).toContain('role="separator"');
+    expect(component).toContain('aria-valuemin={300}');
+    expect(component).toContain('aria-valuemax={520}');
+    expect(component).toContain("event.key === 'ArrowLeft'");
+    expect(component).toContain("event.key === 'ArrowRight'");
+    expect(component).toContain('useDesktopWorkspaceControls');
+    expect(css).toContain('.desk-workspace__inspector-toolbar');
+    expect(css).toContain('.desk-workspace__show-inspector');
+    expect(css).toContain('.desk-workspace__resize:focus-visible::after');
+    expect(css).toContain('data-inspector-open="false"');
+    expect(css).toContain('@media (min-width: 1100px) and (max-width: 1439px)');
+    expect(css).toContain('@media (min-width: 768px) and (max-width: 1099px)');
+  });
+
   it('defines responsive desktop breakpoints and leaves mobile composition alone', () => {
     const css = readFileSync('app/shell.css', 'utf8');
     expect(css).toContain('.desk-workspace[data-has-navigator="true"][data-has-inspector="true"]');
