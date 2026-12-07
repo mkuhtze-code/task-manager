@@ -23,6 +23,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '20'
+          # Requires package-lock.json to be committed and in sync.
+          cache: 'npm'
 
       # npm 10.8.2 can crash in Arborist peer-set resolution ("edgesOut")
       # with this dependency graph. npm 11.6.0+ includes the upstream fix.
@@ -33,14 +35,14 @@ jobs:
         run: npm install --global npm@11.19.1 2>&1 | tee npm-update.log
 
       - name: Install dependencies
-        run: npm install 2>&1 | tee install.log
+        # npm ci installs exactly the committed lockfile and fails if it drifts
+        # from package.json, so a green run means the same tree as every other run.
+        run: npm ci 2>&1 | tee install.log
 
-      # Keep the broad repository suite visible while its known baseline failures
-      # are repaired separately. The phase-specific regression gates below and
-      # the production build remain blocking.
-      - name: Full test suite (blocking)
+      # Blocking. The whole suite is green on a clean `npm ci` install, so a red
+      # run here is a real regression rather than a known baseline failure.
+      - name: Full test suite
         run: npm test 2>&1 | tee full-suite.log
-        continue-on-error: true
 
       - name: Day intelligence product loop (review → board → capacity → close)
         run: npx vitest run lib/capture/__tests__/enrich.test.ts lib/enrichment/__tests__/captureProposalSchema.test.ts lib/today/__tests__/dayIntelligenceLoop.test.ts lib/today/dayPresentation.test.ts lib/today/__tests__/dayCapacity.test.ts lib/todayCapacityProgress.test.ts components/__tests__/dayIntelligenceProductPath.test.ts components/__tests__/todayHeaderExperience.test.tsx components/__tests__/dayLoopActConstruction.test.ts components/today/__tests__/todayHeaderCompact.test.tsx 2>&1 | tee day-intelligence-product-loop.log
