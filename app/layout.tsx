@@ -3,7 +3,6 @@ import './reset/base.css';
 import './shell.css';
 import './components.css';
 import './surfaces.css';
-import './travel-aware.css';
 import AppChrome from '@/components/AppChrome';
 import AppProviders from '@/components/providers/AppProviders';
 
