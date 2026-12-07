@@ -5,6 +5,15 @@ import { supabase } from '@/lib/supabaseClient';
 import { HAS_SIGNED_IN_KEY } from '@/lib/taskTypes';
 import { useAuth } from '@/lib/auth/AuthContext';
 
+/** The product is mounted below the marketing site at the /app base path. */
+function appRedirectUrl() {
+  return new URL('/app', window.location.origin).toString();
+}
+
+function passwordRecoveryRedirectUrl() {
+  return new URL('/app/reset-password', window.location.origin).toString();
+}
+
 /**
  * Today auth UX: session comes from AuthProvider (layout boundary).
  * Form state for AuthScreen stays here so non-Today surfaces stay lean.
@@ -38,7 +47,7 @@ export function useTodayAuth() {
     e.preventDefault();
     setSignInError('');
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}`,
+      redirectTo: passwordRecoveryRedirectUrl(),
     });
     if (error) {
       setSignInError(error.message);
@@ -52,7 +61,7 @@ export function useTodayAuth() {
     setSignInError('');
     const { error } = await supabase.auth.signInWithOtp({
       email,
-      options: { emailRedirectTo: `${window.location.origin}` },
+      options: { emailRedirectTo: appRedirectUrl() },
     });
     if (error) {
       setSignInError(
@@ -68,7 +77,7 @@ export function useTodayAuth() {
     setSignInError('');
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: `${window.location.origin}` },
+      options: { redirectTo: appRedirectUrl() },
     });
     if (error) {
       setSignInError('Failed to sign in with Google.');
