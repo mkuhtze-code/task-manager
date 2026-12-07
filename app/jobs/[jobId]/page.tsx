@@ -33,6 +33,7 @@ import JobWorkPlan from '@/components/jobs/JobWorkPlan';
 import JobFocusBridge from '@/components/jobs/JobFocusBridge';
 import JobTripPill from '@/components/JobTripPill';
 import JobSiteDays from '@/components/JobSiteDays';
+import JobDrivePanel from '@/components/jobs/JobDrivePanel';
 import {
   buildClusters,
   suggestEstimate,
@@ -84,6 +85,7 @@ export default function JobDetailPage() {
   const [doneOpen, setDoneOpen] = useState(false);
   /** Mobile-only section focus: tasks | evidence | more */
   const [mobileTab, setMobileTab] = useState<'tasks' | 'evidence' | 'more'>('tasks');
+  const [desktopInspectorTab, setDesktopInspectorTab] = useState<'evidence' | 'connections' | 'drive'>('evidence');
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [subDraftText, setSubDraftText] = useState<Record<string, string>>({});
@@ -831,8 +833,9 @@ export default function JobDetailPage() {
               <div className="desk-job-navigator__divider" />
               <nav className="desk-job-navigator__sections" aria-label="Current job sections">
                 <a href="#job-tasks">Tasks</a>
-                <a href="#job-evidence">Evidence &amp; files</a>
-                <a href="#job-related">Related work</a>
+                <button type="button" onClick={() => setDesktopInspectorTab('evidence')}>Evidence &amp; files</button>
+                <button type="button" onClick={() => setDesktopInspectorTab('connections')}>Connections</button>
+                <button type="button" onClick={() => setDesktopInspectorTab('drive')}>Google Drive</button>
               </nav>
             </div>
           </DesktopWorkspaceSlot>
@@ -840,25 +843,49 @@ export default function JobDetailPage() {
             <div className="desk-job-inspector" id="job-related">
               <div className="desk-job-inspector__heading">
                 <span className="desk-job-inspector__eyebrow">JOB CONTEXT</span>
-                <strong>Connections</strong>
+                <strong>{job.name}</strong>
               </div>
-              <section className="desk-job-inspector__section">
-                <h2>Site days</h2>
-                {session?.user?.id ? <JobSiteDays jobId={jobId} userId={session.user.id} /> : null}
-              </section>
-              <section className="desk-job-inspector__section">
-                <h2>Meetings <span>{jobMeetings.length}</span></h2>
-                {jobMeetings.length ? (
-                  <div className="desk-job-inspector__meetings">
-                    {jobMeetings.map((meeting) => (
-                      <Link key={meeting.id} href={'/meetings/' + meeting.id} className="desk-job-inspector__meeting">
-                        <strong>{meeting.text}</strong>
-                        <span>{fmtMeetingWindow(meeting.start_time, meeting.duration_mins)}</span>
-                      </Link>
-                    ))}
-                  </div>
-                ) : <p className="desk-job-inspector__empty">No linked meetings</p>}
-              </section>
+              <div className="desk-job-inspector__tabs" role="tablist" aria-label="Job context panels">
+                <button type="button" role="tab" aria-selected={desktopInspectorTab === 'evidence'} className={desktopInspectorTab === 'evidence' ? 'is-active' : ''} onClick={() => setDesktopInspectorTab('evidence')}>Evidence</button>
+                <button type="button" role="tab" aria-selected={desktopInspectorTab === 'connections'} className={desktopInspectorTab === 'connections' ? 'is-active' : ''} onClick={() => setDesktopInspectorTab('connections')}>Connections</button>
+                <button type="button" role="tab" aria-selected={desktopInspectorTab === 'drive'} className={desktopInspectorTab === 'drive' ? 'is-active' : ''} onClick={() => setDesktopInspectorTab('drive')}>Drive</button>
+              </div>
+              {desktopInspectorTab === 'evidence' ? (
+                <div className="desk-job-inspector__body" role="tabpanel" aria-label="Job evidence">
+                  {session?.user?.id ? (
+                    <>
+                      <JobObservationsPanel jobId={jobId} userId={session.user.id} defaultCollapsed={false} />
+                      <JobFilesPanel jobId={jobId} userId={session.user.id} variant="job" defaultCollapsed={false} />
+                    </>
+                  ) : <p className="desk-job-inspector__empty">Sign in to view Job evidence.</p>}
+                </div>
+              ) : null}
+              {desktopInspectorTab === 'connections' ? (
+                <div className="desk-job-inspector__body" role="tabpanel" aria-label="Job connections">
+                  <section className="desk-job-inspector__section">
+                    <h2>Site days</h2>
+                    {session?.user?.id ? <JobSiteDays jobId={jobId} userId={session.user.id} /> : null}
+                  </section>
+                  <section className="desk-job-inspector__section">
+                    <h2>Meetings <span>{jobMeetings.length}</span></h2>
+                    {jobMeetings.length ? (
+                      <div className="desk-job-inspector__meetings">
+                        {jobMeetings.map((meeting) => (
+                          <Link key={meeting.id} href={'/meetings/' + meeting.id} className="desk-job-inspector__meeting">
+                            <strong>{meeting.text}</strong>
+                            <span>{fmtMeetingWindow(meeting.start_time, meeting.duration_mins)}</span>
+                          </Link>
+                        ))}
+                      </div>
+                    ) : <p className="desk-job-inspector__empty">No linked meetings</p>}
+                  </section>
+                </div>
+              ) : null}
+              {desktopInspectorTab === 'drive' ? (
+                <div className="desk-job-inspector__body" role="tabpanel" aria-label="Google Drive">
+                  <JobDrivePanel jobId={jobId} />
+                </div>
+              ) : null}
             </div>
           </DesktopWorkspaceSlot>
         </>
@@ -1038,7 +1065,7 @@ export default function JobDetailPage() {
           )}
 
 
-          {(isDesktop || mobileTab === 'evidence') && (
+          {!isDesktop && mobileTab === 'evidence' && (
             <div
               className="job-library" id="job-evidence"
               style={{
