@@ -124,7 +124,7 @@ describe('Instrument navigation primitives', () => {
     expect(css).toContain('env(safe-area-inset-bottom');
     expect(readFileSync('app/reset/base.css', 'utf8')).toContain('prefers-reduced-motion: reduce');
     expect(css).not.toContain('translateX(');
-    expect(css).not.toMatch(/(?:^|[;{])\\s*transform\\s*:/m);
+    expect(css).not.toMatch(/(?:^|[;{])\s*transform\s*:/m);
   });
   it('preserves Pro redirects, visit tracking, and contextual primary outside the four tabs', () => {
     const nav = readFileSync('components/SurfaceNav.tsx', 'utf8');
