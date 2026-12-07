@@ -94,6 +94,7 @@ export function getOnboardingDefaults(answers: OnboardingAnswers): OnboardingDef
     highTravel,
     highMeetings,
     sameDayProtection,
+    softCostScale,
   });
 
   return {
@@ -113,6 +114,7 @@ function buildSummaryLines(
     highTravel: boolean;
     highMeetings: boolean;
     sameDayProtection: OnboardingDefaults['sameDayProtection'];
+    softCostScale: number;
   }
 ): string[] {
   const lines: string[] = [];
@@ -142,12 +144,8 @@ function buildSummaryLines(
     lines.push('The starting carry preference is balanced between same-day and flexible work.');
   }
 
-  if (answers.studentPressures?.length) {
-    lines.push('Untimed study work starts with a slightly larger estimate floor for assessment-heavy tasks.');
-  } else if (answers.dayFeel === 'interrupt_driven' || answers.dayShape === 'one_location_interruptions') {
-    lines.push('Untimed work starts with a larger estimate floor to account for interruption-heavy days.');
-  } else if (answers.helpWith?.includes('work_life_balance')) {
-    lines.push('Untimed work starts with a little more room, helping avoid an overfilled plan.');
+  if (flags.softCostScale > 1) {
+    lines.push('Untimed tasks start with a larger estimate floor, reflecting the workload and interruptions you described.');
   }
 
   return lines.slice(0, 4);
