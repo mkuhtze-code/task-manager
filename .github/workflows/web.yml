@@ -129,10 +129,7 @@ jobs:
           npx playwright test --max-failures=5 > visual-tests.log 2>&1
           status=$?
           grep -E "^ +[0-9]+\) |pixels \\(ratio|Snapshot:" visual-tests.log | sed 's/^ *//' | head -40
-          for f in test-results/*/*-diff.png; do
-            [ -e "$f" ] || continue
-            echo "BBOX $(basename "$(dirname "$f")") $(identify -format '%wx%h+%X+%Y' -trim "$f" 2>&1 | head -1)"
-          done
+          node scripts/visual-diff-report.mjs test-results || true
           exit $status
 
       - name: Upload Playwright report
