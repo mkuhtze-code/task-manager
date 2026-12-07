@@ -1,5 +1,8 @@
 import type { Page } from '@playwright/test';
 import { pinFonts } from './fonts';
+import { INCOMING_BATCHES, REST_FIXTURES } from '../fixtures/data';
+
+export { REST_FIXTURES };
 
 /**
  * Backend fixtures.
@@ -9,26 +12,6 @@ import { pinFonts } from './fonts';
  * account, no network — so all three are answered locally. That also makes runs
  * reproducible on any day, which screenshots depend on.
  */
-export const REST_FIXTURES: Record<string, unknown[]> = {
-  tasks: [],
-  subtasks: [],
-  activities: [],
-  jobs: [],
-  job_sites: [],
-  meetings: [],
-  trips: [],
-  trip_days: [],
-  travel_documents: [],
-  incoming_proposals: [],
-  // Empty so surfaces take their "new account" path, which is a real layout.
-  // The paid subscription row is served separately, only for the entitlement
-  // query — see SUBSCRIPTION_SELECT below.
-  user_settings: [],
-  saved_places: [],
-  notifications: [],
-  collections: [],
-};
-
 /** Shape of a quiet day: no transitions, no disruptions, nothing in flight. */
 const QUIET_ASSESSMENT = {
   day: '2026-03-02',
@@ -53,6 +36,12 @@ export const API_FIXTURES: Array<{ match: RegExp; body: unknown }> = [
   { match: /\/api\/account\/initialize$/, body: { ok: true } },
   { match: /\/api\/transitions\/day$/, body: { assessment: QUIET_ASSESSMENT } },
   { match: /\/api\/billing\/invoices$/, body: { invoices: [] } },
+  {
+    // IncomingWorkspace reads `proposals` as ProposalBatch[]; an empty list would
+    // photograph the "nothing awaiting review" state on every width.
+    match: /\/api\/incoming\/proposals$/,
+    body: { proposals: INCOMING_BATCHES, informationalEmails: [] },
+  },
   {
     // BillingSummary (lib/billing/summaryTypes.ts). `isPro` is what gates Jobs,
     // Meetings and Travel; without it those surfaces redirect to the Billing page

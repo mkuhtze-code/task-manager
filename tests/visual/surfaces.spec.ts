@@ -17,10 +17,11 @@ import { stubBackend, gotoSurface, settle } from './support/app';
 const SURFACES = [
   { name: 'today', path: '/app', marker: /Midday/ },
   { name: 'jobs', path: '/app/jobs', marker: /Every job\. Its work, place and progress/ },
-  { name: 'meetings', path: '/app/meetings', marker: /Record what was said when it matters/ },
-  { name: 'travel', path: '/app/travel', marker: /Plan movement when the work needs it/ },
+  { name: 'meetings', path: '/app/meetings', marker: /MEETING INTELLIGENCE|CONVERSATION RECORD/i },
+  { name: 'travel', path: '/app/travel', marker: /Daily mobility/ },
   { name: 'incoming', path: '/app/incoming', marker: /Work arriving from email and connected tools/ },
-  { name: 'analytics', path: '/app/analytics', marker: /Still gathering evidence/ },
+  // The learning summary is analytics-only vocabulary and survives both states.
+  { name: 'analytics', path: '/app/analytics', marker: /How Dokkit learns from reality|Trusted/i },
   { name: 'preferences', path: '/app/preferences', marker: /How Dokkit behaves for you/ },
   // The headline breaks across two lines, so match the second half only.
   { name: 'welcome', path: '/app/welcome', marker: /somewhere to go/ },

@@ -74,11 +74,31 @@ Two fixture values matter more than they look:
 - `billing/summary` must match `BillingSummary` (`isPro`, `tier`), not an invented
   shape.
 
-Data starts empty: an empty surface is still a real layout and cannot drift.
-Adding rows to `REST_FIXTURES` needs no other change.
+Rows live in `fixtures/data.ts`, keyed by table name: one plausible Monday for a
+small building firm — nine tasks, four jobs, three meetings and a two-day Bristol
+trip — with no real customer data in it. Density is the point: empty surfaces hide
+cramped headers, wrapping labels and hierarchy problems, which is exactly what this
+suite exists to catch. Tables not listed answer an empty list, so a surface added
+later still renders instead of erroring.
+
+Changing the seed rows changes every baseline that shows them; regenerate and
+review the diff rather than editing rows to make a failing run pass.
 
 The clock is frozen (`page.clock.setFixedTime`) so dates and "Today" do not move
 between runs.
+
+## Baselines are generated on Linux (CI), never on macOS
+
+Screenshot baselines are produced by Chromium on Linux, which is also what CI runs.
+macOS renders text through a different rasteriser (Core Text vs FreeType) with
+different hinting and subpixel positioning, so the same page produces text that is
+off by a pixel or two in every glyph. Regenerating on a Mac silently rewrites all 48
+baselines to a macOS rendering, and then every CI run diffs against the wrong thing.
+
+If a baseline genuinely needs updating, regenerate it in CI (or in the Linux dev
+container) with `npm run test:visual:update`, then review the diff before committing.
+Setting `maxDiffPixelRatio` high enough to hide platform differences would defeat the
+point of the suite — fix the environment, not the threshold.
 
 ## CI
 
