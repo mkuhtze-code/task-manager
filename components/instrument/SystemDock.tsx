@@ -4,11 +4,13 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { authedGet } from '@/lib/authedFetch';
 import { SectionGlyph, useSurfaceNavController, type NavSurface } from '@/components/SurfaceNav';
+import { useTravellingIndicator } from '@/hooks/useTravellingIndicator';
 import type { InstrumentLens } from '@/components/instrument/AppShell';
 type QueueResponse = { proposals?: Array<{ proposals?: Array<{ status?: string }> }> };
 export default function SystemDock({ lens, onAdd, addLabel }: { lens: InstrumentLens; onAdd?: () => void; addLabel?: string }) {
   const { ordered, isPro, onTab } = useSurfaceNavController(lens as NavSurface);
   const pathname = usePathname() || '/';
+  const { containerRef, registerTab } = useTravellingIndicator(lens);
   const [incomingCount, setIncomingCount] = useState(0);
   const refreshIncoming = useCallback(async () => {
     try {
@@ -28,12 +30,13 @@ export default function SystemDock({ lens, onAdd, addLabel }: { lens: Instrument
   return (
     <nav className="ins-system-dock" aria-label="Primary navigation" data-instrument-dock data-active-lens={lens}
       data-has-primary={onAdd ? 'true' : 'false'} data-has-incoming={showIncoming ? 'true' : 'false'}>
-      <div className="ins-system-dock__tabs" role="tablist" aria-orientation="horizontal">
+      <div className="ins-system-dock__tabs" role="tablist" aria-orientation="horizontal" ref={containerRef}>
+        <span className="ins-system-dock__indicator" aria-hidden="true" role="presentation" />
         {ordered.map(item => {
           const { key, label, path, pro } = item;
           const isCurrent = key === lens;
           const locked = Boolean(pro && !isPro);
-          return <button key={key} type="button" role="tab"
+          return <button key={key} type="button" role="tab" ref={registerTab(key)}
             className={['ins-system-dock__tab', isCurrent ? 'is-active' : '', locked ? 'is-locked' : ''].filter(Boolean).join(' ')}
             data-lens={key} data-active={isCurrent ? 'true' : undefined} aria-selected={isCurrent}
             aria-current={isCurrent ? 'page' : undefined} aria-label={locked ? label + ' (plan)' : label}
