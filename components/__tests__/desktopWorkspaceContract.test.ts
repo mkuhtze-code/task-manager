@@ -50,8 +50,8 @@ describe('desktop workspace foundation', () => {
     expect(component).toContain('role="separator"');
     expect(component).toContain('aria-valuemin={300}');
     expect(component).toContain('aria-valuemax={520}');
-    expect(component).toContain("event.key === 'ArrowLeft'");
-    expect(component).toContain("event.key === 'ArrowRight'");
+    expect(component).toContain("event.key !== 'ArrowLeft'");
+    expect(component).toContain("event.key !== 'ArrowRight'");
     expect(component).toContain('useDesktopWorkspaceControls');
     expect(css).toContain('.desk-workspace__inspector-toolbar');
     expect(css).toContain('.desk-workspace__show-inspector');
