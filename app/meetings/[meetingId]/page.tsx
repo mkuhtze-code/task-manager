@@ -668,7 +668,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
                 {siblingMeetings.filter((item) => item.id !== meeting.id).length === 0 ? <p className="desk-meeting-navigator__empty">No related conversations.</p> : null}
               </nav>
               <div className="desk-meeting-navigator__divider" />
-              <nav className="desk-meeting-navigator__sections" aria-label="Meeting sections"><a href="#meeting-observations">Observations & media</a><a href="#meeting-attendees">People</a><a href="#meeting-decisions">Decisions</a><a href="#meeting-actions">Actions</a><a href="#meeting-freeform-notes">Notes</a></nav>
+              <nav className="desk-meeting-navigator__sections" aria-label="Meeting sections"><a href="#meeting-observations">Observations & media</a><button type="button" onClick={() => setDesktopInspectorTab("people")}>People</button><button type="button" onClick={() => setDesktopInspectorTab("outcomes")}>Decisions & actions</button><a href="#meeting-freeform-notes">Notes</a></nav>
             </aside>
           </DesktopWorkspaceSlot>
           <DesktopWorkspaceSlot region="inspector">
