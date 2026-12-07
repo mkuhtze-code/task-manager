@@ -137,7 +137,7 @@ export default function DesktopQuickSwitcher() {
           <path d="m16 16 5 5" />
         </svg>
         <span>Jump to…</span>
-        <kbd>⌘ K</kbd>
+        <kbd>Ctrl / ⌘ K</kbd>
       </button>
 
       {open ? (
