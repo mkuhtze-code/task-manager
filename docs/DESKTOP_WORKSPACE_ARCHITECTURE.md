@@ -56,8 +56,8 @@ Do not preserve a conflicting desktop-only page composition merely because it al
 Jobs, Meetings and Travel workspace migrations are source-level only until authenticated desktop interaction and screenshot acceptance are completed. Travel's existing stop, booking, vault, disruption and recovery workflows remain domain-owned; this pass relocates navigation and contextual access without replacing those workflows.
 
 
-## Global interaction layer — initial implementation
+## Global interaction layer — object search
 
-The desktop shell now provides a global quick-navigation launcher from the settings rail and with Ctrl/Cmd+K. It supports text filtering, arrow-key selection, Enter to navigate, Escape to dismiss, focus management and explicit accessible dialog/list semantics. The initial index covers product and system destinations; domain-object search is deliberately a later extension so it can use each domain's authoritative, permission-scoped data rather than a duplicated client-side cache.
+The desktop shell provides a global quick-navigation launcher from the settings rail and with Ctrl/Cmd+K. It supports destination filtering, permission-scoped record search across the signed-in user's Jobs, Meetings and Trips, arrow-key selection, Enter to navigate, Escape to dismiss, focus management and accessible dialog/list semantics. Record search is debounced, bounded per domain and uses the existing Supabase row-level security context; it does not build a second persistent object cache. Results open the existing canonical detail URLs.
 
-The launcher is navigation only. It does not create, edit, complete, delete or otherwise mutate domain records. Existing route IDs remain the canonical selected-object identity, so browser history continues to own object-level back/forward navigation.
+The launcher is navigation only. It does not create, edit, complete, delete or otherwise mutate domain records. Existing route IDs remain the canonical selected-object identity, so browser history continues to own object-level back/forward navigation. Tasks, observations, meeting actions and individual Travel stops are not yet indexed; they should be added only with explicit destination semantics and the same ownership/permission guarantees.
