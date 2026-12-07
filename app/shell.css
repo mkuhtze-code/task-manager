@@ -791,3 +791,6 @@
 .desk-meeting-inspector__action small{color:var(--ink-muted);font-size:9px}
 @media(min-width:768px){.meetings-shell>.surface-controls{display:none}.meeting-detail-content #meeting-attendees,.meeting-detail-content #meeting-decisions,.meeting-detail-content #meeting-actions{display:none}}
 @media(prefers-reduced-motion:reduce){.desk-meetings-register__item,.desk-meeting-navigator__item{transition:none}}
+
+.desk-meeting-navigator__sections button{padding:8px 10px;border:0;border-radius:var(--radius-sm);background:transparent;color:var(--ink-muted);cursor:pointer;font:inherit;font-size:11px;font-weight:600;text-align:left}
+.desk-meeting-navigator__sections button:hover{background:color-mix(in srgb,var(--steel) 7%,var(--paper));color:var(--ink)}
