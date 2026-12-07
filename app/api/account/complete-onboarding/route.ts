@@ -4,8 +4,8 @@ import { hasOAuthClientIdClaim } from '@/lib/oauthAccessToken';
 
 /**
  * Persist onboarding with service role.
- * Strategy: ensure row → set onboarded=true (minimal) → verify → patch profile fields.
- * Profile field failures must not leave the user stuck in the questionnaire.
+ * Strategy: ensure row → persist profile and derived defaults → mark onboarded → verify.
+ * A profile write failure must leave onboarding incomplete so the user can retry.
  */
 export async function POST(req: NextRequest) {
   const authHeader = req.headers.get('authorization');
