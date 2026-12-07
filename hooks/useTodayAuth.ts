@@ -72,7 +72,7 @@ export function useTodayAuth() {
     setSignInError('');
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: appRedirectUrl() },
+      options: { redirectTo: getAppRedirectUrl(window.location.origin) },
     });
     if (error) {
       setSignInError('Failed to sign in with Google.');
