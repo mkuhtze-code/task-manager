@@ -1039,3 +1039,7 @@
     display: none;
   }
 }
+
+.desk-workspace__inspector[hidden] {
+  display: none;
+}
