@@ -122,30 +122,33 @@ export default function DesktopWorkspace({
             </div>
           </section>
 
-          {hasInspector && inspectorOpen ? (
+          {hasInspector ? (
             <>
-              <div
-                className="desk-workspace__resize"
-                role="separator"
-                aria-label="Resize context panel"
-                aria-orientation="vertical"
-                aria-valuemin={300}
-                aria-valuemax={520}
-                aria-valuenow={inspectorWidth}
-                tabIndex={0}
-                onPointerDown={resizeFromPointer}
-                onPointerMove={resizeFromPointer}
-                onPointerUp={(event) => {
-                  if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-                    event.currentTarget.releasePointerCapture(event.pointerId);
-                  }
-                }}
-                onKeyDown={resizeFromKeyboard}
-              />
+              {inspectorOpen ? (
+                <div
+                  className="desk-workspace__resize"
+                  role="separator"
+                  aria-label="Resize context panel"
+                  aria-orientation="vertical"
+                  aria-valuemin={300}
+                  aria-valuemax={520}
+                  aria-valuenow={inspectorWidth}
+                  tabIndex={0}
+                  onPointerDown={resizeFromPointer}
+                  onPointerMove={resizeFromPointer}
+                  onPointerUp={(event) => {
+                    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+                      event.currentTarget.releasePointerCapture(event.pointerId);
+                    }
+                  }}
+                  onKeyDown={resizeFromKeyboard}
+                />
+              ) : null}
               <aside
                 className="desk-workspace__inspector"
                 id="desk-workspace-inspector"
                 aria-label={inspectorLabel ?? 'Contextual details'}
+                hidden={!inspectorOpen}
               >
                 <div className="desk-workspace__inspector-toolbar">
                   <span>CONTEXT</span>
