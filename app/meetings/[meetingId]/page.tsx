@@ -48,10 +48,14 @@ import MeetingFollowThrough from '@/components/meetings/MeetingFollowThrough';
 import MeetingEditSheet, { type MeetingRevision } from '@/components/meetings/MeetingEditSheet';
 import { authedFetch, authedPatch } from '@/lib/authedFetch';
 import { useTransitionImpactReview } from '@/hooks/useTransitionImpactReview';
+import { useSurfaceMode } from '@/hooks/useSurfaceMode';
+import { DesktopWorkspaceSlot } from '@/components/DesktopWorkspace';
 
 export default function MeetingDetail({ params }: { params: { meetingId: string } }) {
   const meetingId = params.meetingId;
   const router = useRouter();
+  const { isDesktop } = useSurfaceMode();
+  const [desktopInspectorTab, setDesktopInspectorTab] = useState<'people' | 'outcomes' | 'context'>('outcomes');
 
   const [session, setSession] = useState<any>(null);
   const { entitlements, loading: entLoading } = useEntitlements(session?.user?.id);
@@ -653,7 +657,42 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
   const mediaByObservation = groupMediaByObservation(media);
 
   return (
-    <div className="app-shell meeting-detail-surface">
+    <div className="app-shell meeting-detail-surface" data-meeting-id={meeting.id}>
+      {isDesktop ? (
+        <>
+          <DesktopWorkspaceSlot region="navigator">
+            <aside className="desk-meeting-navigator">
+              <header className="desk-meeting-navigator__heading"><span>MEETING REGISTER</span><strong>Related conversations</strong></header>
+              <nav className="desk-meeting-navigator__list" aria-label="Related meetings">
+                {siblingMeetings.filter((item) => item.id !== meeting.id).slice(0, 12).map((item) => <Link key={item.id} href={`/meetings/${item.id}`} className="desk-meeting-navigator__item"><strong>{item.text || 'Untitled meeting'}</strong><small>{fmtMeetingWindow(item.start_time, item.duration_mins)}</small></Link>)}
+                {siblingMeetings.filter((item) => item.id !== meeting.id).length === 0 ? <p className="desk-meeting-navigator__empty">No related conversations.</p> : null}
+              </nav>
+              <div className="desk-meeting-navigator__divider" />
+              <nav className="desk-meeting-navigator__sections" aria-label="Meeting sections"><a href="#meeting-observations">Observations & media</a><a href="#meeting-attendees">People</a><a href="#meeting-decisions">Decisions</a><a href="#meeting-actions">Actions</a><a href="#meeting-freeform-notes">Notes</a></nav>
+            </aside>
+          </DesktopWorkspaceSlot>
+          <DesktopWorkspaceSlot region="inspector">
+            <aside className="desk-meeting-inspector">
+              <header className="desk-meeting-inspector__heading"><span>CONTEXTUAL INSPECTOR</span><strong>Meeting record</strong></header>
+              <div className="desk-meeting-inspector__tabs" role="tablist" aria-label="Meeting inspector">
+                {(['outcomes', 'people', 'context'] as const).map((tab) => <button key={tab} type="button" role="tab" aria-selected={desktopInspectorTab === tab} className={desktopInspectorTab === tab ? 'is-active' : ''} onClick={() => setDesktopInspectorTab(tab)}>{tab === 'outcomes' ? 'Outcomes' : tab === 'people' ? 'People' : 'Context'}</button>)}
+              </div>
+              {desktopInspectorTab === 'outcomes' ? <div className="desk-meeting-inspector__body">
+                <div className="desk-meeting-inspector__metrics"><div><strong>{observations.length}</strong><span>Observations</span></div><div><strong>{decisions.length}</strong><span>Decisions</span></div><div><strong>{actions.length}</strong><span>Actions</span></div></div>
+                <section><h2>Decisions recorded</h2>{decisions.length ? decisions.slice(0, 5).map((item) => <p key={item.id}>{item.text}</p>) : <small>No decisions recorded.</small>}</section>
+                <section><h2>Follow-through</h2>{actions.length ? actions.slice(0, 8).map((item) => <div key={item.id} className="desk-meeting-inspector__action"><span>{item.text}</span><small>{item.task_id ? 'In task ledger' : 'Not yet placed'}</small></div>) : <small>No actions recorded.</small>}</section>
+              </div> : null}
+              {desktopInspectorTab === 'people' ? <div className="desk-meeting-inspector__body"><section><h2>Attendees <span>{participants.length}</span></h2>{participants.length ? participants.map((person) => <p key={person.id}>{person.name}</p>) : <small>No attendees listed.</small>}</section></div> : null}
+              {desktopInspectorTab === 'context' ? <div className="desk-meeting-inspector__body">
+                <section><h2>Linked Job</h2>{linkedJob ? <Link href={`/jobs/${linkedJob.id}`}>{linkedJob.name}</Link> : <small>No Job linked</small>}</section>
+                <section><h2>Location</h2><p>{meeting.location_text || 'No location recorded'}</p></section>
+                <section><h2>Commitment</h2><p>{fmtMeetingWindow(meeting.start_time, meeting.duration_mins)}</p><button type="button" className="meeting-pill meeting-pill--primary" onClick={() => setEditingCommitment(true)}>Edit commitment</button></section>
+              </div> : null}
+            </aside>
+          </DesktopWorkspaceSlot>
+        </>
+      ) : null}
+
       <div className="app-header meeting-detail-header ins-detail-instrument ins-detail-instrument--meeting">
         <UpLink href="/meetings" label="Meetings" />
         <div className="meeting-detail-header-identity">
