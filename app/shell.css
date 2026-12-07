@@ -508,6 +508,36 @@
   }
 }
 
+/* Workspace viewport bounding — at wide desktop the three panes own their scroll
+   instead of the document growing with their content. Narrower layouts keep
+   document scrolling until the stacked inspector is visually accepted. */
+@media (min-width: 1440px) {
+  .desk-shell {
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  .desk-main {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .desk-main-body {
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .desk-main-body--workspace {
+    overflow: hidden;
+  }
+
+  .desk-workspace {
+    height: 100%;
+    grid-template-rows: minmax(0, 1fr);
+  }
+}
+
 
 /* Jobs reference workspace — compact register and contextual inspector. */
 .desk-job-navigator,
@@ -789,7 +819,10 @@
 .desk-meeting-inspector__action{display:flex;flex-direction:column;gap:3px;padding:8px 0;border-bottom:1px solid var(--line)}
 .desk-meeting-inspector__action span{color:var(--ink);font-size:10px;line-height:1.45}
 .desk-meeting-inspector__action small{color:var(--ink-muted);font-size:9px}
-@media(min-width:768px){.meetings-shell>.surface-controls{display:none}.meeting-detail-content #meeting-attendees,.meeting-detail-content #meeting-decisions,.meeting-detail-content #meeting-actions{display:none}}
+@media(min-width:768px){.meetings-shell>.surface-controls{display:none}}
+/* Attendees, decisions and actions live in the desktop inspector above 960px and
+   in the mobile detail body below it. Hiding them by viewport width alone removed
+   them entirely between 768px and 959px, where neither composition is mounted. */
 @media(prefers-reduced-motion:reduce){.desk-meetings-register__item,.desk-meeting-navigator__item{transition:none}}
 
 .desk-meeting-navigator__sections button{padding:8px 10px;border:0;border-radius:var(--radius-sm);background:transparent;color:var(--ink-muted);cursor:pointer;font:inherit;font-size:11px;font-weight:600;text-align:left}

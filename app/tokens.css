@@ -8,6 +8,16 @@
   --line: rgba(26, 41, 51, 0.15);
   --steel: #2451d4;
   --warning: #a65b16;
+  --danger: #b42318;
+  --hazard: var(--warning);
+  --blue: var(--steel);
+  --muted: var(--ink-muted);
+  --line-strong: rgba(26, 41, 51, 0.28);
+  --line-subtle: rgba(26, 41, 51, 0.08);
+  --paper-raised: var(--surface);
+  --surface-raised: var(--surface-strong);
+  --surface-subtle: color-mix(in srgb, var(--surface) 62%, var(--paper));
+  --space-page: var(--space-5);
 
   --space-1: 4px;
   --space-2: 8px;
@@ -24,8 +34,10 @@
   --z-sheet: 300;
   --z-nav: 120;
   --z-player: 50;
+  --z-modal: 1000;
 
   --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
 
   --text-kicker: 0.625rem;
   --text-xs: 0.75rem;
@@ -46,5 +58,8 @@
   --line: rgba(237, 241, 243, 0.14);
   --steel: #8da8ff;
   --warning: #efb36f;
+  --danger: #ff8f85;
+  --line-strong: rgba(237, 241, 243, 0.3);
+  --line-subtle: rgba(237, 241, 243, 0.09);
   --elevation-paper: 0 1px 2px rgba(0, 0, 0, 0.35), 0 8px 18px rgba(0, 0, 0, 0.2);
 }

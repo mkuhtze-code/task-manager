@@ -456,19 +456,6 @@
   font-size: var(--text-sm);
   font-weight: 400;
 }
-html[data-surface='desktop'] .app-shell.desk-trip-detail > .trip-day-panel {
-  grid-column: 2;
-  grid-row: 2;
-  align-items: stretch;
-  padding: 12px var(--space-5);
-}
-html[data-surface='desktop'] .app-shell.desk-trip-detail > .recalc-error {
-  grid-column: 2;
-  grid-row: 3;
-}
-html[data-surface='desktop'] .app-shell.desk-trip-detail > .task-list {
-  grid-row: 4;
-}
 @media (max-width: 479px) {
   .trip-day-panel-identity { align-items: flex-start; flex-direction: column; gap: 2px; }
   .trip-day-panel-date { text-align: left; }

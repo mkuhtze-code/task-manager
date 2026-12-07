@@ -73,3 +73,53 @@ if (violations.length) {
 } else {
   console.log('Non-negotiables copy guard passed.');
 }
+
+// Design-token guard: every var(--token) without a fallback must resolve to a
+// definition in a shipped stylesheet. A missing token silently drops its whole
+// declaration, which is how error colours and raised surfaces went missing.
+const cssFiles = [];
+async function walkCss(dir) {
+  let entries;
+  try { entries = await readdir(dir, { withFileTypes: true }); }
+  catch { return; }
+  for (const entry of entries) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (['node_modules', '.next'].includes(entry.name)) continue;
+      await walkCss(full);
+    } else if (path.extname(entry.name) === '.css') {
+      cssFiles.push(full);
+    }
+  }
+}
+for (const root of ['app', 'components']) await walkCss(root);
+
+const cssSources = new Map();
+for (const file of cssFiles) {
+  const raw = await readFile(file, 'utf8');
+  // Strip block comments but keep line numbers stable.
+  cssSources.set(file, raw.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, '')));
+}
+const definedTokens = new Set();
+for (const text of cssSources.values()) {
+  for (const match of text.matchAll(/(--[a-zA-Z0-9-]+)\s*:/g)) definedTokens.add(match[1]);
+}
+const unresolved = [];
+for (const [file, text] of cssSources) {
+  text.split('\n').forEach((line, index) => {
+    for (const match of line.matchAll(/var\(\s*(--[a-zA-Z0-9-]+)\s*(,)?/g)) {
+      const [, token, fallback] = match;
+      if (fallback || definedTokens.has(token)) continue;
+      unresolved.push({ file, line: index + 1, token });
+    }
+  });
+}
+
+if (unresolved.length) {
+  console.error('CSS token guard found undefined custom properties:');
+  for (const item of unresolved) console.error(`- ${item.file}:${item.line} ${item.token}`);
+  console.error('\nDefine the token in app/tokens.css (including a dark-theme value) or give the use a fallback.');
+  process.exitCode = 1;
+} else {
+  console.log('CSS token guard passed.');
+}
