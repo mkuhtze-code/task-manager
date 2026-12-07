@@ -48,8 +48,8 @@ describe('Product parity — Today is the floor', () => {
       expect(controls).toBeGreaterThanOrEqual(0);
       const mobileControls = page.slice(controls);
       expect(mobileControls.indexOf('<SurfaceDatePicker')).toBeGreaterThan(0);
-      expect(page).toContain('desk-meetings-register__date');
     }
+    expect(meetings).toContain('desk-meetings-register__date');
     expect(surfaces).toContain('.surface-controls--instrument > .surface-date-picker-pill');
   });
 
