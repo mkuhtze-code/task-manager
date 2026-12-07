@@ -65,6 +65,7 @@ import { buildGoogleMapsDirectionsUrl, displayDriveEstimate } from '@/lib/travel
 import { assessTravelDayWithMeetings, remainingMeetingMinutes } from '@/lib/travel/travelDaySequence';
 import { clockInTimeZone, dateInTimeZone, zonedWallTimeToIso } from '@/lib/travel/travelTime';
 import { useTransitionImpactReview } from '@/hooks/useTransitionImpactReview';
+import { DesktopWorkspaceSlot } from '@/components/DesktopWorkspace';
 
 type Trip = {
   id: string;
@@ -1763,7 +1764,68 @@ export default function TripDayView() {
   }
 
   return (
-    <div className={`app-shell travel-detail-surface${isDesktop ? ' desk-trip-detail' : ''}`}>
+    <div className="app-shell travel-detail-surface">
+      {isDesktop ? (
+        <>
+          <DesktopWorkspaceSlot region="navigator">
+            <aside className="desk-trip-navigator">
+              <header className="desk-trip-navigator__heading">
+                <Link href="/travel">← All trips</Link>
+                <span>TRIP / DAYS</span>
+                <strong>{trip.name}</strong>
+                <small>{tripDays.length} {tripDays.length === 1 ? 'day' : 'days'} · {trip.time_zone || travelTimeZone}</small>
+              </header>
+              <nav className="desk-trip-navigator__days" role="tablist" aria-label="Trip day navigator">
+                {tripDays.map((day, index) => {
+                  const label = fmtDayLabel(day.date);
+                  const active = day.id === selectedDayId;
+                  return (
+                    <button key={day.id} type="button" role="tab" aria-selected={active} className={active ? 'is-active' : ''} onClick={() => setSelectedDayId(day.id)}>
+                      <span className="desk-trip-navigator__day-number">{String(index + 1).padStart(2, '0')}</span>
+                      <span className="desk-trip-navigator__day-copy"><strong>{label.weekday} · {label.date}</strong><small>{active ? activities.length + ' stops · selected' : day.date === todayStr ? 'Today' : 'Open day plan'}</small></span>
+                    </button>
+                  );
+                })}
+              </nav>
+              <div className="desk-trip-navigator__footer"><span>Trip dates</span><strong>{fmtDayLabel(trip.start_date).date} – {fmtDayLabel(trip.end_date).date}</strong></div>
+            </aside>
+          </DesktopWorkspaceSlot>
+          <DesktopWorkspaceSlot region="inspector">
+            <aside className="desk-trip-inspector">
+              <header className="desk-trip-inspector__heading"><span>TRIP / CONTEXT</span><strong>{selectedDay ? fmtDayLabel(selectedDay.date).weekday + ' · ' + fmtDayLabel(selectedDay.date).date : 'Trip overview'}</strong></header>
+              {selectedDay ? (
+                <>
+                  <div className="desk-trip-inspector__metrics">
+                    <div><strong>{activities.length}</strong><span>Stops</span></div>
+                    <div><strong>{dayMeetingCount}</strong><span>Meetings</span></div>
+                    <div><strong>{fmtMins(meetingTravelAssessment.assessment.totalKnownDriveMins)}</strong><span>Known drive</span></div>
+                    <div><strong>{meetingTravelAssessment.assessment.unknownLegCount}</strong><span>Unverified legs</span></div>
+                  </div>
+                  <section className="desk-trip-inspector__section">
+                    <h2>Itinerary stops</h2>
+                    {sortedActivities.length ? sortedActivities.map((activity, index) => (
+                      <button key={activity.id} type="button" className={openActivityId === activity.id ? 'desk-trip-inspector__stop is-active' : 'desk-trip-inspector__stop'} onClick={() => setOpenActivityId(activity.id)}>
+                        <span>{String(index + 1).padStart(2, '0')}</span><strong>{activity.text}</strong><small>{activity.location_text || 'Location not set'}</small>
+                      </button>
+                    )) : <p>No stops recorded for this day.</p>}
+                  </section>
+                  <section className="desk-trip-inspector__section">
+                    <h2>Movement evidence</h2>
+                    <p>{meetingTravelAssessment.assessment.unknownLegCount > 0 ? 'Some route legs remain unverified. Unknown travel time is not treated as zero.' : 'Saved route evidence is available for the assessed sequence.'}</p>
+                    <p>{meetingTravelAssessment.assessment.tightIds.length} tight arrival windows · {Object.values(fixedTimeConflicts).filter(Boolean).length} fixed-time conflicts</p>
+                  </section>
+                </>
+              ) : <p>Select a trip day to inspect its plan.</p>}
+              <section className="desk-trip-inspector__actions">
+                <button type="button" onClick={() => setVaultOpen(true)}>Open trip records</button>
+                <button type="button" onClick={() => setAccommodationSheetOpen(true)}>Accommodation</button>
+                <button type="button" onClick={() => setMapOpen(true)} disabled={!selectedDay}>Open route map</button>
+                <button type="button" onClick={() => setDaySheetOpen(true)} disabled={!selectedDay}>Day schedule and fit</button>
+              </section>
+            </aside>
+          </DesktopWorkspaceSlot>
+        </>
+      ) : null}
       {transitionReview.dialog}
       <div className="app-header travel-detail-header ins-detail-instrument ins-detail-instrument--travel">
         <div className="app-header-left">

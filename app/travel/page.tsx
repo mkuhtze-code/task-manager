@@ -7,6 +7,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { supabase } from '@/lib/supabaseClient';
 import { CloseIcon, TrashIcon } from '@/components/icons';
 import { useEntitlements } from '@/hooks/useEntitlements';
@@ -26,6 +27,8 @@ import {
 import TravelInstrument from '@/components/travel/TravelInstrument';
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import DailyMobilityPanel from '@/components/today/DailyMobilityPanel';
+import { useSurfaceMode } from '@/hooks/useSurfaceMode';
+import { DesktopWorkspaceSlot } from '@/components/DesktopWorkspace';
 
 type TravelListFilter = 'active' | 'upcoming' | 'past' | 'all';
 
@@ -50,6 +53,7 @@ function daysBetween(start: string, end: string): string[] {
 
 export default function TravelHome() {
   const router = useRouter();
+  const { isDesktop } = useSurfaceMode();
   const [session, setSession] = useState<any>(null);
   const [trips, setTrips] = useState<Trip[]>([]);
   const [stopCountByTrip, setStopCountByTrip] = useState<
@@ -436,9 +440,77 @@ export default function TravelHome() {
         onPlanTrip={openCreate}
       />
 
+      {isDesktop ? (
+        <>
+          <DesktopWorkspaceSlot region="navigator">
+            <aside className="desk-travel-register">
+              <header className="desk-travel-register__heading">
+                <span>TRAVEL REGISTER</span>
+                <strong>{trips.length} trips</strong>
+                <small>{surface.active.length} active · {surface.upcoming.length} ahead</small>
+              </header>
+              <label className="desk-travel-register__search">
+                <span>Find a trip</span>
+                <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Trip name or date" />
+              </label>
+              <div className="desk-travel-register__filters" aria-label="Trip filters">
+                {([['all', 'All', trips.length], ['active', 'Active', surface.active.length], ['upcoming', 'Ahead', surface.upcoming.length], ['past', 'Past', surface.past.length]] as const).map(([key, label, count]) => (
+                  <button key={key} type="button" className={listFilter === key ? 'is-active' : ''} aria-pressed={listFilter === key} onClick={() => setListFilter(key)}>
+                    <strong>{count}</strong><span>{label}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="desk-travel-register__date">
+                <span>Trip includes day</span>
+                <SurfaceDatePicker selectedDate={selectedDate} onChange={setSelectedDate} />
+              </div>
+              <nav className="desk-travel-register__list" aria-label="Trips">
+                {sections.flatMap((section) => section.items).map((tripRow) => {
+                  const row = surface.rows[tripRow.id];
+                  return (
+                    <Link key={tripRow.id} href={`/travel/${tripRow.id}`} className="desk-travel-register__item">
+                      <span className="desk-travel-register__status" data-state={row?.phase ?? 'upcoming'} />
+                      <span className="desk-travel-register__item-copy">
+                        <strong>{tripRow.name}</strong>
+                        <small>{row?.relativeLine ?? fmtDateRange(tripRow.start_date, tripRow.end_date)}</small>
+                      </span>
+                      <span className="desk-travel-register__count">{row?.stopCount ?? '—'}</span>
+                    </Link>
+                  );
+                })}
+                {!sections.some((section) => section.items.length > 0) ? <p className="desk-travel-register__empty">No trips match this view.</p> : null}
+              </nav>
+              <button type="button" className="desk-travel-register__create" onClick={openCreate}>＋ Plan a trip</button>
+            </aside>
+          </DesktopWorkspaceSlot>
+          <DesktopWorkspaceSlot region="inspector">
+            <aside className="desk-travel-overview">
+              <header className="desk-travel-overview__heading"><span>MOVEMENT / OVERVIEW</span><strong>Travel at a glance</strong></header>
+              <div className="desk-travel-overview__metrics">
+                <div><strong>{surface.active.length}</strong><span>In motion</span></div>
+                <div><strong>{surface.upcoming.length}</strong><span>Upcoming</span></div>
+                <div><strong>{surface.past.length}</strong><span>Completed</span></div>
+                <div><strong>{Object.values(stopCountByTrip).reduce((sum, count) => sum + count, 0)}</strong><span>Planned stops</span></div>
+              </div>
+              <section className="desk-travel-overview__section">
+                <h2>Current position</h2>
+                <p>{surface.depthRead}</p>
+                {surface.featured ? <Link href={`/travel/${surface.featured.id}`}>{surface.featured.name} <small>{surface.rows[surface.featured.id]?.relativeLine}</small></Link> : <p>No active or upcoming trip.</p>}
+              </section>
+              {surface.consequenceLine ? <section className="desk-travel-overview__section"><h2>Day impact</h2><p>{surface.consequenceLine}</p></section> : null}
+              <section className="desk-travel-overview__section">
+                <h2>Daily movement</h2>
+                <p>Commutes and local travel are assessed separately from multi-day trip plans.</p>
+                <Link href="/preferences">Work location settings</Link>
+              </section>
+            </aside>
+          </DesktopWorkspaceSlot>
+        </>
+      ) : null}
+
       <DailyMobilityPanel date={selectedDate || todayStr} />
 
-      <div className="surface-controls surface-controls--instrument" data-surface-controls="travel">
+      {!isDesktop ? <div className="surface-controls surface-controls--instrument" data-surface-controls="travel">
         {!loading ? <SurfaceDatePicker selectedDate={selectedDate} onChange={setSelectedDate} /> : null}
         <ExperienceFilterBar
             ariaLabel="Travel filters"
@@ -453,7 +525,7 @@ export default function TravelHome() {
           />
 
         <input className="surface-search" type="search" aria-label="Search trips" placeholder="Search trips" value={search} onChange={(event) => setSearch(event.target.value)} />
-      </div>
+      </div> : null}
 
 
       {loadError ? (
