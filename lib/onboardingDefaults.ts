@@ -23,8 +23,26 @@ export function getOnboardingDefaults(answers: OnboardingAnswers): OnboardingDef
     softCostScale = 1.25;
   } else if (role === 'student') {
     softCostScale = 0.95;
+    // Assessment-heavy periods tend to contain larger, less interruptible work.
+    if ((answers.studentPressures ?? []).some((p) => ['assignments', 'exams', 'research', 'group_projects'].includes(p))) {
+      softCostScale = 1.05;
+    }
   } else if (role === 'personal') {
     softCostScale = 0.85;
+  }
+
+  // The day-shape answers tune the initial estimate floor. These remain
+  // conservative priors and are replaced by observed task durations.
+  if (dayShape === 'one_location_interruptions' || answers.dayFeel === 'interrupt_driven') {
+    softCostScale = Math.max(softCostScale, 1.1);
+  } else if (answers.dayFeel === 'project_based') {
+    softCostScale = Math.max(softCostScale, 1.05);
+  }
+  if (
+    answers.helpWith?.includes('work_life_balance') ||
+    dayEaters.some((item) => ['admin', 'waiting', 'deep_work_interruptions'].includes(item))
+  ) {
+    softCostScale = Math.max(softCostScale, 1.05);
   }
 
   // ── Same-day protection ─────────────────────────────────────────
@@ -32,6 +50,10 @@ export function getOnboardingDefaults(answers: OnboardingAnswers): OnboardingDef
   if (carry === 'prefer_same_day') sameDayProtection = 'high';
   else if (carry === 'mostly_moves') sameDayProtection = 'low';
   else if (role === 'personal') sameDayProtection = 'low';
+  if (
+    carry === 'unsure' &&
+    (answers.hasFixedCommitments === 'yes' || answers.helpWith?.includes('rolling_over'))
+  ) sameDayProtection = 'high';
 
   // ── Jobs emphasis ───────────────────────────────────────────────
   let jobsEmphasis: OnboardingDefaults['jobsEmphasis'] = 'light';
@@ -42,7 +64,7 @@ export function getOnboardingDefaults(answers: OnboardingAnswers): OnboardingDef
   } else if (role === 'student' || role === 'personal') {
     jobsEmphasis = 'off';
   } else if (role === 'knowledge_worker') {
-    jobsEmphasis = 'light';
+    jobsEmphasis = answers.helpWith?.includes('one_calm_place') ? 'off' : 'light';
   }
 
   // ── Travel & Meetings ───────────────────────────────────────────
@@ -58,12 +80,21 @@ export function getOnboardingDefaults(answers: OnboardingAnswers): OnboardingDef
     workType === 'client_services' ||
     role === 'knowledge_worker';
 
+  // Unexpected work is a strong signal that Jobs should be easier to reach,
+  // without forcing a project workflow on users who did not select one.
+  if (
+    role === 'professional' &&
+    dayEaters.includes('unexpected_jobs') &&
+    jobsEmphasis === 'light'
+  ) jobsEmphasis = 'medium';
+
   // ── Summary lines for confirmation screen ───────────────────────
   const summaryLines = buildSummaryLines(answers, {
     jobsEmphasis,
     highTravel,
     highMeetings,
     sameDayProtection,
+    softCostScale,
   });
 
   return {
@@ -83,49 +114,42 @@ function buildSummaryLines(
     highTravel: boolean;
     highMeetings: boolean;
     sameDayProtection: OnboardingDefaults['sameDayProtection'];
+    softCostScale: number;
   }
 ): string[] {
   const lines: string[] = [];
-  const { role, workType } = answers;
 
-  if (role === 'professional' && workType === 'trades_field') {
-    lines.push('Jobs are front and centre — multi-day work stays visible without heavy project structure.');
-    lines.push('Capacity includes realistic room for travel and the way site work actually unfolds.');
-  } else if (role === 'professional' && workType === 'client_services') {
-    lines.push('Jobs are available for client work, but you’re not forced into heavy structure.');
-    lines.push('Capacity protects focus time while still leaving room for calls and changes.');
-  } else if (role === 'professional' && workType === 'creative') {
-    lines.push('Larger pieces of work can live as Jobs so they don’t get lost.');
-    lines.push('Capacity tries to protect deeper blocks while still accounting for admin.');
-  } else if (role === 'student') {
-    lines.push('Simple task lists first. Subjects can be light containers if helpful.');
-    lines.push('Capacity protects study blocks and treats fixed classes as anchors.');
-  } else if (role === 'personal') {
-    lines.push('No heavy structure — just one calm place for the things you need to remember.');
-    lines.push('Capacity is gentle. The goal is clarity, not packing the day.');
+  if (flags.jobsEmphasis === 'heavy') {
+    lines.push('Jobs are prominent in your workspace, suited to work that spans sites or multiple days.');
+  } else if (flags.jobsEmphasis === 'medium') {
+    lines.push('Jobs are easy to reach when a piece of work needs its own context.');
+  } else if (flags.jobsEmphasis === 'off') {
+    lines.push('The workspace starts task-first, without pushing project structure.');
   } else {
-    lines.push('Jobs are available but not pushed. You can keep things simple.');
-    lines.push('Capacity tries to protect focused work while remaining honest about interruptions.');
-  }
-
-  if (flags.sameDayProtection === 'high') {
-    lines.push('Same-day work is protected more strongly; other items can still move cleanly.');
-  } else if (flags.sameDayProtection === 'low') {
-    lines.push('Things that usually move will carry forward without friction.');
-  } else {
-    lines.push('Some work stays same-day; other work can move without friction.');
+    lines.push('Jobs remain available without taking over the workspace.');
   }
 
   if (flags.highTravel) {
-    lines.push('Travel and locations are given more weight in the plan.');
+    lines.push('Travel-aware ordering is enabled so locations matter when arranging the day.');
   }
   if (flags.highMeetings) {
-    lines.push('Meetings count clearly against the day.');
+    lines.push('Meetings receive stronger visual emphasis in the workspace.');
+  }
+
+  if (flags.sameDayProtection === 'high') {
+    lines.push('Same-day work starts with stronger protection; flexible work can still move.');
+  } else if (flags.sameDayProtection === 'low') {
+    lines.push('The starting carry preference is flexible, so unfinished work can move forward cleanly.');
+  } else {
+    lines.push('The starting carry preference is balanced between same-day and flexible work.');
+  }
+
+  if (flags.softCostScale > 1) {
+    lines.push('Untimed tasks start with a larger estimate floor, reflecting the workload and interruptions you described.');
   }
 
   return lines.slice(0, 4);
 }
-
 /** Short label for the confirmation header. */
 export function getOnboardingHeadline(answers: OnboardingAnswers): string {
   const map: Record<UserRole, string> = {

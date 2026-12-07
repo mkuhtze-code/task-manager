@@ -14,6 +14,10 @@ import { BASE_SOFT_FLOOR_MINS } from '@/lib/thinking/calibration';
 export type SameDayProtection = 'low' | 'medium' | 'high';
 export type JobsEmphasis = 'off' | 'light' | 'medium' | 'heavy';
 
+const VALID_SORT_MODES: SortMode[] = [
+  'capacity_first', 'due_today_first', 'manual', 'oldest_first', 'newest_first', 'geo_aware',
+];
+
 /** Runtime profile used by capacity, carry, and UI emphasis. */
 export type UserProfile = {
   role: string | null;
@@ -113,6 +117,7 @@ export function profileFromSettings(row: {
   travel_emphasis?: boolean | null;
   meetings_emphasis?: boolean | null;
   onboarding_answers?: OnboardingAnswers | null;
+  sort_mode?: string | null;
 }): UserProfile {
   // Prefer full answers when present (richest source).
   if (row.onboarding_answers && row.onboarding_answers.role) {
@@ -131,6 +136,27 @@ export function profileFromSettings(row: {
       const t = thresholdsForProtection(row.same_day_protection);
       fromAnswers.anchorSameDayRate = t.anchorSameDayRate;
       fromAnswers.flexibleSameDayRate = t.flexibleSameDayRate;
+    }
+    // Persisted preference columns are the editable, authoritative layer.
+    // The questionnaire is the starting prior; later user adjustments must
+    // survive reloads instead of being silently overwritten by the answers blob.
+    if (
+      row.jobs_emphasis === 'off' ||
+      row.jobs_emphasis === 'light' ||
+      row.jobs_emphasis === 'medium' ||
+      row.jobs_emphasis === 'heavy'
+    ) fromAnswers.jobsEmphasis = row.jobs_emphasis;
+    if (typeof row.travel_emphasis === 'boolean') {
+      fromAnswers.travelEmphasis = row.travel_emphasis;
+      if (row.sort_mode == null) {
+        fromAnswers.suggestedSortMode = row.travel_emphasis ? 'geo_aware' : 'capacity_first';
+      }
+    }
+    if (typeof row.meetings_emphasis === 'boolean') {
+      fromAnswers.meetingsEmphasis = row.meetings_emphasis;
+    }
+    if (row.sort_mode && VALID_SORT_MODES.includes(row.sort_mode as SortMode)) {
+      fromAnswers.suggestedSortMode = row.sort_mode as SortMode;
     }
     return fromAnswers;
   }

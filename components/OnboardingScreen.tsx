@@ -164,6 +164,14 @@ export function OnboardingScreen(props: {
   ]);
 
   const defaults = answers ? getOnboardingDefaults(answers) : null;
+  const stage = step === 'role' || step === 'fast_track'
+    ? 1
+    : step === 'hours'
+      ? 3
+      : step === 'summary'
+        ? 4
+        : 2;
+  const stageLabels = ['Your setup', 'Your work pattern', 'Your day', 'Ready'];
 
   function goNextFromRole(r: UserRole) {
     setRole(r);
@@ -209,6 +217,7 @@ export function OnboardingScreen(props: {
         type="button"
         className={props.selected ? 'onboard-choice selected' : 'onboard-choice'}
         onClick={props.onClick}
+        aria-pressed={props.selected}
       >
         {props.children}
       </button>
@@ -218,12 +227,26 @@ export function OnboardingScreen(props: {
   return (
     <div className="auth-shell">
       <div className="auth-card onboard-card">
-        <div className="auth-eyebrow">Welcome to Dokkit</div>
+        <div className="onboard-topline">
+          <div>
+            <div className="auth-eyebrow">Welcome to Dokkit</div>
+            <div className="onboard-stage-label">{stageLabels[stage - 1]}</div>
+          </div>
+          <div className="onboard-step-count">{String(stage).padStart(2, '0')} <span>/ 04</span></div>
+        </div>
+        <div className="onboard-progress" aria-label={`Setup stage ${stage} of 4`}>
+          {[1, 2, 3, 4].map((n) => (
+            <span key={n} className={n <= stage ? 'complete' : ''} />
+          ))}
+        </div>
 
         {step === 'role' && (
           <>
-            <h1 className="auth-title">What best describes you?</h1>
-            <p className="auth-sub">One choice. Dokkit uses it for starting defaults — not a permanent profile quiz.</p>
+            <div className="onboard-intro">
+              <div className="onboard-kicker">A better-shaped day starts here</div>
+              <h1 className="auth-title">What does your day revolve around?</h1>
+              <p className="auth-sub">Dokkit will shape its starting setup around the way you actually work. Nothing here locks you in.</p>
+            </div>
             <div className="onboard-choices">
               {ROLE_OPTIONS.map((o) => (
                 <ChoiceButton key={o.value} selected={role === o.value} onClick={() => goNextFromRole(o.value)}>
@@ -236,10 +259,13 @@ export function OnboardingScreen(props: {
 
         {step === 'fast_track' && (
           <>
-            <h1 className="auth-title">Ready when you are</h1>
+            <div className="onboard-intro">
+              <div className="onboard-kicker">Your starting point</div>
+              <h1 className="auth-title">A useful setup, without the setup project.</h1>
+            </div>
             <p className="auth-sub">
               We can set sensible defaults from that choice and take you straight toward your day.
-              Optional questions improve priors — never required.
+              You can go straight in, or add a little context so the day planner starts closer to reality.
             </p>
             <button
               type="button"
@@ -514,8 +540,11 @@ export function OnboardingScreen(props: {
 
         {step === 'hours' && (
           <>
-            <h1 className="auth-title">Work / study hours</h1>
-            <p className="auth-sub">So Dokkit knows the shape of the day. You can change these anytime.</p>
+            <div className="onboard-intro">
+              <div className="onboard-kicker">Set the boundaries</div>
+              <h1 className="auth-title">When is your day available?</h1>
+              <p className="auth-sub">These hours give Dokkit a usable frame for planning. They are not a schedule you have to follow.</p>
+            </div>
 
             <div className="settings-panel-title" style={{ marginBottom: 'var(--space-2)' }}>Hours</div>
             <div className="settings-row">
@@ -577,14 +606,21 @@ export function OnboardingScreen(props: {
 
         {step === 'summary' && answers && defaults && (
           <>
-            <h1 className="auth-title">{getOnboardingHeadline(answers)}</h1>
-            <ul className="onboard-summary">
-              {defaults.summaryLines.map((line) => (
-                <li key={line}>{line}</li>
+            <div className="onboard-intro">
+              <div className="onboard-kicker">Configuration preview</div>
+              <h1 className="auth-title">{getOnboardingHeadline(answers)}</h1>
+              <p className="auth-sub">This is the starting configuration Dokkit will apply. Your real usage can refine it over time.</p>
+            </div>
+            <div className="onboard-summary">
+              {defaults.summaryLines.map((line, index) => (
+                <div className="onboard-summary-item" key={line}>
+                  <span className="onboard-summary-index">{String(index + 1).padStart(2, '0')}</span>
+                  <span>{line}</span>
+                </div>
               ))}
-            </ul>
+            </div>
             <p className="auth-sub" style={{ marginTop: 12 }}>
-              From here, ordinary use is enough — finish, carry, and Reality Check teach Dokkit. Change any of this later in Preferences.
+              These are starting preferences, not permanent rules. You can change them in Preferences; observed use can refine planning estimates.
             </p>
             <button
               type="button"
@@ -604,28 +640,87 @@ export function OnboardingScreen(props: {
 
       <style>{`
         .onboard-card {
-          max-width: 420px;
+          width: min(100%, 520px);
+          max-width: 520px;
+          padding: clamp(24px, 4vw, 40px);
+          animation: onboard-enter 260ms ease-out both;
+        }
+        @keyframes onboard-enter {
+          from { opacity: 0; transform: translateY(8px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        .onboard-topline {
+          display: flex;
+          align-items: flex-start;
+          justify-content: space-between;
+          gap: 16px;
+          margin-bottom: 18px;
+        }
+        .onboard-stage-label {
+          margin-top: 4px;
+          color: var(--ink-muted);
+          font-size: 12px;
+          letter-spacing: .02em;
+        }
+        .onboard-step-count {
+          color: var(--ink);
+          font: 600 13px/1.2 var(--font-mono, ui-monospace, monospace);
+          white-space: nowrap;
+        }
+        .onboard-step-count span { color: var(--ink-muted); font-weight: 400; }
+        .onboard-progress {
+          display: grid;
+          grid-template-columns: repeat(4, 1fr);
+          gap: 6px;
+          margin-bottom: 28px;
+        }
+        .onboard-progress span {
+          height: 3px;
+          border-radius: 99px;
+          background: var(--line);
+          transition: background 180ms ease;
+        }
+        .onboard-progress span.complete { background: var(--steel); }
+        .onboard-intro { margin-bottom: 22px; }
+        .onboard-kicker {
+          margin-bottom: 9px;
+          color: var(--steel-text, var(--steel));
+          font-size: 10px;
+          font-weight: 700;
+          letter-spacing: .12em;
+          text-transform: uppercase;
+        }
+        .onboard-card .auth-title {
+          max-width: 14ch;
+          font-size: clamp(27px, 5vw, 36px);
+          line-height: 1.08;
+          letter-spacing: -.035em;
+        }
+        .onboard-card .auth-sub {
+          max-width: 48ch;
+          line-height: 1.55;
         }
         .onboard-choices {
           display: flex;
           flex-direction: column;
-          gap: 8px;
-          margin-top: 8px;
+          gap: 9px;
+          margin-top: 0;
         }
         .onboard-choice {
           text-align: left;
-          padding: 12px 14px;
-          border-radius: 10px;
+          padding: 15px 16px;
+          border-radius: 11px;
           border: 1px solid var(--line);
           background: var(--paper);
           color: var(--ink);
           font-size: 14px;
           line-height: 1.35;
           cursor: pointer;
-          transition: border-color 0.12s, background 0.12s;
+          transition: border-color 0.16s, background 0.16s, transform 0.16s, box-shadow 0.16s;
         }
         .onboard-choice:hover {
           border-color: var(--steel-text, var(--steel));
+          transform: translateY(-1px);
         }
         .onboard-choice:focus-visible {
           outline: 2px solid var(--steel-text, var(--steel));
@@ -635,16 +730,31 @@ export function OnboardingScreen(props: {
           border-color: var(--steel-text, var(--steel));
           background: var(--steel-wash);
           color: var(--ink);
+          box-shadow: inset 3px 0 0 var(--steel);
         }
         .onboard-summary {
-          margin: 12px 0 0;
-          padding-left: 1.1em;
+          display: grid;
+          gap: 0;
+          margin: 8px 0 0;
+          border-top: 1px solid var(--line);
+        }
+        .onboard-summary-item {
+          display: grid;
+          grid-template-columns: 30px minmax(0, 1fr);
+          gap: 12px;
+          padding: 14px 0;
+          border-bottom: 1px solid var(--line);
           color: var(--ink);
           font-size: 14px;
-          line-height: 1.45;
+          line-height: 1.5;
         }
-        .onboard-summary li {
-          margin-bottom: 8px;
+        .onboard-summary-index {
+          padding-top: 1px;
+          color: var(--steel-text, var(--steel));
+          font: 600 11px/1.4 var(--font-mono, ui-monospace, monospace);
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .onboard-card, .onboard-choice, .onboard-progress span { animation: none; transition: none; }
         }
       `}</style>
     </div>
