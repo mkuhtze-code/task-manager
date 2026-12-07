@@ -528,6 +528,14 @@
     overflow-y: auto;
   }
 
+  /* The shell body is a flex item of the viewport-bound shell, so its default
+     min-height: auto let it grow to its content and hand .desk-main-body an
+     unbounded height. Overlay scrollbars hid the result on some platforms,
+     but with the document clipped nothing could scroll at all. */
+  .desk-main .instrument-shell__body {
+    min-height: 0;
+  }
+
   .desk-main-body--workspace {
     overflow: hidden;
   }
