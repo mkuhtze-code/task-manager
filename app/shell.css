@@ -794,3 +794,66 @@
 
 .desk-meeting-navigator__sections button{padding:8px 10px;border:0;border-radius:var(--radius-sm);background:transparent;color:var(--ink-muted);cursor:pointer;font:inherit;font-size:11px;font-weight:600;text-align:left}
 .desk-meeting-navigator__sections button:hover{background:color-mix(in srgb,var(--steel) 7%,var(--paper));color:var(--ink)}
+
+
+/* Travel desktop workspace — trip register, day navigator and movement inspector. */
+.desk-travel-register,.desk-travel-overview,.desk-trip-navigator,.desk-trip-inspector{display:flex;flex-direction:column;gap:13px;min-width:0;padding:16px 12px}
+.desk-travel-register__heading,.desk-travel-overview__heading,.desk-trip-navigator__heading,.desk-trip-inspector__heading{display:flex;flex-direction:column;gap:4px;padding:2px 8px 11px;border-bottom:1px solid var(--line)}
+.desk-travel-register__heading>span,.desk-travel-overview__heading>span,.desk-trip-navigator__heading>span,.desk-trip-inspector__heading>span{color:var(--ink-muted);font-size:9px;font-weight:750;letter-spacing:.12em}
+.desk-travel-register__heading strong,.desk-travel-overview__heading strong,.desk-trip-navigator__heading strong,.desk-trip-inspector__heading strong{color:var(--ink);font-size:15px;font-weight:720;letter-spacing:-.025em}
+.desk-travel-register__heading small,.desk-trip-navigator__heading small{color:var(--ink-muted);font-size:10px}
+.desk-travel-register__heading strong,.desk-trip-navigator__heading strong{overflow-wrap:anywhere}
+.desk-travel-register__search{display:flex;flex-direction:column;gap:5px;padding:0 6px}
+.desk-travel-register__search span,.desk-travel-register__date>span{color:var(--ink-muted);font-size:10px;font-weight:650}
+.desk-travel-register__search input{width:100%;min-width:0;padding:9px 10px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--paper);color:var(--ink);font:inherit;font-size:11px}
+.desk-travel-register__filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.desk-travel-register__filters button{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;padding:8px;border:1px solid var(--line);border-radius:var(--radius-sm);background:transparent;color:var(--ink-muted);cursor:pointer;font:inherit;font-size:10px}
+.desk-travel-register__filters button strong{color:var(--ink);font-size:14px;font-variant-numeric:tabular-nums}
+.desk-travel-register__filters button.is-active{border-color:color-mix(in srgb,var(--steel) 55%,var(--line));background:color-mix(in srgb,var(--steel) 8%,var(--paper));color:var(--ink)}
+.desk-travel-register__date{display:flex;flex-direction:column;gap:5px;padding:0 6px 10px;border-bottom:1px solid var(--line)}
+.desk-travel-register__list,.desk-trip-navigator__days{display:flex;flex-direction:column;gap:3px;min-width:0}
+.desk-travel-register__item{display:grid;grid-template-columns:7px minmax(0,1fr) auto;align-items:center;gap:9px;min-width:0;padding:9px 8px;border-radius:var(--radius-sm);color:var(--ink);text-decoration:none}
+.desk-travel-register__item:hover,.desk-trip-navigator__days button:hover{background:color-mix(in srgb,var(--steel) 7%,var(--paper))}
+.desk-travel-register__status{width:6px;height:6px;border-radius:50%;background:var(--steel)}
+.desk-travel-register__status[data-state="past"]{background:var(--ink-muted)}
+.desk-travel-register__item-copy{display:flex;flex-direction:column;gap:3px;min-width:0}
+.desk-travel-register__item-copy strong,.desk-travel-register__item-copy small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.desk-travel-register__item-copy strong{font-size:11px;font-weight:650}
+.desk-travel-register__item-copy small{color:var(--ink-muted);font-size:9px}
+.desk-travel-register__count{color:var(--ink-muted);font-size:10px;font-variant-numeric:tabular-nums}
+.desk-travel-register__empty{padding:8px;color:var(--ink-muted);font-size:11px}
+.desk-travel-register__create{min-height:40px;border:1px solid var(--steel);border-radius:var(--radius-sm);background:var(--steel);color:white;cursor:pointer;font:inherit;font-size:11px;font-weight:700}
+.desk-travel-overview__metrics,.desk-trip-inspector__metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.desk-travel-overview__metrics>div,.desk-trip-inspector__metrics>div{display:flex;flex-direction:column;gap:4px;padding:11px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--paper)}
+.desk-travel-overview__metrics strong,.desk-trip-inspector__metrics strong{color:var(--ink);font-size:21px;font-weight:700;font-variant-numeric:tabular-nums}
+.desk-travel-overview__metrics span,.desk-trip-inspector__metrics span{color:var(--ink-muted);font-size:10px}
+.desk-travel-overview__section,.desk-trip-inspector__section{display:flex;flex-direction:column;gap:8px;padding:0 4px 13px;border-bottom:1px solid var(--line)}
+.desk-travel-overview__section h2,.desk-trip-inspector__section h2{margin:0;color:var(--ink);font-size:11px;font-weight:750}
+.desk-travel-overview__section p,.desk-trip-inspector__section p{margin:0;color:var(--ink-muted);font-size:10px;line-height:1.5}
+.desk-travel-overview__section a{display:flex;flex-direction:column;gap:4px;color:var(--steel);font-size:11px;font-weight:650;text-decoration:none}
+.desk-travel-overview__section a small{color:var(--ink-muted);font-size:9px}
+.desk-trip-navigator__heading>a{color:var(--steel);font-size:10px;font-weight:650;text-decoration:none}
+.desk-trip-navigator__days button{display:grid;grid-template-columns:28px minmax(0,1fr);align-items:center;gap:9px;width:100%;padding:9px 8px;border:0;border-radius:var(--radius-sm);background:transparent;color:var(--ink);cursor:pointer;text-align:left}
+.desk-trip-navigator__days button.is-active{background:color-mix(in srgb,var(--steel) 10%,var(--paper));box-shadow:inset 2px 0 0 var(--steel)}
+.desk-trip-navigator__day-number{color:var(--ink-muted);font-size:10px;font-weight:750;font-variant-numeric:tabular-nums}
+.desk-trip-navigator__day-copy{display:flex;flex-direction:column;gap:3px;min-width:0}
+.desk-trip-navigator__day-copy strong{font-size:11px;font-weight:650}
+.desk-trip-navigator__day-copy small{color:var(--ink-muted);font-size:9px}
+.desk-trip-navigator__footer{display:flex;flex-direction:column;gap:4px;margin-top:auto;padding:12px 8px 2px;border-top:1px solid var(--line)}
+.desk-trip-navigator__footer span{color:var(--ink-muted);font-size:9px;font-weight:650}
+.desk-trip-navigator__footer strong{color:var(--ink);font-size:10px}
+.desk-trip-inspector__stop{display:grid;grid-template-columns:22px minmax(0,1fr);gap:2px 7px;width:100%;padding:8px 6px;border:0;border-radius:var(--radius-sm);background:transparent;color:var(--ink);cursor:pointer;text-align:left}
+.desk-trip-inspector__stop:hover,.desk-trip-inspector__stop.is-active{background:color-mix(in srgb,var(--steel) 8%,var(--paper))}
+.desk-trip-inspector__stop>span{grid-row:span 2;color:var(--ink-muted);font-size:9px;font-variant-numeric:tabular-nums}
+.desk-trip-inspector__stop strong{overflow:hidden;font-size:10px;font-weight:650;text-overflow:ellipsis;white-space:nowrap}
+.desk-trip-inspector__stop small{overflow:hidden;color:var(--ink-muted);font-size:9px;text-overflow:ellipsis;white-space:nowrap}
+.desk-trip-inspector__actions{display:flex;flex-direction:column;gap:5px}
+.desk-trip-inspector__actions button{min-height:36px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--paper);color:var(--ink);cursor:pointer;font:inherit;font-size:10px;font-weight:650;text-align:left}
+.desk-trip-inspector__actions button:disabled{opacity:.45;cursor:not-allowed}
+.desk-workspace__main .travel-shell,.desk-workspace__main .travel-detail-surface{width:100%;max-width:none;min-height:100%;margin:0;padding:0 20px 28px}
+.desk-workspace__main .travel-detail-surface{display:flex;flex-direction:column;gap:0}
+.desk-workspace__main .travel-detail-surface>.app-header{flex:0 0 auto;margin:0;padding:14px 20px;border-bottom:1px solid var(--line);border-radius:0}
+.desk-workspace__main .travel-detail-surface>.trip-day-strip{display:none}
+.desk-workspace__main .travel-detail-surface>.task-list{flex:1 0 auto;min-height:0;overflow:visible;margin:0;padding:12px 20px 28px}
+.desk-workspace__main .travel-detail-surface>.trip-day-panel{margin:0}
+@media(prefers-reduced-motion:reduce){.desk-travel-register__item,.desk-trip-navigator__days button,.desk-trip-inspector__stop{transition:none}}
