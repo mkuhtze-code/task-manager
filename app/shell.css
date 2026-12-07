@@ -884,3 +884,158 @@
 .desk-quick-switcher__footer{display:flex;align-items:center;gap:14px;padding:10px 15px;border-top:1px solid var(--line);color:var(--ink-muted);font-size:10px}
 .desk-quick-switcher__footer kbd{padding:2px 4px;border:1px solid var(--line);border-radius:4px;color:var(--ink);font:10px ui-monospace,monospace}
 @media(prefers-reduced-motion:reduce){.desk-quick-switcher__option{transition:none}}
+
+
+/* Shared inspector lifecycle — visibility and sizing are owned by the workspace frame. */
+.desk-workspace[data-has-navigator="true"][data-inspector-open="true"] {
+  grid-template-columns: 224px minmax(420px, 1fr) 8px var(--desk-inspector-width, 344px);
+}
+
+.desk-workspace[data-has-navigator="false"][data-inspector-open="true"] {
+  grid-template-columns: minmax(0, 1fr) 8px var(--desk-inspector-width, 344px);
+}
+
+.desk-workspace[data-has-navigator="true"][data-has-inspector="true"][data-inspector-open="false"] {
+  grid-template-columns: 224px minmax(0, 1fr);
+}
+
+.desk-workspace[data-has-navigator="false"][data-has-inspector="true"][data-inspector-open="false"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.desk-workspace__inspector {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.desk-workspace__inspector-toolbar {
+  display: flex;
+  flex: 0 0 36px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-muted);
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: .12em;
+}
+
+.desk-workspace__inspector-toolbar button {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.desk-workspace__inspector-toolbar button:hover,
+.desk-workspace__show-inspector:hover {
+  background: color-mix(in srgb, var(--steel) 8%, var(--surface));
+  color: var(--steel);
+}
+
+.desk-workspace__resize {
+  position: relative;
+  z-index: 2;
+  display: block;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+
+.desk-workspace__resize::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 2px;
+  background: transparent;
+  content: '';
+}
+
+.desk-workspace__resize:hover::after,
+.desk-workspace__resize:focus-visible::after {
+  background: var(--steel);
+}
+
+.desk-workspace__main-tools {
+  position: sticky;
+  z-index: 3;
+  top: 0;
+  display: flex;
+  justify-content: flex-end;
+  min-height: 38px;
+  margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) 8px;
+  padding: 6px var(--space-4);
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--paper) 94%, transparent);
+  backdrop-filter: blur(12px);
+}
+
+.desk-workspace__show-inspector {
+  display: inline-flex;
+  min-height: 28px;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+@media (min-width: 1100px) and (max-width: 1439px) {
+  .desk-workspace[data-has-navigator="true"][data-inspector-open="true"] {
+    grid-template-columns: 196px minmax(0, 1fr);
+  }
+
+  .desk-workspace[data-has-navigator="false"][data-inspector-open="true"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .desk-workspace__resize {
+    display: none;
+  }
+
+  .desk-workspace[data-has-inspector="true"][data-inspector-open="true"] .desk-workspace__inspector {
+    grid-column: 2;
+    grid-row: auto;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1099px) {
+  .desk-workspace[data-has-navigator="true"][data-inspector-open="true"] {
+    grid-template-columns: 176px minmax(0, 1fr);
+  }
+
+  .desk-workspace[data-has-navigator="false"][data-inspector-open="true"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .desk-workspace__resize {
+    display: none;
+  }
+
+  .desk-workspace[data-has-inspector="true"][data-inspector-open="true"] .desk-workspace__inspector {
+    grid-column: 2;
+    grid-row: auto;
+  }
+}
+
+@media (max-width: 767px) {
+  .desk-workspace__resize,
+  .desk-workspace__inspector-toolbar {
+    display: none;
+  }
+}
