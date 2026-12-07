@@ -1,5 +1,10 @@
 'use client';
 
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { desktopWorkspaceReturnLabel, desktopWorkspaceReturnPath } from '@/lib/desktop/workspaceNavigation';
+import { parseDesktopWorkspaceLayout, serializeDesktopWorkspaceLayout } from '@/lib/desktop/workspaceLayout';
+
 import {
   createContext,
   useCallback,
@@ -49,8 +54,42 @@ export default function DesktopWorkspace({
   inspectorLabel?: string;
 }) {
   const [registered, setRegistered] = useState<Partial<Record<DesktopWorkspaceRegion, ReactNode>>>({});
+  const pathname = usePathname() || '/';
+  const [returnPath, setReturnPath] = useState<string | null>(null);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    setReturnPath(desktopWorkspaceReturnPath(params.get('workspaceFrom')));
+  }, [pathname]);
   const [inspectorOpen, setInspectorOpen] = useState(true);
   const [inspectorWidth, setInspectorWidth] = useState(344);
+  const [layoutReady, setLayoutReady] = useState(false);
+
+  useEffect(() => {
+    try {
+      const saved = parseDesktopWorkspaceLayout(
+        window.sessionStorage.getItem('dokkit.desktop-workspace.layout.v1'),
+      );
+      if (saved) {
+        setInspectorOpen(saved.inspectorOpen);
+        setInspectorWidth(saved.inspectorWidth);
+      }
+    } catch {
+      // Workspace layout is optional presentation state.
+    }
+    setLayoutReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!layoutReady) return;
+    try {
+      window.sessionStorage.setItem(
+        'dokkit.desktop-workspace.layout.v1',
+        serializeDesktopWorkspaceLayout({ inspectorOpen, inspectorWidth }),
+      );
+    } catch {
+      // Storage restrictions must not block workspace use.
+    }
+  }, [inspectorOpen, inspectorWidth, layoutReady]);
   const registerRegion = useCallback<RegisterRegion>((region, content) => {
     setRegistered((current) => {
       if (content === null) {
@@ -105,6 +144,13 @@ export default function DesktopWorkspace({
 
           <section className="desk-workspace__main" aria-label={`${surface} workspace`}>
             <div className="desk-workspace__region-scroll">
+              {returnPath ? (
+                <div className="desk-workspace__return">
+                  <Link href={returnPath} aria-label={`Return to ${desktopWorkspaceReturnLabel(returnPath)}`}>
+                    <span aria-hidden="true">←</span> Back to {desktopWorkspaceReturnLabel(returnPath)}
+                  </Link>
+                </div>
+              ) : null}
               {hasInspector && !inspectorOpen ? (
                 <div className="desk-workspace__main-tools">
                   <button

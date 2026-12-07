@@ -39,8 +39,8 @@ jobs:
         # from package.json, so a green run means the same tree as every other run.
         run: npm ci 2>&1 | tee install.log
 
-      # Blocking. The whole suite is green on a clean `npm ci` install, so a red
-      # run here is a real regression rather than a known baseline failure.
+      # The complete repository suite is a required CI gate. Known failures
+      # must be fixed before merging rather than hidden behind phase-specific checks.
       - name: Full test suite
         run: npm test 2>&1 | tee full-suite.log
 

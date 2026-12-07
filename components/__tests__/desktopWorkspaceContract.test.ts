@@ -53,6 +53,8 @@ describe('desktop workspace foundation', () => {
     expect(component).toContain("event.key !== 'ArrowLeft'");
     expect(component).toContain("event.key !== 'ArrowRight'");
     expect(component).toContain('useDesktopWorkspaceControls');
+    expect(component).toContain('dokkit.desktop-workspace.layout.v1');
+    expect(component).toContain('serializeDesktopWorkspaceLayout');
     expect(css).toContain('.desk-workspace__inspector-toolbar');
     expect(css).toContain('.desk-workspace__show-inspector');
     expect(css).toContain('.desk-workspace__resize:focus-visible::after');

@@ -1076,3 +1076,11 @@
 .desk-workspace__inspector[hidden] {
   display: none;
 }
+
+
+/* Cross-surface navigation keeps the originating object one action away. */
+.desk-workspace__return{position:sticky;z-index:4;top:0;display:flex;align-items:center;min-height:34px;padding:5px 20px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--paper) 96%,transparent);backdrop-filter:blur(10px)}
+.desk-workspace__return a{display:inline-flex;align-items:center;gap:7px;color:var(--steel);font-size:11px;font-weight:700;text-decoration:none}
+.desk-workspace__return a:hover{text-decoration:underline}
+.desk-workspace__return a:focus-visible{outline:2px solid var(--steel);outline-offset:3px;border-radius:3px}
+@media(prefers-reduced-motion:reduce){.desk-workspace__return a{transition:none}}

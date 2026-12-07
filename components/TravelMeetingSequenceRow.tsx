@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import DesktopContextLink from '@/components/DesktopContextLink';
 
 type Props = {
   id: string;
@@ -47,7 +47,7 @@ export default function TravelMeetingSequenceRow({
           <span>Meeting</span>
           <span className={`travel-sequence-meeting__status travel-sequence-meeting__status--${status}`}>{STATUS_LABEL[status]}</span>
         </div>
-        <Link href={`/meetings/${id}`} className="travel-sequence-meeting__title">{title}</Link>
+        <DesktopContextLink href={`/meetings/${id}`} className="travel-sequence-meeting__title">{title}</DesktopContextLink>
         <div className="travel-sequence-meeting__meta mono">{timing}</div>
         {(departure || slack) ? (
           <div className="travel-sequence-meeting__evidence">
