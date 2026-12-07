@@ -1,0 +1,220 @@
+'use client';
+
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
+
+type Destination = {
+  label: string;
+  description: string;
+  path: string;
+  group: 'Workspace' | 'System';
+  keywords: string;
+  glyph: string;
+};
+
+const DESTINATIONS: Destination[] = [
+  { label: 'Today', description: 'Your day, commitments and available time', path: '/', group: 'Workspace', keywords: 'day plan tasks schedule home', glyph: 'T' },
+  { label: 'Incoming', description: 'Review items waiting to be placed', path: '/incoming', group: 'Workspace', keywords: 'inbox capture email approvals', glyph: 'I' },
+  { label: 'Jobs', description: 'Projects, work and site activity', path: '/jobs', group: 'Workspace', keywords: 'projects clients sites tasks', glyph: 'J' },
+  { label: 'Meetings', description: 'Appointments, decisions and follow-through', path: '/meetings', group: 'Workspace', keywords: 'appointments bookings people actions', glyph: 'M' },
+  { label: 'Travel', description: 'Trips, itineraries and daily movement', path: '/travel', group: 'Workspace', keywords: 'trips itinerary commute routes', glyph: 'R' },
+  { label: 'Patterns', description: 'Review how time and work are distributed', path: '/analytics', group: 'System', keywords: 'analytics insights history', glyph: 'P' },
+  { label: 'Connections', description: 'Connected services and integrations', path: '/connections', group: 'System', keywords: 'integrations google calendar drive', glyph: 'C' },
+  { label: 'Preferences', description: 'Configure Dokkit and workspace behaviour', path: '/preferences', group: 'System', keywords: 'settings configuration jobs drive', glyph: 'S' },
+  { label: 'Account', description: 'Account and plan details', path: '/account', group: 'System', keywords: 'profile billing subscription', glyph: 'A' },
+];
+
+export default function DesktopQuickSwitcher() {
+  const pathname = usePathname() || '/';
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [activeIndex, setActiveIndex] = useState(0);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const wasOpenRef = useRef(false);
+
+  const filtered = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    if (!needle) return DESTINATIONS;
+    return DESTINATIONS.filter((item) =>
+      `${item.label} ${item.description} ${item.keywords}`.toLowerCase().includes(needle)
+    );
+  }, [query]);
+
+  useEffect(() => {
+    function handleGlobalKeyDown(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setOpen((current) => !current);
+        return;
+      }
+      if (open && event.key === 'Escape') {
+        event.preventDefault();
+        setOpen(false);
+      }
+    }
+    document.addEventListener('keydown', handleGlobalKeyDown);
+    return () => document.removeEventListener('keydown', handleGlobalKeyDown);
+  }, [open]);
+
+  useEffect(() => {
+    if (open) {
+      wasOpenRef.current = true;
+      setQuery('');
+      setActiveIndex(0);
+      requestAnimationFrame(() => inputRef.current?.focus());
+    } else if (wasOpenRef.current) {
+      wasOpenRef.current = false;
+      triggerRef.current?.focus({ preventScroll: true });
+    }
+  }, [open]);
+
+  useEffect(() => {
+    setActiveIndex((current) => Math.min(current, Math.max(0, filtered.length - 1)));
+  }, [filtered.length]);
+
+  function navigate(path: string) {
+    setOpen(false);
+    if (path !== pathname) router.push(path);
+  }
+
+  function handleDialogKeyDown(event: React.KeyboardEvent<HTMLElement>) {
+    if (event.key === 'Tab') {
+      const focusable = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('input, button:not(:disabled)'));
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first?.focus();
+      }
+      return;
+    }
+    if (event.defaultPrevented) return;
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      setActiveIndex((current) => Math.min(current + 1, filtered.length - 1));
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      setActiveIndex((current) => Math.max(0, current - 1));
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      const selected = filtered[activeIndex];
+      if (selected) navigate(selected.path);
+    }
+  }
+
+  function handleInputKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      setActiveIndex((current) => Math.min(current + 1, filtered.length - 1));
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      setActiveIndex((current) => Math.max(0, current - 1));
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      const selected = filtered[activeIndex];
+      if (selected) navigate(selected.path);
+    }
+  }
+
+  return (
+    <div className="desk-quick-switcher">
+      <button
+        ref={triggerRef}
+        type="button"
+        className="desk-quick-switcher__trigger"
+        onClick={() => setOpen(true)}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-keyshortcuts="Control+K Meta+K"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+          <circle cx="10.8" cy="10.8" r="6.8" />
+          <path d="m16 16 5 5" />
+        </svg>
+        <span>Jump to…</span>
+        <kbd>Ctrl / ⌘ K</kbd>
+      </button>
+
+      {open ? (
+        <div
+          className="desk-quick-switcher__backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setOpen(false);
+          }}
+        >
+          <section className="desk-quick-switcher__dialog" role="dialog" aria-modal="true" aria-label="Quick navigation" onKeyDown={handleDialogKeyDown}>
+            <div className="desk-quick-switcher__search">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <circle cx="10.8" cy="10.8" r="6.8" />
+                <path d="m16 16 5 5" />
+              </svg>
+              <input
+                ref={inputRef}
+                type="search"
+                value={query}
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setActiveIndex(0);
+                }}
+                onKeyDown={handleInputKeyDown}
+                placeholder="Search destinations"
+                aria-label="Search destinations"
+                aria-controls="desk-quick-switcher-results"
+                aria-expanded="true"
+                role="combobox"
+                aria-autocomplete="list"
+              />
+            </div>
+            <div className="desk-quick-switcher__list" id="desk-quick-switcher-results" role="listbox" aria-label="Destinations">
+              {filtered.length ? (
+                (['Workspace', 'System'] as const).map((group) => {
+                  const items = filtered.filter((item) => item.group === group);
+                  if (!items.length) return null;
+                  return (
+                    <div key={group}>
+                      <div className="desk-quick-switcher__group">{group}</div>
+                      {items.map((item) => {
+                        const index = filtered.indexOf(item);
+                        const active = index === activeIndex;
+                        return (
+                          <button
+                            key={item.path}
+                            type="button"
+                            role="option"
+                            aria-selected={active}
+                            className="desk-quick-switcher__option"
+                            onMouseEnter={() => setActiveIndex(index)}
+                            onClick={() => navigate(item.path)}
+                          >
+                            <span className="desk-quick-switcher__icon" aria-hidden="true">{item.glyph}</span>
+                            <span className="desk-quick-switcher__copy">
+                              <strong>{item.label}</strong>
+                              <small>{item.description}</small>
+                            </span>
+                            {item.path === pathname ? <kbd>Current</kbd> : null}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  );
+                })
+              ) : (
+                <div className="desk-quick-switcher__empty">No destinations match “{query}”.</div>
+              )}
+            </div>
+            <footer className="desk-quick-switcher__footer">
+              <span><kbd>↑</kbd> <kbd>↓</kbd> Select</span>
+              <span><kbd>↵</kbd> Open</span>
+              <span><kbd>Esc</kbd> Close</span>
+            </footer>
+          </section>
+        </div>
+      ) : null}
+    </div>
+  );
+}
