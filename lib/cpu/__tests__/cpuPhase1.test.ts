@@ -117,7 +117,7 @@ describe('Dokkit CPU Phase 1', () => {
       capturedAt,
       slices: {
         tasks: {
-          items: [{ id: 'task-linked', text: 'Prepare site pack', status: 'open', jobId: 'job-linked' }],
+          items: [{ id: 'task-linked', text: 'Prepare site pack', status: 'open', jobId: 'job-linked', locationText: 'Mellons Bay' }],
           knownCount: 1,
           availability: 'available',
           provenance: { source: 'today.tasks', capturedAt, completeness: 'complete' },
@@ -160,6 +160,7 @@ describe('Dokkit CPU Phase 1', () => {
       dryRun: true,
     });
 
+    expect(result.context.movement.location.knownLocations).toContain('Mellons Bay');
     expect(result.decision.relationships).toEqual(expect.arrayContaining([
       expect.objectContaining({ sourceId: 'task-linked', targetId: 'job-linked', relation: 'belongs_to' }),
       expect.objectContaining({ sourceId: 'meeting-linked', targetId: 'job-linked', relation: 'associated_with' }),
