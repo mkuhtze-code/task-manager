@@ -35,8 +35,8 @@ export function assembleUniversalContext(input: CpuInput, interaction?: Interact
     userId: input.userId,
     surface: ctx.surface ?? ctx.interface,
     capturedAt: new Date().toISOString(),
-    jobs: contextJobs,
-    meetings: contextMeetings,
+    jobs: ctx.jobs,
+    meetings: ctx.meetings,
     openTaskCount: ctx.openTaskCount,
     travel: ctx.travel,
   });
@@ -83,8 +83,8 @@ export function assembleUniversalContext(input: CpuInput, interaction?: Interact
     surfaceDate: ctx.surface ?? ctx.todayDate ?? null,
     remainingMinsToday: ctx.remainingMinsToday,
     openTaskCount: ctx.openTaskCount,
-    jobs: ctx.jobs,
-    meetings: ctx.meetings,
+    jobs: contextJobs,
+    meetings: contextMeetings,
     workingMemory,
     travel: (ctx.travel ?? snapshotTravel)
       ? {
