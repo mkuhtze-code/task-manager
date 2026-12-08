@@ -293,6 +293,9 @@ const travelBrain: CpuBrain = {
     if (slice.availability === 'unavailable') {
       return contribution('travel', [observation('travel', 'no_signal', 'travel_context_not_available', 'high')]);
     }
+    if (!t && slice.availability === 'partial' && slice.knownCount == null) {
+      return contribution('travel', [observation('travel', 'no_signal', 'travel_context_restricted_or_incomplete', 'low')]);
+    }
     if (!t) {
       return contribution('travel', [observation('travel', 'fact', 'no_active_trip_for_context_date', slice.availability === 'available' ? 'high' : 'medium')]);
     }
