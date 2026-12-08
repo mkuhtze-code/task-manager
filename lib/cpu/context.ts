@@ -76,8 +76,9 @@ export function assembleUniversalContext(input: CpuInput, interaction?: Interact
   const snapshotJobs = snapshot.slices.jobs.items;
   const snapshotMeetings = snapshot.slices.meetings.items;
   const snapshotTravel = snapshot.slices.travel.items[0] ?? null;
-  const contextJobs = snapshotJobs.length ? snapshotJobs : (ctx.jobs ?? []);
-  const contextMeetings = snapshotMeetings.length ? snapshotMeetings : (ctx.meetings ?? []);
+  const contextJobs = input.contextSnapshot ? snapshotJobs : (ctx.jobs ?? []);
+  const contextMeetings = input.contextSnapshot ? snapshotMeetings : (ctx.meetings ?? []);
+  const contextTravel = input.contextSnapshot ? snapshotTravel : (ctx.travel ?? null);
   const reasoning = assembleContext({
     nowIso: new Date().toISOString(),
     surfaceDate: ctx.surface ?? ctx.todayDate ?? null,
@@ -86,16 +87,16 @@ export function assembleUniversalContext(input: CpuInput, interaction?: Interact
     jobs: contextJobs,
     meetings: contextMeetings,
     workingMemory,
-    travel: (ctx.travel ?? snapshotTravel)
+    travel: contextTravel
       ? {
-          tripId: (ctx.travel ?? snapshotTravel)!.tripId,
-          tripName: (ctx.travel ?? snapshotTravel)!.tripName,
-          intent: (ctx.travel ?? snapshotTravel)!.intent ?? null,
-          dayId: (ctx.travel ?? snapshotTravel)!.dayId ?? null,
-          dayDate: (ctx.travel ?? snapshotTravel)!.dayDate ?? null,
-          remainingMins: (ctx.travel ?? snapshotTravel)!.remainingMins ?? null,
-          plannedMins: (ctx.travel ?? snapshotTravel)!.plannedMins ?? 0,
-          baseLocationText: (ctx.travel ?? snapshotTravel)!.baseLocationText ?? null,
+          tripId: contextTravel.tripId,
+          tripName: contextTravel.tripName,
+          intent: contextTravel.intent ?? null,
+          dayId: contextTravel.dayId ?? null,
+          dayDate: contextTravel.dayDate ?? null,
+          remainingMins: contextTravel.remainingMins ?? null,
+          plannedMins: contextTravel.plannedMins ?? 0,
+          baseLocationText: contextTravel.baseLocationText ?? null,
         }
       : null,
   });
