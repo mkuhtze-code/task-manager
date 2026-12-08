@@ -121,4 +121,51 @@ describe('runtimeObservations', () => {
     expect(signals.estimate).toBeNull();
     expect(signals.matchedLabel).toBeNull();
   });
+
+  it('carries a hazard for a kind of work that keeps moving to a later day', () => {
+    const history = Array.from({ length: 4 }, (_, index) =>
+      hist({
+        text: 'Chase supplier invoice',
+        created_at: `2026-03-0${index + 1}T09:00:00.000Z`,
+        completed_at: `2026-03-0${index + 3}T09:00:00.000Z`,
+      })
+    );
+    const runtime = buildRuntimeObservations(history);
+    const signals = lookupTaskSignals('Chase supplier invoice', runtime);
+
+    expect(signals.multiChannel).not.toBeNull();
+    expect(signals.multiChannel!.clusterId).not.toBeNull();
+    expect(signals.multiChannel!.carryHazard).toBeGreaterThanOrEqual(0.9);
+    expect(signals.multiChannel!.totalSampleCount).toBe(4);
+    expect(signals.explainBehaviour).toMatch(/moves forward \(100% of 4/);
+  });
+
+  it('carries no hazard for a kind of work that always finishes same day', () => {
+    const history = Array.from({ length: 4 }, (_, index) =>
+      hist({
+        text: 'Chase supplier invoice',
+        created_at: `2026-03-0${index + 1}T09:00:00.000Z`,
+        completed_at: `2026-03-0${index + 1}T15:00:00.000Z`,
+      })
+    );
+    const runtime = buildRuntimeObservations(history);
+    const signals = lookupTaskSignals('Chase supplier invoice', runtime);
+
+    expect(signals.multiChannel).not.toBeNull();
+    expect(signals.multiChannel!.carryHazard).toBe(0);
+  });
+
+  it('gives unmatched work no carry hazard from the user-wide rate', () => {
+    const history = Array.from({ length: 4 }, (_, index) =>
+      hist({
+        text: 'Chase supplier invoice',
+        created_at: `2026-03-0${index + 1}T09:00:00.000Z`,
+        completed_at: `2026-03-0${index + 3}T09:00:00.000Z`,
+      })
+    );
+    const runtime = buildRuntimeObservations(history);
+    const signals = lookupTaskSignals('Rebuild the garden wall', runtime);
+
+    expect(signals.multiChannel).toBeNull();
+  });
 });

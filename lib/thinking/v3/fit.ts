@@ -91,30 +91,51 @@ function demoteStrongIfCold(
   };
 }
 
-function mayCarry(input: FitInput): boolean {
-  if (input.protectFromCarry) return false;
+type CarryEvidence = { ok: boolean; reason: string | null };
+
+/**
+ * Is there learned evidence that this work may move to another day?
+ * Returns the reason too, so the decision can say why it let the task carry.
+ */
+function carryEvidence(input: FitInput): CarryEvidence {
+  if (input.protectFromCarry) return { ok: false, reason: null };
   if (
     input.sameDayRate != null &&
     input.sameDayRate < 0.45 &&
     (input.historyBackedPlacement !== true || (input.sameDaySamples ?? 0) >= 3)
-  ) return true;
+  ) {
+    return {
+      ok: true,
+      reason: `finished same day ${Math.round(input.sameDayRate * 100)}% of the time`,
+    };
+  }
   if (
     (input.historyBackedPlacement !== true || input.sameDayEvidenceSource !== 'context') &&
     input.clusterBehaviour?.carryRate != null &&
     input.clusterBehaviour.carryRate >= 0.5 &&
     (input.historyBackedPlacement !== true || input.clusterBehaviour.sampleCount >= 3)
   ) {
-    return true;
+    return {
+      ok: true,
+      reason: `moved on ${Math.round(input.clusterBehaviour.carryRate * 100)}% of similar jobs`,
+    };
   }
-  // FP-2: multi-channel carry hazard
+  // FP-2: multi-channel carry hazard. Two samples of a kind is the floor for
+  // any hazard; below that a share is a coin toss, not a pattern.
+  const belief = input.multiChannel;
   if (
-    input.multiChannel?.carryHazard != null &&
-    input.multiChannel.carryHazard >= 0.45
+    belief?.carryHazard != null &&
+    belief.carryHazard >= 0.45 &&
+    belief.totalSampleCount >= 3
   ) {
-    return true;
+    return {
+      ok: true,
+      reason: `moved on ${Math.round(belief.carryHazard * 100)}% of ${belief.totalSampleCount} similar jobs`,
+    };
   }
-  return false;
+  return { ok: false, reason: null };
 }
+
 
 function strongDeferEvidence(input: FitInput): { samples: number; sameDayRate: number } | null {
   if (input.historyBackedPlacement !== true) return null;
@@ -246,13 +267,13 @@ export function decideTaskFit(input: FitInput): FitDecision {
 
   if (minsToNext != null && minsToNext >= 0 && cost > minsToNext * 1.05) {
     reasons.push('would overrun next commitment');
-    const carryOk = mayCarry(input);
-    if (carryOk) {
+    const carry = carryEvidence(input);
+    if (carry.ok) {
       return {
         fit: 'carry_safe',
         confidence: 'medium',
         protectFromCarry: false,
-        reasons: [...reasons, 'often moves forward'],
+        reasons: [...reasons, carry.reason ?? 'often moves forward'],
         effectiveCapacityMins: cost,
         durationLevel,
       };
@@ -268,9 +289,9 @@ export function decideTaskFit(input: FitInput): FitDecision {
   }
 
   if (window != null && window >= 0 && cost > window * 1.05) {
-    const carryOk = mayCarry(input);
+    const carry = carryEvidence(input);
 
-    if (carryOk) {
+    if (carry.ok) {
       const defer = strongDeferEvidence(input);
       if (defer) {
         reasons.push(
@@ -285,7 +306,9 @@ export function decideTaskFit(input: FitInput): FitDecision {
           durationLevel,
         };
       }
-      reasons.push('exceeds remaining window; often moves forward');
+      reasons.push(
+        `exceeds remaining window; ${carry.reason ?? 'often moves forward'}`
+      );
       return {
         fit: 'carry_safe',
         confidence: input.sameDayRate != null ? 'medium' : 'low',

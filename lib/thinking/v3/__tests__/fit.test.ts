@@ -2,6 +2,28 @@ import { describe, it, expect } from 'vitest';
 import { decideTaskFit } from '../fit';
 import { capacityBiasScaleFromBehaviour } from '../../runtimeObservations';
 import { buildUserBehaviourModel } from '../behaviour';
+import type { MultiChannelBelief } from '../beliefs';
+
+function belief(over: Partial<MultiChannelBelief> = {}): MultiChannelBelief {
+  return {
+    key: 'c1',
+    label: 'chase invoice',
+    clusterId: 'c1',
+    durationMins: 20,
+    durationSpreadMins: null,
+    sameDayRate: 0.2,
+    carryHazard: 0.8,
+    fragility: null,
+    sampleQuality: 1,
+    cleanSampleCount: 4,
+    totalSampleCount: 4,
+    sameDaySamples: 4,
+    authority: 'suggest',
+    confidence: 'medium',
+    reasons: [],
+    ...over,
+  };
+}
 
 describe('decideTaskFit', () => {
   it('protects active and intended-time tasks', () => {
@@ -312,4 +334,47 @@ describe('capacityBiasScaleFromBehaviour', () => {
     const scale = capacityBiasScaleFromBehaviour(model, 'Site measure access');
     expect(scale).toBeGreaterThan(1);
   }, 15_000); // Avoid false failures when deterministic clustering tests run on a contended CI worker.
+});
+
+describe('fit reads the multi-channel carry hazard', () => {
+  const base = {
+    capacityMins: 90,
+    remainingWindowMins: 40,
+    sameDayRate: null,
+    protectFromCarry: false,
+    dueToday: false,
+    hasIntendedTime: false,
+    isActive: false,
+    behaviour: null,
+    clusterBehaviour: null,
+    duration: null,
+  };
+
+  it('lets a learned carry hazard move work past the remaining window', () => {
+    const d = decideTaskFit({ ...base, multiChannel: belief() });
+
+    expect(d.fit).toBe('carry_safe');
+    expect(d.protectFromCarry).toBe(false);
+    expect(d.reasons.some((r) => r.includes('moved on 80% of 4'))).toBe(true);
+  });
+
+  it('ignores a hazard built on fewer than three jobs', () => {
+    const d = decideTaskFit({
+      ...base,
+      multiChannel: belief({ totalSampleCount: 2, cleanSampleCount: 2 }),
+    });
+
+    expect(d.fit).not.toBe('carry_safe');
+  });
+
+  it('keeps protected work in the day even when it usually carries', () => {
+    const d = decideTaskFit({
+      ...base,
+      protectFromCarry: true,
+      multiChannel: belief(),
+    });
+
+    expect(d.fit).toBe('poor');
+    expect(d.protectFromCarry).toBe(true);
+  });
 });
