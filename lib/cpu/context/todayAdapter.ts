@@ -22,6 +22,7 @@ type TodayTravelContext = {
   tripId: string;
   tripName: string;
   intent?: 'work' | 'personal' | null;
+  timeZone?: string | null;
   dayId?: string | null;
   dayDate?: string | null;
   dayStart?: string | null;
@@ -141,6 +142,7 @@ export function buildTodaySurfaceContextSnapshot(input: {
           intent: input.travel.intent ?? null,
           dayId: input.travel.dayId ?? null,
           dayDate: input.travel.dayDate ?? input.date,
+          timeZone: input.travel.timeZone ?? input.timeZone,
           dayStartMins: clockMinutes(input.travel.dayStart),
           dayEndMins: clockMinutes(input.travel.dayEnd),
           plannedMins: input.travel.plannedMins ?? null,
