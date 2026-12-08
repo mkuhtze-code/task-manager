@@ -72,6 +72,7 @@ export type UniversalContextTravel = {
   intent?: 'work' | 'personal' | null;
   dayId?: string | null;
   dayDate?: string | null;
+  timeZone?: string | null;
   dayStartMins?: number | null;
   dayEndMins?: number | null;
   plannedMins?: number | null;
