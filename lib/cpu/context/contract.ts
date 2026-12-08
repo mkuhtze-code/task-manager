@@ -94,6 +94,7 @@ export type UniversalContextTravel = {
     status?: string | null;
     locationText?: string | null;
   }>;
+  omittedStops?: number;
 };
 
 export type UniversalContextEvidence = {
@@ -121,6 +122,9 @@ export type UniversalContextSnapshot = {
     maxItems: number;
     includedItems: number;
     truncated: boolean;
+    maxTravelStops: number;
+    includedTravelStops: number;
+    truncatedTravelStops: boolean;
   };
   slices: {
     tasks: ContextSlice<UniversalContextTask>;
@@ -146,6 +150,7 @@ export type UniversalContextSnapshotInput = {
   capturedAt?: string;
   timeZone?: string | null;
   maxItems?: number;
+  maxTravelStops?: number;
   slices: {
     tasks?: ContextSliceInput<UniversalContextTask>;
     jobs?: ContextSliceInput<UniversalContextJob>;
@@ -159,6 +164,8 @@ export type UniversalContextSnapshotInput = {
 const DEFAULT_CONTEXT_BUDGET = 240;
 const MAX_CONTEXT_BUDGET = 500;
 const MAX_EVIDENCE = 100;
+const DEFAULT_MAX_TRAVEL_STOPS = 80;
+const MAX_TRAVEL_STOPS = 160;
 
 function boundedSlice<T>(
   input: ContextSliceInput<T> | undefined,
@@ -232,6 +239,36 @@ export function buildUniversalContextSnapshot(
   const calendar = boundedSlice(input.slices.calendar, reserve(0.15), capturedAt);
   const travel = boundedSlice(input.slices.travel, reserve(0.15), capturedAt);
   const jobs = boundedSlice(input.slices.jobs, remainingBudget, capturedAt);
+
+  // Travel records contain nested itinerary stops. Bound those independently
+  // so one unusually large trip cannot bypass the aggregate record budget.
+  const maxTravelStops = Math.min(MAX_TRAVEL_STOPS, Math.max(0, input.maxTravelStops ?? DEFAULT_MAX_TRAVEL_STOPS));
+  let travelStopsRemaining = maxTravelStops;
+  let includedTravelStops = 0;
+  let omittedTravelStops = 0;
+  const boundedTravelItems = travel.slice.items.map((trip) => {
+    const sourceStops = trip.stops ?? [];
+    const stops = sourceStops.slice(0, travelStopsRemaining);
+    travelStopsRemaining -= stops.length;
+    includedTravelStops += stops.length;
+    const omittedStops = Math.max(0, sourceStops.length - stops.length);
+    omittedTravelStops += omittedStops;
+    return { ...trip, stops, omittedStops };
+  });
+  if (omittedTravelStops > 0) {
+    travel.slice = {
+      ...travel.slice,
+      items: boundedTravelItems,
+      availability: 'partial',
+      provenance: {
+        ...travel.slice.provenance,
+        completeness: 'bounded',
+        note: [travel.slice.provenance.note, `${omittedTravelStops} itinerary stop(s) omitted by the nested Travel context budget.`].filter(Boolean).join(' '),
+      },
+    };
+  } else if (boundedTravelItems.length) {
+    travel.slice = { ...travel.slice, items: boundedTravelItems };
+  }
   const includedItems = tasks.consumed + meetings.consumed + calendar.consumed + travel.consumed + jobs.consumed;
   return {
     schemaVersion: 1,
@@ -240,10 +277,18 @@ export function buildUniversalContextSnapshot(
     surface: input.surface ?? null,
     capturedAt,
     timeZone: input.timeZone ?? null,
-    budget: { maxItems, includedItems, truncated: [
-      tasks.slice.omittedCount, meetings.slice.omittedCount,
-      calendar.slice.omittedCount, travel.slice.omittedCount, jobs.slice.omittedCount,
-    ].some(count => count > 0) },
+    budget: {
+      maxItems,
+      includedItems,
+      truncated: [
+        tasks.slice.omittedCount, meetings.slice.omittedCount,
+        calendar.slice.omittedCount, travel.slice.omittedCount, jobs.slice.omittedCount,
+        omittedTravelStops,
+      ].some(count => count > 0),
+      maxTravelStops,
+      includedTravelStops,
+      truncatedTravelStops: omittedTravelStops > 0,
+    },
     slices: {
       tasks: tasks.slice,
       jobs: jobs.slice,
