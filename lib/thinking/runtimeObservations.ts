@@ -27,6 +27,13 @@ import {
   type ClusterBehaviourSlice,
 } from '@/lib/thinking/v3/behaviour';
 import {
+  buildMultiChannelModel,
+  beliefSamplesFromHistory,
+  lookupMultiChannelBelief,
+  type MultiChannelModel,
+  type MultiChannelBelief,
+} from '@/lib/thinking/v3/beliefs';
+import {
   buildPersonalModel,
   lookupHierarchicalDuration,
   historySampleFromRow,
@@ -67,6 +74,8 @@ export type RuntimeObservations = {
   behaviour: UserBehaviourModel | null;
   /** Phase 7 — hierarchical duration model (built once). */
   personalModel: PersonalModel | null;
+  /** FP-1 — carry / fragility per kind of work (built once). */
+  multiChannel: MultiChannelModel | null;
   /** S1 — work identity leaves (job/place/fingerprint aggregation). */
   workLeaves: WorkLeaf[];
 };
@@ -86,6 +95,8 @@ export type TaskSignals = {
   capacityBiasScale: number;
   /** Phase 7 hierarchical duration belief. */
   hierarchicalDuration: HierarchicalDuration | null;
+  /** FP-1 matched belief: carry hazard and fragility for this kind of work. */
+  multiChannel: MultiChannelBelief | null;
   /** S1 matched work identity leaf. */
   workLeaf: WorkLeaf | null;
   workKey: string | null;
@@ -257,6 +268,25 @@ export function buildRuntimeObservations(
     });
   }
 
+  // FP-1 — carry hazard and fragility per kind of work, from the same history.
+  // Two samples of a kind are the floor: below that a hazard is a coin toss.
+  let multiChannel: MultiChannelModel | null = null;
+  if (capped.length >= 2) {
+    multiChannel = buildMultiChannelModel({
+      userId,
+      samples: beliefSamplesFromHistory(
+        capped.map((h) => ({
+          text: h.text,
+          actual_mins: h.actual_mins,
+          created_at: h.created_at,
+          completed_at: h.completed_at,
+          job_id: h.job_id,
+        }))
+      ),
+      updatedAt,
+    });
+  }
+
   // S1 — work identity leaves for duration aggregation beyond text clusters.
   const workLeaves = buildWorkLeaves(
     capped.map((h) => ({
@@ -305,6 +335,7 @@ export function buildRuntimeObservations(
     flexibleSameDayRate,
     behaviour,
     personalModel,
+    multiChannel,
     workLeaves,
   };
 }
@@ -326,6 +357,7 @@ export function lookupTaskSignals(
     clusterBehaviour: null,
     capacityBiasScale: 1,
     hierarchicalDuration: null,
+    multiChannel: null,
     workLeaf: null,
     workKey: null,
     preferredDayPart: null,
@@ -387,6 +419,20 @@ export function lookupTaskSignals(
   const clusterBehaviour = runtime.behaviour
     ? lookupClusterBehaviour(trimmed, runtime.behaviour)
     : null;
+
+  // Only a matched kind of work carries a hazard. The user-wide rate says
+  // nothing about this task, so it never reaches a fit decision.
+  const matchedMultiChannel = runtime.multiChannel
+    ? lookupMultiChannelBelief(
+        trimmed,
+        runtime.multiChannel,
+        runtime.personalModel?.clusters
+      )
+    : null;
+  const multiChannel =
+    matchedMultiChannel && matchedMultiChannel.clusterId != null
+      ? matchedMultiChannel
+      : null;
 
   const contextSameDaySamples = contextHistory.filter((sample) => sample.created_at && sample.completed_at);
   if (contextSameDaySamples.length >= 3) {
@@ -522,7 +568,17 @@ export function lookupTaskSignals(
   }
 
   let explainBehaviour: string | null = null;
-  if (sameDayRate != null && sameDaySamples >= MIN_BEHAVIOUR_SAMPLES) {
+  // A recorded carry hazard is stronger evidence than a same-day share, so it
+  // sets the sentence the day shows when it is available.
+  if (
+    multiChannel?.carryHazard != null &&
+    multiChannel.carryHazard >= 0.45 &&
+    multiChannel.totalSampleCount >= 3
+  ) {
+    explainBehaviour = `Often moves forward (${Math.round(
+      multiChannel.carryHazard * 100
+    )}% of ${multiChannel.totalSampleCount} similar jobs)`;
+  } else if (sameDayRate != null && sameDaySamples >= MIN_BEHAVIOUR_SAMPLES) {
     if (sameDayRate >= runtime.anchorSameDayRate) {
       explainBehaviour = `Usually finished same day (${Math.round(sameDayRate * 100)}%)`;
     } else if (sameDayRate < runtime.flexibleSameDayRate) {
@@ -547,6 +603,7 @@ export function lookupTaskSignals(
     clusterBehaviour,
     capacityBiasScale,
     hierarchicalDuration,
+    multiChannel,
     workLeaf,
     workKey,
     preferredDayPart,
