@@ -18,6 +18,7 @@ import {
 } from '@/lib/userProfile';
 import type { CompletedTaskFacts, PredictionLogEntry } from '@/lib/thinking/types';
 import type { HistoricalTask } from '@/lib/taskIntelligence';
+import { matchCluster } from '@/lib/thinking/v3/clusters';
 
 type Scope = 'all' | 'recent';
 
@@ -187,6 +188,8 @@ function SectionHead({
 type BeliefCard = {
   clusterId: string;
   label: string;
+  /** A real task from this group. Reads better than the engine's token label. */
+  example: string | null;
   mins: number | null;
   low: number | null;
   high: number | null;
@@ -214,7 +217,9 @@ function BeliefView({ card }: { card: BeliefCard }) {
   return (
     <article className="pk-belief">
       <div className="pk-belief-head">
-        <h3 className="pk-belief-title">{labelOf(card.label)}</h3>
+        <h3 className="pk-belief-title">
+          {card.example ?? labelOf(card.label)}
+        </h3>
         <span className="pk-belief-time">
           {card.mins != null ? `≈ ${fmtMins(card.mins)}` : 'no time yet'}
         </span>
@@ -286,6 +291,10 @@ function BeliefView({ card }: { card: BeliefCard }) {
           <div>
             <dt>Confidence</dt>
             <dd className="cap">{card.confidence}</dd>
+          </div>
+          <div>
+            <dt>Group</dt>
+            <dd className="cap">{card.label}</dd>
           </div>
         </dl>
         <p className="pk-evidence-note">
@@ -480,6 +489,25 @@ export default function Analytics() {
       (behaviour?.clusters ?? []).map((c) => [c.clusterId, c])
     );
 
+    // The engine labels a group from weighted tokens, which can read like
+    // "ashworth holloway bramble". Name it with a real task instead.
+    const seen = new Map<string, Map<string, number>>();
+    for (const row of runtime.history) {
+      const match = matchCluster(row.text, model.clusters);
+      if (!match) continue;
+      const byText = seen.get(match.cluster.clusterId) ?? new Map<string, number>();
+      byText.set(row.text, (byText.get(row.text) ?? 0) + 1);
+      seen.set(match.cluster.clusterId, byText);
+    }
+    const exampleFor = (clusterId: string): string | null => {
+      const byText = seen.get(clusterId);
+      if (!byText || byText.size === 0) return null;
+      const ranked = [...byText.entries()].sort(
+        (a, b) => b[1] - a[1] || a[0].length - b[0].length
+      );
+      return ranked[0][0];
+    };
+
     return model.clusters
       .filter((c) => c.durationSamples.length >= 2 || c.sampleCount >= 3)
       .map((c) => {
@@ -489,6 +517,7 @@ export default function Analytics() {
         return {
           clusterId: c.clusterId,
           label: c.label,
+          example: exampleFor(c.clusterId),
           mins: c.duration?.expectedMins ?? null,
           low: c.duration?.interval.low ?? null,
           high: c.duration?.interval.high ?? null,

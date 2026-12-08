@@ -44,6 +44,7 @@
   letter-spacing: -0.03em;
   color: var(--ink, #0f172a);
   line-height: 1.15;
+  white-space: nowrap;
 }
 
 .pk-header-right {
@@ -51,6 +52,20 @@
   align-items: center;
   gap: 8px;
 }
+
+/* Phone: the title needs the whole row, so the window toggle drops below it. */
+@media (max-width: 520px) {
+  .pk-header-row {
+    flex-wrap: wrap;
+    row-gap: 10px;
+  }
+
+  .pk-header-right {
+    flex-basis: 100%;
+    justify-content: space-between;
+  }
+}
+
 
 .pk-scope {
   display: inline-flex;

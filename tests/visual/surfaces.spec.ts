@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { preparePage } from './support/session';
 import { stubBackend, gotoSurface, settle, settleChrome } from './support/app';
+import { ANALYTICS_FIXTURES } from './fixtures/data';
 
 /**
  * The eight key surfaces, captured at every viewport and in both themes.
@@ -40,7 +41,13 @@ const SURFACES = [
     seed: 'tile delivery',
   },
   // The learning summary is analytics-only vocabulary and survives both states.
-  { name: 'analytics', path: '/app/analytics', marker: /How Dokkit learns from reality|Trusted/i },
+  {
+    name: 'analytics',
+    path: '/app/analytics',
+    marker: /What it has learned|How well its estimates hold up/i,
+    seed: 'Chase invoice 2038',
+    rest: ANALYTICS_FIXTURES,
+  },
   { name: 'preferences', path: '/app/preferences', marker: /How Dokkit behaves for you/ },
   // The headline breaks across two lines, so match the second half only.
   { name: 'welcome', path: '/app/welcome', marker: /somewhere to go/ },
@@ -50,7 +57,7 @@ for (const surface of SURFACES) {
   test(`${surface.name} renders without layout drift`, async ({ page }, testInfo) => {
     const { theme } = testInfo.project.metadata as { theme: 'light' | 'dark' };
 
-    await stubBackend(page);
+    await stubBackend(page, 'rest' in surface ? surface.rest : {});
     await preparePage(page, theme);
     await gotoSurface(page, surface.path);
 
