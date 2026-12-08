@@ -15,6 +15,7 @@ import { profileFromSettings } from '@/lib/userProfile';
 import { calendarDateOffset, localDateStrInTimeZone } from '@/lib/travelContext';
 import { listTravelDisruptions } from '@/lib/travel/travelDisruptionOperations';
 import { buildUniversalContextSnapshot } from '@/lib/cpu/context/contract';
+import { buildUniversalOperationalAssessment } from '@/lib/intelligence/operationalAssessment';
 
 export const runtime = 'nodejs';
 
@@ -643,6 +644,11 @@ export async function GET(request: NextRequest) {
           remainingMins: Math.max(0, Number(task.estimate_mins || 0) - Number(task.logged_mins || 0)),
           surfaceDate: task.surface_date ?? null,
           dueDate: task.due_date ?? null,
+          intendedTime: task.intended_time ?? null,
+          timeRole: task.time_role ?? null,
+          placementState: task.intended_time ? 'timed' : 'flexible',
+          isCarriedForward: Boolean(task.surface_date && task.surface_date.slice(0, 10) < day),
+          durationKnown: Number(task.estimate_mins || 0) > 0,
           jobId: task.job_id ?? null,
           locationText: task.location_text ?? null,
         })),
@@ -655,6 +661,7 @@ export async function GET(request: NextRequest) {
           id: job.id,
           name: job.name,
           locationText: job.location_text ?? null,
+          scheduledDate: job.scheduled_date ?? null,
         })),
         knownCount: jobs.length,
         availability: 'available',
@@ -666,6 +673,9 @@ export async function GET(request: NextRequest) {
           text: meeting.text,
           startAt: meeting.start_time ?? null,
           durationMins: Number(meeting.duration_mins || 0),
+          endAt: meeting.start_time && Number(meeting.duration_mins || 0) > 0
+            ? new Date(new Date(meeting.start_time).getTime() + Number(meeting.duration_mins) * 60000).toISOString()
+            : null,
           status: meeting.status ?? null,
           jobId: meeting.job_id ?? null,
           locationText: meeting.location_text ?? null,
@@ -699,6 +709,7 @@ export async function GET(request: NextRequest) {
           dayStartMins: contextClockMinutes(travelDay.day_start),
           dayEndMins: contextClockMinutes(travelDay.day_end),
           plannedMins: travelProjection?.blockedMins ?? null,
+          baseDriveMins: travelDay.drive_from_base_mins ?? null,
           remainingMins: travelProjection?.taskCapacity ?? null,
           stops: travelStops.map((stop, index) => ({
             id: stop.id,
@@ -746,6 +757,7 @@ export async function GET(request: NextRequest) {
     timeZone,
     generatedAt: contextCapturedAt,
     universalContext,
+    operationalAssessment: buildUniversalOperationalAssessment(universalContext, { day, timeZone }),
     capacity,
     dayPlan,
     periods,

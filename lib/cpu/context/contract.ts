@@ -34,6 +34,11 @@ export type UniversalContextTask = {
   remainingMins?: number | null;
   surfaceDate?: string | null;
   dueDate?: string | null;
+  intendedTime?: string | null;
+  timeRole?: string | null;
+  placementState?: string | null;
+  isCarriedForward?: boolean;
+  durationKnown?: boolean;
   jobId?: string | null;
   locationText?: string | null;
 };
@@ -43,6 +48,7 @@ export type UniversalContextJob = {
   name: string;
   status?: string | null;
   locationText?: string | null;
+  scheduledDate?: string | null;
 };
 
 export type UniversalContextMeeting = {
@@ -77,6 +83,7 @@ export type UniversalContextTravel = {
   dayEndMins?: number | null;
   plannedMins?: number | null;
   remainingMins?: number | null;
+  baseDriveMins?: number | null;
   baseLocationText?: string | null;
   stops?: Array<{
     id: string;

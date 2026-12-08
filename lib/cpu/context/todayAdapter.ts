@@ -29,6 +29,7 @@ type TodayTravelContext = {
   dayEnd?: string | null;
   remainingMins?: number | null;
   plannedMins?: number | null;
+  baseDriveMins?: number | null;
   baseLocationText?: string | null;
   stops: Array<TravelPresenceStop & {
     fixed_time?: string | null;
@@ -90,6 +91,11 @@ export function buildTodaySurfaceContextSnapshot(input: {
           remainingMins: Math.max(0, Number(task.estimate_mins || 0) - Number(task.logged_mins || 0)),
           surfaceDate: task.surface_date ?? null,
           dueDate: task.due_date ?? null,
+          intendedTime: task.intended_time ?? null,
+          timeRole: task.time_role ?? null,
+          placementState: task.intended_time ? 'timed' : 'flexible',
+          isCarriedForward: Boolean(task.surface_date && task.surface_date.slice(0, 10) < input.date),
+          durationKnown: Number(task.estimate_mins || 0) > 0,
           jobId: task.job_id ?? null,
           locationText: task.location_text ?? null,
         })),
@@ -102,6 +108,7 @@ export function buildTodaySurfaceContextSnapshot(input: {
           id: job.id,
           name: job.name,
           locationText: job.location_text ?? null,
+          scheduledDate: (job as Job & { scheduled_date?: string | null }).scheduled_date ?? null,
         })),
         knownCount: input.ready ? input.jobs.length : null,
         availability,
@@ -147,6 +154,7 @@ export function buildTodaySurfaceContextSnapshot(input: {
           dayEndMins: clockMinutes(input.travel.dayEnd),
           plannedMins: input.travel.plannedMins ?? null,
           remainingMins: input.travel.remainingMins ?? null,
+          baseDriveMins: input.travel.baseDriveMins ?? null,
           baseLocationText: input.travel.baseLocationText ?? null,
           stops: input.travel.stops.map((stop, index) => ({
             id: stop.id,
