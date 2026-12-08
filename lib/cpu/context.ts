@@ -181,7 +181,11 @@ export function assembleUniversalContext(input: CpuInput, interaction?: Interact
       // pretend meeting data is calendar data.
       calendar: {
         available: snapshot.slices.calendar.availability !== 'unavailable',
-        commitments: [],
+        commitments: snapshot.slices.calendar.items.map((item) => ({
+          id: item.id,
+          text: item.title,
+          startAt: item.startAt,
+        })),
       },
       meetings: {
         items: meetings,
@@ -192,7 +196,7 @@ export function assembleUniversalContext(input: CpuInput, interaction?: Interact
       location: {
         currentText: null,
         knownLocations: [...new Map(
-          [...reasoning.knownLocations, ...snapshotLocations].map((value) => [value.trim().toLocaleLowerCase(), value.trim()])
+          [...reasoning.knownLocations, ...snapshotLocations].map((value) => [value.trim().toLocaleLowerCase(), value.trim()] as const)
         ).values()],
       },
       travel: reasoning.travel,
