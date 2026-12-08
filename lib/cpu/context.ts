@@ -154,7 +154,9 @@ export function assembleUniversalContext(input: CpuInput, interaction?: Interact
       today: {
         date: todayDate,
         remainingMins: ctx.remainingMinsToday ?? null,
-        openTaskCount: ctx.openTaskCount ?? 0,
+        openTaskCount: input.contextSnapshot
+          ? snapshot.slices.tasks.knownCount ?? 0
+          : ctx.openTaskCount ?? 0,
       },
       tasks: {
         knownCount: snapshot.slices.tasks.knownCount ?? (input.contextSnapshot ? null : ctx.openTaskCount ?? 0),
