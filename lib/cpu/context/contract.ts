@@ -178,7 +178,11 @@ function boundedSlice<T>(
 
   const sourceItems = [...(input.items ?? [])];
   const items = sourceItems.slice(0, Math.max(0, remaining));
-  const omittedCount = Math.max(0, sourceItems.length - items.length);
+  const omittedCount = Math.max(
+    0,
+    sourceItems.length - items.length,
+    (input.knownCount ?? sourceItems.length) - items.length,
+  );
   const availability = input.availability ??
     (omittedCount > 0 ? 'partial' : 'available');
 
