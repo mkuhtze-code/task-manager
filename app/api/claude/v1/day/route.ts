@@ -754,7 +754,7 @@ export async function GET(request: NextRequest) {
     openWork,
     jobs: jobsSummary,
     writeContract: { scope: 'capture_and_confirmed_scoped_writes', captureReviewRequired: true, proposalShape: 'CaptureProposalItem[]', commitAuthority: 'commitCaptureProposals', directConfirmedWrites: 'separate_scoped_tools', directWriteConfirmationRequired: true, autonomousMutation: false },
-  });
+  }, { headers: { 'Cache-Control': 'private, no-store' } });
 }
 
 async function supabaseQueryTasks(userId: string) {
