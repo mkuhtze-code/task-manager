@@ -16,6 +16,8 @@ import { updateBeliefGraph } from './beliefs';
 import { observeBehavior, updateBehaviorBeliefs } from './behavior';
 
 export type * from './types';
+export type * from './context/contract';
+export { buildUniversalContextSnapshot, snapshotFromInteractionContext } from './context/contract';
 export type { Belief, BeliefGraph, EvidenceRef, EvidenceStrength } from './beliefs';
 export type { BehaviorEvent, BehaviorObservation } from './behavior';
 export { observeBehavior, updateBehaviorBeliefs, activeBehaviorBelief } from './behavior';
