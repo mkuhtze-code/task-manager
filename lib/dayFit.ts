@@ -317,6 +317,7 @@ export function profileTask(
         isActive: task.status === 'active',
         behaviour: rt.behaviour,
         clusterBehaviour: signals?.clusterBehaviour ?? null,
+        multiChannel: signals?.multiChannel ?? null,
         duration: signals?.hierarchicalDuration ?? null,
         capacityBiasScale: signals?.capacityBiasScale ?? 1,
         structural: structuralFeaturesFromTask({
