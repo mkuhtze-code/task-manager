@@ -371,6 +371,7 @@ const learningBrain: CpuBrain = {
       observation('learning', 'fact', `interaction_evidence_events=${interaction.evidence.length}`, interaction.evidence.length ? 'high' : 'medium'),
       observation('learning', 'fact', `workspace_evidence_events=${evidence.length};kinds=${Object.entries(byKind).map(([kind, count]) => `${kind}:${count}`).join(',') || 'none'}`, evidence.length ? 'medium' : 'low', evidence.map((item) => item.id)),
       observation('learning', 'fact', `workspace_evidence_sources=${sources.join(',') || 'none'}`, sources.length ? 'medium' : 'low'),
+      observation('learning', 'fact', `workspace_evidence_truncated=${context.snapshot.budget.evidenceTruncated};omitted=${context.snapshot.budget.omittedEvidence}`, context.snapshot.budget.evidenceTruncated ? 'medium' : 'high'),
     ], [], interaction.evidence);
   },
 };
