@@ -47,6 +47,27 @@ describe('Universal context contract', () => {
     expect(snapshot.slices.calendar.availability).toBe('available');
   });
 
+  it('marks source-side truncation as partial even when the local budget did not truncate it', () => {
+    const snapshot = buildUniversalContextSnapshot({
+      userId: 'user-1',
+      maxItems: 20,
+      slices: {
+        tasks: {
+          items: [{ id: 't1', text: 'Visible task', status: 'open' }],
+          knownCount: 12,
+          availability: 'available',
+          provenance,
+        },
+      },
+    });
+
+    expect(snapshot.slices.tasks.items).toHaveLength(1);
+    expect(snapshot.slices.tasks.knownCount).toBe(12);
+    expect(snapshot.slices.tasks.omittedCount).toBe(11);
+    expect(snapshot.slices.tasks.availability).toBe('partial');
+    expect(snapshot.slices.tasks.provenance.completeness).toBe('bounded');
+  });
+
   it('marks domains that a surface did not provide as unavailable, not empty facts', () => {
     const snapshot = snapshotFromInteractionContext({
       userId: 'user-1',
