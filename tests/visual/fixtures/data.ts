@@ -187,6 +187,92 @@ const tasks = TASK_SEEDS.map((seed) => ({
   actual_mins: seed.status === 'done' ? seed.logged_mins : null,
 }));
 
+/**
+ * Four weeks of finished work before the frozen today.
+ *
+ * The Patterns surface reads completed history, so a fixture with only today's
+ * two finished tasks photographs the empty state every time. These rows carry a
+ * past `surface_date` and `due_today: false`, so Today and Jobs ignore them.
+ */
+const HISTORY_ANCHOR = Date.parse(`${TODAY}T12:00:00.000Z`);
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+type HistorySeed = {
+  cluster: string;
+  text: string;
+  estimate: number;
+  suggested: number;
+  actual: number;
+  daysAgo: number;
+  /** Task written one or more days before it closed. */
+  carriedDays: number;
+};
+
+const HISTORY_SEEDS: HistorySeed[] = [
+  { cluster: 'chase invoice', text: 'Chase invoice 2038', estimate: 10, suggested: 10, actual: 12, daysAgo: 24, carriedDays: 0 },
+  { cluster: 'chase invoice', text: 'Chase invoice 2039', estimate: 10, suggested: 10, actual: 14, daysAgo: 17, carriedDays: 0 },
+  { cluster: 'chase invoice', text: 'Chase invoice 2040', estimate: 10, suggested: 12, actual: 11, daysAgo: 11, carriedDays: 0 },
+  { cluster: 'chase invoice', text: 'Chase invoice 2041', estimate: 10, suggested: 10, actual: 13, daysAgo: 5, carriedDays: 0 },
+  { cluster: 'price up glazing', text: 'Price up glazing for Ashworth', estimate: 45, suggested: 40, actual: 46, daysAgo: 23, carriedDays: 0 },
+  { cluster: 'price up glazing', text: 'Price up glazing for Holloway', estimate: 45, suggested: 45, actual: 52, daysAgo: 16, carriedDays: 0 },
+  { cluster: 'price up glazing', text: 'Price up glazing for Bramble', estimate: 45, suggested: 45, actual: 44, daysAgo: 10, carriedDays: 0 },
+  { cluster: 'price up glazing', text: 'Price up glazing for Turner', estimate: 45, suggested: 45, actual: 50, daysAgo: 4, carriedDays: 0 },
+  { cluster: 'site visit', text: 'Site visit at Bramble', estimate: 90, suggested: 90, actual: 88, daysAgo: 22, carriedDays: 1 },
+  { cluster: 'site visit', text: 'Site visit at Ashworth', estimate: 90, suggested: 90, actual: 95, daysAgo: 15, carriedDays: 2 },
+  { cluster: 'site visit', text: 'Site visit at Holloway', estimate: 90, suggested: 90, actual: 84, daysAgo: 9, carriedDays: 1 },
+  { cluster: 'site visit', text: 'Site visit at Turner', estimate: 90, suggested: 90, actual: 92, daysAgo: 3, carriedDays: 2 },
+  { cluster: 'order materials', text: 'Order materials for Ashworth', estimate: 20, suggested: 20, actual: 18, daysAgo: 25, carriedDays: 0 },
+  { cluster: 'order materials', text: 'Order materials for Bramble', estimate: 20, suggested: 20, actual: 22, daysAgo: 18, carriedDays: 0 },
+  { cluster: 'order materials', text: 'Order materials for Turner', estimate: 20, suggested: 20, actual: 20, daysAgo: 12, carriedDays: 0 },
+  { cluster: 'order materials', text: 'Order materials for Holloway', estimate: 20, suggested: 20, actual: 19, daysAgo: 6, carriedDays: 0 },
+];
+
+const historyTasks = HISTORY_SEEDS.map((seed, index) => {
+  const completedMs = HISTORY_ANCHOR - seed.daysAgo * DAY_MS;
+  const createdMs = completedMs - seed.carriedDays * DAY_MS - 3 * 60 * 60 * 1000;
+  const pad = String(index + 1).padStart(2, '0');
+  return {
+    ...TASK_DEFAULTS,
+    id: `h1000000-0000-4000-8000-0000000000${pad}`,
+    text: seed.text,
+    status: 'done' as const,
+    source: 'planned' as const,
+    estimate_mins: seed.estimate,
+    logged_mins: seed.actual,
+    started_at: new Date(createdMs + 60 * 60 * 1000).toISOString(),
+    order_index: 0,
+    intended_time: null,
+    due_today: false,
+    surface_date: new Date(createdMs).toISOString().slice(0, 10),
+    created_at: new Date(createdMs).toISOString(),
+    completed_at: new Date(completedMs).toISOString(),
+    actual_mins: seed.actual,
+  };
+});
+
+/** The estimates the engine made on that history, and how each one landed. */
+const predictionLog = HISTORY_SEEDS.map((seed, index) => {
+  const completedMs = HISTORY_ANCHOR - seed.daysAgo * DAY_MS;
+  const createdMs = completedMs - seed.carriedDays * DAY_MS - 3 * 60 * 60 * 1000;
+  const pad = String(index + 1).padStart(2, '0');
+  return {
+    id: `l1000000-0000-4000-8000-0000000000${pad}`,
+    user_id: USER_ID,
+    task_id: `h1000000-0000-4000-8000-0000000000${pad}`,
+    task_text: seed.text,
+    cluster_label: seed.cluster,
+    cluster_count: 4,
+    estimated_mins: seed.estimate,
+    suggested_mins: seed.suggested,
+    confidence: 'medium',
+    actual_mins: seed.actual,
+    logged_at: new Date(createdMs).toISOString(),
+    completed_at: new Date(completedMs).toISOString(),
+    model_version: 'v3',
+    outcome_kind: seed.carriedDays > 0 ? 'carry' : 'done',
+  };
+});
+
 const jobs = [
   {
     id: JOB_ASHWORTH,
@@ -423,6 +509,19 @@ export const INCOMING_BATCHES = [
     ],
   },
 ];
+
+/**
+ * History for the Patterns surface only.
+ *
+ * Today reads the same `tasks` table and would learn different estimates from
+ * these rows, so they are an override for `/app/analytics` rather than part of
+ * the shared fixtures. The ledger needs them: without closings the surface can
+ * only photograph its empty state.
+ */
+export const ANALYTICS_FIXTURES: Record<string, unknown[]> = {
+  tasks: [...tasks, ...historyTasks],
+  prediction_log: predictionLog,
+};
 
 /**
  * Rows keyed by Supabase table name. Tables not listed answer an empty list,
