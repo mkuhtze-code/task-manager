@@ -96,6 +96,8 @@ describe('Today universal context adapter', () => {
     });
 
     expect(Object.values(snapshot.slices).every((slice) => slice.availability === 'partial')).toBe(true);
+    expect(snapshot.slices.travel.knownCount).toBeNull();
+    expect(snapshot.slices.jobs.knownCount).toBeNull();
     expect(Object.values(snapshot.slices).every((slice) => slice.provenance.completeness === 'partial')).toBe(true);
   });
 });
