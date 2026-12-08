@@ -82,6 +82,12 @@ export type UniversalContextTravel = {
     label: string;
     order?: number | null;
     startAt?: string | null;
+    fixedTime?: string | null;
+    timeType?: string | null;
+    activityType?: string | null;
+    stopKind?: string | null;
+    presence?: string | null;
+    jobId?: string | null;
     durationMins?: number | null;
     driveMinsToNext?: number | null;
     status?: string | null;
