@@ -47,6 +47,28 @@ describe('Universal context contract', () => {
     expect(snapshot.slices.calendar.availability).toBe('available');
   });
 
+  it('reserves context budget across domains so a large task ledger cannot starve the rest', () => {
+    const snapshot = buildUniversalContextSnapshot({
+      userId: 'user-1',
+      maxItems: 10,
+      slices: {
+        tasks: { items: Array.from({ length: 20 }, (_, index) => ({ id: `t${index}`, text: 'Task', status: 'open' as const })), provenance },
+        meetings: { items: Array.from({ length: 5 }, (_, index) => ({ id: `m${index}`, text: 'Meeting' })), provenance },
+        calendar: { items: Array.from({ length: 5 }, (_, index) => ({ id: `c${index}`, title: 'Calendar', startAt: '2026-12-09T00:00:00.000Z' })), provenance },
+        travel: { items: Array.from({ length: 5 }, (_, index) => ({ tripId: `trip${index}`, tripName: 'Trip' })), provenance },
+        jobs: { items: Array.from({ length: 5 }, (_, index) => ({ id: `j${index}`, name: 'Job' })), provenance },
+      },
+    });
+
+    expect(snapshot.budget).toMatchObject({ maxItems: 10, includedItems: 10, truncated: true });
+    expect(snapshot.slices.tasks.items).toHaveLength(4);
+    expect(snapshot.slices.meetings.items).toHaveLength(2);
+    expect(snapshot.slices.calendar.items).toHaveLength(1);
+    expect(snapshot.slices.travel.items).toHaveLength(1);
+    expect(snapshot.slices.jobs.items).toHaveLength(2);
+    expect(Object.values(snapshot.slices).every((slice) => slice.availability === 'partial')).toBe(true);
+  });
+
   it('marks source-side truncation as partial even when the local budget did not truncate it', () => {
     const snapshot = buildUniversalContextSnapshot({
       userId: 'user-1',
