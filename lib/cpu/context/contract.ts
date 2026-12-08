@@ -225,7 +225,7 @@ function topUpSlice<T>(
   const extraItems = sourceItems.slice(current.items.length, current.items.length + remaining);
   const included = current.items.length + extraItems.length;
   const knownCount = input.knownCount ?? sourceItems.length;
-  const omittedCount = Math.max(0, knownCount - included);
+  const omittedCount = Math.max(0, sourceItems.length - included, knownCount - included);
   return {
     slice: {
       ...current,
