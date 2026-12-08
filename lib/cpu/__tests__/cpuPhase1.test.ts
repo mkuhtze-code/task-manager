@@ -36,7 +36,7 @@ describe('Dokkit CPU Phase 1', () => {
     expect(result.context.work.jobs.items).toEqual([]);
   });
 
-  it('does not invent cross-surface relationships yet', () => {
+  it('does not invent cross-surface relationships when workspace context is empty', () => {
     const result = processCpuInteraction({
       userId: 'cpu-test',
       input: {
@@ -80,6 +80,12 @@ describe('Dokkit CPU Phase 1', () => {
           availability: 'available',
           provenance: { source: 'travel.meetings', capturedAt, completeness: 'complete' },
         },
+        calendar: {
+          items: [{ id: 'calendar-current', title: 'Supplier delivery', startAt: '2026-12-09T01:00:00.000Z' }],
+          knownCount: 1,
+          availability: 'available',
+          provenance: { source: 'travel.calendar', capturedAt, completeness: 'complete' },
+        },
         travel: {
           items: [{ tripId: 'trip-current', tripName: 'Current trip', remainingMins: 90 }],
           knownCount: 1,
@@ -106,7 +112,11 @@ describe('Dokkit CPU Phase 1', () => {
     expect(result.context.work.jobs.items).toEqual([{ id: 'job-current', name: 'Current job' }]);
     expect(result.context.commitments.meetings.items).toEqual([{ id: 'meeting-current', text: 'Current meeting' }]);
     expect(result.context.movement.travel?.tripId).toBe('trip-current');
-    expect(result.context.snapshot.slices.calendar.availability).toBe('unavailable');
+    expect(result.context.snapshot.slices.calendar.availability).toBe('available');
+    expect(selectCalendarContext(result.context)).toEqual({
+      available: true,
+      commitments: [{ id: 'calendar-current', text: 'Supplier delivery', startAt: '2026-12-09T01:00:00.000Z' }],
+    });
   });
 
   it('reconciles stored Task, Meeting and Travel links through the shared context graph', () => {
