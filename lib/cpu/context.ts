@@ -79,6 +79,16 @@ export function assembleUniversalContext(input: CpuInput, interaction?: Interact
   const contextJobs = input.contextSnapshot ? snapshotJobs : (ctx.jobs ?? []);
   const contextMeetings = input.contextSnapshot ? snapshotMeetings : (ctx.meetings ?? []);
   const contextTravel = input.contextSnapshot ? snapshotTravel : (ctx.travel ?? null);
+  const snapshotLocations = [
+    ...snapshot.slices.tasks.items.map((item) => item.locationText),
+    ...snapshot.slices.jobs.items.map((item) => item.locationText),
+    ...snapshot.slices.meetings.items.map((item) => item.locationText),
+    ...snapshot.slices.calendar.items.map((item) => item.locationText),
+    ...snapshot.slices.travel.items.flatMap((item) => [
+      item.baseLocationText,
+      ...(item.stops ?? []).map((stop) => stop.locationText),
+    ]),
+  ].filter((value): value is string => typeof value === 'string' && value.trim().length > 0);
   const reasoning = assembleContext({
     nowIso: new Date().toISOString(),
     surfaceDate: ctx.surface ?? ctx.todayDate ?? null,
@@ -181,7 +191,9 @@ export function assembleUniversalContext(input: CpuInput, interaction?: Interact
     movement: {
       location: {
         currentText: null,
-        knownLocations: reasoning.knownLocations,
+        knownLocations: [...new Map(
+          [...reasoning.knownLocations, ...snapshotLocations].map((value) => [value.trim().toLocaleLowerCase(), value.trim()])
+        ).values()],
       },
       travel: reasoning.travel,
       route: {
