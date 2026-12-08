@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildTodaySurfaceContextSnapshot } from './todayAdapter';
-import type { Job, Meeting, Task } from '@/lib/taskTypes';
+import type { Job } from '@/lib/jobTypes';
+import type { Meeting, Task } from '@/lib/taskTypes';
 
 describe('Today universal context adapter', () => {
   it('promotes the live Today ledger and preserves source completeness', () => {
