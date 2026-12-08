@@ -272,19 +272,18 @@ export function buildUniversalContextSnapshot(
   let spareBudget = maxItems - (
     tasks.consumed + meetings.consumed + calendar.consumed + travel.consumed + jobs.consumed
   );
-  for (const entry of [
-    [tasks, input.slices.tasks],
-    [meetings, input.slices.meetings],
-    [calendar, input.slices.calendar],
-    [travel, input.slices.travel],
-    [jobs, input.slices.jobs],
-  ] as const) {
-    if (spareBudget <= 0) break;
-    const topped = topUpSlice(entry[0].slice, entry[1], spareBudget);
-    entry[0].slice = topped.slice;
-    entry[0].consumed += topped.consumed;
+  const topUp = <T>(target: { slice: ContextSlice<T>; consumed: number }, source: ContextSliceInput<T> | undefined) => {
+    if (spareBudget <= 0) return;
+    const topped = topUpSlice(target.slice, source, spareBudget);
+    target.slice = topped.slice;
+    target.consumed += topped.consumed;
     spareBudget -= topped.consumed;
-  }
+  };
+  topUp(tasks, input.slices.tasks);
+  topUp(meetings, input.slices.meetings);
+  topUp(calendar, input.slices.calendar);
+  topUp(travel, input.slices.travel);
+  topUp(jobs, input.slices.jobs);
 
   // Travel records contain nested itinerary stops. Bound those independently
   // so one unusually large trip cannot bypass the aggregate record budget.
