@@ -221,13 +221,14 @@ export function buildUniversalContextSnapshot(
   // Reserve a share for every domain before filling any one slice. A large
   // open-task ledger must not crowd out meetings, calendar or Travel context.
   let remainingBudget = maxItems;
-  const reserve = (share: number) => {
-    const amount = Math.min(remainingBudget, Math.ceil(maxItems * share));
+  const reserve = (share: number, roundUp = false) => {
+    const requested = roundUp ? Math.ceil(maxItems * share) : Math.floor(maxItems * share);
+    const amount = Math.min(remainingBudget, requested);
     remainingBudget -= amount;
     return amount;
   };
-  const tasks = boundedSlice(input.slices.tasks, reserve(0.4), capturedAt);
-  const meetings = boundedSlice(input.slices.meetings, reserve(0.15), capturedAt);
+  const tasks = boundedSlice(input.slices.tasks, reserve(0.4, true), capturedAt);
+  const meetings = boundedSlice(input.slices.meetings, reserve(0.15, true), capturedAt);
   const calendar = boundedSlice(input.slices.calendar, reserve(0.15), capturedAt);
   const travel = boundedSlice(input.slices.travel, reserve(0.15), capturedAt);
   const jobs = boundedSlice(input.slices.jobs, remainingBudget, capturedAt);
