@@ -109,6 +109,68 @@ describe('Dokkit CPU Phase 1', () => {
     expect(result.context.snapshot.slices.calendar.availability).toBe('unavailable');
   });
 
+  it('reconciles stored Task, Meeting and Travel links through the shared context graph', () => {
+    const capturedAt = '2026-12-09T00:00:00.000Z';
+    const contextSnapshot = buildUniversalContextSnapshot({
+      userId: 'cpu-test',
+      surface: 'today',
+      capturedAt,
+      slices: {
+        tasks: {
+          items: [{ id: 'task-linked', text: 'Prepare site pack', status: 'open', jobId: 'job-linked' }],
+          knownCount: 1,
+          availability: 'available',
+          provenance: { source: 'today.tasks', capturedAt, completeness: 'complete' },
+        },
+        jobs: {
+          items: [{ id: 'job-linked', name: 'Site Alpha' }],
+          knownCount: 1,
+          availability: 'available',
+          provenance: { source: 'today.jobs', capturedAt, completeness: 'complete' },
+        },
+        meetings: {
+          items: [{ id: 'meeting-linked', text: 'Site review', jobId: 'job-linked' }],
+          knownCount: 1,
+          availability: 'available',
+          provenance: { source: 'today.meetings', capturedAt, completeness: 'complete' },
+        },
+        travel: {
+          items: [{
+            tripId: 'trip-linked',
+            tripName: 'Site run',
+            stops: [{ id: 'stop-linked', label: 'Site Alpha', jobId: 'job-linked' }],
+          }],
+          knownCount: 1,
+          availability: 'available',
+          provenance: { source: 'today.travel', capturedAt, completeness: 'complete' },
+        },
+      },
+    });
+
+    const result = processCpuInteraction({
+      userId: 'cpu-test',
+      input: { type: 'text', text: 'Check the site access' },
+      context: {
+        interface: 'today',
+        surface: '2026-12-09',
+        jobs: [],
+        meetings: [],
+      },
+      contextSnapshot,
+      dryRun: true,
+    });
+
+    expect(result.decision.relationships).toEqual(expect.arrayContaining([
+      expect.objectContaining({ sourceId: 'task-linked', targetId: 'job-linked', relation: 'belongs_to' }),
+      expect.objectContaining({ sourceId: 'meeting-linked', targetId: 'job-linked', relation: 'associated_with' }),
+      expect.objectContaining({ sourceId: 'stop-linked', targetId: 'job-linked', relation: 'associated_with' }),
+    ]));
+    expect(result.contributions.find((item) => item.brain === 'learning')?.observations)
+      .toEqual(expect.arrayContaining([
+        expect.objectContaining({ value: expect.stringContaining('workspace_evidence_events=') }),
+      ]));
+  });
+
   it('supports speech, Android and future Auto clients through the same façade', () => {
     const base = {
       userId: 'cpu-test',
