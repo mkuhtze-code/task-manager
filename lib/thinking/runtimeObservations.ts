@@ -46,6 +46,11 @@ import {
   type WorkLeaf,
 } from '@/lib/thinking/v3/workIdentity';
 import { durationFromSamples } from '@/lib/thinking/v3/stats';
+import {
+  assessEvidenceQuality,
+  confidenceProfileFromQuality,
+  propagateConfidence,
+} from '@/lib/thinking/v3/evidenceQuality';
 import { priorStrengthForCleanN, authorityFromCleanN } from '@/lib/thinking/v3/learningRates';
 import { shrinkTowardPrior } from '@/lib/thinking/v3/stats';
 
@@ -492,6 +497,34 @@ export function lookupTaskSignals(
         );
       }
       const authBand = authorityFromCleanN(n);
+      // Evidence quality, not sample count: seven jobs done in one afternoon
+      // are one episode repeated, not seven independent readings.
+      const completionDays = new Set(
+        workLeaf.timedClean.map((t) => t.completedAt.slice(0, 10))
+      );
+      const sortedDays = [...completionDays].sort();
+      const spreadDays =
+        sortedDays.length >= 2
+          ? Math.round(
+              (Date.parse(sortedDays[sortedDays.length - 1]) -
+                Date.parse(sortedDays[0])) /
+                86_400_000
+            )
+          : 0;
+      const mean = mins.reduce((sum, m) => sum + m, 0) / n;
+      const spread = Math.sqrt(
+        mins.reduce((sum, m) => sum + (m - mean) ** 2, 0) / n
+      );
+      const quality = assessEvidenceQuality({
+        volume: n,
+        independentCount: completionDays.size > 0 ? completionDays.size : n,
+        // Evidence gathered inside one quarter still reads as current.
+        recency: Math.max(0, 1 - spreadDays / 90),
+        consistency: mean > 0 ? Math.max(0, 1 - spread / mean) : null,
+        contextCoverage: workLeaf.parts.jobId ? 0.85 : 0.55,
+      });
+      const authorityLevel =
+        authBand === 'established' ? 'high' : authBand === 'forming' ? 'medium' : 'low';
       hierarchicalDuration = {
         distribution: {
           expectedMins: expected,
@@ -512,25 +545,11 @@ export function lookupTaskSignals(
               ? 'suggest'
               : 'observe',
         confidence: {
-          overall:
-            authBand === 'established'
-              ? 'high'
-              : authBand === 'forming'
-                ? 'medium'
-                : 'low',
-          sampleStrength:
-            n >= 7 ? 'high' : n >= 3 ? 'medium' : 'low',
-          effectStrength:
-            authBand === 'established'
-              ? 'high'
-              : authBand === 'forming'
-                ? 'medium'
-                : 'low',
-          consistencyStrength: 'medium',
-          recencyWeight: null,
-          specificity: workLeaf.parts.jobId ? 0.85 : 0.55,
-          contradiction: 'none',
-          staleness: 'current',
+          ...confidenceProfileFromQuality(quality, {
+            specificity: workLeaf.parts.jobId ? 0.85 : 0.55,
+          }),
+          // Sample count still caps it: a single episode cannot be strong.
+          overall: propagateConfidence(authorityLevel, quality.confidence),
         },
         reasons: [
           `work identity n=${n}`,

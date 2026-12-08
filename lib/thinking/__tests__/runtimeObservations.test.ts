@@ -168,4 +168,36 @@ describe('runtimeObservations', () => {
 
     expect(signals.multiChannel).toBeNull();
   });
+
+  it('does not count one busy day as seven independent readings', () => {
+    const history = Array.from({ length: 7 }, (_, index) =>
+      hist({
+        text: 'Fit door hardware',
+        actual_mins: 40,
+        created_at: `2026-03-01T${String(9 + index).padStart(2, '0')}:00:00.000Z`,
+        completed_at: `2026-03-01T${String(9 + index).padStart(2, '0')}:59:00.000Z`,
+      })
+    );
+    const runtime = buildRuntimeObservations(history);
+    const signals = lookupTaskSignals('Fit door hardware', runtime);
+
+    expect(signals.workLeaf?.cleanDurationMins).toHaveLength(7);
+    expect(signals.hierarchicalDuration?.confidence.overall).toBe('low');
+  });
+
+  it('counts the same evidence as strong when it comes from seven days', () => {
+    const history = Array.from({ length: 7 }, (_, index) =>
+      hist({
+        text: 'Fit door hardware',
+        actual_mins: 40,
+        created_at: `2026-03-0${index + 1}T09:00:00.000Z`,
+        completed_at: `2026-03-0${index + 1}T10:00:00.000Z`,
+      })
+    );
+    const runtime = buildRuntimeObservations(history);
+    const signals = lookupTaskSignals('Fit door hardware', runtime);
+
+    expect(signals.workLeaf?.cleanDurationMins).toHaveLength(7);
+    expect(signals.hierarchicalDuration?.confidence.overall).toBe('high');
+  });
 });
