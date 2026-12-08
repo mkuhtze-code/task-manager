@@ -702,7 +702,7 @@ export async function GET(request: NextRequest) {
           remainingMins: travelProjection?.taskCapacity ?? null,
           stops: travelStops.map((stop, index) => ({
             id: stop.id,
-            label: stop.text,
+            label: stop.text || 'Travel stop',
             order: stop.order_index ?? index,
             fixedTime: stop.fixed_time ?? null,
             timeType: stop.time_type ?? null,
