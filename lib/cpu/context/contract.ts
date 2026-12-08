@@ -196,10 +196,11 @@ function boundedSlice<T>(
 
   const sourceItems = [...(input.items ?? [])];
   const items = sourceItems.slice(0, Math.max(0, remaining));
+  const knownCount = input.knownCount === undefined ? sourceItems.length : input.knownCount;
   const omittedCount = Math.max(
     0,
     sourceItems.length - items.length,
-    (input.knownCount ?? sourceItems.length) - items.length,
+    knownCount == null ? 0 : knownCount - items.length,
   );
   const availability = input.availability ??
     (omittedCount > 0 ? 'partial' : 'available');
@@ -208,7 +209,7 @@ function boundedSlice<T>(
     slice: {
       availability: omittedCount > 0 ? 'partial' : availability,
       items,
-      knownCount: input.knownCount ?? sourceItems.length,
+      knownCount,
       omittedCount,
       provenance: {
         ...input.provenance,
@@ -228,8 +229,8 @@ function topUpSlice<T>(
   const sourceItems = [...(input.items ?? [])];
   const extraItems = sourceItems.slice(current.items.length, current.items.length + remaining);
   const included = current.items.length + extraItems.length;
-  const knownCount = input.knownCount ?? sourceItems.length;
-  const omittedCount = Math.max(0, sourceItems.length - included, knownCount - included);
+  const knownCount = input.knownCount === undefined ? sourceItems.length : input.knownCount;
+  const omittedCount = Math.max(0, sourceItems.length - included, knownCount == null ? 0 : knownCount - included);
   return {
     slice: {
       ...current,
