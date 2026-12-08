@@ -130,7 +130,7 @@ export type UniversalContext = {
       remainingMins: number | null;
       openTaskCount: number;
     };
-    tasks: { knownCount: number };
+    tasks: { knownCount: number | null };
     jobs: { items: InteractionInput['context']['jobs'] };
   };
 
