@@ -72,6 +72,27 @@ describe('Universal context contract', () => {
     expect(Object.values(snapshot.slices).every((slice) => slice.availability === 'partial')).toBe(true);
   });
 
+  it('reclaims unused domain reservations instead of wasting the context budget', () => {
+    const snapshot = buildUniversalContextSnapshot({
+      userId: 'user-1',
+      maxItems: 10,
+      slices: {
+        tasks: { items: [], knownCount: 0, availability: 'available', provenance },
+        jobs: {
+          items: Array.from({ length: 20 }, (_, index) => ({ id: `j${index}`, name: 'Job' })),
+          knownCount: 20,
+          availability: 'available',
+          provenance,
+        },
+      },
+    });
+
+    expect(snapshot.budget.includedItems).toBe(10);
+    expect(snapshot.slices.jobs.items).toHaveLength(10);
+    expect(snapshot.slices.jobs.omittedCount).toBe(10);
+    expect(snapshot.slices.jobs.availability).toBe('partial');
+  });
+
   it('bounds nested itinerary stops independently and marks Travel partial', () => {
     const capturedAt = provenance.capturedAt;
     const snapshot = buildUniversalContextSnapshot({
