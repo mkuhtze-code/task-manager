@@ -125,6 +125,10 @@ export type UniversalContextSnapshot = {
     maxTravelStops: number;
     includedTravelStops: number;
     truncatedTravelStops: boolean;
+    maxEvidence: number;
+    includedEvidence: number;
+    omittedEvidence: number;
+    evidenceTruncated: boolean;
   };
   slices: {
     tasks: ContextSlice<UniversalContextTask>;
@@ -251,7 +255,10 @@ export function buildUniversalContextSnapshot(
   input: UniversalContextSnapshotInput,
 ): UniversalContextSnapshot {
   const capturedAt = input.capturedAt ?? new Date().toISOString();
-  const maxItems = Math.min(MAX_CONTEXT_BUDGET, Math.max(1, input.maxItems ?? DEFAULT_CONTEXT_BUDGET));
+  const requestedMaxItems = input.maxItems == null || !Number.isFinite(input.maxItems)
+    ? DEFAULT_CONTEXT_BUDGET
+    : Math.floor(input.maxItems);
+  const maxItems = Math.min(MAX_CONTEXT_BUDGET, Math.max(1, requestedMaxItems));
   // Reserve a share for every domain before filling any one slice. A large
   // open-task ledger must not crowd out meetings, calendar or Travel context.
   let remainingBudget = maxItems;
@@ -287,7 +294,10 @@ export function buildUniversalContextSnapshot(
 
   // Travel records contain nested itinerary stops. Bound those independently
   // so one unusually large trip cannot bypass the aggregate record budget.
-  const maxTravelStops = Math.min(MAX_TRAVEL_STOPS, Math.max(0, input.maxTravelStops ?? DEFAULT_MAX_TRAVEL_STOPS));
+  const requestedMaxTravelStops = input.maxTravelStops == null || !Number.isFinite(input.maxTravelStops)
+    ? DEFAULT_MAX_TRAVEL_STOPS
+    : Math.floor(input.maxTravelStops);
+  const maxTravelStops = Math.min(MAX_TRAVEL_STOPS, Math.max(0, requestedMaxTravelStops));
   let travelStopsRemaining = maxTravelStops;
   let includedTravelStops = 0;
   let omittedTravelStops = 0;
@@ -315,6 +325,8 @@ export function buildUniversalContextSnapshot(
     travel.slice = { ...travel.slice, items: boundedTravelItems };
   }
   const includedItems = tasks.consumed + meetings.consumed + calendar.consumed + travel.consumed + jobs.consumed;
+  const includedEvidence = Math.min(input.evidence?.length ?? 0, MAX_EVIDENCE);
+  const omittedEvidence = Math.max(0, (input.evidence?.length ?? 0) - includedEvidence);
   return {
     schemaVersion: 1,
     userId: input.userId,
@@ -329,10 +341,15 @@ export function buildUniversalContextSnapshot(
         tasks.slice.omittedCount, meetings.slice.omittedCount,
         calendar.slice.omittedCount, travel.slice.omittedCount, jobs.slice.omittedCount,
         omittedTravelStops,
+        omittedEvidence,
       ].some(count => count > 0),
       maxTravelStops,
       includedTravelStops,
       truncatedTravelStops: omittedTravelStops > 0,
+      maxEvidence: MAX_EVIDENCE,
+      includedEvidence,
+      omittedEvidence,
+      evidenceTruncated: omittedEvidence > 0,
     },
     slices: {
       tasks: tasks.slice,
