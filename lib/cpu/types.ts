@@ -25,6 +25,7 @@ import type { BehaviorObservation } from './behavior';
 import type { ContextReferenceResolution } from './referenceResolver';
 import type { SemanticEnvelope } from '@/lib/semantic-contract/envelope';
 import type { ActReasoningFrame } from './reconcile/actReasoning';
+import type { UniversalContextEvidence, UniversalContextSnapshot } from './context/contract';
 
 export type CpuBrainId =
   | 'semantics'
@@ -56,6 +57,8 @@ export type CpuInput = InteractionInput & {
   semanticEnvelope?: SemanticEnvelope;
   /** Real user behaviour observed after or around an interaction. */
   behavior?: BehaviorObservation[];
+  /** Authenticated, bounded workspace snapshot supplied by a surface/service. */
+  contextSnapshot?: UniversalContextSnapshot;
   /**
    * Optional CPU metadata. Existing InteractionInput remains the canonical
    * input contract and is never mutated.
@@ -96,6 +99,10 @@ export type SituationModel = {
 };
 
 export type UniversalContext = {
+  /** Bounded, provenance-bearing workspace reality shared across all brains. */
+  snapshot: UniversalContextSnapshot;
+  /** Context evidence is separate from beliefs and never grants authority. */
+  evidence: UniversalContextEvidence[];
   /** Canonical cognitive state. Specialist brains should prefer this over parallel slices. */
   situation: SituationModel;
   /** Exact semantic evidence shared with act-level CPU reasoning. */
