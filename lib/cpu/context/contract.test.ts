@@ -128,6 +128,37 @@ describe('Universal context contract', () => {
     });
   });
 
+  it('reports omitted evidence and sanitizes invalid budget inputs', () => {
+    const evidence = Array.from({ length: 105 }, (_, index) => ({
+      id: `e${index}`,
+      kind: 'observation' as const,
+      source: 'test.source',
+      observedAt: provenance.capturedAt,
+      confidence: 'medium' as const,
+      scope: 'workspace' as const,
+      summary: 'Evidence',
+      refs: [],
+    }));
+    const snapshot = buildUniversalContextSnapshot({
+      userId: 'user-1',
+      maxItems: Number.NaN,
+      maxTravelStops: Number.NaN,
+      evidence,
+      slices: {},
+    });
+
+    expect(snapshot.budget.maxItems).toBe(240);
+    expect(snapshot.budget.maxTravelStops).toBe(80);
+    expect(snapshot.evidence).toHaveLength(100);
+    expect(snapshot.budget).toMatchObject({
+      maxEvidence: 100,
+      includedEvidence: 100,
+      omittedEvidence: 5,
+      evidenceTruncated: true,
+      truncated: true,
+    });
+  });
+
   it('marks source-side truncation as partial even when the local budget did not truncate it', () => {
     const snapshot = buildUniversalContextSnapshot({
       userId: 'user-1',
@@ -187,6 +218,7 @@ describe('Universal context contract', () => {
     });
 
     expect(snapshot.evidence).toEqual([evidence]);
+    expect(snapshot.budget).toMatchObject({ maxEvidence: 100, includedEvidence: 1, omittedEvidence: 0, evidenceTruncated: false });
     expect(snapshot.slices.tasks.availability).toBe('unavailable');
   });
 });
