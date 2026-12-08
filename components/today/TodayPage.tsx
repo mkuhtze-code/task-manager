@@ -26,6 +26,7 @@ import { createTodayTaskActions } from '@/lib/today/taskActions';
 import { taskPeriodPatch } from '@/lib/today/dayPeriodPlacement';
 import { deriveTodayDayPresentation } from '@/lib/today/dayPresentation';
 import { CaptureSheet } from '@/components/CaptureSheet';
+import { buildTodaySurfaceContextSnapshot } from '@/lib/cpu/context/todayAdapter';
 import { EmailDropReviewSheet, type EmailMeetingSeed, type EmailJobSeed } from '@/components/EmailDropReviewSheet';
 import { NewMeetingSheet, type NewMeetingPayload } from '@/components/MeetingSheets';
 import { NewJobSheet } from '@/components/JobSheets';
@@ -2447,6 +2448,34 @@ export function TodayPage() {
     }
   }
   for (const id of futureDueIds) todayAssignedIds.add(id);
+  const captureContextSnapshot = useMemo(() => buildTodaySurfaceContextSnapshot({
+    userId: session?.user?.id ?? null,
+    date: captureSurfaceDate || todayStr,
+    timeZone: travelTodayContext?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone || null,
+    ready: todayDataReady,
+    tasks,
+    jobs,
+    meetings,
+    calendarEvents,
+    travel: travelTodayContext ? {
+      tripId: travelTodayContext.tripId,
+      tripName: travelTodayContext.tripName,
+      dayDate: travelTodayContext.localDate,
+      stops: travelStopsToday,
+    } : null,
+  }), [
+    session?.user?.id,
+    captureSurfaceDate,
+    todayStr,
+    travelTodayContext,
+    todayDataReady,
+    tasks,
+    jobs,
+    meetings,
+    calendarEvents,
+    travelStopsToday,
+  ]);
+
   const dayVisibleTasks = visibleTasks.filter((task) => todayAssignedIds.has(task.id));
 
   // Close-out is a first-class stage whenever today's visible work remains unresolved.
@@ -3107,6 +3136,7 @@ export function TodayPage() {
               })),
           ]}
           travelMins={routeDriveMins > 0 ? routeDriveMins : null}
+          contextSnapshot={captureContextSnapshot}
         />
       )}
 
