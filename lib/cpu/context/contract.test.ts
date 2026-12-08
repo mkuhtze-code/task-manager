@@ -35,10 +35,13 @@ describe('Universal context contract', () => {
       },
     });
 
-    expect(snapshot.budget).toEqual({
+    expect(snapshot.budget).toMatchObject({
       maxItems: 3,
       includedItems: 3,
       truncated: true,
+      maxTravelStops: 80,
+      includedTravelStops: 0,
+      truncatedTravelStops: false,
     });
     expect(snapshot.slices.tasks.items).toHaveLength(2);
     expect(snapshot.slices.meetings.items).toHaveLength(1);
@@ -67,6 +70,41 @@ describe('Universal context contract', () => {
     expect(snapshot.slices.travel.items).toHaveLength(1);
     expect(snapshot.slices.jobs.items).toHaveLength(2);
     expect(Object.values(snapshot.slices).every((slice) => slice.availability === 'partial')).toBe(true);
+  });
+
+  it('bounds nested itinerary stops independently and marks Travel partial', () => {
+    const capturedAt = provenance.capturedAt;
+    const snapshot = buildUniversalContextSnapshot({
+      userId: 'user-1',
+      maxItems: 20,
+      maxTravelStops: 3,
+      slices: {
+        travel: {
+          items: [{
+            tripId: 'trip-1',
+            tripName: 'Long itinerary',
+            stops: Array.from({ length: 5 }, (_, index) => ({
+              id: `stop-${index}`,
+              label: `Stop ${index}`,
+            })),
+          }],
+          knownCount: 1,
+          availability: 'available',
+          provenance: { source: 'test.travel', capturedAt, completeness: 'complete' },
+        },
+      },
+    });
+
+    expect(snapshot.slices.travel.items[0].stops).toHaveLength(3);
+    expect(snapshot.slices.travel.items[0].omittedStops).toBe(2);
+    expect(snapshot.slices.travel.availability).toBe('partial');
+    expect(snapshot.slices.travel.provenance.completeness).toBe('bounded');
+    expect(snapshot.budget).toMatchObject({
+      maxTravelStops: 3,
+      includedTravelStops: 3,
+      truncatedTravelStops: true,
+      truncated: true,
+    });
   });
 
   it('marks source-side truncation as partial even when the local budget did not truncate it', () => {
