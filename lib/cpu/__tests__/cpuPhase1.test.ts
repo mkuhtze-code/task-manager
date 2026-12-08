@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { processCpuInteraction, selectTodayContext, selectCalendarContext } from '../index';
+import { processCpuInteraction, selectTodayContext, selectCalendarContext, buildUniversalContextSnapshot } from '../index';
 
 describe('Dokkit CPU Phase 1', () => {
   it('preserves the existing explicit-schedule action path', () => {
@@ -59,6 +59,54 @@ describe('Dokkit CPU Phase 1', () => {
       available: false,
       commitments: [],
     });
+  });
+
+  it('uses a supplied workspace snapshot as the authoritative bounded context', () => {
+    const capturedAt = '2026-12-09T00:00:00.000Z';
+    const contextSnapshot = buildUniversalContextSnapshot({
+      userId: 'cpu-test',
+      surface: 'travel',
+      capturedAt,
+      slices: {
+        jobs: {
+          items: [{ id: 'job-current', name: 'Current job' }],
+          knownCount: 1,
+          availability: 'available',
+          provenance: { source: 'travel.jobs', capturedAt, completeness: 'complete' },
+        },
+        meetings: {
+          items: [{ id: 'meeting-current', text: 'Current meeting' }],
+          knownCount: 1,
+          availability: 'available',
+          provenance: { source: 'travel.meetings', capturedAt, completeness: 'complete' },
+        },
+        travel: {
+          items: [{ tripId: 'trip-current', tripName: 'Current trip', remainingMins: 90 }],
+          knownCount: 1,
+          availability: 'available',
+          provenance: { source: 'travel.trip', capturedAt, completeness: 'complete' },
+        },
+      },
+    });
+
+    const result = processCpuInteraction({
+      userId: 'cpu-test',
+      input: { type: 'text', text: 'Check the site access' },
+      context: {
+        interface: 'travel',
+        surface: '2026-12-09',
+        jobs: [{ id: 'legacy-job', name: 'Legacy job' }],
+        meetings: [],
+      },
+      contextSnapshot,
+      dryRun: true,
+    });
+
+    expect(result.context.snapshot).toBe(contextSnapshot);
+    expect(result.context.work.jobs.items).toEqual([{ id: 'job-current', name: 'Current job' }]);
+    expect(result.context.commitments.meetings.items).toEqual([{ id: 'meeting-current', text: 'Current meeting' }]);
+    expect(result.context.movement.travel?.tripId).toBe('trip-current');
+    expect(result.context.snapshot.slices.calendar.availability).toBe('unavailable');
   });
 
   it('supports speech, Android and future Auto clients through the same façade', () => {
