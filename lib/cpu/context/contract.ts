@@ -215,6 +215,33 @@ function boundedSlice<T>(
   };
 }
 
+function topUpSlice<T>(
+  current: ContextSlice<T>,
+  input: ContextSliceInput<T> | undefined,
+  remaining: number,
+): { slice: ContextSlice<T>; consumed: number } {
+  if (!input || remaining <= 0) return { slice: current, consumed: 0 };
+  const sourceItems = [...(input.items ?? [])];
+  const extraItems = sourceItems.slice(current.items.length, current.items.length + remaining);
+  const included = current.items.length + extraItems.length;
+  const knownCount = input.knownCount ?? sourceItems.length;
+  const omittedCount = Math.max(0, knownCount - included);
+  return {
+    slice: {
+      ...current,
+      items: [...current.items, ...extraItems],
+      knownCount,
+      omittedCount,
+      availability: omittedCount > 0 ? 'partial' : input.availability ?? current.availability,
+      provenance: {
+        ...input.provenance,
+        completeness: omittedCount > 0 ? 'bounded' : input.provenance.completeness,
+      },
+    },
+    consumed: extraItems.length,
+  };
+}
+
 /**
  * Build a deterministic snapshot under a strict aggregate item budget.
  * Domain records are passed in by an authenticated surface/service; this
@@ -239,6 +266,25 @@ export function buildUniversalContextSnapshot(
   const calendar = boundedSlice(input.slices.calendar, reserve(0.15), capturedAt);
   const travel = boundedSlice(input.slices.travel, reserve(0.15), capturedAt);
   const jobs = boundedSlice(input.slices.jobs, remainingBudget, capturedAt);
+
+  // Reclaim unused reservations and distribute the spare budget to domains
+  // with additional records, still respecting the shared total ceiling.
+  let spareBudget = maxItems - (
+    tasks.consumed + meetings.consumed + calendar.consumed + travel.consumed + jobs.consumed
+  );
+  for (const entry of [
+    [tasks, input.slices.tasks],
+    [meetings, input.slices.meetings],
+    [calendar, input.slices.calendar],
+    [travel, input.slices.travel],
+    [jobs, input.slices.jobs],
+  ] as const) {
+    if (spareBudget <= 0) break;
+    const topped = topUpSlice(entry[0].slice, entry[1], spareBudget);
+    entry[0].slice = topped.slice;
+    entry[0].consumed += topped.consumed;
+    spareBudget -= topped.consumed;
+  }
 
   // Travel records contain nested itinerary stops. Bound those independently
   // so one unusually large trip cannot bypass the aggregate record budget.
