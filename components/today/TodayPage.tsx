@@ -2460,6 +2460,7 @@ export function TodayPage() {
     travel: travelTodayContext ? {
       tripId: travelTodayContext.tripId,
       tripName: travelTodayContext.tripName,
+      timeZone: travelTodayContext.timeZone,
       dayDate: travelTodayContext.localDate,
       stops: travelStopsToday,
     } : null,
