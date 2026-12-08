@@ -613,11 +613,12 @@ export async function GET(request: NextRequest) {
   } : null;
 
   const contextCapturedAt = new Date().toISOString();
-  const contextProvenance = (source: string) => ({
+  const contextProvenance = (source: string, note?: string) => ({
     source,
     capturedAt: contextCapturedAt,
     asOf: day,
     completeness: 'complete' as const,
+    note: note ?? null,
   });
   const contextClockMinutes = (value: string | null | undefined): number | null => {
     if (!value || !/^\\d{1,2}:\\d{2}$/.test(value)) return null;
@@ -647,18 +648,17 @@ export async function GET(request: NextRequest) {
         })),
         knownCount: plannerSourceTasks.length,
         availability: 'available',
-        provenance: contextProvenance('claude.read_day.tasks'),
+        provenance: contextProvenance('claude.read_day.tasks', 'Open task ledger; completed-task history is not included in this slice.'),
       },
       jobs: {
         items: jobs.map((job: any) => ({
           id: job.id,
           name: job.name,
           locationText: job.location_text ?? null,
-          status: job.status ?? null,
         })),
         knownCount: jobs.length,
         availability: 'available',
-        provenance: contextProvenance('claude.read_day.jobs'),
+        provenance: contextProvenance('claude.read_day.jobs', 'Workspace Job records; task counts and linked records are separate slices.'),
       },
       meetings: {
         items: meetings.map((meeting: any) => ({
@@ -672,7 +672,7 @@ export async function GET(request: NextRequest) {
         })),
         knownCount: meetings.length,
         availability: 'available',
-        provenance: contextProvenance('claude.read_day.meetings'),
+        provenance: contextProvenance('claude.read_day.meetings', 'Meetings for the requested workspace-local day, including untimed commitments.'),
       },
       calendar: {
         items: events.map((event: any) => ({
@@ -686,7 +686,7 @@ export async function GET(request: NextRequest) {
         })),
         knownCount: events.length,
         availability: 'available',
-        provenance: contextProvenance('claude.read_day.calendar_events'),
+        provenance: contextProvenance('claude.read_day.calendar_events', 'Calendar events overlapping the requested workspace-local day.'),
       },
       travel: {
         items: canReadTravelDetails && trip && travelDay ? [{
@@ -719,7 +719,7 @@ export async function GET(request: NextRequest) {
         knownCount: canReadTravelDetails ? (trip && travelDay ? 1 : 0) : null,
         availability: canReadTravelDetails ? 'available' : 'partial',
         provenance: {
-          ...contextProvenance('claude.read_day.travel'),
+          ...contextProvenance('claude.read_day.travel', 'The active Trip-local day; Trip timezone is carried separately from workspace timezone.'),
           completeness: canReadTravelDetails ? 'complete' as const : 'partial' as const,
           note: canReadTravelDetails ? null : 'Travel details are withheld by the credential scope; only derived capacity impact is available.',
         },
