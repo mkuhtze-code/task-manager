@@ -8,6 +8,7 @@ import type { CpuCycleResult } from '@/lib/cpu';
 import { loadWorkingMemoryLocal, loadActiveRequestLocal } from './persist';
 import type { CanonicalUtteranceMeaning } from './canonicalMeaning';
 import type { SemanticEnvelope } from '@/lib/semantic-contract/envelope';
+import type { UniversalContextSnapshot } from '@/lib/cpu/context/contract';
 import type {
   EngineRequest,
   LearningEvidence,
@@ -83,6 +84,8 @@ export type CaptureDockInput = {
   canonicalMeaning?: CanonicalUtteranceMeaning;
   /** Full multi-act Capture interpretation; advisory only, never execution authority. */
   semanticEnvelope?: SemanticEnvelope;
+  /** Bounded, provenance-bearing context supplied by the active surface. */
+  contextSnapshot?: UniversalContextSnapshot;
   /** Optional calendar / travel context for ANSWER feasibility. */
   meetings?: Array<{
     id: string;
@@ -127,6 +130,7 @@ export function runCaptureDock(input: CaptureDockInput): CaptureDockResult {
     },
     canonicalMeaning: input.canonicalMeaning,
     semanticEnvelope: input.semanticEnvelope,
+    contextSnapshot: input.contextSnapshot,
     priorRequest: input.priorRequest,
     workingMemory: loadWorkingMemoryLocal(input.userId),
     context: {
