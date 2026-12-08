@@ -149,6 +149,21 @@ describe('read-only day API travel projection', () => {
       job: { id: 'job-1', name: 'Riverside', location: 'Mellons Bay' },
       place: null,
     });
+    expect(body.universalContext).toMatchObject({
+      schemaVersion: 1,
+      surface: 'claude.read_day',
+      timeZone: 'UTC',
+      slices: {
+        tasks: { availability: 'available', knownCount: 1, items: [{ id: 'task-1', jobId: 'job-1' }] },
+        jobs: { availability: 'available', knownCount: 1, items: [{ id: 'job-1', name: 'Riverside' }] },
+        meetings: { availability: 'available', knownCount: 1, items: [{ id: 'meeting-1', jobId: 'job-1' }] },
+        travel: { availability: 'available', knownCount: 1, items: [{ tripId: 'trip-1', timeZone: 'Pacific/Auckland' }] },
+      },
+    });
+    expect(body.universalContext.slices.travel.items[0].stops[0]).toMatchObject({
+      id: 'stop-1', jobId: 'job-1', stopKind: 'work', presence: 'all_day',
+    });
+    expect(body.universalContext.slices.calendar.availability).toBe('available');
   });
 
   it('uses the active Trip-local date when workspace and destination dates differ', async () => {
@@ -217,6 +232,12 @@ describe('read-only day API travel projection', () => {
     expect(body.travel).not.toHaveProperty('trip');
     expect(body.travel).not.toHaveProperty('day');
     expect(body.travel).not.toHaveProperty('stops');
+    expect(body.universalContext.slices.travel).toMatchObject({
+      availability: 'partial',
+      knownCount: null,
+      items: [],
+    });
+    expect(body.universalContext.slices.travel.provenance.note).toContain('withheld by the credential scope');
     expect(body.capacity).toMatchObject({ availableMins: 0, travelBlockedMins: 420 });
   });
 
