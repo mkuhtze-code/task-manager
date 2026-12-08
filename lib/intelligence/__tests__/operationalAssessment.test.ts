@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { buildUniversalContextSnapshot } from '@/lib/cpu/context/contract';
+import { buildUniversalContextSnapshot, type UniversalContextSnapshotInput } from '@/lib/cpu/context/contract';
 import { buildUniversalOperationalAssessment } from '@/lib/intelligence/operationalAssessment';
 
-function snapshot(overrides: Record<string, unknown> = {}) {
+function snapshot(overrides: Partial<UniversalContextSnapshotInput['slices']> = {}) {
   const capturedAt = '2026-12-09T00:00:00.000Z';
   const provenance = (source: string) => ({ source, capturedAt, completeness: 'complete' as const });
   return buildUniversalContextSnapshot({
