@@ -11,6 +11,7 @@ import type { SituationModel } from './types';
 import type { InteractionResult } from '@/lib/engine/interactionTypes';
 import { emptyBeliefGraph, type BeliefGraph } from './beliefs';
 import { resolveContextReference } from './referenceResolver';
+import { snapshotFromInteractionContext } from './context/contract';
 
 function normalizeInterface(value: string | undefined): CpuInterface {
   switch (value) {
@@ -30,6 +31,15 @@ function normalizeInterface(value: string | undefined): CpuInterface {
 
 export function assembleUniversalContext(input: CpuInput, interaction?: InteractionResult, beliefs: BeliefGraph = emptyBeliefGraph()): UniversalContext {
   const ctx = input.context;
+  const snapshot = input.contextSnapshot ?? snapshotFromInteractionContext({
+    userId: input.userId,
+    surface: ctx.surface ?? ctx.interface,
+    capturedAt: new Date().toISOString(),
+    jobs: ctx.jobs,
+    meetings: ctx.meetings,
+    openTaskCount: ctx.openTaskCount,
+    travel: ctx.travel,
+  });
   const interfaceName = normalizeInterface(
     input.cpu?.interface ?? ctx.interface
   );
@@ -63,31 +73,37 @@ export function assembleUniversalContext(input: CpuInput, interaction?: Interact
 
   const currentFocus = ctx.currentFocus ?? workingMemory.currentFocus ?? null;
 
+  const snapshotJobs = snapshot.slices.jobs.items;
+  const snapshotMeetings = snapshot.slices.meetings.items;
+  const snapshotTravel = snapshot.slices.travel.items[0] ?? null;
+  const contextJobs = input.contextSnapshot ? snapshotJobs : (ctx.jobs ?? []);
+  const contextMeetings = input.contextSnapshot ? snapshotMeetings : (ctx.meetings ?? []);
+  const contextTravel = input.contextSnapshot ? snapshotTravel : (ctx.travel ?? null);
   const reasoning = assembleContext({
     nowIso: new Date().toISOString(),
     surfaceDate: ctx.surface ?? ctx.todayDate ?? null,
     remainingMinsToday: ctx.remainingMinsToday,
     openTaskCount: ctx.openTaskCount,
-    jobs: ctx.jobs,
-    meetings: ctx.meetings,
+    jobs: contextJobs,
+    meetings: contextMeetings,
     workingMemory,
-    travel: ctx.travel
+    travel: contextTravel
       ? {
-          tripId: ctx.travel.tripId,
-          tripName: ctx.travel.tripName,
-          intent: ctx.travel.intent ?? null,
-          dayId: ctx.travel.dayId ?? null,
-          dayDate: ctx.travel.dayDate ?? null,
-          remainingMins: ctx.travel.remainingMins ?? null,
-          plannedMins: ctx.travel.plannedMins ?? 0,
-          baseLocationText: ctx.travel.baseLocationText ?? null,
+          tripId: contextTravel.tripId,
+          tripName: contextTravel.tripName,
+          intent: contextTravel.intent ?? null,
+          dayId: contextTravel.dayId ?? null,
+          dayDate: contextTravel.dayDate ?? null,
+          remainingMins: contextTravel.remainingMins ?? null,
+          plannedMins: contextTravel.plannedMins ?? 0,
+          baseLocationText: contextTravel.baseLocationText ?? null,
         }
       : null,
   });
 
   const todayDate = ctx.todayDate ?? reasoning.surfaceDate ?? null;
-  const meetings = ctx.meetings ?? [];
-  const jobs = ctx.jobs ?? [];
+  const meetings = contextMeetings;
+  const jobs = contextJobs;
 
   const request = interaction?.request ?? {
     id: 'unresolved',
@@ -141,7 +157,7 @@ export function assembleUniversalContext(input: CpuInput, interaction?: Interact
         openTaskCount: ctx.openTaskCount ?? 0,
       },
       tasks: {
-        knownCount: ctx.openTaskCount ?? 0,
+        knownCount: snapshot.slices.tasks.knownCount ?? (input.contextSnapshot ? null : ctx.openTaskCount ?? 0),
       },
       jobs: {
         items: jobs,
@@ -152,7 +168,7 @@ export function assembleUniversalContext(input: CpuInput, interaction?: Interact
       // Calendar integration is not yet part of InteractionInput. Do not
       // pretend meeting data is calendar data.
       calendar: {
-        available: false,
+        available: snapshot.slices.calendar.availability !== 'unavailable',
         commitments: [],
       },
       meetings: {
@@ -219,6 +235,8 @@ export function assembleUniversalContext(input: CpuInput, interaction?: Interact
 
   const context: UniversalContext = {
     ...contextBase,
+    snapshot,
+    evidence: snapshot.evidence,
     situation,
     semanticEnvelope,
     beliefs,

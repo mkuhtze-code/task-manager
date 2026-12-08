@@ -220,12 +220,15 @@ const meetingsBrain: CpuBrain = {
 
 const travelBrain: CpuBrain = {
   id: 'travel',
-  contribute(_input, context, interaction) {
-    const t = context.movement.travel;
-    if (!t) return contribution('travel', [observation('travel', 'no_signal', 'no_active_travel_context', 'high')]);
+  contribute(_input, context) {
+    const t = context.snapshot.slices.travel.items[0];
+    if (context.snapshot.slices.travel.availability === 'unavailable' || !t) {
+      return contribution('travel', [observation('travel', 'no_signal', 'travel_context_not_available', 'high')]);
+    }
     return contribution('travel', [
       observation('travel', 'fact', `active_trip=${t.tripId}`, 'high'),
       observation('travel', 'fact', `trip_remaining_mins=${t.remainingMins ?? 'unknown'}`, t.remainingMins != null ? 'high' : 'medium'),
+      observation('travel', 'fact', `trip_stops=${t.stops?.length ?? 'not_supplied'}`, context.snapshot.slices.travel.availability === 'partial' ? 'medium' : 'high'),
       ...(t.baseLocationText ? [observation('travel', 'fact', `base_location=${t.baseLocationText}`, 'high')] : []),
     ]);
   },
@@ -234,11 +237,17 @@ const travelBrain: CpuBrain = {
 const calendarBrain: CpuBrain = {
   id: 'calendar',
   contribute(_input, context) {
-    if (!context.commitments.calendar.available) {
+    const calendar = context.snapshot.slices.calendar;
+    if (calendar.availability === 'unavailable') {
       return contribution('calendar', [observation('calendar', 'no_signal', 'calendar_context_not_available', 'high')]);
     }
     return contribution('calendar', [
-      observation('calendar', 'fact', `calendar_commitments=${(context.commitments.calendar.commitments ?? []).length}`, 'high'),
+      observation(
+        'calendar',
+        'fact',
+        `calendar_commitments=${calendar.knownCount ?? calendar.items.length};availability=${calendar.availability}`,
+        calendar.availability === 'available' ? 'high' : 'medium',
+      ),
     ]);
   },
 };

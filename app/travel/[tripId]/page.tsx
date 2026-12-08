@@ -61,6 +61,7 @@ import {
 } from '@/lib/engine';
 import { allowCreate, classifyCaptureDockOutcome } from '@/lib/engine/dockOutcome';
 import { buildTravelEngineContext, resolveScheduledDayAnchor, selectInitialTripDay } from '@/lib/travel/travelContext';
+import { buildUniversalContextSnapshot } from '@/lib/cpu/context/contract';
 import { buildGoogleMapsDirectionsUrl, displayDriveEstimate } from '@/lib/travel/driveLegs';
 import { assessTravelDayWithMeetings, remainingMeetingMinutes } from '@/lib/travel/travelDaySequence';
 import { clockInTimeZone, dateInTimeZone, zonedWallTimeToIso } from '@/lib/travel/travelTime';
@@ -954,6 +955,74 @@ export default function TripDayView() {
 
     const prior =
       priorTravelRequest ?? loadPriorForDock(session.user.id);
+    const contextCapturedAt = new Date().toISOString();
+    const contextSnapshot = buildUniversalContextSnapshot({
+      userId: session.user.id,
+      surface: 'travel',
+      capturedAt: contextCapturedAt,
+      maxItems: 180,
+      slices: {
+        jobs: {
+          items: jobs.map((job) => ({
+            id: job.id,
+            name: job.name,
+            locationText: job.location_text ?? null,
+          })),
+          knownCount: jobs.length,
+          availability: 'available',
+          provenance: {
+            source: 'travel.trip.jobs',
+            capturedAt: contextCapturedAt,
+            completeness: 'complete',
+          },
+        },
+        meetings: {
+          items: dayMeetings.map((meeting) => ({
+            id: meeting.id,
+            text: meeting.text,
+            startAt: meeting.startAt ?? null,
+            durationMins: meeting.durationMins ?? null,
+          })),
+          knownCount: dayMeetings.length,
+          availability: 'available',
+          provenance: {
+            source: 'travel.trip.day_meetings',
+            capturedAt: contextCapturedAt,
+            completeness: 'complete',
+          },
+        },
+        travel: {
+          items: [{
+            tripId: travelCtx.tripId,
+            tripName: travelCtx.tripName,
+            intent: travelCtx.intent,
+            dayId: travelCtx.dayId,
+            dayDate: travelCtx.dayDate,
+            dayStartMins: travelCtx.dayStartMins,
+            dayEndMins: travelCtx.dayEndMins,
+            plannedMins: travelCtx.plannedMins,
+            remainingMins: travelCtx.remainingMins,
+            baseLocationText: travelCtx.baseLocationText,
+            stops: activities.map((activity, order) => ({
+              id: activity.id,
+              label: activity.text,
+              order,
+              durationMins: activity.estimate_mins ?? null,
+              driveMinsToNext: activity.drive_mins_to_next ?? null,
+              status: activity.status,
+              locationText: activity.location_text ?? null,
+            })),
+          }],
+          knownCount: 1,
+          availability: 'available',
+          provenance: {
+            source: 'travel.trip.day_engine',
+            capturedAt: contextCapturedAt,
+            completeness: 'complete',
+          },
+        },
+      },
+    });
     const dock = runCaptureDock({
       line: text,
       userId: session.user.id,
@@ -968,6 +1037,7 @@ export default function TripDayView() {
       remainingMinsToday: travelCtx.remainingMins,
       openTaskCount: activities.filter((a) => a.status === 'pending').length,
       inputType: 'text',
+      contextSnapshot,
       travelMins: selectedDay?.drive_from_base_mins ?? null,
       visitDurationMins: parseMins(captureEstimate) ?? 30,
       interfaceName: 'travel',
