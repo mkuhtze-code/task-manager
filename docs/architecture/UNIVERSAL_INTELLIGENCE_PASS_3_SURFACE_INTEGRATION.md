@@ -24,7 +24,7 @@ The Travel trip surface remains a direct consumer of the shared snapshot contrac
 
 The authenticated `/api/claude/v1/day` read now returns `universalContext` alongside the existing read-only day ledger and deterministic 14-day allocation. MCP `dokkit_read_day` calls this exact route, so Claude and other authorised MCP clients receive the same snapshot without an independent reimplementation.
 
-The snapshot includes the authenticated day’s Tasks, Jobs, Meetings, Calendar events and Travel day. It carries source, capture time, as-of date, completeness, availability, known counts and omitted counts.
+The snapshot includes the authenticated day’s Tasks, Jobs, Meetings, Calendar events and Travel day. It carries source, capture time, as-of date, completeness, availability, known counts and omitted counts. The aggregate record budget reserves capacity across all five domains so a large Task ledger cannot starve Jobs, Meetings, Calendar or Travel. Nested itinerary stops have a separate hard cap and report omitted-stop counts.
 
 Travel details remain scope-gated. Without `travel:read`, the snapshot does not reveal Trip IDs, names, stops, linked Jobs or locations. The Travel slice is explicitly partial with a scope explanation; the separately authorised day-capacity impact remains available under the existing contract.
 
