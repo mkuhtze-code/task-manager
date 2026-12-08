@@ -79,6 +79,16 @@ export function assembleUniversalContext(input: CpuInput, interaction?: Interact
   const contextJobs = input.contextSnapshot ? snapshotJobs : (ctx.jobs ?? []);
   const contextMeetings = input.contextSnapshot ? snapshotMeetings : (ctx.meetings ?? []);
   const contextTravel = input.contextSnapshot ? snapshotTravel : (ctx.travel ?? null);
+  const snapshotLocations = [
+    ...snapshot.slices.tasks.items.map((item) => item.locationText),
+    ...snapshot.slices.jobs.items.map((item) => item.locationText),
+    ...snapshot.slices.meetings.items.map((item) => item.locationText),
+    ...snapshot.slices.calendar.items.map((item) => item.locationText),
+    ...snapshot.slices.travel.items.flatMap((item) => [
+      item.baseLocationText,
+      ...(item.stops ?? []).map((stop) => stop.locationText),
+    ]),
+  ].filter((value): value is string => typeof value === 'string' && value.trim().length > 0);
   const reasoning = assembleContext({
     nowIso: new Date().toISOString(),
     surfaceDate: ctx.surface ?? ctx.todayDate ?? null,
@@ -154,7 +164,9 @@ export function assembleUniversalContext(input: CpuInput, interaction?: Interact
       today: {
         date: todayDate,
         remainingMins: ctx.remainingMinsToday ?? null,
-        openTaskCount: ctx.openTaskCount ?? 0,
+        openTaskCount: input.contextSnapshot
+          ? snapshot.slices.tasks.knownCount ?? 0
+          : ctx.openTaskCount ?? 0,
       },
       tasks: {
         knownCount: snapshot.slices.tasks.knownCount ?? (input.contextSnapshot ? null : ctx.openTaskCount ?? 0),
@@ -169,7 +181,11 @@ export function assembleUniversalContext(input: CpuInput, interaction?: Interact
       // pretend meeting data is calendar data.
       calendar: {
         available: snapshot.slices.calendar.availability !== 'unavailable',
-        commitments: [],
+        commitments: snapshot.slices.calendar.items.map((item) => ({
+          id: item.id,
+          text: item.title,
+          startAt: item.startAt,
+        })),
       },
       meetings: {
         items: meetings,
@@ -179,7 +195,9 @@ export function assembleUniversalContext(input: CpuInput, interaction?: Interact
     movement: {
       location: {
         currentText: null,
-        knownLocations: reasoning.knownLocations,
+        knownLocations: [...new Map(
+          [...reasoning.knownLocations, ...snapshotLocations].map((value) => [value.trim().toLocaleLowerCase(), value.trim()] as const)
+        ).values()],
       },
       travel: reasoning.travel,
       route: {

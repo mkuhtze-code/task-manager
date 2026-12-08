@@ -164,8 +164,14 @@ const tasksBrain: CpuBrain = {
   contribute(_input, context, interaction) {
     const req = interaction.request;
     const action = interaction.action;
+    const slice = context.snapshot.slices.tasks;
     const observations: CpuObservation[] = [
-      observation('tasks', 'fact', `known_open_tasks=${context.work.tasks.knownCount}`, 'high'),
+      observation(
+        'tasks',
+        slice.availability === 'unavailable' ? 'no_signal' : 'fact',
+        `task_context=${slice.availability};known_open_tasks=${slice.knownCount ?? 'unknown'};loaded=${slice.items.length};omitted=${slice.omittedCount}`,
+        slice.availability === 'available' ? 'high' : 'medium',
+      ),
     ];
     if (req.action === 'create_task' || req.action === 'remind' || req.action === 'pickup') {
       observations.push(observation('tasks', 'decision', `task_intent=${req.action}`, req.confidence));
@@ -176,6 +182,15 @@ const tasksBrain: CpuBrain = {
     if (context.work.today.remainingMins != null) {
       observations.push(observation('tasks', 'constraint', `remaining_today_mins=${context.work.today.remainingMins}`, 'high'));
     }
+    if (req.relatedJobText && slice.availability !== 'unavailable') {
+      const needle = req.relatedJobText.toLocaleLowerCase();
+      const linkedTasks = slice.items.filter((task) =>
+        task.jobId && (task.text.toLocaleLowerCase().includes(needle) || task.locationText?.toLocaleLowerCase().includes(needle))
+      );
+      if (linkedTasks.length) {
+        observations.push(observation('tasks', 'relationship', `tasks_linked_to_job_reference=${linkedTasks.length}`, slice.availability === 'available' ? 'high' : 'medium', linkedTasks.map((task) => task.id)));
+      }
+    }
     return contribution('tasks', observations);
   },
 };
@@ -184,18 +199,61 @@ const jobsBrain: CpuBrain = {
   id: 'jobs',
   contribute(_input, context, interaction) {
     const req = interaction.request;
-    const jobs = context.work.jobs.items ?? [];
+    const slice = context.snapshot.slices.jobs;
+    const jobs = slice.items;
     const observations: CpuObservation[] = [
-      observation('jobs', 'fact', `known_jobs=${jobs.length}`, 'high'),
+      observation(
+        'jobs',
+        slice.availability === 'unavailable' ? 'no_signal' : 'fact',
+        `job_context=${slice.availability};known_jobs=${slice.knownCount ?? 'unknown'};loaded=${jobs.length};omitted=${slice.omittedCount}`,
+        slice.availability === 'available' ? 'high' : 'medium',
+      ),
     ];
     if (req.relatedJobText) {
-      const needle = req.relatedJobText.toLowerCase();
-      const match = jobs.find(j => j.name.toLowerCase().includes(needle) || needle.includes(j.name.toLowerCase()));
-      observations.push(observation('jobs', match ? 'relationship' : 'fact',
-        match ? `matched_job=${match.id}` : `unmatched_job_reference=${req.relatedJobText}`,
-        match ? 'high' : req.confidence));
+      const needle = req.relatedJobText.toLocaleLowerCase();
+      const match = jobs.find((job) => job.name.toLocaleLowerCase().includes(needle) || needle.includes(job.name.toLocaleLowerCase()));
+      observations.push(observation(
+        'jobs',
+        match ? 'relationship' : slice.availability === 'unavailable' ? 'no_signal' : 'fact',
+        match ? `matched_job=${match.id}` : `job_reference_unresolved=${req.relatedJobText};context=${slice.availability}`,
+        match ? 'high' : slice.availability === 'available' ? req.confidence : 'low',
+      ));
     }
-    return contribution('jobs', observations);
+
+    // Stored foreign-key links are strong cross-surface evidence. They are
+    // emitted only when both ends are present in this bounded snapshot.
+    const jobIds = new Set(jobs.map((job) => job.id));
+    const relationships: CpuBrainContribution['relationships'] = [];
+    for (const task of context.snapshot.slices.tasks.items) {
+      if (task.jobId && jobIds.has(task.jobId)) relationships.push({
+        sourceId: task.id,
+        targetId: task.jobId,
+        relation: 'belongs_to',
+        confidence: 'high',
+        reason: 'stored_task_job_link',
+      });
+    }
+    for (const meeting of context.snapshot.slices.meetings.items) {
+      if (meeting.jobId && jobIds.has(meeting.jobId)) relationships.push({
+        sourceId: meeting.id,
+        targetId: meeting.jobId,
+        relation: 'associated_with',
+        confidence: 'high',
+        reason: 'stored_meeting_job_link',
+      });
+    }
+    for (const trip of context.snapshot.slices.travel.items) {
+      for (const stop of trip.stops ?? []) {
+        if (stop.jobId && jobIds.has(stop.jobId)) relationships.push({
+          sourceId: stop.id,
+          targetId: stop.jobId,
+          relation: 'associated_with',
+          confidence: 'high',
+          reason: 'stored_travel_stop_job_link',
+        });
+      }
+    }
+    return contribution('jobs', observations, relationships);
   },
 };
 
@@ -203,16 +261,25 @@ const meetingsBrain: CpuBrain = {
   id: 'meetings',
   contribute(_input, context, interaction) {
     const req = interaction.request;
-    const meetings = context.commitments.meetings.items ?? [];
+    const slice = context.snapshot.slices.meetings;
+    const meetings = slice.items;
     const observations: CpuObservation[] = [
-      observation('meetings', 'fact', `known_meetings=${meetings.length}`, 'high'),
+      observation(
+        'meetings',
+        slice.availability === 'unavailable' ? 'no_signal' : 'fact',
+        `meeting_context=${slice.availability};known_meetings=${slice.knownCount ?? 'unknown'};loaded=${meetings.length};omitted=${slice.omittedCount}`,
+        slice.availability === 'available' ? 'high' : 'medium',
+      ),
     ];
     if (req.relatedMeetingText) {
-      const needle = req.relatedMeetingText.toLowerCase();
-      const match = meetings.find(m => m.text.toLowerCase().includes(needle) || needle.includes(m.text.toLowerCase()));
-      observations.push(observation('meetings', match ? 'relationship' : 'fact',
-        match ? `matched_meeting=${match.id}` : `unmatched_meeting_reference=${req.relatedMeetingText}`,
-        match ? 'high' : req.confidence));
+      const needle = req.relatedMeetingText.toLocaleLowerCase();
+      const match = meetings.find((meeting) => meeting.text.toLocaleLowerCase().includes(needle) || needle.includes(meeting.text.toLocaleLowerCase()));
+      observations.push(observation(
+        'meetings',
+        match ? 'relationship' : slice.availability === 'unavailable' ? 'no_signal' : 'fact',
+        match ? `matched_meeting=${match.id}` : `meeting_reference_unresolved=${req.relatedMeetingText};context=${slice.availability}`,
+        match ? 'high' : slice.availability === 'available' ? req.confidence : 'low',
+      ));
     }
     return contribution('meetings', observations);
   },
@@ -221,14 +288,21 @@ const meetingsBrain: CpuBrain = {
 const travelBrain: CpuBrain = {
   id: 'travel',
   contribute(_input, context) {
-    const t = context.snapshot.slices.travel.items[0];
-    if (context.snapshot.slices.travel.availability === 'unavailable' || !t) {
+    const slice = context.snapshot.slices.travel;
+    const t = slice.items[0];
+    if (slice.availability === 'unavailable') {
       return contribution('travel', [observation('travel', 'no_signal', 'travel_context_not_available', 'high')]);
     }
+    if (!t && slice.availability === 'partial' && slice.knownCount == null) {
+      return contribution('travel', [observation('travel', 'no_signal', 'travel_context_restricted_or_incomplete', 'low')]);
+    }
+    if (!t) {
+      return contribution('travel', [observation('travel', 'fact', 'no_active_trip_for_context_date', slice.availability === 'available' ? 'high' : 'medium')]);
+    }
     return contribution('travel', [
-      observation('travel', 'fact', `active_trip=${t.tripId}`, 'high'),
+      observation('travel', 'fact', `active_trip=${t.tripId};trip_timezone=${t.timeZone ?? 'unknown'}`, 'high'),
       observation('travel', 'fact', `trip_remaining_mins=${t.remainingMins ?? 'unknown'}`, t.remainingMins != null ? 'high' : 'medium'),
-      observation('travel', 'fact', `trip_stops=${t.stops?.length ?? 'not_supplied'}`, context.snapshot.slices.travel.availability === 'partial' ? 'medium' : 'high'),
+      observation('travel', 'fact', `trip_stops=${t.stops?.length ?? 'not_supplied'};context=${slice.availability}`, slice.availability === 'partial' ? 'medium' : 'high'),
       ...(t.baseLocationText ? [observation('travel', 'fact', `base_location=${t.baseLocationText}`, 'high')] : []),
     ]);
   },
@@ -286,9 +360,18 @@ const memoryBrain: CpuBrain = {
 
 const learningBrain: CpuBrain = {
   id: 'learning',
-  contribute(_input, _context, interaction) {
+  contribute(_input, context, interaction) {
+    const evidence = context.evidence;
+    const byKind = evidence.reduce<Record<string, number>>((counts, item) => {
+      counts[item.kind] = (counts[item.kind] ?? 0) + 1;
+      return counts;
+    }, {});
+    const sources = [...new Set(evidence.map((item) => item.source))];
     return contribution('learning', [
-      observation('learning', 'fact', `evidence_events=${interaction.evidence.length}`, interaction.evidence.length ? 'high' : 'medium'),
+      observation('learning', 'fact', `interaction_evidence_events=${interaction.evidence.length}`, interaction.evidence.length ? 'high' : 'medium'),
+      observation('learning', 'fact', `workspace_evidence_events=${evidence.length};kinds=${Object.entries(byKind).map(([kind, count]) => `${kind}:${count}`).join(',') || 'none'}`, evidence.length ? 'medium' : 'low', evidence.map((item) => item.id)),
+      observation('learning', 'fact', `workspace_evidence_sources=${sources.join(',') || 'none'}`, sources.length ? 'medium' : 'low'),
+      observation('learning', 'fact', `workspace_evidence_truncated=${context.snapshot.budget.evidenceTruncated};omitted=${context.snapshot.budget.omittedEvidence}`, context.snapshot.budget.evidenceTruncated ? 'medium' : 'high'),
     ], [], interaction.evidence);
   },
 };

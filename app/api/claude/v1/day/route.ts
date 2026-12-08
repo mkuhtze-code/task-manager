@@ -14,6 +14,7 @@ import { deriveTravelDayCommitments } from '@/lib/today/travelDayCommitments';
 import { profileFromSettings } from '@/lib/userProfile';
 import { calendarDateOffset, localDateStrInTimeZone } from '@/lib/travelContext';
 import { listTravelDisruptions } from '@/lib/travel/travelDisruptionOperations';
+import { buildUniversalContextSnapshot } from '@/lib/cpu/context/contract';
 
 export const runtime = 'nodejs';
 
@@ -117,6 +118,7 @@ export async function GET(request: NextRequest) {
   const events = (eventResult.data ?? []).filter((event) => event.status !== 'cancelled');
   const jobs = jobResult.data ?? [];
   const settings = savedSettings;
+  const canReadTravelDetails = auth.scopes.includes('travel:read');
   const jobById = new Map(jobs.map((job) => [job.id, job]));
 
   // Travel is the canonical trip-day presence record. It stays separate from
@@ -545,7 +547,6 @@ export async function GET(request: NextRequest) {
     };
   });
 
-  const canReadTravelDetails = auth.scopes.includes('travel:read');
   let travelDisruptions: Array<Record<string, unknown>> = [];
   if (trip && travelDay && canReadTravelDetails) {
     try {
@@ -611,12 +612,140 @@ export async function GET(request: NextRequest) {
     } : null,
   } : null;
 
+  const contextCapturedAt = new Date().toISOString();
+  const contextProvenance = (source: string, note?: string) => ({
+    source,
+    capturedAt: contextCapturedAt,
+    asOf: day,
+    completeness: 'complete' as const,
+    note: note ?? null,
+  });
+  const contextClockMinutes = (value: string | null | undefined): number | null => {
+    if (!value || !/^\\d{1,2}:\\d{2}$/.test(value)) return null;
+    const [hour, minute] = value.split(':').map(Number);
+    return hour <= 23 && minute <= 59 ? hour * 60 + minute : null;
+  };
+  const universalContext = buildUniversalContextSnapshot({
+    // The snapshot is already scoped to this authenticated user. Avoid
+    // exposing the internal account identifier in the MCP/Claude payload.
+    userId: null,
+    surface: 'claude.read_day',
+    capturedAt: contextCapturedAt,
+    timeZone,
+    maxItems: 300,
+    slices: {
+      tasks: {
+        items: plannerSourceTasks.map((task: any) => ({
+          id: task.id,
+          text: task.text,
+          status: task.status === 'active' ? 'active' as const : task.status === 'done' ? 'done' as const : 'open' as const,
+          estimateMins: Number(task.estimate_mins || 0),
+          remainingMins: Math.max(0, Number(task.estimate_mins || 0) - Number(task.logged_mins || 0)),
+          surfaceDate: task.surface_date ?? null,
+          dueDate: task.due_date ?? null,
+          jobId: task.job_id ?? null,
+          locationText: task.location_text ?? null,
+        })),
+        knownCount: plannerSourceTasks.length,
+        availability: 'available',
+        provenance: contextProvenance('claude.read_day.tasks', 'Open task ledger; completed-task history is not included in this slice.'),
+      },
+      jobs: {
+        items: jobs.map((job: any) => ({
+          id: job.id,
+          name: job.name,
+          locationText: job.location_text ?? null,
+        })),
+        knownCount: jobs.length,
+        availability: 'available',
+        provenance: contextProvenance('claude.read_day.jobs', 'Workspace Job records; task counts and linked records are separate slices.'),
+      },
+      meetings: {
+        items: meetings.map((meeting: any) => ({
+          id: meeting.id,
+          text: meeting.text,
+          startAt: meeting.start_time ?? null,
+          durationMins: Number(meeting.duration_mins || 0),
+          status: meeting.status ?? null,
+          jobId: meeting.job_id ?? null,
+          locationText: meeting.location_text ?? null,
+        })),
+        knownCount: meetings.length,
+        availability: 'available',
+        provenance: contextProvenance('claude.read_day.meetings', 'Meetings for the requested workspace-local day, including untimed commitments.'),
+      },
+      calendar: {
+        items: events.map((event: any) => ({
+          id: event.id,
+          title: event.title,
+          startAt: event.start_at,
+          endAt: event.end_at,
+          allDay: Boolean(event.all_day),
+          locationText: event.location ?? null,
+          status: event.status ?? null,
+        })),
+        knownCount: events.length,
+        availability: 'available',
+        provenance: contextProvenance('claude.read_day.calendar_events', 'Calendar events overlapping the requested workspace-local day.'),
+      },
+      travel: {
+        items: canReadTravelDetails && trip && travelDay ? [{
+          tripId: trip.id,
+          tripName: trip.name,
+          intent: trip.intent === 'work' || trip.intent === 'personal' ? trip.intent : null,
+          dayId: travelDay.id,
+          dayDate: travelDay.date,
+          timeZone: trip.time_zone || 'UTC',
+          dayStartMins: contextClockMinutes(travelDay.day_start),
+          dayEndMins: contextClockMinutes(travelDay.day_end),
+          plannedMins: travelProjection?.blockedMins ?? null,
+          remainingMins: travelProjection?.taskCapacity ?? null,
+          stops: travelStops.map((stop, index) => ({
+            id: stop.id,
+            label: stop.text || 'Travel stop',
+            order: stop.order_index ?? index,
+            fixedTime: stop.fixed_time ?? null,
+            timeType: stop.time_type ?? null,
+            activityType: stop.activity_type ?? null,
+            stopKind: stop.stop_kind ?? null,
+            presence: stop.presence ?? null,
+            jobId: stop.job_id ?? null,
+            durationMins: stop.estimate_mins ?? null,
+            driveMinsToNext: stop.drive_mins_to_next ?? null,
+            status: stop.status ?? null,
+            locationText: stop.location_text ?? null,
+          })),
+        }] : [],
+        knownCount: canReadTravelDetails ? (trip && travelDay ? 1 : 0) : null,
+        availability: canReadTravelDetails ? 'available' : 'partial',
+        provenance: {
+          ...contextProvenance('claude.read_day.travel', 'The active Trip-local day; Trip timezone is carried separately from workspace timezone.'),
+          completeness: canReadTravelDetails ? 'complete' as const : 'partial' as const,
+          note: canReadTravelDetails ? null : 'Travel details are withheld by the credential scope; only derived capacity impact is available.',
+        },
+      },
+    },
+    evidence: travelDisruptions.map((disruption) => ({
+      id: String(disruption.id),
+      kind: 'observation' as const,
+      source: 'travel.disruption',
+      sourceId: String(disruption.id),
+      observedAt: typeof disruption.observedAt === 'string' ? disruption.observedAt : contextCapturedAt,
+      confidence: 'medium' as const,
+      scope: 'day' as const,
+      subjectId: typeof disruption.activityId === 'string' ? disruption.activityId : null,
+      summary: 'Active travel disruption: ' + String(disruption.title ?? 'Untitled disruption'),
+      refs: [String(disruption.id)],
+    })),
+  });
+
   return NextResponse.json({
     schemaVersion: 1,
     authority: 'read_only',
     day,
     timeZone,
-    generatedAt: new Date().toISOString(),
+    generatedAt: contextCapturedAt,
+    universalContext,
     capacity,
     dayPlan,
     periods,
@@ -625,7 +754,7 @@ export async function GET(request: NextRequest) {
     openWork,
     jobs: jobsSummary,
     writeContract: { scope: 'capture_and_confirmed_scoped_writes', captureReviewRequired: true, proposalShape: 'CaptureProposalItem[]', commitAuthority: 'commitCaptureProposals', directConfirmedWrites: 'separate_scoped_tools', directWriteConfirmationRequired: true, autonomousMutation: false },
-  });
+  }, { headers: { 'Cache-Control': 'private, no-store' } });
 }
 
 async function supabaseQueryTasks(userId: string) {

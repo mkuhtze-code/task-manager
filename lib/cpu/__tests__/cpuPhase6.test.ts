@@ -52,7 +52,7 @@ describe('Dokkit CPU Phase 6 brain activation', () => {
     expect(byBrain.get('speech')?.observations.some(o => o.value.includes('date='))).toBe(true);
     expect(byBrain.get('tasks')?.observations.some(o => o.value.includes('task_intent='))).toBe(true);
     expect(byBrain.get('jobs')?.observations.some(o => o.value.includes('matched_job=job-1'))).toBe(true);
-    expect(byBrain.get('location')?.observations.some(o => o.value.includes('requested_location='))).toBe(true);
+    expect(byBrain.get('location')?.observations.some(o => o.value.includes('known_location_match=Grace James Road'))).toBe(true);
     expect(byBrain.get('authority')?.observations.some(o => o.value.includes('mayAct=true'))).toBe(true);
   });
 

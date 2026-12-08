@@ -50,6 +50,7 @@ loadActiveRequestLocal,
 type EngineRequest,
 } from '@/lib/engine';
 import { runCaptureDock, loadPriorForDock } from '@/lib/engine/captureDock';
+import type { UniversalContextSnapshot } from '@/lib/cpu/context/contract';
 import { MapPinIcon } from '@/components/icons';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { shouldShowEstimateHint, markEstimateHintSeen } from '@/lib/uxFlags';
@@ -336,6 +337,8 @@ dockMeetings?: Array<{ id: string; text: string; startAt?: string | null }>;
 travelMins?: number | null;
 /** Optional on-site visit duration for feasibility questions. */
 visitDurationMins?: number | null;
+/** Shared bounded workspace snapshot from the originating surface. */
+contextSnapshot?: UniversalContextSnapshot;
 }) {
 const {
 taskText,
@@ -384,6 +387,7 @@ remainingMinsToday = null,
 dockMeetings = [],
 travelMins = null,
 visitDurationMins = null,
+contextSnapshot,
 } = props;
 
 // The input owns its keystroke state; this ref is the synchronous source of
@@ -1309,6 +1313,7 @@ async function tryDock(options: { reviewOnly?: boolean } = {}) {
       openTaskCount: listTasks.length,
       inputType: speechOriginRef.current ? 'speech_transcript' : 'text',
       semanticEnvelope: canonicalInterpretation.semanticEnvelope,
+      contextSnapshot,
       meetings: dockMeetings,
       travelMins,
       visitDurationMins,
