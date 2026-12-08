@@ -115,6 +115,7 @@ describe('read-only day API travel projection', () => {
     const body = await response.json();
 
     expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
     expect(body.travel).toMatchObject({
       trip: { id: 'trip-1', name: 'Riverside site day', intent: 'work', timeZone: 'Pacific/Auckland', localDate: '2026-12-02' },
       day: { id: 'trip-day-1', date: '2026-12-02', baseDriveMins: 0 },
