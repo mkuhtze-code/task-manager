@@ -218,15 +218,20 @@ export function buildUniversalContextSnapshot(
 ): UniversalContextSnapshot {
   const capturedAt = input.capturedAt ?? new Date().toISOString();
   const maxItems = Math.min(MAX_CONTEXT_BUDGET, Math.max(1, input.maxItems ?? DEFAULT_CONTEXT_BUDGET));
-  let remaining = maxItems;
-
-  const tasks = boundedSlice(input.slices.tasks, remaining, capturedAt); remaining -= tasks.consumed;
-  const meetings = boundedSlice(input.slices.meetings, remaining, capturedAt); remaining -= meetings.consumed;
-  const calendar = boundedSlice(input.slices.calendar, remaining, capturedAt); remaining -= calendar.consumed;
-  const travel = boundedSlice(input.slices.travel, remaining, capturedAt); remaining -= travel.consumed;
-  const jobs = boundedSlice(input.slices.jobs, remaining, capturedAt); remaining -= jobs.consumed;
-
-  const includedItems = maxItems - remaining;
+  // Reserve a share for every domain before filling any one slice. A large
+  // open-task ledger must not crowd out meetings, calendar or Travel context.
+  let remainingBudget = maxItems;
+  const reserve = (share: number) => {
+    const amount = Math.min(remainingBudget, Math.ceil(maxItems * share));
+    remainingBudget -= amount;
+    return amount;
+  };
+  const tasks = boundedSlice(input.slices.tasks, reserve(0.4), capturedAt);
+  const meetings = boundedSlice(input.slices.meetings, reserve(0.15), capturedAt);
+  const calendar = boundedSlice(input.slices.calendar, reserve(0.15), capturedAt);
+  const travel = boundedSlice(input.slices.travel, reserve(0.15), capturedAt);
+  const jobs = boundedSlice(input.slices.jobs, remainingBudget, capturedAt);
+  const includedItems = tasks.consumed + meetings.consumed + calendar.consumed + travel.consumed + jobs.consumed;
   return {
     schemaVersion: 1,
     userId: input.userId,
