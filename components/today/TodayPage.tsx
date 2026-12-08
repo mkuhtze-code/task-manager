@@ -2450,8 +2450,8 @@ export function TodayPage() {
   for (const id of futureDueIds) todayAssignedIds.add(id);
   const captureContextSnapshot = useMemo(() => buildTodaySurfaceContextSnapshot({
     userId: session?.user?.id ?? null,
-    date: captureSurfaceDate || todayStr,
-    timeZone: travelTodayContext?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone || null,
+    date: todayStr,
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || null,
     ready: todayDataReady,
     tasks,
     jobs,
@@ -2466,7 +2466,6 @@ export function TodayPage() {
     } : null,
   }), [
     session?.user?.id,
-    captureSurfaceDate,
     todayStr,
     travelTodayContext,
     todayDataReady,
