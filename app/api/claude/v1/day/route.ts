@@ -118,6 +118,7 @@ export async function GET(request: NextRequest) {
   const events = (eventResult.data ?? []).filter((event) => event.status !== 'cancelled');
   const jobs = jobResult.data ?? [];
   const settings = savedSettings;
+  const canReadTravelDetails = auth.scopes.includes('travel:read');
   const jobById = new Map(jobs.map((job) => [job.id, job]));
 
   // Travel is the canonical trip-day presence record. It stays separate from
@@ -546,7 +547,6 @@ export async function GET(request: NextRequest) {
     };
   });
 
-  const canReadTravelDetails = auth.scopes.includes('travel:read');
   let travelDisruptions: Array<Record<string, unknown>> = [];
   if (trip && travelDay && canReadTravelDetails) {
     try {
@@ -689,7 +689,7 @@ export async function GET(request: NextRequest) {
         provenance: contextProvenance('claude.read_day.calendar_events'),
       },
       travel: {
-        items: trip && travelDay ? [{
+        items: canReadTravelDetails && trip && travelDay ? [{
           tripId: trip.id,
           tripName: trip.name,
           intent: trip.intent === 'work' || trip.intent === 'personal' ? trip.intent : null,
@@ -716,9 +716,13 @@ export async function GET(request: NextRequest) {
             locationText: stop.location_text ?? null,
           })),
         }] : [],
-        knownCount: trip && travelDay ? 1 : 0,
-        availability: 'available',
-        provenance: contextProvenance('claude.read_day.travel'),
+        knownCount: canReadTravelDetails ? (trip && travelDay ? 1 : 0) : null,
+        availability: canReadTravelDetails ? 'available' : 'partial',
+        provenance: {
+          ...contextProvenance('claude.read_day.travel'),
+          completeness: canReadTravelDetails ? 'complete' as const : 'partial' as const,
+          note: canReadTravelDetails ? null : 'Travel details are withheld by the credential scope; only derived capacity impact is available.',
+        },
       },
     },
     evidence: travelDisruptions.map((disruption) => ({
