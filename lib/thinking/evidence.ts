@@ -105,8 +105,9 @@ function ledgerLimit(limit: number | undefined): number {
 }
 
 /**
- * Read the newest closed predictions (rows that carry an outcome) for a user.
- * Newest first, bounded so a long history never floods the browser.
+ * Read the newest closed predictions for a user. A row is closed when it has a
+ * completed_at, so carry / skip / expired results (no measured minutes) come
+ * back too. Newest first, bounded so a long history never floods the browser.
  * Never throws: a read failure returns [] and learning keeps the prior.
  */
 export async function loadClosedPredictions(params: {
@@ -122,7 +123,7 @@ export async function loadClosedPredictions(params: {
     .from('prediction_log')
     .select(LEDGER_COLUMNS)
     .eq('user_id', params.userId)
-    .not('actual_mins', 'is', null)
+    .not('completed_at', 'is', null)
     .order('completed_at', { ascending: false })
     .limit(ledgerLimit(params.limit));
 
@@ -218,9 +219,10 @@ function rowFromEntry(
 
 export async function persistPrediction(
   entry: Omit<PredictionLogEntry, 'id' | 'logged_at'> &
-    Partial<Pick<PredictionLogEntry, 'id' | 'logged_at'>>
+    Partial<Pick<PredictionLogEntry, 'id' | 'logged_at'>>,
+  client?: PredictionLedgerClient | null
 ): Promise<PredictionLogEntry | null> {
-  const supabase = getSupabaseClient();
+  const supabase = client === undefined ? getSupabaseClient() : client;
   const full = rowFromEntry(entry);
   if (!supabase) {
     return { ...full, id: 'test-id' } as PredictionLogEntry;
@@ -337,8 +339,139 @@ export async function resolveOpenPrediction(params: {
 }
 
 /**
+ * Attach a terminal non-duration outcome (carry / skip / expired) to the
+ * newest open prediction for a task. Leaves actual_mins null on purpose: the
+ * user never timed the work, so nothing may train as a measurement.
+ *
+ * Only open rows can be closed, so a second carry on the same task never
+ * overwrites the first result.
+ */
+export async function resolveOpenPredictionOutcome(params: {
+  userId: string;
+  taskId?: string | null;
+  taskText?: string | null;
+  outcomeKind: 'carry' | 'skip' | 'expired';
+  completedAt?: string;
+  /** Legacy recovery only. Default is taskId-only. */
+  allowTextFallback?: boolean;
+  client?: PredictionLedgerClient | null;
+}): Promise<PredictionLogEntry | null> {
+  const supabase =
+    params.client === undefined ? getSupabaseClient() : params.client;
+  const completedAt = params.completedAt ?? new Date().toISOString();
+  const patch = { completed_at: completedAt, outcome_kind: params.outcomeKind };
+  const policy = {
+    ...DEFAULT_RESOLVE_POLICY,
+    taskIdOnly: params.allowTextFallback === true ? false : true,
+  };
+  const identity = assertResolveIdentity(
+    { taskId: params.taskId, taskText: params.taskText },
+    policy
+  );
+
+  if (!identity.ok && policy.taskIdOnly) {
+    if (!supabase) {
+      recordResolvedOutcome({
+        taskId: params.taskId,
+        taskText: params.taskText,
+        outcomeKind: params.outcomeKind,
+        completedAt,
+      });
+    }
+    return null;
+  }
+
+  if (!supabase) {
+    recordResolvedOutcome({
+      taskId: params.taskId,
+      taskText: params.taskText,
+      outcomeKind: params.outcomeKind,
+      completedAt,
+    });
+    return (
+      buffer.find(
+        (e) =>
+          params.taskId &&
+          e.task_id === params.taskId &&
+          e.completed_at === completedAt
+      ) ?? null
+    );
+  }
+
+  if (params.taskId) {
+    const { data, error } = await supabase
+      .from('prediction_log')
+      .update(patch)
+      .eq('user_id', params.userId)
+      .eq('task_id', params.taskId)
+      .is('actual_mins', null)
+      .is('completed_at', null)
+      .order('logged_at', { ascending: false })
+      .limit(1)
+      .select()
+      .maybeSingle();
+    if (error) {
+      console.error('[thinking] Failed to record a resolved outcome:', error);
+    } else if (data) {
+      return data as PredictionLogEntry;
+    }
+  }
+
+  if (params.allowTextFallback === true && params.taskText) {
+    const { data, error } = await supabase
+      .from('prediction_log')
+      .update(patch)
+      .eq('user_id', params.userId)
+      .eq('task_text', params.taskText)
+      .is('actual_mins', null)
+      .is('completed_at', null)
+      .order('logged_at', { ascending: false })
+      .limit(1)
+      .select()
+      .maybeSingle();
+    if (error) {
+      console.error('[thinking] Failed to record a resolved outcome:', error);
+      return null;
+    }
+    return (data as PredictionLogEntry) ?? null;
+  }
+
+  return null;
+}
+
+function recordResolvedOutcome(params: {
+  taskId?: string | null;
+  taskText?: string | null;
+  outcomeKind: 'carry' | 'skip' | 'expired';
+  completedAt: string;
+}): void {
+  let entry: PredictionLogEntry | undefined;
+  if (params.taskId) {
+    entry = buffer.find(
+      (e) =>
+        e.task_id === params.taskId &&
+        e.actual_mins === null &&
+        !e.completed_at
+    );
+  }
+  if (!entry && params.taskText) {
+    entry = buffer.find(
+      (e) =>
+        e.task_text === params.taskText &&
+        e.actual_mins === null &&
+        !e.completed_at
+    );
+  }
+  if (entry) {
+    entry.completed_at = params.completedAt;
+    entry.outcome_kind = params.outcomeKind;
+  }
+}
+
+/**
  * S4: expire open predictions older than horizon (default 14 days).
- * Sets completed_at; leaves actual_mins null — no duration train.
+ * Sets completed_at and marks the outcome 'expired'; leaves actual_mins null —
+ * no duration train, but the ledger records that the call never resolved.
  */
 export async function expireStaleOpenPredictions(params: {
   userId: string;
@@ -363,6 +496,7 @@ export async function expireStaleOpenPredictions(params: {
         e.logged_at < cutoffIso
       ) {
         (e as PredictionLogEntry).completed_at = asOf;
+        (e as PredictionLogEntry).outcome_kind = 'expired';
         n++;
       }
     }
@@ -371,7 +505,7 @@ export async function expireStaleOpenPredictions(params: {
 
   const { data, error } = await supabase
     .from('prediction_log')
-    .update({ completed_at: asOf })
+    .update({ completed_at: asOf, outcome_kind: 'expired' })
     .eq('user_id', params.userId)
     .is('actual_mins', null)
     .is('completed_at', null)

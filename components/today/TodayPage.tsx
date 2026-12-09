@@ -68,7 +68,8 @@ import { isReliableActualMins, resolveActualForLearning, trainableActualMins, du
 import { buildCompletionPatch } from '@/lib/today/completionPatch';
 import { suggestEstimate, type HistoricalTask } from '@/lib/taskIntelligence';
 import { logCapturePrediction } from '@/lib/thinking/evidence/predictionLog';
-import { hydratePredictionBuffer } from '@/lib/thinking/evidence';
+import { hydratePredictionBuffer, expireStaleOpenPredictions } from '@/lib/thinking/evidence';
+import { logResolvedOutcome } from '@/lib/thinking/evidence/predictionLog';
 import { closeCompletionLoop } from '@/lib/thinking/evidence/closeCompletionLoop';
 import { decidePersonalGravity, LOOKBACK_DAYS } from '@/lib/thinking/decisions/personalGravity';
 import { parseThought, type ThoughtParts } from '@/lib/unifiedInput/parse';
@@ -677,11 +678,14 @@ export function TodayPage() {
     if (hydratedUserIdRef.current === userId) return;
     hydratedUserIdRef.current = userId;
     let cancelled = false;
-    void hydratePredictionBuffer({ userId })
-      .then((count) => {
+    void (async () => {
+      try {
+        // Close calls that never resolved, then read the ledger back.
+        await expireStaleOpenPredictions({ userId });
+        const count = await hydratePredictionBuffer({ userId });
         if (!cancelled && count > 0) setPredictionEpoch((n) => n + 1);
-      })
-      .catch(() => {});
+      } catch {}
+    })();
     return () => {
       cancelled = true;
     };
@@ -1995,6 +1999,15 @@ export function TodayPage() {
             )
           );
           refreshDayModel();
+          // Record the result in the prediction ledger. No minutes train here:
+          // the user never timed this work.
+          void logResolvedOutcome({
+            userId: session.user.id,
+            taskId: task.id,
+            taskText: task.text,
+            estimateMins: task.estimate_mins,
+            outcomeKind: u.outcome === 'carried' ? 'carry' : 'skip',
+          }).catch(() => {});
         }
 
         // Only record evidence after this task's mutation was accepted. If a later

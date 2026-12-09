@@ -27,7 +27,7 @@ import {
   type RealityOutcomeLike,
   type TrainingChannel,
 } from '@/lib/thinking/v3/outcomeChannels';
-import { logCompletionOutcome } from './predictionLog';
+import { logCompletionOutcome, logResolvedOutcome } from './predictionLog';
 import type { PredictionLogEntry } from '../types';
 
 export type CloseCompletionLoopParams = {
@@ -226,6 +226,16 @@ export function closeCompletionLoop(
       actualMins: trainMins,
       actualSource,
       outcomeKind: logKind ?? 'done',
+    }).catch(() => {});
+  } else if (userId && text && (logKind === 'carry' || logKind === 'skip')) {
+    // A carry or skip is a real result. Close the open call with no minutes,
+    // so the ledger records it and carry hazard can be learned.
+    logResolvedOutcome({
+      userId,
+      taskId,
+      taskText: text,
+      estimateMins: params.estimateMins || 0,
+      outcomeKind: logKind,
     }).catch(() => {});
   }
 

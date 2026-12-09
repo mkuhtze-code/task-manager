@@ -103,7 +103,7 @@ describe('loadClosedPredictions', () => {
     });
     expect(calls).toContainEqual({
       op: 'not',
-      column: 'actual_mins',
+      column: 'completed_at',
       operator: 'is',
       value: null,
     });
@@ -213,6 +213,22 @@ describe('hydratePredictionBuffer', () => {
         rows: [
           row({ id: 'a', actual_mins: 60, actual_source: 'lifecycle' }),
           row({ id: 'b', actual_mins: 50, actual_source: 'measured' }),
+        ],
+      }),
+    });
+
+    expect(count).toBe(2);
+    expect(getBuffer()).toHaveLength(2);
+    expect(calibrateFromOutcomes(getBuffer(), 30).sampleCount).toBe(1);
+  });
+
+  it('rehydrates a carry row without letting it move calibration', async () => {
+    const count = await hydratePredictionBuffer({
+      userId: 'user-1',
+      client: fakeLedger({
+        rows: [
+          row({ id: 'carry', actual_mins: null, outcome_kind: 'carry' }),
+          row({ id: 'done', actual_mins: 50, suggested_mins: 40 }),
         ],
       }),
     });

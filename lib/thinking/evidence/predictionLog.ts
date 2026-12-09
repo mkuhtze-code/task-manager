@@ -12,6 +12,8 @@ import {
   recordOutcome,
   persistPrediction,
   resolveOpenPrediction,
+  resolveOpenPredictionOutcome,
+  type PredictionLedgerClient,
 } from '../evidence';
 import {
   MODEL_VERSION,
@@ -78,6 +80,59 @@ export async function logCapturePrediction(params: {
   });
 
   return persistPrediction(entry);
+}
+
+// ── Log terminal outcomes with no duration ───────────────────────
+
+/**
+ * Record a carry, skip or expired result against the task's open prediction.
+ *
+ * The row stays in the ledger with no actual minutes, so the closed loop
+ * holds every result and carry hazard can be learned. It never trains a
+ * duration, because the user never timed the work.
+ */
+export async function logResolvedOutcome(params: {
+  userId: string | null | undefined;
+  taskId?: string | null;
+  taskText: string;
+  estimateMins?: number;
+  outcomeKind: 'carry' | 'skip' | 'expired';
+  completedAt?: string;
+  client?: PredictionLedgerClient | null;
+}): Promise<PredictionLogEntry | null> {
+  const userId = params.userId;
+  const text = (params.taskText || '').trim();
+  if (!userId || !text) return null;
+
+  const completedAt = params.completedAt ?? new Date().toISOString();
+  const resolved = await resolveOpenPredictionOutcome({
+    userId,
+    taskId: params.taskId ?? null,
+    taskText: text,
+    outcomeKind: params.outcomeKind,
+    completedAt,
+    client: params.client,
+  });
+  if (resolved) return resolved;
+
+  return persistPrediction(
+    {
+      user_id: userId,
+      task_id: params.taskId ?? null,
+      task_text: text,
+      cluster_label: null,
+      cluster_count: 0,
+      estimated_mins: Math.max(0, Math.round(params.estimateMins ?? 0)),
+      suggested_mins: null,
+      confidence: 'low',
+      actual_mins: null,
+      actual_source: null,
+      completed_at: completedAt,
+      outcome_kind: params.outcomeKind,
+      decision_id: decisionIdFor({ taskId: params.taskId, taskText: text }),
+    },
+    params.client
+  );
 }
 
 // ── Log at completion time ────────────────────────────────────────
