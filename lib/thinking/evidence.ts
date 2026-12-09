@@ -7,6 +7,7 @@
 // task_text is context / legacy fallback only.
 
 import type { PredictionLogEntry, Confidence } from './types';
+import { durationSourceFrom } from './durationQuality';
 import {
   assertResolveIdentity,
   DEFAULT_RESOLVE_POLICY,
@@ -45,9 +46,10 @@ export function recordOutcome(params: {
   taskId?: string | null;
   taskText?: string | null;
   actualMins: number;
+  actualSource?: 'measured' | 'lifecycle' | null;
   outcomeKind?: PredictionLogEntry['outcome_kind'];
 }): void {
-  const { taskId, taskText, actualMins, outcomeKind } = params;
+  const { taskId, taskText, actualMins, actualSource, outcomeKind } = params;
   let entry: PredictionLogEntry | undefined;
 
   if (taskId) {
@@ -62,6 +64,7 @@ export function recordOutcome(params: {
   }
   if (entry) {
     entry.actual_mins = actualMins;
+    if (actualSource !== undefined) entry.actual_source = actualSource;
     entry.completed_at = new Date().toISOString();
     if (outcomeKind) entry.outcome_kind = outcomeKind;
   }
@@ -73,6 +76,104 @@ export function getBuffer(): readonly PredictionLogEntry[] {
 
 export function clearBuffer(): void {
   buffer = [];
+}
+
+// ── Ledger read-back ──────────────────────────────────────────────
+//
+// The buffer is in memory only, so before this existed a reload erased every
+// closed loop and calibration fell back to the onboarding prior. Today now
+// rehydrates the newest closed rows from prediction_log on load.
+
+export const DEFAULT_LEDGER_LIMIT = MAX_BUFFER_SIZE;
+
+/**
+ * Minimal client surface for the ledger read, so tests can pass a fake.
+ * `undefined` means "use the app client"; `null` means "no client" (e.g. tests).
+ */
+export type PredictionLedgerClient = {
+  from: (table: string) => any;
+};
+
+const LEDGER_COLUMNS =
+  'id, user_id, task_id, task_text, cluster_label, cluster_count, ' +
+  'estimated_mins, suggested_mins, confidence, actual_mins, actual_source, ' +
+  'logged_at, completed_at, outcome_kind, decision_id';
+
+function ledgerLimit(limit: number | undefined): number {
+  const value = Math.round(limit ?? DEFAULT_LEDGER_LIMIT);
+  return Math.min(MAX_BUFFER_SIZE, Math.max(1, value));
+}
+
+/**
+ * Read the newest closed predictions (rows that carry an outcome) for a user.
+ * Newest first, bounded so a long history never floods the browser.
+ * Never throws: a read failure returns [] and learning keeps the prior.
+ */
+export async function loadClosedPredictions(params: {
+  userId: string;
+  limit?: number;
+  client?: PredictionLedgerClient | null;
+}): Promise<PredictionLogEntry[]> {
+  const supabase =
+    params.client === undefined ? getSupabaseClient() : params.client;
+  if (!supabase || !params.userId) return [];
+
+  const { data, error } = await supabase
+    .from('prediction_log')
+    .select(LEDGER_COLUMNS)
+    .eq('user_id', params.userId)
+    .not('actual_mins', 'is', null)
+    .order('completed_at', { ascending: false })
+    .limit(ledgerLimit(params.limit));
+
+  if (error) {
+    console.error('[thinking] Failed to read closed predictions:', error);
+    return [];
+  }
+
+  return ((data ?? []) as any[]).map((row: any) => ({
+    ...row,
+    actual_source: durationSourceFrom(row.actual_source),
+  })) as PredictionLogEntry[];
+}
+
+/**
+ * Replace the in-memory buffer with closed rows, newest first, no duplicates.
+ * Replacing (not appending) keeps one reload from doubling the same rows.
+ */
+export function seedPredictionBuffer(
+  entries: readonly PredictionLogEntry[]
+): number {
+  const seen = new Set<string>();
+  const next: PredictionLogEntry[] = [];
+  for (const entry of entries) {
+    if (entry.id) {
+      if (seen.has(entry.id)) continue;
+      seen.add(entry.id);
+    }
+    next.push(entry);
+    if (next.length >= MAX_BUFFER_SIZE) break;
+  }
+  next.sort((a, b) =>
+    String(b.logged_at ?? '').localeCompare(String(a.logged_at ?? ''))
+  );
+  buffer = next;
+  return buffer.length;
+}
+
+/**
+ * Load closed loops from the database and use them for calibration.
+ * Returns the number of rows now in the buffer; 0 leaves any in-memory
+ * entries alone (offline or a first visit with no history).
+ */
+export async function hydratePredictionBuffer(params: {
+  userId: string;
+  limit?: number;
+  client?: PredictionLedgerClient | null;
+}): Promise<number> {
+  const rows = await loadClosedPredictions(params);
+  if (rows.length === 0) return 0;
+  return seedPredictionBuffer(rows);
 }
 
 // ── Supabase ──────────────────────────────────────────────────────

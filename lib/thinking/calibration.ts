@@ -14,6 +14,7 @@
  */
 
 import type { PredictionLogEntry } from '@/lib/thinking/types';
+import { isTrainableDurationSource } from '@/lib/thinking/durationQuality';
 
 export const BASE_SOFT_FLOOR_MINS = 30;
 
@@ -79,6 +80,9 @@ export function calibrateFromOutcomes(
 ): SoftCalibration {
   const closed = entries.filter(
     (e) =>
+      // Inferred minutes are a display aid, never a measurement. A row that
+      // carries them must not move the soft floor or the blend.
+      isTrainableDurationSource(e.actual_source) &&
       e.actual_mins != null &&
       e.actual_mins > 0 &&
       e.suggested_mins != null &&
