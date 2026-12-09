@@ -38,13 +38,14 @@ plus one row per case.
 
 - 73 development records.
 - 0 validation records.
-- 33 held-out records in 33 families, frozen on 2026-12-09.
+- 33 held-out records in 33 families, frozen on 2026-12-09. Run once on
+  2026-12-09; see the held-out section below.
 - All 106 annotations are `reviewed`. Each record names the reviewer.
 - The review was AI-assisted, with a 10% spot check by the owner.
 - Phase B has a separate 48-case diagnostic baseline.
 
-So the scorecard still shows a trend. One reviewer is not two, and the held-out
-set has not been run. Do not use it as a merge gate or a product claim.
+So the scorecard still shows a trend. One reviewer is not two, and one held-out
+run is not a product claim. Do not use it as a merge gate.
 
 ## Clause-level change (2026-12-09)
 
@@ -96,7 +97,32 @@ errand, not a list. Before → after on the 73 development records:
 | Speech/typed parity | 73/73 | 73/73 |
 
 100% is a development-set result, not a field claim. The held-out 33 records
-were not inspected. Per-act recall is 87.9%: long dumps still lose acts.
+were not inspected before this change. Per-act recall is 87.9%: long dumps
+still lose acts.
+
+## Held-out run (2026-12-09)
+
+The 33 held-out records were run once, after commit `07af6c69` and before any
+further rule change. The harness reported aggregate numbers only. Per-record
+results were not kept, so the set stays usable for a later planned evaluation.
+
+| Metric | Development (73) | Held-out (33) |
+|---|---|---|
+| Act recall | 44/44 (100%) | 12/18 (66.7%) |
+| Per-act recall (count proxy) | 51/58 (87.9%) | 13/22 (59.1%) |
+| Anchor recall | 79/123 (64.2%) | 28/43 (65.1%) |
+| False task on boundary | 2/14 (14.3%) | 2/5 (40%) |
+| Speech/typed parity | 73/73 | 33/33 |
+
+The development numbers do not transfer. Act recall drops 33 points and per-act
+recall drops 29 points. Anchor recall holds near 65%. Two of five boundary
+records become a task, which is a safety problem even with a small denominator.
+Only 5 of the 33 held-out records are boundary cases, so the false-task rate
+has a wide range.
+
+This is one run of 33 records. Treat it as a scoreboard, not an accuracy claim.
+Do not tune rules against these records. Use development records to find
+causes, then run held-out again only at a planned milestone.
 
 ## The blocker to a real score
 
