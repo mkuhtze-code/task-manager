@@ -5,6 +5,7 @@
  */
 
 import type { NormalisationResult, TemporalReference } from '../types';
+import { ACTION_VERB_RE } from '../verbs';
 import { extractActionClauses } from '../multiClause';
 import { detectPolarity, isActionNegated } from './polarity';
 import { buildCorrectionChain, isDiscourseActually } from './correctionChain';
@@ -30,8 +31,6 @@ import {
   type ActKind,
 } from './types';
 
-const ACTION_VERB_RE =
-  /\b(call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|photograph|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|serviced|sort|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|going|head|heading|drive|driving|travel|travelling|traveling|visit|visiting|stop|stopping|arrive|arriving|attend|attending|return)\b/i;
 const SPECULATIVE_CUE_RE =
   /^(?:maybe|perhaps|possibly|i(?:'m| am) wondering(?: whether)?|i wonder(?: whether)?|i think|i might|i may|i could|not sure|unsure|hmm)\b/i;
 const INDEPENDENT_COMMITMENT_START_RE =
@@ -128,6 +127,12 @@ function classifyClause(span: string, temporals: TemporalReference[], sourceSpan
     kind = 'refusal';
     blocksTaskCreation = true;
     evidence.push({ signal: 'refusal', source: 'compose' });
+  } else if (/\bleave\b[^.?!;]{0,60}\b(?:alone|where\s+it\s+is|as\s+it\s+is|as\s+is)\b/i.test(correctedSpan)) {
+    // "Otherwise leave the booking alone" and "leave the meeting where it is"
+    // are do-not-change instructions, not work.
+    kind = 'observation';
+    blocksTaskCreation = true;
+    evidence.push({ signal: 'leave_alone', source: 'compose' });
   } else if (
     /\b(?:hasn't|haven't|didn't|was\s+happy|still\s+hasn't|noticed)\b/i.test(correctedSpan) &&
     !/\b(?:need\s+to|i(?:'ll| will))\b/i.test(correctedSpan)

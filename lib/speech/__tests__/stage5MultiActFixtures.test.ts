@@ -204,7 +204,7 @@ describe('line-separated capture regression', () => {
     expect(result.outcome).toBe('CREATE_MULTIPLE_TASKS');
     expect(result.proposals).toHaveLength(5);
     expect(result.proposals.map((proposal) => proposal.actionVerb)).toEqual([
-      'remind', 'order', 'pick', 'email', 'call',
+      'remind', 'order', 'pick up', 'email', 'call',
     ]);
     expect(result.proposals[0].summary.toLowerCase()).toContain('dana');
     expect(result.proposals[0].summary.toLowerCase()).not.toContain('roofing screws');

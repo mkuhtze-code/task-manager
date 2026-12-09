@@ -259,7 +259,7 @@ describe('Capture Dock UI authorization boundary', () => {
         text: 'Email Sarah Friday',
       }));
     });
-    expect(screen.getByRole('group', { name: 'Review actions to create or update' }).getAttribute('data-stale')).toBe(null);
+    await waitFor(() => expect(screen.getByRole('group', { name: 'Review actions to create or update' }).getAttribute('data-stale')).toBe(null));
     expect(mocks.addTaskWithOverrides).not.toHaveBeenCalled();
   });
 

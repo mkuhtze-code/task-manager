@@ -20,6 +20,7 @@ import type {
 } from '@/lib/communication/types';
 
 import { normaliseSpeech } from './normalise';
+import { ACTION_VERB_RE } from './verbs';
 
 import {
   composeSemanticUtterance,
@@ -91,7 +92,7 @@ const INTENT_PATTERNS: {
     intent: 'create',
   },
   {
-    re: /\b(?:call|email|text|message|meet|send|check|inspect|chase|quote|invoice|order|photograph|pick\s+up|follow\s+up|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|sort|return)\b/i,
+    re: ACTION_VERB_RE,
     intent: 'create',
   },
   {
