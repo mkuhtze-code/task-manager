@@ -187,6 +187,7 @@ export {
   DEFAULT_LEDGER_LIMIT,
   persistPrediction,
   resolveOpenPrediction,
+  resolveOpenPredictionOutcome,
   recentOutcomes,
   accuracySummary,
 } from './evidence';
@@ -194,6 +195,7 @@ export {
 export {
   logCapturePrediction,
   logCompletionOutcome,
+  logResolvedOutcome,
 } from './evidence/predictionLog';
 
 export {
