@@ -10,6 +10,7 @@ import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { AuthScreen } from '@/components/AuthScreen';
 import { TodayPage } from '@/components/today/TodayPage';
+import './today.css';
 import { useTodayAuth } from '@/hooks/useTodayAuth';
 
 export default function Home() {
