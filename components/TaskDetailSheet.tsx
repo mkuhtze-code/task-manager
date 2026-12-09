@@ -29,6 +29,7 @@ import {
 } from '@/components/TaskConnections';
 import { TaskJobField } from '@/components/TaskJobField';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
+import './task-detail.css';
 
 type SubtaskFilter = 'all' | 'open' | 'done';
 type SubtaskSort = 'original' | 'alpha' | 'time_asc' | 'time_desc';
@@ -137,7 +138,6 @@ export function TaskDetailSheet(props: {
     task.requires_visit ?? null
   );
 
-  const [detailsMoreOpen, setDetailsMoreOpen] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
   const [error, setError] = useState('');
 
@@ -1450,6 +1450,7 @@ export function TaskDetailSheet(props: {
           'act-sheet',
           'capture-sheet',
           'task-detail-sheet',
+          'td-sheet',
           task.status === 'active' ? 'is-live' : '',
         ]
           .filter(Boolean)
@@ -1459,37 +1460,27 @@ export function TaskDetailSheet(props: {
         aria-modal="true"
         aria-label="Task"
       >
-        <div className="task-detail-header ins-detail-sheet-header">
-          <div className="task-detail-header-meta">
-            <span className="task-detail-kicker">Task</span>
-            {task.status === 'active' ? (
-              <span className="task-detail-status is-live">
-                <span className="status-dot" aria-hidden />
-                Live
-              </span>
-            ) : task.due_today ? (
-              <span className="task-detail-status is-due">
-                <span className="status-dot" aria-hidden />
-                Due
-              </span>
-            ) : null}
-            {taskContextItems.length > 0 ? (
-              <ContextLine
-                className="task-detail-context-line"
-                items={taskContextItems}
-                label="Task context"
-              />
-            ) : null}
+        <header className="td-hero">
+          <div className="td-hero__top task-detail-header ins-detail-sheet-header">
+            <span className="td-hero__eyebrow">
+              Task / {task.status === 'active' ? 'In progress' : task.status === 'done' ? 'Complete' : task.due_today ? 'Due today' : 'Ready'}
+            </span>
+            <SheetDismiss onDismiss={handleClose} label="Close" />
           </div>
-          <SheetDismiss onDismiss={handleClose} label="Close" />
-        </div>
+          {taskContextItems.length > 0 ? (
+            <ContextLine
+              className="task-detail-context-line"
+              items={taskContextItems}
+              label="Task context"
+            />
+          ) : null}
 
         {task.intended_time ? (
           <div className="task-detail-scheduled-time">Scheduled for {fmtClock(task.intended_time)}</div>
         ) : null}
-        <input
-          type="text"
-          className="task-detail-name"
+        <textarea
+          rows={2}
+          className="task-detail-name td-hero__title"
           value={text}
           onChange={(e) => setText(e.target.value)}
           onBlur={() => commit()}
@@ -1581,27 +1572,14 @@ export function TaskDetailSheet(props: {
             className="detail-pill detail-pill-done"
             onClick={handleDone}
           >
-            <CheckIcon done />
             Done
           </button>
         </div>
+        </header>
 
-        <div className="detail-more">
-          <button
-            type="button"
-            className={
-              detailsMoreOpen
-                ? 'detail-pill detail-pill-more is-on'
-                : 'detail-pill detail-pill-more'
-            }
-            aria-expanded={detailsMoreOpen}
-            onClick={() => setDetailsMoreOpen((v) => !v)}
-          >
-            {detailsMoreOpen ? 'Less' : 'Time, place, job'}
-          </button>
-
-          {detailsMoreOpen ? (
+        <div className="td-body">
             <div className="detail-more-body">
+              <h3 className="td-section__title">Schedule</h3>
               <span className="settings-label">Estimate</span>
               <div className="capture-row">
                 <input
@@ -1615,7 +1593,7 @@ export function TaskDetailSheet(props: {
                 />
               </div>
 
-              <span className="settings-label">Place</span>
+              <h3 className="td-section__title">Place</h3>
               <LocationAutocomplete
                 value={locationText}
                 placeholder="Where?"
@@ -1653,7 +1631,6 @@ export function TaskDetailSheet(props: {
               </div>
 
               <div className="task-detail-job-section">
-                <span className="settings-label">Job</span>
                 <TaskJobField
                   jobs={jobs}
                   jobId={task.job_id}
@@ -1669,21 +1646,7 @@ export function TaskDetailSheet(props: {
                 onOpenSibling={onOpenSibling}
               />
 
-              <button
-                type="button"
-                className="btn btn-ghost danger-btn task-detail-delete"
-                onClick={() => {
-                  if (confirm(`Delete "${task.text}"?`)) {
-                    onDelete(task.id);
-                    onClose();
-                  }
-                }}
-              >
-                Delete task
-              </button>
             </div>
-          ) : null}
-        </div>
 
         <section className="detail-primary-block">
           <h3 className="detail-primary-title">Notes</h3>
@@ -1695,6 +1658,20 @@ export function TaskDetailSheet(props: {
         </section>
 
         {subtasksBlock}
+
+        <button
+          type="button"
+          className="btn btn-ghost danger-btn task-detail-delete"
+          onClick={() => {
+            if (confirm(`Delete "${task.text}"?`)) {
+              onDelete(task.id);
+              onClose();
+            }
+          }}
+        >
+          Delete task
+        </button>
+        </div>
       </div>
     </div>
   );

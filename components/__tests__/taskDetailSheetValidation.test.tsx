@@ -161,7 +161,6 @@ describe('TaskDetailSheet validation recovery', () => {
 
   it('does not complete or close a task while its estimate is invalid', () => {
     const { props } = renderTaskDetail();
-    fireEvent.click(screen.getByRole('button', { name: 'Time, place, job' }));
     fireEvent.change(screen.getByPlaceholderText('15m'), {
       target: { value: 'sometime later' },
     });
