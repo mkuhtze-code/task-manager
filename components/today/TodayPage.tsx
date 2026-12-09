@@ -68,6 +68,7 @@ import { isReliableActualMins, resolveActualForLearning, trainableActualMins, du
 import { buildCompletionPatch } from '@/lib/today/completionPatch';
 import { suggestEstimate, type HistoricalTask } from '@/lib/taskIntelligence';
 import { logCapturePrediction } from '@/lib/thinking/evidence/predictionLog';
+import { hydratePredictionBuffer } from '@/lib/thinking/evidence';
 import { closeCompletionLoop } from '@/lib/thinking/evidence/closeCompletionLoop';
 import { decidePersonalGravity, LOOKBACK_DAYS } from '@/lib/thinking/decisions/personalGravity';
 import { parseThought, type ThoughtParts } from '@/lib/unifiedInput/parse';
@@ -554,6 +555,10 @@ export function TodayPage() {
   // effective (learned) estimates below. Location suggestions ride the
   // same clusters now — see suggestLocation in taskIntelligence.ts.
   const [history, setHistory] = useState<HistoricalTask[]>([]);
+  // Bumped once the closed prediction ledger has loaded, so calibration can
+  // rerun against real history instead of the empty in-memory buffer.
+  const [predictionEpoch, setPredictionEpoch] = useState(0);
+  const hydratedUserIdRef = useRef<string | null>(null);
 
   const {
     runtime,
@@ -577,6 +582,7 @@ export function TodayPage() {
     gravityDecision,
     captureLocation,
     manualLocationToggle,
+    predictionEpoch,
   });
 
   // Calm morning signals — never auto-open Reality Check.
@@ -655,6 +661,30 @@ export function TodayPage() {
     loadedUserIdRef.current = userId;
     loadEverything();
     return stopSync;
+  }, [session]);
+
+  // ── Closed prediction loops ─────────────────────────────────────
+  // Calibration used to read only the in-memory buffer, which a reload
+  // emptied. Read the newest closed rows back once per user so the soft
+  // floor and blend keep learning across sessions.
+  useEffect(() => {
+    if (!session) {
+      hydratedUserIdRef.current = null;
+      setPredictionEpoch(0);
+      return;
+    }
+    const userId = session.user.id;
+    if (hydratedUserIdRef.current === userId) return;
+    hydratedUserIdRef.current = userId;
+    let cancelled = false;
+    void hydratePredictionBuffer({ userId })
+      .then((count) => {
+        if (!cancelled && count > 0) setPredictionEpoch((n) => n + 1);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [session]);
 
   async function loadEverything() {

@@ -43,6 +43,8 @@ type TodayIntelligenceInput = {
   gravityDecision: ReturnType<typeof decidePersonalGravity>;
   captureLocation: string;
   manualLocationToggle: boolean;
+  /** Bumped when the closed prediction ledger finishes loading. */
+  predictionEpoch?: number;
 };
 
 /**
@@ -59,6 +61,7 @@ export function useTodayIntelligence({
   gravityDecision,
   captureLocation,
   manualLocationToggle,
+  predictionEpoch = 0,
 }: TodayIntelligenceInput) {
   const runtime = useMemo(() => {
     // Onboarding seeds the soft floor; calibration only overrides once it
@@ -83,7 +86,7 @@ export function useTodayIntelligence({
         flexibleSameDayRate: userProfile.flexibleSameDayRate,
       });
     }
-  }, [history, userProfile.softFloorBaseMins, userProfile.anchorSameDayRate, userProfile.flexibleSameDayRate]);
+  }, [history, userProfile.softFloorBaseMins, userProfile.anchorSameDayRate, userProfile.flexibleSameDayRate, predictionEpoch]);
 
   const clusters = runtime.clusters;
 
