@@ -4,6 +4,7 @@ import { checkRateLimit, getClientIp } from '@/lib/ratelimit';
 import { parseEnrichedMeaning } from '@/lib/enrichment/schema';
 import type { EnrichInput } from '@/lib/enrichment/types';
 import { requestCaptureProposalSuggestions } from '@/lib/enrichment/requestCaptureProposalSuggestions';
+import { requestActProposals } from '@/lib/enrichment/requestActProposals';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -24,6 +25,25 @@ const EXTRACTION_INSTRUCTION = [
 ].join(' ');
 
 function empty() { return NextResponse.json({ proposal: null, suggestions: null }, { status: 200 }); }
+
+function emptyActs() { return NextResponse.json({ acts: [] }, { status: 200 }); }
+
+function readActInput(value: unknown) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const body = value as Record<string, unknown>;
+  if (body.mode !== 'acts' || typeof body.rawText !== 'string' || !body.rawText.trim() || body.rawText.length > MAX_INPUT_LENGTH || !Array.isArray(body.deterministicActs)) return null;
+  const deterministicActs = body.deterministicActs.slice(0, 16).flatMap((item) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return [];
+    const act = item as Record<string, unknown>;
+    if (typeof act.rawSpan !== 'string' || !act.rawSpan.trim() || act.rawSpan.length > 240) return [];
+    return [{
+      rawSpan: act.rawSpan.slice(0, 240),
+      kind: typeof act.kind === 'string' ? act.kind.slice(0, 40) : 'unknown',
+      blocksTaskCreation: act.blocksTaskCreation === true,
+    }];
+  });
+  return { rawText: body.rawText.trim(), deterministicActs };
+}
 
 function readProposalInput(value: unknown) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
@@ -60,7 +80,9 @@ export async function POST(req: NextRequest) {
     // Keep the feature opt-in and never enable it for real user captures without
     // an explicit privacy/terms review.
     const apiKey = process.env.GEMINI_API_KEY;
-    if (process.env.CAPTURE_BOOST_ENABLED !== 'true' || !apiKey) return empty();
+    const boostOn = process.env.CAPTURE_BOOST_ENABLED === 'true';
+    const actsOn = process.env.CAPTURE_ACTS_ENABLED === 'true';
+    if ((!boostOn && !actsOn) || !apiKey) return empty();
 
     const auth = await verifyUser(req);
     if (!auth.ok) { outcome = 'auth_rejected'; return empty(); }
@@ -73,6 +95,16 @@ export async function POST(req: NextRequest) {
 
     let body: unknown;
     try { body = await req.json(); } catch { return empty(); }
+    const actInput = readActInput(body);
+    if (actInput) {
+      if (!actsOn) return emptyActs();
+      fired = true;
+      const verification = await requestActProposals(actInput, apiKey);
+      outcome = verification ? (verification.accepted.length ? 'act_success' : 'act_empty') : 'act_failed_open';
+      return NextResponse.json({ acts: verification?.accepted ?? [] });
+    }
+    if (!boostOn) return empty();
+
     const proposalInput = readProposalInput(body);
     if (proposalInput) {
       fired = true;
