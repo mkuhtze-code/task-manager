@@ -6701,7 +6701,7 @@ a.selected-day-item:focus-visible {
 
 /* Incoming and Connections — one dark receiving desk, then the evidence. */
 .incoming-page {
-  width: min(980px, calc(100vw - 32px));
+  width: min(980px, 100%);
   margin: 18px auto 40px;
   padding-bottom: 12px;
   gap: 16px;
@@ -6842,7 +6842,7 @@ a.selected-day-item:focus-visible {
 
 @media (max-width: 600px) {
   .incoming-page {
-    width: calc(100vw - 24px);
+    width: 100%;
     margin: 12px auto 28px;
     gap: 13px;
   }
