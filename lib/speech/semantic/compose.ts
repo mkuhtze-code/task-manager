@@ -326,6 +326,11 @@ const CORRECTION_LEAD_RE = /^(?:(?:call|make)\s+it|use|change\s+(?:it|that)\s+to
 const VALUE_PHRASE_RE =
   /^(?:the|a|an|my|your|his|her|our|their|this|that|these|those|next|last)\b/i;
 const SLOT_PREPOSITION_RE = /\b(in|on|at|to|from|into|for|with)\s+([^,;]+)$/i;
+// A correction value can be quoted with straight or curly marks. Speech
+// transcripts use both, so accept either pair and keep the speaker's marks.
+const QUOTED_VALUE_AT_START_RE = /^(?:"[^"]+"|“[^”]+”|'[^']+'|‘[^’]+’)/;
+const QUOTED_VALUE_AT_END_RE = /(?:"[^"]+"|“[^”]+”|'[^']+'|‘[^’]+’)\s*$/;
+const QUOTED_VALUE_FULL_RE = /^(?:"[^"]+"|“[^”]+”|'[^']+'|‘[^’]+’)$/;
 
 function stripCorrectionLead(tail: string): string {
   let out = tail.trim();
@@ -343,7 +348,7 @@ function stripCorrectionLead(tail: string): string {
 
 /** Take the replacement value and leave any following clause in place. */
 function takeCorrectionValue(tail: string): { value: string; rest: string } | null {
-  const quoted = tail.match(/^(['“"])[^'”"]+\1/);
+  const quoted = tail.match(QUOTED_VALUE_AT_START_RE);
   if (quoted) return { value: quoted[0], rest: tail.slice(quoted[0].length).trim() };
   const cut = tail.search(/,\s*(?:and|but|then|so|because|which|who)\b|;|\.(?:\s|$)/i);
   const value = (cut >= 0 ? tail.slice(0, cut) : tail).trim().replace(/[,\s]+$/, '');
@@ -352,7 +357,7 @@ function takeCorrectionValue(tail: string): { value: string; rest: string } | nu
 }
 
 function isValuePhrase(value: string): boolean {
-  if (/^(['“"])[^'”"]+\1$/.test(value)) return true;
+  if (QUOTED_VALUE_FULL_RE.test(value)) return true;
   if (VALUE_PHRASE_RE.test(value)) return true;
   if (/^\d/.test(value)) return true;
   // A single token is a name, day, or number; a multi-word phrase of names is
@@ -363,7 +368,7 @@ function isValuePhrase(value: string): boolean {
 
 /** Replace the last value-like span in the clause head, not the whole clause. */
 function replaceLastValue(head: string, value: string): string | null {
-  const quoted = head.match(/(['“"])[^'”"]+\1\s*$/);
+  const quoted = head.match(QUOTED_VALUE_AT_END_RE);
   if (quoted && quoted.index !== undefined) {
     return head.slice(0, quoted.index) + value;
   }
