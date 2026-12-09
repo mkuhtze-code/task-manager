@@ -666,14 +666,18 @@ export default function Preferences() {
       <AppHeader title="Preferences" utilityDoneHref="/" />
 
       <div className="prefs-body">
-        <p className="prefs-intro">
-          How Dokkit behaves for you — hours, places, order, and alerts.
-          Plan, security, and data live in{' '}
-          <Link href="/account" className="prefs-account-link">
-            Account
-          </Link>
-          .
-        </p>
+        <header className="prefs-hero">
+          <p className="prefs-hero__eyebrow">Dokkit · Settings</p>
+          <h1>Make the day fit you.</h1>
+          <p className="prefs-intro">
+            How Dokkit behaves for you — hours, places, order, and alerts.
+            Plan, security, and data live in{' '}
+            <Link href="/account" className="prefs-account-link">
+              Account
+            </Link>
+            .
+          </p>
+        </header>
 
         <div className="prefs-layout">
           <nav className="prefs-nav" aria-label="Preferences sections">
