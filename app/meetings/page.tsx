@@ -5,6 +5,9 @@
  * Same tone as Today; intelligence is conversation → consequence.
  */
 
+import './meetings.css';
+import '../surface-hero.css';
+
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -501,8 +504,6 @@ export default function MeetingsHome() {
         <input className="surface-search" type="search" aria-label="Search meetings" placeholder="Search meetings" value={search} onChange={(event) => setSearch(event.target.value)} />
       </div> : null}
 
-      {!isDesktop ? <SurfaceTransitionPanel assessment={transitionContext.assessment} loading={transitionContext.loading} error={transitionContext.error} day={transitionDay} surface="meetings" /> : null}
-
       {error ? (
         <button
           type="button"
@@ -569,6 +570,8 @@ export default function MeetingsHome() {
           ) : null}
         </div>
       )}
+
+      {!isDesktop ? <SurfaceTransitionPanel assessment={transitionContext.assessment} loading={transitionContext.loading} error={transitionContext.error} day={transitionDay} surface="meetings" /> : null}
 
       {transitionReview.dialog}
       {newMeetingOpen ? (
