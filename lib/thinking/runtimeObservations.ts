@@ -49,7 +49,9 @@ import { durationFromSamples } from '@/lib/thinking/v3/stats';
 import {
   assessEvidenceQuality,
   confidenceProfileFromQuality,
+  contradictionFromSamples,
   propagateConfidence,
+  stalenessFromDate,
 } from '@/lib/thinking/v3/evidenceQuality';
 import { priorStrengthForCleanN, authorityFromCleanN } from '@/lib/thinking/v3/learningRates';
 import { shrinkTowardPrior } from '@/lib/thinking/v3/stats';
@@ -83,6 +85,8 @@ export type RuntimeObservations = {
   multiChannel: MultiChannelModel | null;
   /** S1 — work identity leaves (job/place/fingerprint aggregation). */
   workLeaves: WorkLeaf[];
+  /** Clock the caller measured with, or null when it did not supply one. */
+  asOf: string | null;
 };
 
 export type TaskSignals = {
@@ -342,6 +346,7 @@ export function buildRuntimeObservations(
     personalModel,
     multiChannel,
     workLeaves,
+    asOf: options?.updatedAt ?? null,
   };
 }
 
@@ -515,6 +520,12 @@ export function lookupTaskSignals(
       const spread = Math.sqrt(
         mins.reduce((sum, m) => sum + (m - mean) ** 2, 0) / n
       );
+      // Timings that disagree, and a newest reading that has aged out, both
+      // weaken what this work says about its own duration.
+      const newestCompletedAt = workLeaf.timedClean.reduce(
+        (newest, t) => (t.completedAt > newest ? t.completedAt : newest),
+        ''
+      );
       const quality = assessEvidenceQuality({
         volume: n,
         independentCount: completionDays.size > 0 ? completionDays.size : n,
@@ -522,6 +533,11 @@ export function lookupTaskSignals(
         recency: Math.max(0, 1 - spreadDays / 90),
         consistency: mean > 0 ? Math.max(0, 1 - spread / mean) : null,
         contextCoverage: workLeaf.parts.jobId ? 0.85 : 0.55,
+        contradiction: contradictionFromSamples(mins),
+        staleness: stalenessFromDate(
+          newestCompletedAt || null,
+          runtime.asOf ? Date.parse(runtime.asOf) : NaN
+        ),
       });
       const authorityLevel =
         authBand === 'established' ? 'high' : authBand === 'forming' ? 'medium' : 'low';

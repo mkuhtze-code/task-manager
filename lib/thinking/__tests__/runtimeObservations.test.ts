@@ -200,4 +200,81 @@ describe('runtimeObservations', () => {
     expect(signals.workLeaf?.cleanDurationMins).toHaveLength(7);
     expect(signals.hierarchicalDuration?.confidence.overall).toBe('high');
   });
+
+  it('lowers confidence when the timings of one kind of work disagree', () => {
+    const days = Array.from({ length: 7 }, (_, index) =>
+      `2026-03-0${index + 1}`
+    );
+    const steady = days.map((day) =>
+      hist({
+        text: 'Fit door hardware',
+        actual_mins: 40,
+        created_at: `${day}T09:00:00.000Z`,
+        completed_at: `${day}T10:00:00.000Z`,
+      })
+    );
+    const disagreeing = days.map((day, index) =>
+      hist({
+        text: 'Fit door hardware',
+        actual_mins: [90, 92, 88, 40, 45, 30, 91][index],
+        created_at: `${day}T09:00:00.000Z`,
+        completed_at: `${day}T10:00:00.000Z`,
+      })
+    );
+
+    const steadySignals = lookupTaskSignals(
+      'Fit door hardware',
+      buildRuntimeObservations(steady)
+    );
+    const disagreeingSignals = lookupTaskSignals(
+      'Fit door hardware',
+      buildRuntimeObservations(disagreeing)
+    );
+
+    expect(steadySignals.hierarchicalDuration?.confidence.contradiction).toBe(
+      'none'
+    );
+    expect(disagreeingSignals.hierarchicalDuration?.confidence.contradiction).toBe(
+      'partial'
+    );
+    expect(steadySignals.hierarchicalDuration?.confidence.overall).toBe('high');
+    expect(disagreeingSignals.hierarchicalDuration?.confidence.overall).toBe(
+      'medium'
+    );
+  });
+
+  it('reads aged evidence as stale and lowers confidence for it', () => {
+    const history = Array.from({ length: 7 }, (_, index) =>
+      hist({
+        text: 'Fit door hardware',
+        actual_mins: 40,
+        created_at: `2026-03-0${index + 1}T09:00:00.000Z`,
+        completed_at: `2026-03-0${index + 1}T10:00:00.000Z`,
+      })
+    );
+
+    const fresh = lookupTaskSignals(
+      'Fit door hardware',
+      buildRuntimeObservations(history, {
+        updatedAt: '2026-03-20T00:00:00.000Z',
+      })
+    );
+    const aged = lookupTaskSignals(
+      'Fit door hardware',
+      buildRuntimeObservations(history, {
+        updatedAt: '2026-12-09T00:00:00.000Z',
+      })
+    );
+    const noClock = lookupTaskSignals(
+      'Fit door hardware',
+      buildRuntimeObservations(history)
+    );
+
+    expect(fresh.hierarchicalDuration?.confidence.staleness).toBe('current');
+    expect(fresh.hierarchicalDuration?.confidence.overall).toBe('high');
+    expect(aged.hierarchicalDuration?.confidence.staleness).toBe('stale');
+    expect(aged.hierarchicalDuration?.confidence.overall).toBe('medium');
+    // No clock from the caller: evidence is not called stale.
+    expect(noClock.hierarchicalDuration?.confidence.staleness).toBe('current');
+  });
 });
