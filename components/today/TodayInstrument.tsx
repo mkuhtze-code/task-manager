@@ -1,8 +1,9 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { formatTodayCapacity } from '@/lib/todayCapacityPresentation';
 import { TodayCapacityGauge } from '@/components/today/TodayCapacityGauge';
+import { DayDial } from '@/components/today/DayDial';
 import { fmtMins } from '@/lib/timeFormat';
 
 export type TodayInstrumentProps = {
@@ -36,6 +37,12 @@ export function TodayInstrument({
   readLabel = null,
   secondary,
 }: TodayInstrumentProps) {
+  const [dialOpen, setDialOpen] = useState(false);
+  const dialButtonRef = useRef<HTMLButtonElement>(null);
+  const closeDial = () => {
+    setDialOpen(false);
+    dialButtonRef.current?.focus();
+  };
   const capacity = formatTodayCapacity({ overloaded, isWorkDay, minutesLeftToday, remainingWorkMins });
   const runwayPct =
     capacityProgress01 != null && Number.isFinite(capacityProgress01)
@@ -55,7 +62,20 @@ export function TodayInstrument({
             </div>
           </div>
           <div className="ins-today-instrument__actions" aria-hidden={selectedDateView || undefined}>
-            <TodayCapacityGauge capacity={capacity} progress01={capacityProgress01} hidden={selectedDateView} />
+            {selectedDateView ? (
+              <TodayCapacityGauge capacity={capacity} progress01={capacityProgress01} hidden />
+            ) : (
+              <button
+                type="button"
+                ref={dialButtonRef}
+                className="today-hero__dial"
+                onClick={() => setDialOpen(true)}
+                aria-label="Open the day dial"
+                aria-haspopup="dialog"
+              >
+                <TodayCapacityGauge capacity={capacity} progress01={capacityProgress01} />
+              </button>
+            )}
           </div>
         </div>
         {!selectedDateView ? (
@@ -72,6 +92,18 @@ export function TodayInstrument({
         ) : null}
       </div>
       {secondary ? <div className="ins-today-instrument__secondary">{secondary}</div> : null}
+      <DayDial
+        open={dialOpen}
+        onClose={closeDial}
+        capacity={capacity}
+        progress01={capacityProgress01}
+        remainingWorkMins={remainingWorkMins}
+        minutesLeftToday={minutesLeftToday}
+        isWorkDay={isWorkDay}
+        weekdayLabel={weekdayLabel}
+        dateOnlyLabel={dateOnlyLabel}
+        readLabel={readLabel}
+      />
     </section>
   );
 }

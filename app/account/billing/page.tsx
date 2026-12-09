@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import AppHeader from '@/components/AppHeader';
+import '../account.css';
 import { supabase } from '@/lib/supabaseClient';
 import { authedFetch, authedGet } from '@/lib/authedFetch';
 import type { BillingInvoiceRow, BillingSummary, ProFeature } from '@/lib/billing';

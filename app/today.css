@@ -753,3 +753,77 @@
     border-radius: 20px;
   }
 }
+
+/* The capacity ring must read on the dark hero. */
+.today-hero .today-hero__dial {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.today-hero .today-hero__dial:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.6);
+  outline-offset: 4px;
+}
+
+.today-hero .today-capacity-gauge__track {
+  stroke: rgba(255, 255, 255, 0.22);
+}
+
+.today-hero .today-capacity-gauge__progress {
+  stroke: var(--today-hero-ink);
+  stroke-width: 6;
+}
+
+.today-hero .today-capacity-gauge__copy,
+.today-hero .today-capacity-gauge__copy strong {
+  color: var(--today-hero-ink);
+}
+
+.today-hero .today-capacity-gauge__kicker {
+  color: var(--today-hero-muted);
+}
+
+.today-hero .today-capacity-gauge[data-capacity-state='available'] .today-capacity-gauge__track {
+  stroke: rgba(255, 255, 255, 0.24);
+}
+
+.today-hero .today-capacity-gauge[data-capacity-state='available'] .today-capacity-gauge__progress {
+  stroke: var(--today-hero-ink);
+}
+
+.today-hero .today-capacity-gauge[data-capacity-state='over'] .today-capacity-gauge__track {
+  stroke: rgba(255, 178, 122, 0.4);
+}
+
+.today-hero .today-capacity-gauge[data-capacity-state='over'] .today-capacity-gauge__progress {
+  stroke: #ffb27a;
+}
+
+.today-hero .today-capacity-gauge[data-capacity-state='over'] .today-capacity-gauge__kicker,
+.today-hero .today-capacity-gauge[data-capacity-state='over'] .today-capacity-gauge__copy strong {
+  color: #ffc79b;
+}
+
+.today-hero .today-capacity-gauge[data-capacity-state='clear'] .today-capacity-gauge__track {
+  stroke: rgba(255, 255, 255, 0.3);
+}
+
+.today-hero .today-capacity-gauge[data-capacity-state='clear'] .today-capacity-gauge__kicker,
+.today-hero .today-capacity-gauge[data-capacity-state='clear'] .today-capacity-gauge__copy strong {
+  color: var(--today-hero-ink);
+}
+
+.today-hero .today-capacity-gauge[data-capacity-state='outside'] .today-capacity-gauge__track {
+  stroke: rgba(255, 255, 255, 0.3);
+  opacity: 1;
+}
+
+.today-hero .today-capacity-gauge[data-capacity-state='outside'] .today-capacity-gauge__kicker,
+.today-hero .today-capacity-gauge[data-capacity-state='outside'] .today-capacity-gauge__copy strong {
+  color: var(--today-hero-muted);
+}
