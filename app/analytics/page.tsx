@@ -7,6 +7,7 @@ import GearMenu from '@/components/GearMenu';
 import UtilityDone from '@/components/instrument/nav/UtilityDone';
 import { buildUserPatterns } from '@/lib/thinking';
 import { calibrateFromOutcomes, type SoftCalibration } from '@/lib/thinking/calibration';
+import { scoreCalls } from '@/lib/thinking/ledgerCalls';
 import {
   buildRuntimeObservations,
   type RuntimeObservations,
@@ -62,6 +63,7 @@ type PredictionRow = {
   completed_at: string | null;
   model_version: string | null;
   outcome_kind: string | null;
+  decision_id: string | null;
 };
 
 const DAYS_60 = 60 * 24 * 60 * 60 * 1000;
@@ -128,6 +130,7 @@ function toEntry(r: PredictionRow): PredictionLogEntry {
     logged_at: r.logged_at,
     completed_at: r.completed_at,
     model_version: r.model_version ?? null,
+    decision_id: r.decision_id ?? null,
   };
 }
 
@@ -576,6 +579,7 @@ export default function Analytics() {
         if (typeof p.actual_mins !== 'number' || p.actual_mins <= 0) return null;
         return {
           id: p.id,
+          decisionId: p.decision_id,
           text: p.task_text,
           label: p.cluster_label,
           predicted,
@@ -630,6 +634,22 @@ export default function Analytics() {
       recent: pairs.slice(0, 6),
     };
   }, [scopedPredictions]);
+
+  // One call per decision id. A re-estimate of the same call counts once.
+  const calls = useMemo(
+    () =>
+      scoreCalls(
+        ledger.pairs.map((pair) => ({
+          id: pair.id,
+          decisionId: pair.decisionId,
+          text: pair.text,
+          predicted: pair.predicted,
+          actual: pair.actual,
+          when: pair.when,
+        }))
+      ),
+    [ledger]
+  );
 
   const bias = behaviour?.estimationLogBias ?? null;
   const biasPct =
@@ -860,6 +880,49 @@ export default function Analytics() {
                     open. They join this list when you finish the work.
                   </p>
                 ) : null}
+              </section>
+
+              <section className="pk-section">
+                <SectionHead
+                  title="The calls it made"
+                  sub="One call per decision. A call holds when the real time lands within 20% of what Dokkit said"
+                  count={calls.total}
+                />
+                {calls.total === 0 ? (
+                  <p className="pk-empty-note">
+                    No call has a verdict yet. Each estimate it makes becomes a
+                    call here, and the real time decides whether it held.
+                  </p>
+                ) : (
+                  <div className="pk-acc">
+                    <div className="pk-acc-top">
+                      <strong className="pk-acc-big">
+                        {calls.total >= 5 && calls.share != null
+                          ? pct(calls.share)
+                          : `${calls.held} of ${calls.total}`}
+                      </strong>
+                      <div className="pk-acc-copy">
+                        <span>
+                          {calls.total >= 5
+                            ? 'of its calls held'
+                            : 'calls held so far'}
+                        </span>
+                        <span className="pk-acc-sub">
+                          {calls.tooLong} ran longer · {calls.tooShort} ran
+                          shorter
+                          {calls.reEstimated > 0
+                            ? ` · ${calls.reEstimated} re-estimated`
+                            : ''}
+                        </span>
+                      </div>
+                    </div>
+                    {calls.total < 5 ? (
+                      <p className="pk-note">
+                        It needs five calls before a share means much.
+                      </p>
+                    ) : null}
+                  </div>
+                )}
               </section>
 
               <section className="pk-section">
