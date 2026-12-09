@@ -15,7 +15,8 @@ It reports these metrics with explicit numerators and denominators:
 | Metric | Meaning |
 |---|---|
 | Act recall | An expected `act` record produces at least one usable proposal. |
-| False task on boundary | A `preserve` or `no_op` record produces a usable proposal. This is the safety metric. |
+| False task on boundary | A `preserve`, `no_op` or `list_change` record produces a usable proposal. This is the safety metric. |
+| List change without a task | A `list_change` record produces no task proposal. The typed compiler does not expose the list intent, so this does not confirm routing. |
 | Anchor recall | Expected argument values appear in a proposal summary or source span. This is a proxy, not full semantic accuracy. |
 | Speech/typed parity | Both paths produce the same usable proposal summaries. |
 | Compiler latency | In-process p50, p95 and max for the deterministic compiler. |
@@ -35,19 +36,38 @@ plus one row per case.
 
 ## Current evidence state
 
-- 106 development records.
+- 73 development records.
 - 0 validation records.
-- 0 held-out records.
-- All annotations are `draft`.
+- 33 held-out records in 33 families, frozen on 2026-12-09.
+- All 106 annotations are `reviewed`. Each record names the reviewer.
+- The review was AI-assisted, with a 10% spot check by the owner.
 - Phase B has a separate 48-case diagnostic baseline.
 
-So the scorecard shows a trend. It does not show gold accuracy. Do not use it as
-a merge gate or a product claim.
+So the scorecard still shows a trend. One reviewer is not two, and the held-out
+set has not been run. Do not use it as a merge gate or a product claim.
+
+## Clause-level change (2026-12-09)
+
+Safety and polarity are now decided per clause, not per dump. Before → after on
+the 73 development records:
+
+| Metric | Before | After |
+|---|---|---|
+| Act recall | 17/45 (37.8%) | 26/45 (57.8%) |
+| Per-act recall (count proxy) | 18/59 (30.5%) | 27/59 (45.8%) |
+| Anchor recall | 29/128 (22.7%) | 49/128 (38.3%) |
+| False task on boundary | 2/13 (15.4%) | 2/13 (15.4%) |
+
+The per-act score counts usable proposals, capped by the requested work acts. It
+does not match roles. Three fixes drove the gain: a negated or conditional
+clause no longer blocks its siblings; a bare retraction cancels only the act it
+follows; and the structural list catcher no longer reads a task dump as a list.
+Held-out records were not inspected.
 
 ## The blocker to a real score
 
-The corpus needs 300–500 reviewed day dumps before the rates can be called
-accuracy. That work needs a human reviewer:
+The corpus has 106 reviewed records. It needs 300–500 reviewed day dumps
+before the rates can be called accuracy. That work needs more review time:
 
 1. Collect privacy-reviewed, de-identified utterances across the domains.
 2. Review each label against `CORPUS_ANNOTATION_RUBRIC.md`.

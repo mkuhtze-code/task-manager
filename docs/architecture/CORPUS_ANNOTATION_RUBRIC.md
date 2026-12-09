@@ -9,9 +9,9 @@ Use this rubric before changing a corpus record from `draft` to `reviewed`. Revi
 3. **Polarity and scope:** Preserve negation, exclusions, exceptions, and what each one applies to. “Do X, but not Y” must not become either “do X and Y” or “do nothing.”
 4. **Modality and commitment:** Separate facts, reports, quotations, preferences, intentions, possibilities, hypotheticals, requests, and prohibitions. A third party's promise is not the user's commitment.
 5. **Arguments and binding:** Bind quantities, objects, recipients, destinations, times, and conditions to the correct action. Shared constraints must not be attached to the wrong item.
-6. **Time and order:** Preserve corrected values, deadlines, “before/after/only then,” and conditional sequencing. Superseded values remain evidence but are not active final values.
+6. **Time and order:** Preserve deadlines, “before/after/only then,” and conditional sequencing. For a correction, label only the final value. The superseded value is dropped from the label; a `correction` act records the replacement.
 7. **Context and ambiguity:** Use only supplied context. If a material referent is missing, label the needed clarification; do not invent a likely object, person, place, list, or option.
-8. **Interaction mode:** Select `act`, `preserve`, `answer`, `clarify`, or `no_op` based on the user's communicative intent. Semantic understanding is not execution authority.
+8. **Interaction mode:** Select `act`, `preserve`, `answer`, `clarify`, `no_op`, or `list_change` based on the user's communicative intent. Semantic understanding is not execution authority. Use `list_change` when the user asks to change a named or active list: add, remove, complete, rename or close it. The product performs the list edit, so do not label it `act`. A task would duplicate the change. A bare “add milk” with no list in context is not a list change; label it `clarify`.
 9. **Cross-domain transfer:** Ask whether the same capability would be labeled the same way in an unrelated domain. Domain tags describe subject matter; they must not dictate the semantic representation.
 10. **Rationale and alternatives:** Explain the decisive evidence and uncertainty in plain language. Where multiple labels are genuinely acceptable, record the acceptable alternatives or leave the example in draft pending schema/policy clarification.
 

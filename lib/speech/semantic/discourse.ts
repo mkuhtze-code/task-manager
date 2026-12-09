@@ -261,24 +261,40 @@ export function applyDiscourseSupersession(acts: SemanticAct[]): SemanticAct[] {
     for (let j = 0; j < i; j++) {
       const earlier = next[j];
       if (earlier.kind !== 'action' || earlier.blocksTaskCreation) continue;
-      if (sameVerbFamily(earlier.actionVerb, later.actionVerb) || later.kind === 'retraction') {
+      const sameVerb = sameVerbFamily(earlier.actionVerb, later.actionVerb);
+      if (later.kind === 'retraction') {
+        // A retraction must name the same work. "Leave it unsent" retracts
+        // sending, not the draft that precedes it. A bare "forget that" still
+        // cancels the action it follows.
         const ek = objectKey(earlier);
         const lk = objectKey(later);
-        if (!lk || !ek || ek === lk || later.kind === 'retraction') {
-          next[j] = {
-            ...earlier,
-            blocksTaskCreation: true,
-            evidence: [
-              ...earlier.evidence,
-              {
-                signal: 'cancelled_by_later_negation',
-                source: 'discourse',
-                span: later.rawSpan.slice(0, 60),
-              },
-            ],
-          };
-        }
+        // A bare retraction has no object of its own, so it cancels the act
+        // it follows. If it names other work ("no need to call the supplier"),
+        // it does not target the earlier act.
+        const bareRetraction =
+          /^(?:actually,?\s*)?(?:forget\s+(?:that|it)|no\s+need(?:\s+(?:for\s+)?(?:that|it))?\s+anymore)(?:,?\s*thanks)?\s*[.!]*$/i.test(
+            later.rawSpan.trim()
+          );
+        const targetsEarlier = sameVerb || (!!ek && !!lk && ek === lk) || bareRetraction;
+        if (!targetsEarlier) continue;
+      } else {
+        if (!sameVerb) continue;
+        const ek = objectKey(earlier);
+        const lk = objectKey(later);
+        if (lk && ek && ek !== lk) continue;
       }
+      next[j] = {
+        ...earlier,
+        blocksTaskCreation: true,
+        evidence: [
+          ...earlier.evidence,
+          {
+            signal: 'cancelled_by_later_negation',
+            source: 'discourse',
+            span: later.rawSpan.slice(0, 60),
+          },
+        ],
+      };
     }
   }
 

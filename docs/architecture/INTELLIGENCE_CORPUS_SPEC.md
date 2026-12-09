@@ -33,7 +33,7 @@ Every record separates:
 2. **Surface context:** one or more domain tags; domains are descriptive metadata, not parser routes.
 3. **Capabilities:** reusable skills exercised, such as correction handling, negation, temporal resolution, reference resolution, sequencing, uncertainty or distinguishing questions from actions.
 4. **Expected interpretation:** one or more semantic acts with polarity, modality, arguments and relations/constraints.
-5. **Expected interaction:** act, preserve, answer, clarify or no-op, plus a rationale. Understanding a request is separate from permission to execute it.
+5. **Expected interaction:** act, preserve, answer, clarify, no-op or list change, plus a rationale. A list change is not an act: the product performs the list edit. Understanding a request is separate from permission to execute it.
 6. **Quality controls:** annotation status, reviewer note, difficulty, split and family ID for related cases.
 
 The schema should evolve deliberately and be versioned. Do not make fields mandatory merely because one example happens to use them. Preserve ambiguity where the correct result depends on missing context.

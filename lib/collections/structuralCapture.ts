@@ -17,18 +17,13 @@
  */
 
 import { collapseWhitespace } from './normalize';
+import { ACTION_VERB_RE } from '@/lib/speech/verbs';
 import { itemsFromText, splitItemEnumeration } from './items';
 import type { CollectionItemInput } from './types';
 
 /** Procurement / gather style actions — structural role, not product domains. */
 const ACTION_RE =
   /\b(order|buy|get|grab|fetch|collect|source|arrange|organise|organize|bring|take|find|pick\s*up)\b/i;
-
-// More than one task/action verb is evidence of independent work, not a noun
-// enumeration. Structural collection capture is reserved for one gather action
-// plus its objects ("order A, B and C"), never a multi-act day dump.
-const ACTION_VERB_COUNT_RE =
-  /\b(call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|serviced|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|return|make|set|keep|leave|drive|travel|visit|install|organise|organize|bring|source)\b/gi;
 
 const LEAD_IN_RE =
   /^(?:(?:ok|okay|hey|please)[,\s]+)?(?:i\s+)?(?:(?:just\s+)?(?:need\s+to|want\s+to|gotta|got\s+to|have\s+to|must|should)\s*[,;:]?\s*(?:(?:um+|uh+|erm+|er+)\b[,;:]?\s*)?)?/i;
@@ -97,9 +92,10 @@ export function tryStructuralMultiItemCapture(raw: string): StructuralCapture | 
   const text = collapseWhitespace(raw);
   if (!text || text.length < 4) return null;
 
-  // A structural list is one action over several objects. Multiple action
-  // verbs mean independent tasks and must fall through to speech capture.
-  if ((text.match(ACTION_VERB_COUNT_RE) ?? []).length > 1) return null;
+  // A conditional or contrast frame is task semantics, not an item list.
+  if (/^\s*(?:if|unless|when|whenever|after|before|once|otherwise|but)\b/i.test(text)) {
+    return null;
+  }
 
   // Explicit "list" creates are handled elsewhere; this path is for
   // enumeration-shaped utterances that never said the word.
@@ -130,6 +126,12 @@ export function tryStructuralMultiItemCapture(raw: string): StructuralCapture | 
   }
 
   if (!body) return null;
+
+  // Any action verb left after the leading gather verb means a task dump, not
+  // related nouns. A noun that is also a verb ("a check") then becomes a task,
+  // which is the safe direction. Without this, "send the options on Thursday"
+  // was read as a list item and the task was suppressed.
+  if (ACTION_VERB_RE.test(body)) return null;
 
   // Need enumeration structure: commas and/or multiple "and" parts
   const hasEnumCue = /,/.test(body) || (body.match(/\band\b/gi) || []).length >= 1;

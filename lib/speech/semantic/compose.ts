@@ -44,6 +44,9 @@ const DAY_PLANNING_FRAME_RE =
   /^\s*(?:(?:i|we)\s+)?(?:(?:really\s+)?(?:(?:need|want|have)\s+to|should)\s+)?get\s+(?:today|tomorrow|tonight|(?:the|my)\s+day|(?:the|my)\s+week|week\s+ahead|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\s+(?:sorted|organised|organized|planned|straight|under\s+control|back\s+on\s+track)\b/i;
 
 const REPORTED_RE = /\b([A-Z][a-z]+)\s+(?:said|says|told|tells)\b/;
+// "Ravi asked me to send it" reports a request. It is not the user's task.
+const REPORTED_REQUEST_RE =
+  /^\s*[\p{L}][\p{L}'’\-]*(?:\s+[\p{L}][\p{L}'’\-]*)?\s+(?:asked|told|wants?|wanted)\s+me\s+to\b/iu;
 
 function splitClauses(text: string): string[] {
   const multi = extractActionClauses(text);
@@ -63,6 +66,9 @@ function splitClauses(text: string): string[] {
   if (multi.length >= 2) return multi.map((c) => c.raw.trim());
   return text.trim() ? [text.trim()] : [];
 }
+
+const COUNTERFACTUAL_CLAUSE_RE =
+  /\b(?:if\s+i\s+ever|if\s+we\s+ever|i['’]d|we['’]d|i\s+would|we\s+would|would\s+have|could\s+have|might\s+have|one\s+day|some\s+day|someday)\b/i;
 
 function classifyClause(span: string, temporals: TemporalReference[], sourceSpan: string = span): SemanticAct {
   const evidence: SemanticAct['evidence'] = [];
@@ -111,14 +117,16 @@ function classifyClause(span: string, temporals: TemporalReference[], sourceSpan
     kind = 'question';
     blocksTaskCreation = true;
     evidence.push({ signal: 'question_form', source: 'compose' });
-  } else if (REPORTED_RE.test(correctedSpan)) {
+  } else if (REPORTED_RE.test(correctedSpan) || REPORTED_REQUEST_RE.test(correctedSpan)) {
     kind = 'reported_speech';
     const m = correctedSpan.match(REPORTED_RE);
-    sourceSpeaker = m?.[1];
+    sourceSpeaker = m?.[1] ?? correctedSpan.match(REPORTED_REQUEST_RE)?.[1];
     blocksTaskCreation = true;
     evidence.push({ signal: 'reported_speech', source: 'compose', span: sourceSpeaker });
   } else if (
-    /\b(?:don't\s+worry|no\s+need\s+anymore|forget\s+(?:that|it)|leave\s+it)\b/i.test(correctedSpan)
+    /\b(?:don't\s+worry|no\s+need(?:\s+(?:for\s+)?(?:that|it))?\s+anymore|forget\s+(?:that|it)|leave\s+it)\b/i.test(
+      correctedSpan
+    )
   ) {
     kind = 'retraction';
     blocksTaskCreation = true;
@@ -167,9 +175,14 @@ function classifyClause(span: string, temporals: TemporalReference[], sourceSpan
         evidence.push({ signal: 'causal_context_attached', source: 'conditions', span: condition.raw });
       } else if (condition.kind === 'when' && isEncounterCondition(condition.raw)) {
         evidence.push({ signal: 'event_trigger_attached', source: 'conditions', span: condition.raw });
-      } else {
+      } else if (COUNTERFACTUAL_CLAUSE_RE.test(correctedSpan)) {
+        // "If I ever moved..., I'd learn..." is not a commitment.
         blocksTaskCreation = true;
-        evidence.push({ signal: 'conditional_blocks_auto', source: 'conditions' });
+        evidence.push({ signal: 'counterfactual_blocks_auto', source: 'conditions' });
+      } else {
+        // A clear imperative with a real trigger stays a proposal. The
+        // condition travels on the act, and capture still requires review.
+        evidence.push({ signal: 'conditional_attached', source: 'conditions', span: condition.raw });
       }
     }
     if (dependency) {
@@ -314,17 +327,9 @@ export function composeSemanticUtterance(
   });
 
 
-  if (acts.some((a) => a.kind === 'retraction')) {
-    acts = acts.map((a) =>
-      a.kind === 'action'
-        ? {
-            ...a,
-            blocksTaskCreation: true,
-            evidence: [...a.evidence, { signal: 'retracted_by_later_clause', source: 'compose' }],
-          }
-        : a
-    );
-  }
+  // A retraction is scoped in applyDiscourseSupersession. It must not block
+  // every earlier action: "Draft a reply, but leave it unsent" retracts the
+  // send, not the draft.
 
   acts = resolveReferencesInActs(acts, context);
   acts = reclassifyPastTenseObservations(acts);

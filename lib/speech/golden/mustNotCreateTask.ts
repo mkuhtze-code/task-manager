@@ -1,6 +1,9 @@
 /**
  * Permanent safety golden set: must NEVER become a committed task.
  * Expanded before UI wire — assert decisionWouldCreateTask is false.
+ *
+ * Conditional requests are acts under the reviewed policy (2026-12-09), so
+ * "If the client approves, order the materials" lives in the act fixtures.
  */
 
 export const MUST_NOT_CREATE_TASK: readonly string[] = [
@@ -37,7 +40,6 @@ export const MUST_NOT_CREATE_TASK: readonly string[] = [
   'I\'m wondering whether I should call the supplier.',
   'Not sure if we need more materials yet.',
   'Hmm, maybe chase them next week.',
-  'If the client approves, order the materials.',
   'Don\'t order unless they confirm.',
   'John said we need to order windows but I don\'t think he\'s right.',
   'I\'ll call John tomorrow. Actually, don\'t worry about it.',

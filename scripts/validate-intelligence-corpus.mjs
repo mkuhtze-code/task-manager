@@ -78,7 +78,7 @@ for (const file of files) {
       requireValue(isNonEmptyString(record.provenance?.generation_method), `${location}: synthetic records must state provenance.generation_method`);
     }
 
-    requireValue(record.expected && ['act', 'preserve', 'answer', 'clarify', 'no_op'].includes(record.expected.interaction_mode), `${location}: invalid expected interaction_mode`);
+    requireValue(record.expected && ['act', 'preserve', 'answer', 'clarify', 'no_op', 'list_change'].includes(record.expected.interaction_mode), `${location}: invalid expected interaction_mode`);
     requireValue(Array.isArray(record.expected?.semantic_acts) && record.expected.semantic_acts.length > 0, `${location}: expected.semantic_acts must be a non-empty array`);
     requireValue(isNonEmptyString(record.expected?.rationale), `${location}: expected.rationale is required`);
     for (const [actIndex, act] of (Array.isArray(record.expected?.semantic_acts) ? record.expected.semantic_acts : []).entries()) {
