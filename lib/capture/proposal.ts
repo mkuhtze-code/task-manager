@@ -504,7 +504,11 @@ export function speechResultToCaptureInterpretation(
         entityLinks: proposal.entityLinks,
         polarity: proposal.polarity,
         actionConfidence: softAmbiguousAction ? 'low' : proposal.actionConfidence,
-        explicitAddress: !!extractCapturePlaceCandidate(act?.rawSpan ?? '') && /\\b\\d{1,5}\\s+[A-Z][\\p{L}'’.-]*\\s+(?:Road|Rd|Street|St|Avenue|Ave|Drive|Dr|Lane|Ln|Terrace|Tce|Crescent|Cres|Place|Pl|Way|Highway|Hwy)\\b/iu.test(act?.rawSpan ?? ''),
+        explicitAddress:
+          !!extractCapturePlaceCandidate(act?.rawSpan ?? '') &&
+          /\b\d{1,5}\s+[A-Z][\p{L}'’.-]*\s+(?:Road|Rd|Street|St|Avenue|Ave|Drive|Dr|Lane|Ln|Terrace|Tce|Crescent|Cres|Place|Pl|Way|Highway|Hwy)\b/iu.test(
+            act?.rawSpan ?? ''
+          ),
       },
     };
   });

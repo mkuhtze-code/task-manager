@@ -7,7 +7,7 @@
  */
 
 import { isPoliteReminderRequest } from './semantic/requestFrames';
-import { actionVerbRegex } from './verbs';
+import { ACTION_VERB_SOURCE_INNER, actionVerbRegex } from './verbs';
 
 export type ActionClause = {
   raw: string;
@@ -97,7 +97,7 @@ function splitCommitmentFrames(part: string): string[] {
   // immediately followed by an explicit action verb; do not split causal
   // explanations such as "so I can..." or compound objects.
   const withImperativeSo = pieces.flatMap((piece) =>
-    piece.split(/\s+so\s+(?=(?:call|email|send|text|message|create|draft|write|prepare|print|buy|purchase|schedule|order|book|submit|clean|check|inspect|finish|complete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|move|service|sort|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|going|head|heading|drive|driving|travel|travelling|traveling|visit|visiting|stop|stopping|arrive|arriving|attend|attending|return)\b)/i)
+    piece.split(new RegExp(`\\s+so\\s+(?=(?:${ACTION_VERB_SOURCE_INNER})\\b)`, 'i'))
       .map((p) => p.trim())
       .filter(Boolean)
   );
@@ -106,7 +106,7 @@ function splitCommitmentFrames(part: string): string[] {
   // but do not split compound object lists or service constructions.
   return withImperativeSo.flatMap((piece) => {
     const reminderSplit = piece.split(
-      /\s+and\s+(?=(?:send|email|call|text|message|order|buy|book|collect|submit|prepare|write|draft|schedule|print|move|clean|check|inspect|deliver|invoice|chase|service|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|going|head|heading|drive|driving|travel|travelling|traveling|visit|visiting|stop|stopping|arrive|arriving|attend|attending|return)\b)/i
+      new RegExp(`\\s+and\\s+(?=(?:${ACTION_VERB_SOURCE_INNER})\\b)`, 'i')
     );
     if (
       reminderSplit.length > 1 &&
@@ -128,7 +128,9 @@ function splitCommitmentFrames(part: string): string[] {
  * markers") while retaining each imperative in "call, and email, and invoice".
  */
 function splitCoordinatedActionFrames(part: string): string[] {
-  const pieces = part.split(/\s+(?:and|also)\s+(?=(?:call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|photograph|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|going|head|heading|drive|driving|travel|travelling|traveling|visit|visiting|stop|stopping|arrive|arriving|attend|attending|return)\b)/i);
+  const pieces = part.split(
+    new RegExp(`\\s+(?:and|also)\\s+(?=(?:${ACTION_VERB_SOURCE_INNER})\\b)`, 'i')
+  );
   if (pieces.length < 2) return [part];
 
   const frames: string[] = [];
@@ -174,7 +176,7 @@ export function extractActionClauses(text: string): ActionClause[] {
   // Explicit spoken discourse markers delimit independent commitments.
   // "After that" carries temporal dependency, while "no wait" introduces
   // a corrected sibling act; neither connective belongs in the task title.
-  const actionLead = '(?:call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|photograph|schedule|order|book|invoice|quote|chase|follow\\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|head|drive|travel|visit|stop|arrive|attend|return)';
+  const actionLead = `(?:${ACTION_VERB_SOURCE_INNER})`;
   // A boundary may open with a negation or a condition before the verb:
   // "take photos, but don't patch it" and "check it, and if it matches, ...".
   const clauseLead =
@@ -184,6 +186,8 @@ export function extractActionClauses(text: string): ActionClause[] {
   const discourseParts = splitCommaActionFrames(trimmed)
     .flatMap((part) => part.split(new RegExp('\\s+(?:after\\s+that|then(?:\\s+also)?|also|but|oh\\s+and|no\\s+wait)\\s+(?=' + clauseLead + ')', 'i')))
     .flatMap((part) => part.split(/\s+and\s+(?=invoice\b)/i))
+    // "Check the address, and if it matches, ..." starts a new conditional act.
+    .flatMap((part) => part.split(/\s+and\s+(?=(?:if|unless|when)\b)/i))
     // Keep a scene-setting dependency ("when I'm done on tools tomorrow")
     // separate from the action it qualifies ("can you remind me to...").
     .flatMap((part) => part.split(/\s+(?=(?:can|could|would)\s+you\s+remind\s+me\b)/i))

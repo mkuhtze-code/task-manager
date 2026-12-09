@@ -21,6 +21,9 @@ export const ACTION_VERBS = [
   'invoice', 'quote', 'submit', 'photograph', 'complete', 'mark', 'push',
   'postpone', 'cancel', 'delete', 'note', 'move', 'service', 'serviced',
   'sort', 'arrange', 'reschedule', 'renew', 'refill', 'reserve',
+  'find', 'shorten', 'compare', 'save', 'record', 'back up', 'put', 'use',
+  'add', 'run', 'export', 'reconcile', 'patch', 'restart', 'request',
+  'copy', 'decide', 'recommend', 'list', 'notify',
   // Errands and movement
   'pick up', 'pickup', 'pick', 'grab', 'collect', 'fetch', 'get', 'buy', 'purchase',
   'drop off', 'dropoff', 'drop', 'deliver', 'take', 'leave', 'return',
