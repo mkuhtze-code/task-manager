@@ -185,6 +185,32 @@
   max-width: 520px;
 }
 
+/* Desktop: the band heads the card column and the section nav starts at the
+   band's top edge, so the register reads as two aligned columns. */
+.account-portal .account-layout { grid-template-areas: "hero" "nav" "main"; }
+
+@media (min-width: 761px) {
+  .account-portal .account-layout {
+    grid-template-areas: "nav hero" "nav main";
+    row-gap: 22px;
+    margin-top: 4px;
+  }
+
+  .account-portal .account-hero {
+    grid-area: hero;
+    margin-top: 0;
+  }
+
+  .account-portal .account-subnav { grid-area: nav; }
+  .account-portal .account-main { grid-area: main; }
+
+  /* A security page has one narrow card, so the band matches its width. */
+  .account-portal.account-security .account-hero {
+    max-width: 520px;
+    margin-top: 4px;
+  }
+}
+
 @keyframes account-rise {
   from {
     opacity: 0;
