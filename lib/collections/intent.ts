@@ -276,7 +276,16 @@ export function detectCollectionIntent(
 
   // --- complete: done-state predicates (sorted / done / finished / dealt with…) ---
   // Runs before append/implicit so "fixings is sorted" never becomes a new item.
-  if (HAS_DONE_SIGNAL.test(raw) && !/\b(need to|start|create|make a list)\b/i.test(raw)) {
+  // An explicit list command later in the sentence wins: "I picked up the parcel
+  // already, so remove that errand from my list" is a removal, not a completion
+  // of the whole phrase.
+  const explicitListCommand =
+    /\b(?:remove|delete|add|put|include)\b[^.;]{0,40}\b(?:my|the|our)\s+list\b/i.test(raw);
+  if (
+    HAS_DONE_SIGNAL.test(raw) &&
+    !explicitListCommand &&
+    !/\b(need to|start|create|make a list)\b/i.test(raw)
+  ) {
     const completeCmd = raw.match(COMPLETE_CMD_RE);
     const itemDone = raw.match(ITEM_DONE_RE);
     const verbDone = raw.match(VERB_DONE_RE);

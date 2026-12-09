@@ -64,6 +64,21 @@ clause no longer blocks its siblings; a bare retraction cancels only the act it
 follows; and the structural list catcher no longer reads a task dump as a list.
 Held-out records were not inspected.
 
+## Shared verb list (2026-12-09)
+
+The clause splitter and the composer now read one verb list. The list gained 20
+verbs. Before → after on the 73 development records:
+
+| Metric | Before | After |
+|---|---|---|
+| Act recall | 26/44 (59.1%) | 36/44 (81.8%) |
+| Per-act recall (count proxy) | 27/58 (46.6%) | 43/58 (74.1%) |
+| Anchor recall | 49/123 (39.8%) | 67/123 (54.5%) |
+| False task on boundary | 2/14 (14.3%) | 2/14 (14.3%) |
+
+The anchor denominator fell from 128 to 123 when one record moved to
+`list_change`. Held-out records were not inspected.
+
 ## The blocker to a real score
 
 The corpus has 106 reviewed records. It needs 300–500 reviewed day dumps
