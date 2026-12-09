@@ -12,6 +12,7 @@ import { buildCorrectionChain, isDiscourseActually } from './correctionChain';
 import { applyCorrectionsToClause } from './correctionsSemantic';
 import { extractCondition, extractDependency, isActionWithCondition, isEncounterCondition } from './conditions';
 import { resolveReferencesInActs } from './references';
+import { CORRECTION_CUE_SOURCE, CORRECTION_CUE_START_RE } from './correctionCues';
 import type { SpeechUnderstandingContext } from './context';
 import {
   resolveTemporalOverlaps,
@@ -43,10 +44,36 @@ const INDEPENDENT_COMMITMENT_START_RE =
 const DAY_PLANNING_FRAME_RE =
   /^\s*(?:(?:i|we)\s+)?(?:(?:really\s+)?(?:(?:need|want|have)\s+to|should)\s+)?get\s+(?:today|tomorrow|tonight|(?:the|my)\s+day|(?:the|my)\s+week|week\s+ahead|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\s+(?:sorted|organised|organized|planned|straight|under\s+control|back\s+on\s+track)\b/i;
 
-const REPORTED_RE = /\b([A-Z][a-z]+)\s+(?:said|says|told|tells)\b/;
+// A reported speaker can be a name, a role ("the client"), or a possessive
+// ("my boss"). First person is excluded: "I said I'd send it" is the user's
+// own commitment, not reported speech.
+const REPORTED_SUBJECT_SOURCE =
+  "(?!(?:i|we)\\b)(?:[\\p{L}][\\p{L}'’\\-]*(?:\\s+[\\p{L}][\\p{L}'’\\-]*){0,3})";
+const REPORTED_SPEECH_RE = new RegExp(
+  `^\\s*${REPORTED_SUBJECT_SOURCE}\\s+(?:(?:has|have)\\s+)?(?:said|says|told|tells|mentioned|explained)\\b`,
+  'iu'
+);
 // "Ravi asked me to send it" reports a request. It is not the user's task.
-const REPORTED_REQUEST_RE =
-  /^\s*[\p{L}][\p{L}'’\-]*(?:\s+[\p{L}][\p{L}'’\-]*)?\s+(?:asked|told|wants?|wanted)\s+me\s+to\b/iu;
+const REPORTED_REQUEST_RE = new RegExp(
+  `^\\s*${REPORTED_SUBJECT_SOURCE}\\s+(?:(?:has|have)\\s+)?(?:asked|told|wants?|wanted|requested|needs?|needed)\\s+(?:me|us)\\s+(?:to\\b|that\\s+i\\b)`,
+  'iu'
+);
+
+function reportedSpeaker(span: string): string | undefined {
+  return span
+    .match(
+      new RegExp(
+        `^\\s*(${REPORTED_SUBJECT_SOURCE})\\s+(?:(?:has|have)\\s+)?(?:said|says|told|tells|mentioned|explained|asked|wants?|wanted|requested|needs?|needed)\\b`,
+        'iu'
+      )
+    )?.[1]
+    ?.trim();
+}
+
+const CLAUSE_SPLIT_RE = new RegExp(
+  `(?<=[.!?])\\s+|\\s*—\\s*(?!(?:${CORRECTION_CUE_SOURCE})\\b)|\\s+;\\s+|\\s+\\bbut\\b\\s+|\\s+\\band\\s+(?=tell\\b|ask\\b)|\\s*,\\s*wait,?\\s+|\\s+\\bOh,?\\s+and\\b\\s+|\\s+\\bSo\\s+(?:let'?s|lets)\\b\\s+`,
+  'i'
+);
 
 function splitClauses(text: string): string[] {
   const multi = extractActionClauses(text);
@@ -59,7 +86,7 @@ function splitClauses(text: string): string[] {
     if (!looksGlued) return multi.map((c) => c.raw.trim());
   }
   const parts = text
-    .split(/(?<=[.!?])\s+|\s*—\s*(?!(?:sorry|actually|no,?\s+wait|i\s+meant|rather)\b)|\s+;\s+|\s+\bbut\b\s+|\s+\band\s+(?=tell\b|ask\b)|\s*,\s*wait,?\s+|\s+\bOh,?\s+and\b\s+|\s+\bSo\s+(?:let'?s|lets)\b\s+/i)
+    .split(CLAUSE_SPLIT_RE)
     .map((s) => s.trim())
     .filter(Boolean);
   if (parts.length >= 2) return parts;
@@ -71,11 +98,14 @@ const COUNTERFACTUAL_CLAUSE_RE =
   /\b(?:if\s+i\s+ever|if\s+we\s+ever|i['’]d|we['’]d|i\s+would|we\s+would|would\s+have|could\s+have|might\s+have|one\s+day|some\s+day|someday)\b/i;
 
 // "Can you find a time…?" asks the listener to act. It is a request, not a
-// question about a fact. "Can you remind me whether…" stays a question.
+// question about a fact. A request to report a fact ("tell me whether…",
+// "tell me when…") stays a question.
 function isPoliteRequest(span: string, hasActionVerb: boolean): boolean {
   if (!hasActionVerb) return false;
-  if (!/^\s*(?:can|could|would)\s+you\b/i.test(span)) return false;
-  if (/\bremind\s+me\s+(?:whether|if)\b/i.test(span)) return false;
+  if (!/^\s*(?:can|could|would|will)\s+you(?:\s+please)?\b/i.test(span)) return false;
+  if (/\b(?:remind|tell|inform)\s+me\s+(?:whether|if|what|where|when|who|why|how)\b/i.test(span)) {
+    return false;
+  }
   return true;
 }
 
@@ -128,10 +158,9 @@ function classifyClause(span: string, temporals: TemporalReference[], sourceSpan
     kind = 'question';
     blocksTaskCreation = true;
     evidence.push({ signal: 'question_form', source: 'compose' });
-  } else if (REPORTED_RE.test(correctedSpan) || REPORTED_REQUEST_RE.test(correctedSpan)) {
+  } else if (REPORTED_SPEECH_RE.test(correctedSpan) || REPORTED_REQUEST_RE.test(correctedSpan)) {
     kind = 'reported_speech';
-    const m = correctedSpan.match(REPORTED_RE);
-    sourceSpeaker = m?.[1] ?? correctedSpan.match(REPORTED_REQUEST_RE)?.[1];
+    sourceSpeaker = reportedSpeaker(correctedSpan);
     blocksTaskCreation = true;
     evidence.push({ signal: 'reported_speech', source: 'compose', span: sourceSpeaker });
   } else if (
@@ -290,22 +319,100 @@ function classifyClause(span: string, temporals: TemporalReference[], sourceSpan
   };
 }
 
+// Dash corrections are merged before splitting. Comma corrections stay with
+// applyCorrectionsToClause, which records the from→to step and its facet.
+const CORRECTION_SEPARATOR_RE = /\s*—\s*|\s+-\s+/;
+const CORRECTION_LEAD_RE = /^(?:(?:call|make)\s+it|use|change\s+(?:it|that)\s+to)\b[,\s]*/i;
+const VALUE_PHRASE_RE =
+  /^(?:the|a|an|my|your|his|her|our|their|this|that|these|those|next|last)\b/i;
+const SLOT_PREPOSITION_RE = /\b(in|on|at|to|from|into|for|with)\s+([^,;]+)$/i;
+
+function stripCorrectionLead(tail: string): string {
+  let out = tail.trim();
+  for (let i = 0; i < 4; i += 1) {
+    // "sorry, I meant Anika" has two cues in a row. Strip both, in any order.
+    const next = out
+      .replace(CORRECTION_CUE_START_RE, '')
+      .replace(CORRECTION_LEAD_RE, '')
+      .trim();
+    if (next === out) break;
+    out = next;
+  }
+  return out;
+}
+
+/** Take the replacement value and leave any following clause in place. */
+function takeCorrectionValue(tail: string): { value: string; rest: string } | null {
+  const quoted = tail.match(/^(['“"])[^'”"]+\1/);
+  if (quoted) return { value: quoted[0], rest: tail.slice(quoted[0].length).trim() };
+  const cut = tail.search(/,\s*(?:and|but|then|so|because|which|who)\b|;|\.(?:\s|$)/i);
+  const value = (cut >= 0 ? tail.slice(0, cut) : tail).trim().replace(/[,\s]+$/, '');
+  const rest = cut >= 0 ? tail.slice(cut).trim() : '';
+  return value ? { value, rest } : null;
+}
+
+function isValuePhrase(value: string): boolean {
+  if (/^(['“"])[^'”"]+\1$/.test(value)) return true;
+  if (VALUE_PHRASE_RE.test(value)) return true;
+  if (/^\d/.test(value)) return true;
+  // A single token is a name, day, or number; a multi-word phrase of names is
+  // also a value ("New Plymouth"). A verb phrase is not.
+  if (!/\s/.test(value)) return true;
+  return value.split(/\s+/).every((word) => /^[A-Z]/.test(word));
+}
+
+/** Replace the last value-like span in the clause head, not the whole clause. */
+function replaceLastValue(head: string, value: string): string | null {
+  const quoted = head.match(/(['“"])[^'”"]+\1\s*$/);
+  if (quoted && quoted.index !== undefined) {
+    return head.slice(0, quoted.index) + value;
+  }
+
+  const slot = head.match(SLOT_PREPOSITION_RE);
+  if (slot && slot.index !== undefined && slot[2].trim().split(/\s+/).length <= 6) {
+    return `${head.slice(0, slot.index)}${slot[1]} ${value}`;
+  }
+
+  // "Meet Sam at 3—sorry, 4": the final token is the value. Reject a verb
+  // phrase, because an action correction is a new act, not a value swap.
+  const last = head.match(/(\S+)\s*$/);
+  if (last && last.index !== undefined && !/\s/.test(value)) {
+    return head.slice(0, last.index) + value;
+  }
+  return null;
+}
+
+function applyOneSpokenCorrection(text: string): string {
+  const separator = text.match(CORRECTION_SEPARATOR_RE);
+  if (!separator || separator.index === undefined) return text;
+  const tail = text.slice(separator.index + separator[0].length);
+  if (!CORRECTION_CUE_START_RE.test(tail)) return text;
+
+  const replacement = takeCorrectionValue(stripCorrectionLead(tail));
+  if (!replacement || !isValuePhrase(replacement.value)) return text;
+
+  const head = text.slice(0, separator.index);
+  const replaced = replaceLastValue(head, replacement.value);
+  if (!replaced) return text;
+
+  const rest = replacement.rest.replace(/^instead\b[,\s]*/i, '');
+  return `${replaced}${rest ? ` ${rest}` : ''}`
+    .replace(/\s+([.,;!?])/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 // A spoken correction replaces an earlier value. Keep only the final value,
-// as the corpus policy requires, before clauses are split.
+// as the corpus policy requires, before clauses are split. The replaced span
+// is found by shape (quoted value, prepositional slot, final token), so the
+// rule is not tied to one sentence.
 function applySpokenCorrection(text: string): string {
   let out = text;
-  // "Send it to Amara—sorry, I meant Anika." → "Send it to Anika."
-  out = out.replace(/(\S+)\s*—\s*(?:sorry,?\s*)?i\s+meant\s+([^.,;!?]+)/i, '$2');
-  // "in the shared folder—sorry, the private folder, …" → "in the private folder, …"
-  out = out.replace(
-    /\b(in|on|at|to|from|into)\s+[^—,;]+?\s*—\s*(?:sorry,?\s*)((?:the|a|an)\s+[^.,;!?]+)/i,
-    '$1 $2'
-  );
-  // "the title to 'A'—actually, call it 'B'" → "the title to 'B'"
-  out = out.replace(
-    /(['“][^'”]+['”])\s*—\s*actually,?\s*(?:call\s+it|make\s+it)\s+(['“][^'”]+['”])/i,
-    '$2'
-  );
+  for (let i = 0; i < 3; i += 1) {
+    const next = applyOneSpokenCorrection(out);
+    if (next === out) break;
+    out = next;
+  }
   return out;
 }
 

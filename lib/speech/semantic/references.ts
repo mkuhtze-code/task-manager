@@ -13,6 +13,42 @@ import {
 
 const PRONOUN_RE = /\b(him|her|them|it|that|this)\b/gi;
 
+// Demonstratives that point at the utterance itself, at the preceding clause,
+// or at the preceding object. The noun decides which one; a bare guess is not
+// allowed.
+const SELF_REFERENCE_NOUN_RE = /^\s+(?:sentence|instruction|quote)\b/i;
+const PROPOSITION_NOUN_RE =
+  /^\s+(?:fact|point|issue|problem|detail|claim|statement|question|story)\b/i;
+const GENERIC_ENTITY_NOUN_RE =
+  /^\s+(?:thing|item|task|job|one|message|note|text|document|file|email)\b/i;
+// An errand, booking or appointment is an event, not an object. The event is
+// the preceding clause, so that clause is its antecedent.
+const EVENT_NOUN_RE =
+  /^\s+(?:errand|appointment|booking|trip|journey|pickup|pick-up|delivery|visit|chore)\b/i;
+// "that we'd do it" uses "that" as a conjunction. There is no referent, so
+// the pronoun is ignored.
+const COMPLEMENTIZER_RE =
+  /^(?:we|i|you|they|he|she|it|there|is|was|were|would|could|should|can|will|do|does|did|has|have|had|means|meant|happened)$/;
+// Words that follow "that" but do not name an object. A demonstrative before
+// one of these is not a noun phrase, so the normal resolver still runs.
+const FUNCTION_WORD_RE =
+  /^(?:we|i|you|they|he|she|it|there|is|was|were|would|could|should|can|will|do|does|did|has|have|had|means|meant|happened|to|for|with|from|in|on|at|by|about|into|over|under|after|before|up|down|out|off|back|again|first|now|later|today|tomorrow|tonight|this|that)$/;
+const TEMPORAL_NOUN_RE =
+  /^\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|morning|afternoon|evening|night|week|weekend|month|year|time|day)\b/i;
+
+/** True when the match sits inside a quoted span. A pronoun in a quote is the
+ * quoted speaker's referent, not the user's. */
+function isInsideQuotedSpan(text: string, index: number): boolean {
+  const before = text.slice(0, index);
+  if ((before.match(/["“”]/g) ?? []).length % 2 === 1) return true;
+  // Count a single quote as an opening quote only when it starts a word, and
+  // as a closing quote only when it ends one. Apostrophes in "don't" do not
+  // count either way.
+  const opens = before.match(/(?:^|[\s(])['‘]/g)?.length ?? 0;
+  const closes = before.match(/['’](?=$|[\s.,;!?])/g)?.length ?? 0;
+  return opens > closes;
+}
+
 export type PriorEntity = {
   label: string;
   kind: 'person' | 'job' | 'task' | 'meeting' | 'quote' | 'thing' | 'unknown';
@@ -235,13 +271,15 @@ export function resolveReferencesInActs(
     ];
     const refs: ReferenceResolution[] = [];
     const previousAct = resolved[resolved.length - 1];
+    // Only a real object is an antecedent. Using the previous clause text
+    // turned "that invoice" into "move the parcel", which is a wrong guess.
     const previousObject =
-      [...resolved].reverse().find((prior) => prior.objectText)?.objectText ??
-      previousAct?.rawSpan ??
-      null;
+      [...resolved].reverse().find((prior) => prior.objectText)?.objectText ?? null;
+    const previousClause = previousAct?.rawSpan ?? null;
     for (const m of act.rawSpan.matchAll(PRONOUN_RE)) {
       const pronoun = m[1];
       const idx = m.index ?? 0;
+      if (isInsideQuotedSpan(act.rawSpan, idx)) continue;
       const after = act.rawSpan.slice(idx + pronoun.length);
       // "I told them I'd check" names the listener, not the task object.
       // "Ask him to send it" still needs him resolved.
@@ -255,13 +293,24 @@ export function resolveReferencesInActs(
       ) {
         continue;
       }
-      // "that fact", "that errand", "this sentence" point at the clause just
-      // before them. The utterance supplies the referent, so do not ask.
-      // "Save this sentence as a note" points at the utterance itself.
-      if (
-        /^(this|that)$/i.test(pronoun) &&
-        /^\s+(?:sentence|message|note|text|quote|instruction)\b/i.test(after)
-      ) {
+      // "this Friday / this afternoon / this week" is temporal, not anaphora.
+      // Check it before the object shortcut, or the date resolves to an object.
+      if (/^(this|that)$/i.test(pronoun) && TEMPORAL_NOUN_RE.test(after)) {
+        continue;
+      }
+      // "that fact" points at the preceding clause (a proposition), not an
+      // object. "This sentence" points at the utterance.
+      if (/^(this|that)$/i.test(pronoun) && PROPOSITION_NOUN_RE.test(after)) {
+        refs.push({
+          pronoun,
+          resolvedTo: previousClause ?? 'this utterance',
+          candidateIds: [],
+          confidence: 'medium',
+          requiresClarification: false,
+        });
+        continue;
+      }
+      if (/^(this|that)$/i.test(pronoun) && SELF_REFERENCE_NOUN_RE.test(after)) {
         refs.push({
           pronoun,
           resolvedTo: 'this utterance',
@@ -271,29 +320,78 @@ export function resolveReferencesInActs(
         });
         continue;
       }
-      if (
-        previousObject &&
-        /^(this|that)$/i.test(pronoun) &&
-        /^\s+(?!(?:we|i|you|they|he|she|it|there|is|was|would|could|should|can|will|do|does|did)\b)[a-z]/i.test(
-          after
-        )
-      ) {
+      // An event noun ("that errand") points at the preceding clause. With no
+      // clause, ask instead of guessing.
+      if (/^(this|that)$/i.test(pronoun) && EVENT_NOUN_RE.test(after)) {
         refs.push({
           pronoun,
-          resolvedTo: previousObject,
-          candidateIds: [previousObject],
+          resolvedTo: previousClause ?? 'this utterance',
+          candidateIds: [],
           confidence: 'medium',
           requiresClarification: false,
         });
         continue;
       }
-      // "this Friday / this afternoon / this week" is temporal, not anaphora
+      // A generic entity noun ("that thing") points at the previous object.
+      // With no object, ask instead of guessing.
+      if (/^(this|that)$/i.test(pronoun) && GENERIC_ENTITY_NOUN_RE.test(after)) {
+        refs.push(
+          previousObject
+            ? {
+                pronoun,
+                resolvedTo: previousObject,
+                candidateIds: [previousObject],
+                confidence: 'medium',
+                requiresClarification: false,
+              }
+            : { pronoun, resolvedTo: null, candidateIds: [], confidence: 'low', requiresClarification: true }
+        );
+        continue;
+      }
+      // Letters only, so "we'd" reads as the complementizer "we".
+      const afterNoun = after.match(/^\s+([\p{L}]+)/u)?.[1]?.toLowerCase();
+      // "not that we'd do it" uses "that" as a conjunction, not a referent.
+      if (/^(this|that)$/i.test(pronoun) && afterNoun && COMPLEMENTIZER_RE.test(afterNoun)) {
+        continue;
+      }
+      // A bare "it" at the end of a clause points at the preceding clause
+      // when that clause is the only local evidence ("I'd check, not that
+      // we'd do it"). A pronoun with a following noun is handled below.
+      if (pronoun.toLowerCase() === 'it' && !afterNoun) {
+        refs.push(
+          previousObject || previousClause
+            ? {
+                pronoun,
+                resolvedTo: previousObject ?? previousClause,
+                candidateIds: previousObject ? [previousObject] : [],
+                confidence: 'medium',
+                requiresClarification: false,
+              }
+            : { pronoun, resolvedTo: null, candidateIds: [], confidence: 'low', requiresClarification: true }
+        );
+        continue;
+      }
+      // "that invoice" resolves only when the antecedent names the same thing.
+      // Otherwise the noun is a real missing referent and must be clarified.
       if (
         /^(this|that)$/i.test(pronoun) &&
-        /^\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|morning|afternoon|evening|night|week|weekend|month|year|time)\b/i.test(
-          after
-        )
+        afterNoun &&
+        !FUNCTION_WORD_RE.test(afterNoun)
       ) {
+        const matchesPrevious = previousObject
+          ? previousObject.toLowerCase().includes(afterNoun)
+          : false;
+        refs.push(
+          matchesPrevious
+            ? {
+                pronoun,
+                resolvedTo: previousObject,
+                candidateIds: [previousObject as string],
+                confidence: 'medium',
+                requiresClarification: false,
+              }
+            : { pronoun, resolvedTo: null, candidateIds: [], confidence: 'low', requiresClarification: true }
+        );
         continue;
       }
       refs.push(resolveOne(pronoun, referencePriors, act.rawSpan, ctx, previousObject));

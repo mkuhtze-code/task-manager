@@ -38,13 +38,14 @@ plus one row per case.
 
 - 73 development records.
 - 0 validation records.
-- 33 held-out records in 33 families, frozen on 2026-12-09.
+- 33 held-out records in 33 families, frozen on 2026-12-09. Run once on
+  2026-12-09; see the held-out section below.
 - All 106 annotations are `reviewed`. Each record names the reviewer.
 - The review was AI-assisted, with a 10% spot check by the owner.
 - Phase B has a separate 48-case diagnostic baseline.
 
-So the scorecard still shows a trend. One reviewer is not two, and the held-out
-set has not been run. Do not use it as a merge gate or a product claim.
+So the scorecard still shows a trend. One reviewer is not two, and one held-out
+run is not a product claim. Do not use it as a merge gate.
 
 ## Clause-level change (2026-12-09)
 
@@ -96,7 +97,61 @@ errand, not a list. Before → after on the 73 development records:
 | Speech/typed parity | 73/73 | 73/73 |
 
 100% is a development-set result, not a field claim. The held-out 33 records
-were not inspected. Per-act recall is 87.9%: long dumps still lose acts.
+were not inspected before this change. Per-act recall is 87.9%: long dumps
+still lose acts.
+
+## Held-out run (2026-12-09)
+
+The 33 held-out records were run once, after commit `07af6c69` and before any
+further rule change. The harness reported aggregate numbers only. Per-record
+results were not kept, so the set stays usable for a later planned evaluation.
+
+| Metric | Development (73) | Held-out (33) |
+|---|---|---|
+| Act recall | 44/44 (100%) | 12/18 (66.7%) |
+| Per-act recall (count proxy) | 51/58 (87.9%) | 13/22 (59.1%) |
+| Anchor recall | 79/123 (64.2%) | 28/43 (65.1%) |
+| False task on boundary | 2/14 (14.3%) | 2/5 (40%) |
+| Speech/typed parity | 73/73 | 33/33 |
+
+The development numbers do not transfer. Act recall drops 33 points and per-act
+recall drops 29 points. Anchor recall holds near 65%. Two of five boundary
+records become a task, which is a safety problem even with a small denominator.
+Only 5 of the 33 held-out records are boundary cases, so the false-task rate
+has a wide range.
+
+This is one run of 33 records. Treat it as a scoreboard, not an accuracy claim.
+Do not tune rules against these records. Use development records to find
+causes, then run held-out again only at a planned milestone.
+
+## Generality pass (2026-12-09, after the held-out run)
+
+The seven fixes from `07af6c69` were checked for rules shaped to the development
+sentences. They now work by shape, not by sentence:
+
+- one shared correction-cue list for the splitter and the composer;
+- one value-swap rule for corrections (recipient, destination, time, quoted
+  value), instead of three hand-written patterns;
+- polite requests in more frames ("will you", "could you please");
+- reported requests with a name, a role, or an auxiliary, not only a name;
+- demonstratives resolve by noun type (fact, errand, object), and a pronoun in
+  a quote is not the user's referent.
+
+Paraphrases are in `lib/speech/__tests__/captureGenerality.test.ts`. They are
+not the corpus sentences.
+
+| Metric | Before generalisation | After |
+|---|---|---|
+| Act recall | 44/44 (100%) | 44/44 (100%) |
+| Per-act recall (count proxy) | 51/58 (87.9%) | 51/58 (87.9%) |
+| Anchor recall | 79/123 (64.2%) | 77/123 (62.6%) |
+| False task on boundary | 2/14 (14.3%) | 2/14 (14.3%) |
+| Speech/typed parity | 73/73 | 73/73 |
+
+Anchor recall falls by two because `The email says "pay within seven days"` is
+now a report, not a proposal. The quoted demand was never the user's task, so
+the old proposal was wrong even though it carried two anchor values. The
+held-out records were not rerun and were not used for these rules.
 
 ## The blocker to a real score
 
