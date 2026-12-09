@@ -19,6 +19,27 @@ import {
   FEATURE_VERSION,
 } from '../v3/types';
 
+// ── Decision identity ─────────────────────────────────────────────
+
+/**
+ * Stable id for the call behind one estimate. The same task keeps the same id
+ * at capture and at completion, so a call is never counted twice.
+ */
+export function decisionIdFor(params: {
+  taskId?: string | null;
+  taskText: string;
+}): string {
+  const fromTask = params.taskId?.trim();
+  if (fromTask) return `dec_${fromTask}`;
+  const slug = params.taskText
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 40);
+  return `dec_${slug || 'untitled'}`;
+}
+
 // ── Log at capture time ───────────────────────────────────────────
 
 export async function logCapturePrediction(params: {
@@ -51,7 +72,9 @@ export async function logCapturePrediction(params: {
     model_version: params.modelVersion ?? MODEL_VERSION,
     algorithm_version: params.algorithmVersion ?? ALGORITHM_VERSION,
     feature_version: params.featureVersion ?? FEATURE_VERSION,
-    decision_id: params.decisionId ?? null,
+    decision_id:
+      params.decisionId ??
+      decisionIdFor({ taskId: params.taskId, taskText: params.taskText }),
   });
 
   return persistPrediction(entry);
@@ -113,7 +136,10 @@ export async function logCompletionOutcome(params: {
     model_version: params.modelVersion ?? MODEL_VERSION,
     algorithm_version: params.algorithmVersion ?? ALGORITHM_VERSION,
     feature_version: params.featureVersion ?? FEATURE_VERSION,
-    decision_id: null,
+    decision_id: decisionIdFor({
+      taskId: params.taskId,
+      taskText: params.taskText,
+    }),
   });
 
   return { observation, prediction };
