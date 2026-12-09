@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
 import { useAuth } from '@/lib/auth/AuthContext';
+import '@/components/auth.css';
 
 type AuthorizationDetails = {
   authorization_id?: string;
@@ -85,32 +86,36 @@ export default function OAuthConsentPage() {
   }
 
   return (
-    <main className="app-shell" style={{ maxWidth: 620, margin: '48px auto', padding: 24 }}>
-      <p style={{ color: 'var(--steel, #2451d4)', fontSize: 12, fontWeight: 700, letterSpacing: '.12em' }}>DOKKIT · CONNECTED ACCESS</p>
-      <h1 style={{ color: 'var(--ink, #1a2933)', fontSize: 30, lineHeight: 1.15, margin: '12px 0' }}>Connect an assistant to Dokkit</h1>
-      {loading ? <p>Checking the authorization request…</p> : null}
-      {error ? <p role="alert" style={{ color: '#b42318' }}>{error}</p> : null}
-      {details ? (
-        <section style={{ border: '1px solid var(--line, #d8d6ce)', borderRadius: 8, padding: 20, marginTop: 24 }}>
-          <p><strong>{details.client?.name || 'An external assistant'}</strong> is requesting access to your Dokkit operational workspace.</p>
-          {details.client?.uri ? <p>Publisher: {details.client.uri}</p> : null}
-          <h2 style={{ fontSize: 16, marginTop: 24 }}>Current MCP capabilities</h2>
-          <ul style={{ paddingLeft: 22, lineHeight: 1.8 }}>
-            <li>Read Today, including commitments, open tasks, capacity and job summaries.</li>
-            <li>Read your Jobs, Meetings and Travel records, including associated job and stop details.</li>
-            <li>Create and update tasks through Dokkit Capture after you explicitly confirm the exact changes in conversation with Claude.</li>
-            <li>Inspect and organise incoming email proposals; email-originated work still requires your approval inside Dokkit.</li>
-          </ul>
-          <h2 style={{ fontSize: 16, marginTop: 24 }}>Access restrictions</h2>
-          <p>Claude has no MCP tools for account or profile management, authentication, security, preferences, notifications, billing, entitlements, or connection administration. It cannot change its own access or call Dokkit's general database or storage APIs.</p>
-          <p style={{ fontSize: 13, color: 'var(--muted, #626b70)' }}>The current MCP release can read all four surfaces and create/update tasks through the Capture engine after explicit conversational confirmation. Direct job, meeting and travel mutations are not enabled yet. Email-originated proposals still require owner approval in Dokkit Incoming. We are keeping this consent description aligned with the tools that are actually deployed. You can revoke this connection from Dokkit's Claude & MCP connection settings.</p>
-          <div style={{ display: 'flex', gap: 12, marginTop: 24, flexWrap: 'wrap' }}>
-            <button type="button" className="btn btn-steel" disabled={busy} onClick={() => void decide('approve')}>{busy ? 'Working…' : 'Approve connection'}</button>
-            <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void decide('deny')}>Deny</button>
-          </div>
-        </section>
-      ) : null}
-      {!loading && !error && !details ? <p>No pending authorization request was found.</p> : null}
+    <main className="auth-shell oauth-shell">
+      <div className="auth-card auth-card--wide">
+        <p className="auth-eyebrow">DOKKIT · CONNECTED ACCESS</p>
+        <h1 className="auth-title">Connect an assistant to Dokkit</h1>
+        {loading ? <p className="auth-sub">Checking the authorization request…</p> : null}
+        {error ? <p role="alert" className="auth-error">{error}</p> : null}
+        {details ? (
+          <section className="oauth-details">
+            <p className="auth-sub">
+              <strong>{details.client?.name || 'An external assistant'}</strong> is requesting access to your Dokkit operational workspace.
+            </p>
+            {details.client?.uri ? <p className="oauth-publisher">Publisher: {details.client.uri}</p> : null}
+            <h2 className="oauth-heading">Current MCP capabilities</h2>
+            <ul className="oauth-list">
+              <li>Read Today, including commitments, open tasks, capacity and job summaries.</li>
+              <li>Read your Jobs, Meetings and Travel records, including associated job and stop details.</li>
+              <li>Create and update tasks through Dokkit Capture after you explicitly confirm the exact changes in conversation with Claude.</li>
+              <li>Inspect and organise incoming email proposals; email-originated work still requires your approval inside Dokkit.</li>
+            </ul>
+            <h2 className="oauth-heading">Access restrictions</h2>
+            <p className="oauth-body">Claude has no MCP tools for account or profile management, authentication, security, preferences, notifications, billing, entitlements, or connection administration. It cannot change its own access or call Dokkit's general database or storage APIs.</p>
+            <p className="oauth-note">The current MCP release can read all four surfaces and create/update tasks through the Capture engine after explicit conversational confirmation. Direct job, meeting and travel mutations are not enabled yet. Email-originated proposals still require owner approval in Dokkit Incoming. We are keeping this consent description aligned with the tools that are actually deployed. You can revoke this connection from Dokkit's Claude & MCP connection settings.</p>
+            <div className="oauth-actions">
+              <button type="button" className="btn btn-steel" disabled={busy} onClick={() => void decide('approve')}>{busy ? 'Working…' : 'Approve connection'}</button>
+              <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void decide('deny')}>Deny</button>
+            </div>
+          </section>
+        ) : null}
+        {!loading && !error && !details ? <p className="auth-sub">No pending authorization request was found.</p> : null}
+      </div>
     </main>
   );
 }

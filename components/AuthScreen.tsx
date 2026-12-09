@@ -1,5 +1,7 @@
 'use client';
 
+import './auth.css';
+
 // Auth UI only. Onboarding lives in components/OnboardingScreen.tsx
 // and is re-exported here so existing imports keep working.
 

@@ -3,16 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
-
-const inputStyle: React.CSSProperties = {
-  width: '100%',
-  border: '1px solid var(--line)',
-  borderRadius: 'var(--radius-sm)',
-  padding: '12px',
-  fontSize: 15,
-  background: 'var(--paper)',
-  boxSizing: 'border-box',
-};
+import '@/components/auth.css';
 
 export default function ResetPassword() {
   const router = useRouter();
@@ -114,7 +105,6 @@ export default function ResetPassword() {
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder="New password"
-              style={inputStyle}
               disabled={loading}
             />
             <input
@@ -122,7 +112,6 @@ export default function ResetPassword() {
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="Confirm new password"
-              style={inputStyle}
               disabled={loading}
             />
             {error && <p className="auth-error">{error}</p>}
