@@ -426,6 +426,12 @@ textarea.contact-input {
     align-items: start;
   }
 
+  /* With no past messages the threads panel is not rendered. One full-width
+     composer reads better than a half-empty two-column grid. */
+  .contact-grid:not(:has(.contact-panel--threads)) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .contact-panel--threads {
     position: sticky;
     top: 16px;
