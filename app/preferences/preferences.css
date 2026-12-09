@@ -202,6 +202,22 @@
   .prefs-content .settings-panel { padding: 14px; }
 }
 
+/* Desktop: the band heads the content column, and the settings nav starts at
+   the band's top edge. No band above a separate nav, no uneven gap. */
+@media (min-width: 761px) {
+  .prefs-page .prefs-body {
+    display: grid;
+    grid-template-columns: 196px minmax(0, 1fr);
+    column-gap: clamp(22px, 4vw, 48px);
+    row-gap: 20px;
+    align-items: start;
+  }
+  .prefs-page .prefs-layout { display: contents; }
+  .prefs-hero { grid-column: 2; grid-row: 1; margin: 0; }
+  .prefs-nav { grid-column: 1; grid-row: 1 / span 2; }
+  .prefs-content { grid-column: 2; grid-row: 2; }
+}
+
 .workday-location-preferences { display: grid; gap: 8px; padding-top: 4px; }
 .workday-location-row { display: grid; grid-template-columns: minmax(90px,1fr) minmax(150px,220px); align-items: center; gap: 12px; color: var(--ink); font-size: 13px; font-weight: 600; }
 .workday-location-row select { width: 100%; min-height: 38px; padding: 0 10px; }
