@@ -83,7 +83,7 @@
   margin: 4px 0 0;
   overflow: hidden;
   color: var(--today-hero-ink);
-  font-size: clamp(1.7rem, 6.6vw, 2.6rem);
+  font-size: clamp(1.45rem, 6vw, 2.6rem);
   font-weight: 790;
   letter-spacing: -0.06em;
   line-height: 1;

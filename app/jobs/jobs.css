@@ -216,10 +216,15 @@
 
 .jobs-shell .jobs-controls__utility {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: max-content minmax(0, 1fr);
   align-items: center;
   gap: 8px;
   min-width: 0;
+}
+
+.jobs-shell .jobs-controls__utility > *:first-child {
+  min-width: max-content;
+  white-space: nowrap;
 }
 
 .jobs-shell .jobs-controls__utility .surface-search,
