@@ -590,3 +590,166 @@
     transition: none;
   }
 }
+
+/* ── Opening task card: the same register as the day, in one card ── */
+
+.today-period-board__sheet-backdrop .today-period-board__sheet {
+  gap: 0;
+  padding: 10px 0 max(18px, env(safe-area-inset-bottom, 0px));
+  border-radius: 22px 22px 0 0;
+  background:
+    radial-gradient(135% 110% at 100% -14%, color-mix(in srgb, var(--today-hero-glow) 28%, transparent) 0%, transparent 58%),
+    linear-gradient(158deg, var(--today-hero-bg) 0%, var(--today-hero-bg-2) 100%);
+  color: var(--today-hero-ink);
+}
+
+.today-period-board__sheet-backdrop .today-period-board__sheet-handle {
+  margin: 0 auto 8px;
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.today-period-board__sheet-backdrop .today-task-sheet__header {
+  align-items: flex-start;
+  padding: 6px 16px 10px;
+  border-bottom: 0;
+}
+
+.today-period-board__sheet-backdrop .today-period-board__eyebrow {
+  color: var(--today-hero-muted);
+  font-size: 9px;
+  font-weight: 780;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.today-period-board__sheet-backdrop .today-task-sheet__identity {
+  gap: 6px;
+}
+
+.today-period-board__sheet-backdrop .today-task-sheet__identity h2 {
+  color: var(--today-hero-ink);
+  font-size: clamp(1.35rem, 5.6vw, 1.7rem);
+  font-weight: 790;
+  letter-spacing: -0.04em;
+  line-height: 1.12;
+}
+
+.today-period-board__sheet-backdrop .today-task-sheet__identity p {
+  color: var(--today-hero-muted);
+  font-size: 11px;
+}
+
+.today-period-board__sheet-backdrop .today-task-sheet__identity p a {
+  color: var(--today-hero-ink);
+}
+
+.today-period-board__sheet-backdrop .today-task-sheet__header > button {
+  border-color: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--today-hero-ink);
+}
+
+.today-period-board__sheet-backdrop .today-task-sheet__facets {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  padding: 2px 16px 14px;
+}
+
+.today-period-board__sheet-backdrop .today-task-sheet__facets > div {
+  padding: 9px 11px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.today-period-board__sheet-backdrop .today-task-sheet__facets span {
+  color: var(--today-hero-muted);
+}
+
+.today-period-board__sheet-backdrop .today-task-sheet__facets strong {
+  color: var(--today-hero-ink);
+}
+
+.today-period-board__sheet-backdrop .today-period-board__trigger {
+  margin: 0 16px 12px;
+  padding: 9px 11px;
+  border-left: 2px solid rgba(255, 255, 255, 0.35);
+  border-radius: 0 8px 8px 0;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--today-hero-muted);
+  font-size: 10.5px;
+}
+
+.today-period-board__sheet-backdrop .today-task-sheet__actions {
+  gap: 9px;
+  padding: 0 16px;
+}
+
+.today-period-board__sheet-backdrop .today-task-sheet__primary button,
+.today-period-board__sheet-backdrop .today-task-sheet__completed {
+  min-height: 48px;
+  border: 1px solid var(--today-hero-ink);
+  border-radius: 12px;
+  background: var(--today-hero-ink);
+  color: #14202a;
+  font-size: 13px;
+  font-weight: 780;
+}
+
+.today-period-board__sheet-backdrop .today-task-sheet__completed {
+  border-color: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--today-hero-ink);
+}
+
+.today-period-board__sheet-backdrop .today-task-sheet__placement > span {
+  color: var(--today-hero-muted);
+  font-size: 8.5px;
+  font-weight: 760;
+  letter-spacing: 0.13em;
+}
+
+.today-period-board__sheet-backdrop .today-task-sheet__placement > div {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.today-period-board__sheet-backdrop .today-task-sheet__placement button,
+.today-period-board__sheet-backdrop .today-task-sheet__secondary button,
+.today-period-board__sheet-backdrop .today-task-sheet__metadata-actions button {
+  min-height: 40px;
+  padding: 6px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--today-hero-ink);
+  font-size: 11px;
+  font-weight: 680;
+}
+
+.today-period-board__sheet-backdrop .today-task-sheet__secondary {
+  gap: 7px;
+}
+
+.today-period-board__sheet-backdrop .today-task-sheet__metadata-actions {
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.today-period-board__sheet-backdrop .today-task-sheet__metadata-actions button {
+  min-height: 34px;
+  border: 0;
+  background: transparent;
+  color: var(--today-hero-muted);
+  font-size: 10px;
+}
+
+@media (min-width: 768px) {
+  .today-period-board__sheet-backdrop .today-period-board__sheet {
+    border-color: rgba(255, 255, 255, 0.16);
+    border-radius: 20px;
+  }
+}

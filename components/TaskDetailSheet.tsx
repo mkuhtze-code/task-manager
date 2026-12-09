@@ -1532,47 +1532,13 @@ export function TaskDetailSheet(props: {
           </p>
         ) : null}
 
-        <div className="task-detail-action-pills" role="group" aria-label="Task actions">
+        <div className="task-detail-action-pills td-hero__chips" role="group" aria-label="Task actions">
           <button
             type="button"
-            className={
-              task.due_today
-                ? 'detail-pill detail-pill-due is-on'
-                : 'detail-pill detail-pill-due'
-            }
+            className={task.due_today ? 'td-chip is-on' : 'td-chip'}
             onClick={() => onToggleDue(task.id, !!task.due_today)}
           >
             Due today
-          </button>
-          {task.estimate_mins > 0 ? (
-            task.status === 'active' ? (
-              <button
-                type="button"
-                className="detail-pill detail-pill-primary"
-                onClick={() => onStop(task.id)}
-              >
-                <StopIcon />
-                Stop
-                <span className="mono">{fmtMins(liveLogged)}</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="detail-pill detail-pill-primary"
-                disabled={startDisabled}
-                onClick={() => onStart(task.id)}
-              >
-                <PlayIcon />
-                Start
-              </button>
-            )
-          ) : null}
-          <button
-            type="button"
-            className="detail-pill detail-pill-done"
-            onClick={handleDone}
-          >
-            Done
           </button>
         </div>
         </header>
@@ -1671,6 +1637,15 @@ export function TaskDetailSheet(props: {
         >
           Delete task
         </button>
+
+        <div className="td-footer">
+          <button type="button" className="td-footer__primary" onClick={handleClose}>
+            Save changes
+          </button>
+          <button type="button" className="td-footer__ghost" onClick={handleDone}>
+            Done
+          </button>
+        </div>
         </div>
       </div>
     </div>
