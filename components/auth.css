@@ -9,7 +9,7 @@
 .auth-shell {
   display: grid;
   place-items: center;
-  min-height: 100dvh;
+  min-height: calc(100dvh - 72px);
   padding: max(24px, env(safe-area-inset-top, 0px)) 16px max(24px, env(safe-area-inset-bottom, 0px));
   background:
     radial-gradient(90% 65% at 50% -10%, color-mix(in srgb, var(--today-hero-glow) 18%, transparent) 0%, transparent 62%),
@@ -232,6 +232,107 @@
   border-left: 3px solid #6fd6a8;
   background: rgba(111, 214, 168, 0.1);
   color: #d9f7e7;
+}
+
+/* Wide variant: the consent screen has more to read than to do. */
+.auth-card--wide {
+  width: min(560px, 100%);
+  max-height: calc(100dvh - 48px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.oauth-details {
+  display: grid;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.oauth-details strong {
+  color: #f7fafc;
+  font-weight: 700;
+}
+
+.oauth-publisher {
+  margin: 0;
+  color: rgba(228, 238, 248, 0.55);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.oauth-heading {
+  margin: 10px 0 0;
+  color: rgba(228, 238, 248, 0.7);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.oauth-list {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.oauth-list li {
+  position: relative;
+  padding-left: 16px;
+  color: rgba(240, 246, 250, 0.85);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.oauth-list li::before {
+  content: '';
+  position: absolute;
+  top: 7px;
+  left: 2px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #9fd0ff;
+}
+
+.oauth-body,
+.oauth-note {
+  margin: 0;
+  color: rgba(228, 238, 248, 0.75);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.oauth-note {
+  padding: 9px 11px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(228, 238, 248, 0.55);
+  font-size: 10.5px;
+}
+
+.oauth-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.oauth-actions .btn {
+  width: auto;
+  flex: 1 1 160px;
+}
+
+.auth-card .btn-secondary {
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f4f7f8;
+}
+
+.auth-card .btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.15);
 }
 
 @keyframes auth-rise {
