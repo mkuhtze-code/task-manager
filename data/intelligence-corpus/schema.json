@@ -89,7 +89,7 @@
       "required": ["interaction_mode", "semantic_acts", "rationale"],
       "properties": {
         "interaction_mode": {
-          "enum": ["act", "preserve", "answer", "clarify", "no_op"]
+          "enum": ["act", "preserve", "answer", "clarify", "no_op", "list_change"]
         },
         "semantic_acts": {
           "type": "array",

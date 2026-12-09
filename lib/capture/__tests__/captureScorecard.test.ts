@@ -24,7 +24,7 @@ type CorpusRecord = {
   capabilities: string[];
   difficulty: string;
   expected: {
-    interaction_mode: 'act' | 'preserve' | 'answer' | 'clarify' | 'no_op';
+    interaction_mode: 'act' | 'preserve' | 'answer' | 'clarify' | 'no_op' | 'list_change';
     semantic_acts: Array<{
       act_type: string;
       predicate: string;
@@ -153,7 +153,11 @@ function addToGroup(group: GroupScore, row: CaseRow): void {
     group.anchorChecks += row.anchorChecks;
     group.anchorHit += row.anchorHit;
   }
-  if (row.expected === 'preserve' || row.expected === 'no_op') {
+  if (
+    row.expected === 'preserve' ||
+    row.expected === 'no_op' ||
+    row.expected === 'list_change'
+  ) {
     group.boundaryCases += 1;
     if (row.typedMode === 'task') group.falseTask += 1;
   }
@@ -285,8 +289,12 @@ describe('Capture scorecard — development corpus (diagnostic only)', () => {
 
     const actCases = rows.filter((row) => row.expected === 'act');
     const boundaryCases = rows.filter(
-      (row) => row.expected === 'preserve' || row.expected === 'no_op'
+      (row) =>
+        row.expected === 'preserve' ||
+        row.expected === 'no_op' ||
+        row.expected === 'list_change'
     );
+    const listChangeCases = rows.filter((row) => row.expected === 'list_change');
     const anchorChecks = rows.reduce((sum, row) => sum + row.anchorChecks, 0);
     const anchorHit = rows.reduce((sum, row) => sum + row.anchorHit, 0);
     const expectedActs = actCases.reduce((sum, row) => sum + row.expectedActs, 0);
@@ -318,6 +326,12 @@ describe('Capture scorecard — development corpus (diagnostic only)', () => {
           total: expectedActs,
           rate: rate(coveredActs, expectedActs),
           note: 'count proxy: usable proposals capped by expected requested work acts; argument roles are not matched',
+        },
+        listChangeNoTask: {
+          hit: listChangeCases.filter((row) => row.typedMode !== 'task').length,
+          total: listChangeCases.length,
+          rate: rate(listChangeCases.filter((row) => row.typedMode !== 'task').length, listChangeCases.length),
+          note: 'a task proposal for a list change is wrong; the typed compiler does not expose the list intent, so routing to the list is not confirmed here',
         },
         speechTypedParity: { hit: rows.filter((row) => row.parity).length, total: rows.length, rate: rate(rows.filter((row) => row.parity).length, rows.length) },
         typedSpeechModeDisagreements: rows.filter((row) => row.typedMode !== row.speechMode).map((row) => row.id),
@@ -353,7 +367,8 @@ describe('Capture scorecard — development corpus (diagnostic only)', () => {
       `Records: ${records.length} development, ${summary.corpus.validation} validation, ${summary.corpus.heldOut} held-out.`,
       `Annotation status: ${Object.entries(statusCounts).map(([status, count]) => `${status}=${count}`).join(', ')}.`,
       `Act recall: ${formatRate(summary.metrics.actRecall.hit, summary.metrics.actRecall.total)}.`,
-      `False task on preserve/no_op: ${formatRate(summary.metrics.falseTaskOnBoundary.hit, summary.metrics.falseTaskOnBoundary.total)}.`,
+      `False task on preserve/no_op/list_change: ${formatRate(summary.metrics.falseTaskOnBoundary.hit, summary.metrics.falseTaskOnBoundary.total)}.`,
+      `List change without a task proposal: ${formatRate(summary.metrics.listChangeNoTask.hit, summary.metrics.listChangeNoTask.total)}.`,
       `Anchor recall: ${formatRate(summary.metrics.anchorRecall.hit, summary.metrics.anchorRecall.total)}.`,
       `Per-act recall (count proxy): ${formatRate(summary.metrics.perActRecall.hit, summary.metrics.perActRecall.total)}.`,
       `Speech/typed parity: ${formatRate(summary.metrics.speechTypedParity.hit, summary.metrics.speechTypedParity.total)}.`,

@@ -64,6 +64,7 @@
     "Batch 002 broadens compositional coverage across cross-domain sequencing, quoted commands, conditional actions, corrections, uncertainty, references, and non-action boundaries.",
     "Domains are descriptive tags; capabilities are cross-domain.",
     "Runtime must not use this corpus as a nearest-sentence lookup table.",
+    "List maintenance is labelled list_change, not act: the product performs the list edit, so a task would duplicate it. See the rubric, check 8.",
     "Annotation-status counts are reported separately from example/split counts.",
     "Before moving records into validation or held_out, review labels independently and keep each family_id wholly within one split."
   ]

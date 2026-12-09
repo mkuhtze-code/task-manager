@@ -26,7 +26,7 @@ type CorpusRecord = {
   difficulty: string;
   context?: Record<string, unknown>;
   expected: {
-    interaction_mode: 'act' | 'preserve' | 'answer' | 'clarify' | 'no_op';
+    interaction_mode: 'act' | 'preserve' | 'answer' | 'clarify' | 'no_op' | 'list_change';
     semantic_acts: Array<Record<string, unknown>>;
     rationale: string;
   };

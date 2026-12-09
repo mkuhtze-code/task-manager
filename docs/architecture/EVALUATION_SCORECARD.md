@@ -15,7 +15,8 @@ It reports these metrics with explicit numerators and denominators:
 | Metric | Meaning |
 |---|---|
 | Act recall | An expected `act` record produces at least one usable proposal. |
-| False task on boundary | A `preserve` or `no_op` record produces a usable proposal. This is the safety metric. |
+| False task on boundary | A `preserve`, `no_op` or `list_change` record produces a usable proposal. This is the safety metric. |
+| List change without a task | A `list_change` record produces no task proposal. The typed compiler does not expose the list intent, so this does not confirm routing. |
 | Anchor recall | Expected argument values appear in a proposal summary or source span. This is a proxy, not full semantic accuracy. |
 | Speech/typed parity | Both paths produce the same usable proposal summaries. |
 | Compiler latency | In-process p50, p95 and max for the deterministic compiler. |
