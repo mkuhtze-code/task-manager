@@ -48,6 +48,16 @@ describe('spoken correction is a value swap, not a sentence pattern', () => {
     expect(u.reasons).not.toContain('ambiguous_reference');
   });
 
+  it.each([
+    'Change the title to “Quarterly review”—actually, call it “Q3 review” instead.',
+    'Change the title to ‘Quarterly review’—actually, call it ‘Q3 review’ instead.',
+  ])('merges a correction with curly quotes: %s', (raw) => {
+    const u = composeSemanticUtterance(raw);
+    expect(u.rawText).toContain('Q3 review');
+    expect(u.rawText).not.toContain('Quarterly');
+    expect(u.reasons).not.toContain('ambiguous_reference');
+  });
+
   it('does not replace a whole action correction with a value', () => {
     const u = composeSemanticUtterance('Call Mark—actually, email Sarah instead.');
     expect(u.rawText).toContain('Call Mark');
