@@ -179,7 +179,7 @@ describe('composition — encounter-triggered actions', () => {
     expect(action?.evidence.some((item) => item.signal === 'event_trigger_attached')).toBe(true);
   });
 
-  it('continues to block unsupported when/once conditions', () => {
+  it('attaches when/once conditions without blocking the act', () => {
     for (const raw of [
       'Email Sarah when the quote arrives.',
       'Email Sarah once the quote arrives.',
@@ -188,9 +188,25 @@ describe('composition — encounter-triggered actions', () => {
       const utterance = composeSemanticUtterance(raw);
       const action = utterance.acts.find((act) => act.actionVerb === 'email');
       expect(action?.condition).toBeTruthy();
-      expect(action?.blocksTaskCreation).toBe(true);
-      expect(action?.evidence.some((item) => item.signal === 'conditional_blocks_auto')).toBe(true);
+      expect(action?.blocksTaskCreation).toBe(false);
+      expect(
+        action?.evidence.some(
+          (item) =>
+            item.signal === 'conditional_attached' || item.signal === 'event_trigger_attached'
+        )
+      ).toBe(true);
     }
+  });
+
+  it('keeps a conditional request as an act with its condition', () => {
+    const utterance = composeSemanticUtterance('If the client approves, order the materials.');
+    expect(utterance.acts).toHaveLength(1);
+    expect(utterance.acts[0]).toMatchObject({
+      kind: 'action',
+      actionVerb: 'order',
+      blocksTaskCreation: false,
+    });
+    expect(utterance.acts[0].condition).toBeTruthy();
   });
 });
 

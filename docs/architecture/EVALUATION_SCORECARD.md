@@ -45,6 +45,24 @@ plus one row per case.
 So the scorecard still shows a trend. One reviewer is not two, and the held-out
 set has not been run. Do not use it as a merge gate or a product claim.
 
+## Clause-level change (2026-12-09)
+
+Safety and polarity are now decided per clause, not per dump. Before → after on
+the 73 development records:
+
+| Metric | Before | After |
+|---|---|---|
+| Act recall | 17/45 (37.8%) | 26/45 (57.8%) |
+| Per-act recall (count proxy) | 18/59 (30.5%) | 27/59 (45.8%) |
+| Anchor recall | 29/128 (22.7%) | 49/128 (38.3%) |
+| False task on boundary | 2/13 (15.4%) | 2/13 (15.4%) |
+
+The per-act score counts usable proposals, capped by the requested work acts. It
+does not match roles. Three fixes drove the gain: a negated or conditional
+clause no longer blocks its siblings; a bare retraction cancels only the act it
+follows; and the structural list catcher no longer reads a task dump as a list.
+Held-out records were not inspected.
+
 ## The blocker to a real score
 
 The corpus has 106 reviewed records. It needs 300–500 reviewed day dumps

@@ -61,6 +61,8 @@ type CaseRow = {
   parity: boolean;
   anchorChecks: number;
   anchorHit: number;
+  expectedActs: number;
+  coveredActs: number;
   typedLatencyMs: number;
 };
 
@@ -236,6 +238,16 @@ describe('Capture scorecard — development corpus (diagnostic only)', () => {
 
       const typedSummaries = actionSummaries(typed);
       const speechSummaries = actionSummaries(speech);
+      // Count proxy for per-act coverage: a case with three requested work
+      // acts needs three usable proposals. Roles are not matched here, so a
+      // covered act may still bind the wrong argument.
+      const expectedActs = record.expected.semantic_acts.filter(
+        (act) =>
+          act.act_type === 'action' &&
+          act.polarity !== 'negative' &&
+          act.modality !== 'prohibited'
+      ).length;
+      const coveredActs = Math.min(typedSummaries.length, expectedActs);
       const row: CaseRow = {
         id: record.id,
         expected: record.expected.interaction_mode,
@@ -248,6 +260,8 @@ describe('Capture scorecard — development corpus (diagnostic only)', () => {
           typedSummaries.every((summary, index) => summary === speechSummaries[index]),
         anchorChecks,
         anchorHit,
+        expectedActs,
+        coveredActs,
         typedLatencyMs: typedLatency,
       };
       rows.push(row);
@@ -275,6 +289,8 @@ describe('Capture scorecard — development corpus (diagnostic only)', () => {
     );
     const anchorChecks = rows.reduce((sum, row) => sum + row.anchorChecks, 0);
     const anchorHit = rows.reduce((sum, row) => sum + row.anchorHit, 0);
+    const expectedActs = actCases.reduce((sum, row) => sum + row.expectedActs, 0);
+    const coveredActs = actCases.reduce((sum, row) => sum + row.coveredActs, 0);
     const statusCounts = records.reduce<Record<string, number>>((counts, record) => {
       counts[record.annotation.review_status] =
         (counts[record.annotation.review_status] ?? 0) + 1;
@@ -297,6 +313,12 @@ describe('Capture scorecard — development corpus (diagnostic only)', () => {
         actRecall: { hit: actCases.filter((row) => row.typedMode === 'task').length, total: actCases.length, rate: rate(actCases.filter((row) => row.typedMode === 'task').length, actCases.length) },
         falseTaskOnBoundary: { hit: boundaryCases.filter((row) => row.typedMode === 'task').length, total: boundaryCases.length, rate: rate(boundaryCases.filter((row) => row.typedMode === 'task').length, boundaryCases.length) },
         anchorRecall: { hit: anchorHit, total: anchorChecks, rate: rate(anchorHit, anchorChecks) },
+        perActRecall: {
+          hit: coveredActs,
+          total: expectedActs,
+          rate: rate(coveredActs, expectedActs),
+          note: 'count proxy: usable proposals capped by expected requested work acts; argument roles are not matched',
+        },
         speechTypedParity: { hit: rows.filter((row) => row.parity).length, total: rows.length, rate: rate(rows.filter((row) => row.parity).length, rows.length) },
         typedSpeechModeDisagreements: rows.filter((row) => row.typedMode !== row.speechMode).map((row) => row.id),
         latencyMs: {
@@ -319,6 +341,8 @@ describe('Capture scorecard — development corpus (diagnostic only)', () => {
         parity: row.parity,
         anchorChecks: row.anchorChecks,
         anchorHit: row.anchorHit,
+        expectedActs: row.expectedActs,
+        coveredActs: row.coveredActs,
       })),
     };
 
@@ -331,6 +355,7 @@ describe('Capture scorecard — development corpus (diagnostic only)', () => {
       `Act recall: ${formatRate(summary.metrics.actRecall.hit, summary.metrics.actRecall.total)}.`,
       `False task on preserve/no_op: ${formatRate(summary.metrics.falseTaskOnBoundary.hit, summary.metrics.falseTaskOnBoundary.total)}.`,
       `Anchor recall: ${formatRate(summary.metrics.anchorRecall.hit, summary.metrics.anchorRecall.total)}.`,
+      `Per-act recall (count proxy): ${formatRate(summary.metrics.perActRecall.hit, summary.metrics.perActRecall.total)}.`,
       `Speech/typed parity: ${formatRate(summary.metrics.speechTypedParity.hit, summary.metrics.speechTypedParity.total)}.`,
       `Compiler latency: p50=${summary.metrics.latencyMs.p50}ms, p95=${summary.metrics.latencyMs.p95}ms, max=${summary.metrics.latencyMs.max}ms.`,
       ...groupTable('By domain', sortedDomains),
