@@ -79,6 +79,25 @@ verbs. Before → after on the 73 development records:
 The anchor denominator fell from 128 to 123 when one record moved to
 `list_change`. Held-out records were not inspected.
 
+## Clause frames and local referents (2026-12-09)
+
+Corrections keep only the final value. A demonstrative that points at the
+previous clause ("that fact", "that errand") no longer asks for a referent.
+A polite request in question form is an act. A "without" phrase limits the
+act; it does not negate it. A source phrase ("from the supplier") marks an
+errand, not a list. Before → after on the 73 development records:
+
+| Metric | Before | After |
+|---|---|---|
+| Act recall | 36/44 (81.8%) | 44/44 (100%) |
+| Per-act recall (count proxy) | 43/58 (74.1%) | 51/58 (87.9%) |
+| Anchor recall | 67/123 (54.5%) | 79/123 (64.2%) |
+| False task on boundary | 2/14 (14.3%) | 2/14 (14.3%) |
+| Speech/typed parity | 73/73 | 73/73 |
+
+100% is a development-set result, not a field claim. The held-out 33 records
+were not inspected. Per-act recall is 87.9%: long dumps still lose acts.
+
 ## The blocker to a real score
 
 The corpus has 106 reviewed records. It needs 300–500 reviewed day dumps

@@ -59,7 +59,7 @@ function splitClauses(text: string): string[] {
     if (!looksGlued) return multi.map((c) => c.raw.trim());
   }
   const parts = text
-    .split(/(?<=[.!?])\s+|\s+—\s+|\s+;\s+|\s+\bbut\b\s+|\s+\band\s+(?=tell\b|ask\b)|\s*,\s*wait,?\s+|\s+\bOh,?\s+and\b\s+|\s+\bSo\s+(?:let'?s|lets)\b\s+/i)
+    .split(/(?<=[.!?])\s+|\s*—\s*(?!(?:sorry|actually|no,?\s+wait|i\s+meant|rather)\b)|\s+;\s+|\s+\bbut\b\s+|\s+\band\s+(?=tell\b|ask\b)|\s*,\s*wait,?\s+|\s+\bOh,?\s+and\b\s+|\s+\bSo\s+(?:let'?s|lets)\b\s+/i)
     .map((s) => s.trim())
     .filter(Boolean);
   if (parts.length >= 2) return parts;
@@ -69,6 +69,15 @@ function splitClauses(text: string): string[] {
 
 const COUNTERFACTUAL_CLAUSE_RE =
   /\b(?:if\s+i\s+ever|if\s+we\s+ever|i['’]d|we['’]d|i\s+would|we\s+would|would\s+have|could\s+have|might\s+have|one\s+day|some\s+day|someday)\b/i;
+
+// "Can you find a time…?" asks the listener to act. It is a request, not a
+// question about a fact. "Can you remind me whether…" stays a question.
+function isPoliteRequest(span: string, hasActionVerb: boolean): boolean {
+  if (!hasActionVerb) return false;
+  if (!/^\s*(?:can|could|would)\s+you\b/i.test(span)) return false;
+  if (/\bremind\s+me\s+(?:whether|if)\b/i.test(span)) return false;
+  return true;
+}
 
 function classifyClause(span: string, temporals: TemporalReference[], sourceSpan: string = span): SemanticAct {
   const evidence: SemanticAct['evidence'] = [];
@@ -106,6 +115,8 @@ function classifyClause(span: string, temporals: TemporalReference[], sourceSpan
     blocksTaskCreation = true;
     evidence.push({ signal: 'day_planning_context', source: 'compose' });
   } else if (
+    // "Can you find a time…?" is a request in question form, not a question.
+    !isPoliteRequest(correctedSpan, hasActionVerb) &&
     // A polite reminder is a request, not a question. "remind me whether"
     // does not match the frame and still falls through to question.
     !isPoliteReminderRequest(correctedSpan) &&
@@ -279,12 +290,32 @@ function classifyClause(span: string, temporals: TemporalReference[], sourceSpan
   };
 }
 
+// A spoken correction replaces an earlier value. Keep only the final value,
+// as the corpus policy requires, before clauses are split.
+function applySpokenCorrection(text: string): string {
+  let out = text;
+  // "Send it to Amara—sorry, I meant Anika." → "Send it to Anika."
+  out = out.replace(/(\S+)\s*—\s*(?:sorry,?\s*)?i\s+meant\s+([^.,;!?]+)/i, '$2');
+  // "in the shared folder—sorry, the private folder, …" → "in the private folder, …"
+  out = out.replace(
+    /\b(in|on|at|to|from|into)\s+[^—,;]+?\s*—\s*(?:sorry,?\s*)((?:the|a|an)\s+[^.,;!?]+)/i,
+    '$1 $2'
+  );
+  // "the title to 'A'—actually, call it 'B'" → "the title to 'B'"
+  out = out.replace(
+    /(['“][^'”]+['”])\s*—\s*actually,?\s*(?:call\s+it|make\s+it)\s+(['“][^'”]+['”])/i,
+    '$2'
+  );
+  return out;
+}
+
 export function composeSemanticUtterance(
   rawText: string,
   normalisation?: NormalisationResult,
   context?: SpeechUnderstandingContext | null
 ): SemanticUtterance {
-  const normalisedText = normalisation?.normalisedText ?? rawText.trim();
+  rawText = applySpokenCorrection(rawText);
+  const normalisedText = applySpokenCorrection(normalisation?.normalisedText ?? rawText.trim());
   const rawTemporals = normalisation?.temporals ?? [];
   const temporals = resolveTemporalOverlaps(normalisedText || rawText, rawTemporals);
 

@@ -51,7 +51,8 @@ function resolveOne(
   pronoun: string,
   priors: PriorEntity[],
   clause: string,
-  ctx?: SpeechUnderstandingContext | null
+  ctx?: SpeechUnderstandingContext | null,
+  previousObject?: string | null
 ): ReferenceResolution {
   const p = pronoun.toLowerCase();
 
@@ -153,6 +154,17 @@ function resolveOne(
         requiresClarification: true,
       };
     }
+    // "Call it 'Q3 review'" after "Change the title" refers to the object of
+    // the act just before it in the same utterance.
+    if (previousObject) {
+      return {
+        pronoun: p,
+        resolvedTo: previousObject,
+        candidateIds: [previousObject],
+        confidence: 'medium',
+        requiresClarification: false,
+      };
+    }
     return { pronoun: p, resolvedTo: null, candidateIds: [], confidence: 'low', requiresClarification: true };
   }
 
@@ -222,10 +234,59 @@ export function resolveReferencesInActs(
       ...(nearestPeople.length ? nearestPeople : priors.filter((prior) => prior.kind === 'person')),
     ];
     const refs: ReferenceResolution[] = [];
+    const previousAct = resolved[resolved.length - 1];
+    const previousObject =
+      [...resolved].reverse().find((prior) => prior.objectText)?.objectText ??
+      previousAct?.rawSpan ??
+      null;
     for (const m of act.rawSpan.matchAll(PRONOUN_RE)) {
       const pronoun = m[1];
       const idx = m.index ?? 0;
       const after = act.rawSpan.slice(idx + pronoun.length);
+      // "I told them I'd check" names the listener, not the task object.
+      // "Ask him to send it" still needs him resolved.
+      const listener = act.rawSpan
+        .match(/\b(?:told|asked|tell|ask|tells|asks)\s+(him|her|them)\b/i)?.[1]
+        ?.toLowerCase();
+      if (
+        listener &&
+        pronoun.toLowerCase() === listener &&
+        /^\s+(?:that\s+)?(?:i|we)(?:'d|’d|\s+would|\s+will|'ll|’ll)\b/i.test(after)
+      ) {
+        continue;
+      }
+      // "that fact", "that errand", "this sentence" point at the clause just
+      // before them. The utterance supplies the referent, so do not ask.
+      // "Save this sentence as a note" points at the utterance itself.
+      if (
+        /^(this|that)$/i.test(pronoun) &&
+        /^\s+(?:sentence|message|note|text|quote|instruction)\b/i.test(after)
+      ) {
+        refs.push({
+          pronoun,
+          resolvedTo: 'this utterance',
+          candidateIds: [],
+          confidence: 'medium',
+          requiresClarification: false,
+        });
+        continue;
+      }
+      if (
+        previousObject &&
+        /^(this|that)$/i.test(pronoun) &&
+        /^\s+(?!(?:we|i|you|they|he|she|it|there|is|was|would|could|should|can|will|do|does|did)\b)[a-z]/i.test(
+          after
+        )
+      ) {
+        refs.push({
+          pronoun,
+          resolvedTo: previousObject,
+          candidateIds: [previousObject],
+          confidence: 'medium',
+          requiresClarification: false,
+        });
+        continue;
+      }
       // "this Friday / this afternoon / this week" is temporal, not anaphora
       if (
         /^(this|that)$/i.test(pronoun) &&
@@ -235,7 +296,7 @@ export function resolveReferencesInActs(
       ) {
         continue;
       }
-      refs.push(resolveOne(pronoun, referencePriors, act.rawSpan, ctx));
+      refs.push(resolveOne(pronoun, referencePriors, act.rawSpan, ctx, previousObject));
     }
     // Only treat "the job/quote/…" as anaphora when the act is not already a clear
     // create with a person object (topic phrases like "about the quote" are not refs).
