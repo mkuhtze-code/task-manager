@@ -1,10 +1,10 @@
-
 'use client';
 
 import { FormEvent, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
 import AppHeader from '@/components/AppHeader';
+import './contact.css';
 
 type Reply = {
   id: string;
@@ -197,219 +197,202 @@ export default function ContactPage() {
   }
 
   return (
-    <div className="app-shell">
+    <div className="app-shell contact-page">
       <AppHeader title="Contact us" utilityDoneHref="/" />
 
-      <div className="settings-panel" style={{ marginTop: 'var(--space-5)' }}>
-        <div className="settings-panel-title">Contact Dokkit</div>
-        <p
-          style={{
-            fontSize: 13,
-            color: 'var(--ink-muted)',
-            lineHeight: 1.5,
-            margin: 0,
-          }}
-        >
+      <header className="contact-hero">
+        <p className="contact-hero__eyebrow">Dokkit · Support</p>
+        <h1>Tell us what happened.</h1>
+        <p className="contact-hero__read">
           Questions, billing help, or something that isn’t working — write here
           and we’ll get back to you. You can also email{' '}
           <a href="mailto:support@dokkit.space">support@dokkit.space</a>.
         </p>
+        <div className="contact-hero__meta">
+          <span>One thread per question</span>
+          <span>Replies by email</span>
+        </div>
+      </header>
 
-        {sent ? (
-          <p className="auth-sent" style={{ marginTop: 16 }}>
-            Message sent. We’ll reply by email when we can.
-          </p>
-        ) : (
-          <form
-            onSubmit={handleSubmit}
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 'var(--space-3)',
-              marginTop: 16,
-            }}
+      <div className="contact-grid">
+        <section className="contact-panel" aria-labelledby="contact-composer-title">
+          <div className="contact-panel__head">
+            <h2 className="contact-panel__title" id="contact-composer-title">
+              New message
+            </h2>
+            <p className="contact-panel__note">{loading ? 'Sending' : 'Compose'}</p>
+          </div>
+
+          {sent ? (
+            <p className="contact-sent" role="status">
+              Message sent. We’ll reply by email when we can.
+            </p>
+          ) : (
+            <form onSubmit={handleSubmit} className="contact-form">
+              <label className="contact-field">
+                <span>Topic</span>
+                <select
+                  value={subject}
+                  onChange={(e) => setSubject(e.target.value)}
+                  disabled={loading}
+                  className="contact-input"
+                >
+                  <option value="General">General</option>
+                  <option value="Billing">Billing</option>
+                  <option value="Technical">Something isn’t working</option>
+                  <option value="Account">Account</option>
+                  <option value="Other">Other</option>
+                </select>
+              </label>
+
+              {!session && (
+                <>
+                  <label className="contact-field">
+                    <span>Name <small>(optional)</small></span>
+                    <input
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      disabled={loading || anonymous}
+                      className="contact-input"
+                    />
+                  </label>
+                  <label className="contact-field">
+                    <span>
+                      Email {!anonymous ? <small>(so we can reply)</small> : null}
+                    </span>
+                    <input
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      disabled={loading || anonymous}
+                      className="contact-input"
+                    />
+                  </label>
+                </>
+              )}
+
+              <label className="contact-field">
+                <span>Message</span>
+                <textarea
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
+                  placeholder="How can we help?"
+                  rows={5}
+                  className="contact-input feedback-textarea"
+                  disabled={loading}
+                />
+              </label>
+
+              <label className="contact-anon feedback-anon-row">
+                <input
+                  type="checkbox"
+                  checked={anonymous}
+                  onChange={(e) => setAnonymous(e.target.checked)}
+                  disabled={loading}
+                />
+                <span>Send anonymously (we may not be able to reply)</span>
+              </label>
+
+              {error ? (
+                <p className="contact-error" role="alert">{error}</p>
+              ) : null}
+
+              <div className="contact-form__actions">
+                <button type="submit" className="btn btn-steel" disabled={loading}>
+                  {loading ? 'Sending…' : 'Send message'}
+                </button>
+              </div>
+            </form>
+          )}
+        </section>
+
+        {session && threads.length > 0 && (
+          <section
+            className="contact-panel contact-panel--threads"
+            aria-labelledby="contact-threads-title"
           >
-            <label style={{ fontSize: 13, color: 'var(--ink-muted)' }}>
-              Topic
-              <select
-                value={subject}
-                onChange={(e) => setSubject(e.target.value)}
-                disabled={loading}
-                style={{ display: 'block', width: '100%', marginTop: 6 }}
-              >
-                <option value="General">General</option>
-                <option value="Billing">Billing</option>
-                <option value="Technical">Something isn’t working</option>
-                <option value="Account">Account</option>
-                <option value="Other">Other</option>
-              </select>
-            </label>
-
-            {!session && (
-              <>
-                <label style={{ fontSize: 13, color: 'var(--ink-muted)' }}>
-                  Name (optional)
-                  <input
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    disabled={loading || anonymous}
-                    style={{ display: 'block', width: '100%', marginTop: 6 }}
-                  />
-                </label>
-                <label style={{ fontSize: 13, color: 'var(--ink-muted)' }}>
-                  Email {!anonymous ? '(so we can reply)' : ''}
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    disabled={loading || anonymous}
-                    style={{ display: 'block', width: '100%', marginTop: 6 }}
-                  />
-                </label>
-              </>
-            )}
-
-            <label style={{ fontSize: 13, color: 'var(--ink-muted)' }}>
-              Message
-              <textarea
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                placeholder="How can we help?"
-                rows={5}
-                className="feedback-textarea"
-                disabled={loading}
-                style={{ display: 'block', width: '100%', marginTop: 6 }}
-              />
-            </label>
-
-            <label className="feedback-anon-row">
-              <input
-                type="checkbox"
-                checked={anonymous}
-                onChange={(e) => setAnonymous(e.target.checked)}
-                disabled={loading}
-              />
-              <span>Send anonymously (we may not be able to reply)</span>
-            </label>
-
-            {error ? (
-              <p style={{ color: 'var(--hazard)', fontSize: 13 }}>{error}</p>
-            ) : null}
-
-            <button type="submit" className="btn btn-steel" disabled={loading}>
-              {loading ? 'Sending…' : 'Send message'}
-            </button>
-          </form>
+            <div className="contact-panel__head">
+              <h2 className="contact-panel__title" id="contact-threads-title">
+                Your messages
+              </h2>
+              <p className="contact-panel__note">{threads.length} total</p>
+            </div>
+            <ul className="contact-threads">
+              {threads.map((item) => {
+                const replies = repliesById[item.id] || [];
+                const unread = hasUnreadAdminReply(item, replies);
+                const open = expandedId === item.id;
+                return (
+                  <li key={item.id} className="contact-thread">
+                    <button
+                      type="button"
+                      onClick={() => openThread(item.id)}
+                      className="contact-thread__summary"
+                      aria-expanded={open}
+                    >
+                      <span
+                        className="contact-thread__message"
+                        data-unread={unread ? 'true' : undefined}
+                      >
+                        {item.message.slice(0, 120)}
+                        {item.message.length > 120 ? '…' : ''}
+                      </span>
+                      <span className="contact-thread__meta">
+                        {new Date(item.created_at).toLocaleString()}
+                        {unread ? (
+                          <span className="contact-thread__unread">Reply</span>
+                        ) : null}
+                      </span>
+                    </button>
+                    {open && (
+                      <div className="contact-thread__body">
+                        {replies.map((r) => (
+                          <div
+                            key={r.id}
+                            className="contact-reply"
+                            data-author={r.author_type}
+                          >
+                            <strong>
+                              {r.author_type === 'admin' ? 'Dokkit' : 'You'}
+                            </strong>
+                            <p>{r.message}</p>
+                          </div>
+                        ))}
+                        <div className="contact-thread__composer">
+                          <textarea
+                            value={replyDraft[item.id] || ''}
+                            onChange={(e) =>
+                              setReplyDraft((prev) => ({
+                                ...prev,
+                                [item.id]: e.target.value,
+                              }))
+                            }
+                            rows={2}
+                            placeholder="Write a reply…"
+                            className="contact-input feedback-textarea"
+                          />
+                          <button
+                            type="button"
+                            className="btn btn-ghost"
+                            disabled={replySending[item.id]}
+                            onClick={() => sendReply(item.id)}
+                          >
+                            {replySending[item.id] ? 'Sending…' : 'Reply'}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
         )}
       </div>
 
-      {session && threads.length > 0 && (
-        <div className="settings-panel" style={{ marginTop: 'var(--space-5)' }}>
-          <div className="settings-panel-title">Your messages</div>
-          <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-            {threads.map((item) => {
-              const replies = repliesById[item.id] || [];
-              const unread = hasUnreadAdminReply(item, replies);
-              const open = expandedId === item.id;
-              return (
-                <li
-                  key={item.id}
-                  style={{
-                    borderTop: '1px solid var(--line)',
-                    padding: '12px 0',
-                  }}
-                >
-                  <button
-                    type="button"
-                    onClick={() => openThread(item.id)}
-                    style={{
-                      all: 'unset',
-                      cursor: 'pointer',
-                      display: 'block',
-                      width: '100%',
-                    }}
-                  >
-                    <span style={{ fontSize: 13, fontWeight: unread ? 600 : 400 }}>
-                      {item.message.slice(0, 120)}
-                      {item.message.length > 120 ? '…' : ''}
-                    </span>
-                    <span
-                      style={{
-                        display: 'block',
-                        fontSize: 12,
-                        color: 'var(--ink-muted)',
-                        marginTop: 4,
-                      }}
-                    >
-                      {new Date(item.created_at).toLocaleString()}
-                      {unread ? ' · Reply' : ''}
-                    </span>
-                  </button>
-                  {open && (
-                    <div style={{ marginTop: 12 }}>
-                      {replies.map((r) => (
-                        <div
-                          key={r.id}
-                          style={{
-                            fontSize: 13,
-                            marginBottom: 8,
-                            padding: 8,
-                            background: 'var(--paper)',
-                            borderRadius: 8,
-                          }}
-                        >
-                          <strong>
-                            {r.author_type === 'admin' ? 'Dokkit' : 'You'}
-                          </strong>
-                          <p style={{ margin: '4px 0 0' }}>{r.message}</p>
-                        </div>
-                      ))}
-                      <textarea
-                        value={replyDraft[item.id] || ''}
-                        onChange={(e) =>
-                          setReplyDraft((prev) => ({
-                            ...prev,
-                            [item.id]: e.target.value,
-                          }))
-                        }
-                        rows={2}
-                        placeholder="Write a reply…"
-                        className="feedback-textarea"
-                        style={{ width: '100%', marginTop: 8 }}
-                      />
-                      <button
-                        type="button"
-                        className="btn btn-ghost"
-                        style={{ marginTop: 8 }}
-                        disabled={replySending[item.id]}
-                        onClick={() => sendReply(item.id)}
-                      >
-                        {replySending[item.id] ? 'Sending…' : 'Reply'}
-                      </button>
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      )}
-
       {!session && (
-        <p
-          style={{
-            fontSize: 13,
-            color: 'var(--ink-muted)',
-            marginTop: 20,
-            padding: '0 4px',
-          }}
-        >
-          <button
-            type="button"
-            className="text-link"
-            style={{ all: 'unset', cursor: 'pointer', color: 'var(--steel)' }}
-            onClick={() => router.push('/')}
-          >
+        <p className="contact-signin">
+          <button type="button" onClick={() => router.push('/')}>
             Sign in
           </button>{' '}
           to see past messages in the app.
