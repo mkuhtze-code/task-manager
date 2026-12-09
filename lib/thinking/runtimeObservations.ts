@@ -193,18 +193,62 @@ export function capacityBiasScaleFromBehaviour(
   return Math.min(1.45, Math.max(0.75, scale));
 }
 
+export type RuntimeObservationsOptions = {
+  softFloorMins?: number;
+  blendScale?: number;
+  calibrationExplain?: string | null;
+  anchorSameDayRate?: number;
+  flexibleSameDayRate?: number;
+  userId?: string;
+  updatedAt?: string;
+  timezone?: string;
+};
+
+const runtimeCache = new WeakMap<HistoricalTask[], Map<string, RuntimeObservations>>();
+const MAX_RUNTIME_CACHE_KEYS = 8;
+
+function runtimeOptionsKey(options?: RuntimeObservationsOptions): string {
+  return JSON.stringify([
+    options?.softFloorMins ?? null,
+    options?.blendScale ?? null,
+    options?.calibrationExplain ?? null,
+    options?.anchorSameDayRate ?? null,
+    options?.flexibleSameDayRate ?? null,
+    options?.userId ?? null,
+    options?.updatedAt ?? null,
+    options?.timezone ?? null,
+  ]);
+}
+
+/**
+ * History arrays are treated as immutable. Repeated reads in one render reuse
+ * the same built model; a new array or a changed option gets a fresh build.
+ */
 export function buildRuntimeObservations(
   history: HistoricalTask[],
-  options?: {
-    softFloorMins?: number;
-    blendScale?: number;
-    calibrationExplain?: string | null;
-    anchorSameDayRate?: number;
-    flexibleSameDayRate?: number;
-    userId?: string;
-    updatedAt?: string;
-    timezone?: string;
+  options?: RuntimeObservationsOptions,
+): RuntimeObservations {
+  const key = runtimeOptionsKey(options);
+  let byKey = runtimeCache.get(history);
+  if (!byKey) {
+    byKey = new Map();
+    runtimeCache.set(history, byKey);
   }
+  const cached = byKey.get(key);
+  if (cached) return cached;
+
+  const result = computeRuntimeObservations(history, options);
+  if (byKey.size >= MAX_RUNTIME_CACHE_KEYS) {
+    const oldest = byKey.keys().next().value;
+    if (oldest !== undefined) byKey.delete(oldest);
+  }
+  byKey.set(key, result);
+  return result;
+}
+
+function computeRuntimeObservations(
+  history: HistoricalTask[],
+  options?: RuntimeObservationsOptions,
 ): RuntimeObservations {
   // Normalize ordering before applying the runtime cap. Callers usually
   // fetch newest-first, but tests and other consumers may supply any order.
@@ -357,7 +401,33 @@ export function buildRuntimeObservations(
   };
 }
 
+const taskSignalsCache = new WeakMap<RuntimeObservations, Map<string, TaskSignals>>();
+const MAX_TASK_SIGNAL_CACHE_KEYS = 400;
+
 export function lookupTaskSignals(
+  text: string,
+  runtime: RuntimeObservations,
+  context?: { jobId?: string | null; locationText?: string | null }
+): TaskSignals {
+  const key = `${text}\u0000${context?.jobId ?? ''}\u0000${context?.locationText ?? ''}`;
+  let byKey = taskSignalsCache.get(runtime);
+  if (!byKey) {
+    byKey = new Map();
+    taskSignalsCache.set(runtime, byKey);
+  }
+  const cached = byKey.get(key);
+  if (cached) return cached;
+
+  const result = computeTaskSignals(text, runtime, context);
+  if (byKey.size >= MAX_TASK_SIGNAL_CACHE_KEYS) {
+    const oldest = byKey.keys().next().value;
+    if (oldest !== undefined) byKey.delete(oldest);
+  }
+  byKey.set(key, result);
+  return result;
+}
+
+function computeTaskSignals(
   text: string,
   runtime: RuntimeObservations,
   context?: { jobId?: string | null; locationText?: string | null }

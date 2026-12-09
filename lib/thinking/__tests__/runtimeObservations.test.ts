@@ -318,4 +318,44 @@ describe('runtimeObservations', () => {
     // No clock from the caller: evidence is not called stale.
     expect(noClock.hierarchicalDuration?.confidence.staleness).toBe('current');
   });
+
+  it('reuses runtime observations for the same history and options', () => {
+    const history = Array.from({ length: 12 }, (_, index) =>
+      hist({
+        text: 'Update website',
+        actual_mins: 40 + index,
+        created_at: `2026-03-${String(index + 1).padStart(2, '0')}T09:00:00.000Z`,
+        completed_at: `2026-03-${String(index + 1).padStart(2, '0')}T10:00:00.000Z`,
+      })
+    );
+
+    const first = buildRuntimeObservations(history);
+    const second = buildRuntimeObservations(history);
+    expect(second).toBe(first);
+
+    const tuned = buildRuntimeObservations(history, { softFloorMins: 45 });
+    expect(tuned).not.toBe(first);
+    expect(tuned.softFloorMins).toBe(45);
+  });
+
+  it('reuses task signals per runtime, text and context', () => {
+    const history = Array.from({ length: 6 }, (_, index) =>
+      hist({
+        text: 'Update website',
+        actual_mins: 40 + index,
+        created_at: `2026-03-0${index + 1}T09:00:00.000Z`,
+        completed_at: `2026-03-0${index + 1}T10:00:00.000Z`,
+      })
+    );
+    const runtime = buildRuntimeObservations(history);
+
+    const first = lookupTaskSignals('Update website homepage', runtime);
+    const second = lookupTaskSignals('Update website homepage', runtime);
+    expect(second).toBe(first);
+
+    const withContext = lookupTaskSignals('Update website homepage', runtime, {
+      jobId: 'job-1',
+    });
+    expect(withContext).not.toBe(first);
+  });
 });

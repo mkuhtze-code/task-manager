@@ -93,5 +93,43 @@ describe('FP-1 multi-channel beliefs', () => {
     expect(model.global.durationMins).toBeNull();
     expect(model.global.authority).toBe('unknown');
   });
+
+  it('keeps every matched sample after one-pass cluster grouping', () => {
+    const rows = [];
+    for (let i = 0; i < 40; i++) {
+      rows.push({
+        text: `Send invoice Acme ${i}`,
+        actual_mins: 20 + (i % 5),
+        created_at: `2026-01-${String((i % 20) + 1).padStart(2, '0')}T10:00:00Z`,
+        completed_at: `2026-01-${String((i % 20) + 1).padStart(2, '0')}T10:30:00Z`,
+        outcome_kind: 'done',
+      });
+      rows.push({
+        text: `Prepare supplier quote ${i}`,
+        actual_mins: 45 + (i % 5),
+        created_at: `2026-02-${String((i % 20) + 1).padStart(2, '0')}T10:00:00Z`,
+        completed_at: `2026-02-${String((i % 20) + 1).padStart(2, '0')}T11:00:00Z`,
+        outcome_kind: 'done',
+      });
+    }
+    const samples = beliefSamplesFromHistory(rows);
+    const model = buildMultiChannelModel({
+      userId: 'u1',
+      samples,
+      updatedAt: '2026-03-01T00:00:00Z',
+    });
+
+    expect(model.global.totalSampleCount).toBe(samples.length);
+    expect(model.clusters.length).toBeGreaterThan(0);
+    for (const cluster of model.clusters) {
+      expect(cluster.totalSampleCount).toBeGreaterThan(0);
+    }
+    const clustered = model.clusters.reduce(
+      (sum, cluster) => sum + cluster.totalSampleCount,
+      0,
+    );
+    expect(clustered).toBeLessThanOrEqual(samples.length);
+    expect(clustered).toBeGreaterThan(0);
+  });
 });
 

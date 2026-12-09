@@ -232,16 +232,23 @@ export function buildMultiChannelModel(params: {
   const history = toHistorySamples(params.samples);
   const clusterModels = buildClusterModels(history);
 
+  // Group samples in one pass. The previous code walked every sample once per
+  // cluster and ran matchCluster again inside each walk (O(C x N x C)).
+  const membersByCluster = new Map<string, BeliefBuildSample[]>();
+  for (const sample of params.samples) {
+    const match = matchCluster(sample.text, clusterModels);
+    if (!match) continue;
+    const members = membersByCluster.get(match.cluster.clusterId);
+    if (members) members.push(sample);
+    else membersByCluster.set(match.cluster.clusterId, [sample]);
+  }
+
   const refined: MultiChannelBelief[] = clusterModels.map((c) => {
-    const members = params.samples.filter((s) => {
-      const m = matchCluster(s.text, clusterModels);
-      return m != null && m.cluster.clusterId === c.clusterId;
-    });
     return beliefFromSamples(
       c.clusterId,
       c.label || 'cluster',
       c.clusterId,
-      members
+      membersByCluster.get(c.clusterId) ?? []
     );
   });
 
