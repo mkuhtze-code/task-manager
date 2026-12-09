@@ -239,6 +239,19 @@ export {
   beliefSamplesFromHistory,
 } from './beliefs';
 
+export type {
+  PlacementOutcomeKind,
+  PlacementOutcomeRow,
+  PlacementOutcomeCounts,
+  PlacementOutcomeSummary,
+} from './placementOutcomes';
+export {
+  normalizePlacementOutcome,
+  isCleanDurationOutcome,
+  summarizePlacementOutcomes,
+  placementOutcomeRowsFromLog,
+} from './placementOutcomes';
+
 export type { TimedDurationSample, RegimeDetection } from './regime';
 export {
   detectRegimeShift,
