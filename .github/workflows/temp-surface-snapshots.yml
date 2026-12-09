@@ -1,0 +1,59 @@
+name: Temp surface snapshots
+
+on:
+  push:
+    branches: [freebuff/surfaces-field-register]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - run: npm ci --silent
+
+      - run: npx playwright install --with-deps chromium 2>&1 | tail -5
+
+      - name: Build
+        run: npx next build > next-build.log 2>&1 || { tail -40 next-build.log; exit 1; }
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: public-anon-key-for-ci
+
+      - name: Update surface snapshots
+        run: >-
+          npx playwright test tests/visual/surfaces.spec.ts -g "jobs renders|meetings renders|travel renders"
+          --update-snapshots
+          --project=light-360 --project=light-900 --project=light-1440
+          --project=dark-360 --project=dark-900 --project=dark-1440
+
+      - name: Commit updated baselines
+        run: |
+          if git diff --quiet -- tests/visual/__screenshots__; then
+            echo "No baseline changes"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tests/visual/__screenshots__
+          git commit -m "Update the Jobs, Meetings and Travel screenshots"
+          git push
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: surface-baselines
+          path: |
+            tests/visual/__screenshots__/surfaces.spec.ts/jobs-*.png
+            tests/visual/__screenshots__/surfaces.spec.ts/meetings-*.png
+            tests/visual/__screenshots__/surfaces.spec.ts/travel-*.png
+          if-no-files-found: error
