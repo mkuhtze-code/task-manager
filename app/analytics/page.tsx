@@ -1,7 +1,7 @@
 'use client';
 
 import './patterns.css';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import GearMenu from '@/components/GearMenu';
 import UtilityDone from '@/components/instrument/nav/UtilityDone';
@@ -67,6 +67,7 @@ type PredictionRow = {
 };
 
 const DAYS_60 = 60 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 function fmtMins(mins: number): string {
   const m = Math.round(mins);
@@ -95,6 +96,10 @@ function median(values: number[]): number | null {
     : sorted[mid];
 }
 
+function clamp(n: number, lo: number, hi: number): number {
+  return Math.min(hi, Math.max(lo, n));
+}
+
 function inScope(iso: string | null, scope: Scope, now: number): boolean {
   if (scope === 'all') return true;
   if (!iso) return false;
@@ -113,6 +118,10 @@ function confidenceOf(n: number): 'low' | 'medium' | 'high' {
   if (n >= 7) return 'high';
   if (n >= 3) return 'medium';
   return 'low';
+}
+
+function dayKey(d: Date): string {
+  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 }
 
 function toEntry(r: PredictionRow): PredictionLogEntry {
@@ -143,26 +152,248 @@ function predictedMinsOf(r: PredictionRow): number | null {
   return null;
 }
 
-/* ── Ratio strip: where the real time landed against what Dokkit said ── */
-function RatioStrip({ ratio }: { ratio: number }) {
-  const clamped = Math.min(1.6, Math.max(0.4, ratio));
-  const left = ((clamped - 0.4) / 1.2) * 100;
+/* ── Accuracy ring: one dial for the whole record ───────────────── */
+
+function AccuracyRing({
+  share,
+  total,
+}: {
+  share: number | null;
+  total: number;
+}) {
+  const radius = 52;
+  const circumference = 2 * Math.PI * radius;
+  const value = share == null ? 0 : clamp(share, 0, 1);
+  const offset = circumference * (1 - value);
+  const style = {
+    '--pk-ring-circumference': circumference,
+    '--pk-ring-offset': offset,
+  } as CSSProperties;
+
   return (
-    <div className="pk-ratio">
-      <div className="pk-ratio-track" aria-hidden="true">
-        <span className="pk-ratio-zone under" />
-        <span className="pk-ratio-center" />
-        <span className="pk-ratio-dot" style={{ left: `${left}%` }} />
+    <div
+      className="pk-ring"
+      role="img"
+      aria-label={
+        share == null
+          ? 'No closed estimate yet'
+          : `${pct(share)} of ${total} closed estimate${total === 1 ? '' : 's'} landed within 20 percent of the real time`
+      }
+    >
+      <svg viewBox="0 0 128 128" aria-hidden="true">
+        <defs>
+          <linearGradient id="pk-ring-grad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#4dd6c1" />
+            <stop offset="55%" stopColor="#8da8ff" />
+            <stop offset="100%" stopColor="#c7b8ff" />
+          </linearGradient>
+        </defs>
+        <circle className="pk-ring-track" cx="64" cy="64" r={radius} />
+        <circle
+          className="pk-ring-fill"
+          cx="64"
+          cy="64"
+          r={radius}
+          style={style}
+        />
+      </svg>
+      <div className="pk-ring-center">
+        <strong>{share == null ? '—' : pct(share)}</strong>
+        <span>{share == null ? 'no record yet' : 'within 20%'}</span>
       </div>
-      <div className="pk-ratio-legend">
-        <span>less time than said</span>
-        <span>as said</span>
-        <span>more time than said</span>
-      </div>
-      <p className="pk-ratio-read">
-        Real time was <strong>{ratio.toFixed(2)}×</strong> the estimate.
-      </p>
     </div>
+  );
+}
+
+/* ── Calibration scatter: said vs took, one dot per closed estimate ── */
+
+type LedgerPair = {
+  id: string;
+  text: string;
+  predicted: number;
+  actual: number;
+};
+
+function CalibrationScatter({ pairs }: { pairs: LedgerPair[] }) {
+  const W = 420;
+  const H = 300;
+  const PAD = 40;
+  const dots = pairs.slice(0, 150);
+  const rawMax = Math.max(
+    30,
+    ...dots.flatMap((p) => [p.predicted, p.actual])
+  );
+  const step = rawMax <= 60 ? 30 : rawMax <= 180 ? 60 : 120;
+  const scaleMax = Math.ceil(rawMax / step) * step;
+  const x = (v: number) => PAD + (v / scaleMax) * (W - PAD * 2);
+  const y = (v: number) => H - PAD - (v / scaleMax) * (H - PAD * 2);
+  const ticks = [0, scaleMax / 2, scaleMax];
+
+  return (
+    <svg
+      className="pk-scatter"
+      viewBox={`0 0 ${W} ${H}`}
+      role="img"
+      aria-label={`Said time against real time for ${dots.length} closed estimate${dots.length === 1 ? '' : 's'}. Dots near the line were close.`}
+    >
+      <polygon
+        className="pk-scatter-under"
+        points={`${x(0)},${y(scaleMax)} ${x(0)},${y(0)} ${x(scaleMax)},${y(0)}`}
+      />
+      <polygon
+        className="pk-scatter-over"
+        points={`${x(scaleMax)},${y(0)} ${x(scaleMax)},${y(scaleMax)} ${x(0)},${y(scaleMax)}`}
+      />
+
+      {ticks.map((t) => (
+        <g key={`tick-${t}`}>
+          <line
+            className="pk-scatter-grid"
+            x1={PAD}
+            x2={W - PAD}
+            y1={y(t)}
+            y2={y(t)}
+          />
+          <line
+            className="pk-scatter-grid"
+            x1={x(t)}
+            x2={x(t)}
+            y1={PAD}
+            y2={H - PAD}
+          />
+          <text className="pk-scatter-tick" x={x(t)} y={H - PAD + 16} textAnchor="middle">
+            {t === 0 ? '0' : fmtMins(t)}
+          </text>
+          <text className="pk-scatter-tick" x={PAD - 8} y={y(t) + 3} textAnchor="end">
+            {t === 0 ? '0' : fmtMins(t)}
+          </text>
+        </g>
+      ))}
+
+      <line
+        className="pk-scatter-line"
+        x1={x(0)}
+        y1={y(0)}
+        x2={x(scaleMax)}
+        y2={y(scaleMax)}
+      />
+
+      {dots.map((p) => {
+        const held = Math.abs(p.actual / Math.max(p.predicted, 1) - 1) <= 0.2;
+        return (
+          <circle
+            key={p.id}
+            className={held ? 'pk-scatter-dot held' : 'pk-scatter-dot'}
+            cx={x(p.predicted)}
+            cy={y(p.actual)}
+            r={held ? 4 : 4.5}
+          >
+            <title>
+              {`${p.text}: said ${fmtMins(p.predicted)}, took ${fmtMins(p.actual)}`}
+            </title>
+          </circle>
+        );
+      })}
+
+      <text
+        className="pk-scatter-axis"
+        x={(PAD + W) / 2}
+        y={H - 6}
+        textAnchor="middle"
+      >
+        time it said
+      </text>
+      <text
+        className="pk-scatter-axis"
+        x={12}
+        y={PAD - 18}
+        textAnchor="start"
+      >
+        time it took
+      </text>
+    </svg>
+  );
+}
+
+/* ── 14-day rhythm ──────────────────────────────────────────────── */
+
+type RhythmDay = {
+  key: string;
+  weekday: string;
+  label: string;
+  count: number;
+  isToday: boolean;
+};
+
+function DayRhythm({ days }: { days: RhythmDay[] }) {
+  const max = Math.max(1, ...days.map((d) => d.count));
+  return (
+    <div
+      className="pk-rhythm"
+      role="img"
+      aria-label={`Finished work on each of the last ${days.length} days`}
+    >
+      {days.map((d, i) => (
+        <div
+          key={d.key}
+          className={d.isToday ? 'pk-rhythm-col is-today' : 'pk-rhythm-col'}
+          title={`${d.label}: ${d.count} finished`}
+        >
+          <span className="pk-rhythm-count">{d.count > 0 ? d.count : ''}</span>
+          <span
+            className="pk-rhythm-bar"
+            data-empty={d.count === 0}
+            style={{
+              height: `${Math.max(4, (d.count / max) * 100)}%`,
+              animationDelay: `${i * 28}ms`,
+            }}
+          />
+          <span className="pk-rhythm-day">{d.weekday}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/* ── Belief card parts ──────────────────────────────────────────── */
+
+function RangeBar({
+  low,
+  mins,
+  high,
+}: {
+  low: number | null;
+  mins: number | null;
+  high: number | null;
+}) {
+  if (low == null || mins == null || high == null || high <= 0) return null;
+  const max = Math.max(high, mins) * 1.15;
+  const left = clamp(low / max, 0, 1) * 100;
+  const right = clamp(high / max, 0, 1) * 100;
+  const mid = clamp(mins / max, 0, 1) * 100;
+  return (
+    <div className="pk-range" aria-hidden="true">
+      <span className="pk-range-track" />
+      <span
+        className="pk-range-zone"
+        style={{ left: `${left}%`, width: `${Math.max(2, right - left)}%` }}
+      />
+      <span className="pk-range-dot" style={{ left: `${mid}%` }} />
+    </div>
+  );
+}
+
+function ConfidenceDots({ level }: { level: BeliefCard['confidence'] }) {
+  const filled = level === 'high' ? 3 : level === 'medium' ? 2 : 1;
+  return (
+    <span className="pk-conf" aria-label={`${level} confidence`}>
+      {[0, 1, 2].map((i) => (
+        <span
+          key={i}
+          className={i < filled ? 'pk-conf-dot on' : 'pk-conf-dot'}
+        />
+      ))}
+    </span>
   );
 }
 
@@ -220,13 +451,16 @@ function BeliefView({ card }: { card: BeliefCard }) {
   return (
     <article className="pk-belief">
       <div className="pk-belief-head">
-        <h3 className="pk-belief-title">
-          {card.example ?? labelOf(card.label)}
-        </h3>
-        <span className="pk-belief-time">
-          {card.mins != null ? `≈ ${fmtMins(card.mins)}` : 'no time yet'}
-        </span>
+        <h3 className="pk-belief-title">{card.example ?? labelOf(card.label)}</h3>
+        <div className="pk-belief-right">
+          <ConfidenceDots level={card.confidence} />
+          <span className="pk-belief-time">
+            {card.mins != null ? `≈ ${fmtMins(card.mins)}` : 'no time yet'}
+          </span>
+        </div>
       </div>
+
+      <RangeBar low={card.low} mins={card.mins} high={card.high} />
 
       <ul className="pk-belief-facts">
         <li>
@@ -631,9 +865,46 @@ export default function Analytics() {
       medianMiss,
       clusterRows,
       open,
-      recent: pairs.slice(0, 6),
+      recent: pairs.slice(0, 8),
     };
   }, [scopedPredictions]);
+
+  const rhythm = useMemo(() => {
+    const byKey = new Map<string, number>();
+    for (const t of scopedTasks) {
+      if (!t.completed_at) continue;
+      const d = new Date(t.completed_at);
+      if (Number.isNaN(d.getTime())) continue;
+      const key = dayKey(d);
+      byKey.set(key, (byKey.get(key) ?? 0) + 1);
+    }
+
+    const today = new Date(now);
+    const days: RhythmDay[] = [];
+    for (let i = 13; i >= 0; i--) {
+      const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
+      days.push({
+        key: dayKey(d),
+        weekday: d.toLocaleDateString(undefined, { weekday: 'narrow' }),
+        label: d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+        count: byKey.get(dayKey(d)) ?? 0,
+        isToday: i === 0,
+      });
+    }
+
+    const finishedBetween = (from: number, to: number) =>
+      scopedTasks.filter((t) => {
+        if (!t.completed_at) return false;
+        const ts = Date.parse(t.completed_at);
+        return Number.isFinite(ts) && ts >= now - from && ts < now - to;
+      }).length;
+
+    return {
+      days,
+      thisWeek: finishedBetween(7 * DAY_MS, 0),
+      lastWeek: finishedBetween(14 * DAY_MS, 7 * DAY_MS),
+    };
+  }, [scopedTasks, now]);
 
   // One call per decision id. A re-estimate of the same call counts once.
   const calls = useMemo(
@@ -657,6 +928,10 @@ export default function Analytics() {
 
   const completedCount = scopedTasks.length;
   const knownKinds = beliefs.length;
+  const lowConfidenceKinds = beliefs.filter(
+    (b) => b.confidence === 'low'
+  ).length;
+  const weekDelta = rhythm.thisWeek - rhythm.lastWeek;
 
   const summary = useMemo(() => {
     const learned =
@@ -670,6 +945,18 @@ export default function Analytics() {
     }
     return `${learned} It has not closed enough estimates against real time to report accuracy.`;
   }, [knownKinds, completedCount, ledger]);
+
+  const heroLine =
+    ledger.within20 == null
+      ? 'The record starts with your first closed estimate.'
+      : ledger.within20 >= 0.6
+        ? 'Time calls are holding.'
+        : ledger.within20 >= 0.35
+          ? 'The range is getting tighter.'
+          : 'It still guesses wide. Keep closing loops.';
+
+  const callShare =
+    calls.total >= 5 && calls.share != null ? pct(calls.share) : `${calls.held}/${calls.total}`;
 
   const hasAny =
     beliefs.length > 0 ||
@@ -737,86 +1024,129 @@ export default function Analytics() {
 
       {loading ? (
         <div className="pk-loading" aria-busy="true">
+          <div className="pk-skel tall" />
           <div className="pk-skel" />
           <div className="pk-skel short" />
-          <div className="pk-skel" />
         </div>
       ) : (
-        <>
-          <section className="pk-summary" aria-label="Summary">
-            <p className="pk-summary-line">{summary}</p>
-            <div className="pk-summary-metrics">
-              <div className="pk-metric">
-                <strong>{knownKinds}</strong>
-                <span>kinds of work it knows</span>
-              </div>
-              <div className="pk-metric">
-                <strong>{ledger.pairs.length}</strong>
-                <span>estimates checked against real time</span>
-              </div>
-              <div className="pk-metric">
-                <strong>
-                  {ledger.medianMiss != null ? fmtMins(ledger.medianMiss) : '—'}
-                </strong>
-                <span>typical miss</span>
+        <div className="pk-body">
+          <section className="pk-hero" aria-label="Model performance">
+            <div className="pk-hero-glow" aria-hidden="true" />
+            <div className="pk-hero-ring-wrap">
+              <AccuracyRing
+                share={ledger.within20}
+                total={ledger.pairs.length}
+              />
+              <p className="pk-hero-ring-note">
+                {ledger.pairs.length} closed estimate
+                {ledger.pairs.length === 1 ? '' : 's'} {scope === 'recent' ? 'in 60 days' : 'all time'}
+              </p>
+            </div>
+
+            <div className="pk-hero-copy">
+              <span className="pk-kicker pk-kicker-light">Model performance</span>
+              <h2 className="pk-hero-title">{heroLine}</h2>
+              <p className="pk-hero-line">{summary}</p>
+
+              <div className="pk-kpis">
+                <div className="pk-kpi">
+                  <span className="pk-kpi-label">Tasks closed</span>
+                  <strong className="pk-kpi-value">{completedCount}</strong>
+                  <span className="pk-kpi-foot">
+                    {rhythm.thisWeek} this week
+                    {rhythm.lastWeek === 0
+                      ? ' · first week'
+                      : weekDelta === 0
+                        ? ' · same as last week'
+                        : ` · ${weekDelta > 0 ? '+' : '−'}${Math.abs(weekDelta)} vs last week`}
+                  </span>
+                </div>
+
+                <div className="pk-kpi">
+                  <span className="pk-kpi-label">Typical miss</span>
+                  <strong className="pk-kpi-value">
+                    {ledger.medianMiss != null ? fmtMins(ledger.medianMiss) : '—'}
+                  </strong>
+                  <span className="pk-kpi-foot">off the real time</span>
+                </div>
+
+                <div className="pk-kpi">
+                  <span className="pk-kpi-label">Same-day finish</span>
+                  <strong className="pk-kpi-value">
+                    {behaviour?.sameDayRate != null ? pct(behaviour.sameDayRate) : '—'}
+                  </strong>
+                  <span className="pk-kpi-foot">
+                    {behaviour?.sameDaySamples
+                      ? `from ${behaviour.sameDaySamples} jobs`
+                      : 'needs 2 jobs'}
+                  </span>
+                </div>
+
+                <div className="pk-kpi">
+                  <span className="pk-kpi-label">Moved on</span>
+                  <strong className="pk-kpi-value">
+                    {behaviour?.carryRate != null ? pct(behaviour.carryRate) : '—'}
+                  </strong>
+                  <span className="pk-kpi-foot">carried to a later day</span>
+                </div>
               </div>
             </div>
           </section>
 
           <div className="pk-layout">
             <main className="pk-main">
-              <section className="pk-section">
+              <section className="pk-section pk-card">
                 <SectionHead
-                  title="What it has learned"
-                  sub="Each line is one kind of work, the time it takes, and what changes because of it"
-                  count={beliefs.length}
-                />
-                {beliefs.length === 0 ? (
-                  <p className="pk-empty-note">
-                    No kind of work has enough evidence yet. Complete a few tasks
-                    with a timer or a real time to start.
-                  </p>
-                ) : (
-                  <div className="pk-belief-list">
-                    {beliefs.map((card) => (
-                      <BeliefView key={card.clusterId} card={card} />
-                    ))}
-                  </div>
-                )}
-              </section>
-
-              <section className="pk-section">
-                <SectionHead
-                  title="How well its estimates hold up"
-                  sub="Every estimate Dokkit made, then the real time the work took"
+                  title="Prediction record"
+                  sub="Every estimate Dokkit made, then the real time the work took. The closer a dot sits to the line, the better the call."
                   count={ledger.pairs.length}
                 />
-                {ledger.medianRatio == null ? (
+                {ledger.pairs.length === 0 ? (
                   <p className="pk-empty-note">
                     No estimate has a real time yet. Finish a task after Dokkit
                     suggests a time and it lands here.
                   </p>
                 ) : (
                   <>
-                    <div className="pk-acc">
-                      <div className="pk-acc-top">
-                        <strong className="pk-acc-big">
-                          {pct(ledger.within20 ?? 0)}
-                        </strong>
-                        <div className="pk-acc-copy">
-                          <span>
-                            landed within 20% of the estimate
+                    <div className="pk-record">
+                      <div className="pk-record-chart">
+                        <CalibrationScatter pairs={ledger.pairs} />
+                        <div className="pk-chart-legend">
+                          <span className="pk-legend-item">
+                            <span className="pk-legend-dot held" /> within 20%
                           </span>
-                          <span className="pk-acc-sub">
-                            {ledger.pairs.length}{' '}
-                            {ledger.pairs.length === 1 ? 'job' : 'jobs'} closed
-                            {ledger.medianMiss != null
-                              ? ` · typical miss ${fmtMins(ledger.medianMiss)}`
-                              : ''}
+                          <span className="pk-legend-item">
+                            <span className="pk-legend-dot" /> missed
                           </span>
+                          <span className="pk-legend-line" /> as said
                         </div>
                       </div>
-                      <RatioStrip ratio={ledger.medianRatio} />
+
+                      <div className="pk-record-side">
+                        <div className="pk-stat">
+                          <strong>{pct(ledger.within20 ?? 0)}</strong>
+                          <span>landed within 20%</span>
+                        </div>
+                        <div className="pk-stat">
+                          <strong>
+                            {ledger.medianRatio != null
+                              ? `${ledger.medianRatio.toFixed(2)}×`
+                              : '—'}
+                          </strong>
+                          <span>real time vs said</span>
+                        </div>
+                        <div className="pk-stat">
+                          <strong>{callShare}</strong>
+                          <span>
+                            {calls.total >= 5 ? 'of calls held' : 'calls held so far'}
+                          </span>
+                        </div>
+                        <p className="pk-note">
+                          {calls.total >= 5
+                            ? `${calls.tooLong} ran longer, ${calls.tooShort} ran shorter${calls.reEstimated > 0 ? `, ${calls.reEstimated} re-estimated` : ''}.`
+                            : `It needs five calls before a share means much. ${calls.tooLong} ran longer, ${calls.tooShort} ran shorter.`}
+                        </p>
+                      </div>
                     </div>
 
                     {ledger.clusterRows.length > 0 ? (
@@ -882,50 +1212,49 @@ export default function Analytics() {
                 ) : null}
               </section>
 
-              <section className="pk-section">
+              <section className="pk-section pk-card">
                 <SectionHead
-                  title="The calls it made"
-                  sub="One call per decision. A call holds when the real time lands within 20% of what Dokkit said"
-                  count={calls.total}
+                  title="The last 14 days"
+                  sub="Finished work, day by day. The shape shows your real rhythm, not the one a plan asked for."
                 />
-                {calls.total === 0 ? (
+                <div className="pk-rhythm-wrap">
+                  <DayRhythm days={rhythm.days} />
+                </div>
+                <div className="pk-rhythm-foot">
+                  <span>
+                    <strong>{rhythm.thisWeek}</strong> this week
+                  </span>
+                  <span>
+                    <strong>{rhythm.lastWeek}</strong> the week before
+                  </span>
+                  <span>
+                    <strong>{completedCount}</strong>{' '}
+                    {scope === 'recent' ? 'in 60 days' : 'all time'}
+                  </span>
+                </div>
+              </section>
+
+              <section className="pk-section pk-card">
+                <SectionHead
+                  title="What it has learned"
+                  sub="Each card is one kind of work, the time it takes, and what changes because of it"
+                  count={beliefs.length}
+                />
+                {beliefs.length === 0 ? (
                   <p className="pk-empty-note">
-                    No call has a verdict yet. Each estimate it makes becomes a
-                    call here, and the real time decides whether it held.
+                    No kind of work has enough evidence yet. Complete a few tasks
+                    with a timer or a real time to start.
                   </p>
                 ) : (
-                  <div className="pk-acc">
-                    <div className="pk-acc-top">
-                      <strong className="pk-acc-big">
-                        {calls.total >= 5 && calls.share != null
-                          ? pct(calls.share)
-                          : `${calls.held} of ${calls.total}`}
-                      </strong>
-                      <div className="pk-acc-copy">
-                        <span>
-                          {calls.total >= 5
-                            ? 'of its calls held'
-                            : 'calls held so far'}
-                        </span>
-                        <span className="pk-acc-sub">
-                          {calls.tooLong} ran longer · {calls.tooShort} ran
-                          shorter
-                          {calls.reEstimated > 0
-                            ? ` · ${calls.reEstimated} re-estimated`
-                            : ''}
-                        </span>
-                      </div>
-                    </div>
-                    {calls.total < 5 ? (
-                      <p className="pk-note">
-                        It needs five calls before a share means much.
-                      </p>
-                    ) : null}
+                  <div className="pk-belief-list">
+                    {beliefs.map((card) => (
+                      <BeliefView key={card.clusterId} card={card} />
+                    ))}
                   </div>
                 )}
               </section>
 
-              <section className="pk-section">
+              <section className="pk-section pk-card">
                 <SectionHead
                   title="How you work"
                   sub="What Dokkit adjusts around, beyond single jobs"
@@ -1035,26 +1364,17 @@ export default function Analytics() {
             </main>
 
             <aside className="pk-aside">
-              <div className="pk-panel">
-                <h2 className="pk-panel-title">Where this is used</h2>
-                <ul className="pk-plain-list">
-                  <li>Capture: the time offered when you type a task.</li>
-                  <li>Today: how much work fits and what carries.</li>
-                  <li>Fit: which jobs belong in the day.</li>
-                </ul>
-              </div>
-
-              <div className="pk-panel">
+              <div className="pk-panel pk-panel-state">
                 <h2 className="pk-panel-title">Model state</h2>
+                <div className="pk-state-hero">
+                  <strong>
+                    {runtime.personalModel?.state.maturity ?? 'cold'}
+                  </strong>
+                  <span>
+                    {runtime.personalModel?.state.learningPhase ?? 'prior'} phase
+                  </span>
+                </div>
                 <dl className="pk-state">
-                  <div>
-                    <dt>Maturity</dt>
-                    <dd>{runtime.personalModel?.state.maturity ?? 'cold'}</dd>
-                  </div>
-                  <div>
-                    <dt>Phase</dt>
-                    <dd>{runtime.personalModel?.state.learningPhase ?? 'prior'}</dd>
-                  </div>
                   <div>
                     <dt>Jobs read</dt>
                     <dd>{runtime.history.length}</dd>
@@ -1075,13 +1395,24 @@ export default function Analytics() {
               </div>
 
               <div className="pk-panel">
+                <h2 className="pk-panel-title">Where this is used</h2>
+                <ul className="pk-plain-list">
+                  <li>Capture: the time offered when you type a task.</li>
+                  <li>Today: how much work fits and what carries.</li>
+                  <li>Fit: which jobs belong in the day.</li>
+                </ul>
+              </div>
+
+              <div className="pk-panel">
                 <h2 className="pk-panel-title">What it does not know</h2>
-                {beliefs.filter((b) => b.confidence === 'low').length > 0 ? (
+                {beliefs.length === 0 ? (
                   <p className="pk-panel-note">
-                    {beliefs.filter((b) => b.confidence === 'low').length} kind
-                    {beliefs.filter((b) => b.confidence === 'low').length === 1
-                      ? ' of work has'
-                      : 's of work have'}{' '}
+                    No kind of work has enough timed runs yet.
+                  </p>
+                ) : lowConfidenceKinds > 0 ? (
+                  <p className="pk-panel-note">
+                    {lowConfidenceKinds} kind
+                    {lowConfidenceKinds === 1 ? ' of work has' : 's of work have'}{' '}
                     fewer than three timed runs. Dokkit keeps those loose.
                   </p>
                 ) : (
@@ -1097,7 +1428,7 @@ export default function Analytics() {
               </div>
             </aside>
           </div>
-        </>
+        </div>
       )}
     </div>
   );
