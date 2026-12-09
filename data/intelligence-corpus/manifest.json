@@ -9,9 +9,9 @@
   },
   "current_example_count": 106,
   "current_split_counts": {
-    "development": 106,
+    "development": 73,
     "validation": 0,
-    "held_out": 0
+    "held_out": 33
   },
   "annotation_status_counts": {
     "draft": 0,
@@ -60,7 +60,7 @@
   "provenance_policy": "Label synthetic examples explicitly. Include observed user failures only after privacy review and de-identification.",
   "notes": [
     "The 10 pilot records are reviewed (AI-assisted, owner spot-check). Batch-001 and batch-002 stay draft.",
-    "No validation or held-out split exists yet; do not use corpus scores as release gates.",
+    "All 106 records are reviewed. 30% of families are frozen in held_out and must not be inspected while rules change. No validation split yet.",
     "Batch 002 broadens compositional coverage across cross-domain sequencing, quoted commands, conditional actions, corrections, uncertainty, references, and non-action boundaries.",
     "Domains are descriptive tags; capabilities are cross-domain.",
     "Runtime must not use this corpus as a nearest-sentence lookup table.",

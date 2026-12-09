@@ -35,19 +35,20 @@ plus one row per case.
 
 ## Current evidence state
 
-- 106 development records.
+- 73 development records.
 - 0 validation records.
-- 0 held-out records.
-- All annotations are `draft`.
+- 33 held-out records in 33 families, frozen on 2026-12-09.
+- All 106 annotations are `reviewed`. Each record names the reviewer.
+- The review was AI-assisted, with a 10% spot check by the owner.
 - Phase B has a separate 48-case diagnostic baseline.
 
-So the scorecard shows a trend. It does not show gold accuracy. Do not use it as
-a merge gate or a product claim.
+So the scorecard still shows a trend. One reviewer is not two, and the held-out
+set has not been run. Do not use it as a merge gate or a product claim.
 
 ## The blocker to a real score
 
-The corpus needs 300–500 reviewed day dumps before the rates can be called
-accuracy. That work needs a human reviewer:
+The corpus has 106 reviewed records. It needs 300–500 reviewed day dumps
+before the rates can be called accuracy. That work needs more review time:
 
 1. Collect privacy-reviewed, de-identified utterances across the domains.
 2. Review each label against `CORPUS_ANNOTATION_RUBRIC.md`.

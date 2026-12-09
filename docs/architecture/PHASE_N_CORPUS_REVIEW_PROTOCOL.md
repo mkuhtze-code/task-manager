@@ -2,7 +2,7 @@
 
 ## Current state
 
-The cross-domain intelligence corpus is a **development seed**, not a validated benchmark. Version 0.3.0 contains 106 synthetic examples: 10 pilot, 38 batch-001, and 58 batch-002. All 106 are draft annotations in the development split. There are no reviewed labels, validation records, or held-out records yet.
+The cross-domain intelligence corpus is **reviewed development material**, not a validated benchmark. Version 0.3.0 contains 106 synthetic examples: 10 pilot, 38 batch-001, and 58 batch-002. All 106 annotations are `reviewed` and each record names the reviewer. The review was AI-assisted, with a 10% owner spot check. 73 records remain in `development`; 33 records in 33 families are frozen in `held_out`. There is no `validation` split yet.
 
 The larger Phase N expectation scorer is a separate diagnostic set. Its 16 cases also remain candidate labels pending human review. Do not describe either set as gold truth or use aggregate scores as product accuracy.
 
