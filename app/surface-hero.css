@@ -208,3 +208,38 @@
     linear-gradient(158deg, #1d2f3d 0%, #15232d 62%, #101a24 100%);
   box-shadow: 0 24px 46px -30px #000;
 }
+
+@media (max-width: 400px) {
+  .meetings-shell .ins-surface-instrument__hero,
+  .travel-shell .ins-surface-instrument__hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .meetings-shell .ins-surface-instrument__readout,
+  .travel-shell .ins-surface-instrument__readout {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 10px;
+    max-width: none;
+    padding: 10px 0 0;
+    border: 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 0;
+    background: none;
+    text-align: left;
+  }
+
+  .meetings-shell .ins-surface-instrument__meta,
+  .travel-shell .ins-surface-instrument__meta {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+
+  .meetings-shell .ins-surface-instrument__command-context,
+  .travel-shell .ins-surface-instrument__command-context {
+    font-size: 8.5px;
+    letter-spacing: 0.09em;
+  }
+}

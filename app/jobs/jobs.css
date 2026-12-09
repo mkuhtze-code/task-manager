@@ -571,3 +571,15 @@
     transform: none;
   }
 }
+
+@media (max-width: 420px) {
+  .jobs-shell .jobs-instrument__measures {
+    gap: 6px;
+  }
+
+  .jobs-shell .jobs-instrument__measures span {
+    font-size: 7.5px;
+    letter-spacing: 0.04em;
+    white-space: normal;
+  }
+}
