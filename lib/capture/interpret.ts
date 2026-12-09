@@ -14,6 +14,7 @@ import {
 } from '@/lib/speech/captureAdapter';
 import { cleanCaptureTranscript, normalizeCaptureWorkspaceLexicon } from './cleanTranscript';
 import { fromSpeechInterpretation } from '@/lib/semantic-contract/adapters';
+import { ACTION_VERB_SOURCE_INNER } from '@/lib/speech/verbs';
 import {
   speechResultToCaptureInterpretation,
   createMaterialsOrderFallbackProposal,
@@ -32,7 +33,11 @@ function normalizeCaptureSourceSpan(value: string): string {
     .replace(/\s+/g, ' ');
 }
 
-const ACTION_LEAD_RE = /^(?:(?:today|tomorrow\s+(?:morning|afternoon|evening)|tomorrow|tonight|this\s+(?:morning|afternoon|evening)|next\s+week)\s+)?(?:(?:after|following)\s+(?:the\s+)?meeting(?:\s+with\s+[^—,;]+)?(?:—if\s+[^—]+—)?[,\s:;—-]*)?(?:(?:can|could|would)\s+you(?:\s+please)?\s+)?(?:(?:i|we)(?:'m|’m|'re|’re| am| are)?\s+(?:(?:need\s+to|have\s+to|should|must|will|'ll|’ll|going\s+to)\s+)?)?(?:call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|photograph|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|sort|go|going|head|heading|drive|driving|travel|travelling|traveling|visit|visiting|stop|stopping|arrive|arriving|attend|attending|return)\b/i;
+const ACTION_LEAD_PREFIX_RE = /^(?:(?:today|tomorrow\s+(?:morning|afternoon|evening)|tomorrow|tonight|this\s+(?:morning|afternoon|evening)|next\s+week)\s+)?(?:(?:after|following)\s+(?:the\s+)?meeting(?:\s+with\s+[^—,;]+)?(?:—if\s+[^—]+—)?[,\s:;—-]*)?(?:(?:can|could|would)\s+you(?:\s+please)?\s+)?(?:(?:i|we)(?:'m|’m|'re|’re| am| are)?\s+(?:(?:need\s+to|have\s+to|should|must|will|'ll|’ll|going\s+to)\s+)?)?/i;
+const ACTION_LEAD_RE = new RegExp(
+  `(?:${ACTION_LEAD_PREFIX_RE.source})(?:${ACTION_VERB_SOURCE_INNER})\\b`,
+  'i'
+);
 
 
 export type CaptureInputSource = 'text' | 'speech_transcript';

@@ -7,6 +7,7 @@
  */
 
 import { isPoliteReminderRequest } from './semantic/requestFrames';
+import { actionVerbRegex } from './verbs';
 
 export type ActionClause = {
   raw: string;
@@ -14,11 +15,11 @@ export type ActionClause = {
   confidence: 'low' | 'medium' | 'high';
 };
 
-const ACTION_VERBS =
-  /\b(call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|photograph|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|serviced|sort|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|going|head|heading|drive|driving|travel|travelling|traveling|visit|visiting|stop|stopping|arrive|arriving|attend|attending|return)\b/gi;
+// Clause segmentation reads the same canonical vocabulary as action detection.
+const ACTION_VERB_PATTERN = actionVerbRegex('gi');
 
 function verbsIn(text: string): string[] {
-  return [...text.matchAll(ACTION_VERBS)].map((m) =>
+  return [...text.matchAll(ACTION_VERB_PATTERN)].map((m) =>
     m[0].toLowerCase().replace(/\s+/g, ' ')
   );
 }
@@ -33,9 +34,9 @@ function beginsWithAction(text: string): boolean {
     '',
   );
   if (COMPLETED_ACTION_LEAD.test(candidate)) return true;
-  ACTION_VERBS.lastIndex = 0;
-  const match = ACTION_VERBS.exec(candidate);
-  ACTION_VERBS.lastIndex = 0;
+  ACTION_VERB_PATTERN.lastIndex = 0;
+  const match = ACTION_VERB_PATTERN.exec(candidate);
+  ACTION_VERB_PATTERN.lastIndex = 0;
   return match?.index === 0;
 }
 

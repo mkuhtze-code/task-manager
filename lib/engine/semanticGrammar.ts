@@ -1,3 +1,5 @@
+import { ACTION_VERB_SOURCE_INNER } from '@/lib/speech/verbs';
+
 /**
  * Phase 12 — deterministic semantic grammar.
  * Preserves compound action/role relationships before task-title rendering.
@@ -15,7 +17,7 @@ export type GrammarFrame = {
   relations: string[];
 };
 
-const ACTIONS='(?:call|ring|phone|email|text|message|contact|ask|tell|confirm|check|inspect|measure|fix|repair|send|write|book|pay|finish|review|meet|visit|order|clean|install|remove|replace|update|change|chase|follow\\s*up|pick\\s*up|pickup|grab|collect|fetch|get|buy|purchase|drop\\s+off|dropoff|deliver|take|leave|remind|schedule|go|head|drive|travel|walk|return)';
+const ACTIONS = ACTION_VERB_SOURCE_INNER;
 const COMMUNICATION=/^(?:call|ring|phone|email|text|message|contact|ask|tell|chase|follow\s*up)$/i;
 const DELIVERY=/^(?:drop\s+off|dropoff|deliver|take|leave)$/i;
 const MOVEMENT=/^(?:go|head|drive|travel|walk|return)$/i;

@@ -33,7 +33,6 @@ import { useCaptureSpeech } from '@/hooks/useCaptureSpeech';
 import {
 detectCaptureCollection,
 type CaptureProposal,
-type SpeechUnderstandingContext,
 } from '@/lib/speech';
 import type { CollectionIntent } from '@/lib/collections';
 import {
@@ -69,6 +68,7 @@ import {
   type CaptureProposalItem,
 } from '@/lib/capture/proposal';
 import { interpretCapture } from '@/lib/capture/interpret';
+import { buildCaptureSpeechContext } from '@/lib/capture/speechContext';
 import { applyCaptureSpeechCorrections, cleanCaptureTranscript, learnCaptureSpeechCorrection } from '@/lib/capture/cleanTranscript';
 import { buildCaptureSpeechCorrectionMap, promoteAcceptedCaptureCorrections, type CaptureSpeechCorrectionEntry } from '@/lib/capture/speechDictionary';
 import { commitCaptureProposals, type CaptureCommitOverrides } from '@/lib/capture/commit';
@@ -589,25 +589,15 @@ async function confirmSavePlace() {
   setSavePlaceMessage('Place saved.');
 }
 
-function buildSpeechContext(): SpeechUnderstandingContext {
-const jobEntities =
-jobs?.map((j) => ({
-id: j.id,
-label: j.name,
-kind: 'job' as const,
-// Do not invent first-word aliases: 'test' must not link 'test results' to 'test job'.
-aliases: j.name ? [j.name] : [],
-})) ?? [];
-
-// A sole available job is not evidence that an unrelated task belongs to it.
-const focus = captureJobId != null ? [captureJobId] : undefined;
-
-return {
-  jobs: jobEntities,
-  people: [],
-  focusEntityIds: focus,
-};
-
+function buildSpeechContext() {
+  // Use only workspace data. People stay empty until a real people source exists.
+  return buildCaptureSpeechContext({
+    jobs: captureGraphContext.jobs,
+    places: savedPlaces,
+    tasks: graphTasks,
+    meetings: dockMeetings,
+    focusJobId: captureJobId,
+  });
 }
 
 function buildCollectionContext() {
