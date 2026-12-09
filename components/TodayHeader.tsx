@@ -230,9 +230,17 @@ export function TodayHeader(props: {
           datePickerControl={datePickerControl}
           selectedDateView={selectedDateView}
           selectedDateLabel={selectedDateLabel}
+          readLabel={dayReadWithCommitment}
           secondary={
             <div className="today-redesign-mobile__controls" data-testid="today-header-utility-row">
-              {showRealityCheck && onRealityCheck ? <button type="button" className="today-closeout-primary" onClick={onRealityCheck}><strong>Close the day</strong><span>Planned vs actual</span></button> : null}
+              {showRealityCheck && onRealityCheck ? (
+                <button type="button" className="today-closeout-primary" onClick={onRealityCheck}>
+                  <span className="today-closeout-primary__icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+                  </span>
+                  <span className="today-closeout-primary__copy"><strong>Close the day</strong><span>Planned vs actual</span></span>
+                </button>
+              ) : null}
               <div className="today-redesign-mobile__quick-actions">
                 <button type="button" aria-expanded={toolsOpen} aria-controls="today-mobile-overflow" onClick={() => setToolsOpen(value => !value)}>
                   {toolsOpen ? 'Close' : 'More'}

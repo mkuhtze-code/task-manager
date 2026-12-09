@@ -1,4 +1,5 @@
 import { TodayWorldClassProof } from '@/components/today/TodayWorldClassProof';
+import '../../today.css';
 
 export default function TodayWorldClassProofPage({ searchParams }: { searchParams?: { state?: string } }) {
   const allowed = ['planned', 'over', 'empty', 'outside', 'loading', 'error'];

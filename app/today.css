@@ -1,0 +1,592 @@
+/*
+ * Today v3 — one day hero, one capacity runway, one time rail.
+ *
+ * Presentation only. The header values, the four periods and every action stay
+ * owned by TodayHeader / TodayInstrument / TodayPeriodBoard.
+ */
+
+/* ── The day hero ─────────────────────────────────────────────── */
+
+.ins-today-instrument {
+  display: grid;
+  gap: 12px;
+  padding: 6px 0 0;
+  border: 0;
+}
+
+.today-hero {
+  position: relative;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 18px 18px 16px;
+  overflow: hidden;
+  border-radius: 24px;
+  background:
+    radial-gradient(145% 125% at 100% -12%, color-mix(in srgb, var(--today-hero-glow) 46%, transparent) 0%, transparent 58%),
+    linear-gradient(158deg, var(--today-hero-bg) 0%, var(--today-hero-bg-2) 62%, var(--today-hero-bg) 100%);
+  color: var(--today-hero-ink);
+  box-shadow: 0 24px 46px -30px rgba(8, 16, 24, 0.75);
+}
+
+.today-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.055) 1px, transparent 1px);
+  background-size: 30px 30px;
+  -webkit-mask-image: radial-gradient(130% 100% at 100% 0%, #000 0%, transparent 72%);
+  mask-image: radial-gradient(130% 100% at 100% 0%, #000 0%, transparent 72%);
+  pointer-events: none;
+}
+
+.today-hero > * {
+  position: relative;
+  z-index: 1;
+}
+
+.today-hero .ins-today-instrument__reference-header {
+  align-items: start;
+  gap: 10px;
+}
+
+.today-hero .ins-today-instrument__reference-identity {
+  gap: 2px;
+}
+
+.today-hero__eyebrow {
+  margin: 0;
+  color: var(--today-hero-muted);
+  font-size: 10px;
+  font-weight: 780;
+  letter-spacing: 0.18em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.today-hero .ins-today-instrument__reference-identity h1 {
+  margin: 2px 0 0;
+  color: var(--today-hero-ink);
+  font-size: clamp(2.5rem, 10vw, 3.1rem);
+  font-weight: 790;
+  letter-spacing: -0.065em;
+  line-height: 0.92;
+}
+
+.today-hero .ins-today-instrument__reference-subdate {
+  color: var(--today-hero-muted);
+  font-size: 13px;
+  font-weight: 560;
+}
+
+.today-hero .ins-today-instrument__date-control button,
+.today-hero .ins-today-instrument__date-control [role="button"] {
+  min-height: 32px;
+  padding: 0 11px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--today-hero-ink);
+  font-size: 12px;
+  font-weight: 600;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.today-hero .ins-today-instrument__date-control button:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.today-hero .today-capacity-gauge {
+  flex-basis: 92px;
+  width: 92px;
+  height: 92px;
+}
+
+.today-hero .today-capacity-gauge__track {
+  stroke: rgba(255, 255, 255, 0.18);
+}
+
+.today-hero .today-capacity-gauge__progress {
+  stroke: var(--today-hero-glow);
+}
+
+.today-hero .today-capacity-gauge__copy strong {
+  color: var(--today-hero-ink);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.today-hero .today-capacity-gauge[data-capacity-state="clear"] .today-capacity-gauge__copy strong {
+  color: var(--today-hero-glow);
+}
+
+.today-hero .today-capacity-gauge[data-capacity-state="outside"] .today-capacity-gauge__copy strong {
+  color: var(--today-hero-muted);
+}
+
+.today-hero .today-capacity-gauge[data-capacity-state="over"] .today-capacity-gauge__progress {
+  stroke: #ffb27a;
+}
+
+.today-hero .today-capacity-gauge[data-capacity-state="over"] .today-capacity-gauge__copy strong {
+  color: #ffc79b;
+}
+
+.today-hero__read {
+  margin: 0;
+  color: var(--today-hero-muted);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.today-hero__runway {
+  position: relative;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.today-hero__runway::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(90deg, transparent 0, transparent calc(25% - 1px), rgba(16, 26, 36, 0.55) calc(25% - 1px), rgba(16, 26, 36, 0.55) 25%);
+  pointer-events: none;
+}
+
+.today-hero__runway-fill {
+  display: block;
+  height: 100%;
+  min-width: 4px;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--today-hero-glow), #e3e9ff);
+  transition: width 260ms ease;
+}
+
+.today-hero__runway[data-runway-state="over"] .today-hero__runway-fill {
+  background: linear-gradient(90deg, #ffb27a, #ff8f85);
+}
+
+.today-hero .ins-today-instrument__capacity-detail {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 10px 0 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.today-hero .ins-today-instrument__capacity-detail > div {
+  display: grid;
+  align-content: start;
+  justify-content: start;
+  gap: 2px;
+}
+
+.today-hero .ins-today-instrument__capacity-detail span {
+  color: var(--today-hero-muted);
+  font-size: 9.5px;
+  font-weight: 760;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.today-hero .ins-today-instrument__capacity-detail strong {
+  color: var(--today-hero-ink);
+  font-size: 16px;
+  font-weight: 780;
+}
+
+:root[data-theme="dark"] .today-hero {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background:
+    radial-gradient(145% 125% at 100% -12%, color-mix(in srgb, var(--today-hero-glow) 34%, transparent) 0%, transparent 58%),
+    linear-gradient(158deg, #1d2f3d 0%, #15232d 62%, #101a24 100%);
+  box-shadow: 0 24px 46px -30px #000;
+}
+
+/* ── Close-out and tools: one action row under the hero ───────── */
+
+.ins-today-instrument__secondary {
+  display: block;
+}
+
+.today-redesign-mobile__controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
+  gap: 10px;
+  width: 100%;
+}
+
+.today-redesign-mobile .today-closeout-primary {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: 56px;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+  box-shadow: 0 1px 2px rgba(26, 41, 51, 0.04);
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.today-redesign-mobile .today-closeout-primary:hover {
+  border-color: color-mix(in srgb, var(--steel) 42%, var(--line));
+  background: color-mix(in srgb, var(--steel) 4%, var(--surface));
+}
+
+.today-redesign-mobile .today-closeout-primary__icon {
+  display: grid;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--steel) 13%, var(--surface));
+  color: var(--steel);
+}
+
+.today-redesign-mobile .today-closeout-primary__icon svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.today-redesign-mobile .today-closeout-primary__copy {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.today-redesign-mobile .today-closeout-primary__copy strong {
+  font-size: 13.5px;
+  font-weight: 760;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.today-redesign-mobile .today-closeout-primary__copy span {
+  overflow: hidden;
+  color: var(--ink-muted);
+  font-size: 11px;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.today-redesign-mobile__quick-actions {
+  justify-content: stretch;
+}
+
+.today-redesign-mobile__quick-actions button {
+  min-width: 66px;
+  min-height: 56px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.today-redesign-mobile__quick-actions button:hover {
+  border-color: color-mix(in srgb, var(--steel) 42%, var(--line));
+  background: color-mix(in srgb, var(--steel) 4%, var(--surface));
+}
+
+/* ── The period ledger becomes one time rail ──────────────────── */
+
+.today-period-board {
+  display: grid;
+  gap: 10px;
+  padding-bottom: 44px;
+}
+
+.today-period-board__ledger {
+  gap: 0;
+}
+
+.today-period-board__period {
+  position: relative;
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  column-gap: 12px;
+  row-gap: 6px;
+  min-width: 0;
+  padding: 6px 0 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.today-period-board__period::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 8px;
+  width: 1.5px;
+  background: var(--line);
+}
+
+.today-period-board__period:first-child::before {
+  top: 16px;
+}
+
+.today-period-board__period:last-child::before {
+  bottom: calc(100% - 24px);
+}
+
+.today-period-board__period-node {
+  grid-column: 1;
+  grid-row: 1 / span 3;
+  align-self: start;
+  width: 11px;
+  height: 11px;
+  margin: 8px 0 0 2.5px;
+  border: 2px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--paper);
+}
+
+.today-period-board__period > .today-period-board__period-heading,
+.today-period-board__period > .today-period-board__period-load,
+.today-period-board__period > .today-period-board__period-content {
+  grid-column: 2;
+}
+
+.today-period-board__period[data-count]:not([data-count="0"]) .today-period-board__period-node {
+  border-color: var(--steel);
+  background: var(--steel);
+}
+
+.today-period-board__period[data-active="true"] .today-period-board__period-node {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--steel) 16%, transparent);
+}
+
+.today-period-board__period[data-drop-active="true"] {
+  outline: 2px solid var(--steel);
+  outline-offset: 2px;
+  border-radius: 12px;
+}
+
+.today-period-board__period-heading {
+  align-items: baseline;
+  gap: 8px;
+}
+
+.today-period-board__period-heading h2 {
+  font-size: 1rem;
+  font-weight: 760;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+
+.today-period-board__period-heading p {
+  color: var(--ink-muted);
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+.today-period-board__period[data-active="true"] .today-period-board__period-heading h2 {
+  color: var(--steel);
+}
+
+.today-period-board__period-count {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  color: var(--ink-muted);
+  font-size: 10.5px;
+  font-weight: 680;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.today-period-board__period-load {
+  height: 3px;
+  margin-top: -2px;
+}
+
+.today-period-board__period[data-empty="true"] {
+  padding: 4px 0 6px;
+}
+
+.today-period-board__period[data-empty="true"] .today-period-board__period-heading h2 {
+  color: var(--ink-muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.today-period-board__period[data-empty="true"] .today-period-board__period-count {
+  padding: 0;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 10px;
+}
+
+.today-period-board__period-content .today-period-board__empty-period {
+  display: block;
+  min-height: 0;
+  align-content: start;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+/* A period with work becomes one calm card inside the rail. */
+.today-period-board__period:not([data-empty="true"]) .today-period-board__period-content {
+  margin-top: 4px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: 0 12px 26px -24px rgba(26, 41, 51, 0.55), 0 1px 2px rgba(26, 41, 51, 0.04);
+}
+
+.today-period-board__period-content .today-period-board__task-row {
+  min-height: 54px;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 72%, transparent);
+}
+
+.today-period-board__period-content .today-period-board__task-row:last-child,
+.today-period-board__period-content .today-period-board__commitment-entry:last-child .today-period-board__commitment {
+  border-bottom: 0;
+}
+
+.today-period-board__task-copy {
+  display: grid;
+  gap: 3px;
+}
+
+.today-period-board__task-copy strong {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.today-period-board__task-copy small {
+  color: var(--ink-muted);
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+.today-period-board__task-state {
+  width: 8px;
+  height: 8px;
+}
+
+.today-period-board__task-chevron {
+  color: color-mix(in srgb, var(--ink-muted) 55%, transparent);
+}
+
+.today-period-board__commitment strong {
+  font-size: 13.5px;
+  font-weight: 650;
+}
+
+/* ── Anchor, reminders and review keep the same quiet card grammar ── */
+
+.today-period-board__all-day-work {
+  border-radius: 16px;
+}
+
+.today-period-board__all-day-work-item {
+  border-radius: 12px;
+}
+
+.today-future-reminders,
+.today-placement-review {
+  border-radius: 16px;
+}
+
+/* ── Capture stays fixed, but no longer covers the work ───────── */
+
+@media (max-width: 899px) {
+  .today-period-board__capture-float {
+    right: 18px;
+    bottom: calc(90px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .today-period-board__capture-float > button {
+    width: 58px;
+    min-width: 58px;
+    height: 58px;
+    padding: 0;
+    border-radius: 50%;
+    box-shadow: 0 14px 30px -12px rgba(23, 43, 58, 0.55);
+  }
+
+  .today-period-board__capture-float > button > span {
+    font-size: 27px;
+    font-weight: 500;
+    line-height: 1;
+  }
+
+  .today-period-board__capture-float > button > strong {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+}
+
+@media (min-width: 900px) {
+  .today-hero {
+    padding: 22px 24px 20px;
+    border-radius: 26px;
+  }
+
+  .today-hero .ins-today-instrument__reference-identity h1 {
+    font-size: clamp(2.4rem, 4vw, 3.1rem);
+  }
+
+  .today-period-board__period {
+    grid-template-columns: 20px minmax(0, 1fr);
+    column-gap: 16px;
+  }
+
+  .today-period-board__period::before {
+    left: 10px;
+  }
+
+  .today-period-board__period-node {
+    margin-left: 4.5px;
+  }
+
+  .today-period-board__period-heading h2 {
+    font-size: 1.05rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .today-hero__runway-fill,
+  .today-redesign-mobile .today-closeout-primary {
+    transition: none;
+  }
+}

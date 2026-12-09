@@ -129,6 +129,21 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
   const [dropStatus, setDropStatus] = useState('');
   const [settledTaskId, setSettledTaskId] = useState<string | null>(null);
   const [failedTaskId, setFailedTaskId] = useState<string | null>(null);
+  // The ledger marks the period the clock is inside, so the rail shows where
+  // now sits. Set after mount (not during render) to keep hydration stable.
+  const [nowMinute, setNowMinute] = useState<number | null>(null);
+  useEffect(() => {
+    const readClock = () => {
+      const current = new Date();
+      setNowMinute(current.getHours() * 60 + current.getMinutes());
+    };
+    readClock();
+    const handle = window.setInterval(readClock, 60_000);
+    return () => window.clearInterval(handle);
+  }, []);
+  const activePeriodId = nowMinute == null
+    ? null
+    : PERIODS.find((period) => nowMinute >= period.range[0] && nowMinute < period.range[1])?.id ?? null;
   const dropStartedRef = useRef(false);
   const startTaskDrag = (event: React.DragEvent<HTMLButtonElement>, taskId: string) => {
     if (!isDesktop || !onMoveTaskPeriod) { event.preventDefault(); return; }
@@ -347,11 +362,13 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                 data-density={count === 0 ? 'empty' : count <= 2 ? 'light' : count <= 5 ? 'steady' : 'full'}
                 data-load={periodLoadLabel(period).toLowerCase()}
                 data-count={count}
+                data-active={activePeriodId === period.id}
                 data-drop-active={dragPeriodId === period.id}
                 onDragOver={isDesktop ? event => acceptPeriodDrop(event, period.id) : undefined}
                 onDrop={isDesktop ? event => void commitPeriodDrop(event, period.id) : undefined}
                 aria-label={period.label + ', ' + rangeLabel(period.range)}
               >
+                <span className="today-period-board__period-node" aria-hidden="true" />
                 <header className="today-period-board__period-heading">
                   <div>
                     <h2>{period.label}</h2>
@@ -408,13 +425,11 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                       </Fragment>
                     );
                   })}
-                  {!count ? (
+                  {!count && (dayItemCount === 0 || allDayWorkRows.length > 0) ? (
                     <p className="today-period-board__empty-period">
                       {dayItemCount === 0
                         ? 'Your day is clear. Keep this period open for what comes up.'
-                        : allDayWorkRows.length
-                          ? 'All-day work is listed above. This period is available for other work.'
-                          : 'No work placed here yet.'}
+                        : 'All-day work is listed above. This period is available for other work.'}
                     </p>
                   ) : null}
                 </div>

@@ -17,6 +17,7 @@ export type TodayInstrumentProps = {
   datePickerControl?: ReactNode;
   selectedDateView?: boolean;
   selectedDateLabel?: 'Past day' | 'Upcoming day';
+  readLabel?: string | null;
   secondary?: ReactNode;
 };
 
@@ -32,30 +33,44 @@ export function TodayInstrument({
   datePickerControl,
   selectedDateView = false,
   selectedDateLabel,
+  readLabel = null,
   secondary,
 }: TodayInstrumentProps) {
   const capacity = formatTodayCapacity({ overloaded, isWorkDay, minutesLeftToday, remainingWorkMins });
+  const runwayPct =
+    capacityProgress01 != null && Number.isFinite(capacityProgress01)
+      ? Math.round(Math.max(0, Math.min(capacityProgress01, 1)) * 100)
+      : 0;
 
   return (
     <section className={`ins-today-instrument ins-today-instrument--compact${selectedDateView ? ' is-selected-day' : ''}`} aria-label={selectedDateView ? `${selectedDateLabel ?? "Selected day"} context` : "Today context"} data-testid="today-instrument" data-selected-day={selectedDateView} data-capacity-state={capacity.state}>
-      <div className="ins-today-instrument__reference-header">
-        <div className="ins-today-instrument__reference-identity">
-          <h1>{selectedDateView ? selectedDateLabel ?? 'Selected day' : 'Today'}</h1>
-          <div className="ins-today-instrument__date-line">
-            <p className="ins-today-instrument__reference-subdate">{weekdayLabel}, {dateOnlyLabel}</p>
-            {datePickerControl ? <div className="ins-today-instrument__date-control">{datePickerControl}</div> : null}
+      <div className="today-hero" data-hero-state={capacity.state}>
+        <div className="ins-today-instrument__reference-header">
+          <div className="ins-today-instrument__reference-identity">
+            <p className="today-hero__eyebrow">{selectedDateView ? 'Selected day' : isWorkDay ? 'Workday' : 'Day off'}</p>
+            <h1>{selectedDateView ? selectedDateLabel ?? 'Selected day' : 'Today'}</h1>
+            <div className="ins-today-instrument__date-line">
+              <p className="ins-today-instrument__reference-subdate">{weekdayLabel}, {dateOnlyLabel}</p>
+              {datePickerControl ? <div className="ins-today-instrument__date-control">{datePickerControl}</div> : null}
+            </div>
+          </div>
+          <div className="ins-today-instrument__actions" aria-hidden={selectedDateView || undefined}>
+            <TodayCapacityGauge capacity={capacity} progress01={capacityProgress01} hidden={selectedDateView} />
           </div>
         </div>
-        <div className="ins-today-instrument__actions" aria-hidden={selectedDateView || undefined}>
-          <TodayCapacityGauge capacity={capacity} progress01={capacityProgress01} hidden={selectedDateView} />
-        </div>
+        {!selectedDateView ? (
+          <>
+            {readLabel ? <p className="today-hero__read">{readLabel}</p> : null}
+            <div className="today-hero__runway" data-runway-state={capacity.state} aria-hidden="true">
+              <span className="today-hero__runway-fill" style={{ width: `${runwayPct}%` }} />
+            </div>
+            <div className="ins-today-instrument__capacity-detail" aria-label="Committed demand and remaining workday time">
+              <div><span>Committed</span><strong>{fmtMins(Math.max(remainingWorkMins, 0))}</strong></div>
+              <div><span>Workday left</span><strong>{isWorkDay ? fmtMins(Math.max(minutesLeftToday, 0)) : 'Outside hours'}</strong></div>
+            </div>
+          </>
+        ) : null}
       </div>
-      {!selectedDateView ? (
-        <div className="ins-today-instrument__capacity-detail" aria-label="Committed demand and remaining workday time">
-          <div><span>Committed</span><strong>{fmtMins(Math.max(remainingWorkMins, 0))}</strong></div>
-          <div><span>Workday left</span><strong>{isWorkDay ? fmtMins(Math.max(minutesLeftToday, 0)) : 'Outside hours'}</strong></div>
-        </div>
-      ) : null}
       {secondary ? <div className="ins-today-instrument__secondary">{secondary}</div> : null}
     </section>
   );
