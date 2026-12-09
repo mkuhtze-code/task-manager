@@ -47,6 +47,11 @@ import {
 } from '@/lib/thinking/v3/workIdentity';
 import { durationFromSamples } from '@/lib/thinking/v3/stats';
 import {
+  detectRegimeShift,
+  regimeAwareExpectedMins,
+  type RegimeDetection,
+} from '@/lib/thinking/v3/regime';
+import {
   assessEvidenceQuality,
   confidenceProfileFromQuality,
   contradictionFromSamples,
@@ -104,6 +109,8 @@ export type TaskSignals = {
   capacityBiasScale: number;
   /** Phase 7 hierarchical duration belief. */
   hierarchicalDuration: HierarchicalDuration | null;
+  /** FP-3 duration change point for the matched work, when one was found. */
+  regime: RegimeDetection | null;
   /** FP-1 matched belief: carry hazard and fragility for this kind of work. */
   multiChannel: MultiChannelBelief | null;
   /** S1 matched work identity leaf. */
@@ -367,6 +374,7 @@ export function lookupTaskSignals(
     clusterBehaviour: null,
     capacityBiasScale: 1,
     hierarchicalDuration: null,
+    regime: null,
     multiChannel: null,
     workLeaf: null,
     workKey: null,
@@ -472,6 +480,7 @@ export function lookupTaskSignals(
   let hierarchicalDuration = runtime.personalModel
     ? lookupHierarchicalDuration(trimmed, runtime.personalModel)
     : null;
+  let regime: RegimeDetection | null = null;
 
   // S1: prefer work identity leaf duration when clean-n is sufficient.
   let workLeaf: WorkLeaf | null = null;
@@ -500,6 +509,13 @@ export function lookupTaskSignals(
         expected = Math.round(
           shrinkTowardPrior(expected, runtime.softFloorMins, n, strength)
         );
+      }
+      // A regime shift means the older readings no longer describe the work.
+      // The expected minutes then lean on the recent window.
+      regime = detectRegimeShift(workLeaf.timedClean);
+      if (regime.shifted) {
+        const aware = regimeAwareExpectedMins(workLeaf.timedClean, regime);
+        if (aware.expectedMins != null) expected = aware.expectedMins;
       }
       const authBand = authorityFromCleanN(n);
       // Evidence quality, not sample count: seven jobs done in one afternoon
@@ -570,6 +586,7 @@ export function lookupTaskSignals(
         reasons: [
           `work identity n=${n}`,
           workLeaf.parts.jobId ? 'job-scoped' : 'work-scoped',
+          ...(regime?.shifted ? regime.reasons : []),
         ],
       };
     }
@@ -581,6 +598,12 @@ export function lookupTaskSignals(
     const m = hdDist.expectedMins;
     const n = hdDist.sampleSize;
     explainDuration = `≈ ${m}m — ${n} on this work`;
+    if (regime?.shifted && regime.recentMedian != null && regime.priorMedian != null) {
+      const word = regime.direction === 'up' ? 'slower' : 'faster';
+      explainDuration += `; ${word} lately (${Math.round(
+        regime.recentMedian
+      )}m vs ${Math.round(regime.priorMedian)}m before)`;
+    }
   } else if (hierarchicalDuration && hdDist && (hdDist.sampleSize ?? 0) > 0) {
     const m = hdDist.expectedMins;
     const n = hdDist.sampleSize;
@@ -638,6 +661,7 @@ export function lookupTaskSignals(
     clusterBehaviour,
     capacityBiasScale,
     hierarchicalDuration,
+    regime,
     multiChannel,
     workLeaf,
     workKey,

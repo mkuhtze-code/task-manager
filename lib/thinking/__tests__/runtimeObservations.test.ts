@@ -201,6 +201,47 @@ describe('runtimeObservations', () => {
     expect(signals.hierarchicalDuration?.confidence.overall).toBe('high');
   });
 
+  it('leans on the recent timing when the work got slower', () => {
+    const history = Array.from({ length: 8 }, (_, index) =>
+      hist({
+        text: 'Fit door hardware',
+        actual_mins: index < 4 ? 30 : 90,
+        created_at: `2026-03-0${index + 1}T09:00:00.000Z`,
+        completed_at: `2026-03-0${index + 1}T10:00:00.000Z`,
+      })
+    );
+    const signals = lookupTaskSignals(
+      'Fit door hardware',
+      buildRuntimeObservations(history)
+    );
+
+    expect(signals.regime?.shifted).toBe(true);
+    expect(signals.regime?.direction).toBe('up');
+    // The whole history alone would read 60m.
+    expect(signals.hierarchicalDuration?.distribution.expectedMins).toBe(90);
+    expect(signals.explainDuration).toContain('slower lately');
+    expect(signals.hierarchicalDuration?.reasons.join(' ')).toContain('regime up');
+  });
+
+  it('keeps the whole history when the pace did not move', () => {
+    const history = Array.from({ length: 8 }, (_, index) =>
+      hist({
+        text: 'Fit door hardware',
+        actual_mins: 30,
+        created_at: `2026-03-0${index + 1}T09:00:00.000Z`,
+        completed_at: `2026-03-0${index + 1}T10:00:00.000Z`,
+      })
+    );
+    const signals = lookupTaskSignals(
+      'Fit door hardware',
+      buildRuntimeObservations(history)
+    );
+
+    expect(signals.regime?.shifted).toBe(false);
+    expect(signals.hierarchicalDuration?.distribution.expectedMins).toBe(30);
+    expect(signals.explainDuration).not.toContain('lately');
+  });
+
   it('lowers confidence when the timings of one kind of work disagree', () => {
     const days = Array.from({ length: 7 }, (_, index) =>
       `2026-03-0${index + 1}`
