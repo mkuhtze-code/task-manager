@@ -170,6 +170,9 @@ export {
 export type { EvidenceQuality, EvidenceQualityInput } from './evidenceQuality';
 export {
   independentFromEpisodes,
+  contradictionFromSamples,
+  stalenessFromDate,
+  STALE_AFTER_DAYS,
   assessEvidenceQuality,
   propagateConfidence,
   confidenceProfileFromQuality,
