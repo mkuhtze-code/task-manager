@@ -44,7 +44,7 @@ export default function MeetingObjectLink({
       entityId={meeting.id}
       state={stateLabel}
       identity={meeting.text}
-      glance={<span title={relativeLine || undefined}>{timeWindow} · {stateLabel}{openActionCount > 0 ? ' · ' + openActionCount + ' open' : ''}</span>}
+      glance={<span title={relativeLine || undefined}>{[timeWindow, stateLabel, openActionCount > 0 ? openActionCount + ' open' : null].filter(Boolean).join(' · ')}</span>}
       context={[jobName, meeting.location_text].filter(Boolean).join(' · ') || null}
       trailing={<span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>{kindLabel ? <span className="meeting-source-tag">{kindLabel}</span> : null}{meeting.source === 'outlook' ? <span className="meeting-source-tag" title="Outlook calendar" aria-label="From Outlook">Outlook</span> : null}</span>}
     />

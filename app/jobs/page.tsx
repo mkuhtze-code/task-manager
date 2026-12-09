@@ -32,6 +32,7 @@ import { useSurfaceTransitionAssessment } from '@/hooks/useSurfaceTransitionAsse
 import SurfaceTransitionPanel from '@/components/transitions/SurfaceTransitionPanel';
 import { useSurfaceMode } from '@/hooks/useSurfaceMode';
 import { DesktopWorkspaceSlot } from '@/components/DesktopWorkspace';
+import './jobs.css';
 
 type JobsListFilter = 'open' | 'done' | 'all';
 
@@ -599,8 +600,6 @@ export default function JobsHome() {
         </div>
       )}
 
-      {!isDesktop && !loading && !entLoading ? <SurfaceTransitionPanel assessment={transitionContext.assessment} loading={transitionContext.loading} error={transitionContext.error} day={transitionDay} surface="jobs" /> : null}
-
       {loading || entLoading ? (
         <InstrumentLoadingState label="Loading jobs" />
       ) : error && sorted.length === 0 ? null : sorted.length === 0 ? (
@@ -631,6 +630,8 @@ export default function JobsHome() {
           )}
         </div>
       )}
+
+      {!isDesktop && !loading && !entLoading ? <SurfaceTransitionPanel assessment={transitionContext.assessment} loading={transitionContext.loading} error={transitionContext.error} day={transitionDay} surface="jobs" /> : null}
 
       {newJobOpen && (
         <NewJobSheet
