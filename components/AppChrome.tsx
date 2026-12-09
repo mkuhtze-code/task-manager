@@ -60,8 +60,9 @@ export default function AppChrome({
     return () => window.clearTimeout(timeout);
   }, [pathname]);
 
-  // These pages render AppHeader, which already carries the gear menu. The
-  // shell must not add a second one in the global tools row.
+  // These pages already carry a gear menu: AppHeader on the settings pages,
+  // the Patterns header on Analytics. The shell must not add a second one in
+  // its global tools row.
   const pageOwnsGear =
     pathname === '/preferences' ||
     pathname === '/contact' ||
