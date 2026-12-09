@@ -44,6 +44,7 @@ import {
   type HistoricalTask,
 } from '@/lib/taskIntelligence';
 import { closeCompletionLoop, historyRowFromCompletion } from '@/lib/thinking/evidence/closeCompletionLoop';
+import { buildCompletionPatch } from '@/lib/today/completionPatch';
 import { isStarterTask } from '@/lib/starterPack';
 import { decideCaptureContext } from '@/lib/thinking/decisions/captureContext';
 import { decidePersonalGravity } from '@/lib/thinking/decisions/personalGravity';
@@ -442,7 +443,7 @@ export default function JobDetailPage() {
     }
     const measured = Math.round(finalLogged);
     const loop = task && isStarterTask(task)
-      ? { actualForDb: 0, trainMins: null as number | null, source: 'none' as const }
+      ? { actualForDb: 0, trainMins: null as number | null, source: 'none' as const, actualSource: null }
       : closeCompletionLoop({
       userId: session?.user?.id,
       taskId: task?.id ?? null,
@@ -464,16 +465,10 @@ export default function JobDetailPage() {
         subtaskCount: task ? (subtasksByTask[task.id]?.length ?? 0) : 0,
       },
     });
-    const actualForDb = loop.actualForDb;
+    const completionPatch = buildCompletionPatch(loop, finalLogged);
     const { error } = await supabase
       .from('tasks')
-      .update({
-        status: 'done',
-        started_at: null,
-        logged_mins: finalLogged,
-        actual_mins: actualForDb > 0 ? actualForDb : null,
-        completed_at: new Date().toISOString(),
-      })
+      .update(completionPatch)
       .eq('id', id);
     if (error) {
       console.error(error);
@@ -498,7 +493,10 @@ export default function JobDetailPage() {
           task,
           loop.trainMins!,
           measured,
-          { subtask_count: subtasksByTask[task.id]?.length ?? 0 }
+          {
+            subtask_count: subtasksByTask[task.id]?.length ?? 0,
+            actual_source: loop.actualSource,
+          }
         ),
         ...prev,
       ]);

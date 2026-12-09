@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabaseClient';
 import { localDateStr } from '@/lib/timeFormat';
 import type { Task, Meeting } from '@/lib/taskTypes';
 import type { HistoricalTask } from '@/lib/taskIntelligence';
+import { durationSourceFrom, trainableActualMins } from '@/lib/thinking/durationQuality';
 import type { TravelPresenceStop } from '@/lib/travelPresence';
 import { buildMultiDayAllocation, type MultiDayAllocationDayInput } from '@/lib/thinking/v3/multiDay';
 import { buildDayCommitments, computeAvailability } from '@/lib/calendar/planning';
@@ -116,7 +117,7 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
           .gte('end_date', future ? todayDate : date),
         supabase.from('trip_days').select('id,trip_id,date').gte('date', future ? todayDate : date).lt('date', future ? queryEndIso.slice(0, 10) : addCalendarDays(date, 1)),
         supabase.from('user_settings').select('work_start,work_end,work_days').eq('user_id', userId).maybeSingle(),
-        supabase.from('tasks').select('text,actual_mins,location_text,lat,lng,job_id,created_at,completed_at,estimate_mins,logged_mins,due_today,surface_date,source,intended_time').eq('user_id', userId).eq('status', 'done').not('actual_mins', 'is', null).order('completed_at', { ascending: false }).limit(250),
+        supabase.from('tasks').select('text,actual_mins,actual_source,location_text,lat,lng,job_id,created_at,completed_at,estimate_mins,logged_mins,due_today,surface_date,source,intended_time').eq('user_id', userId).eq('status', 'done').not('actual_mins', 'is', null).order('completed_at', { ascending: false }).limit(250),
       ]);
 
       if (cancelled) return;
@@ -152,7 +153,11 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
         : [1, 2, 3, 4, 5];
       const workStartMins = taskMinute(workStart) ?? 480;
       const workEndMins = taskMinute(workEnd) ?? 960;
-      const history = (historyResult.data || []) as HistoricalTask[];
+      const history: HistoricalTask[] = (historyResult.data || []).map((r: any) => ({
+        ...r,
+        actual_mins: trainableActualMins(r.actual_mins, r.actual_source) ?? 0,
+        actual_source: durationSourceFrom(r.actual_source),
+      }));
       const activities = (activitiesResult.data || []) as Array<TravelPresenceStop & {
         fixed_time?: string | null;
         time_type?: string | null;

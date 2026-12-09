@@ -3,6 +3,7 @@ import type { Job } from '@/lib/jobTypes';
 import type { Meeting } from '@/lib/meetingTypes';
 import type { Subtask, Task } from '@/lib/taskTypes';
 import type { HistoricalTask } from '@/lib/taskIntelligence';
+import { durationSourceFrom, trainableActualMins } from '@/lib/thinking/durationQuality';
 import type { SurfaceEvent } from '@/lib/thinking/types';
 import type { EntityAliasMemory } from '@/lib/unifiedInput/resolve';
 
@@ -48,7 +49,7 @@ export async function loadJobWorkspace(
       supabase.from('jobs').select('*').eq('user_id', userId).neq('id', jobId).order('created_at', { ascending: false }),
       supabase.from('tasks').select('*').eq('job_id', jobId).eq('user_id', userId).order('order_index', { ascending: true }),
       supabase.from('meetings').select('*').eq('job_id', jobId).eq('user_id', userId).order('start_time', { ascending: false }).limit(30),
-      supabase.from('tasks').select('text, actual_mins, location_text, lat, lng, job_id, created_at, completed_at').eq('user_id', userId).eq('status', 'done').not('actual_mins', 'is', null).order('completed_at', { ascending: false }).limit(500),
+      supabase.from('tasks').select('text, actual_mins, actual_source, location_text, lat, lng, job_id, created_at, completed_at').eq('user_id', userId).eq('status', 'done').not('actual_mins', 'is', null).order('completed_at', { ascending: false }).limit(500),
       supabase.from('surface_events').select('id, user_id, surface, active, created_at').eq('user_id', userId).order('created_at', { ascending: false }).limit(200),
       supabase.from('entity_aliases').select('id, user_id, alias, entity_type, entity_id, source, active, created_at, updated_at').eq('user_id', userId),
     ]);
@@ -88,7 +89,8 @@ export async function loadJobWorkspace(
 
     const history: HistoricalTask[] = (historyResult.data || []).map((row: any) => ({
       text: row.text,
-      actual_mins: row.actual_mins,
+      actual_mins: trainableActualMins(row.actual_mins, row.actual_source) ?? 0,
+      actual_source: durationSourceFrom(row.actual_source),
       location_text: row.location_text,
       lat: row.lat,
       lng: row.lng,

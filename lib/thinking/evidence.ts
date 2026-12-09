@@ -104,6 +104,7 @@ function rowFromEntry(
     suggested_mins: entry.suggested_mins,
     confidence: entry.confidence,
     actual_mins: entry.actual_mins,
+    actual_source: entry.actual_source ?? null,
     completed_at: entry.completed_at,
     logged_at: entry.logged_at ?? new Date().toISOString(),
     model_version: entry.model_version ?? null,
@@ -145,6 +146,7 @@ export async function resolveOpenPrediction(params: {
   taskId?: string | null;
   taskText?: string | null;
   actualMins: number;
+  actualSource?: 'measured' | 'lifecycle' | null;
   outcomeKind?: PredictionLogEntry['outcome_kind'];
   /** S4: default taskId-only. Set false only for audited legacy recovery. */
   allowTextFallback?: boolean;
@@ -153,6 +155,7 @@ export async function resolveOpenPrediction(params: {
   const completedAt = new Date().toISOString();
   const patch = {
     actual_mins: params.actualMins,
+    actual_source: params.actualSource ?? null,
     completed_at: completedAt,
     outcome_kind: params.outcomeKind ?? 'done',
   };

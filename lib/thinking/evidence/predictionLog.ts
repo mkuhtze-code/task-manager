@@ -92,6 +92,8 @@ export async function logCompletionOutcome(params: {
   suggestedMins: number | null;
   confidence: Confidence;
   actualMins: number;
+  /** Provenance of actualMins. Omitted for legacy callers (treated as measured). */
+  actualSource?: 'measured' | 'lifecycle' | null;
   outcomeKind?: PredictionLogEntry['outcome_kind'];
   modelVersion?: string;
   algorithmVersion?: string;
@@ -114,6 +116,7 @@ export async function logCompletionOutcome(params: {
     taskId: params.taskId ?? null,
     taskText: params.taskText,
     actualMins: params.actualMins,
+    actualSource: params.actualSource ?? null,
     outcomeKind: params.outcomeKind ?? 'done',
   });
 
@@ -131,6 +134,7 @@ export async function logCompletionOutcome(params: {
     suggested_mins: params.suggestedMins,
     confidence: params.confidence,
     actual_mins: params.actualMins,
+    actual_source: params.actualSource ?? null,
     completed_at: new Date().toISOString(),
     outcome_kind: params.outcomeKind ?? 'done',
     model_version: params.modelVersion ?? MODEL_VERSION,

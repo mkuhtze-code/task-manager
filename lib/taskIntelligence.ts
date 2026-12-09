@@ -41,7 +41,10 @@ import { suggestEstimateV3 } from '@/lib/thinking/v3/suggest';
 
 export type HistoricalTask = {
   text: string;
+  /** Minutes the learner may train on. 0 when the row has no measured time. */
   actual_mins: number;
+  /** Provenance of the stored actual: measured or lifecycle-inferred. */
+  actual_source?: 'measured' | 'lifecycle' | null;
   location_text?: string | null;
   lat?: number | null;
   lng?: number | null;

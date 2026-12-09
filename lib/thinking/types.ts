@@ -157,6 +157,8 @@ export type PredictionLogEntry = {
   suggested_mins: number | null;
   confidence: Confidence;
   actual_mins: number | null;
+  /** measured = timer/clock; lifecycle = inferred from structure, not trained. */
+  actual_source?: 'measured' | 'lifecycle' | null;
   logged_at: string;
   completed_at: string | null;
   model_version?: string | null;

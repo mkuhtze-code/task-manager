@@ -68,6 +68,10 @@ create table if not exists tasks (
   estimate_mins int not null default 15,
   logged_mins numeric not null default 0,
   actual_mins int,
+  -- How actual_mins was obtained: 'measured' (timer/clock) or 'lifecycle'
+  -- (inferred from structure; display only, never trained as a measurement).
+  -- Null means the row predates provenance tracking.
+  actual_source text check (actual_source is null or actual_source in ('measured', 'lifecycle')),
   started_at timestamptz,
   due_today boolean not null default false,
   surface_date date,
@@ -823,6 +827,7 @@ create table if not exists prediction_log (
   suggested_mins int,
   confidence text not null default 'low' check (confidence in ('low', 'medium', 'high')),
   actual_mins int,
+  actual_source text check (actual_source is null or actual_source in ('measured', 'lifecycle')),
   logged_at timestamptz not null default now(),
   completed_at timestamptz
 );
