@@ -5,16 +5,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
 import AppHeader from '@/components/AppHeader';
-
-const inputStyle: React.CSSProperties = {
-  width: '100%',
-  border: '1px solid var(--line)',
-  borderRadius: 'var(--radius-sm)',
-  padding: '8px 12px',
-  fontSize: 14,
-  background: 'var(--paper)',
-  boxSizing: 'border-box',
-};
+import '../account.css';
 
 export default function ChangePassword() {
   const router = useRouter();
@@ -98,77 +89,88 @@ export default function ChangePassword() {
 
   if (!session) {
     return (
-      <div className="app-shell">
+      <div className="app-shell account-portal account-security">
         <AppHeader title="Change Password" upHref="/account" upLabel="Account" />
-        <p style={{ color: 'var(--ink-muted)', fontSize: 14, marginTop: 20 }}>Sign in on the main page first.</p>
+        <p className="account-muted" style={{ marginTop: 20 }}>Sign in on the main page first.</p>
       </div>
     );
   }
 
   return (
-    <div className="app-shell">
+    <div className="app-shell account-portal account-security">
       <AppHeader title={hasPassword ? 'Change Password' : 'Set a Password'} upHref="/account" upLabel="Account" />
 
-      <div className="settings-panel" style={{ marginTop: 'var(--space-5)' }}>
+      <header className="account-hero">
+        <p className="account-hero__eyebrow">Security</p>
+        <h1>{hasPassword ? 'Password' : 'Set a password'}</h1>
+        <p className="account-hero__read">
+          {hasPassword
+            ? 'Use a password you do not use anywhere else. It protects every session on this account.'
+            : 'Add a password so you can sign in with email as well as Google.'}
+        </p>
+        <div className="account-hero__meta">
+          <span>{hasPassword ? 'Email and password' : 'Google sign-in'}</span>
+          <span>{session.user.email}</span>
+        </div>
+      </header>
+
+      <section className="account-card account-security-card" aria-labelledby="password-heading">
+        <h2 className="account-card-heading" id="password-heading">
+          {hasPassword ? 'Change your password' : 'Create a password'}
+        </h2>
         {!hasPassword && (
-          <p style={{ fontSize: 13, color: 'var(--ink-muted)', lineHeight: 1.5, margin: 0 }}>
+          <p className="account-muted">
             You signed up with Google, so there's no password on this account yet. Set one below if
             you'd also like to be able to sign in with email and password.
           </p>
         )}
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
+        <form onSubmit={handleSubmit} className="account-form">
           {hasPassword && (
-            <div>
-              <label style={{ display: 'block', fontSize: 13, color: 'var(--ink-muted)', marginBottom: 'var(--space-1)' }}>
-                Current Password
-              </label>
+            <label className="account-field">
+              <span>Current Password</span>
               <input
                 type="password"
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
                 placeholder="Enter current password"
-                style={inputStyle}
+                className="account-input"
                 disabled={loading}
               />
-            </div>
+            </label>
           )}
 
-          <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--ink-muted)', marginBottom: 'var(--space-1)' }}>
-              New Password
-            </label>
+          <label className="account-field">
+            <span>New Password</span>
             <input
               type="password"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder="Enter new password"
-              style={inputStyle}
+              className="account-input"
               disabled={loading}
             />
-          </div>
+          </label>
 
-          <div>
-            <label style={{ display: 'block', fontSize: 13, color: 'var(--ink-muted)', marginBottom: 'var(--space-1)' }}>
-              Confirm Password
-            </label>
+          <label className="account-field">
+            <span>Confirm Password</span>
             <input
               type="password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="Confirm new password"
-              style={inputStyle}
+              className="account-input"
               disabled={loading}
             />
-          </div>
+          </label>
 
-          {error && <p style={{ color: 'var(--hazard)', fontSize: 12, margin: 0 }}>{error}</p>}
-          {message && <p style={{ color: '#15803d', fontSize: 12, margin: 0 }}>{message}</p>}
+          {error && <p className="account-error" role="alert">{error}</p>}
+          {message && <p className="account-notice" role="status">{message}</p>}
 
           <button type="submit" className="btn btn-steel" disabled={loading}>
             {loading ? 'Saving…' : hasPassword ? 'Update Password' : 'Set Password'}
           </button>
         </form>
-      </div>
+      </section>
     </div>
   );
 }
