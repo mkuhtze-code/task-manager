@@ -18,6 +18,7 @@ import {
   relationFromTemporal,
 } from './temporalSpans';
 import { applySafetyToUtterance, textLevelSafety } from './safety';
+import { isPoliteReminderRequest } from './requestFrames';
 import {
   applyDiscourseSupersession,
   reclassifyPastTenseObservations,
@@ -100,10 +101,13 @@ function classifyClause(span: string, temporals: TemporalReference[], sourceSpan
     blocksTaskCreation = true;
     evidence.push({ signal: 'day_planning_context', source: 'compose' });
   } else if (
-    /^\s*(?:do|does|did|can|could|should|would|what|when|where|who|why|how|is|are)\b/i.test(
+    // A polite reminder is a request, not a question. "remind me whether"
+    // does not match the frame and still falls through to question.
+    !isPoliteReminderRequest(correctedSpan) &&
+    (/^\s*(?:do|does|did|can|could|should|would|what|when|where|who|why|how|is|are)\b/i.test(
       correctedSpan
     ) ||
-    /\?\s*$/.test(correctedSpan)
+    /\?\s*$/.test(correctedSpan))
   ) {
     kind = 'question';
     blocksTaskCreation = true;

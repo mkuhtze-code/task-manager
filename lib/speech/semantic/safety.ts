@@ -5,6 +5,7 @@
 
 import type { SemanticAct, SemanticUtterance } from './types';
 import { detectPolarity, isActionNegated } from './polarity';
+import { isPoliteReminderRequest } from './requestFrames';
 
 export type SafetyVerdict = {
   mustNotCreateTask: boolean;
@@ -33,7 +34,9 @@ export function textLevelSafety(text: string): SafetyVerdict {
     };
   }
 
-  if (QUESTION_RE.test(text.trim()) || /\?\s*$/.test(text)) {
+  // "Can you remind me to call Ben?" is a request in question clothing.
+  // The complement matters: "remind me whether ..." stays a question.
+  if (!isPoliteReminderRequest(text) && (QUESTION_RE.test(text.trim()) || /\?\s*$/.test(text))) {
     mustNotCreateTask = true;
     requiresConfirmation = true;
     reasons.push('question');
