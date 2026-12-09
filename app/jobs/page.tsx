@@ -32,6 +32,7 @@ import { useSurfaceTransitionAssessment } from '@/hooks/useSurfaceTransitionAsse
 import SurfaceTransitionPanel from '@/components/transitions/SurfaceTransitionPanel';
 import { useSurfaceMode } from '@/hooks/useSurfaceMode';
 import { DesktopWorkspaceSlot } from '@/components/DesktopWorkspace';
+import './jobs.css';
 
 type JobsListFilter = 'open' | 'done' | 'all';
 
