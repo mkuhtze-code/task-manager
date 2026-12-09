@@ -5,6 +5,9 @@
  * Same tone as Today & Meetings; intelligence is movement → what fits.
  */
 
+import './overview.css';
+import '../surface-hero.css';
+
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -508,8 +511,6 @@ export default function TravelHome() {
         </>
       ) : null}
 
-      <DailyMobilityPanel date={selectedDate || todayStr} />
-
       {!isDesktop ? <div className="surface-controls surface-controls--instrument" data-surface-controls="travel">
         {!loading ? <SurfaceDatePicker selectedDate={selectedDate} onChange={setSelectedDate} /> : null}
         <ExperienceFilterBar
@@ -556,6 +557,8 @@ export default function TravelHome() {
           ))}
         </div>
       )}
+
+      <DailyMobilityPanel date={selectedDate || todayStr} />
 
       {createOpen && (
         <div className="sheet-backdrop" onClick={closeCreate}>
