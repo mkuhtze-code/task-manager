@@ -98,8 +98,15 @@ export function tryStructuralMultiItemCapture(raw: string): StructuralCapture | 
   }
 
   // "Get three elbows and one reducer from the supplier" is one purchase
-  // task. A source phrase marks an errand, not a list to keep.
-  if (/\bfrom\s+[A-Za-z]/i.test(text) && !/\blists?\b/i.test(text)) return null;
+  // task. A source phrase marks an errand, not a list to keep. Require a real
+  // source (determiner or name), so "from 50 mm" is not treated as one.
+  if (
+    (/\bfrom\s+(?:the|a|an|my|our|their|his|her)\b/.test(text) ||
+      /\bfrom\s+[A-Z][\p{L}'’-]+\b/u.test(text)) &&
+    !/\blists?\b/i.test(text)
+  ) {
+    return null;
+  }
 
   // Explicit "list" creates are handled elsewhere; this path is for
   // enumeration-shaped utterances that never said the word.
