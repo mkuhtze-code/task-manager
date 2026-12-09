@@ -5,6 +5,7 @@ import type { HistoricalTask } from '@/lib/taskIntelligence';
 import { buildClusters } from '@/lib/taskIntelligence';
 import { isStarterTask } from '@/lib/starterPack';
 import { closeCompletionLoop, historyRowFromCompletion } from '@/lib/thinking/evidence/closeCompletionLoop';
+import { buildCompletionPatch } from '@/lib/today/completionPatch';
 import { loadActiveRequestLocal, loadWorkingMemoryLocal, saveActiveRequestLocal, saveWorkingMemoryLocal, pushEngineStateRemote } from '@/lib/engine/persist';
 import { releaseCompletedTaskContext } from '@/lib/engine/taskLifecycle';
 import { notifyTaskActivity } from '@/hooks/useActiveTask';
@@ -249,7 +250,7 @@ export function createTodayTaskActions(deps: TodayTaskActionsDependencies) {
     const measured = Math.round(finalLogged);
     const skipLearn = task ? isStarterTask(task) : false;
     const loop = skipLearn
-      ? { actualForDb: 0, trainMins: null as number | null, source: 'none' as const }
+      ? { actualForDb: 0, trainMins: null as number | null, source: 'none' as const, actualSource: null }
       : closeCompletionLoop({
           userId: session?.user?.id,
           taskId: task.id,
@@ -273,14 +274,7 @@ export function createTodayTaskActions(deps: TodayTaskActionsDependencies) {
             subtaskCount: subtasksByTask[task.id]?.length ?? 0,
           },
         });
-    const actualForDb = loop.actualForDb;
-    const completionPatch: Partial<Task> = {
-      status: 'done',
-      started_at: null,
-      logged_mins: finalLogged,
-      actual_mins: actualForDb > 0 ? actualForDb : null,
-      completed_at: new Date().toISOString(),
-    };
+    const completionPatch = buildCompletionPatch(loop, finalLogged);
     if (!queueTaskPatch(id, completionPatch)) {
       const { error } = await supabase.from('tasks').update(completionPatch).eq('id', id);
       if (error) {
@@ -316,6 +310,7 @@ export function createTodayTaskActions(deps: TodayTaskActionsDependencies) {
       setHistory((prev) => [
         historyRowFromCompletion(task, loop.trainMins!, measured, {
           subtask_count: subtasksByTask[task.id]?.length ?? 0,
+          actual_source: loop.actualSource,
         }),
         ...prev,
       ]);

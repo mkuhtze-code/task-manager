@@ -13,6 +13,7 @@ import {
 } from '@/lib/taskIntelligence';
 import {
   resolveActualForLearning,
+  trainableActualMins,
   type LifecycleHints,
 } from '@/lib/thinking/durationQuality';
 import {
@@ -63,6 +64,12 @@ export type CloseCompletionLoopResult = {
   actualForDb: number;
   trainMins: number | null;
   source: 'measured' | 'lifecycle' | 'none';
+  /**
+   * Provenance for the value written to tasks.actual_mins. Null when nothing
+   * was stored. Surfaces persist this so later readers never train on an
+   * inferred value.
+   */
+  actualSource: 'measured' | 'lifecycle' | null;
   /** Episode used for training gate, when built. */
   episode?: WorkEpisode | null;
   /** True when interruption/waiting/channel blocked duration learning. */
@@ -178,6 +185,18 @@ export function closeCompletionLoop(
         ? measured
         : 0;
 
+  // Provenance follows the value actually stored, not the training decision.
+  // A measured completion that cannot train (contaminated, partial) is still a
+  // real measurement; a lifecycle fallback is never one.
+  const actualSource: 'measured' | 'lifecycle' | null =
+    actualForDb <= 0
+      ? null
+      : channelResult.mayTrainDuration && trainMins != null
+        ? source === 'lifecycle'
+          ? 'lifecycle'
+          : 'measured'
+        : 'measured';
+
   const text = (params.taskText || '').trim();
   const logKind = channelResult.logOutcomeKind ?? params.outcomeKind ?? 'done';
 
@@ -205,6 +224,7 @@ export function closeCompletionLoop(
       suggestedMins: suggestion?.suggestedMins ?? null,
       confidence: suggestion?.confidence ?? 'low',
       actualMins: trainMins,
+      actualSource,
       outcomeKind: logKind ?? 'done',
     }).catch(() => {});
   }
@@ -213,6 +233,7 @@ export function closeCompletionLoop(
     actualForDb,
     trainMins: channelResult.mayTrainDuration ? trainMins : null,
     source: channelResult.mayTrainDuration ? source : 'none',
+    actualSource,
     episode,
     durationTrainingBlocked,
     channel: channelResult.channel,
@@ -236,11 +257,14 @@ export function historyRowFromCompletion(
   },
   trainMins: number,
   loggedMins: number,
-  extra?: { subtask_count?: number }
+  extra?: { subtask_count?: number; actual_source?: 'measured' | 'lifecycle' | null }
 ): HistoricalTask {
+  const actualSource = extra?.actual_source ?? 'measured';
   return {
     text: task.text,
-    actual_mins: trainMins,
+    // Inferred minutes stay visible on the task but never enter the learner.
+    actual_mins: trainableActualMins(trainMins, actualSource) ?? 0,
+    actual_source: actualSource,
     location_text: task.location_text ?? null,
     lat: task.lat ?? null,
     lng: task.lng ?? null,

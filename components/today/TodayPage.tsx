@@ -64,7 +64,8 @@ import {
   settingsPatchFromProfile,
   type UserProfile,
 } from '@/lib/userProfile';
-import { isReliableActualMins, resolveActualForLearning } from '@/lib/thinking/durationQuality';
+import { isReliableActualMins, resolveActualForLearning, trainableActualMins, durationSourceFrom } from '@/lib/thinking/durationQuality';
+import { buildCompletionPatch } from '@/lib/today/completionPatch';
 import { suggestEstimate, type HistoricalTask } from '@/lib/taskIntelligence';
 import { logCapturePrediction } from '@/lib/thinking/evidence/predictionLog';
 import { closeCompletionLoop } from '@/lib/thinking/evidence/closeCompletionLoop';
@@ -805,7 +806,7 @@ export function TodayPage() {
     // Start this at the same time as the other reads.
     const historyPromise = supabase
       .from('tasks')
-      .select('text, actual_mins, location_text, lat, lng, job_id, created_at, completed_at, estimate_mins, logged_mins, due_today, surface_date, source, intended_time')
+      .select('text, actual_mins, actual_source, location_text, lat, lng, job_id, created_at, completed_at, estimate_mins, logged_mins, due_today, surface_date, source, intended_time')
       .eq('status', 'done')
       .neq('source', 'starter')
       .not('actual_mins', 'is', null)
@@ -991,7 +992,9 @@ export function TodayPage() {
     setHistory(
       (historyRows || []).map((r: any) => ({
         text: r.text,
-        actual_mins: r.actual_mins,
+        // Inferred minutes stay on the task, never in the learner.
+        actual_mins: trainableActualMins(r.actual_mins, r.actual_source) ?? 0,
+        actual_source: durationSourceFrom(r.actual_source),
         location_text: r.location_text,
         requires_visit: r.requires_visit ?? null,
         lat: r.lat,
@@ -1866,14 +1869,7 @@ export function TodayPage() {
               subtaskCount: subtasksByTask[task.id]?.length ?? 0,
             },
           });
-          const actualForDb = loop.actualForDb > 0 ? loop.actualForDb : measured;
-          const completionPatch: Partial<Task> = {
-            status: 'done',
-            started_at: null,
-            logged_mins: actualForDb,
-            actual_mins: loop.trainMins ?? (actualForDb > 0 ? actualForDb : null),
-            completed_at: new Date().toISOString(),
-          };
+          const completionPatch = buildCompletionPatch(loop, finalLogged);
           if (!queueTaskPatch(u.taskId, completionPatch)) {
             const { error } = await supabase
               .from('tasks')

@@ -7,6 +7,11 @@ export type Task = {
   logged_mins: number;
   /** Optional persisted fields used by completion and active-timer flows. */
   actual_mins?: number | null;
+  /**
+   * How actual_mins was obtained. 'lifecycle' means it was inferred from task
+   * structure (no timer) and is shown but never trained as a measurement.
+   */
+  actual_source?: 'measured' | 'lifecycle' | null;
   completed_at?: string | null;
   near_notified?: boolean | null;
   over_notified?: boolean | null;

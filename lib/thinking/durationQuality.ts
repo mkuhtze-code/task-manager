@@ -12,6 +12,16 @@
 /** Minimum minutes that count as a real observation (not a zero-tap Done). */
 export const MIN_RELIABLE_ACTUAL_MINS = 1;
 
+/**
+ * Where a stored duration came from.
+ * - measured: timer / logged clock time. Safe to learn from.
+ * - lifecycle: inferred from task structure when no time was logged. Display
+ *   only — it must never be trained as if the user had timed the work.
+ * - null: written before provenance existed. Treated as measured so existing
+ *   history stays usable.
+ */
+export type DurationSource = 'measured' | 'lifecycle';
+
 /** Soft unit used when subtasks exist but no timed samples. */
 const SUBTASK_SOFT_MINS = 15;
 
@@ -20,6 +30,32 @@ const STRUCTURE_BASE_MINS = 25;
 
 export function isReliableActualMins(mins: number | null | undefined): boolean {
   return typeof mins === 'number' && Number.isFinite(mins) && mins >= MIN_RELIABLE_ACTUAL_MINS;
+}
+
+/** Narrow an unknown database value to a known provenance. */
+export function durationSourceFrom(value: unknown): DurationSource | null {
+  return value === 'measured' || value === 'lifecycle' ? value : null;
+}
+
+/** Only measured durations may train clusters, leaves and beliefs. */
+export function isTrainableDurationSource(
+  source: DurationSource | string | null | undefined
+): boolean {
+  return source !== 'lifecycle';
+}
+
+/**
+ * The minutes the learning layer may use for this row.
+ * Returns null when the value is unreliable or was inferred, so callers can
+ * keep the row (for carry / same-day evidence) without training on it.
+ */
+export function trainableActualMins(
+  mins: number | null | undefined,
+  source: DurationSource | string | null | undefined
+): number | null {
+  if (!isReliableActualMins(mins)) return null;
+  if (!isTrainableDurationSource(source)) return null;
+  return Math.round(mins as number);
 }
 
 /** Filter a list of actuals down to ones safe for duration memory / clusters. */
