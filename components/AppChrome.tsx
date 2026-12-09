@@ -173,7 +173,7 @@ export default function AppChrome({
 
       <AppShell
         lens={currentSurfaceIndex(pathname) === 1 ? 'jobs' : currentSurfaceIndex(pathname) === 2 ? 'meetings' : currentSurfaceIndex(pathname) === 3 ? 'travel' : 'today'}
-        header={session?.user?.id && pathname !== '/' && !pageOwnsGear ? (
+        header={session?.user?.id && !pageOwnsGear && pathname !== '/' ? (
           <div className="instrument-shell__header-stack">
             <div className="instrument-shell__global-tools">
               <GearMenu
