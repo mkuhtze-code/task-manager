@@ -45,6 +45,7 @@
     "test:phaseN-labels": "vitest run lib/semantic-contract/__tests__/reviewedSemanticLabels.test.ts lib/semantic-contract/__tests__/featureRecall.test.ts",
     "test:phaseN-shadow": "vitest run lib/semantic-contract/__tests__/shadowComparison.test.ts",
     "test:phaseB": "vitest run lib/engine/__tests__/phaseBUniversalIntelligenceBaseline.test.ts",
+    "test:scorecard": "vitest run lib/capture/__tests__/captureScorecard.test.ts",
     "test:corpus-schema": "node scripts/validate-intelligence-corpus.mjs",
     "test:corpus-runner": "vitest run lib/engine/__tests__/intelligenceCorpusRunner.test.ts",
     "test:context-replay": "vitest run lib/cpu/__tests__/phaseFContextReplay.test.ts",
