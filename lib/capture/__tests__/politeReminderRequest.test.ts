@@ -77,10 +77,11 @@ describe('a question about the past stays a question', () => {
   });
 });
 
-describe('the frame stays narrow', () => {
-  it('does not turn a plain polite question into a task', () => {
+describe('a polite request in question form', () => {
+  it('creates a task for "Can you call Ben tomorrow?"', () => {
+    // Reviewed policy: a polite request in question form is an act.
     const result = outcomeFor('Can you call Ben tomorrow?');
-    expect(result.proposals).toHaveLength(0);
-    expect(result.outcome).toBe('clarify');
+    expect(result.proposals).toHaveLength(1);
+    expect(result.outcome).toBe('single');
   });
 });

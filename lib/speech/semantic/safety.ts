@@ -84,14 +84,10 @@ export function textLevelSafety(text: string): SafetyVerdict {
     reasons.push('uncertain_language');
   }
 
-  if (
-    /\b(?:call|email|send|book|order|chase)\b/i.test(text) &&
-    /\b(?:him|her|them|it|that)\b/i.test(text) &&
-    !/\b(?:john|sarah|mike|henderson)\b/i.test(text)
-  ) {
-    requiresConfirmation = true;
-    reasons.push('unresolved_reference');
-  }
+  // Reference safety is decided per act, where the resolver can see the
+  // antecedent. A text-level pronoun check asked for clarification even when
+  // the same sentence supplied the referent ("call it 'Q3 review'" after
+  // "change the title").
 
   return { mustNotCreateTask, requiresConfirmation, reasons };
 }
