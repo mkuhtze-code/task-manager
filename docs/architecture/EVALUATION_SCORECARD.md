@@ -1,0 +1,77 @@
+# Capture evaluation scorecard
+
+**Status:** diagnostic harness. Not a release gate. Labels are still draft.
+
+## What it measures
+
+`lib/capture/__tests__/captureScorecard.test.ts` runs the development corpus
+through the deterministic capture compiler on two paths:
+
+- typed text;
+- the same text labelled `speech_transcript`.
+
+It reports these metrics with explicit numerators and denominators:
+
+| Metric | Meaning |
+|---|---|
+| Act recall | An expected `act` record produces at least one usable proposal. |
+| False task on boundary | A `preserve` or `no_op` record produces a usable proposal. This is the safety metric. |
+| Anchor recall | Expected argument values appear in a proposal summary or source span. This is a proxy, not full semantic accuracy. |
+| Speech/typed parity | Both paths produce the same usable proposal summaries. |
+| Compiler latency | In-process p50, p95 and max for the deterministic compiler. |
+
+It does not measure acoustic speech recognition, microphone capture, review UI,
+authorisation, persistence or network time. Those need separate evidence.
+
+## How to run
+
+```
+npm run test:scorecard
+```
+
+The test prints one `CAPTURE_SCORECARD=` JSON line and a markdown table. CI keeps
+them in `full-suite.log`. The JSON includes per-domain and per-capability scores,
+plus one row per case.
+
+## Current evidence state
+
+- 106 development records.
+- 0 validation records.
+- 0 held-out records.
+- All annotations are `draft`.
+- Phase B has a separate 48-case diagnostic baseline.
+
+So the scorecard shows a trend. It does not show gold accuracy. Do not use it as
+a merge gate or a product claim.
+
+## The blocker to a real score
+
+The corpus needs 300–500 reviewed day dumps before the rates can be called
+accuracy. That work needs a human reviewer:
+
+1. Collect privacy-reviewed, de-identified utterances across the domains.
+2. Review each label against `CORPUS_ANNOTATION_RUBRIC.md`.
+3. Record a reviewer or team handle.
+4. Keep each scenario family in one split.
+5. Move reviewed records into `validation`, and freeze a `held_out` set.
+
+Until then, use the scorecard only to compare commits and to find weak families.
+A green test means the harness ran. It does not mean capture is accurate.
+
+## Reading the output
+
+- Start with `falseTaskOnBoundary`. Any increase is a safety regression.
+- Compare `actRecall` by capability. A strong average must not hide a weak family.
+- Check `typedSpeechModeDisagreements`. Each one is a parity bug to investigate.
+- Treat `anchorRecall` as a lower bound on information retention. A miss is real;
+  a hit does not prove the argument role is correct.
+- Latency is compiler-only. It is useful for spotting a slow rule, not for a
+  user-facing promise.
+
+## Rules
+
+- Never change expected labels to make the scorecard look better.
+- Never tune rules to exact corpus sentences only.
+- Add paraphrases as new reviewed records, not as hidden test strings.
+- Keep this harness out of the release gate until reviewed validation and
+  held-out sets exist.
