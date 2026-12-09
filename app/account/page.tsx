@@ -13,6 +13,7 @@ import {
   type StorageQuota,
 } from '@/lib/storageQuota';
 import type { AccountTier, BillingSummary } from '@/lib/billing';
+import './account.css';
 
 type Section = 'profile' | 'plan' | 'security' | 'storage' | 'data';
 
@@ -211,6 +212,20 @@ export default function AccountPage() {
   return (
     <div className="app-shell account-portal">
       <AppHeader title="Account" utilityDoneHref="/" />
+
+      <header className="account-hero">
+        <p className="account-hero__eyebrow">Signed in as</p>
+        <h1>{session.user.email}</h1>
+        <p className="account-hero__read">
+          Your profile, plan, storage and data live here. Every change is made on
+          this device and saved to your account.
+        </p>
+        <div className="account-hero__meta">
+          <span>{planLabel} plan</span>
+          <span>{signInMethod}</span>
+          {memberSince ? <span>Since {memberSince}</span> : null}
+        </div>
+      </header>
 
       <div className="account-layout">
         <nav className="account-subnav" aria-label="Account sections">
