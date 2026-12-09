@@ -60,6 +60,14 @@ export default function AppChrome({
     return () => window.clearTimeout(timeout);
   }, [pathname]);
 
+  // These pages render AppHeader, which already carries the gear menu. The
+  // shell must not add a second one in the global tools row.
+  const pageOwnsGear =
+    pathname === '/preferences' ||
+    pathname === '/contact' ||
+    pathname === '/analytics' ||
+    pathname.startsWith('/account');
+
   function currentSurfaceIndex(path: string | null) {
     if (!path) return -1;
     if (path === '/') return 0;
@@ -164,7 +172,7 @@ export default function AppChrome({
 
       <AppShell
         lens={currentSurfaceIndex(pathname) === 1 ? 'jobs' : currentSurfaceIndex(pathname) === 2 ? 'meetings' : currentSurfaceIndex(pathname) === 3 ? 'travel' : 'today'}
-        header={session?.user?.id && pathname !== '/' ? (
+        header={session?.user?.id && pathname !== '/' && !pageOwnsGear ? (
           <div className="instrument-shell__header-stack">
             <div className="instrument-shell__global-tools">
               <GearMenu
