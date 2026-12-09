@@ -14,8 +14,8 @@
     "held_out": 0
   },
   "annotation_status_counts": {
-    "draft": 106,
-    "reviewed": 0,
+    "draft": 96,
+    "reviewed": 10,
     "needs_revision": 0,
     "rejected": 0
   },
@@ -59,7 +59,7 @@
   "split_policy": "Keep scenario families and close paraphrases in one split. Held-out examples must not be used to author or tune interpretation rules.",
   "provenance_policy": "Label synthetic examples explicitly. Include observed user failures only after privacy review and de-identification.",
   "notes": [
-    "The 10 pilot records, 38 batch-001 records, and 58 batch-002 records are draft development material, not validated ground truth or a performance benchmark.",
+    "The 10 pilot records are reviewed (AI-assisted, owner spot-check). Batch-001 and batch-002 stay draft.",
     "No validation or held-out split exists yet; do not use corpus scores as release gates.",
     "Batch 002 broadens compositional coverage across cross-domain sequencing, quoted commands, conditional actions, corrections, uncertainty, references, and non-action boundaries.",
     "Domains are descriptive tags; capabilities are cross-domain.",
