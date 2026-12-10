@@ -16,6 +16,7 @@ import DesktopWorkspace, { type DesktopWorkspaceSurface } from '@/components/Des
 import { useSurfaceMode } from '@/hooks/useSurfaceMode';
 import AppShell, { type InstrumentLens } from '@/components/instrument/AppShell';
 import SystemDock from '@/components/instrument/SystemDock';
+import SurfaceCapture from '@/components/instrument/SurfaceCapture';
 import { getDesktopPrimaryAction, requestCaptureOpen, subscribeDesktopPrimaryAction } from '@/lib/captureOpen';
 
 const SURFACE_PATHS = ['/', '/jobs', '/meetings', '/travel'] as const;
@@ -45,6 +46,13 @@ export default function AppChrome({
   const [enterDirection, setEnterDirection] = useState<'next' | 'previous' | null>(null);
   const [primaryAction, setPrimaryAction] = useState(() => getDesktopPrimaryAction());
 
+  // The dock carries the one settings control. The floating capture control
+  // carries the one create action. Both sit at the same point on every
+  // mobile surface, so nothing has to move between pages.
+  const captureLabel = primaryAction && primaryAction.label !== 'Dock it' ? primaryAction.label : 'Capture';
+  const showSurfaceCapture =
+    Boolean(session?.user?.id) && currentSurfaceIndex(pathname) >= 0 && Boolean(primaryAction);
+
   useEffect(() => {
     const refresh = () => setPrimaryAction(getDesktopPrimaryAction());
     refresh();
@@ -60,14 +68,8 @@ export default function AppChrome({
     return () => window.clearTimeout(timeout);
   }, [pathname]);
 
-  // These pages already carry a gear menu: AppHeader on the settings pages,
-  // the Patterns header on Analytics. The shell must not add a second one in
-  // its global tools row.
-  const pageOwnsGear =
-    pathname === '/preferences' ||
-    pathname === '/contact' ||
-    pathname === '/analytics' ||
-    pathname.startsWith('/account');
+  // These pages already carry a gear menu: AppHeader on the settings pages.
+  // The shell does not add a second one.
 
   function currentSurfaceIndex(path: string | null) {
     if (!path) return -1;
@@ -169,26 +171,23 @@ export default function AppChrome({
         {session?.user?.id && <IncomingAttention />}
       </div>
 
-
-
+      {showSurfaceCapture ? (
+        <SurfaceCapture label={captureLabel} onOpen={requestCaptureOpen} />
+      ) : null}
       <AppShell
         lens={currentSurfaceIndex(pathname) === 1 ? 'jobs' : currentSurfaceIndex(pathname) === 2 ? 'meetings' : currentSurfaceIndex(pathname) === 3 ? 'travel' : 'today'}
-        header={session?.user?.id && !pageOwnsGear && pathname !== '/' ? (
-          <div className="instrument-shell__header-stack">
-            <div className="instrument-shell__global-tools">
-              <GearMenu
-                context={pathname.startsWith('/travel') ? 'travel' : pathname.startsWith('/jobs') ? 'jobs' : 'work'}
-                userId={session.user.id}
-              />
-            </div>
-          </div>
-        ) : undefined}
         dock={
           session?.user?.id && (currentSurfaceIndex(pathname) >= 0 || pathname.startsWith('/incoming')) ? (
             <SystemDock
               lens={currentSurfaceIndex(pathname) === 1 ? 'jobs' : currentSurfaceIndex(pathname) === 2 ? 'meetings' : currentSurfaceIndex(pathname) === 3 ? 'travel' : 'today'}
-              onAdd={primaryAction && pathname !== '/' && !pathname.startsWith('/incoming') ? requestCaptureOpen : undefined}
-              addLabel={primaryAction?.label ?? 'Add'}
+              settings={
+                session?.user?.id ? (
+                  <GearMenu
+                    context={pathname.startsWith('/travel') ? 'travel' : pathname.startsWith('/jobs') ? 'jobs' : 'work'}
+                    userId={session.user.id}
+                  />
+                ) : null
+              }
             />
           ) : null
         }

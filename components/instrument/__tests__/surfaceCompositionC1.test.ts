@@ -24,8 +24,11 @@ describe('Surfaces C1 production composition',()=>{
   expect(jobs).toContain('p.canCreate ?');
   expect(jobs).toContain('p.onCreate');
   expect(jobs).toContain('jobs-create-primary');
+  // Meetings keeps Record for desktop only; on mobile the app-level capture
+  // control is the single create affordance, so the gate must stay explicit.
+  expect(meetings).toContain('<SurfaceInstrument');
   expect(meetings).toContain('primaryLabel="Record"');
-  expect(meetings).toContain('p.canRecord ? p.onRecord : undefined');
+  expect(meetings).toContain('p.canRecord && p.onRecord ? p.onRecord : undefined');
   expect(travel).toContain('primaryLabel="Plan trip"');
   expect(travel).toContain('canCreate ? onPlanTrip : undefined');
  });

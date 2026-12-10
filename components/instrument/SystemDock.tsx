@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { authedGet } from '@/lib/authedFetch';
@@ -7,7 +7,7 @@ import { SectionGlyph, useSurfaceNavController, type NavSurface } from '@/compon
 import { useTravellingIndicator } from '@/hooks/useTravellingIndicator';
 import type { InstrumentLens } from '@/components/instrument/AppShell';
 type QueueResponse = { proposals?: Array<{ proposals?: Array<{ status?: string }> }> };
-export default function SystemDock({ lens, onAdd, addLabel }: { lens: InstrumentLens; onAdd?: () => void; addLabel?: string }) {
+export default function SystemDock({ lens, onAdd, addLabel, settings }: { lens: InstrumentLens; onAdd?: () => void; addLabel?: string; settings?: ReactNode }) {
   const { ordered, isPro, onTab } = useSurfaceNavController(lens as NavSurface);
   const pathname = usePathname() || '/';
   const { containerRef, registerTab } = useTravellingIndicator(lens);
@@ -47,6 +47,7 @@ export default function SystemDock({ lens, onAdd, addLabel }: { lens: Instrument
         })}
       </div>
       <div className="ins-system-dock__actions">
+        {settings ? <div className="ins-system-dock__settings">{settings}</div> : null}
         {showIncoming ? <Link href="/incoming" className="ins-system-dock__incoming"
           aria-label={incomingCount + ' incoming proposals need review'} title="Incoming">
           <MailIcon /><span className="ins-system-dock__incoming-count">{incomingCount > 99 ? '99+' : incomingCount}</span>

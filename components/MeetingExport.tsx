@@ -197,7 +197,11 @@ export default function MeetingExport(props: Props) {
     const mediaByObs = groupMediaByObservation(props.media);
     const observations = props.observations
       .map((o) => ({ observation: o, media: mediaByObs.get(o.id) ?? [] }))
-      .sort((a, b) => a.observation.captured_at.localeCompare(b.observation.captured_at) || a.observation.id.localeCompare(b.observation.id));
+      .sort((a, b) => {
+        const aAt = a.observation.captured_at || a.observation.created_at || '';
+        const bAt = b.observation.captured_at || b.observation.created_at || '';
+        return aAt.localeCompare(bAt) || a.observation.id.localeCompare(b.observation.id);
+      });
     const decisions = [...props.decisions].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
     const actions = [...props.actions]
       .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))

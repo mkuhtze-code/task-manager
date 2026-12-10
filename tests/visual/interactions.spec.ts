@@ -53,7 +53,7 @@ test.describe('sheets', () => {
   test('opens and closes the capture sheet', async ({ page }) => {
     await gotoSurface(page, '/app');
 
-    const trigger = page.locator('[data-testid="today-capture-primary"]');
+    const trigger = page.locator('[data-testid="surface-capture-primary"]');
     await expect(trigger).toBeVisible();
     await trigger.click();
 
@@ -69,7 +69,7 @@ test.describe('sheets', () => {
 
   test('keeps an open sheet stacked above the navigation chrome', async ({ page }) => {
     await gotoSurface(page, '/app');
-    await page.locator('[data-testid="today-capture-primary"]').click();
+    await page.locator('[data-testid="surface-capture-primary"]').click();
 
     const sheet = page.locator('.capture-sheet').first();
     await expect(sheet).toBeVisible();

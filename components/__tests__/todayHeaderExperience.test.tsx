@@ -169,15 +169,16 @@ describe('compact mobile Today composition', () => {
     expect(container.querySelector('[data-testid="today-tools-panel"]')?.contains(screen.getByRole('region', { name: 'Daily mobility' }))).toBe(true);
   });
 
-  it('reveals settings and route tools inside the single overflow panel', () => {
+  it('reveals route tools inside the single overflow panel', () => {
     const { props } = renderMobileTodayHeader();
 
     fireEvent.click(screen.getByRole('button', { name: 'More' }));
     expect(screen.getByRole('region', { name: 'Today tools' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Settings' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Open map' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Open' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Day context' })).toBeNull();
+    // Settings is a fixed shell control, not a row inside this panel.
+    expect(screen.queryByRole('button', { name: 'Settings' })).toBeNull();
 
     props.geoAware = true;
     cleanup();
@@ -185,6 +186,5 @@ describe('compact mobile Today composition', () => {
     fireEvent.click(screen.getByRole('button', { name: 'More' }));
     fireEvent.click(screen.getByRole('button', { name: 'Refresh route' }));
     expect(props.onRecalcRoute).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('button', { name: 'Settings' })).toBeTruthy();
   });
 });

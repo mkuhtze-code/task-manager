@@ -1125,6 +1125,70 @@ html[data-dokkit-splash-seen="1"] .dokkit-splash-backdrop {
   min-width: 0;
   margin-left: auto;
 }
+
+/* More is a tool control, not a text link: same square frame as the gear. */
+.today-redesign-mobile__quick-actions .today-more-btn,
+.today-day-object-header__actions .today-more-btn {
+  display: inline-flex;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 120ms ease;
+}
+
+.today-more-btn svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+
+.today-redesign-mobile__quick-actions .today-more-btn:hover,
+.today-redesign-mobile__quick-actions .today-more-btn[aria-expanded="true"],
+.today-day-object-header__actions .today-more-btn:hover,
+.today-day-object-header__actions .today-more-btn[aria-expanded="true"] {
+  border-color: color-mix(in srgb, var(--steel) 48%, var(--line));
+  background: color-mix(in srgb, var(--steel) 7%, var(--paper));
+  color: var(--steel);
+}
+
+.today-redesign-mobile__quick-actions .today-more-btn:active,
+.today-day-object-header__actions .today-more-btn:active {
+  transform: scale(0.96);
+}
+
+.today-redesign-mobile__quick-actions .today-more-btn:focus-visible,
+.today-day-object-header__actions .today-more-btn:focus-visible {
+  outline: 2px solid var(--steel);
+  outline-offset: 2px;
+}
+
+.today-more-btn__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .today-redesign-mobile__quick-actions .today-more-btn,
+  .today-day-object-header__actions .today-more-btn { transition: none; }
+  .today-redesign-mobile__quick-actions .today-more-btn:active,
+  .today-day-object-header__actions .today-more-btn:active { transform: none; }
+}
 .today-redesign-mobile__quick-actions button,
 .today-day-object-header__actions button {
   display: inline-flex;
@@ -1201,6 +1265,13 @@ html[data-dokkit-splash-seen="1"] .dokkit-splash-backdrop {
   border-color: color-mix(in srgb, var(--steel) 48%, var(--line));
   background: color-mix(in srgb, var(--steel) 7%, var(--surface)); color: var(--steel);
 }
+.gear-menu-wrap > .gear-btn:active { transform: scale(0.96); }
+.gear-menu-wrap > .gear-btn:focus-visible { outline: 2px solid var(--steel); outline-offset: 2px; }
+.gear-menu-wrap > .gear-btn svg { display: block; }
+@media (prefers-reduced-motion: reduce) {
+  .gear-menu-wrap > .gear-btn { transition: none; }
+  .gear-menu-wrap > .gear-btn:active { transform: none; }
+}
 .gear-dropdown {
   box-sizing: border-box; width: min(248px, calc(100vw - 16px)); padding: 6px;
   border: 1px solid var(--line); border-radius: var(--radius-md);
@@ -1209,6 +1280,12 @@ html[data-dokkit-splash-seen="1"] .dokkit-splash-backdrop {
   font-family: var(--font-sans); isolation: isolate;
 }
 .gear-dropdown:popover-open { display: flex; flex-direction: column; gap: 2px; }
+
+/* On desktop the sidebar owns the one settings control; a page header must not
+   open a second copy in a different place. */
+@media (min-width: 768px) {
+  .app-header .gear-menu-wrap { display: none; }
+}
 
 /* Shared utility: tabular figures for times, durations, IDs and counts. */
 .mono {

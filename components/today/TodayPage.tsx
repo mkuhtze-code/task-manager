@@ -2913,7 +2913,6 @@ export function TodayPage() {
         isLoading={!taskDataReady && tasks.length === 0 && !taskLoadError}
         captureOpen={captureOpen}
         isDesktop={isDesktop}
-        onCapture={(origin) => { setCaptureOrigin(origin); setCaptureOpen(true); }}
         onEmailDrop={(email: DroppedEmail) => {
           // First classify the inbound evidence. The user chooses task, meeting
           // or an explicitly signalled work order before any domain write.
