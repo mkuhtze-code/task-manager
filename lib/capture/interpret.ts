@@ -32,6 +32,7 @@ import {
   type LearnedLexiconOrigin,
 } from './learnedLexicon';
 import type { CaptureSpeechCorrectionEntry } from './speechDictionary';
+import type { TranscriptionEvidence } from '@/lib/speech/transcriptionEvidence';
 
 function normalizeCaptureSourceSpan(value: string): string {
   return value.normalize('NFKC')
@@ -86,6 +87,11 @@ export type InterpretCaptureInput = {
   profile?: ProcessCaptureSpeechInput['profile'];
   /** Reuse a speech artifact only when it represents this exact utterance. */
   speechResult?: CaptureSpeechResult | null;
+  /**
+   * Transport provenance for the transcript that produced this text. It rides
+   * with the compiled utterance; it never authorises a write.
+   */
+  transcription?: TranscriptionEvidence | null;
   /** Workspace names and aliases used by the shared typed/speech cleanup pass. */
   lexicon?: string[];
   /**
@@ -286,6 +292,7 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
     collectionContext: input.collectionContext,
     languageModel: withoutLexicalRules(input.languageModel),
     profile: input.profile,
+    transcription: input.transcription ?? null,
   });
 
   // source is explicit at the public boundary even though both sources share
@@ -431,6 +438,7 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
             collectionContext: input.collectionContext,
             languageModel: withoutLexicalRules(input.languageModel),
             profile: input.profile,
+            transcription: input.transcription ?? null,
           });
           const projected = speechResultToCaptureInterpretation({ ...recovered, rawText: actionText }, input.todayIso).proposals;
           const materialsFallback = createMaterialsOrderFallbackProposal(segment);

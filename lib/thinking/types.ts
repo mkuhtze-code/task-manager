@@ -144,6 +144,15 @@ export type EffectiveEstimateDecision = {
   blendWeight: number;
 };
 
+/**
+ * Where a recorded outcome came from.
+ *
+ * Only an explicit user report or an expiry may write an outcome. A planner
+ * moving a task to a later day is a plan event, not an outcome, and must not
+ * borrow one of these labels.
+ */
+export type OutcomeSource = 'reality_check' | 'expiry';
+
 // ── Evidence (Phase 2: task_id primary identity) ───────────────────
 export type PredictionLogEntry = {
   id?: string;
@@ -165,6 +174,8 @@ export type PredictionLogEntry = {
   algorithm_version?: string | null;
   feature_version?: string | null;
   outcome_kind?: 'done' | 'partial' | 'carry' | 'skip' | 'resume' | 'edited' | 'expired' | null;
+  /** Provenance for `outcome_kind`; null on rows written before it existed. */
+  outcome_source?: OutcomeSource | null;
   decision_id?: string | null;
 };
 

@@ -2,7 +2,7 @@
 
 /**
  * Capture speech intelligence — STT text → processCaptureSpeech.
- * Does not open the mic; pairs with MicButton / useSpeechToText.
+ * Does not open the mic; pairs with MicButton / useCaptureTranscription.
  * On Dock after speech: confirmCaptureSpeech → personal language model (localStorage).
  */
 

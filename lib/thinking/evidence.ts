@@ -6,7 +6,7 @@
 // Phase 2: primary identity is task_id (and prediction id).
 // task_text is context / legacy fallback only.
 
-import type { PredictionLogEntry, Confidence } from './types';
+import type { PredictionLogEntry, Confidence, OutcomeSource } from './types';
 import { durationSourceFrom } from './durationQuality';
 import {
   assertResolveIdentity,
@@ -27,6 +27,9 @@ export function logPrediction(
     algorithm_version: entry.algorithm_version ?? null,
     feature_version: entry.feature_version ?? null,
     outcome_kind: entry.outcome_kind ?? null,
+    // At capture time there is no outcome yet. Do not send a nullable recent
+    // column on every insert; a database without it would reject the row.
+    ...(entry.outcome_source ? { outcome_source: entry.outcome_source } : {}),
     decision_id: entry.decision_id ?? null,
     ...entry,
     logged_at: entry.logged_at ?? new Date().toISOString(),
@@ -94,10 +97,70 @@ export type PredictionLedgerClient = {
   from: (table: string) => any;
 };
 
-const LEDGER_COLUMNS =
+const LEDGER_COLUMNS_BASE =
   'id, user_id, task_id, task_text, cluster_label, cluster_count, ' +
   'estimated_mins, suggested_mins, confidence, actual_mins, actual_source, ' +
   'logged_at, completed_at, outcome_kind, decision_id';
+const LEDGER_COLUMNS = LEDGER_COLUMNS_BASE.replace(
+  'outcome_kind, decision_id',
+  'outcome_kind, outcome_source, decision_id',
+);
+
+/**
+ * Columns added by recent migrations. Until a database applies them, an
+ * outcome write must still succeed. The optional value is dropped and
+ * reported; it is never invented and the outcome is never lost.
+ */
+const OPTIONAL_OUTCOME_COLUMNS = ['outcome_source', 'outcome_recorded_at'] as const;
+
+function missingOptionalOutcomeColumn(error: unknown): string | null {
+  if (!error || typeof error !== 'object') return null;
+  const e = error as { code?: string; message?: string; details?: string; hint?: string };
+  const text = [e.message, e.details, e.hint].filter(Boolean).join(' ');
+  if (!text) {
+    // A bare undefined-column code can only refer to the optional columns
+    // this module adds; no required column is optional.
+    return e.code === '42703' ? OPTIONAL_OUTCOME_COLUMNS[0] : null;
+  }
+  const column = OPTIONAL_OUTCOME_COLUMNS.find((name) =>
+    new RegExp(`\\b${name}\\b`, 'i').test(text),
+  );
+  if (!column) return null;
+  if (
+    e.code === '42703' ||
+    e.code === 'PGRST204' ||
+    /does not exist|could not find|schema cache|unknown column/i.test(text)
+  ) {
+    return column;
+  }
+  return null;
+}
+
+/**
+ * Run one write, dropping a recent optional column only when the database
+ * reports that the column is absent. Any other error is returned unchanged.
+ */
+async function withOptionalOutcomeColumns(
+  payload: Record<string, unknown>,
+  run: (payload: Record<string, unknown>) => Promise<{ data: any; error: any }>,
+): Promise<{ data: any; error: any; dropped: string[] }> {
+  const current: Record<string, unknown> = { ...payload };
+  const dropped: string[] = [];
+  let lastError: any = null;
+  for (let attempt = 0; attempt <= OPTIONAL_OUTCOME_COLUMNS.length; attempt += 1) {
+    const result = await run(current);
+    if (!result.error) return { ...result, dropped };
+    lastError = result.error;
+    const column = missingOptionalOutcomeColumn(result.error);
+    if (!column || !(column in current)) return { ...result, dropped };
+    delete current[column];
+    dropped.push(column);
+    console.warn(
+      `[thinking] ${column} is not in this database; the outcome was written without it. Apply the migration to keep this provenance.`,
+    );
+  }
+  return { data: null, error: lastError, dropped };
+}
 
 function ledgerLimit(limit: number | undefined): number {
   const value = Math.round(limit ?? DEFAULT_LEDGER_LIMIT);
@@ -122,76 +185,99 @@ export async function persistPlacementOutcome(params: {
   estimateMins?: number | null;
   clusterLabel?: string | null;
   outcomeKind: 'partial' | 'carry' | 'skip' | 'expired';
+  /** Why this outcome exists. A planner move is not an outcome and has no source. */
+  source?: OutcomeSource;
   completedAt?: string;
   client?: PredictionLedgerClient | null;
-}): Promise<{ persisted: boolean; reason: string; rowId: string | null }> {
+}): Promise<{
+  persisted: boolean;
+  reason: string;
+  rowId: string | null;
+  /** False when the database has no outcome_source column yet. */
+  sourceRecorded: boolean;
+}> {
   const supabase =
     params.client === undefined ? getSupabaseClient() : params.client;
   const completedAt = params.completedAt ?? new Date().toISOString();
   const taskText = (params.taskText || '').trim();
 
   if (!supabase) {
-    return { persisted: false, reason: 'no_ledger_client', rowId: null };
+    return { persisted: false, reason: 'no_ledger_client', rowId: null, sourceRecorded: false };
   }
   if (!params.userId || !taskText) {
-    return { persisted: false, reason: 'missing_identity', rowId: null };
+    return { persisted: false, reason: 'missing_identity', rowId: null, sourceRecorded: false };
   }
 
   const patch = {
     outcome_kind: params.outcomeKind,
+    ...(params.source ? { outcome_source: params.source } : {}),
     completed_at: completedAt,
     outcome_recorded_at: completedAt,
   };
 
   if (params.taskId) {
-    const { data, error } = await supabase
-      .from('prediction_log')
-      .update(patch)
-      .eq('user_id', params.userId)
-      .eq('task_id', params.taskId)
-      .is('actual_mins', null)
-      .select('id')
-      .maybeSingle();
-    if (!error && data?.id) {
-      return { persisted: true, reason: 'closed_open_prediction', rowId: String(data.id) };
+    const outcome = await withOptionalOutcomeColumns(patch, async (payload) =>
+      await supabase
+        .from('prediction_log')
+        .update(payload)
+        .eq('user_id', params.userId)
+        .eq('task_id', params.taskId)
+        .is('actual_mins', null)
+        .select('id')
+        .maybeSingle(),
+    );
+    if (!outcome.error && outcome.data?.id) {
+      return {
+        persisted: true,
+        reason: 'closed_open_prediction',
+        rowId: String(outcome.data.id),
+        sourceRecorded:
+          !!params.source && !outcome.dropped.includes('outcome_source'),
+      };
     }
-    if (error) {
-      console.error('[thinking] Failed to record placement outcome:', error);
+    if (outcome.error) {
+      console.error('[thinking] Failed to record placement outcome:', outcome.error);
     }
   }
 
-  const { data, error } = await supabase
-    .from('prediction_log')
-    .insert({
-      user_id: params.userId,
-      task_id: params.taskId ?? null,
-      task_text: taskText,
-      cluster_label: params.clusterLabel ?? null,
-      cluster_count: 0,
-      estimated_mins: params.estimateMins ?? 0,
-      suggested_mins: null,
-      confidence: 'low',
-      actual_mins: null,
-      actual_source: null,
-      logged_at: completedAt,
-      completed_at: completedAt,
-      outcome_kind: params.outcomeKind,
-      outcome_recorded_at: completedAt,
-      model_version: 'outcome-only-v1',
-      algorithm_version: 'outcome-only-v1',
-      feature_version: 'outcome-only-v1',
-      decision_id: null,
-    })
-    .select('id')
-    .maybeSingle();
-  if (error) {
-    console.error('[thinking] Failed to persist outcome-only row:', error);
-    return { persisted: false, reason: 'write_failed', rowId: null };
+  const insertPayload = {
+    user_id: params.userId,
+    task_id: params.taskId ?? null,
+    task_text: taskText,
+    cluster_label: params.clusterLabel ?? null,
+    cluster_count: 0,
+    estimated_mins: params.estimateMins ?? 0,
+    suggested_mins: null,
+    confidence: 'low',
+    actual_mins: null,
+    actual_source: null,
+    logged_at: completedAt,
+    completed_at: completedAt,
+    outcome_kind: params.outcomeKind,
+    outcome_source: params.source ?? null,
+    outcome_recorded_at: completedAt,
+    model_version: 'outcome-only-v1',
+    algorithm_version: 'outcome-only-v1',
+    feature_version: 'outcome-only-v1',
+    decision_id: null,
+  };
+  const inserted = await withOptionalOutcomeColumns(insertPayload, async (payload) =>
+    await supabase
+      .from('prediction_log')
+      .insert(payload)
+      .select('id')
+      .maybeSingle(),
+  );
+  if (inserted.error) {
+    console.error('[thinking] Failed to persist outcome-only row:', inserted.error);
+    return { persisted: false, reason: 'write_failed', rowId: null, sourceRecorded: false };
   }
   return {
     persisted: true,
     reason: 'outcome_only_row',
-    rowId: data?.id ? String(data.id) : null,
+    rowId: inserted.data?.id ? String(inserted.data.id) : null,
+    sourceRecorded:
+      !!params.source && !inserted.dropped.includes('outcome_source'),
   };
 }
 
@@ -208,6 +294,7 @@ export async function loadPlacementOutcomeRows(params: {
   task_text: string | null;
   cluster_label: string | null;
   outcome_kind: string | null;
+  outcome_source: OutcomeSource | null;
   actual_mins: number | null;
   completed_at: string | null;
 }>> {
@@ -215,21 +302,34 @@ export async function loadPlacementOutcomeRows(params: {
     params.client === undefined ? getSupabaseClient() : params.client;
   if (!supabase || !params.userId) return [];
   const limit = Math.min(MAX_BUFFER_SIZE * 4, Math.max(1, Math.round(params.limit ?? 400)));
-  const { data, error } = await supabase
-    .from('prediction_log')
-    .select('task_text, cluster_label, outcome_kind, actual_mins, completed_at')
-    .eq('user_id', params.userId)
-    .not('outcome_kind', 'is', null)
-    .order('completed_at', { ascending: false })
-    .limit(limit);
-  if (error) {
-    console.error('[thinking] Failed to read placement outcomes:', error);
+  const baseColumns = 'task_text, cluster_label, outcome_kind, actual_mins, completed_at';
+  const columnsWithSource =
+    'task_text, cluster_label, outcome_kind, outcome_source, actual_mins, completed_at';
+  const runRead = (columns: string) =>
+    supabase
+      .from('prediction_log')
+      .select(columns)
+      .eq('user_id', params.userId)
+      .not('outcome_kind', 'is', null)
+      .order('completed_at', { ascending: false })
+      .limit(limit);
+
+  let response = await runRead(columnsWithSource);
+  if (response.error && missingOptionalOutcomeColumn(response.error)) {
+    response = await runRead(baseColumns);
+  }
+  if (response.error) {
+    console.error('[thinking] Failed to read placement outcomes:', response.error);
     return [];
   }
-  return (data ?? []) as Array<{
+  return ((response.data ?? []) as any[]).map((row) => ({
+    ...row,
+    outcome_source: (row.outcome_source ?? null) as OutcomeSource | null,
+  })) as Array<{
     task_text: string | null;
     cluster_label: string | null;
     outcome_kind: string | null;
+    outcome_source: OutcomeSource | null;
     actual_mins: number | null;
     completed_at: string | null;
   }>;
@@ -249,21 +349,27 @@ export async function loadClosedPredictions(params: {
     params.client === undefined ? getSupabaseClient() : params.client;
   if (!supabase || !params.userId) return [];
 
-  const { data, error } = await supabase
-    .from('prediction_log')
-    .select(LEDGER_COLUMNS)
-    .eq('user_id', params.userId)
-    .not('actual_mins', 'is', null)
-    .order('completed_at', { ascending: false })
-    .limit(ledgerLimit(params.limit));
+  const runRead = (columns: string) =>
+    supabase
+      .from('prediction_log')
+      .select(columns)
+      .eq('user_id', params.userId)
+      .not('actual_mins', 'is', null)
+      .order('completed_at', { ascending: false })
+      .limit(ledgerLimit(params.limit));
 
-  if (error) {
-    console.error('[thinking] Failed to read closed predictions:', error);
+  let response = await runRead(LEDGER_COLUMNS);
+  if (response.error && missingOptionalOutcomeColumn(response.error)) {
+    response = await runRead(LEDGER_COLUMNS_BASE);
+  }
+  if (response.error) {
+    console.error('[thinking] Failed to read closed predictions:', response.error);
     return [];
   }
 
-  return ((data ?? []) as any[]).map((row: any) => ({
+  return ((response.data ?? []) as any[]).map((row: any) => ({
     ...row,
+    outcome_source: row.outcome_source ?? null,
     actual_source: durationSourceFrom(row.actual_source),
   })) as PredictionLogEntry[];
 }
@@ -343,6 +449,9 @@ function rowFromEntry(
     algorithm_version: entry.algorithm_version ?? null,
     feature_version: entry.feature_version ?? null,
     outcome_kind: entry.outcome_kind ?? null,
+    // At capture time there is no outcome yet. Do not send a nullable recent
+    // column on every insert; a database without it would reject the row.
+    ...(entry.outcome_source ? { outcome_source: entry.outcome_source } : {}),
     decision_id: entry.decision_id ?? null,
   };
 }
@@ -356,11 +465,13 @@ export async function persistPrediction(
   if (!supabase) {
     return { ...full, id: 'test-id' } as PredictionLogEntry;
   }
-  const { data, error } = await supabase
-    .from('prediction_log')
-    .insert(full)
-    .select()
-    .single();
+  const { data, error } = await withOptionalOutcomeColumns(full, async (payload) =>
+    await supabase
+      .from('prediction_log')
+      .insert(payload)
+      .select()
+      .single(),
+  );
   if (error) {
     console.error('[thinking] Failed to persist prediction:', error);
     return null;
@@ -497,6 +608,7 @@ export async function expireStaleOpenPredictions(params: {
       ) {
         (e as PredictionLogEntry).completed_at = asOf;
         (e as PredictionLogEntry).outcome_kind = 'expired';
+        (e as PredictionLogEntry).outcome_source = 'expiry';
         n++;
       }
     }
@@ -506,14 +618,23 @@ export async function expireStaleOpenPredictions(params: {
   // An expired prediction is an outcome, not a measurement. It closes with
   // outcome_kind='expired' and no actual minutes, so no learner can train on
   // it and the read model can count it honestly.
-  const { data, error } = await supabase
-    .from('prediction_log')
-    .update({ completed_at: asOf, outcome_kind: 'expired', outcome_recorded_at: asOf })
-    .eq('user_id', params.userId)
-    .is('actual_mins', null)
-    .is('completed_at', null)
-    .lt('logged_at', cutoffIso)
-    .select('id');
+  const { data, error } = await withOptionalOutcomeColumns(
+    {
+      completed_at: asOf,
+      outcome_kind: 'expired',
+      outcome_source: 'expiry',
+      outcome_recorded_at: asOf,
+    },
+    async (payload) =>
+      await supabase
+        .from('prediction_log')
+        .update(payload)
+        .eq('user_id', params.userId)
+        .is('actual_mins', null)
+        .is('completed_at', null)
+        .lt('logged_at', cutoffIso)
+        .select('id'),
+  );
 
   if (error) {
     console.error('[thinking] Failed to expire open predictions:', error);

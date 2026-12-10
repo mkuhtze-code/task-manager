@@ -38,6 +38,7 @@ import {
   lifecycleSoftMins,
 } from '@/lib/thinking/durationQuality';
 import { suggestEstimateV3 } from '@/lib/thinking/v3/suggest';
+import { sameCalendarDay } from '@/lib/calendarDay';
 
 export type HistoricalTask = {
   text: string;
@@ -156,16 +157,6 @@ function jaccardSimilarity(a: Set<string>, b: Set<string>): number {
   return unionSize === 0 ? 0 : intersection / unionSize;
 }
 
-function sameCalendarDay(a: string, b: string): boolean {
-  const da = new Date(a);
-  const db = new Date(b);
-  return (
-    da.getFullYear() === db.getFullYear() &&
-    da.getMonth() === db.getMonth() &&
-    da.getDate() === db.getDate()
-  );
-}
-
 function emptyCluster(label: string, tokens: Set<string>, location: ClusterLocation | null): TaskCluster {
   return {
     label,
@@ -184,7 +175,12 @@ function emptyCluster(label: string, tokens: Set<string>, location: ClusterLocat
   };
 }
 
-function absorbTask(cluster: TaskCluster, task: HistoricalTask, taskTokens: Set<string>) {
+function absorbTask(
+  cluster: TaskCluster,
+  task: HistoricalTask,
+  taskTokens: Set<string>,
+  timeZone?: string | null,
+) {
   cluster.tokens = new Set([...cluster.tokens, ...taskTokens]);
   cluster.count += 1;
 
@@ -201,7 +197,7 @@ function absorbTask(cluster: TaskCluster, task: HistoricalTask, taskTokens: Set<
 
   if (task.created_at && task.completed_at) {
     cluster.sameDaySamples += 1;
-    if (sameCalendarDay(task.created_at, task.completed_at)) {
+    if (sameCalendarDay(task.created_at, task.completed_at, timeZone)) {
       cluster.sameDayRate =
         (cluster.sameDayRate * (cluster.sameDaySamples - 1) + 1) / cluster.sameDaySamples;
     } else {
@@ -226,7 +222,16 @@ function absorbTask(cluster: TaskCluster, task: HistoricalTask, taskTokens: Set<
   }
 }
 
-export function buildClusters(history: HistoricalTask[]): TaskCluster[] {
+export type BuildClustersOptions = {
+  /** IANA zone the operator reasoned in. Missing keeps the local runtime zone. */
+  timeZone?: string | null;
+};
+
+export function buildClusters(
+  history: HistoricalTask[],
+  opts?: BuildClustersOptions,
+): TaskCluster[] {
+  const timeZone = opts?.timeZone ?? null;
   const clusters: TaskCluster[] = [];
 
   for (const task of history) {
@@ -250,10 +255,10 @@ export function buildClusters(history: HistoricalTask[]): TaskCluster[] {
         : null;
 
     if (bestCluster && bestScore >= GROUP_SIMILARITY_THRESHOLD) {
-      absorbTask(bestCluster, task, taskTokens);
+      absorbTask(bestCluster, task, taskTokens, timeZone);
     } else {
       const created = emptyCluster(task.text.trim(), taskTokens, taskLocation);
-      absorbTask(created, task, taskTokens);
+      absorbTask(created, task, taskTokens, timeZone);
       clusters.push(created);
     }
   }

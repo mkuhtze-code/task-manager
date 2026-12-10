@@ -78,6 +78,19 @@ Migration `20261210140000_placement_outcome_persistence.sql` closes two gaps:
 2. a closed prediction with no minutes was indistinguishable from an expired
    one.
 
+Migration `20261210160000_outcome_source.sql` adds `outcome_source`, because the
+kind alone does not say who decided the outcome. Today's Reality Check writes
+`reality_check`; automated expiry writes `expiry`. An automatic overflow carry
+or a day rollover writes nothing: moving a task to a later day is a plan event,
+not evidence that the work did not happen. A learner must not treat a planner
+move as a user's carry.
+
+The write path also works before the migration is applied. If the database
+reports that `outcome_source` or `outcome_recorded_at` is missing, the write
+retries without that column. The outcome is still recorded, and
+`sourceRecorded` is false. A read retries without `outcome_source` and reports
+`null`. The value is never invented, and the outcome is never lost.
+
 Duration training is unchanged and remains strict: only a clean `done` row with
 measured minutes above zero may train. Partial, carry, skip and expired rows
 never enter a median, a cluster or an estimate. `loadPlacementOutcomeRows`
@@ -108,12 +121,34 @@ not filled with a default.
 ## 4. Speech provenance
 
 `lib/speech/transcriptionEvidence.ts` is the single transcription metadata
-contract. Both microphone transports emit it:
+contract. Every transport emits it:
 
 | Path | Provider | Confidence source |
 |---|---|---|
+| `native` (platform bridge) | provider reported by the bridge | bridge score, or `unknown` |
 | `cloud_blob` (`useBlobSpeechCapture` → `/api/stt`) | provider reported by the proxy | provider score, 0–1 |
 | `web_speech` (`useSpeechToText`) | `browser-web-speech` | last final result score |
+
+One hook chooses the transport: `lib/useCaptureTranscription.ts`. It reads
+`window.DokkitNativeSpeech` when a platform shell provides it, then applies
+`resolveCaptureTransport` (native → preferred cloud → Web Speech → cloud
+fallback). The Web Speech and cloud hooks remain separate because their
+streaming behaviour is genuinely different, but no UI chooses between them any
+more. `MicButton` calls one hook and forwards the evidence with the transcript.
+
+A native shell implements one small contract: `start`, `stop` and `result`.
+`lib/speech/nativeMicrophone.ts` validates it, calls it, and builds evidence
+from what it returned. No shell bridge ships with the web app yet, so the web
+build stays on Web Speech or cloud.
+
+`CaptureSheet` stores the evidence when the transcript settles and passes it
+into `interpretCapture`, so the dock interpretation and its semantic envelope
+keep the transport provider and score. A typed draft carries no evidence.
+
+The reviewed batch also stores the evidence in session storage.
+`commitCaptureProposals` accepts it and returns it, so a retry after a partial
+commit still has the provenance. The evidence describes the transcript; it
+never authorises a write.
 
 `processCaptureSpeech` accepts the evidence, so:
 
@@ -155,24 +190,52 @@ Coverage added:
 - `lib/speech/__tests__/transcriptionProvenance.test.ts` — provider and score
   survive microphone → decision → envelope; low confidence stays low; typed
   capture has no transcription evidence.
+- `lib/speech/__tests__/captureTransport.test.ts` — one transport decision:
+  native first, cloud when requested, Web Speech otherwise, explicit
+  unavailable.
+- `lib/speech/__tests__/nativeMicrophone.test.ts` — the bridge contract is
+  validated; a missing score stays `unknown`; an empty transcript is an error.
+- `lib/__tests__/useCaptureTranscription.test.tsx` — one hook selects native and
+  returns the transcript with its evidence; an empty transcript never becomes a
+  result.
+- `lib/__tests__/calendarDay.test.ts` — the same instant can be two calendar
+  days in two zones; an invalid zone falls back without throwing; malformed
+  input is not a match.
+- `lib/speech/__tests__/multiActAudioEvaluation.test.ts` — no fixtures or no
+  readable audio is `unverified`, never a pass; an under-split transcript fails
+  with an explicit reason.
 
 ## 6. Remaining gaps
 
-- **Two capture hooks, one metadata contract.** The Web Speech and cloud blob
-  hooks still exist separately. Their evidence is now one contract, but a
-  single `useCaptureTranscription` hook that chooses the path has not been
-  written.
-- **Native microphone.** The native capture path has no transcription-evidence
-  adapter yet.
+Closed in this pass:
+
+- **Two capture hooks.** `useCaptureTranscription` is now the one hook the UI
+  calls. The two transports remain separate behind it, and each labels its own
+  streaming behaviour.
+- **Native microphone evidence.** `nativeMicrophone.ts` defines the bridge,
+  validates it and emits `path: 'native'` evidence. The web app still has no
+  shell bridge, so this path is tested but not reachable in a browser.
+- **Local-time day comparison.** `lib/calendarDay.ts` provides one zone-aware
+  `calendarDayKey` / `sameCalendarDay`. `taskIntelligence`, `dayFit` and
+  `runtimeObservations` use it, and the runtime zone now reaches cluster
+  same-day rates and context rates. Call sites that pass no zone still read the
+  runtime local zone; they are explicit about that.
+- **Outcome provenance.** `outcome_source` separates an explicit Reality Check
+  from expiry, and automatic carry writes no outcome.
+- **V2 retirement.** Decided, not deleted. V2 stays explanatory until evidence
+  shows a specific V2 module is redundant; deleting it now would remove an
+  audit trail without a replacement. No module has been deleted.
+
+Still open:
+
+- **Real audio.** `lib/speech/multiActAudioEvaluation.ts` is a working harness,
+  but no fixture recordings exist. Running it now reports
+  `unverified_no_fixtures`. Text-only suites prove the language layer, not the
+  microphone-to-acts path.
+- **Carry/skip outside Reality Check.** Only the explicit Reality Check writes
+  carry and skip. Meetings, Travel and Jobs completions close predictions, but
+  they do not report carry or skip. Do not add writers just to fill the table:
+  a planner move is not a user outcome.
 - **Per-account speech model.** `capture_learned_rules` is reconciled per
   account by whichever device syncs last. Two devices with different local
   models still overwrite each other until the account has one shared model.
-- **Speech evaluation on real audio.** The scorecard still measures typed
-  transcripts. No real-audio, difficult multi-act evaluation set exists.
-- **Outcome coverage outside Reality Check.** Meetings, Travel and Jobs
-  completions close predictions, but carry/skip outcomes are only recorded from
-  Today's Reality Check today.
-- **Local-time day comparison.** Several V1 helpers still compare calendar days
-  with the runtime's local date getters. V3 now receives the workspace zone, but
-  those helpers have not all been converted to a zone-aware day key.
-- **V2 retirement.** V2 remains explanatory only. No module has been deleted.

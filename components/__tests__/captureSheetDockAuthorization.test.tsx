@@ -2,6 +2,17 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+const TRANSCRIPTION_EVIDENCE = {
+  path: 'web_speech' as const,
+  provider: 'browser-web-speech',
+  providerVersion: null,
+  language: 'en-NZ',
+  confidence: 0.88,
+  confidenceBand: 'high' as const,
+  durationMs: 2100,
+  capturedAt: '2026-12-10T00:00:00.000Z',
+};
+
 const mocks = vi.hoisted(() => ({
   runCaptureDock: vi.fn(),
   executeCpuDecision: vi.fn(),
@@ -70,7 +81,7 @@ vi.mock('@/components/MicButton', () => ({
   default: (props: {
     onStart?: () => void;
     onTranscript?: (text: string) => void;
-    onResult: (text: string) => void;
+    onResult: (text: string, evidence?: typeof TRANSCRIPTION_EVIDENCE) => void;
     onStateChange?: (state: 'idle' | 'listening' | 'processing' | 'error' | 'denied' | 'unsupported') => void;
     onModeChange?: (mode: 'live' | 'after-stop') => void;
   }) => (
@@ -82,6 +93,7 @@ vi.mock('@/components/MicButton', () => ({
       <button type="button" onClick={() => props.onTranscript?.('Meet Hobzun Street')}>Inject correction transcript</button>
       <button type="button" onClick={() => props.onStateChange?.('denied')}>Deny test mic</button>
       <button type="button" onClick={() => { props.onStateChange?.('processing'); props.onResult('Call Ben before lunch and then email Sarah Friday'); props.onStateChange?.('idle'); }}>Stop test dictation</button>
+      <button type="button" onClick={() => { props.onStateChange?.('processing'); props.onResult('Call Ben before lunch', TRANSCRIPTION_EVIDENCE); props.onStateChange?.('idle'); }}>Stop evidenced dictation</button>
       <button type="button" onClick={() => { props.onStateChange?.('processing'); props.onResult('Meet Hobzun Street'); props.onStateChange?.('idle'); }}>Stop correction test dictation</button>
       <button type="button" onClick={() => { props.onStateChange?.('processing'); props.onResult('Add milk to the shopping list'); props.onStateChange?.('idle'); }}>Stop list test dictation</button>
     </div>
@@ -261,6 +273,48 @@ describe('Capture Dock UI authorization boundary', () => {
     });
     await waitFor(() => expect(screen.getByRole('group', { name: 'Review actions to create or update' }).getAttribute('data-stale')).toBe(null));
     expect(mocks.addTaskWithOverrides).not.toHaveBeenCalled();
+  });
+
+  it('keeps transcript evidence in the reviewed batch and the dock interpretation', async () => {
+    renderCaptureSheet({ taskText: '' });
+    fireEvent.click(screen.getByRole('button', { name: 'Start test dictation' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Stop evidenced dictation' }));
+
+    expect(await screen.findByRole('group', { name: 'Review actions to create or update' })).toBeTruthy();
+
+    // The dock interpretation receives the provider and score, not a default.
+    await waitFor(() => {
+      const withEvidence = mocks.processCaptureSpeech.mock.calls.filter(
+        ([input]) => (input as { transcription?: unknown } | undefined)?.transcription,
+      );
+      expect(withEvidence.length).toBeGreaterThan(0);
+      expect((withEvidence[withEvidence.length - 1][0] as { transcription?: unknown }).transcription)
+        .toMatchObject({
+          provider: 'browser-web-speech',
+          confidence: 0.88,
+          confidenceBand: 'high',
+        });
+    });
+
+    // The reviewed batch persists the same evidence for a reloaded review.
+    const batches = Object.keys(window.sessionStorage)
+      .map((key) => window.sessionStorage.getItem(key))
+      .filter((value): value is string => typeof value === 'string' && value.length > 0)
+      .flatMap((value) => {
+        try {
+          return [JSON.parse(value) as { rawText?: string; transcription?: unknown }];
+        } catch {
+          return [];
+        }
+      });
+    const batch = batches.find((value) => value.rawText?.includes('Call Ben before lunch'));
+    expect(batch?.transcription).toMatchObject({
+      provider: 'browser-web-speech',
+      confidence: 0.88,
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add selected to Today (1)' }));
+    await waitFor(() => expect(mocks.addTaskWithOverrides).toHaveBeenCalledTimes(1));
   });
 
   it('promotes a corrected workspace name only after the matching proposal is accepted', async () => {

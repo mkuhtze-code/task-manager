@@ -60,6 +60,7 @@ import {
 } from '@/lib/thinking/v3/evidenceQuality';
 import { priorStrengthForCleanN, authorityFromCleanN } from '@/lib/thinking/v3/learningRates';
 import { shrinkTowardPrior } from '@/lib/thinking/v3/stats';
+import { sameCalendarDay } from '@/lib/calendarDay';
 
 const MATCH_THRESHOLD = 0.4;
 const MIN_BEHAVIOUR_SAMPLES = 2;
@@ -137,16 +138,6 @@ function jaccard(a: Set<string>, b: Set<string>): number {
   let inter = 0;
   for (const t of a) if (b.has(t)) inter++;
   return inter / (a.size + b.size - inter);
-}
-
-function sameCalendarDay(a: string, b: string): boolean {
-  const da = new Date(a);
-  const db = new Date(b);
-  return (
-    da.getFullYear() === db.getFullYear() &&
-    da.getMonth() === db.getMonth() &&
-    da.getDate() === db.getDate()
-  );
 }
 
 function findBestCluster(
@@ -260,8 +251,10 @@ function computeRuntimeObservations(
     return bTime - aTime;
   });
   const capped = newestFirst.slice(0, RUNTIME_HISTORY_CAP);
+  const timeZone = options?.timezone ?? null;
 
-  const clusters = buildClusters(capped);
+  // Same-day behaviour is measured in the operator's zone, not the runtime's.
+  const clusters = buildClusters(capped, { timeZone });
   const behaviourByLabel: Record<string, ClusterBehaviour> = {};
 
   for (const cluster of clusters) {
@@ -272,7 +265,7 @@ function computeRuntimeObservations(
       if (score < MATCH_THRESHOLD) continue;
       if (!(h.created_at && h.completed_at)) continue;
       matched++;
-      if (sameCalendarDay(h.created_at, h.completed_at)) sameDay++;
+      if (sameCalendarDay(h.created_at, h.completed_at, timeZone)) sameDay++;
     }
     if (matched >= MIN_BEHAVIOUR_SAMPLES) {
       behaviourByLabel[cluster.label] = {
@@ -529,7 +522,7 @@ function computeTaskSignals(
   if (contextSameDaySamples.length >= 3) {
     sameDaySamples = contextSameDaySamples.length;
     sameDayRate = contextSameDaySamples.filter((sample) =>
-      sameCalendarDay(sample.created_at!, sample.completed_at!)
+      sameCalendarDay(sample.created_at!, sample.completed_at!, runtime.timeZone)
     ).length / contextSameDaySamples.length;
     sameDayEvidenceSource = 'context';
   }

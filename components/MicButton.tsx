@@ -1,13 +1,8 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
-import { useSpeechToText } from '@/lib/useSpeechToText';
-import {
-  isBlobSpeechCaptureAvailable,
-  useBlobSpeechCapture,
-} from '@/lib/useBlobSpeechCapture';
-import { isWebSpeechAvailable } from '@/lib/speech';
-import { DEFAULT_SPEECH_LOCALE, normalizeSpeechLocale } from '@/lib/speech/locale';
+import { useRef, useState } from 'react';
+import { useCaptureTranscription } from '@/lib/useCaptureTranscription';
+import type { TranscriptionEvidence } from '@/lib/speech/transcriptionEvidence';
 
 function MicIcon() {
   return (
@@ -18,100 +13,67 @@ function MicIcon() {
   );
 }
 
-function preferCloudBlob(): boolean {
-  if (typeof process === 'undefined') return false;
-  const flag = process.env.NEXT_PUBLIC_DOKKIT_STT_PREFER_CLOUD;
-  if (flag === '1' || flag === 'true') return true;
-  const endpoint = process.env.NEXT_PUBLIC_DOKKIT_STT_ENDPOINT;
-  return !!endpoint && endpoint.trim().length > 0;
-}
-
 /**
  * Mic for Capture.
  * - Default: Web Speech live recognition (fast, free).
  * - Fallback / preferred cloud: MediaRecorder → POST /api/stt (or configured endpoint).
+ * - Native: a platform shell bridge, when it is present.
+ *
+ * One hook resolves the transport and returns the transcript with its
+ * evidence. This component only renders the button and maps state.
  */
 export default function MicButton({
   onResult,
+  onEvidence,
   size = 'default',
   onTranscript,
   onStart,
   onStateChange,
   onModeChange,
 }: {
-  onResult: (text: string) => void;
+  /** Settled transcript, plus the transport evidence when it is available. */
+  onResult: (text: string, evidence: TranscriptionEvidence) => void;
+  onEvidence?: (evidence: TranscriptionEvidence) => void;
   onTranscript?: (text: string) => void;
   onStart?: () => void;
   onStateChange?: (state: 'idle' | 'listening' | 'processing' | 'error' | 'denied' | 'unsupported') => void;
-  /** Identifies whether this browser streams interim text or transcribes after stop. */
+  /** Identifies whether this transport streams interim text or transcribes after stop. */
   onModeChange?: (mode: 'live' | 'after-stop') => void;
   size?: 'default' | 'small';
 }) {
   const [modeError, setModeError] = useState<string | null>(null);
   const modeErrorRef = useRef<string | null>(null);
-  const [status, setStatus] = useState<'idle' | 'recording' | 'transcribing'>('idle');
   const [stopPending, setStopPending] = useState(false);
 
-  const useCloud = useMemo(() => {
-    if (preferCloudBlob() && isBlobSpeechCaptureAvailable()) return true;
-    if (!isWebSpeechAvailable() && isBlobSpeechCaptureAvailable()) return true;
-    return false;
-  }, []);
-
-  const speechLanguage = normalizeSpeechLocale(
-    process.env.NEXT_PUBLIC_DOKKIT_STT_LANGUAGE,
-    DEFAULT_SPEECH_LOCALE,
-  );
-
-  const web = useSpeechToText({
-    onResult,
+  const transcription = useCaptureTranscription({
+    onResult: (text, evidence) => {
+      onEvidence?.(evidence);
+      onResult(text, evidence);
+    },
     onTranscript,
     onStopped: () => {
       setStopPending(false);
       onStateChange?.('idle');
     },
-    language: speechLanguage,
-    onError: (err) => {
-      if (err === 'not-allowed') {
-        console.warn('Dokkit: microphone permission was denied.');
-      }
-      setModeError(err);
-      modeErrorRef.current = err;
-      setStopPending(false);
-      onStateChange?.(err === 'not-allowed' || err === 'service-not-allowed' ? 'denied' : 'error');
-    },
-  });
-
-  const blob = useBlobSpeechCapture({
-    onResult,
-    language: speechLanguage,
-    onError: (err) => {
-      if (err === 'not-allowed') {
-        console.warn('Dokkit: microphone permission was denied.');
-      }
-      setModeError(err);
-      setStopPending(false);
-      modeErrorRef.current = err;
-      onStateChange?.(err === 'not-allowed' || err === 'service-not-allowed' ? 'denied' : 'error');
-    },
     onStatus: (next) => {
-      setStatus(next);
       if (next === 'idle') setStopPending(false);
       if (next === 'idle' && modeErrorRef.current) return;
       onStateChange?.(next === 'recording' ? 'listening' : next === 'transcribing' ? 'processing' : 'idle');
     },
-    endpoint:
-      (typeof process !== 'undefined' &&
-        process.env.NEXT_PUBLIC_DOKKIT_STT_ENDPOINT?.trim()) ||
-      '/api/stt',
+    onError: (err) => {
+      if (err === 'not-allowed') {
+        console.warn('Dokkit: microphone permission was denied.');
+      }
+      setModeError(err);
+      modeErrorRef.current = err;
+      setStopPending(false);
+      onStateChange?.(err === 'not-allowed' || err === 'service-not-allowed' ? 'denied' : 'error');
+    },
   });
 
-  const isSupported = useCloud ? blob.isSupported : web.isSupported || blob.isSupported;
-  const isListening = useCloud
-    ? blob.isListening || status === 'transcribing'
-    : web.isListening;
-  const start = useCloud ? blob.start : web.isSupported ? web.start : blob.start;
-  const stop = useCloud ? blob.stop : web.isSupported ? web.stop : blob.stop;
+  const { status, isSupported, isListening, isAfterStop } = transcription;
+  const start = transcription.start;
+  const stop = transcription.stop;
 
   const classes = [
     'mic-btn',
@@ -143,7 +105,7 @@ export default function MicButton({
         } else if (isSupported) {
           setStopPending(false);
           onStart?.();
-          onModeChange?.(useCloud ? 'after-stop' : 'live');
+          onModeChange?.(isAfterStop ? 'after-stop' : 'live');
           onStateChange?.('listening');
           start();
         } else {
