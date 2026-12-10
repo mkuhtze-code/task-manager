@@ -1,0 +1,204 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { supabase } from '@/lib/supabaseClient';
+import { apiUrl } from '@/lib/authedFetch';
+
+type Connection = { id: string; connected_email: string | null; connection_status: string };
+type Root = { id: string; name: string; connection_id: string; location_kind: string };
+type DriveLink = { id: string; job_id: string; drive_folder_id: string; folder_name: string };
+type DriveItem = { id: string; name: string; mimeType: string; modifiedTime: string | null };
+type RootBrowse = { loading: boolean; error: string; items: DriveItem[] };
+
+const FOLDER_MIME = 'application/vnd.google-apps.folder';
+
+/**
+ * Live Google Drive on the Jobs portfolio.
+ * Jobs are the Dokkit record; Drive folders are the working files. This
+ * register shows saved roots, their live folders, and lets the user create
+ * a Job from a Drive folder that Dokkit does not know about yet.
+ */
+export default function JobsDriveRegister() {
+  const router = useRouter();
+  const [connections, setConnections] = useState<Connection[]>([]);
+  const [roots, setRoots] = useState<Root[]>([]);
+  const [links, setLinks] = useState<DriveLink[]>([]);
+  const [jobNames, setJobNames] = useState<Record<string, string>>({});
+  const [openRoot, setOpenRoot] = useState('');
+  const [browse, setBrowse] = useState<Record<string, RootBrowse>>({});
+  const [loading, setLoading] = useState(true);
+  const [busyFolder, setBusyFolder] = useState('');
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const authHeaders = useCallback(async () => {
+    const { data } = await supabase.auth.getSession();
+    return data.session?.access_token
+      ? { Authorization: 'Bearer ' + data.session.access_token, 'Content-Type': 'application/json' }
+      : null;
+  }, []);
+
+  const load = useCallback(async () => {
+    setError('');
+    const headers = await authHeaders();
+    if (!headers) { setLoading(false); setError('Sign in again to see Drive folders.'); return; }
+    const [status, rootsResult, linksResult, jobsResult] = await Promise.all([
+      fetch(apiUrl('/api/auth/google-drive/status'), { headers }).catch(() => null),
+      supabase.from('drive_roots').select('id,name,connection_id,location_kind').eq('is_active', true).order('created_at'),
+      supabase.from('job_drive_links').select('id,job_id,drive_folder_id,folder_name'),
+      supabase.from('jobs').select('id,name'),
+    ]);
+    if (status && status.ok) {
+      const data = await status.json().catch(() => ({}));
+      setConnections((data.connections || []) as Connection[]);
+    }
+    if (rootsResult.error || linksResult.error || jobsResult.error) {
+      setError('Drive folders could not be loaded. Refresh and try again.');
+    }
+    setRoots((rootsResult.data || []) as Root[]);
+    setLinks((linksResult.data || []) as DriveLink[]);
+    setJobNames(Object.fromEntries((jobsResult.data || []).map((job: { id: string; name: string }) => [job.id, job.name])));
+    setLoading(false);
+  }, [authHeaders]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  async function browseRoot(root: Root) {
+    if (openRoot === root.id) { setOpenRoot(''); return; }
+    setOpenRoot(root.id);
+    if (browse[root.id] && !browse[root.id].error) return;
+    setBrowse((current) => ({ ...current, [root.id]: { loading: true, error: '', items: [] } }));
+    const headers = await authHeaders();
+    if (!headers) {
+      setBrowse((current) => ({ ...current, [root.id]: { loading: false, error: 'Sign in again to read this root.', items: [] } }));
+      return;
+    }
+    try {
+      const response = await fetch(apiUrl('/api/drive/browse'), {
+        method: 'POST', headers, body: JSON.stringify({ rootId: root.id, connectionId: root.connection_id }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'This root could not be read.');
+      setBrowse((current) => ({
+        ...current,
+        [root.id]: {
+          loading: false,
+          error: '',
+          items: ((data.items || []) as DriveItem[]).filter((item) => item.mimeType === FOLDER_MIME),
+        },
+      }));
+    } catch (cause) {
+      setBrowse((current) => ({
+        ...current,
+        [root.id]: { loading: false, error: cause instanceof Error ? cause.message : 'This root could not be read.', items: [] },
+      }));
+    }
+  }
+
+  async function createJobFromFolder(folder: DriveItem, root: Root) {
+    const { data: userData } = await supabase.auth.getUser();
+    const userId = userData.user?.id;
+    if (!userId) { setError('Sign in again before creating a Job.'); return; }
+    setBusyFolder(folder.id); setError(''); setNotice('');
+    const { data: created, error: createError } = await supabase.from('jobs')
+      .insert({ user_id: userId, name: folder.name })
+      .select('id').single();
+    if (createError || !created) {
+      setBusyFolder('');
+      setError(createError?.message || 'The Job could not be created.');
+      return;
+    }
+    const headers = await authHeaders();
+    const linked = headers
+      ? await fetch(apiUrl('/api/jobs/' + encodeURIComponent(created.id) + '/drive-link'), {
+          method: 'POST', headers, body: JSON.stringify({ folderId: folder.id, connectionId: root.connection_id }),
+        }).catch(() => null)
+      : null;
+    setBusyFolder('');
+    if (!linked || !linked.ok) {
+      setNotice('Job created. The Drive folder link did not save — link it from the Job Drive tab.');
+      await load();
+      router.push('/jobs/' + created.id);
+      return;
+    }
+    setNotice('Job created from Drive folder ' + folder.name + '.');
+    await load();
+    router.push('/jobs/' + created.id);
+  }
+
+  const connected = connections.filter((connection) => connection.connection_status === 'connected');
+  const linkedByFolder = new Map(links.map((link) => [link.drive_folder_id, link]));
+
+  return (
+    <section className="jobs-drive" aria-label="Google Drive">
+      <div className="jobs-drive__head">
+        <strong>Google Drive</strong>
+        <span>
+          {connected.length
+            ? connected.length + (connected.length === 1 ? ' account connected' : ' accounts connected') + ' · ' + roots.length + (roots.length === 1 ? ' root' : ' roots')
+            : 'No Google account connected'}
+        </span>
+      </div>
+
+      {loading ? <p className="jobs-drive__muted">Reading Drive configuration…</p> : null}
+      {error ? <p className="jobs-drive__error" role="alert">{error}</p> : null}
+
+      {!loading && !connected.length ? (
+        <p className="jobs-drive__muted">
+          Connect Google Drive to see live folders here. <Link href="/connections#prefs-drive">Open Connections</Link>
+        </p>
+      ) : null}
+
+      {!loading && connected.length && !roots.length ? (
+        <p className="jobs-drive__muted">
+          No Drive root is saved yet. <Link href="/connections#prefs-drive">Choose a root folder</Link>
+        </p>
+      ) : null}
+
+      {roots.map((root) => {
+        const state = browse[root.id];
+        const isOpen = openRoot === root.id;
+        return (
+          <div className="jobs-drive__root" key={root.id}>
+            <button type="button" className="jobs-drive__root-button" aria-expanded={isOpen} onClick={() => void browseRoot(root)}>
+              <span className="jobs-drive__root-mark" aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
+              <span className="jobs-drive__root-copy">
+                <strong>{root.name}</strong>
+                <small>{root.location_kind === 'shared_drive' ? 'Shared Drive' : 'My Drive'}</small>
+              </span>
+            </button>
+            {isOpen ? (
+              <div className="jobs-drive__folders">
+                {state?.loading ? <p className="jobs-drive__muted">Reading folders…</p> : null}
+                {state?.error ? <p className="jobs-drive__error" role="alert">{state.error}</p> : null}
+                {state && !state.loading && !state.error && !state.items.length ? <p className="jobs-drive__muted">No subfolders in this root.</p> : null}
+                {state?.items.map((folder) => {
+                  const link = linkedByFolder.get(folder.id);
+                  return (
+                    <div className="jobs-drive__folder" key={folder.id}>
+                      <span className="jobs-drive__folder-copy">
+                        <strong>{folder.name}</strong>
+                        <small>{link ? 'Linked to ' + (jobNames[link.job_id] || 'a Job') : 'Not linked to a Job'}</small>
+                      </span>
+                      {link ? (
+                        <Link className="jobs-drive__action" href={'/jobs/' + link.job_id}>Open Job</Link>
+                      ) : (
+                        <button type="button" className="jobs-drive__action" disabled={busyFolder === folder.id} onClick={() => void createJobFromFolder(folder, root)}>
+                          {busyFolder === folder.id ? 'Creating…' : 'Create Job'}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : null}
+          </div>
+        );
+      })}
+
+      {notice ? <p className="jobs-drive__notice" role="status">{notice}</p> : null}
+    </section>
+  );
+}

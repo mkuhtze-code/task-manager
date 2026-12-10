@@ -3,6 +3,11 @@ import { verifyUser } from '@/lib/verifyUser';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { getGoogleDriveAccessToken } from '@/lib/googleDrive/client';
 
+function routeKeyFrom(name: string): string {
+  const base = name.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
+  return base || 'drive-root';
+}
+
 export async function POST(req: NextRequest) {
   const auth = await verifyUser(req);
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
@@ -25,12 +30,27 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Select a Google Drive folder, not a file.' }, { status: 422 });
     }
     const driveId = folder.driveId || null;
-    const { data, error } = await supabaseAdmin.from('drive_roots').upsert({
+    const { data: existing } = await supabaseAdmin.from('drive_roots')
+      .select('id, route_key').eq('user_id', auth.userId).eq('connection_id', connectionId).eq('folder_id', folder.id).maybeSingle();
+    const { count } = await supabaseAdmin.from('drive_roots')
+      .select('id', { count: 'exact', head: true }).eq('user_id', auth.userId);
+    let routeKey = existing?.route_key ?? routeKeyFrom(folder.name);
+    if (!existing?.route_key) {
+      // route_key is unique per user. Add a short suffix on a clash so saving never fails on this column.
+      const { data: clash } = await supabaseAdmin.from('drive_roots')
+        .select('id').eq('user_id', auth.userId).eq('route_key', routeKey).maybeSingle();
+      if (clash) routeKey = routeKey + '-' + Date.now().toString(36).slice(-4);
+    }
+    const payload: Record<string, unknown> = {
       user_id: auth.userId, connection_id: connectionId, folder_id: folder.id,
       name: folder.name, drive_id: driveId,
       location_kind: driveId ? 'shared_drive' : 'my_drive',
+      route_key: routeKey,
       is_active: true, updated_at: new Date().toISOString(),
-    }, { onConflict: 'connection_id,folder_id' }).select('id,name,folder_id,drive_id,location_kind,route_key,is_default,is_active').single();
+    };
+    if (!existing) payload.is_default = (count ?? 0) === 0;
+    const { data, error } = await supabaseAdmin.from('drive_roots').upsert(payload, { onConflict: 'connection_id,folder_id' })
+      .select('id,name,folder_id,drive_id,location_kind,route_key,is_default,is_active').single();
     if (error) return NextResponse.json({ error: 'Could not save the selected Drive folder.' }, { status: 500 });
     return NextResponse.json({ root: data });
   } catch {

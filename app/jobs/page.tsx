@@ -27,6 +27,7 @@ import { ExperienceFilterBar } from '@/components/ExperienceFilterBar';
 import { useSurfaceReturnState } from '@/hooks/useSurfaceReturnState';
 import { registerDesktopPrimaryAction } from '@/lib/captureOpen';
 import { JobsInstrument } from '@/components/jobs/JobsInstrument';
+import JobsDriveRegister from '@/components/jobs/JobsDriveRegister';
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import { useSurfaceTransitionAssessment } from '@/hooks/useSurfaceTransitionAssessment';
 import SurfaceTransitionPanel from '@/components/transitions/SurfaceTransitionPanel';
@@ -550,8 +551,9 @@ export default function JobsHome() {
               </section>
               <section className="desk-jobs-overview__section">
                 <h2>Drive configuration</h2>
-                <p>Manage Drive roots, folder layouts and Job routing without changing existing Drive contents.</p>
-                <Link href="/preferences#prefs-drive">Open Jobs &amp; Drive settings</Link>
+                <p>Live Drive folders beside the Dokkit register. Creating a Job from a folder keeps both records canonical.</p>
+                <Link href="/connections#prefs-drive">Open Jobs &amp; Drive settings</Link>
+                <JobsDriveRegister />
               </section>
               {selectedDate ? (
                 <section className="desk-jobs-overview__section">
@@ -630,6 +632,8 @@ export default function JobsHome() {
           )}
         </div>
       )}
+
+      {!isDesktop && !loading && !entLoading ? <JobsDriveRegister /> : null}
 
       {!isDesktop && !loading && !entLoading ? <SurfaceTransitionPanel assessment={transitionContext.assessment} loading={transitionContext.loading} error={transitionContext.error} day={transitionDay} surface="jobs" /> : null}
 

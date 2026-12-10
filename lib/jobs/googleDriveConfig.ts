@@ -48,7 +48,56 @@ export function resolveDriveRoute(rules: DriveRoutingRule[], job: DriveJobRoutin
   const match = ordered.find((rule) => matchesDriveRoutingCriteria(rule.criteria, job));
   return match ? { ruleId: match.id, rootId: match.rootId, templateId: match.templateId } : null;
 }
+export interface DriveProvisionFolder {
+  key: string;
+  name: string;
+  /** Parent folder names relative to the Job folder, outermost first. */
+  path: string[];
+}
+export interface DriveProvisionPlan {
+  rootId: string;
+  templateId: string | null;
+  jobFolderName: string;
+  folders: DriveProvisionFolder[];
+}
+/** Drive rejects these characters in folder names; blank or dotted names are unsafe. */
+export function sanitizeDriveFolderName(raw: string | null | undefined): string {
+  const cleaned = (raw ?? '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120).trim();
+  if (!cleaned || cleaned === '.' || cleaned === '..') return 'Untitled job';
+  return cleaned;
+}
+/** Parents precede their children so a provider can create the tree in order. */
+export function listDriveProvisionFolders(layout: DriveFolderNode[]): DriveProvisionFolder[] {
+  const folders: DriveProvisionFolder[] = [];
+  const visit = (nodes: DriveFolderNode[], path: string[]) => {
+    for (const node of nodes) {
+      const name = (node?.name ?? '').trim();
+      folders.push({ key: node?.key ?? '', name, path });
+      if (node?.children?.length) visit(node.children, [...path, name]);
+    }
+  };
+  visit(Array.isArray(layout) ? layout : [], []);
+  return folders;
+}
 export interface FolderLayoutValidation { valid: boolean; errors: string[]; }
+export function buildDriveProvisionPlan(input: {
+  jobName: string;
+  rootId: string;
+  templateId: string | null;
+  layout: DriveFolderNode[];
+}): { validation: FolderLayoutValidation; plan: DriveProvisionPlan | null } {
+  const validation = validateDriveFolderLayout(input.layout);
+  if (!validation.valid) return { validation, plan: null };
+  return {
+    validation,
+    plan: {
+      rootId: input.rootId,
+      templateId: input.templateId,
+      jobFolderName: sanitizeDriveFolderName(input.jobName),
+      folders: listDriveProvisionFolders(input.layout),
+    },
+  };
+}
 export function validateDriveFolderLayout(layout: DriveFolderNode[]): FolderLayoutValidation {
   const errors: string[] = [];
   const keys = new Set<string>();

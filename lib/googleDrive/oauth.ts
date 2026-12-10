@@ -18,4 +18,10 @@ export function verifyGoogleDriveState(cookie: string | undefined, state: string
 export function googleDriveCookieOptions() { return { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax' as const, path: GOOGLE_DRIVE_COOKIE_PATH, maxAge: 600 }; }
 export function encryptGoogleDriveToken(value: string) { return encryptToken(value); }
 export function decryptGoogleDriveToken(value: string) { return decryptToken(value); }
-export function googleDriveRedirectUri(origin: string) { return origin + '/app/api/auth/google-drive/callback'; }
+// The exact value sent to Google. Pin it with GOOGLE_DRIVE_REDIRECT_URI when the
+// origin seen by the server differs from the host in the browser (proxy, apex vs www).
+export function googleDriveRedirectUri(origin: string) {
+  const pinned = (process.env.GOOGLE_DRIVE_REDIRECT_URI || '').trim();
+  return pinned || origin + '/app/api/auth/google-drive/callback';
+}
+export function googleDriveRedirectUriIsPinned() { return Boolean((process.env.GOOGLE_DRIVE_REDIRECT_URI || '').trim()); }

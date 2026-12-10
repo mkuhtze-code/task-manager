@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { resolveDriveRoute, validateDriveFolderLayout, type DriveRoutingRule } from '@/lib/jobs/googleDriveConfig';
+import {
+  buildDriveProvisionPlan,
+  listDriveProvisionFolders,
+  resolveDriveRoute,
+  sanitizeDriveFolderName,
+  validateDriveFolderLayout,
+  type DriveRoutingRule,
+} from '@/lib/jobs/googleDriveConfig';
 const rules: DriveRoutingRule[] = [
   { id: 'catch-all', priority: 100, criteria: {}, rootId: 'general-root', templateId: null, enabled: true },
   { id: 'commercial', priority: 20, criteria: { clientIncludes: 'builders' }, rootId: 'commercial-root', templateId: 'commercial-layout', enabled: true },
@@ -31,6 +38,41 @@ describe('Google Drive folder layout validation', () => {
     const result = validateDriveFolderLayout([{ key: 'plans', name: 'Plans' }, { key: 'plans', name: '   ' }, { key: '../bad', name: 'Bad key' }]);
     expect(result.valid).toBe(false);
     expect(result.errors).toEqual(expect.arrayContaining([expect.stringContaining('unique'), expect.stringContaining('name'), expect.stringContaining('stable lowercase identifier')]));
+  });
+  it('sanitises folder names that Drive rejects', () => {
+    expect(sanitizeDriveFolderName('  12 Smith St / Unit 4  ')).toBe('12 Smith St Unit 4');
+    expect(sanitizeDriveFolderName('..')).toBe('Untitled job');
+    expect(sanitizeDriveFolderName('')).toBe('Untitled job');
+  });
+  it('orders provisioned folders parents first with their path', () => {
+    const folders = listDriveProvisionFolders([
+      { key: 'documents', name: 'Documents', children: [{ key: 'plans', name: 'Plans' }] },
+      { key: 'photos', name: 'Photos' },
+    ]);
+    expect(folders.map((folder) => folder.name)).toEqual(['Documents', 'Plans', 'Photos']);
+    expect(folders[1].path).toEqual(['Documents']);
+    expect(folders[2].path).toEqual([]);
+  });
+  it('builds a plan for the Job folder, not for a fixed taxonomy', () => {
+    const { plan, validation } = buildDriveProvisionPlan({
+      jobName: 'Kitchen / fitout',
+      rootId: 'root-1',
+      templateId: 'tmpl-1',
+      layout: [{ key: 'site', name: 'Site' }],
+    });
+    expect(validation.valid).toBe(true);
+    expect(plan?.jobFolderName).toBe('Kitchen fitout');
+    expect(plan?.rootId).toBe('root-1');
+    expect(plan?.folders).toHaveLength(1);
+  });
+  it('refuses to plan an invalid layout', () => {
+    const { plan } = buildDriveProvisionPlan({
+      jobName: 'Kitchen',
+      rootId: 'root-1',
+      templateId: null,
+      layout: [{ key: 'Bad Key', name: 'Bad' }],
+    });
+    expect(plan).toBeNull();
   });
   it('enforces folder-count and nesting limits', () => {
     const tooMany = Array.from({ length: 101 }, (_, i) => ({ key: `folder-${i}`, name: `Folder ${i}` }));

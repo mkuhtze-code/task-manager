@@ -24,4 +24,13 @@ describe('Google Drive OAuth', () => {
  it('uses the app-prefixed callback route', () => {
   expect(googleDriveRedirectUri('https://dokkit.space')).toBe('https://dokkit.space/app/api/auth/google-drive/callback');
  });
+ it('uses GOOGLE_DRIVE_REDIRECT_URI verbatim when it is pinned', () => {
+  process.env.GOOGLE_DRIVE_REDIRECT_URI = 'https://www.dokkit.space/app/api/auth/google-drive/callback';
+  try {
+   expect(googleDriveRedirectUri('https://preview.example')).toBe('https://www.dokkit.space/app/api/auth/google-drive/callback');
+  } finally {
+   delete process.env.GOOGLE_DRIVE_REDIRECT_URI;
+  }
+  expect(googleDriveRedirectUri('https://www.dokkit.space')).toBe('https://www.dokkit.space/app/api/auth/google-drive/callback');
+ });
 });
