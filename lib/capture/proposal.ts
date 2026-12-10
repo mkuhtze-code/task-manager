@@ -656,7 +656,7 @@ export function contextualAnchorToCaptureProposal(input: {
   if (/^(?:hmm+|uh+|um+|erm+|stuff|things|later|maybe|perhaps|possibly)\.?$/i.test(source)) return null;
   if (/^(?:what|why|when|where|who|how|could|should|would)\b/i.test(source) || /\?\s*$/.test(source)) return null;
   if (/^(?:maybe|perhaps|possibly|i(?:'m| am) wondering|i wonder|i might|i may|i could|not sure|unsure)\b/i.test(source)) return null;
-  if (/\b(?:don't|do not|didn't|did not|won't|will not|never|already done|already (?:called|emailed|sent|spoke|met|texted|messaged|ordered|booked|finished|completed)|finished|completed|cancelled|canceled)\b/i.test(source)) return null;
+  if (/\b(?:don't|do not|didn't|did not|doesn't|does not|isn't|aren't|wasn't|weren't|won't|will not|never|already done|already (?:called|emailed|sent|spoke|met|texted|messaged|ordered|booked|finished|completed)|finished|completed|cancelled|canceled)\b/i.test(source)) return null;
   if (/\b[A-Z][\p{L}'’-]+\s+(?:said|says|told|tells)\b/u.test(source)) return null;
 
   const today = input.todayIso ?? localDateStr(new Date());

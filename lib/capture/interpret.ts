@@ -24,6 +24,14 @@ import {
   type CaptureInterpretation,
   type CaptureProposalItem,
 } from './proposal';
+import {
+  applyLearnedLexicon,
+  buildLearnedLexicon,
+  withoutLexicalRules,
+  type LearnedLexiconEvidence,
+  type LearnedLexiconOrigin,
+} from './learnedLexicon';
+import type { CaptureSpeechCorrectionEntry } from './speechDictionary';
 
 function normalizeCaptureSourceSpan(value: string): string {
   return value.normalize('NFKC')
@@ -44,6 +52,12 @@ export type CaptureInputSource = 'text' | 'speech_transcript';
 
 export type CaptureInterpretationTrace = {
   compilerText: string;
+  /** Learned rewrites applied before compilation. Empty when no rule matched. */
+  learnedLexicon: Array<{
+    spoken: string;
+    preferred: string;
+    origin: LearnedLexiconOrigin;
+  }>;
   dayAnchorSegments: string[];
   dayAnchors: Array<{ sourceText: string | null; summary: string }>;
   speculativeWorkSegments: string[];
@@ -74,9 +88,135 @@ export type InterpretCaptureInput = {
   speechResult?: CaptureSpeechResult | null;
   /** Workspace names and aliases used by the shared typed/speech cleanup pass. */
   lexicon?: string[];
+  /**
+   * Durable, user-accepted token corrections promoted from review. Together
+   * with `languageModel`, these are applied once before compilation so the
+   * typed and speech paths learn in the same way.
+   */
+  acceptedCorrections?: readonly CaptureSpeechCorrectionEntry[] | null;
+  /**
+   * Stored learned rules (the durable mirror of a device's personal model).
+   * Server entry points pass these instead of a browser-only model.
+   */
+  learnedEvidence?: readonly LearnedLexiconEvidence[] | null;
   /** Optional test-only observation seam; no trace object is built when absent. */
   trace?: (trace: CaptureInterpretationTrace) => void;
 };
+
+/**
+ * Give a proposal the sentence that contains it when no other proposal shares
+ * that sentence.
+ *
+ * A single act is often motivated by a context clause in the same sentence:
+ * "The membrane is blistered in two spots; take photos." The act's own span
+ * is "take photos", but review evidence must retain the observation that made
+ * the act necessary. Widening is skipped when a sentence carries several
+ * proposals, because one shared span would blur which act owns the context
+ * and could link the wrong job or place.
+ */
+function widenSoleProposalSourceSpans(
+  proposals: CaptureProposalItem[],
+  rawText: string,
+): CaptureProposalItem[] {
+  if (!rawText.trim() || proposals.length === 0) return proposals;
+
+  // Context units are clause-sized: a sentence break, a semicolon, or a comma
+  // before a connective or a new imperative. They are the smallest span that
+  // can carry a reason for the act that follows.
+  const units: Array<{ text: string; sentence: number }> = [];
+  rawText.split(/(?<=[.!?…])\s+|\r?\n+/).forEach((sentenceText, sentence) => {
+    sentenceText
+      .split(new RegExp(
+        `(?<=;)\\s+|,\\s*(?=(?:but|so|and\\s+then|then|because|which|while|when|if|unless|otherwise|and\\s+(?:don'?t|do\\s+not|never)|don'?t|do\\s+not|never)\\b|(?:${ACTION_VERB_SOURCE_INNER})\\b)`,
+        'i',
+      ))
+      .map((unit) => unit.trim())
+      .filter(Boolean)
+      .forEach((text) => units.push({ text, sentence }));
+  });
+  if (units.length < 2) return proposals;
+
+  const keys = proposals.map((proposal) =>
+    proposal.sourceText ? normalizeCaptureSourceSpan(proposal.sourceText) : '',
+  );
+  const tokens = (value: string) => new Set(value.split(' ').filter(Boolean));
+  const unitOf = (key: string) => {
+    if (!key) return -1;
+    const keyTokens = tokens(key);
+    // A source span may cross a clause boundary, or it may be a corrected form
+    // that is not verbatim in the dump. Map by token coverage so both shapes
+    // find their clause; then use the last covered clause, so the span keeps
+    // its full extent.
+    let best = -1;
+    let bestScore = 0;
+    units.forEach((unit, index) => {
+      const unitTokens = tokens(normalizeCaptureSourceSpan(unit.text));
+      if (unitTokens.size === 0) return;
+      let shared = 0;
+      unitTokens.forEach((token) => { if (keyTokens.has(token)) shared += 1; });
+      const score = shared / unitTokens.size;
+      if (score >= 0.6 && (score > bestScore || index > best)) {
+        if (score > bestScore) best = index;
+        else if (score === bestScore) best = Math.max(best, index);
+        bestScore = Math.max(bestScore, score);
+      }
+    });
+    return best;
+  };
+  const indexes = keys.map(unitOf);
+  const owners = new Map<number, number>();
+  indexes.forEach((index) => {
+    if (index >= 0) owners.set(index, (owners.get(index) ?? 0) + 1);
+  });
+
+  // A trailing constraint limits or protects the act ("but don't change the
+  // quote"). It is evidence for the act, never a sibling task.
+  const CONSTRAINT_START_RE = /^(?:but|otherwise|and\s+(?:don'?t|do\s+not|never)|don'?t|do\s+not|leave|except|without)\b/i;
+
+  return proposals.map((proposal, index) => {
+    const unitIndex = indexes[index];
+    if (unitIndex < 0 || !owners.get(unitIndex)) return proposal;
+    let start = unitIndex;
+    // Attach only contiguous preceding context that no proposal owns. A clause
+    // with its own action keeps its own evidence.
+    while (
+      start > 0 &&
+      units[start - 1].sentence === units[unitIndex].sentence &&
+      !owners.get(start - 1) &&
+      unitIndex - start < 3
+    ) {
+      start -= 1;
+    }
+    let end = unitIndex;
+    while (
+      end + 1 < units.length &&
+      units[end + 1].sentence === units[unitIndex].sentence &&
+      !owners.get(end + 1) &&
+      CONSTRAINT_START_RE.test(units[end + 1].text) &&
+      end - unitIndex < 3
+    ) {
+      end += 1;
+    }
+    if (start === unitIndex && end === unitIndex) return proposal;
+    // Evidence must be a verbatim slice of the user's words. Never rebuild it
+    // from trimmed clause pieces: that can drop a comma, a determiner or a
+    // possessive that the review must show.
+    const firstUnit = units[start].text;
+    const lastUnit = units[end].text;
+    const firstAt = rawText.indexOf(firstUnit);
+    const lastAt = firstAt >= 0
+      ? rawText.indexOf(lastUnit, firstAt + firstUnit.length)
+      : -1;
+    const span = firstAt >= 0 && lastAt >= 0
+      ? rawText.slice(firstAt, lastAt + lastUnit.length)
+      : units
+          .slice(start, end + 1)
+          .map((unit) => unit.text.replace(/[;,]+\s*$/, ''))
+          .join('; ');
+    if (span.length <= (proposal.sourceText?.length ?? 0)) return proposal;
+    return { ...proposal, sourceText: span };
+  });
+}
 
 function explicitEstimateMinutes(value: string): number | null {
   const text = value.toLocaleLowerCase();
@@ -101,13 +241,25 @@ function hasCompleteMaterialsList(proposal: Pick<CaptureProposalItem, 'summary'>
 
 export function interpretCapture(input: InterpretCaptureInput): CaptureInterpretation {
   const rawText = input.text.trim();
-  const compilerText = cleanCaptureTranscript(rawText, input.lexicon ?? []);
+  // Apply learned lexical evidence once, before any cleanup or semantic pass.
+  // Both typed and speech input reach the same compiler through this seam.
+  const learned = applyLearnedLexicon(
+    rawText,
+    buildLearnedLexicon({
+      model: input.languageModel,
+      acceptedCorrections: input.acceptedCorrections,
+      storedRules: input.learnedEvidence,
+    }),
+  );
+  const workingText = learned.text;
+  const compilerText = cleanCaptureTranscript(workingText, input.lexicon ?? []);
   if (!compilerText) {
     return { rawText: input.text, outcome: 'none', proposals: [], message: null };
   }
 
   const reusableSpeechResult =
     input.speechResult &&
+    learned.applied.length === 0 &&
     cleanCaptureTranscript(input.speechResult.rawText, input.lexicon ?? []) === compilerText
       ? input.speechResult
       : null;
@@ -117,7 +269,7 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
   // text remains the proposal/day-anchor projection below; only workspace
   // lexicon normalisation is applied before the evidence-preserving pipeline.
   const semanticInput = normalizeCaptureWorkspaceLexicon(
-    rawText
+    workingText
       .replace(/\r\n?/g, '\n')
       .replace(/([^\s.!?;:])([ \t]*)\n(?=[ \t]*(?:[-*•]\s*)?(?:remind|call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|photograph|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|install|renew|refill|reserve|go|head|drive|travel|visit|stop|arrive|attend|return)\b)/gi, '$1.$2\n'),
     input.lexicon ?? [],
@@ -128,7 +280,7 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
     userId: input.userId ?? undefined,
     understandingContext: input.understandingContext,
     collectionContext: input.collectionContext,
-    languageModel: input.languageModel,
+    languageModel: withoutLexicalRules(input.languageModel),
     profile: input.profile,
   });
 
@@ -273,7 +425,7 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
             userId: input.userId ?? undefined,
             understandingContext: input.understandingContext,
             collectionContext: input.collectionContext,
-            languageModel: input.languageModel,
+            languageModel: withoutLexicalRules(input.languageModel),
             profile: input.profile,
           });
           const projected = speechResultToCaptureInterpretation({ ...recovered, rawText: actionText }, input.todayIso).proposals;
@@ -456,17 +608,21 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
     return estimateMins == null ? proposal : { ...proposal, estimateMins };
   });
 
-  const proposals = [
-    ...actionProposalsWithEstimates,
-    ...contextualAnchors,
-    ...rawContextAnchors,
-    ...dayAnchors,
-  ].filter((proposal) => !isSpeculativeWorkProposal(proposal));
+  const proposals = widenSoleProposalSourceSpans(
+    [
+      ...actionProposalsWithEstimates,
+      ...contextualAnchors,
+      ...rawContextAnchors,
+      ...dayAnchors,
+    ].filter((proposal) => !isSpeculativeWorkProposal(proposal)),
+    rawText,
+  );
 
   // Construct the detailed trace only when a test explicitly requests it.
   // This seam observes recovery decisions without changing production output.
   input.trace?.({
     compilerText,
+    learnedLexicon: learned.applied,
     dayAnchorSegments: [...dayAnchorSegments],
     dayAnchors: dayAnchors.map((proposal) => ({
       sourceText: proposal.sourceText ?? null,

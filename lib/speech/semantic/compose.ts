@@ -5,7 +5,7 @@
  */
 
 import type { NormalisationResult, TemporalReference } from '../types';
-import { ACTION_VERB_RE } from '../verbs';
+import { ACTION_VERB_RE, ACTION_VERB_SOURCE_INNER } from '../verbs';
 import { extractActionClauses } from '../multiClause';
 import { detectPolarity, isActionNegated } from './polarity';
 import { buildCorrectionChain, isDiscourseActually } from './correctionChain';
@@ -109,9 +109,30 @@ function isPoliteRequest(span: string, hasActionVerb: boolean): boolean {
   return true;
 }
 
+// "I told them I'd check" reports the speaker's own commitment. The committed
+// action is "check"; the report frame is not its object. Third-party reports
+// stay reported speech and are classified before this matters.
+const FIRST_PERSON_REPORT_FRAME_RE =
+  /^\s*(?:i|we)\s+(?:told|tell|tells|have\s+told|already\s+told)\s+(?:them|him|her|you|the\s+[\p{L}'-]+|[\p{L}][\p{L}'’-]*)\s+(?:that\s+)?(?=(?:i|we)(?:'d|'ll|’d|’ll|\s+would|\s+will)\b)/iu;
+
+function stripFirstPersonReportFrame(value: string): string {
+  return value.replace(FIRST_PERSON_REPORT_FRAME_RE, '').replace(/^\s+/, '');
+}
+
+// "... check, not that we'd do it" adds a limit. It is not part of the act's
+// wording, and it must never read as a commitment to do the thing.
+function stripTrailingLimit(value: string): string {
+  return value.replace(/,?\s*not\s+(?:that|whether)\b[^.!?]*/i, '').trim();
+}
+
 function classifyClause(span: string, temporals: TemporalReference[], sourceSpan: string = span): SemanticAct {
   const evidence: SemanticAct['evidence'] = [];
-  const { text: correctedSpan, steps: localCorrections } = applyCorrectionsToClause(span);
+  const { text: correctedSpan, steps: localCorrections } = applyCorrectionsToClause(
+    stripTrailingLimit(stripFirstPersonReportFrame(span))
+  );
+  // The act's own wording excludes the limit; the limit stays in the dump as
+  // review evidence, not as a task claim.
+  const actSpan = stripTrailingLimit(sourceSpan);
   // A priority-only negation modifies urgency; it does not negate the action.
   // Keep this scoped to the exact construction so ordinary negated actions stay blocked.
   const urgencyOnlyModifier = /\bbut\s+don['’]t\s+make\s+that\s+urgent\b/i.test(correctedSpan);
@@ -126,6 +147,15 @@ function classifyClause(span: string, temporals: TemporalReference[], sourceSpan
   let confidence: SemanticAct['confidence'] = 'medium';
 
   const hasActionVerb = ACTION_VERB_RE.test(correctedSpan);
+  // A subject-led stative clause ("The third draft feels stronger") reports a
+  // state. It is not an imperative, even when a word in its subject is also a
+  // verb ("draft").
+  const stativeObservation =
+    /^(?:the|a|an|my|our|your|their|his|her|this|that|these|those)\b/i.test(correctedSpan.trim()) &&
+    /\b(?:feels?|seems?|looks?|sounds?|appears?)\b/i.test(correctedSpan);
+  // "I'm not asking you to book it" reports a question, not a request. The
+  // embedded action must never become a task.
+  const negatedRequest = /\b(?:not|never|isn'?t|aren'?t|wasn'?t|weren'?t|didn'?t)\s+(?:ask|asking|tell|telling|request|requesting|want|wanting|need|needing)\s+(?:you|him|her|them|us)?\s*to\b/i.test(correctedSpan);
   const isDayPlanningFrame = DAY_PLANNING_FRAME_RE.test(correctedSpan.trim());
   const condition = extractCondition(correctedSpan);
   const dependency = extractDependency(correctedSpan);
@@ -136,10 +166,19 @@ function classifyClause(span: string, temporals: TemporalReference[], sourceSpan
   const thirdPartySpeculation =
     /^\s*(?:[\p{L}][\p{L}'’\-]*|someone|somebody|they|he|she)\s+(?:might|may|could|should\s+probably)\s+(?:call|email|send|check|inspect|review|order|book|prepare|write|repair)\b/iu.test(sourceSpan.trim());
 
-  if (explicitNonCommitment || thirdPartySpeculation) {
+  if (explicitNonCommitment || thirdPartySpeculation || negatedRequest || stativeObservation) {
     kind = 'observation';
     blocksTaskCreation = true;
-    evidence.push({ signal: explicitNonCommitment ? 'explicit_non_commitment' : 'third_party_speculation', source: 'compose' });
+    evidence.push({
+      signal: explicitNonCommitment
+        ? 'explicit_non_commitment'
+        : negatedRequest
+          ? 'negated_request'
+          : stativeObservation
+            ? 'stative_observation'
+            : 'third_party_speculation',
+      source: 'compose',
+    });
   } else if (isDayPlanningFrame) {
     kind = 'observation';
     blocksTaskCreation = true;
@@ -258,7 +297,14 @@ function classifyClause(span: string, temporals: TemporalReference[], sourceSpan
         .replace(travelSequence
           ? /\b(?:if|unless|when)\b[\s\S]*$/i
           : /\b(?:if|unless|when|after|before|once|until)\b[\s\S]*$/i, '')
+        // ", not that we'd do it" limits the promise; it is not the object.
+        .replace(/,\s*not\s+(?:that|whether)\b[\s\S]*$/i, '')
+        // The same limit can follow the verb directly ("check, not that..."
+        // becomes "check not that..." after filler removal).
+        .replace(/^not\s+(?:that|whether)\b[\s\S]*$/i, '')
         .replace(/^[,.\s]+/, '')
+        // A clause boundary can leave a separator on the object.
+        .replace(/[,;:\s]+$/, '')
         .trim();
       // Preserve the promised recipient when the action is expressed as
       // "I promised Sarah I'd send her the proposal". The recipient occurs
@@ -302,7 +348,7 @@ function classifyClause(span: string, temporals: TemporalReference[], sourceSpan
     id: makeActId(),
     kind,
     // Preserve source wording for discourse guards; extract fields from normalized text.
-    rawSpan: sourceSpan,
+    rawSpan: actSpan,
     polarity: polarityHit.polarity,
     actionVerb,
     objectText,
@@ -367,6 +413,19 @@ function isValuePhrase(value: string): boolean {
 }
 
 /** Replace the last value-like span in the clause head, not the whole clause. */
+// "the one by the museum" uses "one" for the head noun of the phrase it
+// replaces. Put that noun back, so a corrected destination keeps its kind:
+// "the hotel near the station" becomes "the hotel by the museum".
+function keepReplacedHeadNoun(originalValue: string, replacement: string): string {
+  const demonstrative = replacement.match(/^((?:the|a|an)\s+)one\b([\s\S]*)$/i);
+  if (!demonstrative) return replacement;
+  const head = originalValue.match(
+    /^(?:the|a|an|my|your|his|her|our|their|this|that|these|those)\s+([\p{L}][\p{L}'’-]*)/iu,
+  )?.[1];
+  if (!head) return replacement;
+  return `${demonstrative[1]}${head}${demonstrative[2]}`;
+}
+
 function replaceLastValue(head: string, value: string): string | null {
   const quoted = head.match(QUOTED_VALUE_AT_END_RE);
   if (quoted && quoted.index !== undefined) {
@@ -375,7 +434,8 @@ function replaceLastValue(head: string, value: string): string | null {
 
   const slot = head.match(SLOT_PREPOSITION_RE);
   if (slot && slot.index !== undefined && slot[2].trim().split(/\s+/).length <= 6) {
-    return `${head.slice(0, slot.index)}${slot[1]} ${value}`;
+    const corrected = keepReplacedHeadNoun(slot[2].trim(), value);
+    return `${head.slice(0, slot.index)}${slot[1]} ${corrected}`;
   }
 
   // "Meet Sam at 3—sorry, 4": the final token is the value. Reject a verb
@@ -407,12 +467,36 @@ function applyOneSpokenCorrection(text: string): string {
     .trim();
 }
 
+// When a correction replaces a whole action ("Run the tests first—no, inspect
+// the config first"), keep only the replacement action. The superseded act is
+// retracted, not a sibling task. Value corrections (a date, a name, a place)
+// keep the action and are handled below, because their replacement does not
+// start with a verb.
+// Only "no" retracts a whole act. "Actually" is used for additive revisions in
+// this product ("Call Mark—actually, email Sarah" keeps both acts), so it must
+// not silently delete the earlier commitment.
+const ACTION_REPLACEMENT_RE = new RegExp(
+  `^(.{3,120}?)\\s*(?:—|–|,)\\s*(?:no|nope|nah)\\s*[,;:—-]?\\s*((?:${ACTION_VERB_SOURCE_INNER})\\b[\\s\\S]+)$`,
+  'i'
+);
+
+function applyActionReplacementCorrection(text: string): string {
+  const match = text.match(ACTION_REPLACEMENT_RE);
+  if (!match) return text;
+  const head = match[1].trim();
+  // "Call Ben. Actually, send the report" is a new sentence, not a correction
+  // of the sentence before it. Only a marker inside one sentence retracts.
+  if (/[.!?]\s*$/.test(head)) return text;
+  const replacement = match[2].trim();
+  return replacement === text.trim() ? text : replacement;
+}
+
 // A spoken correction replaces an earlier value. Keep only the final value,
 // as the corpus policy requires, before clauses are split. The replaced span
 // is found by shape (quoted value, prepositional slot, final token), so the
 // rule is not tied to one sentence.
 function applySpokenCorrection(text: string): string {
-  let out = text;
+  let out = applyActionReplacementCorrection(text);
   for (let i = 0; i < 3; i += 1) {
     const next = applyOneSpokenCorrection(out);
     if (next === out) break;

@@ -141,8 +141,31 @@ export function cleanCaptureTranscript(input: string, lexicon: string[] = []): s
   return text;
 }
 
+/** Levenshtein distance with an early exit once `max` is exceeded. */
+function boundedEditDistance(a: string, b: string, max: number): number {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let previous = Array.from({ length: b.length + 1 }, (_, index) => index);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    let rowMin = i;
+    for (let j = 1; j <= b.length; j++) {
+      const value = Math.min(
+        previous[j] + 1,
+        row[j - 1] + 1,
+        previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
+      );
+      row.push(value);
+      rowMin = Math.min(rowMin, value);
+    }
+    if (rowMin > max) return max + 1;
+    previous = row;
+  }
+  return previous[b.length];
+}
+
 export function learnCaptureSpeechCorrection(
   previousText: string, correctedText: string, lexicon: string[],
+  options?: { requireTypoShape?: boolean },
 ): { source: string; target: string } | null {
   const tokens = (value: string) => value.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) ?? [];
   const before = tokens(previousText), after = tokens(correctedText);
@@ -157,7 +180,19 @@ export function learnCaptureSpeechCorrection(
   const known = new Set(lexicon.flatMap((entry) =>
     entry.split(/[^\p{L}\p{N}]+/u).map(normalizeLexiconWord)
   ));
-  return known.has(normalizeLexiconWord(change.target)) ? change : null;
+  const normalizedTarget = normalizeLexiconWord(change.target);
+  if (!known.has(normalizedTarget)) return null;
+  // A typed edit can be ordinary rewording. Learn it only when the changed
+  // token is close enough to be a spelling correction of a known term.
+  if (options?.requireTypoShape) {
+    const distance = boundedEditDistance(
+      normalizeLexiconWord(change.source),
+      normalizedTarget,
+      2,
+    );
+    if (distance === 0 || distance > 2) return null;
+  }
+  return change;
 }
 
 export function applyCaptureSpeechCorrections(text: string, corrections: Record<string, string>): string {

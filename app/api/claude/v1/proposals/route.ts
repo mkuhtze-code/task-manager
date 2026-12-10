@@ -2,37 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { randomUUID } from 'node:crypto';
 import { authenticateClaudeRequest } from '@/lib/claudeAuth';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
-import { interpretCapture } from '@/lib/capture/interpret';
-import { resolveCaptureProposals, type CaptureGraphContext } from '@/lib/capture/resolve';
+import { resolveCaptureProposals } from '@/lib/capture/resolve';
+import { interpretServerCapture, loadServerCaptureContext } from '@/lib/capture/serverCapture';
 import { createAgentCaptureInterpretation } from '@/lib/capture/agentProposalBatch';
 import type { CaptureProposalItem } from '@/lib/capture/proposal';
 
 export const runtime = 'nodejs';
-
-async function loadGraph(userId: string): Promise<{ graph: CaptureGraphContext; error: string | null }> {
-  const [tasks, jobs, savedPlaces] = await Promise.all([
-    supabaseAdmin.from('tasks')
-      .select('id,text,status,job_id,surface_date,due_date')
-      .eq('user_id', userId).neq('status', 'done'),
-    supabaseAdmin.from('jobs').select('id,name,location_text').eq('user_id', userId),
-    supabaseAdmin.from('saved_places').select('id,name,keywords').eq('user_id', userId),
-  ]);
-  if (tasks.error || jobs.error || savedPlaces.error) return { graph: { tasks: [], jobs: [], places: [] }, error: 'Could not load the authorised task and job context.' };
-  return {
-    graph: {
-      tasks: (tasks.data ?? []).map((task) => ({
-        id: task.id, text: task.text, status: task.status,
-        jobId: task.job_id, surfaceDate: task.surface_date, dueDate: task.due_date,
-      })),
-      jobs: (jobs.data ?? []).map((job) => ({ id: job.id, name: job.name, aliases: job.location_text ? [job.location_text] : [] })),
-      places: [
-        ...(savedPlaces.data ?? []).map((place) => ({ id: place.id, name: place.name, keywords: place.keywords ?? [] })),
-        ...(jobs.data ?? []).filter((job) => !!job.location_text).map((job) => ({ id: job.id, name: job.location_text as string })),
-      ],
-    },
-    error: null,
-  };
-}
 
 export async function POST(request: NextRequest) {
   const auth = await authenticateClaudeRequest(request, 'tasks:manage');
@@ -49,8 +24,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Invalid JSON body.' }, { status: 400 });
   }
 
-  const { graph, error: graphError } = await loadGraph(auth.userId);
+  const { context, error: graphError } = await loadServerCaptureContext(auth.userId);
   if (graphError) return NextResponse.json({ error: graphError }, { status: 503 });
+  const graph = context.graph;
 
   let rawText = '';
   let proposals: CaptureProposalItem[] = [];
@@ -62,12 +38,11 @@ export async function POST(request: NextRequest) {
     let todayIso: string;
     try { todayIso = new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date()); }
     catch { return NextResponse.json({ error: 'timeZone must be a valid IANA time-zone name.' }, { status: 400 }); }
-    const interpretation = interpretCapture({
+    const interpretation = interpretServerCapture({
       text: rawText,
-      source: 'text',
       todayIso,
       userId: auth.userId,
-      lexicon: graph.jobs.flatMap((job) => [job.name, ...(job.aliases ?? [])]),
+      context,
     });
     if (!interpretation.proposals.length) {
       return NextResponse.json({

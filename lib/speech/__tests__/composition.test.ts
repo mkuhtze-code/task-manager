@@ -4,6 +4,14 @@ import { composeSemanticUtterance, canProposeTask } from '../semantic/compose';
 import { interpretSpeech } from '../interpret';
 import { decideSpeechActions, decisionWouldCreateTask, semanticOutcome } from '../decision';
 
+describe('composition — boundary guards', () => {
+  it('a corrected clock value keeps the act that holds it', () => {
+    const n = normaliseSpeech('Remind me to take the cake out at three—sorry, four.');
+    expect(n.normalisedText.toLowerCase()).toContain('take the cake out at four');
+    expect(n.corrections.some((c) => c.facet === 'time')).toBe(true);
+  });
+});
+
 describe('composition — multi-act', () => {
   it('splits call and email into two acts with own temporals', () => {
     const raw = 'Call John tomorrow and email Sarah Friday.';
@@ -17,6 +25,22 @@ describe('composition — multi-act', () => {
     expect(email).toBeTruthy();
     expect(call?.temporalRaw?.toLowerCase()).toMatch(/tomorrow/);
     expect(email?.temporalRaw?.toLowerCase()).toMatch(/friday/);
+  });
+
+  it('subject-led stative clause is an observation, not an imperative', () => {
+    const u = composeSemanticUtterance('The third draft feels stronger');
+    expect(u.acts.every((a) => a.kind !== 'action' || a.blocksTaskCreation)).toBe(true);
+  });
+
+  it('a negated request does not authorise its embedded action', () => {
+    const u = composeSemanticUtterance("I'm not asking you to book an appointment.");
+    expect(u.acts.every((a) => a.blocksTaskCreation || a.polarity === 'negated')).toBe(true);
+  });
+
+  it('a pronoun in a time adjunct does not force clarification', () => {
+    const u = composeSemanticUtterance('Remind me to take the second dose after lunch, not before it.');
+    const act = u.acts.find((a) => /second dose/i.test(a.rawSpan));
+    expect(act?.requiresClarification ?? false).toBe(false);
   });
 
   it('negated + positive contrast: one blocked, one positive', () => {
@@ -97,6 +121,33 @@ describe('composition — corrections', () => {
     );
 
     expect(calls).toHaveLength(2);
+  });
+
+  it('a corrected action replaces the retracted one instead of adding a task', () => {
+    const run = composeSemanticUtterance(
+      'Run the tests first—no, inspect the config first, then run the tests.'
+    );
+    const runActions = run.acts.filter(
+      (act) => act.kind === 'action' && !act.blocksTaskCreation
+    );
+    expect(runActions.some((act) => /tests first/i.test(act.rawSpan))).toBe(false);
+    expect(runActions.some((act) => act.actionVerb === 'inspect')).toBe(true);
+
+    const archive = composeSemanticUtterance(
+      'Archive the old draft—actually, delete the duplicate copy, but keep the signed version.'
+    );
+    const archiveActions = archive.acts.filter(
+      (act) => act.kind === 'action' && !act.blocksTaskCreation
+    );
+    expect(archiveActions.some((act) => act.actionVerb === 'archive')).toBe(false);
+    expect(archiveActions.some((act) => act.actionVerb === 'delete')).toBe(true);
+  });
+
+  it('a value correction still keeps the action', () => {
+    const utterance = composeSemanticUtterance('Meet Sam at three—no, four.');
+    const meeting = utterance.acts.find((act) => act.actionVerb === 'meet');
+    expect(meeting).toBeDefined();
+    expect(meeting?.blocksTaskCreation).toBe(false);
   });
 
   it('I actually need to call John is NOT a correction', () => {

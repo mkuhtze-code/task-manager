@@ -71,6 +71,9 @@ import { interpretCapture } from '@/lib/capture/interpret';
 import { buildCaptureSpeechContext } from '@/lib/capture/speechContext';
 import { applyCaptureSpeechCorrections, cleanCaptureTranscript, learnCaptureSpeechCorrection } from '@/lib/capture/cleanTranscript';
 import { buildCaptureSpeechCorrectionMap, promoteAcceptedCaptureCorrections, type CaptureSpeechCorrectionEntry } from '@/lib/capture/speechDictionary';
+import { loadSpeechLanguageModel, saveSpeechLanguageModel } from '@/lib/speech/speechModelStore';
+import { learnAcceptedTokenCorrections } from '@/lib/speech/learning';
+import { syncSpeechLearnedRules } from '@/lib/speech/learnedRuleSync';
 import { commitCaptureProposals, type CaptureCommitOverrides } from '@/lib/capture/commit';
 import { resolveCaptureProposals, type CaptureGraphTask } from '@/lib/capture/resolve';
 import type { EnrichedMeaning } from '@/lib/enrichment/types';
@@ -535,6 +538,8 @@ useEffect(() => {
 useEffect(() => {
   let cancelled = false;
   if (!userId) { setDurableSpeechDictionary([]); return () => { cancelled = true; }; }
+  // Make device-local learning readable by server capture on this session.
+  void syncSpeechLearnedRules(loadSpeechLanguageModel(userId));
   void (async () => {
     try {
       const { data, error: loadError } = await supabase.from('capture_speech_dictionary')
@@ -672,6 +677,8 @@ function startCaptureProposalEnrichment(raw: string): Promise<CaptureProposalEnr
     source: speechOriginRef.current ? 'speech_transcript' : 'text',
     todayIso: captureSurfaceDate || undefined,
     lexicon: captureSpeechLexicon,
+    languageModel: loadSpeechLanguageModel(userId ?? 'anon'),
+    acceptedCorrections: durableSpeechDictionary,
     understandingContext: buildSpeechContext(),
     userId: userId ?? 'anon',
     collectionContext: buildCollectionContext(),
@@ -1028,6 +1035,33 @@ async function executeReviewedCaptureBatch(batchOverride?: PendingCaptureBatch) 
     acceptedEvidence,
     captureSpeechLexicon,
   );
+  // Accepted review edits are also personal-model evidence. Learn the pair
+  // here so it applies to the next typed capture in this session, to speech,
+  // and (through the mirror) to server capture. The rule builder still gates
+  // it exactly as it gates every other piece of evidence.
+  const acceptedTokenCorrections = [
+    ...dictionaryPromotions.map((entry) => ({
+      source: entry.source_token,
+      target: entry.target_token,
+    })),
+    ...acceptedEvidence.flatMap((proposal) => {
+      const change = learnCaptureSpeechCorrection(
+        proposal.sourceText || batch.rawText,
+        proposal.summary,
+        captureSpeechLexicon,
+        { requireTypoShape: true },
+      );
+      return change ? [change] : [];
+    }),
+  ];
+  if (userId && acceptedTokenCorrections.length > 0) {
+    const nextModel = learnAcceptedTokenCorrections(
+      loadSpeechLanguageModel(userId),
+      acceptedTokenCorrections,
+    );
+    saveSpeechLanguageModel(nextModel);
+    void syncSpeechLearnedRules(nextModel);
+  }
   if (userId && dictionaryPromotions.length > 0) {
     const rows = dictionaryPromotions.map((entry) => ({
       user_id: userId,
@@ -1146,6 +1180,8 @@ async function tryDock(options: { reviewOnly?: boolean } = {}) {
       source: speechOriginRef.current ? 'speech_transcript' : 'text',
       todayIso: captureSurfaceDate || undefined,
       lexicon: captureSpeechLexicon,
+      languageModel: loadSpeechLanguageModel(userId ?? 'anon'),
+      acceptedCorrections: durableSpeechDictionary,
       understandingContext: buildSpeechContext(),
       userId: userId ?? 'anon',
       collectionContext: buildCollectionContext(),
@@ -1394,6 +1430,16 @@ onClick={(e) => e.stopPropagation()}
               // correction is identified; unrelated edits must not consume it.
               pendingSpeechCorrectionSourceRef.current = '';
             }
+          }
+          // Typed capture learns from the same evidence: one whole-token edit
+          // that is close to a known workspace term. Ordinary rewording is not
+          // learned, and nothing is persisted until a proposal is accepted.
+          const typedSource = pendingCaptureBatch?.rawText;
+          if (!speechSource && typedSource && typedSource.trim() !== next.trim()) {
+            const correction = learnCaptureSpeechCorrection(
+              typedSource, next, captureSpeechLexicon, { requireTypoShape: true },
+            );
+            if (correction) speechCorrectionsRef.current[correction.source] = correction.target;
           }
           if (pendingCaptureBatch || speechOriginRef.current) setTranscriptNeedsInterpretation(true);
           prefetchCaptureEnrichment(next);

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
-import { interpretCapture } from '@/lib/capture/interpret';
-import { resolveCaptureProposals, type CaptureGraphContext } from '@/lib/capture/resolve';
+import { resolveCaptureProposals } from '@/lib/capture/resolve';
+import { interpretServerCapture, loadServerCaptureContext } from '@/lib/capture/serverCapture';
 import { normalizePoliteEmailRequests } from '@/lib/capture/parseDroppedEmail';
 import { classifyEmailAct, prepareEmailInterpretationText } from './emailTriage';
 
@@ -22,23 +22,14 @@ function localDateInZone(timeZone: string, now = new Date()): string {
 }
 
 export async function stageInboundEmail(userId: string, rawText: string, timeZone?: string, referenceInstant: Date = new Date()) {
-  const [tasks, jobs, savedPlaces, settings] = await Promise.all([
-    supabaseAdmin.from('tasks').select('id,text,status,job_id,surface_date,due_date').eq('user_id', userId).neq('status', 'done'),
-    supabaseAdmin.from('jobs').select('id,name,location_text').eq('user_id', userId),
-    supabaseAdmin.from('saved_places').select('id,name,keywords').eq('user_id', userId),
+  const [{ context, error: contextError }, settings] = await Promise.all([
+    loadServerCaptureContext(userId),
     supabaseAdmin.from('user_settings').select('timezone').eq('user_id', userId).maybeSingle(),
   ]);
-  if (tasks.error || jobs.error || savedPlaces.error || settings.error) {
+  if (contextError || settings.error) {
     throw new Error('Could not load authorised Capture context.');
   }
-  const graph: CaptureGraphContext = {
-    tasks: (tasks.data ?? []).map((t) => ({ id:t.id, text:t.text, status:t.status, jobId:t.job_id, surfaceDate:t.surface_date, dueDate:t.due_date })),
-    jobs: (jobs.data ?? []).map((j) => ({ id:j.id, name:j.name, aliases:j.location_text ? [j.location_text] : [] })),
-    places: [
-      ...(savedPlaces.data ?? []).map((p) => ({ id:p.id, name:p.name, keywords:p.keywords ?? [] })),
-      ...(jobs.data ?? []).filter((j) => !!j.location_text).map((j) => ({ id:j.id, name:j.location_text as string })),
-    ],
-  };
+  const graph = context.graph;
   const workspaceTimeZone = validTimeZone(timeZone) ? timeZone
     : validTimeZone(settings.data?.timezone) ? settings.data.timezone : 'UTC';
   const anchorInstant = Number.isFinite(referenceInstant.getTime()) ? referenceInstant : new Date();
@@ -47,10 +38,7 @@ export async function stageInboundEmail(userId: string, rawText: string, timeZon
   // through the same polite-request normalisation used by dragged email.
   const newestText = prepareEmailInterpretationText(rawText);
   const captureText = normalizePoliteEmailRequests(newestText);
-  const interpretation = interpretCapture({
-    text: captureText, source:'text', todayIso, userId,
-    lexicon: graph.jobs.flatMap((j) => [j.name, ...(j.aliases ?? [])]),
-  });
+  const interpretation = interpretServerCapture({ text: captureText, todayIso, userId, context });
   if (!interpretation.proposals.length) return null;
   const resolved = resolveCaptureProposals({ rawText: captureText, proposals:interpretation.proposals, context:graph });
   // Keep the webhook's deterministic path fast; advisory enrichment must not delay review.
