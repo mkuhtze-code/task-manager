@@ -1,0 +1,50 @@
+name: Visual baselines (temporary)
+
+# Temporary helper: regenerates the committed Playwright baselines in the same
+# Linux/Chromium environment CI compares against. Removed in the next commit.
+
+on:
+  push:
+    branches: [feat/chrome-meetings-cohesion]
+
+jobs:
+  update:
+    name: Regenerate baselines
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci --silent
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium 2>&1 | tail -20
+
+      - name: Build
+        run: npx next build > next-build.log 2>&1 || { tail -40 next-build.log; exit 1; }
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: public-anon-key-for-ci
+          SUPABASE_SERVICE_ROLE_KEY: service-role-key-for-ci
+
+      - name: Update snapshots
+        run: npx playwright test --update-snapshots > update.log 2>&1 || { tail -80 update.log; exit 1; }
+
+      - name: Upload baselines
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-baselines
+          path: tests/visual/__screenshots__
+          if-no-files-found: error
