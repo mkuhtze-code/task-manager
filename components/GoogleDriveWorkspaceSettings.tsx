@@ -66,6 +66,8 @@ export default function GoogleDriveWorkspaceSettings() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [selectedConnection, setSelectedConnection] = useState('');
+  const [redirectUri, setRedirectUri] = useState('');
+  const [redirectUriPinned, setRedirectUriPinned] = useState(false);
   const [templateName, setTemplateName] = useState('Standard job');
   const [folderLayout, setFolderLayout] = useState<DriveFolderNode[]>(STARTER_LAYOUT);
   const [ruleName, setRuleName] = useState('General jobs');
@@ -87,10 +89,12 @@ export default function GoogleDriveWorkspaceSettings() {
     if (!headers) return;
     const status = await fetch(apiUrl('/api/auth/google-drive/status'), { headers });
     const statusData = await status.json().catch(() => ({}));
+    if (typeof statusData.redirectUri === 'string') setRedirectUri(statusData.redirectUri);
+    setRedirectUriPinned(statusData.redirectUriPinned === true);
     if (status.ok) {
       const next = (statusData.connections || []) as Connection[];
       setConnections(next);
-      if (!selectedConnection && next[0]) setSelectedConnection(next[0].id);
+      setSelectedConnection((current) => current && next.some((item) => item.id === current) ? current : next[0]?.id || '');
     }
     const [rootResult, templateResult, ruleResult] = await Promise.all([
       supabase.from('drive_roots').select('id,name,folder_id,drive_id,location_kind,route_key,is_default,is_active').order('created_at'),
@@ -104,9 +108,24 @@ export default function GoogleDriveWorkspaceSettings() {
     setRoots((rootResult.data || []) as Root[]);
     setTemplates((templateResult.data || []) as Template[]);
     setRules((ruleResult.data || []) as Rule[]);
-  }, [authHeaders, selectedConnection]);
+  }, [authHeaders]);
 
   useEffect(() => { void load(); }, [load]);
+
+  // The OAuth callback returns here with a result. Say what happened instead of
+  // leaving a silent redirect.
+  useEffect(() => {
+    const result = new URLSearchParams(window.location.search).get('drive');
+    if (!result) return;
+    const messages: Record<string, string> = {
+      connected: 'Google Drive connected. Choose a root folder next.',
+      denied: 'Google authorisation was cancelled. Nothing was connected.',
+      invalid_state: 'The Google connection request expired. Try connecting again.',
+      error: 'Google Drive could not be connected. Check the deployment keys and try again.',
+    };
+    setMessage(messages[result] || 'Google Drive returned an unknown result.');
+    window.history.replaceState({}, '', window.location.pathname + '#prefs-drive');
+  }, []);
 
   async function connect() {
     const headers = await authHeaders();
@@ -115,6 +134,7 @@ export default function GoogleDriveWorkspaceSettings() {
     try {
       const response = await fetch(apiUrl('/api/auth/google-drive/connect'), { method: 'POST', headers });
       const data = await response.json().catch(() => ({}));
+      if (typeof data.redirectUri === 'string') setRedirectUri(data.redirectUri);
       if (!response.ok || !data.url) throw new Error(data.error || 'Could not start Google Drive connection.');
       window.location.assign(data.url);
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Could not connect Google Drive.'); setBusy(false); }
@@ -248,10 +268,16 @@ export default function GoogleDriveWorkspaceSettings() {
         {connections.length ? connections.map((connection) => (
           <div className="settings-row" key={connection.id}>
             <span className="settings-help">{connection.connected_email || 'Google account'} · {connection.connection_status}</span>
-            <button className="btn btn-ghost" type="button" disabled={busy} onClick={() => void disconnect(connection.id)}>Disconnect</button>
+              <button className="btn btn-ghost" type="button" disabled={busy} onClick={() => void disconnect(connection.id)}>Disconnect</button>
           </div>
         )) : <p className="settings-help">No Google Drive account connected.</p>}
         <button className="btn btn-steel ux-button ux-button--primary" type="button" disabled={busy} onClick={() => void connect()}>{busy ? 'Opening Google…' : connections.length ? 'Connect another account' : 'Connect Google Drive'}</button>
+        {redirectUri ? (
+          <div className="settings-help drive-redirect-uri">
+            <span>Google return address: <code>{redirectUri}</code>{redirectUriPinned ? ' (pinned by GOOGLE_DRIVE_REDIRECT_URI)' : ''}</span>
+            <small>This exact address must be listed under Authorised redirect URIs in the Google OAuth client. If Google says redirect_uri_mismatch, copy it from here and add it unchanged.</small>
+          </div>
+        ) : null}
         {connections.length > 0 && (
           <>
             <label className="settings-label" htmlFor="drive-connection">Account for folder selection</label>
@@ -263,7 +289,7 @@ export default function GoogleDriveWorkspaceSettings() {
         )}
         {roots.map((root) => (
           <div className="settings-row" key={root.id}>
-            <span className="settings-help">{root.name} · {root.location_kind === 'shared_drive' ? 'Shared Drive' : 'My Drive'}</span>
+            <span className="settings-help">{root.name} · {root.location_kind === 'shared_drive' ? 'Shared Drive' : 'My Drive'}{root.is_default ? ' · default' : ''}</span>
             <span className="settings-hint">{root.route_key || root.folder_id}</span>
           </div>
         ))}

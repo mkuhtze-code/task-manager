@@ -13,8 +13,10 @@ export async function GET(req: NextRequest) {
  const userId = req.cookies.get(GOOGLE_DRIVE_USER_COOKIE)?.value, stateCookie = req.cookies.get(GOOGLE_DRIVE_STATE_COOKIE)?.value;
  if (req.nextUrl.searchParams.has('error')) return clear(NextResponse.redirect(preferences + '?drive=denied'));
  if (!userId || !code || !verifyGoogleDriveState(stateCookie, state)) return clear(NextResponse.redirect(preferences + '?drive=invalid_state'));
+ const redirectUri = googleDriveRedirectUri(req.nextUrl.origin);
+ console.info('[google-drive-callback] redirect_uri=' + redirectUri);
  try {
-  const tokenResponse = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ code, client_id: process.env.GOOGLE_CLIENT_ID || '', client_secret: process.env.GOOGLE_CLIENT_SECRET || '', redirect_uri: googleDriveRedirectUri(req.nextUrl.origin), grant_type: 'authorization_code' }), signal: AbortSignal.timeout(12000), cache: 'no-store' });
+  const tokenResponse = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ code, client_id: process.env.GOOGLE_CLIENT_ID || '', client_secret: process.env.GOOGLE_CLIENT_SECRET || '', redirect_uri: redirectUri, grant_type: 'authorization_code' }), signal: AbortSignal.timeout(12000), cache: 'no-store' });
   if (!tokenResponse.ok) throw new Error('Google token exchange failed (' + tokenResponse.status + ')');
   const tokens = await tokenResponse.json() as { access_token?: string; refresh_token?: string; expires_in?: number; scope?: string };
   if (!tokens.access_token) throw new Error('Google did not return an access token');
@@ -30,7 +32,7 @@ export async function GET(req: NextRequest) {
   if (saveError) throw saveError;
   return clear(NextResponse.redirect(preferences + '?drive=connected'));
  } catch (error) {
-  await logError('server', 'google-drive-oauth-callback', error, { stage: 'exchange-and-store' }, userId);
+  await logError('server', 'google-drive-oauth-callback', error, { stage: 'exchange-and-store', redirectUri }, userId);
   return clear(NextResponse.redirect(preferences + '?drive=error'));
  }
 }

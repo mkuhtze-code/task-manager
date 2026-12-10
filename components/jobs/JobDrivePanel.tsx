@@ -3,26 +3,78 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabaseClient';
+import { apiUrl } from '@/lib/authedFetch';
 
 type DriveLink = {
   id: string;
   connection_id: string;
+  root_id: string | null;
+  template_id: string | null;
   drive_folder_id: string;
   drive_id: string | null;
   folder_name: string;
   link_mode: string;
+  applied_template_version: number | null;
   last_verified_at: string | null;
 };
 type DriveConnection = { id: string; connected_email: string | null; connection_status: string };
+type DriveItem = {
+  id: string;
+  name: string;
+  mimeType: string;
+  modifiedTime: string | null;
+  size: string | null;
+  webViewLink: string | null;
+};
+type ProvisionFolder = { key: string; name: string; path: string[] };
+type ProvisionPreview = {
+  route: { ruleId: string; rootId: string; templateId: string | null } | null;
+  root: { id: string; name: string; location_kind: string } | null;
+  template: { id: string; name: string; version: number } | null;
+  jobFolderName: string;
+  folders: ProvisionFolder[];
+  validation: { valid: boolean; errors: string[] };
+  roots: { id: string; name: string; location_kind: string }[];
+  templates: { id: string; name: string; version: number; folder_count: number }[];
+};
+type FolderContents = { loading: boolean; error: string; items: DriveItem[] };
+
 declare global { interface Window { gapi?: any; google?: any; } }
 
+const FOLDER_MIME = 'application/vnd.google-apps.folder';
+
+function formatBytes(size: string | null): string {
+  if (!size) return '';
+  const bytes = Number(size);
+  if (!Number.isFinite(bytes) || bytes <= 0) return '';
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1024 * 1024) return Math.round(bytes / 1024) + ' KB';
+  return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+}
+function verifiedLabel(value: string | null): string {
+  if (!value) return 'Not verified yet';
+  const parsed = Date.parse(value);
+  if (!Number.isFinite(parsed)) return 'Not verified yet';
+  return 'Verified ' + new Date(parsed).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+}
+
+/**
+ * Google Drive inside one Job.
+ * Links a live folder, shows its current contents, and provisions the
+ * configured Job folder from the user's layout after an explicit preview.
+ */
 export default function JobDrivePanel({ jobId }: { jobId: string }) {
   const [links, setLinks] = useState<DriveLink[]>([]);
   const [connections, setConnections] = useState<DriveConnection[]>([]);
   const [selectedConnection, setSelectedConnection] = useState('');
+  const [contents, setContents] = useState<Record<string, FolderContents>>({});
+  const [preview, setPreview] = useState<ProvisionPreview | null>(null);
+  const [provisionRoot, setProvisionRoot] = useState('');
+  const [provisionTemplate, setProvisionTemplate] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
 
   const authHeaders = useCallback(async () => {
     const { data } = await supabase.auth.getSession();
@@ -31,43 +83,102 @@ export default function JobDrivePanel({ jobId }: { jobId: string }) {
       : null;
   }, []);
 
-  const load = useCallback(async () => {
+  const loadContents = useCallback(async (link: DriveLink) => {
+    setContents((current) => ({ ...current, [link.id]: { loading: true, error: '', items: current[link.id]?.items ?? [] } }));
     const headers = await authHeaders();
-    if (!headers) { setLoading(false); return; }
-    const response = await fetch('/app/api/jobs/' + encodeURIComponent(jobId) + '/drive-link', { headers });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) setMessage(data.error || 'Drive links could not be loaded.');
-    else {
-      setLinks((data.links || []) as DriveLink[]);
-      const next = (data.connections || []) as DriveConnection[];
-      setConnections(next);
-      setSelectedConnection((current) => current && next.some((item) => item.id === current)
-        ? current : next.find((item) => item.connection_status === 'connected')?.id || '');
+    if (!headers) {
+      setContents((current) => ({ ...current, [link.id]: { loading: false, error: 'Sign in again to read this folder.', items: [] } }));
+      return;
     }
-    setLoading(false);
+    try {
+      const response = await fetch(apiUrl('/api/drive/browse'), {
+        method: 'POST', headers,
+        body: JSON.stringify({ connectionId: link.connection_id, folderId: link.drive_folder_id }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'This folder could not be read.');
+      setContents((current) => ({ ...current, [link.id]: { loading: false, error: '', items: (data.items || []) as DriveItem[] } }));
+    } catch (cause) {
+      setContents((current) => ({
+        ...current,
+        [link.id]: { loading: false, error: cause instanceof Error ? cause.message : 'This folder could not be read.', items: [] },
+      }));
+    }
+  }, [authHeaders]);
+
+  // A defined templateId is sent even when empty: that asks for "Job folder only"
+  // instead of silently falling back to the routed template.
+  const loadPreview = useCallback(async (rootId?: string, templateId?: string) => {
+    const headers = await authHeaders();
+    if (!headers) { setLoading(false); return null; }
+    const search = new URLSearchParams();
+    if (rootId) search.set('rootId', rootId);
+    if (templateId !== undefined) search.set('templateId', templateId);
+    const query = search.toString();
+    const response = await fetch(
+      apiUrl('/api/jobs/' + encodeURIComponent(jobId) + '/drive-provision') + (query ? '?' + query : ''),
+      { headers },
+    );
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) { setPreview(null); return null; }
+    const next = data as ProvisionPreview;
+    setPreview(next);
+    setProvisionRoot(next.root?.id ?? '');
+    setProvisionTemplate(next.template?.id ?? '');
+    return next;
   }, [authHeaders, jobId]);
+
+  const load = useCallback(async () => {
+    setError('');
+    const headers = await authHeaders();
+    if (!headers) { setLoading(false); setError('Sign in again to use Google Drive with this Job.'); return; }
+    try {
+      const response = await fetch(apiUrl('/api/jobs/' + encodeURIComponent(jobId) + '/drive-link'), { headers });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Drive links could not be loaded.');
+      const nextLinks = (data.links || []) as DriveLink[];
+      const nextConnections = (data.connections || []) as DriveConnection[];
+      setLinks(nextLinks);
+      setConnections(nextConnections);
+      setSelectedConnection((current) => current && nextConnections.some((item) => item.id === current)
+        ? current
+        : nextConnections.find((item) => item.connection_status === 'connected')?.id || '');
+      if (nextLinks[0]) void loadContents(nextLinks[0]);
+      await loadPreview();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Drive links could not be loaded.');
+    } finally {
+      setLoading(false);
+    }
+  }, [authHeaders, jobId, loadContents, loadPreview]);
 
   useEffect(() => { void load(); }, [load]);
 
   async function linkFolder(folderId: string, connectionId: string) {
     const headers = await authHeaders();
-    if (!headers) { setMessage('Sign in again before linking a Drive folder.'); setBusy(false); return; }
-    const response = await fetch('/app/api/jobs/' + encodeURIComponent(jobId) + '/drive-link', {
-      method: 'POST', headers, body: JSON.stringify({ folderId, connectionId }),
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) setMessage(data.error || 'The folder could not be linked.');
-    else { setMessage('Drive folder linked to this Job.'); await load(); }
-    setBusy(false);
+    if (!headers) { setError('Sign in again before linking a Drive folder.'); setBusy(false); return; }
+    try {
+      const response = await fetch(apiUrl('/api/jobs/' + encodeURIComponent(jobId) + '/drive-link'), {
+        method: 'POST', headers, body: JSON.stringify({ folderId, connectionId }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'The folder could not be linked.');
+      setNotice('Drive folder linked to this Job.');
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'The folder could not be linked.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function openPicker() {
-    if (!selectedConnection) { setMessage('Connect Google Drive in Preferences first.'); return; }
+    if (!selectedConnection) { setError('Connect Google Drive in Connections first.'); return; }
     const headers = await authHeaders();
-    if (!headers) { setMessage('Sign in again before selecting a folder.'); return; }
-    setBusy(true); setMessage('');
+    if (!headers) { setError('Sign in again before selecting a folder.'); return; }
+    setBusy(true); setError(''); setNotice('');
     try {
-      const response = await fetch('/app/api/auth/google-drive/picker-token', {
+      const response = await fetch(apiUrl('/api/auth/google-drive/picker-token'), {
         method: 'POST', headers, body: JSON.stringify({ connectionId: selectedConnection }),
       });
       const config = await response.json().catch(() => ({}));
@@ -84,19 +195,44 @@ export default function JobDrivePanel({ jobId }: { jobId: string }) {
       await new Promise<void>((resolve, reject) => window.gapi.load('picker', { callback: resolve, onerror: reject }));
       const picker = new window.google.picker.PickerBuilder()
         .addView(new window.google.picker.DocsView(window.google.picker.ViewId.FOLDERS)
-          .setSelectFolderEnabled(true).setIncludeFolders(true).setMimeTypes('application/vnd.google-apps.folder'))
+          .setSelectFolderEnabled(true).setIncludeFolders(true).setMimeTypes(FOLDER_MIME))
         .enableFeature(window.google.picker.Feature.SUPPORT_DRIVES)
         .setOAuthToken(config.accessToken).setDeveloperKey(config.apiKey).setAppId(config.appId)
         .setCallback((data: any) => {
           if (data.action === window.google.picker.Action.CANCEL) { setBusy(false); return; }
           if (data.action !== window.google.picker.Action.PICKED) return;
           const selected = data.docs?.[0];
-          if (!selected?.id) { setMessage('No folder was selected.'); setBusy(false); return; }
+          if (!selected?.id) { setError('No folder was selected.'); setBusy(false); return; }
           void linkFolder(selected.id, selectedConnection);
         }).build();
       picker.setVisible(true);
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Could not open Google Picker.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not open Google Picker.');
+      setBusy(false);
+    }
+  }
+
+  async function provision() {
+    if (!provisionRoot) { setError('Choose a Drive root for this Job.'); return; }
+    const target = preview?.roots.find((root) => root.id === provisionRoot);
+    if (!window.confirm('Create this Job folder in ' + (target?.name || 'the selected root') + '?\n\nExisting folders with the same names are reused. Nothing is moved or deleted.')) return;
+    const headers = await authHeaders();
+    if (!headers) { setError('Sign in again before creating the Job folder.'); return; }
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const response = await fetch(apiUrl('/api/jobs/' + encodeURIComponent(jobId) + '/drive-provision'), {
+        method: 'POST', headers,
+        body: JSON.stringify({ rootId: provisionRoot, templateId: provisionTemplate || null }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'The Job folder could not be created.');
+      const created = Array.isArray(data.createdFolders) ? data.createdFolders.length : 0;
+      const reused = Array.isArray(data.reusedFolders) ? data.reusedFolders.length : 0;
+      setNotice('Drive folder ready. ' + created + ' created, ' + reused + ' reused.');
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'The Job folder could not be created.');
+    } finally {
       setBusy(false);
     }
   }
@@ -105,55 +241,175 @@ export default function JobDrivePanel({ jobId }: { jobId: string }) {
     if (!window.confirm('Remove this link from the Job? The Google Drive folder and its files will remain untouched.')) return;
     const headers = await authHeaders();
     if (!headers) return;
-    setBusy(true);
-    const response = await fetch('/app/api/jobs/' + encodeURIComponent(jobId) + '/drive-link', {
-      method: 'DELETE', headers, body: JSON.stringify({ linkId }),
-    });
-    const data = await response.json().catch(() => ({}));
-    setMessage(response.ok ? 'Job link removed. The Drive folder was not changed.' : data.error || 'Could not remove the link.');
-    setBusy(false);
-    await load();
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const response = await fetch(apiUrl('/api/jobs/' + encodeURIComponent(jobId) + '/drive-link'), {
+        method: 'DELETE', headers, body: JSON.stringify({ linkId }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Could not remove the link.');
+      setNotice('Job link removed. The Drive folder was not changed.');
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not remove the link.');
+    } finally {
+      setBusy(false);
+    }
   }
+
+  async function chooseTemplate(templateId: string) {
+    setProvisionTemplate(templateId);
+    setError('');
+    await loadPreview(provisionRoot || undefined, templateId);
+  }
+
+  const connected = connections.filter((connection) => connection.connection_status === 'connected');
+  const planCount = preview?.folders.length ?? 0;
 
   return (
     <section className="job-drive-panel" aria-label="Google Drive folders">
       <div className="job-drive-panel__intro">
         <strong>Google Drive</strong>
-        <span>Existing folders can be linked without moving or changing their contents.</span>
+        <span>Link a live folder or create this Job&apos;s folder from your saved layout. Dokkit never moves or deletes Drive files.</span>
       </div>
+
       {loading ? <p className="job-drive-panel__muted">Loading Drive links…</p> : null}
+
       {!loading && links.length ? (
         <div className="job-drive-panel__links">
-          {links.map((link) => (
-            <div className="job-drive-panel__link" key={link.id}>
-              <div className="job-drive-panel__folder-mark" aria-hidden="true">↗</div>
-              <div className="job-drive-panel__link-copy">
-                <strong>{link.folder_name}</strong>
-                <span>{connections.find((connection) => connection.id === link.connection_id)?.connected_email || 'Google Drive'} · {link.drive_id ? 'Shared Drive' : 'My Drive'}</span>
-                <a href={'https://drive.google.com/drive/folders/' + encodeURIComponent(link.drive_folder_id)} target="_blank" rel="noreferrer">Open folder in Drive</a>
+          {links.map((link) => {
+            const folder = contents[link.id];
+            return (
+              <div className="job-drive-panel__link" key={link.id}>
+                <div className="job-drive-panel__folder-mark" aria-hidden="true">↗</div>
+                <div className="job-drive-panel__link-copy">
+                  <strong>{link.folder_name}</strong>
+                  <span>
+                    {connections.find((connection) => connection.id === link.connection_id)?.connected_email || 'Google Drive'}
+                    {' · '}
+                    {link.drive_id ? 'Shared Drive' : 'My Drive'}
+                    {' · '}
+                    {link.link_mode === 'provisioned' ? 'Created by Dokkit' : 'Existing folder'}
+                    {' · '}
+                    {verifiedLabel(link.last_verified_at)}
+                  </span>
+                  <a href={'https://drive.google.com/drive/folders/' + encodeURIComponent(link.drive_folder_id)} target="_blank" rel="noreferrer">Open folder in Drive</a>
+                </div>
+                <button type="button" className="meeting-pill meeting-pill--quiet" disabled={busy} onClick={() => void unlink(link.id)}>Unlink</button>
+
+                <div className="job-drive-panel__contents">
+                  <div className="job-drive-panel__contents-head">
+                    <span>Folder contents</span>
+                    <button type="button" className="meeting-pill meeting-pill--quiet" disabled={busy || folder?.loading} onClick={() => void loadContents(link)}>
+                      {folder?.loading ? 'Reading…' : 'Refresh'}
+                    </button>
+                  </div>
+                  {folder?.error ? <p className="job-drive-panel__message" role="alert">{folder.error}</p> : null}
+                  {!folder || (!folder.loading && !folder.error && folder.items.length === 0) ? (
+                    <p className="job-drive-panel__muted">This folder is empty.</p>
+                  ) : null}
+                  {folder?.items.length ? (
+                    <ul className="job-drive-panel__items">
+                      {folder.items.slice(0, 12).map((item) => (
+                        <li key={item.id} className="job-drive-panel__item">
+                          <span className="job-drive-panel__item-mark" aria-hidden="true">{item.mimeType === FOLDER_MIME ? '▸' : '·'}</span>
+                          <span className="job-drive-panel__item-copy">
+                            {item.webViewLink
+                              ? <a href={item.webViewLink} target="_blank" rel="noreferrer">{item.name}</a>
+                              : <strong>{item.name}</strong>}
+                            <small>{item.mimeType === FOLDER_MIME ? 'Folder' : formatBytes(item.size) || 'File'}</small>
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  {folder && folder.items.length > 12 ? (
+                    <p className="job-drive-panel__muted">{folder.items.length - 12} more items. Open the folder in Drive to see all.</p>
+                  ) : null}
+                </div>
               </div>
-              <button type="button" className="meeting-pill meeting-pill--quiet" disabled={busy} onClick={() => void unlink(link.id)}>Unlink</button>
-            </div>
-          ))}
+            );
+          })}
         </div>
       ) : null}
-      {!loading && !links.length ? <p className="job-drive-panel__muted">No Drive folder is linked to this Job.</p> : null}
+
+      {!loading && !links.length ? (
+        <p className="job-drive-panel__muted">No Drive folder is linked to this Job. Link an existing folder or create one from your layout.</p>
+      ) : null}
+
       {connections.length ? (
         <div className="job-drive-panel__connect">
           <label htmlFor={'job-drive-account-' + jobId}>Google account</label>
           <select id={'job-drive-account-' + jobId} value={selectedConnection} onChange={(event) => setSelectedConnection(event.target.value)}>
-            {connections.map((connection) => <option key={connection.id} value={connection.id} disabled={connection.connection_status !== 'connected'}>
-              {connection.connected_email || 'Google account'} · {connection.connection_status}
-            </option>)}
+            {connections.map((connection) => (
+              <option key={connection.id} value={connection.id} disabled={connection.connection_status !== 'connected'}>
+                {connection.connected_email || 'Google account'} · {connection.connection_status}
+              </option>
+            ))}
           </select>
           <button type="button" className="meeting-pill meeting-pill--primary" disabled={busy || !selectedConnection} onClick={() => void openPicker()}>
             {busy ? 'Working…' : 'Link existing Drive folder'}
           </button>
         </div>
       ) : !loading ? (
-        <Link className="job-drive-panel__settings-link" href="/preferences#prefs-drive">Connect Google Drive in Preferences</Link>
+        <Link className="job-drive-panel__settings-link" href="/connections#prefs-drive">Connect Google Drive in Connections</Link>
       ) : null}
-      {message ? <p className="job-drive-panel__message" role="status">{message}</p> : null}
+
+      {!loading && connected.length && preview ? (
+        <div className="job-drive-panel__provision">
+          <div className="job-drive-panel__provision-head">
+            <strong>Create this Job&apos;s folder</strong>
+            <span>{preview.route ? 'Matched by your routing rules' : 'No routing rule matched this Job yet'}</span>
+          </div>
+          {preview.roots.length ? (
+            <>
+              <label htmlFor={'job-drive-root-' + jobId}>Drive root</label>
+              <select id={'job-drive-root-' + jobId} value={provisionRoot} onChange={(event) => { setProvisionRoot(event.target.value); setNotice(''); }}>
+                <option value="">Choose a root</option>
+                {preview.roots.map((root) => (
+                  <option key={root.id} value={root.id}>{root.name} · {root.location_kind === 'shared_drive' ? 'Shared Drive' : 'My Drive'}</option>
+                ))}
+              </select>
+              <label htmlFor={'job-drive-template-' + jobId}>Folder layout</label>
+              <select id={'job-drive-template-' + jobId} value={provisionTemplate} onChange={(event) => void chooseTemplate(event.target.value)}>
+                <option value="">Job folder only</option>
+                {preview.templates.map((template) => (
+                  <option key={template.id} value={template.id}>{template.name} · v{template.version}</option>
+                ))}
+              </select>
+              <div className="job-drive-panel__plan" aria-label="Folder plan">
+                <p>
+                  <strong>{preview.jobFolderName}</strong>
+                  <small>{preview.root ? 'in ' + preview.root.name : 'inside the chosen root'}</small>
+                </p>
+                {planCount ? (
+                  <ul>
+                    {preview.folders.map((folder) => (
+                      <li key={folder.path.join('/') + '/' + folder.key} style={{ paddingLeft: folder.path.length * 12 }}>
+                        {folder.name}
+                      </li>
+                    ))}
+                  </ul>
+                ) : <p className="job-drive-panel__muted">No layout folders. Only the Job folder will be created.</p>}
+                {!preview.validation.valid ? (
+                  <p className="job-drive-panel__message" role="alert">{preview.validation.errors.slice(0, 2).join(' · ')}</p>
+                ) : null}
+              </div>
+              <p className="job-drive-panel__muted">Preview only. Nothing is created until you confirm. Folders with matching names are reused.</p>
+              <button type="button" className="meeting-pill meeting-pill--primary" disabled={busy || !provisionRoot || !preview.validation.valid} onClick={() => void provision()}>
+                {busy ? 'Working…' : links.length ? 'Create and replace link' : 'Create Job folder in Drive'}
+              </button>
+            </>
+          ) : (
+            <p className="job-drive-panel__muted">
+              No Drive root is saved. <Link href="/connections#prefs-drive">Add a root in Connections</Link>.
+            </p>
+          )}
+        </div>
+      ) : null}
+
+      {notice ? <p className="job-drive-panel__message" role="status">{notice}</p> : null}
+      {error ? <p className="job-drive-panel__error" role="alert">{error}</p> : null}
     </section>
   );
 }
