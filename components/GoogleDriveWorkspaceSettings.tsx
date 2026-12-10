@@ -69,6 +69,9 @@ export default function GoogleDriveWorkspaceSettings() {
   const [redirectUri, setRedirectUri] = useState('');
   const [redirectUriPinned, setRedirectUriPinned] = useState(false);
   const [oauthClientId, setOauthClientId] = useState('');
+  const [diagnosis, setDiagnosis] = useState('');
+  const [credentialsUrl, setCredentialsUrl] = useState('');
+  const [diagnosing, setDiagnosing] = useState(false);
   const [templateName, setTemplateName] = useState('Standard job');
   const [folderLayout, setFolderLayout] = useState<DriveFolderNode[]>(STARTER_LAYOUT);
   const [ruleName, setRuleName] = useState('General jobs');
@@ -140,6 +143,22 @@ export default function GoogleDriveWorkspaceSettings() {
       if (!response.ok || !data.url) throw new Error(data.error || 'Could not start Google Drive connection.');
       window.location.assign(data.url);
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Could not connect Google Drive.'); setBusy(false); }
+  }
+
+  // Asks the server to ask Google: is this client plus this address valid?
+  async function diagnose() {
+    const headers = await authHeaders();
+    if (!headers) { setMessage('Sign in again before checking the Google setup.'); return; }
+    setDiagnosing(true); setDiagnosis('');
+    try {
+      const response = await fetch(apiUrl('/api/auth/google-drive/diagnose'), { headers });
+      const data = await response.json().catch(() => ({}));
+      if (typeof data.redirectUri === 'string') setRedirectUri(data.redirectUri);
+      if (typeof data.consoleUrl === 'string') setCredentialsUrl(data.consoleUrl);
+      setDiagnosis(typeof data.message === 'string' ? data.message : 'The check did not return a result. Try again.');
+    } catch {
+      setDiagnosis('The check could not reach the server. Try again.');
+    } finally { setDiagnosing(false); }
   }
 
   async function openPicker() {
@@ -279,6 +298,11 @@ export default function GoogleDriveWorkspaceSettings() {
             <span>Google return address: <code>{redirectUri}</code>{redirectUriPinned ? ' (pinned by GOOGLE_DRIVE_REDIRECT_URI)' : ''}</span>
             {oauthClientId ? <span>OAuth client: <code>{oauthClientId}</code></span> : null}
             <small>This exact address must be listed under Authorised redirect URIs in the OAuth client above, and that client must be type Web application. If Google says redirect_uri_mismatch, tap “error details” on the Google page to see the address it received and compare the two.</small>
+            <span className="drive-redirect-uri__actions">
+              <button className="btn btn-ghost" type="button" disabled={diagnosing || busy} onClick={() => void diagnose()}>{diagnosing ? 'Checking…' : 'Check Google setup'}</button>
+              {credentialsUrl ? <a href={credentialsUrl} target="_blank" rel="noreferrer">Open Google credentials</a> : null}
+            </span>
+            {diagnosis ? <span className="drive-redirect-uri__result" role="status">{diagnosis}</span> : null}
           </div>
         ) : null}
         {connections.length > 0 && (

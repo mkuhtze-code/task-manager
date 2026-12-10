@@ -815,6 +815,9 @@
 .drive-redirect-uri{display:flex;flex-direction:column;gap:4px;min-width:0}
 .drive-redirect-uri code{overflow-wrap:anywhere;word-break:break-all;color:var(--ink);font-size:10px}
 .drive-redirect-uri small{color:var(--ink-muted);font-size:9px}
+.drive-redirect-uri__actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:2px}
+.drive-redirect-uri__actions a{color:var(--steel);font-size:10px}
+.drive-redirect-uri__result{padding:8px 10px;border:1px solid var(--line);border-radius:var(--radius-sm);background:color-mix(in srgb,var(--paper) 80%,white);color:var(--ink);font-size:10px;line-height:1.45}
 .drive-layout-editor{padding:12px;border:1px solid var(--line);border-radius:var(--radius-sm);background:color-mix(in srgb,var(--paper) 80%,white)}
 .drive-layout-editor__toolbar,.drive-layout-editor__saved-row,.drive-rule-list__row{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .drive-layout-editor__toolbar span{color:var(--ink-muted);font-size:10px}
