@@ -172,6 +172,9 @@ function widenSoleProposalSourceSpans(
   // A trailing constraint limits or protects the act ("but don't change the
   // quote"). It is evidence for the act, never a sibling task.
   const CONSTRAINT_START_RE = /^(?:but|otherwise|and\s+(?:don'?t|do\s+not|never)|don'?t|do\s+not|leave|except|without)\b/i;
+  // A sibling that reports work already done is not motivating context for a
+  // later act. "I already called Ben" must not ride along as evidence.
+  const COMPLETED_SIBLING_RE = /\b(?:already|just)\s+(?:called|emailed|sent|spoke|met|texted|messaged|ordered|booked|finished|completed|paid|picked\s+up|dropped\s+off|delivered|checked|reviewed|submitted|cleaned|fixed|repaired|installed|replaced|updated|deleted|moved|returned)\b/i;
 
   return proposals.map((proposal, index) => {
     const unitIndex = indexes[index];
@@ -183,6 +186,7 @@ function widenSoleProposalSourceSpans(
       start > 0 &&
       units[start - 1].sentence === units[unitIndex].sentence &&
       !owners.get(start - 1) &&
+      !COMPLETED_SIBLING_RE.test(units[start - 1].text) &&
       unitIndex - start < 3
     ) {
       start -= 1;
