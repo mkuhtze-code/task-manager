@@ -85,6 +85,12 @@ or a day rollover writes nothing: moving a task to a later day is a plan event,
 not evidence that the work did not happen. A learner must not treat a planner
 move as a user's carry.
 
+The write path also works before the migration is applied. If the database
+reports that `outcome_source` or `outcome_recorded_at` is missing, the write
+retries without that column. The outcome is still recorded, and
+`sourceRecorded` is false. A read retries without `outcome_source` and reports
+`null`. The value is never invented, and the outcome is never lost.
+
 Duration training is unchanged and remains strict: only a clean `done` row with
 measured minutes above zero may train. Partial, carry, skip and expired rows
 never enter a median, a cluster or an estimate. `loadPlacementOutcomeRows`
@@ -134,6 +140,10 @@ A native shell implements one small contract: `start`, `stop` and `result`.
 `lib/speech/nativeMicrophone.ts` validates it, calls it, and builds evidence
 from what it returned. No shell bridge ships with the web app yet, so the web
 build stays on Web Speech or cloud.
+
+`CaptureSheet` stores the evidence when the transcript settles and passes it
+into `interpretCapture`, so the dock interpretation and its semantic envelope
+keep the transport provider and score. A typed draft carries no evidence.
 
 `processCaptureSpeech` accepts the evidence, so:
 

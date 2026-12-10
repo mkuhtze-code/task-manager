@@ -368,3 +368,43 @@ describe('interpretCapture — one deterministic interpretation entry', () => {
     expect(result.proposals[0].summary).toContain('Keagan');
   });
 });
+
+describe('interpretCapture — transcription provenance', () => {
+  const evidence = {
+    path: 'web_speech' as const,
+    provider: 'browser-web-speech',
+    providerVersion: null,
+    language: 'en-NZ',
+    confidence: 0.72,
+    confidenceBand: 'medium' as const,
+    durationMs: 1200,
+    capturedAt: '2026-12-10T00:00:00.000Z',
+  };
+
+  it('carries the transport evidence into the semantic envelope', () => {
+    const result = interpretCapture({
+      text: 'Call Ben tomorrow.',
+      source: 'speech_transcript',
+      todayIso: TODAY,
+      transcription: evidence,
+    });
+
+    expect(result.semanticEnvelope?.source.transcription).toMatchObject({
+      path: 'web_speech',
+      provider: 'browser-web-speech',
+      language: 'en-NZ',
+      confidence: 0.72,
+      confidenceBand: 'medium',
+    });
+  });
+
+  it('does not invent transcription evidence for typed input', () => {
+    const result = interpretCapture({
+      text: 'Call Ben tomorrow.',
+      source: 'text',
+      todayIso: TODAY,
+    });
+
+    expect(result.semanticEnvelope?.source.transcription).toBeUndefined();
+  });
+});

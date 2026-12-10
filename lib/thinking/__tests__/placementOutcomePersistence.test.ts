@@ -10,6 +10,8 @@ type FakeOptions = {
   updateRow?: { id: string } | null;
   insertRow?: { id: string } | null;
   selectRows?: Array<Record<string, unknown>>;
+  /** Columns this fake database has not migrated yet. */
+  missingColumns?: string[];
 };
 
 function fakeClient(options: FakeOptions = {}) {
@@ -18,13 +20,44 @@ function fakeClient(options: FakeOptions = {}) {
     const entry = { table, op, payload, filters: [] as unknown[] };
     calls.push(entry);
     const builder: Record<string, unknown> = {};
+    const missingColumnError = () => {
+      for (const column of options.missingColumns ?? []) {
+        const inPayload =
+          !!payload &&
+          typeof payload === 'object' &&
+          Object.prototype.hasOwnProperty.call(payload, column);
+        const inSelect =
+          (op === 'select' &&
+            Array.isArray(payload) &&
+            payload.some((value) => typeof value === 'string' && value.includes(column))) ||
+          entry.filters.some(
+            (filter) =>
+              Array.isArray(filter) &&
+              filter.some((value) => typeof value === 'string' && value.includes(column)),
+          );
+        if (inPayload || inSelect) {
+          return {
+            data: null,
+            error: {
+              code: 'PGRST204',
+              message: `Could not find the '${column}' column of 'prediction_log' in the schema cache`,
+            },
+          };
+        }
+      }
+      return null;
+    };
     const resolve = async () => {
+      const missing = missingColumnError();
+      if (missing) return missing;
       // A select-terminal update/insert returns rows; maybeSingle returns one.
       if (op === 'update') return { data: options.updateRow ? [options.updateRow] : [], error: null };
       if (op === 'insert') return { data: options.insertRow ? [options.insertRow] : [], error: null };
       return { data: options.selectRows ?? [], error: null };
     };
     const resolveOne = async () => {
+      const missing = missingColumnError();
+      if (missing) return missing;
       if (op === 'update') return { data: options.updateRow ?? null, error: null };
       if (op === 'insert') return { data: options.insertRow ?? null, error: null };
       return { data: null, error: null };
@@ -68,7 +101,12 @@ describe('placement outcome persistence', () => {
       client,
     });
 
-    expect(result).toEqual({ persisted: true, reason: 'closed_open_prediction', rowId: 'row-1' });
+    expect(result).toEqual({
+      persisted: true,
+      reason: 'closed_open_prediction',
+      rowId: 'row-1',
+      sourceRecorded: true,
+    });
     const update = client.calls.find((call) => call.op === 'update');
     expect(update?.payload).toMatchObject({ outcome_kind: 'carry', outcome_source: 'reality_check' });
     expect(update?.payload).not.toHaveProperty('actual_mins');
@@ -87,7 +125,12 @@ describe('placement outcome persistence', () => {
       client,
     });
 
-    expect(result).toEqual({ persisted: true, reason: 'outcome_only_row', rowId: 'row-2' });
+    expect(result).toEqual({
+      persisted: true,
+      reason: 'outcome_only_row',
+      rowId: 'row-2',
+      sourceRecorded: true,
+    });
     const insert = client.calls.find((call) => call.op === 'insert');
     expect(insert?.payload).toMatchObject({
       outcome_kind: 'skip',
@@ -106,7 +149,104 @@ describe('placement outcome persistence', () => {
       outcomeKind: 'partial',
       client: null,
     });
-    expect(result).toEqual({ persisted: false, reason: 'no_ledger_client', rowId: null });
+    expect(result).toEqual({
+      persisted: false,
+      reason: 'no_ledger_client',
+      rowId: null,
+      sourceRecorded: false,
+    });
+  });
+
+  it('still records an outcome when the outcome columns are not migrated yet', async () => {
+    const client = fakeClient({
+      updateRow: { id: 'row-4' },
+      missingColumns: ['outcome_source', 'outcome_recorded_at'],
+    });
+    const result = await persistPlacementOutcome({
+      userId: 'u1',
+      taskId: 't4',
+      taskText: 'Order flashing',
+      estimateMins: 30,
+      outcomeKind: 'carry',
+      source: 'reality_check',
+      client,
+    });
+
+    expect(result).toEqual({
+      persisted: true,
+      reason: 'closed_open_prediction',
+      rowId: 'row-4',
+      sourceRecorded: false,
+    });
+    const updates = client.calls.filter((call) => call.op === 'update');
+    expect(updates).toHaveLength(3);
+    // The last attempt keeps the outcome but drops the unmigrated columns.
+    expect(updates[2].payload).toEqual({
+      outcome_kind: 'carry',
+      completed_at: expect.any(String),
+    });
+  });
+
+  it('inserts an outcome-only row without the unmigrated columns', async () => {
+    const client = fakeClient({
+      updateRow: null,
+      insertRow: { id: 'row-5' },
+      missingColumns: ['outcome_source', 'outcome_recorded_at'],
+    });
+    const result = await persistPlacementOutcome({
+      userId: 'u1',
+      taskId: 't5',
+      taskText: 'Collect keys',
+      outcomeKind: 'skip',
+      source: 'reality_check',
+      client,
+    });
+
+    expect(result).toEqual({
+      persisted: true,
+      reason: 'outcome_only_row',
+      rowId: 'row-5',
+      sourceRecorded: false,
+    });
+    const inserts = client.calls.filter((call) => call.op === 'insert');
+    expect(inserts).toHaveLength(3);
+    expect(inserts[2].payload).not.toHaveProperty('outcome_source');
+    expect(inserts[2].payload).not.toHaveProperty('outcome_recorded_at');
+    expect(inserts[2].payload).toMatchObject({ outcome_kind: 'skip', actual_mins: null });
+  });
+
+  it('reads outcome rows when the database has no outcome_source column', async () => {
+    const client = fakeClient({
+      missingColumns: ['outcome_source'],
+      selectRows: [
+        { task_text: 'B', cluster_label: 'Site', outcome_kind: 'carry', actual_mins: null, completed_at: '2026-12-09T02:00:00.000Z' },
+      ],
+    });
+    const rows = await loadPlacementOutcomeRows({ userId: 'u1', client });
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ outcome_kind: 'carry', outcome_source: null });
+    const reads = client.calls.filter((call) => call.op === 'select');
+    expect(reads).toHaveLength(2);
+  });
+
+  it('expires without the unmigrated columns and still closes the row', async () => {
+    const client = fakeClient({
+      updateRow: { id: 'row-6' },
+      missingColumns: ['outcome_source', 'outcome_recorded_at'],
+    });
+    const count = await expireStaleOpenPredictions({
+      userId: 'u1',
+      asOf: '2026-12-10T00:00:00.000Z',
+      client,
+    });
+
+    expect(count).toBe(1);
+    const updates = client.calls.filter((call) => call.op === 'update');
+    expect(updates[2].payload).toEqual({
+      completed_at: '2026-12-10T00:00:00.000Z',
+      outcome_kind: 'expired',
+    });
   });
 
   it('marks an expired prediction as an outcome, not a measurement', async () => {

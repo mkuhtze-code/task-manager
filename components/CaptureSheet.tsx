@@ -35,6 +35,7 @@ detectCaptureCollection,
 type CaptureProposal,
 } from '@/lib/speech';
 import type { CollectionIntent } from '@/lib/collections';
+import type { TranscriptionEvidence } from '@/lib/speech/transcriptionEvidence';
 import {
 applyListIntent,
 detectListIntent,
@@ -406,6 +407,9 @@ const [settledSpeechRevision, setSettledSpeechRevision] = useState(0);
 const [durableSpeechDictionary, setDurableSpeechDictionary] = useState<CaptureSpeechCorrectionEntry[]>([]);
 const [transcriptNeedsInterpretation, setTranscriptNeedsInterpretation] = useState(false);
 const speechOriginRef = useRef(false);
+// Provenance for the transcript that seeded this draft. It is passed into
+// interpretCapture so the semantic envelope keeps the transport evidence.
+const speechEvidenceRef = useRef<TranscriptionEvidence | null>(null);
 const [speechUiState, setSpeechUiState] = useState<'idle' | 'listening' | 'processing' | 'error' | 'denied' | 'unsupported'>('idle');
 const [speechMode, setSpeechMode] = useState<'live' | 'after-stop'>('live');
 const draftControllerRef = useRef<CaptureDraftController | null>(null);
@@ -682,6 +686,7 @@ function startCaptureProposalEnrichment(raw: string): Promise<CaptureProposalEnr
     understandingContext: buildSpeechContext(),
     userId: userId ?? 'anon',
     collectionContext: buildCollectionContext(),
+    transcription: speechOriginRef.current ? speechEvidenceRef.current : null,
   });
   const grounded = resolveCaptureProposals({
     rawText: normalized,
@@ -769,6 +774,7 @@ function prefetchCaptureEnrichment(raw: string) {
 }
 
 function onSpeechStart() {
+  speechEvidenceRef.current = null;
   speechBaseTextRef.current = draftTextRef.current.trim();
   pendingSpeechCorrectionSourceRef.current = '';
   pendingAutoReviewRef.current = null;
@@ -795,7 +801,8 @@ function onSpeechTranscript(partial: string) {
   setCommitConfirmation(null);
 }
 
-function onSpeechResult(spoken: string) {
+function onSpeechResult(spoken: string, evidence?: TranscriptionEvidence) {
+  speechEvidenceRef.current = evidence ?? null;
   const cleaned = applyCaptureSpeechCorrections(
     cleanCaptureTranscript(spoken, captureSpeechLexicon),
     { ...buildCaptureSpeechCorrectionMap(durableSpeechDictionary, captureSpeechLexicon), ...speechCorrectionsRef.current },
@@ -1185,6 +1192,7 @@ async function tryDock(options: { reviewOnly?: boolean } = {}) {
       understandingContext: buildSpeechContext(),
       userId: userId ?? 'anon',
       collectionContext: buildCollectionContext(),
+      transcription: speechOriginRef.current ? speechEvidenceRef.current : null,
     });
     const resolvedCanonicalProposals = resolveCaptureProposals({ rawText: line, proposals: canonicalInterpretation.proposals, context: captureGraphContext });
     // Use only an already-completed proposal advisory. Never wait for Gemini:

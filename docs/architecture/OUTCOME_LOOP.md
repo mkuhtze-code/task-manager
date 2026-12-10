@@ -54,6 +54,10 @@ A planner moving a task to a later day is a plan event. It is not evidence that
 the user carried the work, so it writes no outcome. A missing value on an old
 row means the writer did not say; it is never filled with a guess.
 
+Until the migration is applied, the write retries without the missing column.
+The outcome is kept; `sourceRecorded` is false. The read falls back to the base
+column set and reports `outcome_source: null`.
+
 ## What still does not happen
 
 - Meetings, Travel and Jobs completion paths do not write carry/skip outcomes.
