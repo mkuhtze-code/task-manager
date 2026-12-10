@@ -32,9 +32,10 @@ describe('R2 Today composition contract', () => {
     expect(instrument).toContain('remainingWorkMins');
     expect(chrome).toContain('<TodayHeader {...headerProps} />');
     expect(todayHeader).toContain('<TodayInstrument');
-    expect(chrome).toContain('className="instrument-shell__global-tools"');
+    expect(chrome).toContain('<SystemDock');
     expect(chrome).toContain('<GearMenu');
-    expect(todayHeader).toContain('<GearMenu userId={userId} />');
+    expect(chrome).toContain('<SurfaceCapture');
+    expect(todayHeader).not.toContain('GearMenu');
     expect(instrument).toContain('data-testid="today-instrument"');
     expect(dayObject).not.toContain('className="btn btn-steel" onClick={onAdd}');
   });
@@ -57,7 +58,8 @@ describe('R2 Today composition contract', () => {
   });
 
   it('uses one shared mobile menu and keeps the workspace within the viewport', () => {
-    expect(chrome).toContain('className="instrument-shell__global-tools"');
+    expect(chrome).toContain('<GearMenu');
+    expect(chrome).toContain('<SurfaceCapture');
     expect(jobs).not.toContain('<GearMenu');
     expect(meetings).not.toContain('<GearMenu');
     expect(travel).not.toContain('<GearMenu');

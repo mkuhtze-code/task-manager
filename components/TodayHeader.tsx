@@ -7,7 +7,6 @@
 import type { DayObjectCommitment } from '@/lib/today/dayObject';
 import { useState, type ReactNode } from 'react';
 import { fmtClock, fmtMins } from '@/lib/timeFormat';
-import GearMenu from '@/components/GearMenu';
 import { TodayInstrument } from '@/components/today/TodayInstrument';
 import { TodayCapacityGauge } from '@/components/today/TodayCapacityGauge';
 import { deriveTodayCapacityProgress, formatTodayCapacity } from '@/lib/todayCapacityPresentation';
@@ -108,7 +107,6 @@ export function TodayHeader(props: {
     datePickerControl,
     selectedDateView = false,
     selectedDateLabel,
-    userId,
     commitments,
     onRealityCheck,
     showRealityCheck,
@@ -242,8 +240,9 @@ export function TodayHeader(props: {
                 </button>
               ) : null}
               <div className="today-redesign-mobile__quick-actions">
-                <button type="button" aria-expanded={toolsOpen} aria-controls="today-mobile-overflow" onClick={() => setToolsOpen(value => !value)}>
-                  {toolsOpen ? 'Close' : 'More'}
+                <button type="button" className="today-more-btn" aria-expanded={toolsOpen} aria-controls="today-mobile-overflow" aria-label="More" title={toolsOpen ? 'Close tools' : 'More tools'} onClick={() => setToolsOpen(value => !value)}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.5" fill="currentColor" /><circle cx="12" cy="12" r="1.5" fill="currentColor" /><circle cx="19" cy="12" r="1.5" fill="currentColor" /></svg>
+                  <span className="today-more-btn__label">More</span>
                 </button>
               </div>
               {toolsOpen ? (
@@ -271,7 +270,6 @@ export function TodayHeader(props: {
                     ) : null}
                   </div>
                   {moreContent ? <div className="today-tools-panel__mobility">{moreContent}</div> : null}
-                  <div className="today-tools-panel__settings"><span>Settings</span><GearMenu userId={userId} /></div>
                 </section>
               ) : null}
             </div>
@@ -298,7 +296,10 @@ export function TodayHeader(props: {
         <div className="today-day-object-header__controls" data-testid="today-header-utility-row">
           {showRealityCheck && onRealityCheck ? <button type="button" className="today-closeout-primary today-closeout-primary--desktop" onClick={onRealityCheck}><strong>Close the day</strong><span>Planned vs actual</span></button> : null}
           <div className="today-day-object-header__actions">
-            <button type="button" aria-expanded={toolsOpen} aria-controls="today-desktop-overflow" onClick={() => setToolsOpen((value) => !value)}>{toolsOpen ? 'Close' : 'More'}</button>
+            <button type="button" className="today-more-btn" aria-expanded={toolsOpen} aria-controls="today-desktop-overflow" aria-label="More" title={toolsOpen ? 'Close tools' : 'More tools'} onClick={() => setToolsOpen((value) => !value)}>
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.5" fill="currentColor" /><circle cx="12" cy="12" r="1.5" fill="currentColor" /><circle cx="19" cy="12" r="1.5" fill="currentColor" /></svg>
+              <span className="today-more-btn__label">More</span>
+            </button>
           </div>
         </div>
         {depthOpen && !selectedDateView ? (
@@ -401,7 +402,6 @@ export function TodayHeader(props: {
                   ) : null}
                 </>
               )}
-              {!isDesktop ? <GearMenu userId={userId} /> : null}
             </div>
           </div>
         </div>

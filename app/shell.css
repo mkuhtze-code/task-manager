@@ -81,7 +81,7 @@
   bottom: 0;
   left: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 48px;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-2);
   min-height: 76px;
@@ -92,8 +92,9 @@
   background: var(--paper);
 }
 
+/* The dock always reserves its actions column for tools. */
 .ins-system-dock[data-has-primary="false"] {
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto;
 }
 
 .ins-system-dock__tabs {
@@ -196,6 +197,35 @@
   padding: var(--space-4) var(--space-3);
   border-right: 1px solid var(--line);
   overflow-y: auto;
+}
+
+/* The desktop settings control lives at the foot of the sidebar, so it keeps
+   one position on every desktop surface. */
+.desk-sidebar-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: auto;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+
+.desk-sidebar-tools__label {
+  color: var(--ink-muted);
+  font-size: 10px;
+  font-weight: 760;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.desk-sidebar-tools .gear-menu-wrap > .gear-btn {
+  background: var(--surface);
+}
+
+.desk-sidebar-tools .gear-menu-wrap > .gear-btn:hover,
+.desk-sidebar-tools .gear-menu-wrap > .gear-btn[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--steel) 7%, var(--surface));
 }
 
 .desk-sidebar-nav,
@@ -363,7 +393,7 @@
   }
 
   .experience-mobile-frame__workspace {
-    padding-bottom: var(--space-6);
+    padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
   }
 }
 
@@ -394,7 +424,100 @@
 
 
 .ins-system-dock__actions{display:flex;align-items:center;justify-content:flex-end;gap:8px}
-.ins-system-dock[data-has-incoming="true"]{grid-template-columns:minmax(0,1fr) 96px}
+.ins-system-dock__settings{display:flex;align-items:center;justify-content:center}
+.ins-system-dock__settings .gear-menu-wrap > .gear-btn{background:var(--paper)}
+.ins-system-dock[data-has-incoming="true"]{grid-template-columns:minmax(0,1fr) auto}
+
+/* One capture control, one fixed point above the dock, on every surface. */
+.surface-capture-fab {
+  position: fixed;
+  z-index: calc(var(--z-nav) + 1);
+  right: max(16px, env(safe-area-inset-right, 0px));
+  bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  display: inline-flex;
+  min-height: 52px;
+  max-width: calc(100vw - 32px);
+  align-items: center;
+  gap: 8px;
+  padding: 0 20px 0 16px;
+  border: 1px solid color-mix(in srgb, var(--steel) 72%, #000);
+  border-radius: 999px;
+  background: var(--steel);
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 740;
+  letter-spacing: -0.01em;
+  box-shadow: 0 16px 32px -12px rgba(8, 16, 24, 0.55), 0 2px 6px rgba(8, 16, 24, 0.18);
+  transition: box-shadow 150ms ease, background-color 150ms ease, opacity 120ms ease;
+}
+
+/* The settings menu is in the top layer; do not let capture float under it. */
+body[data-gear-open="true"] .surface-capture-fab {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.surface-capture-fab:hover {
+  background: color-mix(in srgb, var(--steel) 88%, #000);
+  box-shadow: 0 18px 36px -12px rgba(8, 16, 24, 0.6), 0 3px 8px rgba(8, 16, 24, 0.2);
+}
+
+.surface-capture-fab:active {
+  background: color-mix(in srgb, var(--steel) 80%, #000);
+  box-shadow: 0 8px 18px -10px rgba(8, 16, 24, 0.6), 0 1px 4px rgba(8, 16, 24, 0.2);
+}
+
+.surface-capture-fab:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--steel) 60%, var(--paper));
+  outline-offset: 3px;
+}
+
+/* Dark theme: --steel is a light tint, so the label must go dark to stay legible. */
+:root[data-theme="dark"] .surface-capture-fab {
+  color: #101a24;
+}
+
+:root[data-theme="dark"] .surface-capture-fab:hover {
+  background: color-mix(in srgb, var(--steel) 86%, #fff);
+}
+
+:root[data-theme="dark"] .surface-capture-fab:active {
+  background: color-mix(in srgb, var(--steel) 78%, #000);
+}
+
+:root[data-theme="dark"] .ins-system-dock__incoming-count {
+  color: #101a24;
+}
+
+.surface-capture-fab__icon {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  place-items: center;
+}
+
+.surface-capture-fab__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The dock ends at 767px, so capture drops to the corner from there until the
+   desktop shell takes over. The content keeps room to scroll clear of it. */
+@media (min-width: 768px) {
+  .surface-capture-fab {
+    right: max(24px, env(safe-area-inset-right, 0px));
+    bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .surface-capture-fab { transition: none; }
+}
 .ins-system-dock__incoming{position:relative;display:inline-flex;width:44px;height:44px;align-items:center;justify-content:center;border:1px solid color-mix(in srgb,var(--steel) 32%,var(--line));border-radius:var(--radius-md);background:color-mix(in srgb,var(--steel) 5%,var(--paper));color:var(--steel);text-decoration:none;animation:incoming-mail-attention 7s ease-in-out infinite}
 .ins-system-dock__incoming-count{position:absolute;top:-5px;right:-5px;display:grid;min-width:18px;height:18px;place-items:center;padding:0 4px;border:2px solid var(--paper);border-radius:10px;background:var(--steel);color:#fff;font-size:9px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
 @keyframes incoming-mail-attention{0%,82%,100%{box-shadow:0 0 0 0 rgba(36,81,212,0)}84%,90%{box-shadow:0 0 10px 1px rgba(36,81,212,.16)}86%,88%{box-shadow:0 0 12px 2px rgba(36,81,212,.20)}}

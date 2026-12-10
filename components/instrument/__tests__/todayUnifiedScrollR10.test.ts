@@ -13,7 +13,9 @@ describe('R10 Today unified scroll composition', () => {
     expect(chrome).toContain('<TodayHeader {...headerProps} />');
     expect(chrome).not.toContain('<TodayInstrument');
     expect(chrome).not.toContain('today-redesign-mobile__quick-actions');
-    expect(chrome).toContain("pathname !== '/' ?");
+    // The shell no longer adds a per-page tools row above other surfaces;
+    // every surface starts with its own instrument in the scroller.
+    expect(chrome).not.toContain('instrument-shell__global-tools');
   });
 
   it('uses one vertical scroller for the Today instrument and task content', () => {

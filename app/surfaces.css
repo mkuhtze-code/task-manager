@@ -6622,15 +6622,18 @@ a.selected-day-item:focus-visible {
   display: flex; align-items: flex-start; justify-content: space-between;
   gap: 12px; margin-bottom: 12px;
 }
+.surface-transition-panel__heading { flex: 1 1 auto; min-width: 0; }
 .surface-transition-panel__eyebrow {
-  display: block; margin-bottom: 5px; color: var(--muted, #66727a);
+  display: block; margin-bottom: 5px; color: var(--ink-muted, #5b646b);
   font: 600 10px/1.3 var(--font-mono, monospace); letter-spacing: .08em;
 }
+/* The date is one token: let the line break before it, never inside it. */
+.surface-transition-panel__day { white-space: nowrap; }
 .surface-transition-panel__header h2 {
   margin: 0; color: var(--ink, #1a2933); font-size: 17px; font-weight: 650;
 }
 .surface-transition-panel__count {
-  flex: 0 0 auto; color: var(--muted, #66727a);
+  flex: 0 0 auto; color: var(--ink-muted, #5b646b);
   font: 600 10px/1.4 var(--font-mono, monospace); letter-spacing: .06em;
 }
 .surface-transition-panel__rows { display: grid; gap: 0; }
@@ -6641,17 +6644,17 @@ a.selected-day-item:focus-visible {
   display: flex; align-items: baseline; gap: 8px;
   color: var(--ink, #1a2933); font-size: 13px; line-height: 1.4;
 }
-.surface-transition-panel__route > span:first-child { color: var(--muted, #66727a); }
+.surface-transition-panel__route > span:first-child { color: var(--ink-muted, #5b646b); }
 .surface-transition-panel__route strong { font-weight: 650; }
 .surface-transition-panel__detail {
   display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 7px;
-  color: var(--muted, #66727a); font-size: 11px;
+  color: var(--ink-muted, #5b646b); font-size: 11px;
 }
 .surface-transition-panel__status { font-weight: 700; color: var(--ink, #1a2933); }
 .surface-transition-panel__status--conflict { color: var(--hazard, #a13c31); }
 .surface-transition-panel__status--tight { color: var(--steel, #2451d4); }
 .surface-transition-panel__empty, .surface-transition-panel__footnote {
-  margin: 0; color: var(--muted, #66727a); font-size: 12px; line-height: 1.5;
+  margin: 0; color: var(--ink-muted, #5b646b); font-size: 12px; line-height: 1.5;
 }
 .surface-transition-panel__footnote {
   margin-top: 12px; padding-top: 10px;

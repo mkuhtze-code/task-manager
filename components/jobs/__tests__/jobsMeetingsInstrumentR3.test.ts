@@ -16,19 +16,21 @@ describe('R3 Jobs and Meetings composition contract',()=>{
     expect(jp).toContain('canCreate={canJobs}');
     expect(jp).toContain("registerDesktopPrimaryAction('New job'");
   });
-  it('gates Record and preserves Meetings pulse',()=>{
+  it('gates Record to desktop and preserves Meetings pulse',()=>{
     expect(mi).toContain('meetings-record-primary');
-    expect(mi).toMatch(/p\.canRecord\s*\?/);
+    expect(mi).toContain('p.canRecord && p.onRecord ? p.onRecord : undefined');
     expect(mi).toContain('liveCount');
     expect(mi).toContain('todayCount');
     expect(mi).toContain('upcomingCount');
     expect(mi).toContain('flexibleCount');
     expect(mp).toContain('<MeetingsInstrument');
-    expect(mp).toContain('canRecord={canMeetings}');
+    expect(mp).toContain('canRecord={isDesktop ? canMeetings : false}');
+    expect(mp).toContain('meeting-pulse');
     expect(mp).toContain("registerDesktopPrimaryAction('Record'");
   });
   it('uses one shared settings menu in the shell',()=>{
-    expect(chrome).toContain('className="instrument-shell__global-tools"');
+    expect(chrome).toContain('<GearMenu');
+    expect(chrome).toContain('<SystemDock');
     expect(jp).not.toContain('GearMenu');
     expect(mp).not.toContain('GearMenu');
   });

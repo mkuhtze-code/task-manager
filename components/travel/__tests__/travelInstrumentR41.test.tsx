@@ -97,7 +97,8 @@ describe('R4.2 Travel Instrument visual contract', () => {
     expect(tripPage).toContain('ins-travel-capture-sheet');
     expect(tripPage).toContain('ins-travel-status');
     expect(tripPage).not.toContain('GearMenu');
-    expect(chrome).toContain('className="instrument-shell__global-tools"');
+    expect(chrome).toContain('<GearMenu');
+    expect(chrome).toContain('<SystemDock');
     const emptyState = overview.slice(overview.indexOf('trips.length === 0 ?'), overview.indexOf('totalVisible === 0 ?'));
     expect(emptyState).not.toContain('Plan a trip');
   });

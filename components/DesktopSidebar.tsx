@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
+import GearMenu from '@/components/GearMenu';
 import { useSurfaceMode } from '@/hooks/useSurfaceMode';
 import DesktopProductNav from '@/components/DesktopProductNav';
 import DesktopQuickSwitcher from '@/components/DesktopQuickSwitcher';
@@ -201,6 +202,10 @@ export default function DesktopSidebar() {
           </button>
         </div>
       </nav>
+      <div className="desk-sidebar-tools" aria-label="Settings and tools">
+        <span className="desk-sidebar-tools__label">Tools</span>
+        <GearMenu />
+      </div>
     </aside>
   );
 }

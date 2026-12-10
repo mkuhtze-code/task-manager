@@ -92,10 +92,10 @@ describe('Product parity — Today is the floor', () => {
     expect(jobFiles).toContain('ins-detail-empty');
   });
 
-  it('Meeting decisions and actions use the same section and empty-state grammar as attendees and notes', () => {
-    expect(meetingDetail).toContain('detail-section ins-detail-section');
-    expect(meetingDetail).toContain('detail-section-title-row ins-detail-section__header');
-    expect(meetingDetail).toContain('meeting-empty ins-detail-empty');
+  it('Meeting decisions and actions use the same record-card and empty-state grammar as attendees and notes', () => {
+    expect(meetingDetail).toContain('meeting-record-card ins-detail-section');
+    expect(meetingDetail).toContain('meeting-record-card__head');
+    expect(meetingDetail).toContain('meeting-record-empty');
     expect(meetingDetail).toContain('ins-detail-section--notes');
   });
 

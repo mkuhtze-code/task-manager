@@ -486,7 +486,27 @@ export default function MeetingsHome() {
           </DesktopWorkspaceSlot>
         </>
       ) : null}
-      <MeetingsInstrument liveCount={surface.live.length} todayCount={surface.today.length} upcomingCount={surface.upcoming.length} flexibleCount={surface.flexible.length} pulseMeta={surface.pulseMeta || null} pulseAttention={surface.pulseAttention} canRecord={canMeetings} onRecord={() => setNewMeetingOpen(true)} />
+      <MeetingsInstrument liveCount={surface.live.length} todayCount={surface.today.length} upcomingCount={surface.upcoming.length} flexibleCount={surface.flexible.length} pastCount={surface.past.length} pulseMeta={surface.pulseMeta || null} pulseAttention={surface.pulseAttention} canRecord={isDesktop ? canMeetings : false} onRecord={isDesktop ? () => setNewMeetingOpen(true) : undefined} />
+
+      {!isDesktop && !loading ? (
+        <section className="meeting-pulse" aria-label="Meeting pulse">
+          <div className="meeting-pulse__cell">
+            <span className="meeting-pulse__label">On the clock</span>
+            <strong className="meeting-pulse__value">{fmtDur(surface.todayLoadMins) || 'None'}</strong>
+            <small className="meeting-pulse__note">Fixed time today</small>
+          </div>
+          <div className="meeting-pulse__cell" data-attention={surface.openLoopCount > 0 ? 'true' : undefined}>
+            <span className="meeting-pulse__label">Open actions</span>
+            <strong className="meeting-pulse__value">{surface.openLoopCount}</strong>
+            <small className="meeting-pulse__note">{surface.openLoopCount > 0 ? 'Not in the task ledger' : 'All placed'}</small>
+          </div>
+          <div className="meeting-pulse__cell">
+            <span className="meeting-pulse__label">Next</span>
+            <strong className="meeting-pulse__value meeting-pulse__value--text">{surface.next ? surface.next.text || 'Untitled meeting' : 'Nothing ahead'}</strong>
+            <small className="meeting-pulse__note">{surface.next ? surface.nextRelative || fmtMeetingWindow(surface.next.start_time, surface.next.duration_mins) : 'No conversation scheduled'}</small>
+          </div>
+        </section>
+      ) : null}
 
       {!isDesktop ? <div className="surface-controls surface-controls--instrument" data-surface-controls="meetings">
         {!loading ? <SurfaceDatePicker selectedDate={selectedDate} onChange={setSelectedDate} /> : null}
@@ -522,13 +542,15 @@ export default function MeetingsHome() {
         <div className="empty-state meetings-empty ins-surface-state ins-surface-state--empty"><span className="ins-surface-state__mark" aria-hidden="true" />
           <div className="empty-state-title">No conversations yet</div>
           <div className="empty-state-sub">
-            Notes, decisions, and follow-up in one place.
+            Capture what was said. Dokkit keeps the notes, decisions and actions
+            together so the follow-up lands in your task ledger.
           </div>
         </div>
       ) : totalVisible === 0 ? (
         <div className="empty-state ins-surface-state ins-surface-state--filtered"><span className="ins-surface-state__mark" aria-hidden="true" /><div className="empty-state-title">Nothing in this view</div>
           <div className="empty-state-sub">
-            Try another filter, or clear search.
+            No conversation matches this filter, day or search. Clear the search
+            or choose another view.
           </div>
         </div>
       ) : (
@@ -536,7 +558,10 @@ export default function MeetingsHome() {
           {sections.map((sec) => (
             <section key={sec.key} className="meeting-section ins-list-section">
               <header className="meeting-section-header">
-                <h2 className="meeting-section-title">{sec.title}</h2>
+                <div className="meeting-section-heading">
+                  <h2 className="meeting-section-title">{sec.title}</h2>
+                  <span className="meeting-section-count">{sec.items.length}</span>
+                </div>
                 {sec.lede ? (
                   <p className="meeting-section-lede">{sec.lede}</p>
                 ) : null}
@@ -547,7 +572,10 @@ export default function MeetingsHome() {
           {hasVisibleCalendar ? (
             <section className="meeting-section ins-list-section" aria-label="External calendar commitments">
               <header className="meeting-section-header">
-                <h2 className="meeting-section-title">External calendar</h2>
+                <div className="meeting-section-heading">
+                  <h2 className="meeting-section-title">External calendar</h2>
+                  <span className="meeting-section-count">{visibleCalendarEvents.length}</span>
+                </div>
                 <p className="meeting-section-lede">Provider-owned · read-only in Dokkit</p>
               </header>
               <div className="meeting-list ins-object-list">

@@ -1,5 +1,8 @@
 'use client';
 
+import '../meetings.css';
+import '../../surface-hero.css';
+
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -43,9 +46,10 @@ import { buildClusters, type HistoricalTask } from '@/lib/taskIntelligence';
 import { useEntitlements } from '@/hooks/useEntitlements';
 import { useProRedirect } from '@/hooks/useProRedirect';
 import MeetingsPlanGate from '@/components/MeetingsPlanGate';
-import ContextLine from '@/components/ContextLine';
 import MeetingFollowThrough from '@/components/meetings/MeetingFollowThrough';
 import MeetingEditSheet, { type MeetingRevision } from '@/components/meetings/MeetingEditSheet';
+import MeetingRecordHero from '@/components/meetings/MeetingRecordHero';
+import MeetingInlineComposer from '@/components/meetings/MeetingInlineComposer';
 import { authedFetch, authedPatch } from '@/lib/authedFetch';
 import { useTransitionImpactReview } from '@/hooks/useTransitionImpactReview';
 import { useSurfaceMode } from '@/hooks/useSurfaceMode';
@@ -619,12 +623,11 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
 
   if (loading || entLoading) {
     return (
-      <div className="app-shell">
-        <div className="app-header ins-detail-instrument ins-detail-instrument--meeting">
+      <div className="app-shell meeting-detail-surface">
+        <div className="app-header ins-detail-instrument ins-detail-instrument--meeting meeting-detail-return">
           <UpLink href="/meetings" label="Meetings" />
-          <div className="app-title">Meeting</div>
         </div>
-        <div className="content">
+        <div className="content meeting-detail-content">
           <InstrumentLoadingState label="Loading meeting" variant="detail" />
         </div>
       </div>
@@ -693,29 +696,25 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
         </>
       ) : null}
 
-      <div className="app-header meeting-detail-header ins-detail-instrument ins-detail-instrument--meeting">
+      <div className="app-header meeting-detail-header ins-detail-instrument ins-detail-instrument--meeting meeting-detail-return">
         <UpLink href="/meetings" label="Meetings" />
-        <div className="meeting-detail-header-identity">
-          <h1 className="app-title meeting-detail-title">{meeting.text || 'Meeting'}</h1>
-          <ContextLine
-            className="meeting-detail-context"
-            items={[
-              { label: fmtMeetingWindow(meeting.start_time, meeting.duration_mins) },
-              ...(jobName && meeting.job_id
-                ? [{ label: jobName, href: `/jobs/${meeting.job_id}` }]
-                : jobName
-                  ? [{ label: jobName }]
-                  : []),
-              ...(meeting.location_text ? [{ label: meeting.location_text }] : []),
-            ]}
-          />
-          <div className="meeting-detail-primary-actions">
-            <span className="meeting-source-tag">{(meeting.kind ?? 'meeting').replace('_', ' ')}</span>
-            <span className="meeting-source-tag">{(meeting.status ?? 'scheduled').replace('_', ' ')}</span>
-            <button type="button" className="meeting-pill meeting-pill--primary" onClick={() => setEditingCommitment(true)}>Edit commitment</button>
-          </div>
-        </div>
       </div>
+
+      <MeetingRecordHero
+        title={meeting.text || 'Meeting'}
+        windowLabel={fmtMeetingWindow(meeting.start_time, meeting.duration_mins)}
+        locationText={meeting.location_text}
+        jobName={jobName}
+        jobHref={jobName && meeting.job_id ? `/jobs/${meeting.job_id}` : null}
+        kind={meeting.kind ?? 'meeting'}
+        status={meeting.status ?? 'scheduled'}
+        attendeeCount={participants.length}
+        observationCount={observations.length}
+        decisionCount={decisions.length}
+        actionCount={actions.length}
+        openActionCount={actions.filter((action) => !action.task_id).length}
+        onEdit={() => setEditingCommitment(true)}
+      />
 
       <div className="content meeting-detail-content ins-detail-content">
         {error && (
@@ -731,21 +730,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
           actionCount={actions.length}
         />
 
-        <MeetingConnections
-          meeting={meeting}
-          job={linkedJob}
-          allJobs={allJobs}
-          jobTasks={jobTasks}
-          siblingMeetings={siblingMeetings}
-          linking={linkingJob}
-          onLinkJob={linkJob}
-        />
-
-        <MeetingTripPill
-          userId={session.user.id}
-          meetingStartIso={meeting.start_time}
-        />
-
+        <div className="meeting-record-capture">
         <MeetingCaptureDock
           meetingId={meetingId}
           saving={saving}
@@ -790,53 +775,61 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
             await load();
           }}
         />
+        </div>
 
-        <div id={!isDesktop ? "meeting-attendees" : undefined} className="detail-section ins-detail-section">
-          <div className="detail-section-title-row ins-detail-section__header">
-            <div className="detail-section-title ins-detail-section__title">Attendees</div>
+        <section id={!isDesktop ? "meeting-attendees" : undefined} className="meeting-record-card ins-detail-section" aria-label="Attendees">
+          <header className="meeting-record-card__head">
+            <div className="meeting-record-card__heading">
+              <span className="meeting-record-card__kicker">People</span>
+              <h2 className="meeting-record-card__title">
+                In the room <span className="meeting-record-card__count">{participants.length}</span>
+              </h2>
+            </div>
             <button
               type="button"
-              className="meeting-pill"
+              className="meeting-record-action"
               onClick={() => setAddingPerson((v) => !v)}
               disabled={saving}
             >
               {addingPerson ? 'Cancel' : '+ Person'}
             </button>
-          </div>
-          {addingPerson && (
-            <div className="capture-row" style={{ marginBottom: 8 }}>
-              <input
-                type="text"
-                value={participantInput}
-                onChange={(e) => setParticipantInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') void addParticipant();
-                }}
-                placeholder="Name"
-                autoFocus
-              />
-              <button type="button" className="meeting-pill meeting-pill--primary" onClick={() => void addParticipant()}>
-                Add
-              </button>
-            </div>
-          )}
-          {participants.length === 0 && !addingPerson && (
-            <p className="meeting-empty ins-detail-empty">No one listed yet.</p>
-          )}
-          {participants.map((p) => (
-            <div key={p.id} className="reminder-date-row">
-              <span>{p.name}</span>
-              <button
-                type="button"
-                className="btn-text"
-                aria-label="Remove"
-                onClick={() => void removeRow('meeting_participants', p.id)}
-              >
-                <TrashIcon size={14} />
-              </button>
-            </div>
-          ))}
-        </div>
+          </header>
+          {addingPerson ? (
+            <MeetingInlineComposer
+              id="meeting-attendee-input"
+              label="Add a person"
+              placeholder="Name"
+              value={participantInput}
+              submitLabel="Add person"
+              disabled={saving}
+              onChange={setParticipantInput}
+              onSubmit={() => void addParticipant()}
+            />
+          ) : null}
+          {participants.length === 0 && !addingPerson ? (
+            <p className="meeting-record-empty">
+              No one listed yet. Add the people in the room so decisions and
+              actions have an owner.
+            </p>
+          ) : null}
+          {participants.length ? (
+            <ul className="meeting-chip-list" aria-label="Meeting attendees">
+              {participants.map((p) => (
+                <li key={p.id} className="meeting-chip">
+                  <span>{p.name}</span>
+                  <button
+                    type="button"
+                    className="meeting-chip__remove"
+                    aria-label={`Remove ${p.name}`}
+                    onClick={() => void removeRow('meeting_participants', p.id)}
+                  >
+                    <TrashIcon size={13} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </section>
 
         <MeetingObservations
           id="meeting-observations"
@@ -862,118 +855,157 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
           onPhotoInputChange={cap.onPhotoInputChange}
         />
 
-        <div id={!isDesktop ? "meeting-decisions" : undefined} className="detail-section ins-detail-section">
-          <div className="detail-section-title-row ins-detail-section__header">
-            <div className="detail-section-title ins-detail-section__title">Decisions</div>
+        <section id={!isDesktop ? "meeting-decisions" : undefined} className="meeting-record-card ins-detail-section" aria-label="Decisions">
+          <header className="meeting-record-card__head">
+            <div className="meeting-record-card__heading">
+              <span className="meeting-record-card__kicker">Agreed</span>
+              <h2 className="meeting-record-card__title">
+                Decisions <span className="meeting-record-card__count">{decisions.length}</span>
+              </h2>
+            </div>
             <button
               type="button"
-              className="meeting-pill"
+              className="meeting-record-action"
               onClick={() => setAddingDecision((v) => !v)}
               disabled={saving}
             >
               {addingDecision ? 'Cancel' : '+ Decision'}
             </button>
-          </div>
-          {addingDecision && (
-            <div className="capture-row" style={{ marginBottom: 8 }}>
-              <input
-                type="text"
-                value={decisionInput}
-                onChange={(e) => setDecisionInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') void addDecision();
-                }}
-                placeholder="What was agreed?"
-                autoFocus
-              />
-              <button type="button" className="meeting-pill meeting-pill--primary" onClick={() => void addDecision()}>
-                Add
-              </button>
-            </div>
-          )}
-          {decisions.length === 0 && !addingDecision && (
-            <p className="meeting-empty ins-detail-empty">No decisions recorded.</p>
-          )}
-          {decisions.map((d) => (
-            <div key={d.id} className="reminder-date-row">
-              <span>{d.text}</span>
-              <button
-                type="button"
-                className="btn-text"
-                aria-label="Remove"
-                onClick={() => void removeRow('meeting_decisions', d.id)}
-              >
-                <TrashIcon size={14} />
-              </button>
-            </div>
-          ))}
-        </div>
+          </header>
+          {addingDecision ? (
+            <MeetingInlineComposer
+              id="meeting-decision-input"
+              label="Record a decision"
+              placeholder="What was agreed?"
+              value={decisionInput}
+              submitLabel="Add decision"
+              disabled={saving}
+              onChange={setDecisionInput}
+              onSubmit={() => void addDecision()}
+            />
+          ) : null}
+          {decisions.length === 0 && !addingDecision ? (
+            <p className="meeting-record-empty">
+              No decisions recorded. Write down what was agreed while it is
+              still fresh.
+            </p>
+          ) : null}
+          {decisions.length ? (
+            <ol className="meeting-ledger" aria-label="Decisions recorded">
+              {decisions.map((d, index) => (
+                <li key={d.id} className="meeting-ledger__row">
+                  <span className="meeting-ledger__index">{String(index + 1).padStart(2, '0')}</span>
+                  <span className="meeting-ledger__text">{d.text}</span>
+                  <button
+                    type="button"
+                    className="meeting-chip__remove"
+                    aria-label="Remove decision"
+                    onClick={() => void removeRow('meeting_decisions', d.id)}
+                  >
+                    <TrashIcon size={13} />
+                  </button>
+                </li>
+              ))}
+            </ol>
+          ) : null}
+        </section>
 
-        <div id={!isDesktop ? "meeting-actions" : undefined} className="detail-section ins-detail-section">
-          <div className="detail-section-title-row ins-detail-section__header">
-            <div className="detail-section-title ins-detail-section__title">Actions</div>
+        <section id={!isDesktop ? "meeting-actions" : undefined} className="meeting-record-card ins-detail-section" aria-label="Actions">
+          <header className="meeting-record-card__head">
+            <div className="meeting-record-card__heading">
+              <span className="meeting-record-card__kicker">Follow-through</span>
+              <h2 className="meeting-record-card__title">
+                Actions <span className="meeting-record-card__count">{actions.length}</span>
+              </h2>
+            </div>
             <button
               type="button"
-              className="meeting-pill"
+              className="meeting-record-action"
               onClick={() => setAddingAction((v) => !v)}
               disabled={saving}
             >
               {addingAction ? 'Cancel' : '+ Action'}
             </button>
-          </div>
-          {addingAction && (
-            <div className="capture-row" style={{ marginBottom: 8 }}>
-              <input
-                type="text"
-                value={actionInput}
-                onChange={(e) => setActionInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') void addAction();
-                }}
-                placeholder="What needs to happen next?"
-                autoFocus
-              />
-              <button type="button" className="meeting-pill meeting-pill--primary" onClick={() => void addAction()}>
-                Add
-              </button>
-            </div>
-          )}
-          {actions.length === 0 && !addingAction && (
-            <p className="meeting-empty ins-detail-empty">No actions yet.</p>
-          )}
-          {actions.map((a) => (
-            <div key={a.id} className="reminder-date-row">
-              <span>{a.text}</span>
-              {a.task_id ? (
-                <span className="meeting-source-tag" aria-label="Added to task ledger">In task ledger</span>
-              ) : (
-                <button
-                  type="button"
-                  className="meeting-pill meeting-pill--primary"
-                  disabled={Boolean(promotingActionId)}
-                  onClick={() => void promoteAction(a)}
-                >
-                  {promotingActionId === a.id ? 'Adding…' : 'Add to tasks'}
-                </button>
-              )}
-              <button
-                type="button"
-                className="btn-text"
-                aria-label="Remove"
-                onClick={() => void removeRow('meeting_actions', a.id)}
-                disabled={Boolean(a.task_id)}
-                title={a.task_id ? 'Remove the task link from the task ledger before removing this action.' : undefined}
-              >
-                <TrashIcon size={14} />
-              </button>
-            </div>
-          ))}
-        </div>
+          </header>
+          {addingAction ? (
+            <MeetingInlineComposer
+              id="meeting-action-input"
+              label="Record an action"
+              placeholder="What needs to happen next?"
+              value={actionInput}
+              submitLabel="Add action"
+              disabled={saving}
+              onChange={setActionInput}
+              onSubmit={() => void addAction()}
+            />
+          ) : null}
+          {actions.length === 0 && !addingAction ? (
+            <p className="meeting-record-empty">
+              No actions yet. Each action is a loop; place it in the task ledger
+              so it appears on your day.
+            </p>
+          ) : null}
+          {actions.length ? (
+            <ul className="meeting-action-list" aria-label="Meeting actions">
+              {actions.map((a) => (
+                <li key={a.id} className="meeting-action-row" data-placement={a.task_id ? 'ledger' : 'open'}>
+                  <span className="meeting-action-row__mark" aria-hidden="true" />
+                  <div className="meeting-action-row__main">
+                    <span className="meeting-action-row__text">{a.text}</span>
+                    <small className="meeting-action-row__state">
+                      {a.task_id ? 'In the task ledger' : 'Open loop — not yet in the task ledger'}
+                    </small>
+                  </div>
+                  {a.task_id ? (
+                    <span className="meeting-source-tag" aria-label="Added to task ledger">Placed</span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="meeting-record-action meeting-record-action--solid"
+                      disabled={Boolean(promotingActionId)}
+                      onClick={() => void promoteAction(a)}
+                    >
+                      {promotingActionId === a.id ? 'Adding…' : 'Add to tasks'}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="meeting-chip__remove"
+                    aria-label="Remove action"
+                    onClick={() => void removeRow('meeting_actions', a.id)}
+                    disabled={Boolean(a.task_id)}
+                    title={a.task_id ? 'Remove the task link from the task ledger before removing this action.' : undefined}
+                  >
+                    <TrashIcon size={13} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </section>
 
-        <section id="meeting-freeform-notes" className="ins-detail-section ins-detail-section--notes">
-          <div className="ins-detail-section__header">
-            <h2 className="ins-detail-section__title">Meeting notes</h2>
-          </div>
+        <MeetingConnections
+          meeting={meeting}
+          job={linkedJob}
+          allJobs={allJobs}
+          jobTasks={jobTasks}
+          siblingMeetings={siblingMeetings}
+          linking={linkingJob}
+          onLinkJob={linkJob}
+        />
+
+        <MeetingTripPill
+          userId={session.user.id}
+          meetingStartIso={meeting.start_time}
+        />
+
+        <section id="meeting-freeform-notes" className="meeting-record-card ins-detail-section ins-detail-section--notes" aria-label="Meeting notes">
+          <header className="meeting-record-card__head">
+            <div className="meeting-record-card__heading">
+              <span className="meeting-record-card__kicker">Free text</span>
+              <h2 className="meeting-record-card__title">Notes</h2>
+            </div>
+          </header>
           <PillReveal label="Notes">
           <textarea
             value={notes}

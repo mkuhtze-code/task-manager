@@ -82,7 +82,9 @@ describe('Today period board structure contract', () => {
     expect(board).toContain('getBoundingClientRect()');
     expect(board).toContain('onCapture({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 })');
     expect(capture).toContain("data-capture-origin={captureOrigin ? 'board' : 'other'}");
-    expect(page).toContain('setCaptureOrigin(origin)');
+    // Capture now opens from the one shell-level control, so the page resets
+    // the origin rather than handing sheet placement to the board.
+    expect(page).toContain('setCaptureOrigin(null)');
     expect(surfaces).toContain('.today-period-board__capture-float');
     expect(surfaces).toContain('position: fixed;');
     expect(globalStyles).toContain('.sheet-backdrop');
