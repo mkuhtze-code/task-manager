@@ -31,4 +31,4 @@ These are engineering controls to make future certification easier. They are not
 
 ## Ops
 
-Apply migration: `supabase/migrations/20260923_storage_quota.sql`
+Apply migration: `supabase/migrations/20260923090000_storage_quota.sql`

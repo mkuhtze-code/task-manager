@@ -66,7 +66,7 @@ No real-phone or high-fidelity device-lab run has been performed from this imple
 
 ## Today fit cut-line — Phase 2: end-of-day strictness (#367)
 
-**Persisted preference:** `user_settings.today_fit_eod_policy`, constrained to `allow_start_carry` or `strict_finish`. The database and application default is `allow_start_carry`, so existing users retain Phase 1 behaviour without opening Settings. The additive migration is `supabase/migrations/20261026_today_fit_eod_policy.sql`.
+**Persisted preference:** `user_settings.today_fit_eod_policy`, constrained to `allow_start_carry` or `strict_finish`. The database and application default is `allow_start_carry`, so existing users retain Phase 1 behaviour without opening Settings. The additive migration is `supabase/migrations/20261026090000_today_fit_eod_policy.sql`.
 
 **Sequential source-of-truth algorithm:** Walk visible open tasks in their existing list order using the existing capacity-facing estimate projection. Missing or non-positive typed estimates remain `unknown_estimate` / “No estimate” and never consume remaining time. Under `allow_start_carry`, tasks remain startable, but the visible fit cue marks the task whose full estimate crosses the remaining flexible-time boundary as past / “May not fit”; subtract its full estimate so subsequent tasks remain beyond the cut-line. The cue is advisory, not a veto. Under `strict_finish`, a positive estimate is in-window only when its full estimate is less than or equal to remaining flexible time; subtract only estimates that fit. A task that does not fit is marked past but does not consume remaining time, so a later shorter task may still fit.
 

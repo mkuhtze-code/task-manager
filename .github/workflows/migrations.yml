@@ -1,0 +1,61 @@
+name: Migration check
+
+on:
+  pull_request:
+    paths:
+      - 'supabase/**'
+      - 'scripts/check-migrations.mjs'
+      - '.github/workflows/migrations.yml'
+      - 'package.json'
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/**'
+      - 'scripts/check-migrations.mjs'
+      - '.github/workflows/migrations.yml'
+      - 'package.json'
+
+permissions:
+  contents: read
+
+jobs:
+  fresh-database:
+    name: Apply every migration to a fresh database
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: 3.6.0
+
+      - name: Start local Supabase
+        # The check applies supabase/schema.sql before the migrations. Keep the
+        # migrations out of the first start, because supabase start would apply
+        # them to an empty database and fail.
+        run: |
+          set -euo pipefail
+          mv supabase/migrations /tmp/dokkit-migrations
+          trap 'mv /tmp/dokkit-migrations supabase/migrations' EXIT
+          supabase start
+
+      - name: Install psql
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+
+      - name: Apply baseline schema and migrations
+        run: node scripts/check-migrations.mjs
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+
+      - name: Stop local Supabase
+        if: always()
+        run: supabase stop --no-backup || true

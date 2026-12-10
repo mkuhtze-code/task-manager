@@ -26,5 +26,5 @@ Cloud: `lib/mediaCloud.syncJobMediaToCloud` → path `{userId}/jobs/{jobId}/{med
 
 ## SQL
 
-- `20260923_media_cloud_sync.sql` — `job_media` table + storage
-- `20260923_job_media_original_name.sql` — `original_name` column
+- `20260923091000_media_cloud_sync.sql` — `job_media` table + storage
+- `20260923093000_job_media_original_name.sql` — `original_name` column

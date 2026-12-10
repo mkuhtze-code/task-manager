@@ -23,7 +23,7 @@ No LLM. Deterministic normalisation, pattern detection, token similarity, active
 
 ## Data model
 
-See migration `supabase/migrations/20261004_collections.sql`.
+See migration `supabase/migrations/20261004090000_collections.sql`.
 
 - `collections` — title, normalized_title, type, status, context, aliases, is_active
 - `collection_items` — content, status open|completed|removed, client_op_id for idempotency
@@ -44,5 +44,5 @@ Soft TTL ~2h, hard ~24h. Enables "Start a grocery list" → "Milk." → "Bread."
 | Path | Role |
 |------|------|
 | `lib/collections/*` | Domain engine |
-| `supabase/migrations/20261004_collections.sql` | Schema + RLS |
+| `supabase/migrations/20261004090000_collections.sql` | Schema + RLS |
 | `docs/tests/grocery-list-sequence-test.md` | Acceptance record |
