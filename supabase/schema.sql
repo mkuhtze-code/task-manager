@@ -1550,3 +1550,46 @@ $$;
 
 revoke all on function public.assert_user_storage_available(uuid, bigint) from public;
 grant execute on function public.assert_user_storage_available(uuid, bigint) to service_role;
+
+-- ── Onboarding completion RPCs ────────────────────────────────────
+-- Also present only in the live project. The OAuth-token migration revokes
+-- both, so a fresh database needs them. Definitions copied from the live
+-- catalog.
+create or replace function public.complete_user_onboarding(p_user_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  insert into public.user_settings (user_id, onboarded)
+    values (p_user_id, true)
+      on conflict (user_id) do update
+        set onboarded = true;
+
+  return (
+    select onboarded from public.user_settings where user_id = p_user_id
+  );
+end;
+$$;
+
+create or replace function public.complete_user_onboarding_self()
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  uid uuid := auth.uid();
+begin
+  if uid is null then
+    raise exception 'Not authenticated';
+  end if;
+  return public.complete_user_onboarding(uid);
+end;
+$$;
+
+revoke execute on function public.complete_user_onboarding(uuid) from public, anon, authenticated;
+revoke execute on function public.complete_user_onboarding_self() from public, anon, authenticated;
+grant execute on function public.complete_user_onboarding(uuid) to service_role;
+grant execute on function public.complete_user_onboarding_self() to service_role;
