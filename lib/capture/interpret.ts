@@ -24,6 +24,7 @@ import {
   type CaptureInterpretation,
   type CaptureProposalItem,
 } from './proposal';
+import { assembleDayPlanProposals } from './dayPlanAssembly';
 import {
   applyLearnedLexicon,
   buildLearnedLexicon,
@@ -620,15 +621,21 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
     return estimateMins == null ? proposal : { ...proposal, estimateMins };
   });
 
-  const proposals = widenSoleProposalSourceSpans(
-    [
-      ...actionProposalsWithEstimates,
-      ...contextualAnchors,
-      ...rawContextAnchors,
-      ...dayAnchors,
-    ].filter((proposal) => !isSpeculativeWorkProposal(proposal)),
+  // One row per planned act: join day/clock anchors to the work they describe,
+  // drop plan instructions, and let corrections replace the row they correct.
+  const proposals = assembleDayPlanProposals({
+    proposals: widenSoleProposalSourceSpans(
+      [
+        ...actionProposalsWithEstimates,
+        ...contextualAnchors,
+        ...rawContextAnchors,
+        ...dayAnchors,
+      ].filter((proposal) => !isSpeculativeWorkProposal(proposal)),
+      rawText,
+    ),
     rawText,
-  );
+    todayIso: input.todayIso,
+  });
 
   // Construct the detailed trace only when a test explicitly requests it.
   // This seam observes recovery decisions without changing production output.
