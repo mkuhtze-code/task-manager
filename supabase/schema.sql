@@ -606,6 +606,10 @@ alter table user_settings add column if not exists sort_mode text;
 alter table user_settings add column if not exists today_fit_eod_policy text not null default 'allow_start_carry';
 alter table user_settings add column if not exists travel_sort_mode text not null default 'what_fits';
 alter table user_settings add column if not exists account_tier text not null default 'free';
+-- Billing state written by the Stripe webhook. 'none' means no subscription;
+-- user_can_use_meetings() reads this column, so it must exist before the
+-- migrations run.
+alter table user_settings add column if not exists billing_status text not null default 'none';
 alter table user_settings add column if not exists theme text not null default 'system';
 alter table user_settings add column if not exists home_location_text text;
 alter table user_settings add column if not exists home_lat double precision;

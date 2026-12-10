@@ -69,41 +69,55 @@ as $$
   end;
 $$;
 
+-- The team tables exist in the live project only: no file in this repo
+-- creates public.teams or public.team_members. A SQL function body is checked
+-- when it is created, so it fails on a fresh database. Guard the lookup in
+-- plpgsql; when the table exists the result is unchanged.
 create or replace function public.is_team_admin(p_team_id uuid)
 returns boolean
-language sql
+language plpgsql
 stable
 security definer
 set search_path = public
 as $$
-  select case
-    when auth.jwt() ->> 'client_id' is not null then false
-    else exists (
-      select 1 from public.team_members m
-      where m.team_id = p_team_id
-        and m.user_id = auth.uid()
-        and m.status = 'active'
-        and m.role in ('owner', 'admin')
-    )
-  end;
+begin
+  if auth.jwt() ->> 'client_id' is not null then
+    return false;
+  end if;
+  if to_regclass('public.team_members') is null then
+    return false;
+  end if;
+  return exists (
+    select 1 from public.team_members m
+    where m.team_id = p_team_id
+      and m.user_id = auth.uid()
+      and m.status = 'active'
+      and m.role in ('owner', 'admin')
+  );
+end;
 $$;
 
 create or replace function public.is_team_member(p_team_id uuid)
 returns boolean
-language sql
+language plpgsql
 stable
 security definer
 set search_path = public
 as $$
-  select case
-    when auth.jwt() ->> 'client_id' is not null then false
-    else exists (
-      select 1 from public.team_members m
-      where m.team_id = p_team_id
-        and m.user_id = auth.uid()
-        and m.status = 'active'
-    )
-  end;
+begin
+  if auth.jwt() ->> 'client_id' is not null then
+    return false;
+  end if;
+  if to_regclass('public.team_members') is null then
+    return false;
+  end if;
+  return exists (
+    select 1 from public.team_members m
+    where m.team_id = p_team_id
+      and m.user_id = auth.uid()
+      and m.status = 'active'
+  );
+end;
 $$;
 
 create or replace function public.user_can_use_meetings()
