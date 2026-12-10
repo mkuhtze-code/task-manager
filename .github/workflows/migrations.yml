@@ -52,9 +52,22 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y postgresql-client
 
       - name: Apply baseline schema and migrations
-        run: node scripts/check-migrations.mjs
+        run: |
+          set -o pipefail
+          node scripts/check-migrations.mjs 2>&1 | tee migration-check.log
         env:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+
+      # The raw log needs a signed-in GitHub account. Copy the important lines
+      # into the check annotation so the failing SQL shows on the pull request.
+      - name: Report the failing statement
+        if: failure()
+        run: |
+          if [ -f migration-check.log ]; then
+            grep -iE 'error|failed|fatal' migration-check.log | tail -n 12 | while IFS= read -r line; do
+              echo "::error::${line//'%'/'%25'}"
+            done
+          fi
 
       - name: Stop local Supabase
         if: always()
