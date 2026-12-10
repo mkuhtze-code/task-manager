@@ -13,7 +13,10 @@
  *
  * It only reshapes review proposals. It never authorises or persists a write.
  */
+import { ACTION_VERB_RE, ACTION_VERBS } from '@/lib/speech/verbs';
 import type { CaptureProposalItem } from './proposal';
+
+const ACTION_VERB_SET = new Set<string>(ACTION_VERBS);
 
 /** Words that carry no subject evidence when two spans are compared. */
 const NOISE = new Set([
@@ -80,44 +83,82 @@ function hasDate(proposal: CaptureProposalItem): boolean {
 }
 
 /**
- * Plan instructions describe the plan, not work in it. They must never become
- * review rows. The list is deliberately narrow: only frames that cannot carry
- * an object of their own.
+ * Non-action frames.
+ *
+ * A day dump contains three kinds of clause that look like work but are not:
+ * instructions about the plan, commentary on the plan, and clauses that only
+ * carry a duration. They are classified by grammatical shape, not by a list
+ * of remembered sentences, so a new dump reaches the same verdict.
  */
-const INSTRUCTION_SOURCE_RES: RegExp[] = [
-  /^it\s+(?:should|will|'ll|would|does)\s+(?:only\s+)?(?:take|be)\b/i,
-  /^it\s+(?:is|'s)\s+(?:a\s+)?(?:fixed|separate)\b/i,
-  /^it\s+involves\b/i,
-  /^i\s+reckon\s+it\b/i,
-  /^allow\s+(?:about\s+|around\s+)?\d/i,
-  /^that(?:'s| is)\s+(?:a\s+)?(?:quick|small|separate|personal)\b/i,
-  /^these\s+are\b/i,
-  /^make\s+sure\b/i,
-  /^flag\s+it\b/i,
-  /^it\s+depends\s+on\b/i,
-  /^before\s+heading\s+home\b/i,
-  /^travel\s+from\b.*\bfactored\s+in\b/i,
-  /^i\s+need\s+to\s+leave\s+the\s+car\s+there\b/i,
-  /^ideally\s+/i,
-  /^sorry\b/i,
-  /^one\s+more\s+correction\b/i,
-  /^actually\s*,?\s*make\s+that\b/i,
-  /^at\s+\d{1,2}(?::\d{2})?\s*,?\s*actually\s+no\b/i,
-  /^the\s+\d{1,2}(?::\d{2})?\s+\w+\s+meeting\s+stays\b/i,
-  /^and\s+one\s+last\s+thing\b/i,
-  /\bis\s+more\s+important\s+than\b/i,
-  /^i\s+(?:want|need)\s+to\s+be\s+up\b/i,
-  /^the\s+visit\s+itself\s+should\s+take\b/i,
-  /^their\s+office\s+closes\b/i,
-];
-
 const BARE_VERB_RE = /^(?:take|move|get|go|do|make|leave|send|check|find|bring|put|head|keep|hold|sort|fix|use|look|ring|call|email|book)$/i;
+/** A verb plus a particle has no object: "Move to", "Take off". */
+const BARE_VERB_PARTICLE_RE = /^(?:take|move|get|go|do|make|leave|send|check|find|bring|put|head|keep|hold|sort|fix|use|look|ring|call|email|book)\s+(?:to|at|for|from|with|into|on|in|over|by|up|off|down)$/i;
+
+/** "Sorry, that's wrong", "Make that…", "move that to…". */
+const CORRECTION_FRAME_RE = /^(?:(?:sorry|correction|no)\b|one\s+more\s+correction\b|make\s+that\b|move\s+that\s+to\b)|\b(?:actually,?\s+no|no,?\s+wait|scratch\s+that)\b/i;
+/** The speaker's stance on the plan, with no act of its own. */
+const STANCE_FRAME_RE = /^(?:i\s+(?:reckon|think|suppose|guess|imagine|feel)|ideally|honestly|to\s+be\s+honest|and\s+one\s+last\s+thing|one\s+last\s+thing)\b/i;
+/**
+ * A direction to the app, not work in the plan: a request to the speaker's
+ * assistant, or a check that the plan itself holds together.
+ */
+const ASSISTANT_DIRECTIVE_RE = /^(?:(?:show|tell|give)\s+me\b|(?:make\s+sure|ensure)\b.*\b(?:accounted|covered|handled|included|fits?|flagged|noted|ready)\b|(?:flag|mark|note)\s+(?:it|this|that)\s+as\b)/i;
+/** A pronoun subject with a copula, modal or naming verb describes the plan. */
+const PLAN_COMMENTARY_RE = /^(?:it|that|this|these|those|there)(?:'s| is| are| was| were| should| will| would| can| does| depends| involves| takes?)\b/i;
+/** A subordinate clause with a gerund and no subject: "before heading home". */
+const GERUND_CLAUSE_RE = /^(?:before|after|when|once|while)\s+(?:[a-z]+\s+){0,2}(?:heading|going|leaving|arriving|getting|coming|driving|walking|travelling|traveling|starting|finishing)\b/i;
+/** A passive requirement: "needs to be factored in", "needs sorting". */
+const PASSIVE_STATE_RE = /\b(?:needs?|has|have)\s+to\s+be\s+\w+ed\b|\bneeds?\s+(?:factoring|sorting|checking|doing|going|fixing)\b/i;
+/** A state, not an act: "I need to be up at 6:30". */
+const STATE_BE_RE = /^(?:i|we)\s+(?:need|needs|have|want|'ll|will|should|must)?\s*(?:to\s+)?be\s+(?:up|in|there|ready|back|home|at|on|out)\b/i;
+/** A summary that opens on a copula is a description. */
+const COPULA_SUMMARY_RE = /^(?:it|that|this|these|those|there)(?:'s| is| are| was| were)\b/i;
+/** A third-party subject describes a constraint, not work the speaker does. */
+const DESCRIPTIVE_SUBJECT_RE = /^(?:the|their|his|her|its|my|our)\s+\w+(?:\s+\w+)?\s+(?:is|are|was|were|closes?|opens?|shuts?|starts?|ends?|wants?|needs?|stays?|remains?|depends?)\b/i;
+
+/** Verbs that carry a duration rather than an object. */
+const DURATION_VERBS = new Set([
+  'take', 'takes', 'took', 'last', 'lasts', 'allow', 'allows', 'spend', 'spends',
+  'be', 'is', 'are', 'was', 'were', 'get', 'gets', 'have', 'has', 'need', 'needs',
+  'do', 'make', 'should', 'will', 'would', 'can', 'only', 'about', 'around',
+]);
+const DURATION_PHRASE_SOURCE = '(?:about|around|roughly|only)?\\s*\\d{1,3}\\s*[-\\s]\\s*(?:minutes?|mins?|hours?|hrs?)|(?:half\\s+an|quarter\\s+of\\s+an|an|one)\\s+hour';
+
+function hasDuration(text: string): boolean {
+  return new RegExp(DURATION_PHRASE_SOURCE, 'i').test(text);
+}
+
+/** A length stated by the sentence straight after an act, if that sentence
+ *  does nothing but state the length. */
+function nextSentenceDuration(rawText: string, source: string): number | null {
+  if (!source) return null;
+  const at = rawText.toLocaleLowerCase().indexOf(source.toLocaleLowerCase());
+  if (at < 0) return null;
+  const next = rawText.slice(at + source.length).split(/(?<=[.!?])\s+/)[0]?.trim() ?? '';
+  if (!next || !durationOnly(next)) return null;
+  return durationsIn(next)[0] ?? null;
+}
+
+/** True when the clause states only a length, with no object of its own. */
+function durationOnly(text: string): boolean {
+  if (!hasDuration(text)) return false;
+  const rest = text
+    .replace(new RegExp(DURATION_PHRASE_SOURCE, 'gi'), ' ')
+    .toLocaleLowerCase();
+  const words = rest.match(/[a-z]+/g) ?? [];
+  return words.every((word) => !ACTION_VERB_SET.has(word) || DURATION_VERBS.has(word));
+}
+
+/** A named place turns a gerund fragment into a travel leg. */
+function namesAPlace(text: string): boolean {
+  const words = text.trim().split(/\s+/).slice(1);
+  return words.some((word) => /^[A-Z][a-z]/.test(word));
+}
 
 /** A preference about the row just described, not a new act. */
 const PREFERENCE_RES: RegExp[] = [
   /\bi\s+want\s+to\s+do\s+it\b/i,
-  /\bi(?:'d| would)\s+like\s+to\s+do\s+it\b/i,
-  /\bi(?:'d| would)\s+like\s+to\s+get\s+it\s+done\b/i,
+  /\bi(?:'d| would)\s+(?:like|prefer|rather)\b/i,
   /\bget\s+it\s+done\s+by\b/i,
   /\bit\s+can\s+move\s+to\b/i,
 ];
@@ -127,11 +168,43 @@ function restatesAppointment(proposal: CaptureProposalItem): boolean {
   return /\bstays?\s+(?:exactly\s+)?where\s+it\s+is\b/i.test(proposal.sourceText ?? '');
 }
 
-function isInstruction(proposal: CaptureProposalItem): boolean {
+type FrameKind = 'none' | 'frame' | 'duration';
+
+/** True when a prohibition is the whole clause, with no positive act after it. */
+function isBareProhibition(source: string): boolean {
+  const match = source.match(/^(?:don'?t|do\s+not)\b([^,;]*)(?:[,;]\s*(.*))?$/i);
+  if (!match) return false;
+  const tail = match[2] ?? '';
+  if (!tail) return true;
+  return !ACTION_VERB_RE.test(tail);
+}
+
+function classifyFrame(proposal: CaptureProposalItem): FrameKind {
   const source = (proposal.sourceText ?? '').trim();
-  const summary = proposal.summary.trim();
-  if (BARE_VERB_RE.test(summary.replace(/[.!?]+$/, ''))) return true;
-  return INSTRUCTION_SOURCE_RES.some((pattern) => pattern.test(source));
+  const summary = proposal.summary.trim().replace(/[.!?]+$/, '');
+  if (BARE_VERB_RE.test(summary) || BARE_VERB_PARTICLE_RE.test(summary)) return 'frame';
+  // A promoted appointment keeps its own correction wording.
+  const appointment = isAppointment(proposal) && hasClock(proposal);
+  if (!appointment && CORRECTION_FRAME_RE.test(source)) return 'frame';
+  // A prohibition is a frame unless a second, positive act follows it in the
+  // same span. Then that positive act still needs to reach review.
+  if (isBareProhibition(source)) return 'frame';
+  if (durationOnly(source)) return 'duration';
+  if (STANCE_FRAME_RE.test(source)) return 'frame';
+  if (ASSISTANT_DIRECTIVE_RE.test(source) || ASSISTANT_DIRECTIVE_RE.test(summary)) return 'frame';
+  if (PLAN_COMMENTARY_RE.test(source)) return 'frame';
+  if (GERUND_CLAUSE_RE.test(source) && !namesAPlace(source)) return 'frame';
+  if (PASSIVE_STATE_RE.test(summary)) return 'frame';
+  if (STATE_BE_RE.test(source)) return 'frame';
+  if (COPULA_SUMMARY_RE.test(summary)) return 'frame';
+  if (DESCRIPTIVE_SUBJECT_RE.test(summary)) return 'frame';
+  // An act whose only location is "there" annotates an existing row.
+  if (/\bthere\b/i.test(summary) && !hasDate(proposal) && !hasClock(proposal)) return 'frame';
+  return 'none';
+}
+
+function isInstruction(proposal: CaptureProposalItem): boolean {
+  return classifyFrame(proposal) === 'frame';
 }
 
 function isPreference(proposal: CaptureProposalItem): boolean {
@@ -385,9 +458,28 @@ export function assembleDayPlanProposals(input: {
   // 1. Corrections replace the row they correct. The corrected sentence owns
   //    the day, clock or duration; the original row keeps its identity.
   for (const { proposal: corrected, index } of rows()) {
-    if (!hasClock(corrected) && !hasDate(corrected)) continue;
     const source = corrected.sourceText ?? '';
     const at = spanIndex(rawText, source);
+
+    // "Make that an hour" revises the length of the row just described and is
+    // never work of its own, whatever else the same span mentions.
+    const revised = correctedEstimate(source);
+    if (revised != null) {
+      const previous = rows()
+        .filter(({ index: other }) => other !== index)
+        .map(({ proposal, index: other }) => ({ proposal, index: other, at: spanIndex(rawText, proposal.sourceText) }))
+        .filter(({ at: otherAt, proposal }) =>
+          otherAt >= 0 && at >= 0 && otherAt < at &&
+          (hasClock(proposal) || isAppointment(proposal)))
+        .sort((left, right) => right.at - left.at)[0];
+      if (previous) {
+        replaced.set(previous.index, { ...previous.proposal, estimateMins: revised });
+      }
+      dropped.add(index);
+      continue;
+    }
+
+    if (!hasClock(corrected) && !hasDate(corrected)) continue;
     const cue = /^(?:one\s+more\s+correction|sorry|correction)\b/i.test(source) ||
       correctionPrecedes(rawText, at);
     if (!cue) continue;
@@ -473,11 +565,22 @@ export function assembleDayPlanProposals(input: {
     if (isInstruction(anchor)) dropped.add(index);
   }
 
-  // 3b. Drop plan instructions before preferences look for the row that a
-  //     preference is about ("I want to do it Monday ...").
+  // 3b. A clause that states only a duration is a length for the act before
+  //     it, not work of its own. Keep the length on that act, then remove the
+  //     clause. An act that already has a length keeps its own value.
   proposals.forEach((proposal, index) => {
     if (dropped.has(index) || replaced.has(index)) return;
-    if (isInstruction(proposal)) dropped.add(index);
+    if (classifyFrame(proposal) !== 'duration') return;
+    const duration = proposal.estimateMins
+      ?? durationsIn(proposal.sourceText ?? '')[0]
+      ?? durationsIn(proposal.summary)[0]
+      ?? null;
+    const at = spanIndex(rawText, proposal.sourceText);
+    const target = at >= 0 ? nearestBefore(at, () => true) : undefined;
+    if (duration != null && target && target.proposal.estimateMins == null) {
+      replaced.set(target.index, { ...target.proposal, estimateMins: duration });
+    }
+    dropped.add(index);
   });
 
   // 3c. Preferences set the day or fallback for the row just described. They
@@ -486,7 +589,8 @@ export function assembleDayPlanProposals(input: {
     if (dropped.has(index) || replaced.has(index)) continue;
     if (!isPreference(proposal)) continue;
     const at = spanIndex(rawText, proposal.sourceText);
-    const previous = nearestBefore(at, (action) => !hasDate(action) || !hasClock(action));
+    const previous = nearestBefore(at, (action) =>
+      !isInstruction(action) && (!hasDate(action) || !hasClock(action)));
     if (previous) {
       const merged = mergeFacets(previous.proposal, proposal, rawText, todayIso);
       // The preferred day comes first: "do it Monday ... it can move to Tuesday".
@@ -513,6 +617,13 @@ export function assembleDayPlanProposals(input: {
     }
   }
 
+  // 3e. Drop the non-action frames that remain: commentary about the plan,
+  //     directions to the app, and clauses that only restate an appointment.
+  proposals.forEach((proposal, index) => {
+    if (dropped.has(index)) return;
+    if (isInstruction(replaced.get(index) ?? proposal)) dropped.add(index);
+  });
+
   // 4. Clean the rows that remain: read a lunch window from its start, and
   //    keep a "next week" item undated until the day is confirmed.
   proposals.forEach((original, index) => {
@@ -536,6 +647,10 @@ export function assembleDayPlanProposals(input: {
     if (next.dueDate && next.surfaceDate && next.dueDate === next.surfaceDate) {
       next = { ...next, dueDate: null };
     }
+    // A revision can sit inside the same span: "... allow 45 minutes. Make
+    // that an hour ...". The revised length wins.
+    const revised = correctedEstimate(source);
+    if (revised != null) next = { ...next, estimateMins: revised };
     // "ready Wednesday afternoon" is an afternoon slot, not the morning.
     const dayPart = source.match(/\bready\s+(?:\w+\s+)?(morning|afternoon|evening)\b/i);
     if (dayPart) {
@@ -545,6 +660,12 @@ export function assembleDayPlanProposals(input: {
     }
     if (isAnchor(next) && /^lunch\b/i.test(source)) {
       next = { ...next, summary: 'Lunch' };
+    }
+    // A length stated in the sentence after the act ("Allow 60 minutes")
+    // belongs to that act when nothing else has claimed it.
+    if (next.estimateMins == null && source) {
+      const adjacent = nextSentenceDuration(rawText, source);
+      if (adjacent != null) next = { ...next, estimateMins: adjacent };
     }
     if (next.estimateMins != null && source && !estimateSupported(rawText, source, next.estimateMins)) {
       next = { ...next, estimateMins: null };
