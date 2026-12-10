@@ -10,7 +10,7 @@ export async function POST(req: NextRequest) {
  const missingConfig = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'CALENDAR_TOKEN_ENCRYPTION_KEY'].filter((name) => !process.env[name]);
  if (missingConfig.length) { console.error('[google-drive-connect] missing configuration: ' + missingConfig.join(', ')); return NextResponse.json({ error: 'Google Drive connection is not configured on this deployment.' }, { status: 503 }); }
  const redirectUri = googleDriveRedirectUri(req.nextUrl.origin);
- console.info('[google-drive-connect] redirect_uri=' + redirectUri + (googleDriveRedirectUriIsPinned() ? ' (pinned by GOOGLE_DRIVE_REDIRECT_URI)' : ' (derived from request origin)'));
+ console.info('[google-drive-connect] redirect_uri=' + redirectUri + (googleDriveRedirectUriIsPinned() ? ' (pinned by GOOGLE_DRIVE_REDIRECT_URI)' : ' (derived from request origin)') + ' client_id=' + (process.env.GOOGLE_CLIENT_ID || ''));
  const state = createGoogleDriveState();
  const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
  url.searchParams.set('client_id', process.env.GOOGLE_CLIENT_ID || '');

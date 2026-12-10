@@ -68,6 +68,7 @@ export default function GoogleDriveWorkspaceSettings() {
   const [selectedConnection, setSelectedConnection] = useState('');
   const [redirectUri, setRedirectUri] = useState('');
   const [redirectUriPinned, setRedirectUriPinned] = useState(false);
+  const [oauthClientId, setOauthClientId] = useState('');
   const [templateName, setTemplateName] = useState('Standard job');
   const [folderLayout, setFolderLayout] = useState<DriveFolderNode[]>(STARTER_LAYOUT);
   const [ruleName, setRuleName] = useState('General jobs');
@@ -91,6 +92,7 @@ export default function GoogleDriveWorkspaceSettings() {
     const statusData = await status.json().catch(() => ({}));
     if (typeof statusData.redirectUri === 'string') setRedirectUri(statusData.redirectUri);
     setRedirectUriPinned(statusData.redirectUriPinned === true);
+    if (typeof statusData.clientId === 'string') setOauthClientId(statusData.clientId);
     if (status.ok) {
       const next = (statusData.connections || []) as Connection[];
       setConnections(next);
@@ -275,7 +277,8 @@ export default function GoogleDriveWorkspaceSettings() {
         {redirectUri ? (
           <div className="settings-help drive-redirect-uri">
             <span>Google return address: <code>{redirectUri}</code>{redirectUriPinned ? ' (pinned by GOOGLE_DRIVE_REDIRECT_URI)' : ''}</span>
-            <small>This exact address must be listed under Authorised redirect URIs in the Google OAuth client. If Google says redirect_uri_mismatch, copy it from here and add it unchanged.</small>
+            {oauthClientId ? <span>OAuth client: <code>{oauthClientId}</code></span> : null}
+            <small>This exact address must be listed under Authorised redirect URIs in the OAuth client above, and that client must be type Web application. If Google says redirect_uri_mismatch, tap “error details” on the Google page to see the address it received and compare the two.</small>
           </div>
         ) : null}
         {connections.length > 0 && (
