@@ -5,6 +5,9 @@ node_modules/
 next-env.d.ts
 tsconfig.tsbuildinfo
 
+# Supabase CLI local state
+supabase/.temp/
+
 # Playwright output (baselines under tests/visual/__screenshots__ are committed)
 test-results/
 visual-report/

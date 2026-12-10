@@ -606,6 +606,10 @@ alter table user_settings add column if not exists sort_mode text;
 alter table user_settings add column if not exists today_fit_eod_policy text not null default 'allow_start_carry';
 alter table user_settings add column if not exists travel_sort_mode text not null default 'what_fits';
 alter table user_settings add column if not exists account_tier text not null default 'free';
+-- Billing state written by the Stripe webhook. 'none' means no subscription;
+-- user_can_use_meetings() reads this column, so it must exist before the
+-- migrations run.
+alter table user_settings add column if not exists billing_status text not null default 'none';
 alter table user_settings add column if not exists theme text not null default 'system';
 alter table user_settings add column if not exists home_location_text text;
 alter table user_settings add column if not exists home_lat double precision;
@@ -745,7 +749,7 @@ begin
 end $$;
 
 -- today_fit_eod_policy: preserve Phase 1 behaviour for existing users.
-do $
+do $$
 begin
   if not exists (
     select 1 from pg_constraint
@@ -755,7 +759,7 @@ begin
       add constraint user_settings_today_fit_eod_policy_check
       check (today_fit_eod_policy in ('allow_start_carry', 'strict_finish'));
   end if;
-end $;
+end $$;
 
 -- sort_mode: normalize any legacy values to a supported mode, then pin
 -- the constraint to the app's six modes. Legacy values from the old
@@ -1500,3 +1504,96 @@ create index if not exists feedback_replies_created_at_idx on feedback_replies (
 create index if not exists error_logs_created_at_idx on error_logs (created_at);
 create index if not exists error_logs_unresolved_partial_idx on error_logs (resolved) where not resolved;
 create index if not exists push_subscriptions_user_id_idx on push_subscriptions (user_id);
+
+-- ── Storage quota guard ───────────────────────────────────────────
+-- Hard quota check used by the media triggers. The quota columns are added
+-- by the storage-quota migration, so the body reads them at call time.
+-- This function existed only in the live project. Without it here, the
+-- REVOKE in 20261201110000_restrict_oauth_tokens_to_mcp.sql fails on a fresh
+-- database, so the definition is copied from the live catalog.
+create or replace function public.assert_user_storage_available(
+  p_user_id uuid,
+  p_additional_bytes bigint
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  used bigint;
+  lim bigint;
+begin
+  if p_user_id is null or coalesce(p_additional_bytes, 0) <= 0 then
+    return;
+  end if;
+
+  select
+    coalesce(storage_used_bytes, 0),
+    coalesce(storage_limit_bytes, 32212254720)
+  into used, lim
+  from public.user_settings
+  where user_id = p_user_id;
+
+  if not found then
+    used := 0;
+    lim := 32212254720;
+  end if;
+
+  if used + p_additional_bytes > lim then
+    raise exception 'storage_quota_exceeded'
+      using errcode = 'check_violation',
+            detail = format(
+              'used=%s limit=%s additional=%s',
+              used, lim, p_additional_bytes
+            ),
+            hint = 'Free space in Account or delete media before uploading more.';
+  end if;
+end;
+$$;
+
+revoke all on function public.assert_user_storage_available(uuid, bigint) from public;
+grant execute on function public.assert_user_storage_available(uuid, bigint) to service_role;
+
+-- ── Onboarding completion RPCs ────────────────────────────────────
+-- Also present only in the live project. The OAuth-token migration revokes
+-- both, so a fresh database needs them. Definitions copied from the live
+-- catalog.
+create or replace function public.complete_user_onboarding(p_user_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  insert into public.user_settings (user_id, onboarded)
+    values (p_user_id, true)
+      on conflict (user_id) do update
+        set onboarded = true;
+
+  return (
+    select onboarded from public.user_settings where user_id = p_user_id
+  );
+end;
+$$;
+
+create or replace function public.complete_user_onboarding_self()
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  uid uuid := auth.uid();
+begin
+  if uid is null then
+    raise exception 'Not authenticated';
+  end if;
+  return public.complete_user_onboarding(uid);
+end;
+$$;
+
+revoke execute on function public.complete_user_onboarding(uuid) from public, anon, authenticated;
+revoke execute on function public.complete_user_onboarding_self() from public, anon, authenticated;
+grant execute on function public.complete_user_onboarding(uuid) to service_role;
+grant execute on function public.complete_user_onboarding_self() to service_role;

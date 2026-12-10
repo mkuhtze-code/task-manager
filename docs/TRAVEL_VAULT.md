@@ -41,7 +41,7 @@
 
 Run in Supabase SQL editor (or your migration pipeline):
 
-`supabase/migrations/20261006_travel_documents.sql`
+`supabase/migrations/20261006090000_travel_documents.sql`
 
 ## Not yet (next)
 
@@ -84,7 +84,7 @@ The current vault capture infers a kind deterministically from the document type
 
 ### Migration
 
-Apply `supabase/migrations/20261206_travel_record_kinds.sql` before deploying the application commit. Existing rows are backfilled from their existing `doc_type`; ambiguous legacy bookings remain reservations rather than being guessed as accommodation or transport.
+Apply `supabase/migrations/20261206000000_travel_record_kinds.sql` before deploying the application commit. Existing rows are backfilled from their existing `doc_type`; ambiguous legacy bookings remain reservations rather than being guessed as accommodation or transport.
 
 ### Scheduling authority
 

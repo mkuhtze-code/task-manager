@@ -8,6 +8,7 @@
     "build": "node scripts/run-build-validation.mjs && next build",
     "start": "next start",
     "test": "vitest run",
+    "check:migrations": "node scripts/check-migrations.mjs",
     "test:watch": "vitest",
     "test:visual": "playwright test",
     "test:visual:update": "playwright test --update-snapshots",
