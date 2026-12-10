@@ -101,6 +101,40 @@ export function transcriptionEvidenceFromWebSpeech(opts?: {
   };
 }
 
+/**
+ * Build evidence from a native bridge. The bridge is the only authority: a
+ * missing provider is `native-unknown` and a missing score stays unknown.
+ */
+export function transcriptionEvidenceFromNative(
+  result: {
+    provider?: string | null;
+    providerVersion?: string | null;
+    language?: string | null;
+    confidence?: number | string | null;
+  },
+  opts?: {
+    provider?: string | null;
+    providerVersion?: string | null;
+    language?: string | null;
+    durationMs?: number | null;
+    capturedAt?: string;
+  },
+): TranscriptionEvidence {
+  const confidence = finiteOrNull(result.confidence);
+  const provider =
+    (result.provider ?? opts?.provider ?? 'native-unknown').trim() || 'native-unknown';
+  return {
+    path: 'native',
+    provider,
+    providerVersion: result.providerVersion ?? opts?.providerVersion ?? null,
+    language: result.language ?? opts?.language ?? null,
+    confidence,
+    confidenceBand: transcriptionConfidenceBand(confidence),
+    durationMs: finiteOrNull(opts?.durationMs),
+    capturedAt: opts?.capturedAt ?? new Date().toISOString(),
+  };
+}
+
 /** One short, stable line for evidence trails and review surfaces. */
 export function describeTranscriptionEvidence(
   evidence: TranscriptionEvidence | null | undefined,

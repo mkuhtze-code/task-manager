@@ -22,6 +22,7 @@ import {
   type RuntimeObservations,
 } from '@/lib/thinking/runtimeObservations';
 import { decideTaskFit, type FitDecision } from '@/lib/thinking/v3/fit';
+import { sameCalendarDay } from '@/lib/calendarDay';
 import {
   structuralFeaturesFromTask,
   isColdStartDuration,
@@ -104,7 +105,8 @@ export function personalMedianActual(history: HistoricalTask[]): number | null {
 export function similarSameDayRate(
   text: string,
   history: HistoricalTask[],
-  threshold = 0.4
+  threshold = 0.4,
+  timeZone?: string | null,
 ): { rate: number; samples: number } | null {
   const input = tokenize(text);
   if (input.size === 0) return null;
@@ -117,21 +119,11 @@ export function similarSameDayRate(
     if (score < threshold) continue;
     if (!(h.created_at && h.completed_at)) continue;
     matched++;
-    if (sameCalendarDay(h.created_at, h.completed_at)) sameDay++;
+    if (sameCalendarDay(h.created_at, h.completed_at, timeZone)) sameDay++;
   }
 
   if (matched < MIN_BEHAVIOUR_SAMPLES) return null;
   return { rate: sameDay / matched, samples: matched };
-}
-
-function sameCalendarDay(a: string, b: string): boolean {
-  const da = new Date(a);
-  const db = new Date(b);
-  return (
-    da.getFullYear() === db.getFullYear() &&
-    da.getMonth() === db.getMonth() &&
-    da.getDate() === db.getDate()
-  );
 }
 
 export function capacityMinsForTask(
@@ -235,7 +227,7 @@ export function urgencyForTask(
   const behaviour =
     signals && signals.sameDayRate != null
       ? { rate: signals.sameDayRate, samples: signals.sameDaySamples }
-      : similarSameDayRate(task.text, history);
+      : similarSameDayRate(task.text, history, 0.4, runtime?.timeZone ?? null);
 
   const carryHeavy =
     signals?.sameDayEvidenceSource !== 'context' &&

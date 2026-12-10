@@ -6,7 +6,7 @@
 // Phase 2: primary identity is task_id (and prediction id).
 // task_text is context / legacy fallback only.
 
-import type { PredictionLogEntry, Confidence } from './types';
+import type { PredictionLogEntry, Confidence, OutcomeSource } from './types';
 import { durationSourceFrom } from './durationQuality';
 import {
   assertResolveIdentity,
@@ -27,6 +27,7 @@ export function logPrediction(
     algorithm_version: entry.algorithm_version ?? null,
     feature_version: entry.feature_version ?? null,
     outcome_kind: entry.outcome_kind ?? null,
+    outcome_source: entry.outcome_source ?? null,
     decision_id: entry.decision_id ?? null,
     ...entry,
     logged_at: entry.logged_at ?? new Date().toISOString(),
@@ -97,7 +98,7 @@ export type PredictionLedgerClient = {
 const LEDGER_COLUMNS =
   'id, user_id, task_id, task_text, cluster_label, cluster_count, ' +
   'estimated_mins, suggested_mins, confidence, actual_mins, actual_source, ' +
-  'logged_at, completed_at, outcome_kind, decision_id';
+  'logged_at, completed_at, outcome_kind, outcome_source, decision_id';
 
 function ledgerLimit(limit: number | undefined): number {
   const value = Math.round(limit ?? DEFAULT_LEDGER_LIMIT);
@@ -122,6 +123,8 @@ export async function persistPlacementOutcome(params: {
   estimateMins?: number | null;
   clusterLabel?: string | null;
   outcomeKind: 'partial' | 'carry' | 'skip' | 'expired';
+  /** Why this outcome exists. A planner move is not an outcome and has no source. */
+  source?: OutcomeSource;
   completedAt?: string;
   client?: PredictionLedgerClient | null;
 }): Promise<{ persisted: boolean; reason: string; rowId: string | null }> {
@@ -139,6 +142,7 @@ export async function persistPlacementOutcome(params: {
 
   const patch = {
     outcome_kind: params.outcomeKind,
+    ...(params.source ? { outcome_source: params.source } : {}),
     completed_at: completedAt,
     outcome_recorded_at: completedAt,
   };
@@ -176,6 +180,7 @@ export async function persistPlacementOutcome(params: {
       logged_at: completedAt,
       completed_at: completedAt,
       outcome_kind: params.outcomeKind,
+      outcome_source: params.source ?? null,
       outcome_recorded_at: completedAt,
       model_version: 'outcome-only-v1',
       algorithm_version: 'outcome-only-v1',
@@ -208,6 +213,7 @@ export async function loadPlacementOutcomeRows(params: {
   task_text: string | null;
   cluster_label: string | null;
   outcome_kind: string | null;
+  outcome_source: OutcomeSource | null;
   actual_mins: number | null;
   completed_at: string | null;
 }>> {
@@ -217,7 +223,7 @@ export async function loadPlacementOutcomeRows(params: {
   const limit = Math.min(MAX_BUFFER_SIZE * 4, Math.max(1, Math.round(params.limit ?? 400)));
   const { data, error } = await supabase
     .from('prediction_log')
-    .select('task_text, cluster_label, outcome_kind, actual_mins, completed_at')
+    .select('task_text, cluster_label, outcome_kind, outcome_source, actual_mins, completed_at')
     .eq('user_id', params.userId)
     .not('outcome_kind', 'is', null)
     .order('completed_at', { ascending: false })
@@ -230,6 +236,7 @@ export async function loadPlacementOutcomeRows(params: {
     task_text: string | null;
     cluster_label: string | null;
     outcome_kind: string | null;
+    outcome_source: OutcomeSource | null;
     actual_mins: number | null;
     completed_at: string | null;
   }>;
@@ -343,6 +350,7 @@ function rowFromEntry(
     algorithm_version: entry.algorithm_version ?? null,
     feature_version: entry.feature_version ?? null,
     outcome_kind: entry.outcome_kind ?? null,
+    outcome_source: entry.outcome_source ?? null,
     decision_id: entry.decision_id ?? null,
   };
 }
@@ -497,6 +505,7 @@ export async function expireStaleOpenPredictions(params: {
       ) {
         (e as PredictionLogEntry).completed_at = asOf;
         (e as PredictionLogEntry).outcome_kind = 'expired';
+        (e as PredictionLogEntry).outcome_source = 'expiry';
         n++;
       }
     }
@@ -508,7 +517,7 @@ export async function expireStaleOpenPredictions(params: {
   // it and the read model can count it honestly.
   const { data, error } = await supabase
     .from('prediction_log')
-    .update({ completed_at: asOf, outcome_kind: 'expired', outcome_recorded_at: asOf })
+    .update({ completed_at: asOf, outcome_kind: 'expired', outcome_source: 'expiry', outcome_recorded_at: asOf })
     .eq('user_id', params.userId)
     .is('actual_mins', null)
     .is('completed_at', null)

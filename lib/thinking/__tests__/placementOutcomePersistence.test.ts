@@ -64,12 +64,13 @@ describe('placement outcome persistence', () => {
       taskText: 'Site walk',
       estimateMins: 60,
       outcomeKind: 'carry',
+      source: 'reality_check',
       client,
     });
 
     expect(result).toEqual({ persisted: true, reason: 'closed_open_prediction', rowId: 'row-1' });
     const update = client.calls.find((call) => call.op === 'update');
-    expect(update?.payload).toMatchObject({ outcome_kind: 'carry' });
+    expect(update?.payload).toMatchObject({ outcome_kind: 'carry', outcome_source: 'reality_check' });
     expect(update?.payload).not.toHaveProperty('actual_mins');
     expect(client.calls.some((call) => call.op === 'insert')).toBe(false);
   });
@@ -82,6 +83,7 @@ describe('placement outcome persistence', () => {
       taskText: 'Reduce skirting',
       estimateMins: 45,
       outcomeKind: 'skip',
+      source: 'reality_check',
       client,
     });
 
@@ -89,6 +91,7 @@ describe('placement outcome persistence', () => {
     const insert = client.calls.find((call) => call.op === 'insert');
     expect(insert?.payload).toMatchObject({
       outcome_kind: 'skip',
+      outcome_source: 'reality_check',
       actual_mins: null,
       actual_source: null,
       model_version: 'outcome-only-v1',
@@ -117,6 +120,7 @@ describe('placement outcome persistence', () => {
     const update = client.calls.find((call) => call.op === 'update');
     expect(update?.payload).toMatchObject({
       outcome_kind: 'expired',
+      outcome_source: 'expiry',
       completed_at: '2026-12-10T00:00:00.000Z',
     });
     expect(update?.payload).not.toHaveProperty('actual_mins');

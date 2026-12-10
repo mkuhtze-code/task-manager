@@ -1972,6 +1972,7 @@ export function TodayPage() {
             taskText: task.text,
             estimateMins: task.estimate_mins,
             outcomeKind: 'partial',
+            source: 'reality_check',
           });
           if (!partialOutcome.persisted) {
             console.warn('[TodayPage] Partial outcome was not recorded:', partialOutcome.reason);
@@ -2020,6 +2021,7 @@ export function TodayPage() {
             taskText: task.text,
             estimateMins: task.estimate_mins,
             outcomeKind: u.outcome === 'carried' ? 'carry' : 'skip',
+            source: 'reality_check',
           });
           if (!placementOutcome.persisted) {
             console.warn('[TodayPage] Placement outcome was not recorded:', placementOutcome.reason);
