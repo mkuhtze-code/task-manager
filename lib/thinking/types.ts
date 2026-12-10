@@ -164,7 +164,7 @@ export type PredictionLogEntry = {
   model_version?: string | null;
   algorithm_version?: string | null;
   feature_version?: string | null;
-  outcome_kind?: 'done' | 'partial' | 'carry' | 'skip' | 'resume' | 'edited' | null;
+  outcome_kind?: 'done' | 'partial' | 'carry' | 'skip' | 'resume' | 'edited' | 'expired' | null;
   decision_id?: string | null;
 };
 

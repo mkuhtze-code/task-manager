@@ -38,6 +38,11 @@ type TodayIntelligenceInput = {
   history: HistoricalTask[];
   userProfile: UserProfile;
   now: Date;
+  /**
+   * Workspace IANA time zone. V3 recency and staleness must reason in the same
+   * zone the day was built in, not an implicit browser default.
+   */
+  timeZone?: string | null;
   taskText: string;
   captureJobId: string | null;
   gravityDecision: ReturnType<typeof decidePersonalGravity>;
@@ -56,6 +61,7 @@ export function useTodayIntelligence({
   history,
   userProfile,
   now,
+  timeZone = null,
   taskText,
   captureJobId,
   gravityDecision,
@@ -63,18 +69,26 @@ export function useTodayIntelligence({
   manualLocationToggle,
   predictionEpoch = 0,
 }: TodayIntelligenceInput) {
+  // A day-stable evidence clock. Staleness is measured in days, so a clock that
+  // ticks every render would rebuild the whole runtime for no gain.
+  const asOfIso = new Date(now.toISOString().slice(0, 10) + 'T00:00:00.000Z').toISOString();
   const runtime = useMemo(() => {
     // Onboarding seeds the soft floor; calibration only overrides once it
     // has enough closed prediction loops (see MIN_SAMPLES in calibration).
     // Must never throw during render — blank Today is worse than a soft prior.
     try {
       const cal = calibrateFromOutcomes(getBuffer(), userProfile.softFloorBaseMins);
+      // Freshness and time zone are required V3 inputs. Without them the engine
+      // cannot tell current evidence from aged evidence, and it silently keeps
+      // the neutral default.
       return buildRuntimeObservations(history, {
         softFloorMins: cal.softFloorMins,
         blendScale: cal.blendScale,
         calibrationExplain: cal.explain,
         anchorSameDayRate: userProfile.anchorSameDayRate,
         flexibleSameDayRate: userProfile.flexibleSameDayRate,
+        updatedAt: asOfIso,
+        ...(timeZone ? { timezone: timeZone } : {}),
       });
     } catch (err) {
       console.error('[TodayPage] runtime observations failed', err);
@@ -84,9 +98,11 @@ export function useTodayIntelligence({
         calibrationExplain: null,
         anchorSameDayRate: userProfile.anchorSameDayRate,
         flexibleSameDayRate: userProfile.flexibleSameDayRate,
+        updatedAt: asOfIso,
+        ...(timeZone ? { timezone: timeZone } : {}),
       });
     }
-  }, [history, userProfile.softFloorBaseMins, userProfile.anchorSameDayRate, userProfile.flexibleSameDayRate, predictionEpoch]);
+  }, [history, userProfile.softFloorBaseMins, userProfile.anchorSameDayRate, userProfile.flexibleSameDayRate, predictionEpoch, asOfIso, timeZone]);
 
   const clusters = runtime.clusters;
 

@@ -15,7 +15,7 @@ import { profileFromSettings } from '@/lib/userProfile';
 import { calendarDateOffset, localDateStrInTimeZone } from '@/lib/travelContext';
 import { listTravelDisruptions } from '@/lib/travel/travelDisruptionOperations';
 import { buildUniversalContextSnapshot } from '@/lib/cpu/context/contract';
-import { buildUniversalOperationalAssessment } from '@/lib/intelligence/operationalAssessment';
+import { buildOperationalReasoning } from '@/lib/intelligence/operationalReasoning';
 
 export const runtime = 'nodejs';
 
@@ -205,6 +205,12 @@ export async function GET(request: NextRequest) {
   } = null;
   let travelProjection: ReturnType<typeof deriveDayTravelProjection> | null = null;
   let dayPlan: Record<string, unknown> | null = null;
+  // Thinking V3 inputs for the shared reasoning pipeline. Supplied only when
+  // the day model is actually computed, so a missing window never reads clear.
+  let operationalDayInput: Omit<
+    Parameters<typeof buildOperationalReasoning>[0],
+    'snapshot' | 'day' | 'timeZone'
+  > | null = null;
 
   // Today uses the remaining work window. Future dates use the full saved
   // work window from its start; past dates do not pretend to have available
@@ -401,6 +407,14 @@ export async function GET(request: NextRequest) {
       });
     }
     const planningProfile = profileFromSettings(settings ?? {});
+    const planningRuntime = buildRuntimeObservations(durationHistory, {
+      userId: auth.userId,
+      updatedAt: now.toISOString(),
+      timezone: timeZone,
+      softFloorMins: planningProfile.softFloorBaseMins,
+      anchorSameDayRate: planningProfile.anchorSameDayRate,
+      flexibleSameDayRate: planningProfile.flexibleSameDayRate,
+    });
     const allocation = buildMultiDayAllocation({
       startDate: day,
       now: wallNow,
@@ -410,14 +424,7 @@ export async function GET(request: NextRequest) {
       workEnd: travelWindow.endClock,
       tasks: plannerTasks,
       history: durationHistory,
-      runtime: buildRuntimeObservations(durationHistory, {
-        userId: auth.userId,
-        updatedAt: new Date().toISOString(),
-        timezone: timeZone,
-        softFloorMins: planningProfile.softFloorBaseMins,
-        anchorSameDayRate: planningProfile.anchorSameDayRate,
-        flexibleSameDayRate: planningProfile.flexibleSameDayRate,
-      }),
+      runtime: planningRuntime,
       days: [{
         date: day,
         commitments: plannerCommitments,
@@ -464,6 +471,13 @@ export async function GET(request: NextRequest) {
         endAt: new Date(window.endMs).toISOString(),
         minutes: window.mins,
       })),
+    };
+    operationalDayInput = {
+      now: wallNow,
+      remainingWindowMins: availableMins,
+      workEndMins: planningEndMins,
+      history: durationHistory,
+      runtime: planningRuntime,
     };
   }
 
@@ -750,6 +764,15 @@ export async function GET(request: NextRequest) {
     })),
   });
 
+  // One reasoning pipeline for this surface too. MCP dokkit_read_day inherits
+  // the same result through this route, so the two cannot disagree.
+  const operationalReasoning = buildOperationalReasoning({
+    snapshot: universalContext,
+    day,
+    timeZone,
+    ...(operationalDayInput ?? {}),
+  });
+
   return NextResponse.json({
     schemaVersion: 1,
     authority: 'read_only',
@@ -757,7 +780,8 @@ export async function GET(request: NextRequest) {
     timeZone,
     generatedAt: contextCapturedAt,
     universalContext,
-    operationalAssessment: buildUniversalOperationalAssessment(universalContext, { day, timeZone }),
+    operationalAssessment: operationalReasoning.operationalAssessment,
+    operationalReasoning,
     capacity,
     dayPlan,
     periods,

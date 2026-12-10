@@ -1,38 +1,48 @@
 # Outcome loop
 
-Status: read model and duration gates. The write path for partial, carry and
-skip is not enabled.
+Status: write path enabled for all five outcomes. Duration training is still
+restricted to clean `done` rows with measured minutes.
 
 ## What is true today
 
 - Reality Check records done, partial, carry and skip in the UI.
-- Done can close a prediction and train duration. Partial, carry and skip do
-  not train duration: `classifyOutcomeChannel` blocks them, and
-  `historyObservationForUpdate` returns null for them.
-- The new `lib/thinking/v3/placementOutcomes.ts` read model counts all four
-  outcomes and reserves `cleanDurationCount` for done rows with measured
-  minutes above zero.
-- Carry hazard still comes from late completions (created and completed on
-  different days), not from an explicit carry action.
+- Every one of those outcomes now reaches the prediction ledger:
+  - `done` closes the open prediction with measured minutes;
+  - `partial`, `carry` and `skip` close it (or insert an outcome-only row) with
+    `actual_mins = null`;
+  - `expired` is written by `expireStaleOpenPredictions` when the horizon
+    passes without an outcome.
+- An outcome-only row has no measured minutes, so no duration learner can read
+  it as a timing.
+- `loadPlacementOutcomeRows` reads by outcome; `loadClosedPredictions` reads by
+  measurement. The two readers stay separate on purpose.
+- `lib/thinking/v3/placementOutcomes.ts` counts all five kinds and reserves
+  `cleanDurationCount` for done rows with measured minutes above zero.
+- `unresolvedRate` reports carry + skip + expired over total.
+- Carry hazard still comes from late completions and explicit carry outcomes.
 
-## Open gap
+## Data model
 
-A carry or skip is not persisted as an outcome-only row.
+`prediction_log` rows:
 
-Two readers block a simple write:
+| Shape | `actual_mins` | `outcome_kind` | Trains duration? |
+|---|---|---|---|
+| Clean completion | > 0 | `done` | Yes, when `actual_source = measured` |
+| Partial | null | `partial` | No |
+| Carry | null | `carry` | No |
+| Skip | null | `skip` | No |
+| Expired | null | `expired` | No |
+| Still open | null | null | No |
 
-1. `loadClosedPredictions` selects only rows with a non-null `actual_mins`.
-   A carry row with no measured minutes would never load.
-2. Runtime history rows have no outcome-only shape. Adding zero-minute rows
-   would let a zero leak into duration medians and estimates.
+Migration: `supabase/migrations/20261210140000_placement_outcome_persistence.sql`.
 
-Closing the loop needs a data-model decision: either add an outcome-only row
-shape that all duration readers exclude, or add a separate placement-outcome
-table. Both need a migration and a review of every duration reader. This pass
-does not guess that shape.
+It allows `expired` in the outcome check, adds `outcome_recorded_at`, adds the
+outcome read index, and backfills old horizon-closed rows with `expired`.
 
-## What this does not do
+## What still does not happen
 
-- It does not change fit, duration training or carry hazard.
-- It does not invent an outcome for a row that has no outcome.
-- It is not a release gate.
+- Meetings, Travel and Jobs completion paths do not write carry/skip outcomes.
+  Only Today's Reality Check does.
+- A carry outcome still does not change fit or duration. It changes the carry
+  hazard evidence, not the estimate.
+- The read model is not shown on a surface yet.

@@ -14,7 +14,7 @@ import type {
   UniversalContext,
 } from './types';
 import type { InteractionResult } from '@/lib/engine/interactionTypes';
-import { buildUniversalOperationalAssessment } from '@/lib/intelligence/operationalAssessment';
+import { buildOperationalReasoning } from '@/lib/intelligence/operationalReasoning';
 
 function contribution(
   brain: CpuBrain['id'],
@@ -166,10 +166,14 @@ const tasksBrain: CpuBrain = {
     const req = interaction.request;
     const action = interaction.action;
     const slice = context.snapshot.slices.tasks;
-    const operationalAssessment = buildUniversalOperationalAssessment(context.snapshot, {
+    // One shared reasoning pipeline for every surface. The Tasks brain reports
+    // its result; it does not run a separate assessment path.
+    const reasoning = buildOperationalReasoning({
+      snapshot: context.snapshot,
       day: context.work.today.date ?? new Date(context.nowIso).toISOString().slice(0, 10),
       timeZone: context.snapshot.timeZone ?? 'UTC',
     });
+    const operationalAssessment = reasoning.operationalAssessment;
     const observations: CpuObservation[] = [
       observation(
         'tasks',
@@ -184,6 +188,13 @@ const tasksBrain: CpuBrain = {
       `workspace_assessment=${operationalAssessment.summary.status};fixed=${operationalAssessment.summary.fixedCommitments};overlaps=${operationalAssessment.summary.overlapConflicts};transitions=${operationalAssessment.summary.transitionConflicts};coverage=${operationalAssessment.coverage.status}`,
       operationalAssessment.coverage.complete ? 'high' : 'medium',
       operationalAssessment.conflicts.map((item) => item.id),
+    ));
+    observations.push(observation(
+      'tasks',
+      reasoning.consensus.status === 'clear' ? 'fact' : 'constraint',
+      `operational_reasoning=${reasoning.consensus.status};conflicts=${reasoning.consensus.conflictCount};unverifiable=${reasoning.consensus.unverifiableCount};v3_day=${reasoning.v3Day.status}`,
+      reasoning.consensus.status === 'unknown' ? 'low' : 'medium',
+      reasoning.consensus.reasons,
     ));
     if (req.action === 'create_task' || req.action === 'remind' || req.action === 'pickup') {
       observations.push(observation('tasks', 'decision', `task_intent=${req.action}`, req.confidence));

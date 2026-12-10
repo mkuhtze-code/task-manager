@@ -57,6 +57,19 @@ export type SemanticEnvelopeSource = {
   normalizedText: string;
   interpretationId?: string;
   transcriptionConfidence?: SemanticConfidence;
+  /**
+   * Provider provenance from the microphone path. Absent for typed input and
+   * for any transcript whose transport did not report it.
+   */
+  transcription?: {
+    path: 'web_speech' | 'cloud_blob' | 'native';
+    provider: string;
+    providerVersion: string | null;
+    language: string | null;
+    confidence: number | null;
+    confidenceBand: 'low' | 'medium' | 'high' | 'unknown';
+    durationMs: number | null;
+  };
 };
 
 export type SemanticEnvelopeAct = {

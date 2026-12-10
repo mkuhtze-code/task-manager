@@ -223,6 +223,8 @@ export type SpeechInterpretation = {
   semantic?: import('./semantic/types').SemanticUtterance;
   mustNotCreateTask?: boolean;
   transcriptionConfidence?: Confidence;
+  /** Provider and confidence provenance from the microphone path. */
+  transcription?: import('./transcriptionEvidence').TranscriptionEvidence;
   interpretationConfidence?: Confidence;
   actionConfidence?: Confidence;
   createdAt: string;

@@ -105,6 +105,137 @@ function ledgerLimit(limit: number | undefined): number {
 }
 
 /**
+ * Persist an outcome that has no measured minutes: partial, carry, skip or
+ * expired. These rows close the loop without training duration.
+ *
+ * Order of preference:
+ *   1. close the newest open prediction for this task (keeps identity);
+ *   2. insert an outcome-only row (actual_mins stays null).
+ *
+ * A missing client is reported as not persisted. It never reports success for
+ * a write that did not happen.
+ */
+export async function persistPlacementOutcome(params: {
+  userId: string;
+  taskId?: string | null;
+  taskText: string;
+  estimateMins?: number | null;
+  clusterLabel?: string | null;
+  outcomeKind: 'partial' | 'carry' | 'skip' | 'expired';
+  completedAt?: string;
+  client?: PredictionLedgerClient | null;
+}): Promise<{ persisted: boolean; reason: string; rowId: string | null }> {
+  const supabase =
+    params.client === undefined ? getSupabaseClient() : params.client;
+  const completedAt = params.completedAt ?? new Date().toISOString();
+  const taskText = (params.taskText || '').trim();
+
+  if (!supabase) {
+    return { persisted: false, reason: 'no_ledger_client', rowId: null };
+  }
+  if (!params.userId || !taskText) {
+    return { persisted: false, reason: 'missing_identity', rowId: null };
+  }
+
+  const patch = {
+    outcome_kind: params.outcomeKind,
+    completed_at: completedAt,
+    outcome_recorded_at: completedAt,
+  };
+
+  if (params.taskId) {
+    const { data, error } = await supabase
+      .from('prediction_log')
+      .update(patch)
+      .eq('user_id', params.userId)
+      .eq('task_id', params.taskId)
+      .is('actual_mins', null)
+      .select('id')
+      .maybeSingle();
+    if (!error && data?.id) {
+      return { persisted: true, reason: 'closed_open_prediction', rowId: String(data.id) };
+    }
+    if (error) {
+      console.error('[thinking] Failed to record placement outcome:', error);
+    }
+  }
+
+  const { data, error } = await supabase
+    .from('prediction_log')
+    .insert({
+      user_id: params.userId,
+      task_id: params.taskId ?? null,
+      task_text: taskText,
+      cluster_label: params.clusterLabel ?? null,
+      cluster_count: 0,
+      estimated_mins: params.estimateMins ?? 0,
+      suggested_mins: null,
+      confidence: 'low',
+      actual_mins: null,
+      actual_source: null,
+      logged_at: completedAt,
+      completed_at: completedAt,
+      outcome_kind: params.outcomeKind,
+      outcome_recorded_at: completedAt,
+      model_version: 'outcome-only-v1',
+      algorithm_version: 'outcome-only-v1',
+      feature_version: 'outcome-only-v1',
+      decision_id: null,
+    })
+    .select('id')
+    .maybeSingle();
+  if (error) {
+    console.error('[thinking] Failed to persist outcome-only row:', error);
+    return { persisted: false, reason: 'write_failed', rowId: null };
+  }
+  return {
+    persisted: true,
+    reason: 'outcome_only_row',
+    rowId: data?.id ? String(data.id) : null,
+  };
+}
+
+/**
+ * Read placement outcomes (done with minutes, plus partial/carry/skip/expired)
+ * for the read model. Reads by outcome, not by measurement, so an outcome-only
+ * row is not silently dropped.
+ */
+export async function loadPlacementOutcomeRows(params: {
+  userId: string;
+  limit?: number;
+  client?: PredictionLedgerClient | null;
+}): Promise<Array<{
+  task_text: string | null;
+  cluster_label: string | null;
+  outcome_kind: string | null;
+  actual_mins: number | null;
+  completed_at: string | null;
+}>> {
+  const supabase =
+    params.client === undefined ? getSupabaseClient() : params.client;
+  if (!supabase || !params.userId) return [];
+  const limit = Math.min(MAX_BUFFER_SIZE * 4, Math.max(1, Math.round(params.limit ?? 400)));
+  const { data, error } = await supabase
+    .from('prediction_log')
+    .select('task_text, cluster_label, outcome_kind, actual_mins, completed_at')
+    .eq('user_id', params.userId)
+    .not('outcome_kind', 'is', null)
+    .order('completed_at', { ascending: false })
+    .limit(limit);
+  if (error) {
+    console.error('[thinking] Failed to read placement outcomes:', error);
+    return [];
+  }
+  return (data ?? []) as Array<{
+    task_text: string | null;
+    cluster_label: string | null;
+    outcome_kind: string | null;
+    actual_mins: number | null;
+    completed_at: string | null;
+  }>;
+}
+
+/**
  * Read the newest closed predictions (rows that carry an outcome) for a user.
  * Newest first, bounded so a long history never floods the browser.
  * Never throws: a read failure returns [] and learning keeps the prior.
@@ -344,8 +475,10 @@ export async function expireStaleOpenPredictions(params: {
   userId: string;
   asOf?: string;
   horizonDays?: number;
+  client?: PredictionLedgerClient | null;
 }): Promise<number> {
-  const supabase = getSupabaseClient();
+  const supabase =
+    params.client === undefined ? getSupabaseClient() : params.client;
   const asOf = params.asOf ?? new Date().toISOString();
   const horizon = params.horizonDays ?? 14;
   const cutoff = new Date(asOf);
@@ -363,15 +496,19 @@ export async function expireStaleOpenPredictions(params: {
         e.logged_at < cutoffIso
       ) {
         (e as PredictionLogEntry).completed_at = asOf;
+        (e as PredictionLogEntry).outcome_kind = 'expired';
         n++;
       }
     }
     return n;
   }
 
+  // An expired prediction is an outcome, not a measurement. It closes with
+  // outcome_kind='expired' and no actual minutes, so no learner can train on
+  // it and the read model can count it honestly.
   const { data, error } = await supabase
     .from('prediction_log')
-    .update({ completed_at: asOf })
+    .update({ completed_at: asOf, outcome_kind: 'expired', outcome_recorded_at: asOf })
     .eq('user_id', params.userId)
     .is('actual_mins', null)
     .is('completed_at', null)

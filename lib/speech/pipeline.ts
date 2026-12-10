@@ -170,6 +170,8 @@ export function processSpeechText(
     profile?: PersonalCommunicationProfile | null;
     languageModel?: import('./types').PersonalLanguageModel | null;
     understandingContext?: import('./semantic/context').SpeechUnderstandingContext | null;
+    /** Provenance from the microphone transport, when one was used. */
+    transcription?: import('./transcriptionEvidence').TranscriptionEvidence | null;
   }
 ): SpeechPipelineResult {
   const session =
@@ -193,11 +195,16 @@ export function processSpeechText(
    *
    * The surrounding construction can.
    */
+  // One confidence source for repair, interpretation and the decision: the
+  // transport's own score when it gave one, otherwise the session transcript.
+  const transcription = options?.transcription ?? null;
+  const transcriptConfidence =
+    transcription?.confidence ?? session.transcript?.confidence ?? null;
+
   const transcriptRepair =
     repairTranscript(text, {
       model: options?.languageModel,
-      transcriptionConfidence:
-        session.transcript?.confidence,
+      transcriptionConfidence: transcriptConfidence,
     });
 
   let working =
@@ -332,21 +339,23 @@ export function processSpeechText(
    *
    * Contextual transcript repair never bypasses the safety gate.
    */
+  const suppliedBand =
+    transcription?.confidenceBand && transcription.confidenceBand !== 'unknown'
+      ? transcription.confidenceBand
+      : null;
   const decision =
     decideSpeechActions(
       interpretation,
       {
         transcriptionConfidence:
-          session.transcript?.confidence !=
-          null
-            ? session.transcript.confidence >=
-              0.85
+          suppliedBand ??
+          (transcriptConfidence != null
+            ? transcriptConfidence >= 0.85
               ? 'high'
-              : session.transcript.confidence >=
-                  0.55
+              : transcriptConfidence >= 0.55
                 ? 'medium'
                 : 'low'
-            : 'medium',
+            : 'medium'),
       }
     );
 
@@ -362,6 +371,7 @@ export function processSpeechText(
       decision.requiresConfirmation,
     mustNotCreateTask:
       decision.mustNotCreateTask,
+    ...(transcription ? { transcription } : {}),
   };
 
   const completed: SpeechSession = {
@@ -392,6 +402,7 @@ export async function runSpeechPipeline(
     languageModel?: import('./types').PersonalLanguageModel | null;
     existingSession?: SpeechSession;
     understandingContext?: import('./semantic/context').SpeechUnderstandingContext | null;
+    transcription?: import('./transcriptionEvidence').TranscriptionEvidence | null;
   }
 ): Promise<SpeechPipelineResult> {
   let session =
@@ -468,6 +479,7 @@ export async function runSpeechPipeline(
           options?.languageModel,
         understandingContext:
           options?.understandingContext,
+        transcription: options?.transcription ?? null,
       }
     );
   }
@@ -487,6 +499,7 @@ export async function runSpeechPipeline(
           options?.languageModel,
         understandingContext:
           options?.understandingContext,
+        transcription: options?.transcription ?? null,
       }
     );
   }

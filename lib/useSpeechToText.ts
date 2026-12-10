@@ -7,6 +7,10 @@ import {
   mergeSpeechFinal,
   type SpeechRecognitionEventLike,
 } from '@/lib/speechCaptureAssembly';
+import {
+  transcriptionEvidenceFromWebSpeech,
+  type TranscriptionEvidence,
+} from '@/lib/speech/transcriptionEvidence';
 
 // Thin wrapper around the browser's native SpeechRecognition API. Chrome
 // (including Chrome for Android) supports this under the webkit-prefixed
@@ -20,7 +24,8 @@ import {
 // and one settled final string when the user stops.
 
 type SpeechToTextHandlers = {
-  onResult: (text: string) => void;
+  /** The settled transcript and the browser-recognition evidence behind it. */
+  onResult: (text: string, evidence: TranscriptionEvidence) => void;
   /** Live committed + interim hypothesis for the editable Capture dump. */
   onTranscript?: (text: string) => void;
   onStopped?: () => void;
@@ -54,6 +59,10 @@ export function useSpeechToText({
   // Prevent double-flush if onend fires more than once after stop
   const flushedRef = useRef(false);
   const failedRef = useRef(false);
+  // Last final-result confidence and recording start, so the transcript keeps
+  // its own provenance instead of a default band.
+  const finalConfidenceRef = useRef<number | null>(null);
+  const startedAtRef = useRef<number | null>(null);
 
   const onResultRef = useRef(onResult);
   const onTranscriptRef = useRef(onTranscript);
@@ -92,8 +101,17 @@ export function useSpeechToText({
     const text = [committedRef.current, interimRef.current].filter(Boolean).join(' ').trim();
     committedRef.current = '';
     interimRef.current = '';
-    if (text) onResultRef.current(text);
-  }, []);
+    if (!text) return;
+    const startedAt = startedAtRef.current;
+    onResultRef.current(
+      text,
+      transcriptionEvidenceFromWebSpeech({
+        confidence: finalConfidenceRef.current,
+        language: normalizeSpeechLocale(language ?? DEFAULT_SPEECH_LOCALE),
+        durationMs: startedAt != null ? Date.now() - startedAt : null,
+      }),
+    );
+  }, [language]);
 
   const stop = useCallback(() => {
     stoppingRef.current = true;
@@ -115,6 +133,8 @@ export function useSpeechToText({
     failedRef.current = false;
     committedRef.current = '';
     interimRef.current = '';
+    finalConfidenceRef.current = null;
+    startedAtRef.current = Date.now();
     clearMaxTimer();
 
     if (recognitionRef.current) {
@@ -134,6 +154,13 @@ export function useSpeechToText({
 
     recognition.onresult = (event: SpeechRecognitionEventLike) => {
       committedRef.current = applySpeechRecognitionEvent(committedRef.current, event);
+      for (let i = Math.max(0, event.resultIndex | 0); i < event.results.length; i += 1) {
+        const piece = event.results[i];
+        const score = piece?.[0]?.confidence;
+        if (piece?.isFinal && typeof score === 'number' && Number.isFinite(score)) {
+          finalConfidenceRef.current = score;
+        }
+      }
       // Interim results are replacement hypotheses. Keep finals committed and
       // publish only the current interim suffix; never append every hypothesis.
       const interim: string[] = [];

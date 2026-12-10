@@ -33,6 +33,7 @@ export type LogOutcomeKind =
   | 'skip'
   | 'resume'
   | 'edited'
+  | 'expired'
   | null;
 
 export type OutcomeChannelInput = {

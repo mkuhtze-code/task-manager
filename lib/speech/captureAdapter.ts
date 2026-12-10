@@ -23,6 +23,7 @@ import type {
 } from './types';
 import type { PersonalCommunicationProfile } from '@/lib/communication/types';
 import type { CollectionDetectContext } from '@/lib/collections';
+import type { TranscriptionEvidence } from './transcriptionEvidence';
 import {
   detectCaptureCollection,
   type CaptureCollectionSummary,
@@ -77,6 +78,8 @@ export type CaptureSpeechResult = {
   evidenceTrail: string[];
   interpretationId: string;
   sessionId?: string;
+  /** Provider and confidence provenance from the microphone path. */
+  transcription: TranscriptionEvidence | null;
   pipeline: SpeechPipelineResult;
   decision: SpeechDecision | null;
   /** Present when utterance matched a persistent-collection intent. */
@@ -92,6 +95,8 @@ export type ProcessCaptureSpeechInput = {
   userId?: string;
   /** Active / known collections for resolution + implicit continuation. */
   collectionContext?: CollectionDetectContext | null;
+  /** Metadata from the transport that produced this transcript. */
+  transcription?: TranscriptionEvidence | null;
 };
 
 function uiModeFrom(
@@ -193,6 +198,7 @@ export function processCaptureSpeech(input: ProcessCaptureSpeechInput): CaptureS
     languageModel: input.languageModel,
     understandingContext: input.understandingContext,
     profile: input.profile,
+    transcription: input.transcription ?? null,
     session: input.userId
       ? {
           id: `cap-${Date.now()}`,
@@ -200,6 +206,20 @@ export function processCaptureSpeech(input: ProcessCaptureSpeechInput): CaptureS
           status: 'transcribed',
           startedAt: new Date().toISOString(),
           transcriptionAttempts: 0,
+          ...(input.transcription
+            ? {
+                language: input.transcription.language ?? undefined,
+                transcript: {
+                  text: input.text,
+                  confidence: input.transcription.confidence ?? undefined,
+                  language: input.transcription.language ?? undefined,
+                  provider: input.transcription.provider,
+                  providerVersion: input.transcription.providerVersion ?? undefined,
+                  durationMs: input.transcription.durationMs ?? undefined,
+                  createdAt: input.transcription.capturedAt,
+                },
+              }
+            : {}),
         }
       : undefined,
   });
@@ -281,7 +301,12 @@ export function processCaptureSpeech(input: ProcessCaptureSpeechInput): CaptureS
     mustNotCreateTask,
     requiresConfirmation,
     confidence: {
-      transcription: decision?.transcriptionConfidence ?? 'medium',
+      // The transport band wins when it gave one. A missing score stays
+      // 'unknown' rather than a default 'medium'.
+      transcription:
+        input.transcription && input.transcription.confidenceBand !== 'unknown'
+          ? input.transcription.confidenceBand
+          : decision?.transcriptionConfidence ?? 'medium',
       interpretation: decision?.interpretationConfidence ?? interpretation?.confidence ?? 'low',
       action: decision?.actionConfidence ?? 'low',
     },
@@ -289,6 +314,7 @@ export function processCaptureSpeech(input: ProcessCaptureSpeechInput): CaptureS
     evidenceTrail,
     interpretationId: interpretation?.id ?? 'none',
     sessionId: pipeline.session.id,
+    transcription: input.transcription ?? null,
     pipeline,
     decision,
     collection,

@@ -8,7 +8,7 @@
 
 export type SpeechRecognitionResultLike = {
   isFinal: boolean;
-  0?: { transcript?: string };
+  0?: { transcript?: string; confidence?: number };
 };
 
 export type SpeechRecognitionEventLike = {
