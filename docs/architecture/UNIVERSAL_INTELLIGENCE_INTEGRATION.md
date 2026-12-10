@@ -22,6 +22,19 @@ The CPU Tasks brain and `GET /api/claude/v1/day` now call
 through the day route. A surface label (`today`, `claude.read_day`) is not
 evidence: it does not change the reasoning.
 
+A surface that owns the day model passes the real V3 inputs through
+`CpuInput.dayModel`: clock, time zone, remaining window, work-end minute,
+history and runtime. When a surface gives only `remainingMinsToday`, the CPU
+derives the window from it and says so in its evidence
+(`window=derived_from_remaining_mins`). When there is no window at all, V3 is
+reported as unavailable and the consensus is `incomplete`.
+
+The CPU cycle returns the reasoning object itself as
+`operationalReasoning`, so callers and tests compare the object instead of
+parsing observation strings. `lib/cpu/__tests__/cpuOperationalReasoning.test.ts`
+asserts that a CPU cycle and the day-read path over the same snapshot and the
+same day inputs produce equal reasoning.
+
 ### Pipeline contract
 
 Input: one `UniversalContextSnapshot`, the day, the IANA time zone, and
@@ -129,6 +142,10 @@ Coverage added:
   two surfaces gives equal reasoning; determinism; V3 unavailable never reads
   clear; partial coverage is incomplete; explicit overlap stays separate from
   unverifiable movement.
+- `lib/cpu/__tests__/cpuOperationalReasoning.test.ts` — the CPU path supplies
+  real V3 inputs and returns exactly the same reasoning object as the day-read
+  path; derived windows are labelled; a missing window keeps V3 unavailable and
+  the consensus incomplete; different evidence changes the reasoning.
 - `lib/thinking/__tests__/placementOutcomePersistence.test.ts` — closes an open
   prediction without minutes; writes an outcome-only row; no client means no
   success; expiry writes `expired`; the read model counts all five outcomes and

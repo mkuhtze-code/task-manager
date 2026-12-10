@@ -71,6 +71,8 @@ export function processCpuInteraction(
       ...decision,
       evidence: [...decision.evidence, ...behavioralEvidence],
     },
+    // One cycle reads one reasoning result. The Tasks brain owns its assembly.
+    operationalReasoning: contributions.find((contribution) => contribution.reasoning)?.reasoning ?? null,
   };
 }
 

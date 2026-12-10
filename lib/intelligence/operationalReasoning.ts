@@ -173,7 +173,7 @@ function snapshotTaskToTask(
  * Map an instant to the same wall clock the caller's `now` uses. V3 packing is
  * wall-clock arithmetic, so commitments and `now` must share one frame.
  */
-function instantToWallClock(instant: Date, timeZone: string): Date {
+export function toWallClockDate(instant: Date, timeZone: string): Date {
   try {
     const parts = new Intl.DateTimeFormat('en-CA', {
       timeZone,
@@ -196,9 +196,9 @@ function commitmentsFromSnapshot(snapshot: UniversalContextSnapshot, timeZone: s
     .filter((meeting) => Boolean(meeting.startAt) && Number(meeting.durationMins ?? 0) > 0)
     .filter((meeting) => !['cancelled', 'completed', 'no_show'].includes((meeting.status ?? '').toLowerCase()))
     .map((meeting) => {
-      const start = instantToWallClock(new Date(meeting.startAt as string), timeZone);
+      const start = toWallClockDate(new Date(meeting.startAt as string), timeZone);
       const end = meeting.endAt
-        ? instantToWallClock(new Date(meeting.endAt), timeZone)
+        ? toWallClockDate(new Date(meeting.endAt), timeZone)
         : new Date(start.getTime() + Number(meeting.durationMins) * 60000);
       return { start, end };
     });
@@ -206,8 +206,8 @@ function commitmentsFromSnapshot(snapshot: UniversalContextSnapshot, timeZone: s
     .filter((event) => !event.allDay)
     .filter((event) => !['cancelled', 'declined'].includes((event.status ?? '').toLowerCase()))
     .map((event) => ({
-      start: instantToWallClock(new Date(event.startAt), timeZone),
-      end: instantToWallClock(new Date(event.endAt ?? event.startAt), timeZone),
+      start: toWallClockDate(new Date(event.startAt), timeZone),
+      end: toWallClockDate(new Date(event.endAt ?? event.startAt), timeZone),
     }))
     .filter((commitment) =>
       Number.isFinite(commitment.start.getTime()) &&
@@ -363,6 +363,11 @@ function domainContributions(
     };
   }
   return out;
+}
+
+/** Minutes since midnight on a wall-clock Date (UTC fields carry the clock). */
+export function wallClockMinutes(date: Date): number {
+  return date.getUTCHours() * 60 + date.getUTCMinutes();
 }
 
 /**
