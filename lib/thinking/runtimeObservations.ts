@@ -92,6 +92,8 @@ export type RuntimeObservations = {
   workLeaves: WorkLeaf[];
   /** Clock the caller measured with, or null when it did not supply one. */
   asOf: string | null;
+  /** IANA time zone the caller reasoned in, or null when it did not say. */
+  timeZone: string | null;
 };
 
 export type TaskSignals = {
@@ -398,6 +400,7 @@ function computeRuntimeObservations(
     multiChannel,
     workLeaves,
     asOf: options?.updatedAt ?? null,
+    timeZone: options?.timezone ?? null,
   };
 }
 

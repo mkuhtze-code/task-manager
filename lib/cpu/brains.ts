@@ -14,7 +14,12 @@ import type {
   UniversalContext,
 } from './types';
 import type { InteractionResult } from '@/lib/engine/interactionTypes';
-import { buildUniversalOperationalAssessment } from '@/lib/intelligence/operationalAssessment';
+import {
+  buildOperationalReasoning,
+  toWallClockDate,
+  wallClockMinutes,
+} from '@/lib/intelligence/operationalReasoning';
+import { localDateStrInTimeZone } from '@/lib/travelContext';
 
 function contribution(
   brain: CpuBrain['id'],
@@ -162,14 +167,44 @@ const speechBrain: CpuBrain = {
 
 const tasksBrain: CpuBrain = {
   id: 'tasks',
-  contribute(_input, context, interaction) {
+  contribute(input, context, interaction) {
     const req = interaction.request;
     const action = interaction.action;
     const slice = context.snapshot.slices.tasks;
-    const operationalAssessment = buildUniversalOperationalAssessment(context.snapshot, {
-      day: context.work.today.date ?? new Date(context.nowIso).toISOString().slice(0, 10),
-      timeZone: context.snapshot.timeZone ?? 'UTC',
+    // One shared reasoning pipeline for every surface. The Tasks brain reports
+    // its result; it does not run a separate assessment path.
+    //
+    // V3 needs a real clock, a real window and the workspace zone. A surface
+    // that owns the day model passes them in `dayModel`. Without them the
+    // remaining window is derived from the context, and V3 reports itself as
+    // unavailable rather than pretending the day is clear.
+    const timeZone = input.dayModel?.timeZone ?? context.snapshot.timeZone ?? 'UTC';
+    const nowInstant = input.dayModel?.now
+      ? new Date(input.dayModel.now)
+      : new Date(context.nowIso);
+    const nowWall = toWallClockDate(nowInstant, timeZone);
+    const day = context.work.today.date ?? localDateStrInTimeZone(nowInstant, timeZone);
+    const remainingWindowMins =
+      input.dayModel?.remainingWindowMins ??
+      context.work.today.remainingMins ??
+      context.constraints.remainingMinsToday ??
+      null;
+    const workEndMins =
+      input.dayModel?.workEndMins ??
+      (remainingWindowMins != null
+        ? wallClockMinutes(nowWall) + Math.max(0, remainingWindowMins)
+        : null);
+    const reasoning = buildOperationalReasoning({
+      snapshot: context.snapshot,
+      day,
+      timeZone,
+      now: nowWall,
+      remainingWindowMins,
+      ...(workEndMins != null ? { workEndMins } : {}),
+      history: input.dayModel?.history ?? [],
+      runtime: input.dayModel?.runtime ?? null,
     });
+    const operationalAssessment = reasoning.operationalAssessment;
     const observations: CpuObservation[] = [
       observation(
         'tasks',
@@ -184,6 +219,19 @@ const tasksBrain: CpuBrain = {
       `workspace_assessment=${operationalAssessment.summary.status};fixed=${operationalAssessment.summary.fixedCommitments};overlaps=${operationalAssessment.summary.overlapConflicts};transitions=${operationalAssessment.summary.transitionConflicts};coverage=${operationalAssessment.coverage.status}`,
       operationalAssessment.coverage.complete ? 'high' : 'medium',
       operationalAssessment.conflicts.map((item) => item.id),
+    ));
+    observations.push(observation(
+      'tasks',
+      reasoning.v3Day.supplied ? 'fact' : 'no_signal',
+      `v3_day_inputs=${reasoning.v3Day.supplied ? 'supplied' : 'unavailable'};clock=${input.dayModel?.now ? 'supplied' : 'context_clock'};window=${input.dayModel?.remainingWindowMins != null ? 'supplied' : remainingWindowMins != null ? 'derived_from_remaining_mins' : 'unavailable'};window_mins=${remainingWindowMins ?? 'unknown'};work_end_mins=${workEndMins ?? 'unknown'};time_zone=${timeZone}`,
+      reasoning.v3Day.supplied ? 'high' : 'low',
+    ));
+    observations.push(observation(
+      'tasks',
+      reasoning.consensus.status === 'clear' ? 'fact' : 'constraint',
+      `operational_reasoning=${reasoning.consensus.status};conflicts=${reasoning.consensus.conflictCount};unverifiable=${reasoning.consensus.unverifiableCount};v3_day=${reasoning.v3Day.status}`,
+      reasoning.consensus.status === 'unknown' ? 'low' : 'medium',
+      reasoning.consensus.reasons,
     ));
     if (req.action === 'create_task' || req.action === 'remind' || req.action === 'pickup') {
       observations.push(observation('tasks', 'decision', `task_intent=${req.action}`, req.confidence));
@@ -203,7 +251,7 @@ const tasksBrain: CpuBrain = {
         observations.push(observation('tasks', 'relationship', `tasks_linked_to_job_reference=${linkedTasks.length}`, slice.availability === 'available' ? 'high' : 'medium', linkedTasks.map((task) => task.id)));
       }
     }
-    return contribution('tasks', observations);
+    return { ...contribution('tasks', observations), reasoning };
   },
 };
 

@@ -35,12 +35,24 @@ describe('useSpeechToText live transcript', () => {
     act(() => result.current.start());
     act(() => FakeRecognition.latest?.onresult?.({
       resultIndex: 0,
-      results: [{ isFinal: true, 0: { transcript: 'Call Ben' } }, { isFinal: false, 0: { transcript: 'tomorrow' } }],
+      results: [
+        { isFinal: true, 0: { transcript: 'Call Ben', confidence: 0.72 } },
+        { isFinal: false, 0: { transcript: 'tomorrow' } },
+      ],
     }));
     expect(onTranscript).toHaveBeenLastCalledWith('Call Ben tomorrow');
 
     act(() => result.current.stop());
-    expect(onResult).toHaveBeenCalledWith('Call Ben tomorrow');
+    // The settled transcript carries the browser recogniser's own evidence.
+    expect(onResult).toHaveBeenCalledWith(
+      'Call Ben tomorrow',
+      expect.objectContaining({
+        path: 'web_speech',
+        provider: 'browser-web-speech',
+        confidence: 0.72,
+        confidenceBand: 'medium',
+      }),
+    );
     expect(onStopped).toHaveBeenCalledTimes(1);
   });
 

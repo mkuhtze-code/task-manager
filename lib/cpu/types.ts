@@ -26,6 +26,9 @@ import type { ContextReferenceResolution } from './referenceResolver';
 import type { SemanticEnvelope } from '@/lib/semantic-contract/envelope';
 import type { ActReasoningFrame } from './reconcile/actReasoning';
 import type { UniversalContextEvidence, UniversalContextSnapshot } from './context/contract';
+import type { OperationalReasoning } from '@/lib/intelligence/operationalReasoning';
+import type { HistoricalTask } from '@/lib/taskIntelligence';
+import type { RuntimeObservations } from '@/lib/thinking/runtimeObservations';
 
 export type CpuBrainId =
   | 'semantics'
@@ -52,9 +55,29 @@ export type CpuInterface =
   | 'android_auto'
   | 'unknown';
 
+/**
+ * Real V3 day inputs, supplied by the surface that owns the day model.
+ *
+ * The CPU does not fetch history or read a user's settings. When a surface has
+ * them, it passes them here so the shared reasoning pipeline can run Thinking
+ * V3 instead of reporting it as unavailable.
+ */
+export type CpuDayModelInput = {
+  /** Instant of this cycle. Defaults to the interaction context clock. */
+  now?: string | Date | null;
+  /** IANA zone of the workspace day. Defaults to the snapshot zone. */
+  timeZone?: string | null;
+  remainingWindowMins?: number | null;
+  workEndMins?: number | null;
+  history?: HistoricalTask[] | null;
+  runtime?: RuntimeObservations | null;
+};
+
 export type CpuInput = InteractionInput & {
   /** Multi-act semantic evidence from Capture; advisory and non-authoritative. */
   semanticEnvelope?: SemanticEnvelope;
+  /** Real day-model inputs so the Tasks brain can run Thinking V3. */
+  dayModel?: CpuDayModelInput;
   /** Real user behaviour observed after or around an interaction. */
   behavior?: BehaviorObservation[];
   /** Authenticated, bounded workspace snapshot supplied by a surface/service. */
@@ -206,6 +229,8 @@ export type CpuBrainContribution = {
   observations: CpuObservation[];
   relationships: CpuRelationshipCandidate[];
   evidence: LearningEvidence[];
+  /** The shared read-only reasoning result, when a brain produced one. */
+  reasoning?: OperationalReasoning;
 };
 
 export type CpuDecision = {
@@ -234,6 +259,11 @@ export type CpuCycleResult = {
   context: UniversalContext;
   contributions: CpuBrainContribution[];
   decision: CpuDecision;
+  /**
+   * The same reasoning object every other surface reads. Exposed so callers and
+   * tests can compare it without parsing observation strings.
+   */
+  operationalReasoning: OperationalReasoning | null;
 };
 
 export type CpuBrain = {

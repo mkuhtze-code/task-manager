@@ -9,9 +9,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import { DEFAULT_SPEECH_LOCALE, normalizeSpeechLocale } from '@/lib/speech/locale';
+import {
+  transcriptionEvidenceFromCloud,
+  type TranscriptionEvidence,
+} from '@/lib/speech/transcriptionEvidence';
 
 export type BlobSpeechHandlers = {
-  onResult: (text: string) => void;
+  /** The transcript and the provider evidence that produced it. */
+  onResult: (text: string, evidence: TranscriptionEvidence) => void;
   onError?: (error: string) => void;
   onStatus?: (status: 'idle' | 'recording' | 'transcribing') => void;
   /** STT endpoint. Default: /api/stt */
@@ -59,6 +64,7 @@ export function useBlobSpeechCapture({
   const chunksRef = useRef<BlobPart[]>([]);
   const streamRef = useRef<MediaStream | null>(null);
   const maxTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const recordingStartedAtRef = useRef<number | null>(null);
   const onResultRef = useRef(onResult);
   const onErrorRef = useRef(onError);
   const onStatusRef = useRef(onStatus);
@@ -115,6 +121,10 @@ export function useBlobSpeechCapture({
         text?: string;
         error?: string;
         not_configured?: boolean;
+        confidence?: number | string | null;
+        language?: string | null;
+        provider?: string | null;
+        providerVersion?: string | null;
       };
 
       if (!res.ok) {
@@ -127,7 +137,11 @@ export function useBlobSpeechCapture({
       }
       const text = (body.text ?? '').trim();
       if (!text) throw new Error('No speech recognised.');
-      onResultRef.current(text);
+      const startedAt = recordingStartedAtRef.current;
+      const evidence = transcriptionEvidenceFromCloud(body, {
+        durationMs: startedAt != null ? Date.now() - startedAt : null,
+      });
+      onResultRef.current(text, evidence);
     },
     [endpoint, language]
   );
@@ -189,6 +203,7 @@ export function useBlobSpeechCapture({
         }
       };
 
+      recordingStartedAtRef.current = Date.now();
       recorder.start(250);
       setIsListening(true);
       onStatusRef.current?.('recording');

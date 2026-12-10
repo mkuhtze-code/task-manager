@@ -8,7 +8,13 @@
  * Duration training stays restricted to clean done rows with measured minutes.
  */
 
-export type PlacementOutcomeKind = 'done' | 'partial' | 'carry' | 'skip' | 'unknown';
+export type PlacementOutcomeKind =
+  | 'done'
+  | 'partial'
+  | 'carry'
+  | 'skip'
+  | 'expired'
+  | 'unknown';
 
 export type PlacementOutcomeRow = {
   taskText?: string | null;
@@ -24,6 +30,8 @@ export type PlacementOutcomeCounts = {
   partial: number;
   carry: number;
   skip: number;
+  /** Closed by the expiry horizon without an expressed outcome. */
+  expired: number;
   unknown: number;
 };
 
@@ -32,11 +40,14 @@ export type PlacementOutcomeSummary = PlacementOutcomeCounts & {
   cleanDurationCount: number;
   /** (carry + skip) / total, or null when there are no rows. */
   carryOrSkipRate: number | null;
+  /** (carry + skip + expired) / total, or null when there are no rows. */
+  unresolvedRate: number | null;
   byCluster: Record<
     string,
     PlacementOutcomeCounts & {
       cleanDurationCount: number;
       carryOrSkipRate: number | null;
+      unresolvedRate: number | null;
     }
   >;
 };
@@ -48,6 +59,7 @@ export function normalizePlacementOutcome(
   if (kind === 'partial') return 'partial';
   if (kind === 'carry' || kind === 'carried') return 'carry';
   if (kind === 'skip' || kind === 'skipped') return 'skip';
+  if (kind === 'expired') return 'expired';
   return 'unknown';
 }
 
@@ -65,7 +77,7 @@ export function isCleanDurationOutcome(row: PlacementOutcomeRow): boolean {
 }
 
 function emptyCounts(): PlacementOutcomeCounts {
-  return { total: 0, done: 0, partial: 0, carry: 0, skip: 0, unknown: 0 };
+  return { total: 0, done: 0, partial: 0, carry: 0, skip: 0, expired: 0, unknown: 0 };
 }
 
 function addRow(counts: PlacementOutcomeCounts, kind: PlacementOutcomeKind) {
@@ -76,6 +88,11 @@ function addRow(counts: PlacementOutcomeCounts, kind: PlacementOutcomeKind) {
 function rate(counts: PlacementOutcomeCounts): number | null {
   if (counts.total === 0) return null;
   return (counts.carry + counts.skip) / counts.total;
+}
+
+function unresolvedRate(counts: PlacementOutcomeCounts): number | null {
+  if (counts.total === 0) return null;
+  return (counts.carry + counts.skip + counts.expired) / counts.total;
 }
 
 export function summarizePlacementOutcomes(
@@ -106,6 +123,7 @@ export function summarizePlacementOutcomes(
       ...counts,
       cleanDurationCount: clusterClean.get(label) ?? 0,
       carryOrSkipRate: rate(counts),
+      unresolvedRate: unresolvedRate(counts),
     };
   }
 
@@ -113,6 +131,7 @@ export function summarizePlacementOutcomes(
     ...overall,
     cleanDurationCount,
     carryOrSkipRate: rate(overall),
+    unresolvedRate: unresolvedRate(overall),
     byCluster,
   };
 }

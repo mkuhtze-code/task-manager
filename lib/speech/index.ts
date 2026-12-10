@@ -45,6 +45,18 @@ export {
   extractTemporals,
 } from './normalise';
 
+export {
+  transcriptionConfidenceBand,
+  transcriptionEvidenceFromCloud,
+  transcriptionEvidenceFromWebSpeech,
+  describeTranscriptionEvidence,
+} from './transcriptionEvidence';
+export type {
+  TranscriptionPath,
+  TranscriptionConfidenceBand,
+  TranscriptionEvidence,
+} from './transcriptionEvidence';
+
 export { repairTranscript, DOMAIN_PACKS } from './sttRepair';
 export type { DomainPackId } from './sttRepair';
 export { domainPackScore, allDomainTerms } from './domainPacks';

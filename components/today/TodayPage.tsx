@@ -68,7 +68,7 @@ import { isReliableActualMins, resolveActualForLearning, trainableActualMins, du
 import { buildCompletionPatch } from '@/lib/today/completionPatch';
 import { suggestEstimate, type HistoricalTask } from '@/lib/taskIntelligence';
 import { logCapturePrediction } from '@/lib/thinking/evidence/predictionLog';
-import { hydratePredictionBuffer } from '@/lib/thinking/evidence';
+import { hydratePredictionBuffer, persistPlacementOutcome } from '@/lib/thinking/evidence';
 import { closeCompletionLoop } from '@/lib/thinking/evidence/closeCompletionLoop';
 import { decidePersonalGravity, LOOKBACK_DAYS } from '@/lib/thinking/decisions/personalGravity';
 import { parseThought, type ThoughtParts } from '@/lib/unifiedInput/parse';
@@ -577,6 +577,12 @@ export function TodayPage() {
     history,
     userProfile,
     now,
+    // Today builds its day from local wall-clock arithmetic, so the browser
+    // zone is its true reasoning zone. V3 recency and staleness need it.
+    timeZone:
+      typeof Intl !== 'undefined'
+        ? Intl.DateTimeFormat().resolvedOptions().timeZone ?? null
+        : null,
     taskText,
     captureJobId,
     gravityDecision,
@@ -1958,6 +1964,18 @@ export function TodayPage() {
                 : t
             )
           );
+          // The plan write succeeded, so the outcome can be recorded. It is
+          // outcome-only evidence: no measured minutes, so no duration training.
+          const partialOutcome = await persistPlacementOutcome({
+            userId: session.user.id,
+            taskId: task.id,
+            taskText: task.text,
+            estimateMins: task.estimate_mins,
+            outcomeKind: 'partial',
+          });
+          if (!partialOutcome.persisted) {
+            console.warn('[TodayPage] Partial outcome was not recorded:', partialOutcome.reason);
+          }
           refreshDayModel();
           // Preserve spent minutes on the task for the next work session.
           // Partial outcomes are not clean completion evidence and must not train duration.
@@ -1994,6 +2012,18 @@ export function TodayPage() {
                 : t
             )
           );
+          // Carry and skip are real outcomes. Record them so the loop is not
+          // inferred later from timestamps alone.
+          const placementOutcome = await persistPlacementOutcome({
+            userId: session.user.id,
+            taskId: task.id,
+            taskText: task.text,
+            estimateMins: task.estimate_mins,
+            outcomeKind: u.outcome === 'carried' ? 'carry' : 'skip',
+          });
+          if (!placementOutcome.persisted) {
+            console.warn('[TodayPage] Placement outcome was not recorded:', placementOutcome.reason);
+          }
           refreshDayModel();
         }
 

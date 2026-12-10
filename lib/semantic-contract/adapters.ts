@@ -81,6 +81,20 @@ export function fromSpeechInterpretation(
     normalizedText: interpretation.normalisedText,
     interpretationId: interpretation.id,
     transcriptionConfidence: interpretation.transcriptionConfidence,
+    // Provider provenance survives the whole microphone → compiler path.
+    ...(interpretation.transcription
+      ? {
+          transcription: {
+            path: interpretation.transcription.path,
+            provider: interpretation.transcription.provider,
+            providerVersion: interpretation.transcription.providerVersion,
+            language: interpretation.transcription.language,
+            confidence: interpretation.transcription.confidence,
+            confidenceBand: interpretation.transcription.confidenceBand,
+            durationMs: interpretation.transcription.durationMs,
+          },
+        }
+      : {}),
   };
   const acts = (semantic?.acts ?? []).map((act) => speechActToEnvelope(act, source));
   // The speech normaliser can retain an explicit correction even when the
