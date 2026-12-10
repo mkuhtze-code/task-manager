@@ -745,7 +745,7 @@ begin
 end $$;
 
 -- today_fit_eod_policy: preserve Phase 1 behaviour for existing users.
-do $
+do $$
 begin
   if not exists (
     select 1 from pg_constraint
@@ -755,7 +755,7 @@ begin
       add constraint user_settings_today_fit_eod_policy_check
       check (today_fit_eod_policy in ('allow_start_carry', 'strict_finish'));
   end if;
-end $;
+end $$;
 
 -- sort_mode: normalize any legacy values to a supported mode, then pin
 -- the constraint to the app's six modes. Legacy values from the old
