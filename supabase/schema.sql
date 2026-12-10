@@ -1500,3 +1500,53 @@ create index if not exists feedback_replies_created_at_idx on feedback_replies (
 create index if not exists error_logs_created_at_idx on error_logs (created_at);
 create index if not exists error_logs_unresolved_partial_idx on error_logs (resolved) where not resolved;
 create index if not exists push_subscriptions_user_id_idx on push_subscriptions (user_id);
+
+-- ── Storage quota guard ───────────────────────────────────────────
+-- Hard quota check used by the media triggers. The quota columns are added
+-- by the storage-quota migration, so the body reads them at call time.
+-- This function existed only in the live project. Without it here, the
+-- REVOKE in 20261201110000_restrict_oauth_tokens_to_mcp.sql fails on a fresh
+-- database, so the definition is copied from the live catalog.
+create or replace function public.assert_user_storage_available(
+  p_user_id uuid,
+  p_additional_bytes bigint
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  used bigint;
+  lim bigint;
+begin
+  if p_user_id is null or coalesce(p_additional_bytes, 0) <= 0 then
+    return;
+  end if;
+
+  select
+    coalesce(storage_used_bytes, 0),
+    coalesce(storage_limit_bytes, 32212254720)
+  into used, lim
+  from public.user_settings
+  where user_id = p_user_id;
+
+  if not found then
+    used := 0;
+    lim := 32212254720;
+  end if;
+
+  if used + p_additional_bytes > lim then
+    raise exception 'storage_quota_exceeded'
+      using errcode = 'check_violation',
+            detail = format(
+              'used=%s limit=%s additional=%s',
+              used, lim, p_additional_bytes
+            ),
+            hint = 'Free space in Account or delete media before uploading more.';
+  end if;
+end;
+$$;
+
+revoke all on function public.assert_user_storage_available(uuid, bigint) from public;
+grant execute on function public.assert_user_storage_available(uuid, bigint) to service_role;
