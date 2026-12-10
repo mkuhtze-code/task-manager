@@ -136,6 +136,24 @@ export function detectCorrections(text: string): { text: string; corrections: Co
     });
     return String(corrected).trim().replace(/^definitely\s+/i, '');
   });
+  // A clock value can be corrected by itself: "take the cake out at three—
+  // sorry, four". Replace only the time, never the act that holds it.
+  const clockValue = '(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|midnight|\\d{1,2}(?::\\d{2})?\\s*(?:a\\.?m\\.?|p\\.?m\\.?)?)';
+  const clockCorrection = new RegExp(
+    `\\b(at\\s+)?${clockValue}\\s*(?:—|–|,|-)\\s*(?:sorry|actually|no(?:,?\\s+wait)?)\\s*,?\\s*(${clockValue})\\b`,
+    'gi',
+  );
+  working = working.replace(clockCorrection, (full, at, correctedValue) => {
+    const corrected = String(correctedValue).trim();
+    corrections.push({
+      marker: 'sorry',
+      originalRaw: String(full).trim(),
+      correctedRaw: corrected,
+      facet: 'time',
+      confidence: 'high',
+    });
+    return `${at ? String(at) : ''}${corrected}`;
+  });
   // Bare "wait" is discourse (plan revision), not a mid-span correction marker.
   // Only "wait no / wait actually / wait I mean" count as correction.
   // Temporal corrections replace only the superseded date/time facet.
@@ -203,11 +221,18 @@ export function detectCorrections(text: string): { text: string; corrections: Co
   const noSwap = /\b(.{1,25}?)\s*(?:,|—|–|-)\s*no\b\s*(?:,|—|–|-)?\s+(.{1,25}?)(?=[.!?]|$)/gi;
   working = working.replace(noSwap, (full, original, corrected) => {
     const o = String(original).trim();
-    const c = String(corrected).trim();
+    let c = String(corrected).trim();
     if (!o || !c || o.toLowerCase() === c.toLowerCase()) return full;
     if (/^(?:no|nope|nah)$/i.test(o) || /^(?:no|nope|nah)$/i.test(c)) return full;
     if (o.split(/\s+/).length > 6 || c.split(/\s+/).length > 6) return full;
     if (/\b(?:said|say|told|tell|answered)\b/i.test(o)) return full;
+    // "the one by the museum" names a new instance of the replaced thing.
+    // Keep the original head noun so the corrected phrase keeps its kind.
+    const demonstrative = c.match(/^((?:the|a|an)\s+)one\b([\s\S]*)$/i);
+    if (demonstrative) {
+      const head = o.match(/^([\p{L}][\p{L}'’-]*)/u)?.[1];
+      if (head) c = `${demonstrative[1]}${head}${demonstrative[2]}`;
+    }
     corrections.push({
       marker: 'no',
       originalRaw: o,
@@ -217,6 +242,10 @@ export function detectCorrections(text: string): { text: string; corrections: Co
     });
     return c;
   });
+  // A value correction can start with the determiner that already sits before
+  // the replaced span: "...near the station—no, the one by the museum" would
+  // otherwise join as "...near thethe one...". One determiner is correct.
+  working = working.replace(/\b(the|a|an)\s*\1\b/gi, '$1');
   return { text: collapseWhitespace(working), corrections };
 }
 

@@ -207,6 +207,26 @@ function resolveOne(
   return { pronoun: p, resolvedTo: null, candidateIds: [], confidence: 'low', requiresClarification: true };
 }
 
+/** The object an imperative already named: "place the legend …". */
+function leadingObjectNounPhrase(act: SemanticAct): string | null {
+  const object = act.objectText?.trim();
+  if (!object) return null;
+  const match = object.match(
+    /^(?:the|a|an|this|that|these|those|my|your|our|their|his|her|its)\s+[\p{L}][\p{L}'’-]*/iu
+  );
+  return match?.[0] ?? null;
+}
+
+/** The noun phrase a condition introduces: "if the audit fails, flag it". */
+function conditionAntecedent(act: SemanticAct): string | null {
+  const raw = act.condition?.raw;
+  if (!raw) return null;
+  const match = raw.match(
+    /\b(?:the|a|an|this|that|these|those|my|your|our|their|his|her|its)\s+[\p{L}][\p{L}'’-]*/iu
+  );
+  return match?.[0] ?? null;
+}
+
 function peopleNamedInCurrentAct(act: SemanticAct): PriorEntity[] {
   const object = act.objectText?.trim() ?? '';
   const named = new Set<string>();
@@ -291,6 +311,14 @@ export function resolveReferencesInActs(
         pronoun.toLowerCase() === listener &&
         /^\s+(?:that\s+)?(?:i|we)(?:'d|’d|\s+would|\s+will|'ll|’ll)\b/i.test(after)
       ) {
+        continue;
+      }
+      // A pronoun inside a time or alternative adjunct ("not before it",
+      // "before adding it", "rather than paying it") does not name a missing
+      // task object. The act already has its own object, so the adjunct must
+      // not force a clarification.
+      const prefix = act.rawSpan.slice(0, idx);
+      if (/\b(?:before|after|until|since|rather\s+than|instead\s+of)\s+(?:[\p{L}'’-]+\s+){0,2}$/iu.test(prefix)) {
         continue;
       }
       // "this Friday / this afternoon / this week" is temporal, not anaphora.
@@ -393,6 +421,37 @@ export function resolveReferencesInActs(
             : { pronoun, resolvedTo: null, candidateIds: [], confidence: 'low', requiresClarification: true }
         );
         continue;
+      }
+      // Same-act binding: a later "it" or "them" refers to the object the
+      // imperative already named ("place the legend … keep it outside").
+      if (/^(it|them)$/i.test(pronoun)) {
+        const ownObject = leadingObjectNounPhrase(act);
+        if (ownObject) {
+          const at = act.rawSpan.toLocaleLowerCase().indexOf(ownObject.toLocaleLowerCase());
+          if (at >= 0 && at < idx) {
+            refs.push({
+              pronoun,
+              resolvedTo: ownObject,
+              candidateIds: [ownObject],
+              confidence: 'medium',
+              requiresClarification: false,
+            });
+            continue;
+          }
+        }
+        // A conditional names the thing the following act acts on:
+        // "if the audit fails, flag it for review".
+        const antecedent = conditionAntecedent(act);
+        if (antecedent) {
+          refs.push({
+            pronoun,
+            resolvedTo: antecedent,
+            candidateIds: [antecedent],
+            confidence: 'medium',
+            requiresClarification: false,
+          });
+          continue;
+        }
       }
       refs.push(resolveOne(pronoun, referencePriors, act.rawSpan, ctx, previousObject));
     }

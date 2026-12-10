@@ -103,6 +103,37 @@ describe('cleanCaptureTranscript', () => {
       .toBeNull();
   });
 
+  it('learns a typed review edit only when it looks like a spelling correction', () => {
+    expect(learnCaptureSpeechCorrection(
+      'Call Hendreson about the quote',
+      'Call Henderson about the quote',
+      ['Henderson'],
+      { requireTypoShape: true },
+    )).toEqual({ source: 'hendreson', target: 'Henderson' });
+
+    // Ordinary rewording is not a correction, even when it names a known term.
+    expect(learnCaptureSpeechCorrection(
+      'Call Henderson about the quote',
+      'Phone Henderson about the quote',
+      ['Henderson'],
+      { requireTypoShape: true },
+    )).toBeNull();
+    // A change too far from the known term is a different word, not a typo.
+    expect(learnCaptureSpeechCorrection(
+      'Call the client about it',
+      'Call Henderson about it',
+      ['Henderson'],
+      { requireTypoShape: true },
+    )).toBeNull();
+    // A correction must land on a workspace term.
+    expect(learnCaptureSpeechCorrection(
+      'Call Hendreson about the quote',
+      'Call Henderson about the quote',
+      [],
+      { requireTypoShape: true },
+    )).toBeNull();
+  });
+
   it('does not rewrite ordinary operational wording', () => {
     expect(cleanCaptureTranscript('Then call Ben before the delivery and after that inspect the site'))
       .toBe('Then call Ben before the delivery and after that inspect the site.');

@@ -12,6 +12,7 @@ import {
 import { detectCaptureCollection } from './collectionBridge';
 import { interpretCapture } from '@/lib/capture/interpret';
 import type { CaptureInterpretation } from '@/lib/capture/proposal';
+import type { CaptureSpeechCorrectionEntry } from '@/lib/capture/speechDictionary';
 
 export const CAPTURE_CONTRACT_VERSION = 1 as const;
 
@@ -21,6 +22,12 @@ export type CaptureContractInput = Omit<ProcessCaptureSpeechInput, 'text'> & {
   requestId: string;
   source: CaptureSource;
   text: string;
+  /**
+   * Durable accepted corrections. Passing them here keeps this boundary on the
+   * same learned lexicon as typed Capture instead of introducing a second
+   * rewrite path.
+   */
+  acceptedCorrections?: readonly CaptureSpeechCorrectionEntry[] | null;
 };
 
 export type CaptureProposalStatus =
@@ -128,6 +135,7 @@ export function createCaptureContractSession() {
       source: normalizedInput.source === 'typed' ? 'text' : 'speech_transcript',
       todayIso: normalizedInput.todayIso,
       languageModel: normalizedInput.languageModel,
+      acceptedCorrections: normalizedInput.acceptedCorrections,
       understandingContext: normalizedInput.understandingContext,
       profile: normalizedInput.profile,
       userId: normalizedInput.userId,

@@ -23,7 +23,10 @@ export const ACTION_VERBS = [
   'sort', 'arrange', 'reschedule', 'renew', 'refill', 'reserve',
   'find', 'shorten', 'compare', 'save', 'record', 'back up', 'put', 'use',
   'add', 'run', 'export', 'reconcile', 'patch', 'restart', 'request',
-  'copy', 'decide', 'recommend', 'list', 'notify',
+  'copy', 'decide', 'recommend', 'list', 'notify', 'place', 'flag',
+  // Causative revision: "make the poster quieter". "make sure" is still an
+  // action; "make that urgent" stays a priority modifier, not a new verb.
+  'make',
   // Errands and movement
   'pick up', 'pickup', 'pick', 'grab', 'collect', 'fetch', 'get', 'buy', 'purchase',
   'drop off', 'dropoff', 'drop', 'deliver', 'take', 'leave', 'return',
@@ -33,9 +36,21 @@ export const ACTION_VERBS = [
   'attend', 'attending',
 ] as const;
 
+/**
+ * A few verbs have a non-action use that must not become a verb match.
+ * "make it clearer" and "make that urgent" use "make" as a linking or
+ * priority word; only a named object ("make the poster quieter") is a
+ * causative revision.
+ */
+const ACTION_VERB_PATTERN_OVERRIDES: Record<string, string> = {
+  make: 'make(?!\\s+(?:it|that|this)\\b)',
+};
+
 /** Regex source without the outer group; safe to embed in a larger pattern. */
 export const ACTION_VERB_SOURCE_INNER = ACTION_VERBS
-  .map((verb) => verb.replace(/ /g, '\\s+'))
+  .map((verb) =>
+    (ACTION_VERB_PATTERN_OVERRIDES[verb] ?? verb).replace(/ /g, '\\s+')
+  )
   .join('|');
 
 /** Regex source with one capturing outer group (the matched verb). */

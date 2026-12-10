@@ -22,6 +22,85 @@ describe('interpretCapture — one deterministic interpretation entry', () => {
     });
   });
 
+  it('keeps the motivating context in the source span of a sole act', () => {
+    const result = interpretCapture({
+      text: "The membrane looks blistered in two spots; take photos for the report, but don't patch it before the inspector arrives.",
+      source: 'text',
+      todayIso: TODAY,
+    });
+
+    expect(result.proposals).toHaveLength(1);
+    expect(result.proposals[0].summary.toLowerCase()).toContain('take photos');
+    expect(result.proposals[0].sourceText?.toLowerCase()).toContain('membrane');
+    expect(result.proposals[0].sourceText?.toLowerCase()).toContain('two spots');
+    // Evidence is a verbatim slice of the dump, not rebuilt copy.
+    expect(
+      "The membrane looks blistered in two spots; take photos for the report, but don't patch it before the inspector arrives."
+        .includes(result.proposals[0].sourceText ?? '')
+    ).toBe(true);
+  });
+
+  it('attaches only unowned context and never a sibling act', () => {
+    const result = interpretCapture({
+      text: 'Reconcile the statement today; if the transfer is missing, ask the bank before marking the invoice unpaid.',
+      source: 'text',
+      todayIso: TODAY,
+    });
+
+    const ask = result.proposals.find((proposal) => /ask the bank/i.test(proposal.summary));
+    const reconcile = result.proposals.find((proposal) => /reconcile/i.test(proposal.summary));
+    expect(ask?.sourceText?.toLowerCase()).toContain('transfer');
+    expect(ask?.sourceText?.toLowerCase()).not.toContain('reconcile');
+    expect(reconcile?.sourceText?.toLowerCase()).not.toContain('ask the bank');
+  });
+
+  it('keeps a trailing constraint with the act it limits', () => {
+    const result = interpretCapture({
+      text: 'If the 6:10 train is cancelled, find another route; otherwise leave the booking alone.',
+      source: 'text',
+      todayIso: TODAY,
+    });
+
+    expect(result.proposals).toHaveLength(1);
+    expect(result.proposals[0].summary.toLowerCase()).toContain('route');
+    expect(result.proposals[0].sourceText?.toLowerCase()).toContain('booking');
+  });
+
+  it('attaches trailing constraint evidence even when a sibling act exists', () => {
+    const result = interpretCapture({
+      text: "The export fails only when the filename contains an ampersand; record that pattern, don't change the files yet.",
+      source: 'text',
+      todayIso: TODAY,
+    });
+
+    const record = result.proposals.find((proposal) => /record/i.test(proposal.summary));
+    expect(record?.sourceText?.toLowerCase()).toContain('files');
+    const failing = result.proposals.find((proposal) => /export fails/i.test(proposal.summary));
+    expect(failing?.sourceText?.toLowerCase()).not.toContain('files');
+  });
+
+  it('keeps a corrected destination at its original kind', () => {
+    const result = interpretCapture({
+      text: 'Drop the keys at the hotel near the station—no, the one by the museum.',
+      source: 'text',
+      todayIso: TODAY,
+    });
+
+    expect(result.proposals[0].summary.toLowerCase()).toContain('hotel by the museum');
+  });
+
+  it('does not turn a stated limit into a commitment claim', () => {
+    const result = interpretCapture({
+      text: "They asked whether we can refund delivery, and I told them I'd check, not that we'd do it.",
+      source: 'text',
+      todayIso: TODAY,
+    });
+
+    const summaries = result.proposals.map((proposal) => proposal.summary).join(' ');
+    expect(summaries.toLowerCase()).toContain('check');
+    expect(summaries.toLowerCase()).not.toContain('do it');
+  });
+
   it('interprets a multi-act day dump as ordered proposals in the same shape', () => {
     const result = interpretCapture({
       text: 'Prepare the weekly toolbox talk about 20 minutes.\nCall the scaffold yard about next week\'s delivery.\nWrite up the concrete test results about 35 minutes.',
@@ -214,6 +293,66 @@ describe('interpretCapture — one deterministic interpretation entry', () => {
     expect(result.proposals[0].operation).toBe('create');
   });
 
+
+  it('treats a causative revision as the act and keeps its no-change tail as evidence', () => {
+    const result = interpretCapture({
+      text: 'Make the banner calmer and keep the footer as it is.',
+      source: 'text',
+      todayIso: TODAY,
+    });
+
+    expect(result.proposals).toHaveLength(1);
+    expect(result.proposals[0].blocked).toBe(false);
+    expect(result.proposals[0].summary).toMatch(/make the banner calmer/i);
+    expect(result.proposals[0].sourceText?.toLowerCase()).toContain('footer');
+  });
+
+  it('binds a second object pronoun to the object the same act named', () => {
+    const result = interpretCapture({
+      text: 'Place the tray beside the sink and keep it away from the heat.',
+      source: 'text',
+      todayIso: TODAY,
+    });
+
+    expect(result.proposals).toHaveLength(1);
+    expect(result.proposals[0].blocked).toBe(false);
+    expect(result.proposals[0].reason).toBe('positive_action');
+  });
+
+  it('binds a pronoun to the noun a condition introduces', () => {
+    const result = interpretCapture({
+      text: 'If the pump fails, flag it for inspection.',
+      source: 'text',
+      todayIso: TODAY,
+    });
+
+    expect(result.proposals).toHaveLength(1);
+    expect(result.proposals[0].blocked).toBe(false);
+    expect(result.proposals[0].summary).toMatch(/flag it for inspection/i);
+    expect(result.proposals[0].sourceText?.toLowerCase()).toContain('pump');
+  });
+
+  it('never stages a negated condition clause as its own task', () => {
+    const result = interpretCapture({
+      text: 'If the sample does not fit, flag it rather than forcing it.',
+      source: 'text',
+      todayIso: TODAY,
+    });
+
+    expect(result.proposals).toHaveLength(1);
+    expect(result.proposals[0].blocked).toBe(false);
+    expect(result.proposals.some((proposal) => /does not fit/i.test(proposal.summary))).toBe(false);
+  });
+
+  it('keeps a bare pronoun revision blocked when no antecedent exists', () => {
+    const result = interpretCapture({
+      text: 'Make it clearer.',
+      source: 'text',
+      todayIso: TODAY,
+    });
+
+    expect(result.proposals.every((proposal) => proposal.blocked)).toBe(true);
+  });
 
   it('extracts the requested warranty follow-up from the message body', () => {
     const result = interpretCapture({

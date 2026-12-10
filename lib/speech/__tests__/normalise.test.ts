@@ -46,6 +46,13 @@ describe('corrections / backtracking', () => {
     expect(text.toLowerCase()).toMatch(/four/);
   });
 
+  it('keeps one determiner when a corrected value starts with one', () => {
+    const { text } = detectCorrections(
+      'Drop the keys at the hotel near the station—no, the one by the museum.'
+    );
+    expect(text).toBe('Drop the keys at the hotel by the museum.');
+  });
+
   it('preserves a weekday correction expressed as no wait', () => {
     const { text, corrections } = detectCorrections(
       'Email Alex on Wednesday, no wait, Thursday. Call Sam at 3pm.'

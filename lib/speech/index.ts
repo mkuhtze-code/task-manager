@@ -77,6 +77,7 @@ export type { CloudSttConfig } from './providers';
 export {
   createSpeechLearningEvent,
   recordSpeechCorrection,
+  learnAcceptedTokenCorrections,
   observeConfirmedInterpretation,
   applyVocabulary,
   emptyModel,

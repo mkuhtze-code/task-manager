@@ -432,19 +432,80 @@ function upsertVocabulary(
     normalisePhrase(
       entry.spoken
     );
+  const targetKey =
+    normalisePhrase(
+      entry.preferred
+    );
 
-  const existing =
-    list.find(
+  const matches =
+    list.filter(
       (v) =>
         normalisePhrase(
           v.spoken
         ) === key
     );
 
-  if (!existing) {
+  if (!matches.length) {
     return [
       ...list,
       entry,
+    ];
+  }
+
+  const sameTarget =
+    matches.find(
+      (v) =>
+        normalisePhrase(
+          v.preferred
+        ) === targetKey
+    );
+
+  if (sameTarget) {
+    return list.map(
+      (v) =>
+        v === sameTarget
+          ? {
+              ...v,
+
+              evidenceCount:
+                v.evidenceCount +
+                entry.evidenceCount,
+
+              source:
+                entry.source ===
+                'explicit_correction'
+                  ? 'explicit_correction'
+                  : v.source,
+
+              lastEvidenceAt:
+                entry.lastEvidenceAt,
+            }
+          : v
+    );
+  }
+
+  /*
+   * One contradicting correction must not silently rewrite an established
+   * alias. Keep the rival at the weakest accepted weight; two such corrections
+   * give it more evidence than the old rule, and the deterministic builder
+   * then selects it. A weak existing guess is replaced immediately.
+   */
+  const strongest =
+    matches.reduce((best, v) =>
+      v.evidenceCount > best.evidenceCount ? v : best
+    );
+
+  if (
+    strongest.evidenceCount >=
+    MIN_EVIDENCE_OBSERVATION
+  ) {
+    return [
+      ...list,
+      {
+        ...entry,
+        evidenceCount: 1,
+        source: 'observation',
+      },
     ];
   }
 
@@ -474,6 +535,39 @@ function upsertVocabulary(
           }
         : v
   );
+}
+
+/**
+ * Learn token corrections the user accepted in review.
+ *
+ * The edit itself is the evidence: the user changed a word and then added the
+ * proposal. Each pair is stored with explicit strength. This function does not
+ * decide whether a rule is usable — the deterministic builder applies the
+ * length, identity and conflict gates afterwards.
+ */
+export function learnAcceptedTokenCorrections(
+  model: PersonalLanguageModel,
+  corrections: ReadonlyArray<{ source: string; target: string }>
+): PersonalLanguageModel {
+  const usable = corrections.filter(
+    (correction) => !!correction.source.trim() && !!correction.target.trim()
+  );
+  if (usable.length === 0) return model;
+
+  const now = new Date().toISOString();
+  let vocabulary = model.vocabulary;
+
+  for (const correction of usable) {
+    vocabulary = upsertVocabulary(vocabulary, {
+      spoken: correction.source.trim(),
+      preferred: correction.target.trim(),
+      source: 'explicit_correction',
+      evidenceCount: 3,
+      lastEvidenceAt: now,
+    });
+  }
+
+  return { ...model, vocabulary, updatedAt: now };
 }
 
 export function observeConfirmedInterpretation(

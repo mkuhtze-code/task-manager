@@ -21,6 +21,7 @@ import {
   loadSpeechLanguageModel,
   saveSpeechLanguageModel,
 } from '@/lib/speech/speechModelStore';
+import { syncSpeechLearnedRules } from '@/lib/speech/learnedRuleSync';
 import {
   defaultPersonalCommunicationProfile,
   type PersonalCommunicationProfile,
@@ -153,6 +154,8 @@ export function useCaptureSpeech(options?: UseCaptureSpeechOptions) {
     if (!modelRef.current || loadedForUserRef.current !== userId) {
       modelRef.current = loadSpeechLanguageModel(userId);
       loadedForUserRef.current = userId;
+      // Make already-learned rules readable by server capture too.
+      void syncSpeechLearnedRules(modelRef.current);
     }
     return modelRef.current;
   }, [userId]);
@@ -173,6 +176,8 @@ export function useCaptureSpeech(options?: UseCaptureSpeechOptions) {
         source: 'speech_transcript',
         userId,
         ...opts,
+        // Same learned evidence as typed capture: one lexicon, one rewrite.
+        languageModel: opts?.languageModel ?? languageModel,
         speechResult: result,
       });
       const { message, tone } = messageFor(result, interpretation);
@@ -204,6 +209,7 @@ export function useCaptureSpeech(options?: UseCaptureSpeechOptions) {
     const { model: next, event } = confirmCaptureSpeech(model, result);
     modelRef.current = next;
     saveSpeechLanguageModel(next);
+    void syncSpeechLearnedRules(next);
     lastResultRef.current = null;
     return event;
   }, [getModel]);
@@ -219,11 +225,12 @@ export function useCaptureSpeech(options?: UseCaptureSpeechOptions) {
         result,
         correctedSummary,
       });
-      modelRef.current = next;
-      saveSpeechLanguageModel(next);
-      lastResultRef.current = null;
-      return event;
-    },
+          modelRef.current = next;
+    saveSpeechLanguageModel(next);
+    void syncSpeechLearnedRules(next);
+    lastResultRef.current = null;
+    return event;
+  },
     [getModel, userId]
   );
 
