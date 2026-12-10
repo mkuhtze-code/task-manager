@@ -369,7 +369,7 @@ describe('interpretCapture — one deterministic interpretation entry', () => {
   });
 });
 
-describe('interpretCapture — transcription provenance', () => {
+describe('interpretCapture — dock transcription provenance', () => {
   const evidence = {
     path: 'web_speech' as const,
     provider: 'browser-web-speech',
@@ -381,7 +381,7 @@ describe('interpretCapture — transcription provenance', () => {
     capturedAt: '2026-12-10T00:00:00.000Z',
   };
 
-  it('carries the transport evidence into the semantic envelope', () => {
+  it('carries the provider and score into the dock semantic envelope', () => {
     const result = interpretCapture({
       text: 'Call Ben tomorrow.',
       source: 'speech_transcript',

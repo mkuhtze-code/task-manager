@@ -1,5 +1,6 @@
 import type { CaptureProposalItem } from './proposal';
 import { captureSchedulingFields } from './captureSemantics';
+import type { TranscriptionEvidence } from '@/lib/speech/transcriptionEvidence';
 
 export type CaptureCommitOverrides = {
   text: string;
@@ -39,12 +40,16 @@ export type CaptureCommitInput = {
     defaultEstimateMins?: number;
   };
   createId?: () => string;
+  /** Provenance of the transcript behind this review. Carried, never required. */
+  transcription?: TranscriptionEvidence | null;
 };
 
 export type CaptureCommitOutput = {
   results: CaptureCommitResult[];
   proposals: CaptureProposalItem[];
   completed: boolean;
+  /** Same evidence that entered the commit, so a retry can keep it. */
+  transcription: TranscriptionEvidence | null;
 };
 
 function createTaskId(): string {
@@ -217,5 +222,5 @@ export async function commitCaptureProposals(
   );
   const completed = selectedNonExcluded.every((proposal) => proposal.status === 'created');
 
-  return { results, proposals, completed };
+  return { results, proposals, completed, transcription: input.transcription ?? null };
 }

@@ -92,6 +92,8 @@ type PendingCaptureBatch = {
   ownerUserId: string | null;
   rawText: string;
   proposals: CaptureProposalItem[];
+  /** Provenance of the transcript behind this review; kept through commit. */
+  transcription?: TranscriptionEvidence | null;
   completed?: boolean;
 };
 
@@ -161,7 +163,7 @@ function loadPendingCaptureBatch(
           rawText,
           parsed.proposals as never,
         ).proposals;
-    return { ...parsed, proposals: canonical };
+    return { ...parsed, transcription: parsed.transcription ?? null, proposals: canonical };
   } catch {
     return null;
   }
@@ -1009,9 +1011,11 @@ async function executeReviewedCaptureBatch(batchOverride?: PendingCaptureBatch) 
     return;
   }
 
+  const transcription = batch.transcription ?? speechEvidenceRef.current ?? null;
   const committed = await commitCaptureProposals({
     rawText: batch.rawText,
     proposals: batch.proposals,
+    transcription,
     write: (overrides) => addTaskWithOverrides(overrides),
     context: {
       surfaceDate: captureSurfaceDate || null,
@@ -1092,6 +1096,7 @@ async function executeReviewedCaptureBatch(batchOverride?: PendingCaptureBatch) 
   }
   const nextBatch: PendingCaptureBatch = {
     ...batch,
+    transcription: committed.transcription,
     proposals: committed.proposals,
     completed: committed.completed,
   };
@@ -1307,6 +1312,7 @@ async function tryDock(options: { reviewOnly?: boolean } = {}) {
       const review: PendingCaptureBatch = {
         ownerUserId: userId,
         rawText: line,
+        transcription: speechOriginRef.current ? speechEvidenceRef.current : null,
         proposals: reviewedRows,
       };
       savePendingCaptureBatch(userId, review);

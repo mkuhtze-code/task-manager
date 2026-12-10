@@ -41,6 +41,39 @@ describe('commitCaptureProposals — one proposal write path', () => {
     expect(result.proposals[0].status).toBe('created');
   });
 
+  it('keeps transcription evidence through the commit', async () => {
+    const transcription = {
+      path: 'web_speech' as const,
+      provider: 'browser-web-speech',
+      providerVersion: null,
+      language: 'en-NZ',
+      confidence: 0.88,
+      confidenceBand: 'high' as const,
+      durationMs: 2100,
+      capturedAt: '2026-12-10T00:00:00.000Z',
+    };
+
+    const result = await commitCaptureProposals({
+      rawText: 'Call Ben before lunch',
+      proposals: [proposal()],
+      write,
+      transcription,
+    });
+
+    expect(result.transcription).toEqual(transcription);
+    expect(result.completed).toBe(true);
+  });
+
+  it('reports no transcription evidence when the review came from typed text', async () => {
+    const result = await commitCaptureProposals({
+      rawText: 'Call Ben before lunch',
+      proposals: [proposal()],
+      write,
+    });
+
+    expect(result.transcription).toBeNull();
+  });
+
   it('uses the dock estimate as the fallback for proposals without their own estimate', async () => {
     await commitCaptureProposals({
       rawText: 'Call Ben',

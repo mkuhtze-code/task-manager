@@ -145,6 +145,11 @@ build stays on Web Speech or cloud.
 into `interpretCapture`, so the dock interpretation and its semantic envelope
 keep the transport provider and score. A typed draft carries no evidence.
 
+The reviewed batch also stores the evidence in session storage.
+`commitCaptureProposals` accepts it and returns it, so a retry after a partial
+commit still has the provenance. The evidence describes the transcript; it
+never authorises a write.
+
 `processCaptureSpeech` accepts the evidence, so:
 
 - the repair layer receives the real score;
