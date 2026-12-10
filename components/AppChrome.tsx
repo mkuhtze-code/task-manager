@@ -120,6 +120,12 @@ export default function AppChrome({
   if (isDesktop) {
     return (
       <div className="desk-shell">
+        {/* Today has no create button in its body, so the shared capture control
+            is its one way in. Jobs, Meetings and Travel keep the create action
+            their instrument already carries. */}
+        {showSurfaceCapture && pathname === '/' ? (
+          <SurfaceCapture label={captureLabel} onOpen={requestCaptureOpen} />
+        ) : null}
         <DesktopSidebar />
 
         <div className="desk-main">
