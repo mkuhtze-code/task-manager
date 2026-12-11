@@ -904,7 +904,7 @@ export default function JobDetailPage() {
         </>
       ) : null}
       <div className="app-header job-detail-header ins-detail-instrument ins-detail-instrument--job">
-        <div className="app-header-left" style={{ minWidth: 0, flex: 1 }}>
+        <div className="app-header-left">
           <UpLink href="/jobs" label="Jobs" />
           {job && !isDesktop ? (
             <JobSwitcher current={job} jobs={jobs.length ? jobs : [job]} />

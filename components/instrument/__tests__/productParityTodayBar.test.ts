@@ -24,14 +24,12 @@ describe('Product parity — Today is the floor', () => {
   const jobObservations = read('components/JobObservationsPanel.tsx');
   const jobFiles = read('components/JobFilesPanel.tsx');
 
-  it('Jobs uses its purpose-built card register and an explicit retry state', () => {
-    expect(jobs).toContain('jobs-card-grid');
-    expect(jobs).toContain('className="jobs-card"');
-    expect(jobs).toContain('data-state={done ? \'complete\' : tasks.length === 0 ? \'unstarted\' : \'active\'}');
+  it('Jobs uses the shared object-row register and an explicit retry state', () => {
+    expect(jobs).toContain('ins-object-list');
+    expect(jobs).toContain('<JobRow');
     expect(jobs).toContain('className="recalc-error ins-surface-state ins-surface-state--error ins-surface-state--retry"');
     expect(jobs).toContain('data-state-action="retry"');
-    expect(surfaces).toContain('.jobs-card-grid');
-    expect(surfaces).toContain('.jobs-card__progress-track');
+    expect(surfaces).toContain('.ins-object-row__identity');
   });
 
   it('Meetings and Travel retain shared object rows and explicit retry states', () => {

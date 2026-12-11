@@ -8,6 +8,7 @@ describe('Jobs overview presentation contract', () => {
   const page = read('app/jobs/page.tsx');
   const instrument = read('components/jobs/JobsInstrument.tsx');
   const surfaces = read('app/surfaces.css');
+  const jobsCss = read('app/jobs/jobs.css');
 
   it('keeps date navigation, filters and search in one Jobs command cluster', () => {
     expect(page).toMatch(/data-surface-controls="jobs"[\s\S]*ExperienceFilterBar[\s\S]*jobs-controls__utility[\s\S]*SurfaceDatePicker[\s\S]*surface-search/);
@@ -18,16 +19,15 @@ describe('Jobs overview presentation contract', () => {
   it('separates open and completed work when All is selected', () => {
     expect(page).toContain("renderJobGroup('Open work', openJobsInView)");
     expect(page).toContain("renderJobGroup('Completed', completedJobsInView)");
-    expect(page).toContain('jobs-stage__heading');
+    expect(page).toContain('jobs-stage__meta');
   });
 
-  it('renders jobs as structured work objects rather than plain text rows', () => {
-    expect(page).toContain('jobs-card-grid');
-    expect(page).toContain('jobs-card__next');
-    expect(page).toContain('jobs-card__progress-track');
-    expect(page).toContain('jobs-card__evidence');
-    expect(surfaces).toContain('.jobs-card-grid');
-    expect(surfaces).toContain('.jobs-card__progress-track');
+  it('renders jobs through the shared object row, not separate cards', () => {
+    expect(page).toContain('<JobRow');
+    expect(page).toContain('ins-object-list');
+    expect(page).toContain('ins-list-section jobs-stage');
+    expect(jobsCss).toContain('.job-row__next');
+    expect(page).not.toContain('jobs-card');
   });
 
   it('routes job cards through Next Link so the configured app basePath is preserved', () => {

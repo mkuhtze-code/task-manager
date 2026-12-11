@@ -770,6 +770,87 @@
   min-width: 0;
 }
 
+/* The Job title is also the picker. It keeps the detail title scale, so the
+   name reads as the page identity and the menu stays secondary. The back link
+   and actions keep the first line; the title gets the full width below it. */
+.job-detail-surface .job-switcher {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.job-detail-surface .job-switcher-trigger {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: clamp(1.4rem, 6vw, 1.9rem);
+  font-weight: 760;
+  letter-spacing: -0.045em;
+  line-height: 1.1;
+  text-align: left;
+}
+
+.job-detail-surface .job-switcher-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.job-detail-surface .job-switcher-chev {
+  flex: 0 0 auto;
+  color: var(--ink-muted);
+  transition: transform 150ms ease;
+}
+
+.job-detail-surface .job-switcher-chev.is-open { transform: rotate(180deg); }
+
+.job-detail-surface .job-switcher-menu {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 8px);
+  left: 0;
+  display: grid;
+  width: min(320px, calc(100vw - 32px));
+  max-height: min(60vh, 420px);
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  box-shadow: var(--elevation-sheet, 0 18px 48px rgba(16, 26, 36, 0.18));
+}
+
+.job-detail-surface .job-switcher-item,
+.job-detail-surface .job-switcher-current {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: left;
+}
+
+.job-detail-surface .job-switcher-item { cursor: pointer; }
+.job-detail-surface .job-switcher-current { font-weight: 700; }
+.job-detail-surface .job-switcher-item:hover { background: color-mix(in srgb, var(--steel) 7%, var(--paper)); }
+.job-detail-surface .job-switcher-check { color: var(--steel); }
+.job-detail-surface .job-switcher-item-meta { color: var(--ink-muted); font-size: var(--text-xs); }
+.job-detail-surface .job-switcher-sep { height: 1px; margin: 5px 8px; background: var(--line); }
+.job-detail-surface .job-switcher-all { grid-template-columns: minmax(0, 1fr); }
+
 .job-detail-surface .job-detail-header .app-title,
 .meeting-detail-surface .meeting-detail-title {
   max-width: 100%;
@@ -886,6 +967,11 @@
 @media (max-width: 767px) {
   .job-detail-surface .job-detail-header,
   .meeting-detail-surface .meeting-detail-header { align-items: flex-start; }
+
+  /* The title needs the full width; the trip and Drive pills follow it. */
+  .job-detail-surface .job-detail-header { flex-wrap: wrap; row-gap: 2px; }
+  .job-detail-surface .job-detail-header .app-header-left { flex: 1 1 100%; }
+  .job-detail-surface .job-detail-header .app-header-right { margin-left: auto; }
 
   .job-detail-surface .job-head { align-items: flex-start; }
 }
@@ -5239,10 +5325,9 @@ a.selected-day-item:focus-visible {
   display: grid;
   gap: 16px;
   padding: clamp(16px, 3vw, 25px);
-  border: 1px solid var(--family-accent-line);
-  border-left: 4px solid var(--family-accent);
-  border-radius: 4px 16px 4px 4px;
-  background: linear-gradient(115deg, var(--family-accent-soft), var(--surface) 60%);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--paper);
   box-shadow: var(--elevation-paper);
 }
 .job-detail-surface .job-head__identity {
@@ -5252,7 +5337,7 @@ a.selected-day-item:focus-visible {
   gap: 16px;
 }
 .job-detail-surface .job-head__eyebrow {
-  color: var(--family-accent);
+  color: var(--ink-muted);
   font-size: 9px;
   font-weight: 820;
   letter-spacing: .13em;
@@ -5264,7 +5349,7 @@ a.selected-day-item:focus-visible {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
   padding-top: 13px;
-  border-top: 1px solid var(--family-accent-line);
+  border-top: 1px solid var(--line);
 }
 .job-detail-surface .job-head__metrics > div { display: grid; gap: 3px; }
 .job-detail-surface .job-head__metrics strong {
@@ -5273,7 +5358,7 @@ a.selected-day-item:focus-visible {
 }
 .job-detail-surface .job-head__metrics span { color: var(--ink-muted); font-size: 9px; font-weight: 780; letter-spacing: .09em; }
 .job-detail-surface .job-head__progress { height: 5px; overflow: hidden; background: var(--line); }
-.job-detail-surface .job-head__progress > span { display: block; height: 100%; background: var(--family-accent); transition: width 400ms cubic-bezier(.2,.8,.2,1); }
+.job-detail-surface .job-head__progress > span { display: block; height: 100%; background: var(--steel); transition: width 400ms cubic-bezier(.2,.8,.2,1); }
 .job-detail-surface .job-mobile-tabs {
   display: flex;
   gap: 5px;

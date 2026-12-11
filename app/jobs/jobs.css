@@ -306,6 +306,68 @@
   letter-spacing: 0.08em;
 }
 
+/* ── The register rows ────────────────────────────────────────
+   Jobs, Meetings and Travel scan as one object list. The row owns identity,
+   state, place and the next action; the workspace owns the detail. */
+
+.jobs-shell .jobs-stage {
+  display: grid;
+  gap: 0;
+  margin-top: 12px;
+}
+
+.jobs-shell .jobs-stage > header {
+  padding-bottom: 8px;
+}
+
+.jobs-shell .jobs-stage > .ins-object-list {
+  border-top: 1px solid var(--line);
+}
+
+.jobs-shell .jobs-stage__meta {
+  flex: 0 0 auto;
+  color: var(--ink-muted);
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.jobs-shell .job-row {
+  align-items: flex-start;
+}
+
+.jobs-shell .job-row__marker {
+  display: block;
+  width: 7px;
+  height: 7px;
+  margin-top: 7px;
+  border-radius: 50%;
+  background: var(--ink-muted);
+}
+
+.jobs-shell .job-row[data-object-state='active'] .job-row__marker { background: var(--steel); }
+
+.jobs-shell .job-row[data-object-state='unstarted'] .job-row__marker {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink-muted) 70%, var(--line));
+}
+
+.jobs-shell .job-row__when {
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.jobs-shell .job-row__next {
+  display: block;
+  margin-top: 3px;
+  color: var(--ink);
+  font-size: 11px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
 .jobs-shell .jobs-card-grid {
   display: grid;
   gap: 10px;
