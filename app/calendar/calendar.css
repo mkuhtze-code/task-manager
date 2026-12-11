@@ -1,0 +1,303 @@
+/*
+ * Calendar — the time lens.
+ *
+ * One quiet surface: ruled header, a day rail with real load, then the day's
+ * commitments as shared object rows. The day read and the policy line sit
+ * between the section head and the rows, so the number and the reason are
+ * read together.
+ */
+
+.calendar-shell .calendar-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+  margin: 4px 0 0;
+  padding: 4px 0 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.calendar-shell .calendar-header__identity {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.calendar-kicker {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.calendar-title {
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(1.5rem, 6vw, 2.1rem);
+  font-weight: 790;
+  letter-spacing: -0.055em;
+  line-height: 1;
+}
+
+.calendar-context {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+
+.calendar-shell .calendar-return {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 13px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 720;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.calendar-shell .calendar-return:hover {
+  border-color: var(--steel);
+  color: var(--steel);
+}
+
+.calendar-shell .calendar-return:focus-visible {
+  outline: 2px solid var(--steel);
+  outline-offset: 2px;
+}
+
+/* Week context: seven days, each with its own counted load. */
+.calendar-day-rail {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+  margin: 0;
+  padding: 8px 0 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.calendar-day-rail button {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 2px;
+  min-width: 0;
+  min-height: 64px;
+  padding: 7px 2px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-muted);
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.calendar-day-rail button:hover {
+  background: color-mix(in srgb, var(--steel) 5%, transparent);
+}
+
+.calendar-day-rail button:focus-visible {
+  outline: 2px solid var(--steel);
+  outline-offset: -2px;
+}
+
+.calendar-day-rail button[aria-current="date"] {
+  color: var(--ink);
+  box-shadow: inset 0 -2px 0 var(--steel);
+}
+
+.calendar-day-weekday {
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.calendar-day-number {
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.calendar-day-load {
+  overflow: hidden;
+  max-width: 100%;
+  font-size: 8.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.calendar-day-rail button[aria-current="date"] .calendar-day-load {
+  color: var(--steel);
+  font-weight: 720;
+}
+
+/* The day read: one number, then the policy that explains it. */
+.calendar-shell .calendar-day-count {
+  flex: 0 0 auto;
+  color: var(--ink-muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.calendar-read {
+  margin: 0;
+  color: var(--ink);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.calendar-read strong {
+  font-weight: 760;
+  font-variant-numeric: tabular-nums;
+}
+
+.calendar-policy {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+
+.calendar-origin {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+  line-height: 1.4;
+}
+
+/* Rows keep the shared grammar: marker, identity, glance, quiet context. */
+.calendar-shell .calendar-list {
+  border-top: 1px solid var(--line);
+}
+
+.calendar-shell .calendar-row {
+  gap: 10px;
+  min-height: 56px;
+  padding: 12px 2px;
+  transition: background-color 160ms ease;
+}
+
+.calendar-shell .calendar-row:hover,
+.calendar-shell .calendar-row:focus-visible {
+  background: color-mix(in srgb, var(--steel) 4%, transparent);
+}
+
+.calendar-shell .ins-object-row__top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.calendar-shell .ins-object-row__identity {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.calendar-shell .ins-object-row__glance {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.calendar-row__marker {
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  margin-top: 7px;
+  border-radius: 50%;
+  background: var(--ink-muted);
+}
+
+.calendar-row[data-commitment-origin="calendar"] .calendar-row__marker {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--steel);
+}
+
+.calendar-row__marker[data-state="tentative"] {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--ink-muted);
+}
+
+.calendar-row__tag {
+  flex: 0 0 auto;
+  padding: 2px 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink-muted);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.calendar-empty {
+  margin: 0;
+  padding: 14px 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: left;
+}
+
+@media (min-width: 900px) {
+  .calendar-shell > * {
+    max-width: 880px;
+  }
+
+  .calendar-shell .calendar-header {
+    padding-bottom: 16px;
+  }
+
+  .calendar-title {
+    font-size: 2.2rem;
+  }
+
+  .calendar-day-rail button {
+    min-height: 76px;
+  }
+
+  .calendar-day-load {
+    font-size: 9px;
+  }
+
+  .calendar-shell .calendar-row {
+    padding: 14px 4px;
+  }
+}
+
+@media (max-width: 359px) {
+  .calendar-day-load {
+    font-size: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .calendar-shell .calendar-row {
+    transition: none;
+  }
+}
