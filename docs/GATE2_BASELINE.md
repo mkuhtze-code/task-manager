@@ -12,16 +12,19 @@
 | Branch base | `eae22da00ca1895bebf87bcd23025abff0f5c54a` |
 | Base Web CI | Success, run 48718173836 |
 | Remote `main` at baseline | `d7db09ec05dd0d1f6dd6d14c0ec9e1e815fb33c2` |
-| Remote `main` Web CI | **Failure**, run 48809669417 |
+| Remote `main` Web CI at baseline | **Failure**, run 48809669417 |
+| Remote `main` after fix | `7155aea19fa91b2080c817ecb28f16126e2e039e` (PR #693), Web CI success |
 | Failing check | `lib/calendar/__tests__/tokens.test.ts:54` — swapped user id returns `user-a` instead of `null` |
 | `npm run typecheck` | Pass |
 | `npx next build` | Pass |
 | Existing `interactions` Playwright project | 8/8 pass |
 
-The failing test belongs to `d7db09ec` ("Sign OAuth user ID cookies for Drive and
-Microsoft"), one commit after this branch's base. It is not caused by PR 0. A
-pull request into `main` will inherit this failure in the `pull_request` merge
-ref until that commit is fixed.
+The failing test belonged to `d7db09ec` ("Sign OAuth user ID cookies for Drive
+and Microsoft"), one commit after this branch's base. PR 0 did not cause it.
+The test changed the last character of the signature. That character can carry
+only padding bits, so the tampered value sometimes decoded to the same
+signature. The test now changes the first character. PR #693 is merged as
+`7155aea1`, and Web CI is green on `main`. This branch includes that commit.
 
 ## Gate 2 evidence
 
