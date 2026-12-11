@@ -116,7 +116,8 @@ describe('C0 foundation ownership', () => {
     expect(task).toContain("data-object-state={running ? 'active' : t.status}");
     expect(jobs).toContain("state={done ? 'complete' : tasks.length === 0 ? 'unstarted' : 'active'}");
     expect(read('components/jobs/JobRow.tsx')).toContain('state={p.state}');
-    expect(jobs).toContain("aria-label={job.name + ', ' + status + ', ' + openTasks.length + ' open tasks'}");
+    expect(jobs).toContain("ariaLabel={job.name + ', ' + status + ', ' + openTasks.length + ' open tasks'}");
+    expect(read('components/jobs/JobRow.tsx')).toContain('ariaLabel={p.ariaLabel}');
     expect(meetings).toContain('objectType="meeting"');
     expect(meetings).toContain('state={stateLabel}');
     expect(travel).toContain('objectType="trip"');
