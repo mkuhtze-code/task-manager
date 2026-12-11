@@ -5126,27 +5126,6 @@ a.selected-day-item:focus-visible {
   gap: 0;
   padding-top: 4px;
 }
-.meetings-shell .meeting-list .ins-object-row {
-  position: relative;
-  display: block;
-  min-width: 0;
-  padding: 13px 10px 13px 19px;
-  border-bottom: 1px solid var(--line);
-  background: transparent;
-  transition: background-color 160ms ease, padding 180ms cubic-bezier(.2,.8,.2,1), transform 180ms ease;
-}
-.meetings-shell .meeting-list .ins-object-row::before {
-  position: absolute; left: 3px; top: 19px;
-  width: 6px; height: 6px;
-  border: 1px solid var(--family-accent);
-  border-radius: 50%;
-  background: var(--surface);
-  content: "";
-}
-.meetings-shell .meeting-list .ins-object-row:hover {
-  padding-left: 23px;
-  background: var(--family-accent-soft);
-}
 
 /* TRAVEL — a route ledger: itinerary sequence and geography are the structure. */
 .travel-shell { --family-accent: #287b75; --family-accent-soft: color-mix(in srgb, var(--family-accent) 9%, var(--paper)); --family-accent-line: color-mix(in srgb, var(--family-accent) 27%, var(--line)); }

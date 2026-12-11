@@ -46,7 +46,6 @@ import { buildClusters, type HistoricalTask } from '@/lib/taskIntelligence';
 import { useEntitlements } from '@/hooks/useEntitlements';
 import { useProRedirect } from '@/hooks/useProRedirect';
 import MeetingsPlanGate from '@/components/MeetingsPlanGate';
-import MeetingFollowThrough from '@/components/meetings/MeetingFollowThrough';
 import MeetingEditSheet, { type MeetingRevision } from '@/components/meetings/MeetingEditSheet';
 import MeetingRecordHero from '@/components/meetings/MeetingRecordHero';
 import MeetingInlineComposer from '@/components/meetings/MeetingInlineComposer';
@@ -698,10 +697,10 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
 
       <div className="app-header meeting-detail-header ins-detail-instrument ins-detail-instrument--meeting meeting-detail-return">
         <UpLink href="/meetings" label="Meetings" />
+        <h1 className="app-title meeting-detail-title">{meeting.text || 'Meeting'}</h1>
       </div>
 
       <MeetingRecordHero
-        title={meeting.text || 'Meeting'}
         windowLabel={fmtMeetingWindow(meeting.start_time, meeting.duration_mins)}
         locationText={meeting.location_text}
         jobName={jobName}
@@ -722,13 +721,6 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
             {error}
           </p>
         )}
-
-        <MeetingFollowThrough
-          attendeeCount={participants.length}
-          observationCount={observations.length}
-          decisionCount={decisions.length}
-          actionCount={actions.length}
-        />
 
         <div className="meeting-record-capture">
         <MeetingCaptureDock
