@@ -6,6 +6,7 @@ import { logError } from '@/lib/logError';
 import { upsertConnection, updateConnectionSyncStatus } from '@/lib/calendar/store';
 import { seedConnectionCalendars, syncConnection } from '@/lib/calendar/sync';
 import { assertCanUseFeature } from '@/lib/billing/serverEntitlements';
+import { verifyOAuthUserId } from '@/lib/calendar/tokens';
 import {
   oauthCookieOptions,
   OAUTH_STATE_COOKIE,
@@ -28,7 +29,7 @@ export async function GET(req: NextRequest) {
   const oauthError = req.nextUrl.searchParams.get('error');
 
   const stateCookie = req.cookies.get(OAUTH_STATE_COOKIE)?.value;
-  const userCookie = req.cookies.get(OAUTH_USER_COOKIE)?.value;
+  const userCookie = verifyOAuthUserId(req.cookies.get(OAUTH_USER_COOKIE)?.value);
 
   if (oauthError) {
     const res = NextResponse.redirect(`${preferencesUrl}?calendar=denied`);

@@ -1,9 +1,17 @@
-import { createCipheriv, createDecipheriv, randomBytes } from 'crypto';
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHmac,
+  randomBytes,
+  timingSafeEqual,
+} from 'crypto';
 
 const ALGORITHM = 'aes-256-gcm';
 const ENC_PREFIX = 'enc:';
 const IV_BYTES = 12;
 const TAG_BYTES = 16;
+const OAUTH_USER_CONTEXT = 'dokkit.oauth-user.v1';
+export const OAUTH_USER_MAX_AGE_SECONDS = 600;
 
 function getKey(): Buffer {
   const raw = process.env.CALENDAR_TOKEN_ENCRYPTION_KEY;
@@ -19,6 +27,58 @@ function getKey(): Buffer {
     );
   }
   return key;
+}
+
+function oauthUserSigningKey(): Buffer {
+  return createHmac('sha256', getKey()).update(OAUTH_USER_CONTEXT).digest();
+}
+
+function oauthUserSignature(userId: string, issuedAt: string): Buffer {
+  return createHmac('sha256', oauthUserSigningKey())
+    .update(userId + '.' + issuedAt)
+    .digest();
+}
+
+// Binds the OAuth user ID cookie to this server so a client cannot swap in
+// another user's ID before the callback stores the provider tokens.
+export function signOAuthUserId(userId: string, issuedAt = Date.now()): string {
+  const iat = String(issuedAt);
+  return (
+    userId + '.' + iat + '.' + oauthUserSignature(userId, iat).toString('base64url')
+  );
+}
+
+export function verifyOAuthUserId(
+  value: string | null | undefined,
+  now = Date.now(),
+  maxAgeSeconds = OAUTH_USER_MAX_AGE_SECONDS
+): string | null {
+  if (!value) {
+    return null;
+  }
+  const parts = value.split('.');
+  if (parts.length < 3) {
+    return null;
+  }
+  const signature = parts.pop();
+  const issuedAt = parts.pop();
+  const userId = parts.join('.');
+  if (!signature || !issuedAt || !userId) {
+    return null;
+  }
+  const iat = Number(issuedAt);
+  if (!Number.isFinite(iat)) {
+    return null;
+  }
+  const age = now - iat;
+  if (age < 0 || age > maxAgeSeconds * 1000) {
+    return null;
+  }
+  const expected = oauthUserSignature(userId, issuedAt);
+  const supplied = Buffer.from(signature, 'base64url');
+  return supplied.length === expected.length && timingSafeEqual(supplied, expected)
+    ? userId
+    : null;
 }
 
 export function isTokenEncrypted(value: string | null | undefined): boolean {
