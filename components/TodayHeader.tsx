@@ -290,6 +290,15 @@ export function TodayHeader(props: {
               <p>{weekdayLabel}, {dateOnlyLabel}</p>
               {datePickerControl ? <div className="ins-today-instrument__date-control">{datePickerControl}</div> : null}
             </div>
+            {!selectedDateView ? (
+              <>
+                <p className="today-day-object-header__read">{dayReadWithCommitment}</p>
+                <div className="today-day-object-header__capacity" aria-label="Committed demand and remaining workday time">
+                  <span><strong>{fmtMins(Math.max(committed, 0))}</strong> committed</span>
+                  <span><strong>{isWorkDay ? fmtMins(Math.max(usable, 0)) : 'Outside hours'}</strong> workday left</span>
+                </div>
+              </>
+            ) : null}
           </div>
           <TodayCapacityGauge capacity={capacityPresentation} progress01={capacityProgress?.progress01 ?? null} hidden={selectedDateView} className="today-day-object-header__capacity" />
         </div>
