@@ -4,6 +4,7 @@ import { assertCanUseFeature } from '@/lib/billing/serverEntitlements';
 import { checkRateLimit } from '@/lib/ratelimit';
 import { API_BASE_PATH } from '@/lib/authedFetch';
 import { MICROSOFT_OAUTH_SCOPE } from '@/lib/microsoftGraph';
+import { signOAuthUserId } from '@/lib/calendar/tokens';
 import {
   encodeOAuthStateCookie,
   generateOAuthState,
@@ -50,6 +51,6 @@ export async function POST(req: NextRequest) {
   const res = NextResponse.json({ url: authUrl.toString() });
   const opts = oauthCookieOptions();
   res.cookies.set(OAUTH_STATE_COOKIE, encodeOAuthStateCookie(state), opts);
-  res.cookies.set(OAUTH_USER_COOKIE, auth.userId, opts);
+  res.cookies.set(OAUTH_USER_COOKIE, signOAuthUserId(auth.userId), opts);
   return res;
 }
