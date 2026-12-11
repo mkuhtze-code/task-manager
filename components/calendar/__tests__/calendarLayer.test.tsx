@@ -21,10 +21,13 @@ describe('Calendar layer contract', () => {
     expect(page).toContain('data-experience-object="commitment"');
     expect(page).toContain('data-commitment-origin={item.origin}');
 
-    // The lens opens from the one date control every surface already carries.
+    // The lens opens from the one date control every surface already carries,
+    // as a client-side move rather than a full reload.
     const picker = read('components/SurfaceDatePicker.tsx');
-    expect(picker).toContain('href="/app/calendar"');
+    expect(picker).toContain('import Link from \'next/link\'');
+    expect(picker).toContain('href="/calendar"');
     expect(picker).toContain('aria-label="Open the calendar lens"');
+    expect(picker).not.toContain('href="/app/calendar"');
   });
 
   it('states the counted-once policy beside the number it explains', () => {

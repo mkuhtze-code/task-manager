@@ -210,10 +210,20 @@ test('the lens opens from the shared date control', async ({ page }) => {
   await gotoSurface(page, '/app/meetings');
   await expect(page.locator('body')).toContainText('Quote review — Ashworth');
 
+  // A marker on this window survives only if the move is client-side.
+  await page.evaluate(() => {
+    (window as unknown as { __dokkitLensStay: string }).__dokkitLensStay = 'same document';
+  });
+
   await page.getByRole('button', { name: 'Select date' }).click();
   await page.getByRole('link', { name: 'Open the calendar lens' }).click();
 
   await expect(page).toHaveURL(/\/app\/calendar$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Calendar' })).toBeVisible();
   await expect(weekdaySection(page)).toContainText('Supplier call');
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { __dokkitLensStay?: string }).__dokkitLensStay
+    )
+  ).toBe('same document');
 });

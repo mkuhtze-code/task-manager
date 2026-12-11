@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildDayLens, buildWeekLoads } from '@/lib/calendar/lens';
+import { deriveTodayCapacity } from '@/lib/today/dayCapacity';
+import type { Meeting } from '@/lib/taskTypes';
 
 const DAY = '2026-03-02';
 const WORK_START = 8 * 60;
@@ -189,6 +191,57 @@ describe('Calendar lens — a day counts each block once', () => {
 
     expect(lens.items).toHaveLength(0);
     expect(lens.blockedMins).toBe(0);
+  });
+});
+
+describe('Calendar lens and Today share one counted-once policy', () => {
+  it('blocks the same minutes for the same commitments and workday', () => {
+    const events = [
+      event('Supplier call', 10, 0, 11, 0),
+      event('Bramble design review', 10, 30, 11, 30, { status: 'tentative' }),
+      event('Dentist', 18, 30, 19, 15),
+      event('Old site meeting', 9, 0, 10, 0, { status: 'cancelled' }),
+    ];
+    const meetings = [
+      {
+        id: 'planning-call',
+        text: 'Quote review',
+        start_time: at(13, 0).toISOString(),
+        duration_mins: 45,
+        source: 'planned',
+      },
+      {
+        id: 'legacy-outlook',
+        text: 'Supplier call',
+        start_time: at(10, 0).toISOString(),
+        duration_mins: 60,
+        source: 'outlook',
+      },
+    ];
+
+    // Today reads from the start of the workday, so its horizon is the whole
+    // workday — the same window the lens states for the day.
+    const today = deriveTodayCapacity({
+      tasks: [],
+      meetings: meetings as unknown as Meeting[],
+      calendarEvents: events,
+      now: new Date(2026, 2, 2, 8, 0),
+      workDays: [1],
+      workStart: '08:00',
+      workEnd: '16:00',
+    });
+    const lens = buildDayLens({
+      date: DAY,
+      events,
+      meetings,
+      workStartMins: WORK_START,
+      workEndMins: WORK_END,
+    });
+
+    expect(lens.blockedMins).toBe(today.availability.blockedMinutes);
+    expect(lens.availableMins).toBe(today.taskCapacity);
+    expect(lens.blockedMins).toBe(135); // 10:00–11:30 merged, plus 13:00–13:45
+    expect(lens.excludedMirrorCount).toBe(1);
   });
 });
 

@@ -33,25 +33,11 @@ export function computeAvailability(input: AvailabilityInput): AvailabilityResul
   const horizonStartMs = input.now.getTime();
   const horizonEndMs = horizonStartMs - (nowMins - workEndMins) * 60000;
 
-  const intervals: Array<{ start: number; end: number }> = [];
-  for (const c of input.commitments) {
-    const cs = Math.max(c.start.getTime(), horizonStartMs);
-    const ce = Math.min(c.end.getTime(), horizonEndMs);
-    if (ce > cs) {
-      intervals.push({ start: cs, end: ce });
-    }
-  }
-  intervals.sort((a, b) => a.start - b.start);
-
-  let blockedMs = 0;
-  let mergedEnd = -Infinity;
-  for (const iv of intervals) {
-    const start = Math.max(iv.start, mergedEnd);
-    if (iv.end > start) {
-      blockedMs += iv.end - start;
-      mergedEnd = iv.end;
-    }
-  }
+  const blockedMs = blockedMsInWindow(
+    input.commitments,
+    new Date(horizonStartMs),
+    new Date(horizonEndMs)
+  );
 
   const horizonMs = horizonEndMs - horizonStartMs;
   return {
@@ -80,6 +66,43 @@ export function mergeCommitmentIntervals(
     }
   }
   return merged;
+}
+
+/** Minutes two ranges share. Zero when they do not overlap. */
+export function overlapMinutes(start: Date, end: Date, from: Date, to: Date): number {
+  const clippedStart = Math.max(start.getTime(), from.getTime());
+  const clippedEnd = Math.min(end.getTime(), to.getTime());
+  return clippedEnd > clippedStart ? Math.round((clippedEnd - clippedStart) / 60000) : 0;
+}
+
+/**
+ * Merged blocked time inside one window, in milliseconds. Overlapping and
+ * adjacent commitments count once. Availability and the Calendar lens both
+ * read this, so the two surfaces cannot drift apart.
+ */
+export function blockedMsInWindow(
+  commitments: CommitmentInterval[],
+  from: Date,
+  to: Date
+): number {
+  if (to.getTime() <= from.getTime()) return 0;
+  const merged = mergeCommitmentIntervals(
+    commitments
+      .map((c) => ({
+        start: new Date(Math.max(c.start.getTime(), from.getTime())),
+        end: new Date(Math.min(c.end.getTime(), to.getTime())),
+      }))
+      .filter((c) => c.end.getTime() > c.start.getTime())
+  );
+  return merged.reduce((sum, c) => sum + (c.end.getTime() - c.start.getTime()), 0);
+}
+
+export function blockedMinutesInWindow(
+  commitments: CommitmentInterval[],
+  from: Date,
+  to: Date
+): number {
+  return Math.round(blockedMsInWindow(commitments, from, to) / 60000);
 }
 
 /**
@@ -137,12 +160,142 @@ export function meetingDensityInWindow(
   return Math.min(1, Math.max(0, blocked / horizonMs));
 }
 
+export type DayCommitmentOrigin = 'calendar' | 'dokkit';
+
+/** One commitment as both capacity and the Calendar lens read it. */
+export type DayCommitment = CommitmentInterval & {
+  key: string;
+  recordId: string;
+  origin: DayCommitmentOrigin;
+  title: string;
+  allDay: boolean;
+  readOnly: boolean;
+  href: string | null;
+  location: string | null;
+  status: 'confirmed' | 'tentative';
+  durationMins: number;
+};
+
+export type DayCommitmentSet = {
+  commitments: DayCommitment[];
+  /** Legacy Outlook meeting rows skipped because the provider owns the event. */
+  excludedMirrorCount: number;
+};
+
 /**
- * Unify calendar events and timed manual meetings into commitment intervals.
- * Untimed meetings are excluded (they are flat capacity subtractors elsewhere).
- * Outlook-sourced meeting rows are excluded when calendar_events already
- * represent the same blocks.
+ * A bare `HH:MM` meeting time belongs to the day being read. Without that day
+ * the value stays unparseable, which keeps older callers unchanged.
  */
+function meetingStart(raw: string, dayStart?: Date): Date | null {
+  const bare = /^(\d{1,2}):(\d{2})$/.exec(raw.trim());
+  if (bare && dayStart) {
+    const minutes = Number(bare[1]) * 60 + Number(bare[2]);
+    if (minutes < 0 || minutes > 24 * 60) return null;
+    return new Date(dayStart.getTime() + minutes * 60000);
+  }
+  const parsed = new Date(raw);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+/**
+ * The one commitment policy.
+ *
+ * Unify calendar events and timed manual meetings into one ordered set.
+ * Untimed meetings are excluded (they are flat capacity subtractors elsewhere).
+ * Cancelled blocks do not count. Outlook-sourced meeting rows are excluded when
+ * calendar_events already represent the same block, and the count is reported
+ * so a surface can say what it left out.
+ */
+export function buildTaggedDayCommitments(params: {
+  calendarEvents?: Array<{
+    id?: string;
+    title?: string;
+    start_at: string;
+    end_at: string;
+    all_day?: boolean;
+    location?: string | null;
+    status?: string | null;
+  }>;
+  meetings?: Array<{
+    id?: string;
+    text?: string;
+    start_time: string | null;
+    duration_mins: number;
+    source?: string | null;
+    location_text?: string | null;
+    status?: string | null;
+  }>;
+  /** Needed only for bare `HH:MM` meeting times. */
+  dayStart?: Date;
+  /** Optional limit: keep commitments that overlap this window. */
+  windowStart?: Date;
+  windowEnd?: Date;
+}): DayCommitmentSet {
+  const overlapsWindow = (start: Date, end: Date) => {
+    if (!params.windowStart || !params.windowEnd) return true;
+    return end.getTime() > params.windowStart.getTime() && start.getTime() < params.windowEnd.getTime();
+  };
+
+  const commitments: DayCommitment[] = [];
+  let excludedMirrorCount = 0;
+
+  for (const e of params.calendarEvents ?? []) {
+    if (e.status === 'cancelled') continue;
+    const start = new Date(e.start_at);
+    const end = new Date(e.end_at);
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) continue;
+    if (end.getTime() <= start.getTime()) continue;
+    if (!overlapsWindow(start, end)) continue;
+    const recordId = e.id ?? `${e.start_at}-${e.end_at}`;
+    commitments.push({
+      key: `event-${recordId}`,
+      recordId,
+      origin: 'calendar',
+      title: e.title?.trim() || 'Calendar event',
+      start,
+      end,
+      allDay: e.all_day === true,
+      readOnly: true,
+      href: null,
+      location: e.location ?? null,
+      status: e.status === 'tentative' ? 'tentative' : 'confirmed',
+      durationMins: Math.round((end.getTime() - start.getTime()) / 60000),
+    });
+  }
+
+  for (const m of params.meetings ?? []) {
+    if (m.source === 'outlook') {
+      excludedMirrorCount += 1;
+      continue;
+    }
+    if (m.status === 'cancelled') continue;
+    if (!m.start_time) continue;
+    if (!(m.duration_mins > 0)) continue;
+    const start = meetingStart(m.start_time, params.dayStart);
+    if (!start) continue;
+    const end = new Date(start.getTime() + m.duration_mins * 60000);
+    if (!overlapsWindow(start, end)) continue;
+    const recordId = m.id ?? `${m.start_time}-${m.duration_mins}`;
+    commitments.push({
+      key: `meeting-${recordId}`,
+      recordId,
+      origin: 'dokkit',
+      title: m.text?.trim() || 'Meeting',
+      start,
+      end,
+      allDay: false,
+      readOnly: false,
+      href: `/meetings/${recordId}`,
+      location: m.location_text ?? null,
+      status: 'confirmed',
+      durationMins: m.duration_mins,
+    });
+  }
+
+  return { commitments, excludedMirrorCount };
+}
+
+/** Intervals only, for the capacity maths. */
 export function buildDayCommitments(params: {
   calendarEvents?: Array<{ start_at: string; end_at: string }>;
   meetings?: Array<{
@@ -151,22 +304,7 @@ export function buildDayCommitments(params: {
     source?: string | null;
   }>;
 }): Array<{ start: Date; end: Date }> {
-  const out: Array<{ start: Date; end: Date }> = [];
-  for (const e of params.calendarEvents ?? []) {
-    const start = new Date(e.start_at);
-    const end = new Date(e.end_at);
-    if (end.getTime() > start.getTime()) out.push({ start, end });
-  }
-  for (const m of params.meetings ?? []) {
-    if (m.source === 'outlook') continue;
-    if (!m.start_time) continue;
-    if (!(m.duration_mins > 0)) continue;
-    const start = new Date(m.start_time);
-    if (Number.isNaN(start.getTime())) continue;
-    const end = new Date(start.getTime() + m.duration_mins * 60000);
-    out.push({ start, end });
-  }
-  return out;
+  return buildTaggedDayCommitments(params).commitments.map(({ start, end }) => ({ start, end }));
 }
 
 /**

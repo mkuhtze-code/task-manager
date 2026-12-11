@@ -2,12 +2,18 @@
  * Calendar as a time lens.
  *
  * One day of commitments from two authorities — Dokkit meetings and synced
- * provider events. Both are shown once, and the time they block is counted
- * once: overlaps merge, cancelled blocks drop out, and legacy Outlook mirror
- * rows never appear beside the provider event that supersedes them.
- *
- * Pure and framework-free so the policy is testable without a browser.
+ * provider events. The list and the numbers come from the same policy Today
+ * uses: `buildTaggedDayCommitments` owns which blocks exist, and
+ * `blockedMinutesInWindow` owns how much work time they consume. Nothing is
+ * counted twice and nothing is counted by a second rule.
  */
+
+import {
+  blockedMinutesInWindow,
+  buildTaggedDayCommitments,
+  overlapMinutes,
+  type DayCommitment,
+} from '@/lib/calendar/planning';
 
 export type CalendarLensEvent = {
   id: string;
@@ -78,33 +84,34 @@ function dayBounds(date: string): { start: Date; end: Date } {
 }
 
 function atMinutes(dayStart: Date, minutes: number): Date {
-  return new Date(dayStart.getTime() + minutes * MINUTE_MS);
+  const clamped = Math.min(DAY_MINUTES, Math.max(0, Math.round(minutes)));
+  return new Date(dayStart.getTime() + clamped * MINUTE_MS);
 }
 
-function clampWindow(minutes: number): number {
-  return Math.min(DAY_MINUTES, Math.max(0, Math.round(minutes)));
+function toLensItem(
+  commitment: DayCommitment,
+  windowStart: Date,
+  windowEnd: Date
+): CalendarLensItem {
+  return {
+    key: commitment.key,
+    recordId: commitment.recordId,
+    origin: commitment.origin,
+    title: commitment.title,
+    startAt: commitment.start,
+    endAt: commitment.end,
+    allDay: commitment.allDay,
+    readOnly: commitment.readOnly,
+    href: commitment.href,
+    location: commitment.location,
+    status: commitment.status,
+    minutes: overlapMinutes(commitment.start, commitment.end, windowStart, windowEnd),
+    durationMins: commitment.durationMins,
+  };
 }
 
-/**
- * Meetings may store a full timestamp or a bare `HH:MM`. A bare time belongs to
- * the day being read, never to an arbitrary epoch date.
- */
-function meetingStart(raw: string, dayStart: Date): Date | null {
-  const bare = /^(\d{1,2}):(\d{2})$/.exec(raw.trim());
-  if (bare) {
-    const minutes = Number(bare[1]) * 60 + Number(bare[2]);
-    if (minutes < 0 || minutes > DAY_MINUTES) return null;
-    return atMinutes(dayStart, minutes);
-  }
-  const parsed = new Date(raw);
-  return Number.isFinite(parsed.getTime()) ? parsed : null;
-}
-
-function overlapMinutes(start: Date, end: Date, from: Date, to: Date): number {
-  const clippedStart = Math.max(start.getTime(), from.getTime());
-  const clippedEnd = Math.min(end.getTime(), to.getTime());
-  return clippedEnd > clippedStart ? Math.round((clippedEnd - clippedStart) / MINUTE_MS) : 0;
-}
+const byStart = (a: CalendarLensItem, b: CalendarLensItem) =>
+  a.startAt.getTime() - b.startAt.getTime() || a.title.localeCompare(b.title);
 
 export function buildDayLens(input: {
   date: string;
@@ -114,102 +121,33 @@ export function buildDayLens(input: {
   workEndMins: number;
 }): CalendarDayLens {
   const { start: dayStart, end: dayEnd } = dayBounds(input.date);
-  const windowStart = atMinutes(dayStart, clampWindow(input.workStartMins));
-  const windowEnd = atMinutes(dayStart, clampWindow(input.workEndMins));
-  const windowMins = Math.max(0, Math.round((windowEnd.getTime() - windowStart.getTime()) / MINUTE_MS));
+  const windowStart = atMinutes(dayStart, input.workStartMins);
+  const windowEnd = atMinutes(dayStart, input.workEndMins);
+  const windowMins = Math.max(
+    0,
+    Math.round((windowEnd.getTime() - windowStart.getTime()) / MINUTE_MS)
+  );
 
-  const onDay = (start: Date, end: Date) =>
-    end.getTime() > dayStart.getTime() && start.getTime() < dayEnd.getTime();
-
-  const candidates: Array<Omit<CalendarLensItem, 'minutes'>> = [];
-  let excludedMirrorCount = 0;
-
-  for (const event of input.events ?? []) {
-    if (event.status === 'cancelled') continue;
-    const start = new Date(event.start_at);
-    const end = new Date(event.end_at);
-    if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime())) continue;
-    if (end.getTime() <= start.getTime()) continue;
-    if (!onDay(start, end)) continue;
-    candidates.push({
-      key: `event-${event.id}`,
-      recordId: event.id,
-      origin: 'calendar',
-      title: event.title?.trim() || 'Calendar event',
-      startAt: start,
-      endAt: end,
-      allDay: event.all_day === true,
-      readOnly: true,
-      href: null,
-      location: event.location ?? null,
-      status: event.status === 'tentative' ? 'tentative' : 'confirmed',
-      durationMins: Math.round((end.getTime() - start.getTime()) / MINUTE_MS),
-    });
-  }
-
-  for (const meeting of input.meetings ?? []) {
-    // A legacy mirror of a provider event would show and count the same block
-    // twice. The provider event is the authority, so the mirror stays out.
-    if (meeting.source === 'outlook') {
-      excludedMirrorCount += 1;
-      continue;
-    }
-    if (meeting.status === 'cancelled') continue;
-    if (!meeting.start_time) continue;
-    if (!(meeting.duration_mins > 0)) continue;
-    const start = meetingStart(meeting.start_time, dayStart);
-    if (!start) continue;
-    const end = new Date(start.getTime() + meeting.duration_mins * MINUTE_MS);
-    if (!onDay(start, end)) continue;
-    candidates.push({
-      key: `meeting-${meeting.id}`,
-      recordId: meeting.id,
-      origin: 'dokkit',
-      title: meeting.text?.trim() || 'Meeting',
-      startAt: start,
-      endAt: end,
-      allDay: false,
-      readOnly: false,
-      href: `/meetings/${meeting.id}`,
-      location: meeting.location_text ?? null,
-      status: 'confirmed',
-      durationMins: meeting.duration_mins,
-    });
-  }
+  // The day is the read; the work window is the capacity. A commitment outside
+  // the window still belongs to the day, so it is listed but not counted.
+  const set = buildTaggedDayCommitments({
+    calendarEvents: input.events,
+    meetings: input.meetings,
+    dayStart,
+    windowStart: dayStart,
+    windowEnd: dayEnd,
+  });
 
   const items: CalendarLensItem[] = [];
   const outsideItems: CalendarLensItem[] = [];
-  for (const candidate of candidates) {
-    const minutes = overlapMinutes(candidate.startAt, candidate.endAt, windowStart, windowEnd);
-    const item: CalendarLensItem = { ...candidate, minutes };
-    (minutes > 0 ? items : outsideItems).push(item);
+  for (const commitment of set.commitments) {
+    const item = toLensItem(commitment, windowStart, windowEnd);
+    (item.minutes > 0 ? items : outsideItems).push(item);
   }
-
-  const byStart = (a: CalendarLensItem, b: CalendarLensItem) =>
-    a.startAt.getTime() - b.startAt.getTime() || a.title.localeCompare(b.title);
   items.sort(byStart);
   outsideItems.sort(byStart);
 
-  // Merge the counted part of each block so overlapping commitments consume
-  // the workday once, not once per source.
-  const spans = items
-    .map((item) => ({
-      start: Math.max(item.startAt.getTime(), windowStart.getTime()),
-      end: Math.min(item.endAt.getTime(), windowEnd.getTime()),
-    }))
-    .filter((span) => span.end > span.start)
-    .sort((a, b) => a.start - b.start);
-
-  let blockedMs = 0;
-  let mergedEnd = -Infinity;
-  for (const span of spans) {
-    const start = Math.max(span.start, mergedEnd);
-    if (span.end > start) {
-      blockedMs += span.end - start;
-      mergedEnd = span.end;
-    }
-  }
-  const blockedMins = Math.round(blockedMs / MINUTE_MS);
+  const blockedMins = blockedMinutesInWindow(set.commitments, windowStart, windowEnd);
 
   return {
     date: input.date,
@@ -220,7 +158,7 @@ export function buildDayLens(input: {
     windowMins,
     providerCount: items.filter((item) => item.origin === 'calendar').length,
     meetingCount: items.filter((item) => item.origin === 'dokkit').length,
-    excludedMirrorCount,
+    excludedMirrorCount: set.excludedMirrorCount,
   };
 }
 

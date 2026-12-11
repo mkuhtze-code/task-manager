@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import Link from 'next/link';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
 import SurfaceDateCarousel from '@/components/SurfaceDateCarousel';
@@ -47,9 +48,8 @@ export default function SurfaceDatePicker({ selectedDate, onChange, className, l
               <button type="button" className="btn-text" onClick={() => { onChange(null); setOpen(false); }}>All dates</button>
               <div className="surface-date-picker-footer-actions">
                 {/* Calendar is a time lens on the day, so it opens from the one date
-                    control. A plain anchor needs the app basePath, as client-side
-                    fetch calls do; Next adds it only to the router. */}
-                <a className="surface-date-picker-lens" href="/app/calendar" aria-label="Open the calendar lens">Calendar</a>
+                    control. Link keeps the move client-side and applies basePath. */}
+                <Link className="surface-date-picker-lens" href="/calendar" aria-label="Open the calendar lens" onClick={() => setOpen(false)}>Calendar</Link>
                 <button type="button" className="btn btn-steel" onClick={() => setOpen(false)}>Done</button>
               </div>
             </div>
