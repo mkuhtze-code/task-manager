@@ -74,8 +74,8 @@ export type RestFixtureOverrides = Record<string, unknown[]>;
  * Without the paid row here, Jobs/Meetings/Travel redirect to the Billing page;
  * with a *partial* row on the wide query, Today throws and renders nothing.
  */
-const SUBSCRIPTION_SELECT = /account_tier|billing_status/;
-const SUBSCRIPTION_ROW = {
+export const SUBSCRIPTION_SELECT = /account_tier|billing_status/;
+export const SUBSCRIPTION_ROW = {
   user_id: '00000000-0000-4000-8000-000000000001',
   account_tier: 'premium',
   billing_status: 'active',

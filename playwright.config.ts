@@ -72,6 +72,14 @@ export default defineConfig({
       metadata: { theme: 'light', viewport: '1440' },
       use: { viewport: { width: 1440, height: 900 } },
     },
+    // Gate 2 slices are journeys, not a screenshot matrix: one desktop viewport
+    // is enough while the slice is being made true.
+    {
+      name: 'gate2-slice',
+      testMatch: /gate2-slice\.spec\.ts/,
+      metadata: { theme: 'light', viewport: '1440' },
+      use: { viewport: { width: 1440, height: 900 } },
+    },
   ],
   webServer: process.env.VISUAL_BASE_URL
     ? undefined
