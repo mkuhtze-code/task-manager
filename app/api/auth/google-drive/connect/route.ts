@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/verifyUser';
 import { checkRateLimit } from '@/lib/ratelimit';
 import { createGoogleDriveState, encodeGoogleDriveState, googleDriveCookieOptions, googleDriveRedirectUri, googleDriveRedirectUriIsPinned, GOOGLE_DRIVE_SCOPES, GOOGLE_DRIVE_STATE_COOKIE, GOOGLE_DRIVE_USER_COOKIE } from '@/lib/googleDrive/oauth';
+import { signOAuthUserId } from '@/lib/calendar/tokens';
 export async function POST(req: NextRequest) {
  const auth = await verifyUser(req);
  if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
@@ -23,6 +24,6 @@ export async function POST(req: NextRequest) {
  url.searchParams.set('state', state);
  const response = NextResponse.json({ url: url.toString(), redirectUri, redirectUriPinned: googleDriveRedirectUriIsPinned() }), options = googleDriveCookieOptions();
  response.cookies.set(GOOGLE_DRIVE_STATE_COOKIE, encodeGoogleDriveState(state), options);
- response.cookies.set(GOOGLE_DRIVE_USER_COOKIE, auth.userId, options);
+ response.cookies.set(GOOGLE_DRIVE_USER_COOKIE, signOAuthUserId(auth.userId), options);
  return response;
 }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { encryptGoogleDriveToken, googleDriveCookieOptions, googleDriveRedirectUri, GOOGLE_DRIVE_COOKIE_PATH, GOOGLE_DRIVE_SCOPES, GOOGLE_DRIVE_STATE_COOKIE, GOOGLE_DRIVE_USER_COOKIE, verifyGoogleDriveState } from '@/lib/googleDrive/oauth';
+import { verifyOAuthUserId } from '@/lib/calendar/tokens';
 import { checkRateLimit, getClientIp } from '@/lib/ratelimit';
 import { API_BASE_PATH } from '@/lib/authedFetch';
 import { logError } from '@/lib/logError';
@@ -10,7 +11,7 @@ export async function GET(req: NextRequest) {
  const { allowed } = await checkRateLimit('ip:' + getClientIp(req) + ':google-drive-callback');
  if (!allowed) return clear(NextResponse.redirect(preferences + '?drive=error'));
  const state = req.nextUrl.searchParams.get('state'), code = req.nextUrl.searchParams.get('code');
- const userId = req.cookies.get(GOOGLE_DRIVE_USER_COOKIE)?.value, stateCookie = req.cookies.get(GOOGLE_DRIVE_STATE_COOKIE)?.value;
+ const userId = verifyOAuthUserId(req.cookies.get(GOOGLE_DRIVE_USER_COOKIE)?.value), stateCookie = req.cookies.get(GOOGLE_DRIVE_STATE_COOKIE)?.value;
  if (req.nextUrl.searchParams.has('error')) return clear(NextResponse.redirect(preferences + '?drive=denied'));
  if (!userId || !code || !verifyGoogleDriveState(stateCookie, state)) return clear(NextResponse.redirect(preferences + '?drive=invalid_state'));
  const redirectUri = googleDriveRedirectUri(req.nextUrl.origin);
