@@ -3,7 +3,6 @@
 import Link from 'next/link';
 
 export type MeetingRecordHeroProps = {
-  title: string;
   windowLabel: string;
   locationText: string | null;
   jobName: string | null;
@@ -25,14 +24,14 @@ function label(value: string | null): string | null {
 }
 
 /**
- * Conversation record hero.
+ * The meeting record panel.
  *
- * The same instrument grammar as Today and the Meetings list: identity, a
- * readout of the consequence, and the one commitment action. The readout is
- * the point — a meeting leaves decisions and actions behind.
+ * The page title lives in the detail header, as it does on a Job. This panel
+ * carries the facts that place the conversation: when, where and with which
+ * Job, plus the record counts and the one commitment action. It is neutral
+ * paper, so a Meeting reads as the same object as a Job, task or trip.
  */
 export default function MeetingRecordHero({
-  title,
   windowLabel,
   locationText,
   jobName,
@@ -48,53 +47,51 @@ export default function MeetingRecordHero({
 }: MeetingRecordHeroProps) {
   const kindLabel = label(kind);
   const statusLabel = label(status);
-  const openRead = openActionCount > 0
-    ? 'not yet in the task ledger'
-    : actionCount > 0
-      ? 'every action is placed'
-      : 'none recorded yet';
 
   return (
-    <header className="meeting-record-hero" aria-label="Conversation record">
-      <div className="meeting-record-hero__body">
-        <div className="meeting-record-hero__identity">
-          <p className="meeting-record-hero__kicker">Conversation record</p>
-          <h1 className="meeting-record-hero__title">{title || 'Meeting'}</h1>
-          <p className="meeting-record-hero__context">
-            <span>{windowLabel}</span>
-            {locationText ? <span>{locationText}</span> : null}
-            {jobName ? (
-              jobHref ? <Link href={jobHref}>{jobName}</Link> : <span>{jobName}</span>
-            ) : null}
-          </p>
-          {(kindLabel || statusLabel) && (
-            <div className="meeting-record-hero__tags">
-              {kindLabel ? <span>{kindLabel}</span> : null}
-              {statusLabel ? <span>{statusLabel}</span> : null}
-            </div>
-          )}
+    <section
+      className="meeting-record-hero ins-detail-identity-panel"
+      aria-label="Conversation record"
+    >
+      <div className="meeting-record-hero__identity">
+        <p className="meeting-record-hero__kicker">Conversation record</p>
+        <p className="meeting-record-hero__context">
+          <span>{windowLabel}</span>
+          {locationText ? <span>{locationText}</span> : null}
+          {jobName ? (
+            jobHref ? <Link href={jobHref}>{jobName}</Link> : <span>{jobName}</span>
+          ) : null}
+        </p>
+        {(kindLabel || statusLabel) && (
+          <div className="meeting-record-hero__tags">
+            {kindLabel ? <span>{kindLabel}</span> : null}
+            {statusLabel ? <span>{statusLabel}</span> : null}
+          </div>
+        )}
+      </div>
+
+      <button type="button" className="meeting-record-hero__action" onClick={onEdit}>
+        Edit commitment
+      </button>
+
+      <div className="meeting-record-hero__metrics" aria-label="Record counts">
+        <div>
+          <strong>{attendeeCount}</strong>
+          <span>People</span>
         </div>
-        <div className="meeting-record-hero__readout" aria-live="polite">
-          <span className="meeting-record-hero__readout-label">Open actions</span>
-          <strong className="meeting-record-hero__readout-value">{openActionCount}</strong>
-          <small className="meeting-record-hero__readout-note">{openRead}</small>
+        <div>
+          <strong>{observationCount}</strong>
+          <span>Evidence</span>
+        </div>
+        <div className={openActionCount > 0 ? 'is-open' : undefined}>
+          <strong>{decisionCount}</strong>
+          <span>Decisions</span>
+        </div>
+        <div className={openActionCount > 0 ? 'is-open' : undefined}>
+          <strong>{actionCount}</strong>
+          <span>Actions</span>
         </div>
       </div>
-      <div className="meeting-record-hero__command">
-        <span className="meeting-record-hero__counts">
-          {attendeeCount} {attendeeCount === 1 ? 'person' : 'people'} ·{' '}
-          {observationCount} {observationCount === 1 ? 'note' : 'notes'} ·{' '}
-          {decisionCount} {decisionCount === 1 ? 'decision' : 'decisions'} ·{' '}
-          {actionCount} {actionCount === 1 ? 'action' : 'actions'}
-        </span>
-        <button
-          type="button"
-          className="meeting-record-hero__action"
-          onClick={onEdit}
-        >
-          Edit commitment
-        </button>
-      </div>
-    </header>
+    </section>
   );
 }

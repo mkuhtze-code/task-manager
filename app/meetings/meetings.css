@@ -56,56 +56,55 @@
   min-width: 0;
 }
 
-.meetings-shell .meeting-section-header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  min-width: 0;
-  padding: 4px 2px 0;
-  border: 0;
+.meetings-shell .meeting-section > header {
+  padding-top: 4px;
 }
 
 .meetings-shell .meeting-section-title {
   margin: 0;
-  color: var(--ink);
-  font-size: 1rem;
-  font-weight: 760;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
-  text-transform: none;
 }
 
 .meetings-shell .meeting-section-lede {
-  margin: 0;
+  margin: -2px 0 2px;
   color: var(--ink-muted);
-  font-size: 10px;
+  font-size: 10.5px;
   line-height: 1.3;
 }
 
+.meetings-shell .meeting-section-count {
+  flex: 0 0 auto;
+  color: var(--ink-muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* One row grammar with Today, Jobs and Travel: no card around the row. */
 .meetings-shell .meeting-list {
   display: grid;
-  gap: 8px;
+  gap: 0;
   min-width: 0;
+  border-top: 1px solid var(--line);
 }
 
 .meetings-shell .ins-object-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 10px;
   min-width: 0;
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--surface);
-  box-shadow: 0 1px 2px rgba(26, 41, 51, 0.04);
-  transition: border-color 160ms ease, background-color 160ms ease;
+  padding: 14px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  transition: background-color 160ms ease;
 }
 
 .meetings-shell .ins-object-row:hover,
 .meetings-shell .ins-object-row:focus-visible {
-  border-color: color-mix(in srgb, var(--steel) 42%, var(--line));
-  background: color-mix(in srgb, var(--steel) 3%, var(--surface));
+  background: color-mix(in srgb, var(--steel) 4%, transparent);
 }
 
 .meetings-shell .ins-object-row__main {
@@ -115,38 +114,44 @@
   min-width: 0;
 }
 
-.meetings-shell .ins-object-row__top {
-  display: grid;
-  gap: 1px;
-  min-width: 0;
-}
-
 .meetings-shell .ins-object-row__identity {
   min-width: 0;
   overflow-wrap: anywhere;
   color: var(--ink);
-  font-size: 14px;
-  font-weight: 650;
-  line-height: 1.3;
-}
-
-.meetings-shell .ins-object-row__glance {
-  justify-self: start;
-  margin: 0;
-  color: var(--ink-muted);
-  font-size: 10.5px;
-  line-height: 1.3;
-  text-align: left;
+  font-size: var(--text-body);
+  font-weight: 720;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
 }
 
 .meetings-shell .ins-object-row__context {
+  margin-top: 4px;
   color: var(--ink-muted);
-  font-size: 10.5px;
-  line-height: 1.3;
+  font-size: var(--text-xs);
+  line-height: 1.35;
 }
 
 .meetings-shell .ins-object-row__trailing {
   flex: 0 0 auto;
+}
+
+.meetings-shell .meeting-row__marker {
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  margin-top: 7px;
+  border-radius: 50%;
+  background: var(--ink-muted);
+}
+
+.meetings-shell .meeting-row[data-object-state="live"] .meeting-row__marker {
+  background: var(--steel);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--steel) 14%, transparent);
+}
+
+.meetings-shell .meeting-row[data-object-state="soon"] .meeting-row__marker {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--steel);
 }
 
 .meetings-shell .meeting-source-tag {
@@ -161,19 +166,8 @@
   white-space: nowrap;
 }
 
-.meetings-shell .meeting-row[data-object-state="live"] {
-  border-color: color-mix(in srgb, var(--steel) 48%, var(--line));
-  background: color-mix(in srgb, var(--steel) 5%, var(--surface));
-}
-
 .meetings-shell .meetings-workspace {
   grid-template-columns: minmax(0, 1fr);
-}
-
-@media (min-width: 900px) {
-  .meetings-shell .ins-object-row__identity {
-    font-size: 14.5px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -252,87 +246,7 @@
   .meeting-pulse__note { display: none; }
 }
 
-/* Section rhythm — one eyebrow, one count, then the rows. */
-
-.meetings-shell .meeting-section-header {
-  align-items: flex-end;
-  padding: 6px 2px 2px;
-}
-
-.meeting-section-heading {
-  display: flex;
-  min-width: 0;
-  align-items: baseline;
-  gap: 7px;
-}
-
-.meetings-shell .meeting-section-title {
-  font-size: 0.95rem;
-  font-weight: 780;
-  letter-spacing: -0.03em;
-}
-
-.meeting-section-count {
-  display: inline-grid;
-  min-width: 20px;
-  height: 18px;
-  place-items: center;
-  padding: 0 6px;
-  border: 1px solid color-mix(in srgb, var(--steel) 24%, var(--line));
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--steel) 6%, var(--paper));
-  color: var(--steel);
-  font-size: 9px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-
-.meetings-shell .meeting-section-lede {
-  font-size: 10px;
-  font-weight: 560;
-  text-align: right;
-}
-
-/* Rows read as one card each, not a table. */
-
-.meetings-shell .ins-object-row {
-  gap: 12px;
-  padding: 13px 14px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--surface);
-  box-shadow: 0 1px 2px rgba(26, 41, 51, 0.04);
-}
-
-.meetings-shell .meeting-row[data-object-state="live"] {
-  border-color: color-mix(in srgb, var(--steel) 48%, var(--line));
-  background: color-mix(in srgb, var(--steel) 5%, var(--surface));
-  box-shadow: inset 3px 0 0 var(--steel), 0 1px 2px rgba(26, 41, 51, 0.04);
-}
-
-.meetings-shell .meeting-row[data-object-state="soon"] {
-  border-color: color-mix(in srgb, var(--steel) 28%, var(--line));
-}
-
-.meetings-shell .ins-object-row__top {
-  gap: 8px;
-}
-
-.meetings-shell .ins-object-row__identity {
-  font-size: 14px;
-  font-weight: 690;
-  letter-spacing: -0.015em;
-}
-
-.meetings-shell .ins-object-row__glance {
-  font-size: 10.5px;
-  font-weight: 620;
-  font-variant-numeric: tabular-nums;
-}
-
-.meetings-shell .ins-object-row__context {
-  font-size: 10.5px;
-}
+/* Section rhythm and row grammar are owned at the top of this file. */
 
 .meetings-shell .meeting-source-tag {
   padding: 3px 8px;
@@ -431,46 +345,39 @@
   text-transform: uppercase;
 }
 
-/* Hero — same dark instrument card as Today and the Meetings list. */
-.meeting-record-hero {
-  position: relative;
-  display: grid;
-  gap: 0;
+/* The record panel — shared neutral identity paper, like a Job. */
+.meeting-detail-surface .meeting-detail-title {
   min-width: 0;
-  margin: 0 0 14px;
-  overflow: hidden;
-  border-radius: 22px;
-  background:
-    radial-gradient(145% 125% at 100% -12%, color-mix(in srgb, var(--today-hero-glow) 46%, transparent) 0%, transparent 58%),
-    linear-gradient(158deg, var(--today-hero-bg) 0%, var(--today-hero-bg-2) 62%, var(--today-hero-bg) 100%);
-  color: var(--today-hero-ink);
-  box-shadow: 0 24px 46px -30px rgba(8, 16, 24, 0.75);
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(1.35rem, 5vw, 2rem);
+  font-weight: 780;
+  letter-spacing: -0.05em;
+  line-height: 1.08;
+  overflow-wrap: anywhere;
 }
 
-.meeting-record-hero::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.055) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.055) 1px, transparent 1px);
-  background-size: 30px 30px;
-  -webkit-mask-image: radial-gradient(130% 100% at 100% 0%, #000 0%, transparent 72%);
-  mask-image: radial-gradient(130% 100% at 100% 0%, #000 0%, transparent 72%);
-  pointer-events: none;
+.meeting-detail-surface .meeting-detail-return {
+  align-items: center;
+  gap: 10px;
 }
 
-.meeting-record-hero > * {
-  position: relative;
-  z-index: 1;
+.meeting-detail-surface .meeting-detail-return .meeting-detail-title {
+  flex: 1 1 auto;
 }
 
-.meeting-record-hero__body {
+.meeting-record-hero {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
-  gap: 12px;
-  padding: 18px 18px 13px;
+  gap: 14px 16px;
+  min-width: 0;
+  margin: 0 0 14px;
+  padding: clamp(16px, 3vw, 22px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  box-shadow: var(--elevation-paper);
 }
 
 .meeting-record-hero__identity {
@@ -481,23 +388,12 @@
 
 .meeting-record-hero__kicker {
   margin: 0;
-  color: var(--today-hero-muted);
-  font-size: 10px;
-  font-weight: 780;
-  letter-spacing: 0.18em;
+  color: var(--ink-muted);
+  font-size: 9px;
+  font-weight: 820;
+  letter-spacing: 0.13em;
   line-height: 1.2;
   text-transform: uppercase;
-}
-
-.meeting-record-hero__title {
-  margin: 0;
-  overflow: hidden;
-  color: var(--today-hero-ink);
-  font-size: clamp(1.55rem, 6vw, 2.5rem);
-  font-weight: 790;
-  letter-spacing: -0.055em;
-  line-height: 1.02;
-  overflow-wrap: anywhere;
 }
 
 .meeting-record-hero__context {
@@ -507,8 +403,8 @@
   gap: 4px 10px;
   min-width: 0;
   margin: 0;
-  color: var(--today-hero-muted);
-  font-size: 11.5px;
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
   line-height: 1.4;
 }
@@ -520,9 +416,9 @@
 }
 
 .meeting-record-hero__context a {
-  color: var(--today-hero-ink);
+  color: var(--ink);
   text-decoration: none;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.32);
+  border-bottom: 1px solid var(--line);
 }
 
 .meeting-record-hero__tags {
@@ -533,100 +429,87 @@
 }
 
 .meeting-record-hero__tags span {
-  padding: 3px 9px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  padding: 2px 8px;
+  border: 1px solid var(--line);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.07);
-  color: var(--today-hero-ink);
+  color: var(--ink-muted);
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: capitalize;
 }
 
-.meeting-record-hero__readout {
-  display: grid;
-  justify-items: end;
-  gap: 1px;
-  min-width: 104px;
-  max-width: 15ch;
-  padding: 9px 11px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.07);
-  text-align: right;
-}
-
-.meeting-record-hero__readout-label {
-  color: var(--today-hero-muted);
-  font-size: 8px;
-  font-weight: 780;
-  letter-spacing: 0.08em;
-  line-height: 1.25;
-  text-transform: uppercase;
-}
-
-.meeting-record-hero__readout-value {
-  color: var(--today-hero-ink);
-  font-size: 2rem;
-  font-weight: 790;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.05em;
-  line-height: 0.95;
-}
-
-.meeting-record-hero__readout-note {
-  color: var(--today-hero-muted);
-  font-size: 9px;
-  font-weight: 560;
-  line-height: 1.3;
-}
-
-.meeting-record-hero__command {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 11px 18px 15px;
-  border-top: 1px solid rgba(255, 255, 255, 0.14);
-}
-
-.meeting-record-hero__counts {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--today-hero-muted);
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-overflow: ellipsis;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
 .meeting-record-hero__action {
   display: inline-flex;
   flex: 0 0 auto;
-  min-height: 40px;
+  min-height: 38px;
   align-items: center;
   justify-content: center;
-  padding: 0 15px;
-  border: 1px solid transparent;
-  border-radius: 11px;
-  background: var(--today-hero-ink);
-  color: #101a24;
+  gap: 6px;
+  padding: 0 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
   font: inherit;
-  font-size: 12px;
-  font-weight: 730;
+  font-size: 11px;
+  font-weight: 750;
   white-space: nowrap;
 }
 
 .meeting-record-hero__action:hover {
-  background: #ffffff;
+  border-color: var(--steel);
+  color: var(--steel);
 }
 
 .meeting-record-hero__action:focus-visible {
-  outline: 2px solid #ffffff;
-  outline-offset: 3px;
+  outline: 2px solid var(--steel);
+  outline-offset: 2px;
+}
+
+.meeting-record-hero__metrics {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  padding-top: 13px;
+  border-top: 1px solid var(--line);
+}
+
+.meeting-record-hero__metrics > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.meeting-record-hero__metrics strong {
+  color: var(--ink);
+  font-size: clamp(19px, 3vw, 27px);
+  font-weight: 730;
+  letter-spacing: -0.06em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.meeting-record-hero__metrics span {
+  color: var(--ink-muted);
+  font-size: 9px;
+  font-weight: 780;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.meeting-record-hero__metrics .is-open strong { color: var(--steel); }
+
+@media (max-width: 600px) {
+  .meeting-record-hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .meeting-record-hero__action {
+    justify-self: start;
+  }
 }
 
 /* Body — one record column. Cards keep a constant width, so a full-width
@@ -635,7 +518,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
-  gap: 12px;
+  gap: 0;
   padding-top: 2px;
   padding-bottom: max(40px, calc(env(safe-area-inset-bottom, 0px) + 28px));
 }
@@ -649,16 +532,18 @@
   grid-column: 1 / -1;
 }
 
+/* Sections are ruled, not boxed: one quiet surface owns the whole record. */
 .meeting-detail-surface .meeting-record-card,
 .meeting-detail-surface .ins-detail-section {
   display: grid;
   gap: 11px;
   min-width: 0;
-  padding: 14px;
-  border: 1px solid var(--line);
-  border-radius: 15px;
-  background: var(--surface);
-  box-shadow: 0 1px 2px rgba(26, 41, 51, 0.045);
+  padding: 16px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .meeting-record-card__head {
@@ -667,8 +552,6 @@
   justify-content: space-between;
   gap: 10px;
   min-width: 0;
-  padding-bottom: 10px;
-  border-bottom: 1px solid color-mix(in srgb, var(--steel) 16%, var(--line));
 }
 
 .meeting-record-card__heading {
@@ -678,7 +561,7 @@
 }
 
 .meeting-record-card__kicker {
-  color: var(--steel);
+  color: var(--ink-muted);
   font-size: 8px;
   font-weight: 800;
   letter-spacing: 0.13em;
@@ -692,7 +575,7 @@
   gap: 6px;
   margin: 0;
   color: var(--ink);
-  font-size: 15px;
+  font-size: var(--text-md);
   font-weight: 760;
   letter-spacing: -0.03em;
   line-height: 1.2;

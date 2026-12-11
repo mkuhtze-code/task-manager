@@ -557,27 +557,21 @@ export default function MeetingsHome() {
         <div className="meetings-workspace">
           {sections.map((sec) => (
             <section key={sec.key} className="meeting-section ins-list-section">
-              <header className="meeting-section-header">
-                <div className="meeting-section-heading">
-                  <h2 className="meeting-section-title">{sec.title}</h2>
-                  <span className="meeting-section-count">{sec.items.length}</span>
-                </div>
-                {sec.lede ? (
-                  <p className="meeting-section-lede">{sec.lede}</p>
-                ) : null}
+              <header>
+                <h2 className="meeting-section-title">{sec.title}</h2>
+                <span className="meeting-section-count">{sec.items.length}</span>
               </header>
+              {sec.lede ? <p className="meeting-section-lede">{sec.lede}</p> : null}
               <div className="meeting-list ins-object-list">{sec.items.map(renderRow)}</div>
             </section>
           ))}
           {hasVisibleCalendar ? (
             <section className="meeting-section ins-list-section" aria-label="External calendar commitments">
-              <header className="meeting-section-header">
-                <div className="meeting-section-heading">
-                  <h2 className="meeting-section-title">External calendar</h2>
-                  <span className="meeting-section-count">{visibleCalendarEvents.length}</span>
-                </div>
-                <p className="meeting-section-lede">Provider-owned · read-only in Dokkit</p>
+              <header>
+                <h2 className="meeting-section-title">External calendar</h2>
+                <span className="meeting-section-count">{visibleCalendarEvents.length}</span>
               </header>
+              <p className="meeting-section-lede">Provider-owned · read-only in Dokkit</p>
               <div className="meeting-list ins-object-list">
                 {visibleCalendarEvents.map((event) => {
                   const start = new Date(event.start_at);
