@@ -45,7 +45,13 @@ export default function SurfaceDatePicker({ selectedDate, onChange, className, l
             <SurfaceDateCarousel selectedDate={selectedDate} onChange={(date) => { onChange(date); setOpen(false); }} />
             <div className="surface-date-picker-footer">
               <button type="button" className="btn-text" onClick={() => { onChange(null); setOpen(false); }}>All dates</button>
-              <button type="button" className="btn btn-steel" onClick={() => setOpen(false)}>Done</button>
+              <div className="surface-date-picker-footer-actions">
+                {/* Calendar is a time lens on the day, so it opens from the one date
+                    control. A plain anchor needs the app basePath, as client-side
+                    fetch calls do; Next adds it only to the router. */}
+                <a className="surface-date-picker-lens" href="/app/calendar" aria-label="Open the calendar lens">Calendar</a>
+                <button type="button" className="btn btn-steel" onClick={() => setOpen(false)}>Done</button>
+              </div>
             </div>
           </div>
         </div>,
@@ -80,6 +86,10 @@ export default function SurfaceDatePicker({ selectedDate, onChange, className, l
         .surface-date-picker-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
         .surface-date-picker-heading h2 { margin: 2px 0 0; font-size: 20px; }
         .surface-date-picker-footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 12px; }
+        .surface-date-picker-footer-actions { display: flex; align-items: center; gap: 10px; }
+        .surface-date-picker-lens { display: inline-flex; min-height: 44px; align-items: center; padding: 0 6px; color: var(--steel, #2451d4); font-size: 12px; font-weight: 650; text-decoration: none; }
+        .surface-date-picker-lens:hover { text-decoration: underline; }
+        .surface-date-picker-lens:focus-visible { outline: 2px solid var(--steel, #2451d4); outline-offset: 3px; border-radius: 6px; }
         .surface-date-picker-footer button { min-height: 44px; touch-action: manipulation; }
         .surface-date-carousel-wrap { min-width: 0; width: 100%; }
         .surface-date-tools { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin: 12px 0; }

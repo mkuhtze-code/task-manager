@@ -19,6 +19,8 @@ describe('navigation spine', () => {
     ['/meetings/m-1', 'meetings'],
     ['/travel', 'travel'],
     ['/travel/t-1', 'travel'],
+    // Calendar is a lens on Today, not a fifth destination.
+    ['/calendar', 'today'],
     ['/jobs-archive', null],
     ['/incoming', null],
     ['/account', null],
@@ -29,6 +31,7 @@ describe('navigation spine', () => {
 
   it('returns the swipe index or -1 outside the spine', () => {
     expect(spineIndexForPath('/')).toBe(0);
+    expect(spineIndexForPath('/calendar')).toBe(0);
     expect(spineIndexForPath('/travel/t-1')).toBe(3);
     expect(spineIndexForPath('/incoming')).toBe(-1);
     expect(spineIndexForPath(null)).toBe(-1);

@@ -26,6 +26,9 @@ export const NAVIGATION_SPINE: readonly SpineItem[] = [
 export function lensForPath(pathname: string | null | undefined): SpineLens | null {
   if (!pathname) return null;
   if (pathname === '/') return 'today';
+  // Calendar is a time lens on Today, not a fifth destination. It keeps the
+  // Today tab selected so the frame never shows a lens it does not own.
+  if (pathname === '/calendar' || pathname.startsWith('/calendar/')) return 'today';
   for (const item of NAVIGATION_SPINE) {
     if (item.key === 'today') continue;
     if (pathname === item.path || pathname.startsWith(`${item.path}/`)) {
