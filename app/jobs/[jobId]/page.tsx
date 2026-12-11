@@ -710,6 +710,7 @@ export default function JobDetailPage() {
         original_input: originalInput,
         time_role: overrides?.timeRole ?? null,
         trigger_condition: overrides?.triggerCondition ?? null,
+        depends_on_task_id: overrides?.dependsOnTaskId ?? null,
       })
       .select()
       .single();

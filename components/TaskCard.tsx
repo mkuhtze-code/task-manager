@@ -6,7 +6,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import type { Subtask, Task } from '@/lib/taskTypes';
+import { isWaitingForTrigger, type Subtask, type Task } from '@/lib/taskTypes';
 import { fmtClock, fmtMins } from '@/lib/timeFormat';
 import {
   CheckIcon,
@@ -92,6 +92,9 @@ export function TaskCard(props: {
   const active = t.status === 'active';
   const running = timed && active;
   const startDisabled = anyActive && t.status !== 'active';
+  // A conditional act is startable once the task it waits on is done.
+  const waitingForTrigger = isWaitingForTrigger(t);
+  const dependencyReady = t.time_role === 'conditional' && !waitingForTrigger;
 
   const taskColorClass = overCap
     ? 'task-overtime'
@@ -411,7 +414,7 @@ export function TaskCard(props: {
                   <dd className="mono">{fmtClock(t.intended_time)}</dd>
                 </div>
               ) : null}
-              {t.trigger_condition ? (
+              {t.trigger_condition && waitingForTrigger ? (
                 <div>
                   <dt>Waiting for</dt>
                   <dd>{t.trigger_condition}</dd>
@@ -493,17 +496,17 @@ export function TaskCard(props: {
               <button
                 type="button"
                 className="reveal-btn-primary"
-                disabled={!active && (startDisabled || t.time_role === 'conditional')}
+                disabled={!active && (startDisabled || waitingForTrigger)}
                 onPointerDown={stopPointer}
                 onPointerUp={stopPointer}
                 onClick={isolate(() => {
                   if (active) onStop(t.id);
-                  else if (!startDisabled && t.time_role !== 'conditional') onStart(t.id);
+                  else if (!startDisabled && !waitingForTrigger) onStart(t.id);
                 })}
-                aria-label={active ? 'Stop timer' : t.time_role === 'conditional' ? 'Waiting for contextual trigger' : 'Start timer'}
+                aria-label={active ? 'Stop timer' : waitingForTrigger ? 'Waiting for contextual trigger' : dependencyReady ? 'Ready to start' : 'Start timer'}
               >
                 {active ? <StopIcon /> : <PlayIcon />}
-                <span>{active ? 'Stop' : t.time_role === 'conditional' ? 'Waiting' : 'Start'}</span>
+                <span>{active ? 'Stop' : waitingForTrigger ? 'Waiting' : dependencyReady ? 'Ready' : 'Start'}</span>
               </button>
             ) : (
               <button

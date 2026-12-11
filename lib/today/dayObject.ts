@@ -1,5 +1,6 @@
 import type { LiveDayPlan } from '@/lib/thinking/v3/liveDay';
 import { localDateStr } from '@/lib/timeFormat';
+import { isWaitingForTrigger } from '@/lib/taskTypes';
 
 export const DAY_SEGMENTS = [
   { id: 'overnight', label: 'Overnight', range: [0, 360] as const },
@@ -22,6 +23,8 @@ export type DayObjectRow = {
     drive_mins_to_next?: number;
     time_role?: string | null;
     trigger_condition?: string | null;
+    /** Derived: the linked task is done, so this act is no longer waiting. */
+    depends_on_ready?: boolean;
     estimate_mins?: number;
   };
   remainingForThis: number;
@@ -77,7 +80,7 @@ export function taskMinute(value: unknown): number | null {
 
 function plannedLoad<T extends DayObjectRow>(items: T[], plan?: LiveDayPlan): number {
   return items.reduce((total, row) => {
-    if (row.task.time_role === 'conditional') return total;
+    if (isWaitingForTrigger(row.task)) return total;
     const engineMins = plan?.byId[row.task.id]?.estimatedRemainingMins;
     const minutes = typeof engineMins === 'number' ? engineMins : row.remainingForThis;
     return total + (Number.isFinite(minutes) ? Math.max(0, minutes) : 0);
@@ -98,7 +101,7 @@ export function commitmentDurationMins(commitment: DayObjectCommitment): number 
 }
 
 function travelLoad<T extends DayObjectRow>(items: T[], driveFromBaseMins: number): number {
-  const located = items.filter((row) => row.isLocated && row.task.time_role !== 'conditional');
+  const located = items.filter((row) => row.isLocated && !isWaitingForTrigger(row.task));
   const baseDrive = located.some((row) => row.locatedIdx === 0) && Number.isFinite(driveFromBaseMins)
     ? Math.max(0, driveFromBaseMins)
     : 0;
@@ -109,7 +112,7 @@ function travelLoad<T extends DayObjectRow>(items: T[], driveFromBaseMins: numbe
 }
 
 function projectedMinute<T extends DayObjectRow>(row: T, plan?: LiveDayPlan): number | null {
-  if (row.task.time_role === 'conditional' || !plan) return null;
+  if (isWaitingForTrigger(row.task) || !plan) return null;
   const taskPlan = plan.byId[row.task.id];
   // A stable learned period is a placement hint, not a fabricated clock time.
   // It remains useful when today's remaining geometry cannot pack the task.
@@ -127,9 +130,9 @@ function projectedMinute<T extends DayObjectRow>(row: T, plan?: LiveDayPlan): nu
   return Number.isNaN(date.getTime()) ? null : date.getHours() * 60 + date.getMinutes();
 }
 export function inferredDayPartMinute<T extends DayObjectRow>(row: T): number | null {
-  // A trigger-dependent task is waiting, even when its wording mentions a day-part.
-  // Do not let incidental timing language turn it into scheduled work.
-  if (row.task.time_role === 'conditional') return null;
+  // A task still waiting for its trigger stays waiting, even when its wording
+  // mentions a day-part. A ready linked task is ordinary work.
+  if (isWaitingForTrigger(row.task)) return null;
   const source = [row.task.text, row.task.original_input].filter(Boolean).join(' ').toLocaleLowerCase();
   if (!source) return null;
   if (/\b(?:this\s+)?morning\b|\bbefore\s+lunch\b/.test(source)) return 540;
@@ -140,7 +143,7 @@ export function inferredDayPartMinute<T extends DayObjectRow>(row: T): number | 
 }
 
 function rowMinute<T extends DayObjectRow>(row: T, plan: LiveDayPlan | undefined, viewedDate: string): number | null {
-  if (row.task.time_role === 'conditional') return null;
+  if (isWaitingForTrigger(row.task)) return null;
   const surfaceDate = row.task.surface_date?.slice(0, 10) ?? null;
   const priorDayTime = surfaceDate !== null && surfaceDate < viewedDate;
   return (priorDayTime ? null : taskMinute(row.task.intended_time)) ??
@@ -225,8 +228,10 @@ export function deriveDayObjectSegments<
     });
     return { ...segment, rows: items, commitments: fixedItems, loadMins: plannedLoad(items, plan) + travelLoad(items, driveFromBaseMins) + fixedItems.reduce((total, c) => total + (c.status === 'done' ? 0 : commitmentOverlapOnDate(c, viewedDate)?.minutes ?? 0), 0) };
   });
-  const unplaced = dateRows.filter((row) => row.task.time_role === 'conditional' || rowMinute(row, plan, viewedDate) === null);
-  const waiting = unplaced.filter((row) => row.task.time_role === 'conditional');
+  // Only a task still waiting for its trigger skips the day. A ready linked
+  // task needs a place in the day like any other unscheduled task.
+  const unplaced = dateRows.filter((row) => rowMinute(row, plan, viewedDate) === null);
+  const waiting = unplaced.filter((row) => isWaitingForTrigger(row.task));
   const waitingIds = new Set(waiting.map((row) => row.task.id));
   const schedulableUnplaced = unplaced.filter((row) => !waitingIds.has(row.task.id));
   // A job or place link is context, not a placement decision. If the engine

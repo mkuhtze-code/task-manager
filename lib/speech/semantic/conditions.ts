@@ -14,6 +14,22 @@ export function isEncounterCondition(value: string): boolean {
   return extractEncounterConditionText(value) !== null;
 }
 
+// A party's decision gates the action: "if they're happy to proceed", "if the
+// supplier confirms". A time hedge such as "if Monday gets too crowded" is a
+// fallback for when, not a gate on whether, so it stays ordinary context.
+const OUTCOME_PARTY_SOURCE =
+  "(?:they|them|he|she|we)\\b|the\\s+(?:client|customer|supplier|owner|builder|engineer|agent|landlord|tenant|council|company)\\b";
+const OUTCOME_WORD_SOURCE =
+  "(?:happy|okay|ok|fine|good|ready|keen|agree|agrees|agreed|approve|approves|approved|accept|accepts|accepted|confirm|confirms|confirmed|sign|signs|signed|go(?:es)?\\s+ahead|says?\\s+yes|wants?\\s+(?:it|to\\s+proceed))\\b";
+const OUTCOME_CONDITION_RE = new RegExp(
+  `^\\s*(?:if|unless)\\s+(?:${OUTCOME_PARTY_SOURCE})[\\s\\S]{0,60}?\\b${OUTCOME_WORD_SOURCE}`,
+  'i',
+);
+
+export function isOutcomeCondition(value: string): boolean {
+  return OUTCOME_CONDITION_RE.test(value);
+}
+
 export function extractCondition(clause: string): SemanticCondition | undefined {
   const encounter = extractEncounterConditionText(clause);
   if (encounter) return { raw: encounter, kind: 'when', confidence: 'medium' };

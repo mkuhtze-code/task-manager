@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Task, SortMode } from '@/lib/taskTypes';
+import { isWaitingForTrigger, type SortMode, type Task } from '@/lib/taskTypes';
 import type { HistoricalTask } from '@/lib/taskIntelligence';
 import type { UserProfile } from '@/lib/userProfile';
 import type { Coords } from '@/lib/todayRoute';
@@ -89,7 +89,7 @@ export function useTodayRouteController({
     const todayForRoute = localDateStr(now);
     const tasksNow = tasksRef.current;
     const visibleForRoute = tasksNow.filter(
-      (task) => task.status !== 'done' && task.time_role !== 'conditional' && !isScheduledForLater(task, todayForRoute)
+      (task) => task.status !== 'done' && !isWaitingForTrigger(task) && !isScheduledForLater(task, todayForRoute)
     );
     const located = visibleForRoute
       .filter((task) =>

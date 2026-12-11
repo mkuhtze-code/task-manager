@@ -1,4 +1,4 @@
-import type { Meeting, Task } from '@/lib/taskTypes';
+import { isWaitingForTrigger, type Meeting, type Task } from '@/lib/taskTypes';
 import type { Job } from '@/lib/jobTypes';
 import {
   buildDayCommitments,
@@ -28,7 +28,7 @@ type DeriveTodayCapacityInput = {
   clampToWorkStart?: boolean;
 };
 
-type DayDemandTask = Pick<Task, 'status' | 'time_role'> & Partial<Pick<Task, 'due_date' | 'surface_date'>>;
+type DayDemandTask = Pick<Task, 'status' | 'time_role'> & Partial<Pick<Task, 'due_date' | 'surface_date' | 'depends_on_ready'>>;
 
 /** Future-due reminders remain visible but are not committed demand for this day. */
 export function isTaskDemandForDay(task: Pick<DayDemandTask, 'due_date' | 'surface_date'>, day: string): boolean {
@@ -50,7 +50,7 @@ export function sumRemainingTaskDemand<T extends DayDemandTask>(
   return tasks
     .filter((task) =>
       task.status !== 'done' &&
-      task.time_role !== 'conditional' &&
+      !isWaitingForTrigger(task) &&
       (day === undefined || isTaskDemandForDay(task, day))
     )
     .reduce((total, task) => {

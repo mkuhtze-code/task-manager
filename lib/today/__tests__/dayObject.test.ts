@@ -147,6 +147,22 @@ describe('Today day-object segmentation', () => {
     expect(conditionalSegments.filter((segment) => ['overnight', 'morning', 'midday', 'afternoon', 'evening'].includes(segment.id)).flatMap((segment) => segment.rows)).toEqual([]);
   });
 
+  it('gives a ready linked follow-up a place in the day and keeps a waiting one in Waiting', () => {
+    const plan = {
+      fitsIds: ['ready'],
+      byId: { ready: { projectedStartMs: new Date(2026, 10, 26, 10, 0).getTime(), estimatedRemainingMins: 30 } },
+      sequence: { carryIds: [] },
+    } as unknown as LiveDayPlan;
+    const segments = deriveDayObjectSegments([
+      { task: { id: 'ready', intended_time: null, time_role: 'conditional', depends_on_ready: true }, remainingForThis: 30 },
+      { task: { id: 'waiting', intended_time: null, time_role: 'conditional', depends_on_ready: false }, remainingForThis: 20 },
+    ], [], 0, plan, '2026-11-26');
+
+    expect(segments.find((segment) => segment.id === 'morning')?.rows.map((item) => item.task.id)).toEqual(['ready']);
+    expect(segments.find((segment) => segment.id === 'morning')?.loadMins).toBe(30);
+    expect(segments.find((segment) => segment.id === 'waiting')?.rows.map((item) => item.task.id)).toEqual(['waiting']);
+  });
+
   it('does not treat job or place context as a placement decision', () => {
     const task = { task: { id: 'site', text: 'Measure the wall', intended_time: null, job_id: 'job-1', location_text: 'Mellons Bay' }, remainingForThis: 90 };
     const segments = deriveDayObjectSegments([task], [], 0, undefined, '2026-11-26');

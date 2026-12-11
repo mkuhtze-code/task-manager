@@ -15,6 +15,8 @@ export type CaptureCommitOverrides = {
   surfaceDate: string | null;
   dueDate: string | null;
   estimateMins: number;
+  /** Task this conditional act waits on, resolved from this same dump. */
+  dependsOnTaskId?: string | null;
   updateTaskId?: string;
   /** Optimistic-concurrency guard for explicit machine task revisions. */
   expectedUpdatedAt?: string;
@@ -92,6 +94,7 @@ function overridesFor(
   proposal: CaptureProposalItem,
   idempotencyTaskId: string,
   context: CaptureCommitInput['context'] = {},
+  dependsOnTaskId: string | null = null,
 ): CaptureCommitOverrides {
   const taskRevision = proposal.legacyFields?.taskRevision === true;
   const conditional = !taskRevision && proposal.timeRole === 'conditional';
@@ -120,6 +123,7 @@ function overridesFor(
     surfaceDate: taskRevision ? proposal.surfaceDate ?? null : conditional ? null : rebasedDate ?? proposal.surfaceDate ?? contextSchedule.surfaceDate,
     dueDate: taskRevision ? proposal.dueDate ?? null : conditional ? null : rebasedDate ?? proposal.dueDate ?? contextSchedule.dueDate,
     estimateMins: proposal.estimateMins ?? context.defaultEstimateMins ?? 0,
+    dependsOnTaskId: conditional ? dependsOnTaskId : null,
     ...(proposal.operation === 'update' && proposal.existingTaskId
       ? { updateTaskId: proposal.existingTaskId }
       : {}),
@@ -139,9 +143,15 @@ export async function commitCaptureProposals(
   const proposals = input.proposals.map((proposal) => ({ ...proposal }));
   const results: CaptureCommitResult[] = [];
   const createId = input.createId ?? createTaskId;
+  // Proposal identity is stable within one review; a conditional act links to
+  // the task its named predecessor produced in this same commit.
+  const createdTaskIdByProposalId = new Map<string, string>();
 
   for (const proposal of proposals) {
     if (proposal.status === 'created') {
+      if (proposal.createdTaskId) {
+        createdTaskIdByProposalId.set(proposal.proposalId, proposal.createdTaskId);
+      }
       results.push({
         proposalId: proposal.proposalId,
         status: 'created',
@@ -188,14 +198,25 @@ export async function commitCaptureProposals(
     const idempotencyTaskId = proposal.idempotencyTaskId ?? createId();
     proposal.idempotencyTaskId = idempotencyTaskId;
     try {
+      const dependsOnProposalId = proposal.dependsOnProposalId ?? null;
+      const dependsOnTaskId = dependsOnProposalId
+        ? createdTaskIdByProposalId.get(dependsOnProposalId) ?? null
+        : null;
       const taskId = await input.write(
-        overridesFor(input.rawText, proposal, idempotencyTaskId, input.context),
+        overridesFor(
+          input.rawText,
+          proposal,
+          idempotencyTaskId,
+          input.context,
+          dependsOnTaskId,
+        ),
       );
       if (!taskId) {
         throw new Error('The task write was not confirmed. This proposal remains available to retry.');
       }
       proposal.status = 'created';
       proposal.createdTaskId = taskId;
+      createdTaskIdByProposalId.set(proposal.proposalId, taskId);
       proposal.selected = false;
       proposal.error = null;
       results.push({

@@ -78,6 +78,9 @@ create table if not exists tasks (
   due_date date,
   time_role text check (time_role is null or time_role in ('act', 'event', 'deadline', 'arrival', 'conditional', 'unknown')),
   trigger_condition text,
+  -- Task this conditional act waits on. Null means no link. Readiness is
+  -- derived from that task's status; deleting it clears the link.
+  depends_on_task_id uuid references tasks(id) on delete set null,
   location_text text,
   lat double precision,
   lng double precision,
@@ -1119,6 +1122,8 @@ create unique index if not exists tasks_user_capture_request_unique
 
 create index if not exists tasks_user_id_status_completed_idx on tasks (user_id, status, completed_at desc);
 create index if not exists subtasks_task_id_idx on subtasks (task_id);
+create index if not exists tasks_depends_on_task_id_idx on tasks (depends_on_task_id)
+  where depends_on_task_id is not null;
 create index if not exists meetings_user_id_start_time_idx on meetings (user_id, start_time);
 -- Meetings about a job (Jobs surface reads meetings by job_id).
 create index if not exists meetings_job_id_idx on meetings (job_id);

@@ -18,7 +18,7 @@ export const ACTION_VERBS = [
   'meet', 'visit', 'order', 'clean', 'install', 'remove', 'replace',
   'schedule',
   'update', 'change', 'measure', 'create', 'draft', 'prepare', 'print',
-  'invoice', 'quote', 'submit', 'photograph', 'complete', 'mark', 'push',
+  'invoice', 'quote', 'issue', 'submit', 'photograph', 'complete', 'mark', 'push',
   'postpone', 'cancel', 'delete', 'note', 'move', 'service', 'serviced',
   'sort', 'arrange', 'reschedule', 'renew', 'refill', 'reserve',
   'find', 'shorten', 'compare', 'save', 'record', 'back up', 'put', 'use',

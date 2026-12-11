@@ -112,4 +112,97 @@ describe('deriveTodayTaskRowModels conditional follow-ups', () => {
       learnedPlanMins: null,
     });
   });
+
+  it('shows a linked follow-up as Ready once the task it waits on is done', () => {
+    const ready = {
+      ...task('contract', 30, 1),
+      time_role: 'conditional' as const,
+      trigger_condition: "If they're happy to proceed",
+      depends_on_task_id: 'check-in',
+      depends_on_ready: true,
+    };
+    const waiting = {
+      ...task('materials', 45, 2),
+      time_role: 'conditional' as const,
+      trigger_condition: "If they're happy to proceed",
+      depends_on_task_id: 'check-in',
+      depends_on_ready: false,
+    };
+    const tasks = [task('check-in', 10, 0), ready, waiting];
+    const rows = deriveTodayTaskRowModels({
+      ordered: tasks,
+      visibleTasks: tasks,
+      subtasksByTask: {},
+      learnedSuggestions: new Map(),
+      taskCapacity: 60,
+      eodPolicy: 'allow_start_carry',
+      remainingForTask: (item) => item.estimate_mins,
+      effectiveRemainingForTask: (item) => item.estimate_mins,
+      liveDayPlan: livePlan(),
+      locatedIndexById: {},
+      isRouteStop: () => false,
+      jobs: [],
+      isDesktop: false,
+      openTaskId: null,
+      expandedId: null,
+    });
+
+    expect(rows[1]).toMatchObject({
+      fitLabel: 'Ready',
+      fitReason: 'Ready: the task it waits on is done.',
+      sequentialFit: 'in',
+      overCap: false,
+    });
+    expect(rows[2]).toMatchObject({
+      fitLabel: 'Waiting for trigger',
+      fitReason: "Waiting for: If they're happy to proceed",
+    });
+    expect(tasks[1].status).toBe('pending');
+  });
+
+  it('counts ready work in the cut-line and keeps waiting work out of it', () => {
+    const ready = {
+      ...task('contract', 30, 1),
+      time_role: 'conditional' as const,
+      depends_on_task_id: 'check-in',
+      depends_on_ready: true,
+    };
+    const waiting = {
+      ...task('materials', 45, 2),
+      time_role: 'conditional' as const,
+      depends_on_task_id: 'check-in',
+      depends_on_ready: false,
+    };
+    const tasks = [task('check-in', 10, 0), ready, waiting];
+    const rows = deriveTodayTaskRowModels({
+      ordered: tasks,
+      visibleTasks: tasks,
+      subtasksByTask: {},
+      learnedSuggestions: new Map(),
+      taskCapacity: 20,
+      eodPolicy: 'allow_start_carry',
+      remainingForTask: (item) => item.estimate_mins,
+      effectiveRemainingForTask: (item) => item.estimate_mins,
+      liveDayPlan: livePlan(),
+      locatedIndexById: {},
+      isRouteStop: () => true,
+      jobs: [],
+      isDesktop: false,
+      openTaskId: null,
+      expandedId: null,
+    });
+
+    expect(rows[1]).toMatchObject({
+      fitLabel: 'Ready',
+      sequentialFit: 'past',
+      overCap: true,
+      isLocated: true,
+    });
+    expect(rows[2]).toMatchObject({
+      fitLabel: 'Waiting for trigger',
+      sequentialFit: 'in',
+      overCap: false,
+      isLocated: false,
+    });
+  });
 });
