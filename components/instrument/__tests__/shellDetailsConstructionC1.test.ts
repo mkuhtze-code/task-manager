@@ -28,7 +28,8 @@ describe('Shell + detail construction C1', () => {
     expect(chrome).toContain("import IncomingAttention from '@/components/IncomingAttention';");
     expect(components).toContain('.incoming-attention {');
     expect(components).toContain('.incoming-attention__count {');
-    expect(chrome).toContain('currentSurfaceIndex(pathname) >= 0');
+    expect(chrome).toContain('lens !== null');
+    expect(chrome).toContain('lensForPath');
     expect(dock).toContain('aria-current={isCurrent ? \'page\' : undefined}');
     expect(dock).toContain('aria-selected={isCurrent}');
     expect(productNav).toContain("label: 'Incoming'");

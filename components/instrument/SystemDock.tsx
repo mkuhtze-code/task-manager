@@ -5,12 +5,18 @@ import { usePathname } from 'next/navigation';
 import { authedGet } from '@/lib/authedFetch';
 import { SectionGlyph, useSurfaceNavController, type NavSurface } from '@/components/SurfaceNav';
 import { useTravellingIndicator } from '@/hooks/useTravellingIndicator';
+import { lensForPath } from '@/lib/navigation/spine';
 import type { InstrumentLens } from '@/components/instrument/AppShell';
 type QueueResponse = { proposals?: Array<{ proposals?: Array<{ status?: string }> }> };
 export default function SystemDock({ lens, onAdd, addLabel, settings }: { lens: InstrumentLens; onAdd?: () => void; addLabel?: string; settings?: ReactNode }) {
-  const { ordered, isPro, onTab } = useSurfaceNavController(lens as NavSurface);
   const pathname = usePathname() || '/';
-  const { containerRef, registerTab } = useTravellingIndicator(lens);
+  // The path is the source of truth. On a queue route such as /incoming no
+  // lens is current, so every tab stays tappable and the Incoming action
+  // carries the selected state instead.
+  const currentLens = lensForPath(pathname);
+  const activeKey = (currentLens ?? 'incoming') as NavSurface;
+  const { ordered, isPro, onTab } = useSurfaceNavController(activeKey);
+  const { containerRef, registerTab } = useTravellingIndicator(activeKey);
   const [incomingCount, setIncomingCount] = useState(0);
   const refreshIncoming = useCallback(async () => {
     try {
@@ -26,15 +32,17 @@ export default function SystemDock({ lens, onAdd, addLabel, settings }: { lens: 
     window.addEventListener('focus', refreshIncoming);
     return () => { window.clearInterval(timer); window.removeEventListener('focus', refreshIncoming); };
   }, [refreshIncoming]);
-  const showIncoming = incomingCount > 0 && !pathname.startsWith('/incoming');
+  const onIncoming = pathname === '/incoming' || pathname.startsWith('/incoming/');
+  const showIncoming = incomingCount > 0 || onIncoming;
   return (
     <nav className="ins-system-dock" aria-label="Primary navigation" data-instrument-dock data-active-lens={lens}
+      data-current-lens={currentLens ?? 'none'}
       data-has-primary={onAdd ? 'true' : 'false'} data-has-incoming={showIncoming ? 'true' : 'false'}>
       <div className="ins-system-dock__tabs" role="tablist" aria-orientation="horizontal" ref={containerRef}>
         <span className="ins-system-dock__indicator" aria-hidden="true" role="presentation" />
         {ordered.map(item => {
           const { key, label, path, pro } = item;
-          const isCurrent = key === lens;
+          const isCurrent = key === currentLens;
           const locked = Boolean(pro && !isPro);
           return <button key={key} type="button" role="tab" ref={registerTab(key)}
             className={['ins-system-dock__tab', isCurrent ? 'is-active' : '', locked ? 'is-locked' : ''].filter(Boolean).join(' ')}
@@ -49,8 +57,9 @@ export default function SystemDock({ lens, onAdd, addLabel, settings }: { lens: 
       <div className="ins-system-dock__actions">
         {settings ? <div className="ins-system-dock__settings">{settings}</div> : null}
         {showIncoming ? <Link href="/incoming" className="ins-system-dock__incoming"
-          aria-label={incomingCount + ' incoming proposals need review'} title="Incoming">
-          <MailIcon /><span className="ins-system-dock__incoming-count">{incomingCount > 99 ? '99+' : incomingCount}</span>
+          aria-current={onIncoming ? 'page' : undefined}
+          aria-label={incomingCount > 0 ? incomingCount + ' incoming proposals need review' : 'Incoming'} title="Incoming">
+          <MailIcon />{incomingCount > 0 ? <span className="ins-system-dock__incoming-count">{incomingCount > 99 ? '99+' : incomingCount}</span> : null}
         </Link> : null}
         {onAdd ? <button type="button" className="ins-system-dock__primary" onClick={onAdd} aria-label={addLabel ?? 'Add'}><PlusIconFallback /></button> : null}
       </div>

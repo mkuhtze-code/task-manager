@@ -22,51 +22,27 @@ import {
 
 import type { SurfaceKey } from '@/lib/surfaceCopy';
 import { useEntitlements } from '@/hooks/useEntitlements';
+import { NAVIGATION_SPINE, lensForPath } from '@/lib/navigation/spine';
 
-const PRODUCTS = [
-  {
-    key: 'today' as const,
-    label: 'Today',
-    path: '/',
-    pro: false,
-    match: (pathname: string) =>
-      pathname === '/' || pathname === '',
-  },
-  {
-    key: 'incoming' as const,
-    label: 'Incoming',
-    path: '/incoming',
-    pro: false,
-    match: (pathname: string) => pathname === '/incoming' || pathname.startsWith('/incoming/'),
-  },
-  {
-    key: 'jobs' as const,
-    label: 'Jobs',
-    path: '/jobs',
-    pro: true,
-    match: (pathname: string) =>
-      pathname === '/jobs' ||
-      pathname.startsWith('/jobs/'),
-  },
-  {
-    key: 'meetings' as const,
-    label: 'Meetings',
-    path: '/meetings',
-    pro: true,
-    match: (pathname: string) =>
-      pathname === '/meetings' ||
-      pathname.startsWith('/meetings/'),
-  },
-  {
-    key: 'travel' as const,
-    label: 'Travel',
-    path: '/travel',
-    pro: true,
-    match: (pathname: string) =>
-      pathname === '/travel' ||
-      pathname.startsWith('/travel/'),
-  },
-];
+// The four lenses come from the shared spine. Incoming is a queue, not a
+// fifth lens, so it keeps its own product entry beside Today.
+const lensProducts = NAVIGATION_SPINE.map((item) => ({
+  key: item.key,
+  label: item.label,
+  path: item.path,
+  pro: item.pro,
+  match: (pathname: string) => lensForPath(pathname) === item.key,
+}));
+
+const INCOMING_PRODUCT = {
+  key: 'incoming' as const,
+  label: 'Incoming',
+  path: '/incoming',
+  pro: false,
+  match: (pathname: string) => pathname === '/incoming' || pathname.startsWith('/incoming/'),
+};
+
+const PRODUCTS = [lensProducts[0], INCOMING_PRODUCT, ...lensProducts.slice(1)];
 
 const NAV_ORDER_KEY = 'dokkit-nav-order';
 

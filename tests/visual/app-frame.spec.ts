@@ -1,0 +1,116 @@
+import { test, expect } from '@playwright/test';
+import { preparePage } from './support/session';
+import { stubBackend, gotoSurface } from './support/app';
+
+/**
+ * App frame contract.
+ *
+ * The frame owns one navigation spine, one capture entry and one selected
+ * state. These checks run at phone (390) and wide (1440) widths, because the
+ * dock and the rail are two presentations of the same spine, not two products.
+ */
+
+test.beforeEach(async ({ page }) => {
+  await stubBackend(page);
+  await preparePage(page, 'light');
+});
+
+test('phone: one dock, one capture entry, four stable tabs', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await gotoSurface(page, '/app');
+
+  const docks = page.locator('[data-instrument-dock]');
+  await expect(docks).toHaveCount(1);
+  const dock = docks.first();
+  await expect(dock).toBeVisible();
+
+  const tabs = dock.getByRole('tab');
+  await expect(tabs).toHaveCount(4);
+  await expect(page.getByRole('tab', { name: 'Today' })).toHaveAttribute('aria-selected', 'true');
+
+  // 44px-class targets and a dock that sits fully inside the viewport.
+  const tabHeights = await tabs.evaluateAll((nodes) =>
+    nodes.map((node) => node.getBoundingClientRect().height)
+  );
+  for (const height of tabHeights) expect(height).toBeGreaterThanOrEqual(44);
+  const dockBox = await dock.boundingBox();
+  expect(dockBox).not.toBeNull();
+  expect(dockBox!.y + dockBox!.height).toBeLessThanOrEqual(844 + 1);
+
+  // One capture control, and the content can scroll clear of it above the dock.
+  const capture = page.locator('[data-testid="surface-capture-primary"]');
+  await expect(capture).toHaveCount(1);
+  await expect(capture).toBeVisible();
+  await expect(capture).toHaveText(/Capture/);
+  const clearance = await page
+    .locator('.experience-mobile-frame__workspace')
+    .evaluate((node) => Number.parseFloat(getComputedStyle(node).paddingBottom));
+  expect(clearance).toBeGreaterThanOrEqual(150);
+
+  // The same control and the same selection follow the user to Jobs.
+  await page.getByRole('tab', { name: /^Jobs/ }).click();
+  await page.waitForURL((url) => url.pathname === '/app/jobs');
+  await expect(page.getByRole('tab', { name: /^Jobs/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'Today' })).toHaveAttribute('aria-selected', 'false');
+  await expect(capture).toHaveCount(1);
+  await expect(capture).toHaveText(/New job/);
+});
+
+test('phone: a queue route marks one current destination', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await gotoSurface(page, '/app/incoming');
+
+  const dock = page.locator('[data-instrument-dock]');
+  await expect(dock).toBeVisible();
+  await expect(dock).toHaveAttribute('data-current-lens', 'none');
+
+  for (const name of ['Today', 'Jobs', 'Meetings', 'Travel']) {
+    await expect(page.getByRole('tab', { name: new RegExp(`^${name}`) })).toHaveAttribute(
+      'aria-selected',
+      'false'
+    );
+  }
+
+  // The queue itself is the current destination, not Today.
+  await expect(dock.locator('.ins-system-dock__incoming')).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('[data-testid="surface-capture-primary"]')).toHaveCount(0);
+});
+
+test('wide: one rail, one selected lens, reserved capture clearance', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await gotoSurface(page, '/app');
+
+  await expect(page.locator('[data-instrument-dock]')).toBeHidden();
+  await expect(page.locator('nav[aria-label="Products"]')).toHaveCount(1);
+  const products = page.locator('nav[aria-label="Products"]');
+  await expect(products).toBeVisible();
+  await expect(products.getByRole('link', { name: 'Today' })).toHaveAttribute('aria-current', 'page');
+  await expect(products.getByRole('link', { name: 'Incoming' })).toHaveCount(1);
+  await expect(products.getByRole('link', { name: 'Jobs' })).toHaveCount(1);
+
+  const capture = page.locator('[data-testid="surface-capture-primary"]');
+  await expect(capture).toHaveCount(1);
+  await expect(capture).toBeVisible();
+  const captureBox = await capture.boundingBox();
+  expect(captureBox).not.toBeNull();
+  expect(captureBox!.y + captureBox!.height).toBeLessThanOrEqual(900 + 1);
+
+  const padding = await page
+    .locator('.desk-main-body')
+    .evaluate((node) => Number.parseFloat(getComputedStyle(node).paddingBottom));
+  expect(padding).toBeGreaterThanOrEqual(72);
+});
+
+test('wide: a lens route keeps the rail and the page create action', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await gotoSurface(page, '/app/jobs');
+
+  const products = page.locator('nav[aria-label="Products"]');
+  await expect(products).toHaveCount(1);
+  await expect(products.getByRole('link', { name: 'Jobs' })).toHaveAttribute('aria-current', 'page');
+  await expect(products.getByRole('link', { name: 'Today' })).not.toHaveAttribute('aria-current', 'page');
+
+  // Jobs owns create in its workspace header; the frame does not add a second one.
+  await expect(page.locator('[data-testid="surface-capture-primary"]')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /New job/i }).first()).toBeVisible();
+});

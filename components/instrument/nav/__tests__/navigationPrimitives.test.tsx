@@ -143,7 +143,8 @@ describe('Instrument navigation primitives', () => {
     const shell = readFileSync('app/shell.css', 'utf8');
     const chrome = readFileSync('components/AppChrome.tsx', 'utf8');
     expect(shell).toContain('calc(92px + env(safe-area-inset-bottom, 0px))');
-    expect(chrome).toContain('currentSurfaceIndex(pathname) >= 0');
+    expect(chrome).toContain('data-surface-capture={showSurfaceCapture');
+    expect(chrome).toContain('lensForPath');
     expect(chrome).not.toContain('router.back(');
   });
 });
