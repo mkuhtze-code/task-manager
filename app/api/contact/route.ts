@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { verifyUser } from '@/lib/verifyUser';
 import { logError } from '@/lib/logError';
+import { checkRateLimit, getClientIp } from '@/lib/ratelimit';
 import {
   sendEmail,
   isEmailConfigured,
@@ -19,6 +20,14 @@ const MAX_SUBJECT = 120;
  * Signed-in preferred; anonymous allowed when email provided in body.email
  */
 export async function POST(req: NextRequest) {
+  const { allowed } = await checkRateLimit('ip:' + getClientIp(req) + ':contact');
+  if (!allowed) {
+    return NextResponse.json(
+      { error: 'Too many messages. Try again in a minute.' },
+      { status: 429 }
+    );
+  }
+
   const body = await req.json().catch(() => null);
   if (!body || typeof body !== 'object') {
     return NextResponse.json({ error: 'Invalid body' }, { status: 400 });
