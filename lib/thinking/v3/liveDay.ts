@@ -21,7 +21,7 @@ import {
 } from '@/lib/dayFit';
 import type { HistoricalTask } from '@/lib/taskIntelligence';
 import type { RuntimeObservations } from '@/lib/thinking/runtimeObservations';
-import type { Task } from '@/lib/taskTypes';
+import { isWaitingForTrigger, type Task } from '@/lib/taskTypes';
 
 export type LiveDayStatus =
   | 'comfortable'
@@ -373,8 +373,10 @@ export function buildLiveDayPlan(params: {
   const commitments = params.commitments ?? [];
   const runtime = params.runtime ?? null;
   const open = params.openTasks.filter((t) => t.status !== 'done');
-  const schedulableOpen = open.filter((task) => task.time_role !== 'conditional');
-  const conditionalOpen = open.filter((task) => task.time_role === 'conditional');
+  // A follow-up that is still waiting for its trigger stays out of the plan.
+  // Once its linked task is done it is ordinary work and is planned as such.
+  const schedulableOpen = open.filter((task) => !isWaitingForTrigger(task));
+  const waitingOpen = open.filter((task) => isWaitingForTrigger(task));
 
   const calendarOpts = {
     remainingWindowMins: window,
@@ -424,9 +426,9 @@ export function buildLiveDayPlan(params: {
   for (const t of schedulableOpen) {
     if (!order.includes(t.id)) order.push(t.id);
   }
-  // Contextual follow-ups remain visible after scheduled work, but do not
-  // enter sequence ranking or consume any part of today's capacity.
-  for (const t of conditionalOpen) {
+  // Follow-ups that still wait for a trigger remain visible after scheduled
+  // work, but do not enter sequence ranking or consume today's capacity.
+  for (const t of waitingOpen) {
     if (!order.includes(t.id)) order.push(t.id);
   }
 
@@ -458,11 +460,12 @@ export function buildLiveDayPlan(params: {
     blocked: 6,
     carry_safe: 7,
   };
-  const packItems = order.filter((id) =>
-    !carrySet.has(id) &&
-    taskById.get(id)?.time_role !== 'conditional' &&
-    profiles.get(id)?.fit?.fit !== 'blocked'
-  ).map((id, index) => {
+  const packItems = order.filter((id) => {
+    const task = taskById.get(id);
+    return !carrySet.has(id) && task != null &&
+      !isWaitingForTrigger(task) &&
+      profiles.get(id)?.fit?.fit !== 'blocked';
+  }).map((id, index) => {
     const profile = profiles.get(id);
     const urgencyRank = !profile || profile.protectFromCarry
       ? 0
@@ -493,7 +496,7 @@ export function buildLiveDayPlan(params: {
 
   for (const id of order) {
     const task = taskById.get(id);
-    if (task?.time_role === 'conditional') {
+    if (task && isWaitingForTrigger(task)) {
       const plan: LiveTaskPlan = {
         id,
         fit: 'unknown',
@@ -607,7 +610,7 @@ export function buildLiveDayPlan(params: {
   const uncertainIds = tasks
     .filter(
       (t) =>
-        taskById.get(t.id)?.time_role !== 'conditional' &&
+        !isWaitingForTrigger(taskById.get(t.id)) &&
         (t.fit === 'uncertain' ||
           t.fit === 'unknown' ||
           t.fit === 'needs_context')
@@ -648,17 +651,15 @@ export function buildLiveDayPlan(params: {
     status = 'tight';
   else status = 'comfortable';
 
-  const nextPlacedTask = tasks
-    .filter((t) =>
-      taskById.get(t.id)?.time_role !== 'conditional' &&
-      t.inWindow &&
-      t.projectedStartMs != null
-    )
+  // Work that still waits for a trigger is never the next task.
+  const plannedPlans = tasks.filter((t) => !isWaitingForTrigger(taskById.get(t.id)));
+  const nextPlacedTask = plannedPlans
+    .filter((t) => t.inWindow && t.projectedStartMs != null)
     .sort((a, b) => (a.projectedStartMs ?? 0) - (b.projectedStartMs ?? 0))[0];
   const nextTaskId =
     nextPlacedTask?.id ??
-    tasks.find((t) => taskById.get(t.id)?.time_role !== 'conditional' && t.fit === 'protect')?.id ??
-    tasks.find((t) => taskById.get(t.id)?.time_role !== 'conditional')?.id ??
+    plannedPlans.find((t) => t.fit === 'protect')?.id ??
+    plannedPlans[0]?.id ??
     null;
 
   const dayRead =

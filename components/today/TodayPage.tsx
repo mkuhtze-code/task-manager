@@ -875,6 +875,32 @@ export function TodayPage() {
     }
     setTaskDataReady(true);
 
+    // Linked tasks: a conditional act shows Ready when the task it waits on
+    // is already done. Read-only lookup; readiness is derived, never stored.
+    const linkedTaskIds = [
+      ...new Set(
+        loadCachedOpenTasks(userId).tasks
+          .map((task) => task.depends_on_task_id)
+          .filter((id): id is string => !!id),
+      ),
+    ];
+    if (linkedTaskIds.length > 0) {
+      void supabase
+        .from('tasks')
+        .select('id,status')
+        .in('id', linkedTaskIds)
+        .then(({ data: linkedRows }) => {
+          if (!linkedRows) return;
+          const doneParentIds = new Set(
+            linkedRows.filter((row) => row.status === 'done').map((row) => row.id),
+          );
+          setTasks((current) => current.map((task) => {
+            const ready = !!task.depends_on_task_id && doneParentIds.has(task.depends_on_task_id);
+            return task.depends_on_ready === ready ? task : { ...task, depends_on_ready: ready };
+          }));
+        });
+    }
+
     /*
      * Resolve the other independent requests.
      */
@@ -1354,6 +1380,7 @@ export function TodayPage() {
     info?: string;
     timeRole?: 'act' | 'event' | 'deadline' | 'arrival' | 'conditional' | 'unknown';
     triggerCondition?: string | null;
+    dependsOnTaskId?: string | null;
     parsedThought?: ThoughtParts;
     intendedTime?: string | null;
     locationText?: string | null;
@@ -1593,6 +1620,7 @@ export function TodayPage() {
       original_input: originalInput,
       time_role: engineOverrides?.timeRole ?? null,
       trigger_condition: engineOverrides?.triggerCondition ?? null,
+      depends_on_task_id: engineOverrides?.dependsOnTaskId ?? null,
     };
 
     if (!isOnline()) {
@@ -1625,6 +1653,7 @@ export function TodayPage() {
           info: engineOverrides?.info ?? '',
           time_role: engineOverrides?.timeRole ?? null,
           trigger_condition: engineOverrides?.triggerCondition ?? null,
+          depends_on_task_id: engineOverrides?.dependsOnTaskId ?? null,
         })
         .select()
         .single();

@@ -305,4 +305,32 @@ describe('buildLiveDayPlan conditional follow-ups', () => {
     });
     expect(plan.byId['email-sarah']?.inWindow).toBe(true);
   });
+
+  it('plans a linked follow-up as normal work once the task it waits on is done', () => {
+    const now = at(9);
+    const ready = {
+      ...timedTask('issue-contract', 45, 1),
+      time_role: 'conditional' as const,
+      trigger_condition: "If they're happy to proceed",
+      depends_on_task_id: 'check-in',
+      depends_on_ready: true,
+    };
+    const ordinary = timedTask('email-sarah', 30, 0);
+    const plan = buildLiveDayPlan({
+      now,
+      openTasks: [ordinary, ready],
+      orderedIds: ['email-sarah', 'issue-contract'],
+      history: [],
+      remainingWindowMins: 120,
+      workEndMins: 12 * 60,
+      remainingWorkMins: 75,
+    });
+
+    expect(plan.sequence.orderedIds).toContain('issue-contract');
+    expect(plan.pack.placedIds).toContain('issue-contract');
+    expect(plan.fitsIds).toContain('issue-contract');
+    expect(plan.plannedTaskMins).toBe(75);
+    expect(plan.byId['issue-contract']?.inWindow).toBe(true);
+    expect(plan.byId['issue-contract']?.projectedStartMs).not.toBeNull();
+  });
 });

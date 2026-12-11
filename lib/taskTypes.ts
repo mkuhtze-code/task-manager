@@ -65,7 +65,21 @@ export type Task = {
   time_role?: 'act' | 'event' | 'deadline' | 'arrival' | 'conditional' | 'unknown' | null;
   /** Human-readable event condition for contextual follow-ups; never a calendar date. */
   trigger_condition?: string | null;
+  /** Task this conditional act waits on; null for independent work. */
+  depends_on_task_id?: string | null;
+  /** Derived at read time: the linked task is done. Never persisted. */
+  depends_on_ready?: boolean;
 };
+
+/**
+ * A conditional task waits for its trigger until the task it depends on is
+ * done. After that it is ordinary work: it takes capacity and a place.
+ */
+export function isWaitingForTrigger(
+  task: { time_role?: string | null; depends_on_ready?: boolean | null } | null | undefined
+): boolean {
+  return task?.time_role === 'conditional' && task.depends_on_ready !== true;
+}
 
 export type Subtask = {
   id: string;

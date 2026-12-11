@@ -38,6 +38,15 @@ describe('Today committed task demand', () => {
     expect(sumRemainingTaskDemand(tasks, (task) => task.estimate_mins)).toBe(525);
   });
 
+  it('counts a ready linked follow-up as demand and keeps a waiting one out', () => {
+    const tasks: Array<Pick<Task, 'status' | 'time_role'> & { estimate_mins: number; depends_on_ready?: boolean }> = [
+      { status: 'pending', time_role: 'act', estimate_mins: 45 },
+      { status: 'pending', time_role: 'conditional', estimate_mins: 30, depends_on_ready: true },
+      { status: 'pending', time_role: 'conditional', estimate_mins: 20, depends_on_ready: false },
+    ];
+    expect(sumRemainingTaskDemand(tasks, (task) => task.estimate_mins)).toBe(75);
+  });
+
   it('excludes future-due unscheduled reminders from this day demand but includes explicitly surfaced work', () => {
     const tasks: Array<Pick<Task, 'status' | 'time_role' | 'due_date' | 'surface_date'> & { estimate_mins: number }> = [
       { status: 'pending', time_role: 'act', estimate_mins: 25, due_date: null, surface_date: null },

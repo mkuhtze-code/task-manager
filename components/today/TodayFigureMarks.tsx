@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment, type MutableRefObject, type ReactNode } from 'react';
-import type { Task, Subtask } from '@/lib/taskTypes';
+import { isWaitingForTrigger, type Subtask, type Task } from '@/lib/taskTypes';
 
 export type TodayTaskRowModel = {
   task: Task;
@@ -54,7 +54,7 @@ export function TodayFigureMarks({
   return (
     <>
       {rows.map(({ task, index }) => {
-        const dragHandleProps = sortMode === 'manual' && task.time_role !== 'conditional'
+        const dragHandleProps = sortMode === 'manual' && !isWaitingForTrigger(task)
           ? {
               onPointerDown: (event: React.PointerEvent) => handleDragHandlePointerDown(event, task.id, orderedIds),
               onPointerMove: handleDragHandlePointerMove,

@@ -5,7 +5,7 @@
  */
 
 import type { NormalisationResult, TemporalReference } from '../types';
-import { ACTION_VERB_RE, ACTION_VERB_SOURCE_INNER } from '../verbs';
+import { ACTION_VERB_RE, ACTION_VERB_SOURCE_INNER, startsWithActionVerb } from '../verbs';
 import { extractActionClauses } from '../multiClause';
 import { detectPolarity, isActionNegated } from './polarity';
 import { buildCorrectionChain, isDiscourseActually } from './correctionChain';
@@ -75,7 +75,35 @@ const CLAUSE_SPLIT_RE = new RegExp(
   'i'
 );
 
+// "either issue a contract or order materials" names two separate commitments
+// that share one frame. Lose the split and the second option disappears. Repeat
+// the shared frame onto each option before the normal clause splitter runs, so
+// each option keeps its own subject and any condition that came before it.
+const EITHER_OR_RE = /\beither\s+(.+?)\s+or\s+(.+?)(?=[.!?](?:\s|$)|$)/i;
+const EITHER_OR_PREFIX_LIMIT = 140;
+
+function expandEitherOrClauses(text: string): string {
+  return text.replace(
+    EITHER_OR_RE,
+    (match: string, leftRaw: string, rightRaw: string, offset: number) => {
+      const left = leftRaw.trim();
+      const right = rightRaw.trim();
+      if (!startsWithActionVerb.test(left) || !startsWithActionVerb.test(right)) return match;
+      const sentenceStart = Math.max(
+        text.lastIndexOf('. ', offset),
+        text.lastIndexOf('? ', offset),
+        text.lastIndexOf('! ', offset),
+        text.lastIndexOf('\n', offset),
+      ) + 1;
+      const prefix = text.slice(sentenceStart, offset).trimStart();
+      if (prefix.length > EITHER_OR_PREFIX_LIMIT) return match;
+      return `${left}. ${prefix}${right}`;
+    },
+  );
+}
+
 function splitClauses(text: string): string[] {
+  text = expandEitherOrClauses(text);
   const multi = extractActionClauses(text);
   if (multi.length >= 2 && multi.every((c) => c.raw.trim())) {
     // Reject multi results that still glue multiple sentences into one clause
@@ -123,6 +151,39 @@ function stripFirstPersonReportFrame(value: string): string {
 // wording, and it must never read as a commitment to do the thing.
 function stripTrailingLimit(value: string): string {
   return value.replace(/,?\s*not\s+(?:that|whether)\b[^.!?]*/i, '').trim();
+}
+
+// "If they're happy to proceed, then I need to issue a contract" splits at the
+// commitment frame "I need to", leaving the condition as its own act. The
+// condition describes the action that follows it, so attach it there. Only a
+// preamble that ends in "then" is merged; a bare "If X" stays its own act.
+function attachLeadingConditionActs(acts: SemanticAct[]): SemanticAct[] {
+  const merged: SemanticAct[] = [];
+  for (let index = 0; index < acts.length; index += 1) {
+    const act = acts[index];
+    const next = acts[index + 1];
+    if (
+      act.kind === 'condition' &&
+      act.condition &&
+      next &&
+      next.kind === 'action' &&
+      next.polarity !== 'negated' &&
+      /\bthen\s*$/i.test(act.rawSpan.trim())
+    ) {
+      merged.push({
+        ...next,
+        condition: next.condition ?? act.condition,
+        evidence: [
+          ...next.evidence,
+          { signal: 'condition_preamble_attached', source: 'compose', span: act.condition.raw },
+        ],
+      });
+      index += 1;
+      continue;
+    }
+    merged.push(act);
+  }
+  return merged;
 }
 
 function classifyClause(span: string, temporals: TemporalReference[], sourceSpan: string = span): SemanticAct {
@@ -558,6 +619,7 @@ export function composeSemanticUtterance(
   // every earlier action: "Draft a reply, but leave it unsent" retracts the
   // send, not the draft.
 
+  acts = attachLeadingConditionActs(acts);
   acts = resolveReferencesInActs(acts, context);
   acts = reclassifyPastTenseObservations(acts);
   acts = applyDiscourseSupersession(acts);

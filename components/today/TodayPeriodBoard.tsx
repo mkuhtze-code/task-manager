@@ -8,7 +8,7 @@ import { DAY_SEGMENTS, type DayObjectCommitment } from '@/lib/today/dayObject';
 import { commitmentDurationMins, commitmentMinute, deriveDayObjectSegments, inferredDayPartMinute, isDayAnchorWorkRow, taskMinute } from '@/lib/today/dayObject';
 import { fmtClock, fmtMins, localDateStr } from '@/lib/timeFormat';
 import type { LiveDayPlan } from '@/lib/thinking/v3/liveDay';
-import type { Task } from '@/lib/taskTypes';
+import { isWaitingForTrigger, type Task } from '@/lib/taskTypes';
 import { deriveTodayCommitmentTransitions } from '@/lib/today/todayCommitmentTransitions';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
@@ -215,7 +215,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
   const taskDuration = (row: TodayTaskRowModel) => {
     const taskPlan = liveDayPlan?.byId[row.task.id];
     const mins = taskPlan?.estimatedRemainingMins ?? row.remainingForThis;
-    if (!Number.isFinite(mins) || mins <= 0) return row.task.time_role === 'conditional' ? 'When possible' : 'Duration unknown';
+    if (!Number.isFinite(mins) || mins <= 0) return isWaitingForTrigger(row.task) ? 'When possible' : 'Duration unknown';
     return (taskPlan && !taskPlan.durationKnown ? '≈ ' : '') + fmtMins(mins);
   };
   const taskTimeLabel = (row: TodayTaskRowModel) => {
@@ -228,6 +228,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
   };
   const openTask = (id: string) => setSelectedId(id);
   const actions = selected ? selected.task : null;
+  const actionsWaiting = isWaitingForTrigger(actions);
   const actionsIntendedTime = actions?.surface_date && actions.surface_date.slice(0, 10) < viewedDate
     ? null
     : actions?.intended_time ?? null;
@@ -527,25 +528,25 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
             <section className="today-task-sheet__facets" aria-label="Task details">
               <div><span>DAY</span><strong>{actions.surface_date || actions.due_date ? new Date(`${actions.surface_date || actions.due_date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : 'Today'}</strong></div>
               <div><span>TIME</span><strong>{actionsIntendedTime ? fmtClock(actionsIntendedTime) : actionsProjectedDate ? 'Suggested ' + fmtClock(actionsProjectedDate.toTimeString().slice(0, 5)) : 'Unscheduled'}</strong></div>
-              <div><span>PERIOD</span><strong>{actions.time_role === 'conditional' ? 'Waiting for trigger' : actionsExplicitPeriod || actionsSuggestedPeriod || 'Placement exception'}</strong></div>
+              <div><span>PERIOD</span><strong>{actionsWaiting ? 'Waiting for trigger' : actionsExplicitPeriod || actionsSuggestedPeriod || 'Placement exception'}</strong></div>
               <div><span>JOB</span><strong>{selected?.jobLabel && actions.job_id ? <Link href={`/jobs/${actions.job_id}`}>{selected.jobLabel}</Link> : selected?.jobLabel || 'No job link'}</strong></div>
               <div><span>PLACE</span><strong>{actions.location_text || 'No place set'}</strong></div>
               <div><span>MINUTES</span><strong>{selected ? taskDuration(selected) : 'Unknown'}</strong></div>
             </section>
-            {actions.trigger_condition ? <p className="today-period-board__trigger">Waiting for: {actions.trigger_condition}</p> : null}
+            {actions.trigger_condition && actionsWaiting ? <p className="today-period-board__trigger">Waiting for: {actions.trigger_condition}</p> : null}
             <div className="today-task-sheet__actions">
               <div className="today-task-sheet__primary">
                 {actions.status === 'active' ? <button className="is-primary" type="button" onClick={() => runSheetAction(() => rowProps.onStop(actions.id))}>Stop timer</button> : actions.status !== 'done' ? <button className="is-primary" type="button" onClick={() => runSheetAction(() => rowProps.onComplete(actions.id))}>Mark as done</button> : <div className="today-task-sheet__completed" role="status">Completed</div>}
               </div>
-              {onMoveTaskPeriod && actions.status !== 'done' && actions.time_role !== 'conditional' ? (
+              {onMoveTaskPeriod && actions.status !== 'done' && !actionsWaiting ? (
                 <div className="today-task-sheet__placement" aria-label="Place task in a period">
                   <span>PLACE IN THE DAY</span>
                   <div>{PERIODS.map(period => <button key={period.id} type="button" onClick={() => void moveSelectedTask(period.id)}>{period.label}</button>)}</div>
                 </div>
               ) : null}
               <div className="today-task-sheet__secondary">
-                {actions.status !== 'done' && actions.status !== 'active' && actions.time_role !== 'conditional' && actions.estimate_mins > 0 ? <button type="button" disabled={selected?.anyActive} onClick={() => runSheetAction(() => rowProps.onStart(actions.id))}>Start timer</button> : null}
-                {actions.time_role !== 'conditional' && actions.status !== 'done' ? <button type="button" onClick={() => runSheetAction(() => onCarry(actions.id))}>Carry to another day</button> : null}
+                {actions.status !== 'done' && actions.status !== 'active' && !actionsWaiting && actions.estimate_mins > 0 ? <button type="button" disabled={selected?.anyActive} onClick={() => runSheetAction(() => rowProps.onStart(actions.id))}>Start timer</button> : null}
+                {!actionsWaiting && actions.status !== 'done' ? <button type="button" onClick={() => runSheetAction(() => onCarry(actions.id))}>Carry to another day</button> : null}
                 <button type="button" onClick={() => runSheetAction(() => rowProps.onOpenDetails(actions.id))}>Edit task details</button>
               </div>
               {(actions.intended_time || actions.time_role || actions.location_text || actions.lat != null || actions.lng != null || actions.job_id) ? <div className="today-task-sheet__metadata-actions">

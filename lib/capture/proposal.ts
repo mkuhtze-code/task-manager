@@ -8,7 +8,8 @@ import {
   stripEncounterConditionPhrase,
 } from './captureSemantics';
 import { classifyCaptureTimeRole, isBookingForEvent } from './timeRole';
-import { isEncounterCondition } from '@/lib/speech/semantic/conditions';
+import { isEncounterCondition, isOutcomeCondition } from '@/lib/speech/semantic/conditions';
+import { linkConditionalProposals } from './dependencyLink';
 import { parseThought } from '@/lib/unifiedInput/parse';
 import { localDateStr } from '@/lib/timeFormat';
 
@@ -35,6 +36,11 @@ export type CaptureProposalItem = {
   timeRole?: 'act' | 'event' | 'deadline' | 'arrival' | 'conditional' | 'unknown';
   bookingAsAct?: boolean;
   triggerCondition?: string | null;
+  /**
+   * Another proposal in this same dump that this conditional act waits on.
+   * Propose-time evidence only; commit resolves it to a task id.
+   */
+  dependsOnProposalId?: string | null;
   estimateMins?: number | null;
   existingTaskId?: string | null;
   jobId?: string | null;
@@ -194,6 +200,7 @@ type ReviewedProposalLike = {
   timeRole?: CaptureProposalItem['timeRole'];
   bookingAsAct?: boolean;
   estimateMins?: number | null;
+  dependsOnProposalId?: string | null;
   existingTaskId?: string | null;
   jobId?: string | null;
   locationText?: string | null;
@@ -373,7 +380,11 @@ function canonicalTaskFields(input: {
     : source;
   const estimate = extractCaptureEstimate(itemText);
   const cleanSource = estimate.text || source;
-  const triggerCondition = input.conditionRaw && isEncounterCondition(input.conditionRaw)
+  // A real gate on the action: an encounter trigger ("when I next see James")
+  // or a party's decision ("If they're happy to proceed"). "because" and
+  // timing fallbacks ("if Monday gets too crowded") stay context, never a gate.
+  const triggerCondition = input.conditionRaw &&
+    (isEncounterCondition(input.conditionRaw) || isOutcomeCondition(input.conditionRaw))
     ? input.conditionRaw
     : null;
   const conditional = !!triggerCondition;
@@ -523,7 +534,7 @@ export function speechResultToCaptureInterpretation(
   return {
     rawText: result.rawText,
     outcome,
-    proposals: canonicalProposals,
+    proposals: linkConditionalProposals(canonicalProposals),
     message: result.surfaceSummary || null,
   };
 }
@@ -555,6 +566,7 @@ export function reviewedProposalsToCaptureInterpretation(
       bookingAsAct: proposal.bookingAsAct ?? canonical.bookingAsAct,
       estimateMins: proposal.estimateMins ?? canonical.estimateMins,
       existingTaskId: proposal.existingTaskId ?? null,
+      dependsOnProposalId: proposal.dependsOnProposalId ?? null,
       jobId: proposal.jobId ?? proposal.entityLinks?.find((link) => link.kind === 'job')?.entityId ?? null,
       locationText: proposal.locationText ?? proposal.entityLinks?.find((link) => link.kind === 'place')?.label ?? null,
       confidence: proposal.confidence ?? null,
@@ -581,7 +593,9 @@ export function reviewedProposalsToCaptureInterpretation(
     },
     };
   });
-  const proposals = proposalsForCanonicalCardinality(mappedProposals);
+  const proposals = linkConditionalProposals(
+    proposalsForCanonicalCardinality(mappedProposals),
+  );
   return { rawText, outcome: outcomeFor(proposals), proposals, message: message ?? null };
 }
 
@@ -603,6 +617,7 @@ export function captureProposalToReviewed<T extends ReviewedProposalLike>(
     bookingAsAct: proposal.bookingAsAct ?? false,
     estimateMins: proposal.estimateMins ?? null,
     existingTaskId: proposal.existingTaskId ?? null,
+    dependsOnProposalId: proposal.dependsOnProposalId ?? null,
     jobId: proposal.jobId ?? null,
     locationText: proposal.locationText ?? null,
     confidence: proposal.confidence ?? null,
@@ -625,7 +640,9 @@ export function createCaptureInterpretation(
   proposals: CaptureProposalItem[],
   message?: string | null
 ): CaptureInterpretation {
-  const canonicalProposals = proposalsForCanonicalCardinality(proposals);
+  const canonicalProposals = linkConditionalProposals(
+    proposalsForCanonicalCardinality(proposals),
+  );
   return {
     rawText,
     outcome: outcomeFor(canonicalProposals),

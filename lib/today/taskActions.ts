@@ -283,7 +283,10 @@ export function createTodayTaskActions(deps: TodayTaskActionsDependencies) {
         return false;
       }
     }
-    setTasks((prev) => prev.filter((t) => t.id !== id));
+    setTasks((prev) => prev
+      .filter((t) => t.id !== id)
+      // A linked task becomes ready the moment the task it waits on is done.
+      .map((t) => t.depends_on_task_id === id ? { ...t, depends_on_ready: true } : t));
     onDayModelChanged();
 
     // Completion closes the task's refinement chain. Keep historical memory,

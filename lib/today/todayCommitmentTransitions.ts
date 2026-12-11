@@ -4,6 +4,7 @@ import {
 } from '@/lib/transitions/commitmentTransitions';
 import { taskMinute, type DayObjectCommitment, type DayObjectRow } from '@/lib/today/dayObject';
 import type { LiveDayPlan } from '@/lib/thinking/v3/liveDay';
+import { isWaitingForTrigger } from '@/lib/taskTypes';
 
 type RouteTask = { id: string; drive_mins_to_next?: number | null };
 
@@ -84,7 +85,7 @@ export function deriveTodayCommitmentTransitions(args: {
 
   for (const row of args.rows) {
     const task = row.task;
-    if (task.status === 'done' || task.time_role === 'conditional') continue;
+    if (task.status === 'done' || isWaitingForTrigger(task)) continue;
     if (task.surface_date && task.surface_date.slice(0, 10) > args.viewedDate) continue;
     if (task.surface_date && task.surface_date.slice(0, 10) < args.viewedDate) continue;
     if (!task.surface_date && task.due_date && task.due_date.slice(0, 10) > args.viewedDate) continue;
