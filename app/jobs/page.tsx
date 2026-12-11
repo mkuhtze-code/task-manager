@@ -58,6 +58,7 @@ export default function JobsHome() {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [tasksByJob, setTasksByJob] = useState<Record<string, Task[]>>({});
   const [evidenceByJob, setEvidenceByJob] = useState<EvidenceCounts>({});
+  const [driveByJob, setDriveByJob] = useState<Record<string, string>>({});
 
   const [newJobOpen, setNewJobOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -149,6 +150,7 @@ export default function JobsHome() {
       meetingsResult,
       observationsResult,
       activitiesResult,
+      jobDriveLinksResult,
     ] = await Promise.all([
       supabase
         .from('jobs')
@@ -189,6 +191,11 @@ export default function JobsHome() {
         .select('id, job_id, trip_day_id')
         .eq('user_id', userId)
         .not('job_id', 'is', null),
+
+      supabase
+        .from('job_drive_links')
+        .select('job_id, folder_name')
+        .eq('user_id', userId),
     ]);
 
     if (jobsResult.error) {
@@ -233,6 +240,11 @@ export default function JobsHome() {
       return;
     }
 
+    // Drive links are supplementary: a Drive read must not block the register.
+    if (jobDriveLinksResult.error) {
+      console.error(jobDriveLinksResult.error);
+    }
+
     const jobsList = (jobsResult.data || []) as Job[];
     const tasks = (tasksResult.data || []) as Task[];
 
@@ -244,6 +256,12 @@ export default function JobsHome() {
       activities: activitiesResult.data || [],
     });
 
+    // First link wins: a Job linked through two accounts keeps a stable chip.
+    const driveFolders: Record<string, string> = {};
+    for (const link of (jobDriveLinksResult.data || []) as { job_id: string; folder_name: string }[]) {
+      if (!driveFolders[link.job_id]) driveFolders[link.job_id] = link.folder_name;
+    }
+    setDriveByJob(driveFolders);
     setJobs(jobsList);
     setTasksByJob(byJob);
     setEvidenceByJob(counts);
@@ -346,6 +364,7 @@ export default function JobsHome() {
         evidence.observations > 0 ? 'observations' : '',
         evidence.meetings > 0 ? 'meetings' : '',
         evidence.siteDays > 0 ? 'site days' : '',
+        driveByJob[job.id] ? 'drive ' + driveByJob[job.id] : '',
       ]
         .filter(Boolean)
         .join(' ')
@@ -359,6 +378,7 @@ export default function JobsHome() {
     listFilter,
     search,
     evidenceByJob,
+    driveByJob,
     selectedDate,
     todayStr,
   ]);
@@ -406,6 +426,7 @@ export default function JobsHome() {
     ).length;
     const nextTask = jobNextTask(tasks, todayStr);
     const evidence = evidenceByJob[job.id] || EMPTY_EVIDENCE;
+    const driveFolder = driveByJob[job.id] || null;
     const evidenceItems = [
       evidence.photos ? { label: 'Photos', count: evidence.photos } : null,
       evidence.files ? { label: 'Files', count: evidence.files } : null,
@@ -456,10 +477,14 @@ export default function JobsHome() {
             <strong>{openTasks.length}</strong><small>OPEN</small>
             {onToday > 0 ? <><i aria-hidden="true" /><strong>{onToday}</strong><small>TODAY</small></> : null}
           </span>
-          {evidenceItems.length ? (
-            <span className="jobs-card__evidence" aria-label={'Connected evidence: ' + evidenceItems.map((item) => item.count + ' ' + item.label.toLowerCase()).join(', ')}>
-              {evidenceItems.slice(0, 3).map((item) => <span key={item.label}><strong>{item.count}</strong> {item.label}</span>)}
-              {evidenceItems.length > 3 ? <span>+{evidenceItems.length - 3}</span> : null}
+          {evidenceItems.length || driveFolder ? (
+            <span
+              className={'jobs-card__evidence' + (driveFolder ? ' jobs-card__evidence--drive' : '')}
+              aria-label={'Connected evidence: ' + evidenceItems.map((item) => item.count + ' ' + item.label.toLowerCase()).concat(driveFolder ? ['Drive folder ' + driveFolder] : []).join(', ')}
+            >
+              {evidenceItems.slice(0, driveFolder ? 2 : 3).map((item) => <span key={item.label}><strong>{item.count}</strong> {item.label}</span>)}
+              {driveFolder ? <span className="jobs-card__drive" title={'Google Drive folder: ' + driveFolder}><strong>Drive</strong> linked</span> : null}
+              {evidenceItems.length > (driveFolder ? 2 : 3) ? <span>+{evidenceItems.length - (driveFolder ? 2 : 3)}</span> : null}
             </span>
           ) : <span className="jobs-card__evidence jobs-card__evidence--empty">No linked evidence yet</span>}
           <span className="jobs-card__open" aria-hidden="true">↗</span>
@@ -525,6 +550,9 @@ export default function JobsHome() {
                         <strong>{job.name}</strong>
                         <small>{job.client || job.location_text || (done ? 'Completed' : 'No client set')}</small>
                       </span>
+                      {driveByJob[job.id] ? (
+                        <span className="desk-jobs-register__drive" title={'Google Drive folder: ' + driveByJob[job.id]}>Drive</span>
+                      ) : null}
                       <span className="desk-jobs-register__count">{openTasks.length}</span>
                     </Link>
                   );

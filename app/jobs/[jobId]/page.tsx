@@ -85,7 +85,7 @@ export default function JobDetailPage() {
   const [saving, setSaving] = useState(false);
   const [doneOpen, setDoneOpen] = useState(false);
   /** Mobile-only section focus: tasks | evidence | more */
-  const [mobileTab, setMobileTab] = useState<'tasks' | 'evidence' | 'more'>('tasks');
+  const [mobileTab, setMobileTab] = useState<'tasks' | 'evidence' | 'drive' | 'more'>('tasks');
   const [desktopInspectorTab, setDesktopInspectorTab] = useState<'evidence' | 'connections' | 'drive'>('evidence');
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -228,6 +228,20 @@ export default function JobDetailPage() {
       loadSequenceRef.current += 1;
     };
   }, [session, jobId]);
+
+  // Deep links such as /jobs/{id}?tab=drive open the matching section directly,
+  // including when the user moves back or forward through history.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const applyTab = () => {
+      const tab = new URLSearchParams(window.location.search).get('tab');
+      if (tab === 'tasks' || tab === 'evidence' || tab === 'drive' || tab === 'more') setMobileTab(tab);
+      if (tab === 'evidence' || tab === 'connections' || tab === 'drive') setDesktopInspectorTab(tab);
+    };
+    applyTab();
+    window.addEventListener('popstate', applyTab);
+    return () => window.removeEventListener('popstate', applyTab);
+  }, [jobId]);
 
   async function load() {
     const requestId = ++loadSequenceRef.current;
@@ -880,7 +894,7 @@ export default function JobDetailPage() {
                 </div>
               ) : null}
               {desktopInspectorTab === 'drive' ? (
-                <div className="desk-job-inspector__body" role="tabpanel" aria-label="Google Drive">
+                <div className="desk-job-inspector__body" role="tabpanel" aria-label="Google Drive" id="job-drive">
                   <JobDrivePanel jobId={jobId} />
                 </div>
               ) : null}
@@ -901,6 +915,15 @@ export default function JobDetailPage() {
           {session?.user?.id && (
             <JobTripPill userId={session.user.id} />
           )}
+          {job ? (
+            <button
+              type="button"
+              className="meeting-pill meeting-pill--quiet job-header-drive"
+              onClick={() => { setDesktopInspectorTab('drive'); setMobileTab('drive'); }}
+            >
+              Drive
+            </button>
+          ) : null}
 
         </div>
       </div>
@@ -989,6 +1012,17 @@ export default function JobDetailPage() {
                 onClick={() => setMobileTab('evidence')}
               >
                 Evidence
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id="job-tab-drive"
+                aria-controls="job-drive"
+                className={mobileTab === 'drive' ? 'job-mobile-tab is-active' : 'job-mobile-tab'}
+                aria-selected={mobileTab === 'drive'}
+                onClick={() => setMobileTab('drive')}
+              >
+                Drive
               </button>
               <button
                 type="button"
@@ -1087,6 +1121,12 @@ export default function JobDetailPage() {
                   />
                 </>
               )}
+            </div>
+          )}
+
+          {!isDesktop && mobileTab === 'drive' && (
+            <div className="job-drive-section ins-detail-section" id="job-drive" role="tabpanel" aria-labelledby="job-tab-drive" style={{ marginTop: 4 }}>
+              {job ? <JobDrivePanel jobId={jobId} /> : null}
             </div>
           )}
 

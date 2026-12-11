@@ -42,6 +42,7 @@ export default function JobsDriveRegister() {
 
   const load = useCallback(async () => {
     setError('');
+    setLoading(true);
     const headers = await authHeaders();
     if (!headers) { setLoading(false); setError('Sign in again to see Drive folders.'); return; }
     const [status, rootsResult, linksResult, jobsResult] = await Promise.all([
@@ -125,7 +126,7 @@ export default function JobsDriveRegister() {
     }
     setNotice('Job created from Drive folder ' + folder.name + '.');
     await load();
-    router.push('/jobs/' + created.id);
+    router.push('/jobs/' + created.id + '?tab=drive');
   }
 
   const connected = connections.filter((connection) => connection.connection_status === 'connected');
@@ -141,6 +142,16 @@ export default function JobsDriveRegister() {
             : 'No Google account connected'}
         </span>
       </div>
+      {connected.length ? (
+        <button
+          type="button"
+          className="jobs-drive__action jobs-drive__refresh"
+          disabled={loading}
+          onClick={() => { setBrowse({}); setOpenRoot(''); void load(); }}
+        >
+          {loading ? 'Refreshing…' : 'Refresh folders'}
+        </button>
+      ) : null}
 
       {loading ? <p className="jobs-drive__muted">Reading Drive configuration…</p> : null}
       {error ? <p className="jobs-drive__error" role="alert">{error}</p> : null}
@@ -182,13 +193,23 @@ export default function JobsDriveRegister() {
                         <strong>{folder.name}</strong>
                         <small>{link ? 'Linked to ' + (jobNames[link.job_id] || 'a Job') : 'Not linked to a Job'}</small>
                       </span>
-                      {link ? (
-                        <Link className="jobs-drive__action" href={'/jobs/' + link.job_id}>Open Job</Link>
-                      ) : (
-                        <button type="button" className="jobs-drive__action" disabled={busyFolder === folder.id} onClick={() => void createJobFromFolder(folder, root)}>
-                          {busyFolder === folder.id ? 'Creating…' : 'Create Job'}
-                        </button>
-                      )}
+                      <span className="jobs-drive__folder-actions">
+                        <a
+                          className="jobs-drive__icon"
+                          href={'https://drive.google.com/drive/folders/' + encodeURIComponent(folder.id)}
+                          target="_blank"
+                          rel="noreferrer"
+                          title={'Open ' + folder.name + ' in Google Drive'}
+                          aria-label={'Open ' + folder.name + ' in Google Drive'}
+                        >↗</a>
+                        {link ? (
+                          <Link className="jobs-drive__action" href={'/jobs/' + link.job_id + '?tab=drive'}>Open Job</Link>
+                        ) : (
+                          <button type="button" className="jobs-drive__action" disabled={busyFolder === folder.id} onClick={() => void createJobFromFolder(folder, root)}>
+                            {busyFolder === folder.id ? 'Creating…' : 'Create Job'}
+                          </button>
+                        )}
+                      </span>
                     </div>
                   );
                 })}

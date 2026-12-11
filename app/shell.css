@@ -844,7 +844,7 @@ body[data-gear-open="true"] .surface-capture-fab {
 .desk-jobs-register__date{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 6px 10px;border-bottom:1px solid var(--line)}
 .desk-jobs-register__date>button{border:0;background:transparent;cursor:pointer}
 .desk-jobs-register__list{display:flex;flex-direction:column;gap:3px;min-width:0}
-.desk-jobs-register__item{display:grid;grid-template-columns:7px minmax(0,1fr) auto;align-items:center;gap:9px;min-width:0;padding:9px 8px;border-radius:var(--radius-sm);color:var(--ink);text-decoration:none}
+.desk-jobs-register__item{display:grid;grid-template-columns:7px minmax(0,1fr) auto auto;align-items:center;gap:9px;min-width:0;padding:9px 8px;border-radius:var(--radius-sm);color:var(--ink);text-decoration:none}
 .desk-jobs-register__item:hover{background:color-mix(in srgb,var(--steel) 7%,var(--paper))}
 .desk-jobs-register__status{width:6px;height:6px;border-radius:50%;background:var(--steel)}
 .desk-jobs-register__status[data-state="done"]{background:var(--ink-muted)}
@@ -853,6 +853,7 @@ body[data-gear-open="true"] .surface-capture-fab {
 .desk-jobs-register__item-copy strong{font-size:11px;font-weight:650}
 .desk-jobs-register__item-copy small{color:var(--ink-muted);font-size:9px}
 .desk-jobs-register__count{color:var(--ink-muted);font-size:10px;font-variant-numeric:tabular-nums}
+.desk-jobs-register__drive{padding:2px 6px;border:1px solid color-mix(in srgb,var(--steel) 30%,var(--line));border-radius:999px;color:var(--steel);font-size:8px;font-weight:750;letter-spacing:.06em;text-transform:uppercase}
 .desk-jobs-register__empty{padding:8px;color:var(--ink-muted);font-size:11px}
 .desk-jobs-overview__metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
 .desk-jobs-overview__metrics>div{display:flex;flex-direction:column;gap:4px;padding:11px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--paper)}
@@ -881,6 +882,7 @@ body[data-gear-open="true"] .surface-capture-fab {
 .job-drive-panel__link-copy{display:flex;flex-direction:column;gap:4px;min-width:0}
 .job-drive-panel__link-copy strong{overflow-wrap:anywhere;color:var(--ink);font-size:11px}
 .job-drive-panel__link-copy span,.job-drive-panel__link-copy a{color:var(--ink-muted);font-size:9px}
+.job-drive-panel__intro span,.job-drive-panel__link-copy span,.job-drive-panel__item-copy small,.job-drive-panel__contents-head>span{color:color-mix(in srgb,var(--ink) 78%,var(--paper))}
 .job-drive-panel__link-copy a{color:var(--steel);font-weight:650;text-decoration:none}
 .job-drive-panel__link>button{grid-column:2;justify-self:start}
 .job-drive-panel__connect{display:flex;flex-direction:column;gap:7px;padding-top:10px;border-top:1px solid var(--line)}
@@ -889,15 +891,33 @@ body[data-gear-open="true"] .surface-capture-fab {
 .job-drive-panel__message{color:var(--steel)}
 .job-drive-panel__error{margin:0;color:#a33;font-size:10px;line-height:1.5}
 .job-drive-panel__contents{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;min-width:0;padding-top:8px;border-top:1px solid var(--line)}
-.job-drive-panel__contents-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.job-drive-panel__contents-head>span{color:var(--ink-muted);font-size:9px;font-weight:750;letter-spacing:.1em;text-transform:uppercase}
+.job-drive-panel__contents-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 8px}
+.job-drive-panel__contents-head>span{color:var(--ink-muted);font-size:9px;font-weight:750;letter-spacing:.1em;text-transform:uppercase;white-space:nowrap}
 .job-drive-panel__items{display:flex;flex-direction:column;gap:4px;margin:0;padding:0;list-style:none}
-.job-drive-panel__item{display:grid;grid-template-columns:14px minmax(0,1fr);gap:6px;align-items:start;min-width:0;padding:5px 0;border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
+.job-drive-panel__item{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:6px;align-items:start;min-width:0;padding:5px 0;border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
 .job-drive-panel__item-mark{color:var(--ink-muted);font-size:10px;line-height:1.6;text-align:center}
 .job-drive-panel__item-copy{display:flex;flex-direction:column;gap:2px;min-width:0}
 .job-drive-panel__item-copy a,.job-drive-panel__item-copy strong{overflow-wrap:anywhere;color:var(--ink);font-size:10px;font-weight:650;text-decoration:none}
 .job-drive-panel__item-copy a:hover{color:var(--steel);text-decoration:underline}
 .job-drive-panel__item-copy small{color:var(--ink-muted);font-size:9px}
+.job-drive-panel__contents-actions{display:flex;flex-wrap:nowrap;align-items:center;gap:5px;margin-left:auto}
+.job-drive-panel__contents-actions button,.job-drive-panel__contents-actions a{padding:4px 7px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--paper);color:var(--steel);cursor:pointer;font:inherit;font-size:9px;font-weight:650;text-decoration:none}
+.job-drive-panel__contents-actions button:hover,.job-drive-panel__contents-actions a:hover{border-color:var(--steel)}
+.job-drive-panel__contents-actions button:disabled{opacity:.6;cursor:progress}
+.job-drive-panel__crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-width:0}
+.job-drive-panel__crumb-wrap{display:inline-flex;align-items:center;gap:4px;min-width:0;color:var(--ink-muted);font-size:9px}
+.job-drive-panel__crumb{padding:2px 4px;border:0;border-radius:4px;background:transparent;color:var(--steel);cursor:pointer;font:inherit;font-size:9px;font-weight:650;overflow-wrap:anywhere;text-align:left}
+.job-drive-panel__crumb:hover{text-decoration:underline}
+.job-drive-panel__crumb.is-current{color:var(--ink);font-weight:700;cursor:default}
+.job-drive-panel__item-open{padding:0;border:0;background:transparent;color:var(--ink);cursor:pointer;font:inherit;font-size:10px;font-weight:650;overflow-wrap:anywhere;text-align:left}
+.job-drive-panel__item-open:hover{color:var(--steel);text-decoration:underline}
+.job-drive-panel__item-drive{display:grid;place-items:center;width:20px;height:20px;border-radius:4px;color:var(--ink-muted);font-size:9px;text-decoration:none}
+.job-drive-panel__item-drive:hover{color:var(--steel);background:color-mix(in srgb,var(--steel) 8%,transparent)}
+.job-drive-panel__action{padding:6px 10px;border:1px solid var(--line);border-radius:var(--radius-sm);background:transparent;color:var(--ink);cursor:pointer;font:inherit;font-size:10px;font-weight:650;white-space:nowrap}
+.job-drive-panel__action:hover{border-color:var(--steel);color:var(--steel)}
+.job-drive-panel__action.is-primary{border-color:var(--steel);background:var(--steel);color:var(--paper)}
+.job-drive-panel__action.is-primary:hover{color:var(--paper);filter:brightness(1.07)}
+.job-drive-panel__action:disabled{opacity:.6;cursor:progress}
 .job-drive-panel__provision{display:flex;flex-direction:column;gap:7px;padding-top:10px;border-top:1px solid var(--line)}
 .job-drive-panel__provision-head{display:flex;flex-direction:column;gap:3px}
 .job-drive-panel__provision-head strong{color:var(--ink);font-size:11px;font-weight:750}
@@ -927,6 +947,10 @@ body[data-gear-open="true"] .surface-capture-fab {
 .jobs-drive__root-copy small{color:var(--ink-muted);font-size:9px}
 .jobs-drive__folders{display:flex;flex-direction:column;gap:4px;padding-left:10px;border-left:1px solid var(--line)}
 .jobs-drive__folder{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;padding:6px 0}
+.jobs-drive__folder-actions{display:inline-flex;align-items:center;gap:5px;flex:0 0 auto}
+.jobs-drive__icon{display:grid;place-items:center;width:22px;height:22px;border:1px solid var(--line);border-radius:var(--radius-sm);color:var(--ink-muted);font-size:10px;text-decoration:none}
+.jobs-drive__icon:hover{border-color:var(--steel);color:var(--steel)}
+.jobs-drive__refresh{align-self:flex-start;margin:0}
 .jobs-drive__folder-copy{display:flex;flex-direction:column;gap:2px;min-width:0}
 .jobs-drive__folder-copy strong{overflow-wrap:anywhere;color:var(--ink);font-size:10px;font-weight:650}
 .jobs-drive__folder-copy small{color:var(--ink-muted);font-size:9px}
