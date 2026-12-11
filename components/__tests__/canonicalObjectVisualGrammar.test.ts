@@ -100,7 +100,7 @@ describe('C0 foundation ownership', () => {
     const dock = read('components/instrument/SystemDock.tsx');
     expect(frame).toContain('<AppShell');
     expect(frame).toContain('<SystemDock');
-    expect(dock).toContain('useSurfaceNavController(lens as NavSurface)');
+    expect(dock).toContain('useSurfaceNavController(activeKey)');
     expect(dock).toContain('className="ins-system-dock"');
     expect(nav).toContain('experience-primary-nav__tabs');
     expect(nav).toContain('recordSurfaceVisitQuiet(active)');

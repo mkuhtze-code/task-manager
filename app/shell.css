@@ -70,6 +70,12 @@
   overscroll-behavior: auto;
 }
 
+/* The capture control sits above the dock. Content must be able to scroll
+   clear of both, not just the dock. */
+.experience-mobile-frame__workspace[data-surface-capture="true"] {
+  padding-bottom: calc(156px + env(safe-area-inset-bottom, 0px));
+}
+
 .persistent-today-header-shell {
   min-width: 0;
 }
@@ -269,6 +275,7 @@
   min-width: 0;
   padding: var(--space-4);
 }
+
 
 .desk-product-nav,
 .desk-context-strip {

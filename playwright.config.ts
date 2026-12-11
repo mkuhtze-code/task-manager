@@ -80,6 +80,13 @@ export default defineConfig({
       metadata: { theme: 'light', viewport: '1440' },
       use: { viewport: { width: 1440, height: 900 } },
     },
+    // The frame contract sets its own phone and wide widths per test.
+    {
+      name: 'app-frame',
+      testMatch: /app-frame\.spec\.ts/,
+      metadata: { theme: 'light', viewport: 'responsive' },
+      use: { viewport: { width: 1440, height: 900 } },
+    },
   ],
   webServer: process.env.VISUAL_BASE_URL
     ? undefined

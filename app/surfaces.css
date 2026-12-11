@@ -2841,6 +2841,13 @@
     width 320ms cubic-bezier(0.32, 1.26, 0.44, 1);
 }
 
+/* Queue routes have no current lens. Leave the four tabs neutral and let the
+   Incoming action show where the user is. */
+.ins-system-dock[data-current-lens='none'] .ins-system-dock__indicator {
+  opacity: 0;
+  transition: none;
+}
+
 .ins-system-dock__tab {
   position: relative;
   z-index: 1;
@@ -2994,6 +3001,12 @@
 
 .desk-main-body {
   padding: var(--space-4) clamp(var(--space-4), 2vw, var(--space-6));
+}
+
+/* Today's floating capture control is fixed at the lower right on desktop.
+   Reserve room so the last row can scroll clear of it. */
+.desk-main-body--capture {
+  padding-bottom: calc(var(--space-4) + 64px);
 }
 
 @media (max-width: 767px) {

@@ -29,13 +29,13 @@ describe('Instrument shell C0 contract', () => {
     expect(nav).toContain('/account/billing?feature=${feature}');
     expect(nav).toContain("key === 'jobs' ? 'jobs' : key === 'meetings' ? 'meetings' : 'travel'");
     expect(nav).toContain('recordSurfaceVisitQuiet(active)');
-    expect(dock).toContain('useSurfaceNavController(lens as NavSurface)');
+    expect(dock).toContain('useSurfaceNavController(activeKey)');
   });
 
   it('mounts the shell and keeps the dock behind the authenticated boundary', () => {
     const chrome = read('components/AppChrome.tsx');
     expect(chrome).toContain('<AppShell');
-    expect(chrome).toContain("session?.user?.id && (currentSurfaceIndex(pathname) >= 0 || pathname.startsWith('/incoming'))");
+    expect(chrome).toContain("session?.user?.id && (lens !== null || pathname.startsWith('/incoming'))");
     expect(chrome).toContain('<SystemDock');
   });
 
