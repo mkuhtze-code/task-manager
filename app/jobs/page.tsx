@@ -27,6 +27,7 @@ import { ExperienceFilterBar } from '@/components/ExperienceFilterBar';
 import { useSurfaceReturnState } from '@/hooks/useSurfaceReturnState';
 import { registerDesktopPrimaryAction } from '@/lib/captureOpen';
 import { JobsInstrument } from '@/components/jobs/JobsInstrument';
+import JobRow from '@/components/jobs/JobRow';
 import JobsDriveRegister from '@/components/jobs/JobsDriveRegister';
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import { useSurfaceTransitionAssessment } from '@/hooks/useSurfaceTransitionAssessment';
@@ -414,95 +415,54 @@ export default function JobsHome() {
   const openJobsInView = filtered.filter((job) => !isJobDone(tasksByJob[job.id] || []));
   const completedJobsInView = filtered.filter((job) => isJobDone(tasksByJob[job.id] || []));
 
-  function renderJobCard(job: Job) {
-    const tasks = tasksByJob[job.id] || [];
-    const done = isJobDone(tasks);
-    const openTasks = tasks.filter((task) => task.status !== 'done');
-    const completedTasks = tasks.length - openTasks.length;
-    const onToday = openTasks.filter((task) =>
-      task.due_today ||
-      task.surface_date === todayStr ||
-      (task.due_date === todayStr && (!task.surface_date || task.surface_date <= todayStr))
-    ).length;
-    const nextTask = jobNextTask(tasks, todayStr);
-    const evidence = evidenceByJob[job.id] || EMPTY_EVIDENCE;
-    const driveFolder = driveByJob[job.id] || null;
-    const evidenceItems = [
-      evidence.photos ? { label: 'Photos', count: evidence.photos } : null,
-      evidence.files ? { label: 'Files', count: evidence.files } : null,
-      evidence.observations ? { label: 'Notes', count: evidence.observations } : null,
-      evidence.meetings ? { label: 'Meetings', count: evidence.meetings } : null,
-      evidence.siteDays ? { label: 'Site days', count: evidence.siteDays } : null,
-    ].filter((item): item is { label: string; count: number } => item !== null);
-    const progress = tasks.length ? Math.round((completedTasks / tasks.length) * 100) : 0;
-    const status = done ? 'Complete' : tasks.length === 0 ? 'Ready to start' : 'In progress';
-    const scheduledLabel = job.scheduled_date
-      ? new Date(job.scheduled_date + 'T12:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
-      : null;
-    const context = [job.client, job.location_text].filter(Boolean).join(' · ');
-
-    return (
-      <Link
-        key={job.id}
-        href={'/jobs/' + job.id}
-        className="jobs-card"
-        data-testid="jobs-card"
-        data-state={done ? 'complete' : tasks.length === 0 ? 'unstarted' : 'active'}
-        aria-label={job.name + ', ' + status + ', ' + openTasks.length + ' open tasks'}
-      >
-        <span className="jobs-card__topline">
-          <span className={'jobs-card__status' + (done ? ' is-complete' : onToday ? ' is-today' : '')}>
-            <span aria-hidden="true" />
-            {onToday && !done ? (onToday === 1 ? '1 action today' : onToday + ' actions today') : status}
-          </span>
-          {scheduledLabel ? <span className="jobs-card__scheduled">SCHEDULED · {scheduledLabel}</span> : null}
-        </span>
-        <span className="jobs-card__identity">
-          <strong>{job.name}</strong>
-          {context ? <span>{context}</span> : <span className="jobs-card__context-empty">Job workspace</span>}
-        </span>
-        <span className="jobs-card__next">
-          <span className="jobs-card__next-label">{done ? 'WORK CLOSED' : nextTask ? 'NEXT ACTION' : 'WORK TO DEFINE'}</span>
-          <strong>{done ? 'All tasks complete' : nextTask ? nextTask.text : 'Add the first task to this job'}</strong>
-          {!done && nextTask?.location_text ? <small>{nextTask.location_text}</small> : null}
-        </span>
-        <span className="jobs-card__progress">
-          <span className="jobs-card__progress-track" aria-hidden="true">
-            <span style={{ width: progress + '%' }} />
-          </span>
-          <span className="jobs-card__progress-copy">{completedTasks} of {tasks.length} tasks complete</span>
-        </span>
-        <span className="jobs-card__footer">
-          <span className="jobs-card__task-counts">
-            <strong>{openTasks.length}</strong><small>OPEN</small>
-            {onToday > 0 ? <><i aria-hidden="true" /><strong>{onToday}</strong><small>TODAY</small></> : null}
-          </span>
-          {evidenceItems.length || driveFolder ? (
-            <span
-              className={'jobs-card__evidence' + (driveFolder ? ' jobs-card__evidence--drive' : '')}
-              aria-label={'Connected evidence: ' + evidenceItems.map((item) => item.count + ' ' + item.label.toLowerCase()).concat(driveFolder ? ['Drive folder ' + driveFolder] : []).join(', ')}
-            >
-              {evidenceItems.slice(0, driveFolder ? 2 : 3).map((item) => <span key={item.label}><strong>{item.count}</strong> {item.label}</span>)}
-              {driveFolder ? <span className="jobs-card__drive" title={'Google Drive folder: ' + driveFolder}><strong>Drive</strong> linked</span> : null}
-              {evidenceItems.length > (driveFolder ? 2 : 3) ? <span>+{evidenceItems.length - (driveFolder ? 2 : 3)}</span> : null}
-            </span>
-          ) : <span className="jobs-card__evidence jobs-card__evidence--empty">No linked evidence yet</span>}
-          <span className="jobs-card__open" aria-hidden="true">↗</span>
-        </span>
-      </Link>
-    );
-  }
-
   function renderJobGroup(title: string, groupJobs: Job[]) {
     if (groupJobs.length === 0) return null;
     return (
-      <section className="jobs-stage" aria-label={title + ' jobs'}>
-        <header className="jobs-stage__heading">
-          <div><span>{title === 'Open work' ? 'CURRENT REGISTER' : 'CLOSED REGISTER'}</span><h2>{title}</h2></div>
-          <strong>{String(groupJobs.length).padStart(2, '0')} <small>{groupJobs.length === 1 ? 'JOB' : 'JOBS'}</small></strong>
+      <section className="ins-list-section jobs-stage" aria-label={title + ' jobs'}>
+        <header>
+          <h2>{title}</h2>
+          <span className="jobs-stage__meta">
+            {String(groupJobs.length).padStart(2, '0')} {groupJobs.length === 1 ? 'job' : 'jobs'}
+          </span>
         </header>
-        <div className="jobs-card-grid">
-          {groupJobs.map(renderJobCard)}
+        <div className="ins-object-list">
+          {groupJobs.map((job) => {
+            const tasks = tasksByJob[job.id] || [];
+            const done = isJobDone(tasks);
+            const openTasks = tasks.filter((task) => task.status !== 'done');
+            const onToday = openTasks.filter((task) =>
+              task.due_today ||
+              task.surface_date === todayStr ||
+              (task.due_date === todayStr && (!task.surface_date || task.surface_date <= todayStr))
+            ).length;
+            const nextTask = jobNextTask(tasks, todayStr);
+            const status = done ? 'Complete' : tasks.length === 0 ? 'Ready to start' : 'In progress';
+            const scheduledLabel = job.scheduled_date
+              ? new Date(job.scheduled_date + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+              : null;
+            const glance = done
+              ? 'Complete'
+              : onToday > 0
+                ? onToday + ' today'
+                : tasks.length === 0
+                  ? 'Ready'
+                  : openTasks.length + ' open';
+
+            return (
+              <JobRow
+                key={job.id}
+                id={job.id}
+                name={job.name}
+                client={job.client}
+                location={job.location_text}
+                state={done ? 'complete' : tasks.length === 0 ? 'unstarted' : 'active'}
+                glance={glance}
+                next={done ? null : nextTask ? nextTask.text : 'Add the first task to this job'}
+                scheduled={scheduledLabel}
+                ariaLabel={job.name + ', ' + status + ', ' + openTasks.length + ' open tasks'}
+              />
+            );
+          })}
         </div>
       </section>
     );

@@ -102,6 +102,22 @@ export async function stubBackend(page: Page, overrides: RestFixtureOverrides = 
       table === 'user_settings' && SUBSCRIPTION_SELECT.test(select)
         ? [SUBSCRIPTION_ROW]
         : fixtures[table] ?? [];
+
+    // Honour the column filters the app writes. Detail routes ask for one row
+    // by id, and `.maybeSingle()` fails loudly when the stub answers with every
+    // row in the table; a register read that keeps its rows is what tests want.
+    for (const [column, raw] of url.searchParams) {
+      if (column === 'select' || column === 'order' || column === 'limit' || column === 'offset') continue;
+      const match = /^(eq|neq|in)\.(.*)$/.exec(raw);
+      if (!match) continue;
+      const [, op, value] = match;
+      rows = rows.filter((row) => {
+        const cell = String((row as Record<string, unknown>)[column] ?? '');
+        if (op === 'eq') return cell === value;
+        if (op === 'neq') return cell !== value;
+        return value.replace(/^\(|\)$/g, '').split(',').map((item) => item.replace(/^"|"$/g, '')).includes(cell);
+      });
+    }
     if (method !== 'GET' && method !== 'HEAD') {
       const sent = request.postDataJSON?.();
       if (Array.isArray(sent)) rows = sent;

@@ -260,6 +260,95 @@ label,
   top: 0;
   width: 100%;
   min-width: 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+}
+
+/* The running-task bar is one quiet line: title first, elapsed and remaining
+   time second, stop last. Long titles truncate instead of wrapping the bar. */
+.dokkit-player-inner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 12px;
+}
+
+.dokkit-player-main {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.dokkit-player-dot {
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--steel);
+}
+
+.dokkit-player-copy {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.dokkit-player-title {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+}
+
+.dokkit-player-meta {
+  flex: 0 0 auto;
+  color: var(--ink-muted);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dokkit-player-sep { margin: 0 2px; }
+
+.dokkit-player-stop {
+  display: grid;
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+}
+
+.dokkit-player-stop:disabled { opacity: .55; }
+
+.dokkit-player-track {
+  height: 2px;
+  background: var(--line);
+}
+
+.dokkit-player-track-fill {
+  height: 100%;
+  background: var(--steel);
+}
+
+.dokkit-player--over .dokkit-player-dot,
+.dokkit-player--over .dokkit-player-track-fill { background: var(--warning); }
+
+.dokkit-player--over .dokkit-player-meta { color: var(--warning); }
+
+@media (max-width: 767px) {
+  .dokkit-player-title { max-width: 44vw; }
 }
 
 .error-boundary-shell {
