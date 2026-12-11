@@ -61,6 +61,7 @@ import {
 } from '@/lib/engine';
 import { allowCreate, classifyCaptureDockOutcome } from '@/lib/engine/dockOutcome';
 import { buildTravelEngineContext, resolveScheduledDayAnchor, selectInitialTripDay } from '@/lib/travel/travelContext';
+import { fmtDateRange } from '@/lib/travel/travelSurface';
 import { buildUniversalContextSnapshot } from '@/lib/cpu/context/contract';
 import { buildGoogleMapsDirectionsUrl, displayDriveEstimate } from '@/lib/travel/driveLegs';
 import { assessTravelDayWithMeetings, remainingMeetingMinutes } from '@/lib/travel/travelDaySequence';
@@ -1697,7 +1698,7 @@ export default function TripDayView() {
 
   const driveFromBase = selectedDay?.drive_from_base_mins || 0;
   const meetingPlannedMins = remainingMeetingMinutes(dayMeetings, nowMinutesOfDay, isToday, travelTimeZone);
-  const plannedMins = driveFromBase + activities.reduce((sum, a) => sum + (a.status === 'done' ? 0 : a.estimate_mins) + a.drive_mins_to_next, 0) + meetingPlannedMins;
+  const plannedMins = driveFromBase + activities.reduce((sum, a) => sum + (a.status === 'done' ? 0 : a.estimate_mins || 0) + (a.drive_mins_to_next || 0), 0) + meetingPlannedMins;
   const overloaded = minutesLeftToday > 0 && plannedMins > minutesLeftToday;
   const spareMins = minutesLeftToday - plannedMins;
 
@@ -1933,6 +1934,25 @@ export default function TripDayView() {
           </div>
         </div>
       </div>
+
+      <section className="trip-record-panel ins-detail-identity-panel" aria-label="Trip record">
+        <div className="trip-record-panel__identity">
+          <p className="trip-record-panel__kicker">Trip record</p>
+          <p className="trip-record-panel__context">
+            <span>{fmtDateRange(trip.start_date, trip.end_date)}</span>
+            <span>{tripDays.length} {tripDays.length === 1 ? 'day planned' : 'days planned'}</span>
+            <span>{trip.intent === 'personal' ? 'Personal' : 'Work'}</span>
+          </p>
+        </div>
+        <button
+          type="button"
+          className="trip-record-panel__action"
+          onClick={() => setDateRangeOpen((open) => !open)}
+          aria-expanded={dateRangeOpen}
+        >
+          Edit dates
+        </button>
+      </section>
 
       {offlineView && (
         <div className="ins-travel-status" role="status" aria-live="polite">

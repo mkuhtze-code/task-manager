@@ -778,3 +778,251 @@
 @media (max-width: 520px) {
   .trip-timezone-editor { left: auto; right: 0; }
 }
+
+
+/*
+ * PR 6 — the trip record and day read on the shared detail grammar.
+ *
+ * The page title lives in the detail header, as on a Job and a Meeting. This
+ * panel carries the facts that place the trip. The day instrument and the day
+ * sequence are ruled sections, not accent cards, and every stop is a scan row.
+ */
+.travel-detail-surface .trip-record-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px 16px;
+  min-width: 0;
+  margin: 0;
+  padding: 14px 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.travel-detail-surface .trip-record-panel__identity {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.travel-detail-surface .trip-record-panel__kicker {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 9px;
+  font-weight: 820;
+  letter-spacing: 0.13em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.travel-detail-surface .trip-record-panel__context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+.travel-detail-surface .trip-record-panel__context > * + *::before {
+  content: '·';
+  margin-right: 10px;
+  opacity: 0.6;
+}
+
+.travel-detail-surface .trip-record-panel__action {
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  padding: 0 11px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--ink-muted);
+  font-size: 11px;
+  font-weight: 620;
+}
+
+.travel-detail-surface .trip-record-panel__action:hover {
+  border-color: var(--steel);
+  color: var(--steel);
+}
+
+/* The detail header reads left, like a Job and a Meeting. */
+.travel-detail-surface .travel-detail-header .app-header-left,
+.travel-detail-surface .travel-detail-identity,
+.travel-detail-surface .travel-detail-title {
+  align-items: flex-start;
+  justify-items: start;
+  text-align: left;
+}
+
+/* The day instrument reads as the day's facts, not a tinted card. */
+.travel-detail-surface .ins-travel-day__identity {
+  min-width: 0;
+}
+
+.travel-detail-surface .ins-travel-day__name {
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  min-width: 0;
+}
+
+.travel-detail-surface .ins-travel-day__window {
+  font-size: var(--text-sm);
+  font-weight: 620;
+}
+
+.travel-detail-surface .ins-travel-day__pulse {
+  gap: 4px 12px;
+}
+
+.travel-detail-surface .ins-travel-day__meta {
+  font-size: var(--text-xs);
+}
+
+.travel-detail-surface .trip-day-plan-glance {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.travel-detail-surface .trip-day-plan-glance__item {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.travel-detail-surface .trip-day-plan-glance__item strong {
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.travel-detail-surface .trip-day-plan-glance__item span {
+  color: var(--ink-muted);
+  font-size: 9px;
+  font-weight: 720;
+  letter-spacing: 0.05em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.travel-detail-surface .ins-travel-day__primary {
+  justify-content: flex-start;
+}
+
+.travel-detail-surface .ins-travel-day__tools {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.travel-detail-surface .ins-travel-day__details {
+  padding: 10px 0 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: var(--text-xs);
+}
+
+/* A stop is a scan row: kind and name, facts below, time at the edge. */
+.travel-detail-surface .task-main.ins-travel-stop-row__main {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: start;
+  gap: 4px 10px;
+  min-width: 0;
+  padding: 10px 0;
+}
+
+.travel-detail-surface .ins-travel-stop-row__body {
+  min-width: 0;
+  cursor: pointer;
+}
+
+.travel-detail-surface .ins-travel-stop-row__title {
+  display: block;
+  min-width: 0;
+  font-size: var(--text-body);
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.travel-detail-surface .ins-travel-stop-row__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.travel-detail-surface .ins-travel-stop-row__kind {
+  display: inline-block;
+  margin: 0 7px 0 0;
+  vertical-align: 1px;
+}
+
+.travel-detail-surface .ins-travel-stop-row__glance {
+  align-self: start;
+  white-space: nowrap;
+  font-size: var(--text-xs);
+}
+
+.travel-detail-surface .activity-meta.ins-travel-stop-row__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  min-width: 0;
+  margin-top: 3px;
+  font-size: var(--text-xs);
+  line-height: 1.3;
+}
+
+.travel-detail-surface .ins-travel-stop-row__body .activity-meta-loc {
+  min-width: 0;
+}
+
+.travel-detail-surface .ins-travel-stop-row__body .activity-meta-loc-text {
+  display: inline-block;
+  max-width: 42ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+  white-space: nowrap;
+}
+
+.travel-detail-surface .ins-travel-stop-row__body .trip-stop-work-label,
+.travel-detail-surface .ins-travel-stop-row__body .trip-stop-maps-link {
+  font-size: var(--text-xs);
+}
+
+@media (max-width: 520px) {
+  .travel-detail-surface .trip-record-panel {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .travel-detail-surface .trip-record-panel__action {
+    justify-self: start;
+  }
+
+  .travel-detail-surface .trip-day-plan-glance {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 10px;
+  }
+
+  .travel-detail-surface .task-main.ins-travel-stop-row__main {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .travel-detail-surface .ins-travel-stop-row__glance {
+    grid-column: 2;
+    grid-row: 2;
+  }
+}

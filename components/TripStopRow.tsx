@@ -69,7 +69,7 @@ export default function TripStopRow({
           <div className="task-body ins-travel-stop-row__body" onClick={onOpen}>
             <div className="task-text ins-travel-stop-row__title">
               <span className="stop-kind-mark ins-travel-stop-row__kind">{shortKind(a.stop_kind)}</span>
-              {a.text}
+              <span className="ins-travel-stop-row__name">{a.text}</span>
             </div>
             {((a.location_text && a.lat == null) || conflict || routeUnverifiable || tightArrival) && (
               <div className="activity-meta ins-travel-stop-row__meta">

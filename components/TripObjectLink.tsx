@@ -31,6 +31,9 @@ export default function TripObjectLink({
   const stopGlance = stopCount != null && stopCount > 0
     ? ' · ' + stopCount + ' stop' + (stopCount === 1 ? '' : 's')
     : '';
+  const contextParts = [dateRange];
+  if (dayCount != null && dayCount > 1) contextParts.push(dayCount + ' days');
+  if (phaseLabel) contextParts.push(phaseLabel);
 
   return (
     <ObjectRow
@@ -40,9 +43,10 @@ export default function TripObjectLink({
       objectType="trip"
       entityId={trip.id}
       state={stateLabel}
+      leading={<span className="trip-row__marker" aria-hidden="true" />}
       identity={trip.name}
-      glance={<span title={relativeLine || phaseLabel || undefined}>{dateRange}{stopGlance}{phaseLabel ? ' · ' + phaseLabel : ''}</span>}
-      context={dayCount && dayCount > 1 ? dayCount + ' days' : null}
+      glance={<span title={relativeLine || undefined}>{[relativeLine || 'Dates to set', stopCount != null && stopCount > 0 ? stopCount + ' stop' + (stopCount === 1 ? '' : 's') : null].filter(Boolean).join(' · ')}</span>}
+      context={contextParts.join(' · ')}
     />
   );
 }

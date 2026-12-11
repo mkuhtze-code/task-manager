@@ -399,7 +399,7 @@ export default function TravelHome() {
     const pressure = row?.pressure ?? 'later';
 
     return (
-      <div key={tr.id} className={'trip-row-maybach surface-object pressure-' + pressure}>
+      <div key={tr.id} className={'travel-row surface-object pressure-' + pressure}>
         <TripObjectLink
           trip={tr}
           pressure={pressure}
@@ -409,7 +409,7 @@ export default function TravelHome() {
           relativeLine={row?.relativeLine ?? null}
           dayCount={row?.dayCount ?? null}
         />
-        <button type="button" className="trip-row-delete" onClick={(e) => deleteTrip(tr.id, e)} aria-label={'Delete ' + tr.name}>
+        <button type="button" className="travel-row__delete" onClick={(e) => deleteTrip(tr.id, e)} aria-label={'Delete ' + tr.name}>
           <TrashIcon />
         </button>
       </div>
@@ -548,10 +548,11 @@ export default function TravelHome() {
         <div className="travel-workspace">
           {sections.map((sec) => (
             <section key={sec.key} className="trip-section ins-list-section">
-              <header className="trip-section-header">
-                <h2 className="trip-section-title">{sec.title}</h2>
-                {sec.lede ? <p className="trip-section-lede">{sec.lede}</p> : null}
+              <header>
+                <h2>{sec.title}</h2>
+                <span className="trip-section-count">{sec.items.length}</span>
               </header>
+              {sec.lede ? <p className="trip-section-lede">{sec.lede}</p> : null}
               <div className="trip-list-maybach ins-object-list">{sec.items.map(renderRow)}</div>
             </section>
           ))}
