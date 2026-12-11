@@ -51,7 +51,12 @@ describe('calendar tokens - AES-256-GCM encryption', () => {
   it('rejects a swapped user id, tampered signature or malformed value', () => {
     const signed = signOAuthUserId('user-a');
     expect(verifyOAuthUserId(signed.replace('user-a', 'user-b'))).toBeNull();
-    expect(verifyOAuthUserId(signed.slice(0, -1) + 'A')).toBeNull();
+    // Flip the first signature character. The last base64url character can
+    // carry only padding bits, so changing it may decode to the same bytes and
+    // make this assertion flaky.
+    const [userId, issuedAt, signature] = signed.split('.');
+    const tampered = (signature[0] === 'A' ? 'B' : 'A') + signature.slice(1);
+    expect(verifyOAuthUserId([userId, issuedAt, tampered].join('.'))).toBeNull();
     expect(verifyOAuthUserId('user-a.not-a-number.signature')).toBeNull();
   });
 
