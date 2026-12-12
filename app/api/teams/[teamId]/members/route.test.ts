@@ -58,12 +58,16 @@ describe('POST /api/teams/[teamId]/members', () => {
       role: 'member',
       status: 'invited',
     });
-    expect(mocks.inviteTeamMember).toHaveBeenCalledWith(expect.anything(), {
-      userId: 'admin-1',
-      teamId: TEAM,
-      email: 'invitee@test.local',
-      role: undefined,
-    });
+    expect(mocks.inviteTeamMember).toHaveBeenCalledWith(
+      expect.anything(),
+      {
+        userId: 'admin-1',
+        teamId: TEAM,
+        email: 'invitee@test.local',
+        role: undefined,
+      },
+      expect.any(Function)
+    );
   });
 
   it('rejects a malformed team id before the service', async () => {
@@ -100,12 +104,16 @@ describe('POST /api/teams/[teamId]/members', () => {
     });
 
     expect(response.status).toBe(400);
-    expect(mocks.inviteTeamMember).toHaveBeenCalledWith(expect.anything(), {
-      userId: 'admin-1',
-      teamId: TEAM,
-      email: undefined,
-      role: undefined,
-    });
+    expect(mocks.inviteTeamMember).toHaveBeenCalledWith(
+      expect.anything(),
+      {
+        userId: 'admin-1',
+        teamId: TEAM,
+        email: undefined,
+        role: undefined,
+      },
+      expect.any(Function)
+    );
   });
 
   it('rejects a bad body and an unauthenticated caller', async () => {

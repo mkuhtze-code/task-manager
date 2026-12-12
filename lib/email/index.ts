@@ -11,5 +11,6 @@ export {
   contactNotifyTeam,
   billingPaymentFailedUser,
   billingWelcomeUser,
+  teamInviteUser,
 } from './templates';
 

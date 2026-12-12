@@ -72,6 +72,28 @@ ${params.message}
   return { subject, html, text };
 }
 
+export function teamInviteUser(params: {
+  teamName: string;
+  role: 'admin' | 'member';
+  accountUrl: string;
+}): { subject: string; html: string; text: string } {
+  const roleText = params.role === 'admin' ? 'an admin' : 'a member';
+  const subject = `You are invited to ${params.teamName} on Dokkit`;
+  const text = `You have been invited to join ${params.teamName} as ${roleText}.
+
+Open Account, then Teams, to accept:
+${params.accountUrl}
+
+If you were not expecting this invite, you can ignore this email.`;
+  const html = wrap(`
+<h2 style="font-size:16px;font-weight:600;">You are invited to ${escapeHtml(params.teamName)}</h2>
+<p>You have been invited to join <strong>${escapeHtml(params.teamName)}</strong> as ${roleText}.</p>
+<p><a href="${escapeHtml(params.accountUrl)}" style="display:inline-block;padding:10px 16px;border-radius:6px;background:#1f5f8b;color:#fff;text-decoration:none;">Open Account, then Teams</a></p>
+<p style="font-size:13px;color:#555;">If you were not expecting this invite, you can ignore this email.</p>
+`);
+  return { subject, html, text };
+}
+
 export function billingPaymentFailedUser(params: {
   email: string;
 }): { subject: string; html: string; text: string } {

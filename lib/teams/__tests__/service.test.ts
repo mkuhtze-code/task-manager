@@ -212,6 +212,58 @@ describe('inviteTeamMember', () => {
     expect(store.members).toHaveLength(2);
   });
 
+  it('sends one email after the invite row is saved', async () => {
+    const store = new FakeStore();
+    seedTeam(store);
+    addMember(store, ADMIN, 'admin');
+    const sent: unknown[] = [];
+
+    const result = await inviteTeamMember(
+      store,
+      {
+        userId: ADMIN,
+        teamId: TEAM,
+        email: 'invitee@test.local',
+        role: 'admin',
+      },
+      async (invite) => {
+        expect(await store.getMembership(TEAM, INVITEE)).toMatchObject({
+          status: 'invited',
+        });
+        sent.push(invite);
+      }
+    );
+
+    expect(result.ok).toBe(true);
+    expect(sent).toEqual([
+      { to: 'invitee@test.local', teamName: 'Crew', role: 'admin' },
+    ]);
+  });
+
+  it('keeps the invite when the email fails', async () => {
+    const store = new FakeStore();
+    seedTeam(store);
+    addMember(store, ADMIN, 'admin');
+
+    const result = await inviteTeamMember(
+      store,
+      {
+        userId: ADMIN,
+        teamId: TEAM,
+        email: 'invitee@test.local',
+        role: 'member',
+      },
+      async () => {
+        throw new Error('mail down');
+      }
+    );
+
+    expect(result.ok).toBe(true);
+    expect(await store.getMembership(TEAM, INVITEE)).toMatchObject({
+      status: 'invited',
+    });
+  });
+
   it('lets an admin invite and writes an invited row', async () => {
     const store = new FakeStore();
     seedTeam(store);

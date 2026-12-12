@@ -55,6 +55,11 @@ export default function AccountPage() {
   }, []);
 
   useEffect(() => {
+    const target = new URLSearchParams(window.location.search).get('section');
+    if (target === 'teams') setSection('teams');
+  }, []);
+
+  useEffect(() => {
     if (!session) return;
     (async () => {
       const { data } = await supabase

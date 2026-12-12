@@ -1,6 +1,6 @@
 # Teams read model (PR 10)
 
-**Status:** current as of PR 15 (2026-12-12)
+**Status:** current as of PR 16 (2026-12-12)
 **Scope:** schema, RLS and read rules only. No routes and no UI.
 
 ## 1. Owner truth
@@ -306,3 +306,22 @@ mock teams and mock invites. No live Supabase run or live invite flow was made.
 
 Not built in PR 15: no team screen, no member list, no decline flow and no invite
 email.
+
+## 12. Invite email (PR 16)
+
+After `inviteTeamMember` saves the `invited` row, the invite route passes
+`sendTeamInviteEmail` to the service. The service sends one email after the
+write. If the email fails, the service logs the error and the invite stays. The
+route still returns 201.
+
+The email uses the existing Resend helper. It has the team name, the role, and a
+link to `${NEXT_PUBLIC_APP_URL}/account?section=teams`. The Account page opens the
+Teams section from that query. The email contains no team secret and no invite
+token. The recipient can only accept after signing in to their own account.
+
+Configuration: `RESEND_API_KEY`, `EMAIL_FROM` and `NEXT_PUBLIC_APP_URL`. If the
+email settings are missing, the send fails and the invite is still saved.
+
+Tests cover the email content and link, HTML escaping, a failed send, the sender
+being called after the row is saved, and the invite surviving a failed send. No
+live email was sent.
