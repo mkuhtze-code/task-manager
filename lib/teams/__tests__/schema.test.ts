@@ -12,10 +12,6 @@ const migration = readFileSync(
   'supabase/migrations/20261212120000_teams_read_model.sql',
   'utf8'
 );
-const oauthMigration = readFileSync(
-  'supabase/migrations/20261201110000_restrict_oauth_tokens_to_mcp.sql',
-  'utf8'
-);
 
 function policy(name: string): string {
   const start = migration.indexOf(`create policy "${name}"`);
@@ -25,6 +21,26 @@ function policy(name: string): string {
   const end = [next, drop].filter((index) => index > start).sort((a, b) => a - b)[0];
   return migration.slice(start, end ?? migration.length);
 }
+
+function functionBody(name: string): string {
+  const start = migration.indexOf(`function public.${name}`);
+  expect(start, `function ${name} is missing`).toBeGreaterThanOrEqual(0);
+  const end = migration.indexOf('$$;', start);
+  return migration.slice(start, end + 3);
+}
+
+const POLICY_NAMES = [
+  'teams read by members',
+  'teams created by owner',
+  'teams updated by owner',
+  'teams deleted by owner',
+  'team members read by team',
+  'team members added by admins',
+  'team members updated by admins',
+  'team members removed by admins or self',
+];
+
+const POLICY_BODIES = POLICY_NAMES.map(policy).join('\n');
 
 describe('team schema', () => {
   it('creates both tables in a rerunnable way', () => {
@@ -40,12 +56,49 @@ describe('team schema', () => {
     );
   });
 
-  it('allows exactly the three roles and three membership states', () => {
+  it('allows admin and member only, and no owner role', () => {
     expect(migration).toMatch(
-      /role text not null default 'member' check \(role in \('owner', 'admin', 'member'\)\)/i
+      /role text not null default 'member' check \(role in \('admin', 'member'\)\)/i
     );
     expect(migration).toMatch(
-      /status text not null default 'active' check \(status in \('active', 'invited', 'removed'\)\)/i
+      /add constraint team_members_role_check check \(role in \('admin', 'member'\)\)/i
+    );
+    expect(migration).not.toMatch(/check \(role in \('owner'/i);
+  });
+
+  it('backfills owner_id from an active owner row before the role goes away', () => {
+    const backfillIndex = migration.indexOf(
+      'update public.teams t\nset owner_id = pick.user_id'
+    );
+    const normalizeIndex = migration.indexOf(
+      "set role = case when role = 'owner'"
+    );
+    const constraintIndex = migration.indexOf(
+      'add constraint team_members_role_check'
+    );
+    expect(backfillIndex).toBeGreaterThanOrEqual(0);
+    expect(normalizeIndex).toBeGreaterThan(backfillIndex);
+    expect(constraintIndex).toBeGreaterThan(normalizeIndex);
+
+    expect(migration).toMatch(/where m\.role = 'owner'\s+and m\.status = 'active'/i);
+    expect(migration).toMatch(/and t\.owner_id is null/i);
+    expect(migration).toMatch(
+      /order by m\.team_id, m\.joined_at asc nulls last, m\.user_id asc/i
+    );
+  });
+
+  it('normalizes any unexpected role so the new rule can always be added', () => {
+    expect(migration).toMatch(
+      /set role = case when role = 'owner' then 'admin' else 'member' end/i
+    );
+    expect(migration).toMatch(/where role not in \('admin', 'member'\)/i);
+  });
+
+  it('drops any older role rule by definition, not by name', () => {
+    expect(migration).toMatch(/from pg_constraint c/i);
+    expect(migration).toMatch(/pg_get_constraintdef\(c\.oid\) ilike '%role%'/i);
+    expect(migration).toMatch(
+      /execute format\('alter table public\.team_members drop constraint %I', target\.conname\)/i
     );
   });
 
@@ -68,58 +121,70 @@ describe('team RLS', () => {
     );
   });
 
-  it('drops every policy before recreating it, so the file can run twice', () => {
+  it('clears every existing policy on both tables before it defines its own', () => {
+    const clearIndex = migration.indexOf('from pg_policies');
+    const firstCreate = migration.indexOf('create policy "');
+    expect(clearIndex).toBeGreaterThanOrEqual(0);
+    expect(firstCreate).toBeGreaterThan(clearIndex);
+    expect(migration).toMatch(/where schemaname = 'public'\s+and tablename in \('teams', 'team_members'\)/i);
+    expect(migration).toMatch(/drop policy %I on public\.%I/i);
+
     const creates = migration.match(/create policy "/g) ?? [];
-    const drops = migration.match(/drop policy if exists "/g) ?? [];
     expect(creates).toHaveLength(8);
-    expect(drops).toHaveLength(creates.length);
+    expect(migration).not.toMatch(/drop policy if exists/i);
   });
 
-  it('lets only active members read a team', () => {
+  it('lets an active member or the owner read a team', () => {
     const read = policy('teams read by members');
     expect(read).toMatch(/on public\.teams/i);
     expect(read).toMatch(/for select/i);
-    expect(read).toMatch(/using \(public\.is_team_member\(id\)\)/i);
+    expect(read).toMatch(
+      /using \(public\.is_team_member\(id\) or public\.is_team_owner\(id\)\)/i
+    );
     expect(read).not.toMatch(/using \(true\)/i);
   });
 
-  it('lets only a person create a team they own', () => {
+  it('lets only a paid person create a team they own', () => {
     const insert = policy('teams created by owner');
     expect(insert).toMatch(/for insert/i);
-    expect(insert).toMatch(/with check \(owner_id = auth\.uid\(\)\)/i);
+    expect(insert).toMatch(
+      /with check \(owner_id = auth\.uid\(\) and public\.user_is_pro\(\)\)/i
+    );
   });
 
-  it('lets only admins change a team, and only the owner delete it', () => {
-    const update = policy('teams updated by admins');
+  it('lets only the owner change a team, so an admin cannot take it over', () => {
+    const update = policy('teams updated by owner');
     expect(update).toMatch(/for update/i);
-    expect(update).toMatch(/using \(public\.is_team_admin\(id\)\)/i);
-    expect(update).toMatch(/with check \(public\.is_team_admin\(id\)\)/i);
+    expect(update).toMatch(/using \(public\.is_team_owner\(id\)\)/i);
+    expect(update).toMatch(/with check \(public\.is_team_owner\(id\)\)/i);
+    // No team policy may grant an admin the team row.
+    expect(POLICY_BODIES).not.toMatch(/is_team_admin\(id\)/i);
+    expect(migration).not.toMatch(/create policy "teams updated by admins"/i);
+  });
 
+  it('lets only the owner delete a team', () => {
     const remove = policy('teams deleted by owner');
     expect(remove).toMatch(/for delete/i);
     expect(remove).toMatch(/using \(public\.is_team_owner\(id\)\)/i);
   });
 
-  it('shows membership rows to the team, and a person their own row', () => {
+  it('shows membership rows to the team, the owner, or the person', () => {
     const read = policy('team members read by team');
     expect(read).toMatch(/on public\.team_members/i);
     expect(read).toMatch(/for select/i);
-    expect(read).toMatch(
-      /using \(public\.is_team_member\(team_id\) or user_id = auth\.uid\(\)\)/i
-    );
+    expect(read).toMatch(/public\.is_team_member\(team_id\)/i);
+    expect(read).toMatch(/public\.is_team_owner\(team_id\)/i);
+    expect(read).toMatch(/user_id = auth\.uid\(\)/i);
   });
 
-  it('lets an admin add people, and lets the first owner claim the team', () => {
-    const insert = policy('team members added by admins or owner');
+  it('lets an admin or the owner add people, with no owner role claim', () => {
+    const insert = policy('team members added by admins');
     expect(insert).toMatch(/for insert/i);
-    expect(insert).toMatch(/with check \(/i);
-    expect(insert).toMatch(/public\.is_team_admin\(team_id\)/i);
-    expect(insert).toMatch(
-      /user_id = auth\.uid\(\) and role = 'owner' and public\.is_team_owner\(team_id\)/i
-    );
+    expect(insert).toMatch(/with check \(public\.is_team_admin\(team_id\)\)/i);
+    expect(insert).not.toMatch(/role/i);
   });
 
-  it('lets admins change roles and remove people, and anyone leave', () => {
+  it('lets an admin or the owner change roles and remove people, or anyone leave', () => {
     const update = policy('team members updated by admins');
     expect(update).toMatch(/for update/i);
     expect(update).toMatch(/using \(public\.is_team_admin\(team_id\)\)/i);
@@ -139,24 +204,33 @@ describe('team RLS', () => {
   });
 });
 
-describe('the predicates the policies call', () => {
-  it('define an owner predicate that is security definer and OAuth-safe', () => {
+describe('owner_id is the only owner truth', () => {
+  it('no policy mentions an owner role', () => {
+    expect(POLICY_BODIES).not.toMatch(/'owner'/i);
+    expect(POLICY_BODIES).not.toMatch(/role\s*=\s*'owner'/i);
+  });
+
+  it('defines an owner predicate that reads teams.owner_id', () => {
     expect(migration).toMatch(
       /create or replace function public\.is_team_owner\(p_team_id uuid\)/i
     );
-    const start = migration.indexOf('function public.is_team_owner');
-    const body = migration.slice(start, migration.indexOf('alter table public.teams enable', start));
+    const body = functionBody('is_team_owner');
     expect(body).toMatch(/security definer/i);
     expect(body).toMatch(/set search_path = public/i);
     expect(body).toMatch(/auth\.jwt\(\) ->> 'client_id' is not null/i);
     expect(body).toMatch(/t\.owner_id = auth\.uid\(\)/i);
   });
 
-  it('read membership from an active row only', () => {
-    expect(oauthMigration).toMatch(
-      /create or replace function public\.is_team_member\(p_team_id uuid\)/i
-    );
-    expect(oauthMigration).toMatch(/m\.status = 'active'/i);
-    expect(oauthMigration).toMatch(/m\.role in \('owner', 'admin'\)/i);
+  it('keeps membership free of ownership', () => {
+    const body = functionBody('is_team_member');
+    expect(body).toMatch(/m\.status = 'active'/i);
+    expect(body).not.toMatch(/owner/i);
+  });
+
+  it('treats the owner as an admin without depending on a role row', () => {
+    const body = functionBody('is_team_admin');
+    expect(body).toMatch(/public\.is_team_owner\(p_team_id\)/i);
+    expect(body).toMatch(/m\.role = 'admin'/i);
+    expect(body).not.toMatch(/'owner'/i);
   });
 });

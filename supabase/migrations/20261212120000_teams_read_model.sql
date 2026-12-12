@@ -5,12 +5,15 @@
 -- helpers and no RLS rule was reviewable. This migration makes the repo the
 -- source of truth for the shape and the policies.
 --
--- Safe to apply twice: tables use `if not exists`, columns use
--- `add column if not exists`, and every policy is dropped before it is
--- recreated. No data is rewritten.
+-- OWNER TRUTH: public.teams.owner_id is the only place ownership lives. A
+-- membership row carries `admin` or `member` only, so no row can grant
+-- ownership and an admin can never become the owner. A legacy `owner` row is
+-- converted to `admin`: the owner keeps every power through owner_id.
 --
--- Roles: owner, admin, member. Only an active membership can read a team.
--- Invited and removed rows exist but hold no seat and grant no read.
+-- Safe to apply twice: tables use `if not exists`, columns use
+-- `add column if not exists`, every policy on both tables is cleared before
+-- this file defines its set, and the legacy role update is a no-op after the
+-- first run.
 
 create table if not exists public.teams (
   id uuid primary key default gen_random_uuid(),
@@ -31,7 +34,7 @@ alter table public.teams add column if not exists updated_at timestamptz not nul
 create table if not exists public.team_members (
   team_id uuid not null references public.teams(id) on delete cascade,
   user_id uuid not null references auth.users(id) on delete cascade,
-  role text not null default 'member' check (role in ('owner', 'admin', 'member')),
+  role text not null default 'member' check (role in ('admin', 'member')),
   status text not null default 'active' check (status in ('active', 'invited', 'removed')),
   joined_at timestamptz not null default now(),
   primary key (team_id, user_id)
@@ -41,13 +44,59 @@ alter table public.team_members add column if not exists role text not null defa
 alter table public.team_members add column if not exists status text not null default 'active';
 alter table public.team_members add column if not exists joined_at timestamptz not null default now();
 
+-- Replace any older role rule (the live table allowed `owner`) with the
+-- two-role rule. Drop by definition, not by name, so a differently named live
+-- constraint cannot survive and keep accepting an owner role.
+do $$
+declare
+  target record;
+begin
+  for target in
+    select c.conname
+    from pg_constraint c
+    join pg_class t on t.oid = c.conrelid
+    join pg_namespace n on n.oid = t.relnamespace
+    where n.nspname = 'public'
+      and t.relname = 'team_members'
+      and c.contype = 'c'
+      and pg_get_constraintdef(c.oid) ilike '%role%'
+  loop
+    execute format('alter table public.team_members drop constraint %I', target.conname);
+  end loop;
+end
+$$;
+
+-- Before the owner role is removed, give live teams with no owner_id their
+-- owner back. Deterministic when several owner rows exist: the earliest joined,
+-- then the lowest user id. A team with no active owner row stays ownerless and
+-- keeps no owner powers until an owner claims it.
+update public.teams t
+set owner_id = pick.user_id
+from (
+  select distinct on (m.team_id) m.team_id, m.user_id
+  from public.team_members m
+  where m.role = 'owner'
+    and m.status = 'active'
+  order by m.team_id, m.joined_at asc nulls last, m.user_id asc
+) pick
+where t.id = pick.team_id
+  and t.owner_id is null;
+
+-- The owner role becomes admin. Any other unexpected value becomes member, so
+-- the new rule can always be added and no stray role keeps power.
+update public.team_members
+set role = case when role = 'owner' then 'admin' else 'member' end
+where role not in ('admin', 'member');
+
+alter table public.team_members
+  add constraint team_members_role_check check (role in ('admin', 'member'));
+
 create index if not exists team_members_active_by_user
   on public.team_members (user_id, status);
 create index if not exists team_members_by_team
   on public.team_members (team_id, status);
 
--- The team predicates are SECURITY DEFINER, so a policy that reads
--- team_members never recurses through the team_members policy itself.
+-- Ownership is read from teams.owner_id only.
 create or replace function public.is_team_owner(p_team_id uuid)
 returns boolean
 language plpgsql
@@ -70,50 +119,127 @@ begin
 end;
 $$;
 
+-- Membership is an active row only. It never carries ownership.
+create or replace function public.is_team_member(p_team_id uuid)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+begin
+  if auth.jwt() ->> 'client_id' is not null then
+    return false;
+  end if;
+  if to_regclass('public.team_members') is null then
+    return false;
+  end if;
+  return exists (
+    select 1 from public.team_members m
+    where m.team_id = p_team_id
+      and m.user_id = auth.uid()
+      and m.status = 'active'
+  );
+end;
+$$;
+
+-- An admin is an active admin row OR the owner. The owner needs no admin row,
+-- so removing that row can never take the owner's powers away.
+create or replace function public.is_team_admin(p_team_id uuid)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+begin
+  if auth.jwt() ->> 'client_id' is not null then
+    return false;
+  end if;
+  if public.is_team_owner(p_team_id) then
+    return true;
+  end if;
+  if to_regclass('public.team_members') is null then
+    return false;
+  end if;
+  return exists (
+    select 1 from public.team_members m
+    where m.team_id = p_team_id
+      and m.user_id = auth.uid()
+      and m.status = 'active'
+      and m.role = 'admin'
+  );
+end;
+$$;
+
 alter table public.teams enable row level security;
 alter table public.team_members enable row level security;
 
-drop policy if exists "teams read by members" on public.teams;
+-- A live table can carry older policies under other names. Policies are OR'd,
+-- so a stale permissive rule would survive beside the rules below. Clear every
+-- policy on both tables first; this file then defines the only set.
+do $$
+declare
+  target record;
+begin
+  for target in
+    select tablename, policyname
+    from pg_policies
+    where schemaname = 'public'
+      and tablename in ('teams', 'team_members')
+  loop
+    execute format(
+      'drop policy %I on public.%I',
+      target.policyname,
+      target.tablename
+    );
+  end loop;
+end
+$$;
+
+-- Read: an active member or the owner. The owner keeps read access even when
+-- no membership row exists.
 create policy "teams read by members" on public.teams
   for select
-  using (public.is_team_member(id));
+  using (public.is_team_member(id) or public.is_team_owner(id));
 
-drop policy if exists "teams created by owner" on public.teams;
+-- Creation needs the paid capability as well as self-ownership, so the Data
+-- API cannot create a team for a free account even though the app would not
+-- offer the action.
 create policy "teams created by owner" on public.teams
   for insert
-  with check (owner_id = auth.uid());
+  with check (owner_id = auth.uid() and public.user_is_pro());
 
-drop policy if exists "teams updated by admins" on public.teams;
-create policy "teams updated by admins" on public.teams
+-- Only the owner changes the team row. An admin cannot rename the team and
+-- cannot move owner_id, so the owner can never be replaced from the side.
+create policy "teams updated by owner" on public.teams
   for update
-  using (public.is_team_admin(id))
-  with check (public.is_team_admin(id));
+  using (public.is_team_owner(id))
+  with check (public.is_team_owner(id));
 
-drop policy if exists "teams deleted by owner" on public.teams;
 create policy "teams deleted by owner" on public.teams
   for delete
   using (public.is_team_owner(id));
 
-drop policy if exists "team members read by team" on public.team_members;
 create policy "team members read by team" on public.team_members
   for select
-  using (public.is_team_member(team_id) or user_id = auth.uid());
-
-drop policy if exists "team members added by admins or owner" on public.team_members;
-create policy "team members added by admins or owner" on public.team_members
-  for insert
-  with check (
-    public.is_team_admin(team_id)
-    or (user_id = auth.uid() and role = 'owner' and public.is_team_owner(team_id))
+  using (
+    public.is_team_member(team_id)
+    or public.is_team_owner(team_id)
+    or user_id = auth.uid()
   );
 
-drop policy if exists "team members updated by admins" on public.team_members;
+-- An admin or the owner adds people. A new team's first row is allowed because
+-- the owner counts as an admin through is_team_admin.
+create policy "team members added by admins" on public.team_members
+  for insert
+  with check (public.is_team_admin(team_id));
+
 create policy "team members updated by admins" on public.team_members
   for update
   using (public.is_team_admin(team_id))
   with check (public.is_team_admin(team_id));
 
-drop policy if exists "team members removed by admins or self" on public.team_members;
 create policy "team members removed by admins or self" on public.team_members
   for delete
   using (public.is_team_admin(team_id) or user_id = auth.uid());

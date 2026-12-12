@@ -3,7 +3,22 @@
 **Status:** current as of PR 10 (2026-12-12)
 **Scope:** schema, RLS and read rules only. No routes and no UI.
 
-## 1. Tables
+## 1. Owner truth
+
+`public.teams.owner_id` is the only place ownership lives.
+
+- A membership role is `admin` or `member`. It never grants ownership.
+- The owner is an admin through `owner_id`, with or without a membership row.
+- A legacy `owner` membership row is converted to `admin` by the migration, so the
+  owner keeps every power and loses nothing. Before that, a team with no `owner_id`
+  takes its earliest active owner row as the owner. A team with no active owner row
+  stays ownerless and has no owner powers.
+- An admin cannot become the owner: no role can grant it, and only the owner may
+  update the team row.
+- The owner can change `owner_id`. That is a hand-over by the owner, not an admin
+  path. The app offers no transfer action in PR 10.
+
+## 2. Tables
 
 `supabase/migrations/20261212120000_teams_read_model.sql` makes the repo the source of truth
 for the two tables that only existed in the live project.
@@ -14,7 +29,7 @@ for the two tables that only existed in the live project.
 |---|---|
 | `id` | Team identity |
 | `name` | Display name |
-| `owner_id` | The person who created the team |
+| `owner_id` | The owner, and the only owner truth |
 | `created_at`, `updated_at` | Times |
 
 `public.team_members`
@@ -22,57 +37,66 @@ for the two tables that only existed in the live project.
 | Column | Meaning |
 |---|---|
 | `team_id`, `user_id` | One row per person per team |
-| `role` | `owner`, `admin` or `member` |
+| `role` | `admin` or `member` |
 | `status` | `active`, `invited` or `removed` |
 | `joined_at` | When the person joined |
 
 The migration is safe to apply twice: tables use `if not exists`, columns use
-`add column if not exists`, and each policy is dropped before it is recreated. It does
-not change existing rows.
+`add column if not exists`, every policy on both tables is cleared first, and the
+role update is a no-op after the first run. It changes live rows in two ways:
 
-## 2. RLS rules
+- a team with no `owner_id` takes the earliest active `owner` row as its owner;
+- a legacy `owner` role row becomes `admin`, and any other unknown role becomes
+  `member`.
+
+It also clears every older policy on both tables. Policies are OR'd, so a stale
+permissive rule with another name would otherwise survive beside the new set.
+
+## 3. RLS rules
 
 Both tables have row level security on.
 
 | Policy | Table | Rule |
 |---|---|---|
-| `teams read by members` | teams | select only when `is_team_member(id)` |
-| `teams created by owner` | teams | insert only when `owner_id = auth.uid()` |
-| `teams updated by admins` | teams | update by an owner or admin |
+| `teams read by members` | teams | select when an active member or the owner |
+| `teams created by owner` | teams | insert only by a paid person, as themselves |
+| `teams updated by owner` | teams | update by the owner only |
 | `teams deleted by owner` | teams | delete by the owner |
-| `team members read by team` | team_members | select when member of the team, or own row |
-| `team members added by admins or owner` | team_members | insert by an admin, or the owner claiming the new team |
-| `team members updated by admins` | team_members | update by an owner or admin |
-| `team members removed by admins or self` | team_members | delete by an admin, or the person leaving |
+| `team members read by team` | team_members | select when an active member, the owner, or own row |
+| `team members added by admins` | team_members | insert by an admin or the owner |
+| `team members updated by admins` | team_members | update by an admin or the owner |
+| `team members removed by admins or self` | team_members | delete by an admin, the owner, or the person leaving |
 
-The predicates `is_team_member`, `is_team_admin` and the new `is_team_owner` are
+The predicates `is_team_owner`, `is_team_member` and `is_team_admin` are
 `security definer` with a fixed `search_path`, so a policy that reads `team_members`
 does not recurse. All three return false for an OAuth client (`client_id` claim).
 
-`is_team_member` and `is_team_admin` read `status = 'active'`. An invited or removed row
-can therefore not read the team or act as an admin.
+- `is_team_owner` reads `teams.owner_id`.
+- `is_team_member` reads an `active` row only.
+- `is_team_admin` is true for the owner or an active `admin` row.
 
-Not covered here: a team must never lose its last owner. That rule belongs to member
-management (PR 12), because RLS alone cannot count rows safely.
+Not covered here: a team must never lose its last owner. The owner cannot lose
+access, because access comes from `owner_id`, not a row. Transferring ownership is
+a deliberate owner action and is not built in PR 10.
 
-## 3. Read model
+## 4. Read model
 
 `lib/teams/readModel.ts` is pure and takes a store:
 
-- `listTeamsForUser(store, userId)` returns only teams with an active membership.
+- `listTeamsForUser(store, userId)` returns teams the person owns or actively joined.
 - `getTeamForUser(store, userId, teamId)` returns one team or null.
-- `buildTeamReadModel` maps rows to a view: viewer role, capabilities, active seat
-  count and the active member list.
+- `buildTeamReadModel` reads `owner_id` first, then the viewer's row.
 
 Rules:
 
-- an unknown or malformed role becomes `member`, so it grants nothing;
-- owner can invite, manage members and delete the team;
-- admin can invite and manage members, not delete the team;
-- member has no management action;
-- invited and removed rows are not seats and are not listed.
+- owner: invite, manage members, delete the team;
+- admin: invite and manage members, not delete the team;
+- member: no management action;
+- an unknown role becomes `member`; a legacy `owner` row reads as `admin`;
+- invited and removed rows are not seats and are not listed;
+- only `owner_id` marks a member as the owner in the list.
 
-## 4. Entitlement
+## 5. Entitlement
 
 `lib/teams/entitlements.ts`:
 
@@ -84,14 +108,20 @@ Rules:
 The plan is provisional: one team, five active seats, entitlement-only. PR 16 owns the
 final numbers. No billing object is created.
 
-## 5. Tests
+The team insert policy also asks `public.user_is_pro()`, so a free account cannot
+create a team through the Data API even though the app would not offer the action.
+The five-seat limit is not enforced in the database yet; the create and invite route
+in PR 11 checks it, and PR 16 owns any stronger rule.
+
+## 6. Tests
 
 - `lib/teams/__tests__/schema.test.ts` — source checks on the migration: both tables,
-  rerunnable columns, indexes, RLS on, all eight policies and their predicates, no
-  `using (true)` and no anonymous access.
-- `lib/teams/__tests__/readModel.test.ts` — active membership is the boundary; invited
-  and removed people see nothing; capabilities per role; unknown role is safe; seats
-  count active rows only; teams are ordered and scoped.
+  rerunnable columns, the two-role rule, the legacy row conversion, all eight policies
+  and their predicates, no policy that names an owner role, and no anonymous access.
+- `lib/teams/__tests__/readModel.test.ts` — ownership comes from `owner_id`, an admin
+  cannot become the owner, a legacy owner row is only an admin, the owner reads without
+  a row, capabilities per role, seats count active rows only, teams are scoped and
+  ordered.
 - `lib/teams/__tests__/entitlements.test.ts` — free, paid, trusted tester, grace,
   canceled, team count and seat limit.
 - `lib/billing/_tests_/entitlements.test.ts` — `canCreateTeam` follows the paid plan.
@@ -99,7 +129,7 @@ final numbers. No billing object is created.
 These are source-level checks. They do not execute the policies. A live database run
 is still needed before teams are signed off.
 
-## 6. Not built in PR 10
+## 7. Not built in PR 10
 
 No create, invite, member, job or offer flow. No route, no screen. No Supabase store
 implementation: the first reader (PR 11) adds it against this interface.
