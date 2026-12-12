@@ -129,8 +129,9 @@ create and invite route in PR 11 checks it, and PR 16 owns any stronger rule.
 ## 6. Tests
 
 - `lib/teams/__tests__/schema.test.ts` — source checks on the migration: both tables,
-  rerunnable columns, the two-role rule, the legacy row conversion, all ten policies
-  and their predicates, no policy that names an owner role, and no anonymous access.
+  rerunnable columns, the two-role rule, the legacy row conversion, the eight rules,
+  the two OAuth restrictions, no policy that names an owner role, and no anonymous
+  access.
 - `lib/teams/__tests__/readModel.test.ts` — ownership comes from `owner_id`, an admin
   cannot become the owner, a legacy owner row is only an admin, the owner reads without
   a row, capabilities per role, the owner always counts as a seat, teams are scoped and
@@ -150,7 +151,8 @@ against PostgreSQL 16 on every push and pull request.
 Supabase project. It uses the hosted `auth.users` table and the hosted `auth.uid()` and
 `auth.jwt()` functions, not stubs. It applies `supabase/schema.sql` and the 49 older
 migrations, so the older restrictive OAuth policy exists on the app tables before the
-team migration runs. It then seeds the legacy team shape and runs the scenario twice.
+team migration runs. It then seeds hosted auth users and the shared legacy fixture
+(`supabase/tests/teams_rls_legacy.sql`) and runs the scenario twice.
 The run passed on PostgreSQL 17.12. The script refuses a project that is not empty and
 needs `ALLOW_TEAMS_RLS_SUPABASE=1`. Delete the project after the run.
 

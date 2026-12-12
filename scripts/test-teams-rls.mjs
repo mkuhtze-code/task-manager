@@ -27,6 +27,7 @@ function read(path) {
 }
 
 const bootstrap = read('supabase/tests/teams_rls_bootstrap.sql');
+const legacy = read('supabase/tests/teams_rls_legacy.sql');
 const scenario = read('supabase/tests/teams_rls.sql');
 const migration = read(
   'supabase/migrations/20261212120000_teams_read_model.sql'
@@ -56,6 +57,7 @@ try {
 
   console.log('1. Bootstrap: Supabase-shaped auth, settings and legacy team tables');
   await client.query(bootstrap);
+  await client.query(legacy);
 
   console.log('2. Apply the team migration');
   await client.query(migration);

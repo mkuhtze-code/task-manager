@@ -3,8 +3,8 @@
 -- This is not a migration. The runner applies it to a disposable database,
 -- then applies the real team migration, then runs supabase/tests/teams_rls.sql.
 --
--- It recreates the live shape the team migration must adopt: teams with no
--- owner_id, and `owner` as a membership role.
+-- It recreates the auth surface the team migration expects. The legacy team
+-- shape comes from supabase/tests/teams_rls_legacy.sql.
 
 create extension if not exists pgcrypto;
 
@@ -66,23 +66,6 @@ as $$
   ), false);
 $$;
 
--- The live shape before PR 10.
-create table public.teams (
-  id uuid primary key default gen_random_uuid(),
-  name text not null,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
-);
-
-create table public.team_members (
-  team_id uuid not null references public.teams(id) on delete cascade,
-  user_id uuid not null references auth.users(id) on delete cascade,
-  role text not null default 'member' check (role in ('owner', 'admin', 'member')),
-  status text not null default 'active' check (status in ('active', 'invited', 'removed')),
-  joined_at timestamptz not null default now(),
-  primary key (team_id, user_id)
-);
-
 insert into auth.users (id, email) values
   ('11111111-1111-4111-8111-111111111111', 'owner@test.local'),
   ('22222222-2222-4222-8222-222222222222', 'admin@test.local'),
@@ -100,21 +83,6 @@ insert into public.user_settings (user_id, account_tier, billing_status) values
   ('55555555-5555-4555-8555-555555555555', 'premium', 'active'),
   ('66666666-6666-4666-8666-666666666666', 'premium', 'past_due'),
   ('77777777-7777-4777-8777-777777777777', 'free', 'none');
-
--- LT has no owner_id. Two active owner rows on LT2 must resolve to the
--- earliest joined, then the lowest user id.
-insert into public.teams (id, name) values
-  ('aaaaaaaa-0000-4000-8000-000000000001', 'Legacy crew'),
-  ('aaaaaaaa-0000-4000-8000-000000000002', 'Second crew');
-
-insert into public.team_members (team_id, user_id, role, status, joined_at) values
-  ('aaaaaaaa-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'owner', 'active', '2026-01-01T09:00:00Z'),
-  ('aaaaaaaa-0000-4000-8000-000000000001', '22222222-2222-4222-8222-222222222222', 'admin', 'active', '2026-01-02T09:00:00Z'),
-  ('aaaaaaaa-0000-4000-8000-000000000001', '33333333-3333-4333-8333-333333333333', 'member', 'active', '2026-01-03T09:00:00Z'),
-  ('aaaaaaaa-0000-4000-8000-000000000001', '44444444-4444-4444-8444-444444444444', 'member', 'invited', '2026-01-04T09:00:00Z'),
-  ('aaaaaaaa-0000-4000-8000-000000000001', '55555555-5555-4555-8555-555555555555', 'member', 'removed', '2026-01-05T09:00:00Z'),
-  ('aaaaaaaa-0000-4000-8000-000000000002', '22222222-2222-4222-8222-222222222222', 'owner', 'active', '2026-01-01T09:00:00Z'),
-  ('aaaaaaaa-0000-4000-8000-000000000002', '11111111-1111-4111-8111-111111111111', 'owner', 'active', '2026-02-01T09:00:00Z');
 
 grant usage on schema public to authenticated;
 grant usage on schema auth to authenticated;

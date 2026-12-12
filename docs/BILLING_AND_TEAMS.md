@@ -20,8 +20,9 @@ other users’ personal tasks.
 - `resolveEntitlements().canCreateTeam` is true for a paid account (including the
   past-due grace window).
 - `lib/teams/entitlements.ts` sets the provisional plan: one team, five active
-  seats. Seats are counted from active memberships only; an invite that nobody
-  accepted is not a seat.
+  seats. Seats are counted from active memberships plus the owner, who always
+  holds one seat even with no membership row; an invite that nobody accepted is
+  not a seat.
 - Seats stay entitlement-only. No Stripe object is created for a team.
 - PR 16 can change the two numbers in `TEAM_PLAN` in one place.
 

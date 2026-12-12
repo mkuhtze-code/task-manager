@@ -213,7 +213,7 @@ describe('team RLS', () => {
     expect(restrictive.match(/\(auth\.jwt\(\) ->> 'client_id'\) is null/g)).toHaveLength(4);
   });
 
-  it('never opens a policy to anonymous callers or every row', () => {
+  it('grants no policy to anon and never opens every row', () => {
     expect(migration).not.toMatch(/to anon/i);
     expect(migration).not.toMatch(/using \(true\)/i);
     expect(migration).not.toMatch(/with check \(true\)/i);

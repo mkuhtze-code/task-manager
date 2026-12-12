@@ -10,8 +10,8 @@
 //   DATABASE_URL='postgresql://postgres.<ref>:...@aws-1-<region>.pooler.supabase.com:5432/postgres' \
 //   node scripts/test-teams-rls-supabase.mjs
 //
-// The script refuses a database that is not empty or does not have auth.users,
-// so it cannot run against a project with data. Delete the project after use.
+// The script refuses a project that is not empty, so it cannot run against a
+// project with data. Delete the project after use.
 import { readFileSync, readdirSync } from 'node:fs';
 import { Client } from 'pg';
 
@@ -46,17 +46,15 @@ try {
     await client.query(`
       select
         current_user as role,
-        current_database() as database,
-        (select count(*) from auth.users) as auth_users,
-        to_regclass('public.tasks') is null as no_tasks,
-        to_regclass('public.teams') is null as no_teams,
+        (select count(*)::int from pg_tables where schemaname = 'public') as public_tables,
+        (select count(*)::int from auth.users) as auth_users,
         (select version()) as version
     `)
   ).rows[0];
 
-  if ((state.auth_users !== '0' && Number(state.auth_users) !== 0) || !state.no_tasks || !state.no_teams) {
+  if (state.public_tables !== 0 || state.auth_users !== 0) {
     throw new Error(
-      `Refusing to seed: expected an empty disposable project, found ${state.auth_users} auth users, tasks=${!state.no_tasks}, teams=${!state.no_teams}.`
+      `Refusing to seed: expected an empty project, found ${state.public_tables} public tables and ${state.auth_users} auth users.`
     );
   }
 
@@ -100,6 +98,7 @@ try {
 
   console.log('3. Seed hosted auth users and the legacy team shape');
   await client.query(read('supabase/tests/teams_rls_supabase_seed.sql'));
+  await client.query(read('supabase/tests/teams_rls_legacy.sql'));
 
   console.log('4. Apply the team migration');
   await client.query(read(teamMigrationPath));
