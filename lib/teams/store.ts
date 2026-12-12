@@ -12,6 +12,12 @@ export interface TeamSettings {
   billing_status?: string | null;
 }
 
+export interface TeamUserIdentity {
+  userId: string;
+  email: string | null;
+  displayName: string | null;
+}
+
 /** The one write the invite route makes: a row in the invited state. */
 export interface TeamMemberWrite {
   team_id: string;
@@ -36,6 +42,7 @@ export interface TeamStore extends TeamReadStore {
   findUserIdByEmail(email: string): Promise<string | null>;
   insertTeam(input: { name: string; owner_id: string }): Promise<TeamRow>;
   getMembership(teamId: string, userId: string): Promise<TeamMemberRow | null>;
+  getUserIdentities(userIds: string[]): Promise<TeamUserIdentity[]>;
   upsertMember(input: TeamMemberWrite): Promise<TeamMemberRow>;
   acceptInvite(input: {
     team_id: string;
@@ -140,6 +147,30 @@ export function createSupabaseTeamStore(
         .maybeSingle();
       if (error) throw error;
       return (data as TeamMemberRow | null) ?? null;
+    },
+
+    async getUserIdentities(userIds) {
+      if (userIds.length === 0) return [];
+      return Promise.all(
+        userIds.map(async (userId) => {
+          const { data, error } = await admin.auth.admin.getUserById(userId);
+          if (error || !data.user) {
+            return { userId, email: null, displayName: null };
+          }
+          const metadata = data.user.user_metadata as Record<string, unknown> | null;
+          const rawName =
+            typeof metadata?.full_name === 'string'
+              ? metadata.full_name
+              : typeof metadata?.name === 'string'
+                ? metadata.name
+                : null;
+          return {
+            userId,
+            email: data.user.email ?? null,
+            displayName: rawName?.trim() || null,
+          };
+        })
+      );
     },
 
     async upsertMember(input) {

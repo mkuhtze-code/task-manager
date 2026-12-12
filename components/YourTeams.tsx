@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { authedGet } from '@/lib/authedFetch';
 import type { ActiveTeam } from '@/lib/teams/readModel';
 
@@ -61,10 +62,13 @@ export default function YourTeams({ refreshKey = 0 }: { refreshKey?: number }) {
         <ul className="account-team-list">
           {teams.map((team) => (
             <li key={team.teamId} className="account-team">
-              <div className="account-team-main">
+              <Link
+                href={`/teams/${team.teamId}`}
+                className="account-team-main"
+              >
                 <strong className="account-team-name">{team.teamName}</strong>
                 <span className="account-team-role">{ROLE_TEXT[team.role]}</span>
-              </div>
+              </Link>
             </li>
           ))}
         </ul>

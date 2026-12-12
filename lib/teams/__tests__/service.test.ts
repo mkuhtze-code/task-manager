@@ -3,6 +3,7 @@ import type { TeamMemberRow, TeamRow } from '../readModel';
 import {
   acceptTeamInvite,
   createTeam,
+  getTeamDetail,
   inviteTeamMember,
   listActiveTeams,
   listTeamInvites,
@@ -25,6 +26,20 @@ class FakeStore implements TeamStore {
   teams: TeamRow[] = [];
   members: TeamMemberRow[] = [];
   users = new Map<string, string>();
+  identities = new Map<
+    string,
+    { email: string | null; displayName: string | null }
+  >();
+
+  async getUserIdentities(userIds: string[]) {
+    return userIds.map((userId) => ({
+      userId,
+      ...(this.identities.get(userId) ?? {
+        email: null,
+        displayName: null,
+      }),
+    }));
+  }
 
   async listMembershipsForUser(userId: string) {
     return this.members.filter((row) => row.user_id === userId);
@@ -590,6 +605,63 @@ describe('acceptTeamInvite', () => {
     const result = await accept(store);
 
     expect(result).toMatchObject({ ok: false, status: 404 });
+  });
+});
+
+describe('getTeamDetail', () => {
+  it('includes the owner and names active members', async () => {
+    const store = new FakeStore();
+    paid(store, OWNER);
+    store.teams.push({ id: TEAM, name: 'Crew', owner_id: OWNER });
+    addMember(store, ADMIN, 'admin');
+    addMember(store, MEMBER, 'member');
+    store.identities.set(OWNER, {
+      email: 'owner@test.local',
+      displayName: 'Owner Name',
+    });
+    store.identities.set(ADMIN, {
+      email: 'admin@test.local',
+      displayName: 'Admin Name',
+    });
+    store.identities.set(MEMBER, {
+      email: 'member@test.local',
+      displayName: 'Member Name',
+    });
+
+    const detail = await getTeamDetail(store, ADMIN, TEAM);
+
+    expect(detail?.activeSeats).toBe(3);
+    expect(detail?.members.map((row) => [row.displayName, row.role, row.isOwner])).toEqual([
+      ['Owner Name', 'admin', true],
+      ['Admin Name', 'admin', false],
+      ['Member Name', 'member', false],
+    ]);
+    expect(detail?.members[1].isViewer).toBe(true);
+  });
+
+  it('lets an active member read the team and blocks an outsider', async () => {
+    const store = new FakeStore();
+    seedTeam(store);
+    addMember(store, MEMBER, 'member');
+
+    expect((await getTeamDetail(store, MEMBER, TEAM))?.id).toBe(TEAM);
+    expect(await getTeamDetail(store, 'outsider-1', TEAM)).toBeNull();
+  });
+
+  it('falls back to the email when there is no display name', async () => {
+    const store = new FakeStore();
+    seedTeam(store);
+    addMember(store, MEMBER, 'member');
+    store.identities.set(MEMBER, {
+      email: 'member@test.local',
+      displayName: null,
+    });
+
+    const detail = await getTeamDetail(store, MEMBER, TEAM);
+
+    expect(detail?.members.find((row) => row.userId === MEMBER)?.email).toBe(
+      'member@test.local'
+    );
   });
 });
 

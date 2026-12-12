@@ -9,6 +9,8 @@ import {
   normalizeTeamRole,
   type ActiveTeam,
   type PendingTeamInvite,
+  type TeamDetail,
+  type TeamMemberDetail,
   type TeamMemberRow,
   type TeamReadModel,
   type TeamRole,
@@ -217,6 +219,57 @@ export async function listActiveTeams(
         a.teamName.localeCompare(b.teamName) ||
         a.teamId.localeCompare(b.teamId)
     );
+}
+
+/**
+ * One team with the names or emails of its active members, for the team
+ * screen. The owner is included even when no membership row exists. An
+ * outsider gets null, so the route cannot read a team they cannot see.
+ */
+export async function getTeamDetail(
+  store: TeamStore,
+  userId: string,
+  teamId: string
+): Promise<TeamDetail | null> {
+  const team = await getTeamForUser(store, userId, teamId);
+  if (!team) return null;
+
+  const ids = [
+    ...new Set([team.ownerId, ...team.members.map((member) => member.userId)]),
+  ];
+  const identities = await store.getUserIdentities(ids);
+  const identityById = new Map(identities.map((row) => [row.userId, row]));
+
+  const members: TeamMemberDetail[] = team.members.map((member) => ({
+    ...member,
+    email: identityById.get(member.userId)?.email ?? null,
+    displayName: identityById.get(member.userId)?.displayName ?? null,
+  }));
+
+  if (!members.some((member) => member.userId === team.ownerId)) {
+    members.push({
+      userId: team.ownerId,
+      role: 'admin',
+      isOwner: true,
+      isViewer: team.ownerId === userId,
+      joinedAt: null,
+      email: identityById.get(team.ownerId)?.email ?? null,
+      displayName: identityById.get(team.ownerId)?.displayName ?? null,
+    });
+  }
+
+  const roleOrder: Record<TeamRole, number> = { admin: 0, member: 1 };
+  members.sort((a, b) => {
+    const owner = Number(b.isOwner) - Number(a.isOwner);
+    if (owner !== 0) return owner;
+    const role = roleOrder[a.role] - roleOrder[b.role];
+    if (role !== 0) return role;
+    return (a.displayName || a.email || a.userId).localeCompare(
+      b.displayName || b.email || b.userId
+    );
+  });
+
+  return { ...team, members };
 }
 
 /**
