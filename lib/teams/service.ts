@@ -11,6 +11,7 @@ import {
   type PendingTeamInvite,
   type TeamMemberRow,
   type TeamReadModel,
+  type TeamRole,
 } from './readModel';
 import type { TeamStore } from './store';
 
@@ -33,6 +34,12 @@ function validEmail(value: unknown): string | null {
   const email = value.trim().toLowerCase();
   return /^[^\s@]+@[^\s@]+$/.test(email) ? email : null;
 }
+
+export type TeamInviteNotifier = (invite: {
+  to: string;
+  teamName: string;
+  role: TeamRole;
+}) => Promise<void>;
 
 function seatFailure(
   reason: 'no_team_plan' | 'seat_limit_reached',
@@ -89,7 +96,8 @@ export async function inviteTeamMember(
     teamId: string;
     email: unknown;
     role: unknown;
-  }
+  },
+  notify?: TeamInviteNotifier
 ): Promise<TeamServiceResult<TeamMemberRow>> {
   const role = input.role ?? 'member';
   if (role !== 'admin' && role !== 'member') {
@@ -139,6 +147,16 @@ export async function inviteTeamMember(
     role,
     status: 'invited',
   });
+
+  // The row is saved first. A failed email is logged and never removes it.
+  if (notify) {
+    try {
+      await notify({ to: email, teamName: model.name, role });
+    } catch (error) {
+      console.error('[teams] invite email failed', error);
+    }
+  }
+
   return { ok: true, value: member };
 }
 

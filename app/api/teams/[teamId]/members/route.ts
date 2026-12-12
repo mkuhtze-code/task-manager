@@ -3,6 +3,7 @@ import { verifyUser } from '@/lib/verifyUser';
 import { inviteTeamMember } from '@/lib/teams/service';
 import { createSupabaseTeamStore } from '@/lib/teams/store';
 import { isTeamId } from '@/lib/teams/validation';
+import { sendTeamInviteEmail } from '@/lib/teams/inviteEmail';
 
 export const runtime = 'nodejs';
 
@@ -30,12 +31,16 @@ export async function POST(request: NextRequest, { params }: Params) {
   }
 
   try {
-    const result = await inviteTeamMember(createSupabaseTeamStore(), {
-      userId: auth.userId,
-      teamId: params.teamId,
-      email: body?.email,
-      role: body?.role,
-    });
+    const result = await inviteTeamMember(
+      createSupabaseTeamStore(),
+      {
+        userId: auth.userId,
+        teamId: params.teamId,
+        email: body?.email,
+        role: body?.role,
+      },
+      sendTeamInviteEmail
+    );
     if (!result.ok) {
       return NextResponse.json({ error: result.error }, { status: result.status });
     }
