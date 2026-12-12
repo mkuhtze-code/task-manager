@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { TeamMemberRow, TeamRow } from '../readModel';
-import { createTeam, inviteTeamMember } from '../service';
+import {
+  acceptTeamInvite,
+  createTeam,
+  inviteTeamMember,
+} from '../service';
 import type { TeamMemberWrite, TeamSettings, TeamStore } from '../store';
 
 const OWNER = 'owner-1';
@@ -55,6 +59,13 @@ class FakeStore implements TeamStore {
     const created = { ...input, joined_at: '2026-01-01T00:00:00.000Z' };
     this.members.push(created);
     return created;
+  }
+  async activateMember(input: { team_id: string; user_id: string }) {
+    const member = await this.getMembership(input.team_id, input.user_id);
+    if (!member || member.status !== 'invited') return null;
+    member.status = 'active';
+    member.joined_at = '2026-02-01T00:00:00.000Z';
+    return { ...member };
   }
 }
 
@@ -348,5 +359,149 @@ describe('inviteTeamMember', () => {
     expect(
       await invite(store, ADMIN, 'invitee@test.local', 'owner')
     ).toMatchObject({ ok: false, status: 400 });
+  });
+});
+
+describe('acceptTeamInvite', () => {
+  function accept(store: FakeStore, userId = INVITEE) {
+    return acceptTeamInvite(store, { userId, teamId: TEAM });
+  }
+
+  it('joins the team and returns the new active seat', async () => {
+    const store = new FakeStore();
+    seedTeam(store);
+    addMember(store, INVITEE, 'member', 'invited');
+
+    const result = await accept(store);
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value).toMatchObject({
+      id: TEAM,
+      viewerRole: 'member',
+      isOwner: false,
+      activeSeats: 2,
+    });
+    expect(result.value.members.map((row) => row.userId)).toEqual([
+      OWNER,
+      INVITEE,
+    ]);
+    expect(store.members.find((row) => row.user_id === INVITEE)).toMatchObject({
+      status: 'active',
+      joined_at: '2026-02-01T00:00:00.000Z',
+    });
+  });
+
+  it('returns 404 when the caller has no invite', async () => {
+    const store = new FakeStore();
+    seedTeam(store);
+
+    expect(await accept(store)).toMatchObject({ ok: false, status: 404 });
+    expect(store.members).toHaveLength(1);
+  });
+
+  it('returns 404 for a removed invite', async () => {
+    const store = new FakeStore();
+    seedTeam(store);
+    addMember(store, INVITEE, 'member', 'removed');
+
+    expect(await accept(store)).toMatchObject({ ok: false, status: 404 });
+  });
+
+  it('returns 409 when the caller is already active', async () => {
+    const store = new FakeStore();
+    seedTeam(store);
+    addMember(store, INVITEE, 'member');
+
+    expect(await accept(store)).toMatchObject({ ok: false, status: 409 });
+  });
+
+  it('blocks the join when five active seats are full', async () => {
+    const store = new FakeStore();
+    seedTeam(store);
+    addMember(store, ADMIN, 'admin');
+    addMember(store, 'm2', 'member');
+    addMember(store, 'm3', 'member');
+    addMember(store, 'm4', 'member');
+    addMember(store, INVITEE, 'member', 'invited');
+
+    const result = await accept(store);
+
+    expect(result).toMatchObject({ ok: false, status: 409 });
+    expect(store.members.find((row) => row.user_id === INVITEE)?.status).toBe(
+      'invited'
+    );
+  });
+
+  it('counts the owner when the owner has no membership row', async () => {
+    const store = new FakeStore();
+    paid(store, OWNER);
+    store.teams.push({ id: TEAM, name: 'Crew', owner_id: OWNER });
+    addMember(store, ADMIN, 'admin');
+    addMember(store, 'm2', 'member');
+    addMember(store, 'm3', 'member');
+    addMember(store, 'm4', 'member');
+    addMember(store, INVITEE, 'member', 'invited');
+
+    const result = await accept(store);
+
+    expect(result).toMatchObject({ ok: false, status: 409 });
+    expect(store.members.find((row) => row.user_id === INVITEE)?.status).toBe(
+      'invited'
+    );
+  });
+
+  it('joins when four seats are active', async () => {
+    const store = new FakeStore();
+    seedTeam(store);
+    addMember(store, ADMIN, 'admin');
+    addMember(store, 'm2', 'member');
+    addMember(store, 'm3', 'member');
+    addMember(store, INVITEE, 'member', 'invited');
+
+    const result = await accept(store);
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.activeSeats).toBe(5);
+  });
+
+  it('blocks the join when the owner has no team plan', async () => {
+    const store = new FakeStore();
+    seedTeam(store);
+    addMember(store, INVITEE, 'member', 'invited');
+    store.settings.set(OWNER, { account_tier: 'free', billing_status: 'none' });
+
+    const result = await accept(store);
+
+    expect(result).toMatchObject({ ok: false, status: 403 });
+    expect(store.members.find((row) => row.user_id === INVITEE)?.status).toBe(
+      'invited'
+    );
+  });
+
+  it('does not let a different account accept the invite', async () => {
+    const store = new FakeStore();
+    seedTeam(store);
+    addMember(store, INVITEE, 'member', 'invited');
+
+    expect(await accept(store, MEMBER)).toMatchObject({
+      ok: false,
+      status: 404,
+    });
+    expect(store.members.find((row) => row.user_id === INVITEE)?.status).toBe(
+      'invited'
+    );
+  });
+
+  it('returns 409 if the invite changes before the write', async () => {
+    const store = new FakeStore();
+    seedTeam(store);
+    addMember(store, INVITEE, 'member', 'invited');
+    store.activateMember = async () => null;
+
+    const result = await accept(store);
+
+    expect(result).toMatchObject({ ok: false, status: 409 });
   });
 });

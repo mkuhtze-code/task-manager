@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildTeamReadModel,
+  countActiveSeats,
   getTeamForUser,
   listTeamsForUser,
   normalizeTeamRole,
@@ -246,6 +247,26 @@ describe('team read model — seats and members', () => {
       viewerId: 'u-owner',
     });
     expect(removedRow?.activeSeats).toBe(1);
+  });
+
+  it('counts active seats directly from raw rows', () => {
+    const id = team('t1', 'Bramble crew');
+
+    expect(countActiveSeats(id, [])).toBe(1);
+    expect(
+      countActiveSeats(id, [
+        member('t1', 'u-owner', 'admin'),
+        member('t1', 'u-invited', 'member', 'invited'),
+      ])
+    ).toBe(1);
+    expect(
+      countActiveSeats(id, [
+        member('t1', 'u-admin', 'admin'),
+        member('t1', 'u-two', 'member'),
+        member('t1', 'u-three', 'member'),
+        member('t1', 'u-four', 'member'),
+      ])
+    ).toBe(5);
   });
 
   it('does not mix members from another team', async () => {

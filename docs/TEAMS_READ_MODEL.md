@@ -189,7 +189,7 @@ returns a conflict. The duplicate check runs before the seat check, so a full te
 still says that the person is already invited.
 
 An invite does not hold a seat, so a team can have more pending invites than free
-seats. The accept flow must check the seat count again when a person joins.
+seats. The accept route in PR 12 checks the seat count again when a person joins.
 
 `lib/teams/store.ts` implements `TeamReadStore` plus the writes the routes need.
 `lib/teams/service.ts` holds the rules and takes a store, so tests use an in-memory
@@ -202,3 +202,25 @@ mocked tests only.
 The one-team limit and the five-seat limit are route checks, not database rules. Two
 concurrent create requests from the same paid account can both pass. PR 16 owns any
 stronger rule. The email lookup pages the auth admin list until its last page.
+
+## 9. Accept an invite (PR 12)
+
+`POST /api/teams/[teamId]/members/accept` has no body. The caller must hold an
+`invited` row for that team. The route never reads a user id from the body.
+
+- No row, or a removed row -> 404.
+- An active row -> 409; the caller is already a member.
+- The route reads the team, all membership rows and the owner's plan.
+- `countActiveSeats` counts every active row, plus the owner when they have no active
+  row. Invited and removed rows do not count.
+- `canAddTeamMember` must allow the join. A free owner plan -> 403. A full team ->
+  409. In both cases the row stays `invited`.
+- The store sets the row to `active` only if it is still `invited`, and sets
+  `joined_at` to the join time. A row that changed -> 409.
+- Returns 200 with the team read model. The caller now appears as an active member
+  and `activeSeats` includes them.
+
+Not built in PR 12: no decline flow, no invite list route, no screen and no invite
+email. The seat check is read-then-write: two different invites can accept at the
+same time and both pass when one seat is free. A later transaction can close that
+gap.

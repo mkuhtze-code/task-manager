@@ -30,6 +30,10 @@ export interface TeamStore extends TeamReadStore {
   insertTeam(input: { name: string; owner_id: string }): Promise<TeamRow>;
   getMembership(teamId: string, userId: string): Promise<TeamMemberRow | null>;
   upsertMember(input: TeamMemberWrite): Promise<TeamMemberRow>;
+  activateMember(input: {
+    team_id: string;
+    user_id: string;
+  }): Promise<TeamMemberRow | null>;
 }
 
 const MEMBER_COLUMNS = 'team_id,user_id,role,status,joined_at';
@@ -138,6 +142,19 @@ export function createSupabaseTeamStore(
         .single();
       if (error) throw error;
       return data as TeamMemberRow;
+    },
+
+    async activateMember(input) {
+      const { data, error } = await admin
+        .from('team_members')
+        .update({ status: 'active', joined_at: new Date().toISOString() })
+        .eq('team_id', input.team_id)
+        .eq('user_id', input.user_id)
+        .eq('status', 'invited')
+        .select(MEMBER_COLUMNS)
+        .maybeSingle();
+      if (error) throw error;
+      return (data as TeamMemberRow | null) ?? null;
     },
   };
 }
