@@ -38,6 +38,9 @@ describe('TeamsPanel', () => {
     render(<TeamsPanel />);
 
     expect(await screen.findByText('Crew')).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: /Crew/ }).getAttribute('href')
+    ).toContain('/teams/team-1');
     expect(screen.getByText('You are the owner.')).toBeTruthy();
     expect(await screen.findByText('You will join as member.')).toBeTruthy();
     expect(

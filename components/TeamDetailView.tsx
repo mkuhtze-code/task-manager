@@ -20,7 +20,6 @@ export default function TeamDetailView({ team }: { team: TeamDetail }) {
 
   return (
     <div className="team-detail">
-      <p className="account-card-kicker">Team</p>
       <h1 className="team-title">{team.name}</h1>
       <p className="team-meta">
         You are {viewerText}. {team.activeSeats} active{' '}
