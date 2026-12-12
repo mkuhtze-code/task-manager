@@ -166,5 +166,33 @@ The first real run found two defects, both fixed:
 
 ## 7. Not built in PR 10
 
-No create, invite, member, job or offer flow. No route, no screen. No Supabase store
-implementation: the first reader (PR 11) adds it against this interface.
+PR 10 added no create, invite, member, job or offer flow, and no route or screen. The
+Supabase store that the read model needs arrived with PR 11.
+
+## 8. Create and invite (PR 11)
+
+Two service-role routes use the read model:
+
+- `POST /api/teams` creates the caller's team. The body is `{ name }`. The name is
+  trimmed and must be 1 to 100 characters. The caller must have a team plan and no
+  team yet. The caller becomes `owner_id`; no membership row is needed.
+- `POST /api/teams/[teamId]/members` invites one person. The body is
+  `{ email, role? }`, where `role` is `admin` or `member`. The caller must be the owner
+  or an active admin. The email must belong to a Dokkit account.
+
+The invite checks the seat limit with `canAddTeamMember` and the model's
+`activeSeats`, using the owner's plan. The owner always holds a seat, so a team with
+five active seats cannot take another invite. An invited row is not a seat until the
+person joins. A removed person can be invited again; an active member or an existing
+invite returns a conflict.
+
+`lib/teams/store.ts` implements `TeamReadStore` plus the writes the routes need.
+`lib/teams/service.ts` holds the rules and takes a store, so tests use an in-memory
+store and no network. Route tests mock the auth check and the store.
+
+Not built in PR 11: no accept or decline flow, no membership list route, no screen, and
+no live Supabase or browser run. The route code is checked with mocked tests only.
+
+The one-team limit and the five-seat limit are route checks, not database rules. Two
+concurrent create requests from the same paid account can both pass. PR 16 owns any
+stronger rule. The email lookup pages the auth admin list up to 10,000 accounts.

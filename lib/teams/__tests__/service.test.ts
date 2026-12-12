@@ -1,0 +1,314 @@
+import { describe, expect, it } from 'vitest';
+import type { TeamMemberRow, TeamRow } from '../readModel';
+import { createTeam, inviteTeamMember } from '../service';
+import type { TeamSettings, TeamStore } from '../store';
+
+const OWNER = 'owner-1';
+const ADMIN = 'admin-1';
+const MEMBER = 'member-1';
+const INVITEE = 'invitee-1';
+const TEAM = 'aaaaaaaa-0000-4000-8000-000000000001';
+
+class FakeStore implements TeamStore {
+  settings = new Map<string, TeamSettings>();
+  teams: TeamRow[] = [];
+  members: TeamMemberRow[] = [];
+  users = new Map<string, string>();
+
+  async listMembershipsForUser(userId: string) {
+    return this.members.filter((row) => row.user_id === userId);
+  }
+  async listTeamsOwnedBy(userId: string) {
+    return this.teams.filter((row) => row.owner_id === userId);
+  }
+  async listTeams(teamIds: string[]) {
+    return this.teams.filter((row) => teamIds.includes(row.id));
+  }
+  async listTeamMembers(teamIds: string[]) {
+    return this.members.filter((row) => teamIds.includes(row.team_id));
+  }
+  async getSettings(userId: string) {
+    return this.settings.get(userId) ?? null;
+  }
+  async countOwnedTeams(userId: string) {
+    return this.teams.filter((row) => row.owner_id === userId).length;
+  }
+  async findUserIdByEmail(email: string) {
+    return this.users.get(email.trim().toLowerCase()) ?? null;
+  }
+  async insertTeam(input: { name: string; owner_id: string }) {
+    const team = { id: `team-${this.teams.length + 1}`, ...input };
+    this.teams.push(team);
+    return team;
+  }
+  async getMembership(teamId: string, userId: string) {
+    return (
+      this.members.find(
+        (row) => row.team_id === teamId && row.user_id === userId
+      ) ?? null
+    );
+  }
+  async insertMember(input: {
+    team_id: string;
+    user_id: string;
+    role: string;
+    status: string;
+  }) {
+    const member = { ...input, joined_at: '2026-01-01T00:00:00.000Z' };
+    this.members.push(member);
+    return member;
+  }
+  async updateMember(input: {
+    team_id: string;
+    user_id: string;
+    role: string;
+    status: string;
+  }) {
+    const member = await this.getMembership(input.team_id, input.user_id);
+    if (!member) return null;
+    member.role = input.role;
+    member.status = input.status;
+    return { ...member };
+  }
+}
+
+function paid(store: FakeStore, userId: string) {
+  store.settings.set(userId, {
+    account_tier: 'premium',
+    billing_status: 'active',
+  });
+}
+
+function addMember(
+  store: FakeStore,
+  userId: string,
+  role: string,
+  status = 'active'
+) {
+  store.members.push({
+    team_id: TEAM,
+    user_id: userId,
+    role,
+    status,
+    joined_at: '2026-01-01T00:00:00.000Z',
+  });
+}
+
+function seedTeam(store: FakeStore) {
+  paid(store, OWNER);
+  store.teams.push({ id: TEAM, name: 'Crew', owner_id: OWNER });
+  store.members.push({
+    team_id: TEAM,
+    user_id: OWNER,
+    role: 'admin',
+    status: 'active',
+    joined_at: '2026-01-01T00:00:00.000Z',
+  });
+  store.users.set('owner@test.local', OWNER);
+  store.users.set('admin@test.local', ADMIN);
+  store.users.set('member@test.local', MEMBER);
+  store.users.set('invitee@test.local', INVITEE);
+}
+
+function invite(store: FakeStore, userId: string, email: string, role?: unknown) {
+  return inviteTeamMember(store, { userId, teamId: TEAM, email, role });
+}
+
+describe('createTeam', () => {
+  it('blocks a free account before any write', async () => {
+    const store = new FakeStore();
+    store.settings.set(OWNER, { account_tier: 'free', billing_status: 'none' });
+
+    const result = await createTeam(store, { userId: OWNER, name: 'Crew' });
+
+    expect(result).toMatchObject({ ok: false, status: 403 });
+    expect(store.teams).toHaveLength(0);
+  });
+
+  it('creates a team for a paid account and gives the owner one seat', async () => {
+    const store = new FakeStore();
+    paid(store, OWNER);
+
+    const result = await createTeam(store, { userId: OWNER, name: '  Crew  ' });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value).toMatchObject({
+      name: 'Crew',
+      ownerId: OWNER,
+      viewerRole: 'owner',
+      activeSeats: 1,
+      members: [],
+    });
+    expect(store.teams).toEqual([
+      { id: 'team-1', name: 'Crew', owner_id: OWNER },
+    ]);
+  });
+
+  it('blocks a second team on the one-team plan', async () => {
+    const store = new FakeStore();
+    paid(store, OWNER);
+    store.teams.push({ id: TEAM, name: 'Crew', owner_id: OWNER });
+
+    const result = await createTeam(store, { userId: OWNER, name: 'Second' });
+
+    expect(result).toMatchObject({ ok: false, status: 409 });
+    expect(store.teams).toHaveLength(1);
+  });
+
+  it('rejects a blank or overlong name', async () => {
+    const store = new FakeStore();
+    paid(store, OWNER);
+
+    expect(
+      await createTeam(store, { userId: OWNER, name: '   ' })
+    ).toMatchObject({ ok: false, status: 400 });
+    expect(
+      await createTeam(store, { userId: OWNER, name: 'x'.repeat(101) })
+    ).toMatchObject({ ok: false, status: 400 });
+    expect(store.teams).toHaveLength(0);
+  });
+});
+
+describe('inviteTeamMember', () => {
+  it('does not reveal a team to an outsider', async () => {
+    const store = new FakeStore();
+    seedTeam(store);
+
+    const result = await invite(store, 'outsider-1', 'invitee@test.local');
+
+    expect(result).toMatchObject({ ok: false, status: 404 });
+  });
+
+  it('blocks a plain member from inviting', async () => {
+    const store = new FakeStore();
+    seedTeam(store);
+    addMember(store, MEMBER, 'member');
+
+    const result = await invite(store, MEMBER, 'invitee@test.local');
+
+    expect(result).toMatchObject({ ok: false, status: 403 });
+    expect(store.members).toHaveLength(2);
+  });
+
+  it('lets an admin invite and writes an invited row', async () => {
+    const store = new FakeStore();
+    seedTeam(store);
+    addMember(store, ADMIN, 'admin');
+
+    const result = await invite(store, ADMIN, 'Invitee@Test.Local ', 'member');
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value).toMatchObject({
+      team_id: TEAM,
+      user_id: INVITEE,
+      role: 'member',
+      status: 'invited',
+    });
+  });
+
+  it('blocks an invite when the team already holds five active seats', async () => {
+    const store = new FakeStore();
+    seedTeam(store);
+    addMember(store, ADMIN, 'admin');
+    addMember(store, 'm2', 'member');
+    addMember(store, 'm3', 'member');
+    addMember(store, 'm4', 'member');
+
+    const result = await invite(store, ADMIN, 'invitee@test.local');
+
+    expect(result).toMatchObject({ ok: false, status: 409 });
+    expect(store.members).toHaveLength(5);
+  });
+
+  it('counts the owner seat when the owner has no membership row', async () => {
+    const store = new FakeStore();
+    paid(store, OWNER);
+    store.teams.push({ id: TEAM, name: 'Crew', owner_id: OWNER });
+    addMember(store, ADMIN, 'admin');
+    addMember(store, 'm2', 'member');
+    addMember(store, 'm3', 'member');
+    addMember(store, 'm4', 'member');
+
+    const result = await invite(store, ADMIN, 'invitee@test.local');
+
+    expect(result).toMatchObject({ ok: false, status: 409 });
+    expect(store.members).toHaveLength(4);
+  });
+
+  it('allows an invite while four seats are active', async () => {
+    const store = new FakeStore();
+    seedTeam(store);
+    addMember(store, ADMIN, 'admin');
+    addMember(store, 'm2', 'member');
+    addMember(store, 'm3', 'member');
+
+    const result = await invite(store, ADMIN, 'invitee@test.local');
+
+    expect(result.ok).toBe(true);
+  });
+
+  it('blocks an invite when the owner has no team plan', async () => {
+    const store = new FakeStore();
+    seedTeam(store);
+    addMember(store, ADMIN, 'admin');
+    store.settings.set(OWNER, { account_tier: 'free', billing_status: 'none' });
+
+    const result = await invite(store, ADMIN, 'invitee@test.local');
+
+    expect(result).toMatchObject({ ok: false, status: 403 });
+  });
+
+  it('rejects an unknown email and the owner', async () => {
+    const store = new FakeStore();
+    seedTeam(store);
+    addMember(store, ADMIN, 'admin');
+
+    expect(
+      await invite(store, ADMIN, 'nobody@test.local')
+    ).toMatchObject({ ok: false, status: 404 });
+    expect(
+      await invite(store, ADMIN, 'owner@test.local')
+    ).toMatchObject({ ok: false, status: 409 });
+  });
+
+  it('blocks an active member and an existing invite', async () => {
+    const store = new FakeStore();
+    seedTeam(store);
+    addMember(store, ADMIN, 'admin');
+    addMember(store, MEMBER, 'member');
+    addMember(store, INVITEE, 'member', 'invited');
+
+    expect(
+      await invite(store, ADMIN, 'member@test.local')
+    ).toMatchObject({ ok: false, status: 409 });
+    expect(
+      await invite(store, ADMIN, 'invitee@test.local')
+    ).toMatchObject({ ok: false, status: 409 });
+  });
+
+  it('re-invites a removed person instead of adding a second row', async () => {
+    const store = new FakeStore();
+    seedTeam(store);
+    addMember(store, ADMIN, 'admin');
+    addMember(store, INVITEE, 'member', 'removed');
+
+    const result = await invite(store, ADMIN, 'invitee@test.local');
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value).toMatchObject({ user_id: INVITEE, status: 'invited' });
+    expect(store.members.filter((row) => row.user_id === INVITEE)).toHaveLength(1);
+  });
+
+  it('rejects an unknown role', async () => {
+    const store = new FakeStore();
+    seedTeam(store);
+    addMember(store, ADMIN, 'admin');
+
+    expect(
+      await invite(store, ADMIN, 'invitee@test.local', 'owner')
+    ).toMatchObject({ ok: false, status: 400 });
+  });
+});

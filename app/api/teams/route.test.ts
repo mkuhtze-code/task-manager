@@ -1,0 +1,97 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { NextRequest } from 'next/server';
+
+const mocks = vi.hoisted(() => ({
+  verifyUser: vi.fn(),
+  createTeam: vi.fn(),
+  createStore: vi.fn(),
+}));
+
+vi.mock('@/lib/verifyUser', () => ({
+  verifyUser: (...args: unknown[]) => mocks.verifyUser(...args),
+}));
+vi.mock('@/lib/teams/service', () => ({
+  createTeam: (...args: unknown[]) => mocks.createTeam(...args),
+}));
+vi.mock('@/lib/teams/store', () => ({
+  createSupabaseTeamStore: (...args: unknown[]) => mocks.createStore(...args),
+}));
+
+import { POST } from './route';
+
+function request(body: unknown) {
+  return new NextRequest('https://dokkit.space/app/api/teams', {
+    method: 'POST',
+    headers: { authorization: 'Bearer test', 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
+describe('POST /api/teams', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.verifyUser.mockResolvedValue({ ok: true, userId: 'owner-1' });
+    mocks.createStore.mockReturnValue({});
+  });
+
+  it('creates a team for the signed-in owner', async () => {
+    mocks.createTeam.mockResolvedValue({
+      ok: true,
+      value: { id: 'team-1', name: 'Crew', ownerId: 'owner-1', activeSeats: 1 },
+    });
+
+    const response = await POST(request({ name: 'Crew' }));
+
+    expect(response.status).toBe(201);
+    expect((await response.json()).team).toMatchObject({
+      id: 'team-1',
+      ownerId: 'owner-1',
+    });
+    expect(mocks.createTeam).toHaveBeenCalledWith(expect.anything(), {
+      userId: 'owner-1',
+      name: 'Crew',
+    });
+  });
+
+  it('returns the service status and message', async () => {
+    mocks.createTeam.mockResolvedValue({
+      ok: false,
+      status: 403,
+      error: 'Teams require a Dokkit plan.',
+    });
+
+    const response = await POST(request({ name: 'Crew' }));
+
+    expect(response.status).toBe(403);
+    expect((await response.json()).error).toBe('Teams require a Dokkit plan.');
+  });
+
+  it('rejects a bad body and an unauthenticated caller', async () => {
+    const badBody = await POST(
+      new NextRequest('https://dokkit.space/app/api/teams', {
+        method: 'POST',
+        headers: { authorization: 'Bearer test' },
+        body: '{',
+      })
+    );
+    expect(badBody.status).toBe(400);
+    expect(mocks.createTeam).not.toHaveBeenCalled();
+
+    mocks.verifyUser.mockResolvedValue({
+      ok: false,
+      error: 'Missing authorization token',
+      status: 401,
+    });
+    const unauthenticated = await POST(request({ name: 'Crew' }));
+    expect(unauthenticated.status).toBe(401);
+  });
+
+  it('returns 500 when the write fails', async () => {
+    mocks.createTeam.mockRejectedValue(new Error('db down'));
+
+    const response = await POST(request({ name: 'Crew' }));
+
+    expect(response.status).toBe(500);
+    expect((await response.json()).error).toBe('Could not create the team.');
+  });
+});
