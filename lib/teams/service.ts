@@ -269,8 +269,15 @@ export async function getTeamDetail(
   const ids = [
     ...new Set([team.ownerId, ...team.members.map((member) => member.userId)]),
   ];
-  const identities = await store.getUserIdentities(ids);
+  const [identities, settings] = await Promise.all([
+    store.getUserIdentities(ids),
+    store.getSettings(team.ownerId),
+  ]);
   const identityById = new Map(identities.map((row) => [row.userId, row]));
+  const entitlements = resolveTeamEntitlements({
+    accountTier: settings?.account_tier,
+    billingStatus: settings?.billing_status,
+  });
 
   const members: TeamMemberDetail[] = team.members.map((member) => ({
     ...member,
@@ -305,7 +312,12 @@ export async function getTeamDetail(
     ? await readPendingInvites(store, teamId)
     : [];
 
-  return { ...team, members, pendingInvites };
+  return {
+    ...team,
+    members,
+    pendingInvites,
+    seatLimit: entitlements.maxSeatsPerTeam,
+  };
 }
 
 /**

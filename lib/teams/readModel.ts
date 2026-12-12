@@ -89,6 +89,8 @@ export interface TeamDetail extends Omit<TeamReadModel, 'members'> {
   members: TeamMemberDetail[];
   /** Empty for a plain member: only managers may see pending invites. */
   pendingInvites: TeamInviteDetail[];
+  /** The owner's plan seats. 0 means the plan has no team seats. */
+  seatLimit: number;
 }
 
 /** The narrow storage surface the read model needs. */

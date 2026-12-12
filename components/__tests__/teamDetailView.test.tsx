@@ -21,6 +21,7 @@ const TEAM: TeamDetail = {
   canManageMembers: true,
   canDeleteTeam: false,
   activeSeats: 3,
+  seatLimit: 5,
   pendingInvites: [],
   members: [
     {
@@ -74,7 +75,7 @@ describe('TeamDetailView', () => {
     render(<TeamDetailView team={TEAM} />);
 
     expect(screen.getByRole('heading', { name: 'Crew' })).toBeTruthy();
-    expect(screen.getByText('You are an admin. 3 active seats.')).toBeTruthy();
+    expect(screen.getByText('You are an admin. 3 of 5 seats used.')).toBeTruthy();
     expect(screen.getByText('Owner Name')).toBeTruthy();
     expect(screen.getByText('Admin Name')).toBeTruthy();
     expect(screen.getByText('Member')).toBeTruthy();
@@ -202,6 +203,16 @@ describe('TeamDetailView', () => {
     });
     const status = await screen.findByRole('status');
     expect(status.textContent).toBe('Invite cancelled.');
+  });
+
+  it('marks a team with every seat in use', () => {
+    render(
+      <TeamDetailView team={{ ...TEAM, activeSeats: 5, seatLimit: 5 }} />
+    );
+
+    expect(
+      screen.getByText('All seats are in use. Remove a member to free one.')
+    ).toBeTruthy();
   });
 
   it('hides pending invites from a plain member', () => {
