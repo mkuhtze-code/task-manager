@@ -206,8 +206,13 @@
 }
 
 .account-portal .account-invite-decline:disabled {
-  cursor: default;
-  opacity: 0.5;
+  border-color: var(--line);
+  background: color-mix(in srgb, var(--steel) 20%, var(--surface));
+  color: var(--ink-muted);
+  box-shadow: none;
+  cursor: not-allowed;
+  opacity: 0.7;
+  transform: none;
 }
 
 .account-portal .account-invite-decline.is-danger {

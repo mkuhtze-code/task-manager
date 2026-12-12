@@ -288,8 +288,13 @@
 }
 
 .team-portal .team-action:disabled {
-  cursor: default;
-  opacity: 0.5;
+  border-color: var(--line);
+  background: color-mix(in srgb, var(--steel) 20%, var(--surface));
+  color: var(--ink-muted);
+  box-shadow: none;
+  cursor: not-allowed;
+  opacity: 0.7;
+  transform: none;
 }
 
 .team-portal .team-action-danger {
