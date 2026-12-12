@@ -9,11 +9,15 @@ type InviteListResponse = {
   error?: string;
 };
 
+type TeamInvitesProps = {
+  onAccepted?: () => void;
+};
+
 /**
  * The caller's pending team invites. The Accept button uses the team id from
  * the list, so the person needs no invite link.
  */
-export default function TeamInvites() {
+export default function TeamInvites({ onAccepted }: TeamInvitesProps) {
   const [invites, setInvites] = useState<PendingTeamInvite[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -59,6 +63,7 @@ export default function TeamInvites() {
         current.filter((row) => row.teamId !== invite.teamId)
       );
       setJoined(invite.teamName);
+      onAccepted?.();
     } catch {
       setError('Could not accept this invite.');
     } finally {
@@ -68,7 +73,7 @@ export default function TeamInvites() {
 
   return (
     <>
-      <p className="account-card-kicker">Teams</p>
+      <p className="account-card-kicker">Pending</p>
       <h2 className="account-card-heading">Team invites</h2>
       <p className="account-muted">
         When someone invites you to a team, it appears here. Accept an invite to

@@ -45,6 +45,13 @@ export interface PendingTeamInvite {
   role: TeamRole;
 }
 
+/** A team the person owns or actively belongs to, for the Account list. */
+export interface ActiveTeam {
+  teamId: string;
+  teamName: string;
+  role: TeamViewerRole;
+}
+
 export interface TeamReadModel {
   id: string;
   name: string;

@@ -4,6 +4,7 @@ import {
   acceptTeamInvite,
   createTeam,
   inviteTeamMember,
+  listActiveTeams,
   listTeamInvites,
 } from '../service';
 import type {
@@ -537,6 +538,59 @@ describe('acceptTeamInvite', () => {
     const result = await accept(store);
 
     expect(result).toMatchObject({ ok: false, status: 404 });
+  });
+});
+
+describe('listActiveTeams', () => {
+  it('lists an owned team and an active team with roles, sorted by name', async () => {
+    const store = new FakeStore();
+    seedTeam(store);
+    store.teams.push({ id: 'team-2', name: 'Studio', owner_id: 'owner-2' });
+    store.members.push({
+      team_id: 'team-2',
+      user_id: OWNER,
+      role: 'member',
+      status: 'active',
+      joined_at: '2026-01-01T00:00:00.000Z',
+    });
+
+    expect(await listActiveTeams(store, OWNER)).toEqual([
+      { teamId: TEAM, teamName: 'Crew', role: 'owner' },
+      { teamId: 'team-2', teamName: 'Studio', role: 'member' },
+    ]);
+  });
+
+  it('lists an owned team when the owner has no membership row', async () => {
+    const store = new FakeStore();
+    paid(store, OWNER);
+    store.teams.push({ id: TEAM, name: 'Crew', owner_id: OWNER });
+
+    expect(await listActiveTeams(store, OWNER)).toEqual([
+      { teamId: TEAM, teamName: 'Crew', role: 'owner' },
+    ]);
+  });
+
+  it('does not list invited or removed rows', async () => {
+    const store = new FakeStore();
+    seedTeam(store);
+    addMember(store, INVITEE, 'member', 'invited');
+    addMember(store, MEMBER, 'member', 'removed');
+
+    expect(await listActiveTeams(store, INVITEE)).toEqual([]);
+    expect(await listActiveTeams(store, MEMBER)).toEqual([]);
+  });
+
+  it('skips an active row whose team is missing', async () => {
+    const store = new FakeStore();
+    store.members.push({
+      team_id: 'missing-team',
+      user_id: OWNER,
+      role: 'member',
+      status: 'active',
+      joined_at: '2026-01-01T00:00:00.000Z',
+    });
+
+    expect(await listActiveTeams(store, OWNER)).toEqual([]);
   });
 });
 

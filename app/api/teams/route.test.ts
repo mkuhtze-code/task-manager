@@ -4,6 +4,7 @@ import { NextRequest } from 'next/server';
 const mocks = vi.hoisted(() => ({
   verifyUser: vi.fn(),
   createTeam: vi.fn(),
+  listActiveTeams: vi.fn(),
   createStore: vi.fn(),
 }));
 
@@ -12,12 +13,13 @@ vi.mock('@/lib/verifyUser', () => ({
 }));
 vi.mock('@/lib/teams/service', () => ({
   createTeam: (...args: unknown[]) => mocks.createTeam(...args),
+  listActiveTeams: (...args: unknown[]) => mocks.listActiveTeams(...args),
 }));
 vi.mock('@/lib/teams/store', () => ({
   createSupabaseTeamStore: (...args: unknown[]) => mocks.createStore(...args),
 }));
 
-import { POST } from './route';
+import { GET, POST } from './route';
 
 function rawRequest(body: string) {
   return new NextRequest('https://dokkit.space/app/api/teams', {
@@ -30,6 +32,62 @@ function rawRequest(body: string) {
 function request(body: unknown) {
   return rawRequest(JSON.stringify(body));
 }
+
+function getRequest() {
+  return GET(
+    new NextRequest('https://dokkit.space/app/api/teams', {
+      headers: { authorization: 'Bearer test' },
+    })
+  );
+}
+
+describe('GET /api/teams', () => {
+  const TEAMS = [
+    { teamId: 'team-1', teamName: 'Crew', role: 'owner' },
+    { teamId: 'team-2', teamName: 'Studio', role: 'member' },
+  ];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.verifyUser.mockResolvedValue({ ok: true, userId: 'owner-1' });
+    mocks.createStore.mockReturnValue({});
+    mocks.listActiveTeams.mockResolvedValue(TEAMS);
+  });
+
+  it('returns the caller active teams and disables caching', async () => {
+    const response = await getRequest();
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).teams).toEqual(TEAMS);
+    expect(mocks.listActiveTeams).toHaveBeenCalledWith(
+      expect.anything(),
+      'owner-1'
+    );
+    expect(response.headers.get('cache-control')).toBe('no-store');
+  });
+
+  it('rejects an unauthenticated caller', async () => {
+    mocks.verifyUser.mockResolvedValue({
+      ok: false,
+      error: 'Missing authorization token',
+      status: 401,
+    });
+
+    const response = await getRequest();
+
+    expect(response.status).toBe(401);
+    expect(mocks.listActiveTeams).not.toHaveBeenCalled();
+  });
+
+  it('returns 500 when the read fails', async () => {
+    mocks.listActiveTeams.mockRejectedValue(new Error('db down'));
+
+    const response = await getRequest();
+
+    expect(response.status).toBe(500);
+    expect((await response.json()).error).toBe('Could not load teams.');
+  });
+});
 
 describe('POST /api/teams', () => {
   beforeEach(() => {

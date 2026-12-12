@@ -1,9 +1,34 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/verifyUser';
-import { createTeam } from '@/lib/teams/service';
+import { createTeam, listActiveTeams } from '@/lib/teams/service';
 import { createSupabaseTeamStore } from '@/lib/teams/store';
 
 export const runtime = 'nodejs';
+
+/** Teams the caller owns or actively belongs to, for the Account list. */
+export async function GET(request: NextRequest) {
+  const auth = await verifyUser(request);
+  if (!auth.ok) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
+  }
+
+  try {
+    const teams = await listActiveTeams(
+      createSupabaseTeamStore(),
+      auth.userId
+    );
+    return NextResponse.json(
+      { teams },
+      { status: 200, headers: { 'Cache-Control': 'no-store' } }
+    );
+  } catch (error) {
+    console.error('[api/teams] list failed', error);
+    return NextResponse.json(
+      { error: 'Could not load teams.' },
+      { status: 500 }
+    );
+  }
+}
 
 /** Create the caller's team. The caller is the only owner. */
 export async function POST(request: NextRequest) {

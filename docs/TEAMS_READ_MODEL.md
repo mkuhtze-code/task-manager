@@ -1,6 +1,6 @@
 # Teams read model (PR 10)
 
-**Status:** current as of PR 14 (2026-12-12)
+**Status:** current as of PR 15 (2026-12-12)
 **Scope:** schema, RLS and read rules only. No routes and no UI.
 
 ## 1. Owner truth
@@ -271,4 +271,38 @@ checked in a browser with a mock session and mock invites. No live Supabase run
 or live invite flow was made.
 
 Not built in PR 14: no decline flow, no invite email, no active team list, no
-member list and no team screen. The active team list would be the next read surface.
+member list and no team screen. PR 15 adds the active team list.
+
+## 11. Your teams (PR 15)
+
+`GET /api/teams` returns the teams the caller owns or actively belongs to:
+
+```json
+{
+  "teams": [
+    { "teamId": "...", "teamName": "Crew", "role": "owner" }
+  ]
+}
+```
+
+The caller comes from `verifyUser`; the route reads no user id from the request.
+`role` is `owner`, `admin` or `member`. Ownership comes from `teams.owner_id`, so
+an owner sees the team without a membership row. Invited and removed rows are not
+listed. A missing team is skipped. The response has `Cache-Control: no-store`.
+
+The service reuses `listTeamsForUser`, so the same scope guards this list. It
+maps each team to the narrow fields the screen needs and sorts by name.
+
+In Account, the Teams section has two cards: `Your teams` and `Team invites`.
+After a successful accept, the invite leaves its card and the active list loads
+again, so the joined team appears without a page reload. A failed accept keeps
+the invite and shows the server message.
+
+`components/__tests__/teamsPanel.test.tsx` covers the active list, the accept
+move and both empty states with mocked fetches. `lib/teams/__tests__/service.test.ts`
+covers the owned and active scope, and `app/api/teams/route.test.ts` covers the
+GET route. The screen was checked in a production build with a mock session,
+mock teams and mock invites. No live Supabase run or live invite flow was made.
+
+Not built in PR 15: no team screen, no member list, no decline flow and no invite
+email.

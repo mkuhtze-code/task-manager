@@ -123,8 +123,9 @@
   grid-column: 1 / -1;
 }
 
-/* Team invites: one row per pending team, with the accept action on the right. */
-.account-portal .account-invite-list {
+/* Team rows: an active team has no action; an invite has Accept on the right. */
+.account-portal .account-invite-list,
+.account-portal .account-team-list {
   display: grid;
   gap: 8px;
   margin: 12px 0 0;
@@ -132,7 +133,8 @@
   list-style: none;
 }
 
-.account-portal .account-invite {
+.account-portal .account-invite,
+.account-portal .account-team {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -143,13 +145,15 @@
   background: var(--surface);
 }
 
-.account-portal .account-invite-main {
+.account-portal .account-invite-main,
+.account-portal .account-team-main {
   display: grid;
   gap: 3px;
   min-width: 0;
 }
 
-.account-portal .account-invite-name {
+.account-portal .account-invite-name,
+.account-portal .account-team-name {
   overflow: hidden;
   color: var(--ink);
   font-size: 13px;
@@ -158,7 +162,8 @@
   white-space: nowrap;
 }
 
-.account-portal .account-invite-role {
+.account-portal .account-invite-role,
+.account-portal .account-team-role {
   color: var(--ink-muted);
   font-size: 11px;
   line-height: 1.4;
@@ -175,7 +180,8 @@
 }
 
 @media (max-width: 520px) {
-  .account-portal .account-invite {
+  .account-portal .account-invite,
+  .account-portal .account-team {
     align-items: stretch;
     flex-direction: column;
   }

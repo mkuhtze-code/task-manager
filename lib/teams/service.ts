@@ -5,7 +5,9 @@ import {
 import {
   buildTeamReadModel,
   getTeamForUser,
+  listTeamsForUser,
   normalizeTeamRole,
+  type ActiveTeam,
   type PendingTeamInvite,
   type TeamMemberRow,
   type TeamReadModel,
@@ -172,6 +174,31 @@ export async function listTeamInvites(
     (a, b) =>
       a.teamName.localeCompare(b.teamName) || a.teamId.localeCompare(b.teamId)
   );
+}
+
+/**
+ * Teams the caller owns or actively belongs to. The read model scopes the
+ * list to the caller and reads the owner role from `teams.owner_id`, so an
+ * owner sees the team without a membership row. Invited and removed rows are
+ * not listed. The Account list uses this after an accept, so a joined team
+ * does not disappear.
+ */
+export async function listActiveTeams(
+  store: TeamStore,
+  userId: string
+): Promise<ActiveTeam[]> {
+  const teams = await listTeamsForUser(store, userId);
+  return teams
+    .map((team) => ({
+      teamId: team.id,
+      teamName: team.name,
+      role: team.viewerRole,
+    }))
+    .sort(
+      (a, b) =>
+        a.teamName.localeCompare(b.teamName) ||
+        a.teamId.localeCompare(b.teamId)
+    );
 }
 
 /**
