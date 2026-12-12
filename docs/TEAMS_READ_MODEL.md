@@ -195,8 +195,9 @@ seats. The accept flow must check the seat count again when a person joins.
 `lib/teams/service.ts` holds the rules and takes a store, so tests use an in-memory
 store and no network. Route tests mock the auth check and the store.
 
-Not built in PR 11: no accept or decline flow, no membership list route, no screen, and
-no live Supabase or browser run. The route code is checked with mocked tests only.
+Not built in PR 11: no accept or decline flow, no membership list route, no screen, no
+invite email, and no live Supabase or browser run. The route code is checked with
+mocked tests only.
 
 The one-team limit and the five-seat limit are route checks, not database rules. Two
 concurrent create requests from the same paid account can both pass. PR 16 owns any
