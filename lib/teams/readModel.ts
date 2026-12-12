@@ -38,6 +38,13 @@ export interface TeamMemberView {
   joinedAt: string | null;
 }
 
+/** A pending invite, as the invited person sees it before joining. */
+export interface PendingTeamInvite {
+  teamId: string;
+  teamName: string;
+  role: TeamRole;
+}
+
 export interface TeamReadModel {
   id: string;
   name: string;

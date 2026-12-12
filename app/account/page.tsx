@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { supabase } from '@/lib/supabaseClient';
 import { apiUrl, authedGet } from '@/lib/authedFetch';
 import AppHeader from '@/components/AppHeader';
+import TeamInvites from '@/components/TeamInvites';
 import {
   buildStorageQuota,
   formatStorageBytes,
@@ -15,10 +16,11 @@ import {
 import type { AccountTier, BillingSummary } from '@/lib/billing';
 import './account.css';
 
-type Section = 'profile' | 'plan' | 'security' | 'storage' | 'data';
+type Section = 'profile' | 'teams' | 'plan' | 'security' | 'storage' | 'data';
 
 const SECTIONS: { id: Section; label: string }[] = [
   { id: 'profile', label: 'Profile' },
+  { id: 'teams', label: 'Teams' },
   { id: 'plan', label: 'Plan & billing' },
   { id: 'security', label: 'Security' },
   { id: 'storage', label: 'Storage' },
@@ -218,8 +220,8 @@ export default function AccountPage() {
           <p className="account-hero__eyebrow">Signed in as</p>
           <h1>{session.user.email}</h1>
           <p className="account-hero__read">
-            Your profile, plan, storage and data live here. Every change is made on
-            this device and saved to your account.
+            Your profile, plan, teams, storage and data live here. Every change is
+            made on this device and saved to your account.
           </p>
           <div className="account-hero__meta">
             <span>{planLabel} plan</span>
@@ -289,6 +291,12 @@ export default function AccountPage() {
                 )}
               </section>
             </>
+          )}
+
+          {section === 'teams' && (
+            <section className="account-card account-card--wide">
+              <TeamInvites />
+            </section>
           )}
 
           {section === 'plan' && (
