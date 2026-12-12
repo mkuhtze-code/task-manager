@@ -4,7 +4,7 @@ import { assertCanUseFeature } from '@/lib/billing/serverEntitlements';
 import { checkRateLimit } from '@/lib/ratelimit';
 import {
   getCalendarConnectionForUser,
-  listCalendarConnections,
+  listUserCalendarConnections,
   listUserExternalCalendars,
   setExternalCalendarSelected,
   type ExternalCalendarRow,
@@ -24,9 +24,10 @@ export async function GET(req: NextRequest) {
   }
 
 
-  // Microsoft connections + their calendars. Ownership is enforced by the
-  // user-scoped store query; the response never carries OAuth tokens.
-  const connections = await listCalendarConnections('microsoft');
+  // The signed-in user's Microsoft connections only. Both reads are scoped to
+  // the caller, so another account's connection or calendar can never appear
+  // here. The response never carries OAuth tokens.
+  const connections = await listUserCalendarConnections(auth.userId, 'microsoft');
   const calendars = await listUserExternalCalendars(auth.userId);
   const connectionIds = new Set(connections.map((c) => c.id));
 
