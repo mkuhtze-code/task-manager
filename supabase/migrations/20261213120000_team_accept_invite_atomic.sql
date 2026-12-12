@@ -67,7 +67,8 @@ begin
     v_active := v_active + 1;
   end if;
 
-  if p_max_seats < 1 or v_active >= p_max_seats then
+  -- A missing limit fails closed: a null comparison alone would fall through.
+  if p_max_seats is null or p_max_seats < 1 or v_active >= p_max_seats then
     return jsonb_build_object('outcome', 'full', 'activeSeats', v_active);
   end if;
 

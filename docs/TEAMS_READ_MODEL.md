@@ -123,8 +123,9 @@ final numbers. No billing object is created.
 The team insert policy also asks `public.user_is_pro()`, so a free account cannot
 create a team through the Data API even though the app would not offer the action.
 `activeSeats` counts the owner even when no row exists, so removing the owner's row
-cannot free a seat. The five-seat limit is not enforced in the database yet; the
-create and invite route in PR 11 checks it, and PR 16 owns any stronger rule.
+cannot free a seat. The accept route enforces the five-seat limit in a database
+function (PR 13). The create and invite routes check it in the service. Direct Data
+API writes are not covered; PR 16 owns any stronger rule.
 
 ## 6. Tests
 
@@ -136,6 +137,8 @@ create and invite route in PR 11 checks it, and PR 16 owns any stronger rule.
   cannot become the owner, a legacy owner row is only an admin, the owner reads without
   a row, capabilities per role, the owner always counts as a seat, teams are scoped and
   ordered.
+- `lib/teams/__tests__/acceptMigration.test.ts` — source checks on the atomic accept
+  function: the team lock, the seat count, the invited-only update and the grants.
 - `lib/teams/__tests__/entitlements.test.ts` — free, paid, trusted tester, grace,
   canceled, team count and seat limit.
 - `lib/billing/_tests_/entitlements.test.ts` — `canCreateTeam` follows the paid plan.
@@ -204,9 +207,10 @@ Not built in PR 11: no accept or decline flow, no membership list route, no scre
 invite email, and no live Supabase or browser run. The route code is checked with
 mocked tests only.
 
-The one-team limit and the five-seat limit are route checks, not database rules. Two
-concurrent create requests from the same paid account can both pass. PR 16 owns any
-stronger rule. The email lookup pages the auth admin list until its last page.
+The one-team limit and the create and invite seat checks are route checks, not
+database rules. Two concurrent create requests from the same paid account can both
+pass. The accept route uses a database rule (PR 13). PR 16 owns any stronger rule.
+The email lookup pages the auth admin list until its last page.
 
 ## 9. Accept an invite (PR 12, atomic in PR 13)
 
@@ -232,5 +236,6 @@ the plan check or pass a different seat limit. A different account still cannot
 accept another person's invite, because the service passes the verified caller id.
 
 Not built in PR 12 or PR 13: no decline flow, no invite list route, no screen and
-no invite email. The guarantee covers the accept route. A direct Data API insert of
-an active row by an admin is outside it; PR 16 owns a stronger database rule.
+no invite email. The guarantee covers the accept route. A missing or non-positive
+seat limit fails closed. A direct Data API insert of an active row by an admin is
+outside the guarantee; PR 16 owns a stronger database rule.

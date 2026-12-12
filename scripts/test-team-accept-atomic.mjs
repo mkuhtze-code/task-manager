@@ -42,6 +42,7 @@ const MEMBER = '33333333-3333-4333-8333-333333333333';
 const SEAT4 = '88888888-8888-4888-8888-888888888888';
 const INVITEE_A = '99999999-9999-4999-8999-999999999999';
 const INVITEE_B = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const INVITEE_C = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 
 const admin = new Client({ connectionString: databaseUrl });
 const first = new Client({ connectionString: databaseUrl });
@@ -213,6 +214,46 @@ try {
 
   assert(final.active === 5, `expected 5 active seats, got ${final.active}`);
   assert(final.leaving === 1, 'the blocked invite should stay invited');
+
+  console.log('6. A null seat limit fails closed');
+  await admin.query(
+    'insert into auth.users (id, email) values ($1, $2)',
+    [INVITEE_C, 'atomic-c@test.local']
+  );
+  await admin.query(
+    `
+      insert into public.team_members (team_id, user_id, role, status)
+      values ($1, $2, 'member', 'invited')
+    `,
+    [TEAM, INVITEE_C]
+  );
+  const nullResult = (
+    await admin.query(
+      'select public.accept_team_invite($1::uuid, $2::uuid, null) as result',
+      [TEAM, INVITEE_C]
+    )
+  ).rows[0].result;
+  assert(
+    nullResult.outcome === 'full',
+    `a null limit should get full, got ${nullResult.outcome}`
+  );
+
+  const afterNull = (
+    await admin.query(
+      `
+        select
+          count(*) filter (where status = 'active')::integer as active,
+          count(*) filter (
+            where user_id = $2 and status = 'invited'
+          )::integer as invited
+        from public.team_members
+        where team_id = $1
+      `,
+      [TEAM, INVITEE_C]
+    )
+  ).rows[0];
+  assert(afterNull.active === 5, 'the null limit let a sixth seat in');
+  assert(afterNull.invited === 1, 'the null limit changed the invite');
 
   console.log(`Atomic accept passed on PostgreSQL ${version}.`);
   console.log('One accept joined, the other got full, and five seats held.');

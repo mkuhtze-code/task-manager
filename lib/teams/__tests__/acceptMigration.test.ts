@@ -46,6 +46,7 @@ describe('atomic accept migration', () => {
 
     expect(limit).toBeGreaterThanOrEqual(0);
     expect(update).toBeGreaterThan(limit);
+    expect(body).toMatch(/p_max_seats is null/i);
     expect(body).toMatch(/p_max_seats < 1/i);
     expect(body).toMatch(/'outcome', 'full'/i);
   });
