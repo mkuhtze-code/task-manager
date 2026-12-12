@@ -284,6 +284,17 @@
   border-radius: 6px;
 }
 
+/* A disabled action looks inactive: muted fill, no lift, blocked cursor. */
+.account-portal .account-form .btn:disabled {
+  border-color: var(--line);
+  background: color-mix(in srgb, var(--steel) 20%, var(--surface));
+  color: var(--ink-muted);
+  box-shadow: none;
+  cursor: not-allowed;
+  opacity: 0.7;
+  transform: none;
+}
+
 /* The create form closes the team card, so it starts on a new rule. */
 .account-portal .account-create-team {
   margin-top: 18px;
