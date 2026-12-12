@@ -11,8 +11,8 @@
 | Trusted tester | `trusted_tester` | Yes | Yes — entitlement only |
 
 Teams tables exist (T0). PR 10 makes the repo the source of truth for their shape and
-RLS, and adds the read model and the team entitlement. The create and invite flow
-arrives with PR 11, so no UI reads the flag yet. Admins never receive RLS paths to
+RLS, and adds the read model and the team entitlement. PR 11 adds the create and
+invite routes, so the flag is now enforced on the server; no screen reads it yet. Admins never receive RLS paths to
 other users’ personal tasks.
 
 ### Team entitlement (PR 10)

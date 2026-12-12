@@ -1,0 +1,143 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { supabaseAdmin } from '@/lib/supabaseAdmin';
+import type {
+  TeamMemberRow,
+  TeamReadStore,
+  TeamRole,
+  TeamRow,
+} from './readModel';
+
+export interface TeamSettings {
+  account_tier?: string | null;
+  billing_status?: string | null;
+}
+
+/** The one write the invite route makes: a row in the invited state. */
+export interface TeamMemberWrite {
+  team_id: string;
+  user_id: string;
+  role: TeamRole;
+  status: 'invited';
+}
+
+/**
+ * The reads and writes the create and invite service needs. The read model
+ * interface stays narrow; this one adds plan settings and membership writes.
+ */
+export interface TeamStore extends TeamReadStore {
+  getSettings(userId: string): Promise<TeamSettings | null>;
+  findUserIdByEmail(email: string): Promise<string | null>;
+  insertTeam(input: { name: string; owner_id: string }): Promise<TeamRow>;
+  getMembership(teamId: string, userId: string): Promise<TeamMemberRow | null>;
+  upsertMember(input: TeamMemberWrite): Promise<TeamMemberRow>;
+}
+
+const MEMBER_COLUMNS = 'team_id,user_id,role,status,joined_at';
+
+/**
+ * Service-role store for the team routes. RLS is not the guard here: the
+ * service checks the caller, the plan and the seat count before it writes.
+ */
+export function createSupabaseTeamStore(
+  admin: SupabaseClient = supabaseAdmin
+): TeamStore {
+  return {
+    async listMembershipsForUser(userId) {
+      const { data, error } = await admin
+        .from('team_members')
+        .select(MEMBER_COLUMNS)
+        .eq('user_id', userId);
+      if (error) throw error;
+      return (data ?? []) as TeamMemberRow[];
+    },
+
+    async listTeamsOwnedBy(userId) {
+      const { data, error } = await admin
+        .from('teams')
+        .select('id,name,owner_id')
+        .eq('owner_id', userId);
+      if (error) throw error;
+      return (data ?? []) as TeamRow[];
+    },
+
+    async listTeams(teamIds) {
+      if (teamIds.length === 0) return [];
+      const { data, error } = await admin
+        .from('teams')
+        .select('id,name,owner_id')
+        .in('id', teamIds);
+      if (error) throw error;
+      return (data ?? []) as TeamRow[];
+    },
+
+    async listTeamMembers(teamIds) {
+      if (teamIds.length === 0) return [];
+      const { data, error } = await admin
+        .from('team_members')
+        .select(MEMBER_COLUMNS)
+        .in('team_id', teamIds);
+      if (error) throw error;
+      return (data ?? []) as TeamMemberRow[];
+    },
+
+    async getSettings(userId) {
+      const { data, error } = await admin
+        .from('user_settings')
+        .select('account_tier,billing_status')
+        .eq('user_id', userId)
+        .maybeSingle();
+      if (error) throw error;
+      return (data as TeamSettings | null) ?? null;
+    },
+
+    async findUserIdByEmail(email) {
+      const target = email.trim().toLowerCase();
+      let page = 1;
+      for (;;) {
+        const { data, error } = await admin.auth.admin.listUsers({
+          page,
+          perPage: 1000,
+        });
+        if (error) throw error;
+        const match = (data?.users ?? []).find(
+          (user) => (user.email ?? '').toLowerCase() === target
+        );
+        if (match) return match.id;
+        const next = data?.nextPage;
+        if (!next) return null;
+        page = next;
+      }
+    },
+
+    async insertTeam(input) {
+      const { data, error } = await admin
+        .from('teams')
+        .insert(input)
+        .select('id,name,owner_id')
+        .single();
+      if (error) throw error;
+      return data as TeamRow;
+    },
+
+    async getMembership(teamId, userId) {
+      const { data, error } = await admin
+        .from('team_members')
+        .select(MEMBER_COLUMNS)
+        .eq('team_id', teamId)
+        .eq('user_id', userId)
+        .maybeSingle();
+      if (error) throw error;
+      return (data as TeamMemberRow | null) ?? null;
+    },
+
+    async upsertMember(input) {
+      const { data, error } = await admin
+        .from('team_members')
+        .upsert(input, { onConflict: 'team_id,user_id' })
+        .select(MEMBER_COLUMNS)
+        .single();
+      if (error) throw error;
+      return data as TeamMemberRow;
+    },
+  };
+}

@@ -1,0 +1,135 @@
+import {
+  canAddTeamMember,
+  resolveTeamEntitlements,
+} from './entitlements';
+import {
+  buildTeamReadModel,
+  getTeamForUser,
+  type TeamMemberRow,
+  type TeamReadModel,
+} from './readModel';
+import type { TeamStore } from './store';
+
+export type TeamServiceResult<T> =
+  | { ok: true; value: T }
+  | { ok: false; status: number; error: string };
+
+function fail(status: number, error: string): TeamServiceResult<never> {
+  return { ok: false, status, error };
+}
+
+function validName(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const name = value.trim();
+  return name.length > 0 && name.length <= 100 ? name : null;
+}
+
+function validEmail(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const email = value.trim().toLowerCase();
+  return /^[^\s@]+@[^\s@]+$/.test(email) ? email : null;
+}
+
+/** Create one team for the caller. The caller is the only owner. */
+export async function createTeam(
+  store: TeamStore,
+  input: { userId: string; name: unknown }
+): Promise<TeamServiceResult<TeamReadModel>> {
+  const name = validName(input.name);
+  if (!name) return fail(400, 'A team name between 1 and 100 characters is required.');
+
+  const [settings, ownedTeams] = await Promise.all([
+    store.getSettings(input.userId),
+    store.listTeamsOwnedBy(input.userId),
+  ]);
+  const entitlements = resolveTeamEntitlements({
+    accountTier: settings?.account_tier,
+    billingStatus: settings?.billing_status,
+    teamsInUse: ownedTeams.length,
+  });
+
+  if (!entitlements.canCreateTeam) {
+    return fail(403, 'Teams require a Dokkit plan.');
+  }
+  if (entitlements.teamsRemaining < 1) {
+    return fail(409, 'You already have the maximum number of teams for this plan.');
+  }
+
+  const team = await store.insertTeam({ name, owner_id: input.userId });
+  const model = buildTeamReadModel({ team, members: [], viewerId: input.userId });
+  if (!model) return fail(500, 'The team was saved, but could not be read back.');
+  return { ok: true, value: model };
+}
+
+/**
+ * Invite one person by email. The caller must be the owner or an admin. The
+ * seat check uses the owner's plan and the model's active seat count, so the
+ * owner always holds a seat even with no membership row.
+ *
+ * Existing members and invites are checked before the seat count. A full team
+ * can still tell an admin that a person is already invited.
+ */
+export async function inviteTeamMember(
+  store: TeamStore,
+  input: {
+    userId: string;
+    teamId: string;
+    email: unknown;
+    role: unknown;
+  }
+): Promise<TeamServiceResult<TeamMemberRow>> {
+  const role = input.role ?? 'member';
+  if (role !== 'admin' && role !== 'member') {
+    return fail(400, 'Role must be admin or member.');
+  }
+  const email = validEmail(input.email);
+  if (!email) return fail(400, 'A valid email is required.');
+
+  const model = await getTeamForUser(store, input.userId, input.teamId);
+  if (!model) return fail(404, 'Team not found.');
+  if (!model.canInvite) {
+    return fail(403, 'Only the owner or an admin can invite people.');
+  }
+
+  const [settings, inviteeId] = await Promise.all([
+    store.getSettings(model.ownerId),
+    store.findUserIdByEmail(email),
+  ]);
+  if (!inviteeId) return fail(404, 'No Dokkit account uses that email.');
+  if (inviteeId === model.ownerId) {
+    return fail(409, 'The owner is already on the team.');
+  }
+
+  const existing = await store.getMembership(input.teamId, inviteeId);
+  if (existing?.status === 'active') {
+    return fail(409, 'This person is already a member.');
+  }
+  if (existing?.status === 'invited') {
+    return fail(409, 'This person is already invited.');
+  }
+
+  const entitlements = resolveTeamEntitlements({
+    accountTier: settings?.account_tier,
+    billingStatus: settings?.billing_status,
+  });
+  const seat = canAddTeamMember({
+    entitlements,
+    activeSeats: model.activeSeats,
+  });
+  if (!seat.allowed) {
+    return seat.reason === 'no_team_plan'
+      ? fail(403, 'Teams require a Dokkit plan.')
+      : fail(
+          409,
+          `This team already has ${entitlements.maxSeatsPerTeam} active seats.`
+        );
+  }
+
+  const member = await store.upsertMember({
+    team_id: input.teamId,
+    user_id: inviteeId,
+    role,
+    status: 'invited',
+  });
+  return { ok: true, value: member };
+}
