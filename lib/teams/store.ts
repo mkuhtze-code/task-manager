@@ -20,9 +20,16 @@ export interface TeamMemberWrite {
   status: 'invited';
 }
 
+export type AcceptInviteResult =
+  | { outcome: 'joined'; member: TeamMemberRow }
+  | { outcome: 'full' }
+  | { outcome: 'not_invited' }
+  | { outcome: 'already_active' }
+  | { outcome: 'not_found' };
+
 /**
- * The reads and writes the create and invite service needs. The read model
- * interface stays narrow; this one adds plan settings and membership writes.
+ * The reads and writes the team service needs. The read model interface stays
+ * narrow; this one adds plan settings and membership writes.
  */
 export interface TeamStore extends TeamReadStore {
   getSettings(userId: string): Promise<TeamSettings | null>;
@@ -30,10 +37,11 @@ export interface TeamStore extends TeamReadStore {
   insertTeam(input: { name: string; owner_id: string }): Promise<TeamRow>;
   getMembership(teamId: string, userId: string): Promise<TeamMemberRow | null>;
   upsertMember(input: TeamMemberWrite): Promise<TeamMemberRow>;
-  activateMember(input: {
+  acceptInvite(input: {
     team_id: string;
     user_id: string;
-  }): Promise<TeamMemberRow | null>;
+    max_seats: number;
+  }): Promise<AcceptInviteResult>;
 }
 
 const MEMBER_COLUMNS = 'team_id,user_id,role,status,joined_at';
@@ -144,17 +152,37 @@ export function createSupabaseTeamStore(
       return data as TeamMemberRow;
     },
 
-    async activateMember(input) {
-      const { data, error } = await admin
-        .from('team_members')
-        .update({ status: 'active', joined_at: new Date().toISOString() })
-        .eq('team_id', input.team_id)
-        .eq('user_id', input.user_id)
-        .eq('status', 'invited')
-        .select(MEMBER_COLUMNS)
-        .maybeSingle();
+    async acceptInvite(input) {
+      const { data, error } = await admin.rpc('accept_team_invite', {
+        p_team_id: input.team_id,
+        p_user_id: input.user_id,
+        p_max_seats: input.max_seats,
+      });
       if (error) throw error;
-      return (data as TeamMemberRow | null) ?? null;
+
+      const payload = data as {
+        outcome?: string;
+        member?: TeamMemberRow;
+      } | null;
+      switch (payload?.outcome) {
+        case 'joined':
+          if (!payload.member) {
+            throw new Error('accept_team_invite returned no member row');
+          }
+          return { outcome: 'joined', member: payload.member };
+        case 'full':
+          return { outcome: 'full' };
+        case 'not_invited':
+          return { outcome: 'not_invited' };
+        case 'already_active':
+          return { outcome: 'already_active' };
+        case 'not_found':
+          return { outcome: 'not_found' };
+        default:
+          throw new Error(
+            `accept_team_invite returned an unknown outcome: ${String(payload?.outcome)}`
+          );
+      }
     },
   };
 }
