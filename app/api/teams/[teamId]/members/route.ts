@@ -16,18 +16,19 @@ const MAX_INVITES_PER_TEAM_PER_HOUR = 20;
 const ONE_HOUR_MS = 60 * 60 * 1000;
 
 /**
- * Count this team's invites from the last hour. A failed read logs and lets
- * the invite through: the per-user limiter still protects the endpoint, and
- * an outage must not stop a manager from inviting a person. The team_members
- * row is written at invite time, so joined_at is the invite timestamp.
+ * Count this team's invite actions from the last hour. Every invite writes one
+ * `member_invited` activity row, so a cancel-and-re-invite counts again; a
+ * count of pending rows would miss it because the row is reused. A failed read
+ * logs and lets the invite through: the per-user limiter still protects the
+ * endpoint, and an outage must not stop a manager from inviting a person.
  */
 async function invitesThisHour(teamId: string): Promise<number | null> {
   const { count, error } = await supabaseAdmin
-    .from('team_members')
-    .select('user_id', { count: 'exact', head: true })
+    .from('team_activity')
+    .select('id', { count: 'exact', head: true })
     .eq('team_id', teamId)
-    .eq('status', 'invited')
-    .gte('joined_at', new Date(Date.now() - ONE_HOUR_MS).toISOString());
+    .eq('action', 'member_invited')
+    .gte('created_at', new Date(Date.now() - ONE_HOUR_MS).toISOString());
   if (error) {
     console.error('[api/teams/members] invite cap read failed', error.message);
     return null;

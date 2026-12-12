@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   resend: vi.fn(),
   cancel: vi.fn(),
   createStore: vi.fn(),
+  checkRateLimit: vi.fn(),
 }));
 
 vi.mock('@/lib/verifyUser', () => ({
@@ -20,6 +21,9 @@ vi.mock('@/lib/teams/store', () => ({
 }));
 vi.mock('@/lib/teams/inviteEmail', () => ({
   sendTeamInviteEmail: vi.fn(),
+}));
+vi.mock('@/lib/ratelimit', () => ({
+  checkRateLimit: (...args: unknown[]) => mocks.checkRateLimit(...args),
 }));
 
 import { DELETE, POST } from './route';
@@ -56,6 +60,7 @@ describe('POST/DELETE /api/teams/[teamId]/invites/[memberId]', () => {
     vi.clearAllMocks();
     mocks.verifyUser.mockResolvedValue({ ok: true, userId: 'admin-1' });
     mocks.createStore.mockReturnValue({});
+    mocks.checkRateLimit.mockResolvedValue({ allowed: true, remaining: 4 });
     mocks.resend.mockResolvedValue({ ok: true, value: { emailSent: true } });
     mocks.cancel.mockResolvedValue({ ok: true, value: [] });
   });
@@ -70,6 +75,29 @@ describe('POST/DELETE /api/teams/[teamId]/invites/[memberId]', () => {
       { actorId: 'admin-1', teamId: TEAM, memberId: MEMBER },
       expect.any(Function)
     );
+    expect(mocks.checkRateLimit).toHaveBeenCalledWith(
+      'user:admin-1:team-invite-resend',
+      'strict'
+    );
+  });
+
+  it('returns 429 and resends nothing when the limit is reached', async () => {
+    mocks.checkRateLimit.mockResolvedValue({ allowed: false, remaining: 0 });
+
+    const response = await resend();
+
+    expect(response.status).toBe(429);
+    expect((await response.json()).error).toBe(
+      'Too many invite resends. Try again in a minute.'
+    );
+    expect(mocks.resend).not.toHaveBeenCalled();
+  });
+
+  it('does not rate limit a cancel', async () => {
+    const response = await cancel();
+
+    expect(response.status).toBe(200);
+    expect(mocks.checkRateLimit).not.toHaveBeenCalled();
   });
 
   it('cancels an invite and returns the remaining invites', async () => {

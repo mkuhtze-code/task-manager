@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/verifyUser';
+import { checkRateLimit } from '@/lib/ratelimit';
 import { cancelTeamInvite, resendTeamInvite } from '@/lib/teams/service';
 import { createSupabaseTeamStore } from '@/lib/teams/store';
 import { isTeamId, isUserId } from '@/lib/teams/validation';
@@ -25,6 +26,19 @@ export async function POST(request: NextRequest, { params }: Params) {
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
+
+  // A resend sends mail from our domain, so it uses the strict allowance.
+  const { allowed } = await checkRateLimit(
+    `user:${auth.userId}:team-invite-resend`,
+    'strict'
+  );
+  if (!allowed) {
+    return NextResponse.json(
+      { error: 'Too many invite resends. Try again in a minute.' },
+      { status: 429 }
+    );
+  }
+
   const invalid = badIds(params);
   if (invalid) return invalid;
 

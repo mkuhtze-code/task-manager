@@ -28,9 +28,12 @@ vi.mock('@/lib/supabaseAdmin', () => ({
 import { POST } from './route';
 
 function inviteCount(count: number | null, error: unknown = null) {
-  const builder: any = {};
+  const builder: any = { calls: [] as unknown[][] };
   for (const method of ['select', 'eq', 'gte']) {
-    builder[method] = vi.fn(() => builder);
+    builder[method] = vi.fn((...args: unknown[]) => {
+      builder.calls.push([method, ...args]);
+      return builder;
+    });
   }
   builder.then = (
     resolve: (value: unknown) => unknown,
@@ -109,7 +112,8 @@ describe('POST /api/teams/[teamId]/members', () => {
   });
 
   it('returns 429 when the team already used its invites for this hour', async () => {
-    mocks.from.mockReturnValue(inviteCount(20));
+    const capQuery = inviteCount(20);
+    mocks.from.mockReturnValue(capQuery);
 
     const response = await call({ email: 'invitee@test.local' });
 
@@ -118,6 +122,12 @@ describe('POST /api/teams/[teamId]/members', () => {
       'This team has reached its invite limit for now.'
     );
     expect(mocks.inviteTeamMember).not.toHaveBeenCalled();
+    // Count invite events, not pending rows: a cancel-and-re-invite writes a
+    // second event under the same row, so the cap still sees it.
+    expect(mocks.from).toHaveBeenCalledWith('team_activity');
+    expect(capQuery.calls).toContainEqual(['eq', 'team_id', TEAM]);
+    expect(capQuery.calls).toContainEqual(['eq', 'action', 'member_invited']);
+    expect(capQuery.calls).toContainEqual(['gte', 'created_at', expect.any(String)]);
   });
 
   it('rejects a malformed team id before the service', async () => {
