@@ -33,7 +33,9 @@ export function resolveEntitlements(input: {
     canUseMeetings: isPro,
     canUseTravel: isPro,
     canUseCalendar: isPro,
-    canCreateTeam: false,
+    // Teams are a paid capability. The create flow arrives with the team
+    // invites PR; this flag is the one entitlement it will read.
+    canCreateTeam: isPro,
     inBillingGrace,
   };
 }

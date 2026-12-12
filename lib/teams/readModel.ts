@@ -1,0 +1,193 @@
+/**
+ * Team read model.
+ *
+ * `teams.owner_id` is the only owner truth. A stored membership role is
+ * `admin` or `member` and can never grant ownership, so the model and the RLS
+ * rules read the same single fact.
+ *
+ * The boundary is an ACTIVE membership or ownership. An invited person has not
+ * joined, and a removed person has left: neither can read the team, and
+ * neither holds a seat.
+ */
+
+/** The stored membership role. Ownership is not a role. */
+export type TeamRole = 'admin' | 'member';
+/** What the viewer is to this team, once owner_id has been read. */
+export type TeamViewerRole = 'owner' | TeamRole;
+
+export interface TeamRow {
+  id: string;
+  name: string;
+  owner_id: string;
+}
+
+export interface TeamMemberRow {
+  team_id: string;
+  user_id: string;
+  role: string;
+  status: string;
+  joined_at?: string | null;
+}
+
+export interface TeamMemberView {
+  userId: string;
+  role: TeamRole;
+  /** True only for `teams.owner_id`. A role row never sets this. */
+  isOwner: boolean;
+  isViewer: boolean;
+  joinedAt: string | null;
+}
+
+export interface TeamReadModel {
+  id: string;
+  name: string;
+  ownerId: string;
+  /** Derived from `teams.owner_id` first, then the viewer's own row. */
+  viewerRole: TeamViewerRole;
+  isOwner: boolean;
+  canInvite: boolean;
+  canManageMembers: boolean;
+  canDeleteTeam: boolean;
+  /**
+   * Active memberships plus the owner, who always holds one seat. Invited and
+   * removed rows are not seats.
+   */
+  activeSeats: number;
+  members: TeamMemberView[];
+}
+
+/** The narrow storage surface the read model needs. */
+export interface TeamReadStore {
+  listMembershipsForUser(userId: string): Promise<TeamMemberRow[]>;
+  listTeamsOwnedBy(userId: string): Promise<TeamRow[]>;
+  listTeams(teamIds: string[]): Promise<TeamRow[]>;
+  listTeamMembers(teamIds: string[]): Promise<TeamMemberRow[]>;
+}
+
+const ROLE_RANK: Record<TeamViewerRole, number> = {
+  owner: 0,
+  admin: 1,
+  member: 2,
+};
+
+/**
+ * An unknown or malformed role never grants admin power. A legacy `owner` row
+ * is read as `admin`: it keeps its powers, but ownership still comes only from
+ * `teams.owner_id`.
+ */
+export function normalizeTeamRole(raw: string): TeamRole {
+  if (raw === 'admin' || raw === 'owner') return 'admin';
+  return 'member';
+}
+
+export function buildTeamReadModel(input: {
+  team: TeamRow;
+  members: TeamMemberRow[];
+  viewerId: string;
+}): TeamReadModel | null {
+  const isOwner = input.team.owner_id === input.viewerId;
+  const viewer = input.members.find(
+    (member) => member.user_id === input.viewerId && member.status === 'active'
+  );
+  if (!isOwner && !viewer) return null;
+
+  const viewerRole: TeamViewerRole = isOwner
+    ? 'owner'
+    : normalizeTeamRole(viewer!.role);
+  const active = input.members.filter((member) => member.status === 'active');
+  const members: TeamMemberView[] = active
+    .map((member) => ({
+      userId: member.user_id,
+      role: normalizeTeamRole(member.role),
+      isOwner: member.user_id === input.team.owner_id,
+      isViewer: member.user_id === input.viewerId,
+      joinedAt: member.joined_at ?? null,
+    }))
+    .sort(
+      (a, b) =>
+        Number(b.isOwner) - Number(a.isOwner) ||
+        ROLE_RANK[a.role] - ROLE_RANK[b.role] ||
+        a.userId.localeCompare(b.userId)
+    );
+
+  // The owner holds a seat whether or not a membership row exists, so the
+  // plan limit can never be exceeded by removing that row.
+  const ownerHoldsActiveRow = active.some(
+    (member) => member.user_id === input.team.owner_id
+  );
+
+  return {
+    id: input.team.id,
+    name: input.team.name,
+    ownerId: input.team.owner_id,
+    viewerRole,
+    isOwner,
+    canInvite: isOwner || viewerRole === 'admin',
+    canManageMembers: isOwner || viewerRole === 'admin',
+    canDeleteTeam: isOwner,
+    activeSeats: members.length + (ownerHoldsActiveRow ? 0 : 1),
+    members,
+  };
+}
+
+/** Every team the person can read: one they own, or one they actively joined. */
+export async function listTeamsForUser(
+  store: TeamReadStore,
+  userId: string
+): Promise<TeamReadModel[]> {
+  const [owned, joined] = await Promise.all([
+    store.listTeamsOwnedBy(userId),
+    store.listMembershipsForUser(userId),
+  ]);
+  const activeMemberships = joined.filter((member) => member.status === 'active');
+  if (owned.length === 0 && activeMemberships.length === 0) return [];
+
+  const teamIds = [
+    ...new Set([
+      ...owned.map((team) => team.id),
+      ...activeMemberships.map((member) => member.team_id),
+    ]),
+  ];
+  const [teams, members] = await Promise.all([
+    store.listTeams(teamIds),
+    store.listTeamMembers(teamIds),
+  ]);
+
+  const models: TeamReadModel[] = [];
+  for (const teamId of teamIds) {
+    const team = teams.find((row) => row.id === teamId);
+    if (!team) continue;
+    const model = buildTeamReadModel({
+      team,
+      members: members.filter((row) => row.team_id === teamId),
+      viewerId: userId,
+    });
+    if (model) models.push(model);
+  }
+  return models.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** One team the person owns or actively belongs to, else null. */
+export async function getTeamForUser(
+  store: TeamReadStore,
+  userId: string,
+  teamId: string
+): Promise<TeamReadModel | null> {
+  const [owned, joined] = await Promise.all([
+    store.listTeamsOwnedBy(userId),
+    store.listMembershipsForUser(userId),
+  ]);
+  const ownsIt = owned.some((team) => team.id === teamId);
+  const activeMember = joined.some(
+    (member) => member.team_id === teamId && member.status === 'active'
+  );
+  if (!ownsIt && !activeMember) return null;
+
+  const [teams, members] = await Promise.all([
+    store.listTeams([teamId]),
+    store.listTeamMembers([teamId]),
+  ]);
+  const team = teams.find((row) => row.id === teamId);
+  if (!team) return null;
+  return buildTeamReadModel({ team, members, viewerId: userId });
+}

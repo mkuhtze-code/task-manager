@@ -111,6 +111,7 @@
     "@types/web-push": "^3.6.3",
     "fake-indexeddb": "^6.0.0",
     "happy-dom": "^15.11.0",
+    "pg": "^8.23.1",
     "typescript": "^5.4.0",
     "vitest": "^4.1.10"
   }
