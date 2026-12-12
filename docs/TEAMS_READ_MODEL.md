@@ -364,3 +364,22 @@ shows the returned team, or the service error.
 Tests cover owner promotion, admin limits, the owner and self guards, the seat
 count after removal, access loss, stale writes, route status codes and the
 screen actions. No live Supabase run was made.
+
+## 15. Pending invites for managers (PR 19)
+
+`GET /api/teams/[teamId]` now includes `pendingInvites` when the caller can
+manage members. A plain member gets an empty list. Each invite has `userId`,
+`role`, `email` and `displayName`.
+
+`POST /api/teams/[teamId]/invites/[memberId]` sends the invite email again. The
+row does not change. If the email fails, the response has
+`{ "emailSent": false }` and the invite stays. `DELETE` on the same path marks
+the invite `removed` and returns the remaining invites.
+
+The team screen shows a `Pending invites` card to the owner and admins. It
+shows `Resend` and a two-step `Cancel invite`. The empty state is
+`No pending invites.`
+
+Tests cover manager-only visibility, resend success and failure, cancel, denied
+acceptance after cancel, route status codes and the screen actions. No live
+Supabase run was made.

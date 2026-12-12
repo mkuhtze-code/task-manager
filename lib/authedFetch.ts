@@ -48,7 +48,7 @@ export async function authedGet<T = Record<string, unknown>>(
 /** Authenticated write with a method other than POST. Returns JSON and status. */
 export async function authedSend<T = Record<string, unknown>>(
   url: string,
-  method: 'PATCH' | 'DELETE',
+  method: 'POST' | 'PATCH' | 'DELETE',
   body?: unknown
 ): Promise<{ ok: boolean; status: number; data: T }> {
   const { data } = await supabase.auth.getSession();

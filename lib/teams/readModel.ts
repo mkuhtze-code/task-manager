@@ -76,9 +76,19 @@ export interface TeamMemberDetail extends TeamMemberView {
   displayName: string | null;
 }
 
+/** A pending invite with the person's name or email, for managers. */
+export interface TeamInviteDetail {
+  userId: string;
+  role: TeamRole;
+  email: string | null;
+  displayName: string | null;
+}
+
 /** The team read model with member identities for the team screen. */
 export interface TeamDetail extends Omit<TeamReadModel, 'members'> {
   members: TeamMemberDetail[];
+  /** Empty for a plain member: only managers may see pending invites. */
+  pendingInvites: TeamInviteDetail[];
 }
 
 /** The narrow storage surface the read model needs. */

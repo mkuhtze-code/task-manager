@@ -50,6 +50,7 @@ export interface TeamStore extends TeamReadStore {
     role: TeamRole;
   }): Promise<TeamMemberRow | null>;
   removeMember(input: { team_id: string; user_id: string }): Promise<boolean>;
+  cancelInvite(input: { team_id: string; user_id: string }): Promise<boolean>;
   acceptInvite(input: {
     team_id: string;
     user_id: string;
@@ -209,6 +210,19 @@ export function createSupabaseTeamStore(
         .eq('team_id', input.team_id)
         .eq('user_id', input.user_id)
         .eq('status', 'active')
+        .select('user_id')
+        .maybeSingle();
+      if (error) throw error;
+      return Boolean(data);
+    },
+
+    async cancelInvite(input) {
+      const { data, error } = await admin
+        .from('team_members')
+        .update({ status: 'removed' })
+        .eq('team_id', input.team_id)
+        .eq('user_id', input.user_id)
+        .eq('status', 'invited')
         .select('user_id')
         .maybeSingle();
       if (error) throw error;

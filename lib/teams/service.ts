@@ -10,6 +10,7 @@ import {
   type ActiveTeam,
   type PendingTeamInvite,
   type TeamDetail,
+  type TeamInviteDetail,
   type TeamMemberDetail,
   type TeamMemberRow,
   type TeamMemberView,
@@ -222,10 +223,40 @@ export async function listActiveTeams(
     );
 }
 
+/** Pending invites with the name or email the manager can act on. */
+async function readPendingInvites(
+  store: TeamStore,
+  teamId: string
+): Promise<TeamInviteDetail[]> {
+  const rows = (await store.listTeamMembers([teamId])).filter(
+    (row) => row.status === 'invited'
+  );
+  if (rows.length === 0) return [];
+
+  const identities = await store.getUserIdentities(
+    rows.map((row) => row.user_id)
+  );
+  const identityById = new Map(identities.map((row) => [row.userId, row]));
+
+  return rows
+    .map((row) => ({
+      userId: row.user_id,
+      role: normalizeTeamRole(row.role),
+      email: identityById.get(row.user_id)?.email ?? null,
+      displayName: identityById.get(row.user_id)?.displayName ?? null,
+    }))
+    .sort((a, b) =>
+      (a.displayName || a.email || a.userId).localeCompare(
+        b.displayName || b.email || b.userId
+      )
+    );
+}
+
 /**
  * One team with the names or emails of its active members, for the team
  * screen. The owner is included even when no membership row exists. An
  * outsider gets null, so the route cannot read a team they cannot see.
+ * Pending invites are included only for managers.
  */
 export async function getTeamDetail(
   store: TeamStore,
@@ -270,7 +301,11 @@ export async function getTeamDetail(
     );
   });
 
-  return { ...team, members };
+  const pendingInvites = team.canManageMembers
+    ? await readPendingInvites(store, teamId)
+    : [];
+
+  return { ...team, members, pendingInvites };
 }
 
 /**
@@ -369,6 +404,81 @@ export async function removeTeamMember(
   });
   if (!removed) return fail(409, 'This member changed. Reload the team.');
   return reloadDetail(store, input.actorId, input.teamId);
+}
+
+/**
+ * Resend one pending invite. The row does not change. If the email fails, the
+ * invite stays and the caller gets `emailSent: false`.
+ */
+export async function resendTeamInvite(
+  store: TeamStore,
+  input: { actorId: string; teamId: string; memberId: string },
+  notify?: TeamInviteNotifier
+): Promise<TeamServiceResult<{ emailSent: boolean }>> {
+  const model = await getTeamForUser(store, input.actorId, input.teamId);
+  if (!model) return fail(404, 'Team not found.');
+  if (!model.canManageMembers) {
+    return fail(403, 'Only the owner or an admin can manage invites.');
+  }
+  if (input.memberId === model.ownerId) {
+    return fail(404, 'No pending invite found.');
+  }
+
+  const membership = await store.getMembership(input.teamId, input.memberId);
+  if (!membership || membership.status !== 'invited') {
+    return fail(404, 'No pending invite found.');
+  }
+
+  const identity = (
+    await store.getUserIdentities([input.memberId])
+  )[0];
+  if (!identity?.email) {
+    return fail(409, 'This invite has no email address.');
+  }
+
+  let emailSent = false;
+  if (notify) {
+    try {
+      await notify({
+        to: identity.email,
+        teamName: model.name,
+        role: normalizeTeamRole(membership.role),
+      });
+      emailSent = true;
+    } catch (error) {
+      console.error('[teams] invite resend failed', error);
+    }
+  }
+
+  return { ok: true, value: { emailSent } };
+}
+
+/** Cancel one pending invite. The row becomes `removed`, so it cannot join. */
+export async function cancelTeamInvite(
+  store: TeamStore,
+  input: { actorId: string; teamId: string; memberId: string }
+): Promise<TeamServiceResult<TeamInviteDetail[]>> {
+  const model = await getTeamForUser(store, input.actorId, input.teamId);
+  if (!model) return fail(404, 'Team not found.');
+  if (!model.canManageMembers) {
+    return fail(403, 'Only the owner or an admin can manage invites.');
+  }
+  if (input.memberId === model.ownerId) {
+    return fail(404, 'No pending invite found.');
+  }
+
+  const membership = await store.getMembership(input.teamId, input.memberId);
+  if (!membership || membership.status !== 'invited') {
+    return fail(404, 'No pending invite found.');
+  }
+
+  const cancelled = await store.cancelInvite({
+    team_id: input.teamId,
+    user_id: input.memberId,
+  });
+  if (!cancelled) return fail(409, 'This invite changed. Reload the team.');
+
+  return { ok: true, value: await readPendingInvites(store, input.teamId) };
 }
 
 /**
