@@ -32,6 +32,19 @@
   color: white;
 }
 
+/* A disabled action looks inactive: muted fill, no lift, blocked cursor. */
+button.btn:disabled,
+button.btn-steel:disabled,
+button.btn-ghost:disabled {
+  border-color: var(--line);
+  background: color-mix(in srgb, var(--steel) 20%, var(--surface));
+  color: var(--ink-muted);
+  box-shadow: none;
+  cursor: not-allowed;
+  opacity: 0.7;
+  transform: none;
+}
+
 .btn-text {
   display: inline-flex;
   min-height: 36px;
