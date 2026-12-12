@@ -7,7 +7,6 @@ import {
   listCalendarConnections,
   listUserExternalCalendars,
   setExternalCalendarSelected,
-  updateConnectionSyncStatus,
   type ExternalCalendarRow,
 } from '@/lib/calendar/store';
 import { syncConnection } from '@/lib/calendar/sync';
@@ -100,33 +99,25 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Calendar not found' }, { status: 404 });
   }
 
-  let connectionId: string | null = null;
+  // The selection is already saved. A sync failure is reported beside it, not
+  // rolled back: the next sync reads the saved choice and the cached events
+  // stay truthful until then.
   let syncError: string | null = null;
   try {
     const connection = await getCalendarConnectionForUser(row.connection_id, auth.userId);
     if (!connection) {
       throw new Error('Calendar connection not found for this account');
     }
-    connectionId = connection.id;
-    await syncConnection(connection, { force: true });
+    const outcome = await syncConnection(connection, { force: true });
+    if (outcome.status === 'failed') {
+      syncError = outcome.error;
+    }
   } catch (error) {
     syncError = (
       error instanceof Error
         ? error.message.split(String.fromCharCode(10))[0]
         : 'Calendar sync failed'
     ).slice(0, 300);
-
-    if (connectionId) {
-      try {
-        await updateConnectionSyncStatus(connectionId, 'error', syncError);
-      } catch (statusError) {
-        await logError('server', 'calendar:selection-sync', statusError, {
-          stage: 'record-sync-error',
-          connectionId,
-          calendarId: row.id,
-        }, auth.userId);
-      }
-    }
     await logError('server', 'calendar:selection-sync', error, {
       stage: 'sync-selected-calendar',
       connectionId: row.connection_id,

@@ -100,7 +100,14 @@ export async function GET(req: NextRequest) {
 
     let initialSyncError: string | null = null;
     try {
-      await syncConnection(connection, { force: true });
+      const outcome = await syncConnection(connection, { force: true });
+      if (outcome.status === 'failed') {
+        initialSyncError = outcome.error;
+        await logError('server', 'microsoft-oauth-callback', new Error(outcome.error), {
+          stage: 'initial-sync',
+          connectionId: connection.id,
+        }, userCookie);
+      }
     } catch (syncError) {
       initialSyncError = (
         syncError instanceof Error ? syncError.message.split(String.fromCharCode(10))[0] : 'Initial calendar sync failed'

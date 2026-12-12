@@ -1,13 +1,9 @@
 import type { MicrosoftGraphCalendar } from '@/lib/microsoftGraph';
-import type { CalendarProvider } from '@/lib/calendar/types';
+import type { CalendarProvider, DiscoveredCalendar } from '@/lib/calendar/types';
+
+export type { DiscoveredCalendar };
 
 export const CALENDAR_PROVIDER: CalendarProvider = 'microsoft';
-
-export interface DiscoveredCalendar {
-  providerCalendarId: string;
-  name: string;
-  isDefault: boolean;
-}
 
 // Distills one Microsoft Graph calendar into the provider-independent shape
 // used for discovery + selection. Uses the provider's stable calendar ID, never

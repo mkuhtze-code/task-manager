@@ -2,10 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/verifyUser';
 import { assertCanUseFeature } from '@/lib/billing/serverEntitlements';
 import { checkRateLimit } from '@/lib/ratelimit';
-import {
-  listUserCalendarConnections,
-  updateConnectionSyncStatus,
-} from '@/lib/calendar/store';
+import { listUserCalendarConnections } from '@/lib/calendar/store';
 import { syncConnection } from '@/lib/calendar/sync';
 import { logError } from '@/lib/logError';
 
@@ -49,22 +46,18 @@ export async function POST(req: NextRequest) {
   let failed = false;
   for (const connection of connections) {
     try {
-      await syncConnection(connection, { force: true });
-    } catch (error) {
-      failed = true;
-      const detail = (
-        error instanceof Error
-          ? error.message.split(String.fromCharCode(10))[0]
-          : 'Calendar sync failed'
-      ).slice(0, 300);
-      try {
-        await updateConnectionSyncStatus(connection.id, 'error', detail);
-      } catch (statusError) {
-        await logError('server', 'calendar:sync-now', statusError, {
-          stage: 'record-sync-error',
+      // The sync core records the connection's own error state and leaves the
+      // cached commitments in place, so this route only reports the outcome.
+      const outcome = await syncConnection(connection, { force: true });
+      if (outcome.status === 'failed') {
+        failed = true;
+        await logError('server', 'calendar:sync-now', new Error(outcome.error), {
+          stage: 'sync-connection',
           connectionId: connection.id,
         }, auth.userId);
       }
+    } catch (error) {
+      failed = true;
       await logError('server', 'calendar:sync-now', error, {
         stage: 'sync-connection',
         connectionId: connection.id,

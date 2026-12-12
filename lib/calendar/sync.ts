@@ -1,16 +1,24 @@
+/**
+ * Calendar sync wiring.
+ *
+ * The policy lives in `lib/calendar/syncCore` (provider-independent). This
+ * module connects it to Supabase storage and the Microsoft adapter, and keeps
+ * the batch and connect-time entry points.
+ */
+
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { logError } from '@/lib/logError';
+import { microsoftCalendarProvider } from '@/lib/calendar/microsoft/provider';
 import {
-  fetchCalendarEvents,
-  fetchCalendars,
-  refreshAccessToken,
-} from '@/lib/microsoftGraph';
-import { normalizeMicrosoftEvents } from '@/lib/calendar/microsoft/normalize';
-import {
-  normalizeMicrosoftCalendars,
-  type DiscoveredCalendar,
-} from '@/lib/calendar/microsoft/calendars';
-import { planCalendarSelection } from '@/lib/calendar/selection';
+  computeSyncWindow,
+  planAndPersistCalendars,
+  resolveAccessToken,
+  runCalendarSync,
+  safeErrorMessage,
+  type CalendarCredentials,
+  type CalendarSyncOutcome,
+  type CalendarSyncStore,
+} from '@/lib/calendar/syncCore';
 import {
   deleteConnectionsForUser,
   deleteLegacyOutlookMeetings,
@@ -21,18 +29,11 @@ import {
   updateConnectionSyncStatus,
   updateConnectionTokens,
   type CalendarConnectionRow,
-  type ExternalCalendarRow,
 } from '@/lib/calendar/store';
 import { decryptToken } from '@/lib/calendar/tokens';
-import type {
-  CalendarProvider,
-  ExternalCalendarEvent,
-  SyncResult,
-} from '@/lib/calendar/types';
-import { localDayBounds } from '@/lib/calendar/time';
-import { shouldSkipCalendarSync } from '@/lib/calendar/syncPolicy';
+import type { CalendarProvider, SyncResult } from '@/lib/calendar/types';
 
-const SYNC_HORIZON_DAYS = 1;
+export { computeSyncWindow } from '@/lib/calendar/syncCore';
 
 export async function getUserTimeZone(userId: string): Promise<string | null> {
   const { data } = await supabaseAdmin
@@ -43,123 +44,59 @@ export async function getUserTimeZone(userId: string): Promise<string | null> {
   return data?.timezone || null;
 }
 
-export function computeSyncWindow(
-  userTimeZone: string,
-  now = new Date()
-): { startUtc: string; endUtc: string } {
-  const localToday = localDayBounds(
-    now.toISOString().slice(0, 10),
-    userTimeZone,
-    userTimeZone
-  );
-  const startRow = localDayBounds(
-    new Date(localToday.startUtc.getTime() - SYNC_HORIZON_DAYS * 86400000)
-      .toISOString()
-      .slice(0, 10),
-    userTimeZone,
-    userTimeZone
-  );
-  const endRow = localDayBounds(
-    new Date(localToday.endUtc.getTime() + SYNC_HORIZON_DAYS * 86400000)
-      .toISOString()
-      .slice(0, 10),
-    userTimeZone,
-    userTimeZone
-  );
-  return { startUtc: startRow.startUtc.toISOString(), endUtc: endRow.endUtc.toISOString() };
-}
+const supabaseCalendarSyncStore: CalendarSyncStore = {
+  getUserTimeZone,
 
-const TOKEN_REFRESH_LEAD_TIME_MS = 90 * 1000;
+  async loadCredentials(
+    connection: CalendarConnectionRow
+  ): Promise<CalendarCredentials> {
+    return {
+      accessToken: connection.access_token
+        ? decryptToken(connection.access_token)
+        : null,
+      refreshToken: connection.refresh_token
+        ? decryptToken(connection.refresh_token)
+        : null,
+    };
+  },
 
-async function getAccessToken(
-  connection: CalendarConnectionRow
-): Promise<{ token: string; refreshed: boolean }> {
-  const expiresAt = connection.expires_at ? new Date(connection.expires_at).getTime() : 0;
-  if (connection.access_token && expiresAt - TOKEN_REFRESH_LEAD_TIME_MS > Date.now()) {
-    return { token: decryptToken(connection.access_token), refreshed: false };
-  }
-  if (!connection.refresh_token) {
-    throw new Error('Connection has no refresh token');
-  }
-  const tokens = await refreshAccessToken(decryptToken(connection.refresh_token));
-  const accessToken = tokens.access_token;
-  const refreshToken = tokens.refresh_token || decryptToken(connection.refresh_token);
-  if (!accessToken) {
-    throw new Error('Token refresh returned no access token');
-  }
-  const expiresAtIso = tokens.expires_in
-    ? new Date(Date.now() + tokens.expires_in * 1000).toISOString()
-    : null;
-  await updateConnectionTokens(connection.id, accessToken, refreshToken, expiresAtIso);
-  return { token: accessToken, refreshed: true };
-}
+  async saveTokens(connectionId, accessToken, refreshToken, expiresAt) {
+    // updateConnectionTokens encrypts both tokens before the database write.
+    await updateConnectionTokens(
+      connectionId,
+      accessToken,
+      refreshToken,
+      expiresAt
+    );
+  },
 
+  listExternalCalendars,
+  syncExternalCalendars,
+  replaceCalendarEvents,
+  updateConnectionSyncStatus,
+};
+
+/**
+ * Syncs one connection. The outcome is the truth: `synced`, `skipped` by the
+ * rate limit, or `failed` with the cached events left in place.
+ */
 export async function syncConnection(
   connection: CalendarConnectionRow,
-  options: { force?: boolean } = {},
-): Promise<SyncResult> {
+  options: { force?: boolean } = {}
+): Promise<CalendarSyncOutcome> {
   if (connection.provider !== 'microsoft') {
-    throw new Error(`Unsupported calendar provider: ${connection.provider}`);
-  }
-
-  if (shouldSkipCalendarSync(connection.last_sync_at, Date.now(), options.force)) {
     return {
-      connectionId: connection.id,
-      eventsUpserted: 0,
-      eventsCancelled: 0,
-      fetchedAt: connection.last_sync_at ?? new Date().toISOString(),
+      status: 'failed',
+      error: `Unsupported calendar provider: ${connection.provider}`,
+      keptCachedEvents: true,
     };
   }
-
-  const userTimeZone = (await getUserTimeZone(connection.user_id)) || 'UTC';
-  const window = computeSyncWindow(userTimeZone);
-  const { token: accessToken } = await getAccessToken(connection);
-
-  // Discover the account's calendars, persist them with their selection
-  // state, then fetch events ONLY from the selected ones — a deselected
-  // calendar (Birthdays, shared calendars, ...) never contributes External
-  // Commitments. Its previously stored events are reconciled to cancelled
-  // below because they are no longer returned.
-  const discovered = normalizeMicrosoftCalendars(
-    await fetchCalendars(accessToken)
-  );
-  const calendars = await planAndPersistCalendars(connection, discovered);
-  const selectedCalendars = calendars.filter((c) => c.selected);
-
-  const normalized: ExternalCalendarEvent[] = [];
-  for (const calendar of selectedCalendars) {
-    const rawEvents = await fetchCalendarEvents(
-      accessToken,
-      calendar.provider_calendar_id,
-      new Date(window.startUtc),
-      new Date(window.endUtc)
-    );
-    normalized.push(
-      ...normalizeMicrosoftEvents(
-        rawEvents,
-        connection.provider_account_id,
-        userTimeZone,
-        calendar.id
-      )
-    );
-  }
-
-  const result = await replaceCalendarEvents(
-    connection.id,
-    connection.user_id,
-    'microsoft',
-    normalized,
-    window
-  );
-
-  const fetchedAt = new Date().toISOString();
-  await updateConnectionSyncStatus(connection.id, 'ok', null, fetchedAt);
-  return {
-    connectionId: connection.id,
-    eventsUpserted: result.upserted,
-    eventsCancelled: result.cancelled,
-    fetchedAt,
-  };
+  return runCalendarSync({
+    connection,
+    adapter: microsoftCalendarProvider,
+    store: supabaseCalendarSyncStore,
+    force: options.force,
+  });
 }
 
 // Discovers and persists the account's calendars without fetching events.
@@ -172,33 +109,18 @@ export async function seedConnectionCalendars(
   if (connection.provider !== 'microsoft') {
     throw new Error(`Unsupported calendar provider: ${connection.provider}`);
   }
-  const { token: accessToken } = await getAccessToken(connection);
-  const discovered = normalizeMicrosoftCalendars(
-    await fetchCalendars(accessToken)
-  );
-  await planAndPersistCalendars(connection, discovered);
-}
-
-async function planAndPersistCalendars(
-  connection: CalendarConnectionRow,
-  discovered: DiscoveredCalendar[]
-): Promise<ExternalCalendarRow[]> {
-  const existing = await listExternalCalendars(connection.id);
-  const plan = planCalendarSelection(discovered, existing);
-  const selectedById = new Map(
-    plan.map((p) => [p.providerCalendarId, p.selected])
-  );
-  return syncExternalCalendars(
-    connection.id,
-    connection.user_id,
-    'microsoft',
-    discovered.map((d) => ({
-      providerCalendarId: d.providerCalendarId,
-      name: d.name,
-      isDefault: d.isDefault,
-      selected: selectedById.get(d.providerCalendarId) ?? false,
-    }))
-  );
+  const accessToken = await resolveAccessToken({
+    connection,
+    adapter: microsoftCalendarProvider,
+    store: supabaseCalendarSyncStore,
+  });
+  const discovered = await microsoftCalendarProvider.listCalendars(accessToken);
+  await planAndPersistCalendars({
+    connection,
+    provider: microsoftCalendarProvider.provider,
+    store: supabaseCalendarSyncStore,
+    discovered,
+  });
 }
 
 export interface CalendarSyncBatch {
@@ -216,35 +138,27 @@ export async function syncAllConnections(
   const errors: CalendarSyncBatch['errors'] = [];
 
   for (const connection of connections) {
-    try {
-      results.push(await syncConnection(connection));
-    } catch (error) {
-      await updateConnectionSyncStatus(
-        connection.id,
-        'error',
-        safeErrorMessage(error)
-      );
+    const outcome = await syncConnection(connection);
+    if (outcome.status === 'failed') {
+      errors.push({ connectionId: connection.id, message: outcome.error });
       await logError(
         'server',
         'calendar:sync',
-        error,
+        new Error(outcome.error),
         { connectionId: connection.id, provider: connection.provider },
         connection.user_id
       );
-      errors.push({
-        connectionId: connection.id,
-        message: safeErrorMessage(error),
-      });
+      continue;
     }
+    results.push(outcome.result);
   }
 
-  return { checked: connections.length, synced: results.length, results, errors };
-}
-
-function safeErrorMessage(error: unknown): string {
-  const message =
-    error instanceof Error ? error.message.split('\n')[0] : String(error);
-  return message.slice(0, 300);
+  return {
+    checked: connections.length,
+    synced: results.length,
+    results,
+    errors,
+  };
 }
 
 export async function clearConnection(
@@ -256,3 +170,5 @@ export async function clearConnection(
     await deleteLegacyOutlookMeetings(userId);
   }
 }
+
+export { safeErrorMessage };
