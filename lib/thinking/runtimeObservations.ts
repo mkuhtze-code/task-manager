@@ -253,7 +253,6 @@ function computeRuntimeObservations(
   const capped = newestFirst.slice(0, RUNTIME_HISTORY_CAP);
   const timeZone = options?.timezone ?? null;
 
-  // Same-day behaviour is measured in the operator's zone, not the runtime's.
   const clusters = buildClusters(capped, { timeZone });
   const behaviourByLabel: Record<string, ClusterBehaviour> = {};
 
@@ -294,7 +293,7 @@ function computeRuntimeObservations(
       userId,
       samples,
       updatedAt,
-      timezone: options?.timezone,
+      timezone: timeZone ?? undefined,
     });
   }
 
@@ -329,6 +328,7 @@ function computeRuntimeObservations(
   if (capped.length >= 2) {
     multiChannel = buildMultiChannelModel({
       userId,
+      timeZone,
       samples: beliefSamplesFromHistory(
         capped.map((h) => ({
           text: h.text,

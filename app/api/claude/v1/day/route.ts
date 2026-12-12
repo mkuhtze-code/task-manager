@@ -49,8 +49,18 @@ function zonedBoundary(day: string, time: string, timeZone: string): Date {
 }
 
 function localWallDate(day: string, hour: string, minute: string): Date {
-  // The capacity engine uses local Date getters for wall-clock arithmetic.
-  // Encode the requested workspace wall clock as UTC fields; durations remain exact.
+  // The capacity and planner engines use local Date getters for wall-clock
+  // arithmetic. Build a Date whose local fields are the requested workspace
+  // wall clock, so the server's own time zone cannot leak into the result.
+  const [year, month, date] = day.split('-').map(Number);
+  return new Date(year, month - 1, date, Number(hour), Number(minute), 0, 0);
+}
+
+/**
+ * The same wall clock encoded in UTC fields. The shared reasoning pipeline
+ * takes its clock in this form; nothing else here should.
+ */
+function wallClockUtc(day: string, hour: string, minute: string): Date {
   return new Date(day + 'T' + hour + ':' + minute + ':00Z');
 }
 
@@ -220,6 +230,9 @@ export async function GET(request: NextRequest) {
     const wallNow = day === today
       ? localWallDate(day, localNow.hour, localNow.minute)
       : localWallDate(day, workStartHour, workStartMinute);
+    const reasoningNow = day === today
+      ? wallClockUtc(day, localNow.hour, localNow.minute)
+      : wallClockUtc(day, workStartHour, workStartMinute);
     const capacityMeetings = day === today
       ? meetings
       : meetings.filter((meeting) => meeting.start_time !== null);
@@ -473,7 +486,7 @@ export async function GET(request: NextRequest) {
       })),
     };
     operationalDayInput = {
-      now: wallNow,
+      now: reasoningNow,
       remainingWindowMins: availableMins,
       workEndMins: planningEndMins,
       history: durationHistory,

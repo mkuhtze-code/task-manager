@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/verifyUser';
+import { checkRateLimit } from '@/lib/ratelimit';
 import { createTeam, listActiveTeams } from '@/lib/teams/service';
 import { createSupabaseTeamStore } from '@/lib/teams/store';
 
@@ -35,6 +36,14 @@ export async function POST(request: NextRequest) {
   const auth = await verifyUser(request);
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
+  }
+
+  const { allowed } = await checkRateLimit(`user:${auth.userId}:teams-create`);
+  if (!allowed) {
+    return NextResponse.json(
+      { error: 'Too many team requests. Try again in a minute.' },
+      { status: 429 }
+    );
   }
 
   let body: { name?: unknown } | null = null;

@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   verifyUser: vi.fn(),
   acceptTeamInvite: vi.fn(),
   createStore: vi.fn(),
+  checkRateLimit: vi.fn(),
 }));
 
 vi.mock('@/lib/verifyUser', () => ({
@@ -15,6 +16,9 @@ vi.mock('@/lib/teams/service', () => ({
 }));
 vi.mock('@/lib/teams/store', () => ({
   createSupabaseTeamStore: (...args: unknown[]) => mocks.createStore(...args),
+}));
+vi.mock('@/lib/ratelimit', () => ({
+  checkRateLimit: (...args: unknown[]) => mocks.checkRateLimit(...args),
 }));
 
 import { POST } from './route';
@@ -39,6 +43,7 @@ describe('POST /api/teams/[teamId]/members/accept', () => {
     vi.clearAllMocks();
     mocks.verifyUser.mockResolvedValue({ ok: true, userId: 'invitee-1' });
     mocks.createStore.mockReturnValue({});
+    mocks.checkRateLimit.mockResolvedValue({ allowed: true, remaining: 19 });
   });
 
   it('accepts the invite and returns the team', async () => {
@@ -59,6 +64,21 @@ describe('POST /api/teams/[teamId]/members/accept', () => {
       userId: 'invitee-1',
       teamId: TEAM,
     });
+    expect(mocks.checkRateLimit).toHaveBeenCalledWith(
+      'user:invitee-1:team-invite-accept'
+    );
+  });
+
+  it('returns 429 and accepts nothing when the per-user limit is reached', async () => {
+    mocks.checkRateLimit.mockResolvedValue({ allowed: false, remaining: 0 });
+
+    const response = await call();
+
+    expect(response.status).toBe(429);
+    expect((await response.json()).error).toBe(
+      'Too many invite requests. Try again in a minute.'
+    );
+    expect(mocks.acceptTeamInvite).not.toHaveBeenCalled();
   });
 
   it('rejects a malformed team id before the service', async () => {

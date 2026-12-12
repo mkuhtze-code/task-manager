@@ -13,6 +13,7 @@ import {
   type HistorySample,
   type ClusterModel,
 } from './clusters';
+import { calendarDayKey } from '@/lib/calendarDay';
 import { median, madScaled } from './stats';
 import {
   authorityFromCleanN,
@@ -66,16 +67,17 @@ export type BeliefBuildSample = {
   outcomeKind?: string | null;
 };
 
-function sameCalendarDay(a: string | null, b: string | null): boolean | null {
+function sameCalendarDay(
+  a: string | null,
+  b: string | null,
+  timeZone?: string | null
+): boolean | null {
   if (!a || !b) return null;
-  const da = new Date(a);
-  const db = new Date(b);
-  if (Number.isNaN(da.getTime()) || Number.isNaN(db.getTime())) return null;
-  return (
-    da.getFullYear() === db.getFullYear() &&
-    da.getMonth() === db.getMonth() &&
-    da.getDate() === db.getDate()
-  );
+  // One shared day-key implementation, so this model and the runtime
+  // observations cannot disagree about which calendar day an instant is on.
+  const keyA = calendarDayKey(a, timeZone);
+  if (keyA == null) return null;
+  return keyA === calendarDayKey(b, timeZone);
 }
 
 function isCleanDuration(s: BeliefBuildSample): boolean {
@@ -120,7 +122,8 @@ function beliefFromSamples(
   key: string,
   label: string,
   clusterId: string | null,
-  samples: BeliefBuildSample[]
+  samples: BeliefBuildSample[],
+  timeZone?: string | null
 ): MultiChannelBelief {
   const total = samples.length;
   const clean = samples.filter(isCleanDuration);
@@ -138,7 +141,7 @@ function beliefFromSamples(
   let sameDayHits = 0;
   let sameDayTotal = 0;
   for (const s of samples) {
-    const same = sameCalendarDay(s.createdAt ?? null, s.completedAt ?? null);
+    const same = sameCalendarDay(s.createdAt ?? null, s.completedAt ?? null, timeZone);
     if (same == null) continue;
     sameDayTotal += 1;
     if (same) sameDayHits += 1;
@@ -157,7 +160,7 @@ function beliefFromSamples(
       carryDenom += 1;
       if (isFragile(s)) fragileHits += 1;
     } else {
-      const same = sameCalendarDay(s.createdAt ?? null, s.completedAt ?? null);
+      const same = sameCalendarDay(s.createdAt ?? null, s.completedAt ?? null, timeZone);
       if (same === false) {
         carryHits += 1;
         carryDenom += 1;
@@ -227,6 +230,8 @@ export function buildMultiChannelModel(params: {
   userId: string;
   samples: BeliefBuildSample[];
   updatedAt?: string;
+  /** Zone that defines a calendar day for same-day and carry evidence. */
+  timeZone?: string | null;
 }): MultiChannelModel {
   const updatedAt = params.updatedAt ?? new Date().toISOString();
   const history = toHistorySamples(params.samples);
@@ -248,11 +253,18 @@ export function buildMultiChannelModel(params: {
       c.clusterId,
       c.label || 'cluster',
       c.clusterId,
-      membersByCluster.get(c.clusterId) ?? []
+      membersByCluster.get(c.clusterId) ?? [],
+      params.timeZone
     );
   });
 
-  const global = beliefFromSamples('global', 'all work', null, params.samples);
+  const global = beliefFromSamples(
+    'global',
+    'all work',
+    null,
+    params.samples,
+    params.timeZone
+  );
 
   return {
     userId: params.userId,
