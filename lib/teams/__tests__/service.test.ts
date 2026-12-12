@@ -5,7 +5,12 @@ import {
   createTeam,
   inviteTeamMember,
 } from '../service';
-import type { TeamMemberWrite, TeamSettings, TeamStore } from '../store';
+import type {
+  AcceptInviteResult,
+  TeamMemberWrite,
+  TeamSettings,
+  TeamStore,
+} from '../store';
 
 const OWNER = 'owner-1';
 const ADMIN = 'admin-1';
@@ -60,12 +65,29 @@ class FakeStore implements TeamStore {
     this.members.push(created);
     return created;
   }
-  async activateMember(input: { team_id: string; user_id: string }) {
+  async acceptInvite(input: {
+    team_id: string;
+    user_id: string;
+    max_seats: number;
+  }): Promise<AcceptInviteResult> {
+    const team = this.teams.find((row) => row.id === input.team_id);
+    if (!team) return { outcome: 'not_found' };
+
     const member = await this.getMembership(input.team_id, input.user_id);
-    if (!member || member.status !== 'invited') return null;
+    if (!member) return { outcome: 'not_invited' };
+    if (member.status === 'active') return { outcome: 'already_active' };
+    if (member.status !== 'invited') return { outcome: 'not_invited' };
+
+    const active = this.members.filter(
+      (row) => row.team_id === input.team_id && row.status === 'active'
+    );
+    const ownerHasRow = active.some((row) => row.user_id === team.owner_id);
+    const seats = active.length + (ownerHasRow ? 0 : 1);
+    if (seats >= input.max_seats) return { outcome: 'full' };
+
     member.status = 'active';
     member.joined_at = '2026-02-01T00:00:00.000Z';
-    return { ...member };
+    return { outcome: 'joined', member: { ...member } };
   }
 }
 
@@ -494,14 +516,25 @@ describe('acceptTeamInvite', () => {
     );
   });
 
-  it('returns 409 if the invite changes before the write', async () => {
+  it('returns 409 if the invite becomes active before the write', async () => {
     const store = new FakeStore();
     seedTeam(store);
     addMember(store, INVITEE, 'member', 'invited');
-    store.activateMember = async () => null;
+    store.acceptInvite = async () => ({ outcome: 'already_active' });
 
     const result = await accept(store);
 
     expect(result).toMatchObject({ ok: false, status: 409 });
+  });
+
+  it('returns 404 if the invite is removed before the write', async () => {
+    const store = new FakeStore();
+    seedTeam(store);
+    addMember(store, INVITEE, 'member', 'invited');
+    store.acceptInvite = async () => ({ outcome: 'not_invited' });
+
+    const result = await accept(store);
+
+    expect(result).toMatchObject({ ok: false, status: 404 });
   });
 });

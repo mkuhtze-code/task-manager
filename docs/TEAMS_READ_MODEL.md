@@ -1,6 +1,6 @@
 # Teams read model (PR 10)
 
-**Status:** current as of PR 10 (2026-12-12)
+**Status:** current as of PR 13 (2026-12-13)
 **Scope:** schema, RLS and read rules only. No routes and no UI.
 
 ## 1. Owner truth
@@ -147,6 +147,11 @@ member, invited, removed, outsider, free account and OAuth client. It applies th
 migration twice, so a rerun must hold. The CI job `Team RLS (real Postgres)` runs it
 against PostgreSQL 16 on every push and pull request.
 
+`scripts/test-team-accept-atomic.mjs` runs the atomic accept check on the same kind
+of disposable PostgreSQL. It starts two accepts at once with one free seat and
+checks that one joins, one gets `full`, and the team holds five seats. It also
+checks that only the service role may call the function.
+
 `scripts/test-teams-rls-supabase.mjs` runs the same scenario on a disposable hosted
 Supabase project. It uses the hosted `auth.users` table and the hosted `auth.uid()` and
 `auth.jwt()` functions, not stubs. It applies `supabase/schema.sql` and the 49 older
@@ -203,24 +208,29 @@ The one-team limit and the five-seat limit are route checks, not database rules.
 concurrent create requests from the same paid account can both pass. PR 16 owns any
 stronger rule. The email lookup pages the auth admin list until its last page.
 
-## 9. Accept an invite (PR 12)
+## 9. Accept an invite (PR 12, atomic in PR 13)
 
 `POST /api/teams/[teamId]/members/accept` has no body. The caller must hold an
 `invited` row for that team. The route never reads a user id from the body.
 
 - No row, or a removed row -> 404.
 - An active row -> 409; the caller is already a member.
-- The route reads the team, all membership rows and the owner's plan.
-- `countActiveSeats` counts every active row, plus the owner when they have no active
-  row. Invited and removed rows do not count.
-- `canAddTeamMember` must allow the join. A free owner plan -> 403. A full team ->
-  409. In both cases the row stays `invited`.
-- The store sets the row to `active` only if it is still `invited`, and sets
-  `joined_at` to the join time. A row that changed -> 409.
+- The route reads the team and the owner's plan. A free owner plan -> 403.
+- The service calls `public.accept_team_invite`, and the database does the seat
+  check and the write in one transaction.
+- The function locks the team row first. Two accepts for one team wait in turn.
+  It counts every active row, plus the owner when they have no active row.
+  Invited and removed rows do not count. A full team -> 409, and the row stays
+  `invited`.
+- The function sets the row to `active` only if it is still `invited`, and sets
+  `joined_at` to the join time.
 - Returns 200 with the team read model. The caller now appears as an active member
   and `activeSeats` includes them.
 
-Not built in PR 12: no decline flow, no invite list route, no screen and no invite
-email. The seat check is read-then-write: two different invites can accept at the
-same time and both pass when one seat is free. A later transaction can close that
-gap.
+Only the service role may execute the function. Direct Data API calls cannot skip
+the plan check or pass a different seat limit. A different account still cannot
+accept another person's invite, because the service passes the verified caller id.
+
+Not built in PR 12 or PR 13: no decline flow, no invite list route, no screen and
+no invite email. The guarantee covers the accept route. A direct Data API insert of
+an active row by an admin is outside it; PR 16 owns a stronger database rule.

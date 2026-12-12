@@ -4,7 +4,6 @@ import {
 } from './entitlements';
 import {
   buildTeamReadModel,
-  countActiveSeats,
   getTeamForUser,
   type TeamMemberRow,
   type TeamReadModel,
@@ -140,19 +139,19 @@ export async function inviteTeamMember(
 }
 
 /**
- * The invited person accepts their own invite. The seat count is checked again
- * with the owner's current plan, because pending invites do not hold seats and
- * the plan may have changed since the invite. If the check fails, the row stays
- * invited. The caller can only touch their own row.
+ * The invited person accepts their own invite. The database function checks
+ * the seat count and activates the row in one transaction under a lock on the
+ * team, so two accepts cannot both take the last seat. The owner's plan is
+ * read here because pending invites do not hold seats and the plan may have
+ * changed since the invite. If the check fails, the row stays invited. The
+ * caller can only touch their own row.
  */
 export async function acceptTeamInvite(
   store: TeamStore,
   input: { userId: string; teamId: string }
 ): Promise<TeamServiceResult<TeamReadModel>> {
   const membership = await store.getMembership(input.teamId, input.userId);
-  if (!membership || membership.status === 'removed') {
-    return fail(404, 'No invite found for this team.');
-  }
+  if (!membership) return fail(404, 'No invite found for this team.');
   if (membership.status === 'active') {
     return fail(409, 'You are already a member of this team.');
   }
@@ -160,10 +159,7 @@ export async function acceptTeamInvite(
     return fail(404, 'No invite found for this team.');
   }
 
-  const [teams, members] = await Promise.all([
-    store.listTeams([input.teamId]),
-    store.listTeamMembers([input.teamId]),
-  ]);
+  const teams = await store.listTeams([input.teamId]);
   const team = teams[0];
   if (!team) return fail(404, 'Team not found.');
 
@@ -172,27 +168,32 @@ export async function acceptTeamInvite(
     accountTier: settings?.account_tier,
     billingStatus: settings?.billing_status,
   });
-  const seat = canAddTeamMember({
-    entitlements,
-    activeSeats: countActiveSeats(team, members),
-  });
-  if (!seat.allowed) {
-    return seatFailure(seat.reason, entitlements.maxSeatsPerTeam);
+  if (!entitlements.canCreateTeam || entitlements.maxSeatsPerTeam === 0) {
+    return seatFailure('no_team_plan', entitlements.maxSeatsPerTeam);
   }
 
-  const activated = await store.activateMember({
+  const accepted = await store.acceptInvite({
     team_id: input.teamId,
     user_id: input.userId,
+    max_seats: entitlements.maxSeatsPerTeam,
   });
-  if (!activated) return fail(409, 'This invite is no longer valid.');
+  if (accepted.outcome === 'full') {
+    return seatFailure('seat_limit_reached', entitlements.maxSeatsPerTeam);
+  }
+  if (accepted.outcome === 'already_active') {
+    return fail(409, 'You are already a member of this team.');
+  }
+  if (accepted.outcome === 'not_invited') {
+    return fail(404, 'No invite found for this team.');
+  }
+  if (accepted.outcome === 'not_found') {
+    return fail(404, 'Team not found.');
+  }
 
+  const members = await store.listTeamMembers([input.teamId]);
   const model = buildTeamReadModel({
     team,
-    members: members.map((row) =>
-      row.team_id === input.teamId && row.user_id === input.userId
-        ? activated
-        : row
-    ),
+    members,
     viewerId: input.userId,
   });
   if (!model) return fail(500, 'The team could not be read back.');

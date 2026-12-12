@@ -124,6 +124,13 @@ jobs:
         env:
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/dokkit_test
 
+      # Two accepts start together with one free seat. The team row lock must
+      # let one join and make the other fail as full.
+      - name: Prove the accept seat check is atomic
+        run: node scripts/test-team-accept-atomic.mjs
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/dokkit_test
+
   visual:
     name: Visual + interaction (Playwright)
     runs-on: ubuntu-latest
