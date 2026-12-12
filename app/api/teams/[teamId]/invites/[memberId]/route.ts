@@ -1,0 +1,86 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { verifyUser } from '@/lib/verifyUser';
+import { cancelTeamInvite, resendTeamInvite } from '@/lib/teams/service';
+import { createSupabaseTeamStore } from '@/lib/teams/store';
+import { isTeamId, isUserId } from '@/lib/teams/validation';
+import { sendTeamInviteEmail } from '@/lib/teams/inviteEmail';
+
+export const runtime = 'nodejs';
+
+type Params = { params: { teamId: string; memberId: string } };
+
+function badIds(params: Params['params']): NextResponse | null {
+  if (!isTeamId(params.teamId)) {
+    return NextResponse.json({ error: 'A valid team id is required.' }, { status: 400 });
+  }
+  if (!isUserId(params.memberId)) {
+    return NextResponse.json({ error: 'A valid member id is required.' }, { status: 400 });
+  }
+  return null;
+}
+
+/** Send the invite email again. The row stays invited if the send fails. */
+export async function POST(request: NextRequest, { params }: Params) {
+  const auth = await verifyUser(request);
+  if (!auth.ok) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
+  }
+  const invalid = badIds(params);
+  if (invalid) return invalid;
+
+  try {
+    const result = await resendTeamInvite(
+      createSupabaseTeamStore(),
+      {
+        actorId: auth.userId,
+        teamId: params.teamId,
+        memberId: params.memberId,
+      },
+      sendTeamInviteEmail
+    );
+    if (!result.ok) {
+      return NextResponse.json({ error: result.error }, { status: result.status });
+    }
+    return NextResponse.json(
+      { emailSent: result.value.emailSent },
+      { status: 200, headers: { 'Cache-Control': 'no-store' } }
+    );
+  } catch (error) {
+    console.error('[api/teams/invites] resend failed', error);
+    return NextResponse.json(
+      { error: 'Could not resend this invite.' },
+      { status: 500 }
+    );
+  }
+}
+
+/** Cancel one pending invite and return the remaining invites. */
+export async function DELETE(request: NextRequest, { params }: Params) {
+  const auth = await verifyUser(request);
+  if (!auth.ok) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
+  }
+  const invalid = badIds(params);
+  if (invalid) return invalid;
+
+  try {
+    const result = await cancelTeamInvite(createSupabaseTeamStore(), {
+      actorId: auth.userId,
+      teamId: params.teamId,
+      memberId: params.memberId,
+    });
+    if (!result.ok) {
+      return NextResponse.json({ error: result.error }, { status: result.status });
+    }
+    return NextResponse.json(
+      { invites: result.value },
+      { status: 200, headers: { 'Cache-Control': 'no-store' } }
+    );
+  } catch (error) {
+    console.error('[api/teams/invites] cancel failed', error);
+    return NextResponse.json(
+      { error: 'Could not cancel this invite.' },
+      { status: 500 }
+    );
+  }
+}

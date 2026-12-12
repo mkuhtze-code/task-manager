@@ -2,17 +2,26 @@
 
 import { useState } from 'react';
 import { authedSend } from '@/lib/authedFetch';
-import type { TeamDetail, TeamMemberDetail } from '@/lib/teams/readModel';
+import type {
+  TeamDetail,
+  TeamInviteDetail,
+  TeamMemberDetail,
+} from '@/lib/teams/readModel';
 
 type MemberResponse = { team?: TeamDetail; error?: string };
+type ResendResponse = { emailSent?: boolean; error?: string };
+type InvitesResponse = { invites?: TeamInviteDetail[]; error?: string };
 
 function roleText(member: TeamMemberDetail): string {
   if (member.isOwner) return 'Owner';
   return member.role === 'admin' ? 'Admin' : 'Member';
 }
 
-function nameText(member: TeamMemberDetail): string {
-  return member.displayName || member.email || 'Teammate';
+function nameText(person: {
+  displayName: string | null;
+  email: string | null;
+}): string {
+  return person.displayName || person.email || 'Teammate';
 }
 
 /** The team home: name, your role, seats and the active members. */
@@ -25,8 +34,11 @@ export default function TeamDetailView({
 }) {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [inviteBusyId, setInviteBusyId] = useState<string | null>(null);
+  const [confirmInviteId, setConfirmInviteId] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
+  const pendingInvites = team.pendingInvites ?? [];
 
   const viewerText =
     team.viewerRole === 'owner'
@@ -70,6 +82,60 @@ export default function TeamDetailView({
       setError('Could not update this member.');
     } finally {
       setBusyId(null);
+    }
+  }
+
+  async function resend(invite: TeamInviteDetail) {
+    setInviteBusyId(invite.userId);
+    setNotice('');
+    setError('');
+    try {
+      const res = await authedSend<ResendResponse>(
+        `/api/teams/${team.id}/invites/${invite.userId}`,
+        'POST',
+        {}
+      );
+      if (!res.ok) {
+        setError(res.data.error || 'Could not resend this invite.');
+        return;
+      }
+      setNotice(
+        res.data.emailSent
+          ? 'Invite sent again.'
+          : 'The email did not send. The invite is still here.'
+      );
+    } catch {
+      setError('Could not resend this invite.');
+    } finally {
+      setInviteBusyId(null);
+    }
+  }
+
+  async function cancelInvite(invite: TeamInviteDetail) {
+    setInviteBusyId(invite.userId);
+    setNotice('');
+    setError('');
+    try {
+      const res = await authedSend<InvitesResponse>(
+        `/api/teams/${team.id}/invites/${invite.userId}`,
+        'DELETE'
+      );
+      if (!res.ok) {
+        setError(res.data.error || 'Could not cancel this invite.');
+        return;
+      }
+      onChange?.({
+        ...team,
+        pendingInvites:
+          res.data.invites ??
+          pendingInvites.filter((row) => row.userId !== invite.userId),
+      });
+      setNotice('Invite cancelled.');
+      setConfirmInviteId(null);
+    } catch {
+      setError('Could not cancel this invite.');
+    } finally {
+      setInviteBusyId(null);
     }
   }
 
@@ -168,6 +234,78 @@ export default function TeamDetailView({
           ))}
         </ul>
       </section>
+
+      {team.canManageMembers ? (
+        <section className="account-card team-card">
+          <h2 className="account-card-heading">Pending invites</h2>
+          {pendingInvites.length === 0 ? (
+            <p className="team-empty">No pending invites.</p>
+          ) : (
+            <ul className="team-member-list">
+              {pendingInvites.map((invite) => {
+                const inviteName = nameText(invite);
+                return (
+                  <li key={invite.userId} className="team-member">
+                    <div className="team-member-main">
+                      <strong className="team-member-name">{inviteName}</strong>
+                      {invite.email && invite.email !== inviteName ? (
+                        <span className="team-member-email">{invite.email}</span>
+                      ) : null}
+                    </div>
+                    <div className="team-member-side">
+                      <span className="team-member-role">
+                        {invite.role === 'admin' ? 'Admin' : 'Member'}
+                      </span>
+                      <div className="team-member-actions">
+                        <button
+                          type="button"
+                          className="team-action"
+                          disabled={inviteBusyId !== null}
+                          aria-label={`Resend invite to ${inviteName}`}
+                          onClick={() => resend(invite)}
+                        >
+                          Resend
+                        </button>
+                        {confirmInviteId === invite.userId ? (
+                          <>
+                            <button
+                              type="button"
+                              className="team-action team-action-danger"
+                              disabled={inviteBusyId !== null}
+                              aria-label={`Confirm cancel invite to ${inviteName}`}
+                              onClick={() => cancelInvite(invite)}
+                            >
+                              Confirm cancel
+                            </button>
+                            <button
+                              type="button"
+                              className="team-action"
+                              disabled={inviteBusyId !== null}
+                              onClick={() => setConfirmInviteId(null)}
+                            >
+                              Back
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            className="team-action team-action-danger"
+                            disabled={inviteBusyId !== null}
+                            aria-label={`Cancel invite to ${inviteName}`}
+                            onClick={() => setConfirmInviteId(invite.userId)}
+                          >
+                            Cancel invite
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      ) : null}
     </div>
   );
 }

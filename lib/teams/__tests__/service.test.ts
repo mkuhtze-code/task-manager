@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { TeamMemberRow, TeamRow } from '../readModel';
 import {
   acceptTeamInvite,
+  cancelTeamInvite,
   changeTeamMemberRole,
   createTeam,
   getTeamDetail,
@@ -9,6 +10,7 @@ import {
   listActiveTeams,
   listTeamInvites,
   removeTeamMember,
+  resendTeamInvite,
 } from '../service';
 import type {
   AcceptInviteResult,
@@ -106,6 +108,18 @@ class FakeStore implements TeamStore {
         member.team_id === input.team_id &&
         member.user_id === input.user_id &&
         member.status === 'active'
+    );
+    if (!row) return false;
+    row.status = 'removed';
+    return true;
+  }
+
+  async cancelInvite(input: { team_id: string; user_id: string }) {
+    const row = this.members.find(
+      (member) =>
+        member.team_id === input.team_id &&
+        member.user_id === input.user_id &&
+        member.status === 'invited'
     );
     if (!row) return false;
     row.status = 'removed';
@@ -805,6 +819,157 @@ describe('removeTeamMember', () => {
     });
 
     expect(result).toMatchObject({ ok: false, status: 409 });
+  });
+});
+
+describe('getTeamDetail invites', () => {
+  it('shows pending invites to a manager and hides them from a member', async () => {
+    const store = new FakeStore();
+    seedTeam(store);
+    addMember(store, ADMIN, 'admin');
+    addMember(store, MEMBER, 'member');
+    addMember(store, INVITEE, 'member', 'invited');
+    store.identities.set(INVITEE, {
+      email: 'invitee@test.local',
+      displayName: 'Invited Person',
+    });
+
+    const manager = await getTeamDetail(store, ADMIN, TEAM);
+    expect(manager?.pendingInvites).toEqual([
+      {
+        userId: INVITEE,
+        role: 'member',
+        email: 'invitee@test.local',
+        displayName: 'Invited Person',
+      },
+    ]);
+
+    const plain = await getTeamDetail(store, MEMBER, TEAM);
+    expect(plain?.pendingInvites).toEqual([]);
+  });
+});
+
+describe('resendTeamInvite', () => {
+  it('sends the email again and keeps the row invited', async () => {
+    const store = new FakeStore();
+    seedTeam(store);
+    addMember(store, ADMIN, 'admin');
+    addMember(store, INVITEE, 'member', 'invited');
+    store.identities.set(INVITEE, {
+      email: 'invitee@test.local',
+      displayName: null,
+    });
+    const sent: unknown[] = [];
+
+    const result = await resendTeamInvite(
+      store,
+      { actorId: ADMIN, teamId: TEAM, memberId: INVITEE },
+      async (invite) => {
+        sent.push(invite);
+      }
+    );
+
+    expect(result).toMatchObject({ ok: true, value: { emailSent: true } });
+    expect(sent).toEqual([
+      { to: 'invitee@test.local', teamName: 'Crew', role: 'member' },
+    ]);
+    expect(store.members.find((row) => row.user_id === INVITEE)?.status).toBe(
+      'invited'
+    );
+  });
+
+  it('keeps the invite when the resend fails', async () => {
+    const store = new FakeStore();
+    seedTeam(store);
+    addMember(store, ADMIN, 'admin');
+    addMember(store, INVITEE, 'member', 'invited');
+    store.identities.set(INVITEE, {
+      email: 'invitee@test.local',
+      displayName: null,
+    });
+
+    const result = await resendTeamInvite(
+      store,
+      { actorId: ADMIN, teamId: TEAM, memberId: INVITEE },
+      async () => {
+        throw new Error('mail down');
+      }
+    );
+
+    expect(result).toMatchObject({ ok: true, value: { emailSent: false } });
+    expect(store.members.find((row) => row.user_id === INVITEE)?.status).toBe(
+      'invited'
+    );
+  });
+
+  it('blocks a plain member and a missing invite', async () => {
+    const store = new FakeStore();
+    seedTeam(store);
+    addMember(store, MEMBER, 'member');
+    addMember(store, INVITEE, 'member', 'invited');
+    store.identities.set(INVITEE, {
+      email: 'invitee@test.local',
+      displayName: null,
+    });
+
+    expect(
+      await resendTeamInvite(store, {
+        actorId: MEMBER,
+        teamId: TEAM,
+        memberId: INVITEE,
+      })
+    ).toMatchObject({ ok: false, status: 403 });
+    expect(
+      await resendTeamInvite(store, {
+        actorId: OWNER,
+        teamId: TEAM,
+        memberId: MEMBER,
+      })
+    ).toMatchObject({ ok: false, status: 404 });
+  });
+});
+
+describe('cancelTeamInvite', () => {
+  it('marks the invite removed and returns the remaining invites', async () => {
+    const store = new FakeStore();
+    seedTeam(store);
+    addMember(store, ADMIN, 'admin');
+    addMember(store, INVITEE, 'member', 'invited');
+    addMember(store, 'invitee-2', 'member', 'invited');
+
+    const result = await cancelTeamInvite(store, {
+      actorId: OWNER,
+      teamId: TEAM,
+      memberId: INVITEE,
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.map((row) => row.userId)).toEqual(['invitee-2']);
+    expect(store.members.find((row) => row.user_id === INVITEE)?.status).toBe(
+      'removed'
+    );
+    expect(
+      await acceptTeamInvite(store, { userId: INVITEE, teamId: TEAM })
+    ).toMatchObject({ ok: false, status: 404 });
+  });
+
+  it('blocks a plain member', async () => {
+    const store = new FakeStore();
+    seedTeam(store);
+    addMember(store, MEMBER, 'member');
+    addMember(store, INVITEE, 'member', 'invited');
+
+    expect(
+      await cancelTeamInvite(store, {
+        actorId: MEMBER,
+        teamId: TEAM,
+        memberId: INVITEE,
+      })
+    ).toMatchObject({ ok: false, status: 403 });
+    expect(store.members.find((row) => row.user_id === INVITEE)?.status).toBe(
+      'invited'
+    );
   });
 });
 

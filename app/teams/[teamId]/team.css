@@ -63,6 +63,13 @@
   padding: 18px;
 }
 
+.team-portal .team-empty {
+  margin: 10px 0 0;
+  color: var(--ink-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
 .team-portal .team-member-list {
   display: grid;
   gap: 8px;

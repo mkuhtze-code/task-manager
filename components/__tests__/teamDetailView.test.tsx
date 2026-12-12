@@ -21,6 +21,7 @@ const TEAM: TeamDetail = {
   canManageMembers: true,
   canDeleteTeam: false,
   activeSeats: 3,
+  pendingInvites: [],
   members: [
     {
       userId: 'owner-1',
@@ -48,6 +49,18 @@ const TEAM: TeamDetail = {
       joinedAt: null,
       displayName: null,
       email: 'riley@test.local',
+    },
+  ],
+};
+
+const INVITED_TEAM: TeamDetail = {
+  ...TEAM,
+  pendingInvites: [
+    {
+      userId: 'invitee-1',
+      role: 'member',
+      email: 'invitee@test.local',
+      displayName: null,
     },
   ],
 };
@@ -128,6 +141,86 @@ describe('TeamDetailView', () => {
     );
     const status = await screen.findByRole('status');
     expect(status.textContent).toBe('Member removed.');
+  });
+
+  it('lists pending invites to a manager and resends one', async () => {
+    mocks.authedSend.mockResolvedValue({
+      ok: true,
+      status: 200,
+      data: { emailSent: true },
+    });
+    render(<TeamDetailView team={INVITED_TEAM} onChange={vi.fn()} />);
+
+    expect(screen.getByText('Pending invites')).toBeTruthy();
+    expect(screen.getByText('invitee@test.local')).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Resend invite to invitee@test.local',
+      })
+    );
+
+    await waitFor(() =>
+      expect(mocks.authedSend).toHaveBeenCalledWith(
+        '/api/teams/team-1/invites/invitee-1',
+        'POST',
+        {}
+      )
+    );
+    const status = await screen.findByRole('status');
+    expect(status.textContent).toBe('Invite sent again.');
+  });
+
+  it('asks before cancelling an invite', async () => {
+    const onChange = vi.fn();
+    mocks.authedSend.mockResolvedValue({
+      ok: true,
+      status: 200,
+      data: { invites: [] },
+    });
+    render(<TeamDetailView team={INVITED_TEAM} onChange={onChange} />);
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Cancel invite to invitee@test.local',
+      })
+    );
+    expect(mocks.authedSend).not.toHaveBeenCalled();
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Confirm cancel invite to invitee@test.local',
+      })
+    );
+
+    await waitFor(() => expect(mocks.authedSend).toHaveBeenCalled());
+    const [url, method] = mocks.authedSend.mock.calls[0];
+    expect(url).toBe('/api/teams/team-1/invites/invitee-1');
+    expect(method).toBe('DELETE');
+    expect(onChange).toHaveBeenCalledWith({
+      ...INVITED_TEAM,
+      pendingInvites: [],
+    });
+    const status = await screen.findByRole('status');
+    expect(status.textContent).toBe('Invite cancelled.');
+  });
+
+  it('hides pending invites from a plain member', () => {
+    const plain: TeamDetail = {
+      ...TEAM,
+      viewerRole: 'member',
+      canManageMembers: false,
+      members: TEAM.members.map((member) =>
+        member.userId === 'member-1'
+          ? { ...member, isViewer: true }
+          : member
+      ),
+    };
+    render(<TeamDetailView team={plain} />);
+
+    expect(screen.queryByText('Pending invites')).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Make admin riley@test.local' })
+    ).toBeNull();
   });
 
   it('shows the service error and keeps the member', async () => {
