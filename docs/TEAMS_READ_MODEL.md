@@ -266,8 +266,9 @@ person needs no invite link. A rejected accept shows the server message and leav
 the invite in the list. The empty state says `No pending invites.`
 
 `components/__tests__/teamInvites.test.tsx` covers the list, the accept action,
-the rejected accept and the empty state with mocked fetches. No live Supabase or
-browser run was made for this layer.
+the rejected accept and the empty state with mocked fetches. The screen was
+checked in a browser with a mock session and mock invites. No live Supabase run
+or live invite flow was made.
 
 Not built in PR 14: no decline flow, no invite email, no active team list, no
 member list and no team screen. The active team list would be the next read surface.
