@@ -49,6 +49,16 @@
   line-height: 1.45;
 }
 
+.team-portal .team-notice {
+  margin: 2px 0 0;
+  padding: 9px 12px;
+  border-left: 3px solid var(--family-accent);
+  background: color-mix(in srgb, var(--family-accent) 7%, var(--surface));
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
 .team-portal .team-card {
   padding: 18px;
 }
@@ -111,11 +121,58 @@
   white-space: nowrap;
 }
 
+.team-portal .team-member-side {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+}
+
 .team-portal .team-member-role {
   flex: none;
   color: var(--ink-muted);
   font-size: 11px;
   font-weight: 620;
+}
+
+.team-portal .team-member-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 5px;
+}
+
+.team-portal .team-action {
+  min-height: 30px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--ink-muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.team-portal .team-action:hover:not(:disabled) {
+  border-color: var(--steel);
+  color: var(--ink);
+}
+
+.team-portal .team-action:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.team-portal .team-action-danger {
+  color: #a94747;
+}
+
+.team-portal .team-action-danger:hover:not(:disabled) {
+  border-color: #b34d4d;
+  background: color-mix(in srgb, #b34d4d 7%, var(--surface));
+  color: #8f3636;
 }
 
 @media (max-width: 520px) {
@@ -126,6 +183,15 @@
   .team-portal .team-member {
     align-items: flex-start;
     flex-direction: column;
-    gap: 6px;
+    gap: 10px;
+  }
+
+  .team-portal .team-member-side {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .team-portal .team-member-actions {
+    justify-content: flex-start;
   }
 }

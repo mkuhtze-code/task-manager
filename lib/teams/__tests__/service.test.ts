@@ -1,12 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { TeamMemberRow, TeamRow } from '../readModel';
 import {
   acceptTeamInvite,
+  changeTeamMemberRole,
   createTeam,
   getTeamDetail,
   inviteTeamMember,
   listActiveTeams,
   listTeamInvites,
+  removeTeamMember,
 } from '../service';
 import type {
   AcceptInviteResult,
@@ -82,6 +84,34 @@ class FakeStore implements TeamStore {
     this.members.push(created);
     return created;
   }
+  async updateMemberRole(input: {
+    team_id: string;
+    user_id: string;
+    role: 'admin' | 'member';
+  }) {
+    const row = this.members.find(
+      (member) =>
+        member.team_id === input.team_id &&
+        member.user_id === input.user_id &&
+        member.status === 'active'
+    );
+    if (!row) return null;
+    row.role = input.role;
+    return { ...row };
+  }
+
+  async removeMember(input: { team_id: string; user_id: string }) {
+    const row = this.members.find(
+      (member) =>
+        member.team_id === input.team_id &&
+        member.user_id === input.user_id &&
+        member.status === 'active'
+    );
+    if (!row) return false;
+    row.status = 'removed';
+    return true;
+  }
+
   async acceptInvite(input: {
     team_id: string;
     user_id: string;
@@ -605,6 +635,176 @@ describe('acceptTeamInvite', () => {
     const result = await accept(store);
 
     expect(result).toMatchObject({ ok: false, status: 404 });
+  });
+});
+
+describe('changeTeamMemberRole', () => {
+  it('lets the owner promote a member to admin', async () => {
+    const store = new FakeStore();
+    seedTeam(store);
+    addMember(store, ADMIN, 'admin');
+    addMember(store, MEMBER, 'member');
+
+    const result = await changeTeamMemberRole(store, {
+      actorId: OWNER,
+      teamId: TEAM,
+      memberId: MEMBER,
+      role: 'admin',
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(store.members.find((row) => row.user_id === MEMBER)?.role).toBe('admin');
+    expect(
+      result.value.members.find((row) => row.userId === MEMBER)?.role
+    ).toBe('admin');
+  });
+
+  it('lets an admin manage a member but not another admin', async () => {
+    const store = new FakeStore();
+    seedTeam(store);
+    addMember(store, ADMIN, 'admin');
+    addMember(store, 'admin-2', 'admin');
+    addMember(store, MEMBER, 'member');
+
+    const demote = await changeTeamMemberRole(store, {
+      actorId: ADMIN,
+      teamId: TEAM,
+      memberId: MEMBER,
+      role: 'admin',
+    });
+    expect(demote.ok).toBe(true);
+
+    const peer = await changeTeamMemberRole(store, {
+      actorId: ADMIN,
+      teamId: TEAM,
+      memberId: 'admin-2',
+      role: 'member',
+    });
+    expect(peer).toMatchObject({ ok: false, status: 403 });
+    expect(store.members.find((row) => row.user_id === 'admin-2')?.role).toBe(
+      'admin'
+    );
+  });
+
+  it('blocks the owner, self and a plain member', async () => {
+    const store = new FakeStore();
+    seedTeam(store);
+    addMember(store, ADMIN, 'admin');
+    addMember(store, MEMBER, 'member');
+
+    expect(
+      await changeTeamMemberRole(store, {
+        actorId: OWNER,
+        teamId: TEAM,
+        memberId: OWNER,
+        role: 'member',
+      })
+    ).toMatchObject({ ok: false, status: 403 });
+    expect(
+      await changeTeamMemberRole(store, {
+        actorId: ADMIN,
+        teamId: TEAM,
+        memberId: ADMIN,
+        role: 'member',
+      })
+    ).toMatchObject({ ok: false, status: 409 });
+    expect(
+      await changeTeamMemberRole(store, {
+        actorId: MEMBER,
+        teamId: TEAM,
+        memberId: 'member-2',
+        role: 'admin',
+      })
+    ).toMatchObject({ ok: false, status: 403 });
+  });
+
+  it('rejects a bad role before any write', async () => {
+    const store = new FakeStore();
+    seedTeam(store);
+    addMember(store, MEMBER, 'member');
+
+    const result = await changeTeamMemberRole(store, {
+      actorId: OWNER,
+      teamId: TEAM,
+      memberId: MEMBER,
+      role: 'owner',
+    });
+
+    expect(result).toMatchObject({ ok: false, status: 400 });
+    expect(store.members.find((row) => row.user_id === MEMBER)?.role).toBe(
+      'member'
+    );
+  });
+});
+
+describe('removeTeamMember', () => {
+  it('marks the row removed, frees the seat and blocks access', async () => {
+    const store = new FakeStore();
+    seedTeam(store);
+    addMember(store, ADMIN, 'admin');
+    addMember(store, MEMBER, 'member');
+
+    const result = await removeTeamMember(store, {
+      actorId: OWNER,
+      teamId: TEAM,
+      memberId: MEMBER,
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.activeSeats).toBe(2);
+    expect(store.members.find((row) => row.user_id === MEMBER)?.status).toBe(
+      'removed'
+    );
+    expect(await getTeamDetail(store, MEMBER, TEAM)).toBeNull();
+  });
+
+  it('will not remove the owner, yourself or another admin as an admin', async () => {
+    const store = new FakeStore();
+    seedTeam(store);
+    addMember(store, ADMIN, 'admin');
+    addMember(store, 'admin-2', 'admin');
+
+    expect(
+      await removeTeamMember(store, {
+        actorId: OWNER,
+        teamId: TEAM,
+        memberId: OWNER,
+      })
+    ).toMatchObject({ ok: false, status: 403 });
+    expect(
+      await removeTeamMember(store, {
+        actorId: ADMIN,
+        teamId: TEAM,
+        memberId: ADMIN,
+      })
+    ).toMatchObject({ ok: false, status: 409 });
+    expect(
+      await removeTeamMember(store, {
+        actorId: ADMIN,
+        teamId: TEAM,
+        memberId: 'admin-2',
+      })
+    ).toMatchObject({ ok: false, status: 403 });
+    expect(store.members.find((row) => row.user_id === 'admin-2')?.status).toBe(
+      'active'
+    );
+  });
+
+  it('reports a stale row when the write finds nothing', async () => {
+    const store = new FakeStore();
+    seedTeam(store);
+    addMember(store, MEMBER, 'member');
+    vi.spyOn(store, 'removeMember').mockResolvedValue(false);
+
+    const result = await removeTeamMember(store, {
+      actorId: OWNER,
+      teamId: TEAM,
+      memberId: MEMBER,
+    });
+
+    expect(result).toMatchObject({ ok: false, status: 409 });
   });
 });
 
