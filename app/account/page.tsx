@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { supabase } from '@/lib/supabaseClient';
 import { apiUrl, authedGet } from '@/lib/authedFetch';
 import AppHeader from '@/components/AppHeader';
-import TeamInvites from '@/components/TeamInvites';
+import TeamsPanel from '@/components/TeamsPanel';
 import {
   buildStorageQuota,
   formatStorageBytes,
@@ -293,11 +293,7 @@ export default function AccountPage() {
             </>
           )}
 
-          {section === 'teams' && (
-            <section className="account-card account-card--wide">
-              <TeamInvites />
-            </section>
-          )}
+          {section === 'teams' && <TeamsPanel />}
 
           {section === 'plan' && (
             <section className="account-card">
