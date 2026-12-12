@@ -146,6 +146,14 @@ member, invited, removed, outsider, free account and OAuth client. It applies th
 migration twice, so a rerun must hold. The CI job `Team RLS (real Postgres)` runs it
 against PostgreSQL 16 on every push and pull request.
 
+`scripts/test-teams-rls-supabase.mjs` runs the same scenario on a disposable hosted
+Supabase project. It uses the hosted `auth.users` table and the hosted `auth.uid()` and
+`auth.jwt()` functions, not stubs. It applies `supabase/schema.sql` and the 49 older
+migrations, so the older restrictive OAuth policy exists on the app tables before the
+team migration runs. It then seeds the legacy team shape and runs the scenario twice.
+The run passed on PostgreSQL 17.12. The script refuses a project that is not empty and
+needs `ALLOW_TEAMS_RLS_SUPABASE=1`. Delete the project after the run.
+
 The first real run found two defects, both fixed:
 
 - team creation through `INSERT ... RETURNING` failed because the SELECT policy
