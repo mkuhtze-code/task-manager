@@ -383,3 +383,20 @@ shows `Resend` and a two-step `Cancel invite`. The empty state is
 Tests cover manager-only visibility, resend success and failure, cancel, denied
 acceptance after cancel, route status codes and the screen actions. No live
 Supabase run was made.
+
+## 16. Decline an invite (PR 20)
+
+The invited person can decline their own invite from Account Teams. The caller
+never sends a user id: the service uses the session user.
+
+`POST /api/teams/[teamId]/members/decline` marks the invited row `removed` and
+returns `{ "declined": true }` with `Cache-Control: no-store`. The invite
+leaves the Account list and the manager's pending list. The person can be
+invited again. An active member gets 409; a missing or removed invite gets 404.
+
+The Account invite row has `Decline` and then `Confirm decline`, with `Keep` to
+cancel. The Accept button is hidden while the person confirms.
+
+Tests cover the successful decline, the pending-list removal, the active and
+missing guards, the route status codes, and the screen confirmation. No live
+Supabase run was made.

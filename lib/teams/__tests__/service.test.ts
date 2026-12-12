@@ -5,6 +5,7 @@ import {
   cancelTeamInvite,
   changeTeamMemberRole,
   createTeam,
+  declineTeamInvite,
   getTeamDetail,
   inviteTeamMember,
   listActiveTeams,
@@ -819,6 +820,51 @@ describe('removeTeamMember', () => {
     });
 
     expect(result).toMatchObject({ ok: false, status: 409 });
+  });
+});
+
+describe('declineTeamInvite', () => {
+  it('declines the caller invite and frees the pending row', async () => {
+    const store = new FakeStore();
+    seedTeam(store);
+    addMember(store, INVITEE, 'member', 'invited');
+
+    const result = await declineTeamInvite(store, {
+      userId: INVITEE,
+      teamId: TEAM,
+    });
+
+    expect(result).toMatchObject({ ok: true, value: { declined: true } });
+    expect(store.members.find((row) => row.user_id === INVITEE)?.status).toBe(
+      'removed'
+    );
+    expect(await listTeamInvites(store, INVITEE)).toEqual([]);
+  });
+
+  it('does not decline an active membership', async () => {
+    const store = new FakeStore();
+    seedTeam(store);
+    addMember(store, MEMBER, 'member');
+
+    expect(
+      await declineTeamInvite(store, { userId: MEMBER, teamId: TEAM })
+    ).toMatchObject({ ok: false, status: 409 });
+    expect(store.members.find((row) => row.user_id === MEMBER)?.status).toBe(
+      'active'
+    );
+  });
+
+  it('treats a missing or removed invite as not found', async () => {
+    const store = new FakeStore();
+    seedTeam(store);
+    addMember(store, INVITEE, 'member', 'removed');
+
+    expect(
+      await declineTeamInvite(store, { userId: INVITEE, teamId: TEAM })
+    ).toMatchObject({ ok: false, status: 404 });
+    expect(
+      await declineTeamInvite(store, { userId: 'stranger-1', teamId: TEAM })
+    ).toMatchObject({ ok: false, status: 404 });
   });
 });
 
