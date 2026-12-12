@@ -482,6 +482,33 @@ export async function cancelTeamInvite(
 }
 
 /**
+ * The invited person declines their own invite. The row becomes `removed`, so
+ * it cannot join later and it leaves the manager's pending list. The person
+ * can be invited again.
+ */
+export async function declineTeamInvite(
+  store: TeamStore,
+  input: { userId: string; teamId: string }
+): Promise<TeamServiceResult<{ declined: true }>> {
+  const membership = await store.getMembership(input.teamId, input.userId);
+  if (!membership) return fail(404, 'No invite found for this team.');
+  if (membership.status === 'active') {
+    return fail(409, 'You are already a member of this team.');
+  }
+  if (membership.status !== 'invited') {
+    return fail(404, 'No invite found for this team.');
+  }
+
+  const declined = await store.cancelInvite({
+    team_id: input.teamId,
+    user_id: input.userId,
+  });
+  if (!declined) return fail(409, 'This invite changed. Reload the page.');
+
+  return { ok: true, value: { declined: true } };
+}
+
+/**
  * The invited person accepts their own invite. The database function checks
  * the seat count and activates the row in one transaction under a lock on the
  * team, so two accepts cannot both take the last seat. The owner's plan is

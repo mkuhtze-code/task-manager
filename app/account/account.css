@@ -175,9 +175,48 @@
   line-height: 1.4;
 }
 
+.account-portal .account-invite-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+
 .account-portal .account-invite .btn {
   flex: none;
   border-radius: 6px;
+}
+
+.account-portal .account-invite-decline {
+  min-height: 36px;
+  padding: 0 11px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink-muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.account-portal .account-invite-decline:hover:not(:disabled) {
+  border-color: var(--steel);
+  color: var(--ink);
+}
+
+.account-portal .account-invite-decline:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.account-portal .account-invite-decline.is-danger {
+  border-color: #b34d4d;
+  color: #8f3636;
+}
+
+.account-portal .account-invite-decline.is-danger:hover:not(:disabled) {
+  background: color-mix(in srgb, #b34d4d 7%, var(--surface));
 }
 
 .account-portal .account-invite .btn:focus-visible {
@@ -192,7 +231,13 @@
     flex-direction: column;
   }
 
-  .account-portal .account-invite .btn {
+  .account-portal .account-invite-actions {
+    width: 100%;
+  }
+
+  .account-portal .account-invite-actions .btn,
+  .account-portal .account-invite-decline {
+    flex: 1 1 0;
     width: 100%;
   }
 }
