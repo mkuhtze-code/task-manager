@@ -449,9 +449,10 @@ and keeps the typed name.
 
 The team screen has an invite form above the pending list, for the owner and
 admins only. It sends an email and a role (`Member` or `Admin`) to
-`POST /api/teams/[teamId]/members`. On success the new invite joins the pending
-list from the route's `member` value and the screen says
-`Invite sent to <email>.` An error stays in the form.
+`POST /api/teams/[teamId]/members`. The form makes its own request, so an error
+stays in the form and keeps the typed email. On success the email field clears,
+the new invite joins the pending list from the route's `member` value, and the
+screen says `Invite sent to <email>.`
 
 The form is hidden when every seat is in use, because the route rejects the
 invite at the seat limit. The invite is still not a seat until the person

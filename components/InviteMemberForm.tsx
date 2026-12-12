@@ -1,29 +1,58 @@
 'use client';
 
 import { useState } from 'react';
-import type { TeamRole } from '@/lib/teams/readModel';
+import { authedSend } from '@/lib/authedFetch';
+import type { TeamInviteDetail, TeamRole } from '@/lib/teams/readModel';
+
+type InviteResponse = {
+  member?: { userId: string; role: TeamRole; status: string };
+  error?: string;
+};
 
 /**
- * The invite fields for the team screen. The caller owns the request and the
- * pending list, so this form only reports the email and role it collected.
+ * Invite one person. A sent invite joins the pending list from the route value,
+ * so a failed refetch cannot hide it. A failed invite keeps the email typed.
  */
 export default function InviteMemberForm({
-  busy,
-  error,
-  onInvite,
+  teamId,
+  onInvited,
 }: {
-  busy: boolean;
-  error: string;
-  onInvite: (email: string, role: TeamRole) => void;
+  teamId: string;
+  onInvited: (invite: TeamInviteDetail) => void;
 }) {
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<TeamRole>('member');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
   const trimmed = email.trim();
 
-  function submit(event: React.FormEvent<HTMLFormElement>) {
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!trimmed || busy) return;
-    onInvite(trimmed, role);
+    setBusy(true);
+    setError('');
+    try {
+      const res = await authedSend<InviteResponse>(
+        `/api/teams/${teamId}/members`,
+        'POST',
+        { email: trimmed, role }
+      );
+      if (!res.ok || !res.data.member) {
+        setError(res.data.error || 'Could not invite this person.');
+        return;
+      }
+      setEmail('');
+      onInvited({
+        userId: res.data.member.userId,
+        role: res.data.member.role,
+        email: trimmed,
+        displayName: null,
+      });
+    } catch {
+      setError('Could not invite this person.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (

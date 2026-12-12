@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { authedSend } from '@/lib/authedFetch';
 
-type CreateResponse = { team?: { id: string; name: string }; error?: string };
+type CreateResponse = { team?: { name: string }; error?: string };
 
 /**
  * Create one team. The caller becomes the only owner. The list reloads after
