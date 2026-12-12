@@ -79,6 +79,16 @@ export async function flushSyncQueue(userId: string): Promise<{
   } finally {
     flushingUsers.delete(userId);
   }
+  if (
+    typeof window !== 'undefined' &&
+    typeof window.dispatchEvent === 'function' &&
+    typeof CustomEvent !== 'undefined' &&
+    (flushed > 0 || failed > 0)
+  ) {
+    window.dispatchEvent(
+      new CustomEvent('dokkit:sync-flushed', { detail: { flushed, failed } })
+    );
+  }
   return { flushed, failed };
 }
 

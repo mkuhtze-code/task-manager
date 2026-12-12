@@ -6950,3 +6950,14 @@ a.selected-day-item:focus-visible {
     transition: none;
   }
 }
+
+/* Persistence: a queued change is honest state, not an error. */
+.ins-mutation-notice {
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent, #2451d4) 8%, transparent);
+  color: var(--ink-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}

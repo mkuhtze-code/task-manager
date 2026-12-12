@@ -57,6 +57,7 @@ import { shouldShowEstimateHint, markEstimateHintSeen } from '@/lib/uxFlags';
 import { canUseEnrichedItemSplit, extractCaptureEstimate, stripCaptureReminderLead } from '@/lib/capture/captureSemantics';
 import { extractEncounterConditionText } from '@/lib/speech/semantic/conditions';
 import { findSavedPlaceMatch, validateSavedPlaceDraft, type SavedPlace } from '@/lib/capture/savedPlaces';
+import { saveCaptureDraft } from '@/lib/offline/captureDraft';
 import { requestCaptureEnrichment, requestCaptureProposalEnrichment } from '@/lib/enrichment/client';
 import type { CaptureProposalEnrichment } from '@/lib/enrichment/captureProposalSchema';
 import { enrichCaptureInterpretation } from '@/lib/capture/enrich';
@@ -210,6 +211,8 @@ const CaptureTextInput = memo(function CaptureTextInput(props: {
   error: string;
   onSubmit: () => void;
   onDraftChange: (next: string) => void;
+  /** Keep the visible words on this device; local storage may refuse. */
+  persistDraft?: (next: string) => void;
 }) {
   const {
     value,
@@ -223,6 +226,7 @@ const CaptureTextInput = memo(function CaptureTextInput(props: {
     error,
     onSubmit,
     onDraftChange,
+    persistDraft,
   } = props;
   const [draft, setDraft] = useState(value);
   const lastPropValueRef = useRef(value);
@@ -254,6 +258,9 @@ const CaptureTextInput = memo(function CaptureTextInput(props: {
 
   function handleDraftChange(next: string) {
     onDraftChange(next);
+    // Parent state publishes at an interaction boundary, but the words are kept
+    // on this device on every keystroke so a closed tab cannot lose them.
+    persistDraft?.(next);
     draftRef.current = next;
     setDraft(next);
     if (speechStatusActive) clearSpeechStatus();
@@ -1434,6 +1441,9 @@ onClick={(e) => e.stopPropagation()}
         clearCollectionFeedback={() => setCollectionFeedback(null)}
         error={error}
         onSubmit={tryDock}
+        persistDraft={(next) => {
+          saveCaptureDraft(userId, next);
+        }}
         onDraftChange={(next) => {
           const speechSource = pendingSpeechCorrectionSourceRef.current;
           if (speechSource) {

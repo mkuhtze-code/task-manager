@@ -33,6 +33,8 @@ import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingSta
 import { useSurfaceTransitionAssessment } from '@/hooks/useSurfaceTransitionAssessment';
 import SurfaceTransitionPanel from '@/components/transitions/SurfaceTransitionPanel';
 import { useSurfaceMode } from '@/hooks/useSurfaceMode';
+import { commitJobCreate, queuedJobs } from '@/lib/offline/entityBridges';
+import { mutationNotice, retryQueuedMutations } from '@/lib/offline/recovery';
 import { DesktopWorkspaceSlot } from '@/components/DesktopWorkspace';
 import './jobs.css';
 
@@ -63,6 +65,19 @@ export default function JobsHome() {
 
   const [newJobOpen, setNewJobOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [waitingJobs, setWaitingJobs] = useState<Job[]>([]);
+
+  // A replay can finish after the list was read; keep the waiting rows honest.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const refresh = () => {
+      const uid = session?.user?.id;
+      if (uid) setWaitingJobs(queuedJobs(uid));
+    };
+    window.addEventListener('dokkit:sync-flushed', refresh);
+    return () => window.removeEventListener('dokkit:sync-flushed', refresh);
+  }, [session?.user?.id]);
 
   const [listFilter, setListFilter] =
     useState<JobsListFilter>('open');
@@ -264,6 +279,7 @@ export default function JobsHome() {
     }
     setDriveByJob(driveFolders);
     setJobs(jobsList);
+    setWaitingJobs(queuedJobs(userId));
     setTasksByJob(byJob);
     setEvidenceByJob(counts);
     setLoading(false);
@@ -283,35 +299,35 @@ export default function JobsHome() {
     setError(null);
 
     const userId = session.user.id;
+    setNotice(null);
 
-    const {
-      data,
-      error: err,
-    } = await supabase
-      .from('jobs')
-      .insert({
-        user_id: userId,
-        name,
-        client: client || null,
-        location_text: locationText || null,
-        lat,
-        lng,
-        scheduled_date: scheduledDate,
-      })
-      .select('id')
-      .single();
+    const result = await commitJobCreate({
+      userId,
+      fields: { name, client, locationText, lat, lng, scheduledDate },
+    });
 
     setSaving(false);
 
-    if (err) {
-      console.error(err);
+    if (result.state === 'failed') {
+      console.error(result.error);
       setError("Couldn't create the job");
+      setNotice(mutationNotice(result, 'The job'));
       return;
     }
 
     setNewJobOpen(false);
 
-    router.push(`/jobs/${data.id}`);
+    if (result.state === 'queued') {
+      // The server never saw it, so do not open a detail route that cannot
+      // answer. Keep it visible as work waiting on this device, and try the
+      // queue now so a short outage clears without a reload.
+      setWaitingJobs(queuedJobs(userId));
+      setNotice(mutationNotice(result, 'The job'));
+      void retryQueuedMutations(userId).then(() => setWaitingJobs(queuedJobs(userId)));
+      return;
+    }
+
+    router.push(`/jobs/${result.data?.id}`);
   }
 
   const todayStr = localDateStr(new Date());
@@ -557,6 +573,12 @@ export default function JobsHome() {
       ) : null}
       <JobsInstrument activeTodayCount={activeTodayCount} openCount={openCount} unstartedCount={unstartedCount} doneCount={doneCount} spotlightJobName={spotlightJobName} canCreate={canJobs} loading={loading || entLoading} onCreate={() => setNewJobOpen(true)} />
 
+      {notice ? (
+        <p className="ins-mutation-notice" role="status" aria-live="polite" data-persistence-notice="jobs">
+          {notice}
+        </p>
+      ) : null}
+
       {error && (
         <button
           type="button"
@@ -569,6 +591,29 @@ export default function JobsHome() {
           {error}
         </button>
       )}
+
+      {waitingJobs.length > 0 ? (
+        <section className="ins-list-section" aria-label="Not yet synced" data-pending-sync="jobs">
+          <header>
+            <h2 className="meeting-section-title">Not yet synced</h2>
+            <span className="meeting-section-count">{waitingJobs.length}</span>
+          </header>
+          <p className="meeting-section-lede">
+            Saved on this device. Each Job opens after it reaches the server.
+          </p>
+          <ul className="meeting-list ins-object-list">
+            {waitingJobs.map((job) => (
+              <li key={job.id} className="meeting-row surface-object" data-pending-sync-row="job">
+                <div className="surface-object__main">
+                  <div className="surface-object__identity">{job.name}</div>
+                  <div className="surface-object__glance">{job.client || 'No client yet'}</div>
+                </div>
+                <span className="meeting-source-tag">On device</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       {!isDesktop && !loading && !entLoading && (
         <div className="surface-controls surface-controls--instrument jobs-controls" data-surface-controls="jobs">

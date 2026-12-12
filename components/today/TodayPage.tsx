@@ -142,6 +142,7 @@ import {
   isOnline,
 } from '@/lib/offline';
 import { useSurfaceReturnState } from '@/hooks/useSurfaceReturnState';
+import { clearCaptureDraft, loadCaptureDraft, saveCaptureDraft } from '@/lib/offline/captureDraft';
 import DailyMobilityPanel from '@/components/today/DailyMobilityPanel';
 
 /** Authenticated Today surface — mounted only after authReady && session. */
@@ -388,6 +389,24 @@ export function TodayPage() {
   const [userProfile, setUserProfile] = useState<UserProfile>(() => defaultUserProfile());
 
   const [taskText, setTaskText] = useState('');
+  const draftRestored = useRef(false);
+  // Capture draft: local text that survives a reload. A refused storage write
+  // never blocks typing; the words stay in the composer either way.
+  useEffect(() => {
+    const uid = session?.user?.id;
+    if (!uid || draftRestored.current) return;
+    draftRestored.current = true;
+    const kept = loadCaptureDraft(uid).trim();
+    if (kept) setTaskText((current) => (current.trim() ? current : kept));
+  }, [session?.user?.id]);
+  useEffect(() => {
+    const uid = session?.user?.id;
+    if (!uid || !taskText.trim()) return;
+    const timer = setTimeout(() => {
+      saveCaptureDraft(uid, taskText);
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [taskText, session?.user?.id]);
   const [taskTime, setTaskTime] = useState('');
   const [showReminderField, setShowReminderField] = useState(false);
   const [captureSurfaceDate, setCaptureSurfaceDate] = useState('');
@@ -1579,6 +1598,7 @@ export function TodayPage() {
       });
       }
       setTaskText('');
+      clearCaptureDraft(session?.user?.id);
       setTaskTime('');
       setShowReminderField(false);
       setCaptureSurfaceDate('');
@@ -1750,6 +1770,7 @@ export function TodayPage() {
     // or clear its state before sibling proposals have recorded their outcomes.
     if (!engineOverrides?.preserveCaptureState) {
       setTaskText('');
+      clearCaptureDraft(session?.user?.id);
       setTaskTime('');
       setShowReminderField(false);
       setCaptureSurfaceDate('');
