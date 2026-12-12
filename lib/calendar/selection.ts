@@ -1,5 +1,4 @@
-import type { CalendarProvider } from '@/lib/calendar/types';
-import type { DiscoveredCalendar } from '@/lib/calendar/microsoft/calendars';
+import type { CalendarProvider, DiscoveredCalendar } from '@/lib/calendar/types';
 import { pickDefaultCalendarId } from '@/lib/calendar/microsoft/calendars';
 
 // Minimal stored state planCalendarSelection needs — keeps this module free

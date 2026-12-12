@@ -13,6 +13,7 @@ import SavedPlacesPanel from '@/components/SavedPlacesPanel';
 import type { MeetingExportPreferences } from '@/lib/meetingExport';
 import { DEFAULT_MEETING_EXPORT_PREFS, normalizeMeetingExportPrefs } from '@/lib/meetingExport';
 import type { SequentialFitEodPolicy } from '@/lib/today/sequentialFit';
+import { describeCalendarSync } from '@/lib/calendar/recovery';
 
 const DAY_OPTIONS: { label: string; name: string; value: number }[] = [
   { label: 'M', name: 'Monday', value: 1 },
@@ -98,6 +99,7 @@ export default function Preferences() {
     connected_email: string | null;
     sync_status: string | null;
     sync_error: string | null;
+    last_sync_at: string | null;
   } | null>(null);
   const [calendarMessage, setCalendarMessage] = useState('');
   const [connecting, setConnecting] = useState(false);
@@ -242,7 +244,7 @@ export default function Preferences() {
   async function loadCalendarConnection() {
     const { data } = await supabase
       .from('calendar_connections')
-      .select('provider, connected_email, sync_status, sync_error')
+      .select('provider, connected_email, sync_status, sync_error, last_sync_at')
       .eq('user_id', session.user.id)
       .eq('provider', 'microsoft')
       .order('created_at', { ascending: true })
@@ -652,6 +654,15 @@ export default function Preferences() {
     setNotifStatus(res.ok ? 'Test notification sent — check your phone.' : 'Couldn’t send the test notification: ' + (data.error || 'unknown error'));
   }
 
+  // One truthful reading of the connection, used for the status line and the
+  // retry control. A failed or behind sync keeps its saved selection and cached
+  // commitments until the next sync succeeds.
+  const calendarSync = describeCalendarSync({
+    syncStatus: calendarConnection?.sync_status ?? null,
+    syncError: calendarConnection?.sync_error ?? null,
+    lastSyncAt: calendarConnection?.last_sync_at ?? null,
+  });
+
   if (!session) {
     return (
       <div className="app-shell">
@@ -969,10 +980,9 @@ export default function Preferences() {
               Connected Microsoft{calendarConnection.connected_email ? ` as ${calendarConnection.connected_email}` : ''}.
               External commitments pull into Today and drop off when they end.
             </p>
-            <p className="settings-hint">
-              ✓ Calendar access (read-only).{calendarConnection.sync_status === 'error'
-                ? ` Sync issue: ${calendarConnection.sync_error || 'unknown'}.`
-                : ''}
+            <p className="settings-hint" data-calendar-sync={calendarSync.state}>
+              ✓ Calendar access (read-only). {calendarSync.label}
+              {calendarSync.detail ? ` — ${calendarSync.detail}` : ''}
             </p>
             {calendarConnectionsState.map((conn) => (
               <div key={conn.connection_id}>
@@ -1002,7 +1012,7 @@ export default function Preferences() {
               </div>
             ))}
             {calendarListMsg && <span className="settings-status">{calendarListMsg}</span>}
-            {calendarConnection.sync_status === 'error' && (
+            {calendarSync.canRetry && (
               <button
                 className="btn btn-ghost"
                 onClick={retryCalendarSync}

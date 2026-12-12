@@ -2,6 +2,18 @@ export type CalendarProvider = 'microsoft' | 'google';
 
 export type ExternalCommitmentStatus = 'confirmed' | 'tentative' | 'cancelled';
 
+/**
+ * One calendar inside a connected account, in the provider-independent shape
+ * the selection policy and the sync core use. Provider adapters translate
+ * their own payloads into this type, so no decision below depends on a
+ * provider's field names.
+ */
+export interface DiscoveredCalendar {
+  providerCalendarId: string;
+  name: string;
+  isDefault: boolean;
+}
+
 export interface ExternalCalendarEvent {
   id: string;
   provider: CalendarProvider;

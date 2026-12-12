@@ -115,6 +115,13 @@ export default defineConfig({
       metadata: { theme: 'light', viewport: 'responsive' },
       use: { viewport: { width: 1440, height: 900 } },
     },
+    // Calendar sync, selection and recovery prove states too, not pixels.
+    {
+      name: 'calendar-sync',
+      testMatch: /calendar-sync\.spec\.ts/,
+      metadata: { theme: 'light', viewport: '1440' },
+      use: { viewport: { width: 1440, height: 900 } },
+    },
     // Persistence proves states, not pixels: one desktop viewport is enough.
     {
       name: 'persistence',
