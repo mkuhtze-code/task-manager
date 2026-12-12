@@ -23,7 +23,8 @@ import {
   NewMeetingSheet,
   type NewMeetingPayload,
 } from '@/components/MeetingSheets';
-import { authedFetch } from '@/lib/authedFetch';
+import { commitMeetingCreate } from '@/lib/offline/entityBridges';
+import { mutationNotice, retryQueuedMutations } from '@/lib/offline/recovery';
 import { useEntitlements } from '@/hooks/useEntitlements';
 import { useProRedirect } from '@/hooks/useProRedirect';
 import { useNow } from '@/hooks/useNow';
@@ -56,6 +57,7 @@ export default function MeetingsHome() {
   const [session, setSession] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [meetings, setMeetings] = useState<Meeting[]>([]);
   const [calendarEvents, setCalendarEvents] = useState<{ id: string; title: string; start_at: string; end_at: string; all_day: boolean; location: string | null; status: string | null }[]>([]);
   const [jobs, setJobs] = useState<Job[]>([]);
@@ -200,23 +202,35 @@ export default function MeetingsHome() {
   }, [session?.user?.id, load]);
 
   async function createMeeting(payload: NewMeetingPayload) {
-    if (!canMeetings) return;
+    if (!canMeetings || !session?.user?.id) return;
     const persist = async () => {
       setSaving(true);
       setError(null);
+      setNotice(null);
       try {
-        const json = await authedFetch('/api/meetings', {
-          text: payload.text, kind: payload.kind, durationMins: payload.durationMins,
-          startTime: payload.startTime, jobId: payload.jobId, locationText: payload.locationText,
-          lat: payload.lat, lng: payload.lng, notes: payload.notes,
+        const result = await commitMeetingCreate({
+          userId: session.user.id,
+          fields: {
+            text: payload.text, kind: payload.kind, durationMins: payload.durationMins,
+            startTime: payload.startTime, jobId: payload.jobId, locationText: payload.locationText,
+            lat: payload.lat, lng: payload.lng,
+          },
         });
-        if (!json.id) {
-          console.error('Meeting insert failed', json);
-          setError(json.error === 'Meetings requires a Dokkit plan' ? 'Meetings requires a Dokkit plan' : "Couldn't record the meeting");
+        if (result.state === 'failed' || !result.data) {
+          console.error('Meeting insert failed', result.error);
+          setError(result.error === 'Meetings requires a Dokkit plan' ? 'Meetings requires a Dokkit plan' : "Couldn't record the meeting");
+          setNotice(mutationNotice(result, 'The meeting'));
           return false;
         }
         setNewMeetingOpen(false);
-        router.push(`/meetings/${json.id}`);
+        if (result.state === 'queued') {
+          // No server id exists yet, so there is no detail route to open. Try
+          // the queue now so a short outage clears without a reload.
+          setNotice(mutationNotice(result, 'The meeting'));
+          void retryQueuedMutations(session.user.id);
+          return true;
+        }
+        router.push(`/meetings/${result.data.id}`);
         return true;
       } catch (e) {
         console.error('Meeting insert failed', e);
@@ -523,6 +537,12 @@ export default function MeetingsHome() {
 
         <input className="surface-search" type="search" aria-label="Search meetings" placeholder="Search meetings" value={search} onChange={(event) => setSearch(event.target.value)} />
       </div> : null}
+
+      {notice ? (
+        <p className="ins-mutation-notice" role="status" aria-live="polite" data-persistence-notice="meetings">
+          {notice}
+        </p>
+      ) : null}
 
       {error ? (
         <button

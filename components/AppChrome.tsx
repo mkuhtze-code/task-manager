@@ -19,6 +19,7 @@ import SystemDock from '@/components/instrument/SystemDock';
 import SurfaceCapture from '@/components/instrument/SurfaceCapture';
 import { getDesktopPrimaryAction, requestCaptureOpen, subscribeDesktopPrimaryAction } from '@/lib/captureOpen';
 import { lensForPath, spineIndexForPath } from '@/lib/navigation/spine';
+import { OfflineSyncBootstrap } from '@/components/OfflineSyncBootstrap';
 
 const SURFACE_PATHS = ['/', '/jobs', '/meetings', '/travel'] as const;
 type SwipePoint = { x: number; y: number; ignored: boolean };
@@ -116,6 +117,7 @@ export default function AppChrome({
   if (isDesktop) {
     return (
       <div className="desk-shell">
+        <OfflineSyncBootstrap userId={session?.user?.id ?? null} />
         {/* Today has no create button in its body, so the shared capture control
             is its one way in. Jobs, Meetings and Travel keep the create action
             their instrument already carries. */}
@@ -168,6 +170,7 @@ export default function AppChrome({
 
   return (
     <div className="experience-mobile-frame">
+      <OfflineSyncBootstrap userId={session?.user?.id ?? null} />
       <div className="experience-mobile-frame__signals" aria-label="Current status">
         <ActiveTimerBar />
         {session?.user?.id && <IncomingAttention />}
