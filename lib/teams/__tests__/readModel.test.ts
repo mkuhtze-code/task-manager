@@ -94,7 +94,7 @@ describe('team read model — who can read', () => {
       viewerRole: 'owner',
       isOwner: true,
       canDeleteTeam: true,
-      activeSeats: 0,
+      activeSeats: 1,
     });
     expect(await getTeamForUser(store, 'u-owner', 't1')).not.toBeNull();
   });
@@ -198,7 +198,7 @@ describe('team read model — owner_id is the only owner truth', () => {
 });
 
 describe('team read model — seats and members', () => {
-  it('counts active memberships only', async () => {
+  it('counts active memberships and skips invited and removed rows', async () => {
     const store = makeStore(
       [team('t1', 'Bramble crew')],
       [
@@ -215,6 +215,37 @@ describe('team read model — seats and members', () => {
       'u-owner',
       'u-admin',
     ]);
+  });
+
+  it('counts the owner as one seat, with or without a membership row', () => {
+    const withoutRow = buildTeamReadModel({
+      team: team('t1', 'Bramble crew'),
+      members: [
+        member('t1', 'u-admin', 'admin'),
+        member('t1', 'u-two', 'member'),
+        member('t1', 'u-three', 'member'),
+        member('t1', 'u-four', 'member'),
+      ],
+      viewerId: 'u-owner',
+    });
+    expect(withoutRow?.activeSeats).toBe(5);
+
+    const withRow = buildTeamReadModel({
+      team: team('t1', 'Bramble crew'),
+      members: [
+        member('t1', 'u-owner', 'member'),
+        member('t1', 'u-two', 'member'),
+      ],
+      viewerId: 'u-owner',
+    });
+    expect(withRow?.activeSeats).toBe(2);
+
+    const removedRow = buildTeamReadModel({
+      team: team('t1', 'Bramble crew'),
+      members: [member('t1', 'u-owner', 'admin', 'removed')],
+      viewerId: 'u-owner',
+    });
+    expect(removedRow?.activeSeats).toBe(1);
   });
 
   it('does not mix members from another team', async () => {

@@ -58,7 +58,7 @@ Both tables have row level security on.
 
 | Policy | Table | Rule |
 |---|---|---|
-| `teams read by members` | teams | select when an active member or the owner |
+| `teams read by members` | teams | select when the owner (direct `owner_id`) or an active member |
 | `teams created by owner` | teams | insert only by a paid person, as themselves |
 | `teams updated by owner` | teams | update by the owner only |
 | `teams deleted by owner` | teams | delete by the owner |
@@ -66,10 +66,21 @@ Both tables have row level security on.
 | `team members added by admins` | team_members | insert by an admin or the owner |
 | `team members updated by admins` | team_members | update by an admin or the owner |
 | `team members removed by admins or self` | team_members | delete by an admin, the owner, or the person leaving |
+| `deny oauth clients direct data api access` | both | restrictive: no row for a `client_id` claim |
 
 The predicates `is_team_owner`, `is_team_member` and `is_team_admin` are
 `security definer` with a fixed `search_path`, so a policy that reads `team_members`
 does not recurse. All three return false for an OAuth client (`client_id` claim).
+Both tables also carry the restrictive `client_id` rule that the 20261201110000
+migration added to every table that existed then. These tables are newer, so the
+team migration adds it. A `client_id` claim now gets no direct Data API row,
+including the person's own membership row.
+
+The team read policy compares `owner_id = auth.uid()` directly instead of calling
+`is_team_owner`. A SELECT policy also checks rows returned by `INSERT ... RETURNING`.
+The helper's subquery cannot see the row being inserted yet, so the helper form
+rejected team creation with a return row. The direct compare accepts the new row,
+and a later `select` still goes through the same rule.
 
 - `is_team_owner` reads `teams.owner_id`.
 - `is_team_member` reads an `active` row only.
@@ -94,6 +105,7 @@ Rules:
 - member: no management action;
 - an unknown role becomes `member`; a legacy `owner` row reads as `admin`;
 - invited and removed rows are not seats and are not listed;
+- the owner always holds one of the five seats, with or without a membership row;
 - only `owner_id` marks a member as the owner in the list.
 
 ## 5. Entitlement
@@ -110,24 +122,37 @@ final numbers. No billing object is created.
 
 The team insert policy also asks `public.user_is_pro()`, so a free account cannot
 create a team through the Data API even though the app would not offer the action.
-The five-seat limit is not enforced in the database yet; the create and invite route
-in PR 11 checks it, and PR 16 owns any stronger rule.
+`activeSeats` counts the owner even when no row exists, so removing the owner's row
+cannot free a seat. The five-seat limit is not enforced in the database yet; the
+create and invite route in PR 11 checks it, and PR 16 owns any stronger rule.
 
 ## 6. Tests
 
 - `lib/teams/__tests__/schema.test.ts` — source checks on the migration: both tables,
-  rerunnable columns, the two-role rule, the legacy row conversion, all eight policies
+  rerunnable columns, the two-role rule, the legacy row conversion, all ten policies
   and their predicates, no policy that names an owner role, and no anonymous access.
 - `lib/teams/__tests__/readModel.test.ts` — ownership comes from `owner_id`, an admin
   cannot become the owner, a legacy owner row is only an admin, the owner reads without
-  a row, capabilities per role, seats count active rows only, teams are scoped and
+  a row, capabilities per role, the owner always counts as a seat, teams are scoped and
   ordered.
 - `lib/teams/__tests__/entitlements.test.ts` — free, paid, trusted tester, grace,
   canceled, team count and seat limit.
 - `lib/billing/_tests_/entitlements.test.ts` — `canCreateTeam` follows the paid plan.
 
-These are source-level checks. They do not execute the policies. A live database run
-is still needed before teams are signed off.
+`scripts/test-teams-rls.mjs` runs the migration and `supabase/tests/teams_rls.sql` on a
+real PostgreSQL server. It builds a Supabase-shaped `auth` schema, the legacy team
+shape with an `owner` row and no `owner_id`, then checks every actor: owner, admin,
+member, invited, removed, outsider, free account and OAuth client. It applies the
+migration twice, so a rerun must hold. The CI job `Team RLS (real Postgres)` runs it
+against PostgreSQL 16 on every push and pull request.
+
+The first real run found two defects, both fixed:
+
+- team creation through `INSERT ... RETURNING` failed because the SELECT policy
+  called `is_team_owner`, whose subquery cannot see the new row. The policy now
+  compares `owner_id` directly.
+- an OAuth client could read its own membership row, because the older restrictive
+  `client_id` policy was never added to these newer tables. Both tables now carry it.
 
 ## 7. Not built in PR 10
 

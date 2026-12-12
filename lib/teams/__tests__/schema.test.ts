@@ -130,7 +130,8 @@ describe('team RLS', () => {
     expect(migration).toMatch(/drop policy %I on public\.%I/i);
 
     const creates = migration.match(/create policy "/g) ?? [];
-    expect(creates).toHaveLength(8);
+    // Eight rules plus one restrictive rule on each table.
+    expect(creates).toHaveLength(10);
     expect(migration).not.toMatch(/drop policy if exists/i);
   });
 
@@ -138,8 +139,10 @@ describe('team RLS', () => {
     const read = policy('teams read by members');
     expect(read).toMatch(/on public\.teams/i);
     expect(read).toMatch(/for select/i);
+    // The owner test compares the row directly so INSERT ... RETURNING can
+    // read back the team it just created.
     expect(read).toMatch(
-      /using \(public\.is_team_member\(id\) or public\.is_team_owner\(id\)\)/i
+      /using \(owner_id = auth\.uid\(\) or public\.is_team_member\(id\)\)/i
     );
     expect(read).not.toMatch(/using \(true\)/i);
   });
@@ -195,6 +198,19 @@ describe('team RLS', () => {
     expect(remove).toMatch(
       /using \(public\.is_team_admin\(team_id\) or user_id = auth\.uid\(\)\)/i
     );
+  });
+
+  it('denies OAuth clients direct Data API access to both tables', () => {
+    expect(migration).toMatch(
+      /create policy "deny oauth clients direct data api access" on public\.teams\s+as restrictive/i
+    );
+    expect(migration).toMatch(
+      /create policy "deny oauth clients direct data api access" on public\.team_members\s+as restrictive/i
+    );
+    const restrictive = migration.slice(
+      migration.indexOf('create policy "deny oauth clients direct data api access"')
+    );
+    expect(restrictive.match(/\(auth\.jwt\(\) ->> 'client_id'\) is null/g)).toHaveLength(4);
   });
 
   it('never opens a policy to anonymous callers or every row', () => {

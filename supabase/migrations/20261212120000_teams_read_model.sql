@@ -197,11 +197,30 @@ begin
 end
 $$;
 
+-- The 20261201110000 migration added this restrictive rule to every table that
+-- existed then. These two tables are newer, so add it here: an OAuth client with
+-- a client_id claim gets no direct Data API access, including its own rows.
+create policy "deny oauth clients direct data api access" on public.teams
+  as restrictive
+  for all
+  to authenticated
+  using ((auth.jwt() ->> 'client_id') is null)
+  with check ((auth.jwt() ->> 'client_id') is null);
+
+create policy "deny oauth clients direct data api access" on public.team_members
+  as restrictive
+  for all
+  to authenticated
+  using ((auth.jwt() ->> 'client_id') is null)
+  with check ((auth.jwt() ->> 'client_id') is null);
+
 -- Read: an active member or the owner. The owner keeps read access even when
--- no membership row exists.
+-- no membership row exists. The owner test compares owner_id directly: a
+-- SELECT policy also checks rows returned by INSERT ... RETURNING, and the
+-- helper's subquery cannot see the row being inserted yet.
 create policy "teams read by members" on public.teams
   for select
-  using (public.is_team_member(id) or public.is_team_owner(id));
+  using (owner_id = auth.uid() or public.is_team_member(id));
 
 -- Creation needs the paid capability as well as self-ownership, so the Data
 -- API cannot create a team for a free account even though the app would not

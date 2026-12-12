@@ -48,7 +48,10 @@ export interface TeamReadModel {
   canInvite: boolean;
   canManageMembers: boolean;
   canDeleteTeam: boolean;
-  /** Active memberships. Invited and removed rows are not seats. */
+  /**
+   * Active memberships plus the owner, who always holds one seat. Invited and
+   * removed rows are not seats.
+   */
   activeSeats: number;
   members: TeamMemberView[];
 }
@@ -107,6 +110,12 @@ export function buildTeamReadModel(input: {
         a.userId.localeCompare(b.userId)
     );
 
+  // The owner holds a seat whether or not a membership row exists, so the
+  // plan limit can never be exceeded by removing that row.
+  const ownerHoldsActiveRow = active.some(
+    (member) => member.user_id === input.team.owner_id
+  );
+
   return {
     id: input.team.id,
     name: input.team.name,
@@ -116,7 +125,7 @@ export function buildTeamReadModel(input: {
     canInvite: isOwner || viewerRole === 'admin',
     canManageMembers: isOwner || viewerRole === 'admin',
     canDeleteTeam: isOwner,
-    activeSeats: members.length,
+    activeSeats: members.length + (ownerHoldsActiveRow ? 0 : 1),
     members,
   };
 }
