@@ -150,6 +150,12 @@
   display: grid;
   gap: 3px;
   min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.account-portal .account-team-main:hover .account-team-name {
+  text-decoration: underline;
 }
 
 .account-portal .account-invite-name,

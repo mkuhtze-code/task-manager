@@ -325,3 +325,21 @@ email settings are missing, the send fails and the invite is still saved.
 Tests cover the email content and link, HTML escaping, a failed send, the sender
 being called after the row is saved, and the invite surviving a failed send. No
 live email was sent.
+
+## 13. Team screen (PR 17)
+
+`GET /api/teams/[teamId]` returns one team the caller owns or actively belongs
+to. The service uses `getTeamForUser`, so an outsider gets 404. The response has
+`Cache-Control: no-store`.
+
+Each member has `userId`, `role`, `isOwner`, `isViewer`, `joinedAt`, and the
+`email` and `displayName` from the auth user. If the auth lookup fails, both are
+null. The owner is always in the list, even when they have no membership row.
+The owner is listed first, then admins, then members.
+
+The Account `Your teams` rows link to `/teams/[teamId]`. The team screen shows
+the name, the viewer role, the active seat count and the member list. It is
+read-only in PR 17.
+
+Tests cover the owner row, member names, email fallback, outsider access, the
+route status codes and the screen view. No live Supabase run was made.

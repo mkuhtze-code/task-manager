@@ -70,6 +70,17 @@ export interface TeamReadModel {
   members: TeamMemberView[];
 }
 
+/** A member with the name or email the team screen can show. */
+export interface TeamMemberDetail extends TeamMemberView {
+  email: string | null;
+  displayName: string | null;
+}
+
+/** The team read model with member identities for the team screen. */
+export interface TeamDetail extends Omit<TeamReadModel, 'members'> {
+  members: TeamMemberDetail[];
+}
+
 /** The narrow storage surface the read model needs. */
 export interface TeamReadStore {
   listMembershipsForUser(userId: string): Promise<TeamMemberRow[]>;

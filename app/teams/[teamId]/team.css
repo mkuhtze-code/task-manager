@@ -1,0 +1,120 @@
+/* One team: a title band over the member register. */
+.team-portal .team-screen {
+  display: grid;
+  gap: 13px;
+  width: min(760px, 100%);
+  margin: 4px auto 40px;
+}
+
+.team-portal .team-detail {
+  display: grid;
+  gap: 7px;
+}
+
+.team-portal .team-title {
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(1.5rem, 5vw, 2rem);
+  font-weight: 760;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.team-portal .team-meta {
+  margin: 0 0 6px;
+  color: var(--ink-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.team-portal .team-error {
+  margin: 0;
+  padding: 10px 12px;
+  border-left: 3px solid #b34d4d;
+  background: color-mix(in srgb, #b34d4d 8%, var(--surface));
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.team-portal .team-card {
+  padding: 18px;
+}
+
+.team-portal .team-member-list {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.team-portal .team-member {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.team-portal .team-member-main {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.team-portal .team-member-name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 680;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.team-portal .team-you {
+  flex: none;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--family-accent) 12%, var(--surface));
+  color: var(--family-accent);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.team-portal .team-member-email {
+  overflow: hidden;
+  color: var(--ink-muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.team-portal .team-member-role {
+  flex: none;
+  color: var(--ink-muted);
+  font-size: 11px;
+  font-weight: 620;
+}
+
+@media (max-width: 520px) {
+  .team-portal .team-screen {
+    margin-top: 0;
+  }
+
+  .team-portal .team-member {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 6px;
+  }
+}
