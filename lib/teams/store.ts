@@ -44,6 +44,12 @@ export interface TeamStore extends TeamReadStore {
   getMembership(teamId: string, userId: string): Promise<TeamMemberRow | null>;
   getUserIdentities(userIds: string[]): Promise<TeamUserIdentity[]>;
   upsertMember(input: TeamMemberWrite): Promise<TeamMemberRow>;
+  updateMemberRole(input: {
+    team_id: string;
+    user_id: string;
+    role: TeamRole;
+  }): Promise<TeamMemberRow | null>;
+  removeMember(input: { team_id: string; user_id: string }): Promise<boolean>;
   acceptInvite(input: {
     team_id: string;
     user_id: string;
@@ -181,6 +187,32 @@ export function createSupabaseTeamStore(
         .single();
       if (error) throw error;
       return data as TeamMemberRow;
+    },
+
+    async updateMemberRole(input) {
+      const { data, error } = await admin
+        .from('team_members')
+        .update({ role: input.role })
+        .eq('team_id', input.team_id)
+        .eq('user_id', input.user_id)
+        .eq('status', 'active')
+        .select(MEMBER_COLUMNS)
+        .maybeSingle();
+      if (error) throw error;
+      return (data as TeamMemberRow | null) ?? null;
+    },
+
+    async removeMember(input) {
+      const { data, error } = await admin
+        .from('team_members')
+        .update({ status: 'removed' })
+        .eq('team_id', input.team_id)
+        .eq('user_id', input.user_id)
+        .eq('status', 'active')
+        .select('user_id')
+        .maybeSingle();
+      if (error) throw error;
+      return Boolean(data);
     },
 
     async acceptInvite(input) {

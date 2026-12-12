@@ -343,3 +343,24 @@ read-only in PR 17.
 
 Tests cover the owner row, member names, email fallback, outsider access, the
 route status codes and the screen view. No live Supabase run was made.
+
+## 14. Member roles and removal (PR 18)
+
+The owner can change any member between `admin` and `member`, and can remove
+any member. An admin can change or remove a member, but not another admin. The
+owner cannot be changed or removed, and nobody can change or remove themselves.
+
+`PATCH /api/teams/[teamId]/members/[memberId]` with `{ "role": "admin" }` or
+`{ "role": "member" }` changes a role. `DELETE` on the same path removes the
+member. Both return the fresh team and `Cache-Control: no-store`.
+
+Removal sets the row to `removed`. The row and its history stay, the seat is
+freed, and the person loses access. A removed person can be invited again.
+
+The team screen shows the actions only when the viewer may use them. Remove is
+two steps: `Remove`, then `Confirm remove`. The screen sends the request and
+shows the returned team, or the service error.
+
+Tests cover owner promotion, admin limits, the owner and self guards, the seat
+count after removal, access loss, stale writes, route status codes and the
+screen actions. No live Supabase run was made.

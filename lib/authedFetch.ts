@@ -45,6 +45,31 @@ export async function authedGet<T = Record<string, unknown>>(
 }
 
 
+/** Authenticated write with a method other than POST. Returns JSON and status. */
+export async function authedSend<T = Record<string, unknown>>(
+  url: string,
+  method: 'PATCH' | 'DELETE',
+  body?: unknown
+): Promise<{ ok: boolean; status: number; data: T }> {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  const res = await fetch(apiUrl(url), {
+    method,
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: method === 'DELETE' ? undefined : JSON.stringify(body ?? {}),
+  });
+  let parsed = {} as T;
+  try {
+    parsed = (await res.json()) as T;
+  } catch {
+    // non-JSON
+  }
+  return { ok: res.ok, status: res.status, data: parsed };
+}
+
 /** Authenticated PATCH — used for version-checked edits to canonical records. */
 export async function authedPatch(url: string, body: any) {
   const { data } = await supabase.auth.getSession();

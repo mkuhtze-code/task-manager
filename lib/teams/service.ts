@@ -12,6 +12,7 @@ import {
   type TeamDetail,
   type TeamMemberDetail,
   type TeamMemberRow,
+  type TeamMemberView,
   type TeamReadModel,
   type TeamRole,
 } from './readModel';
@@ -270,6 +271,104 @@ export async function getTeamDetail(
   });
 
   return { ...team, members };
+}
+
+/**
+ * A member action needs an active target, a manager, and a rank rule. The
+ * owner can manage anyone but the owner. An admin can manage members only,
+ * so two admins cannot demote each other.
+ */
+async function resolveManageTarget(
+  store: TeamStore,
+  input: { actorId: string; teamId: string; memberId: string },
+  action: 'role' | 'remove'
+): Promise<TeamServiceResult<{ model: TeamReadModel; target: TeamMemberView }>> {
+  const model = await getTeamForUser(store, input.actorId, input.teamId);
+  if (!model) return fail(404, 'Team not found.');
+  if (!model.canManageMembers) {
+    return fail(403, 'Only the owner or an admin can manage members.');
+  }
+  if (input.memberId === model.ownerId) {
+    return fail(403, 'The owner cannot be changed or removed.');
+  }
+  if (input.memberId === input.actorId) {
+    return fail(
+      409,
+      action === 'role'
+        ? 'You cannot change your own role.'
+        : 'You cannot remove yourself.'
+    );
+  }
+
+  const target = model.members.find((member) => member.userId === input.memberId);
+  if (!target) return fail(404, 'This person is not an active member.');
+  if (!model.isOwner && target.role === 'admin') {
+    return fail(403, 'Only the owner can manage an admin.');
+  }
+  return { ok: true, value: { model, target } };
+}
+
+async function reloadDetail(
+  store: TeamStore,
+  actorId: string,
+  teamId: string
+): Promise<TeamServiceResult<TeamDetail>> {
+  const detail = await getTeamDetail(store, actorId, teamId);
+  if (!detail) return fail(500, 'The team could not be read back.');
+  return { ok: true, value: detail };
+}
+
+/** Change one active member between admin and member. */
+export async function changeTeamMemberRole(
+  store: TeamStore,
+  input: {
+    actorId: string;
+    teamId: string;
+    memberId: string;
+    role: unknown;
+  }
+): Promise<TeamServiceResult<TeamDetail>> {
+  if (input.role !== 'admin' && input.role !== 'member') {
+    return fail(400, 'Role must be admin or member.');
+  }
+
+  const resolved = await resolveManageTarget(
+    store,
+    input,
+    'role'
+  );
+  if (!resolved.ok) return resolved;
+  if (resolved.value.target.role === input.role) {
+    return reloadDetail(store, input.actorId, input.teamId);
+  }
+
+  const updated = await store.updateMemberRole({
+    team_id: input.teamId,
+    user_id: input.memberId,
+    role: input.role,
+  });
+  if (!updated) return fail(409, 'This member changed. Reload the team.');
+  return reloadDetail(store, input.actorId, input.teamId);
+}
+
+/**
+ * Remove one active member. The row becomes `removed`, so its history stays
+ * and the seat is free. The removed person loses access and can be invited
+ * again later.
+ */
+export async function removeTeamMember(
+  store: TeamStore,
+  input: { actorId: string; teamId: string; memberId: string }
+): Promise<TeamServiceResult<TeamDetail>> {
+  const resolved = await resolveManageTarget(store, input, 'remove');
+  if (!resolved.ok) return resolved;
+
+  const removed = await store.removeMember({
+    team_id: input.teamId,
+    user_id: input.memberId,
+  });
+  if (!removed) return fail(409, 'This member changed. Reload the team.');
+  return reloadDetail(store, input.actorId, input.teamId);
 }
 
 /**

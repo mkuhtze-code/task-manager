@@ -51,7 +51,7 @@ export default function TeamPage() {
             {error}
           </p>
         )}
-        {team && <TeamDetailView team={team} />}
+        {team && <TeamDetailView team={team} onChange={setTeam} />}
       </main>
     </div>
   );

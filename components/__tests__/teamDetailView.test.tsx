@@ -1,6 +1,13 @@
 // @vitest-environment happy-dom
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mocks = vi.hoisted(() => ({ authedSend: vi.fn() }));
+
+vi.mock('@/lib/authedFetch', () => ({
+  authedSend: mocks.authedSend,
+}));
+
 import TeamDetailView from '@/components/TeamDetailView';
 import type { TeamDetail } from '@/lib/teams/readModel';
 
@@ -40,10 +47,14 @@ const TEAM: TeamDetail = {
       isViewer: false,
       joinedAt: null,
       displayName: null,
-      email: 'member@test.local',
+      email: 'riley@test.local',
     },
   ],
 };
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
 
 describe('TeamDetailView', () => {
   it('shows the team, seats and member roles', () => {
@@ -62,7 +73,78 @@ describe('TeamDetailView', () => {
 
     const you = screen.getByText('You');
     expect(you).toBeTruthy();
-    expect(screen.getByText('member@test.local')).toBeTruthy();
+    expect(screen.getByText('riley@test.local')).toBeTruthy();
     expect(screen.getAllByText('Owner')).toHaveLength(1);
+  });
+
+  it('changes a member role and passes the fresh team back', async () => {
+    const onChange = vi.fn();
+    mocks.authedSend.mockResolvedValue({
+      ok: true,
+      status: 200,
+      data: { team: TEAM },
+    });
+    render(<TeamDetailView team={TEAM} onChange={onChange} />);
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Make admin riley@test.local' })
+    );
+
+    await waitFor(() =>
+      expect(mocks.authedSend).toHaveBeenCalledWith(
+        '/api/teams/team-1/members/member-1',
+        'PATCH',
+        { role: 'admin' }
+      )
+    );
+    const status = await screen.findByRole('status');
+    expect(status.textContent).toBe('Role updated.');
+    expect(onChange).toHaveBeenCalledWith(TEAM);
+  });
+
+  it('asks before removing a member', async () => {
+    mocks.authedSend.mockResolvedValue({
+      ok: true,
+      status: 200,
+      data: { team: TEAM },
+    });
+    render(<TeamDetailView team={TEAM} onChange={vi.fn()} />);
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Remove riley@test.local' })
+    );
+    expect(mocks.authedSend).not.toHaveBeenCalled();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Confirm remove riley@test.local' })
+    );
+
+    await waitFor(() =>
+      expect(mocks.authedSend).toHaveBeenCalledWith(
+        '/api/teams/team-1/members/member-1',
+        'DELETE',
+        undefined
+      )
+    );
+    const status = await screen.findByRole('status');
+    expect(status.textContent).toBe('Member removed.');
+  });
+
+  it('shows the service error and keeps the member', async () => {
+    const onChange = vi.fn();
+    mocks.authedSend.mockResolvedValue({
+      ok: false,
+      status: 403,
+      data: { error: 'Only the owner can manage an admin.' },
+    });
+    render(<TeamDetailView team={TEAM} onChange={onChange} />);
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Make admin riley@test.local' })
+    );
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('Only the owner can manage an admin.');
+    expect(onChange).not.toHaveBeenCalled();
   });
 });
