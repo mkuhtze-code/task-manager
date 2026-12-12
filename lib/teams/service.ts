@@ -5,6 +5,8 @@ import {
 import {
   buildTeamReadModel,
   getTeamForUser,
+  normalizeTeamRole,
+  type PendingTeamInvite,
   type TeamMemberRow,
   type TeamReadModel,
 } from './readModel';
@@ -136,6 +138,40 @@ export async function inviteTeamMember(
     status: 'invited',
   });
   return { ok: true, value: member };
+}
+
+/**
+ * Pending invites for the caller. Only rows that are still `invited` count: an
+ * active person has joined, and a removed person has left. The team name comes
+ * from the teams table, so the caller needs no team-id link. A missing team is
+ * skipped because its row would have been removed with the team.
+ */
+export async function listTeamInvites(
+  store: TeamStore,
+  userId: string
+): Promise<PendingTeamInvite[]> {
+  const memberships = await store.listMembershipsForUser(userId);
+  const invited = memberships.filter((row) => row.status === 'invited');
+  if (invited.length === 0) return [];
+
+  const teamIds = [...new Set(invited.map((row) => row.team_id))];
+  const teams = await store.listTeams(teamIds);
+
+  const invites: PendingTeamInvite[] = [];
+  for (const membership of invited) {
+    const team = teams.find((row) => row.id === membership.team_id);
+    if (!team) continue;
+    invites.push({
+      teamId: team.id,
+      teamName: team.name,
+      role: normalizeTeamRole(membership.role),
+    });
+  }
+
+  return invites.sort(
+    (a, b) =>
+      a.teamName.localeCompare(b.teamName) || a.teamId.localeCompare(b.teamId)
+  );
 }
 
 /**

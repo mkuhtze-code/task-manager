@@ -1,6 +1,6 @@
 # Teams read model (PR 10)
 
-**Status:** current as of PR 13 (2026-12-13)
+**Status:** current as of PR 14 (2026-12-12)
 **Scope:** schema, RLS and read rules only. No routes and no UI.
 
 ## 1. Owner truth
@@ -197,7 +197,8 @@ returns a conflict. The duplicate check runs before the seat check, so a full te
 still says that the person is already invited.
 
 An invite does not hold a seat, so a team can have more pending invites than free
-seats. The accept route in PR 12 checks the seat count again when a person joins.
+seats. The accept route checks the seat count again when a person joins (atomic in
+PR 13).
 
 `lib/teams/store.ts` implements `TeamReadStore` plus the writes the routes need.
 `lib/teams/service.ts` holds the rules and takes a store, so tests use an in-memory
@@ -235,7 +236,39 @@ Only the service role may execute the function. Direct Data API calls cannot ski
 the plan check or pass a different seat limit. A different account still cannot
 accept another person's invite, because the service passes the verified caller id.
 
-Not built in PR 12 or PR 13: no decline flow, no invite list route, no screen and
-no invite email. The guarantee covers the accept route. A missing or non-positive
-seat limit fails closed. A direct Data API insert of an active row by an admin is
-outside the guarantee; PR 16 owns a stronger database rule.
+Not built in PR 12 or PR 13: no decline flow and no invite email. PR 14 adds the
+invite list route and the Account screen. The guarantee covers the accept route. A
+missing or non-positive seat limit fails closed. A direct Data API insert of an
+active row by an admin is outside the guarantee; PR 16 owns a stronger database
+rule.
+
+## 10. Pending invites (PR 14)
+
+`GET /api/teams/invites` has no body and returns:
+
+```json
+{
+  "invites": [
+    { "teamId": "...", "teamName": "Crew", "role": "member" }
+  ]
+}
+```
+
+The caller comes from `verifyUser`; the route reads no user id from the request.
+The service keeps only the caller's rows with status `invited`, so active and
+removed rows are not listed. It loads the team names from `teams`, sorts by name,
+and skips a missing team. A legacy `owner` role reads as `admin`.
+
+In the app, Account has a Teams section. It lists each pending invite with the
+role and an Accept button. Accept calls the existing
+`POST /api/teams/[teamId]/members/accept`; the list supplies the team id, so the
+person needs no invite link. A rejected accept shows the server message and leaves
+the invite in the list. The empty state says `No pending invites.`
+
+`components/__tests__/teamInvites.test.tsx` covers the list, the accept action,
+the rejected accept and the empty state with mocked fetches. The screen was
+checked in a browser with a mock session and mock invites. No live Supabase run
+or live invite flow was made.
+
+Not built in PR 14: no decline flow, no invite email, no active team list, no
+member list and no team screen. The active team list would be the next read surface.
