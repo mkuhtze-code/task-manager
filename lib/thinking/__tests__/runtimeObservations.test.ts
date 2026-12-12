@@ -91,7 +91,9 @@ describe('runtimeObservations', () => {
         completed_at: `2026-04-1${index + 1}T09:00:00.000Z`,
       })),
     ];
-    const runtime = buildRuntimeObservations(history);
+    // The fixture timestamps are UTC. Pin the zone so the assertion does not
+    // depend on the machine running the test.
+    const runtime = buildRuntimeObservations(history, { timezone: 'UTC' });
     const signals = lookupTaskSignals('Site inspection', runtime, { jobId: 'job-current' });
     expect(signals.sameDayRate).toBe(1);
     expect(signals.sameDaySamples).toBe(4);
@@ -108,7 +110,8 @@ describe('runtimeObservations', () => {
       created_at: `2026-05-0${index + 1}T09:00:00.000Z`,
       completed_at: `2026-05-0${index + 1}T15:00:00.000Z`,
     }));
-    const runtime = buildRuntimeObservations(history);
+    // UTC fixture timestamps: pin the zone instead of inheriting the host's.
+    const runtime = buildRuntimeObservations(history, { timezone: 'UTC' });
     const signals = lookupTaskSignals('Site inspection', runtime, { locationText: 'Mellons Bay' });
     expect(signals.sameDayEvidenceSource).toBe('context');
     expect(signals.sameDayRate).toBe(1);
@@ -148,7 +151,8 @@ describe('runtimeObservations', () => {
         completed_at: `2026-03-0${index + 1}T15:00:00.000Z`,
       })
     );
-    const runtime = buildRuntimeObservations(history);
+    // UTC fixture timestamps: pin the zone so same-day evidence is stable.
+    const runtime = buildRuntimeObservations(history, { timezone: 'UTC' });
     const signals = lookupTaskSignals('Chase supplier invoice', runtime);
 
     expect(signals.multiChannel).not.toBeNull();

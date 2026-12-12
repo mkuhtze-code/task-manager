@@ -191,6 +191,24 @@ export function toWallClockDate(instant: Date, timeZone: string): Date {
   }
 }
 
+/**
+ * Re-express a UTC-field wall clock as a Date whose local fields carry the
+ * same clock. The V3 day engine is civil-time based and reads local getters,
+ * so handing it wall-clock UTC fields would make the result depend on the
+ * machine's time zone.
+ */
+function toLocalCivilTime(date: Date): Date {
+  return new Date(
+    date.getUTCFullYear(),
+    date.getUTCMonth(),
+    date.getUTCDate(),
+    date.getUTCHours(),
+    date.getUTCMinutes(),
+    date.getUTCSeconds(),
+    date.getUTCMilliseconds(),
+  );
+}
+
 function commitmentsFromSnapshot(snapshot: UniversalContextSnapshot, timeZone: string) {
   const meetings = snapshot.slices.meetings.items
     .filter((meeting) => Boolean(meeting.startAt) && Number(meeting.durationMins ?? 0) > 0)
@@ -214,9 +232,14 @@ function commitmentsFromSnapshot(snapshot: UniversalContextSnapshot, timeZone: s
       Number.isFinite(commitment.end.getTime()) &&
       commitment.end.getTime() > commitment.start.getTime()
     );
-  return [...meetings, ...events].filter((commitment) =>
-    Number.isFinite(commitment.start.getTime()) && Number.isFinite(commitment.end.getTime())
-  );
+  return [...meetings, ...events]
+    .filter((commitment) =>
+      Number.isFinite(commitment.start.getTime()) && Number.isFinite(commitment.end.getTime())
+    )
+    .map((commitment) => ({
+      start: toLocalCivilTime(commitment.start),
+      end: toLocalCivilTime(commitment.end),
+    }));
 }
 
 function buildV3DayReasoning(
@@ -251,7 +274,7 @@ function buildV3DayReasoning(
     .filter((task) => task.status !== 'done')
     .map(snapshotTaskToTask);
   const plan = buildLiveDayPlan({
-    now: input.now,
+    now: toLocalCivilTime(input.now),
     openTasks,
     history: input.history ?? [],
     runtime: input.runtime ?? null,
