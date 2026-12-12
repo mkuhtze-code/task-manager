@@ -12,6 +12,40 @@
 
 /** The stored membership role. Ownership is not a role. */
 export type TeamRole = 'admin' | 'member';
+
+/** One recorded team action. */
+export type TeamActivityAction =
+  | 'team_created'
+  | 'member_invited'
+  | 'invite_accepted'
+  | 'invite_declined'
+  | 'role_changed'
+  | 'member_removed'
+  | 'invite_cancelled';
+
+export interface TeamActivityRow {
+  id: string;
+  team_id: string;
+  actor_id: string;
+  target_user_id: string | null;
+  action: string;
+  role: string | null;
+  created_at: string;
+}
+
+export interface TeamActivityEntry {
+  id: string;
+  action: TeamActivityAction;
+  role: TeamRole | null;
+  actorId: string;
+  actorEmail: string | null;
+  actorName: string | null;
+  targetId: string | null;
+  targetEmail: string | null;
+  targetName: string | null;
+  createdAt: string;
+}
+
 /** What the viewer is to this team, once owner_id has been read. */
 export type TeamViewerRole = 'owner' | TeamRole;
 
@@ -91,6 +125,8 @@ export interface TeamDetail extends Omit<TeamReadModel, 'members'> {
   pendingInvites: TeamInviteDetail[];
   /** The owner's plan seats. 0 means the plan has no team seats. */
   seatLimit: number;
+  /** The most recent 20 recorded actions, newest first. */
+  activity: TeamActivityEntry[];
 }
 
 /** The narrow storage surface the read model needs. */

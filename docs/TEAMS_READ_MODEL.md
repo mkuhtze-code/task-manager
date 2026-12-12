@@ -414,3 +414,28 @@ with no seats shows `This team has no seat allowance on the current plan.`
 Invites already stop at the same limit in `inviteTeamMember`; this layer only
 makes the count visible. Tests cover the limit on the read, the normal count
 and the full-team message. No live Supabase run was made.
+
+## 18. Activity log (PR 22)
+
+`public.team_activity` stores one row per completed action: `team_created`,
+`member_invited`, `invite_accepted`, `invite_declined`, `role_changed`,
+`member_removed` and `invite_cancelled`. A row has the team, the actor, the
+optional target, the action, the optional role and the time.
+
+The service writes the row after the action succeeds. A failed log write is
+logged and does not fail the action or undo its change. A resend changes no
+state and is not logged.
+
+`GET /api/teams/[teamId]` returns the latest 20 rows as `activity`, newest
+first. Each entry has the action, role, time, and the name or email of the actor
+and target. The team screen shows an `Activity` card to every active member and
+the owner. It says `No activity yet.` when the list is empty.
+
+The table has row level security. An active member or the owner can read a
+team's rows; the Data API has no insert, update or delete policy, and OAuth
+clients are denied. The app writes with the service role.
+
+Tests cover the role-change record, names in the read, a failed log write that
+keeps the action, the screen text, and the migration rules. No live Supabase run
+was made, so the migration and its policies were not applied to a database in
+this layer.

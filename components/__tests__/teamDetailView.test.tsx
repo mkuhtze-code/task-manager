@@ -23,6 +23,7 @@ const TEAM: TeamDetail = {
   activeSeats: 3,
   seatLimit: 5,
   pendingInvites: [],
+  activity: [],
   members: [
     {
       userId: 'owner-1',
@@ -213,6 +214,32 @@ describe('TeamDetailView', () => {
     expect(
       screen.getByText('All seats are in use. Remove a member to free one.')
     ).toBeTruthy();
+  });
+
+  it('shows recent team activity', () => {
+    const withActivity: TeamDetail = {
+      ...TEAM,
+      activity: [
+        {
+          id: 'activity-1',
+          action: 'member_invited',
+          role: 'member',
+          actorId: 'owner-1',
+          actorName: 'Owner Name',
+          actorEmail: 'owner@test.local',
+          targetId: 'invitee-1',
+          targetName: null,
+          targetEmail: 'riley@test.local',
+          createdAt: '2026-12-12T09:00:00.000Z',
+        },
+      ],
+    };
+    render(<TeamDetailView team={withActivity} />);
+
+    expect(
+      screen.getByText('Owner Name invited riley@test.local as a member.')
+    ).toBeTruthy();
+    expect(screen.getByText('2026-12-12')).toBeTruthy();
   });
 
   it('hides pending invites from a plain member', () => {

@@ -88,6 +88,42 @@
   list-style: none;
 }
 
+.team-portal .team-activity-list {
+  display: grid;
+  gap: 0;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.team-portal .team-activity-item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.team-portal .team-activity-item:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.team-portal .team-activity-text {
+  margin: 0;
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.team-portal .team-activity-time {
+  flex: none;
+  color: var(--ink-muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
 .team-portal .team-member {
   display: flex;
   align-items: center;

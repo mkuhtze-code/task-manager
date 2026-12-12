@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { authedSend } from '@/lib/authedFetch';
 import type {
+  TeamActivityEntry,
   TeamDetail,
   TeamInviteDetail,
   TeamMemberDetail,
@@ -24,6 +25,29 @@ function nameText(person: {
   return person.displayName || person.email || 'Teammate';
 }
 
+function activityText(entry: TeamActivityEntry): string {
+  const actor = entry.actorName || entry.actorEmail || 'A teammate';
+  const target = entry.targetName || entry.targetEmail || 'a teammate';
+  const role = entry.role === 'admin' ? 'an admin' : 'a member';
+
+  switch (entry.action) {
+    case 'team_created':
+      return `${actor} created the team.`;
+    case 'member_invited':
+      return `${actor} invited ${target} as ${role}.`;
+    case 'invite_accepted':
+      return `${actor} joined the team.`;
+    case 'invite_declined':
+      return `${actor} declined the invite.`;
+    case 'role_changed':
+      return `${actor} made ${target} ${role}.`;
+    case 'member_removed':
+      return `${actor} removed ${target}.`;
+    case 'invite_cancelled':
+      return `${actor} cancelled the invite to ${target}.`;
+  }
+}
+
 /** The team home: name, your role, seats and the active members. */
 export default function TeamDetailView({
   team,
@@ -39,6 +63,7 @@ export default function TeamDetailView({
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const pendingInvites = team.pendingInvites ?? [];
+  const activity = team.activity ?? [];
 
   const viewerText =
     team.viewerRole === 'owner'
@@ -322,6 +347,27 @@ export default function TeamDetailView({
           )}
         </section>
       ) : null}
+
+      <section className="account-card team-card">
+        <h2 className="account-card-heading">Activity</h2>
+        {activity.length === 0 ? (
+          <p className="team-empty">No activity yet.</p>
+        ) : (
+          <ul className="team-activity-list">
+            {activity.map((entry) => (
+              <li key={entry.id} className="team-activity-item">
+                <p className="team-activity-text">{activityText(entry)}</p>
+                <time
+                  className="team-activity-time"
+                  dateTime={entry.createdAt}
+                >
+                  {entry.createdAt.slice(0, 10)}
+                </time>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }

@@ -9,6 +9,8 @@ import {
   normalizeTeamRole,
   type ActiveTeam,
   type PendingTeamInvite,
+  type TeamActivityAction,
+  type TeamActivityEntry,
   type TeamDetail,
   type TeamInviteDetail,
   type TeamMemberDetail,
@@ -44,6 +46,47 @@ export type TeamInviteNotifier = (invite: {
   teamName: string;
   role: TeamRole;
 }) => Promise<void>;
+
+const ACTIVITY_ACTIONS = new Set<string>([
+  'team_created',
+  'member_invited',
+  'invite_accepted',
+  'invite_declined',
+  'role_changed',
+  'member_removed',
+  'invite_cancelled',
+]);
+
+function isActivityAction(value: string): value is TeamActivityAction {
+  return ACTIVITY_ACTIONS.has(value);
+}
+
+/**
+ * Record one action after its write succeeds. A failed log write is logged and
+ * never reverses the action or the response.
+ */
+async function recordActivity(
+  store: TeamStore,
+  input: {
+    teamId: string;
+    actorId: string;
+    targetId?: string | null;
+    action: TeamActivityAction;
+    role?: TeamRole | null;
+  }
+): Promise<void> {
+  try {
+    await store.recordTeamActivity({
+      team_id: input.teamId,
+      actor_id: input.actorId,
+      target_user_id: input.targetId ?? null,
+      action: input.action,
+      role: input.role ?? null,
+    });
+  } catch (error) {
+    console.error('[teams] activity write failed', error);
+  }
+}
 
 function seatFailure(
   reason: 'no_team_plan' | 'seat_limit_reached',
@@ -82,6 +125,12 @@ export async function createTeam(
   const team = await store.insertTeam({ name, owner_id: input.userId });
   const model = buildTeamReadModel({ team, members: [], viewerId: input.userId });
   if (!model) return fail(500, 'The team was saved, but could not be read back.');
+  await recordActivity(store, {
+    teamId: team.id,
+    actorId: input.userId,
+    action: 'team_created',
+    role: 'admin',
+  });
   return { ok: true, value: model };
 }
 
@@ -150,6 +199,14 @@ export async function inviteTeamMember(
     user_id: inviteeId,
     role,
     status: 'invited',
+  });
+
+  await recordActivity(store, {
+    teamId: input.teamId,
+    actorId: input.userId,
+    targetId: inviteeId,
+    action: 'member_invited',
+    role,
   });
 
   // The row is saved first. A failed email is logged and never removes it.
@@ -252,6 +309,53 @@ async function readPendingInvites(
     );
 }
 
+/** The latest activity with the name or email to show for each person. */
+async function readActivity(
+  store: TeamStore,
+  teamId: string
+): Promise<TeamActivityEntry[]> {
+  let stored;
+  try {
+    stored = await store.listTeamActivity(teamId, 20);
+  } catch (error) {
+    // A missing or failed log must not hide the team itself.
+    console.error('[teams] activity read failed', error);
+    return [];
+  }
+  const rows = stored.filter((row) => isActivityAction(row.action));
+  if (rows.length === 0) return [];
+
+  const ids = [
+    ...new Set(
+      rows.flatMap((row) =>
+        row.target_user_id
+          ? [row.actor_id, row.target_user_id]
+          : [row.actor_id]
+      )
+    ),
+  ];
+  const identities = await store.getUserIdentities(ids);
+  const identityById = new Map(identities.map((row) => [row.userId, row]));
+
+  return rows.map((row) => ({
+    id: row.id,
+    action: row.action as TeamActivityAction,
+    role:
+      row.role === 'admin' || row.role === 'member' ? row.role : null,
+    actorId: row.actor_id,
+    actorEmail: identityById.get(row.actor_id)?.email ?? null,
+    actorName: identityById.get(row.actor_id)?.displayName ?? null,
+    targetId: row.target_user_id,
+    targetEmail: row.target_user_id
+      ? identityById.get(row.target_user_id)?.email ?? null
+      : null,
+    targetName: row.target_user_id
+      ? identityById.get(row.target_user_id)?.displayName ?? null
+      : null,
+    createdAt: row.created_at,
+  }));
+}
+
 /**
  * One team with the names or emails of its active members, for the team
  * screen. The owner is included even when no membership row exists. An
@@ -308,15 +412,17 @@ export async function getTeamDetail(
     );
   });
 
-  const pendingInvites = team.canManageMembers
-    ? await readPendingInvites(store, teamId)
-    : [];
+  const [pendingInvites, activity] = await Promise.all([
+    team.canManageMembers ? readPendingInvites(store, teamId) : [],
+    readActivity(store, teamId),
+  ]);
 
   return {
     ...team,
     members,
     pendingInvites,
     seatLimit: entitlements.maxSeatsPerTeam,
+    activity,
   };
 }
 
@@ -395,6 +501,13 @@ export async function changeTeamMemberRole(
     role: input.role,
   });
   if (!updated) return fail(409, 'This member changed. Reload the team.');
+  await recordActivity(store, {
+    teamId: input.teamId,
+    actorId: input.actorId,
+    targetId: input.memberId,
+    action: 'role_changed',
+    role: input.role,
+  });
   return reloadDetail(store, input.actorId, input.teamId);
 }
 
@@ -415,6 +528,13 @@ export async function removeTeamMember(
     user_id: input.memberId,
   });
   if (!removed) return fail(409, 'This member changed. Reload the team.');
+  await recordActivity(store, {
+    teamId: input.teamId,
+    actorId: input.actorId,
+    targetId: input.memberId,
+    action: 'member_removed',
+    role: resolved.value.target.role,
+  });
   return reloadDetail(store, input.actorId, input.teamId);
 }
 
@@ -490,6 +610,14 @@ export async function cancelTeamInvite(
   });
   if (!cancelled) return fail(409, 'This invite changed. Reload the team.');
 
+  await recordActivity(store, {
+    teamId: input.teamId,
+    actorId: input.actorId,
+    targetId: input.memberId,
+    action: 'invite_cancelled',
+    role: normalizeTeamRole(membership.role),
+  });
+
   return { ok: true, value: await readPendingInvites(store, input.teamId) };
 }
 
@@ -516,6 +644,14 @@ export async function declineTeamInvite(
     user_id: input.userId,
   });
   if (!declined) return fail(409, 'This invite changed. Reload the page.');
+
+  await recordActivity(store, {
+    teamId: input.teamId,
+    actorId: input.userId,
+    targetId: input.userId,
+    action: 'invite_declined',
+    role: normalizeTeamRole(membership.role),
+  });
 
   return { ok: true, value: { declined: true } };
 }
@@ -571,6 +707,14 @@ export async function acceptTeamInvite(
   if (accepted.outcome === 'not_found') {
     return fail(404, 'Team not found.');
   }
+
+  await recordActivity(store, {
+    teamId: input.teamId,
+    actorId: input.userId,
+    targetId: input.userId,
+    action: 'invite_accepted',
+    role: normalizeTeamRole(accepted.member.role),
+  });
 
   const members = await store.listTeamMembers([input.teamId]);
   const model = buildTeamReadModel({

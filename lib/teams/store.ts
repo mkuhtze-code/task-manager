@@ -1,6 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import type {
+  TeamActivityAction,
+  TeamActivityRow,
   TeamMemberRow,
   TeamReadStore,
   TeamRole,
@@ -56,9 +58,22 @@ export interface TeamStore extends TeamReadStore {
     user_id: string;
     max_seats: number;
   }): Promise<AcceptInviteResult>;
+  listTeamActivity(
+    teamId: string,
+    limit: number
+  ): Promise<TeamActivityRow[]>;
+  recordTeamActivity(input: {
+    team_id: string;
+    actor_id: string;
+    target_user_id: string | null;
+    action: TeamActivityAction;
+    role: TeamRole | null;
+  }): Promise<void>;
 }
 
 const MEMBER_COLUMNS = 'team_id,user_id,role,status,joined_at';
+const ACTIVITY_COLUMNS =
+  'id,team_id,actor_id,target_user_id,action,role,created_at';
 
 /**
  * Service-role store for the team routes. RLS is not the guard here: the
@@ -227,6 +242,22 @@ export function createSupabaseTeamStore(
         .maybeSingle();
       if (error) throw error;
       return Boolean(data);
+    },
+
+    async listTeamActivity(teamId, limit) {
+      const { data, error } = await admin
+        .from('team_activity')
+        .select(ACTIVITY_COLUMNS)
+        .eq('team_id', teamId)
+        .order('created_at', { ascending: false })
+        .limit(limit);
+      if (error) throw error;
+      return (data ?? []) as TeamActivityRow[];
+    },
+
+    async recordTeamActivity(input) {
+      const { error } = await admin.from('team_activity').insert(input);
+      if (error) throw error;
     },
 
     async acceptInvite(input) {

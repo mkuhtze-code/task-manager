@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { TeamMemberRow, TeamRow } from '../readModel';
+import type {
+  TeamActivityRow,
+  TeamMemberRow,
+  TeamRow,
+} from '../readModel';
 import {
   acceptTeamInvite,
   cancelTeamInvite,
@@ -31,6 +35,7 @@ class FakeStore implements TeamStore {
   teams: TeamRow[] = [];
   members: TeamMemberRow[] = [];
   users = new Map<string, string>();
+  activity: TeamActivityRow[] = [];
   identities = new Map<
     string,
     { email: string | null; displayName: string | null }
@@ -125,6 +130,25 @@ class FakeStore implements TeamStore {
     if (!row) return false;
     row.status = 'removed';
     return true;
+  }
+
+  async listTeamActivity(teamId: string, limit: number) {
+    return this.activity
+      .filter((row) => row.team_id === teamId)
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .slice(0, limit);
+  }
+
+  async recordTeamActivity(
+    input: Parameters<TeamStore['recordTeamActivity']>[0]
+  ) {
+    this.activity.push({
+      id: `activity-${this.activity.length + 1}`,
+      ...input,
+      created_at: new Date(
+        Date.UTC(2026, 0, 1, 0, 0, this.activity.length)
+      ).toISOString(),
+    });
   }
 
   async acceptInvite(input: {
@@ -1016,6 +1040,83 @@ describe('cancelTeamInvite', () => {
     expect(store.members.find((row) => row.user_id === INVITEE)?.status).toBe(
       'invited'
     );
+  });
+});
+
+describe('team activity', () => {
+  it('records a role change and returns it with names', async () => {
+    const store = new FakeStore();
+    seedTeam(store);
+    addMember(store, ADMIN, 'admin');
+    addMember(store, MEMBER, 'member');
+    store.identities.set(OWNER, {
+      email: 'owner@test.local',
+      displayName: 'Owner Name',
+    });
+    store.identities.set(MEMBER, {
+      email: 'member@test.local',
+      displayName: 'Member Name',
+    });
+
+    const changed = await changeTeamMemberRole(store, {
+      actorId: OWNER,
+      teamId: TEAM,
+      memberId: MEMBER,
+      role: 'admin',
+    });
+
+    expect(changed.ok).toBe(true);
+    expect(store.activity).toHaveLength(1);
+    expect(store.activity[0]).toMatchObject({
+      action: 'role_changed',
+      actor_id: OWNER,
+      target_user_id: MEMBER,
+      role: 'admin',
+    });
+
+    const detail = await getTeamDetail(store, OWNER, TEAM);
+    expect(detail?.activity[0]).toMatchObject({
+      action: 'role_changed',
+      role: 'admin',
+      actorName: 'Owner Name',
+      targetName: 'Member Name',
+    });
+  });
+
+  it('still reads the team when the log read fails', async () => {
+    const store = new FakeStore();
+    seedTeam(store);
+    addMember(store, MEMBER, 'member');
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    store.listTeamActivity = async () => {
+      throw new Error('log down');
+    };
+
+    const detail = await getTeamDetail(store, MEMBER, TEAM);
+
+    expect(detail?.id).toBe(TEAM);
+    expect(detail?.activity).toEqual([]);
+    expect(errors).toHaveBeenCalled();
+    errors.mockRestore();
+  });
+
+  it('keeps the action when the log write fails', async () => {
+    const store = new FakeStore();
+    seedTeam(store);
+    addMember(store, ADMIN, 'admin');
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    store.recordTeamActivity = async () => {
+      throw new Error('log down');
+    };
+
+    const result = await invite(store, ADMIN, 'invitee@test.local');
+
+    expect(result.ok).toBe(true);
+    expect(await store.getMembership(TEAM, INVITEE)).toMatchObject({
+      status: 'invited',
+    });
+    expect(errors).toHaveBeenCalled();
+    errors.mockRestore();
   });
 });
 
