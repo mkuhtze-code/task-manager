@@ -181,10 +181,15 @@ Two service-role routes use the read model:
   or an active admin. The email must belong to a Dokkit account.
 
 The invite checks the seat limit with `canAddTeamMember` and the model's
-`activeSeats`, using the owner's plan. The owner always holds a seat, so a team with
-five active seats cannot take another invite. An invited row is not a seat until the
-person joins. A removed person can be invited again; an active member or an existing
-invite returns a conflict.
+`activeSeats`, using the owner's plan. The owner always holds a seat, so a full team
+cannot take another invite. An invited row is not a seat until the person joins.
+
+A removed person can be invited again. An active member or an existing invite
+returns a conflict. The duplicate check runs before the seat check, so a full team
+still says that the person is already invited.
+
+An invite does not hold a seat, so a team can have more pending invites than free
+seats. The accept flow must check the seat count again when a person joins.
 
 `lib/teams/store.ts` implements `TeamReadStore` plus the writes the routes need.
 `lib/teams/service.ts` holds the rules and takes a store, so tests use an in-memory
@@ -195,4 +200,4 @@ no live Supabase or browser run. The route code is checked with mocked tests onl
 
 The one-team limit and the five-seat limit are route checks, not database rules. Two
 concurrent create requests from the same paid account can both pass. PR 16 owns any
-stronger rule. The email lookup pages the auth admin list up to 10,000 accounts.
+stronger rule. The email lookup pages the auth admin list until its last page.

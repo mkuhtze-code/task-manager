@@ -19,12 +19,16 @@ vi.mock('@/lib/teams/store', () => ({
 
 import { POST } from './route';
 
-function request(body: unknown) {
+function rawRequest(body: string) {
   return new NextRequest('https://dokkit.space/app/api/teams', {
     method: 'POST',
     headers: { authorization: 'Bearer test', 'content-type': 'application/json' },
-    body: JSON.stringify(body),
+    body,
   });
+}
+
+function request(body: unknown) {
+  return rawRequest(JSON.stringify(body));
 }
 
 describe('POST /api/teams', () => {
@@ -84,6 +88,22 @@ describe('POST /api/teams', () => {
     });
     const unauthenticated = await POST(request({ name: 'Crew' }));
     expect(unauthenticated.status).toBe(401);
+  });
+
+  it('treats a null JSON body as a bad name, not a crash', async () => {
+    mocks.createTeam.mockResolvedValue({
+      ok: false,
+      status: 400,
+      error: 'A team name between 1 and 100 characters is required.',
+    });
+
+    const response = await POST(rawRequest('null'));
+
+    expect(response.status).toBe(400);
+    expect(mocks.createTeam).toHaveBeenCalledWith(expect.anything(), {
+      userId: 'owner-1',
+      name: undefined,
+    });
   });
 
   it('returns 500 when the write fails', async () => {

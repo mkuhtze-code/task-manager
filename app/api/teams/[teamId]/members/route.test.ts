@@ -21,12 +21,16 @@ import { POST } from './route';
 
 const TEAM = 'aaaaaaaa-0000-4000-8000-000000000001';
 
-function request(body: unknown) {
+function rawRequest(body: string) {
   return new NextRequest(`https://dokkit.space/app/api/teams/${TEAM}/members`, {
     method: 'POST',
     headers: { authorization: 'Bearer test', 'content-type': 'application/json' },
-    body: JSON.stringify(body),
+    body,
   });
+}
+
+function request(body: unknown) {
+  return rawRequest(JSON.stringify(body));
 }
 
 function call(body: unknown, teamId = TEAM) {
@@ -73,15 +77,35 @@ describe('POST /api/teams/[teamId]/members', () => {
     mocks.inviteTeamMember.mockResolvedValue({
       ok: false,
       status: 409,
-      error: 'This team already has five active seats.',
+      error: 'This team already has 5 active seats.',
     });
 
     const response = await call({ email: 'invitee@test.local' });
 
     expect(response.status).toBe(409);
     expect((await response.json()).error).toBe(
-      'This team already has five active seats.'
+      'This team already has 5 active seats.'
     );
+  });
+
+  it('treats a null JSON body as a bad email, not a crash', async () => {
+    mocks.inviteTeamMember.mockResolvedValue({
+      ok: false,
+      status: 400,
+      error: 'A valid email is required.',
+    });
+
+    const response = await POST(rawRequest('null'), {
+      params: { teamId: TEAM },
+    });
+
+    expect(response.status).toBe(400);
+    expect(mocks.inviteTeamMember).toHaveBeenCalledWith(expect.anything(), {
+      userId: 'admin-1',
+      teamId: TEAM,
+      email: undefined,
+      role: undefined,
+    });
   });
 
   it('rejects a bad body and an unauthenticated caller', async () => {

@@ -24,7 +24,7 @@ export async function POST(request: NextRequest, { params }: Params) {
     return NextResponse.json({ error: 'A valid team id is required.' }, { status: 400 });
   }
 
-  let body: { email?: unknown; role?: unknown } = {};
+  let body: { email?: unknown; role?: unknown } | null = null;
   try {
     body = await request.json();
   } catch {
@@ -35,8 +35,8 @@ export async function POST(request: NextRequest, { params }: Params) {
     const result = await inviteTeamMember(createSupabaseTeamStore(), {
       userId: auth.userId,
       teamId: params.teamId,
-      email: body.email,
-      role: body.role,
+      email: body?.email,
+      role: body?.role,
     });
     if (!result.ok) {
       return NextResponse.json({ error: result.error }, { status: result.status });

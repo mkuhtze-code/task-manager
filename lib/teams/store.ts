@@ -1,34 +1,35 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
-import type { TeamMemberRow, TeamReadStore, TeamRow } from './readModel';
+import type {
+  TeamMemberRow,
+  TeamReadStore,
+  TeamRole,
+  TeamRow,
+} from './readModel';
 
 export interface TeamSettings {
   account_tier?: string | null;
   billing_status?: string | null;
 }
 
+/** The one write the invite route makes: a row in the invited state. */
+export interface TeamMemberWrite {
+  team_id: string;
+  user_id: string;
+  role: TeamRole;
+  status: 'invited';
+}
+
 /**
- * The writes and reads the create and invite service needs. The read model
+ * The reads and writes the create and invite service needs. The read model
  * interface stays narrow; this one adds plan settings and membership writes.
  */
 export interface TeamStore extends TeamReadStore {
   getSettings(userId: string): Promise<TeamSettings | null>;
-  countOwnedTeams(userId: string): Promise<number>;
   findUserIdByEmail(email: string): Promise<string | null>;
   insertTeam(input: { name: string; owner_id: string }): Promise<TeamRow>;
   getMembership(teamId: string, userId: string): Promise<TeamMemberRow | null>;
-  insertMember(input: {
-    team_id: string;
-    user_id: string;
-    role: string;
-    status: string;
-  }): Promise<TeamMemberRow>;
-  updateMember(input: {
-    team_id: string;
-    user_id: string;
-    role: string;
-    status: string;
-  }): Promise<TeamMemberRow | null>;
+  upsertMember(input: TeamMemberWrite): Promise<TeamMemberRow>;
 }
 
 const MEMBER_COLUMNS = 'team_id,user_id,role,status,joined_at';
@@ -89,31 +90,23 @@ export function createSupabaseTeamStore(
       return (data as TeamSettings | null) ?? null;
     },
 
-    async countOwnedTeams(userId) {
-      const { count, error } = await admin
-        .from('teams')
-        .select('id', { count: 'exact', head: true })
-        .eq('owner_id', userId);
-      if (error) throw error;
-      return count ?? 0;
-    },
-
     async findUserIdByEmail(email) {
       const target = email.trim().toLowerCase();
-      for (let page = 1; page <= 10; page += 1) {
+      let page = 1;
+      for (;;) {
         const { data, error } = await admin.auth.admin.listUsers({
           page,
           perPage: 1000,
         });
         if (error) throw error;
-        const users = data?.users ?? [];
-        const match = users.find(
+        const match = (data?.users ?? []).find(
           (user) => (user.email ?? '').toLowerCase() === target
         );
         if (match) return match.id;
-        if (users.length < 1000) return null;
+        const next = data?.nextPage;
+        if (!next) return null;
+        page = next;
       }
-      return null;
     },
 
     async insertTeam(input) {
@@ -137,26 +130,14 @@ export function createSupabaseTeamStore(
       return (data as TeamMemberRow | null) ?? null;
     },
 
-    async insertMember(input) {
+    async upsertMember(input) {
       const { data, error } = await admin
         .from('team_members')
-        .insert(input)
+        .upsert(input, { onConflict: 'team_id,user_id' })
         .select(MEMBER_COLUMNS)
         .single();
       if (error) throw error;
       return data as TeamMemberRow;
-    },
-
-    async updateMember(input) {
-      const { data, error } = await admin
-        .from('team_members')
-        .update({ role: input.role, status: input.status })
-        .eq('team_id', input.team_id)
-        .eq('user_id', input.user_id)
-        .select(MEMBER_COLUMNS)
-        .maybeSingle();
-      if (error) throw error;
-      return (data as TeamMemberRow | null) ?? null;
     },
   };
 }

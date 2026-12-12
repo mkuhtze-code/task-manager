@@ -12,7 +12,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
-  let body: { name?: unknown } = {};
+  let body: { name?: unknown } | null = null;
   try {
     body = await request.json();
   } catch {
@@ -22,7 +22,7 @@ export async function POST(request: NextRequest) {
   try {
     const result = await createTeam(createSupabaseTeamStore(), {
       userId: auth.userId,
-      name: body.name,
+      name: body?.name,
     });
     if (!result.ok) {
       return NextResponse.json({ error: result.error }, { status: result.status });

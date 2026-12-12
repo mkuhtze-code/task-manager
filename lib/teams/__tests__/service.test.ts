@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TeamMemberRow, TeamRow } from '../readModel';
 import { createTeam, inviteTeamMember } from '../service';
-import type { TeamSettings, TeamStore } from '../store';
+import type { TeamMemberWrite, TeamSettings, TeamStore } from '../store';
 
 const OWNER = 'owner-1';
 const ADMIN = 'admin-1';
@@ -30,9 +30,6 @@ class FakeStore implements TeamStore {
   async getSettings(userId: string) {
     return this.settings.get(userId) ?? null;
   }
-  async countOwnedTeams(userId: string) {
-    return this.teams.filter((row) => row.owner_id === userId).length;
-  }
   async findUserIdByEmail(email: string) {
     return this.users.get(email.trim().toLowerCase()) ?? null;
   }
@@ -48,27 +45,16 @@ class FakeStore implements TeamStore {
       ) ?? null
     );
   }
-  async insertMember(input: {
-    team_id: string;
-    user_id: string;
-    role: string;
-    status: string;
-  }) {
-    const member = { ...input, joined_at: '2026-01-01T00:00:00.000Z' };
-    this.members.push(member);
-    return member;
-  }
-  async updateMember(input: {
-    team_id: string;
-    user_id: string;
-    role: string;
-    status: string;
-  }) {
+  async upsertMember(input: TeamMemberWrite) {
     const member = await this.getMembership(input.team_id, input.user_id);
-    if (!member) return null;
-    member.role = input.role;
-    member.status = input.status;
-    return { ...member };
+    if (member) {
+      member.role = input.role;
+      member.status = input.status;
+      return { ...member };
+    }
+    const created = { ...input, joined_at: '2026-01-01T00:00:00.000Z' };
+    this.members.push(created);
+    return created;
   }
 }
 
@@ -208,6 +194,24 @@ describe('inviteTeamMember', () => {
     });
   });
 
+  it('lets the owner invite with no owner membership row', async () => {
+    const store = new FakeStore();
+    paid(store, OWNER);
+    store.teams.push({ id: TEAM, name: 'Crew', owner_id: OWNER });
+    store.users.set('owner@test.local', OWNER);
+    store.users.set('invitee@test.local', INVITEE);
+
+    const result = await invite(store, OWNER, 'invitee@test.local', 'admin');
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value).toMatchObject({
+      user_id: INVITEE,
+      role: 'admin',
+      status: 'invited',
+    });
+  });
+
   it('blocks an invite when the team already holds five active seats', async () => {
     const store = new FakeStore();
     seedTeam(store);
@@ -230,6 +234,7 @@ describe('inviteTeamMember', () => {
     addMember(store, 'm2', 'member');
     addMember(store, 'm3', 'member');
     addMember(store, 'm4', 'member');
+    store.users.set('invitee@test.local', INVITEE);
 
     const result = await invite(store, ADMIN, 'invitee@test.local');
 
@@ -273,6 +278,21 @@ describe('inviteTeamMember', () => {
     ).toMatchObject({ ok: false, status: 409 });
   });
 
+  it('rejects a malformed email before any lookup', async () => {
+    const store = new FakeStore();
+    seedTeam(store);
+    addMember(store, ADMIN, 'admin');
+
+    expect(await invite(store, ADMIN, 'not-an-email')).toMatchObject({
+      ok: false,
+      status: 400,
+    });
+    expect(await invite(store, ADMIN, 'a@')).toMatchObject({
+      ok: false,
+      status: 400,
+    });
+  });
+
   it('blocks an active member and an existing invite', async () => {
     const store = new FakeStore();
     seedTeam(store);
@@ -286,6 +306,24 @@ describe('inviteTeamMember', () => {
     expect(
       await invite(store, ADMIN, 'invitee@test.local')
     ).toMatchObject({ ok: false, status: 409 });
+  });
+
+  it('keeps the duplicate message when the team is full', async () => {
+    const store = new FakeStore();
+    seedTeam(store);
+    addMember(store, ADMIN, 'admin');
+    addMember(store, 'm2', 'member');
+    addMember(store, 'm3', 'member');
+    addMember(store, 'm4', 'member');
+    addMember(store, INVITEE, 'member', 'invited');
+
+    const result = await invite(store, ADMIN, 'invitee@test.local');
+
+    expect(result).toMatchObject({
+      ok: false,
+      status: 409,
+      error: 'This person is already invited.',
+    });
   });
 
   it('re-invites a removed person instead of adding a second row', async () => {
