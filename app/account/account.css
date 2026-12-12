@@ -284,6 +284,17 @@
   border-radius: 6px;
 }
 
+/* The create form closes the team card, so it starts on a new rule. */
+.account-portal .account-create-team {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.account-portal .account-create-team .account-card-kicker {
+  margin: 0;
+}
+
 .account-portal .account-notice {
   margin: 0;
   padding: 10px 12px;

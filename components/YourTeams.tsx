@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { authedGet } from '@/lib/authedFetch';
+import CreateTeamForm from './CreateTeamForm';
 import type { ActiveTeam } from '@/lib/teams/readModel';
 
 type TeamListResponse = {
@@ -18,12 +19,20 @@ const ROLE_TEXT: Record<ActiveTeam['role'], string> = {
 
 /**
  * Teams the caller owns or actively belongs to. A new key reloads the list
- * after an invite is accepted, so the joined team appears without a reload.
+ * after an invite is accepted or a team is created, so the new row appears
+ * without a reload.
  */
-export default function YourTeams({ refreshKey = 0 }: { refreshKey?: number }) {
+export default function YourTeams({
+  refreshKey = 0,
+  onCreated,
+}: {
+  refreshKey?: number;
+  onCreated?: () => void;
+}) {
   const [teams, setTeams] = useState<ActiveTeam[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
 
   useEffect(() => {
     let cancelled = false;
@@ -83,6 +92,19 @@ export default function YourTeams({ refreshKey = 0 }: { refreshKey?: number }) {
           {error}
         </p>
       )}
+
+      {notice ? (
+        <p className="account-notice" role="status">
+          {notice}
+        </p>
+      ) : null}
+
+      <CreateTeamForm
+        onCreated={(name) => {
+          setNotice(`${name} is ready.`);
+          onCreated?.();
+        }}
+      />
     </>
   );
 }

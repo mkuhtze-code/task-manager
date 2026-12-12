@@ -5,8 +5,8 @@ import TeamInvites from './TeamInvites';
 import YourTeams from './YourTeams';
 
 /**
- * The Teams section of Account. An accepted invite reloads the active list, so
- * the team moves from the invite card to the team card.
+ * The Teams section of Account. An accepted invite or a new team reloads the
+ * active list, so the invite card and the team list stay in step.
  */
 export default function TeamsPanel() {
   const [refreshKey, setRefreshKey] = useState(0);
@@ -14,7 +14,10 @@ export default function TeamsPanel() {
   return (
     <>
       <section className="account-card account-card--wide">
-        <YourTeams refreshKey={refreshKey} />
+        <YourTeams
+          refreshKey={refreshKey}
+          onCreated={() => setRefreshKey((key) => key + 1)}
+        />
       </section>
       <section className="account-card account-card--wide">
         <TeamInvites onAccepted={() => setRefreshKey((key) => key + 1)} />

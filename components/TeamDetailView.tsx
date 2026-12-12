@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import InviteMemberForm from './InviteMemberForm';
 import { authedSend } from '@/lib/authedFetch';
 import type {
   TeamActivityEntry,
@@ -72,6 +73,7 @@ export default function TeamDetailView({
         ? 'an admin'
         : 'a member';
   const seatsFull = team.seatLimit > 0 && team.activeSeats >= team.seatLimit;
+  const freeSeat = team.seatLimit > team.activeSeats;
 
   function canManage(member: TeamMemberDetail): boolean {
     return (
@@ -109,6 +111,18 @@ export default function TeamDetailView({
     } finally {
       setBusyId(null);
     }
+  }
+
+  /** Put a sent invite in the pending list from the route value, no refetch. */
+  function addInvite(invite: TeamInviteDetail) {
+    setError('');
+    onChange?.({
+      ...team,
+      pendingInvites: [...pendingInvites, invite].sort((a, b) =>
+        nameText(a).localeCompare(nameText(b))
+      ),
+    });
+    setNotice(`Invite sent to ${nameText(invite)}.`);
   }
 
   async function resend(invite: TeamInviteDetail) {
@@ -279,6 +293,9 @@ export default function TeamDetailView({
       {team.canManageMembers ? (
         <section className="account-card team-card">
           <h2 className="account-card-heading">Pending invites</h2>
+          {freeSeat ? (
+            <InviteMemberForm teamId={team.id} onInvited={addInvite} />
+          ) : null}
           {pendingInvites.length === 0 ? (
             <p className="team-empty">No pending invites.</p>
           ) : (
