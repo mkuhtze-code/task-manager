@@ -2,13 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/verifyUser';
 import { inviteTeamMember } from '@/lib/teams/service';
 import { createSupabaseTeamStore } from '@/lib/teams/store';
+import { isTeamId } from '@/lib/teams/validation';
 
 export const runtime = 'nodejs';
 
 type Params = { params: { teamId: string } };
-
-const UUID =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 /**
  * Invite one person to a team. The service checks that the caller is the owner
@@ -20,7 +18,7 @@ export async function POST(request: NextRequest, { params }: Params) {
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
-  if (!UUID.test(params.teamId)) {
+  if (!isTeamId(params.teamId)) {
     return NextResponse.json({ error: 'A valid team id is required.' }, { status: 400 });
   }
 

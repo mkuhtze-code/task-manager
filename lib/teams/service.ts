@@ -4,6 +4,7 @@ import {
 } from './entitlements';
 import {
   buildTeamReadModel,
+  countActiveSeats,
   getTeamForUser,
   type TeamMemberRow,
   type TeamReadModel,
@@ -28,6 +29,15 @@ function validEmail(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const email = value.trim().toLowerCase();
   return /^[^\s@]+@[^\s@]+$/.test(email) ? email : null;
+}
+
+function seatFailure(
+  reason: 'no_team_plan' | 'seat_limit_reached',
+  maxSeats: number
+): TeamServiceResult<never> {
+  return reason === 'no_team_plan'
+    ? fail(403, 'Teams require a Dokkit plan.')
+    : fail(409, `This team already has ${maxSeats} active seats.`);
 }
 
 /** Create one team for the caller. The caller is the only owner. */
@@ -117,12 +127,7 @@ export async function inviteTeamMember(
     activeSeats: model.activeSeats,
   });
   if (!seat.allowed) {
-    return seat.reason === 'no_team_plan'
-      ? fail(403, 'Teams require a Dokkit plan.')
-      : fail(
-          409,
-          `This team already has ${entitlements.maxSeatsPerTeam} active seats.`
-        );
+    return seatFailure(seat.reason, entitlements.maxSeatsPerTeam);
   }
 
   const member = await store.upsertMember({
@@ -132,4 +137,64 @@ export async function inviteTeamMember(
     status: 'invited',
   });
   return { ok: true, value: member };
+}
+
+/**
+ * The invited person accepts their own invite. The seat count is checked again
+ * with the owner's current plan, because pending invites do not hold seats and
+ * the plan may have changed since the invite. If the check fails, the row stays
+ * invited. The caller can only touch their own row.
+ */
+export async function acceptTeamInvite(
+  store: TeamStore,
+  input: { userId: string; teamId: string }
+): Promise<TeamServiceResult<TeamReadModel>> {
+  const membership = await store.getMembership(input.teamId, input.userId);
+  if (!membership || membership.status === 'removed') {
+    return fail(404, 'No invite found for this team.');
+  }
+  if (membership.status === 'active') {
+    return fail(409, 'You are already a member of this team.');
+  }
+  if (membership.status !== 'invited') {
+    return fail(404, 'No invite found for this team.');
+  }
+
+  const [teams, members] = await Promise.all([
+    store.listTeams([input.teamId]),
+    store.listTeamMembers([input.teamId]),
+  ]);
+  const team = teams[0];
+  if (!team) return fail(404, 'Team not found.');
+
+  const settings = await store.getSettings(team.owner_id);
+  const entitlements = resolveTeamEntitlements({
+    accountTier: settings?.account_tier,
+    billingStatus: settings?.billing_status,
+  });
+  const seat = canAddTeamMember({
+    entitlements,
+    activeSeats: countActiveSeats(team, members),
+  });
+  if (!seat.allowed) {
+    return seatFailure(seat.reason, entitlements.maxSeatsPerTeam);
+  }
+
+  const activated = await store.activateMember({
+    team_id: input.teamId,
+    user_id: input.userId,
+  });
+  if (!activated) return fail(409, 'This invite is no longer valid.');
+
+  const model = buildTeamReadModel({
+    team,
+    members: members.map((row) =>
+      row.team_id === input.teamId && row.user_id === input.userId
+        ? activated
+        : row
+    ),
+    viewerId: input.userId,
+  });
+  if (!model) return fail(500, 'The team could not be read back.');
+  return { ok: true, value: model };
 }

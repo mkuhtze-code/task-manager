@@ -80,6 +80,21 @@ export function normalizeTeamRole(raw: string): TeamRole {
   return 'member';
 }
 
+/**
+ * Active seats for a team: every active row, plus the owner when they have no
+ * active row. Invited and removed rows are not seats.
+ */
+export function countActiveSeats(
+  team: TeamRow,
+  members: TeamMemberRow[]
+): number {
+  const active = members.filter((member) => member.status === 'active');
+  const ownerHoldsActiveRow = active.some(
+    (member) => member.user_id === team.owner_id
+  );
+  return active.length + (ownerHoldsActiveRow ? 0 : 1);
+}
+
 export function buildTeamReadModel(input: {
   team: TeamRow;
   members: TeamMemberRow[];
@@ -110,12 +125,6 @@ export function buildTeamReadModel(input: {
         a.userId.localeCompare(b.userId)
     );
 
-  // The owner holds a seat whether or not a membership row exists, so the
-  // plan limit can never be exceeded by removing that row.
-  const ownerHoldsActiveRow = active.some(
-    (member) => member.user_id === input.team.owner_id
-  );
-
   return {
     id: input.team.id,
     name: input.team.name,
@@ -125,7 +134,7 @@ export function buildTeamReadModel(input: {
     canInvite: isOwner || viewerRole === 'admin',
     canManageMembers: isOwner || viewerRole === 'admin',
     canDeleteTeam: isOwner,
-    activeSeats: members.length + (ownerHoldsActiveRow ? 0 : 1),
+    activeSeats: countActiveSeats(input.team, input.members),
     members,
   };
 }
