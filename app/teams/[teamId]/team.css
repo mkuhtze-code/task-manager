@@ -80,6 +80,69 @@
   line-height: 1.45;
 }
 
+/* Invite fields sit above the pending list, in one row when there is room. */
+.team-portal .team-invite-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  margin-top: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.team-portal .team-field {
+  display: grid;
+  flex: 1 1 200px;
+  gap: 5px;
+  min-width: 0;
+}
+
+.team-portal .team-field--role {
+  flex: 0 0 120px;
+}
+
+.team-portal .team-field > span {
+  color: var(--ink-muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.team-portal .team-input {
+  width: 100%;
+  min-height: 38px;
+  padding: 0 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+}
+
+.team-portal .team-input:focus-visible {
+  outline: 0;
+  border-color: color-mix(in srgb, var(--family-accent) 62%, var(--line));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--family-accent) 14%, transparent);
+}
+
+.team-portal .team-input::placeholder {
+  color: var(--ink-muted);
+  opacity: 0.8;
+}
+
+.team-portal .team-invite-form .btn {
+  flex: none;
+  min-height: 38px;
+  border-radius: 8px;
+}
+
+.team-portal .team-invite-form .team-error {
+  flex-basis: 100%;
+}
+
 .team-portal .team-member-list {
   display: grid;
   gap: 8px;
@@ -237,6 +300,14 @@
     align-items: flex-start;
     flex-direction: column;
     gap: 10px;
+  }
+
+  .team-portal .team-field--role {
+    flex: 0 0 100%;
+  }
+
+  .team-portal .team-invite-form .btn {
+    width: 100%;
   }
 
   .team-portal .team-member-side {

@@ -1,17 +1,23 @@
 'use client';
 
 import { useState } from 'react';
+import InviteMemberForm from './InviteMemberForm';
 import { authedSend } from '@/lib/authedFetch';
 import type {
   TeamActivityEntry,
   TeamDetail,
   TeamInviteDetail,
   TeamMemberDetail,
+  TeamRole,
 } from '@/lib/teams/readModel';
 
 type MemberResponse = { team?: TeamDetail; error?: string };
 type ResendResponse = { emailSent?: boolean; error?: string };
 type InvitesResponse = { invites?: TeamInviteDetail[]; error?: string };
+type InviteResponse = {
+  member?: { userId: string; role: TeamRole; status: string };
+  error?: string;
+};
 
 function roleText(member: TeamMemberDetail): string {
   if (member.isOwner) return 'Owner';
@@ -60,6 +66,8 @@ export default function TeamDetailView({
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [inviteBusyId, setInviteBusyId] = useState<string | null>(null);
   const [confirmInviteId, setConfirmInviteId] = useState<string | null>(null);
+  const [inviteSending, setInviteSending] = useState(false);
+  const [inviteError, setInviteError] = useState('');
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const pendingInvites = team.pendingInvites ?? [];
@@ -108,6 +116,41 @@ export default function TeamDetailView({
       setError('Could not update this member.');
     } finally {
       setBusyId(null);
+    }
+  }
+
+  async function invite(email: string, role: TeamRole) {
+    setInviteSending(true);
+    setNotice('');
+    setError('');
+    setInviteError('');
+    try {
+      const res = await authedSend<InviteResponse>(
+        `/api/teams/${team.id}/members`,
+        'POST',
+        { email, role }
+      );
+      if (!res.ok || !res.data.member) {
+        setInviteError(res.data.error || 'Could not invite this person.');
+        return;
+      }
+      const added: TeamInviteDetail = {
+        userId: res.data.member.userId,
+        role: res.data.member.role,
+        email,
+        displayName: null,
+      };
+      const nextInvites = [...pendingInvites, added].sort((a, b) =>
+        (a.displayName || a.email || a.userId).localeCompare(
+          b.displayName || b.email || b.userId
+        )
+      );
+      onChange?.({ ...team, pendingInvites: nextInvites });
+      setNotice(`Invite sent to ${email}.`);
+    } catch {
+      setInviteError('Could not invite this person.');
+    } finally {
+      setInviteSending(false);
     }
   }
 
@@ -279,6 +322,14 @@ export default function TeamDetailView({
       {team.canManageMembers ? (
         <section className="account-card team-card">
           <h2 className="account-card-heading">Pending invites</h2>
+          {team.canInvite && !seatsFull && team.seatLimit > 0 ? (
+            <InviteMemberForm
+              key={pendingInvites.length}
+              busy={inviteSending}
+              error={inviteError}
+              onInvite={invite}
+            />
+          ) : null}
           {pendingInvites.length === 0 ? (
             <p className="team-empty">No pending invites.</p>
           ) : (

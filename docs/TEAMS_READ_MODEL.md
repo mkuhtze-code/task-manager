@@ -439,3 +439,24 @@ Tests cover the role-change record, names in the read, a failed log write that
 keeps the action, the screen text, and the migration rules. No live Supabase run
 was made, so the migration and its policies were not applied to a database in
 this layer.
+
+## 19. Setup forms (PR 23)
+
+The Account Teams section has a `New team` form: one name field and
+`Create team`. The form calls `POST /api/teams` with `{ name }`, then the team
+list reloads, so the new row comes from the server. An error stays in the form
+and keeps the typed name.
+
+The team screen has an invite form above the pending list, for the owner and
+admins only. It sends an email and a role (`Member` or `Admin`) to
+`POST /api/teams/[teamId]/members`. On success the new invite joins the pending
+list from the route's `member` value and the screen says
+`Invite sent to <email>.` An error stays in the form.
+
+The form is hidden when every seat is in use, because the route rejects the
+invite at the seat limit. The invite is still not a seat until the person
+accepts.
+
+Tests cover the create request and list reload, the invite request and pending
+row, both error paths, and the hidden form at the seat limit. No live Supabase
+run was made.

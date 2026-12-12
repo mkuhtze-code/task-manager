@@ -79,8 +79,11 @@ describe('TeamDetailView', () => {
     expect(screen.getByText('You are an admin. 3 of 5 seats used.')).toBeTruthy();
     expect(screen.getByText('Owner Name')).toBeTruthy();
     expect(screen.getByText('Admin Name')).toBeTruthy();
-    expect(screen.getByText('Member')).toBeTruthy();
-    expect(screen.getAllByText('Admin')).toHaveLength(1);
+    // Role labels only: the invite form also has Member and Admin options.
+    const roles = screen
+      .getAllByText(/^(Admin|Member)$/)
+      .filter((node) => node.className === 'team-member-role');
+    expect(roles.map((node) => node.textContent)).toEqual(['Admin', 'Member']);
   });
 
   it('marks the viewer and falls back to email', () => {
@@ -170,6 +173,74 @@ describe('TeamDetailView', () => {
     );
     const status = await screen.findByRole('status');
     expect(status.textContent).toBe('Invite sent again.');
+  });
+
+  it('invites a person and adds the pending invite', async () => {
+    const onChange = vi.fn();
+    mocks.authedSend.mockResolvedValue({
+      ok: true,
+      status: 201,
+      data: {
+        member: { userId: 'invitee-2', role: 'admin', status: 'invited' },
+      },
+    });
+    render(<TeamDetailView team={TEAM} onChange={onChange} />);
+
+    fireEvent.change(screen.getByLabelText('Email'), {
+      target: { value: 'new@test.local' },
+    });
+    fireEvent.change(screen.getByLabelText('Role'), {
+      target: { value: 'admin' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Send invite' }));
+
+    await waitFor(() =>
+      expect(mocks.authedSend).toHaveBeenCalledWith(
+        '/api/teams/team-1/members',
+        'POST',
+        { email: 'new@test.local', role: 'admin' }
+      )
+    );
+    expect(onChange).toHaveBeenCalledWith({
+      ...TEAM,
+      pendingInvites: [
+        {
+          userId: 'invitee-2',
+          role: 'admin',
+          email: 'new@test.local',
+          displayName: null,
+        },
+      ],
+    });
+    const status = await screen.findByRole('status');
+    expect(status.textContent).toBe('Invite sent to new@test.local.');
+  });
+
+  it('shows the invite error and keeps the person out of the list', async () => {
+    const onChange = vi.fn();
+    mocks.authedSend.mockResolvedValue({
+      ok: false,
+      status: 404,
+      data: { error: 'No Dokkit account uses that email.' },
+    });
+    render(<TeamDetailView team={TEAM} onChange={onChange} />);
+
+    fireEvent.change(screen.getByLabelText('Email'), {
+      target: { value: 'nobody@test.local' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Send invite' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('No Dokkit account uses that email.');
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('hides the invite form when every seat is in use', () => {
+    render(
+      <TeamDetailView team={{ ...TEAM, activeSeats: 5, seatLimit: 5 }} />
+    );
+
+    expect(screen.queryByLabelText('Email')).toBeNull();
   });
 
   it('asks before cancelling an invite', async () => {
