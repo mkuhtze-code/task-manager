@@ -1042,6 +1042,7 @@ describe('getTeamDetail', () => {
     const detail = await getTeamDetail(store, ADMIN, TEAM);
 
     expect(detail?.activeSeats).toBe(3);
+    expect(detail?.seatLimit).toBe(5);
     expect(detail?.members.map((row) => [row.displayName, row.role, row.isOwner])).toEqual([
       ['Owner Name', 'admin', true],
       ['Admin Name', 'admin', false],

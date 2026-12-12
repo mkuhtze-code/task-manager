@@ -400,3 +400,17 @@ cancel. The Accept button is hidden while the person confirms.
 Tests cover the successful decline, the pending-list removal, the active and
 missing guards, the route status codes, and the screen confirmation. No live
 Supabase run was made.
+
+## 17. Seat use and plan limit (PR 21)
+
+`GET /api/teams/[teamId]` now includes `seatLimit`, read from the owner's plan
+through `resolveTeamEntitlements`. The value is 5 on the current paid plan and
+0 when the plan has no team seats.
+
+The team screen shows `N of M seats used.` When the active seats reach the
+limit it also shows `All seats are in use. Remove a member to free one.` A plan
+with no seats shows `This team has no seat allowance on the current plan.`
+
+Invites already stop at the same limit in `inviteTeamMember`; this layer only
+makes the count visible. Tests cover the limit on the read, the normal count
+and the full-team message. No live Supabase run was made.

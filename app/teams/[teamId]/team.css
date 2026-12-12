@@ -49,6 +49,16 @@
   line-height: 1.45;
 }
 
+.team-portal .team-seat-limit {
+  margin: 0;
+  padding: 9px 12px;
+  border-left: 3px solid #b8862f;
+  background: color-mix(in srgb, #b8862f 8%, var(--surface));
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
 .team-portal .team-notice {
   margin: 2px 0 0;
   padding: 9px 12px;

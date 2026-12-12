@@ -46,6 +46,7 @@ export default function TeamDetailView({
       : team.viewerRole === 'admin'
         ? 'an admin'
         : 'a member';
+  const seatsFull = team.seatLimit > 0 && team.activeSeats >= team.seatLimit;
 
   function canManage(member: TeamMemberDetail): boolean {
     return (
@@ -143,9 +144,24 @@ export default function TeamDetailView({
     <div className="team-detail">
       <h1 className="team-title">{team.name}</h1>
       <p className="team-meta">
-        You are {viewerText}. {team.activeSeats} active{' '}
-        {team.activeSeats === 1 ? 'seat' : 'seats'}.
+        You are {viewerText}.{' '}
+        {team.seatLimit > 0
+          ? `${team.activeSeats} of ${team.seatLimit} seats used.`
+          : `${team.activeSeats} active ${
+              team.activeSeats === 1 ? 'seat' : 'seats'
+            }.`}
       </p>
+
+      {seatsFull ? (
+        <p className="team-seat-limit" role="status">
+          All seats are in use. Remove a member to free one.
+        </p>
+      ) : null}
+      {team.seatLimit === 0 ? (
+        <p className="team-seat-limit">
+          This team has no seat allowance on the current plan.
+        </p>
+      ) : null}
 
       {notice ? (
         <p className="team-notice" role="status">
