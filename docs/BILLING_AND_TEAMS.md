@@ -7,10 +7,23 @@
 | Tier | DB `account_tier` | Meetings | Create team |
 |------|-------------------|----------|-------------|
 | Free | `free` | No | No |
-| Dokkit | `premium` | Yes | No (until Team SKU) |
-| Trusted tester | `trusted_tester` | Yes | No |
+| Dokkit | `premium` | Yes | Yes — entitlement only |
+| Trusted tester | `trusted_tester` | Yes | Yes — entitlement only |
 
-Teams tables exist (T0). Invite/UI/seats come in later phases. Admins never receive RLS paths to other users’ personal tasks.
+Teams tables exist (T0). PR 10 makes the repo the source of truth for their shape and
+RLS, and adds the read model and the team entitlement. The create and invite flow
+arrives with PR 11, so no UI reads the flag yet. Admins never receive RLS paths to
+other users’ personal tasks.
+
+### Team entitlement (PR 10)
+
+- `resolveEntitlements().canCreateTeam` is true for a paid account (including the
+  past-due grace window).
+- `lib/teams/entitlements.ts` sets the provisional plan: one team, five active
+  seats. Seats are counted from active memberships only; an invite that nobody
+  accepted is not a seat.
+- Seats stay entitlement-only. No Stripe object is created for a team.
+- PR 16 can change the two numbers in `TEAM_PLAN` in one place.
 
 ## Env (app)
 

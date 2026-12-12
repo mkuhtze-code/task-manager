@@ -13,6 +13,7 @@ describe('resolveEntitlements', () => {
     expect(e.canUseMeetings).toBe(false);
     expect(e.canUseTravel).toBe(false);
     expect(e.canUseCalendar).toBe(false);
+    expect(e.canCreateTeam).toBe(false);
   });
 
   it('premium can use all pro surfaces', () => {
@@ -22,6 +23,7 @@ describe('resolveEntitlements', () => {
     expect(e.canUseMeetings).toBe(true);
     expect(e.canUseTravel).toBe(true);
     expect(e.canUseCalendar).toBe(true);
+    expect(e.canCreateTeam).toBe(true);
   });
 
   it('trusted tester is pro', () => {
