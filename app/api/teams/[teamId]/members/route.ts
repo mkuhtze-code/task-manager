@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/verifyUser';
+import { supabaseAdmin } from '@/lib/supabaseAdmin';
+import { checkRateLimit } from '@/lib/ratelimit';
 import { inviteTeamMember } from '@/lib/teams/service';
 import { createSupabaseTeamStore } from '@/lib/teams/store';
 import { isTeamId } from '@/lib/teams/validation';
@@ -8,6 +10,30 @@ import { sendTeamInviteEmail } from '@/lib/teams/inviteEmail';
 export const runtime = 'nodejs';
 
 type Params = { params: { teamId: string } };
+
+/** Invites are the most abusable team action: they send mail from our domain. */
+const MAX_INVITES_PER_TEAM_PER_HOUR = 20;
+const ONE_HOUR_MS = 60 * 60 * 1000;
+
+/**
+ * Count this team's invites from the last hour. A failed read logs and lets
+ * the invite through: the per-user limiter still protects the endpoint, and
+ * an outage must not stop a manager from inviting a person. The team_members
+ * row is written at invite time, so joined_at is the invite timestamp.
+ */
+async function invitesThisHour(teamId: string): Promise<number | null> {
+  const { count, error } = await supabaseAdmin
+    .from('team_members')
+    .select('user_id', { count: 'exact', head: true })
+    .eq('team_id', teamId)
+    .eq('status', 'invited')
+    .gte('joined_at', new Date(Date.now() - ONE_HOUR_MS).toISOString());
+  if (error) {
+    console.error('[api/teams/members] invite cap read failed', error.message);
+    return null;
+  }
+  return count ?? 0;
+}
 
 /**
  * Invite one person to a team. The service checks that the caller is the owner
@@ -19,6 +45,18 @@ export async function POST(request: NextRequest, { params }: Params) {
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
+
+  const { allowed } = await checkRateLimit(
+    `user:${auth.userId}:team-invite`,
+    'strict'
+  );
+  if (!allowed) {
+    return NextResponse.json(
+      { error: 'Too many invites. Try again in a minute.' },
+      { status: 429 }
+    );
+  }
+
   if (!isTeamId(params.teamId)) {
     return NextResponse.json({ error: 'A valid team id is required.' }, { status: 400 });
   }
@@ -28,6 +66,14 @@ export async function POST(request: NextRequest, { params }: Params) {
     body = await request.json();
   } catch {
     return NextResponse.json({ error: 'Invalid JSON body.' }, { status: 400 });
+  }
+
+  const recentInvites = await invitesThisHour(params.teamId);
+  if (recentInvites != null && recentInvites >= MAX_INVITES_PER_TEAM_PER_HOUR) {
+    return NextResponse.json(
+      { error: 'This team has reached its invite limit for now.' },
+      { status: 429 }
+    );
   }
 
   try {

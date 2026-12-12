@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/verifyUser';
+import { checkRateLimit } from '@/lib/ratelimit';
 import { acceptTeamInvite } from '@/lib/teams/service';
 import { createSupabaseTeamStore } from '@/lib/teams/store';
 import { isTeamId } from '@/lib/teams/validation';
@@ -18,6 +19,15 @@ export async function POST(request: NextRequest, { params }: Params) {
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
+
+  const { allowed } = await checkRateLimit(`user:${auth.userId}:team-invite-accept`);
+  if (!allowed) {
+    return NextResponse.json(
+      { error: 'Too many invite requests. Try again in a minute.' },
+      { status: 429 }
+    );
+  }
+
   if (!isTeamId(params.teamId)) {
     return NextResponse.json({ error: 'A valid team id is required.' }, { status: 400 });
   }

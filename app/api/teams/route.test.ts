@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   createTeam: vi.fn(),
   listActiveTeams: vi.fn(),
   createStore: vi.fn(),
+  checkRateLimit: vi.fn(),
 }));
 
 vi.mock('@/lib/verifyUser', () => ({
@@ -17,6 +18,9 @@ vi.mock('@/lib/teams/service', () => ({
 }));
 vi.mock('@/lib/teams/store', () => ({
   createSupabaseTeamStore: (...args: unknown[]) => mocks.createStore(...args),
+}));
+vi.mock('@/lib/ratelimit', () => ({
+  checkRateLimit: (...args: unknown[]) => mocks.checkRateLimit(...args),
 }));
 
 import { GET, POST } from './route';
@@ -94,6 +98,7 @@ describe('POST /api/teams', () => {
     vi.clearAllMocks();
     mocks.verifyUser.mockResolvedValue({ ok: true, userId: 'owner-1' });
     mocks.createStore.mockReturnValue({});
+    mocks.checkRateLimit.mockResolvedValue({ allowed: true, remaining: 19 });
   });
 
   it('creates a team for the signed-in owner', async () => {
@@ -113,6 +118,19 @@ describe('POST /api/teams', () => {
       userId: 'owner-1',
       name: 'Crew',
     });
+    expect(mocks.checkRateLimit).toHaveBeenCalledWith('user:owner-1:teams-create');
+  });
+
+  it('returns 429 and creates nothing when the per-user limit is reached', async () => {
+    mocks.checkRateLimit.mockResolvedValue({ allowed: false, remaining: 0 });
+
+    const response = await POST(request({ name: 'Crew' }));
+
+    expect(response.status).toBe(429);
+    expect((await response.json()).error).toBe(
+      'Too many team requests. Try again in a minute.'
+    );
+    expect(mocks.createTeam).not.toHaveBeenCalled();
   });
 
   it('returns the service status and message', async () => {

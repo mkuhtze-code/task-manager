@@ -20,17 +20,31 @@ const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN;
 
 let warnedUnconfigured = false;
 
-export const ratelimit =
-  redisUrl && redisToken
+function createLimiter(tokens: number): Ratelimit | null {
+  return redisUrl && redisToken
     ? new Ratelimit({
         redis: new Redis({ url: redisUrl, token: redisToken }),
-        limiter: Ratelimit.slidingWindow(20, '60 s'),
+        limiter: Ratelimit.slidingWindow(tokens, '60 s'),
         analytics: true,
       })
     : null;
+}
 
-export async function checkRateLimit(key: string): Promise<{ allowed: boolean; remaining: number }> {
-  if (!ratelimit) {
+export const ratelimit = createLimiter(20);
+
+// Invites send mail from our domain, so they get a tighter allowance than the
+// shared limiter. Same fail-open policy: configuration is not authorization.
+const strictRatelimit = createLimiter(5);
+
+/** Which allowance a route asks for. `normal` is the shared 20/minute limit. */
+export type RateLimitKind = 'normal' | 'strict';
+
+export async function checkRateLimit(
+  key: string,
+  kind: RateLimitKind = 'normal'
+): Promise<{ allowed: boolean; remaining: number }> {
+  const limiter = kind === 'strict' ? strictRatelimit : ratelimit;
+  if (!limiter) {
     if (!warnedUnconfigured) {
       console.error(
         'Rate limiting is disabled: UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN are not configured. Failing open.'
@@ -41,7 +55,7 @@ export async function checkRateLimit(key: string): Promise<{ allowed: boolean; r
   }
 
   try {
-    const { success, remaining } = await ratelimit.limit(key);
+    const { success, remaining } = await limiter.limit(key);
     return { allowed: success, remaining };
   } catch (err) {
     console.error(`Rate limiter unavailable for "${key}", failing open:`, err);
