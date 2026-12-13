@@ -7,7 +7,13 @@ import {
   sendEmail,
   serverErrorDigestAdmin,
 } from '@/lib/email';
-import { groupErrors, isDigestAuthorized } from '@/lib/admin/errorDigest';
+import {
+  DIGEST_SENT_ROUTE,
+  groupErrors,
+  isCronRequest,
+  isDigestAuthorized,
+  utcDayStart,
+} from '@/lib/admin/errorDigest';
 
 // This endpoint reads the error log and sends mail. Without this declaration
 // Next may run GET during static prerendering.
@@ -40,13 +46,66 @@ async function adminEmails(): Promise<string[]> {
   return [...new Set(emails)];
 }
 
+/** True when a digest already went out in this UTC day. */
+async function digestSentToday(dayStart: string): Promise<boolean> {
+  const { data } = await supabaseAdmin
+    .from('error_logs')
+    .select('id')
+    .eq('route', DIGEST_SENT_ROUTE)
+    .gte('created_at', dayStart)
+    .limit(1);
+  return (data ?? []).length > 0;
+}
+
+/**
+ * Claim today's send before the mail goes out, so two calls in a minute do
+ * not both send. Returns the marker id, or null when another call claimed it.
+ */
+async function claimDigestSend(
+  newErrors: number
+): Promise<{ id: string | null; failed: boolean }> {
+  const { data, error } = await supabaseAdmin
+    .from('error_logs')
+    .insert({
+      source: 'server',
+      route: DIGEST_SENT_ROUTE,
+      message: `Error digest sent (${newErrors} new errors)`,
+      resolved: true,
+      context: { newErrors },
+    })
+    .select('id')
+    .single();
+
+  if (error) return { id: null, failed: true };
+  return { id: (data as { id?: string } | null)?.id ?? null, failed: false };
+}
+
+async function releaseClaim(id: string) {
+  const { error } = await supabaseAdmin
+    .from('error_logs')
+    .delete()
+    .eq('id', id);
+  if (error) {
+    console.error('Failed to release the error digest marker', error);
+  }
+}
+
 /**
  * Daily digest of new server errors, so the admin Errors page is not the only
- * way to find out. An empty window sends no mail.
+ * way to find out. An empty window sends no mail. A cron call needs no secret:
+ * it is capped at one email per UTC day.
  */
 export async function GET(req: NextRequest) {
-  if (!isDigestAuthorized(req)) {
+  const trusted = isDigestAuthorized(req);
+  if (!trusted && !isCronRequest(req)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const force = trusted && new URL(req.url).searchParams.get('force') === '1';
+  const dayStart = utcDayStart();
+
+  if (!force && (await digestSentToday(dayStart))) {
+    return NextResponse.json({ ok: true, sent: 0, skipped: 'already-sent-today' });
   }
 
   const since = new Date(
@@ -77,6 +136,28 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ ok: true, newErrors: 0, sent: 0 });
   }
 
+  let markerId: string | null = null;
+  if (!force) {
+    const claim = await claimDigestSend(rows.length);
+    if (claim.failed) {
+      // A failed marker write must not stop the alert.
+      await logError(
+        'server',
+        'check-error-digest:mark',
+        new Error('Could not write the digest sent marker'),
+        { newErrors: rows.length }
+      );
+    } else if (!claim.id) {
+      return NextResponse.json({
+        ok: true,
+        sent: 0,
+        skipped: 'already-sent-today',
+      });
+    } else {
+      markerId = claim.id;
+    }
+  }
+
   const groups = groupErrors(rows);
   const emails = await adminEmails();
   const recipients = emails.length > 0 ? emails : [contactInbox()];
@@ -97,6 +178,7 @@ export async function GET(req: NextRequest) {
   });
 
   if (!result.ok) {
+    if (markerId) await releaseClaim(markerId);
     await logError(
       'server',
       'check-error-digest:send',
