@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { requireAdmin } from '@/lib/admin/requireAdmin';
+import { NOT_DIGEST_MARKER_FILTER } from '@/lib/admin/errorDigest';
 
 export async function GET(req: Request) {
   const access = await requireAdmin(req);
@@ -59,6 +60,7 @@ export async function GET(req: Request) {
   const { data: errorRows } = await supabaseAdmin
     .from('error_logs')
     .select('id, source, route, message, created_at, resolved')
+    .or(NOT_DIGEST_MARKER_FILTER)
     .gte('created_at', thirtyDaysAgo)
     .order('created_at', { ascending: false })
     .limit(100);

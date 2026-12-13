@@ -3,6 +3,9 @@ import { NextRequest } from 'next/server';
 
 const mocks = vi.hoisted(() => ({
   selectRows: vi.fn(),
+  markerRows: vi.fn(),
+  insert: vi.fn(),
+  insertResult: vi.fn(),
   adminRows: vi.fn(),
   getUser: vi.fn(),
   sendEmail: vi.fn(),
@@ -13,16 +16,35 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/lib/supabaseAdmin', () => ({
   supabaseAdmin: {
     from: (table: string) => {
+      let columns = '';
+      let op: 'select' | 'insert' | 'delete' = 'select';
       const builder: any = {};
-      for (const method of ['select', 'eq', 'gte', 'order', 'limit']) {
+      for (const method of ['eq', 'gte', 'order', 'limit']) {
         builder[method] = () => builder;
       }
-      builder.then = (resolve: (value: unknown) => unknown) =>
-        Promise.resolve(
-          table === 'admins'
-            ? { data: mocks.adminRows(), error: null }
-            : mocks.selectRows()
-        ).then(resolve);
+      builder.select = (cols: string) => {
+        columns = cols;
+        return builder;
+      };
+      builder.insert = (row: unknown) => {
+        op = 'insert';
+        mocks.insert(row);
+        return builder;
+      };
+      builder.delete = () => {
+        op = 'delete';
+        return builder;
+      };
+      builder.single = () => Promise.resolve(mocks.insertResult());
+      builder.then = (resolve: (value: unknown) => unknown) => {
+        if (op === 'delete') return Promise.resolve({ data: null, error: null }).then(resolve);
+        if (op === 'insert') return Promise.resolve({ data: null, error: null }).then(resolve);
+        if (table === 'admins') {
+          return Promise.resolve({ data: mocks.adminRows(), error: null }).then(resolve);
+        }
+        if (columns === 'id') return Promise.resolve(mocks.markerRows()).then(resolve);
+        return Promise.resolve(mocks.selectRows()).then(resolve);
+      };
       return builder;
     },
     auth: { admin: { getUserById: (...args: unknown[]) => mocks.getUser(...args) } },
@@ -45,10 +67,10 @@ import { groupErrors } from '@/lib/admin/errorDigest';
 
 const SECRET = 'cron-secret';
 
-function call(secret = SECRET) {
+function call(secret = SECRET, extra = '') {
   return GET(
     new NextRequest(
-      `https://dokkit.space/app/api/check-error-digest?secret=${secret}`
+      `https://dokkit.space/app/api/check-error-digest?secret=${secret}${extra}`
     )
   );
 }
@@ -61,7 +83,25 @@ function cronCall(authorization?: string) {
   );
 }
 
+function vercelCronCall() {
+  return GET(
+    new NextRequest('https://dokkit.space/app/api/check-error-digest', {
+      headers: {
+        'x-vercel-cron-schedule': '0 7 * * *',
+        'user-agent': 'vercel-cron/1.0',
+      },
+    })
+  );
+}
+
 const CONTENT = { subject: 'digest', html: '<p>html</p>', text: 'text' };
+
+const ONE_ERROR = {
+  data: [
+    { route: 'teams:create', message: 'db down', created_at: '2026-12-13T02:00:00Z' },
+  ],
+  error: null,
+};
 
 describe('GET /api/check-error-digest', () => {
   beforeEach(() => {
@@ -69,6 +109,8 @@ describe('GET /api/check-error-digest', () => {
     process.env.CRON_CHECK_SECRET = SECRET;
     delete process.env.CRON_SECRET;
     mocks.selectRows.mockReturnValue({ data: [], error: null });
+    mocks.markerRows.mockReturnValue({ data: [], error: null });
+    mocks.insertResult.mockReturnValue({ data: { id: 'marker-1' }, error: null });
     mocks.adminRows.mockReturnValue([{ user_id: 'admin-1' }]);
     mocks.getUser.mockResolvedValue({
       data: { user: { email: 'admin@dokkit.space' } },
@@ -98,6 +140,63 @@ describe('GET /api/check-error-digest', () => {
     expect((await cronCall('Bearer ')).status).toBe(401);
   });
 
+  it('sends one digest for a Vercel cron call that has no secret', async () => {
+    mocks.selectRows.mockReturnValue(ONE_ERROR);
+
+    const response = await vercelCronCall();
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ ok: true, newErrors: 1, sent: 1 });
+    expect(mocks.insert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        route: 'check-error-digest:sent',
+        resolved: true,
+      })
+    );
+    expect(mocks.sendEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends no second email on the same UTC day', async () => {
+    mocks.selectRows.mockReturnValue(ONE_ERROR);
+    mocks.markerRows.mockReturnValue({ data: [{ id: 'marker-1' }], error: null });
+
+    const response = await vercelCronCall();
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      ok: true,
+      sent: 0,
+      skipped: 'already-sent-today',
+    });
+    expect(mocks.sendEmail).not.toHaveBeenCalled();
+    expect(mocks.insert).not.toHaveBeenCalled();
+  });
+
+  it('sends again with force=1 and the secret', async () => {
+    mocks.selectRows.mockReturnValue(ONE_ERROR);
+    mocks.markerRows.mockReturnValue({ data: [{ id: 'marker-1' }], error: null });
+
+    const response = await call(SECRET, '&force=1');
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ ok: true, sent: 1 });
+    expect(mocks.sendEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips when another call claimed the send first', async () => {
+    mocks.selectRows.mockReturnValue(ONE_ERROR);
+    mocks.insertResult.mockReturnValue({ data: null, error: null });
+
+    const response = await vercelCronCall();
+
+    expect(await response.json()).toEqual({
+      ok: true,
+      sent: 0,
+      skipped: 'already-sent-today',
+    });
+    expect(mocks.sendEmail).not.toHaveBeenCalled();
+  });
+
   it('sends nothing when there are no new server errors', async () => {
     const response = await call();
 
@@ -108,6 +207,7 @@ describe('GET /api/check-error-digest', () => {
       sent: 0,
     });
     expect(mocks.sendEmail).not.toHaveBeenCalled();
+    expect(mocks.insert).not.toHaveBeenCalled();
   });
 
   it('sends one digest to the admin addresses', async () => {
@@ -151,12 +251,7 @@ describe('GET /api/check-error-digest', () => {
 
   it('falls back to the support inbox when no admin has an email', async () => {
     mocks.adminRows.mockReturnValue([]);
-    mocks.selectRows.mockReturnValue({
-      data: [
-        { route: 'teams:create', message: 'db down', created_at: '2026-12-13T02:00:00Z' },
-      ],
-      error: null,
-    });
+    mocks.selectRows.mockReturnValue(ONE_ERROR);
 
     await call();
 
@@ -181,12 +276,7 @@ describe('GET /api/check-error-digest', () => {
   });
 
   it('returns 500 and logs when the send fails', async () => {
-    mocks.selectRows.mockReturnValue({
-      data: [
-        { route: 'teams:create', message: 'db down', created_at: '2026-12-13T02:00:00Z' },
-      ],
-      error: null,
-    });
+    mocks.selectRows.mockReturnValue(ONE_ERROR);
     mocks.sendEmail.mockResolvedValue({ ok: false, error: 'no key' });
 
     const response = await call();
