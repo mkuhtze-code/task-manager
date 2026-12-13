@@ -5,8 +5,18 @@
  * configured basePath is also /app. OAuth must return to that path rather
  * than the marketing site's root.
  */
-export function getAppRedirectUrl(origin: string): string {
-  return new URL('/app', origin).toString();
+
+/** App root. Sign-in returns here unless a page asks for another path. */
+export const APP_HOME_PATH = '/app';
+
+/** Teams section of the Account page. A team invitee lands here. */
+export const APP_ACCOUNT_TEAMS_PATH = '/app/account?section=teams';
+
+export function getAppRedirectUrl(
+  origin: string,
+  returnPath: string = APP_HOME_PATH
+): string {
+  return new URL(returnPath, origin).toString();
 }
 
 export function getPasswordRecoveryRedirectUrl(origin: string): string {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  APP_ACCOUNT_TEAMS_PATH,
   getAppRedirectUrl,
   getPasswordRecoveryRedirectUrl,
 } from '@/lib/auth/redirectUrls';
@@ -12,6 +13,12 @@ describe('Dokkit auth return URLs', () => {
   it('returns password recovery to the app recovery screen', () => {
     expect(getPasswordRecoveryRedirectUrl('https://dokkit.space')).toBe(
       'https://dokkit.space/app/reset-password'
+    );
+  });
+
+  it('returns a sign-in to a requested app path, such as the Teams section', () => {
+    expect(getAppRedirectUrl('https://dokkit.space', APP_ACCOUNT_TEAMS_PATH)).toBe(
+      'https://dokkit.space/app/account?section=teams'
     );
   });
 
