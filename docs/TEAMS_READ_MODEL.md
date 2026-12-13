@@ -247,6 +247,10 @@ The email lookup pages the auth admin list until its last page.
 Only the service role may execute the function. Direct Data API calls cannot skip
 the plan check or pass a different seat limit. A different account still cannot
 accept another person's invite, because the service passes the verified caller id.
+That account has no row on the team, so the route returns 404 with "This invite is
+not for this account. Sign in with the email address that received the invite."
+The invite list is keyed to the caller, so the wrong account also sees an empty
+list with the same hint to check the address.
 
 Not built in PR 12 or PR 13: no decline flow and no invite email. PR 14 adds the
 invite list route and the Account screen. The guarantee covers the accept route. A

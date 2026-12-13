@@ -177,7 +177,10 @@ export default function TeamInvites({ onAccepted }: TeamInvitesProps) {
       )}
 
       {!loading && !error && invites.length === 0 && (
-        <p className="account-muted">No pending invites.</p>
+        <p className="account-muted">
+          No pending invites. If someone invited you, check that you signed in
+          with the email address that received the invite.
+        </p>
       )}
 
       {joined && (

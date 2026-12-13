@@ -661,6 +661,8 @@ describe('acceptTeamInvite', () => {
     expect(await accept(store, MEMBER)).toMatchObject({
       ok: false,
       status: 404,
+      error:
+        'This invite is not for this account. Sign in with the email address that received the invite.',
     });
     expect(store.members.find((row) => row.user_id === INVITEE)?.status).toBe(
       'invited'
