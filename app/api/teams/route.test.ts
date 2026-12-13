@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   listActiveTeams: vi.fn(),
   createStore: vi.fn(),
   checkRateLimit: vi.fn(),
+  logError: vi.fn(),
 }));
 
 vi.mock('@/lib/verifyUser', () => ({
@@ -21,6 +22,9 @@ vi.mock('@/lib/teams/store', () => ({
 }));
 vi.mock('@/lib/ratelimit', () => ({
   checkRateLimit: (...args: unknown[]) => mocks.checkRateLimit(...args),
+}));
+vi.mock('@/lib/logError', () => ({
+  logError: (...args: unknown[]) => mocks.logError(...args),
 }));
 
 import { GET, POST } from './route';
@@ -189,5 +193,12 @@ describe('POST /api/teams', () => {
 
     expect(response.status).toBe(500);
     expect((await response.json()).error).toBe('Could not create the team.');
+    expect(mocks.logError).toHaveBeenCalledWith(
+      'server',
+      'teams:create',
+      expect.any(Error),
+      expect.objectContaining({ name: 'Crew' }),
+      'owner-1'
+    );
   });
 });
