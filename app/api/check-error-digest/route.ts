@@ -1,0 +1,119 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { supabaseAdmin } from '@/lib/supabaseAdmin';
+import { logError } from '@/lib/logError';
+import { appBaseUrl } from '@/lib/billing/stripe';
+import {
+  contactInbox,
+  sendEmail,
+  serverErrorDigestAdmin,
+} from '@/lib/email';
+import { groupErrors, isDigestAuthorized } from '@/lib/admin/errorDigest';
+
+// This endpoint reads the error log and sends mail. Without this declaration
+// Next may run GET during static prerendering.
+export const dynamic = 'force-dynamic';
+
+/** New rows in this window are reported. Run the cron once a day. */
+const WINDOW_HOURS = 24;
+const MAX_ROWS = 500;
+const MAX_GROUPS_IN_EMAIL = 20;
+
+type ErrorRow = {
+  route: string | null;
+  message: string;
+  created_at: string;
+};
+
+/** Admin addresses come from the admins table, so no extra setting is needed. */
+async function adminEmails(): Promise<string[]> {
+  const { data } = await supabaseAdmin.from('admins').select('user_id');
+  const ids = (data ?? [])
+    .map((row) => row.user_id)
+    .filter((id): id is string => typeof id === 'string' && id.length > 0);
+
+  const emails: string[] = [];
+  for (const id of ids) {
+    const { data: user } = await supabaseAdmin.auth.admin.getUserById(id);
+    const email = user?.user?.email;
+    if (email) emails.push(email);
+  }
+  return [...new Set(emails)];
+}
+
+/**
+ * Daily digest of new server errors, so the admin Errors page is not the only
+ * way to find out. An empty window sends no mail.
+ */
+export async function GET(req: NextRequest) {
+  if (!isDigestAuthorized(req)) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const since = new Date(
+    Date.now() - WINDOW_HOURS * 60 * 60 * 1000
+  ).toISOString();
+
+  const { data, error } = await supabaseAdmin
+    .from('error_logs')
+    .select('route,message,created_at')
+    .eq('source', 'server')
+    .eq('resolved', false)
+    .gte('created_at', since)
+    .order('created_at', { ascending: false })
+    .limit(MAX_ROWS);
+
+  if (error) {
+    await logError('server', 'check-error-digest:read', error, {
+      windowHours: WINDOW_HOURS,
+    });
+    return NextResponse.json(
+      { error: 'Could not read the error log.' },
+      { status: 500 }
+    );
+  }
+
+  const rows = (data ?? []) as ErrorRow[];
+  if (rows.length === 0) {
+    return NextResponse.json({ ok: true, newErrors: 0, sent: 0 });
+  }
+
+  const groups = groupErrors(rows);
+  const emails = await adminEmails();
+  const recipients = emails.length > 0 ? emails : [contactInbox()];
+  const content = serverErrorDigestAdmin({
+    total: rows.length,
+    groups: groups.slice(0, MAX_GROUPS_IN_EMAIL),
+    hidden: Math.max(groups.length - MAX_GROUPS_IN_EMAIL, 0),
+    windowHours: WINDOW_HOURS,
+    errorsUrl: `${appBaseUrl()}/admin/errors`,
+  });
+
+  const result = await sendEmail({
+    to: recipients,
+    subject: content.subject,
+    html: content.html,
+    text: content.text,
+    tags: [{ name: 'type', value: 'error_digest' }],
+  });
+
+  if (!result.ok) {
+    await logError(
+      'server',
+      'check-error-digest:send',
+      new Error(`Error digest email failed: ${result.error}`),
+      { recipients: recipients.length, newErrors: rows.length }
+    );
+    return NextResponse.json(
+      { error: 'Could not send the digest.' },
+      { status: 500 }
+    );
+  }
+
+  return NextResponse.json({
+    ok: true,
+    newErrors: rows.length,
+    groups: groups.length,
+    recipients: recipients.length,
+    sent: 1,
+  });
+}
