@@ -3,7 +3,7 @@ import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { logError } from '@/lib/logError';
 import { requireAdmin } from '@/lib/admin/requireAdmin';
 import { writeAdminAudit } from '@/lib/admin/audit';
-import { NOT_DIGEST_MARKER_FILTER } from '@/lib/admin/errorDigest';
+import { NOT_INTERNAL_MARKER_FILTER } from '@/lib/admin/errorMarkers';
 import {
   accountEvents,
   accountStatusEvents,
@@ -219,7 +219,7 @@ async function buildActivity({
       const { data, error } = await supabaseAdmin
         .from('error_logs')
         .select('id,source,route,message,created_at')
-        .or(NOT_DIGEST_MARKER_FILTER)
+        .or(NOT_INTERNAL_MARKER_FILTER)
         .gte('created_at', cutoff)
         .order('created_at', { ascending: false })
         .limit(100);

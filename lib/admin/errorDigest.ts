@@ -11,18 +11,6 @@ export type DigestErrorRow = {
   created_at: string;
 };
 
-/**
- * Route name of the marker row that records a sent digest. The row is always
- * resolved, so it never shows as a new error and never enters a digest.
- */
-export const DIGEST_SENT_ROUTE = 'check-error-digest:sent';
-
-/**
- * PostgREST filter for error lists: keep rows without a route, and drop the
- * digest sent markers.
- */
-export const NOT_DIGEST_MARKER_FILTER = `route.is.null,route.neq."${DIGEST_SENT_ROUTE}"`;
-
 /** Two callers are allowed: the `secret` query, or Vercel's Bearer header. */
 export function isDigestAuthorized(req: Request): boolean {
   const expectedSecret = process.env.CRON_CHECK_SECRET;

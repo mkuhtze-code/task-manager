@@ -4,7 +4,7 @@ import { requireAdmin } from '@/lib/admin/requireAdmin';
 import { writeAdminAudit } from '@/lib/admin/audit';
 import { logError } from '@/lib/logError';
 import { sanitizeErrorContext } from '@/lib/admin/privacy';
-import { NOT_DIGEST_MARKER_FILTER } from '@/lib/admin/errorDigest';
+import { NOT_INTERNAL_MARKER_FILTER } from '@/lib/admin/errorMarkers';
 
 const LIST_LIMIT = 100;
 
@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
     const { data, error } = await supabaseAdmin
       .from('error_logs')
       .select('id,source,route,message,stack,context,resolved,created_at')
-      .or(NOT_DIGEST_MARKER_FILTER)
+      .or(NOT_INTERNAL_MARKER_FILTER)
       .order('created_at', { ascending: false })
       .limit(LIST_LIMIT);
 

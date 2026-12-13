@@ -1,5 +1,6 @@
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { sanitizeErrorContext } from '@/lib/admin/privacy';
+import { alertOnRepeatedFailures } from '@/lib/admin/errorAlerts';
 
 // Central place every route and the client error boundary funnel through.
 // Always console.errors first (so Vercel's own logs still catch it even
@@ -29,5 +30,15 @@ export async function logError(
     });
   } catch (writeErr) {
     console.error('Failed to write to error_logs', writeErr);
+  }
+
+  // Many failures on one route in an hour send one email at once. This is
+  // best effort: it must never change the response of the failing route.
+  if (source === 'server') {
+    try {
+      await alertOnRepeatedFailures(route);
+    } catch (alertErr) {
+      console.error('Failed to check the repeated error alert', alertErr);
+    }
   }
 }
