@@ -110,6 +110,44 @@ describe('Calendar lens — a day counts each block once', () => {
     expect(lens.blockedMins).toBe(60);
   });
 
+  it('excludes a mirror only on the day the mirror falls', () => {
+    const lens = build([], [
+      {
+        id: 'legacy-tuesday',
+        text: 'Tuesday call',
+        start_time: new Date(2026, 2, 3, 10, 0).toISOString(),
+        duration_mins: 60,
+        source: 'outlook',
+      },
+    ]);
+
+    // The lens reads a range of meetings; Monday must not claim Tuesday's row.
+    expect(lens.excludedMirrorCount).toBe(0);
+  });
+
+  it('gives the same multi-day block a different key on each day', () => {
+    const span = {
+      id: 'two-day-visit',
+      title: 'Two-day visit',
+      start_at: new Date(2026, 2, 2, 15, 0).toISOString(),
+      end_at: new Date(2026, 2, 3, 11, 0).toISOString(),
+      all_day: false,
+      location: null,
+      status: 'confirmed',
+    };
+    const monday = build([span]);
+    const tuesday = buildDayLens({
+      date: '2026-03-03',
+      events: [span],
+      workStartMins: WORK_START,
+      workEndMins: WORK_END,
+    });
+
+    expect(monday.items[0].key).not.toBe(tuesday.items[0].key);
+    expect(monday.items[0].minutes).toBe(60);
+    expect(tuesday.items[0].minutes).toBe(180);
+  });
+
   it('drops a cancelled event from both the list and the capacity', () => {
     const lens = build([event('Old site meeting', 9, 0, 10, 0, { status: 'cancelled' })]);
 

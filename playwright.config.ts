@@ -108,11 +108,18 @@ export default defineConfig({
       metadata: { theme: 'light', viewport: 'responsive' },
       use: { viewport: { width: 1440, height: 900 } },
     },
-    // The Calendar lens sets its own phone and wide widths per test.
+    // The Calendar lens sets its own phone and wide widths per test, and runs
+    // once per theme so every drawing is checked in both.
     {
       name: 'calendar-layer',
       testMatch: /calendar-layer\.spec\.ts/,
       metadata: { theme: 'light', viewport: 'responsive' },
+      use: { viewport: { width: 1440, height: 900 } },
+    },
+    {
+      name: 'calendar-layer-dark',
+      testMatch: /calendar-layer\.spec\.ts/,
+      metadata: { theme: 'dark', viewport: 'responsive' },
       use: { viewport: { width: 1440, height: 900 } },
     },
     // Calendar sync, selection and recovery prove states too, not pixels.

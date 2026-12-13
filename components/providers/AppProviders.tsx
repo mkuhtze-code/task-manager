@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 
 import ErrorBoundary from '@/components/ErrorBoundary';
 import DokkitSplash from '@/components/DokkitSplash';
@@ -18,6 +18,24 @@ export default function AppProviders({
 }: {
   children: ReactNode;
 }) {
+  // The boot script in app/layout.tsx sets the theme before paint. React can
+  // render the root tree again after hydration, which drops an attribute that
+  // is not in its tree, so the stored choice is put back when the client owns
+  // the document. Without this a dark page can turn light on a client refresh.
+  useEffect(() => {
+    try {
+      const stored = window.localStorage.getItem('dokkit-theme');
+      const dark =
+        stored === 'dark' ||
+        ((!stored || stored === 'system') &&
+          Boolean(window.matchMedia?.('(prefers-color-scheme: dark)').matches));
+      if (dark) document.documentElement.setAttribute('data-theme', 'dark');
+      else document.documentElement.removeAttribute('data-theme');
+    } catch {
+      /* storage can be unavailable; the boot script already did its best */
+    }
+  }, []);
+
   return (
     <ErrorBoundary>
       <AuthProvider>

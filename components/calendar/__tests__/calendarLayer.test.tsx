@@ -41,6 +41,25 @@ describe('Calendar layer contract', () => {
     expect(page).toContain('Not counted');
   });
 
+  it('draws the same commitments as a day, a week and a month', () => {
+    const page = read('app/calendar/page.tsx');
+    const views = read('components/calendar/CalendarViews.tsx');
+
+    for (const label of ["label: 'Day'", "label: 'Week'", "label: 'Month'"]) {
+      expect(page).toContain(label);
+    }
+    expect(page).toContain('DayTimeline');
+    expect(page).toContain('WeekGrid');
+    expect(page).toContain('MonthGrid');
+    expect(page).toContain('aria-label="Calendar view"');
+
+    // Each drawing reads the shared day lens, so origin and counted minutes
+    // cannot drift between views.
+    expect(views).toContain('clipToDay');
+    expect(views).toContain('layoutOverlaps');
+    expect(views).toContain('data-origin={item.origin}');
+  });
+
   it('keeps the week rail and the day rows ruled, not boxed', () => {
     const css = read('app/calendar/calendar.css');
 
