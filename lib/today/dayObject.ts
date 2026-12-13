@@ -114,6 +114,8 @@ function travelLoad<T extends DayObjectRow>(items: T[], driveFromBaseMins: numbe
 function projectedMinute<T extends DayObjectRow>(row: T, plan?: LiveDayPlan): number | null {
   if (isWaitingForTrigger(row.task) || !plan) return null;
   const taskPlan = plan.byId[row.task.id];
+  // A carried task belongs in the carry lane, not a learned time period.
+  if (plan.sequence.carryIds.includes(row.task.id)) return null;
   // A stable learned period is a placement hint, not a fabricated clock time.
   // It remains useful when today's remaining geometry cannot pack the task.
   if (!plan.fitsIds.includes(row.task.id)) {
@@ -242,7 +244,9 @@ export function deriveDayObjectSegments<
   const later = unresolved.filter((row) => plan?.byId[row.task.id]?.fit === 'poor');
   const laterIds = new Set(later.map((row) => row.task.id));
   const notLater = unresolved.filter((row) => !laterIds.has(row.task.id));
-  const carry = notLater.filter((row) => plan?.sequence.carryIds.includes(row.task.id) || plan?.byId[row.task.id]?.fit === 'carry_safe');
+  // The pack-owned carry list is the only carry source. A learned carry_safe
+  // fit alone is not enough: inferred work is never auto-carried.
+  const carry = notLater.filter((row) => plan?.sequence.carryIds.includes(row.task.id));
   const carryIds = new Set(carry.map((row) => row.task.id));
   const rest = notLater.filter((row) => !carryIds.has(row.task.id));
   const restAfterLater = rest;

@@ -97,6 +97,30 @@ describe('Today day-object segmentation', () => {
     ]);
   });
 
+  it('puts a carried task in Can move, not a learned time period', () => {
+    const plan = {
+      fitsIds: [],
+      byId: { carried: { fit: 'carry_safe', preferredDayPart: 'morning', projectedStartMs: null } },
+      sequence: { carryIds: ['carried'] },
+    } as unknown as LiveDayPlan;
+    const segments = deriveDayObjectSegments([row(null, 30, 'carried')], [], 0, plan, '2026-11-26');
+
+    expect(segments.find((segment) => segment.id === 'morning')?.rows).toEqual([]);
+    expect(segments.find((segment) => segment.id === 'carry')?.rows.map((item) => item.task.id)).toEqual(['carried']);
+  });
+
+  it('does not treat a carry_safe fit alone as a carried task', () => {
+    const plan = {
+      fitsIds: [],
+      byId: { inferred: { fit: 'carry_safe', durationKnown: false, preferredDayPart: null, projectedStartMs: null } },
+      sequence: { carryIds: [] },
+    } as unknown as LiveDayPlan;
+    const segments = deriveDayObjectSegments([row(null, 15, 'inferred')], [], 0, plan, '2026-11-26');
+
+    expect(segments.some((segment) => segment.id === 'carry')).toBe(false);
+    expect(segments.find((segment) => segment.id === 'unplaced')?.rows.map((item) => item.task.id)).toEqual(['inferred']);
+  });
+
   it('places clock-time boundaries into the correct segment', () => {
     const segments = deriveDayObjectSegments([
       row('00:00', 5, 'overnight-start'),

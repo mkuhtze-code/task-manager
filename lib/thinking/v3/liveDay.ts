@@ -3,14 +3,14 @@
  * dayFit + sequence + availability. Pure. Deterministic.
  *
  * Temporal packing: free windows (interval complement) + ordered first-fit.
- * Does not replace decideTaskFit / planCapacitySequence; composes them and
- * adds contiguous-window honesty so Σ free ≠ “fits”.
+ * Composes day-fit profiles and adds contiguous-window honesty so Σ free ≠
+ * “fits”. The pack owns the projected times and the carry list.
  */
 
 import type { FitState } from '@/lib/thinking/v3/types';
 import type { FitDecision } from '@/lib/thinking/v3/fit';
 import {
-  planCapacitySequence,
+  orderSequenceItems,
   sequenceItemFromProfile,
   minsToNextCommitment,
   type SequencePlan,
@@ -22,6 +22,7 @@ import {
 import type { HistoricalTask } from '@/lib/taskIntelligence';
 import type { RuntimeObservations } from '@/lib/thinking/runtimeObservations';
 import { isWaitingForTrigger, type Task } from '@/lib/taskTypes';
+import { areSamePlace } from '@/lib/thinking/relationships/spatial';
 
 export type LiveDayStatus =
   | 'comfortable'
@@ -63,6 +64,12 @@ export type PackResult = {
   windowsRemaining: FreeWindow[];
 };
 
+export type DuplicateTaskWarning = {
+  /** The two open tasks that look like the same work. Neither is removed. */
+  taskIds: [string, string];
+  reason: string;
+};
+
 export type LiveTaskPlan = {
   id: string;
   fit: FitState;
@@ -86,6 +93,8 @@ export type LiveTaskPlan = {
   projectedStartMs: number | null;
   projectedEndMs: number | null;
   preferredDayPart: 'morning' | 'midday' | 'afternoon' | 'evening' | null;
+  /** Other open tasks that look like the same work. These tasks stay scheduled. */
+  duplicateOfIds: string[];
 };
 
 export type LiveDayPlan = {
@@ -101,7 +110,10 @@ export type LiveDayPlan = {
   status: LiveDayStatus;
   tasks: LiveTaskPlan[];
   byId: Record<string, LiveTaskPlan>;
+  /** Pack-owned sequence: orderedIds follows projected clock; carryIds is actual overflow. */
   sequence: SequencePlan;
+  /** Possible duplicate pairs. They are flagged, never removed automatically. */
+  duplicateWarnings: DuplicateTaskWarning[];
   pack: PackResult;
   freeWindows: FreeWindow[];
   dayRead: string;
@@ -355,6 +367,105 @@ export function packOrderedIntoWindows(
   };
 }
 
+const DUPLICATE_STOPWORDS = new Set([
+  'a', 'an', 'the', 'to', 'for', 'my', 'and', 'or', 'of', 'in', 'on',
+  'with', 'about', 'some', 'this', 'that', 'it', 'up', 'out', 'please',
+  'at', 'by', 'from', 'as', 'is', 'are', 'be', 'do', 'me', 'i', 'we',
+  'you', 'he', 'she', 'they', 'then', 'there', 'here', 'again', 'just', 'also',
+]);
+
+function meaningfulTokens(value: string | null | undefined): Set<string> {
+  if (!value) return new Set<string>();
+  return new Set(
+    value
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .split(/\s+/)
+      .filter((token) => token.length > 1 && !DUPLICATE_STOPWORDS.has(token))
+  );
+}
+
+function tokenOverlap(a: Set<string>, b: Set<string>): number {
+  if (a.size === 0 || b.size === 0) return 0;
+  let shared = 0;
+  for (const token of a) if (b.has(token)) shared += 1;
+  return shared / (a.size + b.size - shared);
+}
+
+function sharesPlace(a: Task, b: Task): boolean {
+  if (areSamePlace(a, b)) return true;
+  const aTokens = meaningfulTokens(a.location_text);
+  const bTokens = meaningfulTokens(b.location_text);
+  if (aTokens.size === 0 || bTokens.size === 0) return false;
+  if (aTokens.size === bTokens.size && [...aTokens].every((token) => bTokens.has(token))) {
+    return true;
+  }
+  const smaller = aTokens.size <= bTokens.size ? aTokens : bTokens;
+  const larger = smaller === aTokens ? bTokens : aTokens;
+  // A street name is a useful group; one generic word is not.
+  if (smaller.size < 2) return false;
+  for (const token of smaller) if (!larger.has(token)) return false;
+  return true;
+}
+
+function possibleDuplicateReason(a: Task, b: Task): string | null {
+  const score = tokenOverlap(meaningfulTokens(a.text), meaningfulTokens(b.text));
+  const samePlace = sharesPlace(a, b);
+  const sameJob = a.job_id != null && a.job_id === b.job_id;
+  if (score >= 0.75) return 'Nearly the same wording';
+  if ((samePlace || sameJob) && score >= 0.35) {
+    if (samePlace && sameJob) return 'Same place and job, similar wording';
+    return samePlace ? 'Same place and similar wording' : 'Same job and similar wording';
+  }
+  return null;
+}
+
+/**
+ * Find open tasks that look like the same work. A warning never removes or
+ * merges a task; the day still schedules both rows for the user to resolve.
+ */
+export function detectPossibleDuplicateTasks(tasks: Task[]): DuplicateTaskWarning[] {
+  const warnings: DuplicateTaskWarning[] = [];
+  for (let i = 0; i < tasks.length; i++) {
+    for (let j = i + 1; j < tasks.length; j++) {
+      const reason = possibleDuplicateReason(tasks[i], tasks[j]);
+      if (reason) {
+        warnings.push({ taskIds: [tasks[i].id, tasks[j].id], reason });
+      }
+    }
+  }
+  return warnings;
+}
+
+/**
+ * Keep tasks that share a place next to each other before clock times are
+ * projected. Slots held by unlocated, fixed-time or waiting work stay put, so
+ * this is a stable grouping, not a new capture order.
+ */
+export function groupOrderIdsByPlace(tasks: Task[], orderedIds: string[]): string[] {
+  const byId = new Map(tasks.map((task) => [task.id, task] as const));
+  const movable = orderedIds.filter((id) => {
+    const task = byId.get(id);
+    return task != null &&
+      task.status !== 'done' &&
+      !isWaitingForTrigger(task) &&
+      !task.intended_time;
+  });
+  if (movable.length < 2) return orderedIds;
+
+  const groups: Array<{ anchor: Task; ids: string[] }> = [];
+  for (const id of movable) {
+    const task = byId.get(id)!;
+    const group = groups.find((candidate) => sharesPlace(candidate.anchor, task));
+    if (group) group.ids.push(id);
+    else groups.push({ anchor: task, ids: [id] });
+  }
+  const grouped = groups.flatMap((group) => group.ids);
+  const movableSet = new Set(movable);
+  let cursor = 0;
+  return orderedIds.map((id) => (movableSet.has(id) ? grouped[cursor++] : id));
+}
+
 export function buildLiveDayPlan(params: {
   now: Date;
   openTasks: Task[];
@@ -377,6 +488,13 @@ export function buildLiveDayPlan(params: {
   // Once its linked task is done it is ordinary work and is planned as such.
   const schedulableOpen = open.filter((task) => !isWaitingForTrigger(task));
   const waitingOpen = open.filter((task) => isWaitingForTrigger(task));
+  const duplicateWarnings = detectPossibleDuplicateTasks(open);
+  const duplicateById = new Map<string, string[]>();
+  for (const warning of duplicateWarnings) {
+    const [firstId, secondId] = warning.taskIds;
+    duplicateById.set(firstId, [...(duplicateById.get(firstId) ?? []), secondId]);
+    duplicateById.set(secondId, [...(duplicateById.get(secondId) ?? []), firstId]);
+  }
 
   const calendarOpts = {
     remainingWindowMins: window,
@@ -408,24 +526,29 @@ export function buildLiveDayPlan(params: {
     });
   });
 
-  const sequence = planCapacitySequence({
-    // A blocked task needs information or a constraint change, not a slice of
-    // today's usable capacity. Keep it visible in the day model, but don't let
-    // it force otherwise placeable work into the exception lane.
-    items: sequenceItems.filter((item) => item.fit !== 'blocked'),
-    remainingWindowMins: window,
-  });
+  // A blocked task needs information or a constraint change, not a slice of
+  // today's usable capacity. Keep it visible in the day model, but don't let
+  // it force otherwise placeable work into the exception lane.
+  const baseItems = sequenceItems.filter((item) => item.fit !== 'blocked');
+  const baseOrdered = orderSequenceItems(baseItems);
+  const baseOrderedIds = baseOrdered.map((item) => item.id);
+  const baseTotalLoadMins = baseItems.reduce((sum, item) => sum + item.capacityMins, 0);
+  const baseUnknownIds = baseOrdered
+    .filter((item) => item.durationKnown === false)
+    .map((item) => item.id);
 
-  const carrySet = new Set(sequence.carryIds);
-
-  const order =
+  let order =
     params.orderedIds && params.orderedIds.length > 0
       ? params.orderedIds.filter((id) => schedulableOpen.some((t) => t.id === id))
-      : sequence.orderedIds.slice();
+      : baseOrderedIds.slice();
 
   for (const t of schedulableOpen) {
     if (!order.includes(t.id)) order.push(t.id);
   }
+  // Group shared places before any clock time is projected. Capture order is
+  // not travel order; the user's list stays stable, but the timeline does not
+  // split one place into scattered stops.
+  order = groupOrderIdsByPlace(open, order);
   // Follow-ups that still wait for a trigger remain visible after scheduled
   // work, but do not enter sequence ranking or consume today's capacity.
   for (const t of waitingOpen) {
@@ -448,6 +571,28 @@ export function buildLiveDayPlan(params: {
   const largest = largestWindowMins(windows);
 
   const taskById = new Map(open.map((task) => [task.id, task]));
+  const isProtectedTask = (id: string): boolean => {
+    const profile = profiles.get(id);
+    return !profile || profile.protectFromCarry || profile.fit?.fit === 'protect';
+  };
+  const isCarryEligible = (id: string): boolean => {
+    const task = taskById.get(id);
+    const profile = profiles.get(id);
+    if (!task || !profile) return false;
+    // Inferred durations are provisional, so they are never auto-carried.
+    if (task.estimate_mins <= 0) return false;
+    if (isProtectedTask(id)) return false;
+    return profile.urgency === 'flexible' || profile.fit?.fit === 'carry_safe';
+  };
+  const packableIds = order.filter((id) => {
+    const task = taskById.get(id);
+    return task != null &&
+      !isWaitingForTrigger(task) &&
+      profiles.get(id)?.fit?.fit !== 'blocked';
+  });
+  // Protected work keeps its slot. Pack it first, then the rest in grouped
+  // order. The carry list comes from this actual pack, not from a separate
+  // total-length calculation.
   const explicitOrder = Boolean(params.orderedIds && params.orderedIds.length > 0);
   const packFitRank: Record<string, number> = {
     protect: 0,
@@ -460,13 +605,18 @@ export function buildLiveDayPlan(params: {
     blocked: 6,
     carry_safe: 7,
   };
-  const packItems = order.filter((id) => {
-    const task = taskById.get(id);
-    return !carrySet.has(id) && task != null &&
-      !isWaitingForTrigger(task) &&
-      profiles.get(id)?.fit?.fit !== 'blocked';
-  }).map((id, index) => {
+  const packPriorityStep = packableIds.length + 1;
+  const packItems = packableIds.map((id, index) => {
     const profile = profiles.get(id);
+    // Explicit lists (Today) already carry the grouped order, so keep it.
+    // Automatic lists keep the existing urgency/fit tiers and larger-first fill.
+    if (explicitOrder) {
+      return {
+        id,
+        costMins: profile?.capacityMins ?? 0,
+        priority: (isProtectedTask(id) ? 0 : 1) * packPriorityStep + index,
+      };
+    }
     const urgencyRank = !profile || profile.protectFromCarry
       ? 0
       : profile.urgency === 'anchor'
@@ -477,18 +627,28 @@ export function buildLiveDayPlan(params: {
     const fitRank = packFitRank[profile?.fit?.fit ?? 'unknown'] ?? 4;
     return {
       id,
-      // The engine's inferred duration is sufficient for a provisional placement.
-      // durationKnown remains false so the UI can distinguish inferred from typed
-      // estimates; no clock time is persisted to the task.
       costMins: profile?.capacityMins ?? 0,
-      // Explicit manual/geo ordering remains authoritative. Automatic sequencing
-      // uses the same urgency/fit tiers, then packs larger tasks first per tier.
-      priority: explicitOrder ? index : urgencyRank * 10 + fitRank,
+      priority: urgencyRank * 10 + fitRank,
     };
   });
   const pack = packOrderedIntoWindows(packItems, windows);
   const placedById = new Map(pack.placed.map((p) => [p.id, p]));
   const packOverflow = new Set(pack.overflowIds);
+  const carryIds = packableIds.filter((id) => isCarryEligible(id) && packOverflow.has(id));
+  const carrySet = new Set(carryIds);
+  const packIndex = new Map(packableIds.map((id, index) => [id, index] as const));
+  // Ordered sequence list follows the projected clock. Work that could not be
+  // placed follows in grouped order, matching the carry/exception split.
+  const sequenceOrderedIds = [...packableIds].sort((a, b) => {
+    const pa = placedById.get(a);
+    const pb = placedById.get(b);
+    if (pa && pb) {
+      return pa.startMs - pb.startMs || (packIndex.get(a) ?? 0) - (packIndex.get(b) ?? 0);
+    }
+    if (pa) return -1;
+    if (pb) return 1;
+    return (packIndex.get(a) ?? 0) - (packIndex.get(b) ?? 0);
+  });
 
   let cumulative = 0;
   const tasks: LiveTaskPlan[] = [];
@@ -517,6 +677,7 @@ export function buildLiveDayPlan(params: {
         projectedStartMs: null,
         projectedEndMs: null,
         preferredDayPart: null,
+        duplicateOfIds: duplicateById.get(id) ?? [],
       };
       tasks.push(plan);
       byId[id] = plan;
@@ -595,6 +756,7 @@ export function buildLiveDayPlan(params: {
       projectedStartMs: placement && inWindow ? placement.startMs : null,
       projectedEndMs: placement && inWindow ? placement.endMs : null,
       preferredDayPart: profile.learnedDayPart ?? null,
+      duplicateOfIds: duplicateById.get(id) ?? [],
     };
     tasks.push(plan);
     byId[id] = plan;
@@ -638,7 +800,7 @@ export function buildLiveDayPlan(params: {
     (s, t) => s + (fittingSet.has(t.id) ? t.estimatedRemainingMins : 0),
     0
   );
-  const remainingWorkMins = params.remainingWorkMins ?? sequence.totalLoadMins;
+  const remainingWorkMins = params.remainingWorkMins ?? baseTotalLoadMins;
 
   let status: LiveDayStatus;
   if (schedulableOpen.length === 0 || plannedTaskMins <= 0) status = 'clear';
@@ -684,7 +846,20 @@ export function buildLiveDayPlan(params: {
     status,
     tasks,
     byId,
-    sequence,
+    sequence: {
+      orderedIds: sequenceOrderedIds,
+      fitsIds,
+      unknownIds: baseUnknownIds,
+      carryIds,
+      totalLoadMins: baseTotalLoadMins,
+      remainingWindowMins: window,
+      reasons: carryIds.length > 0
+        ? [`carry ${carryIds.length} flexible item(s) to free capacity`]
+        : baseTotalLoadMins > window
+          ? ['day over capacity; nothing safe to auto-carry']
+          : [],
+    },
+    duplicateWarnings,
     pack,
     freeWindows: windows,
     dayRead,
