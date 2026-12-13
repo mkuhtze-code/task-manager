@@ -153,7 +153,9 @@ describe('TeamsPanel', () => {
     render(<TeamsPanel />);
 
     expect(await screen.findByText('You are not in a team yet.')).toBeTruthy();
-    expect(await screen.findByText('No pending invites.')).toBeTruthy();
+    expect(
+      await screen.findByText(/No pending invites\. If someone invited you/)
+    ).toBeTruthy();
   });
 
   it('keeps the invites visible when the team list fails', async () => {

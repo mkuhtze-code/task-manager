@@ -29,6 +29,13 @@ function fail(status: number, error: string): TeamServiceResult<never> {
   return { ok: false, status, error };
 }
 
+/**
+ * The invite is a row for one account. The email has no invite token, so a
+ * person must be signed in with the address that received the invite.
+ */
+const WRONG_ACCOUNT_INVITE =
+  'This invite is not for this account. Sign in with the email address that received the invite.';
+
 function validName(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const name = value.trim();
@@ -636,7 +643,8 @@ export async function declineTeamInvite(
   input: { userId: string; teamId: string }
 ): Promise<TeamServiceResult<{ declined: true }>> {
   const membership = await store.getMembership(input.teamId, input.userId);
-  if (!membership) return fail(404, 'No invite found for this team.');
+  // No row for this caller means the invite belongs to another account.
+  if (!membership) return fail(404, WRONG_ACCOUNT_INVITE);
   if (membership.status === 'active') {
     return fail(409, 'You are already a member of this team.');
   }
@@ -674,7 +682,8 @@ export async function acceptTeamInvite(
   input: { userId: string; teamId: string }
 ): Promise<TeamServiceResult<TeamReadModel>> {
   const membership = await store.getMembership(input.teamId, input.userId);
-  if (!membership) return fail(404, 'No invite found for this team.');
+  // No row for this caller means the invite belongs to another account.
+  if (!membership) return fail(404, WRONG_ACCOUNT_INVITE);
   if (membership.status === 'active') {
     return fail(409, 'You are already a member of this team.');
   }

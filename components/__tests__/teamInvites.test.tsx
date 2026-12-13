@@ -148,6 +148,8 @@ describe('TeamInvites', () => {
     });
     render(<TeamInvites />);
 
-    expect(await screen.findByText('No pending invites.')).toBeTruthy();
+    expect(
+      await screen.findByText(/No pending invites\. If someone invited you/)
+    ).toBeTruthy();
   });
 });
