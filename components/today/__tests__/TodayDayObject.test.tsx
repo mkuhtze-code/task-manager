@@ -4,27 +4,39 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ComponentProps } from 'react';
 import type { Task } from '@/lib/taskTypes';
 import type { DayObjectCommitment } from '@/lib/today/dayObject';
+import type { LiveDayPlan } from '@/lib/thinking/v3/liveDay';
 import { TodayDayObject } from '@/components/today/TodayDayObject';
 
 afterEach(() => cleanup());
 
-function renderToday(options: { commitments?: DayObjectCommitment[]; status?: Task['status']; onCapture?: () => void } = {}) {
-  const task = { id:'task-1', text:'Email follow-up', status:options.status ?? 'pending', source:'planned',
+function makeTask(overrides: Partial<Task> = {}): Task {
+  return { id:'task-1', text:'Email follow-up', status:'pending', source:'planned',
     estimate_mins:30, logged_mins:0, started_at:null, due_today:false, order_index:0,
     created_at:'2026-11-04T00:00:00.000Z', due_date:null, surface_date:null, intended_time:'10:00',
     location_text:'Office', lat:null, lng:null, requires_visit:null, drive_mins_to_next:0, route_polyline:null,
-    info:'', job_id:'job-1', original_input:null, time_role:'act' } as Task;
-  const row = { task, index:0, remainingForThis:30, liveLogged:0, overCap:false, sequentialFit:'in' as const,
-    dueLabel:null, fitLabel:null, fitReason:null, anyActive:false, subs:[], learnedHint:null,
-    learnedPlanMins:null, jobLabel:'Project', expanded:false, isLocated:false, locatedIdx:-1 };
+    info:'', job_id:'job-1', original_input:null, time_role:'act',
+    ...overrides } as Task;
+}
+
+function renderToday(options: {
+  commitments?: DayObjectCommitment[];
+  status?: Task['status'];
+  onCapture?: () => void;
+  tasks?: Task[];
+  liveDayPlan?: LiveDayPlan;
+} = {}) {
+  const tasks = options.tasks ?? [makeTask({ status: options.status ?? 'pending' })];
+  const rows = tasks.map((task, index) => ({ task, index, remainingForThis: task.estimate_mins, liveLogged:0,
+    overCap:false, sequentialFit:'in' as const, dueLabel:null, fitLabel:null, fitReason:null, anyActive:false,
+    subs:[], learnedHint:null, learnedPlanMins:null, jobLabel:'Project', expanded:false, isLocated:false, locatedIdx:-1 }));
   const onComplete=vi.fn(), onStart=vi.fn(), onStop=vi.fn(), onCarry=vi.fn(), onDismissMetadata=vi.fn(), onOpenDetails=vi.fn();
-  const rowProps = { rows:[row], orderedIds:[task.id], sortMode:'capacity_first', rowElsRef:{current:{}},
+  const rowProps = { rows, orderedIds:tasks.map((task) => task.id), sortMode:'capacity_first', rowElsRef:{current:{}},
     dragRowStyle:()=>({}), handleDragHandlePointerDown:vi.fn(), handleDragHandlePointerMove:vi.fn(),
     handleDragHandlePointerUp:vi.fn(), onToggleExpand:vi.fn(), onOpenDetails, onComplete,
     onStart, onStop, onToggleSubtaskDone:vi.fn(), onSaveInfo:vi.fn(), driveFromBaseMins:0,
     geoAware:false, originLabel:'Home', returnLabel:null, locatedInOrder:[] } as unknown as ComponentProps<typeof TodayDayObject>['rowProps'];
   const rendered = render(<TodayDayObject taskLoadError={null} isDesktop={false} rowProps={rowProps} commitments={options.commitments}
-    onCapture={options.onCapture} onCarry={onCarry} onDismissMetadata={onDismissMetadata} />);
+    liveDayPlan={options.liveDayPlan} onCapture={options.onCapture} onCarry={onCarry} onDismissMetadata={onDismissMetadata} />);
   return { ...rendered, onComplete, onStart, onStop, onCarry, onDismissMetadata, onOpenDetails };
 }
 
@@ -125,5 +137,37 @@ describe('Today period board composition', () => {
     renderToday({commitments:[{id:'meeting-1',title:'Project review',start_at:`${date}T10:30:00`,end_at:`${date}T11:15:00`,all_day:false,href:'/meetings/meeting-1',kind:'meeting'}]});
     expand('Morning');
     expect(screen.getByRole('link',{name:/Project review/})).toBeTruthy();
+  });
+
+  it('flags both duplicate rows and names the other task in the action sheet', () => {
+    const daveCall = makeTask({
+      id:'dave-call',
+      text:'call Dave about the Beach Haven Road job please',
+      intended_time:'09:00',
+      location_text:'Beach Haven Road',
+    });
+    const daveCheck = makeTask({
+      id:'dave-check',
+      text:'Check in with Dave for 127 Beach Haven Road',
+      intended_time:'09:30',
+      location_text:'127 Beach Haven Road',
+    });
+    const liveDayPlan = {
+      fitsIds:['dave-call','dave-check'],
+      byId:{
+        'dave-call':{ duplicateOfIds:['dave-check'], projectedStartMs:new Date(2026,10,5,9,0).getTime(), estimatedRemainingMins:11, durationKnown:true, inWindow:true },
+        'dave-check':{ duplicateOfIds:['dave-call'], projectedStartMs:new Date(2026,10,5,9,30).getTime(), estimatedRemainingMins:11, durationKnown:true, inWindow:true },
+      },
+      sequence:{ carryIds:[] },
+    } as unknown as LiveDayPlan;
+
+    renderToday({ tasks:[daveCall, daveCheck], liveDayPlan });
+
+    expect(screen.getAllByText(/Possible duplicate/)).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button',{name:/call Dave about the Beach Haven Road job please/}));
+    expect(screen.getByText(/Possible duplicate of/).textContent).toContain('Check in with Dave for 127 Beach Haven Road');
+    fireEvent.keyDown(document,{key:'Escape'});
+    fireEvent.click(screen.getByRole('button',{name:/Check in with Dave for 127 Beach Haven Road/}));
+    expect(screen.getByText(/Possible duplicate of/).textContent).toContain('call Dave about the Beach Haven Road job please');
   });
 });

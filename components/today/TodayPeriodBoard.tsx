@@ -228,6 +228,11 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
   };
   const openTask = (id: string) => setSelectedId(id);
   const actions = selected ? selected.task : null;
+  const actionDuplicateTitles = actions
+    ? (liveDayPlan?.byId[actions.id]?.duplicateOfIds ?? [])
+        .map((id) => rowProps.rows.find((row) => row.task.id === id)?.task.text)
+        .filter((text): text is string => Boolean(text))
+    : [];
   const actionsWaiting = isWaitingForTrigger(actions);
   const actionsIntendedTime = actions?.surface_date && actions.surface_date.slice(0, 10) < viewedDate
     ? null
@@ -401,6 +406,10 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                     const row = entry.row;
                     const arrival = arrivalLabel(row.task.id, Boolean(row.task.location_text));
                     const metadata = [taskTimeLabel(row), row.jobLabel, taskDuration(row), row.task.location_text, arrival].filter(Boolean);
+                    const duplicateOfIds = liveDayPlan?.byId[row.task.id]?.duplicateOfIds ?? [];
+                    const duplicateTitles = duplicateOfIds
+                      .map((id) => rowProps.rows.find((candidate) => candidate.task.id === id)?.task.text)
+                      .filter((text): text is string => Boolean(text));
                     return (
                       <Fragment key={entry.id}>
                         <button
@@ -411,7 +420,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                           data-role={row.task.time_role ?? 'task'}
                           data-drop-settled={settledTaskId === row.task.id}
                           data-drop-failed={failedTaskId === row.task.id}
-                          aria-label={`Open task actions: ${row.task.text}. On desktop, drag to a period or press Alt+1 through Alt+4 to move it.`}
+                          aria-label={`Open task actions: ${row.task.text}.${duplicateOfIds.length ? ' Possible duplicate.' : ''} On desktop, drag to a period or press Alt+1 through Alt+4 to move it.`}
                           title={isDesktop ? 'Drag to a period · Alt+1 Morning · Alt+2 Midday · Alt+3 Afternoon · Alt+4 Evening' : undefined}
                           onDragStart={event => startTaskDrag(event, row.task.id)}
                           onDragEnd={endTaskDrag}
@@ -419,7 +428,20 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                           onClick={() => openTask(row.task.id)}
                         >
                           <span className={`today-period-board__task-state is-${row.task.status}`} aria-hidden="true" />
-                          <span className="today-period-board__task-copy"><strong>{row.task.text}</strong><small>{metadata.join(' · ')}</small></span>
+                          <span className="today-period-board__task-copy">
+                            <strong>{row.task.text}</strong>
+                            <small>
+                              {metadata.join(' · ')}
+                              {duplicateOfIds.length ? (
+                                <span
+                                  className="today-period-board__duplicate-flag"
+                                  title={duplicateTitles.length ? `Possible duplicate of ${duplicateTitles.join(' and ')}` : 'Possible duplicate'}
+                                >
+                                  {metadata.length ? ' · ' : ''}Possible duplicate
+                                </span>
+                              ) : null}
+                            </small>
+                          </span>
                           <span className="today-period-board__task-chevron" aria-hidden="true">›</span>
                         </button>
                         {dragTaskId === row.task.id ? <div className="today-period-board__task-placeholder" aria-hidden="true"><span>Move into a period</span></div> : null}
@@ -533,6 +555,11 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
               <div><span>PLACE</span><strong>{actions.location_text || 'No place set'}</strong></div>
               <div><span>MINUTES</span><strong>{selected ? taskDuration(selected) : 'Unknown'}</strong></div>
             </section>
+            {actionDuplicateTitles.length ? (
+              <p className="today-period-board__duplicate-note" role="status">
+                Possible duplicate of {actionDuplicateTitles.map((text) => `“${text}”`).join(' and ')}. Check both before you start.
+              </p>
+            ) : null}
             {actions.trigger_condition && actionsWaiting ? <p className="today-period-board__trigger">Waiting for: {actions.trigger_condition}</p> : null}
             <div className="today-task-sheet__actions">
               <div className="today-task-sheet__primary">
