@@ -215,7 +215,8 @@
   transform: none;
 }
 
-.account-portal .account-invite-decline.is-danger {
+/* The danger tone is an enabled-only cue; a disabled button keeps the muted look. */
+.account-portal .account-invite-decline.is-danger:not(:disabled) {
   border-color: #b34d4d;
   color: #8f3636;
 }
