@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   createStore: vi.fn(),
   checkRateLimit: vi.fn(),
   from: vi.fn(),
+  logError: vi.fn(),
 }));
 
 vi.mock('@/lib/verifyUser', () => ({
@@ -23,6 +24,9 @@ vi.mock('@/lib/ratelimit', () => ({
 }));
 vi.mock('@/lib/supabaseAdmin', () => ({
   supabaseAdmin: { from: (...args: unknown[]) => mocks.from(...args) },
+}));
+vi.mock('@/lib/logError', () => ({
+  logError: (...args: unknown[]) => mocks.logError(...args),
 }));
 
 import { POST } from './route';
@@ -173,6 +177,26 @@ describe('POST /api/teams/[teamId]/members', () => {
         role: undefined,
       },
       expect.any(Function)
+    );
+  });
+
+  it('logs a failed invite so it shows on the admin Errors page', async () => {
+    mocks.inviteTeamMember.mockRejectedValue(new Error('db down'));
+
+    const response = await call({ email: 'invitee@test.local', role: 'admin' });
+
+    expect(response.status).toBe(500);
+    expect((await response.json()).error).toBe('Could not invite this person.');
+    expect(mocks.logError).toHaveBeenCalledWith(
+      'server',
+      'teams:invite',
+      expect.any(Error),
+      expect.objectContaining({
+        teamId: TEAM,
+        email: 'i***@test.local',
+        role: 'admin',
+      }),
+      'admin-1'
     );
   });
 

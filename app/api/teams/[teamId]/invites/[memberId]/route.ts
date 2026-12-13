@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/verifyUser';
 import { checkRateLimit } from '@/lib/ratelimit';
+import { logError } from '@/lib/logError';
 import { cancelTeamInvite, resendTeamInvite } from '@/lib/teams/service';
 import { createSupabaseTeamStore } from '@/lib/teams/store';
+import { teamFailureContext } from '@/lib/teams/failureContext';
 import { isTeamId, isUserId } from '@/lib/teams/validation';
 import { sendTeamInviteEmail } from '@/lib/teams/inviteEmail';
 
@@ -60,7 +62,16 @@ export async function POST(request: NextRequest, { params }: Params) {
       { status: 200, headers: { 'Cache-Control': 'no-store' } }
     );
   } catch (error) {
-    console.error('[api/teams/invites] resend failed', error);
+    await logError(
+      'server',
+      'teams:invite-resend',
+      error,
+      teamFailureContext(error, {
+        teamId: params.teamId,
+        memberId: params.memberId,
+      }),
+      auth.userId
+    );
     return NextResponse.json(
       { error: 'Could not resend this invite.' },
       { status: 500 }
@@ -91,7 +102,16 @@ export async function DELETE(request: NextRequest, { params }: Params) {
       { status: 200, headers: { 'Cache-Control': 'no-store' } }
     );
   } catch (error) {
-    console.error('[api/teams/invites] cancel failed', error);
+    await logError(
+      'server',
+      'teams:invite-cancel',
+      error,
+      teamFailureContext(error, {
+        teamId: params.teamId,
+        memberId: params.memberId,
+      }),
+      auth.userId
+    );
     return NextResponse.json(
       { error: 'Could not cancel this invite.' },
       { status: 500 }

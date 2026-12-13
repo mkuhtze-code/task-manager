@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   changeRole: vi.fn(),
   removeMember: vi.fn(),
   createStore: vi.fn(),
+  logError: vi.fn(),
 }));
 
 vi.mock('@/lib/verifyUser', () => ({
@@ -17,6 +18,9 @@ vi.mock('@/lib/teams/service', () => ({
 }));
 vi.mock('@/lib/teams/store', () => ({
   createSupabaseTeamStore: (...args: unknown[]) => mocks.createStore(...args),
+}));
+vi.mock('@/lib/logError', () => ({
+  logError: (...args: unknown[]) => mocks.logError(...args),
 }));
 
 import { DELETE, PATCH } from './route';
@@ -125,5 +129,28 @@ describe('PATCH/DELETE /api/teams/[teamId]/members/[memberId]', () => {
 
     expect(response.status).toBe(500);
     expect((await response.json()).error).toBe('Could not change this role.');
+    expect(mocks.logError).toHaveBeenCalledWith(
+      'server',
+      'teams:member-role',
+      expect.any(Error),
+      expect.objectContaining({ teamId: TEAM, memberId: MEMBER, role: 'admin' }),
+      'owner-1'
+    );
+  });
+
+  it('logs a failed remove so it shows on the admin Errors page', async () => {
+    mocks.removeMember.mockRejectedValue(new Error('db down'));
+
+    const response = await remove();
+
+    expect(response.status).toBe(500);
+    expect((await response.json()).error).toBe('Could not remove this member.');
+    expect(mocks.logError).toHaveBeenCalledWith(
+      'server',
+      'teams:member-remove',
+      expect.any(Error),
+      expect.objectContaining({ teamId: TEAM, memberId: MEMBER }),
+      'owner-1'
+    );
   });
 });

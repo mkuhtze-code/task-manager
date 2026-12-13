@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   cancel: vi.fn(),
   createStore: vi.fn(),
   checkRateLimit: vi.fn(),
+  logError: vi.fn(),
 }));
 
 vi.mock('@/lib/verifyUser', () => ({
@@ -24,6 +25,9 @@ vi.mock('@/lib/teams/inviteEmail', () => ({
 }));
 vi.mock('@/lib/ratelimit', () => ({
   checkRateLimit: (...args: unknown[]) => mocks.checkRateLimit(...args),
+}));
+vi.mock('@/lib/logError', () => ({
+  logError: (...args: unknown[]) => mocks.logError(...args),
 }));
 
 import { DELETE, POST } from './route';
@@ -150,5 +154,30 @@ describe('POST/DELETE /api/teams/[teamId]/invites/[memberId]', () => {
 
     expect(response.status).toBe(500);
     expect((await response.json()).error).toBe('Could not cancel this invite.');
+    expect(mocks.logError).toHaveBeenCalledWith(
+      'server',
+      'teams:invite-cancel',
+      expect.any(Error),
+      expect.objectContaining({ teamId: TEAM, memberId: MEMBER }),
+      'admin-1'
+    );
+  });
+
+  it('logs a failed resend', async () => {
+    mocks.resend.mockRejectedValue(new Error('db down'));
+
+    const response = await resend();
+
+    expect(response.status).toBe(500);
+    expect((await response.json()).error).toBe(
+      'Could not resend this invite.'
+    );
+    expect(mocks.logError).toHaveBeenCalledWith(
+      'server',
+      'teams:invite-resend',
+      expect.any(Error),
+      expect.objectContaining({ teamId: TEAM, memberId: MEMBER }),
+      'admin-1'
+    );
   });
 });

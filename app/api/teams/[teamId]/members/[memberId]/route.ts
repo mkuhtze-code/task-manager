@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/verifyUser';
+import { logError } from '@/lib/logError';
 import { changeTeamMemberRole, removeTeamMember } from '@/lib/teams/service';
 import { createSupabaseTeamStore } from '@/lib/teams/store';
+import { teamFailureContext } from '@/lib/teams/failureContext';
 import { isTeamId, isUserId } from '@/lib/teams/validation';
 
 export const runtime = 'nodejs';
@@ -49,7 +51,17 @@ export async function PATCH(request: NextRequest, { params }: Params) {
       { status: 200, headers: { 'Cache-Control': 'no-store' } }
     );
   } catch (error) {
-    console.error('[api/teams/member] role change failed', error);
+    await logError(
+      'server',
+      'teams:member-role',
+      error,
+      teamFailureContext(error, {
+        teamId: params.teamId,
+        memberId: params.memberId,
+        role: body?.role,
+      }),
+      auth.userId
+    );
     return NextResponse.json(
       { error: 'Could not change this role.' },
       { status: 500 }
@@ -80,7 +92,16 @@ export async function DELETE(request: NextRequest, { params }: Params) {
       { status: 200, headers: { 'Cache-Control': 'no-store' } }
     );
   } catch (error) {
-    console.error('[api/teams/member] remove failed', error);
+    await logError(
+      'server',
+      'teams:member-remove',
+      error,
+      teamFailureContext(error, {
+        teamId: params.teamId,
+        memberId: params.memberId,
+      }),
+      auth.userId
+    );
     return NextResponse.json(
       { error: 'Could not remove this member.' },
       { status: 500 }

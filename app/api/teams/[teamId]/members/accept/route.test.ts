@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   acceptTeamInvite: vi.fn(),
   createStore: vi.fn(),
   checkRateLimit: vi.fn(),
+  logError: vi.fn(),
 }));
 
 vi.mock('@/lib/verifyUser', () => ({
@@ -19,6 +20,9 @@ vi.mock('@/lib/teams/store', () => ({
 }));
 vi.mock('@/lib/ratelimit', () => ({
   checkRateLimit: (...args: unknown[]) => mocks.checkRateLimit(...args),
+}));
+vi.mock('@/lib/logError', () => ({
+  logError: (...args: unknown[]) => mocks.logError(...args),
 }));
 
 import { POST } from './route';
@@ -123,5 +127,12 @@ describe('POST /api/teams/[teamId]/members/accept', () => {
 
     expect(response.status).toBe(500);
     expect((await response.json()).error).toBe('Could not accept this invite.');
+    expect(mocks.logError).toHaveBeenCalledWith(
+      'server',
+      'teams:invite-accept',
+      expect.any(Error),
+      expect.objectContaining({ teamId: TEAM }),
+      'invitee-1'
+    );
   });
 });

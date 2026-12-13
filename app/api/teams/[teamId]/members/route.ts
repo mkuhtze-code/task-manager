@@ -2,10 +2,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/verifyUser';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { checkRateLimit } from '@/lib/ratelimit';
+import { logError } from '@/lib/logError';
+import { maskEmail } from '@/lib/admin/privacy';
 import { inviteTeamMember } from '@/lib/teams/service';
 import { createSupabaseTeamStore } from '@/lib/teams/store';
 import { isTeamId } from '@/lib/teams/validation';
 import { sendTeamInviteEmail } from '@/lib/teams/inviteEmail';
+import { teamFailureContext } from '@/lib/teams/failureContext';
 
 export const runtime = 'nodejs';
 
@@ -102,7 +105,18 @@ export async function POST(request: NextRequest, { params }: Params) {
       { status: 201 }
     );
   } catch (error) {
-    console.error('[api/teams/members] invite failed', error);
+    await logError(
+      'server',
+      'teams:invite',
+      error,
+      teamFailureContext(error, {
+        teamId: params.teamId,
+        email:
+          typeof body?.email === 'string' ? maskEmail(body.email) : null,
+        role: body?.role,
+      }),
+      auth.userId
+    );
     return NextResponse.json(
       { error: 'Could not invite this person.' },
       { status: 500 }
