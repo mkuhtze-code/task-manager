@@ -1,0 +1,456 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  acceptTaskOffer,
+  cancelTaskOffer,
+  declineTaskOffer,
+  listTaskOffers,
+  offerTask,
+  type TaskOfferRow,
+  type TaskOfferStore,
+} from '@/lib/teams/taskOffers';
+
+const TEAM_ID = '11111111-1111-4111-8111-111111111111';
+const OWNER = '22222222-2222-4222-8222-222222222222';
+const ADMIN = '33333333-3333-4333-8333-333333333333';
+const MEMBER = '44444444-4444-4444-8444-444444444444';
+const OUTSIDER = '55555555-5555-4555-8555-555555555555';
+
+function createFakeStore() {
+  const offers: TaskOfferRow[] = [];
+  const tasks: Array<{
+    id: string;
+    userId: string;
+    text: string;
+    notes: string | null;
+    estimateMins: number;
+    createdVia: string;
+  }> = [];
+  const activity: Array<Record<string, unknown>> = [];
+  let seq = 0;
+
+  const team = { id: TEAM_ID, name: 'Crew', owner_id: OWNER };
+  const members = [
+    { team_id: TEAM_ID, user_id: ADMIN, role: 'admin', status: 'active' },
+    { team_id: TEAM_ID, user_id: MEMBER, role: 'member', status: 'active' },
+  ];
+
+  const store: TaskOfferStore = {
+    async getTeam(teamId) {
+      return teamId === TEAM_ID ? team : null;
+    },
+    async listTeamMembers(teamId) {
+      return teamId === TEAM_ID ? members : [];
+    },
+    async getOffer(offerId) {
+      return offers.find((row) => row.id === offerId) ?? null;
+    },
+    async listOffers(teamId) {
+      return offers.filter((row) => row.team_id === teamId);
+    },
+    async insertOffer(input) {
+      seq += 1;
+      const row: TaskOfferRow = {
+        id: `offer-${seq}`,
+        team_id: input.team_id,
+        created_by: input.created_by,
+        target_user_id: input.target_user_id,
+        title: input.title,
+        notes: input.notes,
+        suggested_mins: input.suggested_mins,
+        status: 'pending',
+        resulting_task_id: null,
+        created_at: new Date(2026, 11, 1, 9, seq).toISOString(),
+        resolved_at: null,
+      };
+      offers.push(row);
+      return row;
+    },
+    async updateOffer(input) {
+      const row = offers.find((offer) => offer.id === input.offerId);
+      if (!row || row.status !== input.from) return null;
+      row.status = input.to;
+      if (input.resultingTaskId !== undefined) {
+        row.resulting_task_id = input.resultingTaskId;
+      }
+      if (input.resolved !== undefined) {
+        row.resolved_at = input.resolved
+          ? new Date(2026, 11, 2).toISOString()
+          : null;
+      }
+      return { ...row };
+    },
+    async createTask(input) {
+      seq += 1;
+      const task = { id: `task-${seq}`, ...input };
+      tasks.push(task);
+      return { id: task.id };
+    },
+    async getUserIdentities(userIds) {
+      return userIds.map((userId) => ({
+        userId,
+        email: `${userId.slice(0, 4)}@test.local`,
+        displayName: userId === OWNER ? 'Owner Name' : null,
+      }));
+    },
+    async recordActivity(input) {
+      activity.push(input);
+    },
+  };
+
+  return { store, offers, tasks, activity };
+}
+
+let fake: ReturnType<typeof createFakeStore>;
+
+beforeEach(() => {
+  fake = createFakeStore();
+});
+
+async function offer(actorId: string, targetUserId = MEMBER) {
+  return offerTask(fake.store, {
+    actorId,
+    teamId: TEAM_ID,
+    targetUserId,
+    title: 'Fix the gate',
+    notes: 'Side entrance',
+    suggestedMins: 30,
+  });
+}
+
+describe('offerTask', () => {
+  it('lets an admin offer a task and emails the target once', async () => {
+    const notify = vi.fn().mockResolvedValue(undefined);
+    const result = await offerTask(
+      fake.store,
+      {
+        actorId: ADMIN,
+        teamId: TEAM_ID,
+        targetUserId: MEMBER,
+        title: '  Fix the gate  ',
+        notes: 'Side entrance',
+        suggestedMins: 30,
+      },
+      notify
+    );
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.title).toBe('Fix the gate');
+    expect(result.value.status).toBe('pending');
+    expect(result.value.targetUserId).toBe(MEMBER);
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(notify.mock.calls[0][0]).toMatchObject({
+      to: '4444@test.local',
+      teamName: 'Crew',
+      title: 'Fix the gate',
+      teamUrl: `/teams/${TEAM_ID}`,
+    });
+    expect(fake.activity.map((row) => row.action)).toEqual(['task_offered']);
+  });
+
+  it('lets the owner offer without a membership row', async () => {
+    const result = await offer(OWNER);
+    expect(result.ok).toBe(true);
+  });
+
+  it('lets an admin offer a task to the owner', async () => {
+    const result = await offer(ADMIN, OWNER);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.targetUserId).toBe(OWNER);
+    expect(fake.activity[0]).toMatchObject({
+      action: 'task_offered',
+      target_user_id: OWNER,
+      role: 'admin',
+    });
+  });
+
+  it('refuses a plain member', async () => {
+    const result = await offer(MEMBER, ADMIN);
+    expect(result).toMatchObject({
+      ok: false,
+      status: 403,
+    });
+  });
+
+  it('refuses a person who is not on the team', async () => {
+    const result = await offerTask(fake.store, {
+      actorId: OUTSIDER,
+      teamId: TEAM_ID,
+      targetUserId: MEMBER,
+      title: 'Fix the gate',
+    });
+    expect(result).toMatchObject({ ok: false, status: 404 });
+  });
+
+  it('refuses a target who is not an active member', async () => {
+    const result = await offer(ADMIN, OUTSIDER);
+    expect(result).toMatchObject({ ok: false, status: 404 });
+  });
+
+  it('refuses an offer to yourself', async () => {
+    const result = await offer(ADMIN, ADMIN);
+    expect(result).toMatchObject({ ok: false, status: 409 });
+  });
+
+  it('checks the title and the estimate', async () => {
+    const empty = await offerTask(fake.store, {
+      actorId: ADMIN,
+      teamId: TEAM_ID,
+      targetUserId: MEMBER,
+      title: '   ',
+    });
+    expect(empty).toMatchObject({ ok: false, status: 400 });
+
+    const badMins = await offerTask(fake.store, {
+      actorId: ADMIN,
+      teamId: TEAM_ID,
+      targetUserId: MEMBER,
+      title: 'Fix the gate',
+      suggestedMins: -5,
+    });
+    expect(badMins).toMatchObject({ ok: false, status: 400 });
+  });
+
+  it('keeps the offer when the email fails', async () => {
+    const notify = vi.fn().mockRejectedValue(new Error('mail down'));
+    const result = await offer(
+      ADMIN,
+      // keeps the default target
+    );
+    expect(result.ok).toBe(true);
+
+    const failing = await offerTask(
+      fake.store,
+      {
+        actorId: ADMIN,
+        teamId: TEAM_ID,
+        targetUserId: MEMBER,
+        title: 'Second task',
+      },
+      notify
+    );
+    expect(failing.ok).toBe(true);
+    expect(fake.offers).toHaveLength(2);
+  });
+});
+
+describe('acceptTaskOffer', () => {
+  it('adds the task to the target list and marks the offer accepted', async () => {
+    const made = await offerTask(fake.store, {
+      actorId: ADMIN,
+      teamId: TEAM_ID,
+      targetUserId: MEMBER,
+      title: 'Fix the gate',
+      notes: 'Side entrance',
+      suggestedMins: 30,
+    });
+    if (!made.ok) throw new Error('offer failed');
+
+    const result = await acceptTaskOffer(fake.store, {
+      userId: MEMBER,
+      teamId: TEAM_ID,
+      offerId: made.value.id,
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(fake.tasks).toHaveLength(1);
+    expect(fake.tasks[0]).toMatchObject({
+      userId: MEMBER,
+      text: 'Fix the gate',
+      notes: 'Side entrance',
+      estimateMins: 30,
+      createdVia: 'team_offer',
+    });
+    expect(result.value.taskId).toBe(fake.tasks[0].id);
+    expect(fake.offers[0]).toMatchObject({
+      status: 'accepted',
+      resulting_task_id: fake.tasks[0].id,
+    });
+    expect(fake.activity.map((row) => row.action)).toContain(
+      'task_offer_accepted'
+    );
+  });
+
+  it('uses 15 minutes when the offer has no estimate', async () => {
+    const made = await offerTask(fake.store, {
+      actorId: ADMIN,
+      teamId: TEAM_ID,
+      targetUserId: MEMBER,
+      title: 'Fix the gate',
+    });
+    if (!made.ok) throw new Error('offer failed');
+
+    await acceptTaskOffer(fake.store, {
+      userId: MEMBER,
+      teamId: TEAM_ID,
+      offerId: made.value.id,
+    });
+    expect(fake.tasks[0].estimateMins).toBe(15);
+  });
+
+  it('refuses another person and a second accept', async () => {
+    const made = await offerTask(fake.store, {
+      actorId: ADMIN,
+      teamId: TEAM_ID,
+      targetUserId: MEMBER,
+      title: 'Fix the gate',
+    });
+    if (!made.ok) throw new Error('offer failed');
+
+    const wrong = await acceptTaskOffer(fake.store, {
+      userId: ADMIN,
+      teamId: TEAM_ID,
+      offerId: made.value.id,
+    });
+    expect(wrong).toMatchObject({ ok: false, status: 403 });
+
+    const first = await acceptTaskOffer(fake.store, {
+      userId: MEMBER,
+      teamId: TEAM_ID,
+      offerId: made.value.id,
+    });
+    expect(first.ok).toBe(true);
+
+    const second = await acceptTaskOffer(fake.store, {
+      userId: MEMBER,
+      teamId: TEAM_ID,
+      offerId: made.value.id,
+    });
+    expect(second).toMatchObject({ ok: false, status: 409 });
+    expect(fake.tasks).toHaveLength(1);
+  });
+
+  it('puts the offer back to pending when the task write fails', async () => {
+    const made = await offerTask(fake.store, {
+      actorId: ADMIN,
+      teamId: TEAM_ID,
+      targetUserId: MEMBER,
+      title: 'Fix the gate',
+    });
+    if (!made.ok) throw new Error('offer failed');
+
+    fake.store.createTask = async () => {
+      throw new Error('insert failed');
+    };
+
+    await expect(
+      acceptTaskOffer(fake.store, {
+        userId: MEMBER,
+        teamId: TEAM_ID,
+        offerId: made.value.id,
+      })
+    ).rejects.toThrow('insert failed');
+    expect(fake.offers[0].status).toBe('pending');
+  });
+});
+
+describe('decline and cancel', () => {
+  it('lets the target decline', async () => {
+    const made = await offerTask(fake.store, {
+      actorId: ADMIN,
+      teamId: TEAM_ID,
+      targetUserId: MEMBER,
+      title: 'Fix the gate',
+    });
+    if (!made.ok) throw new Error('offer failed');
+
+    const result = await declineTaskOffer(fake.store, {
+      userId: MEMBER,
+      teamId: TEAM_ID,
+      offerId: made.value.id,
+    });
+    expect(result.ok).toBe(true);
+    expect(fake.offers[0].status).toBe('declined');
+    expect(fake.tasks).toHaveLength(0);
+  });
+
+  it('refuses a decline from the sender', async () => {
+    const made = await offerTask(fake.store, {
+      actorId: ADMIN,
+      teamId: TEAM_ID,
+      targetUserId: MEMBER,
+      title: 'Fix the gate',
+    });
+    if (!made.ok) throw new Error('offer failed');
+
+    const result = await declineTaskOffer(fake.store, {
+      userId: ADMIN,
+      teamId: TEAM_ID,
+      offerId: made.value.id,
+    });
+    expect(result).toMatchObject({ ok: false, status: 403 });
+  });
+
+  it('lets a manager cancel and refuses a plain member', async () => {
+    const made = await offer(ADMIN);
+    if (!made.ok) throw new Error('offer failed');
+
+    const denied = await cancelTaskOffer(fake.store, {
+      actorId: MEMBER,
+      teamId: TEAM_ID,
+      offerId: made.value.id,
+    });
+    expect(denied).toMatchObject({ ok: false, status: 403 });
+
+    const cancelled = await cancelTaskOffer(fake.store, {
+      actorId: ADMIN,
+      teamId: TEAM_ID,
+      offerId: made.value.id,
+    });
+    expect(cancelled.ok).toBe(true);
+    expect(fake.offers[0].status).toBe('cancelled');
+  });
+});
+
+describe('listTaskOffers', () => {
+  it('splits the offers sent and received by the caller', async () => {
+    const toMember = await offerTask(fake.store, {
+      actorId: ADMIN,
+      teamId: TEAM_ID,
+      targetUserId: MEMBER,
+      title: 'Fix the gate',
+    });
+    const toAdmin = await offerTask(fake.store, {
+      actorId: OWNER,
+      teamId: TEAM_ID,
+      targetUserId: ADMIN,
+      title: 'Quote the job',
+    });
+    expect(toMember.ok && toAdmin.ok).toBe(true);
+
+    const forMember = await listTaskOffers(fake.store, {
+      userId: MEMBER,
+      teamId: TEAM_ID,
+    });
+    expect(forMember.ok).toBe(true);
+    if (!forMember.ok) return;
+    expect(forMember.value.incoming.map((row) => row.title)).toEqual([
+      'Fix the gate',
+    ]);
+    expect(forMember.value.sent).toEqual([]);
+    expect(forMember.value.incoming[0].createdByName).toBe('3333@test.local');
+
+    const forAdmin = await listTaskOffers(fake.store, {
+      userId: ADMIN,
+      teamId: TEAM_ID,
+    });
+    if (!forAdmin.ok) throw new Error('list failed');
+    expect(forAdmin.value.incoming.map((row) => row.title)).toEqual([
+      'Quote the job',
+    ]);
+    expect(forAdmin.value.sent.map((row) => row.title)).toEqual([
+      'Fix the gate',
+    ]);
+    expect(forAdmin.value.incoming[0].createdByName).toBe('Owner Name');
+  });
+
+  it('keeps an outsider out', async () => {
+    const result = await listTaskOffers(fake.store, {
+      userId: OUTSIDER,
+      teamId: TEAM_ID,
+    });
+    expect(result).toMatchObject({ ok: false, status: 404 });
+  });
+});

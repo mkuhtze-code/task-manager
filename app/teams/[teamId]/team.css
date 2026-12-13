@@ -139,6 +139,16 @@
   border-radius: 8px;
 }
 
+/* Task offers reuse the invite field row; one heading per offer list. */
+.team-portal .team-offer-heading {
+  margin: 16px 0 0;
+  color: var(--ink-muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
 /* A disabled action looks inactive: muted fill, no lift, blocked cursor. */
 .team-portal .team-invite-form .btn:disabled {
   border-color: var(--line);

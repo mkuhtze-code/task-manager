@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import InviteMemberForm from './InviteMemberForm';
+import TaskOffersCard from './TaskOffersCard';
 import { authedSend } from '@/lib/authedFetch';
 import type {
   TeamActivityEntry,
@@ -46,6 +47,14 @@ function activityText(entry: TeamActivityEntry): string {
       return `${actor} removed ${target}.`;
     case 'invite_cancelled':
       return `${actor} cancelled the invite to ${target}.`;
+    case 'task_offered':
+      return `${actor} offered ${target} a task.`;
+    case 'task_offer_accepted':
+      return `${actor} accepted a task from ${target}.`;
+    case 'task_offer_declined':
+      return `${actor} declined a task from ${target}.`;
+    case 'task_offer_cancelled':
+      return `${actor} cancelled the task offer to ${target}.`;
   }
 }
 
@@ -65,6 +74,8 @@ export default function TeamDetailView({
   const [error, setError] = useState('');
   const pendingInvites = team.pendingInvites ?? [];
   const activity = team.activity ?? [];
+  const viewerId =
+    team.members.find((member) => member.isViewer)?.userId ?? team.ownerId;
 
   const viewerText =
     team.viewerRole === 'owner'
@@ -289,6 +300,13 @@ export default function TeamDetailView({
           ))}
         </ul>
       </section>
+
+      <TaskOffersCard
+        teamId={team.id}
+        viewerId={viewerId}
+        canManage={team.canManageMembers}
+        members={team.members}
+      />
 
       {team.canManageMembers ? (
         <section className="account-card team-card">
