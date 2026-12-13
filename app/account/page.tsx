@@ -6,7 +6,10 @@ import Link from 'next/link';
 import { supabase } from '@/lib/supabaseClient';
 import { apiUrl, authedGet } from '@/lib/authedFetch';
 import AppHeader from '@/components/AppHeader';
+import { AuthScreen } from '@/components/AuthScreen';
 import TeamsPanel from '@/components/TeamsPanel';
+import { useAuth } from '@/lib/auth/AuthContext';
+import { useTodayAuth } from '@/hooks/useTodayAuth';
 import {
   buildStorageQuota,
   formatStorageBytes,
@@ -29,7 +32,8 @@ const SECTIONS: { id: Section; label: string }[] = [
 
 export default function AccountPage() {
   const router = useRouter();
-  const [session, setSession] = useState<any>(null);
+  const { session, authReady } = useAuth();
+  const auth = useTodayAuth();
   const [section, setSection] = useState<Section>('profile');
 
   const [exporting, setExporting] = useState(false);
@@ -49,10 +53,6 @@ export default function AccountPage() {
   const [isStandalone, setIsStandalone] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
   const [showIOSInstructions, setShowIOSInstructions] = useState(false);
-
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setSession(data.session));
-  }, []);
 
   useEffect(() => {
     const target = new URLSearchParams(window.location.search).get('section');
@@ -188,12 +188,44 @@ export default function AccountPage() {
     router.push('/');
   }
 
+  if (!authReady) {
+    return (
+      <div
+        className="app-shell account-portal"
+        aria-busy="true"
+        aria-label="Loading"
+        style={{ minHeight: '100dvh' }}
+      />
+    );
+  }
+
+  // An invitee can open this page from the invite email with no account yet.
+  // Show the same sign-in and sign-up screen as the main page, so they can
+  // join. A password sign-in stays on this page, where ?section=teams has
+  // already opened the Teams section.
   if (!session) {
     return (
-      <div className="app-shell account-portal">
-        <AppHeader title="Account" utilityDoneHref="/" />
-        <p className="account-muted">Sign in on the main page first.</p>
-      </div>
+      <AuthScreen
+        hasSignedInBefore={auth.hasSignedInBefore}
+        isNewUser={auth.isNewUser}
+        setIsNewUser={auth.setIsNewUser}
+        showForgotPassword={auth.showForgotPassword}
+        setShowForgotPassword={auth.setShowForgotPassword}
+        signingInWithGoogle={auth.signingInWithGoogle}
+        onGoogleSignIn={auth.signInWithGoogle}
+        signInError={auth.signInError}
+        email={auth.email}
+        setEmail={auth.setEmail}
+        password={auth.password}
+        setPassword={auth.setPassword}
+        onPasswordSignIn={auth.signInWithPassword}
+        onForgotPassword={auth.handleForgotPassword}
+        forgotPasswordSent={auth.forgotPasswordSent}
+        setForgotPasswordSent={auth.setForgotPasswordSent}
+        magicLinkSent={auth.magicLinkSent}
+        setMagicLinkSent={auth.setMagicLinkSent}
+        onMagicLink={auth.handleMagicLink}
+      />
     );
   }
 
