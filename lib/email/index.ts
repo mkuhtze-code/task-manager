@@ -12,5 +12,7 @@ export {
   billingPaymentFailedUser,
   billingWelcomeUser,
   teamInviteUser,
+  serverErrorDigestAdmin,
+  type ErrorDigestGroup,
 } from './templates';
 

@@ -94,6 +94,56 @@ If you were not expecting this invite, you can ignore this email.`;
   return { subject, html, text };
 }
 
+export type ErrorDigestGroup = {
+  route: string;
+  message: string;
+  count: number;
+};
+
+/** Daily digest of new server errors, sent to the admin team. */
+export function serverErrorDigestAdmin(params: {
+  total: number;
+  groups: ErrorDigestGroup[];
+  hidden: number;
+  windowHours: number;
+  errorsUrl: string;
+}): { subject: string; html: string; text: string } {
+  const noun = params.total === 1 ? 'error' : 'errors';
+  const subject = `[Dokkit] ${params.total} new server ${noun} in the last ${params.windowHours}h`;
+  const lines = params.groups.map(
+    (group) =>
+      `${group.count}x ${group.route || 'unknown route'}: ${group.message}`
+  );
+  if (params.hidden > 0) {
+    lines.push(`...and ${params.hidden} more group${params.hidden === 1 ? '' : 's'}`);
+  }
+  const text = `${params.total} new server ${noun} in the last ${params.windowHours} hours. These rows are still unresolved.
+
+${lines.join('\n')}
+
+Open the admin Errors page:
+${params.errorsUrl}
+`;
+  const items = params.groups
+    .map(
+      (group) =>
+        `<li><strong>${group.count}x</strong> ${escapeHtml(group.route || 'unknown route')}<br/><span style="font-size:13px;color:#555;">${escapeHtml(group.message)}</span></li>`
+    )
+    .join('');
+  const hiddenHtml =
+    params.hidden > 0
+      ? `<p style="font-size:13px;color:#555;">...and ${params.hidden} more group${params.hidden === 1 ? '' : 's'}.</p>`
+      : '';
+  const html = wrap(`
+<h2 style="font-size:16px;font-weight:600;">${params.total} new server ${escapeHtml(noun)}</h2>
+<p>New rows arrived in the last ${params.windowHours} hours and are still unresolved.</p>
+<ul style="padding-left:18px;">${items}</ul>
+${hiddenHtml}
+<p><a href="${escapeHtml(params.errorsUrl)}" style="display:inline-block;padding:10px 16px;border-radius:6px;background:#1f5f8b;color:#fff;text-decoration:none;">Open the admin Errors page</a></p>
+`);
+  return { subject, html, text };
+}
+
 export function billingPaymentFailedUser(params: {
   email: string;
 }): { subject: string; html: string; text: string } {

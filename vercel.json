@@ -2,5 +2,11 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "git": {
     "deploymentEnabled": false
-  }
+  },
+  "crons": [
+    {
+      "path": "/app/api/check-error-digest",
+      "schedule": "0 7 * * *"
+    }
+  ]
 }
