@@ -42,7 +42,12 @@ export type AcceptInviteResult =
 export interface TeamStore extends TeamReadStore {
   getSettings(userId: string): Promise<TeamSettings | null>;
   findUserIdByEmail(email: string): Promise<string | null>;
-  insertTeam(input: { name: string; owner_id: string }): Promise<TeamRow>;
+  insertTeam(input: {
+    name: string;
+    owner_id: string;
+    /** Legacy live column: the live `teams` table declares it NOT NULL. */
+    created_by: string;
+  }): Promise<TeamRow>;
   getMembership(teamId: string, userId: string): Promise<TeamMemberRow | null>;
   getUserIdentities(userIds: string[]): Promise<TeamUserIdentity[]>;
   upsertMember(input: TeamMemberWrite): Promise<TeamMemberRow>;

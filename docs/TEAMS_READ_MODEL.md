@@ -192,6 +192,11 @@ The invite checks the seat limit with `canAddTeamMember` and the model's
 `activeSeats`, using the owner's plan. The owner always holds a seat, so a full team
 cannot take another invite. An invited row is not a seat until the person joins.
 
+The team insert also fills the live legacy `teams.created_by` column with the owner
+id. The live table declares that column NOT NULL and the repo never did, so a create
+failed with a database error. `20261216120000_teams_created_by.sql` declares the
+column for a fresh database, gives old rows their owner and relaxes the rule.
+
 A removed person can be invited again. An active member or an existing invite
 returns a conflict. The duplicate check runs before the seat check, so a full team
 still says that the person is already invited.

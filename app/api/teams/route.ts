@@ -1,10 +1,27 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/verifyUser';
 import { checkRateLimit } from '@/lib/ratelimit';
+import { logError } from '@/lib/logError';
 import { createTeam, listActiveTeams } from '@/lib/teams/service';
 import { createSupabaseTeamStore } from '@/lib/teams/store';
 
 export const runtime = 'nodejs';
+
+/**
+ * A database error carries `code`, `details` and `hint` beside its message.
+ * They are saved with the log so the admin Errors page shows the real cause.
+ */
+function createFailureContext(error: unknown, name: unknown) {
+  const row = error as
+    | { code?: unknown; details?: unknown; hint?: unknown }
+    | null;
+  return {
+    name: typeof name === 'string' ? name.slice(0, 100) : null,
+    code: typeof row?.code === 'string' ? row.code : null,
+    details: typeof row?.details === 'string' ? row.details : null,
+    hint: typeof row?.hint === 'string' ? row.hint : null,
+  };
+}
 
 /** Teams the caller owns or actively belongs to, for the Account list. */
 export async function GET(request: NextRequest) {
@@ -63,7 +80,13 @@ export async function POST(request: NextRequest) {
     }
     return NextResponse.json({ team: result.value }, { status: 201 });
   } catch (error) {
-    console.error('[api/teams] create failed', error);
+    await logError(
+      'server',
+      'teams:create',
+      error,
+      createFailureContext(error, body?.name),
+      auth.userId
+    );
     return NextResponse.json(
       { error: 'Could not create the team.' },
       { status: 500 }
