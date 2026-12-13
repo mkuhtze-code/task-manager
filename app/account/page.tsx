@@ -9,6 +9,7 @@ import AppHeader from '@/components/AppHeader';
 import { AuthScreen } from '@/components/AuthScreen';
 import TeamsPanel from '@/components/TeamsPanel';
 import { useAuth } from '@/lib/auth/AuthContext';
+import { APP_ACCOUNT_TEAMS_PATH } from '@/lib/auth/redirectUrls';
 import { useTodayAuth } from '@/hooks/useTodayAuth';
 import {
   buildStorageQuota,
@@ -33,7 +34,8 @@ const SECTIONS: { id: Section; label: string }[] = [
 export default function AccountPage() {
   const router = useRouter();
   const { session, authReady } = useAuth();
-  const auth = useTodayAuth();
+  // Magic-link and Google sign-in come back to this page, not to Today.
+  const auth = useTodayAuth({ returnPath: APP_ACCOUNT_TEAMS_PATH });
   const [section, setSection] = useState<Section>('profile');
 
   const [exporting, setExporting] = useState(false);

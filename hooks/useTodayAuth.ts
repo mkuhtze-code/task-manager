@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabaseClient';
 import { HAS_SIGNED_IN_KEY } from '@/lib/taskTypes';
 import { useAuth } from '@/lib/auth/AuthContext';
 import {
+  APP_HOME_PATH,
   getAppRedirectUrl,
   getPasswordRecoveryRedirectUrl,
 } from '@/lib/auth/redirectUrls';
@@ -12,8 +13,13 @@ import {
 /**
  * Today auth UX: session comes from AuthProvider (layout boundary).
  * Form state for AuthScreen stays here so non-Today surfaces stay lean.
+ *
+ * `returnPath` is the app path that magic-link and Google sign-in come back
+ * to. It defaults to the app root. The Account page asks for its own path, so
+ * a team invitee lands on the invite they came to accept.
  */
-export function useTodayAuth() {
+export function useTodayAuth(options: { returnPath?: string } = {}) {
+  const returnPath = options.returnPath ?? APP_HOME_PATH;
   const { session, setSession, authReady } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -56,7 +62,7 @@ export function useTodayAuth() {
     setSignInError('');
     const { error } = await supabase.auth.signInWithOtp({
       email,
-      options: { emailRedirectTo: getAppRedirectUrl(window.location.origin) },
+      options: { emailRedirectTo: getAppRedirectUrl(window.location.origin, returnPath) },
     });
     if (error) {
       setSignInError(
@@ -72,7 +78,7 @@ export function useTodayAuth() {
     setSignInError('');
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: getAppRedirectUrl(window.location.origin) },
+      options: { redirectTo: getAppRedirectUrl(window.location.origin, returnPath) },
     });
     if (error) {
       setSignInError('Failed to sign in with Google.');
