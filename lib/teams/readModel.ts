@@ -25,7 +25,9 @@ export type TeamActivityAction =
   | 'task_offered'
   | 'task_offer_accepted'
   | 'task_offer_declined'
-  | 'task_offer_cancelled';
+  | 'task_offer_cancelled'
+  | 'work_assigned'
+  | 'work_cancelled';
 
 export interface TeamActivityRow {
   id: string;

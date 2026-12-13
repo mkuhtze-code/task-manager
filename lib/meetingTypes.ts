@@ -2,7 +2,7 @@
 // relate to a Job, but that relationship is optional. Provider-owned calendar
 // events remain in calendar_events and are projected into the same commitment
 // read model without creating a second Dokkit meeting record.
-export type MeetingSource = 'manual' | 'claude' | 'outlook';
+export type MeetingSource = 'manual' | 'claude' | 'outlook' | 'team';
 
 export type CommitmentKind = 'appointment' | 'meeting' | 'call' | 'inspection' | 'event' | 'booking' | 'other';
 export type CommitmentStatus = 'scheduled' | 'tentative' | 'completed' | 'cancelled' | 'no_show';
