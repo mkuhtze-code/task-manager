@@ -8,12 +8,13 @@ import {
   serverErrorDigestAdmin,
 } from '@/lib/email';
 import {
-  DIGEST_SENT_ROUTE,
   groupErrors,
   isCronRequest,
   isDigestAuthorized,
   utcDayStart,
 } from '@/lib/admin/errorDigest';
+import { DIGEST_SENT_ROUTE } from '@/lib/admin/errorMarkers';
+import { adminEmails } from '@/lib/admin/adminEmails';
 
 // This endpoint reads the error log and sends mail. Without this declaration
 // Next may run GET during static prerendering.
@@ -29,22 +30,6 @@ type ErrorRow = {
   message: string;
   created_at: string;
 };
-
-/** Admin addresses come from the admins table, so no extra setting is needed. */
-async function adminEmails(): Promise<string[]> {
-  const { data } = await supabaseAdmin.from('admins').select('user_id');
-  const ids = (data ?? [])
-    .map((row) => row.user_id)
-    .filter((id): id is string => typeof id === 'string' && id.length > 0);
-
-  const emails: string[] = [];
-  for (const id of ids) {
-    const { data: user } = await supabaseAdmin.auth.admin.getUserById(id);
-    const email = user?.user?.email;
-    if (email) emails.push(email);
-  }
-  return [...new Set(emails)];
-}
 
 /** True when a digest already went out in this UTC day. */
 async function digestSentToday(dayStart: string): Promise<boolean> {

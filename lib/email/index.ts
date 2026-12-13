@@ -13,6 +13,7 @@ export {
   billingWelcomeUser,
   teamInviteUser,
   serverErrorDigestAdmin,
+  serverErrorAlertAdmin,
   type ErrorDigestGroup,
 } from './templates';
 

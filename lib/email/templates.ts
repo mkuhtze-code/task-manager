@@ -144,6 +144,30 @@ ${hiddenHtml}
   return { subject, html, text };
 }
 
+/** One route failed many times in a short window. Sent at once. */
+export function serverErrorAlertAdmin(params: {
+  route: string;
+  count: number;
+  windowMinutes: number;
+  errorsUrl: string;
+}): { subject: string; html: string; text: string } {
+  const noun = params.count === 1 ? 'failure' : 'failures';
+  const windowText =
+    params.windowMinutes === 60 ? '1 hour' : `${params.windowMinutes} minutes`;
+  const subject = `[Dokkit] ${params.count} ${noun} on ${params.route} in the last ${windowText}`;
+  const text = `The route ${params.route} failed ${params.count} times in the last ${windowText}. These rows are still unresolved.
+
+Open the admin Errors page:
+${params.errorsUrl}
+`;
+  const html = wrap(`
+<h2 style="font-size:16px;font-weight:600;">${params.count} ${escapeHtml(noun)} on ${escapeHtml(params.route)}</h2>
+<p>This route failed ${params.count} times in the last ${escapeHtml(windowText)}. These rows are still unresolved.</p>
+<p><a href="${escapeHtml(params.errorsUrl)}" style="display:inline-block;padding:10px 16px;border-radius:6px;background:#1f5f8b;color:#fff;text-decoration:none;">Open the admin Errors page</a></p>
+`);
+  return { subject, html, text };
+}
+
 export function billingPaymentFailedUser(params: {
   email: string;
 }): { subject: string; html: string; text: string } {
