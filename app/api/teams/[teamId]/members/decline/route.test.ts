@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   verifyUser: vi.fn(),
   declineTeamInvite: vi.fn(),
   createStore: vi.fn(),
+  logError: vi.fn(),
 }));
 
 vi.mock('@/lib/verifyUser', () => ({
@@ -15,6 +16,9 @@ vi.mock('@/lib/teams/service', () => ({
 }));
 vi.mock('@/lib/teams/store', () => ({
   createSupabaseTeamStore: (...args: unknown[]) => mocks.createStore(...args),
+}));
+vi.mock('@/lib/logError', () => ({
+  logError: (...args: unknown[]) => mocks.logError(...args),
 }));
 
 import { POST } from './route';
@@ -94,5 +98,12 @@ describe('POST /api/teams/[teamId]/members/decline', () => {
 
     expect(response.status).toBe(500);
     expect((await response.json()).error).toBe('Could not decline this invite.');
+    expect(mocks.logError).toHaveBeenCalledWith(
+      'server',
+      'teams:invite-decline',
+      expect.any(Error),
+      expect.objectContaining({ teamId: TEAM }),
+      'invitee-1'
+    );
   });
 });

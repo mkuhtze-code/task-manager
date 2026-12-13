@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/verifyUser';
 import { checkRateLimit } from '@/lib/ratelimit';
+import { logError } from '@/lib/logError';
 import { acceptTeamInvite } from '@/lib/teams/service';
 import { createSupabaseTeamStore } from '@/lib/teams/store';
+import { teamFailureContext } from '@/lib/teams/failureContext';
 import { isTeamId } from '@/lib/teams/validation';
 
 export const runtime = 'nodejs';
@@ -42,7 +44,13 @@ export async function POST(request: NextRequest, { params }: Params) {
     }
     return NextResponse.json({ team: result.value }, { status: 200 });
   } catch (error) {
-    console.error('[api/teams/members/accept] accept failed', error);
+    await logError(
+      'server',
+      'teams:invite-accept',
+      error,
+      teamFailureContext(error, { teamId: params.teamId }),
+      auth.userId
+    );
     return NextResponse.json(
       { error: 'Could not accept this invite.' },
       { status: 500 }

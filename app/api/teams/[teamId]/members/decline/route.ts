@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/verifyUser';
+import { logError } from '@/lib/logError';
 import { declineTeamInvite } from '@/lib/teams/service';
 import { createSupabaseTeamStore } from '@/lib/teams/store';
+import { teamFailureContext } from '@/lib/teams/failureContext';
 import { isTeamId } from '@/lib/teams/validation';
 
 export const runtime = 'nodejs';
@@ -34,7 +36,13 @@ export async function POST(request: NextRequest, { params }: Params) {
       { status: 200, headers: { 'Cache-Control': 'no-store' } }
     );
   } catch (error) {
-    console.error('[api/teams/members/decline] decline failed', error);
+    await logError(
+      'server',
+      'teams:invite-decline',
+      error,
+      teamFailureContext(error, { teamId: params.teamId }),
+      auth.userId
+    );
     return NextResponse.json(
       { error: 'Could not decline this invite.' },
       { status: 500 }

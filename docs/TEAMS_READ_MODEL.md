@@ -197,6 +197,13 @@ id. The live table declares that column NOT NULL and the repo never did, so a cr
 failed with a database error. `20261216120000_teams_created_by.sql` declares the
 column for a fresh database, gives old rows their owner and relaxes the rule.
 
+A write that throws on a team route is saved to `error_logs` with `logError`, so
+`/app/admin/errors` shows it with the user id and the database `code`, `details`
+and `hint`. The route labels are `teams:create`, `teams:invite`,
+`teams:invite-accept`, `teams:invite-decline`, `teams:invite-resend`,
+`teams:invite-cancel`, `teams:member-role` and `teams:member-remove`. The invite
+label saves a masked email, never the full address.
+
 A removed person can be invited again. An active member or an existing invite
 returns a conflict. The duplicate check runs before the seat check, so a full team
 still says that the person is already invited.

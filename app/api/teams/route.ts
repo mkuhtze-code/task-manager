@@ -4,24 +4,9 @@ import { checkRateLimit } from '@/lib/ratelimit';
 import { logError } from '@/lib/logError';
 import { createTeam, listActiveTeams } from '@/lib/teams/service';
 import { createSupabaseTeamStore } from '@/lib/teams/store';
+import { teamFailureContext } from '@/lib/teams/failureContext';
 
 export const runtime = 'nodejs';
-
-/**
- * A database error carries `code`, `details` and `hint` beside its message.
- * They are saved with the log so the admin Errors page shows the real cause.
- */
-function createFailureContext(error: unknown, name: unknown) {
-  const row = error as
-    | { code?: unknown; details?: unknown; hint?: unknown }
-    | null;
-  return {
-    name: typeof name === 'string' ? name.slice(0, 100) : null,
-    code: typeof row?.code === 'string' ? row.code : null,
-    details: typeof row?.details === 'string' ? row.details : null,
-    hint: typeof row?.hint === 'string' ? row.hint : null,
-  };
-}
 
 /** Teams the caller owns or actively belongs to, for the Account list. */
 export async function GET(request: NextRequest) {
@@ -84,7 +69,7 @@ export async function POST(request: NextRequest) {
       'server',
       'teams:create',
       error,
-      createFailureContext(error, body?.name),
+      teamFailureContext(error, { name: body?.name }),
       auth.userId
     );
     return NextResponse.json(
