@@ -327,8 +327,9 @@ write. If the email fails, the service logs the error and the invite stays. The
 route still returns 201.
 
 The email uses the existing Resend helper. It has the team name, the role, and a
-link to `${NEXT_PUBLIC_APP_URL}/account?section=teams`. The Account page opens the
-Teams section from that query. The email contains no team secret and no invite
+link to `${NEXT_PUBLIC_APP_URL}/app/account?section=teams`. `appBaseUrl()` adds
+the `/app` base path, so the link opens the app and not the marketing site. The
+Account page opens the Teams section from that query. The email contains no team secret and no invite
 token. The recipient can only accept after signing in to their own account.
 
 Configuration: `RESEND_API_KEY`, `EMAIL_FROM` and `NEXT_PUBLIC_APP_URL`. If the

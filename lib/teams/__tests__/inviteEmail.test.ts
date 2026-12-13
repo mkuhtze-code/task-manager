@@ -35,9 +35,23 @@ describe('sendTeamInviteEmail', () => {
     const mail = mocks.sendEmail.mock.calls[0][0];
     expect(mail.to).toBe('invitee@test.local');
     expect(mail.subject).toBe('You are invited to Crew on Dokkit');
-    expect(mail.text).toContain('https://app.test/account?section=teams');
+    expect(mail.text).toContain('https://app.test/app/account?section=teams');
     expect(mail.text).toContain('an admin');
     expect(mail.tags).toEqual([{ name: 'type', value: 'team_invite' }]);
+  });
+
+  it('adds the app base path only once', async () => {
+    process.env.NEXT_PUBLIC_APP_URL = 'https://app.test/app/';
+
+    await sendTeamInviteEmail({
+      to: 'invitee@test.local',
+      teamName: 'Crew',
+      role: 'member',
+    });
+
+    const mail = mocks.sendEmail.mock.calls[0][0];
+    expect(mail.text).toContain('https://app.test/app/account?section=teams');
+    expect(mail.text).not.toContain('/app/app/');
   });
 
   it('escapes the team name in the HTML body', async () => {
