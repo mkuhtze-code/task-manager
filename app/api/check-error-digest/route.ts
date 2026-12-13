@@ -6,8 +6,8 @@ import {
   contactInbox,
   sendEmail,
   serverErrorDigestAdmin,
-  type ErrorDigestGroup,
 } from '@/lib/email';
+import { groupErrors, isDigestAuthorized } from '@/lib/admin/errorDigest';
 
 // This endpoint reads the error log and sends mail. Without this declaration
 // Next may run GET during static prerendering.
@@ -23,27 +23,6 @@ type ErrorRow = {
   message: string;
   created_at: string;
 };
-
-/** Count rows per route and message, most frequent first. */
-export function groupErrors(rows: ErrorRow[]): ErrorDigestGroup[] {
-  const groups = new Map<string, ErrorDigestGroup>();
-  for (const row of rows) {
-    const route = row.route || '';
-    const key = `${route}\u0000${row.message}`;
-    const group = groups.get(key);
-    if (group) {
-      group.count += 1;
-    } else {
-      groups.set(key, { route, message: row.message, count: 1 });
-    }
-  }
-  return [...groups.values()].sort(
-    (a, b) =>
-      b.count - a.count ||
-      a.route.localeCompare(b.route) ||
-      a.message.localeCompare(b.message)
-  );
-}
 
 /** Admin addresses come from the admins table, so no extra setting is needed. */
 async function adminEmails(): Promise<string[]> {
@@ -62,26 +41,11 @@ async function adminEmails(): Promise<string[]> {
 }
 
 /**
- * Two callers are allowed: an external scheduler with the `secret` query
- * parameter, and the Vercel cron in vercel.json, which sends the value of
- * CRON_SECRET as a Bearer header. With neither set, the route stays closed.
- */
-export function isAuthorized(req: NextRequest): boolean {
-  const expectedSecret = process.env.CRON_CHECK_SECRET;
-  const suppliedSecret = req.nextUrl.searchParams.get('secret');
-  if (expectedSecret && suppliedSecret === expectedSecret) return true;
-
-  const cronSecret = process.env.CRON_SECRET;
-  const authHeader = req.headers.get('authorization');
-  return Boolean(cronSecret) && authHeader === `Bearer ${cronSecret}`;
-}
-
-/**
  * Daily digest of new server errors, so the admin Errors page is not the only
  * way to find out. An empty window sends no mail.
  */
 export async function GET(req: NextRequest) {
-  if (!isAuthorized(req)) {
+  if (!isDigestAuthorized(req)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 

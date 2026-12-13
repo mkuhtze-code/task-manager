@@ -40,7 +40,8 @@ vi.mock('@/lib/email', () => ({
   serverErrorDigestAdmin: (...args: unknown[]) => mocks.digest(...args),
 }));
 
-import { GET, groupErrors } from './route';
+import { GET } from './route';
+import { groupErrors } from '@/lib/admin/errorDigest';
 
 const SECRET = 'cron-secret';
 
