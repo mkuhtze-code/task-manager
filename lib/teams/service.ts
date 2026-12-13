@@ -122,7 +122,12 @@ export async function createTeam(
     return fail(409, 'You already have the maximum number of teams for this plan.');
   }
 
-  const team = await store.insertTeam({ name, owner_id: input.userId });
+  const team = await store.insertTeam({
+    name,
+    owner_id: input.userId,
+    // The live table still has a legacy creator column with a NOT NULL rule.
+    created_by: input.userId,
+  });
   const model = buildTeamReadModel({ team, members: [], viewerId: input.userId });
   if (!model) return fail(500, 'The team was saved, but could not be read back.');
   await recordActivity(store, {

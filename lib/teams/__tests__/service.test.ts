@@ -33,6 +33,7 @@ const TEAM = 'aaaaaaaa-0000-4000-8000-000000000001';
 class FakeStore implements TeamStore {
   settings = new Map<string, TeamSettings>();
   teams: TeamRow[] = [];
+  teamInserts: Array<{ name: string; owner_id: string; created_by: string }> = [];
   members: TeamMemberRow[] = [];
   users = new Map<string, string>();
   activity: TeamActivityRow[] = [];
@@ -69,8 +70,17 @@ class FakeStore implements TeamStore {
   async findUserIdByEmail(email: string) {
     return this.users.get(email.trim().toLowerCase()) ?? null;
   }
-  async insertTeam(input: { name: string; owner_id: string }) {
-    const team = { id: `team-${this.teams.length + 1}`, ...input };
+  async insertTeam(input: {
+    name: string;
+    owner_id: string;
+    created_by: string;
+  }) {
+    this.teamInserts.push(input);
+    const team = {
+      id: `team-${this.teams.length + 1}`,
+      name: input.name,
+      owner_id: input.owner_id,
+    };
     this.teams.push(team);
     return team;
   }
@@ -247,6 +257,9 @@ describe('createTeam', () => {
     });
     expect(store.teams).toEqual([
       { id: 'team-1', name: 'Crew', owner_id: OWNER },
+    ]);
+    expect(store.teamInserts).toEqual([
+      { name: 'Crew', owner_id: OWNER, created_by: OWNER },
     ]);
   });
 
