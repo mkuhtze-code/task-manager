@@ -307,7 +307,7 @@ test('mocked sync: a selection changes what the day counts', async ({ page }) =>
   await expect(calendarRead(page)).toHaveText(
     '1h 30m committed · 6h 30m left of the 8h workday'
   );
-  await expect(page.getByText('Ada birthday')).toHaveCount(1);
+  await expect(page.locator('.calendar-row', { hasText: 'Ada birthday' })).toHaveCount(1);
 
   // Deselecting removes it from capacity again, without a reload.
   await gotoSurface(page, '/app/preferences');
@@ -319,7 +319,7 @@ test('mocked sync: a selection changes what the day counts', async ({ page }) =>
   await expect(calendarRead(page)).toHaveText(
     '1h committed · 7h left of the 8h workday'
   );
-  await expect(page.getByText('Ada birthday')).toHaveCount(0);
+  await expect(page.locator('.calendar-row', { hasText: 'Ada birthday' })).toHaveCount(0);
 });
 
 test('recovery: a failed sync keeps the saved choice and the next sync repairs it', async ({

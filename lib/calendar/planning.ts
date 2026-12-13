@@ -174,6 +174,8 @@ export type DayCommitment = CommitmentInterval & {
   location: string | null;
   status: 'confirmed' | 'tentative';
   durationMins: number;
+  /** Provider description or meeting notes, when there is one. */
+  description: string | null;
 };
 
 export type DayCommitmentSet = {
@@ -214,6 +216,7 @@ export function buildTaggedDayCommitments(params: {
     end_at: string;
     all_day?: boolean;
     location?: string | null;
+    description?: string | null;
     status?: string | null;
   }>;
   meetings?: Array<{
@@ -223,6 +226,7 @@ export function buildTaggedDayCommitments(params: {
     duration_mins: number;
     source?: string | null;
     location_text?: string | null;
+    notes?: string | null;
     status?: string | null;
   }>;
   /** Needed only for bare `HH:MM` meeting times. */
@@ -260,14 +264,11 @@ export function buildTaggedDayCommitments(params: {
       location: e.location ?? null,
       status: e.status === 'tentative' ? 'tentative' : 'confirmed',
       durationMins: Math.round((end.getTime() - start.getTime()) / 60000),
+      description: e.description ?? null,
     });
   }
 
   for (const m of params.meetings ?? []) {
-    if (m.source === 'outlook') {
-      excludedMirrorCount += 1;
-      continue;
-    }
     if (m.status === 'cancelled') continue;
     if (!m.start_time) continue;
     if (!(m.duration_mins > 0)) continue;
@@ -275,6 +276,12 @@ export function buildTaggedDayCommitments(params: {
     if (!start) continue;
     const end = new Date(start.getTime() + m.duration_mins * 60000);
     if (!overlapsWindow(start, end)) continue;
+    // A mirror is excluded only on the day it actually overlaps. The lens
+    // reads a fortnight of meetings, not only the day on screen.
+    if (m.source === 'outlook') {
+      excludedMirrorCount += 1;
+      continue;
+    }
     const recordId = m.id ?? `${m.start_time}-${m.duration_mins}`;
     commitments.push({
       key: `meeting-${recordId}`,
@@ -289,6 +296,7 @@ export function buildTaggedDayCommitments(params: {
       location: m.location_text ?? null,
       status: 'confirmed',
       durationMins: m.duration_mins,
+      description: m.notes ?? null,
     });
   }
 

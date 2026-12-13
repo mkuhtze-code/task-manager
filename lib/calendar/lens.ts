@@ -22,6 +22,7 @@ export type CalendarLensEvent = {
   end_at: string;
   all_day: boolean;
   location: string | null;
+  description?: string | null;
   status?: string | null;
 };
 
@@ -32,6 +33,7 @@ export type CalendarLensMeeting = {
   duration_mins: number;
   source?: string | null;
   location_text?: string | null;
+  notes?: string | null;
   status?: string | null;
 };
 
@@ -47,6 +49,8 @@ export type CalendarLensItem = {
   href: string | null;
   location: string | null;
   status: 'confirmed' | 'tentative';
+  /** Provider description or meeting notes, when there is one. */
+  description: string | null;
   /** Minutes of this block inside the work window. Zero means not counted. */
   minutes: number;
   /** The whole block length, including time outside the work window. */
@@ -72,7 +76,6 @@ export type CalendarDayLoad = {
   itemCount: number;
 };
 
-const MINUTE_MS = 60_000;
 const DAY_MINUTES = 24 * 60;
 
 function dayBounds(date: string): { start: Date; end: Date } {
@@ -85,16 +88,26 @@ function dayBounds(date: string): { start: Date; end: Date } {
 
 function atMinutes(dayStart: Date, minutes: number): Date {
   const clamped = Math.min(DAY_MINUTES, Math.max(0, Math.round(minutes)));
-  return new Date(dayStart.getTime() + clamped * MINUTE_MS);
+  // Wall clock, not elapsed milliseconds: on a DST change 08:00 stays 08:00.
+  return new Date(
+    dayStart.getFullYear(),
+    dayStart.getMonth(),
+    dayStart.getDate(),
+    0,
+    clamped
+  );
 }
 
 function toLensItem(
   commitment: DayCommitment,
   windowStart: Date,
-  windowEnd: Date
+  windowEnd: Date,
+  date: string
 ): CalendarLensItem {
   return {
-    key: commitment.key,
+    // A multi-day block appears on more than one day. The day is part of the
+    // key, so opening the Wednesday copy describes Wednesday, not Monday.
+    key: `${date}:${commitment.key}`,
     recordId: commitment.recordId,
     origin: commitment.origin,
     title: commitment.title,
@@ -105,6 +118,7 @@ function toLensItem(
     href: commitment.href,
     location: commitment.location,
     status: commitment.status,
+    description: commitment.description,
     minutes: overlapMinutes(commitment.start, commitment.end, windowStart, windowEnd),
     durationMins: commitment.durationMins,
   };
@@ -123,10 +137,7 @@ export function buildDayLens(input: {
   const { start: dayStart, end: dayEnd } = dayBounds(input.date);
   const windowStart = atMinutes(dayStart, input.workStartMins);
   const windowEnd = atMinutes(dayStart, input.workEndMins);
-  const windowMins = Math.max(
-    0,
-    Math.round((windowEnd.getTime() - windowStart.getTime()) / MINUTE_MS)
-  );
+  const windowMins = Math.max(0, Math.round(input.workEndMins - input.workStartMins));
 
   // The day is the read; the work window is the capacity. A commitment outside
   // the window still belongs to the day, so it is listed but not counted.
@@ -141,7 +152,7 @@ export function buildDayLens(input: {
   const items: CalendarLensItem[] = [];
   const outsideItems: CalendarLensItem[] = [];
   for (const commitment of set.commitments) {
-    const item = toLensItem(commitment, windowStart, windowEnd);
+    const item = toLensItem(commitment, windowStart, windowEnd, input.date);
     (item.minutes > 0 ? items : outsideItems).push(item);
   }
   items.sort(byStart);
