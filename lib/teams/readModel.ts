@@ -21,7 +21,11 @@ export type TeamActivityAction =
   | 'invite_declined'
   | 'role_changed'
   | 'member_removed'
-  | 'invite_cancelled';
+  | 'invite_cancelled'
+  | 'task_offered'
+  | 'task_offer_accepted'
+  | 'task_offer_declined'
+  | 'task_offer_cancelled';
 
 export interface TeamActivityRow {
   id: string;

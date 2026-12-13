@@ -2,10 +2,11 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ authedSend: vi.fn() }));
+const mocks = vi.hoisted(() => ({ authedSend: vi.fn(), authedGet: vi.fn() }));
 
 vi.mock('@/lib/authedFetch', () => ({
   authedSend: mocks.authedSend,
+  authedGet: mocks.authedGet,
 }));
 
 import TeamDetailView from '@/components/TeamDetailView';
@@ -69,6 +70,11 @@ const INVITED_TEAM: TeamDetail = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.authedGet.mockResolvedValue({
+    ok: true,
+    status: 200,
+    data: { incoming: [], sent: [] },
+  });
 });
 
 describe('TeamDetailView', () => {
@@ -77,8 +83,9 @@ describe('TeamDetailView', () => {
 
     expect(screen.getByRole('heading', { name: 'Crew' })).toBeTruthy();
     expect(screen.getByText('You are an admin. 3 of 5 seats used.')).toBeTruthy();
-    expect(screen.getByText('Owner Name')).toBeTruthy();
-    expect(screen.getByText('Admin Name')).toBeTruthy();
+    // The member row and the task-offer picker both name each person.
+    expect(screen.getAllByText('Owner Name').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Admin Name').length).toBeGreaterThan(0);
     // Role labels only: the invite form also has Member and Admin options.
     const roles = screen
       .getAllByText(/^(Admin|Member)$/)
@@ -91,7 +98,8 @@ describe('TeamDetailView', () => {
 
     const you = screen.getByText('You');
     expect(you).toBeTruthy();
-    expect(screen.getByText('riley@test.local')).toBeTruthy();
+    // The member row and the task-offer picker both name this person.
+    expect(screen.getAllByText('riley@test.local').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Owner')).toHaveLength(1);
   });
 
@@ -157,7 +165,7 @@ describe('TeamDetailView', () => {
     render(<TeamDetailView team={INVITED_TEAM} onChange={vi.fn()} />);
 
     expect(screen.getByText('Pending invites')).toBeTruthy();
-    expect(screen.getByText('invitee@test.local')).toBeTruthy();
+    expect(screen.getAllByText('invitee@test.local').length).toBeGreaterThan(0);
     fireEvent.click(
       screen.getByRole('button', {
         name: 'Resend invite to invitee@test.local',
