@@ -28,12 +28,19 @@ export type LearnedLexiconOrigin =
   | 'name_alias'
   | 'repeated_usage';
 
+/** What a learned rule corrects. Display and review metadata only. */
+export type LearnedLexiconKind = 'word' | 'name' | 'job' | 'place' | 'time';
+
+export const LEARNED_KINDS: LearnedLexiconKind[] = ['word', 'name', 'job', 'place', 'time'];
+
 export type LearnedLexiconRule = {
   /** Normalised spoken form: lower case, single spaces. */
   spoken: string;
   /** Preferred form as stored by the learner. */
   preferred: string;
   origin: LearnedLexiconOrigin;
+  /** Defaults to 'word' when the evidence does not say. */
+  kind: LearnedLexiconKind;
   evidence: number;
   /** Whole-token pattern parts used for matching. */
   tokens: string[];
@@ -59,6 +66,7 @@ export type LearnedLexiconEvidence = {
   preferred: string;
   origin: LearnedLexiconOrigin;
   evidence: number;
+  kind?: LearnedLexiconKind;
 };
 
 export type LearnedLexicon = {
@@ -117,6 +125,7 @@ type Candidate = {
   spoken: string;
   preferred: string;
   origin: LearnedLexiconOrigin;
+  kind: LearnedLexiconKind;
   evidence: number;
   tokens: string[];
 };
@@ -125,6 +134,7 @@ function candidate(input: {
   spoken: string;
   preferred: string;
   origin: LearnedLexiconOrigin;
+  kind?: LearnedLexiconKind;
   evidence: number;
 }): Candidate | null {
   const preferred = input.preferred.trim();
@@ -135,6 +145,7 @@ function candidate(input: {
     spoken,
     preferred,
     origin: input.origin,
+    kind: input.kind ?? 'word',
     evidence: Math.max(0, Math.floor(input.evidence)),
     tokens,
   };
@@ -161,6 +172,7 @@ export function buildLearnedLexicon(input: {
       spoken: entry.spoken,
       preferred: entry.preferred,
       origin,
+      kind: entry.kind,
       evidence: entry.evidenceCount,
     });
     if (item) candidates.push(item);
@@ -171,6 +183,7 @@ export function buildLearnedLexicon(input: {
       spoken: alias.spoken,
       preferred: alias.canonical,
       origin: 'name_alias',
+      kind: alias.kind ?? 'name',
       evidence: alias.evidenceCount,
     });
     if (item) candidates.push(item);
@@ -191,6 +204,7 @@ export function buildLearnedLexicon(input: {
       spoken: rule.spoken,
       preferred: rule.preferred,
       origin: rule.origin,
+      kind: rule.kind,
       evidence: rule.evidence,
     });
     if (item) candidates.push(item);
@@ -259,6 +273,7 @@ export function buildLearnedLexicon(input: {
       spoken,
       preferred: winner.preferred,
       origin: winner.origin,
+      kind: winner.kind,
       evidence: winner.evidence,
       tokens: winner.tokens,
     });
@@ -346,6 +361,6 @@ export function withoutLexicalRules(
 export function describeLearnedLexicon(lexicon: LearnedLexicon): string[] {
   return lexicon.rules.map(
     (rule) =>
-      `${rule.spoken} → ${rule.preferred} [${rule.origin}, evidence ${rule.evidence}]`,
+      `${rule.spoken} → ${rule.preferred} [${rule.kind}, ${rule.origin}, evidence ${rule.evidence}]`,
   );
 }

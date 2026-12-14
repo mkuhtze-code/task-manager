@@ -34,6 +34,8 @@ import {
 } from './learnedLexicon';
 import type { CaptureSpeechCorrectionEntry } from './speechDictionary';
 import type { TranscriptionEvidence } from '@/lib/speech/transcriptionEvidence';
+import type { CaptureSchedule } from './looseTime';
+import type { LearnedTimePhrase } from './learnedTimePhrases';
 
 function normalizeCaptureSourceSpan(value: string): string {
   return value.normalize('NFKC')
@@ -106,6 +108,10 @@ export type InterpretCaptureInput = {
    * Server entry points pass these instead of a browser-only model.
    */
   learnedEvidence?: readonly LearnedLexiconEvidence[] | null;
+  /** The person's own work hours, used only for loose time phrases. */
+  schedule?: CaptureSchedule | null;
+  /** Time phrases the person has already corrected in review. */
+  learnedTimePhrases?: readonly LearnedTimePhrase[] | null;
   /** Optional test-only observation seam; no trace object is built when absent. */
   trace?: (trace: CaptureInterpretationTrace) => void;
 };
@@ -229,6 +235,57 @@ function widenSoleProposalSourceSpans(
   });
 }
 
+const SEGMENT_BOUNDARY_RE = /(?<=[.!?…])\s+|\r?\n+|\s*;\s*/;
+
+/**
+ * Find action sentences that no proposal covers yet.
+ *
+ * A segment counts as covered when at least 60% of its words already appear in
+ * one proposal's source span or summary. That keeps a second card from being
+ * made for work that is already on the sheet.
+ */
+function recoverUncoveredActionSegments(input: {
+  compilerText: string;
+  proposals: CaptureProposalItem[];
+  compile: (segment: string) => CaptureProposalItem[];
+}): CaptureProposalItem[] {
+  const segments = input.compilerText
+    .split(SEGMENT_BOUNDARY_RE)
+    .map((segment) => segment.trim())
+    .filter(Boolean);
+  if (segments.length < 2) return [];
+
+  const covered = input.proposals
+    .map((proposal) => normalizeCaptureSourceSpan(proposal.sourceText ?? proposal.summary))
+    .filter(Boolean)
+    .map((value) => new Set(value.split(' ').filter(Boolean)));
+  if (covered.length === 0) return [];
+
+  const isCovered = (segment: string) => {
+    const tokens = normalizeCaptureSourceSpan(segment).split(' ').filter(Boolean);
+    if (tokens.length === 0) return true;
+    return covered.some((set) => {
+      const shared = tokens.filter((token) => set.has(token)).length;
+      return shared / tokens.length >= 0.6;
+    });
+  };
+
+  const recovered: CaptureProposalItem[] = [];
+  const seen = new Set<string>();
+  for (const segment of segments) {
+    if (!ACTION_LEAD_RE.test(segment)) continue;
+    if (isCovered(segment)) continue;
+    for (const proposal of input.compile(segment)) {
+      if (proposal.blocked) continue;
+      const key = normalizeCaptureSourceSpan(proposal.summary);
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      recovered.push({ ...proposal, sourceText: segment });
+    }
+  }
+  return recovered;
+}
+
 function explicitEstimateMinutes(value: string): number | null {
   const text = value.toLocaleLowerCase();
   const match = text.match(/\b(?:for\s+)?(?:about\s+|around\s+|approximately\s+)?(\d{1,3})\s*(minutes?|mins?|hours?|hrs?)\b/);
@@ -302,7 +359,10 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
 
   // Proposal identity is anchored to the user's original dump, not the
   // punctuation/filler-normalized compiler input.
-  const interpretation = speechResultToCaptureInterpretation({ ...result, rawText }, input.todayIso);
+  const interpretation = speechResultToCaptureInterpretation({ ...result, rawText }, input.todayIso, {
+    schedule: input.schedule ?? null,
+    learnedTimePhrases: input.learnedTimePhrases ?? null,
+  });
   const semanticActs = result.pipeline?.interpretation?.semantic?.acts ?? [];
   const mappedActIds = new Set(interpretation.proposals.map((proposal) => proposal.actId).filter(Boolean));
   const dayAnchorSegments = compilerText
@@ -441,7 +501,10 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
             profile: input.profile,
             transcription: input.transcription ?? null,
           });
-          const projected = speechResultToCaptureInterpretation({ ...recovered, rawText: actionText }, input.todayIso).proposals;
+          const projected = speechResultToCaptureInterpretation({ ...recovered, rawText: actionText }, input.todayIso, {
+            schedule: input.schedule ?? null,
+            learnedTimePhrases: input.learnedTimePhrases ?? null,
+          }).proposals;
           const materialsFallback = createMaterialsOrderFallbackProposal(segment);
           if (materialsFallback) {
             // A complete list is not recovered if the speech projection is
@@ -567,6 +630,31 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
       disposition: 'enriched',
     });
   }
+
+  // A long spoken dump often contains an action sentence that the whole-dump
+  // pass never covered. Compile each uncovered action sentence on its own and
+  // keep the result, so a rambling day is split into the items he said.
+  const uncoveredActionProposals = recoverUncoveredActionSegments({
+    compilerText,
+    proposals: actionProposals,
+    compile: (segment) => {
+      const compiled = processCaptureSpeech({
+        text: segment,
+        todayIso: input.todayIso,
+        userId: input.userId ?? undefined,
+        understandingContext: input.understandingContext,
+        collectionContext: input.collectionContext,
+        languageModel: withoutLexicalRules(input.languageModel),
+        profile: input.profile,
+        transcription: input.transcription ?? null,
+      });
+      return speechResultToCaptureInterpretation({ ...compiled, rawText: segment }, input.todayIso, {
+        schedule: input.schedule ?? null,
+        learnedTimePhrases: input.learnedTimePhrases ?? null,
+      }).proposals;
+    },
+  });
+  actionProposals.push(...uncoveredActionProposals);
 
   const contextualAnchors = semanticActs
     .filter((act) => !mappedActIds.has(act.id))

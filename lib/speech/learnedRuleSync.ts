@@ -22,6 +22,8 @@ export type StoredLearnedRule = {
   target_token: string;
   origin: 'explicit_correction' | 'name_alias' | 'repeated_usage';
   evidence_count: number;
+  /** What the rule corrects. Older rows read as a word rule. */
+  kind: 'word' | 'name' | 'job' | 'place' | 'time';
 };
 
 export function learnedRulesFromModel(model: PersonalLanguageModel): StoredLearnedRule[] {
@@ -32,6 +34,7 @@ export function learnedRulesFromModel(model: PersonalLanguageModel): StoredLearn
       target_token: rule.preferred,
       origin: rule.origin,
       evidence_count: rule.evidence,
+      kind: rule.kind,
     }];
   });
 }

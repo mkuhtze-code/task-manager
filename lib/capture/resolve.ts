@@ -13,6 +13,10 @@ export type CaptureGraphJob = {
   id: string;
   name: string;
   aliases?: string[];
+  /** Client name held on the job. */
+  client?: string | null;
+  /** Job codes taken from the job name, for example "2451" or "H-2451". */
+  codes?: string[];
 };
 
 export type CaptureGraphPlace = {
@@ -99,6 +103,26 @@ function phraseMatches(source: string, phrase: string): boolean {
 
 type JobResolution = { id: string | null; ambiguous: boolean };
 
+/**
+ * A job code is any short letter/number token inside the job name, such as
+ * "2451" in "Henderson 2451" or "H-2451". The code stays part of the name; it
+ * is only an extra way to recognise the same job in speech.
+ */
+export function jobCodesFromName(name: string): string[] {
+  const matches = name.match(/\b[A-Za-z]{0,3}[- ]?\d{2,6}\b/g) ?? [];
+  return [...new Set(matches.map((value) => value.replace(/\s+/g, ' ').trim()).filter(Boolean))];
+}
+
+function jobCodeMatches(source: string, job: CaptureGraphJob): boolean {
+  const codes = [...(job.codes ?? []), ...jobCodesFromName(job.name)];
+  if (!codes.length) return false;
+  const padded = ` ${normalize(source)} `;
+  return codes.some((code) => {
+    const normalized = normalize(code);
+    return !!normalized && padded.includes(` ${normalized} `);
+  });
+}
+
 function jobLabelMatches(source: string, label: string): boolean {
   if (phraseMatches(source, label)) return true;
 
@@ -132,7 +156,9 @@ function jobsMentionedIn(text: string, context: CaptureGraphContext): CaptureGra
     ...new Map(
       context.jobs
         .filter((job) =>
-          [job.name, ...(job.aliases ?? [])].some((label) => jobLabelMatches(text, label))
+          [job.name, ...(job.aliases ?? []), ...(job.client ? [job.client] : [])]
+            .some((label) => jobLabelMatches(text, label)) ||
+          jobCodeMatches(text, job)
         )
         .map((job) => [job.id, job] as const),
     ).values(),

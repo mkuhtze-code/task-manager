@@ -70,6 +70,16 @@ import {
   type CaptureProposalItem,
 } from '@/lib/capture/proposal';
 import { interpretCapture } from '@/lib/capture/interpret';
+import { ensureCaptureKept } from '@/lib/capture/draftFallback';
+import { loadCapturePeople, peopleLexicon, type CapturePerson } from '@/lib/capture/people';
+import { jobAliasCandidate, learnNameAlias } from '@/lib/capture/learnedAliases';
+import {
+  learnTimePhrase,
+  loadLearnedTimePhrases,
+  saveLearnedTimePhrases,
+  type LearnedTimePhrase,
+} from '@/lib/capture/learnedTimePhrases';
+import { normalizeClock, type CaptureSchedule } from '@/lib/capture/looseTime';
 import { buildCaptureSpeechContext } from '@/lib/capture/speechContext';
 import { applyCaptureSpeechCorrections, cleanCaptureTranscript, learnCaptureSpeechCorrection } from '@/lib/capture/cleanTranscript';
 import { buildCaptureSpeechCorrectionMap, promoteAcceptedCaptureCorrections, type CaptureSpeechCorrectionEntry } from '@/lib/capture/speechDictionary';
@@ -77,7 +87,7 @@ import { loadSpeechLanguageModel, saveSpeechLanguageModel } from '@/lib/speech/s
 import { learnAcceptedTokenCorrections } from '@/lib/speech/learning';
 import { syncSpeechLearnedRules } from '@/lib/speech/learnedRuleSync';
 import { commitCaptureProposals, type CaptureCommitOverrides } from '@/lib/capture/commit';
-import { resolveCaptureProposals, type CaptureGraphTask } from '@/lib/capture/resolve';
+import { jobCodesFromName, resolveCaptureProposals, type CaptureGraphTask } from '@/lib/capture/resolve';
 import type { EnrichedMeaning } from '@/lib/enrichment/types';
 import { mergeEnrichmentProposal } from '@/lib/enrichment/mergeProposal';
 
@@ -448,11 +458,70 @@ const [moreOpen, setMoreOpen] = useState(false);
 const [estimateHintVisible, setEstimateHintVisible] = useState(false);
 const [collectionFeedback, setCollectionFeedback] = useState<string | null>(null);
 const [savedPlaces, setSavedPlaces] = useState<SavedPlace[]>([]);
-const captureGraphContext = useMemo(() => ({ tasks: graphTasks, jobs: jobs.map((job) => ({ id: job.id, name: job.name, aliases: entityMemory.aliases.filter((alias) => alias.entityId === job.id && alias.entityType === 'job').map((alias) => alias.alias) })), places: savedPlaces.map((place) => ({ id: place.id, name: place.name, keywords: place.keywords ?? [] })), currentJobId: graphCurrentJobId ?? captureJobId }), [graphTasks, jobs, savedPlaces, graphCurrentJobId, captureJobId, entityMemory.aliases]);
+// People the workspace already holds: job clients, meeting participants and
+// team members. Empty until a real source supplies them.
+const [capturePeople, setCapturePeople] = useState<CapturePerson[]>([]);
+// The person's own work hours, for loose time phrases such as "first thing".
+const [captureSchedule, setCaptureSchedule] = useState<CaptureSchedule | null>(null);
+// Time phrases he already corrected in review.
+const [learnedTimePhrases, setLearnedTimePhrases] = useState<LearnedTimePhrase[]>(
+  () => loadLearnedTimePhrases(userId ?? 'anon')
+);
+const captureGraphContext = useMemo(() => ({ tasks: graphTasks, jobs: jobs.map((job) => ({ id: job.id, name: job.name, client: job.client ?? null, codes: jobCodesFromName(job.name), aliases: entityMemory.aliases.filter((alias) => alias.entityId === job.id && alias.entityType === 'job').map((alias) => alias.alias) })), places: savedPlaces.map((place) => ({ id: place.id, name: place.name, keywords: place.keywords ?? [] })), currentJobId: graphCurrentJobId ?? captureJobId }), [graphTasks, jobs, savedPlaces, graphCurrentJobId, captureJobId, entityMemory.aliases]);
 const captureSpeechLexicon = useMemo(() => [
-  ...captureGraphContext.jobs.flatMap((job) => [job.name, ...(job.aliases ?? [])]),
+  ...captureGraphContext.jobs.flatMap((job) => [job.name, ...(job.aliases ?? []), ...(job.client ? [job.client] : [])]),
   ...captureGraphContext.places.flatMap((place) => [place.name, ...(place.keywords ?? [])]),
-], [captureGraphContext]);
+  ...peopleLexicon(capturePeople),
+], [captureGraphContext, capturePeople]);
+useEffect(() => {
+  let cancelled = false;
+  setLearnedTimePhrases(loadLearnedTimePhrases(userId ?? 'anon'));
+  if (!userId) {
+    setCapturePeople([]);
+    setCaptureSchedule(null);
+    return () => { cancelled = true; };
+  }
+  void (async () => {
+    try {
+      const { data } = await supabase
+        .from('user_settings')
+        .select('work_start,work_end')
+        .eq('user_id', userId)
+        .maybeSingle();
+      if (!cancelled && data) {
+        const settings = data as { work_start?: string | null; work_end?: string | null };
+        setCaptureSchedule({
+          workStart: settings.work_start ?? null,
+          workEnd: settings.work_end ?? null,
+        });
+      }
+    } catch {
+      // No work hours: a loose phrase stays a period, never a guessed clock.
+    }
+  })();
+  return () => { cancelled = true; };
+}, [userId]);
+// A stable key keeps the people load from re-running on every render when the
+// parent passes a new jobs array with the same content.
+const capturePeopleSourceKey = useMemo(
+  () => captureGraphContext.jobs.map((job) => `${job.id}:${job.name}:${job.client ?? ''}`).join('|'),
+  [captureGraphContext.jobs],
+);
+useEffect(() => {
+  let cancelled = false;
+  if (!userId) {
+    setCapturePeople([]);
+    return () => { cancelled = true; };
+  }
+  void loadCapturePeople({ userId, jobs: captureGraphContext.jobs }).then((people) => {
+    if (cancelled) return;
+    setCapturePeople((current) =>
+      JSON.stringify(current) === JSON.stringify(people) ? current : people,
+    );
+  });
+  return () => { cancelled = true; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+}, [userId, capturePeopleSourceKey]);
 const [savePlaceName, setSavePlaceName] = useState('');
 const [savePlaceKeywords, setSavePlaceKeywords] = useState('');
 const [savePlaceNote, setSavePlaceNote] = useState('');
@@ -614,6 +683,7 @@ function buildSpeechContext() {
     places: savedPlaces,
     tasks: graphTasks,
     meetings: dockMeetings,
+    people: capturePeople,
     focusJobId: captureJobId,
   });
 }
@@ -1048,6 +1118,43 @@ async function executeReviewedCaptureBatch(batchOverride?: PendingCaptureBatch) 
   const acceptedEvidence = committed.proposals
     .filter((proposal) => proposal.status === 'created')
     .map((proposal) => ({ summary: proposal.summary, sourceText: proposal.sourceText ?? '' }));
+  // Learn the corrections he made on the cards he accepted: a time phrase, a
+  // job nickname or a person's name. An unaccepted card teaches nothing.
+  if (userId) {
+    const acceptedCards = committed.proposals.filter((proposal) => proposal.status === 'created');
+    const nextTimes = acceptedCards.reduce<LearnedTimePhrase[]>((entries, proposal) => {
+      const rawPhrase = typeof proposal.legacyFields?.temporalRaw === 'string'
+        ? proposal.legacyFields.temporalRaw.trim()
+        : '';
+      const time = normalizeClock(proposal.intendedTime);
+      // A clock he typed is not a phrase to learn.
+      if (!rawPhrase || !time || /\d/.test(rawPhrase)) return entries;
+      return learnTimePhrase(entries, { phrase: rawPhrase, time });
+    }, learnedTimePhrases);
+    if (JSON.stringify(nextTimes) !== JSON.stringify(learnedTimePhrases)) {
+      setLearnedTimePhrases(nextTimes);
+      saveLearnedTimePhrases(userId, nextTimes);
+    }
+
+    let nextModel = loadSpeechLanguageModel(userId);
+    let modelChanged = false;
+    for (const proposal of acceptedCards) {
+      const job = proposal.jobId ? jobs.find((item) => item.id === proposal.jobId) : null;
+      if (!job) continue;
+      const alias = jobAliasCandidate({
+        sourceText: proposal.sourceText ?? batch.rawText,
+        jobName: job.name,
+        jobClient: job.client,
+      });
+      if (!alias) continue;
+      nextModel = learnNameAlias(nextModel, { spoken: alias, canonical: job.name, kind: 'job' });
+      modelChanged = true;
+    }
+    if (modelChanged) {
+      saveSpeechLanguageModel(nextModel);
+      void syncSpeechLearnedRules(nextModel);
+    }
+  }
   const dictionaryPromotions = promoteAcceptedCaptureCorrections(
     speechCorrectionsRef.current,
     acceptedEvidence,
@@ -1204,6 +1311,8 @@ async function tryDock(options: { reviewOnly?: boolean } = {}) {
       understandingContext: buildSpeechContext(),
       userId: userId ?? 'anon',
       collectionContext: buildCollectionContext(),
+      schedule: captureSchedule,
+      learnedTimePhrases,
       transcription: speechOriginRef.current ? speechEvidenceRef.current : null,
     });
     const resolvedCanonicalProposals = resolveCaptureProposals({ rawText: line, proposals: canonicalInterpretation.proposals, context: captureGraphContext });
@@ -1291,12 +1400,24 @@ async function tryDock(options: { reviewOnly?: boolean } = {}) {
       return;
     }
 
+    // Every capture is kept. The gates mark confidence; they never throw his
+    // words away. When nothing is ready, the raw dump becomes one draft card
+    // that he can tidy in review.
+    const keptProposals = ensureCaptureKept({
+      rawText: line,
+      proposals: enrichedInterpretation.proposals,
+    });
+    const keptInterpretation = keptProposals === enrichedInterpretation.proposals
+      ? enrichedInterpretation
+      : { ...enrichedInterpretation, proposals: keptProposals, outcome: 'single' as const };
+    const keptReviewableCount = keptProposals.filter(canReview).length;
+
     // A concrete proposal is enough to enter review. Confidence, unresolved
     // place/job links and a blocked sibling are card-level facts, not reasons
     // to stop the entire dump before it reaches the review workspace.
-    if (reviewableCount > 0) {
+    if (keptReviewableCount > 0) {
       const reviewedProposals = resolveCaptureProposals({
-        rawText: line, proposals: enrichedInterpretation.proposals, context: captureGraphContext,
+        rawText: line, proposals: keptProposals, context: captureGraphContext,
       });
       const reviewedRows = reviewedProposals.map((proposal) => {
         const contextualProposal = {
@@ -1328,16 +1449,16 @@ async function tryDock(options: { reviewOnly?: boolean } = {}) {
       const blockedCount = reviewedRows.filter((proposal) => proposal.blocked).length;
       setCollectionFeedback(
         blockedCount > 0
-          ? `Review ${reviewableCount} ready ${reviewableCount === 1 ? 'action' : 'actions'}; ${blockedCount} uncertain line(s) are kept separate.`
+          ? `Review ${keptReviewableCount} ready ${keptReviewableCount === 1 ? 'action' : 'actions'}; ${blockedCount} uncertain line(s) are kept separate.`
           : 'Review the proposed actions, then add the selected ones to Today.'
       );
       return;
     }
 
-    if (enrichedInterpretation.proposals.length > 0) {
+    if (keptInterpretation.proposals.length > 0) {
       setCollectionFeedback(
         canonicalInterpretation.message ||
-          enrichedInterpretation.proposals.find((proposal) => proposal.blocked)?.blockReason ||
+          keptInterpretation.proposals.find((proposal) => proposal.blocked)?.blockReason ||
           'This capture does not contain a confirmed task proposal. Nothing was created.'
       );
       return;

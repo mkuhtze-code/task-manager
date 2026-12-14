@@ -264,6 +264,8 @@ export type PersonalSpeechVocabularyEntry = {
     | 'explicit_correction'
     | 'repeated_usage'
     | 'observation';
+  /** What the correction fixes. Defaults to a word. */
+  kind?: 'word' | 'name' | 'job' | 'place' | 'time';
   lastEvidenceAt: string;
 };
 
@@ -303,6 +305,8 @@ export type PersonalLanguageModel = {
     spoken: string;
     canonical: string;
     evidenceCount: number;
+    /** Defaults to a person name. A job or place alias says so. */
+    kind?: 'word' | 'name' | 'job' | 'place' | 'time';
   }[];
 
   updatedAt: string;
