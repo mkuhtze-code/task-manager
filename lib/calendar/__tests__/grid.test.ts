@@ -9,6 +9,7 @@ import {
   hourLabel,
   layoutOverlaps,
   shiftView,
+  snapMove,
   startOfWeek,
   timelineWindow,
   viewLabel,
@@ -167,6 +168,18 @@ describe('Calendar grid — blocks on a day', () => {
     );
     expect(split.left).toBe('calc(50% + 3px)');
     expect(split.width).toBe('calc(50% - 6px)');
+  });
+
+  it('snaps a move to a quarter hour and keeps it in the drawn window', () => {
+    const window = { startMins: 480, endMins: 960, hours: 8 };
+
+    expect(snapMove(600, 16, 60, window)).toBe(615);
+    expect(snapMove(600, -20, 60, window)).toBe(585);
+    // A block cannot start before the axis or end past it.
+    expect(snapMove(600, -600, 60, window)).toBe(480);
+    expect(snapMove(900, 120, 60, window)).toBe(900);
+    // The whole block must fit, so a two-hour block stops at 2p.
+    expect(snapMove(780, 120, 120, window)).toBe(840);
   });
 
   it('labels clock minutes the way the rows read them', () => {
