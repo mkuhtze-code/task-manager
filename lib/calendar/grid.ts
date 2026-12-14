@@ -316,6 +316,26 @@ export function layoutOverlaps<T extends OverlapInput>(
   return placements;
 }
 
+/**
+ * The start minute a dragged block lands on. The move snaps to a quarter hour
+ * and stays inside the drawn window, so a short drag never hides a block.
+ */
+export function snapMove(
+  startMins: number,
+  deltaMins: number,
+  durationMins: number,
+  window: TimelineWindow,
+  stepMins = 15
+): number {
+  const span = Math.max(1, window.endMins - window.startMins);
+  const duration = Math.min(Math.max(1, Math.round(durationMins)), span);
+  const step = Math.max(1, Math.round(stepMins));
+  const wanted = startMins + deltaMins;
+  const snapped = Math.round(wanted / step) * step;
+  const latest = Math.max(window.startMins, window.endMins - duration);
+  return Math.min(Math.max(snapped, window.startMins), latest);
+}
+
 /** Percentage geometry for one placed block, against the drawn timeline. */
 export function blockGeometry(
   placement: OverlapPlacement<OverlapInput>,

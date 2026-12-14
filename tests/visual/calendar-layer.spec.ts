@@ -1,4 +1,4 @@
-import { test, expect, type Page, type TestInfo } from '@playwright/test';
+import { test, expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { preparePage, TEST_USER_ID } from './support/session';
 import { stubBackend, gotoSurface, settleChrome } from './support/app';
 
@@ -75,6 +75,7 @@ const MEETINGS = [
     status: 'planned',
     job_id: null,
     location_text: null,
+    updated_at: '2026-02-24T09:00:00.000Z',
   },
   {
     id: DOKKIT_MEETING_ID,
@@ -86,6 +87,7 @@ const MEETINGS = [
     status: 'planned',
     job_id: null,
     location_text: 'Ashworth Road, Bath',
+    updated_at: '2026-02-24T09:00:00.000Z',
   },
 ];
 
@@ -113,6 +115,8 @@ async function openCalendar(
   await stubBackend(page, {
     calendar_events: CALENDAR_EVENTS,
     meetings: MEETINGS,
+    tasks: [],
+    jobs: [],
     user_settings: USER_SETTINGS,
   });
   await preparePage(page, theme);
@@ -141,6 +145,71 @@ function weekdaySection(page: Page) {
   return page.getByRole('region', { name: /Commitments on Monday/ });
 }
 
+/** Answers a meeting revision the way PATCH /api/meetings/:id does. */
+async function stubMeetingMove(page: Page, meeting: (typeof MEETINGS)[number]) {
+  let stored = { ...meeting, updated_at: '2026-02-24T09:00:00.000Z' };
+  const bodies: Array<{ startTime: string; expectedUpdatedAt: string }> = [];
+
+  await page.route(new RegExp(`/api/meetings/${meeting.id}$`), async (route) => {
+    if (route.request().method() !== 'PATCH') {
+      await route.fallback();
+      return;
+    }
+    const body = route.request().postDataJSON() as {
+      startTime: string;
+      expectedUpdatedAt: string;
+    };
+    bodies.push(body);
+    if (body.expectedUpdatedAt !== stored.updated_at) {
+      await route.fulfill({
+        status: 409,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          error: 'This commitment changed since it was read. Refresh before revising.',
+        }),
+      });
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    stored = {
+      ...stored,
+      start_time: body.startTime,
+      updated_at: `2026-02-24T09:0${bodies.length}:00.000Z`,
+    };
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ meeting: stored, alreadyApplied: false, verified: true }),
+    });
+  });
+
+  return { bodies };
+}
+
+async function hourHeight(page: Page, selector: string) {
+  const axis = page.locator(selector);
+  const box = await axis.boundingBox();
+  if (!box) throw new Error(`No time axis at ${selector}`);
+  const hours = Number(
+    await axis.evaluate((node) => getComputedStyle(node).getPropertyValue('--calendar-hours'))
+  );
+  return box.height / hours;
+}
+
+async function dragMeeting(page: Page, block: Locator, pixels: number) {
+  // The layer bar and clash strip push the grid down on a short viewport.
+  // Bring the block fully on screen before a mouse drag can reach it.
+  await block.scrollIntoViewIfNeeded();
+  const box = await block.boundingBox();
+  if (!box) throw new Error('No meeting block to drag');
+  const x = box.x + box.width / 2;
+  const y = box.y + Math.min(10, box.height / 2);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + pixels, { steps: 12 });
+  await page.mouse.up();
+}
+
 test('phone: Calendar reads the day and the week with one counted load', async ({ page }, testInfo) => {
   await openCalendar(page, 390, 844, themeOf(testInfo));
 
@@ -163,6 +232,18 @@ test('phone: Calendar reads the day and the week with one counted load', async (
   await expect(day.locator('.calendar-origin')).toHaveText(
     '2 from Outlook · 1 Dokkit meeting · 1 Outlook mirror excluded'
   );
+
+  // The layer bar names each source. The fit read names the double-booking.
+  await expect(page.getByRole('region', { name: 'Calendar layers' })).toBeVisible();
+  await expect(page.locator('.calendar-layer[data-layer="tasks"]')).toContainText('0');
+  await expect(page.locator('.calendar-layer[data-layer="external"]')).toContainText('3');
+  const clash = page.getByRole('region', { name: 'Clash in this period' });
+  await expect(clash).toContainText('One clash');
+  await expect(clash).toContainText('Supplier call');
+  await expect(clash).toContainText('Bramble design review');
+  await expect(clash).toContainText('30 minutes');
+  await expect(day.locator('.calendar-fit')).toContainText('4 commitments');
+  await expect(day.locator('.calendar-fit')).toContainText('1 clash');
 
   // Two provider blocks and one Dokkit meeting. The mirror row is not a third
   // "Supplier call".
@@ -274,7 +355,13 @@ test('wide: the same day read, and another day states its own load', async ({ pa
 
 test('the lens opens from the shared date control', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await stubBackend(page, { calendar_events: CALENDAR_EVENTS, meetings: MEETINGS, user_settings: USER_SETTINGS });
+  await stubBackend(page, {
+    calendar_events: CALENDAR_EVENTS,
+    meetings: MEETINGS,
+    tasks: [],
+    jobs: [],
+    user_settings: USER_SETTINGS,
+  });
   await preparePage(page, themeOf(testInfo));
 
   await gotoSurface(page, '/app/meetings');
@@ -296,4 +383,341 @@ test('the lens opens from the shared date control', async ({ page }, testInfo) =
       () => (window as unknown as { __dokkitLensStay?: string }).__dokkitLensStay
     )
   ).toBe('same document');
+});
+
+test('wide: a Dokkit meeting moves by drag, saves and undoes', async ({ page }, testInfo) => {
+  await openCalendar(page, 1440, 900, themeOf(testInfo));
+
+  const quote = page.locator('.calendar-event', { hasText: 'Quote review — Ashworth' });
+  await expect(quote).toHaveAttribute('data-draggable', 'true');
+  await expect(page.locator('.calendar-event', { hasText: 'Supplier call' })).toHaveAttribute(
+    'data-draggable',
+    'false'
+  );
+
+  const moves = await stubMeetingMove(page, MEETINGS[1]);
+  const hour = await hourHeight(page, '.calendar-timeline__frame');
+  const saved = page.waitForResponse(
+    (response) =>
+      response.url().endsWith(`/api/meetings/${DOKKIT_MEETING_ID}`) &&
+      response.request().method() === 'PATCH'
+  );
+  await dragMeeting(page, quote, hour);
+  expect((await saved).status()).toBe(200);
+
+  await expect(page.locator('.calendar-move')).toContainText(
+    'Saved. Quote review — Ashworth moved to 2:00p.'
+  );
+  await expect(quote).toHaveAttribute('aria-label', /2:00p–2:45p/);
+  expect(moves.bodies).toEqual([
+    {
+      startTime: '2026-03-02T14:00:00.000Z',
+      expectedUpdatedAt: '2026-02-24T09:00:00.000Z',
+    },
+  ]);
+  await expect(page).toHaveScreenshot('calendar-wide-moved.png');
+
+  const undone = page.waitForResponse(
+    (response) =>
+      response.url().endsWith(`/api/meetings/${DOKKIT_MEETING_ID}`) &&
+      response.request().method() === 'PATCH'
+  );
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  expect((await undone).status()).toBe(200);
+
+  await expect(page.locator('.calendar-move')).toContainText(
+    'Move undone. Quote review — Ashworth is back at 1:00p.'
+  );
+  await expect(quote).toHaveAttribute('aria-label', /1:00p–1:45p/);
+  expect(moves.bodies[1]).toEqual({
+    startTime: '2026-03-02T13:00:00.000Z',
+    expectedUpdatedAt: '2026-02-24T09:01:00.000Z',
+  });
+});
+
+test('wide: the week grid moves the same Dokkit meeting', async ({ page }, testInfo) => {
+  await openCalendar(page, 1440, 900, themeOf(testInfo));
+  await page.getByRole('button', { name: 'Week', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Week timetable' })).toBeVisible();
+
+  const moves = await stubMeetingMove(page, MEETINGS[1]);
+  const quote = page.locator('.calendar-week__column .calendar-event', {
+    hasText: 'Quote review — Ashworth',
+  });
+  await expect(quote).toHaveAttribute('data-draggable', 'true');
+
+  const hour = await hourHeight(page, '.calendar-week__body');
+  const saved = page.waitForResponse(
+    (response) =>
+      response.url().endsWith(`/api/meetings/${DOKKIT_MEETING_ID}`) &&
+      response.request().method() === 'PATCH'
+  );
+  await dragMeeting(page, quote, hour);
+  expect((await saved).status()).toBe(200);
+
+  await expect(page.locator('.calendar-move')).toContainText(
+    'Saved. Quote review — Ashworth moved to 2:00p.'
+  );
+  await expect(quote).toHaveAttribute('aria-label', /2:00p–2:45p/);
+  expect(moves.bodies).toHaveLength(1);
+});
+
+/**
+ * Answers 500 for one table until the returned undo runs. The route is added
+ * after `stubBackend`, so it wins for that one table.
+ */
+async function failTable(page: Page, table: 'tasks' | 'jobs') {
+  const pattern = `**/rest/v1/${table}**`;
+  await page.route(pattern, (route) =>
+    route.fulfill({
+      status: 500,
+      contentType: 'application/json',
+      headers: { 'access-control-allow-origin': '*' },
+      body: JSON.stringify({ message: 'This table could not be read.' }),
+    })
+  );
+  return () => page.unroute(pattern);
+}
+
+test('layers: a failed tasks and jobs read is partial until Retry recovers', async ({
+  page,
+}, testInfo) => {
+  const tasks = [
+    {
+      id: 't4000000-0000-4000-8000-000000000001',
+      user_id: TEST_USER_ID,
+      text: 'Delivery',
+      status: 'pending',
+      surface_date: DAY,
+      due_date: null,
+      intended_time: '14:00',
+      estimate_mins: 30,
+      time_role: 'act',
+      job_id: null,
+      location_text: 'Gate 3',
+      order_index: 0,
+      created_at: '2026-02-24T09:00:00.000Z',
+    },
+  ];
+  const jobs = [
+    {
+      id: 'j4000000-0000-4000-8000-000000000001',
+      user_id: TEST_USER_ID,
+      name: 'Delivery · Gate 3',
+      client: 'Ashworth',
+      location_text: 'Gate 3',
+      scheduled_date: DAY,
+      created_at: '2026-02-24T09:00:00.000Z',
+    },
+  ];
+  const meetings = [
+    {
+      id: 'm4000000-0000-4000-8000-000000000001',
+      user_id: TEST_USER_ID,
+      text: 'Board review',
+      duration_mins: 240,
+      start_time: `${DAY}T09:00:00.000Z`,
+      source: 'planned',
+      status: 'planned',
+      job_id: null,
+      location_text: null,
+      updated_at: '2026-02-24T09:00:00.000Z',
+    },
+  ];
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await stubBackend(page, {
+    calendar_events: [
+      eventRow('e4000000-0000-4000-8000-000000000001', 'Fitting', '13:30', '14:30'),
+    ],
+    meetings,
+    tasks,
+    jobs,
+    user_settings: USER_SETTINGS,
+  });
+  const readTasks = await failTable(page, 'tasks');
+  const readJobs = await failTable(page, 'jobs');
+  await preparePage(page, themeOf(testInfo));
+  await gotoSurface(page, '/app/calendar');
+  await expect(page.getByRole('heading', { level: 1, name: 'Calendar' })).toBeVisible();
+
+  // Neither pill can know a count, so both show a dash. The bar names them.
+  const tasksPill = page.locator('.calendar-layer[data-layer="tasks"]');
+  const jobsPill = page.locator('.calendar-layer[data-layer="jobs"]');
+  await expect(tasksPill).toHaveAttribute('data-unavailable', 'true');
+  await expect(jobsPill).toHaveAttribute('data-unavailable', 'true');
+  await expect(tasksPill.locator('.calendar-layer__count')).toHaveText('—');
+  await expect(jobsPill.locator('.calendar-layer__count')).toHaveText('—');
+  await expect(page.locator('.calendar-layers__note')).toContainText(
+    'Tasks and Jobs did not load'
+  );
+
+  // The rail keeps the hours it knows, and it does not call an unread day free.
+  const monday = page.locator('.calendar-day-rail button').first();
+  const tuesday = page.locator('.calendar-day-rail button').nth(1);
+  await expect(monday.locator('.calendar-day-load')).toHaveText('5h');
+  await expect(tuesday.locator('.calendar-day-load')).toHaveText('Not read');
+  await expect(tuesday).toHaveAttribute('aria-label', /not read/);
+
+  // The fit read says it is partial. It never says there is no clash.
+  const partial = page.locator('.calendar-clash');
+  await expect(partial).toContainText('Fit read is partial');
+  await expect(partial).toContainText('Tasks and Jobs did not load');
+  await expect(partial).not.toContainText('0 clashes');
+  await expect(page.locator('.calendar-fit')).toContainText('Fit read is partial');
+  await expect(page.locator('.calendar-fit')).not.toContainText('0 clashes');
+  await expect(page).toHaveScreenshot('calendar-layers-partial.png');
+
+  // Retry reads both layers again. The drawing, the rail and the clash return.
+  await readTasks();
+  await readJobs();
+  await partial.getByRole('button', { name: 'Retry' }).click();
+
+  await expect(tasksPill).not.toHaveAttribute('data-unavailable', 'true');
+  await expect(jobsPill).not.toHaveAttribute('data-unavailable', 'true');
+  await expect(tasksPill.locator('.calendar-layer__count')).toHaveText('1');
+  await expect(jobsPill.locator('.calendar-layer__count')).toHaveText('1');
+  await expect(page.locator('.calendar-layers__note')).toContainText('Every layer is drawn');
+  await expect(tuesday.locator('.calendar-day-load')).toHaveText('Free');
+  await expect(page.locator('.calendar-fit')).toContainText('4 commitments · 1 clash');
+  await expect(page.locator('.calendar-marker')).toContainText('Delivery');
+  await expect(page.locator('.calendar-band__item')).toContainText('Delivery · Gate 3');
+  await expect(partial).toContainText('One clash');
+  await expect(partial).toContainText('30 minutes');
+
+  // The week read counts the same recovered layers.
+  await page.getByRole('button', { name: 'Week', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Week timetable' })).toBeVisible();
+  await expect(page.locator('.calendar-range-read')).toContainText('4 commitments');
+  await expect(page.locator('.calendar-range-read')).toContainText('1 clash');
+  await expect(page.locator('.calendar-range-read')).not.toContainText('did not load');
+});
+
+test('layers: hidden Tasks leaves the Week drawing but keeps the clash and count', async ({
+  page,
+}, testInfo) => {
+  const events = [eventRow('e3000000-0000-4000-8000-000000000001', 'Fitting', '13:30', '14:30')];
+  const meetings = [
+    {
+      id: 'm3000000-0000-4000-8000-000000000001',
+      user_id: TEST_USER_ID,
+      text: 'Board review',
+      duration_mins: 240,
+      start_time: `${DAY}T09:00:00.000Z`,
+      source: 'planned',
+      status: 'planned',
+      job_id: null,
+      location_text: null,
+      updated_at: '2026-02-24T09:00:00.000Z',
+    },
+  ];
+  const tasks = [
+    {
+      id: 't3000000-0000-4000-8000-000000000001',
+      user_id: TEST_USER_ID,
+      text: 'Delivery',
+      status: 'pending',
+      surface_date: DAY,
+      due_date: null,
+      intended_time: '14:00',
+      estimate_mins: 30,
+      time_role: 'act',
+      job_id: 'j3000000-0000-4000-8000-000000000001',
+      location_text: 'Gate 3',
+      order_index: 0,
+      created_at: '2026-02-24T09:00:00.000Z',
+    },
+  ];
+  const jobs = [
+    {
+      id: 'j3000000-0000-4000-8000-000000000001',
+      user_id: TEST_USER_ID,
+      name: 'Delivery · Gate 3',
+      client: 'Ashworth',
+      location_text: 'Gate 3',
+      scheduled_date: DAY,
+      created_at: '2026-02-24T09:00:00.000Z',
+    },
+  ];
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await stubBackend(page, {
+    calendar_events: events,
+    meetings,
+    tasks,
+    jobs,
+    user_settings: USER_SETTINGS,
+  });
+  await preparePage(page, themeOf(testInfo));
+  await gotoSurface(page, '/app/calendar');
+  await expect(page.getByRole('heading', { level: 1, name: 'Calendar' })).toBeVisible();
+
+  const tasksPill = page.locator('.calendar-layer[data-layer="tasks"]');
+  await expect(tasksPill).toContainText('1');
+  await expect(page.locator('.calendar-marker')).toHaveCount(1);
+  await expect(page.locator('.calendar-marker')).toContainText('Delivery');
+  await expect(page.locator('.calendar-band__item')).toContainText('Delivery · Gate 3');
+  await expect(page.locator('.calendar-event[data-layer="external"]')).toContainText('Fitting');
+
+  const clash = page.getByRole('region', { name: 'Clash in this period' });
+  await expect(clash).toContainText('One clash');
+  await expect(clash).toContainText('Fitting runs 1:30p–2:30p');
+  await expect(clash).toContainText('Delivery needs you at 2:00p');
+  await expect(clash).toContainText('30 minutes');
+  await expect(page.locator('.calendar-fit')).toContainText('4 commitments · 1 clash');
+  await expect(page).toHaveScreenshot('calendar-layers-day.png');
+
+  // Tasks leave the drawing. The count, the fit read and the clash stay.
+  await tasksPill.click();
+  await expect(tasksPill).toHaveAttribute('data-on', 'false');
+  await expect(page.locator('.calendar-marker')).toHaveCount(0);
+  await expect(page.locator('.calendar-layers__note')).toContainText('Hidden layers still count');
+  await expect(page.locator('.calendar-fit')).toContainText('4 commitments · 1 clash');
+  await expect(clash).toContainText('Tasks hidden. The clash still counts.');
+  await expect(tasksPill).toContainText('1');
+
+  await page.getByRole('button', { name: 'Week', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Week timetable' })).toBeVisible();
+  await expect(page.locator('.calendar-marker')).toHaveCount(0);
+  await expect(page.locator('.calendar-week__band')).toContainText('Delivery · Gate 3');
+  await expect(page.locator('.calendar-event[data-layer="external"]')).toContainText('Fitting');
+  await expect(page.locator('.calendar-clash')).toContainText('Delivery needs you at 2:00p');
+  await expect(page.locator('.calendar-range-read')).toContainText('4 commitments');
+  await expect(page.locator('.calendar-range-read')).toContainText('1 clash');
+  await expect(page).toHaveScreenshot('calendar-layers-week-hidden.png');
+
+  // All on again: the Week gets the task diamond back, and the job band stays.
+  await page.getByRole('button', { name: 'All on', exact: true }).click();
+  await expect(page.locator('.calendar-marker')).toHaveCount(1);
+  await expect(page.locator('.calendar-week__band')).toContainText('Delivery · Gate 3');
+  await expect(page).toHaveScreenshot('calendar-layers-week.png');
+
+  // Month keeps the same three forms: a band, a diamond and a block.
+  await page.getByRole('button', { name: 'Month', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Month grid' })).toBeVisible();
+  await expect(page.locator('.calendar-month__chip--marker')).toContainText('Delivery');
+  await expect(page.locator('.calendar-month__chip--band')).toContainText('Gate 3');
+  await expect(page).toHaveScreenshot('calendar-layers-month.png');
+  await page.getByRole('button', { name: 'Week', exact: true }).click();
+
+  // Solo isolates one layer for reading. The fit read still counts all four.
+  await page.getByRole('button', { name: 'Solo', exact: true }).click();
+  await expect(page.locator('.calendar-layers__note')).toContainText(
+    'Solo on: only Tasks is drawn'
+  );
+  await expect(page.locator('.calendar-marker')).toHaveCount(1);
+  await expect(page.locator('.calendar-event')).toHaveCount(0);
+  await expect(page.locator('.calendar-range-read')).toContainText('4 commitments · 1 clash');
+
+  await page.locator('.calendar-layer[data-layer="meetings"]').click();
+  await expect(page.locator('.calendar-layers__note')).toContainText(
+    'Solo on: only Meetings is drawn'
+  );
+  await expect(page.locator('.calendar-marker')).toHaveCount(0);
+  await expect(page.locator('.calendar-event')).toHaveCount(1);
+
+  await page.getByRole('button', { name: 'Solo', exact: true }).click();
+  await expect(page.locator('.calendar-marker')).toHaveCount(1);
+  await expect(page.locator('.calendar-event')).toHaveCount(2);
+  await expect(page.locator('.calendar-week__band')).toHaveCount(1);
 });

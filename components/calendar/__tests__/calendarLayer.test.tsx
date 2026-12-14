@@ -60,6 +60,54 @@ describe('Calendar layer contract', () => {
     expect(views).toContain('data-origin={item.origin}');
   });
 
+  it('lets a Dokkit meeting move, save and undo without touching Outlook', () => {
+    const page = read('app/calendar/page.tsx');
+    const views = read('components/calendar/CalendarViews.tsx');
+
+    expect(views).toContain('data-draggable');
+    expect(views).toContain('snapMove');
+    expect(views).toContain('onPointerMove');
+    expect(views).toContain('aria-keyshortcuts');
+    expect(page).toContain('calendar-move-hint');
+    expect(page).toContain('authedPatch(`/api/meetings/${meeting.id}`');
+    expect(page).toContain('Undo');
+    expect(page).toContain('calendar-move');
+  });
+
+  it('draws four layers and keeps the fit read when one is hidden', () => {
+    const page = read('app/calendar/page.tsx');
+    const views = read('components/calendar/CalendarViews.tsx');
+    const layerModel = read('lib/calendar/layers.ts');
+    const lens = read('lib/calendar/lens.ts');
+    const bar = read('components/calendar/LayerBar.tsx');
+
+    expect(page).toContain('LayerBar');
+    expect(page).toContain('buildCalendarFit');
+    expect(bar).toContain('Hidden layers still count');
+    expect(page).toContain('data-commitment-layer={item.layer}');
+    expect(page).toContain('clashKeys={fit.clashKeys}');
+    expect(views).toContain('calendar-marker');
+    expect(views).toContain('calendar-band');
+    expect(views).toContain('calendar-week__bands');
+    expect(views).toContain('data-clash');
+    expect(layerModel).toContain('CALENDAR_LAYERS');
+    expect(lens).toContain("kind: 'marker'");
+    expect(lens).toContain("kind: 'band'");
+  });
+
+  it('names a layer that did not load instead of reading it as empty', () => {
+    const page = read('app/calendar/page.tsx');
+    const strip = read('components/calendar/ClashStrip.tsx');
+    const layerModel = read('lib/calendar/layers.ts');
+
+    expect(page).toContain('failedLayers');
+    expect(page).toContain('partialNote(fit)');
+    expect(strip).toContain('Fit read is partial');
+    expect(strip).toContain('{partial}');
+    expect(layerModel).toContain('did not load');
+    expect(layerModel).toContain('unavailable');
+  });
+
   it('keeps the week rail and the day rows ruled, not boxed', () => {
     const css = read('app/calendar/calendar.css');
 
