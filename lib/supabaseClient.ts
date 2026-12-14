@@ -1,4 +1,5 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { normalizeSupabaseUrl } from '@/lib/supabaseUrl';
 
 let instance: SupabaseClient | null = null;
 
@@ -11,7 +12,7 @@ function getSupabase(): SupabaseClient {
         'Missing Supabase public environment variables (NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY)'
       );
     }
-    instance = createClient(supabaseUrl, supabaseAnonKey);
+    instance = createClient(normalizeSupabaseUrl(supabaseUrl), supabaseAnonKey);
   }
   return instance;
 }

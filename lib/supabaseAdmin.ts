@@ -1,4 +1,5 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { normalizeSupabaseUrl } from '@/lib/supabaseUrl';
 
 let instance: SupabaseClient | null = null;
 
@@ -11,7 +12,7 @@ function getSupabaseAdmin(): SupabaseClient {
         'Missing Supabase admin environment variables (NEXT_PUBLIC_SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY)'
       );
     }
-    instance = createClient(supabaseUrl, serviceRoleKey);
+    instance = createClient(normalizeSupabaseUrl(supabaseUrl), serviceRoleKey);
   }
   return instance;
 }
