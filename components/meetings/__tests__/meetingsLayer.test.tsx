@@ -218,6 +218,17 @@ describe('Meetings layer contract', () => {
     expect(css).toMatch(/\.meeting-promote-date input\[type="date"\] \{/);
   });
 
+  it('adds actual time to the linked Job only when you answer', () => {
+    const detail = read('app/meetings/[meetingId]/page.tsx');
+    const css = read('app/meetings/meetings.css');
+    expect(detail).toContain('Time on the job');
+    expect(detail).toContain('Time not added');
+    expect(detail).toContain('authedFetch(`/api/meetings/${meeting.id}/time`');
+    expect(detail).toContain('linkedJob && meetingHasEnded(meeting)');
+    expect(detail).toContain('Booked for {formatJobTimeMins(meeting.duration_mins)}');
+    expect(css).toContain('.meeting-job-time');
+  });
+
   it('keeps the list and detail on the shared list and section grammar', () => {
     const page = read('app/meetings/page.tsx');
     const css = read('app/meetings/meetings.css');

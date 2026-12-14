@@ -1347,6 +1347,41 @@
   outline-offset: 1px;
 }
 
+/* The actual time of a visit goes on the linked Job. */
+.meeting-job-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.meeting-job-time input[type="number"] {
+  min-height: 36px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 11px;
+  width: 88px;
+}
+
+.meeting-job-time input[type="number"]:focus-visible {
+  outline: 2px solid var(--steel);
+  outline-offset: 1px;
+}
+
+.meeting-job-time label,
+.meeting-job-time small {
+  font-size: 11px;
+  opacity: 0.72;
+}
+
+.meeting-job-time small {
+  flex-basis: 100%;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .meeting-record-hero__action,
   .meeting-record-action,

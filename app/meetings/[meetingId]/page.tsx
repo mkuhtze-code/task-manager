@@ -55,6 +55,12 @@ import { useSurfaceMode } from '@/hooks/useSurfaceMode';
 import { DesktopWorkspaceSlot } from '@/components/DesktopWorkspace';
 import MeetingNextStep from '@/components/meetings/MeetingNextStep';
 import { commitmentShape } from '@/lib/meetings/nextStep';
+import {
+  cleanJobTimeMins,
+  formatJobTimeMins,
+  isJobTimeTask,
+  meetingHasEnded,
+} from '@/lib/meetings/jobTime';
 
 export default function MeetingDetail({ params }: { params: { meetingId: string } }) {
   const meetingId = params.meetingId;
@@ -90,6 +96,10 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
   const [media, setMedia] = useState<MeetingMedia[]>([]);
   const [notes, setNotes] = useState('');
   const [clashRead, setClashRead] = useState<string | null>(null);
+  const [jobTimeMins, setJobTimeMins] = useState<number | null>(null);
+  const [jobTimeEditing, setJobTimeEditing] = useState(false);
+  const [jobTimeDraft, setJobTimeDraft] = useState('');
+  const [jobTimeSaving, setJobTimeSaving] = useState(false);
 
   const [addingPerson, setAddingPerson] = useState(false);
   const [addingDecision, setAddingDecision] = useState(false);
@@ -275,7 +285,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
       setLinkedJob(job);
       setJobName(job?.name ?? null);
 
-      const [{ data: taskRows }, { data: sibRows }] = await Promise.all([
+      const [{ data: taskRows }, { data: sibRows }, { data: timeRow }] = await Promise.all([
         supabase
           .from('tasks')
           .select('id, text, status')
@@ -290,14 +300,30 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
           .neq('id', meetingId)
           .order('start_time', { ascending: false })
           .limit(10),
+        supabase
+          .from('tasks')
+          .select('id, original_input, actual_mins, status')
+          .eq('user_id', userId)
+          .eq('id', meetingId)
+          .maybeSingle(),
       ]);
       setJobTasks((taskRows as { id: string; text: string; status: string }[]) || []);
       setSiblingMeetings((sibRows as Meeting[]) || []);
+      const timeTask = timeRow as { original_input?: string | null; actual_mins?: number | null } | null;
+      setJobTimeMins(
+        timeTask &&
+          isJobTimeTask(timeTask.original_input, meetingId) &&
+          typeof timeTask.actual_mins === 'number' &&
+          timeTask.actual_mins > 0
+          ? timeTask.actual_mins
+          : null
+      );
     } else {
       setLinkedJob(null);
       setJobName(null);
       setJobTasks([]);
       setSiblingMeetings([]);
+      setJobTimeMins(null);
     }
   }, [session, meetingId]);
 
@@ -449,6 +475,24 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
       setError(e instanceof Error ? e.message : "Couldn't mark this commitment done");
     } finally {
       setMarkingDone(false);
+    }
+  }
+
+  async function saveJobTime(minutes: number) {
+    if (!meeting || jobTimeSaving) return;
+    setJobTimeSaving(true);
+    setError(null);
+    try {
+      const result = await authedFetch(`/api/meetings/${meeting.id}/time`, { minutes });
+      if (!result.task?.id || !result.verified) {
+        throw new Error(result.error || 'The time could not be verified.');
+      }
+      setJobTimeMins(typeof result.minutes === 'number' ? result.minutes : minutes);
+      setJobTimeEditing(false);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't save the time");
+    } finally {
+      setJobTimeSaving(false);
     }
   }
 
@@ -875,6 +919,78 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
           }}
         />
         </div>
+
+        {linkedJob && meetingHasEnded(meeting) ? (
+          <section className="meeting-record-card ins-detail-section" aria-label="Time on the job">
+            <header className="meeting-record-card__head">
+              <div className="meeting-record-card__heading">
+                <span className="meeting-record-card__kicker">Job time</span>
+                <h2 className="meeting-record-card__title">Time on the job</h2>
+              </div>
+              {jobTimeEditing ? null : (
+                <button
+                  type="button"
+                  className="meeting-record-action"
+                  onClick={() => {
+                    setJobTimeDraft(String(jobTimeMins ?? meeting.duration_mins ?? ''));
+                    setJobTimeEditing(true);
+                  }}
+                >
+                  {jobTimeMins == null ? 'Add time' : 'Change'}
+                </button>
+              )}
+            </header>
+            {jobTimeEditing ? (
+              <form
+                className="meeting-job-time"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const answered = cleanJobTimeMins(jobTimeDraft);
+                  if (answered != null) void saveJobTime(answered);
+                }}
+              >
+                <label htmlFor="meeting-job-time-input">Minutes on the job</label>
+                <input
+                  id="meeting-job-time-input"
+                  type="number"
+                  min={1}
+                  max={1440}
+                  step={1}
+                  inputMode="numeric"
+                  value={jobTimeDraft}
+                  onChange={(e) => setJobTimeDraft(e.target.value)}
+                />
+                <button
+                  type="submit"
+                  className="meeting-record-action meeting-record-action--solid"
+                  disabled={jobTimeSaving || cleanJobTimeMins(jobTimeDraft) == null}
+                >
+                  {jobTimeSaving ? 'Saving…' : 'Save time'}
+                </button>
+                <button
+                  type="button"
+                  className="meeting-record-action"
+                  onClick={() => setJobTimeEditing(false)}
+                  disabled={jobTimeSaving}
+                >
+                  Cancel
+                </button>
+                {typeof meeting.duration_mins === 'number' && meeting.duration_mins > 0 ? (
+                  <small>
+                    Booked for {formatJobTimeMins(meeting.duration_mins)}. Change it to the real
+                    time.
+                  </small>
+                ) : null}
+              </form>
+            ) : (
+              <p className="meeting-record-empty">
+                {jobTimeMins == null
+                  ? 'Time not added. It goes on the Job only when you answer.'
+                  : `${formatJobTimeMins(jobTimeMins)} on the linked Job.`}
+              </p>
+            )}
+          </section>
+        ) : null}
 
         <section id={!isDesktop ? "meeting-attendees" : undefined} className="meeting-record-card ins-detail-section" aria-label="Attendees">
           <header className="meeting-record-card__head">

@@ -64,8 +64,8 @@ The sticky next step changes with the shape and phase:
 - Appointment, before: **Open brief**.
 - Appointment, after: **Mark done**, with **Add a note** beside it.
 
-The job time prompt is not on the page in slice 1. It comes in slice 5, with
-the default below.
+The job time prompt is not in slice 1. It shows after the visit ends, with the
+default below.
 
 ## Done, against today's page
 
@@ -185,6 +185,17 @@ Earlier. An appointment with no notes is valid. The All, Ahead and Past
 filters place each record as described. Nothing is invented. Focused tests
 cover both shapes, the closed rule, the filters and the unchanged fit read.
 
+## Job time (built)
+
+After the visit ends, a record with a linked Job shows **Time on the job**. It
+reads **Time not added** until you answer. One tap opens a minutes field filled
+with the booked length. Your answer writes the actual time to the Job as one
+done task: `actual_mins` and `logged_mins` equal your answer, and
+`actual_source` is `measured`. The booked length is never written as actual.
+The task uses the record id, so a second answer corrects the same row. A record
+with no linked Job shows no prompt, because there is nothing to write to. A
+record that is cancelled, has not ended or has no length shows no prompt.
+
 ## Later slices
 
 2. Brief delivery: on demand, 30–60 minutes before, or in the morning, set per
@@ -192,5 +203,4 @@ cover both shapes, the closed rule, the filters and the unchanged fit read.
 3. Recording, consent log, transcript from the room or the call.
 4. Summary draft from transcript and notes with the source line for each
    claim; your approval; email through the service the project already uses.
-5. Contacts, series with "this one or the series", and the time prompt that
-   writes to the job.
+5. Contacts, series with "this one or the series".
