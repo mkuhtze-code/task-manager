@@ -36,6 +36,7 @@ function query(data: unknown) {
     maybeSingle: vi.fn().mockResolvedValue({ data, error: null }),
     single: vi.fn().mockResolvedValue({ data, error: null }),
   };
+  q.then = (resolve: (value: unknown) => void) => resolve({ data, error: null });
   return q;
 }
 
@@ -95,5 +96,35 @@ describe('meeting action promotion', () => {
     const response = await POST(request(), { params: { actionId: 'not-a-uuid' } });
     expect(response.status).toBe(400);
     expect(from).not.toHaveBeenCalled();
+  });
+
+  it('passes a chosen date through to the promoted task', async () => {
+    const response = await POST(request({ date: '2026-03-05' }), { params: { actionId } });
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.verified).toBe(true);
+    expect(commitCaptureProposals).toHaveBeenCalledWith(expect.objectContaining({
+      proposals: [expect.objectContaining({ dueDate: '2026-03-05', timeRole: 'act' })],
+    }));
+  });
+
+  it('applies a chosen date when the action is already promoted', async () => {
+    const action = { id: actionId, user_id: 'owner-1', meeting_id: 'meeting-1', text: 'Send the revised quote', task_id: actionId };
+    const task = { id: actionId, text: action.text, job_id: 'job-1', status: 'pending' };
+    const actionRead = query(action);
+    const taskRead = query(task);
+    from.mockImplementation((table: string) => {
+      if (table === 'meeting_actions') return actionRead;
+      if (table === 'tasks') return taskRead;
+      throw new Error('Unexpected table: ' + table);
+    });
+
+    const response = await POST(request({ date: '2026-03-05' }), { params: { actionId } });
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.alreadyPromoted).toBe(true);
+    expect(taskRead.update).toHaveBeenCalledWith({ due_date: '2026-03-05' });
   });
 });

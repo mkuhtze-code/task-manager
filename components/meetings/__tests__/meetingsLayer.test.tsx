@@ -208,6 +208,16 @@ describe('Meetings layer contract', () => {
     expect(detail).not.toContain('<MeetingFollowThrough');
   });
 
+  it('offers a date picker when an action becomes a task', () => {
+    const detail = read('app/meetings/[meetingId]/page.tsx');
+    const css = read('app/meetings/meetings.css');
+    expect(detail).toContain('type="date"');
+    expect(detail).toContain('aria-label="Task date"');
+    expect(detail).toContain('meeting-promote-date');
+    expect(css).toMatch(/\.meeting-promote-date \{/);
+    expect(css).toMatch(/\.meeting-promote-date input\[type="date"\] \{/);
+  });
+
   it('keeps the list and detail on the shared list and section grammar', () => {
     const page = read('app/meetings/page.tsx');
     const css = read('app/meetings/meetings.css');

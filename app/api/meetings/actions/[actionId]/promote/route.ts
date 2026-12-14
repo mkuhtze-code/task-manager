@@ -18,8 +18,8 @@ type Context = { params: { actionId: string } };
 export async function POST(request: NextRequest, { params }: Context) {
   const machineAuth = await authenticateClaudeRequest(request, 'tasks:manage');
   let userId: string;
+  let body: Record<string, unknown> = {};
   if (machineAuth.ok) {
-    let body: { confirmed?: unknown } = {};
     try { body = await request.json(); } catch {
       return NextResponse.json({ error: 'Invalid JSON body.' }, { status: 400 });
     }
@@ -31,6 +31,7 @@ export async function POST(request: NextRequest, { params }: Context) {
     const auth = await verifyUser(request);
     if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
     userId = auth.userId;
+    try { body = await request.json(); } catch { body = {}; }
   }
 
   const gate = await assertCanUseMeetings(userId);
@@ -49,7 +50,29 @@ export async function POST(request: NextRequest, { params }: Context) {
   if (actionError) return NextResponse.json({ error: 'Could not load the meeting action.' }, { status: 503 });
   if (!action) return NextResponse.json({ error: 'Meeting action not found.' }, { status: 404 });
 
+  const cleanDate = (value: unknown): string | null => {
+    if (typeof value !== 'string') return null;
+    const trimmed = value.trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return null;
+    const parsed = Date.parse(trimmed + 'T00:00:00Z');
+    if (Number.isNaN(parsed)) return null;
+    return trimmed;
+  };
+  const pickedDate = cleanDate(body.date);
+  const surfaceDate = cleanDate(body.surfaceDate);
+  const dueDate = cleanDate(body.dueDate) ?? pickedDate;
+  const intendedTime = typeof body.intendedTime === 'string' ? body.intendedTime.trim() || null : null;
+
   if (action.task_id) {
+    const updates: Record<string, unknown> = {};
+    if (dueDate !== null) updates.due_date = dueDate;
+    if (surfaceDate !== null) updates.surface_date = surfaceDate;
+    if (intendedTime !== null) updates.intended_time = intendedTime;
+    if (Object.keys(updates).length > 0) {
+      const { error: updateError } = await supabaseAdmin.from('tasks')
+        .update(updates).eq('id', action.task_id).eq('user_id', userId);
+      if (updateError) return NextResponse.json({ error: 'The linked task could not be updated.' }, { status: 503 });
+    }
     const { data: existingTask, error } = await supabaseAdmin.from('tasks')
       .select('id,text,job_id,status').eq('id', action.task_id).eq('user_id', userId).maybeSingle();
     if (error) return NextResponse.json({ error: 'The linked task could not be verified.' }, { status: 503 });
@@ -77,9 +100,9 @@ export async function POST(request: NextRequest, { params }: Context) {
     operation: 'create',
     summary: text,
     sourceText: text,
-    surfaceDate: null,
-    dueDate: null,
-    intendedTime: null,
+    surfaceDate,
+    dueDate,
+    intendedTime,
     timeRole: 'act',
     estimateMins: 0,
     jobId: meeting.job_id,
@@ -112,9 +135,9 @@ export async function POST(request: NextRequest, { params }: Context) {
         started_at: null,
         due_today: false,
         order_index: 0,
-        surface_date: null,
-        due_date: null,
-        intended_time: null,
+        surface_date: overrides.surfaceDate ?? null,
+        due_date: overrides.dueDate ?? null,
+        intended_time: overrides.intendedTime ?? null,
         location_text: overrides.locationText,
         lat: meeting.lat ?? null,
         lng: meeting.lng ?? null,
@@ -159,6 +182,13 @@ export async function POST(request: NextRequest, { params }: Context) {
     }
   }
 
+  const freshUpdates: Record<string, unknown> = {};
+  if (dueDate !== null) freshUpdates.due_date = dueDate;
+  if (surfaceDate !== null) freshUpdates.surface_date = surfaceDate;
+  if (intendedTime !== null) freshUpdates.intended_time = intendedTime;
+  if (Object.keys(freshUpdates).length > 0) {
+    await supabaseAdmin.from('tasks').update(freshUpdates).eq('id', taskId).eq('user_id', userId);
+  }
   const { data: task, error: taskError } = await supabaseAdmin.from('tasks')
     .select('id,text,job_id,status').eq('id', taskId).eq('user_id', userId).single();
   if (taskError || !task) {

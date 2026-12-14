@@ -1323,6 +1323,30 @@
   }
 }
 
+/* Promote an action into the task ledger with an optional date. */
+.meeting-promote-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.meeting-promote-date input[type="date"] {
+  min-height: 36px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 11px;
+}
+
+.meeting-promote-date input[type="date"]:focus-visible {
+  outline: 2px solid var(--steel);
+  outline-offset: 1px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .meeting-record-hero__action,
   .meeting-record-action,

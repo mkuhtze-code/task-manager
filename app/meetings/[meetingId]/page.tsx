@@ -94,6 +94,8 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
   const [addingDecision, setAddingDecision] = useState(false);
   const [addingAction, setAddingAction] = useState(false);
   const [promotingActionId, setPromotingActionId] = useState<string | null>(null);
+  const [pendingPromoteId, setPendingPromoteId] = useState<string | null>(null);
+  const [pendingPromoteDate, setPendingPromoteDate] = useState('');
   const [participantInput, setParticipantInput] = useState('');
   const [decisionInput, setDecisionInput] = useState('');
   const [actionInput, setActionInput] = useState('');
@@ -450,15 +452,16 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
     setAddingAction(false);
   }
 
-  async function promoteAction(action: MeetingAction) {
+  async function promoteAction(action: MeetingAction, date?: string) {
     if (action.task_id || promotingActionId) return;
     setPromotingActionId(action.id);
     setError(null);
     try {
-      const result = await authedFetch(`/api/meetings/actions/${action.id}/promote`, {});
+      const result = await authedFetch(`/api/meetings/actions/${action.id}/promote`, date ? { date } : {});
       if (!result.task?.id || !result.verified) {
         throw new Error(result.error || 'The task promotion could not be verified.');
       }
+      setPendingPromoteId(null);
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not add this action to the task ledger.');
@@ -994,14 +997,48 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
                   </div>
                   {a.task_id ? (
                     <span className="meeting-source-tag" aria-label="Added to task ledger">Placed</span>
+                  ) : pendingPromoteId === a.id ? (
+                    <span className="meeting-promote-date">
+                      <input
+                        type="date"
+                        value={pendingPromoteDate}
+                        onChange={(e) => setPendingPromoteDate(e.target.value)}
+                        aria-label="Task date"
+                      />
+                      <button
+                        type="button"
+                        className="meeting-record-action meeting-record-action--solid"
+                        disabled={Boolean(promotingActionId)}
+                        onClick={() => {
+                          const chosen = pendingPromoteDate;
+                          setPendingPromoteId(null);
+                          void promoteAction(a, chosen || undefined);
+                        }}
+                      >
+                        {promotingActionId === a.id ? 'Adding…' : 'Add'}
+                      </button>
+                      <button
+                        type="button"
+                        className="meeting-record-action"
+                        disabled={Boolean(promotingActionId)}
+                        onClick={() => setPendingPromoteId(null)}
+                      >
+                        Cancel
+                      </button>
+                    </span>
                   ) : (
                     <button
                       type="button"
                       className="meeting-record-action meeting-record-action--solid"
                       disabled={Boolean(promotingActionId)}
-                      onClick={() => void promoteAction(a)}
+                      onClick={() => {
+                        setPendingPromoteId(a.id);
+                        const now = new Date();
+                        setPendingPromoteDate(now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0'));
+
+                      }}
                     >
-                      {promotingActionId === a.id ? 'Adding…' : 'Add to tasks'}
+                      Add to tasks
                     </button>
                   )}
                   <button
