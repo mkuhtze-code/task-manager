@@ -6,17 +6,29 @@
  * Each one is given the same day lens rows, so a block keeps its origin,
  * status and counted minutes wherever it appears. Layout maths (columns,
  * hours, clipping) comes from `lib/calendar/grid`; these components only draw.
+ *
+ * A layer switch changes this file only. The rows still hold every commitment,
+ * so the fit read above the drawing keeps its count.
  */
 
-import type { CSSProperties } from 'react';
+import {
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import type { CalendarLensItem } from '@/lib/calendar/lens';
+import type { CalendarLayer } from '@/lib/calendar/layers';
 import {
   blockGeometry,
   clockLabel,
   clipToDay,
   hourLabel,
   layoutOverlaps,
+  minutesOfDay,
   offsetFromWindow,
+  snapMove,
   timelineWindow,
   type CalendarDay,
   type OverlapInput,
@@ -32,11 +44,24 @@ export type CalendarRow = {
 };
 
 type Block = OverlapInput & { item: CalendarLensItem; allDay?: boolean };
+type Marker = { item: CalendarLensItem; startMins: number };
 
-function splitItems(day: CalendarDay, items: CalendarLensItem[]) {
+function splitItems(day: CalendarDay, items: CalendarLensItem[], visible: Set<CalendarLayer>) {
   const allDay: CalendarLensItem[] = [];
+  const bands: CalendarLensItem[] = [];
+  const markers: Marker[] = [];
   const blocks: Block[] = [];
   for (const item of items) {
+    if (!visible.has(item.layer)) continue;
+    if (item.kind === 'band') {
+      bands.push(item);
+      continue;
+    }
+    if (item.kind === 'marker') {
+      if (item.allDay) allDay.push(item);
+      else markers.push({ item, startMins: minutesOfDay(item.startAt) });
+      continue;
+    }
     if (item.allDay) {
       allDay.push(item);
       continue;
@@ -45,21 +70,48 @@ function splitItems(day: CalendarDay, items: CalendarLensItem[]) {
     if (!clipped) continue;
     blocks.push({ item, ...clipped });
   }
-  return { allDay, blocks };
+  return { allDay, bands, markers, blocks };
 }
 
-function eventTime(item: CalendarLensItem): string {
+function atDayMinutes(item: CalendarLensItem, minutes: number): Date {
+  return new Date(
+    item.startAt.getFullYear(),
+    item.startAt.getMonth(),
+    item.startAt.getDate(),
+    0,
+    minutes
+  );
+}
+
+function eventTime(item: CalendarLensItem, startMins?: number): string {
+  if (item.kind === 'band') return 'Date band';
+  if (item.kind === 'marker') {
+    return item.allDay ? 'No time set' : clockLabel(item.startAt);
+  }
   if (item.allDay) return 'All day';
+  if (startMins !== undefined) {
+    return `${clockLabel(atDayMinutes(item, startMins))}–${clockLabel(
+      atDayMinutes(item, startMins + item.durationMins)
+    )}`;
+  }
   return `${clockLabel(item.startAt)}–${clockLabel(item.endAt)}`;
 }
 
-function eventLabel(item: CalendarLensItem): string {
+function sourceLabel(item: CalendarLensItem): string {
+  if (item.layer === 'external') return 'External calendar, read-only';
+  if (item.layer === 'tasks') return 'Task marker';
+  if (item.layer === 'jobs') return 'Job date band';
+  return 'Dokkit meeting';
+}
+
+function eventLabel(item: CalendarLensItem, startMins?: number, clash = false): string {
   const parts = [
     item.title,
-    eventTime(item),
-    item.readOnly ? 'Outlook, read-only' : 'Dokkit meeting',
+    eventTime(item, startMins),
+    sourceLabel(item),
     item.status === 'tentative' ? 'tentative' : null,
-    item.minutes === 0 ? 'not counted in the workday' : null,
+    clash ? 'clash' : null,
+    item.estimateMins ? `estimated ${item.estimateMins} minutes` : null,
     item.location,
   ].filter(Boolean);
   return parts.join(', ');
@@ -100,38 +152,227 @@ function NowLine({ window, now }: { window: TimelineWindow; now: Date }) {
   );
 }
 
+function markerWindow(markers: Marker[]): OverlapInput[] {
+  return markers.map((marker) => ({
+    startMins: marker.startMins,
+    endMins: Math.min(1440, marker.startMins + 1),
+  }));
+}
+
+function TaskMarker({
+  marker,
+  window,
+  selected,
+  clash,
+  variant,
+  onSelect,
+}: {
+  marker: Marker;
+  window: TimelineWindow;
+  selected: boolean;
+  clash: boolean;
+  variant: 'day' | 'week';
+  onSelect: (item: CalendarLensItem) => void;
+}) {
+  const { item, startMins } = marker;
+  return (
+    <button
+      type="button"
+      className={`calendar-marker calendar-marker--${variant}`}
+      style={{ top: offsetFromWindow(startMins, window) }}
+      data-clash={clash ? 'true' : undefined}
+      data-selected={selected ? 'true' : undefined}
+      aria-pressed={selected}
+      aria-label={eventLabel(item, undefined, clash)}
+      title={`${item.title} · ${eventTime(item)}${item.estimateMins ? ` · est. ${item.estimateMins}m` : ''}`}
+      onClick={() => onSelect(item)}
+    >
+      <span className="calendar-marker__dot" aria-hidden="true" />
+      {variant === 'day' ? (
+        <>
+          <span className="calendar-marker__title">{item.title}</span>
+          <span className="calendar-marker__time">{eventTime(item)}</span>
+        </>
+      ) : null}
+    </button>
+  );
+}
+
+function DayBands({
+  items,
+  selectedKey,
+  onSelect,
+}: {
+  items: CalendarLensItem[];
+  selectedKey: string | null;
+  onSelect: (item: CalendarLensItem) => void;
+}) {
+  if (items.length === 0) return null;
+  return (
+    <div className="calendar-band">
+      <span className="calendar-band__label">Job</span>
+      <div className="calendar-band__items">
+        {items.map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            className="calendar-band__item"
+            data-layer={item.layer}
+            data-selected={selectedKey === item.key ? 'true' : undefined}
+            aria-pressed={selectedKey === item.key}
+            aria-label={eventLabel(item)}
+            onClick={() => onSelect(item)}
+          >
+            <span className="calendar-band__title">{item.title}</span>
+            <span className="calendar-band__meta">Date band</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function EventBlock({
   placement,
   window,
   selected,
+  clash,
   onSelect,
+  onMove,
 }: {
   placement: OverlapPlacement<Block>;
   window: TimelineWindow;
   selected: boolean;
+  clash: boolean;
   onSelect: (item: CalendarLensItem) => void;
+  onMove?: (item: CalendarLensItem, startMins: number) => void;
 }) {
   const item = placement.item.item;
-  const short = placement.endMins - placement.startMins < 30;
+  const durationMins = placement.endMins - placement.startMins;
+  const short = durationMins < 30;
+  // Provider events and every other layer stay read-only. A Dokkit meeting can
+  // move by drag or by holding Alt with the up or down arrow.
+  const editable = item.layer === 'meetings' && item.kind === 'block' && Boolean(onMove);
+  const external = item.layer === 'external';
+  const dragRef = useRef<{
+    pointerId: number;
+    startY: number;
+    startMins: number;
+    minutesPerPx: number;
+    moved: boolean;
+  } | null>(null);
+  const suppressClickRef = useRef(false);
+  const previewRef = useRef<number | null>(null);
+  const [previewMins, setPreviewMins] = useState<number | null>(null);
+
+  function setPreview(minutes: number | null) {
+    previewRef.current = minutes;
+    setPreviewMins(minutes);
+  }
+
+  function onPointerDown(event: ReactPointerEvent<HTMLButtonElement>) {
+    if (!editable || event.button !== 0) return;
+    const host = event.currentTarget.parentElement;
+    if (!host || host.clientHeight <= 0) return;
+    const span = Math.max(1, window.endMins - window.startMins);
+    dragRef.current = {
+      pointerId: event.pointerId,
+      startY: event.clientY,
+      startMins: placement.startMins,
+      minutesPerPx: span / host.clientHeight,
+      moved: false,
+    };
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      /* capture is a bonus; the block still follows the pointer */
+    }
+    setPreview(placement.startMins);
+  }
+
+  function onPointerMove(event: ReactPointerEvent<HTMLButtonElement>) {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const dy = event.clientY - drag.startY;
+    if (Math.abs(dy) >= 3) drag.moved = true;
+    const delta = Math.round(dy * drag.minutesPerPx);
+    setPreview(snapMove(drag.startMins, delta, durationMins, window));
+  }
+
+  function finishDrag(event: ReactPointerEvent<HTMLButtonElement>, commit: boolean) {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    dragRef.current = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    const next = previewRef.current;
+    setPreview(null);
+    if (!commit || !drag.moved || next === null || next === drag.startMins || !onMove) return;
+    // A drag ends with a click on the block. Do not open the detail panel.
+    suppressClickRef.current = true;
+    setTimeout(() => {
+      suppressClickRef.current = false;
+    }, 300);
+    onMove(item, next);
+  }
+
+  function onKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>) {
+    if (!editable || !event.altKey) return;
+    const delta = event.key === 'ArrowUp' ? -15 : event.key === 'ArrowDown' ? 15 : 0;
+    if (!delta) return;
+    event.preventDefault();
+    const next = snapMove(placement.startMins, delta, durationMins, window);
+    if (next !== placement.startMins) onMove?.(item, next);
+  }
+
+  const shown: OverlapPlacement<Block> =
+    previewMins === null
+      ? placement
+      : { ...placement, startMins: previewMins, endMins: previewMins + durationMins };
+
+  const meta = [
+    previewMins === null ? clockLabel(item.startAt) : clockLabel(atDayMinutes(item, previewMins)),
+    item.location,
+    external ? 'read-only' : null,
+    clash ? 'clash' : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
   return (
     <button
       type="button"
       className="calendar-event"
-      style={blockGeometry(placement, window) as CSSProperties}
+      style={blockGeometry(shown, window) as CSSProperties}
       data-origin={item.origin}
+      data-layer={item.layer}
       data-state={item.status}
       data-counted={item.minutes > 0 ? 'true' : 'false'}
+      data-clash={clash ? 'true' : undefined}
       data-selected={selected ? 'true' : undefined}
       data-short={short ? 'true' : undefined}
+      data-draggable={editable ? 'true' : 'false'}
+      data-dragging={previewMins !== null ? 'true' : undefined}
+      draggable={false}
       aria-pressed={selected}
-      aria-label={eventLabel(item)}
-      onClick={() => onSelect(item)}
+      aria-label={eventLabel(item, previewMins ?? undefined, clash)}
+      aria-describedby={editable ? 'calendar-move-hint' : undefined}
+      aria-keyshortcuts={editable ? 'Alt+ArrowUp Alt+ArrowDown' : undefined}
+      title={editable ? 'Drag up or down to move. Hold Alt and press the up or down arrow.' : undefined}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={(event) => finishDrag(event, true)}
+      onPointerCancel={(event) => finishDrag(event, false)}
+      onKeyDown={onKeyDown}
+      onDragStart={(event) => event.preventDefault()}
+      onClick={() => {
+        if (suppressClickRef.current) return;
+        onSelect(item);
+      }}
     >
       <span className="calendar-event__title">{item.title}</span>
-      <span className="calendar-event__meta">
-        {clockLabel(item.startAt)}
-        {item.location ? ` · ${item.location}` : ''}
-      </span>
+      <span className="calendar-event__meta">{meta}</span>
     </button>
   );
 }
@@ -158,11 +399,14 @@ function AllDayBand({
             type="button"
             className="calendar-allday__item"
             data-origin={item.origin}
+            data-layer={item.layer}
+            data-kind={item.kind}
             data-selected={selectedKey === item.key ? 'true' : undefined}
             aria-pressed={selectedKey === item.key}
             aria-label={eventLabel(item)}
             onClick={() => onSelect(item)}
           >
+            <span className="calendar-allday__glyph" data-layer={item.layer} aria-hidden="true" />
             {item.title}
           </button>
         ))}
@@ -176,22 +420,34 @@ export function DayTimeline({
   workStartMins,
   workEndMins,
   selectedKey,
+  visible,
+  clashKeys,
   onSelect,
+  onMove,
   now,
 }: {
   row: CalendarRow;
   workStartMins: number;
   workEndMins: number;
   selectedKey: string | null;
+  visible: Set<CalendarLayer>;
+  clashKeys?: Set<string>;
   onSelect: (item: CalendarLensItem) => void;
+  onMove?: (item: CalendarLensItem, startMins: number) => void;
   now: Date;
 }) {
-  const { allDay, blocks } = splitItems(row.day, row.items);
-  const window = timelineWindow(blocks, workStartMins, workEndMins);
+  const { allDay, bands, markers, blocks } = splitItems(row.day, row.items, visible);
+  const window = timelineWindow(
+    [...blocks, ...markerWindow(markers)],
+    workStartMins,
+    workEndMins
+  );
   const placed = layoutOverlaps(blocks);
+  const inClash = (item: CalendarLensItem) => clashKeys?.has(item.key) ?? false;
 
   return (
     <section className="calendar-timeline" aria-label={`Timeline for ${row.day.key}`}>
+      <DayBands items={bands} selectedKey={selectedKey} onSelect={onSelect} />
       {allDay.length ? (
         <AllDayBand items={allDay} selectedKey={selectedKey} onSelect={onSelect} />
       ) : null}
@@ -204,6 +460,19 @@ export function DayTimeline({
               placement={placement}
               window={window}
               selected={selectedKey === placement.item.item.key}
+              clash={inClash(placement.item.item)}
+              onSelect={onSelect}
+              onMove={onMove}
+            />
+          ))}
+          {markers.map((marker) => (
+            <TaskMarker
+              key={marker.item.key}
+              marker={marker}
+              window={window}
+              selected={selectedKey === marker.item.key}
+              clash={inClash(marker.item)}
+              variant="day"
               onSelect={onSelect}
             />
           ))}
@@ -219,7 +488,10 @@ export function WeekGrid({
   workStartMins,
   workEndMins,
   selectedKey,
+  visible,
+  clashKeys,
   onSelect,
+  onMove,
   onOpenDay,
   now,
 }: {
@@ -227,17 +499,25 @@ export function WeekGrid({
   workStartMins: number;
   workEndMins: number;
   selectedKey: string | null;
+  visible: Set<CalendarLayer>;
+  clashKeys?: Set<string>;
   onSelect: (item: CalendarLensItem) => void;
+  onMove?: (item: CalendarLensItem, startMins: number) => void;
   onOpenDay: (day: CalendarDay) => void;
   now: Date;
 }) {
-  const split = rows.map((row) => ({ row, ...splitItems(row.day, row.items) }));
+  const split = rows.map((row) => ({ row, ...splitItems(row.day, row.items, visible) }));
   const window = timelineWindow(
-    split.flatMap((entry) => entry.blocks),
+    [
+      ...split.flatMap((entry) => entry.blocks),
+      ...split.flatMap((entry) => markerWindow(entry.markers)),
+    ],
     workStartMins,
     workEndMins
   );
   const hours = hoursBetween(window.startMins, window.endMins);
+  const hasBands = split.some((entry) => entry.bands.length > 0);
+  const inClash = (item: CalendarLensItem) => clashKeys?.has(item.key) ?? false;
 
   return (
     <section className="calendar-week" aria-label="Week timetable">
@@ -245,26 +525,55 @@ export function WeekGrid({
         <div className="calendar-week__inner">
           <div className="calendar-week__head">
             <span className="calendar-week__corner" aria-hidden="true" />
-            {split.map(({ row }) => (
-              <button
-                key={row.day.key}
-                type="button"
-                className="calendar-week__day"
-                data-today={row.day.isToday ? 'true' : undefined}
-                aria-label={`Open ${row.day.date.toLocaleDateString('en-GB', {
-                  weekday: 'long',
-                  day: 'numeric',
-                  month: 'long',
-                })}`}
-                onClick={() => onOpenDay(row.day)}
-              >
-                <span className="calendar-week__weekday">
-                  {row.day.date.toLocaleDateString('en-GB', { weekday: 'short' })}
-                </span>
-                <span className="calendar-week__date">{row.day.date.getDate()}</span>
-              </button>
-            ))}
+            {split.map(({ row }) => {
+              const clash = row.items.some((item) => inClash(item));
+              return (
+                <button
+                  key={row.day.key}
+                  type="button"
+                  className="calendar-week__day"
+                  data-today={row.day.isToday ? 'true' : undefined}
+                  data-clash={clash ? 'true' : undefined}
+                  aria-label={`Open ${row.day.date.toLocaleDateString('en-GB', {
+                    weekday: 'long',
+                    day: 'numeric',
+                    month: 'long',
+                  })}${clash ? ', clash on this day' : ''}`}
+                  onClick={() => onOpenDay(row.day)}
+                >
+                  <span className="calendar-week__weekday">
+                    {row.day.date.toLocaleDateString('en-GB', { weekday: 'short' })}
+                  </span>
+                  <span className="calendar-week__date">{row.day.date.getDate()}</span>
+                  {clash ? <span className="calendar-week__clash" aria-hidden="true" /> : null}
+                </button>
+              );
+            })}
           </div>
+
+          {hasBands ? (
+            <div className="calendar-week__bands">
+              <span className="calendar-week__corner calendar-week__corner--label">Jobs</span>
+              {split.map(({ row, bands }) => (
+                <div key={row.day.key} className="calendar-week__band-cell">
+                  {bands.map((item) => (
+                    <button
+                      key={item.key}
+                      type="button"
+                      className="calendar-week__band"
+                      data-layer={item.layer}
+                      data-selected={selectedKey === item.key ? 'true' : undefined}
+                      aria-pressed={selectedKey === item.key}
+                      aria-label={eventLabel(item)}
+                      onClick={() => onSelect(item)}
+                    >
+                      {item.title}
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </div>
+          ) : null}
 
           <div className="calendar-week__allday">
             <span className="calendar-week__corner calendar-week__corner--label">All day</span>
@@ -276,11 +585,14 @@ export function WeekGrid({
                     type="button"
                     className="calendar-week__allday-item"
                     data-origin={item.origin}
+                    data-layer={item.layer}
+                    data-kind={item.kind}
                     data-selected={selectedKey === item.key ? 'true' : undefined}
                     aria-pressed={selectedKey === item.key}
                     aria-label={eventLabel(item)}
                     onClick={() => onSelect(item)}
                   >
+                    <span className="calendar-allday__glyph" data-layer={item.layer} aria-hidden="true" />
                     {item.title}
                   </button>
                 ))}
@@ -300,7 +612,7 @@ export function WeekGrid({
                 </span>
               ))}
             </div>
-            {split.map(({ row, blocks }) => (
+            {split.map(({ row, blocks, markers }) => (
               <div
                 key={row.day.key}
                 className="calendar-week__column"
@@ -313,6 +625,19 @@ export function WeekGrid({
                     placement={placement}
                     window={window}
                     selected={selectedKey === placement.item.item.key}
+                    clash={inClash(placement.item.item)}
+                    onSelect={onSelect}
+                    onMove={onMove}
+                  />
+                ))}
+                {markers.map((marker) => (
+                  <TaskMarker
+                    key={marker.item.key}
+                    marker={marker}
+                    window={window}
+                    selected={selectedKey === marker.item.key}
+                    clash={inClash(marker.item)}
+                    variant="week"
                     onSelect={onSelect}
                   />
                 ))}
@@ -326,16 +651,30 @@ export function WeekGrid({
   );
 }
 
-const MONTH_CHIP_LIMIT = 3;
+// Four layers need four places before the count, not three.
+const MONTH_CHIP_LIMIT = 4;
+
+function monthRank(item: CalendarLensItem): number {
+  if (item.kind === 'band') return 0;
+  if (item.kind === 'block') return 1;
+  return 2;
+}
+
+function chipTime(item: CalendarLensItem): string {
+  if (item.kind === 'band') return 'Job';
+  return item.allDay ? '' : clockLabel(item.startAt);
+}
 
 export function MonthGrid({
   rows,
   selectedKey,
+  visible,
   onSelect,
   onOpenDay,
 }: {
   rows: CalendarRow[];
   selectedKey: string | null;
+  visible: Set<CalendarLayer>;
   onSelect: (item: CalendarLensItem) => void;
   onOpenDay: (day: CalendarDay) => void;
 }) {
@@ -349,8 +688,16 @@ export function MonthGrid({
       </div>
       <div className="calendar-month__grid">
         {rows.map(({ day, items }) => {
-          const visible = items.slice(0, MONTH_CHIP_LIMIT);
-          const hidden = items.length - visible.length;
+          const ordered = items
+            .filter((item) => visible.has(item.layer))
+            .sort(
+              (a, b) =>
+                monthRank(a) - monthRank(b) ||
+                a.startAt.getTime() - b.startAt.getTime() ||
+                a.title.localeCompare(b.title)
+            );
+          const shown = ordered.slice(0, MONTH_CHIP_LIMIT);
+          const hidden = ordered.length - shown.length;
           return (
             <div
               key={day.key}
@@ -374,21 +721,22 @@ export function MonthGrid({
                 {day.date.getDate()}
               </button>
               <div className="calendar-month__chips">
-                {visible.map((item) => (
+                {shown.map((item) => (
                   <button
                     key={item.key}
                     type="button"
-                    className="calendar-month__chip"
+                    className={`calendar-month__chip calendar-month__chip--${item.kind}`}
                     data-origin={item.origin}
+                    data-layer={item.layer}
+                    data-kind={item.kind}
                     data-state={item.status}
                     data-selected={selectedKey === item.key ? 'true' : undefined}
                     aria-pressed={selectedKey === item.key}
                     aria-label={eventLabel(item)}
                     onClick={() => onSelect(item)}
                   >
-                    <span className="calendar-month__chip-time">
-                      {item.allDay ? '' : clockLabel(item.startAt)}
-                    </span>
+                    <span className="calendar-month__chip-glyph" data-layer={item.layer} aria-hidden="true" />
+                    <span className="calendar-month__chip-time">{chipTime(item)}</span>
                     <span className="calendar-month__chip-title">{item.title}</span>
                   </button>
                 ))}
@@ -396,7 +744,7 @@ export function MonthGrid({
                   <button
                     type="button"
                     className="calendar-month__more"
-                    aria-label={`Show all ${items.length} commitments on ${day.date.toLocaleDateString(
+                    aria-label={`Show all ${ordered.length} commitments on ${day.date.toLocaleDateString(
                       'en-GB',
                       { weekday: 'long', day: 'numeric', month: 'long' }
                     )}`}

@@ -12,11 +12,13 @@
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { interpretCapture } from './interpret';
 import type { CaptureInterpretation } from './proposal';
-import type { CaptureGraphContext } from './resolve';
+import { jobCodesFromName, type CaptureGraphContext } from './resolve';
 import type { CaptureSpeechCorrectionEntry } from './speechDictionary';
-import type {
-  LearnedLexiconEvidence,
-  LearnedLexiconOrigin,
+import {
+  LEARNED_KINDS,
+  type LearnedLexiconEvidence,
+  type LearnedLexiconKind,
+  type LearnedLexiconOrigin,
 } from './learnedLexicon';
 
 export type ServerCaptureContext = {
@@ -47,7 +49,7 @@ function validLearnedEvidence(rows: unknown): LearnedLexiconEvidence[] {
   if (!Array.isArray(rows)) return [];
   return rows.flatMap((row) => {
     if (!row || typeof row !== 'object') return [];
-    const { source_token, target_token, origin, evidence_count } = row as Record<string, unknown>;
+    const { source_token, target_token, origin, evidence_count, kind } = row as Record<string, unknown>;
     if (typeof source_token !== 'string' || typeof target_token !== 'string') return [];
     if (typeof origin !== 'string' || !LEARNED_ORIGINS.includes(origin as LearnedLexiconOrigin)) return [];
     if (typeof evidence_count !== 'number' || !Number.isFinite(evidence_count)) return [];
@@ -56,6 +58,9 @@ function validLearnedEvidence(rows: unknown): LearnedLexiconEvidence[] {
       preferred: target_token,
       origin: origin as LearnedLexiconOrigin,
       evidence: evidence_count,
+      kind: typeof kind === 'string' && LEARNED_KINDS.includes(kind as LearnedLexiconKind)
+        ? kind as LearnedLexiconKind
+        : 'word',
     }];
   });
 }
@@ -75,12 +80,12 @@ export async function loadServerCaptureContext(
     supabaseAdmin.from('tasks')
       .select('id,text,status,job_id,surface_date,due_date')
       .eq('user_id', userId).neq('status', 'done'),
-    supabaseAdmin.from('jobs').select('id,name,location_text').eq('user_id', userId),
+    supabaseAdmin.from('jobs').select('id,name,client,location_text').eq('user_id', userId),
     supabaseAdmin.from('saved_places').select('id,name,keywords').eq('user_id', userId),
     supabaseAdmin.from('capture_speech_dictionary')
       .select('source_token,target_token').eq('user_id', userId),
     supabaseAdmin.from('capture_learned_rules')
-      .select('source_token,target_token,origin,evidence_count').eq('user_id', userId),
+      .select('source_token,target_token,origin,evidence_count,kind').eq('user_id', userId),
   ]);
 
   if (tasks.error || jobs.error || savedPlaces.error) {
@@ -108,6 +113,8 @@ export async function loadServerCaptureContext(
       id: job.id,
       name: job.name,
       aliases: job.location_text ? [job.location_text] : [],
+      client: job.client ?? null,
+      codes: jobCodesFromName(job.name),
     })),
     places: [
       ...(savedPlaces.data ?? []).map((place) => ({

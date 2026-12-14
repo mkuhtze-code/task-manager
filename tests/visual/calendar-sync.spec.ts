@@ -263,6 +263,10 @@ async function openPreferences(page: Page, backend: Backend) {
     calendar_connections: [backend.connection],
     calendar_events: backend.events,
     meetings: backend.meetings,
+    // Keep this spec on the synced events it controls. The calendar lens now
+    // draws tasks and jobs too, and the shared task fixture has its own rows.
+    tasks: [],
+    jobs: [],
     user_settings: backend.settings,
   });
   await stubCalendarRoutes(page, backend);

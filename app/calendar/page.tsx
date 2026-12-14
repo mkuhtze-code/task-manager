@@ -15,13 +15,22 @@ import './calendar.css';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
+import { authedPatch } from '@/lib/authedFetch';
 import { fmtMins, timeStringToMinutes } from '@/lib/timeFormat';
 import {
   buildDayLens,
   type CalendarLensEvent,
   type CalendarLensItem,
+  type CalendarLensJob,
   type CalendarLensMeeting,
+  type CalendarLensTask,
 } from '@/lib/calendar/lens';
+import {
+  buildCalendarFit,
+  partialNote,
+  CALENDAR_LAYERS,
+  type CalendarLayer,
+} from '@/lib/calendar/layers';
 import {
   addDays,
   clockLabel,
@@ -35,6 +44,8 @@ import {
 } from '@/lib/calendar/grid';
 import { DayTimeline, MonthGrid, WeekGrid } from '@/components/calendar/CalendarViews';
 import CalendarDetail from '@/components/calendar/CalendarDetail';
+import LayerBar from '@/components/calendar/LayerBar';
+import ClashStrip from '@/components/calendar/ClashStrip';
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 
 const DEFAULT_WORK_START = '08:00';
@@ -58,11 +69,27 @@ function shortLabel(date: Date): string {
 }
 
 function timeLabel(item: CalendarLensItem): string {
+  if (item.kind === 'band') return 'Date band';
+  if (item.kind === 'marker') {
+    return item.allDay ? 'No time set' : `${clockLabel(item.startAt)} · marker`;
+  }
   if (item.allDay) return 'All day';
   return `${clockLabel(item.startAt)}–${clockLabel(item.endAt)}`;
 }
 
 function contextLabel(item: CalendarLensItem): string {
+  if (item.layer === 'tasks') {
+    return [
+      'Task marker',
+      item.estimateMins ? `est. ${fmtMins(item.estimateMins)}` : 'no estimate',
+      item.location,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  }
+  if (item.layer === 'jobs') {
+    return ['Job date band', item.description, item.location].filter(Boolean).join(' · ');
+  }
   const parts = [
     item.readOnly ? 'Outlook' : 'Dokkit meeting',
     item.readOnly ? 'read-only' : null,
@@ -76,6 +103,17 @@ function byStart(a: CalendarLensItem, b: CalendarLensItem): number {
   return a.startAt.getTime() - b.startAt.getTime() || a.title.localeCompare(b.title);
 }
 
+type MoveNotice = {
+  status: 'saving' | 'saved' | 'undoing' | 'undone' | 'error';
+  title: string;
+  from: Date;
+  to: Date;
+  meetingId: string;
+  /** Version of the saved row, used to undo the move safely. */
+  updatedAt?: string;
+  message?: string;
+};
+
 export default function CalendarPage() {
   const [session, setSession] = useState<{ user: { id: string } } | null>(null);
   const [loadedOnce, setLoadedOnce] = useState(false);
@@ -83,6 +121,11 @@ export default function CalendarPage() {
   const [error, setError] = useState<string | null>(null);
   const [events, setEvents] = useState<CalendarLensEvent[]>([]);
   const [meetings, setMeetings] = useState<CalendarLensMeeting[]>([]);
+  const [tasks, setTasks] = useState<CalendarLensTask[]>([]);
+  const [jobs, setJobs] = useState<CalendarLensJob[]>([]);
+  const [hiddenLayers, setHiddenLayers] = useState<Set<CalendarLayer>>(() => new Set());
+  const [soloLayer, setSoloLayer] = useState<CalendarLayer | null>(null);
+  const [failedLayers, setFailedLayers] = useState<CalendarLayer[]>([]);
   const [workStart, setWorkStart] = useState(DEFAULT_WORK_START);
   const [workEnd, setWorkEnd] = useState(DEFAULT_WORK_END);
 
@@ -90,8 +133,10 @@ export default function CalendarPage() {
   const [view, setView] = useState<CalendarView>('day');
   const [anchorKey, setAnchorKey] = useState(() => dateKey(new Date()));
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [moveNotice, setMoveNotice] = useState<MoveNotice | null>(null);
   const requestRef = useRef(0);
   const returnFocusRef = useRef<HTMLElement | null>(null);
+  const movingRef = useRef(false);
 
   const openItem = useCallback((item: CalendarLensItem) => {
     const active = document.activeElement;
@@ -138,9 +183,11 @@ export default function CalendarPage() {
       from.getDate()
     ).toISOString();
     const rangeEnd = new Date(to.getFullYear(), to.getMonth(), to.getDate()).toISOString();
+    const rangeStartKey = dateKey(from);
+    const rangeEndKey = dateKey(to);
     const userId = session.user.id;
 
-    const [settingsResult, eventsResult, meetingsResult] = await Promise.all([
+    const [settingsResult, eventsResult, meetingsResult, tasksResult, jobsResult] = await Promise.all([
       supabase
         .from('user_settings')
         .select('work_start, work_end')
@@ -156,10 +203,26 @@ export default function CalendarPage() {
         .gt('end_at', rangeStart),
       supabase
         .from('meetings')
-        .select('id, text, start_time, duration_mins, source, location_text, notes, status')
+        .select('id, text, start_time, duration_mins, source, location_text, notes, status, updated_at')
         .eq('user_id', userId)
         .gte('start_time', rangeStart)
         .lt('start_time', rangeEnd),
+      // Open tasks are markers on the day they first surface. A task with a
+      // due date but no surface date still belongs to its due day.
+      supabase
+        .from('tasks')
+        .select('id, text, surface_date, due_date, intended_time, estimate_mins, status, time_role, job_id, location_text')
+        .eq('user_id', userId)
+        .neq('status', 'done')
+        .or(
+          `and(surface_date.gte.${rangeStartKey},surface_date.lte.${rangeEndKey}),and(due_date.gte.${rangeStartKey},due_date.lte.${rangeEndKey})`
+        ),
+      supabase
+        .from('jobs')
+        .select('id, name, client, location_text, scheduled_date')
+        .eq('user_id', userId)
+        .gte('scheduled_date', rangeStartKey)
+        .lte('scheduled_date', rangeEndKey),
     ]);
 
     if (request !== requestRef.current) return;
@@ -172,11 +235,26 @@ export default function CalendarPage() {
       return;
     }
 
+    // A task or job read that fails must not read as an empty layer. Keep the
+    // meetings that did load, and name the layer the fit read cannot count.
+    const failed: CalendarLayer[] = [];
+    if (tasksResult.error) {
+      console.error('[Calendar] tasks unavailable', tasksResult.error);
+      failed.push('tasks');
+    }
+    if (jobsResult.error) {
+      console.error('[Calendar] jobs unavailable', jobsResult.error);
+      failed.push('jobs');
+    }
+
     const settings = settingsResult.data as { work_start?: string | null; work_end?: string | null } | null;
     if (settings?.work_start) setWorkStart(settings.work_start);
     if (settings?.work_end) setWorkEnd(settings.work_end);
     setEvents((eventsResult.data ?? []) as CalendarLensEvent[]);
     setMeetings((meetingsResult.data ?? []) as CalendarLensMeeting[]);
+    setTasks(failed.includes('tasks') ? [] : ((tasksResult.data ?? []) as CalendarLensTask[]));
+    setJobs(failed.includes('jobs') ? [] : ((jobsResult.data ?? []) as CalendarLensJob[]));
+    setFailedLayers(failed);
     setFetching(false);
     setLoadedOnce(true);
   }, [session, view, anchor]);
@@ -210,6 +288,8 @@ export default function CalendarPage() {
           date: day.key,
           events,
           meetings,
+          tasks,
+          jobs,
           workStartMins,
           workEndMins,
         });
@@ -220,7 +300,7 @@ export default function CalendarPage() {
           blockedMins: lens.blockedMins,
         };
       }),
-    [days, events, meetings, workStartMins, workEndMins]
+    [days, events, meetings, tasks, jobs, workStartMins, workEndMins]
   );
 
   const dayRow = rows.find((row) => row.day.key === anchorKey) ?? rows[0];
@@ -233,20 +313,80 @@ export default function CalendarPage() {
         date: key,
         events,
         meetings,
+        tasks,
+        jobs,
         workStartMins,
         workEndMins,
       });
-      return { key, date, blockedMins: lens.blockedMins };
+      return {
+        key,
+        date,
+        blockedMins: lens.blockedMins,
+        itemCount: lens.items.length + lens.outsideItems.length,
+      };
     });
-  }, [anchor, events, meetings, workStartMins, workEndMins]);
+  }, [anchor, events, meetings, tasks, jobs, workStartMins, workEndMins]);
 
   const selectedItem =
     rows.flatMap((row) => row.items).find((item) => item.key === selectedKey) ?? null;
   // A month borrows days from its neighbours to fill whole weeks. The period
   // read names this month, so the borrowed days do not inflate its total.
   const rangeRows = view === 'month' ? rows.filter((row) => row.day.inMonth) : rows;
-  const rangeBlocked = rangeRows.reduce((sum, row) => sum + row.blockedMins, 0);
-  const rangeCount = rangeRows.reduce((sum, row) => sum + row.items.length, 0);
+
+  // The fit read takes every layer, every day in the period. The switches
+  // below only decide what is drawn.
+  const fit = useMemo(
+    () =>
+      buildCalendarFit(
+        rangeRows.map((row) => ({
+          date: row.day.key,
+          blockedMins: row.blockedMins,
+          items: row.items,
+        })),
+        failedLayers
+      ),
+    [rangeRows, failedLayers]
+  );
+  const visibleLayers = useMemo(
+    () =>
+      new Set<CalendarLayer>(
+        soloLayer ? [soloLayer] : CALENDAR_LAYERS.filter((layer) => !hiddenLayers.has(layer))
+      ),
+    [soloLayer, hiddenLayers]
+  );
+  const partial = partialNote(fit);
+  // A failed task or job read can leave a day looking empty. The rail must not
+  // call such a day free; it was not read.
+  const railNotRead = failedLayers.length > 0;
+  const dayVisibleInside = dayRow
+    ? dayRow.lens.items.filter((item) => visibleLayers.has(item.layer))
+    : [];
+  const dayVisibleOutside = dayRow
+    ? dayRow.lens.outsideItems.filter((item) => visibleLayers.has(item.layer))
+    : [];
+  function toggleLayer(layer: CalendarLayer) {
+    if (soloLayer) {
+      setSoloLayer(layer);
+      return;
+    }
+    setHiddenLayers((current) => {
+      const next = new Set(current);
+      if (next.has(layer)) next.delete(layer);
+      else next.add(layer);
+      return next;
+    });
+  }
+
+  function showAllLayers() {
+    setSoloLayer(null);
+    setHiddenLayers(new Set());
+  }
+
+  function toggleSolo() {
+    setSoloLayer(
+      soloLayer ? null : (CALENDAR_LAYERS.find((layer) => !hiddenLayers.has(layer)) ?? 'tasks')
+    );
+  }
 
   function openDay(key: string) {
     setAnchorKey(key);
@@ -261,20 +401,163 @@ export default function CalendarPage() {
     setAnchorKey(dateKey(new Date()));
   }
 
+  /** Drag or keyboard move: save one meeting at a new time on its own day. */
+  async function moveMeeting(item: CalendarLensItem, startMins: number) {
+    if (movingRef.current) return;
+    const meeting = meetings.find((row) => row.id === item.recordId);
+    if (!meeting?.start_time || !meeting.updated_at) {
+      setMoveNotice({
+        status: 'error',
+        title: item.title,
+        from: item.startAt,
+        to: item.startAt,
+        meetingId: item.recordId,
+        message: 'The meeting could not be moved. Reload the calendar and try again.',
+      });
+      return;
+    }
+
+    const from = new Date(meeting.start_time);
+    const to = new Date(
+      from.getFullYear(),
+      from.getMonth(),
+      from.getDate(),
+      0,
+      startMins
+    );
+    if (to.getTime() === from.getTime()) return;
+
+    const before = meetings;
+    movingRef.current = true;
+    setMeetings((current) =>
+      current.map((row) =>
+        row.id === meeting.id ? { ...row, start_time: to.toISOString() } : row
+      )
+    );
+    setMoveNotice({ status: 'saving', title: meeting.text, from, to, meetingId: meeting.id });
+
+    try {
+      const result = await authedPatch(`/api/meetings/${meeting.id}`, {
+        startTime: to.toISOString(),
+        expectedUpdatedAt: meeting.updated_at,
+      });
+      if (!result?.verified || !result?.meeting) {
+        setMeetings(before);
+        setMoveNotice({
+          status: 'error',
+          title: meeting.text,
+          from,
+          to,
+          meetingId: meeting.id,
+          message:
+            result?.error ??
+            `The move did not save. The meeting stayed at ${clockLabel(from)}.`,
+        });
+        return;
+      }
+      const saved = result.meeting as CalendarLensMeeting;
+      setMeetings((current) =>
+        current.map((row) => (row.id === meeting.id ? saved : row))
+      );
+      setMoveNotice({
+        status: 'saved',
+        title: saved.text || meeting.text,
+        from,
+        to,
+        meetingId: meeting.id,
+        updatedAt: saved.updated_at ?? meeting.updated_at,
+      });
+    } catch (saveError) {
+      console.error('[Calendar] move failed', saveError);
+      setMeetings(before);
+      setMoveNotice({
+        status: 'error',
+        title: meeting.text,
+        from,
+        to,
+        meetingId: meeting.id,
+        message: `The move did not save. The meeting stayed at ${clockLabel(from)}.`,
+      });
+    } finally {
+      movingRef.current = false;
+    }
+  }
+
+  async function undoMove() {
+    if (!moveNotice || moveNotice.status !== 'saved' || movingRef.current) return;
+    if (!moveNotice.updatedAt) return;
+    const notice = moveNotice;
+    const before = meetings;
+    movingRef.current = true;
+    setMeetings((current) =>
+      current.map((row) =>
+        row.id === notice.meetingId
+          ? { ...row, start_time: notice.from.toISOString() }
+          : row
+      )
+    );
+    setMoveNotice({ ...notice, status: 'undoing' });
+
+    try {
+      const result = await authedPatch(`/api/meetings/${notice.meetingId}`, {
+        startTime: notice.from.toISOString(),
+        expectedUpdatedAt: notice.updatedAt,
+      });
+      if (!result?.verified || !result?.meeting) {
+        setMeetings(before);
+        setMoveNotice({
+          ...notice,
+          message: result?.error ?? 'The undo did not save. The meeting kept its new time.',
+        });
+        return;
+      }
+      const saved = result.meeting as CalendarLensMeeting;
+      setMeetings((current) =>
+        current.map((row) => (row.id === notice.meetingId ? saved : row))
+      );
+      setMoveNotice({
+        status: 'undone',
+        title: notice.title,
+        from: notice.from,
+        to: notice.from,
+        meetingId: notice.meetingId,
+      });
+    } catch (undoError) {
+      console.error('[Calendar] undo failed', undoError);
+      setMeetings(before);
+      setMoveNotice({
+        ...notice,
+        message: 'The undo did not save. The meeting kept its new time.',
+      });
+    } finally {
+      movingRef.current = false;
+    }
+  }
+
   function renderRow(item: CalendarLensItem) {
+    // Blocks outside the workday carry the only tag that adds information.
+    // A marker or a band already says its form in the glance and context.
+    const rowTag = item.kind === 'block' && item.minutes === 0 ? 'Not counted' : null;
     const body = (
       <>
-        <span className="calendar-row__marker" aria-hidden="true" data-state={item.status} />
+        <span
+          className="calendar-row__marker"
+          aria-hidden="true"
+          data-state={item.status}
+          data-layer={item.layer}
+          data-kind={item.kind}
+        />
         <span className="ins-object-row__main">
           <span className="ins-object-row__top">
             <span className="ins-object-row__identity">{item.title}</span>
             <span className="ins-object-row__glance">
-              {timeLabel(item)} · {fmtMins(item.durationMins)}
+              {timeLabel(item)}
+              {item.kind === 'block' ? ` · ${fmtMins(item.durationMins)}` : ''}
             </span>
           </span>
           <span className="ins-object-row__context">{contextLabel(item)}</span>
         </span>
-        {item.minutes === 0 ? <span className="calendar-row__tag">Not counted</span> : null}
+        {rowTag ? <span className="calendar-row__tag">{rowTag}</span> : null}
       </>
     );
 
@@ -286,6 +569,8 @@ export default function CalendarPage() {
           className="ins-object-row calendar-row"
           data-experience-object="commitment"
           data-commitment-origin={item.origin}
+          data-commitment-layer={item.layer}
+          data-commitment-kind={item.kind}
           onClick={() => openItem(item)}
         >
           {body}
@@ -297,6 +582,8 @@ export default function CalendarPage() {
           className="ins-object-row calendar-row"
           data-experience-object="commitment"
           data-commitment-origin={item.origin}
+          data-commitment-layer={item.layer}
+          data-commitment-kind={item.kind}
         >
           {body}
         </Link>
@@ -365,14 +652,104 @@ export default function CalendarPage() {
         </div>
       </div>
 
+      <LayerBar
+        counts={fit.counts}
+        unavailable={failedLayers}
+        hidden={hiddenLayers}
+        soloLayer={soloLayer}
+        onToggle={toggleLayer}
+        onAll={showAllLayers}
+        onSolo={toggleSolo}
+      />
+
+      <ClashStrip
+        fit={fit}
+        view={view}
+        visible={visibleLayers}
+        onOpen={(clash) => {
+          if (view === 'day') {
+            const target = clash.items.find((item) => visibleLayers.has(item.layer)) ?? clash.items[0];
+            if (target) setSelectedKey(target.key);
+            return;
+          }
+          openDay(clash.date);
+        }}
+        onRetry={() => void load()}
+      />
+
+      {moveNotice ? (
+        <div className="calendar-move" data-status={moveNotice.status} role="status" aria-live="polite">
+          <p>
+            {moveNotice.status === 'saving' ? (
+              <>
+                Moving <strong>{moveNotice.title}</strong> to{' '}
+                <strong>{clockLabel(moveNotice.to)}</strong>…
+              </>
+            ) : null}
+            {moveNotice.status === 'saved' ? (
+              <>
+                Saved. <strong>{moveNotice.title}</strong> moved to{' '}
+                <strong>{clockLabel(moveNotice.to)}</strong>.{' '}
+                {moveNotice.message ? (
+                  <span className="calendar-move__note">{moveNotice.message}</span>
+                ) : null}
+              </>
+            ) : null}
+            {moveNotice.status === 'undoing' ? (
+              <>
+                Moving <strong>{moveNotice.title}</strong> back to{' '}
+                <strong>{clockLabel(moveNotice.from)}</strong>…
+              </>
+            ) : null}
+            {moveNotice.status === 'undone' ? (
+              <>
+                Move undone. <strong>{moveNotice.title}</strong> is back at{' '}
+                <strong>{clockLabel(moveNotice.from)}</strong>.
+              </>
+            ) : null}
+            {moveNotice.status === 'error' ? moveNotice.message : null}
+          </p>
+          {moveNotice.status === 'saved' ? (
+            <button type="button" className="calendar-move__button" onClick={() => void undoMove()}>
+              Undo
+            </button>
+          ) : null}
+          {moveNotice.status === 'saved' ||
+          moveNotice.status === 'undone' ||
+          moveNotice.status === 'error' ? (
+            <button
+              type="button"
+              className="calendar-move__button calendar-move__button--quiet"
+              aria-label="Dismiss move status"
+              onClick={() => setMoveNotice(null)}
+            >
+              Dismiss
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
       <nav className="calendar-day-rail" aria-label="Days this week">
-        {rail.map(({ key, date, blockedMins }) => {
-          const loadText = blockedMins ? fmtMins(blockedMins) : 'Free';
+        {rail.map(({ key, date, blockedMins, itemCount }) => {
+          const loadText = blockedMins
+            ? fmtMins(blockedMins)
+            : itemCount
+              ? `${itemCount} ${itemCount === 1 ? 'item' : 'items'}`
+              : railNotRead
+                ? 'Not read'
+                : 'Free';
+          const spoken = blockedMins
+            ? `${loadText} committed`
+            : itemCount
+              ? `no hours blocked, ${itemCount} ${itemCount === 1 ? 'commitment' : 'commitments'}`
+              : railNotRead
+                ? 'not read, a layer did not load'
+                : 'free';
           return (
             <button
               key={key}
               type="button"
-              aria-label={`${dayLabel(date)}, ${loadText} committed`}
+              aria-label={`${dayLabel(date)}, ${spoken}`}
               aria-current={key === anchorKey ? 'date' : undefined}
               onClick={() => openDay(key)}
             >
@@ -399,14 +776,32 @@ export default function CalendarPage() {
       {view !== 'day' ? (
         <div className="calendar-range-read">
           <p>
-            <strong>{fmtMins(rangeBlocked)}</strong> committed ·{' '}
-            <strong>{rangeCount}</strong> {rangeCount === 1 ? 'commitment' : 'commitments'}
+            <strong>{fmtMins(fit.blockedMins)}</strong> committed ·{' '}
+            {partial ? (
+              <>
+                {fit.commitmentCount} {fit.commitmentCount === 1 ? 'commitment' : 'commitments'}{' '}
+                in the layers that loaded · {partial}
+              </>
+            ) : (
+              <>
+                <strong>{fit.commitmentCount}</strong>{' '}
+                {fit.commitmentCount === 1 ? 'commitment' : 'commitments'} ·{' '}
+                <strong>{fit.clashes.length}</strong>{' '}
+                {fit.clashes.length === 1 ? 'clash' : 'clashes'}
+              </>
+            )}
             {fetching ? <span className="calendar-updating" role="status"> · updating</span> : null}
           </p>
           <p className="calendar-policy">
-            Counted once. Overlapping blocks merge. Outlook rows that mirror a sync event stay out.
+            Counted once. Overlapping blocks merge. Hidden layers still count. Outlook rows that mirror a sync event stay out.
           </p>
         </div>
+      ) : null}
+
+      {view !== 'month' ? (
+        <p id="calendar-move-hint" className="calendar-move-hint">
+          Drag up or down to move a Dokkit meeting. Hold Alt and press the up or down arrow for the keyboard. Outlook blocks stay read-only.
+        </p>
       ) : null}
 
       <div className={`calendar-stage calendar-stage--${view}`}>
@@ -417,18 +812,33 @@ export default function CalendarPage() {
               workStartMins={workStartMins}
               workEndMins={workEndMins}
               selectedKey={selectedKey}
+              visible={visibleLayers}
+              clashKeys={fit.clashKeys}
               onSelect={openItem}
+              onMove={moveMeeting}
               now={new Date()}
             />
 
             <section className="calendar-day ins-list-section" aria-label={`Commitments on ${selectedLabel}`}>
               <header>
                 <h2>{selectedLabel}</h2>
-                <span className="calendar-day-count">{lens.items.length}</span>
+                <span className="calendar-day-count">{dayVisibleInside.length}</span>
               </header>
               <p className="calendar-read">
                 <strong>{fmtMins(lens.blockedMins)}</strong> committed ·{' '}
                 <strong>{fmtMins(lens.availableMins)}</strong> left of the {fmtMins(lens.windowMins)} workday
+              </p>
+              <p className="calendar-fit">
+                {partial ? (
+                  <>Fit read is partial · {partial}</>
+                ) : (
+                  <>
+                    <strong>{fit.commitmentCount}</strong>{' '}
+                    {fit.commitmentCount === 1 ? 'commitment' : 'commitments'} ·{' '}
+                    <strong>{fit.clashes.length}</strong>{' '}
+                    {fit.clashes.length === 1 ? 'clash' : 'clashes'}
+                  </>
+                )}
               </p>
               <p className="calendar-policy">
                 Counted once. Overlapping blocks merge. Outlook rows that mirror a sync event stay out.
@@ -441,8 +851,10 @@ export default function CalendarPage() {
                   : ''}
               </p>
 
-              {lens.items.length ? (
-                <div className="calendar-list ins-object-list">{lens.items.map(renderRow)}</div>
+              {dayVisibleInside.length ? (
+                <div className="calendar-list ins-object-list">
+                  {dayVisibleInside.map(renderRow)}
+                </div>
               ) : (
                 <p className="calendar-empty ins-surface-state ins-surface-state--empty">
                   No commitments on this day.
@@ -458,7 +870,10 @@ export default function CalendarPage() {
             workStartMins={workStartMins}
             workEndMins={workEndMins}
             selectedKey={selectedKey}
+            visible={visibleLayers}
+            clashKeys={fit.clashKeys}
             onSelect={openItem}
+            onMove={moveMeeting}
             onOpenDay={(day) => openDay(day.key)}
             now={new Date()}
           />
@@ -468,20 +883,21 @@ export default function CalendarPage() {
           <MonthGrid
             rows={rows}
             selectedKey={selectedKey}
+            visible={visibleLayers}
             onSelect={openItem}
             onOpenDay={(day) => openDay(day.key)}
           />
         ) : null}
       </div>
 
-      {view === 'day' && lens?.outsideItems.length ? (
+      {view === 'day' && dayVisibleOutside.length ? (
         <section className="calendar-day ins-list-section" aria-label="Outside the workday">
           <header>
             <h2>Outside the workday</h2>
-            <span className="calendar-day-count">{lens.outsideItems.length}</span>
+            <span className="calendar-day-count">{dayVisibleOutside.length}</span>
           </header>
           <p className="calendar-policy">Listed for the whole day, but not counted in capacity.</p>
-          <div className="calendar-list ins-object-list">{lens.outsideItems.map(renderRow)}</div>
+          <div className="calendar-list ins-object-list">{dayVisibleOutside.map(renderRow)}</div>
         </section>
       ) : null}
 

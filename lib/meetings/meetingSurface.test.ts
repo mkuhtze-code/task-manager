@@ -32,6 +32,7 @@ describe('meeting commitment lifecycle', () => {
     expect(model.upcoming).toEqual([]);
     expect(model.flexible).toEqual([]);
     expect(model.past).toEqual([]);
+    expect(model.toClose).toEqual([]);
     expect(model.rows['meeting-1']).toBeUndefined();
   });
 
@@ -59,5 +60,79 @@ describe('meeting commitment lifecycle', () => {
     expect(model.past).toHaveLength(1);
     expect(model.rows['meeting-1']?.phaseLabel).toBe('Did not attend');
     expect(model.flexible).toEqual([]);
+  });
+});
+
+describe('the closed rule and To close', () => {
+  const afterTheMeeting = new Date('2026-12-06T00:00:00.000Z');
+
+  it('keeps a past record that is not marked done in To close', () => {
+    const model = buildMeetingsSurfaceModel({
+      meetings: [{ ...baseMeeting, status: 'scheduled' }],
+      now: afterTheMeeting,
+    });
+
+    expect(model.past).toHaveLength(1);
+    expect(model.toClose).toHaveLength(1);
+    // The group carries the reason, so the row keeps its quiet past pressure.
+    expect(model.rows['meeting-1']).toMatchObject({
+      phase: 'past',
+      phaseLabel: 'To close',
+      pressure: 'done',
+      closeReason: 'Not marked done',
+    });
+  });
+
+  it('keeps a done record with open actions in To close', () => {
+    const model = buildMeetingsSurfaceModel({
+      meetings: [{ ...baseMeeting, status: 'completed' }],
+      now: afterTheMeeting,
+      openActionsByMeeting: { 'meeting-1': 2 },
+    });
+
+    expect(model.toClose).toHaveLength(1);
+    expect(model.rows['meeting-1']).toMatchObject({
+      phaseLabel: 'Completed',
+      closeReason: '2 open actions',
+    });
+  });
+
+  it('closes a done record with no open actions into Earlier', () => {
+    const model = buildMeetingsSurfaceModel({
+      meetings: [{ ...baseMeeting, status: 'completed' }],
+      now: afterTheMeeting,
+    });
+
+    expect(model.toClose).toEqual([]);
+    expect(model.past).toHaveLength(1);
+    expect(model.rows['meeting-1']?.closeReason).toBeNull();
+  });
+
+  it('treats a no-show with an open action as not closed', () => {
+    const model = buildMeetingsSurfaceModel({
+      meetings: [{ ...baseMeeting, status: 'no_show' }],
+      now: afterTheMeeting,
+      openActionsByMeeting: { 'meeting-1': 1 },
+    });
+
+    expect(model.toClose).toHaveLength(1);
+    expect(model.rows['meeting-1']).toMatchObject({
+      phaseLabel: 'Did not attend',
+      closeReason: '1 open action',
+    });
+  });
+
+  it('takes a future record marked done out of Ahead at once', () => {
+    const model = buildMeetingsSurfaceModel({
+      meetings: [
+        { ...baseMeeting, start_time: '2026-12-09T01:00:00.000Z', status: 'completed' },
+      ],
+      now: afterTheMeeting,
+      openActionsByMeeting: { 'meeting-1': 1 },
+    });
+
+    expect(model.upcoming).toEqual([]);
+    expect(model.past).toHaveLength(1);
+    expect(model.toClose).toHaveLength(1);
   });
 });

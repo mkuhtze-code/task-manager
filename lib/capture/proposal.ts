@@ -12,6 +12,15 @@ import { isEncounterCondition, isOutcomeCondition } from '@/lib/speech/semantic/
 import { linkConditionalProposals } from './dependencyLink';
 import { parseThought } from '@/lib/unifiedInput/parse';
 import { localDateStr } from '@/lib/timeFormat';
+import {
+  findLooseTime,
+  looseTimeImpliesToday,
+  type CaptureSchedule,
+} from './looseTime';
+import {
+  findLearnedTimePhrase,
+  type LearnedTimePhrase,
+} from './learnedTimePhrases';
 
 /**
  * Canonical proposal shape for every capture utterance.
@@ -304,13 +313,15 @@ function outcomeFor(proposals: CaptureProposalItem[], clarify = false): CaptureI
 }
 
 /** Map the existing deterministic speech result into the shared contract. */
-function inferredDayPartTime(value: string): string | null {
+function inferredDayPartTime(value: string, schedule?: CaptureSchedule | null): string | null {
   if (/\bafter\s+smoko\b/i.test(value)) return '10:00';
   if (/\b(?:this\s+)?morning\b/i.test(value)) return '09:00';
   if (/\b(?:midday|lunchtime|lunch)\b/i.test(value)) return '12:00';
   if (/\b(?:this\s+)?afternoon\b/i.test(value)) return '15:00';
   if (/\b(?:this\s+)?evening\b|\btonight\b|\blater\s+today\b/i.test(value)) return '18:00';
-  return null;
+  // Loose trade time: "first thing" and "end of the day" use the person's own
+  // work hours. Without work hours the clock stays empty.
+  return findLooseTime(value, schedule)?.clock ?? null;
 }
 
 function extractSourceLineEstimate(
@@ -372,6 +383,10 @@ function canonicalTaskFields(input: {
   temporalResolvedDate?: string | null;
   conditionRaw?: string;
   todayIso?: string;
+  /** The person's own work hours, for loose time phrases. */
+  schedule?: CaptureSchedule | null;
+  /** Time phrases the person has already corrected. */
+  learnedTimePhrases?: readonly LearnedTimePhrase[] | null;
 }): Pick<CaptureProposalItem, 'summary' | 'surfaceDate' | 'dueDate' | 'intendedTime' | 'timeRole' | 'triggerCondition' | 'estimateMins' | 'bookingAsAct'> {
   const source = input.sourceText?.trim() || input.title.trim();
   const temporalRaw = input.temporalRaw?.trim();
@@ -395,7 +410,10 @@ function canonicalTaskFields(input: {
     input.todayIso ?? localDateStr(new Date()),
   );
   const today = input.todayIso ?? localDateStr(new Date());
-  const implicitToday = /\b(?:this\s+(?:morning|afternoon|evening)|later\s+today|after\s+smoko|all\s+day\s+today)\b/i.test(itemText);
+  const implicitToday = /\b(?:this\s+(?:morning|afternoon|evening)|later\s+today|after\s+smoko|all\s+day\s+today)\b/i.test(itemText) ||
+    looseTimeImpliesToday(itemText);
+  // A time the person already corrected wins over a fresh guess.
+  const learnedTime = findLearnedTimePhrase(itemText, input.learnedTimePhrases);
   const resolvedDate = conditional || bookingAsAct
     ? null
     : resolveCaptureDueDate(
@@ -434,7 +452,9 @@ function canonicalTaskFields(input: {
     summary: preservedSummary,
     surfaceDate: conditional || bookingAsAct ? null : scheduling.surfaceDate,
     dueDate: conditional || bookingAsAct ? null : scheduling.dueDate,
-    intendedTime: conditional || bookingAsAct ? null : (parsed.time?.label ?? inferredDayPartTime(itemText)),
+    intendedTime: conditional || bookingAsAct
+      ? null
+      : (learnedTime?.time ?? parsed.time?.label ?? inferredDayPartTime(itemText, input.schedule)),
     timeRole,
     bookingAsAct,
     triggerCondition,
@@ -445,6 +465,10 @@ function canonicalTaskFields(input: {
 export function speechResultToCaptureInterpretation(
   result: SpeechCaptureLike,
   todayIso?: string,
+  options?: {
+    schedule?: CaptureSchedule | null;
+    learnedTimePhrases?: readonly LearnedTimePhrase[] | null;
+  },
 ): CaptureInterpretation {
   const acts = result.pipeline?.interpretation?.semantic?.acts ?? [];
   const actById = new Map(acts.map((act) => [act.id, act]));
@@ -474,6 +498,8 @@ export function speechResultToCaptureInterpretation(
       temporalResolvedDate: proposal.temporalResolvedDate ?? act?.temporalResolvedDate ?? null,
       conditionRaw: proposal.conditionRaw,
       todayIso,
+      schedule: options?.schedule ?? null,
+      learnedTimePhrases: options?.learnedTimePhrases ?? null,
     });
     const sourceLineEstimate = extractSourceLineEstimate(result.rawText, [
       act?.rawSpan,

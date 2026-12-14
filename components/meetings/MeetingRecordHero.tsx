@@ -3,6 +3,8 @@
 import Link from 'next/link';
 
 export type MeetingRecordHeroProps = {
+  /** The two shapes share one record. An appointment brief is shorter. */
+  shape?: 'meeting' | 'appointment';
   windowLabel: string;
   locationText: string | null;
   jobName: string | null;
@@ -32,6 +34,7 @@ function label(value: string | null): string | null {
  * paper, so a Meeting reads as the same object as a Job, task or trip.
  */
 export default function MeetingRecordHero({
+  shape = 'meeting',
   windowLabel,
   locationText,
   jobName,
@@ -47,14 +50,16 @@ export default function MeetingRecordHero({
 }: MeetingRecordHeroProps) {
   const kindLabel = label(kind);
   const statusLabel = label(status);
+  const isAppointment = shape === 'appointment';
+  const panelLabel = isAppointment ? 'Appointment brief' : 'Conversation record';
 
   return (
     <section
       className="meeting-record-hero ins-detail-identity-panel"
-      aria-label="Conversation record"
+      aria-label={panelLabel}
     >
       <div className="meeting-record-hero__identity">
-        <p className="meeting-record-hero__kicker">Conversation record</p>
+        <p className="meeting-record-hero__kicker">{panelLabel}</p>
         <p className="meeting-record-hero__context">
           <span>{windowLabel}</span>
           {locationText ? <span>{locationText}</span> : null}

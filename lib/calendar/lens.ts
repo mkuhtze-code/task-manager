@@ -14,6 +14,7 @@ import {
   overlapMinutes,
   type DayCommitment,
 } from '@/lib/calendar/planning';
+import type { CalendarLayer } from '@/lib/calendar/layers';
 
 export type CalendarLensEvent = {
   id: string;
@@ -35,12 +36,40 @@ export type CalendarLensMeeting = {
   location_text?: string | null;
   notes?: string | null;
   status?: string | null;
+  /** Version stamp the revision endpoint checks before it saves. */
+  updated_at?: string | null;
+};
+
+/** An open task, placed on the day it first surfaces. A task is a marker. */
+export type CalendarLensTask = {
+  id: string;
+  text: string;
+  surface_date: string | null;
+  due_date?: string | null;
+  intended_time: string | null;
+  estimate_mins?: number | null;
+  status?: string | null;
+  time_role?: string | null;
+  job_id?: string | null;
+  location_text?: string | null;
+};
+
+/** A job is a dated container. It reads as a band, not a block of hours. */
+export type CalendarLensJob = {
+  id: string;
+  name: string;
+  client?: string | null;
+  location_text?: string | null;
+  scheduled_date?: string | null;
 };
 
 export type CalendarLensItem = {
   key: string;
   recordId: string;
   origin: 'calendar' | 'dokkit';
+  layer: CalendarLayer;
+  /** A block holds time. A marker is a task. A band is a dated job. */
+  kind: 'block' | 'marker' | 'band';
   title: string;
   startAt: Date;
   endAt: Date;
@@ -55,6 +84,8 @@ export type CalendarLensItem = {
   minutes: number;
   /** The whole block length, including time outside the work window. */
   durationMins: number;
+  /** A task's expected effort. It does not reserve calendar time. */
+  estimateMins: number | null;
 };
 
 export type CalendarDayLens = {
@@ -110,6 +141,8 @@ function toLensItem(
     key: `${date}:${commitment.key}`,
     recordId: commitment.recordId,
     origin: commitment.origin,
+    layer: commitment.origin === 'calendar' ? 'external' : 'meetings',
+    kind: 'block',
     title: commitment.title,
     startAt: commitment.start,
     endAt: commitment.end,
@@ -121,6 +154,80 @@ function toLensItem(
     description: commitment.description,
     minutes: overlapMinutes(commitment.start, commitment.end, windowStart, windowEnd),
     durationMins: commitment.durationMins,
+    estimateMins: null,
+  };
+}
+
+/** Clock text from a task's intended time. Null means the task has no time. */
+function clockMinutes(value: string | null | undefined): number | null {
+  if (!value) return null;
+  const match = /^(\d{1,2}):(\d{2})/.exec(value.trim());
+  if (!match) return null;
+  const hours = Number(match[1]);
+  const mins = Number(match[2]);
+  if (hours > 23 || mins > 59) return null;
+  return hours * 60 + mins;
+}
+
+/**
+ * A task belongs to the day it first surfaces. Its intended time places the
+ * marker. With no time it joins the all-day row, because a guessed time would
+ * invent a commitment the person never made.
+ */
+function taskItem(
+  task: CalendarLensTask,
+  dayStart: Date,
+  date: string
+): CalendarLensItem | null {
+  if (task.status === 'done') return null;
+  // A conditional act waits for its trigger. It is not work you can place yet.
+  if (task.time_role === 'conditional') return null;
+  if ((task.surface_date ?? task.due_date ?? null) !== date) return null;
+
+  const minutes = clockMinutes(task.intended_time);
+  const startAt = minutes === null ? dayStart : atMinutes(dayStart, minutes);
+  return {
+    key: `${date}:task-${task.id}`,
+    recordId: task.id,
+    origin: 'dokkit',
+    layer: 'tasks',
+    kind: 'marker',
+    title: task.text?.trim() || 'Task',
+    startAt,
+    endAt: startAt,
+    allDay: minutes === null,
+    readOnly: false,
+    href: '/today',
+    location: task.location_text ?? null,
+    status: 'confirmed',
+    description: null,
+    minutes: 0,
+    durationMins: 0,
+    estimateMins: Math.max(0, task.estimate_mins ?? 0) || null,
+  };
+}
+
+/** A job is a date band. It adds a commitment, never a number of hours. */
+function jobItem(job: CalendarLensJob, dayStart: Date, date: string): CalendarLensItem | null {
+  if (job.scheduled_date !== date) return null;
+  return {
+    key: `${date}:job-${job.id}`,
+    recordId: job.id,
+    origin: 'dokkit',
+    layer: 'jobs',
+    kind: 'band',
+    title: job.name?.trim() || 'Job',
+    startAt: dayStart,
+    endAt: dayStart,
+    allDay: true,
+    readOnly: false,
+    href: `/jobs/${job.id}`,
+    location: job.location_text ?? null,
+    status: 'confirmed',
+    description: job.client?.trim() ? `Client · ${job.client.trim()}` : null,
+    minutes: 0,
+    durationMins: 0,
+    estimateMins: null,
   };
 }
 
@@ -131,6 +238,8 @@ export function buildDayLens(input: {
   date: string;
   events?: CalendarLensEvent[];
   meetings?: CalendarLensMeeting[];
+  tasks?: CalendarLensTask[];
+  jobs?: CalendarLensJob[];
   workStartMins: number;
   workEndMins: number;
 }): CalendarDayLens {
@@ -155,6 +264,16 @@ export function buildDayLens(input: {
     const item = toLensItem(commitment, windowStart, windowEnd, input.date);
     (item.minutes > 0 ? items : outsideItems).push(item);
   }
+  // Markers and bands are commitments without counted hours. They belong in
+  // the day read even when their time sits outside the work window.
+  for (const task of input.tasks ?? []) {
+    const item = taskItem(task, dayStart, input.date);
+    if (item) items.push(item);
+  }
+  for (const job of input.jobs ?? []) {
+    const item = jobItem(job, dayStart, input.date);
+    if (item) items.push(item);
+  }
   items.sort(byStart);
   outsideItems.sort(byStart);
 
@@ -167,8 +286,8 @@ export function buildDayLens(input: {
     blockedMins,
     availableMins: Math.max(0, windowMins - blockedMins),
     windowMins,
-    providerCount: items.filter((item) => item.origin === 'calendar').length,
-    meetingCount: items.filter((item) => item.origin === 'dokkit').length,
+    providerCount: items.filter((item) => item.layer === 'external').length,
+    meetingCount: items.filter((item) => item.layer === 'meetings').length,
     excludedMirrorCount: set.excludedMirrorCount,
   };
 }
@@ -178,6 +297,8 @@ export function buildWeekLoads(input: {
   dates: string[];
   events?: CalendarLensEvent[];
   meetings?: CalendarLensMeeting[];
+  tasks?: CalendarLensTask[];
+  jobs?: CalendarLensJob[];
   workStartMins: number;
   workEndMins: number;
 }): CalendarDayLoad[] {

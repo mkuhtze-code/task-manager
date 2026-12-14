@@ -28,6 +28,11 @@ export type MeetingRowModel = {
   hasNotes: boolean;
   hasSummary: boolean;
   openActionCount: number;
+  /**
+   * Why a past record is still not closed: "Not marked done" or
+   * "2 open actions". Null for a live record and for a closed one.
+   */
+  closeReason: string | null;
   /** True when something still needs follow-through. */
   leavesBehind: boolean;
   /**
@@ -47,8 +52,12 @@ export type MeetingsSurfaceModel = {
   upcoming: Meeting[];
   flexible: Meeting[];
   past: Meeting[];
-  /** Past meetings with open follow-ups — deserve attention. */
-  pastNeedingFollowUp: Meeting[];
+  /**
+   * Past records that are not closed: not marked done, marked done with open
+   * actions, or a no-show with open actions. A cancelled record never
+   * appears — it is removed, not closed.
+   */
+  toClose: Meeting[];
   /** Meetings that start or are live today (excludes flexible). */
   todayLoadMins: number;
   openLoopCount: number;
@@ -87,6 +96,10 @@ function fmtDur(mins: number): string {
 }
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
+const MONTHS = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+] as const;
 
 function dayDelta(from: Date, toYmd: string): number | null {
   const [y, mo, d] = toYmd.split('-').map(Number);
@@ -109,7 +122,7 @@ function relativeDayLabel(now: Date, startMs: number): string {
     return WEEKDAYS[new Date(startMs).getDay()];
   }
   const d = new Date(startMs);
-  return `${d.getDate()} ${WEEKDAYS[d.getDay()]}`;
+  return `${WEEKDAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
 }
 
 function buildRelativeLine(
@@ -159,6 +172,32 @@ function buildRelativeLine(
 }
 
 /**
+ * The done gate. A record is closed when it is completed or a no-show AND
+ * every action has a task. A cancelled record is removed, so it is neither
+ * closed nor open.
+ */
+function isClosedCommitment(
+  meeting: Pick<Meeting, 'status'>,
+  openActionCount: number
+): boolean {
+  return (
+    (meeting.status === 'completed' || meeting.status === 'no_show') &&
+    openActionCount === 0
+  );
+}
+
+function closeReasonFor(
+  meeting: Pick<Meeting, 'status'>,
+  openActionCount: number
+): string | null {
+  if (isClosedCommitment(meeting, openActionCount)) return null;
+  if (meeting.status === 'completed' || meeting.status === 'no_show') {
+    return `${openActionCount} open action${openActionCount === 1 ? '' : 's'}`;
+  }
+  return 'Not marked done';
+}
+
+/**
  * Classify one meeting relative to now.
  */
 export function classifyMeeting(
@@ -179,6 +218,7 @@ export function classifyMeeting(
     hasNotes,
     hasSummary,
     openActionCount,
+    closeReason: null as string | null,
     leavesBehind,
   };
 
@@ -187,7 +227,7 @@ export function classifyMeeting(
     const validStart = startMs !== null && Number.isFinite(startMs);
     const endMs = validStart ? startMs + durationMins * 60000 : null;
     const rel = validStart ? buildRelativeLine('past', startMs, endMs, nowMs, now) : { line: 'Completed', minsToBoundary: null };
-    return { ...base, phase: 'past', phaseLabel: meeting.status === 'no_show' ? 'Did not attend' : 'Completed', pressure: openActionCount > 0 ? 'open' : 'done', startMs: validStart ? startMs : null, endMs, relativeLine: rel.line, minsToBoundary: null };
+    return { ...base, phase: 'past', phaseLabel: meeting.status === 'no_show' ? 'Did not attend' : 'Completed', pressure: openActionCount > 0 ? 'open' : 'done', startMs: validStart ? startMs : null, endMs, relativeLine: rel.line, minsToBoundary: null, closeReason: closeReasonFor(meeting, openActionCount) };
   }
 
   if (!meeting.start_time) {
@@ -195,7 +235,7 @@ export function classifyMeeting(
       ...base,
       phase: 'flexible',
       phaseLabel: 'Unscheduled',
-      pressure: openActionCount > 0 ? 'open' : 'open',
+      pressure: 'open',
       startMs: null,
       endMs: null,
       relativeLine: 'No fixed time',
@@ -240,12 +280,15 @@ export function classifyMeeting(
     return {
       ...base,
       phase: 'past',
-      phaseLabel: openActionCount > 0 ? 'Needs follow-up' : 'Past',
+      // Time alone moves a record into To close. Done moves it out of the day.
+      // The group carries the reason; the row keeps its quiet past pressure.
+      phaseLabel: 'To close',
       pressure: openActionCount > 0 ? 'open' : 'done',
       startMs,
       endMs,
       relativeLine: rel.line,
       minsToBoundary: null,
+      closeReason: closeReasonFor(meeting, openActionCount),
     };
   }
 
@@ -355,8 +398,8 @@ export function buildMeetingsSurfaceModel(params: {
   flexible.sort(sortByStart);
   past.sort(sortPast);
 
-  const pastNeedingFollowUp = past.filter(
-    (m) => (rows[m.id]?.openActionCount ?? 0) > 0
+  const toClose = past.filter(
+    (m) => !isClosedCommitment(m, rows[m.id]?.openActionCount ?? 0)
   );
 
   const todayLoadMins = [...live, ...today].reduce(
@@ -419,8 +462,8 @@ export function buildMeetingsSurfaceModel(params: {
       : nextLabel
         ? `Next · ${nextLabel}`
         : 'Nothing today';
-  } else if (pastNeedingFollowUp.length > 0) {
-    pulseTitle = 'Follow-ups waiting';
+  } else if (toClose.length > 0) {
+    pulseTitle = 'Records to close';
     pulseMeta = `${openLoopCount} open from earlier conversations`;
     pulseAttention = true;
   } else if (past.length > 0) {
@@ -481,7 +524,7 @@ export function buildMeetingsSurfaceModel(params: {
     upcoming,
     flexible,
     past,
-    pastNeedingFollowUp,
+    toClose,
     todayLoadMins,
     openLoopCount,
     next,

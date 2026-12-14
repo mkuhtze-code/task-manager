@@ -29,6 +29,7 @@ describe('speech learned-rule mirror', () => {
         target_token: 'Hobson St',
         origin: 'explicit_correction',
         evidence_count: 2,
+        kind: 'word',
       },
     ]);
   });
@@ -82,6 +83,7 @@ describe('speech learned-rule mirror', () => {
         target_token: 'Riverside',
         origin: 'name_alias',
         evidence_count: 1,
+        kind: 'name',
       },
     ]);
   });

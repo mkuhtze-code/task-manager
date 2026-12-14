@@ -192,6 +192,7 @@ describe('learned lexicon: conflict and shape rules', () => {
       target_token: 'Henderson',
       origin: 'explicit_correction',
       evidence_count: 2,
+      kind: 'word',
     });
   });
 

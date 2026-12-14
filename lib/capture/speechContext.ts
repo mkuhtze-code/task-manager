@@ -7,6 +7,11 @@ export type CaptureSpeechContextInput = {
   places?: SavedPlace[];
   tasks?: CaptureGraphTask[];
   meetings?: Array<{ id: string; text: string }>;
+  /**
+   * People the workspace already holds: job clients, meeting participants and
+   * team members. Empty when no real source supplied them.
+   */
+  people?: Array<{ id: string; name: string; aliases?: string[] }>;
   focusJobId?: string | null;
 };
 
@@ -66,12 +71,21 @@ export function buildCaptureSpeechContext(
     kind: 'meeting' as const,
   }));
 
+  const people = (input.people ?? [])
+    .filter((person) => !!person.name.trim())
+    .map((person) => ({
+      id: person.id,
+      label: person.name,
+      kind: 'person' as const,
+      aliases: uniqueTerms([person.name, ...(person.aliases ?? [])]),
+    }));
+
   return {
     jobs,
     tasks,
     places,
     meetings,
-    people: [],
+    people,
     focusEntityIds: input.focusJobId ? [input.focusJobId] : undefined,
   };
 }
