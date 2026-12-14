@@ -25,14 +25,16 @@ export function TodayLiveShell({
   ...dayObjectProps
 }: TodayLiveShellProps) {
   const transitionContext = useSurfaceTransitionAssessment(null, true);
-  // Today first, the next commitment named, the rest of the day below.
+  // The desktop header already names the next commitment under "Next up".
+  // This line belongs to the mobile layout, where the header does not.
   const nextCommitment = useMemo(() => {
+    if (dayObjectProps.isDesktop) return null;
     const nowMs = Date.now();
     const upcoming = (dayObjectProps.commitments ?? [])
       .filter((item) => !item.all_day && new Date(item.end_at).getTime() > nowMs)
       .sort((a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime());
     return upcoming[0] ?? null;
-  }, [dayObjectProps.commitments]);
+  }, [dayObjectProps.isDesktop, dayObjectProps.commitments]);
   return (
     <div className="today-live-shell" data-testid="today-live-shell">
       {travelRegimeLabel && travelTripId && travelTripName ? (
