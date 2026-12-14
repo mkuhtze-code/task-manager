@@ -18,6 +18,19 @@ export type CommitmentProjection = {
   href: string | null; externalUrl: string | null; editable: boolean;
 };
 const KINDS = new Set<CommitmentKind>(['appointment', 'meeting', 'call', 'inspection', 'event', 'booking', 'other']);
+const KIND_LABELS: Record<CommitmentKind, string> = {
+  appointment: 'Appointment',
+  meeting: 'Meeting',
+  call: 'Call',
+  inspection: 'Inspection',
+  event: 'Event',
+  booking: 'Booking',
+  other: 'Commitment',
+};
+/** The row label for a commitment kind. A missing kind reads as a meeting. */
+export function commitmentKindLabel(kind: string | null | undefined): string {
+  return kind && kind in KIND_LABELS ? KIND_LABELS[kind as CommitmentKind] : KIND_LABELS.meeting;
+}
 const STATUSES = new Set<CommitmentStatus>(['scheduled', 'tentative', 'completed', 'cancelled', 'no_show']);
 function validIso(value: string | null | undefined): string | null {
   if (!value) return null;

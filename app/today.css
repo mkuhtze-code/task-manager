@@ -530,6 +530,48 @@
   font-weight: 650;
 }
 
+.today-period-board__commitment-kind {
+  margin-left: 8px;
+  color: var(--ink-muted);
+  font-size: 9px;
+  font-weight: 780;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+/* The next commitment is named above the day, then the rest follows. */
+.today-next-commitment {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.today-next-commitment__label {
+  color: var(--ink-muted);
+  font-size: 9px;
+  font-weight: 820;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+
+.today-next-commitment strong {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 740;
+  line-height: 1.35;
+}
+
+.today-next-commitment small {
+  color: var(--ink-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+a.today-next-commitment strong { text-decoration: none; }
+
 /* ── Anchor, reminders and review keep the same quiet card grammar ── */
 
 .today-period-board__all-day-work {
