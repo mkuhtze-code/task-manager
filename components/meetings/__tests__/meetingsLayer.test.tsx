@@ -86,6 +86,74 @@ describe('Meetings layer contract', () => {
     expect(onEdit).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps a past record past when it still has open actions', () => {
+    const { container } = render(
+      <MeetingObjectLink
+        meeting={{ ...meeting, status: 'completed' }}
+        jobName={null}
+        pressure="open"
+        phase="past"
+        openActionCount={1}
+        closeReason="1 open action"
+        timeWindow="Yesterday · 45m"
+      />
+    );
+
+    const row = container.querySelector('a.ins-object-row');
+    expect(row?.getAttribute('data-object-state')).toBe('past');
+    const label = row?.getAttribute('aria-label') ?? '';
+    expect(label).toContain('past');
+    expect(label).not.toContain('upcoming');
+    expect(label).toContain('1 open action');
+    expect(container.textContent).toContain('1 open action');
+  });
+
+  it('states why a past record sits in To close', () => {
+    const { container } = render(
+      <MeetingObjectLink
+        meeting={{ ...meeting, status: 'scheduled' }}
+        jobName={null}
+        pressure="open"
+        openActionCount={0}
+        closeReason="Not marked done"
+        timeWindow="Yesterday · 45m"
+      />
+    );
+
+    expect(container.textContent).toContain('Not marked done');
+    expect(
+      container
+        .querySelector('[data-experience-object="meeting"]')
+        ?.getAttribute('aria-label')
+    ).toContain('Yesterday · 45m');
+  });
+
+  it('names the short appointment brief by its shape', () => {
+    const { container } = render(
+      <MeetingRecordHero
+        shape="appointment"
+        windowLabel="9:30–10:15"
+        locationText="Bramble Close, Bath"
+        jobName="Bramble Close bathroom"
+        jobHref="/jobs/job-1"
+        kind="appointment"
+        status="scheduled"
+        attendeeCount={0}
+        observationCount={0}
+        decisionCount={0}
+        actionCount={0}
+        openActionCount={0}
+        onEdit={() => {}}
+      />
+    );
+
+    const panel = container.querySelector('.meeting-record-hero.ins-detail-identity-panel');
+    expect(panel?.getAttribute('aria-label')).toBe('Appointment brief');
+    expect(panel?.textContent).toContain('Appointment brief');
+    expect(panel?.textContent).toContain('9:30–10:15');
+    expect(panel?.textContent).toContain('Bramble Close, Bath');
+  });
+
   it('keeps the page title in the detail header and the panel free of a second title', () => {
     const detail = read('app/meetings/[meetingId]/page.tsx');
     expect(detail).toContain('<h1 className="app-title meeting-detail-title">{meeting.text || \'Meeting\'}</h1>');

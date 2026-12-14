@@ -10,6 +10,7 @@ import { fmtClock, fmtMins, localDateStr } from '@/lib/timeFormat';
 import type { LiveDayPlan } from '@/lib/thinking/v3/liveDay';
 import { isWaitingForTrigger, type Task } from '@/lib/taskTypes';
 import { deriveTodayCommitmentTransitions } from '@/lib/today/todayCommitmentTransitions';
+import { commitmentKindLabel } from '@/lib/commitments/project';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
 
@@ -393,7 +394,9 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                     if (entry.kind === 'commitment') {
                       const item = entry.item;
                       const arrival = arrivalLabel(item.id, item.kind === 'travel' || Boolean(item.detail));
-                      const content = <><span>{clockLabel(item.start_at, item.timeLabel)}</span><strong>{item.title}</strong><small>{item.status === 'done' ? 'Done' : fmtMins(commitmentDurationMins(item))}{item.detail ? ` · ${item.detail}` : ''}{arrival ? <span className="today-period-board__arrival" data-status={transitionByTarget.get(item.id)?.status}> · {arrival}</span> : null}</small></>;
+                      // The kind sets the row label; the job and place set the detail line.
+                      const kindLabel = item.kind === 'meeting' ? commitmentKindLabel(item.commitmentType) : null;
+                      const content = <><span>{clockLabel(item.start_at, item.timeLabel)}</span><strong>{item.title}{kindLabel ? <span className="today-period-board__commitment-kind">{kindLabel}</span> : null}</strong><small>{item.status === 'done' ? 'Done' : fmtMins(commitmentDurationMins(item))}{item.jobLabel ? ` · ${item.jobLabel}` : ''}{item.detail ? ` · ${item.detail}` : ''}{arrival ? <span className="today-period-board__arrival" data-status={transitionByTarget.get(item.id)?.status}> · {arrival}</span> : null}</small></>;
                       return (
                         <div key={entry.id} className="today-period-board__commitment-entry">
                           {item.href
