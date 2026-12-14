@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import InviteMemberForm from './InviteMemberForm';
 import TaskOffersCard from './TaskOffersCard';
+import TeamWorkCard from './TeamWorkCard';
 import { authedSend } from '@/lib/authedFetch';
 import type {
   TeamActivityEntry,
@@ -55,6 +56,10 @@ function activityText(entry: TeamActivityEntry): string {
       return `${actor} declined a task from ${target}.`;
     case 'task_offer_cancelled':
       return `${actor} cancelled the task offer to ${target}.`;
+    case 'work_assigned':
+      return `${actor} gave ${target} work.`;
+    case 'work_cancelled':
+      return `${actor} cancelled work for ${target}.`;
   }
 }
 
@@ -302,6 +307,13 @@ export default function TeamDetailView({
       </section>
 
       <TaskOffersCard
+        teamId={team.id}
+        viewerId={viewerId}
+        canManage={team.canManageMembers}
+        members={team.members}
+      />
+
+      <TeamWorkCard
         teamId={team.id}
         viewerId={viewerId}
         canManage={team.canManageMembers}

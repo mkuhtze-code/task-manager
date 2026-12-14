@@ -66,6 +66,8 @@ const ACTIVITY_ACTIONS = new Set<string>([
   'task_offer_accepted',
   'task_offer_declined',
   'task_offer_cancelled',
+  'work_assigned',
+  'work_cancelled',
 ]);
 
 function isActivityAction(value: string): value is TeamActivityAction {

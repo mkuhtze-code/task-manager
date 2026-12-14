@@ -119,6 +119,31 @@ If you do not want the task, you can decline it. Nothing is added until you acce
   return { subject, html, text };
 }
 
+export function teamWorkAssigned(params: {
+  teamName: string;
+  title: string;
+  kind: 'job' | 'meeting';
+  fromName: string;
+  teamUrl: string;
+}): { subject: string; html: string; text: string } {
+  const noun = params.kind === 'job' ? 'job' : 'meeting';
+  const place = params.kind === 'job' ? 'Jobs' : 'Meetings';
+  const subject = `${params.fromName} gave you a ${noun} in ${params.teamName}`;
+  const text = `${params.fromName} gave you a ${noun} in ${params.teamName}:
+
+${params.title}
+
+It is now in your ${place} list:
+${params.teamUrl}`;
+  const html = wrap(`
+<h2 style="font-size:16px;font-weight:600;">${escapeHtml(params.fromName)} gave you a ${noun}</h2>
+<p><strong>${escapeHtml(params.title)}</strong></p>
+<p>Team: ${escapeHtml(params.teamName)}. It is now in your ${place} list.</p>
+<p><a href="${escapeHtml(params.teamUrl)}" style="display:inline-block;padding:10px 16px;border-radius:6px;background:#1f5f8b;color:#fff;text-decoration:none;">Open the team</a></p>
+`);
+  return { subject, html, text };
+}
+
 export type ErrorDigestGroup = {
   route: string;
   message: string;

@@ -13,6 +13,7 @@ export {
   billingWelcomeUser,
   teamInviteUser,
   teamTaskOffer,
+  teamWorkAssigned,
   serverErrorDigestAdmin,
   serverErrorAlertAdmin,
   type ErrorDigestGroup,
