@@ -89,6 +89,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
   const [actions, setActions] = useState<MeetingAction[]>([]);
   const [media, setMedia] = useState<MeetingMedia[]>([]);
   const [notes, setNotes] = useState('');
+  const [clashRead, setClashRead] = useState<string | null>(null);
 
   const [addingPerson, setAddingPerson] = useState(false);
   const [addingDecision, setAddingDecision] = useState(false);
@@ -204,6 +205,61 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
     setDecisions(dec as MeetingDecision[]);
     setActions(act as MeetingAction[]);
     setMedia(med);
+
+    // Clash read for this meeting's day: does its time overlap another commitment?
+    if (m.start_time) {
+      const d = new Date(m.start_time);
+      const dayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate()).toISOString();
+      const dayEnd = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).toISOString();
+      const [meetRes, evRes] = await Promise.all([
+        supabase
+          .from('meetings')
+          .select('id, text, start_time, duration_mins')
+          .eq('user_id', userId)
+          .gte('start_time', dayStart)
+          .lt('start_time', dayEnd),
+        supabase
+          .from('calendar_events')
+          .select('title, start_at, end_at')
+          .eq('user_id', userId)
+          .lt('start_at', dayEnd)
+          .gt('end_at', dayStart),
+      ]);
+      if (meetRes.error || evRes.error) {
+        setClashRead(null);
+      } else {
+        const otherMeetings = ((meetRes.data as any[]) || []).filter((x) => x.id !== meetingId);
+        const events = (evRes.data as any[]) || [];
+        const start = new Date(m.start_time).getTime();
+        const dur = typeof m.duration_mins === 'number' ? m.duration_mins : 0;
+        const end = start + dur * 60 * 1000;
+        let clash: string | null = null;
+        for (const o of otherMeetings) {
+          if (!o.start_time) continue;
+          const oStart = new Date(o.start_time).getTime();
+          const oDur = typeof o.duration_mins === 'number' ? o.duration_mins : 0;
+          const oEnd = oStart + oDur * 60 * 1000;
+          if (start < oEnd && oStart < end) {
+            clash = (o.text || 'Another commitment').trim() || 'Another commitment';
+            break;
+          }
+        }
+        if (!clash) {
+          for (const e of events) {
+            const eStart = new Date(e.start_at).getTime();
+            const eEnd = new Date(e.end_at).getTime();
+            if (start < eEnd && eStart < end) {
+              clash = (e.title || 'An Outlook event').trim() || 'An Outlook event';
+              break;
+            }
+          }
+        }
+        setClashRead(clash ? `Clashes with ${clash}` : 'No clash on this day');
+      }
+    } else {
+      setClashRead(null);
+    }
+
     setLoading(false);
 
     const { data: jobRows } = await supabase
@@ -747,6 +803,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
           locationText={meeting.location_text}
           joinUrl={meeting.join_url ?? null}
           joinLink={meeting.join_link ?? null}
+          clashRead={clashRead}
           jobName={jobName}
           jobHref={jobName && meeting.job_id ? `/jobs/${meeting.job_id}` : null}
           kind={meeting.kind ?? 'meeting'}

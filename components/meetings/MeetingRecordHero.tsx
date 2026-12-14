@@ -10,6 +10,10 @@ export type MeetingRecordHeroProps = {
   joinUrl?: string | null;
   joinLink?: string | null;
   joinHref?: string | null;
+  clashRead?: string | null;
+  clashText?: string | null;
+  clash?: string | null;
+  clashSummary?: string | null;
   jobName: string | null;
   jobHref: string | null;
   kind: string | null;
@@ -43,6 +47,10 @@ export default function MeetingRecordHero({
   joinUrl,
   joinLink,
   joinHref,
+  clashRead,
+  clashText,
+  clash,
+  clashSummary,
   jobName,
   jobHref,
   kind,
@@ -59,6 +67,7 @@ export default function MeetingRecordHero({
   const isAppointment = shape === 'appointment';
   const panelLabel = isAppointment ? 'Appointment brief' : 'Conversation record';
   const resolvedJoinUrl = joinUrl || joinLink || joinHref || null;
+  const resolvedClashRead = clashRead || clashText || clash || clashSummary || null;
   let safeJoinUrl: string | null = null;
   if (resolvedJoinUrl) {
     try {
@@ -80,6 +89,7 @@ export default function MeetingRecordHero({
           <span>{windowLabel}</span>
           {locationText ? <span>{locationText}</span> : null}
           {safeJoinUrl ? <a href={safeJoinUrl} target="_blank" rel="noopener noreferrer">Join</a> : null}
+          {resolvedClashRead ? <span className="meeting-record-hero__clash">{resolvedClashRead}</span> : null}
           {jobName ? (
             jobHref ? <Link href={jobHref}>{jobName}</Link> : <span>{jobName}</span>
           ) : null}
