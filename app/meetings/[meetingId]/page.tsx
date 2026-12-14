@@ -53,6 +53,8 @@ import { authedFetch, authedPatch } from '@/lib/authedFetch';
 import { useTransitionImpactReview } from '@/hooks/useTransitionImpactReview';
 import { useSurfaceMode } from '@/hooks/useSurfaceMode';
 import { DesktopWorkspaceSlot } from '@/components/DesktopWorkspace';
+import MeetingNextStep from '@/components/meetings/MeetingNextStep';
+import { commitmentShape } from '@/lib/meetings/nextStep';
 
 export default function MeetingDetail({ params }: { params: { meetingId: string } }) {
   const meetingId = params.meetingId;
@@ -74,6 +76,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
   const [meeting, setMeeting] = useState<Meeting | null>(null);
   const [editingCommitment, setEditingCommitment] = useState(false);
   const [revisionSaving, setRevisionSaving] = useState(false);
+  const [markingDone, setMarkingDone] = useState(false);
   const [jobName, setJobName] = useState<string | null>(null);
   const [linkedJob, setLinkedJob] = useState<Job | null>(null);
   const [jobTasks, setJobTasks] = useState<{ id: string; text: string; status: string }[]>([]);
@@ -363,6 +366,31 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't save notes");
+    }
+  }
+
+  async function markDone() {
+    if (!meeting || markingDone) return;
+    if (!meeting.updated_at) {
+      setError('Reload this commitment before marking it done.');
+      return;
+    }
+    setMarkingDone(true);
+    setError(null);
+    try {
+      const result = await authedPatch(`/api/meetings/${meeting.id}`, {
+        expectedUpdatedAt: meeting.updated_at,
+        status: 'completed',
+      });
+      if (!result.meeting || !result.verified) {
+        throw new Error(result.error || 'The done change could not be verified.');
+      }
+      setMeeting(result.meeting as Meeting);
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't mark this commitment done");
+    } finally {
+      setMarkingDone(false);
     }
   }
 
@@ -657,6 +685,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
   }
 
   const mediaByObservation = groupMediaByObservation(media);
+  const meetingShape = commitmentShape(meeting.kind);
 
   return (
     <div className="app-shell meeting-detail-surface" data-meeting-id={meeting.id}>
@@ -700,20 +729,36 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
         <h1 className="app-title meeting-detail-title">{meeting.text || 'Meeting'}</h1>
       </div>
 
-      <MeetingRecordHero
-        windowLabel={fmtMeetingWindow(meeting.start_time, meeting.duration_mins)}
-        locationText={meeting.location_text}
-        jobName={jobName}
-        jobHref={jobName && meeting.job_id ? `/jobs/${meeting.job_id}` : null}
-        kind={meeting.kind ?? 'meeting'}
-        status={meeting.status ?? 'scheduled'}
-        attendeeCount={participants.length}
-        observationCount={observations.length}
-        decisionCount={decisions.length}
-        actionCount={actions.length}
-        openActionCount={actions.filter((action) => !action.task_id).length}
-        onEdit={() => setEditingCommitment(true)}
+      <MeetingNextStep
+        kind={meeting.kind}
+        status={meeting.status}
+        startTime={meeting.start_time}
+        durationMins={meeting.duration_mins}
+        markingDone={markingDone}
+        onMarkDone={() => void markDone()}
       />
+
+      <div id="meeting-brief" className="meeting-brief">
+        <MeetingRecordHero
+          shape={meetingShape}
+          windowLabel={fmtMeetingWindow(meeting.start_time, meeting.duration_mins)}
+          locationText={meeting.location_text}
+          jobName={jobName}
+          jobHref={jobName && meeting.job_id ? `/jobs/${meeting.job_id}` : null}
+          kind={meeting.kind ?? 'meeting'}
+          status={meeting.status ?? 'scheduled'}
+          attendeeCount={participants.length}
+          observationCount={observations.length}
+          decisionCount={decisions.length}
+          actionCount={actions.length}
+          openActionCount={actions.filter((action) => !action.task_id).length}
+          onEdit={() => setEditingCommitment(true)}
+        />
+        <MeetingTripPill
+          userId={session.user.id}
+          meetingStartIso={meeting.start_time}
+        />
+      </div>
 
       <div className="content meeting-detail-content ins-detail-content">
         {error && (
@@ -984,11 +1029,6 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
           siblingMeetings={siblingMeetings}
           linking={linkingJob}
           onLinkJob={linkJob}
-        />
-
-        <MeetingTripPill
-          userId={session.user.id}
-          meetingStartIso={meeting.start_time}
         />
 
         <section id="meeting-freeform-notes" className="meeting-record-card ins-detail-section ins-detail-section--notes" aria-label="Meeting notes">

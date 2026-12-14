@@ -296,18 +296,18 @@ export default function MeetingsHome() {
 
   const sections = useMemo(() => {
     if (listFilter === 'past') {
-      const needing = filterBucket(surface.pastNeedingFollowUp);
+      const needing = filterBucket(surface.toClose);
       const rest = filterBucket(
         surface.past.filter(
-          (m) => !surface.pastNeedingFollowUp.some((x) => x.id === m.id)
+          (m) => !surface.toClose.some((x) => x.id === m.id)
         )
       );
       return [
         needing.length
           ? {
-              key: 'follow-up',
-              title: 'Needs follow-up',
-              lede: 'Still open from earlier conversations',
+              key: 'to-close',
+              title: 'To close',
+              lede: 'Past records that are not closed',
               items: needing,
             }
           : null,
@@ -315,7 +315,7 @@ export default function MeetingsHome() {
           ? {
               key: 'past',
               title: 'Earlier',
-              lede: 'What was said stays available',
+              lede: 'Closed records',
               items: rest,
             }
           : null,
@@ -385,12 +385,12 @@ export default function MeetingsHome() {
         lede: null,
         items: filterBucket(surface.flexible),
       },
-      surface.pastNeedingFollowUp.length
+      surface.toClose.length
         ? {
-            key: 'follow-up',
-            title: 'Needs follow-up',
-            lede: `${surface.openLoopCount} open`,
-            items: filterBucket(surface.pastNeedingFollowUp),
+            key: 'to-close',
+            title: 'To close',
+            lede: `${surface.toClose.length} not closed`,
+            items: filterBucket(surface.toClose),
           }
         : null,
       {
@@ -399,8 +399,7 @@ export default function MeetingsHome() {
         lede: null,
         items: filterBucket(
           surface.past.filter(
-            (m) =>
-              !surface.pastNeedingFollowUp.some((x) => x.id === m.id)
+            (m) => !surface.toClose.some((x) => x.id === m.id)
           )
         ),
       },
@@ -423,7 +422,7 @@ export default function MeetingsHome() {
   const totalVisible = sections.reduce((s, sec) => s + sec.items.length, 0) + (hasVisibleCalendar ? visibleCalendarEvents.length : 0);
 
   const registerMeetings = useMemo(() => {
-    const ordered = [...surface.live, ...surface.today, ...surface.upcoming, ...surface.flexible, ...surface.pastNeedingFollowUp, ...surface.past];
+    const ordered = [...surface.live, ...surface.today, ...surface.upcoming, ...surface.flexible, ...surface.toClose, ...surface.past];
     const seen = new Set<string>();
     return ordered.filter((meeting) => {
       if (seen.has(meeting.id) || !matchesSearch(meeting)) return false;
@@ -451,7 +450,9 @@ export default function MeetingsHome() {
         meeting={m}
         jobName={jobName(m.job_id)}
         pressure={row?.pressure ?? 'later'}
+        phase={row?.phase ?? null}
         openActionCount={row?.openActionCount ?? 0}
+        closeReason={row?.closeReason ?? null}
         timeWindow={fmtMeetingWindow(m.start_time, m.duration_mins)}
         relativeLine={row?.relativeLine}
         hasNotes={Boolean(row?.hasNotes)}
