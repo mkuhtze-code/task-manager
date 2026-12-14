@@ -19,6 +19,9 @@ type MeetingObjectLinkProps = {
   relativeLine?: string | null;
   hasNotes?: boolean;
   hasSummary?: boolean;
+  /** Closes the record from the list. Omit it when the record needs no done tap. */
+  onMarkDone?: () => void;
+  markingDone?: boolean;
 };
 
 export default function MeetingObjectLink({
@@ -32,6 +35,8 @@ export default function MeetingObjectLink({
   relativeLine,
   hasNotes = false,
   hasSummary = false,
+  onMarkDone,
+  markingDone = false,
 }: MeetingObjectLinkProps) {
   // A past record stays past, whatever is still open. Pressure shapes the
   // state only before the day is over.
@@ -47,7 +52,7 @@ export default function MeetingObjectLink({
       ? ', ' + openActionCount + ' open action' + (openActionCount === 1 ? '' : 's')
       : hasNotes || hasSummary ? ', captured' : '';
 
-  return (
+  const row = (
     <ObjectRow
       href={'/meetings/' + meeting.id}
       ariaLabel={meeting.text + ', ' + stateLabel + ', ' + timeWindow + accessibleState}
@@ -61,5 +66,22 @@ export default function MeetingObjectLink({
       context={[jobName, meeting.location_text].filter(Boolean).join(' · ') || null}
       trailing={<span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>{kindLabel ? <span className="meeting-source-tag">{kindLabel}</span> : null}{meeting.source === 'outlook' ? <span className="meeting-source-tag" title="Outlook calendar" aria-label="From Outlook">Outlook</span> : null}</span>}
     />
+  );
+
+  // The row is a link, so the done tap sits beside it, never inside it.
+  if (!onMarkDone) return row;
+  return (
+    <div className="meeting-row-shell">
+      {row}
+      <button
+        type="button"
+        className="meeting-row-done"
+        disabled={markingDone}
+        aria-label={'Mark done: ' + (meeting.text || 'this record')}
+        onClick={onMarkDone}
+      >
+        {markingDone ? 'Marking…' : 'Mark done'}
+      </button>
+    </div>
   );
 }

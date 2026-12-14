@@ -25,6 +25,7 @@ import {
 } from '@/components/MeetingSheets';
 import { commitMeetingCreate } from '@/lib/offline/entityBridges';
 import { mutationNotice, retryQueuedMutations } from '@/lib/offline/recovery';
+import { authedPatch } from '@/lib/authedFetch';
 import { useEntitlements } from '@/hooks/useEntitlements';
 import { useProRedirect } from '@/hooks/useProRedirect';
 import { useNow } from '@/hooks/useNow';
@@ -66,6 +67,7 @@ export default function MeetingsHome() {
   >({});
   const [newMeetingOpen, setNewMeetingOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [markingDoneId, setMarkingDoneId] = useState<string | null>(null);
   const [listFilter, setListFilter] =
     useState<MeetingsListFilter>('all');
   const [search, setSearch] = useState('');
@@ -249,6 +251,34 @@ export default function MeetingsHome() {
       return;
     }
     await persist();
+  }
+
+  async function markDone(meeting: Meeting) {
+    if (!session || markingDoneId) return;
+    if (!meeting.updated_at) {
+      setError('Reload this record before marking it done.');
+      return;
+    }
+    setMarkingDoneId(meeting.id);
+    setError(null);
+    try {
+      const result = await authedPatch(`/api/meetings/${meeting.id}`, {
+        expectedUpdatedAt: meeting.updated_at,
+        status: 'completed',
+      });
+      if (!result.meeting || !result.verified) {
+        throw new Error(result.error || 'The done change could not be verified.');
+      }
+      setMeetings((rows) =>
+        rows.map((row) =>
+          row.id === meeting.id ? (result.meeting as Meeting) : row
+        )
+      );
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't mark this record done");
+    } finally {
+      setMarkingDoneId(null);
+    }
   }
 
   const jobName = useCallback(
@@ -452,6 +482,12 @@ export default function MeetingsHome() {
         relativeLine={row?.relativeLine}
         hasNotes={Boolean(row?.hasNotes)}
         hasSummary={Boolean(row?.hasSummary)}
+        onMarkDone={
+          row?.closeReason && m.status !== 'completed' && m.status !== 'no_show'
+            ? () => markDone(m)
+            : undefined
+        }
+        markingDone={markingDoneId === m.id}
       />
     );
   }

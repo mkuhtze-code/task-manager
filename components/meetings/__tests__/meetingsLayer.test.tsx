@@ -128,6 +128,54 @@ describe('Meetings layer contract', () => {
     ).toContain('Yesterday · 45m');
   });
 
+  it('offers the done tap beside a row, never inside its link', () => {
+    const onMarkDone = vi.fn();
+    const { container } = render(
+      <MeetingObjectLink
+        meeting={{ ...meeting, status: 'scheduled' }}
+        jobName={null}
+        pressure="done"
+        phase="past"
+        openActionCount={0}
+        closeReason="Not marked done"
+        timeWindow="Yesterday · 45m"
+        onMarkDone={onMarkDone}
+      />
+    );
+
+    const button = screen.getByRole('button', {
+      name: 'Mark done: Survey with the Bramble builder',
+    });
+    expect(button.closest('a')).toBeNull();
+    fireEvent.click(button);
+    expect(onMarkDone).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('a.ins-object-row')?.getAttribute('href')).toBe(
+      '/meetings/meeting-1'
+    );
+  });
+
+  it('shows no done tap when the row needs none', () => {
+    render(
+      <MeetingObjectLink
+        meeting={meeting}
+        jobName={null}
+        pressure="soon"
+        openActionCount={0}
+        timeWindow="9:30–10:15"
+      />
+    );
+
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('closes a waiting row from the list with its revision token', () => {
+    const page = read('app/meetings/page.tsx');
+    expect(page).toContain('authedPatch(`/api/meetings/${meeting.id}`');
+    expect(page).toContain('expectedUpdatedAt: meeting.updated_at');
+    expect(page).toContain("status: 'completed'");
+    expect(page).toContain('onMarkDone={');
+  });
+
   it('names the short appointment brief by its shape', () => {
     const { container } = render(
       <MeetingRecordHero

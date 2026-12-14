@@ -88,6 +88,48 @@
   border-top: 1px solid var(--line);
 }
 
+/* A row that still waits to close carries its own done tap, outside the link. */
+.meetings-shell .meeting-row-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  min-width: 0;
+  min-height: 64px;
+  border-bottom: 1px solid var(--line);
+}
+
+.meetings-shell .meeting-row-shell > .ins-object-row {
+  min-height: 0;
+  border-bottom: 0;
+}
+
+.meetings-shell .meeting-row-done {
+  justify-self: end;
+  margin-right: 12px;
+  padding: 5px 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.meetings-shell .meeting-row-done:hover,
+.meetings-shell .meeting-row-done:focus-visible {
+  border-color: var(--steel);
+  color: var(--steel);
+  outline: none;
+}
+
+.meetings-shell .meeting-row-done:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 .meetings-shell .ins-object-row {
   display: flex;
   align-items: flex-start;
