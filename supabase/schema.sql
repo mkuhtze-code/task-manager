@@ -653,6 +653,8 @@ alter table tasks add column if not exists intended_time text;
 -- auto-generated in V1.
 alter table meetings add column if not exists job_id uuid references jobs(id) on delete set null;
 alter table meetings add column if not exists location_text text;
+alter table meetings add column if not exists join_url text;
+alter table meetings add column if not exists join_link text;
 alter table meetings add column if not exists lat double precision;
 alter table meetings add column if not exists lng double precision;
 alter table meetings add column if not exists notes text;

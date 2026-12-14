@@ -745,6 +745,8 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
           shape={commitmentShape(meeting.kind)}
           windowLabel={fmtMeetingWindow(meeting.start_time, meeting.duration_mins)}
           locationText={meeting.location_text}
+          joinUrl={meeting.join_url ?? null}
+          joinLink={meeting.join_link ?? null}
           jobName={jobName}
           jobHref={jobName && meeting.job_id ? `/jobs/${meeting.job_id}` : null}
           kind={meeting.kind ?? 'meeting'}

@@ -22,6 +22,9 @@ export type Meeting = {
   // Optional relationship to the place the meeting happened. Same columns
   // tasks use; the row itself is self-sufficient without them.
   location_text: string | null;
+  // Optional link to join the meeting (e.g. a video call). Null when none.
+  join_url?: string | null;
+  join_link?: string | null;
   lat: number | null;
   lng: number | null;
   // Raw capture notes — source evidence, deliberately unstructured.

@@ -16,6 +16,8 @@ type RevisionBody = {
   startTime?: string | null;
   jobId?: string | null;
   locationText?: string | null;
+  joinUrl?: string | null;
+  joinLink?: string | null;
   lat?: number | null;
   lng?: number | null;
   notes?: string | null;
@@ -87,6 +89,14 @@ export async function PATCH(req: NextRequest, { params }: { params: { meetingId:
   if (body.locationText !== undefined) {
     if (body.locationText !== null && typeof body.locationText !== 'string') return NextResponse.json({ error: 'locationText must be text or null.' }, { status: 400 });
     patch.location_text = typeof body.locationText === 'string' ? body.locationText.trim() || null : null;
+  }
+  if (body.joinUrl !== undefined) {
+    if (body.joinUrl !== null && typeof body.joinUrl !== 'string') return NextResponse.json({ error: 'joinUrl must be text or null.' }, { status: 400 });
+    patch.join_url = typeof body.joinUrl === 'string' ? body.joinUrl.trim() || null : null;
+  }
+  if (body.joinLink !== undefined) {
+    if (body.joinLink !== null && typeof body.joinLink !== 'string') return NextResponse.json({ error: 'joinLink must be text or null.' }, { status: 400 });
+    patch.join_link = typeof body.joinLink === 'string' ? body.joinLink.trim() || null : null;
   }
   for (const [key, value, limit] of [['lat', body.lat, 90], ['lng', body.lng, 180]] as const) {
     if (value !== undefined) {

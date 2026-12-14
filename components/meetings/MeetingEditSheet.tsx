@@ -15,6 +15,8 @@ export type MeetingRevision = {
   startTime: string | null;
   jobId: string | null;
   locationText: string | null;
+  joinUrl: string | null;
+  joinLink: string | null;
   lat: number | null;
   lng: number | null;
 };
@@ -37,6 +39,8 @@ type MeetingEditRecord = {
   kind?: CommitmentKind | null;
   status?: CommitmentStatus | null;
   location_text?: string | null;
+  join_url?: string | null;
+  join_link?: string | null;
   lat?: number | null;
   lng?: number | null;
   updated_at?: string;
@@ -58,6 +62,7 @@ export default function MeetingEditSheet(props: {
   const [duration, setDuration] = useState(String(meeting.duration_mins || 30));
   const [jobId, setJobId] = useState(meeting.job_id ?? '');
   const [location, setLocation] = useState(meeting.location_text ?? '');
+  const [joinUrl, setJoinUrl] = useState(meeting.join_url ?? meeting.join_link ?? '');
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(
     meeting.lat != null && meeting.lng != null ? { lat: meeting.lat, lng: meeting.lng } : null
   );
@@ -81,6 +86,8 @@ export default function MeetingEditSheet(props: {
       startTime: when ? new Date(when).toISOString() : null,
       jobId: jobId || null,
       locationText: location.trim() || null,
+      joinUrl: joinUrl.trim() || null,
+      joinLink: joinUrl.trim() || null,
       lat: coords?.lat ?? null,
       lng: coords?.lng ?? null,
     });
@@ -123,6 +130,8 @@ export default function MeetingEditSheet(props: {
             setCoords({ lat: place.lat, lng: place.lng });
           }}
         />
+        <label className="settings-label" htmlFor="commitment-edit-join-url">Join link (optional)</label>
+        <input id="commitment-edit-join-url" type="url" value={joinUrl} onChange={(event) => setJoinUrl(event.target.value)} placeholder="https://…" />
         {error ? <p role="alert" style={{ color: 'var(--hazard)', fontSize: 12 }}>{error}</p> : null}
         <div className="capture-row">
           <button type="button" className="btn btn-steel" style={{ flex: 1 }} disabled={saving} onClick={() => void submit()}>{saving ? 'Saving…' : 'Save commitment'}</button>

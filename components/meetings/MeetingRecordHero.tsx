@@ -7,6 +7,9 @@ export type MeetingRecordHeroProps = {
   shape?: 'meeting' | 'appointment';
   windowLabel: string;
   locationText: string | null;
+  joinUrl?: string | null;
+  joinLink?: string | null;
+  joinHref?: string | null;
   jobName: string | null;
   jobHref: string | null;
   kind: string | null;
@@ -37,6 +40,9 @@ export default function MeetingRecordHero({
   shape = 'meeting',
   windowLabel,
   locationText,
+  joinUrl,
+  joinLink,
+  joinHref,
   jobName,
   jobHref,
   kind,
@@ -52,6 +58,16 @@ export default function MeetingRecordHero({
   const statusLabel = label(status);
   const isAppointment = shape === 'appointment';
   const panelLabel = isAppointment ? 'Appointment brief' : 'Conversation record';
+  const resolvedJoinUrl = joinUrl || joinLink || joinHref || null;
+  let safeJoinUrl: string | null = null;
+  if (resolvedJoinUrl) {
+    try {
+      const parsed = new URL(resolvedJoinUrl);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') safeJoinUrl = parsed.toString();
+    } catch {
+      safeJoinUrl = null;
+    }
+  }
 
   return (
     <section
@@ -63,6 +79,7 @@ export default function MeetingRecordHero({
         <p className="meeting-record-hero__context">
           <span>{windowLabel}</span>
           {locationText ? <span>{locationText}</span> : null}
+          {safeJoinUrl ? <a href={safeJoinUrl} target="_blank" rel="noopener noreferrer">Join</a> : null}
           {jobName ? (
             jobHref ? <Link href={jobHref}>{jobName}</Link> : <span>{jobName}</span>
           ) : null}
