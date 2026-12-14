@@ -295,13 +295,12 @@ export default function MeetingsHome() {
   );
 
   const sections = useMemo(() => {
+    const toCloseIds = new Set(surface.toClose.map((meeting) => meeting.id));
+    const earlier = surface.past.filter((meeting) => !toCloseIds.has(meeting.id));
+
     if (listFilter === 'past') {
       const needing = filterBucket(surface.toClose);
-      const rest = filterBucket(
-        surface.past.filter(
-          (m) => !surface.toClose.some((x) => x.id === m.id)
-        )
-      );
+      const rest = filterBucket(earlier);
       return [
         needing.length
           ? {
@@ -397,11 +396,7 @@ export default function MeetingsHome() {
         key: 'past',
         title: 'Earlier',
         lede: null,
-        items: filterBucket(
-          surface.past.filter(
-            (m) => !surface.toClose.some((x) => x.id === m.id)
-          )
-        ),
+        items: filterBucket(earlier),
       },
     ].filter(
       (s): s is { key: string; title: string; lede: string | null; items: Meeting[] } =>

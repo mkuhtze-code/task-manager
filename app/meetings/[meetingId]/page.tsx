@@ -685,7 +685,6 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
   }
 
   const mediaByObservation = groupMediaByObservation(media);
-  const meetingShape = commitmentShape(meeting.kind);
 
   return (
     <div className="app-shell meeting-detail-surface" data-meeting-id={meeting.id}>
@@ -740,7 +739,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
 
       <div id="meeting-brief" className="meeting-brief">
         <MeetingRecordHero
-          shape={meetingShape}
+          shape={commitmentShape(meeting.kind)}
           windowLabel={fmtMeetingWindow(meeting.start_time, meeting.duration_mins)}
           locationText={meeting.location_text}
           jobName={jobName}

@@ -74,22 +74,9 @@ describe('the closed rule and To close', () => {
 
     expect(model.past).toHaveLength(1);
     expect(model.toClose).toHaveLength(1);
+    // The group carries the reason, so the row keeps its quiet past pressure.
     expect(model.rows['meeting-1']).toMatchObject({
       phase: 'past',
-      phaseLabel: 'To close',
-      closeReason: 'Not marked done',
-    });
-  });
-
-  it('keeps the past pressure when a record has no open actions', () => {
-    const model = buildMeetingsSurfaceModel({
-      meetings: [{ ...baseMeeting, status: 'scheduled' }],
-      now: afterTheMeeting,
-    });
-
-    // The group carries the reason, so the row must not read as upcoming work.
-    expect(model.toClose).toHaveLength(1);
-    expect(model.rows['meeting-1']).toMatchObject({
       phaseLabel: 'To close',
       pressure: 'done',
       closeReason: 'Not marked done',

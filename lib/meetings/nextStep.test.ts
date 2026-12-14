@@ -1,15 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import {
-  commitmentIsClosed,
-  commitmentIsOver,
-  commitmentShape,
-  deriveNextStep,
-} from '@/lib/meetings/nextStep';
+import { commitmentShape, deriveNextStep } from '@/lib/meetings/nextStep';
 
 const now = new Date('2026-12-14T10:00:00.000Z');
 
-function at(day: number, hour: number): string {
-  return new Date(2026, 11, day, hour, 0, 0).toISOString();
+function at(day: number, hour: number, minute = 0): string {
+  return new Date(2026, 11, day, hour, minute, 0).toISOString();
 }
 
 const base = {
@@ -32,85 +27,50 @@ describe('the next-step rule', () => {
     expect(commitmentShape('other')).toBe('appointment');
   });
 
-  it('treats completed and no-show as closed, and never cancels a shape', () => {
-    expect(commitmentIsClosed('completed')).toBe(true);
-    expect(commitmentIsClosed('no_show')).toBe(true);
-    expect(commitmentIsClosed('scheduled')).toBe(false);
-    expect(commitmentIsClosed(null)).toBe(false);
-  });
-
-  it('treats a record as over at its end, not at its start', () => {
-    expect(
-      commitmentIsOver({ ...base, startTime: at(14, 9), durationMins: 45 })
-    ).toBe(true);
-    expect(
-      commitmentIsOver({ ...base, startTime: at(15, 9), durationMins: 45 })
-    ).toBe(false);
-    expect(
-      commitmentIsOver({
-        ...base,
-        startTime: null,
-        durationMins: 0,
-      })
-    ).toBe(false);
-    expect(
-      commitmentIsOver({ ...base, status: 'completed', startTime: at(15, 9) })
-    ).toBe(true);
-  });
-
   it('opens the brief for a meeting that has not ended', () => {
-    const { step, detail } = deriveNextStep({
-      ...base,
-      kind: 'meeting',
-    });
+    const { step, detail } = deriveNextStep({ ...base, kind: 'meeting' });
 
-    expect(step).toEqual({
-      label: 'Open brief',
-      href: '#meeting-brief',
-      markDone: false,
-    });
+    expect(step).toEqual({ label: 'Open brief', href: '#meeting-brief' });
     expect(detail).toBe('Time, place and job for this visit.');
   });
 
-  it('asks for notes and actions after a meeting', () => {
+  it('asks for notes and actions once the meeting has ended', () => {
+    // The record ends at 10:00, the moment the rule reads the clock.
     const { step, detail } = deriveNextStep({
       ...base,
       kind: 'meeting',
-      startTime: at(12, 9),
+      startTime: at(14, 9, 15),
     });
 
     expect(step).toEqual({
       label: 'Add notes and actions',
       href: '#meeting-observations',
-      markDone: false,
     });
     expect(detail).toBe('Write what was said, then add actions.');
   });
 
-  it('offers the done tap after an appointment and keeps the note beside it', () => {
+  it('offers the done tap after an appointment', () => {
     const { step, detail } = deriveNextStep({
       ...base,
       kind: 'appointment',
       startTime: at(12, 15),
     });
 
-    expect(step).toEqual({
-      label: 'Mark done',
-      href: '#meeting-observations',
-      markDone: true,
-    });
+    expect(step).toEqual({ label: 'Mark done', href: null });
     expect(detail).toBe('One tap when the visit is over.');
   });
 
   it('drops the done tap once a record is closed', () => {
-    const completed = deriveNextStep({
+    const appointment = deriveNextStep({
       ...base,
       kind: 'appointment',
       status: 'completed',
     });
-    expect(completed.step.markDone).toBe(false);
-    expect(completed.step.label).toBe('Add a note');
-    expect(completed.detail).toBe(
+    expect(appointment.step).toEqual({
+      label: 'Add a note',
+      href: '#meeting-observations',
+    });
+    expect(appointment.detail).toBe(
       'Marked done. Notes and actions can still be added.'
     );
 

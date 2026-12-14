@@ -33,23 +33,13 @@ export default function MeetingObjectLink({
   hasNotes = false,
   hasSummary = false,
 }: MeetingObjectLinkProps) {
-  // A past record stays past, even when it still has open actions. The
-  // pressure only shapes the state before the day is over.
-  const stateLabel = phase
-    ? phase === 'live'
-      ? 'live'
-      : phase === 'past'
-        ? 'past'
-        : pressure === 'soon'
-          ? 'soon'
-          : 'upcoming'
-    : pressure === 'now'
-      ? 'live'
-      : pressure === 'soon'
-        ? 'soon'
-        : pressure === 'done'
-          ? 'past'
-          : 'upcoming';
+  // A past record stays past, whatever is still open. Pressure shapes the
+  // state only before the day is over.
+  const pressureState =
+    pressure === 'now' ? 'live' :
+    pressure === 'soon' ? 'soon' :
+    pressure === 'done' ? 'past' : 'upcoming';
+  const stateLabel = phase === 'past' ? 'past' : pressureState;
   const kindLabel = meeting.kind && meeting.kind !== 'meeting' ? meeting.kind.replace('_', ' ') : null;
   const accessibleState = closeReason
     ? ', ' + closeReason
