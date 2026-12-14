@@ -116,6 +116,23 @@ create table if not exists subtasks (
   created_at timestamptz not null default now()
 );
 
+-- ── Client contacts ────────────────────────────────────────────
+-- One row per client. Meetings link to it now; jobs will link to the same
+-- row later, so the phone and email never drift between records.
+create table if not exists contacts (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  name text not null,
+  phone text,
+  email text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+-- One row per client name in a workspace, whatever the capitalisation.
+create unique index if not exists contacts_user_name_uidx on contacts (user_id, lower(name));
+create index if not exists contacts_user_id_idx on contacts (user_id);
+
 -- ── Meetings ─────────────────────────────────────────────────────
 create table if not exists meetings (
   id uuid primary key default gen_random_uuid(),
@@ -126,6 +143,7 @@ create table if not exists meetings (
   kind text not null default 'meeting' check (kind in ('appointment','meeting','call','inspection','event','booking','other')),
   status text not null default 'scheduled' check (status in ('scheduled','tentative','completed','cancelled','no_show')),
   source text not null default 'manual' check (source in ('manual', 'outlook', 'claude')),
+  contact_id uuid references contacts(id) on delete set null,
   created_at timestamptz not null default now()
 );
 
@@ -362,6 +380,7 @@ alter table jobs enable row level security;
 alter table tasks enable row level security;
 alter table subtasks enable row level security;
 alter table meetings enable row level security;
+alter table contacts enable row level security;
 alter table calendar_connections enable row level security;
 alter table time_logs enable row level security;
 alter table push_subscriptions enable row level security;
@@ -386,6 +405,7 @@ drop policy if exists "own jobs" on jobs;
 drop policy if exists "own tasks" on tasks;
 drop policy if exists "own subtasks" on subtasks;
 drop policy if exists "own meetings" on meetings;
+drop policy if exists "own contacts" on contacts;
 drop policy if exists "own calendar connections" on calendar_connections;
 drop policy if exists "own time logs" on time_logs;
 drop policy if exists "own push subs" on push_subscriptions;
@@ -430,6 +450,10 @@ create policy "own subtasks" on subtasks
   with check (auth.uid() = user_id);
 
 create policy "own meetings" on meetings
+  for all using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+create policy "own contacts" on contacts
   for all using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
 

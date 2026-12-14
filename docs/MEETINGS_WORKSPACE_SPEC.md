@@ -196,6 +196,18 @@ The task uses the record id, so a second answer corrects the same row. A record
 with no linked Job shows no prompt, because there is nothing to write to. A
 record that is cancelled, has not ended or has no length shows no prompt.
 
+## Client contacts (built)
+
+One `contacts` table holds one row per client: name, phone and email. The
+meeting record shows **Client**. A name is required; phone and email are
+optional. The same name in another capitalisation finds the same row, so the
+client does not split in two. A blank phone or email is filled from a later
+answer, and a stored value is never overwritten. The meeting links to the row
+with `contact_id`, and the record reads the phone and email from it. The job
+and the summary email will link to the same row later. Nothing is invented: an
+empty field stays empty, and the record says **No client added** until you add
+one.
+
 ## Later slices
 
 2. Brief delivery: on demand, 30–60 minutes before, or in the morning, set per
@@ -203,4 +215,5 @@ record that is cancelled, has not ended or has no length shows no prompt.
 3. Recording, consent log, transcript from the room or the call.
 4. Summary draft from transcript and notes with the source line for each
    claim; your approval; email through the service the project already uses.
-5. Contacts, series with "this one or the series".
+5. Jobs link to the shared contact row, and series with "this one or the
+   series".

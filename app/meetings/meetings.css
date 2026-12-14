@@ -1382,6 +1382,83 @@
   flex-basis: 100%;
 }
 
+/* One client row, shared by the meeting, the job and the summary email. */
+.meeting-client {
+  display: grid;
+  grid-template-columns: minmax(84px, auto) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.meeting-client label {
+  font-size: 11px;
+  opacity: 0.72;
+}
+
+.meeting-client input {
+  min-height: 36px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+}
+
+.meeting-client input:focus-visible {
+  outline: 2px solid var(--steel);
+  outline-offset: 1px;
+}
+
+.meeting-client__actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  grid-column: 2;
+}
+
+.meeting-client small {
+  grid-column: 2;
+  font-size: 11px;
+  opacity: 0.72;
+}
+
+.meeting-client__read {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 14px;
+  font-size: 13px;
+}
+
+.meeting-client__read strong {
+  font-weight: 600;
+}
+
+.meeting-client__read a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 3px;
+}
+
+.meeting-client__read a:focus-visible {
+  outline: 2px solid var(--steel);
+  outline-offset: 1px;
+}
+
+@media (max-width: 520px) {
+  .meeting-client {
+    grid-template-columns: 1fr;
+  }
+
+  .meeting-client__actions,
+  .meeting-client small {
+    grid-column: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .meeting-record-hero__action,
   .meeting-record-action,

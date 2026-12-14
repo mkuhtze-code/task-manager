@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabaseClient';
 import type {
+  Contact,
   Meeting,
   MeetingParticipant,
   MeetingObservation,
@@ -61,6 +62,11 @@ import {
   isJobTimeTask,
   meetingHasEnded,
 } from '@/lib/meetings/jobTime';
+import {
+  cleanContactName,
+  mailtoHref,
+  telHref,
+} from '@/lib/meetings/contact';
 
 export default function MeetingDetail({ params }: { params: { meetingId: string } }) {
   const meetingId = params.meetingId;
@@ -100,6 +106,10 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
   const [jobTimeEditing, setJobTimeEditing] = useState(false);
   const [jobTimeDraft, setJobTimeDraft] = useState('');
   const [jobTimeSaving, setJobTimeSaving] = useState(false);
+  const [contact, setContact] = useState<Contact | null>(null);
+  const [contactEditing, setContactEditing] = useState(false);
+  const [contactDraft, setContactDraft] = useState({ name: '', phone: '', email: '' });
+  const [contactSaving, setContactSaving] = useState(false);
 
   const [addingPerson, setAddingPerson] = useState(false);
   const [addingDecision, setAddingDecision] = useState(false);
@@ -187,6 +197,18 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
     }
     setMeeting(m as Meeting);
     setNotes(m.notes || '');
+
+    if (m.contact_id) {
+      const { data: contactRow } = await supabase
+        .from('contacts')
+        .select('id,name,phone,email')
+        .eq('user_id', userId)
+        .eq('id', m.contact_id)
+        .maybeSingle();
+      setContact((contactRow as Contact) ?? null);
+    } else {
+      setContact(null);
+    }
 
     const run = async (table: string) => {
       const { data } = await supabase
@@ -475,6 +497,40 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
       setError(e instanceof Error ? e.message : "Couldn't mark this commitment done");
     } finally {
       setMarkingDone(false);
+    }
+  }
+
+  function openContactEditor() {
+    setContactDraft({
+      name: contact?.name ?? '',
+      phone: contact?.phone ?? '',
+      email: contact?.email ?? '',
+    });
+    setContactEditing(true);
+  }
+
+  async function saveContact() {
+    if (!meeting || contactSaving) return;
+    const name = cleanContactName(contactDraft.name);
+    if (!name) return;
+    setContactSaving(true);
+    setError(null);
+    try {
+      const result = await authedFetch(`/api/meetings/${meeting.id}/contact`, {
+        name,
+        phone: contactDraft.phone,
+        email: contactDraft.email,
+      });
+      if (!result.contact?.id || !result.verified) {
+        throw new Error(result.error || 'The client could not be verified.');
+      }
+      setContact(result.contact as Contact);
+      setMeeting((prev) => (prev ? { ...prev, contact_id: result.contact.id } : prev));
+      setContactEditing(false);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't save the client");
+    } finally {
+      setContactSaving(false);
     }
   }
 
@@ -872,6 +928,83 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
             {error}
           </p>
         )}
+
+        <section className="meeting-record-card ins-detail-section" aria-label="Client">
+          <header className="meeting-record-card__head">
+            <div className="meeting-record-card__heading">
+              <span className="meeting-record-card__kicker">Contact</span>
+              <h2 className="meeting-record-card__title">Client</h2>
+            </div>
+            {contactEditing ? null : (
+              <button type="button" className="meeting-record-action" onClick={openContactEditor}>
+                {contact ? 'Change' : 'Add client'}
+              </button>
+            )}
+          </header>
+          {contactEditing ? (
+            <form
+              className="meeting-client"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void saveContact();
+              }}
+            >
+              <label htmlFor="meeting-client-name">Name</label>
+              <input
+                id="meeting-client-name"
+                type="text"
+                autoComplete="name"
+                value={contactDraft.name}
+                onChange={(e) => setContactDraft((d) => ({ ...d, name: e.target.value }))}
+              />
+              <label htmlFor="meeting-client-phone">Phone</label>
+              <input
+                id="meeting-client-phone"
+                type="tel"
+                autoComplete="tel"
+                value={contactDraft.phone}
+                onChange={(e) => setContactDraft((d) => ({ ...d, phone: e.target.value }))}
+              />
+              <label htmlFor="meeting-client-email">Email</label>
+              <input
+                id="meeting-client-email"
+                type="email"
+                autoComplete="email"
+                value={contactDraft.email}
+                onChange={(e) => setContactDraft((d) => ({ ...d, email: e.target.value }))}
+              />
+              <div className="meeting-client__actions">
+                <button
+                  type="submit"
+                  className="meeting-record-action meeting-record-action--solid"
+                  disabled={contactSaving || !cleanContactName(contactDraft.name)}
+                >
+                  {contactSaving ? 'Saving…' : 'Save client'}
+                </button>
+                <button
+                  type="button"
+                  className="meeting-record-action"
+                  onClick={() => setContactEditing(false)}
+                  disabled={contactSaving}
+                >
+                  Cancel
+                </button>
+              </div>
+              <small>One row per client. The name finds the same client next time.</small>
+            </form>
+          ) : contact ? (
+            <p className="meeting-client__read">
+              <strong>{contact.name}</strong>
+              {contact.phone ? <a href={telHref(contact.phone)}>{contact.phone}</a> : null}
+              {contact.email ? <a href={mailtoHref(contact.email)}>{contact.email}</a> : null}
+            </p>
+          ) : (
+            <p className="meeting-record-empty">
+              No client added. Add a name, phone and email once, and every meeting with this
+              client can use it.
+            </p>
+          )}
+        </section>
 
         <div className="meeting-record-capture">
         <MeetingCaptureDock

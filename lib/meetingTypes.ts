@@ -19,6 +19,9 @@ export type Meeting = {
   // tasks.job_id: context, never a constraint; detaches (not deletes) when
   // the job goes away.
   job_id: string | null;
+  // Optional client row. One contact per client, shared by meetings and later
+  // by jobs; the meeting detaches (not deletes) when the contact goes away.
+  contact_id?: string | null;
   // Optional relationship to the place the meeting happened. Same columns
   // tasks use; the row itself is self-sufficient without them.
   location_text: string | null;
@@ -38,6 +41,18 @@ export type Meeting = {
   kind?: CommitmentKind | null;
   /** Explicit lifecycle; optional while reading legacy rows. */
   status?: CommitmentStatus | null;
+  updated_at?: string;
+};
+
+// One client. Name, phone and email live on this row once, so the meeting,
+// the job and the summary email read the same details.
+export type Contact = {
+  id: string;
+  user_id?: string;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  created_at?: string;
   updated_at?: string;
 };
 

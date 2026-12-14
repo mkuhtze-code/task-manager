@@ -229,6 +229,16 @@ describe('Meetings layer contract', () => {
     expect(css).toContain('.meeting-job-time');
   });
 
+  it('keeps one client contact row for the meeting', () => {
+    const detail = read('app/meetings/[meetingId]/page.tsx');
+    const css = read('app/meetings/meetings.css');
+    expect(detail).toContain('aria-label="Client"');
+    expect(detail).toContain('No client added');
+    expect(detail).toContain("from('contacts')");
+    expect(detail).toContain('authedFetch(`/api/meetings/${meeting.id}/contact`');
+    expect(css).toContain('.meeting-client');
+  });
+
   it('keeps the list and detail on the shared list and section grammar', () => {
     const page = read('app/meetings/page.tsx');
     const css = read('app/meetings/meetings.css');
