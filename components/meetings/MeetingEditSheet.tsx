@@ -17,6 +17,7 @@ export type MeetingRevision = {
   locationText: string | null;
   joinUrl: string | null;
   joinLink: string | null;
+  briefDelivery: string | null;
   lat: number | null;
   lng: number | null;
 };
@@ -41,6 +42,7 @@ type MeetingEditRecord = {
   location_text?: string | null;
   join_url?: string | null;
   join_link?: string | null;
+  brief_delivery?: string | null;
   lat?: number | null;
   lng?: number | null;
   updated_at?: string;
@@ -63,6 +65,7 @@ export default function MeetingEditSheet(props: {
   const [jobId, setJobId] = useState(meeting.job_id ?? '');
   const [location, setLocation] = useState(meeting.location_text ?? '');
   const [joinUrl, setJoinUrl] = useState(meeting.join_url ?? meeting.join_link ?? '');
+  const [briefDelivery, setBriefDelivery] = useState(meeting.brief_delivery ?? 'on_demand');
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(
     meeting.lat != null && meeting.lng != null ? { lat: meeting.lat, lng: meeting.lng } : null
   );
@@ -88,6 +91,7 @@ export default function MeetingEditSheet(props: {
       locationText: location.trim() || null,
       joinUrl: joinUrl.trim() || null,
       joinLink: joinUrl.trim() || null,
+      briefDelivery: briefDelivery || null,
       lat: coords?.lat ?? null,
       lng: coords?.lng ?? null,
     });
@@ -132,6 +136,12 @@ export default function MeetingEditSheet(props: {
         />
         <label className="settings-label" htmlFor="commitment-edit-join-url">Join link (optional)</label>
         <input id="commitment-edit-join-url" type="url" value={joinUrl} onChange={(event) => setJoinUrl(event.target.value)} placeholder="https://…" />
+        <label className="settings-label" htmlFor="commitment-edit-brief-delivery">Brief delivery</label>
+        <select id="commitment-edit-brief-delivery" value={briefDelivery} onChange={(event) => setBriefDelivery(event.target.value)}>
+          <option value="on_demand">On demand</option>
+          <option value="before">30–60 minutes before</option>
+          <option value="morning">In the morning</option>
+        </select>
         {error ? <p role="alert" style={{ color: 'var(--hazard)', fontSize: 12 }}>{error}</p> : null}
         <div className="capture-row">
           <button type="button" className="btn btn-steel" style={{ flex: 1 }} disabled={saving} onClick={() => void submit()}>{saving ? 'Saving…' : 'Save commitment'}</button>

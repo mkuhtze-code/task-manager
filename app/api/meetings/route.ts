@@ -17,6 +17,7 @@ type CreateBody = {
   locationText?: string | null;
   joinUrl?: string | null;
   joinLink?: string | null;
+  briefDelivery?: string | null;
   lat?: number | null;
   lng?: number | null;
   notes?: string | null;
@@ -91,7 +92,7 @@ export async function POST(req: NextRequest) {
   const participants = Array.isArray(body.participants)
     ? [...new Set(body.participants.filter((name): name is string => typeof name === 'string').map((name) => name.trim()).filter(Boolean))].slice(0, 30)
     : [];
-  const matchesRequest = (existing: { text: string; kind?: string; status?: string; duration_mins: number; start_time: string | null; job_id: string | null; location_text: string | null; join_url?: string | null; join_link?: string | null; lat: number | null; lng: number | null; notes: string | null }) =>
+  const matchesRequest = (existing: { text: string; kind?: string; status?: string; duration_mins: number; start_time: string | null; job_id: string | null; location_text: string | null; join_url?: string | null; join_link?: string | null; brief_delivery?: string | null; lat: number | null; lng: number | null; notes: string | null }) =>
     existing.text === text &&
     (existing.kind ?? 'meeting') === kind &&
     (existing.status ?? 'scheduled') === status &&
@@ -101,6 +102,7 @@ export async function POST(req: NextRequest) {
     existing.location_text === (body.locationText ?? null) &&
     (existing.join_url ?? null) === (body.joinUrl ?? null) &&
     (existing.join_link ?? null) === (body.joinLink ?? null) &&
+    (existing.brief_delivery ?? null) === (body.briefDelivery ?? null) &&
     existing.lat === (body.lat ?? null) &&
     existing.lng === (body.lng ?? null) &&
     existing.notes === (body.notes ?? null);
@@ -111,12 +113,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ id: existing.id, alreadyExisted: true, ...attendeeResult }, { status: 200 });
   };
   if (machineAuth.ok && body.requestId) {
-    const { data: existing, error: lookupError } = await supabaseAdmin.from('meetings').select('id,text,kind,status,duration_mins,start_time,job_id,location_text,lat,lng,notes').eq('user_id', auth.userId).eq('integration_request_id', body.requestId).maybeSingle();
+    const { data: existing, error: lookupError } = await supabaseAdmin.from('meetings').select('id,text,kind,status,duration_mins,start_time,job_id,location_text,brief_delivery,lat,lng,notes').eq('user_id', auth.userId).eq('integration_request_id', body.requestId).maybeSingle();
     if (lookupError) return NextResponse.json({ error: 'Could not check the existing meeting request.' }, { status: 503 });
     if (existing) return recoverExisting(existing);
   }
   if (body.joinUrl != null && typeof body.joinUrl !== 'string') return NextResponse.json({ error: 'joinUrl must be text or null.' }, { status: 400 });
   if (body.joinLink != null && typeof body.joinLink !== 'string') return NextResponse.json({ error: 'joinLink must be text or null.' }, { status: 400 });
+  if (body.briefDelivery != null && typeof body.briefDelivery !== 'string') return NextResponse.json({ error: 'briefDelivery must be text or null.' }, { status: 400 });
+  if (body.briefDelivery != null && !['on_demand', 'before', 'morning'].includes(body.briefDelivery)) return NextResponse.json({ error: 'briefDelivery must be on_demand, before or morning.' }, { status: 400 });
   if (body.lat != null && (typeof body.lat !== 'number' || !Number.isFinite(body.lat) || Math.abs(body.lat) > 90)) return NextResponse.json({ error: 'lat must be between -90 and 90.' }, { status: 400 });
   if (body.lng != null && (typeof body.lng !== 'number' || !Number.isFinite(body.lng) || Math.abs(body.lng) > 180)) return NextResponse.json({ error: 'lng must be between -180 and 180.' }, { status: 400 });
 
@@ -135,6 +139,7 @@ export async function POST(req: NextRequest) {
       location_text: body.locationText ?? null,
       join_url: typeof body.joinUrl === 'string' ? body.joinUrl.trim() || null : (body.joinUrl === null ? null : null),
       join_link: typeof body.joinLink === 'string' ? body.joinLink.trim() || null : (body.joinLink === null ? null : null),
+      brief_delivery: body.briefDelivery === null ? null : (typeof body.briefDelivery === 'string' ? body.briefDelivery : null),
       lat: body.lat ?? null,
       lng: body.lng ?? null,
       notes: body.notes ?? null,
@@ -145,7 +150,7 @@ export async function POST(req: NextRequest) {
   if (error?.code === '23505' && machineAuth.ok && body.requestId) {
     // Recover the winning insert when two copies of the same MCP request race.
     const { data: existing, error: retryLookupError } = await supabaseAdmin.from('meetings')
-      .select('id,text,kind,status,duration_mins,start_time,job_id,location_text,join_url,join_link,lat,lng,notes')
+      .select('id,text,kind,status,duration_mins,start_time,job_id,location_text,join_url,join_link,brief_delivery,lat,lng,notes')
       .eq('user_id', auth.userId).eq('integration_request_id', body.requestId).maybeSingle();
     if (retryLookupError) return NextResponse.json({ error: 'The meeting request may have been saved, but its result could not be verified.' }, { status: 503 });
     if (existing) return recoverExisting(existing);

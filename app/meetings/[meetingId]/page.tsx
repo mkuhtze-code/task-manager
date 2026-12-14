@@ -803,6 +803,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
           locationText={meeting.location_text}
           joinUrl={meeting.join_url ?? null}
           joinLink={meeting.join_link ?? null}
+          briefDelivery={meeting.brief_delivery ?? null}
           clashRead={clashRead}
           jobName={jobName}
           jobHref={jobName && meeting.job_id ? `/jobs/${meeting.job_id}` : null}

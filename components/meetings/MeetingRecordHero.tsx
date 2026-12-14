@@ -9,6 +9,7 @@ export type MeetingRecordHeroProps = {
   locationText: string | null;
   joinUrl?: string | null;
   joinLink?: string | null;
+  briefDelivery?: string | null;
   joinHref?: string | null;
   clashRead?: string | null;
   clashText?: string | null;
@@ -46,6 +47,7 @@ export default function MeetingRecordHero({
   locationText,
   joinUrl,
   joinLink,
+  briefDelivery,
   joinHref,
   clashRead,
   clashText,
@@ -68,6 +70,10 @@ export default function MeetingRecordHero({
   const panelLabel = isAppointment ? 'Appointment brief' : 'Conversation record';
   const resolvedJoinUrl = joinUrl || joinLink || joinHref || null;
   const resolvedClashRead = clashRead || clashText || clash || clashSummary || null;
+  const deliveryLabel =
+    briefDelivery === 'before' ? '30–60 minutes before' :
+    briefDelivery === 'morning' ? 'In the morning' :
+    briefDelivery === 'on_demand' ? 'On demand' : null;
   let safeJoinUrl: string | null = null;
   if (resolvedJoinUrl) {
     try {
@@ -90,6 +96,7 @@ export default function MeetingRecordHero({
           {locationText ? <span>{locationText}</span> : null}
           {safeJoinUrl ? <a href={safeJoinUrl} target="_blank" rel="noopener noreferrer">Join</a> : null}
           {resolvedClashRead ? <span className="meeting-record-hero__clash">{resolvedClashRead}</span> : null}
+          {deliveryLabel ? <span className="meeting-record-hero__brief-delivery">Brief delivery: {deliveryLabel}</span> : null}
           {jobName ? (
             jobHref ? <Link href={jobHref}>{jobName}</Link> : <span>{jobName}</span>
           ) : null}

@@ -655,6 +655,7 @@ alter table meetings add column if not exists job_id uuid references jobs(id) on
 alter table meetings add column if not exists location_text text;
 alter table meetings add column if not exists join_url text;
 alter table meetings add column if not exists join_link text;
+alter table meetings add column if not exists brief_delivery text check (brief_delivery is null or brief_delivery in ('on_demand', 'before', 'morning'));
 alter table meetings add column if not exists lat double precision;
 alter table meetings add column if not exists lng double precision;
 alter table meetings add column if not exists notes text;

@@ -96,6 +96,7 @@ export type MeetingCreateFields = {
   locationText?: string | null;
   joinUrl?: string | null;
   joinLink?: string | null;
+  briefDelivery?: string | null;
   lat?: number | null;
   lng?: number | null;
 };
@@ -117,6 +118,7 @@ function meetingRow(
     location_text: fields.locationText ?? null,
     join_url: fields.joinUrl ?? null,
     join_link: fields.joinLink ?? null,
+    brief_delivery: fields.briefDelivery ?? null,
     lat: fields.lat ?? null,
     lng: fields.lng ?? null,
     source: 'manual',
@@ -147,6 +149,7 @@ export async function commitMeetingCreate(input: {
         locationText: input.fields.locationText,
         joinUrl: input.fields.joinUrl,
         joinLink: input.fields.joinLink,
+        briefDelivery: input.fields.briefDelivery,
         lat: input.fields.lat,
         lng: input.fields.lng,
       });

@@ -25,6 +25,9 @@ export type Meeting = {
   // Optional link to join the meeting (e.g. a video call). Null when none.
   join_url?: string | null;
   join_link?: string | null;
+  // When the brief is delivered: 'on_demand', 'before' (30-60 min before), or
+  // 'morning'. Null/undefined reads as 'on_demand'.
+  brief_delivery?: string | null;
   lat: number | null;
   lng: number | null;
   // Raw capture notes — source evidence, deliberately unstructured.
