@@ -176,7 +176,7 @@ function buildRelativeLine(
  * every action has a task. A cancelled record is removed, so it is neither
  * closed nor open.
  */
-export function isClosedCommitment(
+function isClosedCommitment(
   meeting: Pick<Meeting, 'status'>,
   openActionCount: number
 ): boolean {
@@ -227,7 +227,7 @@ export function classifyMeeting(
     const validStart = startMs !== null && Number.isFinite(startMs);
     const endMs = validStart ? startMs + durationMins * 60000 : null;
     const rel = validStart ? buildRelativeLine('past', startMs, endMs, nowMs, now) : { line: 'Completed', minsToBoundary: null };
-    return { ...base, phase: 'past', phaseLabel: meeting.status === 'no_show' ? 'Did not attend' : 'Completed', pressure: openActionCount > 0 ? 'open' : 'done', startMs: validStart ? startMs : null, endMs, relativeLine: rel.line, minsToBoundary: null, closeReason: openActionCount > 0 ? closeReasonFor(meeting, openActionCount) : null };
+    return { ...base, phase: 'past', phaseLabel: meeting.status === 'no_show' ? 'Did not attend' : 'Completed', pressure: openActionCount > 0 ? 'open' : 'done', startMs: validStart ? startMs : null, endMs, relativeLine: rel.line, minsToBoundary: null, closeReason: closeReasonFor(meeting, openActionCount) };
   }
 
   if (!meeting.start_time) {
@@ -235,7 +235,7 @@ export function classifyMeeting(
       ...base,
       phase: 'flexible',
       phaseLabel: 'Unscheduled',
-      pressure: openActionCount > 0 ? 'open' : 'open',
+      pressure: 'open',
       startMs: null,
       endMs: null,
       relativeLine: 'No fixed time',
@@ -288,7 +288,7 @@ export function classifyMeeting(
       endMs,
       relativeLine: rel.line,
       minsToBoundary: null,
-      closeReason: 'Not marked done',
+      closeReason: closeReasonFor(meeting, openActionCount),
     };
   }
 

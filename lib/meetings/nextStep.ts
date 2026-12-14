@@ -9,9 +9,8 @@ export type CommitmentShape = 'meeting' | 'appointment';
 
 export type CommitmentNextStep = {
   label: string;
-  href: string;
-  /** True when the step is the done tap rather than a link. */
-  markDone: boolean;
+  /** The target of a link step. Null means the step is the done tap. */
+  href: string | null;
 };
 
 const APPOINTMENT_KINDS = new Set([
@@ -29,19 +28,17 @@ export function commitmentShape(
   return kind && APPOINTMENT_KINDS.has(kind) ? 'appointment' : 'meeting';
 }
 
-export function commitmentIsClosed(
-  status: string | null | undefined
-): boolean {
+function isClosed(status: string | null | undefined): boolean {
   return status === 'completed' || status === 'no_show';
 }
 
-export function commitmentIsOver(input: {
+function isOver(input: {
   status: string | null | undefined;
   startTime: string | null;
   durationMins: number;
   now: Date;
 }): boolean {
-  if (commitmentIsClosed(input.status)) return true;
+  if (isClosed(input.status)) return true;
   if (!input.startTime) return false;
   const start = new Date(input.startTime).getTime();
   if (!Number.isFinite(start)) return false;
@@ -59,45 +56,34 @@ export function deriveNextStep(input: {
   now: Date;
 }): { step: CommitmentNextStep; detail: string } {
   const appointment = commitmentShape(input.kind) === 'appointment';
-  const closed = commitmentIsClosed(input.status);
-  const over = commitmentIsOver(input);
-  const doneLabel = input.status === 'no_show' ? 'Not attended' : 'Marked done';
 
-  if (closed) {
+  if (isClosed(input.status)) {
+    const doneLabel = input.status === 'no_show' ? 'Not attended' : 'Marked done';
     return {
       step: {
         label: appointment ? 'Add a note' : 'Add notes and actions',
         href: '#meeting-observations',
-        markDone: false,
       },
       detail: `${doneLabel}. Notes and actions can still be added.`,
     };
   }
 
-  if (!over) {
+  if (!isOver(input)) {
     return {
-      step: { label: 'Open brief', href: '#meeting-brief', markDone: false },
+      step: { label: 'Open brief', href: '#meeting-brief' },
       detail: 'Time, place and job for this visit.',
     };
   }
 
   if (appointment) {
     return {
-      step: {
-        label: 'Mark done',
-        href: '#meeting-observations',
-        markDone: true,
-      },
+      step: { label: 'Mark done', href: null },
       detail: 'One tap when the visit is over.',
     };
   }
 
   return {
-    step: {
-      label: 'Add notes and actions',
-      href: '#meeting-observations',
-      markDone: false,
-    },
+    step: { label: 'Add notes and actions', href: '#meeting-observations' },
     detail: 'Write what was said, then add actions.',
   };
 }
