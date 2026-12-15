@@ -48,6 +48,12 @@ import LayerBar from '@/components/calendar/LayerBar';
 import ClashStrip from '@/components/calendar/ClashStrip';
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import { resolveSwipe } from '@/lib/gestures/swipe';
+import {
+  WHEEL_STEP_COOLDOWN_MS,
+  WHEEL_STEP_THRESHOLD,
+  wheelStepAnchorKey,
+  wheelStepDelta,
+} from '@/lib/calendar/wheel';
 
 const DEFAULT_WORK_START = '08:00';
 const DEFAULT_WORK_END = '16:00';
@@ -139,6 +145,11 @@ export default function CalendarPage() {
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const movingRef = useRef(false);
   const swipeRef = useRef<{ x: number; y: number } | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const anchorKeyRef = useRef(anchorKey);
+  const wheelAccumRef = useRef(0);
+  const wheelLockRef = useRef(0);
+  anchorKeyRef.current = anchorKey;
 
   const openItem = useCallback((item: CalendarLensItem) => {
     const active = document.activeElement;
@@ -264,6 +275,34 @@ export default function CalendarPage() {
   useEffect(() => {
     if (session) load();
   }, [session?.user?.id, load]);
+
+  // One wheel step moves the full calendar a whole week, never one day.
+  // Touch swipes keep the shipped contract: left/right a day, up/down a week.
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const onWheel = (event: WheelEvent) => {
+      const delta = wheelStepDelta(event.deltaX, event.deltaY);
+      if (!delta) return;
+      event.preventDefault();
+      const now = Date.now();
+      if (now < wheelLockRef.current) {
+        wheelAccumRef.current = 0;
+        return;
+      }
+      if (Math.sign(delta) !== Math.sign(wheelAccumRef.current)) {
+        wheelAccumRef.current = 0;
+      }
+      wheelAccumRef.current += delta;
+      if (Math.abs(wheelAccumRef.current) < WHEEL_STEP_THRESHOLD) return;
+      const direction: 1 | -1 = wheelAccumRef.current > 0 ? 1 : -1;
+      wheelAccumRef.current = 0;
+      wheelLockRef.current = now + WHEEL_STEP_COOLDOWN_MS;
+      setAnchorKey(wheelStepAnchorKey(anchorKeyRef.current, direction));
+    };
+    stage.addEventListener('wheel', onWheel, { passive: false });
+    return () => stage.removeEventListener('wheel', onWheel);
+  }, [session, loadedOnce]);
 
   // A block belongs to the day it sits on, so changing the period closes a
   // detail panel that would otherwise describe a day no longer on screen.
@@ -828,6 +867,7 @@ export default function CalendarPage() {
       ) : null}
 
       <div
+        ref={stageRef}
         className={`calendar-stage calendar-stage--${view}`}
         data-calendar-swipe="true"
         onTouchStart={onCalendarTouchStart}
