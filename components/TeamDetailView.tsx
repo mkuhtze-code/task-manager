@@ -2,8 +2,6 @@
 
 import { useState } from 'react';
 import InviteMemberForm from './InviteMemberForm';
-import TaskOffersCard from './TaskOffersCard';
-import TeamWorkCard from './TeamWorkCard';
 import { authedSend } from '@/lib/authedFetch';
 import type {
   TeamActivityEntry,
@@ -206,6 +204,12 @@ export default function TeamDetailView({
               team.activeSeats === 1 ? 'seat' : 'seats'
             }.`}
       </p>
+      <p className="team-meta">
+        This page is for setup only: invite, role, remove and cancel invite.{' '}
+        <a href="/teams" className="team-home-link">
+          Open the Teams tab
+        </a>
+      </p>
 
       {seatsFull ? (
         <p className="team-seat-limit" role="status">
@@ -305,20 +309,6 @@ export default function TeamDetailView({
           ))}
         </ul>
       </section>
-
-      <TaskOffersCard
-        teamId={team.id}
-        viewerId={viewerId}
-        canManage={team.canManageMembers}
-        members={team.members}
-      />
-
-      <TeamWorkCard
-        teamId={team.id}
-        viewerId={viewerId}
-        canManage={team.canManageMembers}
-        members={team.members}
-      />
 
       {team.canManageMembers ? (
         <section className="account-card team-card">

@@ -516,3 +516,63 @@ function view(
     statusLabel: STATUS_LABEL[status],
   };
 }
+
+/**
+ * The dashboard read: managers see every offer in their team, while a plain
+ * member sees their own offers. The existing list shape stays the same for
+ * the old screen and tests.
+ */
+export async function listTeamOffersBoard(
+  store: TaskOfferStore,
+  input: { userId: string; teamId: string }
+): Promise<
+  TeamServiceResult<{
+    incoming: TaskOfferView[];
+    sent: TaskOfferView[];
+    all: TaskOfferView[];
+  }>
+> {
+  const standing = await readStanding(store, input.teamId, input.userId);
+  if (!standing) return fail(404, 'Team not found.');
+
+  const rows = (await store.listOffers(input.teamId)).filter((row) =>
+    standing.canManage
+      ? true
+      : row.target_user_id === input.userId || row.created_by === input.userId
+  );
+  if (rows.length === 0) {
+    return { ok: true, value: { incoming: [], sent: [], all: [] } };
+  }
+
+  const identities = await store.getUserIdentities([
+    ...new Set(rows.flatMap((row) => [row.created_by, row.target_user_id])),
+  ]);
+  const identityById = new Map(identities.map((row) => [row.userId, row]));
+  const nameOf = (userId: string) => {
+    const identity = identityById.get(userId);
+    return identity?.displayName || identity?.email || null;
+  };
+
+  const views = rows
+    .filter((row) => isOfferStatus(row.status))
+    .map((row) =>
+      view(row, {
+        createdByName: nameOf(row.created_by),
+        targetName: nameOf(row.target_user_id),
+      })
+    )
+    .sort(
+      (a, b) =>
+        Number(b.status === 'pending') - Number(a.status === 'pending') ||
+        b.createdAt.localeCompare(a.createdAt)
+    );
+
+  return {
+    ok: true,
+    value: {
+      incoming: views.filter((row) => row.targetUserId === input.userId),
+      sent: views.filter((row) => row.createdById === input.userId),
+      all: views,
+    },
+  };
+}

@@ -40,6 +40,8 @@ export default function AppChrome({
   const { headerProps } = useTodayHeaderState();
   const pathname = usePathname();
   const lens = lensForPath(pathname);
+  const isTeamsHome = pathname === '/teams';
+  const hasMobileDock = Boolean(session?.user?.id && (lens !== null || pathname.startsWith('/incoming'))) || Boolean(isTeamsHome && session?.user?.id);
   const [primaryAction, setPrimaryAction] = useState(() => getDesktopPrimaryAction());
 
   // On phones, Today, Meetings and Calendar have no create button in the
@@ -130,7 +132,7 @@ export default function AppChrome({
       <AppShell
         lens={lens ?? 'today'}
         dock={
-          session?.user?.id && (lens !== null || pathname.startsWith('/incoming')) ? (
+          hasMobileDock ? (
             <SystemDock
               lens={lens ?? 'today'}
               settings={

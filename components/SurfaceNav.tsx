@@ -6,10 +6,11 @@
  * Free: Pro destinations route to billing with feature=… (still one-tap visible).
  */
 
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { PlusIcon } from '@/components/icons';
 import { useEntitlements } from '@/hooks/useEntitlements';
+import { useTeamsNav } from '@/components/teams/TeamNavProvider';
 import type { Surface } from '@/lib/thinking/types';
 /** Quiet local visit count — optional; never blocks nav. */
 function recordSurfaceVisitQuiet(surface: string) {
@@ -25,7 +26,7 @@ function recordSurfaceVisitQuiet(surface: string) {
   }
 }
 
-export type NavSurface = Surface | 'meetings';
+export type NavSurface = Surface | 'meetings' | 'teams';
 
 export const SURFACE_NAV_ITEMS: {
   key: NavSurface;
@@ -38,6 +39,13 @@ export const SURFACE_NAV_ITEMS: {
   { key: 'meetings', label: 'Meetings', path: '/meetings', pro: true },
   { key: 'travel', label: 'Travel', path: '/travel', pro: true },
 ];
+
+/** Shown only when the caller owns or belongs to a team. No setting enables it. */
+export const TEAMS_NAV_ITEM: { key: NavSurface; label: string; path: string; pro?: boolean } = {
+  key: 'teams',
+  label: 'Teams',
+  path: '/teams',
+};
 
 export function SectionGlyph({ surface }: { surface: NavSurface }) {
   switch (surface) {
@@ -82,6 +90,24 @@ export function SectionGlyph({ surface }: { surface: NavSurface }) {
           />
         </svg>
       );
+    case 'teams':
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
+          <circle cx="9" cy="8" r="3" stroke="currentColor" strokeWidth="1.75" />
+          <path
+            d="M3.5 19a5.5 5.5 0 0 1 11 0"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+          />
+          <path
+            d="M16 5.8a2.7 2.7 0 0 1 0 5.2M17.5 14.2c1.7.7 3 2.4 3 4.3"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+          />
+        </svg>
+      );
     case 'travel':
       return (
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
@@ -114,6 +140,14 @@ export function useSurfaceNavController(
   const router = useRouter();
   const { entitlements } = useEntitlements();
   const isPro = entitlements.isPro;
+  const { hasTeam } = useTeamsNav();
+  const ordered = useMemo(() => {
+    if (!hasTeam) return SURFACE_NAV_ITEMS;
+    const travelIndex = SURFACE_NAV_ITEMS.findIndex((item) => item.key === 'travel');
+    const next = SURFACE_NAV_ITEMS.slice();
+    next.splice(travelIndex >= 0 ? travelIndex : next.length, 0, TEAMS_NAV_ITEM);
+    return next;
+  }, [hasTeam]);
 
   useEffect(() => {
     recordSurfaceVisitQuiet(active);
@@ -129,6 +163,11 @@ export function useSurfaceNavController(
   function onTab(key: NavSurface, path: string, pro?: boolean) {
     if (key === active) return;
 
+    if (key === 'teams') {
+      go(path);
+      return;
+    }
+
     if (pro && !isPro) {
       const feature =
         key === 'jobs' ? 'jobs' : key === 'meetings' ? 'meetings' : 'travel';
@@ -139,7 +178,7 @@ export function useSurfaceNavController(
     go(path, key === 'meetings' ? undefined : (key as Surface));
   }
 
-  return { ordered: SURFACE_NAV_ITEMS, isPro, onTab };
+  return { ordered, isPro, onTab };
 }
 
 export default function SurfaceNav({

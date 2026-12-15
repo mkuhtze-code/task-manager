@@ -105,6 +105,8 @@ export interface WorkAssignmentView {
   scheduledDate: string | null;
   /** A meeting only: the copied start time. */
   startsAt: string | null;
+  /** The target's own copy of the work, when it was created. */
+  resultId: string | null;
 }
 
 export interface AssignableWork {
@@ -746,6 +748,97 @@ function view(
     progress,
     scheduledDate: row.scheduled_date,
     startsAt: row.starts_at,
+    resultId: row.result_id ?? null,
+  };
+}
+
+/**
+ * The dashboard read: managers see every assignment in their team, while a
+ * plain member sees only their own. The existing listTeamWork shape stays the
+ * same for the old screens and tests.
+ */
+export async function listTeamWorkBoard(
+  store: WorkStore,
+  input: { userId: string; teamId: string }
+): Promise<
+  TeamServiceResult<{
+    incoming: WorkAssignmentView[];
+    sent: WorkAssignmentView[];
+    all: WorkAssignmentView[];
+    assignable: AssignableWork;
+  }>
+> {
+  const standing = await readStanding(store, input.teamId, input.userId);
+  if (!standing) return fail(404, 'Team not found.');
+
+  const rows = (await store.listAssignments(input.teamId)).filter((row) =>
+    standing.canManage
+      ? true
+      : row.target_user_id === input.userId || row.created_by === input.userId
+  );
+
+  const [identities, ownJobs, ownMeetings] = await Promise.all([
+    rows.length
+      ? store.getUserIdentities([
+          ...new Set(rows.flatMap((row) => [row.created_by, row.target_user_id])),
+        ])
+      : Promise.resolve([]),
+    standing.canManage ? store.listOwnJobs(input.userId) : Promise.resolve([]),
+    standing.canManage
+      ? store.listOwnMeetings(input.userId)
+      : Promise.resolve([]),
+  ]);
+
+  const identityById = new Map(identities.map((row) => [row.userId, row]));
+  const nameOf = (userId: string) => {
+    const identity = identityById.get(userId);
+    return identity?.displayName || identity?.email || null;
+  };
+
+  const views = await Promise.all(
+    rows.map(async (row) => {
+      const progress =
+        row.kind === 'job' && row.result_id
+          ? await store.countJobTasks({
+              jobId: row.result_id,
+              userId: row.target_user_id,
+            })
+          : null;
+      return view(row, {
+        createdByName: nameOf(row.created_by),
+        targetName: nameOf(row.target_user_id),
+        progress,
+      });
+    })
+  );
+
+  const order = (a: WorkAssignmentView, b: WorkAssignmentView) =>
+    Number(b.status === 'open') - Number(a.status === 'open') ||
+    b.createdAt.localeCompare(a.createdAt);
+
+  return {
+    ok: true,
+    value: {
+      incoming: views
+        .filter((row) => row.targetUserId === input.userId)
+        .sort(order),
+      sent: views.filter((row) => row.createdById === input.userId).sort(order),
+      all: views.sort(order),
+      assignable: {
+        jobs: ownJobs.map((job) => ({
+          id: job.id,
+          name: job.name,
+          detail: job.client || job.scheduled_date || null,
+        })),
+        meetings: ownMeetings.map((meeting) => ({
+          id: meeting.id,
+          text: meeting.text,
+          detail: meeting.start_time
+            ? meeting.start_time.slice(0, 16).replace('T', ' ')
+            : null,
+        })),
+      },
+    },
   };
 }
 

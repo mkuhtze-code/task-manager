@@ -11,6 +11,7 @@
 import Link from 'next/link';
 import { fmtMins } from '@/lib/timeFormat';
 import type { CalendarLensItem } from '@/lib/calendar/lens';
+import { TeamItemAction, teamActionLabel } from '@/components/teams/TeamActionSheet';
 import { clockLabel } from '@/lib/calendar/grid';
 
 function when(item: CalendarLensItem): string {
@@ -103,6 +104,29 @@ export default function CalendarDetail({
               This block comes from a connected calendar. Changes happen there.
             </span>
           )}
+          {!item.readOnly && item.layer !== 'external' ? (
+            <TeamItemAction
+              item={{
+                kind:
+                  item.layer === 'tasks'
+                    ? 'task'
+                    : item.layer === 'jobs'
+                      ? 'job'
+                      : 'meeting',
+                id: item.recordId,
+                title: item.title,
+                estimateMins: item.estimateMins,
+              }}
+              label={teamActionLabel(
+                item.layer === 'tasks'
+                  ? 'task'
+                  : item.layer === 'jobs'
+                    ? 'job'
+                    : 'meeting'
+              )}
+              className="calendar-detail__action"
+            />
+          ) : null}
         </div>
       </div>
     </aside>

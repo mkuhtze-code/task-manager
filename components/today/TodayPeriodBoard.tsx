@@ -14,6 +14,8 @@ import { commitmentKindLabel } from '@/lib/commitments/project';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
 import QuickActions from '@/components/QuickActions';
+import TeamActionSheet from '@/components/teams/TeamActionSheet';
+import { useTeamsNav } from '@/components/teams/TeamNavProvider';
 import { LONG_PRESS_MS, resolveSwipe } from '@/lib/gestures/swipe';
 
 type Props = {
@@ -133,6 +135,9 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
   const [settledTaskId, setSettledTaskId] = useState<string | null>(null);
   const [failedTaskId, setFailedTaskId] = useState<string | null>(null);
   const [quickTaskId, setQuickTaskId] = useState<string | null>(null);
+  const [teamTask, setTeamTask] = useState<Task | null>(null);
+  const { managedTeams } = useTeamsNav();
+  const canGiveTeamWork = managedTeams.length > 0;
   const quickGestureRef = useRef<{
     taskId: string;
     pointerId: number;
@@ -644,8 +649,32 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
               testId: 'quick-action-tomorrow',
               onSelect: () => onCarry(quickTask.id),
             },
+            ...(canGiveTeamWork
+              ? [
+                  {
+                    label: 'Send task to a teammate',
+                    testId: 'quick-action-team',
+                    onSelect: () => {
+                      const task = quickTask;
+                      setQuickTaskId(null);
+                      setTeamTask(task);
+                    },
+                  },
+                ]
+              : []),
           ]}
           onClose={() => setQuickTaskId(null)}
+        />
+      ) : null}
+      {teamTask && typeof document !== 'undefined' ? (
+        <TeamActionSheet
+          item={{
+            kind: 'task',
+            id: teamTask.id,
+            title: teamTask.text,
+            estimateMins: teamTask.estimate_mins,
+          }}
+          onClose={() => setTeamTask(null)}
         />
       ) : null}
       {onCapture ? <div className="today-period-board__capture-float"><button type="button" data-testid="today-capture-primary" aria-label="Capture" onClick={(event) => { if (!captureLockRef.current) { captureLockRef.current = true; const rect = event.currentTarget.getBoundingClientRect(); onCapture({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }); } }} disabled={captureOpen} aria-busy={captureOpen}><span aria-hidden="true">+</span><strong>{captureOpen ? 'Opening…' : 'Capture'}</strong></button></div> : null}
@@ -689,6 +718,19 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                 {actions.status !== 'done' && actions.status !== 'active' && !actionsWaiting && actions.estimate_mins > 0 ? <button type="button" disabled={selected?.anyActive} onClick={() => runSheetAction(() => rowProps.onStart(actions.id))}>Start timer</button> : null}
                 {!actionsWaiting && actions.status !== 'done' ? <button type="button" onClick={() => runSheetAction(() => onCarry(actions.id))}>Carry to another day</button> : null}
                 <button type="button" onClick={() => runSheetAction(() => rowProps.onOpenDetails(actions.id))}>Edit task details</button>
+                {canGiveTeamWork ? (
+                  <button
+                    type="button"
+                    data-testid="task-sheet-team-action"
+                    onClick={() => {
+                      const task = actions;
+                      closeSheet();
+                      setTeamTask(task);
+                    }}
+                  >
+                    Send task to a teammate
+                  </button>
+                ) : null}
               </div>
               {(actions.intended_time || actions.time_role || actions.location_text || actions.lat != null || actions.lng != null || actions.job_id) ? <div className="today-task-sheet__metadata-actions">
                 {actions.intended_time || actions.time_role ? <button type="button" onClick={() => runSheetAction(() => onDismissMetadata(actions.id, 'time'))}>Clear time</button> : null}

@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import ObjectRow from '@/components/instrument/ObjectRow';
 import QuickActions from '@/components/QuickActions';
+import TeamActionSheet from '@/components/teams/TeamActionSheet';
+import { useTeamsNav } from '@/components/teams/TeamNavProvider';
 import { LONG_PRESS_MS } from '@/lib/gestures/swipe';
 
 export type JobRowState = 'active' | 'unstarted' | 'complete';
@@ -32,6 +34,9 @@ export type JobRowProps = {
 export default function JobRow(p: JobRowProps) {
   const place = [p.client, p.location].filter(Boolean).join(' · ');
   const [quickOpen, setQuickOpen] = useState(false);
+  const [teamOpen, setTeamOpen] = useState(false);
+  const { managedTeams } = useTeamsNav();
+  const canGiveTeamWork = managedTeams.length > 0;
   const holdTimerRef = useRef<number | null>(null);
   const gestureRef = useRef<{ pointerId: number; startX: number; startY: number } | null>(null);
   const suppressClickRef = useRef(false);
@@ -114,8 +119,26 @@ export default function JobRow(p: JobRowProps) {
               primary: true,
               testId: 'quick-action-open-job',
             },
+            ...(canGiveTeamWork
+              ? [
+                  {
+                    label: 'Give job to a teammate',
+                    testId: 'quick-action-team',
+                    onSelect: () => {
+                      setQuickOpen(false);
+                      setTeamOpen(true);
+                    },
+                  },
+                ]
+              : []),
           ]}
           onClose={() => setQuickOpen(false)}
+        />
+      ) : null}
+      {teamOpen && typeof document !== 'undefined' ? (
+        <TeamActionSheet
+          item={{ kind: 'job', id: p.id, title: p.name }}
+          onClose={() => setTeamOpen(false)}
         />
       ) : null}
     </div>

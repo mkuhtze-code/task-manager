@@ -29,6 +29,7 @@ import { fmtMeetingWindow } from '@/lib/meetingUtils';
 import { useMeetingMediaCapture } from '@/hooks/useMeetingMediaCapture';
 import { useObservationDrafting } from '@/hooks/useObservationDrafting';
 import MeetingObservations from '@/components/MeetingObservations';
+import { TeamItemAction } from '@/components/teams/TeamActionSheet';
 import MeetingCaptureDock from '@/components/MeetingCaptureDock';
 import MeetingExport from '@/components/MeetingExport';
 import UpLink from '@/components/instrument/nav/UpLink';
@@ -739,6 +740,11 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
       <div className="app-header meeting-detail-header ins-detail-instrument ins-detail-instrument--meeting meeting-detail-return">
         <UpLink href="/meetings" label="Meetings" />
         <h1 className="app-title meeting-detail-title">{meeting.text || 'Meeting'}</h1>
+        <TeamItemAction
+          item={{ kind: 'meeting', id: meeting.id, title: meeting.text || 'Meeting' }}
+          label="Give meeting to a teammate"
+          className="meeting-pill meeting-pill--quiet"
+        />
       </div>
 
       <MeetingNextStep

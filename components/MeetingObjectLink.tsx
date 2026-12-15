@@ -1,6 +1,11 @@
 'use client';
 
+import { useEffect, useRef, useState } from 'react';
 import ObjectRow from '@/components/instrument/ObjectRow';
+import QuickActions from '@/components/QuickActions';
+import TeamActionSheet from '@/components/teams/TeamActionSheet';
+import { useTeamsNav } from '@/components/teams/TeamNavProvider';
+import { LONG_PRESS_MS } from '@/lib/gestures/swipe';
 import type { Meeting } from '@/lib/meetingTypes';
 import type { MeetingPhase } from '@/lib/meetings/meetingSurface';
 
@@ -33,6 +38,47 @@ export default function MeetingObjectLink({
   hasNotes = false,
   hasSummary = false,
 }: MeetingObjectLinkProps) {
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [teamOpen, setTeamOpen] = useState(false);
+  const { managedTeams } = useTeamsNav();
+  const canGiveTeamWork = managedTeams.length > 0;
+  const holdTimerRef = useRef<number | null>(null);
+  const gestureRef = useRef<{ pointerId: number; startX: number; startY: number } | null>(null);
+  const suppressClickRef = useRef(false);
+  const clearHold = () => {
+    if (holdTimerRef.current !== null) {
+      window.clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+  };
+  useEffect(() => clearHold, []);
+  const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    clearHold();
+    gestureRef.current = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY };
+    holdTimerRef.current = window.setTimeout(() => {
+      gestureRef.current = null;
+      suppressClickRef.current = true;
+      setQuickOpen(true);
+      window.setTimeout(() => {
+        suppressClickRef.current = false;
+      }, 600);
+      holdTimerRef.current = null;
+    }, LONG_PRESS_MS);
+  };
+  const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    const gesture = gestureRef.current;
+    if (!gesture || gesture.pointerId !== event.pointerId) return;
+    if (Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY) > 10) {
+      clearHold();
+      gestureRef.current = null;
+    }
+  };
+  const onPointerEnd = () => {
+    clearHold();
+    gestureRef.current = null;
+  };
+
   // A past record stays past, whatever is still open. Pressure shapes the
   // state only before the day is over.
   const pressureState =
@@ -48,18 +94,66 @@ export default function MeetingObjectLink({
       : hasNotes || hasSummary ? ', captured' : '';
 
   return (
-    <ObjectRow
-      href={'/meetings/' + meeting.id}
-      ariaLabel={meeting.text + ', ' + stateLabel + ', ' + timeWindow + accessibleState}
-      className={'meeting-row surface-object pressure-' + pressure}
-      objectType="meeting"
-      entityId={meeting.id}
-      state={stateLabel}
-      leading={<span className="meeting-row__marker" aria-hidden="true" />}
-      identity={meeting.text}
-      glance={<span title={relativeLine || timeWindow}>{[relativeLine || timeWindow, closeReason ?? (openActionCount > 0 ? openActionCount + ' open' : null)].filter(Boolean).join(' · ')}</span>}
-      context={[jobName, meeting.location_text].filter(Boolean).join(' · ') || null}
-      trailing={<span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>{kindLabel ? <span className="meeting-source-tag">{kindLabel}</span> : null}{meeting.source === 'outlook' ? <span className="meeting-source-tag" title="Outlook calendar" aria-label="From Outlook">Outlook</span> : null}</span>}
-    />
+    <div
+      className="job-row-gesture"
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerEnd}
+      onPointerCancel={onPointerEnd}
+      onContextMenu={(event) => event.preventDefault()}
+      onClickCapture={(event) => {
+        if (!suppressClickRef.current) return;
+        event.preventDefault();
+        event.stopPropagation();
+        suppressClickRef.current = false;
+      }}
+    >
+      <ObjectRow
+        href={'/meetings/' + meeting.id}
+        ariaLabel={meeting.text + ', ' + stateLabel + ', ' + timeWindow + accessibleState}
+        className={'meeting-row surface-object pressure-' + pressure}
+        objectType="meeting"
+        entityId={meeting.id}
+        state={stateLabel}
+        leading={<span className="meeting-row__marker" aria-hidden="true" />}
+        identity={meeting.text}
+        glance={<span title={relativeLine || timeWindow}>{[relativeLine || timeWindow, closeReason ?? (openActionCount > 0 ? openActionCount + ' open' : null)].filter(Boolean).join(' · ')}</span>}
+        context={[jobName, meeting.location_text].filter(Boolean).join(' · ') || null}
+        trailing={<span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>{kindLabel ? <span className="meeting-source-tag">{kindLabel}</span> : null}{meeting.source === 'outlook' ? <span className="meeting-source-tag" title="Outlook calendar" aria-label="From Outlook">Outlook</span> : null}</span>}
+      />
+      {quickOpen && typeof document !== 'undefined' ? (
+        <QuickActions
+          title={meeting.text}
+          eyebrow="MEETING QUICK ACTIONS"
+          actions={[
+            {
+              label: 'Open meeting',
+              href: '/meetings/' + meeting.id,
+              primary: true,
+              testId: 'quick-action-open-meeting',
+            },
+            ...(canGiveTeamWork
+              ? [
+                  {
+                    label: 'Give meeting to a teammate',
+                    testId: 'quick-action-team',
+                    onSelect: () => {
+                      setQuickOpen(false);
+                      setTeamOpen(true);
+                    },
+                  },
+                ]
+              : []),
+          ]}
+          onClose={() => setQuickOpen(false)}
+        />
+      ) : null}
+      {teamOpen && typeof document !== 'undefined' ? (
+        <TeamActionSheet
+          item={{ kind: 'meeting', id: meeting.id, title: meeting.text }}
+          onClose={() => setTeamOpen(false)}
+        />
+      ) : null}
+    </div>
   );
 }

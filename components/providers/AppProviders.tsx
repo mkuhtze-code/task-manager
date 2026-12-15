@@ -6,6 +6,7 @@ import ErrorBoundary from '@/components/ErrorBoundary';
 import DokkitSplash from '@/components/DokkitSplash';
 import { AuthProvider } from '@/lib/auth/AuthContext';
 import { TodayHeaderProvider } from '@/components/today/TodayHeaderState';
+import { TeamsNavProvider } from '@/components/teams/TeamNavProvider';
 
 /**
  * Client-side providers mounted from the root layout.
@@ -40,7 +41,9 @@ export default function AppProviders({
     <ErrorBoundary>
       <AuthProvider>
         <DokkitSplash />
-        <TodayHeaderProvider>{children}</TodayHeaderProvider>
+        <TodayHeaderProvider>
+          <TeamsNavProvider>{children}</TeamsNavProvider>
+        </TodayHeaderProvider>
       </AuthProvider>
     </ErrorBoundary>
   );
