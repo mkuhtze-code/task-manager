@@ -280,7 +280,7 @@ export default function JobDetailPage() {
     setLoading(false);
   }
 
-  async function saveJob(name: string, client: string, locationText: string, lat: number | null, lng: number | null, scheduledDate: string | null) {
+  async function saveJob(name: string, client: string, locationText: string, lat: number | null, lng: number | null, scheduledDate: string | null): Promise<boolean> {
     const persist = async () => {
       setSaving(true);
       const { error: err } = await supabase
@@ -298,10 +298,9 @@ export default function JobDetailPage() {
       return true;
     };
     if (job && scheduledDate !== (job.scheduled_date ?? null)) {
-      await transitionReview.reviewBeforeCommit(undefined, { jobId, scheduledDate }, persist, '/api/transitions/job-date-preview');
-      return;
+      return transitionReview.reviewBeforeCommit(undefined, { jobId, scheduledDate }, persist, '/api/transitions/job-date-preview');
     }
-    await persist();
+    return persist();
   }
 
   async function deleteJob() {
