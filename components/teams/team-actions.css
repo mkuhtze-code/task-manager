@@ -1,0 +1,91 @@
+.team-actions {
+  display: grid;
+  gap: 12px;
+  max-height: min(86vh, 640px);
+  overflow-y: auto;
+}
+
+.team-actions .quick-actions__header {
+  margin-bottom: 0;
+}
+
+.team-actions__item {
+  margin: 0;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.team-actions__field {
+  display: grid;
+  gap: 5px;
+}
+
+.team-actions__field > span {
+  color: var(--ink-muted);
+  font-size: 10px;
+  font-weight: 720;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.team-actions__input {
+  width: 100%;
+  min-height: 46px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+}
+
+.team-actions__hint {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.team-actions__error {
+  margin: 0;
+  padding: 8px 10px;
+  border-left: 3px solid #b34d4d;
+  background: color-mix(in srgb, #b34d4d 8%, var(--surface));
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.team-actions__buttons,
+.team-actions__done {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.team-actions__buttons .btn,
+.team-actions__done .btn {
+  flex: 1 1 130px;
+  min-height: 46px;
+  font-size: 13px;
+}
+
+.team-actions__done {
+  display: grid;
+  gap: 8px;
+}
+
+.team-actions__done p {
+  margin: 0;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.45;
+}

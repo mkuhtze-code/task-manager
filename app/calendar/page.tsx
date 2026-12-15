@@ -44,6 +44,9 @@ import {
 } from '@/lib/calendar/grid';
 import { DayTimeline, MonthGrid, WeekGrid } from '@/components/calendar/CalendarViews';
 import CalendarDetail from '@/components/calendar/CalendarDetail';
+import QuickActions from '@/components/QuickActions';
+import TeamActionSheet, { teamActionLabel, type TeamActionKind } from '@/components/teams/TeamActionSheet';
+import { useTeamsNav } from '@/components/teams/TeamNavProvider';
 import LayerBar from '@/components/calendar/LayerBar';
 import ClashStrip from '@/components/calendar/ClashStrip';
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
@@ -65,6 +68,19 @@ const VIEWS: Array<{ value: CalendarView; label: string }> = [
   { value: 'week', label: 'Week' },
   { value: 'month', label: 'Month' },
 ];
+
+function teamKindForItem(item: CalendarLensItem): TeamActionKind | null {
+  if (item.origin === 'calendar' || item.readOnly || item.layer === 'external') return null;
+  if (item.layer === 'tasks') return 'task';
+  if (item.layer === 'jobs') return 'job';
+  return 'meeting';
+}
+
+function openLabelForItem(item: CalendarLensItem): string {
+  if (item.layer === 'tasks') return 'Open task';
+  if (item.layer === 'jobs') return 'Open job';
+  return 'Open meeting';
+}
 
 function dayLabel(date: Date): string {
   return date.toLocaleDateString('en-GB', {
@@ -154,6 +170,10 @@ export default function CalendarPage() {
   const [view, setView] = useState<CalendarView>('day');
   const [anchorKey, setAnchorKey] = useState(() => dateKey(new Date()));
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [quickItem, setQuickItem] = useState<CalendarLensItem | null>(null);
+  const [teamItem, setTeamItem] = useState<CalendarLensItem | null>(null);
+  const { managedTeams } = useTeamsNav();
+  const canGiveTeamWork = managedTeams.length > 0;
   const [moveNotice, setMoveNotice] = useState<MoveNotice | null>(null);
   const requestRef = useRef(0);
   const returnFocusRef = useRef<HTMLElement | null>(null);
@@ -1029,6 +1049,9 @@ export default function CalendarPage() {
               clashKeys={fit.clashKeys}
               onSelect={openItem}
               onMove={moveMeeting}
+              onLongPress={(item) => {
+                if (teamKindForItem(item)) setQuickItem(item);
+              }}
               now={new Date()}
             />
 
@@ -1087,6 +1110,9 @@ export default function CalendarPage() {
             clashKeys={fit.clashKeys}
             onSelect={openItem}
             onMove={moveMeeting}
+            onLongPress={(item) => {
+              if (teamKindForItem(item)) setQuickItem(item);
+            }}
             onOpenDay={(day) => openDay(day.key)}
             now={new Date()}
           />
@@ -1116,6 +1142,51 @@ export default function CalendarPage() {
 
       {selectedItem ? (
         <CalendarDetail item={selectedItem} onClose={closeDetail} />
+      ) : null}
+
+      {quickItem && typeof document !== 'undefined' ? (
+        <QuickActions
+          title={quickItem.title}
+          eyebrow="CALENDAR QUICK ACTIONS"
+          actions={[
+            ...(quickItem.href
+              ? [
+                  {
+                    label: openLabelForItem(quickItem),
+                    href: quickItem.href,
+                    primary: true,
+                    testId: 'quick-action-open-calendar-item',
+                  },
+                ]
+              : []),
+            ...(canGiveTeamWork && teamKindForItem(quickItem)
+              ? [
+                  {
+                    label: teamActionLabel(teamKindForItem(quickItem)!),
+                    testId: 'quick-action-team',
+                    onSelect: () => {
+                      const current = quickItem;
+                      setQuickItem(null);
+                      setTeamItem(current);
+                    },
+                  },
+                ]
+              : []),
+          ]}
+          onClose={() => setQuickItem(null)}
+        />
+      ) : null}
+
+      {teamItem && teamKindForItem(teamItem) && typeof document !== 'undefined' ? (
+        <TeamActionSheet
+          item={{
+            kind: teamKindForItem(teamItem)!,
+            id: teamItem.recordId,
+            title: teamItem.title,
+            estimateMins: teamItem.estimateMins,
+          }}
+          onClose={() => setTeamItem(null)}
+        />
       ) : null}
 
       {captureOpen ? (

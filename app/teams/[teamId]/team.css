@@ -359,3 +359,10 @@
     min-height: 44px;
   }
 }
+
+.team-portal .team-home-link {
+  color: var(--steel);
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

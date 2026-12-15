@@ -16,7 +16,8 @@ export default function SystemDock({ lens, onAdd, addLabel, settings }: { lens: 
   // lens is current, so every tab stays tappable and the Incoming action
   // carries the selected state instead.
   const currentLens = lensForPath(pathname);
-  const activeKey = (currentLens ?? 'incoming') as NavSurface;
+  const onTeams = pathname === '/teams';
+  const activeKey = (onTeams ? 'teams' : currentLens ?? 'incoming') as NavSurface;
   const { ordered, isPro, onTab } = useSurfaceNavController(activeKey);
   const { containerRef, registerTab } = useTravellingIndicator(activeKey);
   const [incomingCount, setIncomingCount] = useState(0);
@@ -74,13 +75,14 @@ export default function SystemDock({ lens, onAdd, addLabel, settings }: { lens: 
   const showIncoming = incomingCount > 0 || onIncoming;
   return (
     <nav className="ins-system-dock" aria-label="Primary navigation" data-instrument-dock data-active-lens={lens}
-      data-current-lens={currentLens ?? 'none'}
+      data-current-lens={onTeams ? 'teams' : currentLens ?? 'none'}
+      data-tab-count={ordered.length}
       data-has-primary={onAdd ? 'true' : 'false'} data-has-incoming={showIncoming ? 'true' : 'false'}>
       <div className="ins-system-dock__tabs" role="tablist" aria-orientation="horizontal" ref={containerRef}>
         <span className="ins-system-dock__indicator" aria-hidden="true" role="presentation" />
         {ordered.map(item => {
           const { key, label, path, pro } = item;
-          const isCurrent = key === currentLens;
+          const isCurrent = key === activeKey;
           const locked = Boolean(pro && !isPro);
           return <button key={key} type="button" role="tab" ref={registerTab(key)}
             className={['ins-system-dock__tab', isCurrent ? 'is-active' : '', locked ? 'is-locked' : ''].filter(Boolean).join(' ')}

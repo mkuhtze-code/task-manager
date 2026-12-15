@@ -161,6 +161,68 @@ function markerWindow(markers: Marker[]): OverlapInput[] {
   }));
 }
 
+/**
+ * A long hold opens the quick actions menu. A normal tap still selects the
+ * item. The hold never blocks drag: EventBlock handles its own hold and drag.
+ */
+function useLongPressItem(
+  item: CalendarLensItem,
+  onSelect: (item: CalendarLensItem) => void,
+  onLongPress?: (item: CalendarLensItem) => void
+) {
+  const timerRef = useRef<number | null>(null);
+  const pointRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
+  const suppressRef = useRef(false);
+  const clear = () => {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  };
+  useEffect(() => clear, []);
+  return {
+    onPointerDown: (event: ReactPointerEvent<HTMLButtonElement>) => {
+      if (event.button !== 0 || !onLongPress) return;
+      clear();
+      pointRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+      timerRef.current = window.setTimeout(() => {
+        timerRef.current = null;
+        pointRef.current = null;
+        suppressRef.current = true;
+        onLongPress(item);
+        window.setTimeout(() => {
+          suppressRef.current = false;
+        }, 600);
+      }, LONG_PRESS_MS);
+    },
+    onPointerMove: (event: ReactPointerEvent<HTMLButtonElement>) => {
+      const point = pointRef.current;
+      if (!point || point.pointerId !== event.pointerId) return;
+      if (Math.hypot(event.clientX - point.x, event.clientY - point.y) > 10) {
+        clear();
+        pointRef.current = null;
+      }
+    },
+    onPointerUp: () => {
+      clear();
+      pointRef.current = null;
+    },
+    onPointerCancel: () => {
+      clear();
+      pointRef.current = null;
+    },
+    onClick: (event: React.MouseEvent<HTMLButtonElement>) => {
+      if (suppressRef.current) {
+        event.preventDefault();
+        event.stopPropagation();
+        suppressRef.current = false;
+        return;
+      }
+      onSelect(item);
+    },
+  };
+}
+
 function TaskMarker({
   marker,
   window,
@@ -168,6 +230,7 @@ function TaskMarker({
   clash,
   variant,
   onSelect,
+  onLongPress,
 }: {
   marker: Marker;
   window: TimelineWindow;
@@ -175,8 +238,10 @@ function TaskMarker({
   clash: boolean;
   variant: 'day' | 'week';
   onSelect: (item: CalendarLensItem) => void;
+  onLongPress?: (item: CalendarLensItem) => void;
 }) {
   const { item, startMins } = marker;
+  const press = useLongPressItem(item, onSelect, onLongPress);
   return (
     <button
       type="button"
@@ -187,7 +252,7 @@ function TaskMarker({
       aria-pressed={selected}
       aria-label={eventLabel(item, undefined, clash)}
       title={`${item.title} · ${eventTime(item)}${item.estimateMins ? ` · est. ${item.estimateMins}m` : ''}`}
-      onClick={() => onSelect(item)}
+      {...press}
     >
       <span className="calendar-marker__dot" aria-hidden="true" />
       {variant === 'day' ? (
@@ -200,14 +265,44 @@ function TaskMarker({
   );
 }
 
+function BandButton({
+  item,
+  selected,
+  onSelect,
+  onLongPress,
+}: {
+  item: CalendarLensItem;
+  selected: boolean;
+  onSelect: (item: CalendarLensItem) => void;
+  onLongPress?: (item: CalendarLensItem) => void;
+}) {
+  const press = useLongPressItem(item, onSelect, onLongPress);
+  return (
+    <button
+      type="button"
+      className="calendar-band__item"
+      data-layer={item.layer}
+      data-selected={selected ? 'true' : undefined}
+      aria-pressed={selected}
+      aria-label={eventLabel(item)}
+      {...press}
+    >
+      <span className="calendar-band__title">{item.title}</span>
+      <span className="calendar-band__meta">Date band</span>
+    </button>
+  );
+}
+
 function DayBands({
   items,
   selectedKey,
   onSelect,
+  onLongPress,
 }: {
   items: CalendarLensItem[];
   selectedKey: string | null;
   onSelect: (item: CalendarLensItem) => void;
+  onLongPress?: (item: CalendarLensItem) => void;
 }) {
   if (items.length === 0) return null;
   return (
@@ -215,19 +310,13 @@ function DayBands({
       <span className="calendar-band__label">Job</span>
       <div className="calendar-band__items">
         {items.map((item) => (
-          <button
+          <BandButton
             key={item.key}
-            type="button"
-            className="calendar-band__item"
-            data-layer={item.layer}
-            data-selected={selectedKey === item.key ? 'true' : undefined}
-            aria-pressed={selectedKey === item.key}
-            aria-label={eventLabel(item)}
-            onClick={() => onSelect(item)}
-          >
-            <span className="calendar-band__title">{item.title}</span>
-            <span className="calendar-band__meta">Date band</span>
-          </button>
+            item={item}
+            selected={selectedKey === item.key}
+            onSelect={onSelect}
+            onLongPress={onLongPress}
+          />
         ))}
       </div>
     </div>
@@ -241,6 +330,7 @@ function EventBlock({
   clash,
   onSelect,
   onMove,
+  onLongPress,
 }: {
   placement: OverlapPlacement<Block>;
   window: TimelineWindow;
@@ -248,6 +338,7 @@ function EventBlock({
   clash: boolean;
   onSelect: (item: CalendarLensItem) => void;
   onMove?: (item: CalendarLensItem, startMins: number) => void;
+  onLongPress?: (item: CalendarLensItem) => void;
 }) {
   const item = placement.item.item;
   const durationMins = placement.endMins - placement.startMins;
@@ -351,6 +442,14 @@ function EventBlock({
       }, 300);
       return;
     }
+    if (commit && drag.held && !drag.moved && onLongPress) {
+      suppressClickRef.current = true;
+      setTimeout(() => {
+        suppressClickRef.current = false;
+      }, 300);
+      onLongPress(item);
+      return;
+    }
     if (!drag.held || !commit || !drag.moved || next === null || next === drag.startMins || !onMove) return;
     // A drag ends with a click on the block. Do not open the detail panel.
     suppressClickRef.current = true;
@@ -421,15 +520,47 @@ function EventBlock({
   );
 }
 
+function AllDayItemButton({
+  item,
+  selected,
+  onSelect,
+  onLongPress,
+}: {
+  item: CalendarLensItem;
+  selected: boolean;
+  onSelect: (item: CalendarLensItem) => void;
+  onLongPress?: (item: CalendarLensItem) => void;
+}) {
+  const press = useLongPressItem(item, onSelect, onLongPress);
+  return (
+    <button
+      type="button"
+      className="calendar-allday__item"
+      data-origin={item.origin}
+      data-layer={item.layer}
+      data-kind={item.kind}
+      data-selected={selected ? 'true' : undefined}
+      aria-pressed={selected}
+      aria-label={eventLabel(item)}
+      {...press}
+    >
+      <span className="calendar-allday__glyph" data-layer={item.layer} aria-hidden="true" />
+      {item.title}
+    </button>
+  );
+}
+
 function AllDayBand({
   items,
   selectedKey,
   onSelect,
+  onLongPress,
   label = 'All day',
 }: {
   items: CalendarLensItem[];
   selectedKey: string | null;
   onSelect: (item: CalendarLensItem) => void;
+  onLongPress?: (item: CalendarLensItem) => void;
   label?: string;
 }) {
   return (
@@ -438,21 +569,13 @@ function AllDayBand({
       <div className="calendar-allday__items">
         {items.length === 0 ? <span className="calendar-allday__empty">—</span> : null}
         {items.map((item) => (
-          <button
+          <AllDayItemButton
             key={item.key}
-            type="button"
-            className="calendar-allday__item"
-            data-origin={item.origin}
-            data-layer={item.layer}
-            data-kind={item.kind}
-            data-selected={selectedKey === item.key ? 'true' : undefined}
-            aria-pressed={selectedKey === item.key}
-            aria-label={eventLabel(item)}
-            onClick={() => onSelect(item)}
-          >
-            <span className="calendar-allday__glyph" data-layer={item.layer} aria-hidden="true" />
-            {item.title}
-          </button>
+            item={item}
+            selected={selectedKey === item.key}
+            onSelect={onSelect}
+            onLongPress={onLongPress}
+          />
         ))}
       </div>
     </div>
@@ -468,6 +591,7 @@ export function DayTimeline({
   clashKeys,
   onSelect,
   onMove,
+  onLongPress,
   now,
 }: {
   row: CalendarRow;
@@ -478,6 +602,7 @@ export function DayTimeline({
   clashKeys?: Set<string>;
   onSelect: (item: CalendarLensItem) => void;
   onMove?: (item: CalendarLensItem, startMins: number) => void;
+  onLongPress?: (item: CalendarLensItem) => void;
   now: Date;
 }) {
   const { allDay, bands, markers, blocks } = splitItems(row.day, row.items, visible);
@@ -491,9 +616,9 @@ export function DayTimeline({
 
   return (
     <section className="calendar-timeline" aria-label={`Timeline for ${row.day.key}`}>
-      <DayBands items={bands} selectedKey={selectedKey} onSelect={onSelect} />
+      <DayBands items={bands} selectedKey={selectedKey} onSelect={onSelect} onLongPress={onLongPress} />
       {allDay.length ? (
-        <AllDayBand items={allDay} selectedKey={selectedKey} onSelect={onSelect} />
+        <AllDayBand items={allDay} selectedKey={selectedKey} onSelect={onSelect} onLongPress={onLongPress} />
       ) : null}
       <div className="calendar-timeline__frame" style={hoursStyle(window)}>
         <HourGutter window={window} />
@@ -507,6 +632,7 @@ export function DayTimeline({
               clash={inClash(placement.item.item)}
               onSelect={onSelect}
               onMove={onMove}
+              onLongPress={onLongPress}
             />
           ))}
           {markers.map((marker) => (
@@ -518,6 +644,7 @@ export function DayTimeline({
               clash={inClash(marker.item)}
               variant="day"
               onSelect={onSelect}
+              onLongPress={onLongPress}
             />
           ))}
           {row.day.isToday ? <NowLine window={window} now={now} /> : null}
@@ -536,6 +663,7 @@ export function WeekGrid({
   clashKeys,
   onSelect,
   onMove,
+  onLongPress,
   onOpenDay,
   now,
 }: {
@@ -547,6 +675,7 @@ export function WeekGrid({
   clashKeys?: Set<string>;
   onSelect: (item: CalendarLensItem) => void;
   onMove?: (item: CalendarLensItem, startMins: number) => void;
+  onLongPress?: (item: CalendarLensItem) => void;
   onOpenDay: (day: CalendarDay) => void;
   now: Date;
 }) {
@@ -672,6 +801,7 @@ export function WeekGrid({
                     clash={inClash(placement.item.item)}
                     onSelect={onSelect}
                     onMove={onMove}
+                    onLongPress={onLongPress}
                   />
                 ))}
                 {markers.map((marker) => (
@@ -683,6 +813,7 @@ export function WeekGrid({
                     clash={inClash(marker.item)}
                     variant="week"
                     onSelect={onSelect}
+                    onLongPress={onLongPress}
                   />
                 ))}
                 {row.day.isToday ? <NowLine window={window} now={now} /> : null}

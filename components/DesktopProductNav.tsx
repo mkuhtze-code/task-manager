@@ -23,6 +23,7 @@ import {
 import type { SurfaceKey } from '@/lib/surfaceCopy';
 import { useEntitlements } from '@/hooks/useEntitlements';
 import { NAVIGATION_SPINE, lensForPath } from '@/lib/navigation/spine';
+import { useTeamsNav } from '@/components/teams/TeamNavProvider';
 
 // The four lenses come from the shared spine. Incoming is a queue, not a
 // fifth lens, so it keeps its own product entry beside Today.
@@ -178,7 +179,8 @@ export default function DesktopProductNav({ variant = 'top' }: { variant?: 'top'
     pathname === '/jobs' ||
     pathname === '/meetings' ||
     pathname === '/travel' ||
-    pathname === '/incoming';
+    pathname === '/incoming' ||
+    pathname === '/teams';
   const showPrimary = Boolean(primary) && !surfaceOwnsPrimary;
 
   const order =
@@ -190,6 +192,7 @@ export default function DesktopProductNav({ variant = 'top' }: { variant?: 'top'
 
   const { entitlements } =
     useEntitlements();
+  const { hasTeam } = useTeamsNav();
 
   const isPro = entitlements.isPro;
 
@@ -237,13 +240,26 @@ export default function DesktopProductNav({ variant = 'top' }: { variant?: 'top'
     return sorted;
   }, [order]);
 
+  const withTeams = hasTeam
+    ? [
+        ...products,
+        {
+          key: 'teams' as const,
+          label: 'Teams',
+          path: '/teams',
+          pro: false,
+          match: (pathname: string) => pathname === '/teams',
+        },
+      ]
+    : products;
+
   const visible = isPro
-    ? products
-    : products.filter(
+    ? withTeams
+    : withTeams.filter(
         (product) => !product.pro
       );
 
-  const proProducts = products.filter(
+  const proProducts = withTeams.filter(
     (product) => product.pro
   );
 

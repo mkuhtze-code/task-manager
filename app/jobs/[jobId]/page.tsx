@@ -35,6 +35,7 @@ import JobFocusBridge from '@/components/jobs/JobFocusBridge';
 import JobTripPill from '@/components/JobTripPill';
 import JobSiteDays from '@/components/JobSiteDays';
 import JobDrivePanel from '@/components/jobs/JobDrivePanel';
+import { TeamItemAction } from '@/components/teams/TeamActionSheet';
 import {
   buildClusters,
   suggestEstimate,
@@ -992,9 +993,16 @@ export default function JobDetailPage() {
                   </span>
                 )}
               </div>
-              <button type="button" className="job-head-edit" onClick={() => setEditOpen(true)} aria-expanded={editOpen}>
-                Edit job <ChevronIcon size={14} />
-              </button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <TeamItemAction
+                  item={{ kind: 'job', id: jobId, title: job.name }}
+                  label="Give job to a teammate"
+                  className="meeting-pill meeting-pill--quiet"
+                />
+                <button type="button" className="job-head-edit" onClick={() => setEditOpen(true)} aria-expanded={editOpen}>
+                  Edit job <ChevronIcon size={14} />
+                </button>
+              </div>
             </div>
             <div className="job-head__metrics" aria-label="Job progress">
               <div><strong>{progress.total}</strong><span>TASKS</span></div>

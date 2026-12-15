@@ -30,6 +30,7 @@ import {
 import { TaskJobField } from '@/components/TaskJobField';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import './task-detail.css';
+import { TeamItemAction } from '@/components/teams/TeamActionSheet';
 
 type SubtaskFilter = 'all' | 'open' | 'done';
 type SubtaskSort = 'original' | 'alpha' | 'time_asc' | 'time_desc';
@@ -1422,6 +1423,15 @@ export function TaskDetailSheet(props: {
           </div>
 
           <div className="desk-detail-footer">
+            <TeamItemAction
+              item={{
+                kind: 'task',
+                id: task.id,
+                title: task.text,
+                estimateMins: task.estimate_mins,
+              }}
+              label="Send task to a teammate"
+            />
             <button
               type="button"
               className="btn-text danger-text"
@@ -1624,6 +1634,17 @@ export function TaskDetailSheet(props: {
         </section>
 
         {subtasksBlock}
+
+        <TeamItemAction
+          item={{
+            kind: 'task',
+            id: task.id,
+            title: task.text,
+            estimateMins: task.estimate_mins,
+          }}
+          label="Send task to a teammate"
+          className="btn btn-ghost task-detail-team"
+        />
 
         <button
           type="button"
