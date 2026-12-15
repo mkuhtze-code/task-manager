@@ -6979,12 +6979,3 @@ a.selected-day-item:focus-visible {
     font-size: 11px;
   }
 }
-
-/* Five tabs when the caller owns or belongs to a team. No team: four tabs. */
-.ins-system-dock__tabs[data-tab-count="5"] {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-}
-.ins-system-dock__tabs[data-tab-count="5"] .ins-system-dock__tab {
-  font-size: 10px;
-  padding-inline: 1px;
-}

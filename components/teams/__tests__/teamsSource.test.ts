@@ -17,12 +17,17 @@ describe('Dokkit Teams source contracts', () => {
     expect(sql).not.toMatch(/drop policy[^;]*on public\.(teams|team_members|task_offers|team_work_assignments)/i);
   });
 
-  it('shows the Teams tab only when the caller owns or belongs to a team', () => {
+  it('keeps four phone tabs and shows Teams in the Today header only for a team member', () => {
     const nav = read('components/SurfaceNav.tsx');
-    expect(nav).toMatch(/TEAMS_NAV_ITEM/);
-    expect(nav).toMatch(/useTeamsNav\(\)/);
-    expect(nav).toMatch(/hasTeam/);
+    expect(nav).toMatch(/const ordered = SURFACE_NAV_ITEMS/);
+    expect(nav).not.toMatch(/hasTeam/);
+    expect(nav).not.toMatch(/next\.splice/);
     expect(nav).toMatch(/key: 'teams'/);
+    const header = read('components/TodayHeader.tsx');
+    expect(header).toMatch(/useTeamsNav\(\)/);
+    expect(header).toMatch(/hasTeam/);
+    expect(header).toMatch(/TEAMS_NAV_ITEM\.path/);
+    expect(header).toMatch(/prefetch=\{false\}/);
     const provider = read('components/teams/TeamNavProvider.tsx');
     expect(provider).toMatch(/authedGet<\{ teams\?: ActiveTeam\[\]; error\?: string \}>\('\/api\/teams'\)/);
     expect(provider).toMatch(/requestIdleCallback/);

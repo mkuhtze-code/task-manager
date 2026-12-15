@@ -6,11 +6,10 @@
  * Free: Pro destinations route to billing with feature=… (still one-tap visible).
  */
 
-import { useEffect, useMemo } from 'react';
+import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { PlusIcon } from '@/components/icons';
 import { useEntitlements } from '@/hooks/useEntitlements';
-import { useTeamsNav } from '@/components/teams/TeamNavProvider';
 import type { Surface } from '@/lib/thinking/types';
 /** Quiet local visit count — optional; never blocks nav. */
 function recordSurfaceVisitQuiet(surface: string) {
@@ -40,7 +39,7 @@ export const SURFACE_NAV_ITEMS: {
   { key: 'travel', label: 'Travel', path: '/travel', pro: true },
 ];
 
-/** Shown only when the caller owns or belongs to a team. No setting enables it. */
+/** Today header control. Shown only when the caller owns or belongs to a team. */
 export const TEAMS_NAV_ITEM: { key: NavSurface; label: string; path: string; pro?: boolean } = {
   key: 'teams',
   label: 'Teams',
@@ -140,14 +139,9 @@ export function useSurfaceNavController(
   const router = useRouter();
   const { entitlements } = useEntitlements();
   const isPro = entitlements.isPro;
-  const { hasTeam } = useTeamsNav();
-  const ordered = useMemo(() => {
-    if (!hasTeam) return SURFACE_NAV_ITEMS;
-    const travelIndex = SURFACE_NAV_ITEMS.findIndex((item) => item.key === 'travel');
-    const next = SURFACE_NAV_ITEMS.slice();
-    next.splice(travelIndex >= 0 ? travelIndex : next.length, 0, TEAMS_NAV_ITEM);
-    return next;
-  }, [hasTeam]);
+  // The phone dock always has the same four tabs, one row. Teams lives in the
+  // Today header when the caller owns or belongs to a team.
+  const ordered = SURFACE_NAV_ITEMS;
 
   useEffect(() => {
     recordSurfaceVisitQuiet(active);
