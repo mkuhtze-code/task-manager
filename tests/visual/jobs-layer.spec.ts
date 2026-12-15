@@ -118,6 +118,7 @@ test('phone: job task completion has a 44px tap area', async ({ page }) => {
   await openJobs(page, 390, 844);
   await page.locator('a.ins-object-row[data-experience-object="job"]').first().click();
   await expect(page).toHaveURL(new RegExp('/app/jobs/' + JOB_HOLLOWAY + '$'));
+  await expect(page.locator('.check-btn').first()).toBeVisible();
   const area = await page.evaluate(() => {
     const node = document.querySelector('.check-btn');
     if (!node) return null;
