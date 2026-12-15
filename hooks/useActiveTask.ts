@@ -8,8 +8,10 @@ import {
   showActiveTimerNotification,
 } from '@/lib/activeTimerNotify';
 
-const activeTaskFlight = createSingleFlight<void>();
+const activeTaskFlight = createSingleFlight<{ task: ActiveTaskSnapshot | null } | null>();
 let lastActiveTaskFetchAt = 0;
+let latestActiveTask: ActiveTaskSnapshot | null = null;
+let hasFetchedActiveTask = false;
 const REFRESH_COALESCE_MS = 500;
 
 export type ActiveTaskSnapshot = {
@@ -43,16 +45,17 @@ export function useActiveTask() {
   const [stopping, setStopping] = useState(false);
 
   const refresh = useCallback(async (force = false) => {
-    if (!force && Date.now() - lastActiveTaskFetchAt < REFRESH_COALESCE_MS) return;
-    await activeTaskFlight.run(async () => {
+    if (!force && Date.now() - lastActiveTaskFetchAt < REFRESH_COALESCE_MS && hasFetchedActiveTask) {
+      setTask(latestActiveTask);
+      return;
+    }
+    // Fetch once, then let every mounted hook apply the result to its own
+    // state. Sharing only the promise left a second hook (for example the
+    // desktop timer bar mounting after the phone one) with no task at all.
+    const result = await activeTaskFlight.run(async () => {
       const { data: sessionData } = await supabase.auth.getSession();
       const uid = sessionData.session?.user?.id;
-      if (!uid) {
-        setTask(null);
-        void clearActiveTimerNotification();
-        lastActiveTaskFetchAt = Date.now();
-        return;
-      }
+      if (!uid) return { task: null };
 
       const { data, error } = await supabase
         .from('tasks')
@@ -64,16 +67,20 @@ export function useActiveTask() {
         .limit(1)
         .maybeSingle();
 
-      lastActiveTaskFetchAt = Date.now();
       if (error) {
         console.error('useActiveTask', error);
-        return;
+        return null;
       }
-      const next = data as ActiveTaskSnapshot | null;
-      setTask(next);
-      if (next) pushNotification(next);
-      else void clearActiveTimerNotification();
+      return { task: data as ActiveTaskSnapshot | null };
     });
+    if (!result) return;
+    lastActiveTaskFetchAt = Date.now();
+    hasFetchedActiveTask = true;
+    latestActiveTask = result.task;
+    const next = result.task;
+    setTask(next);
+    if (next) pushNotification(next);
+    else void clearActiveTimerNotification();
   }, []);
 
   useEffect(() => {
