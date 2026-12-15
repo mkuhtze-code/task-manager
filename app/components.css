@@ -1468,3 +1468,31 @@ html[data-dokkit-splash-seen="1"] .dokkit-splash-backdrop {
     transform: translate(-50%, -50%);
   }
 }
+
+/* Quiet pill popovers: keep the count beside the label and position the panel. */
+.pill-reveal {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.pill-reveal-count {
+  margin-left: 5px;
+  font-weight: 750;
+}
+.pill-reveal-panel {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 220px;
+  max-width: min(320px, calc(100vw - 32px));
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md, 12px);
+  background: var(--paper);
+  box-shadow: 0 10px 28px rgba(8, 16, 24, 0.16);
+}
+.pill-reveal-panel.align-end {
+  right: 0;
+  left: auto;
+}
