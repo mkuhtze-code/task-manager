@@ -8,7 +8,7 @@ import { DAY_SEGMENTS, type DayObjectCommitment } from '@/lib/today/dayObject';
 import { commitmentDurationMins, commitmentMinute, deriveDayObjectSegments, inferredDayPartMinute, isDayAnchorWorkRow, taskMinute } from '@/lib/today/dayObject';
 import { fmtClock, fmtMins, localDateStr } from '@/lib/timeFormat';
 import type { LiveDayPlan } from '@/lib/thinking/v3/liveDay';
-import { isWaitingForTrigger, type Task } from '@/lib/taskTypes';
+import { isWaitingForTrigger, isPushedTaskWaiting, type Task } from '@/lib/taskTypes';
 import { deriveTodayCommitmentTransitions } from '@/lib/today/todayCommitmentTransitions';
 import { commitmentKindLabel } from '@/lib/commitments/project';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
@@ -37,7 +37,9 @@ type Props = {
     locatedInOrder: Task[];
     onToggleSubtaskDone: (...args: any[]) => void;
     onSaveInfo: (...args: any[]) => void;
+    onAcceptPushed?: (taskId: string) => void | Promise<void>;
   };
+  focusTaskId?: string | null;
   commitments?: DayObjectCommitment[];
   liveDayPlan?: LiveDayPlan;
   onMoveTaskPeriod?: (taskId: string, period: PeriodId) => Promise<boolean>;
@@ -83,7 +85,7 @@ const clockLabel = (value: string, timeLabel?: string) => {
   return fmtClock(`${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`);
 };
 
-export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWorkHours = false, isDesktop, rowProps, commitments = [], liveDayPlan, onMoveTaskPeriod, onEditCommitment, onCapture, captureOpen = false, isLoading = false, onCarry, onDismissMetadata }: Props) {
+export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWorkHours = false, isDesktop, rowProps, commitments = [], liveDayPlan, onMoveTaskPeriod, onEditCommitment, onCapture, captureOpen = false, isLoading = false, onCarry, onDismissMetadata, focusTaskId = null }: Props) {
   const viewedDate = localDateStr(new Date());
   const belongsOnViewedDay = (row: TodayTaskRowModel) => !row.task.surface_date || row.task.surface_date.slice(0, 10) <= viewedDate;
   const allDayWorkRows = useMemo(() => rowProps.rows.filter((row) => belongsOnViewedDay(row) && isDayAnchorWorkRow(row)), [rowProps.rows, viewedDate]);
@@ -136,6 +138,33 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
   const [failedTaskId, setFailedTaskId] = useState<string | null>(null);
   const [quickTaskId, setQuickTaskId] = useState<string | null>(null);
   const [teamTask, setTeamTask] = useState<Task | null>(null);
+  const [acceptingTaskId, setAcceptingTaskId] = useState<string | null>(null);
+  const acceptPushedTask = async (taskId: string) => {
+    if (acceptingTaskId) return;
+    setAcceptingTaskId(taskId);
+    try {
+      await rowProps.onAcceptPushed?.(taskId);
+    } finally {
+      setAcceptingTaskId((current) => (current === taskId ? null : current));
+    }
+  };
+  const newFlag = (task: Task) =>
+    isPushedTaskWaiting(task) ? <span className="today-period-board__new-flag">NEW</span> : null;
+  const waitingFlag = (task: Task) =>
+    isPushedTaskWaiting(task) ? <span className="today-period-board__waiting-flag">Waiting for accept</span> : null;
+  const acceptPushedButton = (task: Task) =>
+    isPushedTaskWaiting(task) ? (
+      <button
+        type="button"
+        className="today-period-board__accept-button"
+        data-testid="today-accept-pushed-task"
+        aria-label={`Accept task: ${task.text}`}
+        disabled={acceptingTaskId === task.id}
+        onClick={() => void acceptPushedTask(task.id)}
+      >
+        {acceptingTaskId === task.id ? 'Accepting…' : 'Accept'}
+      </button>
+    ) : null;
   const { managedTeams } = useTeamsNav();
   const canGiveTeamWork = managedTeams.length > 0;
   const quickGestureRef = useRef<{
@@ -385,9 +414,13 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
               const label = (row.task.estimate_mins ?? 0) >= 420 ? 'All-day' : 'Long-block';
               return (
               <Fragment key={row.task.id}>
+              <div
+                className={`today-period-board__task-line today-period-board__all-day-work-line${focusTaskId === row.task.id ? ' is-focused' : ''}`}
+                data-task-id={row.task.id}
+              >
               <button
                 type="button"
-                className="today-period-board__all-day-work-item"
+                className={`today-period-board__all-day-work-item${focusTaskId === row.task.id ? ' is-focused' : ''}`}
                 draggable={isDesktop && !!onMoveTaskPeriod && row.task.status !== "done"}
                 data-dragging={dragTaskId === row.task.id}
                 data-drop-settled={settledTaskId === row.task.id} data-drop-failed={failedTaskId === row.task.id}
@@ -402,11 +435,13 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
               >
                 <span className="today-period-board__all-day-work-label">{(row.task.estimate_mins ?? 0) >= 420 ? "ALL DAY" : "LONG BLOCK"}</span>
                 <span className="today-period-board__all-day-work-copy">
-                  <strong>{row.task.text}</strong>
-                  <small>{meta}</small>
+                  <strong>{newFlag(row.task)}{row.task.text}</strong>
+                  <small>{waitingFlag(row.task)}{isPushedTaskWaiting(row.task) && meta ? ' · ' : ''}{meta}</small>
                 </span>
                 <span className="today-period-board__all-day-work-chevron" aria-hidden="true">›</span>
               </button>
+              {acceptPushedButton(row.task)}
+              </div>
               {dragTaskId === row.task.id ? <div className="today-period-board__task-placeholder" aria-hidden="true"><span>Move into a period</span></div> : null}
               </Fragment>
               );
@@ -507,15 +542,19 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                       .filter((text): text is string => Boolean(text));
                     return (
                       <Fragment key={entry.id}>
+                        <div
+                          className={`today-period-board__task-line${focusTaskId === row.task.id ? ' is-focused' : ''}`}
+                          data-task-id={row.task.id}
+                        >
                         <button
                           type="button"
                           draggable={isDesktop && !!onMoveTaskPeriod && row.task.status !== 'done'}
-                          className={`today-period-board__task-row${dragTaskId === row.task.id ? ' is-dragging' : ''}`}
+                          className={`today-period-board__task-row${dragTaskId === row.task.id ? ' is-dragging' : ''}${focusTaskId === row.task.id ? ' is-focused' : ''}${isPushedTaskWaiting(row.task) ? ' is-pushed' : ''}`}
                           data-status={row.task.status}
                           data-role={row.task.time_role ?? 'task'}
                           data-drop-settled={settledTaskId === row.task.id}
                           data-drop-failed={failedTaskId === row.task.id}
-                          aria-label={`Open task actions: ${row.task.text}.${duplicateOfIds.length ? ' Possible duplicate.' : ''} On desktop, drag to a period or press Alt+1 through Alt+4 to move it.`}
+                          aria-label={`Open task actions: ${row.task.text}.${duplicateOfIds.length ? ' Possible duplicate.' : ''}${isPushedTaskWaiting(row.task) ? ' New task waiting for accept.' : ''} On desktop, drag to a period or press Alt+1 through Alt+4 to move it.`}
                           title={isDesktop ? 'Drag to a period · Alt+1 Morning · Alt+2 Midday · Alt+3 Afternoon · Alt+4 Evening' : undefined}
                           onDragStart={event => startTaskDrag(event, row.task.id)}
                           onDragEnd={endTaskDrag}
@@ -525,8 +564,10 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                         >
                           <span className={`today-period-board__task-state is-${row.task.status}`} aria-hidden="true" />
                           <span className="today-period-board__task-copy">
-                            <strong>{row.task.text}</strong>
+                            <strong>{newFlag(row.task)}{row.task.text}</strong>
                             <small>
+                              {waitingFlag(row.task)}
+                              {isPushedTaskWaiting(row.task) && (metadata.length || duplicateOfIds.length) ? ' · ' : ''}
                               {metadata.join(' · ')}
                               {duplicateOfIds.length ? (
                                 <span
@@ -540,6 +581,8 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                           </span>
                           <span className="today-period-board__task-chevron" aria-hidden="true">›</span>
                         </button>
+                        {acceptPushedButton(row.task)}
+                        </div>
                         {dragTaskId === row.task.id ? <div className="today-period-board__task-placeholder" aria-hidden="true"><span>Move into a period</span></div> : null}
                       </Fragment>
                     );
@@ -567,18 +610,29 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
           <p>These reminders stay visible. Dokkit will consider them for placement when their due date arrives.</p>
           <div className="today-future-reminders__items">
             {futureDueRows.map((row) => (
-              <button key={row.task.id} type="button" className="today-period-board__task-row" {...taskGestureProps(row.task.id)} onClick={() => openTask(row.task.id)}>
+              <div
+                key={row.task.id}
+                className={`today-period-board__task-line${focusTaskId === row.task.id ? ' is-focused' : ''}`}
+                data-task-id={row.task.id}
+              >
+              <button type="button" className={`today-period-board__task-row${focusTaskId === row.task.id ? ' is-focused' : ''}`} {...taskGestureProps(row.task.id)} onClick={() => openTask(row.task.id)}>
                 <span className={`today-period-board__task-state is-${row.task.status}`} aria-hidden="true" />
                 <span className="today-period-board__task-copy">
-                  <strong>{row.task.text}</strong>
-                  <small>{[
+                  <strong>{newFlag(row.task)}{row.task.text}</strong>
+                  <small>
+                    {waitingFlag(row.task)}
+                    {isPushedTaskWaiting(row.task) ? ' · ' : ''}
+                    {[
                     row.task.due_date ? 'Due ' + new Date(`${row.task.due_date.slice(0, 10)}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : null,
                     row.jobLabel,
                     row.task.location_text,
-                  ].filter(Boolean).join(' · ')}</small>
+                  ].filter(Boolean).join(' · ')}
+                  </small>
                 </span>
                 <span className="today-period-board__task-chevron" aria-hidden="true">›</span>
               </button>
+              {acceptPushedButton(row.task)}
+              </div>
             ))}
           </div>
         </section>
@@ -594,10 +648,14 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
             {placementSegments.flatMap(segment => segment.rows.map(row => ({ segment, row }))).map(({ segment, row }) => (
               <div key={row.task.id} className="today-placement-review__item" data-reason={segment.id}>
                 <span className="today-placement-review__reason">{segment.label}</span>
+                <div
+                  className={`today-period-board__task-line${focusTaskId === row.task.id ? ' is-focused' : ''}`}
+                  data-task-id={row.task.id}
+                >
                 <button
                   type="button"
                   draggable={isDesktop && !!onMoveTaskPeriod && row.task.status !== 'done'}
-                  className="today-period-board__task-row"
+                  className={`today-period-board__task-row${focusTaskId === row.task.id ? ' is-focused' : ''}`}
                   data-dragging={dragTaskId === row.task.id}
                   data-drop-settled={settledTaskId === row.task.id}
                   data-drop-failed={failedTaskId === row.task.id}
@@ -611,9 +669,11 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                   onClick={() => openTask(row.task.id)}
                 >
                   <span className={`today-period-board__task-state is-${row.task.status}`} aria-hidden="true" />
-                  <span className="today-period-board__task-copy"><strong>{row.task.text}</strong><small>{[row.jobLabel, taskDuration(row), row.task.location_text, liveDayPlan?.byId[row.task.id]?.reason].filter(Boolean).join(' · ')}</small></span>
+                  <span className="today-period-board__task-copy"><strong>{newFlag(row.task)}{row.task.text}</strong><small>{waitingFlag(row.task)}{isPushedTaskWaiting(row.task) ? ' · ' : ''}{[row.jobLabel, taskDuration(row), row.task.location_text, liveDayPlan?.byId[row.task.id]?.reason].filter(Boolean).join(' · ')}</small></span>
                   <span className="today-period-board__task-chevron" aria-hidden="true">›</span>
                 </button>
+                {acceptPushedButton(row.task)}
+                </div>
                 {dragTaskId === row.task.id ? <div className="today-period-board__task-placeholder" aria-hidden="true"><span>Move into a period</span></div> : null}
               </div>
             ))}
@@ -636,6 +696,18 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
           title={quickTask.text}
           eyebrow="TASK QUICK ACTIONS"
           actions={[
+            ...(isPushedTaskWaiting(quickTask)
+              ? [
+                  {
+                    label: 'Accept task',
+                    primary: true,
+                    testId: 'quick-action-accept',
+                    onSelect: () => {
+                      void acceptPushedTask(quickTask.id);
+                    },
+                  },
+                ]
+              : []),
             {
               label: 'Done',
               primary: true,
@@ -684,7 +756,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
             <div className="today-period-board__sheet-handle" />
             <header className="today-task-sheet__header">
               <div className="today-task-sheet__identity">
-                <span className="today-period-board__eyebrow">TASK / {actions.status === 'active' ? 'IN PROGRESS' : actions.status === 'done' ? 'COMPLETE' : 'READY'}</span>
+                <span className="today-period-board__eyebrow">TASK / {actions.status === 'active' ? 'IN PROGRESS' : actions.status === 'done' ? 'COMPLETE' : isPushedTaskWaiting(actions) ? 'NEW · WAITING FOR ACCEPT' : 'READY'}</span>
                 <h2>{actions.text}</h2>
                 <p>{selected?.jobLabel && actions.job_id ? <Link href={`/jobs/${actions.job_id}`}>{selected.jobLabel}</Link> : selected?.jobLabel || 'Independent task'}{actions.location_text ? ` · ${actions.location_text}` : ''}</p>
               </div>
@@ -715,6 +787,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                 </div>
               ) : null}
               <div className="today-task-sheet__secondary">
+                {isPushedTaskWaiting(actions) ? <button type="button" className="is-primary" data-testid="task-sheet-accept" disabled={acceptingTaskId === actions.id} onClick={() => runSheetAction(() => { void acceptPushedTask(actions.id); })}>{acceptingTaskId === actions.id ? 'Accepting…' : 'Accept task'}</button> : null}
                 {actions.status !== 'done' && actions.status !== 'active' && !actionsWaiting && actions.estimate_mins > 0 ? <button type="button" disabled={selected?.anyActive} onClick={() => runSheetAction(() => rowProps.onStart(actions.id))}>Start timer</button> : null}
                 {!actionsWaiting && actions.status !== 'done' ? <button type="button" onClick={() => runSheetAction(() => onCarry(actions.id))}>Carry to another day</button> : null}
                 <button type="button" onClick={() => runSheetAction(() => rowProps.onOpenDetails(actions.id))}>Edit task details</button>

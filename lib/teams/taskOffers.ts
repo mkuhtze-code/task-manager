@@ -1,10 +1,15 @@
 /**
- * Task offers: one person offers a task to one teammate.
+ * Task offers: one person gives a task to one teammate.
  *
- * A manager offers a task with a title, optional notes and an optional time
- * estimate. The task is not real for the target until they accept it: only
- * then does a task row appear in their own list. A declined, cancelled or
- * accepted offer stays in the table as history.
+ * A pushed task is live for the receiver at once: the owner's task row moves
+ * to the receiver with a link to the offer and no acknowledgement timestamp.
+ * It lands in the receiver's Today as new and waiting. Accepting it in Today
+ * stamps the task and moves the same offer row from pending to accepted, so
+ * Teams and Today always show one state.
+ *
+ * If the receiver declines or a manager cancels before acceptance, a moved
+ * source task goes back to the owner and a task created from scratch is
+ * removed. Resolved offers stay in the table as history.
  *
  * The service takes a narrow store, so tests use a small in-memory fake and no
  * network.
@@ -27,8 +32,17 @@ export interface TaskOfferRow {
   suggested_mins: number | null;
   status: string;
   resulting_task_id: string | null;
+  source_task_id: string | null;
   created_at: string;
   resolved_at: string | null;
+}
+
+export interface TaskOwnershipRow {
+  id: string;
+  user_id: string;
+  status: string;
+  team_offer_id: string | null;
+  team_offer_acknowledged_at: string | null;
 }
 
 /** One offer as the team screen shows it, with the names to display. */
@@ -44,6 +58,7 @@ export interface TaskOfferView {
   targetUserId: string;
   targetName: string | null;
   statusLabel: string;
+  taskId: string | null;
 }
 
 export interface TaskOfferStore {
@@ -58,6 +73,8 @@ export interface TaskOfferStore {
     title: string;
     notes: string | null;
     suggested_mins: number | null;
+    source_task_id?: string | null;
+    resulting_task_id?: string | null;
   }): Promise<TaskOfferRow>;
   /**
    * Change one offer only when it still has `from` as its status. Returns null
@@ -70,13 +87,33 @@ export interface TaskOfferStore {
     resultingTaskId?: string | null;
     resolved?: boolean;
   }): Promise<TaskOfferRow | null>;
+  getTask(taskId: string): Promise<TaskOwnershipRow | null>;
   createTask(input: {
     userId: string;
     text: string;
-    notes: string | null;
+    info: string | null;
     estimateMins: number;
     createdVia: string;
+    offerId: string;
+    acknowledgedAt?: string | null;
   }): Promise<{ id: string }>;
+  moveTask(input: {
+    taskId: string;
+    fromUserId: string;
+    toUserId: string;
+    offerId: string;
+  }): Promise<{ id: string } | null>;
+  acknowledgeTask(input: {
+    taskId: string;
+    userId: string;
+    acknowledgedAt: string;
+  }): Promise<{ id: string } | null>;
+  restoreTask(input: {
+    taskId: string;
+    userId: string;
+    ownerId: string;
+  }): Promise<void>;
+  deleteTask(taskId: string): Promise<void>;
   getUserIdentities(userIds: string[]): Promise<TeamUserIdentity[]>;
   recordActivity(input: {
     team_id: string;
@@ -96,7 +133,7 @@ export type TaskOfferEmail = {
   teamName: string;
   title: string;
   fromName: string;
-  teamUrl: string;
+  todayUrl: string;
 };
 
 export type TaskOfferNotifier = (offer: TaskOfferEmail) => Promise<void>;
@@ -107,7 +144,7 @@ const DEFAULT_ESTIMATE_MINS = 15;
 const MAX_ESTIMATE_MINS = 1440;
 
 const STATUS_LABEL: Record<TaskOfferStatus, string> = {
-  pending: 'Waiting for an answer',
+  pending: 'Waiting',
   accepted: 'Accepted',
   declined: 'Declined',
   cancelled: 'Cancelled',
@@ -207,9 +244,33 @@ async function recordActivity(
   }
 }
 
+/** Undo a live pushed task when the offer closes before acceptance. */
+async function withdrawPushedTask(
+  store: TaskOfferStore,
+  offer: TaskOfferRow
+): Promise<void> {
+  const taskId = offer.resulting_task_id;
+  if (!taskId) return;
+  const task = await store.getTask(taskId);
+  if (!task) return;
+  if (offer.source_task_id && task.id === offer.source_task_id) {
+    await store.restoreTask({
+      taskId: task.id,
+      userId: offer.target_user_id,
+      ownerId: offer.created_by,
+    });
+    return;
+  }
+  await store.deleteTask(task.id);
+}
+
 /**
  * Offer one task to one active member. Only the owner or an admin may offer,
  * and nobody may offer a task to themselves.
+ *
+ * With a source task id, the owner's task row moves to the receiver at once.
+ * Without one, a fresh receiver task is created at once. Either way the task
+ * lands in Today as new and waiting, and Teams tracks the same offer row.
  */
 export async function offerTask(
   store: TaskOfferStore,
@@ -220,6 +281,7 @@ export async function offerTask(
     title: unknown;
     notes?: unknown;
     suggestedMins?: unknown;
+    taskId?: unknown;
   },
   notify?: TaskOfferNotifier
 ): Promise<TeamServiceResult<TaskOfferView>> {
@@ -241,6 +303,13 @@ export async function offerTask(
   if (input.targetUserId === input.actorId) {
     return fail(409, 'You cannot offer a task to yourself.');
   }
+  if (
+    input.taskId !== undefined &&
+    input.taskId !== null &&
+    (typeof input.taskId !== 'string' || input.taskId.trim().length === 0)
+  ) {
+    return fail(400, 'A valid task id is required.');
+  }
 
   const standing = await readStanding(store, input.teamId, input.actorId);
   if (!standing) return fail(404, 'Team not found.');
@@ -258,14 +327,73 @@ export async function offerTask(
       );
   if (!target) return fail(404, 'This person is not an active member.');
 
-  const offer = await store.insertOffer({
+  let sourceTask: TaskOwnershipRow | null = null;
+  if (typeof input.taskId === 'string') {
+    sourceTask = await store.getTask(input.taskId.trim());
+    if (!sourceTask) return fail(404, 'Task not found.');
+    if (sourceTask.user_id !== input.actorId) {
+      return fail(403, 'You can only send your own task.');
+    }
+    if (sourceTask.status === 'done') {
+      return fail(409, 'A completed task cannot be sent.');
+    }
+    if (sourceTask.team_offer_id) {
+      return fail(409, 'This task has already been sent to a teammate.');
+    }
+  }
+
+  let offer = await store.insertOffer({
     team_id: input.teamId,
     created_by: input.actorId,
     target_user_id: input.targetUserId,
     title,
     notes,
     suggested_mins: mins,
+    source_task_id: sourceTask?.id ?? null,
+    resulting_task_id: sourceTask?.id ?? null,
   });
+
+  let taskId = sourceTask?.id ?? '';
+  try {
+    if (sourceTask) {
+      const moved = await store.moveTask({
+        taskId: sourceTask.id,
+        fromUserId: input.actorId,
+        toUserId: input.targetUserId,
+        offerId: offer.id,
+      });
+      if (!moved) throw new Error('The task could not be moved to the receiver.');
+    } else {
+      const created = await store.createTask({
+        userId: input.targetUserId,
+        text: title,
+        info: notes,
+        estimateMins: mins ?? DEFAULT_ESTIMATE_MINS,
+        createdVia: 'team_offer',
+        offerId: offer.id,
+        acknowledgedAt: null,
+      });
+      taskId = created.id;
+      const linked = await store.updateOffer({
+        offerId: offer.id,
+        from: 'pending',
+        to: 'pending',
+        resultingTaskId: taskId,
+      });
+      if (!linked) throw new Error('The task could not be linked to the offer.');
+      offer = linked;
+    }
+  } catch (error) {
+    await store
+      .updateOffer({
+        offerId: offer.id,
+        from: 'pending',
+        to: 'cancelled',
+        resolved: true,
+      })
+      .catch(() => undefined);
+    throw error;
+  }
 
   await recordActivity(store, {
     teamId: input.teamId,
@@ -283,7 +411,7 @@ export async function offerTask(
   );
   const actorIdentity = identities.find((row) => row.userId === input.actorId);
 
-  // The offer row is saved first. A failed email never removes it.
+  // The offer and task are saved first. A failed email never removes them.
   if (notify && targetIdentity?.email) {
     try {
       await notify({
@@ -292,7 +420,7 @@ export async function offerTask(
         title,
         fromName:
           actorIdentity?.displayName || actorIdentity?.email || 'A teammate',
-        teamUrl: `/teams/${input.teamId}`,
+        todayUrl: `/?task=${encodeURIComponent(taskId)}`,
       });
     } catch (error) {
       console.error('[teams] offer email failed', error);
@@ -309,8 +437,93 @@ export async function offerTask(
 }
 
 /**
- * The target accepts an offer. The offer is claimed first, so two taps cannot
- * create two tasks. If the task write fails, the offer goes back to pending.
+ * Claim a pending offer as accepted. The claim happens first, so two taps
+ * cannot race. If the task write fails, the offer goes back to pending.
+ */
+async function markOfferAccepted(
+  store: TaskOfferStore,
+  offer: TaskOfferRow,
+  userId: string
+): Promise<TeamServiceResult<{ taskId: string; offer: TaskOfferView }>> {
+  const claimed = await store.updateOffer({
+    offerId: offer.id,
+    from: 'pending',
+    to: 'accepted',
+  });
+  if (!claimed) return fail(409, 'This offer is no longer open.');
+
+  const now = new Date().toISOString();
+  let taskId = offer.resulting_task_id;
+
+  try {
+    if (taskId) {
+      const task = await store.getTask(taskId);
+      if (!task) {
+        const created = await store.createTask({
+          userId,
+          text: offer.title,
+          info: offer.notes,
+          estimateMins: offer.suggested_mins ?? DEFAULT_ESTIMATE_MINS,
+          createdVia: 'team_offer',
+          offerId: offer.id,
+          acknowledgedAt: now,
+        });
+        taskId = created.id;
+      } else if (task.user_id === userId) {
+        await store.acknowledgeTask({ taskId, userId, acknowledgedAt: now });
+      } else {
+        throw new Error('This task is no longer with the receiver.');
+      }
+    } else {
+      const created = await store.createTask({
+        userId,
+        text: offer.title,
+        info: offer.notes,
+        estimateMins: offer.suggested_mins ?? DEFAULT_ESTIMATE_MINS,
+        createdVia: 'team_offer',
+        offerId: offer.id,
+        acknowledgedAt: now,
+      });
+      taskId = created.id;
+    }
+  } catch (error) {
+    await store.updateOffer({
+      offerId: offer.id,
+      from: 'accepted',
+      to: 'pending',
+      resolved: false,
+    });
+    throw error;
+  }
+
+  const resolved = await store.updateOffer({
+    offerId: offer.id,
+    from: 'accepted',
+    to: 'accepted',
+    resultingTaskId: taskId,
+    resolved: true,
+  });
+
+  await recordActivity(store, {
+    teamId: offer.team_id,
+    actorId: userId,
+    targetId: offer.created_by,
+    action: TEAM_ACTIVITY_ACTION.accepted,
+    role: null,
+  });
+
+  return {
+    ok: true,
+    value: {
+      taskId,
+      offer: view(resolved ?? claimed),
+    },
+  };
+}
+
+/**
+ * The target accepts an offer from Teams. The task is already in their Today;
+ * this acknowledges it and marks the offer accepted.
  */
 export async function acceptTaskOffer(
   store: TaskOfferStore,
@@ -326,43 +539,85 @@ export async function acceptTaskOffer(
   if (offer.status !== 'pending') {
     return fail(409, 'This offer is no longer open.');
   }
+  return markOfferAccepted(store, offer, input.userId);
+}
 
-  const claimed = await store.updateOffer({
-    offerId: offer.id,
-    from: 'pending',
-    to: 'accepted',
-  });
-  if (!claimed) return fail(409, 'This offer is no longer open.');
+/**
+ * The receiver accepts a pushed task right in Today. One call acknowledges
+ * the task and moves the same offer row from pending (Waiting) to accepted.
+ * A repeated call is safe and returns the existing acknowledgement.
+ */
+export async function acknowledgePushedTask(
+  store: TaskOfferStore,
+  input: { userId: string; taskId: string }
+): Promise<
+  TeamServiceResult<{ taskId: string; acknowledgedAt: string; offer: TaskOfferView }>
+> {
+  const task = await store.getTask(input.taskId);
+  if (!task) return fail(404, 'Task not found.');
+  if (task.user_id !== input.userId) {
+    return fail(403, 'This task is not yours.');
+  }
+  if (!task.team_offer_id) {
+    return fail(400, 'This task is not waiting for accept.');
+  }
+  const offer = await store.getOffer(task.team_offer_id);
+  if (!offer) return fail(404, 'Task offer not found.');
+  if (offer.target_user_id !== input.userId) {
+    return fail(403, 'This task was offered to another person.');
+  }
+  if (offer.status === 'declined' || offer.status === 'cancelled') {
+    return fail(409, 'This task offer is no longer open.');
+  }
+  if (task.team_offer_acknowledged_at) {
+    return {
+      ok: true,
+      value: {
+        taskId: task.id,
+        acknowledgedAt: task.team_offer_acknowledged_at,
+        offer: view(offer),
+      },
+    };
+  }
 
-  let task: { id: string };
-  try {
-    task = await store.createTask({
-      userId: input.userId,
-      text: offer.title,
-      notes: offer.notes,
-      estimateMins: offer.suggested_mins ?? DEFAULT_ESTIMATE_MINS,
-      createdVia: 'team_offer',
-    });
-  } catch (error) {
-    await store.updateOffer({
+  let accepted: TaskOfferRow | null = null;
+  if (offer.status === 'pending') {
+    accepted = await store.updateOffer({
       offerId: offer.id,
-      from: 'accepted',
-      to: 'pending',
-      resolved: false,
+      from: 'pending',
+      to: 'accepted',
+      resultingTaskId: task.id,
+      resolved: true,
     });
+    if (!accepted) return fail(409, 'This task offer is no longer open.');
+  } else if (offer.status === 'accepted') {
+    accepted = offer;
+  } else {
+    return fail(409, 'This task offer is no longer open.');
+  }
+
+  const acknowledgedAt = new Date().toISOString();
+  try {
+    const acked = await store.acknowledgeTask({
+      taskId: task.id,
+      userId: input.userId,
+      acknowledgedAt,
+    });
+    if (!acked) throw new Error('The task could not be acknowledged.');
+  } catch (error) {
+    if (offer.status === 'pending') {
+      await store.updateOffer({
+        offerId: offer.id,
+        from: 'accepted',
+        to: 'pending',
+        resolved: false,
+      });
+    }
     throw error;
   }
 
-  const resolved = await store.updateOffer({
-    offerId: offer.id,
-    from: 'accepted',
-    to: 'accepted',
-    resultingTaskId: task.id,
-    resolved: true,
-  });
-
   await recordActivity(store, {
-    teamId: input.teamId,
+    teamId: offer.team_id,
     actorId: input.userId,
     targetId: offer.created_by,
     action: TEAM_ACTIVITY_ACTION.accepted,
@@ -373,7 +628,8 @@ export async function acceptTaskOffer(
     ok: true,
     value: {
       taskId: task.id,
-      offer: view(resolved ?? claimed),
+      acknowledgedAt,
+      offer: view(accepted),
     },
   };
 }
@@ -398,6 +654,8 @@ export async function declineTaskOffer(
     resolved: true,
   });
   if (!declined) return fail(409, 'This offer is no longer open.');
+
+  await withdrawPushedTask(store, declined);
 
   await recordActivity(store, {
     teamId: input.teamId,
@@ -433,6 +691,8 @@ export async function cancelTaskOffer(
     resolved: true,
   });
   if (!cancelled) return fail(409, 'This offer is no longer open.');
+
+  await withdrawPushedTask(store, cancelled);
 
   await recordActivity(store, {
     teamId: input.teamId,
@@ -514,6 +774,7 @@ function view(
     targetUserId: row.target_user_id,
     targetName: names?.targetName ?? null,
     statusLabel: STATUS_LABEL[status],
+    taskId: row.resulting_task_id,
   };
 }
 

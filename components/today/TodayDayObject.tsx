@@ -35,7 +35,9 @@ type TodayDayObjectProps = {
     locatedInOrder: Task[];
     onToggleSubtaskDone: (...args: any[]) => void;
     onSaveInfo: (...args: any[]) => void;
+    onAcceptPushed?: (taskId: string) => void | Promise<void>;
   };
+  focusTaskId?: string | null;
   commitments?: DayObjectCommitment[];
   liveDayPlan?: LiveDayPlan;
   onEmailDrop?: (email: DroppedEmail) => void;
@@ -64,6 +66,7 @@ export function TodayDayObject({
   isLoading,
   onCarry,
   onDismissMetadata,
+  focusTaskId = null,
 }: TodayDayObjectProps) {
   const [emailDragActive, setEmailDragActive] = useState(false);
   const dragDepth = useRef(0);
@@ -144,6 +147,7 @@ export function TodayDayObject({
           isLoading={isLoading}
           onCarry={onCarry}
           onDismissMetadata={onDismissMetadata}
+          focusTaskId={focusTaskId}
         />
       </div>
     </div>

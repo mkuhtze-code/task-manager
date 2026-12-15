@@ -551,6 +551,17 @@ export default function JobDetailPage() {
     return true;
   }
 
+  useEffect(() => {
+    const onTeamPushed = (event: Event) => {
+      const taskId = (event as CustomEvent<{ taskId?: string }>).detail?.taskId;
+      if (!taskId) return;
+      setTasks((prev) => prev.filter((task) => task.id !== taskId));
+      setOpenTaskId((current) => (current === taskId ? null : current));
+    };
+    window.addEventListener('dokkit:team-task-pushed', onTeamPushed);
+    return () => window.removeEventListener('dokkit:team-task-pushed', onTeamPushed);
+  }, []);
+
   async function deleteTask(id: string) {
     const { error } = await supabase.from('tasks').delete().eq('id', id);
     if (error) {

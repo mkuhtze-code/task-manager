@@ -70,7 +70,36 @@ const DASHBOARD_HOME = {
           resultId: null,
         },
       ],
-      offers: [],
+      offers: [
+        {
+          id: 'offer-waiting',
+          title: 'Order tiles',
+          notes: null,
+          suggestedMins: 20,
+          status: 'pending',
+          createdAt: '2026-12-15T09:10:00.000Z',
+          createdById: '22222222-2222-4222-8222-222222222222',
+          createdByName: 'Owner',
+          targetUserId: '44444444-4444-4444-8444-444444444444',
+          targetName: 'Sam',
+          statusLabel: 'Waiting',
+          taskId: 'task-offer-waiting',
+        },
+        {
+          id: 'offer-accepted',
+          title: 'Call the plumber',
+          notes: null,
+          suggestedMins: 10,
+          status: 'accepted',
+          createdAt: '2026-12-15T09:05:00.000Z',
+          createdById: '22222222-2222-4222-8222-222222222222',
+          createdByName: 'Owner',
+          targetUserId: '44444444-4444-4444-8444-444444444444',
+          targetName: 'Sam',
+          statusLabel: 'Accepted',
+          taskId: 'task-offer-accepted',
+        },
+      ],
       reports: [
         {
           id: 'report-1',
@@ -161,6 +190,12 @@ describe('TeamHomeView', () => {
     expect(screen.getAllByText('Riverside roof').length).toBeGreaterThan(0);
     expect(screen.getByText('Scaffold is up.')).toBeTruthy();
     expect(screen.getByText(/Job for Sam · Due .*20 Dec/)).toBeTruthy();
+    expect(screen.getByText('Order tiles')).toBeTruthy();
+    expect(screen.getByText(/Waiting for accept in Today/)).toBeTruthy();
+    expect(screen.getByText('Call the plumber')).toBeTruthy();
+    expect(screen.getByText('Accepted')).toBeTruthy();
+    expect(screen.getByText('Waiting')).toBeTruthy();
+    expect(screen.getByText(/Task: Call the plumber \(Accepted\)/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Setup and invites' }).getAttribute('href')).toBe(
       `/teams/${TEAM_ID}`
     );

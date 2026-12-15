@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment, type MutableRefObject, type ReactNode } from 'react';
-import { isWaitingForTrigger, type Subtask, type Task } from '@/lib/taskTypes';
+import { isPushedTaskWaiting, isWaitingForTrigger, type Subtask, type Task } from '@/lib/taskTypes';
 
 export type TodayTaskRowModel = {
   task: Task;
@@ -78,7 +78,9 @@ export function TodayFigureMarks({
                 aria-controls={selectedTaskId === task.id ? `today-item-actions-${task.id}` : undefined}
               >
                 <span className="today-day-object__task-state" aria-hidden="true" />
+                {isPushedTaskWaiting(task) ? <span className="today-day-object__task-new">NEW</span> : null}
                 <span className="today-day-object__task-title">{task.text}</span>
+                {isPushedTaskWaiting(task) ? <span className="today-day-object__task-waiting">Waiting</span> : null}
                 {task.status === 'active' ? <span className="today-day-object__task-state-label">RUNNING</span> : null}
               </button>
               {dragHandleProps ? (

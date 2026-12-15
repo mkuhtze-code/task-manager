@@ -85,10 +85,12 @@ describe('TeamActionSheet', () => {
     ).toBeTruthy();
   });
 
-  it('sends a task as an offer with title and minutes', async () => {
+  it('sends a task as an offer with its id and takes it off the owner plate at once', async () => {
+    const onPushed = vi.fn();
+    window.addEventListener('dokkit:team-task-pushed', onPushed);
     render(
       <TeamActionSheet
-        item={{ kind: 'task', title: 'Order tiles', estimateMins: 20 }}
+        item={{ kind: 'task', id: 'task-1', title: 'Order tiles', estimateMins: 20 }}
         onClose={() => {}}
       />
     );
@@ -102,7 +104,18 @@ describe('TeamActionSheet', () => {
         title: 'Order tiles',
         notes: undefined,
         suggestedMins: 20,
+        taskId: 'task-1',
       })
     );
+    expect(
+      await screen.findByText(
+        'Task sent to Sam. It is in their Today now and has left your plate.'
+      )
+    ).toBeTruthy();
+    expect(onPushed).toHaveBeenCalledTimes(1);
+    expect((onPushed.mock.calls[0][0] as CustomEvent).detail).toEqual({
+      taskId: 'task-1',
+    });
+    window.removeEventListener('dokkit:team-task-pushed', onPushed);
   });
 });

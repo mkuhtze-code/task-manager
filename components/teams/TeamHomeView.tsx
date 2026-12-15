@@ -103,6 +103,9 @@ function ReportPhoto({ report }: { report: { photoUrl: string | null } }) {
 function TeamBoardView({ board }: { board: TeamBoard }) {
   const openWork = board.work.filter((row) => row.status === 'open');
   const pendingOffers = board.offers.filter((row) => row.status === 'pending');
+  const trackedOffers = board.offers.filter(
+    (row) => row.status === 'pending' || row.status === 'accepted'
+  );
   const doneCount = openWork.filter((row) => isDoneWork(row, board.reports)).length;
   const dueWork = openWork
     .filter((row) => Boolean(row.scheduledDate || row.startsAt))
@@ -118,9 +121,9 @@ function TeamBoardView({ board }: { board: TeamBoard }) {
       ...openWork
         .filter((row) => row.targetUserId === member.userId)
         .map((row) => row.title),
-      ...pendingOffers
+      ...trackedOffers
         .filter((row) => row.targetUserId === member.userId)
-        .map((row) => `Task: ${row.title}`),
+        .map((row) => `Task: ${row.title} (${row.statusLabel})`),
     ];
     return { member, items };
   });
@@ -140,7 +143,7 @@ function TeamBoardView({ board }: { board: TeamBoard }) {
 
       <div className="teams-home__stats" aria-label="Team summary">
         <div className="teams-home__stat">
-          <strong>{openWork.length + pendingOffers.length}</strong>
+          <strong>{openWork.length + trackedOffers.length}</strong>
           <span>Open</span>
         </div>
         <div className="teams-home__stat">
@@ -161,7 +164,7 @@ function TeamBoardView({ board }: { board: TeamBoard }) {
         <h2 id="team-on-heading" className="teams-home__section-heading">
           What the team is on
         </h2>
-        {openWork.length === 0 && pendingOffers.length === 0 ? (
+        {openWork.length === 0 && trackedOffers.length === 0 ? (
           <p className="teams-home__empty">No open work yet.</p>
         ) : (
           <ul className="teams-home__list">
@@ -200,15 +203,24 @@ function TeamBoardView({ board }: { board: TeamBoard }) {
                 </li>
               );
             })}
-            {pendingOffers.map((offer) => (
-              <li key={`offer-${offer.id}`} className="teams-home__item">
+            {trackedOffers.map((offer) => (
+              <li
+                key={`offer-${offer.id}`}
+                className="teams-home__item"
+                data-testid="team-task-offer"
+                data-offer-status={offer.status}
+              >
                 <details className="teams-home__fold">
                   <summary className="teams-home__fold-summary">
                     <span className="teams-home__item-main">
                       <strong className="teams-home__item-title">{offer.title}</strong>
                       <span className="teams-home__item-sub">
-                        Task offer for {offer.targetName || 'a teammate'}
+                        Task for {offer.targetName || 'a teammate'}
                         {offer.suggestedMins ? ` · ${offer.suggestedMins} min` : ''}
+                        {' · '}
+                        {offer.status === 'pending'
+                          ? 'Waiting for accept in Today'
+                          : offer.statusLabel}
                       </span>
                     </span>
                     <span className="teams-home__chip teams-home__chip--task">

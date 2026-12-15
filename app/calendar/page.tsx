@@ -334,6 +334,17 @@ export default function CalendarPage() {
     if (session) load();
   }, [session?.user?.id, load]);
 
+  useEffect(() => {
+    const onTeamPushed = (event: Event) => {
+      const taskId = (event as CustomEvent<{ taskId?: string }>).detail?.taskId;
+      if (!taskId) return;
+      localTasksRef.current = localTasksRef.current.filter((task) => task.id !== taskId);
+      setTasks((current) => current.filter((task) => task.id !== taskId));
+    };
+    window.addEventListener('dokkit:team-task-pushed', onTeamPushed);
+    return () => window.removeEventListener('dokkit:team-task-pushed', onTeamPushed);
+  }, []);
+
   // One wheel step moves the full calendar a whole week, never one day.
   // Touch swipes keep the shipped contract: left/right a day, up/down a week.
   useEffect(() => {
