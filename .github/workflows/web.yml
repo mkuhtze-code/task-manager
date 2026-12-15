@@ -180,7 +180,7 @@ jobs:
           status=$?
           grep -E "^ +[0-9]+\) |pixels \\(ratio|Snapshot:" visual-tests.log | sed 's/^ *//' | head -40
           echo '=== snapshot ==='
-          head -60 test-results/*/error-context.md || true
+          sed -n '50,170p' test-results/*-retry1/error-context.md || true
           node scripts/visual-diff-report.mjs test-results || true
           exit $status
 
