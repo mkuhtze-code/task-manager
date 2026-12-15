@@ -195,13 +195,20 @@
 .prefs-content .day-toggle-btn.active { border-color: var(--steel); background: color-mix(in srgb,var(--steel) 10%,var(--surface)); color: var(--steel); }
 @media (max-width:760px) {
   .prefs-page > .prefs-body { padding-inline: 12px; }
+  .prefs-hero__eyebrow { font-size: 11px; }
   .prefs-layout { grid-template-columns: minmax(0,1fr); gap: 18px; }
   .prefs-nav { position: sticky; z-index: 10; top: 0; display: flex; gap: 4px; overflow-x: auto; padding: 6px; border-radius: var(--radius-sm); box-shadow: 0 5px 14px rgba(0,0,0,.07); scrollbar-width: none; }
   .prefs-nav::-webkit-scrollbar { display: none; }
   .prefs-nav__label { display: none; }
-  .prefs-nav a { flex: 0 0 auto; min-height: 36px; padding-inline: 11px; white-space: nowrap; font-size: 12px; }
+  .prefs-nav a { flex: 0 0 auto; min-height: 44px; padding-inline: 11px; white-space: nowrap; font-size: 12px; }
   .prefs-content { gap: 22px; }
   .prefs-content .settings-panel { padding: 14px; }
+  .prefs-content :is(button, .btn, .ux-button) { min-height: 44px; }
+  .prefs-content :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) { min-height: 44px; }
+  .prefs-content .sort-option-btn,
+  .prefs-content .settings-check-row { min-height: 44px; }
+  .prefs-content .segmented-btn,
+  .prefs-content .day-toggle-btn { min-height: 44px; }
 }
 
 /* Desktop: the band heads the content column, and the settings nav starts at

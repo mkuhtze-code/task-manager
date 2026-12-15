@@ -162,6 +162,32 @@ test.describe('teams phone', () => {
   });
 });
 
+test.describe('preferences phone', () => {
+  test('uses readable labels and 44px targets on the settings screen', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await gotoSurface(page, '/app/preferences');
+    await expect(page.getByRole('heading', { name: 'Make the day fit you.' })).toBeVisible();
+
+    const eyebrow = await page.locator('.prefs-hero__eyebrow').evaluate((el) => parseFloat(window.getComputedStyle(el).fontSize));
+    expect(eyebrow, 'hero eyebrow font size').toBeGreaterThanOrEqual(11);
+
+    const shortTargets = await page.evaluate(() =>
+      Array.from(document.querySelectorAll<HTMLElement>('.prefs-page button, .prefs-page nav a[href], .prefs-page input, .prefs-page select, .prefs-page textarea'))
+        .filter((el) => {
+          const rect = el.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0;
+        })
+        .map((el) => ({
+          label: el.textContent?.trim() || el.getAttribute('aria-label') || el.getAttribute('placeholder') || el.tagName,
+          height: Math.round(el.getBoundingClientRect().height * 100) / 100,
+          cls: el.className,
+        }))
+        .filter((item) => item.height < 44)
+    );
+    expect(shortTargets, JSON.stringify(shortTargets)).toEqual([]);
+  });
+});
+
 test.describe('notifications', () => {
   test('shows a connection error when a test notification cannot be sent', async ({ page }) => {
     await page.route('**/api/send-test-notification', (route) => route.abort('failed'));
