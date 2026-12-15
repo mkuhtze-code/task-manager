@@ -2,27 +2,10 @@
 
 import { useMemo } from 'react';
 import { fmtMins } from '@/lib/timeFormat';
-import { isStarterTask } from '@/lib/starterPack';
 import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 
-/**
- * The one rule for asking the time, shared by Today, Jobs and Travel.
- *
- * Ask only when an estimate exists, the timer recorded nothing, and the work
- * is not starter content. Skip is always allowed, so the rule never blocks a
- * completion.
- */
-export function shouldAskCompletionDuration(input: {
-  estimateMins?: number | null;
-  /** Total timer time in minutes, including a live session. */
-  loggedMins?: number | null;
-  source?: string | null;
-}): boolean {
-  if (!(Number(input.estimateMins ?? 0) > 0)) return false;
-  if (isStarterTask({ source: input.source ?? null })) return false;
-  return !(Number(input.loggedMins ?? 0) >= 1);
-}
+export { shouldAskCompletionDuration } from '@/components/today/completionDurationRule';
 
 type Props = {
   taskText: string;

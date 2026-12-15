@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
 import type { TravelPresenceStop } from '@/lib/travelPresence';
@@ -13,7 +14,6 @@ import {
   type TodayTravelDay,
 } from '@/lib/today/travelRegime';
 import ContextLine from '@/components/ContextLine';
-import { TaskDetailSheet } from '@/components/TaskDetailSheet';
 import MeetingEditSheet, { type MeetingRevision } from '@/components/meetings/MeetingEditSheet';
 import { TodayLiveShell } from '@/components/today/TodayLiveShell';
 import type { DroppedEmail } from '@/lib/capture/parseDroppedEmail';
@@ -25,23 +25,18 @@ import type { SequentialFitEodPolicy } from '@/lib/today/sequentialFit';
 import { createTodayTaskActions } from '@/lib/today/taskActions';
 import { taskPeriodPatch } from '@/lib/today/dayPeriodPlacement';
 import { deriveTodayDayPresentation } from '@/lib/today/dayPresentation';
-import { CaptureSheet } from '@/components/CaptureSheet';
 import { buildTodaySurfaceContextSnapshot } from '@/lib/cpu/context/todayAdapter';
-import { EmailDropReviewSheet, type EmailMeetingSeed, type EmailJobSeed } from '@/components/EmailDropReviewSheet';
-import { NewMeetingSheet, type NewMeetingPayload } from '@/components/MeetingSheets';
-import { NewJobSheet } from '@/components/JobSheets';
 import {
   LIST_TASK_MARKER,
   matchSubtaskRefs,
   type TaskListOps,
   type ListTaskCandidate,
 } from '@/lib/speech/taskListBridge';
-import { RealityCheckSheet } from '@/components/RealityCheckSheet';
-import { CompletionDurationPrompt, shouldAskCompletionDuration } from '@/components/today/CompletionDurationPrompt';
 import { TodayHeaderBridge } from '@/components/today/TodayHeaderState';
-import MapView from '@/components/MapView';
+import type { EmailMeetingSeed, EmailJobSeed } from '@/components/EmailDropReviewSheet';
+import type { NewMeetingPayload } from '@/components/MeetingSheets';
+import { shouldAskCompletionDuration } from '@/components/today/completionDurationRule';
 import SurfaceDatePicker from '@/components/SurfaceDatePicker';
-import SelectedDayView from '@/components/today/SelectedDayView';
 import { OnboardingScreen } from '@/components/AuthScreen';
 import type { PostStopPromptState } from '@/components/PostStopPrompt';
 import { useDragReorder } from '@/hooks/useDragReorder';
@@ -145,6 +140,37 @@ import {
 import { useSurfaceReturnState } from '@/hooks/useSurfaceReturnState';
 import { clearCaptureDraft, loadCaptureDraft, saveCaptureDraft } from '@/lib/offline/captureDraft';
 import DailyMobilityPanel from '@/components/today/DailyMobilityPanel';
+
+const CaptureSheet = dynamic(
+  () => import('@/components/CaptureSheet').then((m) => ({ default: m.CaptureSheet })),
+  { ssr: false }
+);
+const TaskDetailSheet = dynamic(
+  () => import('@/components/TaskDetailSheet').then((m) => ({ default: m.TaskDetailSheet })),
+  { ssr: false }
+);
+const EmailDropReviewSheet = dynamic(
+  () => import('@/components/EmailDropReviewSheet').then((m) => ({ default: m.EmailDropReviewSheet })),
+  { ssr: false }
+);
+const NewMeetingSheet = dynamic(
+  () => import('@/components/MeetingSheets').then((m) => ({ default: m.NewMeetingSheet })),
+  { ssr: false }
+);
+const NewJobSheet = dynamic(
+  () => import('@/components/JobSheets').then((m) => ({ default: m.NewJobSheet })),
+  { ssr: false }
+);
+const RealityCheckSheet = dynamic(
+  () => import('@/components/RealityCheckSheet').then((m) => ({ default: m.RealityCheckSheet })),
+  { ssr: false }
+);
+const CompletionDurationPrompt = dynamic(
+  () => import('@/components/today/CompletionDurationPrompt').then((m) => ({ default: m.CompletionDurationPrompt })),
+  { ssr: false }
+);
+const MapView = dynamic(() => import('@/components/MapView'), { ssr: false });
+const SelectedDayView = dynamic(() => import('@/components/today/SelectedDayView'), { ssr: false });
 
 /** Authenticated Today surface — mounted only after authReady && session. */
 
