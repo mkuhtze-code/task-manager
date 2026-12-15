@@ -35,7 +35,7 @@ export function buildGoogleMapsDirectionsUrl(destination: DriveDestination, orig
 
 /** A zero stored drive is the legacy representation of an unknown leg. */
 export function displayDriveEstimate(mins: number | null | undefined): string {
-  if (mins == null || !Number.isFinite(mins) || mins <= 0) return 'Drive unknown';
+  if (mins == null || !Number.isFinite(mins) || mins <= 0) return 'Travel time not set yet';
   const rounded = Math.round(mins);
   if (rounded < 60) return `${rounded}m`;
   const hours = Math.floor(rounded / 60);

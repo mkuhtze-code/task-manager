@@ -88,13 +88,16 @@ export default function TripDayPanel({
         </div>
         <div className={unknownLegCount > 0 ? 'trip-day-plan-glance__item is-unverified' : 'trip-day-plan-glance__item'}>
           <strong className="mono">{unknownLegCount}</strong>
-          <span>{unknownLegCount === 1 ? 'unverified leg' : 'unverified legs'}</span>
+          <span>{unknownLegCount === 1 ? 'leg needs travel time' : 'legs need travel time'}</span>
         </div>
         <div className="trip-day-plan-glance__item">
           <strong className="mono">{sequenceCount === 0 || projectedEndMins === null ? '—' : formatClockMinutes(projectedEndMins)}</strong>
           <span>projected finish</span>
         </div>
       </div>
+      {unknownLegCount > 0 ? (
+        <p className="trip-day-plan-warning">Travel time not set yet.</p>
+      ) : null}
       {dayEndOverrunMins !== null && dayEndOverrunMins > 0 ? (
         <p className="trip-day-plan-warning" role="status">
           The assessed sequence runs {formatMins(dayEndOverrunMins)} past the day window

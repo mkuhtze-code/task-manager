@@ -30,9 +30,9 @@ describe('Travel T3 drive honesty and Maps handoff', () => {
   });
 
   it('never presents an unknown or zero estimate as zero minutes', () => {
-    expect(displayDriveEstimate(0)).toBe('Drive unknown');
-    expect(displayDriveEstimate(null)).toBe('Drive unknown');
-    expect(displayDriveEstimate(undefined)).toBe('Drive unknown');
+    expect(displayDriveEstimate(0)).toBe('Travel time not set yet');
+    expect(displayDriveEstimate(null)).toBe('Travel time not set yet');
+    expect(displayDriveEstimate(undefined)).toBe('Travel time not set yet');
     expect(displayDriveEstimate(24)).toBe('24m');
   });
 });

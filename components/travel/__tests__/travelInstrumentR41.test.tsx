@@ -85,6 +85,19 @@ describe('R4.2 Travel Instrument visual contract', () => {
     expect(document.querySelector('.ins-travel-stop-row__main')).toBeTruthy();
   });
 
+  it('does not repeat unknown drive wording on a stop row', () => {
+    const { container } = render(
+      <TripStopRow
+        activity={{ id: 'stop-2', text: 'Depot collection', activity_type: 'stop', estimate_mins: 20, drive_mins_to_next: 0, location_text: 'Bristol depot', lat: -27.4, stop_kind: 'work', presence: 'duration', time_type: 'fixed', fixed_time: '15:00' }}
+        flightDetailLabel={null} rowStyle={{}} conflict={false} routeUnverifiable tightArrival={false} manualSort workLabel={null}
+        driveGlanceLabel="unknown" driveLabel={null} driveDetail={null} mapsUrl={null}
+        onComplete={() => {}} onOpen={() => {}} onNearbyDrive={() => {}} onPointerDown={() => {}} onPointerMove={() => {}} onPointerUp={() => {}}
+        fmtMins={(n) => `${n}m`} fmtClock={(t) => t} />
+    );
+    expect(container.textContent).not.toContain('drive time unverified');
+    expect(container.textContent).not.toContain('drive unknown');
+  });
+
   it('wires both travel pages through the shared shell menu', () => {
     const overview = readFileSync(join(process.cwd(), 'app/travel/page.tsx'), 'utf8');
     const tripPage = readFileSync(join(process.cwd(), 'app/travel/[tripId]/page.tsx'), 'utf8');

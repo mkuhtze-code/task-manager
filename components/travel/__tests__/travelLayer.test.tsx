@@ -98,9 +98,10 @@ describe('Travel layer contract', () => {
     expect(Array.from(evidence).map((node) => node.textContent)).toEqual([
       '3sequence items',
       '25mknown drive',
-      '1unverified leg',
+      '1leg needs travel time',
       '4:00pprojected finish',
     ]);
+    expect(panel?.textContent).toContain('Travel time not set yet.');
 
     fireEvent.click(screen.getByRole('button', { name: /Add stop/ }));
     expect(onAddStop).toHaveBeenCalledTimes(1);
