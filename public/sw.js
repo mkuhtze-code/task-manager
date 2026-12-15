@@ -1,4 +1,4 @@
-// Dokkit PWA Service Worker v10.
+// Dokkit PWA Service Worker v11.
 // Shell caching + web-push + FCM + ongoing active-task timer notification.
 
 try {
@@ -151,7 +151,7 @@ function ensureFcm() {
   }
 }
 
-const CACHE_VERSION = 'dokkit-v10';
+const CACHE_VERSION = 'dokkit-v11';
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 
@@ -164,17 +164,49 @@ const APP_SHELL_URLS = [
   '/app/favicon-192.png',
 ];
 
+function extractAssetUrls(html) {
+  var matches = html.match(/\/app\/_next\/static\/[^"'\s<>)]+/g) || [];
+  var seen = {};
+  var urls = [];
+  matches.forEach(function (url) {
+    var clean = url.replace(/&amp;/g, '&');
+    if (!seen[clean]) {
+      seen[clean] = true;
+      urls.push(clean);
+    }
+  });
+  return urls;
+}
+
 self.addEventListener('install', function (event) {
   event.waitUntil(
     caches.open(APP_SHELL_CACHE)
       .then(function (cache) {
         return Promise.all(
-          APP_SHELL_URLS.map(function (url) {
+          APP_SHELL_URLS.filter(function (url) { return url !== '/app'; }).map(function (url) {
             return cache.add(url).catch(function (err) {
               console.warn('[dokkit:sw] cache skip', url, err);
             });
           })
-        );
+        ).then(function () {
+          return fetch('/app').then(function (response) {
+            if (!response.ok) return;
+            var copy = response.clone();
+            return cache.put('/app', copy).then(function () {
+              return response.text();
+            }).then(function (html) {
+              return Promise.all(
+                extractAssetUrls(html).map(function (url) {
+                  return cache.add(url).catch(function (err) {
+                    console.warn('[dokkit:sw] asset skip', url, err);
+                  });
+                })
+              );
+            });
+          }).catch(function (err) {
+            console.warn('[dokkit:sw] shell skip', err);
+          });
+        });
       })
       .then(function () { return self.skipWaiting(); })
   );

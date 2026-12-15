@@ -5,7 +5,7 @@ import { getFirebaseWebConfig, getFirebaseVapidKey, FirebaseWebConfig } from '@/
 import { getWebPushSupport, classifyGetTokenError } from '@/lib/fcm/clientSupport';
 
 const SERVICE_WORKER_URL = '/app/sw.js';
-const SERVICE_WORKER_SCOPE = '/app/';
+const SERVICE_WORKER_SCOPE = '/app';
 
 export type WebPushPermission = 'granted' | 'denied' | 'default' | 'unsupported';
 

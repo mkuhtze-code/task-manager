@@ -7,6 +7,7 @@ import {
   startSyncOnReconnect,
 } from '@/lib/offline';
 import { registerJobSyncHandler, registerMeetingSyncHandler } from '@/lib/offline/entityBridges';
+import { scheduleOfflineShellRegistration } from '@/lib/offline/serviceWorker';
 
 /**
  * Registers one replay handler per mutation family and resumes the queue when
@@ -14,6 +15,8 @@ import { registerJobSyncHandler, registerMeetingSyncHandler } from '@/lib/offlin
  * on Jobs, Meetings, Today or Travel can sync from any surface.
  */
 export function OfflineSyncBootstrap({ userId }: { userId: string | null }) {
+  useEffect(() => scheduleOfflineShellRegistration(), []);
+
   useEffect(() => {
     registerTaskSyncHandler();
     registerJobSyncHandler();

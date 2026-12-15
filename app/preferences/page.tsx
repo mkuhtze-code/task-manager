@@ -581,10 +581,10 @@ export default function Preferences() {
 
       setNotifStatus('Setting up this device…');
       // Ensure SW is registered before FCM/token work (can hang on .ready otherwise).
-      let registration = await navigator.serviceWorker.getRegistration('/app/');
+      let registration = await navigator.serviceWorker.getRegistration('/app');
       if (!registration) {
         registration = await navigator.serviceWorker.register('/app/sw.js', {
-          scope: '/app/',
+          scope: '/app',
         });
       }
       await Promise.race([
