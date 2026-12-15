@@ -117,6 +117,45 @@ test('phone: Meetings lists ordered rows, then opens one ruled record', async ({
   await expect(page).toHaveScreenshot('meetings-phone-detail.png');
 });
 
+test('phone: a failed note save shows the error next to the Notes field', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await stubBackend(page, { meetings: withIsoTimes });
+  await page.route('**/api/meetings/*', async (route) => {
+    if (route.request().method() !== 'PATCH') return route.fallback();
+    await route.fulfill({
+      status: 500,
+      contentType: 'application/json',
+      body: JSON.stringify({ error: 'The note could not be saved.' }),
+    });
+  });
+  await preparePage(page, 'light');
+  await gotoSurface(page, `/app/meetings/${MEETING}`);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(
+    'Survey with the Bramble builder',
+    { timeout: 20_000 }
+  );
+
+  const notesButton = page.getByRole('button', { name: 'Notes' });
+  await notesButton.scrollIntoViewIfNeeded();
+  await notesButton.click();
+  const card = page.locator('#meeting-freeform-notes');
+  const textarea = card.getByPlaceholder('Free-form notes for this meeting');
+  await textarea.fill('Agreed to recheck the leak on Thursday.');
+  await textarea.press('Tab');
+
+  const alert = card.getByRole('alert');
+  await expect(alert).toContainText('The note could not be saved.');
+  await expect(textarea).toHaveValue('Agreed to recheck the leak on Thursday.');
+  await expect(alert).toBeInViewport();
+  const alertBox = await alert.boundingBox();
+  const textareaBox = await textarea.boundingBox();
+  expect(alertBox).not.toBeNull();
+  expect(textareaBox).not.toBeNull();
+  const gap = alertBox!.y - (textareaBox!.y + textareaBox!.height);
+  expect(gap).toBeGreaterThanOrEqual(0);
+  expect(gap).toBeLessThan(120);
+});
+
 test('wide: Meetings keeps the register and opens the same record grammar', async ({ page }) => {
   await openMeetings(page, 1440, 900);
 
