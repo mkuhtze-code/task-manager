@@ -18,6 +18,8 @@ export default function PillReveal(props: {
   panelClassName?: string;
   /** Called when the panel closes, before its contents unmount. */
   onClose?: () => void;
+  /** Called when the panel opens or closes. */
+  onOpenChange?: (open: boolean) => void;
 }) {
   const {
     label,
@@ -27,6 +29,7 @@ export default function PillReveal(props: {
     className = '',
     panelClassName = '',
     onClose,
+    onOpenChange,
   } = props;
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -34,14 +37,20 @@ export default function PillReveal(props: {
   const triggerId = useId();
   const panelId = useId();
   const onCloseRef = useRef(onClose);
+  const onOpenChangeRef = useRef(onOpenChange);
 
   useEffect(() => {
     onCloseRef.current = onClose;
   }, [onClose]);
 
+  useEffect(() => {
+    onOpenChangeRef.current = onOpenChange;
+  }, [onOpenChange]);
+
   function closePanel() {
     setOpen(false);
     onCloseRef.current?.();
+    onOpenChangeRef.current?.(false);
   }
 
   useEffect(() => {
@@ -100,7 +109,10 @@ export default function PillReveal(props: {
         aria-controls={panelId}
         onClick={() => {
           if (open) closePanel();
-          else setOpen(true);
+          else {
+            setOpen(true);
+            onOpenChangeRef.current?.(true);
+          }
         }}
       >
         {label}

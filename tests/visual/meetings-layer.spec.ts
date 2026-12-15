@@ -135,7 +135,7 @@ test('phone: a failed note save shows the error next to the Notes field', async 
     { timeout: 20_000 }
   );
 
-  const notesButton = page.getByRole('button', { name: 'Notes' });
+  const notesButton = page.getByRole('button', { name: 'Edit notes' });
   await notesButton.scrollIntoViewIfNeeded();
   await notesButton.click();
   const card = page.locator('#meeting-freeform-notes');
@@ -154,6 +154,30 @@ test('phone: a failed note save shows the error next to the Notes field', async 
   const gap = alertBox!.y - (textareaBox!.y + textareaBox!.height);
   expect(gap).toBeGreaterThanOrEqual(0);
   expect(gap).toBeLessThan(120);
+});
+
+test('phone: saved meeting notes show inline with an edit action and stay open while editing', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await stubBackend(page, { meetings: withIsoTimes });
+  await preparePage(page, 'light');
+  await gotoSurface(page, `/app/meetings/${MEETING}`);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(
+    'Survey with the Bramble builder',
+    { timeout: 20_000 }
+  );
+
+  const card = page.locator('#meeting-freeform-notes');
+  await card.scrollIntoViewIfNeeded();
+  await expect(card).toContainText('Agreed to move the soil pipe run under the floor.');
+  const edit = card.getByRole('button', { name: 'Edit notes' });
+  await expect(edit).toBeVisible();
+  await edit.click();
+  const textarea = card.getByPlaceholder('Free-form notes for this meeting');
+  await expect(textarea).toBeVisible();
+  await expect(textarea).toHaveValue('Agreed to move the soil pipe run under the floor.');
+  await textarea.fill('Agreed to move the soil pipe run under the floor. Check the leak at 9.');
+  await textarea.press('Tab');
+  await expect(textarea).toBeVisible();
 });
 
 test('wide: Meetings keeps the register and opens the same record grammar', async ({ page }) => {

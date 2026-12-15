@@ -89,6 +89,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
   const [actions, setActions] = useState<MeetingAction[]>([]);
   const [media, setMedia] = useState<MeetingMedia[]>([]);
   const [notes, setNotes] = useState('');
+  const [notesOpen, setNotesOpen] = useState(false);
   const [notesError, setNotesError] = useState<string | null>(null);
   const notesSaveRef = useRef<Promise<void> | null>(null);
 
@@ -1049,16 +1050,26 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
               <h2 className="meeting-record-card__title">Notes</h2>
             </div>
           </header>
-          <PillReveal label="Notes" onClose={() => { void saveNotes(); }}>
+          <PillReveal
+            label={meeting.notes?.trim() ? 'Edit notes' : 'Add notes'}
+            onClose={() => { void saveNotes(); }}
+            onOpenChange={setNotesOpen}
+          >
           <textarea
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             onBlur={() => void saveNotes()}
             placeholder="Free-form notes for this meeting"
+            autoFocus
             rows={4}
             style={{ width: '100%', boxSizing: 'border-box' }}
           />
           </PillReveal>
+          {!notesOpen ? (
+            <p className="meeting-notes-saved" style={{ margin: '10px 0 0', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>
+              {notes.trim() || 'No notes yet.'}
+            </p>
+          ) : null}
           {notesError ? (
             <p role="alert" style={{ color: 'var(--hazard)', fontSize: 12, lineHeight: 1.4, margin: '8px 0 0' }}>
               {notesError}
