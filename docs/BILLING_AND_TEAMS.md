@@ -56,6 +56,11 @@ npm install stripe
 
 Use a Stripe API version compatible with the installed SDK (adjust `apiVersion` in `lib/billing/stripe.ts` if needed).
 
+## Permission rules
+
+See [TEAMS_PERMISSION_MATRIX.md](./TEAMS_PERMISSION_MATRIX.md) before building team
+jobs or task offers. It fixes who reads what, and what stays private.
+
 ## Next phases
 
 - B3: Gate Meetings UI with `resolveEntitlements`
