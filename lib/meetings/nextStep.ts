@@ -54,6 +54,7 @@ export function deriveNextStep(input: {
   startTime: string | null;
   durationMins: number;
   now: Date;
+  briefComplete?: boolean;
 }): { step: CommitmentNextStep; detail: string } {
   const appointment = commitmentShape(input.kind) === 'appointment';
 
@@ -69,6 +70,16 @@ export function deriveNextStep(input: {
   }
 
   if (!isOver(input)) {
+    if (input.briefComplete) {
+      const start = input.startTime ? new Date(input.startTime).getTime() : NaN;
+      const started = Number.isFinite(start) && input.now.getTime() >= start;
+      return {
+        step: { label: appointment ? 'Add a note' : 'Add notes', href: '#meeting-observations' },
+        detail: started
+          ? 'Write what was said, then add actions.'
+          : 'Add anything to remember before it starts.',
+      };
+    }
     return {
       step: { label: 'Open brief', href: '#meeting-brief' },
       detail: 'Time, place and job for this visit.',

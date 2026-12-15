@@ -745,6 +745,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
         status={meeting.status}
         startTime={meeting.start_time}
         durationMins={meeting.duration_mins}
+        briefComplete={Boolean(meeting.start_time && meeting.location_text && meeting.job_id)}
         markingDone={markingDone}
         onMarkDone={() => void markDone()}
       />

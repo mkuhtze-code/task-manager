@@ -14,6 +14,7 @@ export default function MeetingNextStep(props: {
   status: string | null | undefined;
   startTime: string | null;
   durationMins: number;
+  briefComplete?: boolean;
   markingDone?: boolean;
   onMarkDone?: () => void;
 }) {
@@ -24,6 +25,7 @@ export default function MeetingNextStep(props: {
     startTime: props.startTime,
     durationMins: props.durationMins,
     now,
+    briefComplete: props.briefComplete,
   });
 
   return (
