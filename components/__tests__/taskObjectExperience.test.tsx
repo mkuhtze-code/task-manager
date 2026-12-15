@@ -72,6 +72,45 @@ describe('canonical task object landmarks', () => {
     expect(actions.onComplete).toHaveBeenCalledWith('task-1');
   });
 
+  it('does not mark a task with an entered estimate as having no estimate', () => {
+    const { container } = renderTaskCard();
+    expect(container.textContent).not.toContain('No estimate');
+
+    const unestimated = {
+      id: 'task-2',
+      text: 'Visit site',
+      estimate_mins: 0,
+      logged_mins: 0,
+      status: 'pending',
+      due_today: false,
+      source: 'manual',
+      intended_time: null,
+      job_id: null,
+      location_text: null,
+      info: '',
+    } as unknown as Task;
+    render(
+      <TaskCard
+        task={unestimated}
+        remainingForThis={0}
+        liveLogged={0}
+        overCap={false}
+        anyActive={false}
+        subs={[]}
+        learnedHint={null}
+        expanded={false}
+        onToggleExpand={vi.fn()}
+        onOpenDetails={vi.fn()}
+        onComplete={vi.fn()}
+        onStart={vi.fn()}
+        onStop={vi.fn()}
+        onToggleSubtaskDone={vi.fn()}
+        onSaveInfo={vi.fn()}
+      />
+    );
+    expect(screen.getByText('No estimate')).toBeTruthy();
+  });
+
   it('reduces the task card to an identity row in compact action mode', () => {
     const { container, actions } = renderTaskCard(true);
 

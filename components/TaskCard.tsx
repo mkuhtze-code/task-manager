@@ -246,11 +246,11 @@ export function TaskCard(props: {
               </div>
             </div>
           ) : null}
-          {dueLabel || sequentialFit === 'past' || (sequentialFit === 'unknown_estimate' && t.status !== 'done') ? (
-            <div className="task-fit-cues" aria-label={[dueLabel, sequentialFit === 'past' ? 'May not fit' : sequentialFit === 'unknown_estimate' ? 'No estimate' : null].filter(Boolean).join('. ')}>
+          {dueLabel || sequentialFit === 'past' || (sequentialFit === 'unknown_estimate' && !timed && t.status !== 'done') ? (
+            <div className="task-fit-cues" aria-label={[dueLabel, sequentialFit === 'past' ? 'May not fit' : sequentialFit === 'unknown_estimate' && !timed ? 'No estimate' : null].filter(Boolean).join('. ')}>
               {dueLabel ? <span className="task-fit-cue task-fit-cue--due">{dueLabel}</span> : null}
               {sequentialFit === 'past' ? <CutLineBadge /> : null}
-              {sequentialFit === 'unknown_estimate' && t.status !== 'done' ? <span className="task-fit-cue">No estimate</span> : null}
+              {sequentialFit === 'unknown_estimate' && !timed && t.status !== 'done' ? <span className="task-fit-cue">No estimate</span> : null}
             </div>
           ) : null}
           {t.intended_time ? (
