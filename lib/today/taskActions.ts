@@ -240,14 +240,25 @@ export function createTodayTaskActions(deps: TodayTaskActionsDependencies) {
     return true;
   }
 
-  async function completeTask(id: string): Promise<boolean> {
+  /**
+   * Complete a task.
+   *
+   * `recordedMins` is a real duration the user reported at completion time.
+   * Without it, an untimed completion carries no measurement, so no learner
+   * can use it. The timer's own logged time stays untouched either way.
+   */
+  async function completeTask(id: string, recordedMins?: number | null): Promise<boolean> {
     const task = tasks.find((t) => t.id === id);
     if (!task) return false;
     let finalLogged = task.logged_mins;
     if (task && task.status === 'active' && task.started_at) {
       finalLogged += (Date.now() - new Date(task.started_at).getTime()) / 60000;
     }
-    const measured = Math.round(finalLogged);
+    const reported =
+      typeof recordedMins === 'number' && Number.isFinite(recordedMins) && recordedMins > 0
+        ? Math.round(recordedMins)
+        : null;
+    const measured = reported ?? Math.round(finalLogged);
     const skipLearn = task ? isStarterTask(task) : false;
     const loop = skipLearn
       ? { actualForDb: 0, trainMins: null as number | null, source: 'none' as const, actualSource: null }

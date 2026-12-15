@@ -128,7 +128,9 @@ describe('R2 Today composition contract', () => {
   it('preserves task landmarks and mutation callbacks', () => {
     expect(chrome).toContain("pathname === '/'");
     expect(page).toContain('<TodayLiveShell');
-    expect(page).toContain('onComplete: completeTask');
+    // Rows complete through the page's wrapper, which asks once for the time
+    // when no timer ran, then hands off to the shared completion action.
+    expect(page).toContain('onComplete: requestComplete');
     expect(page).toContain('onStart: startTask');
     expect(page).toContain('onStop: stopTask');
     expect(page).toContain('onToggleSubtaskDone: toggleSubtaskDone');

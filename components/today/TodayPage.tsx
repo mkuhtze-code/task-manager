@@ -37,6 +37,7 @@ import {
   type ListTaskCandidate,
 } from '@/lib/speech/taskListBridge';
 import { RealityCheckSheet } from '@/components/RealityCheckSheet';
+import { CompletionDurationPrompt, shouldAskCompletionDuration } from '@/components/today/CompletionDurationPrompt';
 import { TodayHeaderBridge } from '@/components/today/TodayHeaderState';
 import MapView from '@/components/MapView';
 import SurfaceDatePicker from '@/components/SurfaceDatePicker';
@@ -368,6 +369,9 @@ export function TodayPage() {
   const [realityCheckOpen, setRealityCheckOpen] = useState(false);
   const [realityCheckBusy, setRealityCheckBusy] = useState(false);
   const [realityCheckMessage, setRealityCheckMessage] = useState<string | null>(null);
+  // Completion prompt: one question, one tap, so an untimed Done still leaves
+  // the learner a measured duration instead of nothing.
+  const [pendingCompletionDuration, setPendingCompletionDuration] = useState<{ taskId: string; text: string; estimateMins: number } | null>(null);
 
 
   // ── Home & Work base pins, and the route state geo_aware sort mode
@@ -2175,6 +2179,34 @@ export function TodayPage() {
     setSubtasksByTask,
   });
 
+  /**
+   * Complete a task, asking once for its time when no timer ran.
+   *
+   * An untimed completion used to reach the learner with zero measured
+   * minutes: no history row, no closed prediction, so nothing was learned.
+   * The answer becomes that measurement. Skip keeps the old behaviour.
+   */
+  function requestComplete(id: string): boolean | Promise<boolean> {
+    const task = tasks.find((t) => t.id === id);
+    if (!task) return completeTask(id);
+    let logged = task.logged_mins || 0;
+    if (task.status === 'active' && task.started_at) {
+      logged += (Date.now() - new Date(task.started_at).getTime()) / 60000;
+    }
+    if (!shouldAskCompletionDuration({ estimateMins: task.estimate_mins, loggedMins: logged, source: task.source })) {
+      return completeTask(id);
+    }
+    setPendingCompletionDuration({ taskId: task.id, text: task.text, estimateMins: task.estimate_mins });
+    return true;
+  }
+
+  function chooseCompletionDuration(mins: number | null) {
+    const pending = pendingCompletionDuration;
+    if (!pending) return;
+    setPendingCompletionDuration(null);
+    void completeTask(pending.taskId, mins);
+  }
+
   /** List-as-task ops for speech capture (tasks + subtasks, not collections). */
   const listOps: TaskListOps | null = session?.user?.id
     ? {
@@ -3056,7 +3088,7 @@ export function TodayPage() {
             }
           },
           onOpenDetails: (taskId) => { setExpandedId(null); setOpenTaskId(taskId); },
-          onComplete: completeTask,
+          onComplete: requestComplete,
           onStart: startTask,
           onStop: stopTask,
           onToggleSubtaskDone: toggleSubtaskDone,
@@ -3162,6 +3194,14 @@ export function TodayPage() {
           }}
         />
       ) : null}
+
+      {pendingCompletionDuration && (
+        <CompletionDurationPrompt
+          taskText={pendingCompletionDuration.text}
+          estimateMins={pendingCompletionDuration.estimateMins}
+          onChoose={chooseCompletionDuration}
+        />
+      )}
 
       {realityCheckOpen && (
         <RealityCheckSheet
@@ -3344,7 +3384,7 @@ export function TodayPage() {
             }
             return updateTask(id, text, mins, surfaceDate, locationText, lat, lng, requiresVisit);
           }}
-          onComplete={completeTask}
+          onComplete={requestComplete}
           onStart={startTask}
           onStop={stopTask}
           onToggleDue={toggleDueToday}

@@ -19,6 +19,7 @@ import { buildInsertionOrder, type PlaceBiasContexts } from '@/lib/travel/placeS
 import AccommodationSheet from '@/components/AccommodationSheet';
 import TravelVaultSheet from '@/components/TravelVaultSheet';
 import DaySheet from '@/components/DaySheet';
+import { CompletionDurationPrompt, shouldAskCompletionDuration } from '@/components/today/CompletionDurationPrompt';
 import TripDayPanel from '@/components/TripDayPanel';
 import TravelToolsStrip from '@/components/travel/TravelToolsStrip';
 import TripStopRow from '@/components/TripStopRow';
@@ -658,6 +659,7 @@ export default function TripDayView() {
   const [offlineView, setOfflineView] = useState(false);
 
   const [openActivityId, setOpenActivityId] = useState<string | null>(null);
+  const [pendingCompletionDuration, setPendingCompletionDuration] = useState<{ activityId: string; text: string; estimateMins: number } | null>(null);
   const [accommodationSheetOpen, setAccommodationSheetOpen] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [vaultOpen, setVaultOpen] = useState(false);
@@ -1301,7 +1303,34 @@ export default function TripDayView() {
     }
   }
 
-  async function completeActivity(id: string) {
+  /**
+   * Complete a stop, asking once for its time when no measurement exists.
+   * Same rule and wording as Today. Presence blocks stay capacity signals, so
+   * they are never asked and never measured.
+   */
+  function requestCompleteActivity(id: string) {
+    const activity = activities.find((a) => a.id === id);
+    const presence = (activity?.presence as string) || 'duration';
+    const durationStyle = presence === 'duration' || presence === 'fixed';
+    if (
+      !activity ||
+      !durationStyle ||
+      !shouldAskCompletionDuration({ estimateMins: activity.estimate_mins, loggedMins: 0, source: null })
+    ) {
+      void completeActivity(id);
+      return;
+    }
+    setPendingCompletionDuration({ activityId: id, text: activity.text, estimateMins: activity.estimate_mins });
+  }
+
+  function chooseCompletionDuration(mins: number | null) {
+    const pending = pendingCompletionDuration;
+    if (!pending) return;
+    setPendingCompletionDuration(null);
+    void completeActivity(pending.activityId, mins);
+  }
+
+  async function completeActivity(id: string, recordedMins?: number | null) {
     const activity = activities.find((a) => a.id === id);
     if (!session?.user?.id || !activity) return;
     queueTravelMutation(session.user.id, 'update', { id, status: 'done' });
@@ -1318,10 +1347,18 @@ export default function TripDayView() {
     // Presence blocks (all_day / work_hours) are capacity signals, not timer actuals.
     if (activity && session?.user?.id && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
       const presence = (activity.presence as string) || 'duration';
+      const reported =
+        typeof recordedMins === 'number' && Number.isFinite(recordedMins) && recordedMins > 0
+          ? Math.round(recordedMins)
+          : null;
+      // undefined means the question was not asked, so the old rule stands.
+      // null means the user skipped, which records no time.
       const measured =
-        presence === 'duration' || presence === 'fixed'
-          ? Math.round(activity.estimate_mins || 0)
-          : 0;
+        recordedMins === undefined
+          ? presence === 'duration' || presence === 'fixed'
+            ? Math.round(activity.estimate_mins || 0)
+            : 0
+          : (reported ?? 0);
       closeCompletionLoop({
         userId: session.user.id,
         taskText: activity.text,
@@ -2181,7 +2218,7 @@ export default function TripDayView() {
                 driveLabel={travelSortMode === 'manual' && legAfterThis && legAfterThis.directMins > 0 ? fmtMins(legAfterThis.directMins) : null}
                 driveDetail={travelSortMode === 'manual' && legAfterThis && legAfterThis.directMins > 0
                   ? `Drive to ${nextStop?.location_text || nextStop?.text || 'the next stop'}` : null}
-                onComplete={() => completeActivity(a.id)}
+                onComplete={() => requestCompleteActivity(a.id)}
                 onOpen={() => setOpenActivityId(a.id)}
                 onNearbyDrive={() => legAfterThis && findNearby(legAfterThis)}
                 onPointerDown={(e) => handleDragHandlePointerDown(e, a.id, orderedIds)}
@@ -2426,9 +2463,17 @@ export default function TripDayView() {
           }
           onClose={() => setOpenActivityId(null)}
           onSave={updateActivity}
-          onComplete={completeActivity}
+          onComplete={requestCompleteActivity}
           onDelete={deleteActivity}
           onMoveToDay={moveActivityToDay}
+        />
+      )}
+
+      {pendingCompletionDuration && (
+        <CompletionDurationPrompt
+          taskText={pendingCompletionDuration.text}
+          estimateMins={pendingCompletionDuration.estimateMins}
+          onChoose={chooseCompletionDuration}
         />
       )}
 
