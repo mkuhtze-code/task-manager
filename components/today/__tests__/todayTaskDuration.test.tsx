@@ -124,4 +124,71 @@ describe('Today row duration', () => {
     const dialog = screen.getByRole('dialog', { name: /Actions for Order oak skirting/ });
     expect(within(dialog).getByText('15m')).toBeTruthy();
   });
+
+  it('shows 0m, not Duration unknown, when an estimated task has no remaining time', () => {
+    const item = task();
+    item.text = 'Site visit';
+    item.estimate_mins = 90;
+    const zeroRemaining = { ...row(), task: item, remainingForThis: 0 };
+    const rowElsRef = createRef<Record<string, HTMLDivElement | null>>() as unknown as React.MutableRefObject<Record<string, HTMLDivElement | null>>;
+    rowElsRef.current = {};
+    const { container } = render(
+      <TodayPeriodBoard
+        taskLoadError={null}
+        isDesktop={false}
+        rowProps={{
+          rows: [zeroRemaining],
+          onToggleExpand: vi.fn(),
+          sortMode: 'manual',
+          orderedIds: ['t1'],
+          rowElsRef,
+          dragRowStyle: () => ({}),
+          handleDragHandlePointerDown: vi.fn(),
+          handleDragHandlePointerMove: vi.fn(),
+          handleDragHandlePointerUp: vi.fn(),
+          driveFromBaseMins: 0,
+          baseDriveKnown: false,
+          verifiedRouteLegIds: [],
+          onComplete: vi.fn(),
+          onStart: vi.fn(),
+          onStop: vi.fn(),
+          onOpenDetails: vi.fn(),
+          geoAware: false,
+          originLabel: 'Base',
+          returnLabel: null,
+          locatedInOrder: [item],
+          onToggleSubtaskDone: vi.fn(),
+          onSaveInfo: vi.fn(),
+        }}
+        liveDayPlan={{
+          byId: {
+            t1: {
+              id: 't1',
+              estimatedRemainingMins: 0,
+              durationKnown: true,
+              fit: 'possible',
+              fitLabel: 'Fits',
+              reason: 'Fits well',
+              duplicateOfIds: [],
+              projectedStartMs: null,
+              inWindow: true,
+            },
+          },
+          sequence: { carryIds: [] },
+          fitsIds: ['t1'],
+          overflowIds: [],
+          plannedTaskMins: 0,
+          remainingWorkMins: 0,
+        } as unknown as LiveDayPlan}
+        onCarry={vi.fn()}
+        onDismissMetadata={vi.fn()}
+      />
+    );
+
+    expect(container.textContent).toContain('0m');
+    expect(container.textContent).not.toContain('Duration unknown');
+    fireEvent.click(screen.getByRole('button', { name: /Site visit/ }));
+    const dialog = screen.getByRole('dialog', { name: /Actions for Site visit/ });
+    expect(within(dialog).getByText('0m')).toBeTruthy();
+  });
 });

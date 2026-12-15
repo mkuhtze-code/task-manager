@@ -218,7 +218,10 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
     // person entered, after logged time. The planner's blended duration is a
     // capacity input, not the task's duration.
     const mins = row.remainingForThis;
-    if (!Number.isFinite(mins) || mins <= 0) return isWaitingForTrigger(row.task) ? 'When possible' : 'Duration unknown';
+    if (!Number.isFinite(mins) || mins <= 0) {
+      if (isWaitingForTrigger(row.task)) return 'When possible';
+      return row.task.estimate_mins > 0 ? fmtMins(0) : 'Duration unknown';
+    }
     return fmtMins(mins);
   };
   const taskTimeLabel = (row: TodayTaskRowModel) => {
