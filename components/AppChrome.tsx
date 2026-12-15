@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { usePathname, useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import ActiveTimerBar from '@/components/ActiveTimerBar';
 import IncomingAttention from '@/components/IncomingAttention';
 import TravelAwarenessBanner from '@/components/TravelAwarenessBanner';
@@ -18,11 +18,8 @@ import AppShell, { type InstrumentLens } from '@/components/instrument/AppShell'
 import SystemDock from '@/components/instrument/SystemDock';
 import SurfaceCapture from '@/components/instrument/SurfaceCapture';
 import { getDesktopPrimaryAction, requestCaptureOpen, subscribeDesktopPrimaryAction } from '@/lib/captureOpen';
-import { lensForPath, spineIndexForPath } from '@/lib/navigation/spine';
+import { lensForPath } from '@/lib/navigation/spine';
 import { OfflineSyncBootstrap } from '@/components/OfflineSyncBootstrap';
-
-const SURFACE_PATHS = ['/', '/jobs', '/meetings', '/travel'] as const;
-type SwipePoint = { x: number; y: number; ignored: boolean };
 
 /**
  * Dokkit application chrome.
@@ -30,8 +27,8 @@ type SwipePoint = { x: number; y: number; ignored: boolean };
  * Desktop is not a second product.
  * It is the same Dokkit surface presented with more room.
  *
- * Mobile surface swipes are deliberately attached to the content region only:
- * the existing context and timer chrome are not part of the gesture area.
+ * Tabs in the dock change screens. Content does not swipe between top-level
+ * surfaces, so calendar and task-row gestures never move the whole screen.
  */
 export default function AppChrome({
   children,
@@ -43,10 +40,6 @@ export default function AppChrome({
   const { headerProps } = useTodayHeaderState();
   const pathname = usePathname();
   const lens = lensForPath(pathname);
-  const router = useRouter();
-  const touchStart = useRef<SwipePoint | null>(null);
-  const pendingDirection = useRef<'next' | 'previous' | null>(null);
-  const [enterDirection, setEnterDirection] = useState<'next' | 'previous' | null>(null);
   const [primaryAction, setPrimaryAction] = useState(() => getDesktopPrimaryAction());
 
   // Today has no create button in its body, so the frame carries its one
@@ -62,58 +55,8 @@ export default function AppChrome({
     return subscribeDesktopPrimaryAction(refresh);
   }, []);
 
-  useEffect(() => {
-    const direction = pendingDirection.current;
-    pendingDirection.current = null;
-    if (!direction) return;
-    setEnterDirection(direction);
-    const timeout = window.setTimeout(() => setEnterDirection(null), 240);
-    return () => window.clearTimeout(timeout);
-  }, [pathname]);
-
   // These pages already carry a gear menu: AppHeader on the settings pages.
   // The shell does not add a second one.
-
-  function currentSurfaceIndex(path: string | null) {
-    return spineIndexForPath(path);
-  }
-
-  function onTouchStart(event: React.TouchEvent<HTMLDivElement>) {
-    const target = event.target;
-    const ignored =
-      target instanceof Element &&
-      Boolean(
-        target.closest(
-          'input, textarea, select, [contenteditable="true"], [data-no-surface-swipe], .sheet-overlay, .surface-nav, .surface-tabs, [data-horizontal-scroll]'
-        )
-      );
-    const touch = event.touches[0];
-    touchStart.current = {
-      x: touch.clientX,
-      y: touch.clientY,
-      ignored: ignored || currentSurfaceIndex(pathname) < 0,
-    };
-  }
-
-  function onTouchEnd(event: React.TouchEvent<HTMLDivElement>) {
-    const start = touchStart.current;
-    touchStart.current = null;
-    if (!start || start.ignored || isDesktop) return;
-
-    const touch = event.changedTouches[0];
-    const dx = touch.clientX - start.x;
-    const dy = touch.clientY - start.y;
-
-    // Require a clear horizontal intent so vertical scrolling remains natural.
-    if (Math.abs(dx) < 76 || Math.abs(dx) < Math.abs(dy) * 1.35) return;
-
-    const current = currentSurfaceIndex(pathname);
-    const next = current + (dx < 0 ? 1 : -1);
-    if (current < 0 || next < 0 || next >= SURFACE_PATHS.length) return;
-
-    pendingDirection.current = dx < 0 ? 'next' : 'previous';
-    router.push(SURFACE_PATHS[next]);
-  }
 
   if (isDesktop) {
     return (
@@ -202,12 +145,7 @@ export default function AppChrome({
           id="main-content"
           data-today-unified-scroll={pathname === '/' ? 'true' : undefined}
           data-surface-capture={showSurfaceCapture ? 'true' : undefined}
-          className={`experience-mobile-frame__workspace${enterDirection ? ` surface-page-enter-${enterDirection}` : ''}`}
-          onTouchStart={onTouchStart}
-          onTouchEnd={onTouchEnd}
-          onTouchCancel={() => {
-            touchStart.current = null;
-          }}
+          className="experience-mobile-frame__workspace"
         >
           {pathname === '/' && session?.user?.id && headerProps ? (
             <div className="instrument-shell__header-stack today-unified-scroll__header">

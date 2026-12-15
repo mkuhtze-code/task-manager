@@ -13,6 +13,8 @@ import { deriveTodayCommitmentTransitions } from '@/lib/today/todayCommitmentTra
 import { commitmentKindLabel } from '@/lib/commitments/project';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
+import QuickActions from '@/components/QuickActions';
+import { LONG_PRESS_MS, resolveSwipe } from '@/lib/gestures/swipe';
 
 type Props = {
   taskLoadError: string | null;
@@ -130,6 +132,78 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
   const [dropStatus, setDropStatus] = useState('');
   const [settledTaskId, setSettledTaskId] = useState<string | null>(null);
   const [failedTaskId, setFailedTaskId] = useState<string | null>(null);
+  const [quickTaskId, setQuickTaskId] = useState<string | null>(null);
+  const quickGestureRef = useRef<{
+    taskId: string;
+    pointerId: number;
+    startX: number;
+    startY: number;
+    longPressed: boolean;
+  } | null>(null);
+  const quickHoldTimerRef = useRef<number | null>(null);
+  const quickSuppressClickRef = useRef<string | null>(null);
+  const clearQuickHold = () => {
+    if (quickHoldTimerRef.current !== null) {
+      window.clearTimeout(quickHoldTimerRef.current);
+      quickHoldTimerRef.current = null;
+    }
+  };
+  useEffect(() => clearQuickHold, []);
+  const onTaskPointerDown = (event: React.PointerEvent<HTMLButtonElement>, taskId: string) => {
+    if (event.button !== 0) return;
+    clearQuickHold();
+    quickGestureRef.current = {
+      taskId,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      longPressed: false,
+    };
+    quickHoldTimerRef.current = window.setTimeout(() => {
+      const gesture = quickGestureRef.current;
+      if (!gesture || gesture.taskId !== taskId) return;
+      gesture.longPressed = true;
+      quickSuppressClickRef.current = taskId;
+      setQuickTaskId(taskId);
+      quickHoldTimerRef.current = null;
+    }, LONG_PRESS_MS);
+  };
+  const onTaskPointerMove = (event: React.PointerEvent<HTMLButtonElement>) => {
+    const gesture = quickGestureRef.current;
+    if (!gesture || gesture.pointerId !== event.pointerId || gesture.longPressed) return;
+    if (Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY) > 10) {
+      // Moving cancels the hold, but keeps the gesture so a horizontal swipe
+      // can still open quick actions on pointer up.
+      clearQuickHold();
+    }
+  };
+  const onTaskPointerUp = (event: React.PointerEvent<HTMLButtonElement>) => {
+    const gesture = quickGestureRef.current;
+    if (!gesture || gesture.pointerId !== event.pointerId) return;
+    clearQuickHold();
+    quickGestureRef.current = null;
+    if (gesture.longPressed) return;
+    const direction = resolveSwipe(event.clientX - gesture.startX, event.clientY - gesture.startY, {
+      minDistance: 56,
+    });
+    if (direction !== 'left' && direction !== 'right') return;
+    quickSuppressClickRef.current = gesture.taskId;
+    setQuickTaskId(gesture.taskId);
+    window.setTimeout(() => {
+      if (quickSuppressClickRef.current === gesture.taskId) quickSuppressClickRef.current = null;
+    }, 400);
+  };
+  const onTaskPointerCancel = () => {
+    clearQuickHold();
+    quickGestureRef.current = null;
+  };
+  const taskGestureProps = (taskId: string) => ({
+    onPointerDown: (event: React.PointerEvent<HTMLButtonElement>) => onTaskPointerDown(event, taskId),
+    onPointerMove: onTaskPointerMove,
+    onPointerUp: onTaskPointerUp,
+    onPointerCancel: onTaskPointerCancel,
+    onContextMenu: (event: React.MouseEvent) => event.preventDefault(),
+  });
   // The ledger marks the period the clock is inside, so the rail shows where
   // now sits. Set after mount (not during render) to keep hydration stable.
   const [nowMinute, setNowMinute] = useState<number | null>(null);
@@ -213,6 +287,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
   const actionDialogRef = useDialogA11y<HTMLElement>(() => setSelectedId(null));
   useEffect(() => { actionLockRef.current = false; }, [selectedId]);
   const selected = rowProps.rows.find(row => row.task.id === selectedId) ?? null;
+  const quickTask = quickTaskId ? rowProps.rows.find(row => row.task.id === quickTaskId)?.task ?? null : null;
   const taskDuration = (row: TodayTaskRowModel) => {
     // The row, action sheet and active timer must all show the estimate the
     // person entered, after logged time. The planner's blended duration is a
@@ -232,7 +307,13 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
       ? '≈ ' + fmtClock(new Date(projectedStart).toTimeString().slice(0, 5))
       : null;
   };
-  const openTask = (id: string) => setSelectedId(id);
+  const openTask = (id: string) => {
+    if (quickSuppressClickRef.current === id) {
+      quickSuppressClickRef.current = null;
+      return;
+    }
+    setSelectedId(id);
+  };
   const actions = selected ? selected.task : null;
   const actionDuplicateTitles = actions
     ? (liveDayPlan?.byId[actions.id]?.duplicateOfIds ?? [])
@@ -311,6 +392,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                 onDragStart={(event) => startTaskDrag(event, row.task.id)}
                 onDragEnd={endTaskDrag}
                 onKeyDown={(event) => keyboardMoveTask(event, row.task.id)}
+                {...taskGestureProps(row.task.id)}
                 onClick={() => openTask(row.task.id)}
               >
                 <span className="today-period-board__all-day-work-label">{(row.task.estimate_mins ?? 0) >= 420 ? "ALL DAY" : "LONG BLOCK"}</span>
@@ -433,6 +515,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                           onDragStart={event => startTaskDrag(event, row.task.id)}
                           onDragEnd={endTaskDrag}
                           onKeyDown={event => keyboardMoveTask(event, row.task.id)}
+                          {...taskGestureProps(row.task.id)}
                           onClick={() => openTask(row.task.id)}
                         >
                           <span className={`today-period-board__task-state is-${row.task.status}`} aria-hidden="true" />
@@ -479,7 +562,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
           <p>These reminders stay visible. Dokkit will consider them for placement when their due date arrives.</p>
           <div className="today-future-reminders__items">
             {futureDueRows.map((row) => (
-              <button key={row.task.id} type="button" className="today-period-board__task-row" onClick={() => openTask(row.task.id)}>
+              <button key={row.task.id} type="button" className="today-period-board__task-row" {...taskGestureProps(row.task.id)} onClick={() => openTask(row.task.id)}>
                 <span className={`today-period-board__task-state is-${row.task.status}`} aria-hidden="true" />
                 <span className="today-period-board__task-copy">
                   <strong>{row.task.text}</strong>
@@ -519,6 +602,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                   onDragStart={event => startTaskDrag(event, row.task.id)}
                   onDragEnd={endTaskDrag}
                   onKeyDown={event => keyboardMoveTask(event, row.task.id)}
+                  {...taskGestureProps(row.task.id)}
                   onClick={() => openTask(row.task.id)}
                 >
                   <span className={`today-period-board__task-state is-${row.task.status}`} aria-hidden="true" />
@@ -541,6 +625,28 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
             ))}
           </div>
         </section>
+      ) : null}
+      {quickTask && typeof document !== 'undefined' ? (
+        <QuickActions
+          title={quickTask.text}
+          eyebrow="TASK QUICK ACTIONS"
+          actions={[
+            {
+              label: 'Done',
+              primary: true,
+              disabled: quickTask.status === 'done',
+              testId: 'quick-action-done',
+              onSelect: () => rowProps.onComplete(quickTask.id),
+            },
+            {
+              label: 'Tomorrow',
+              disabled: quickTask.status === 'done',
+              testId: 'quick-action-tomorrow',
+              onSelect: () => onCarry(quickTask.id),
+            },
+          ]}
+          onClose={() => setQuickTaskId(null)}
+        />
       ) : null}
       {onCapture ? <div className="today-period-board__capture-float"><button type="button" data-testid="today-capture-primary" aria-label="Capture" onClick={(event) => { if (!captureLockRef.current) { captureLockRef.current = true; const rect = event.currentTarget.getBoundingClientRect(); onCapture({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }); } }} disabled={captureOpen} aria-busy={captureOpen}><span aria-hidden="true">+</span><strong>{captureOpen ? 'Opening…' : 'Capture'}</strong></button></div> : null}
       {actions && typeof document !== 'undefined' ? createPortal(

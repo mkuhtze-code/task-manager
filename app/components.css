@@ -1496,3 +1496,77 @@ html[data-dokkit-splash-seen="1"] .dokkit-splash-backdrop {
   right: 0;
   left: auto;
 }
+
+/* Quick actions opened by a row swipe or long hold. The same actions remain
+   available from the row's normal tap sheet or link. */
+.quick-actions__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(10, 14, 18, 0.45);
+}
+
+.quick-actions {
+  width: min(100%, 460px);
+  padding: 18px;
+  border-radius: 18px;
+  background: var(--surface, #fff);
+  color: var(--ink, #111);
+}
+
+.quick-actions__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.quick-actions__eyebrow {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  opacity: 0.65;
+}
+
+.quick-actions__header h2 {
+  margin: 4px 0 0;
+  font-size: 18px;
+  line-height: 1.25;
+}
+
+.quick-actions__list {
+  display: grid;
+  gap: 8px;
+}
+
+.quick-actions__button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px solid rgba(17, 24, 39, 0.16);
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.quick-actions__button.is-primary {
+  background: var(--ink, #111);
+  color: var(--surface, #fff);
+}
+
+.quick-actions__button[disabled] {
+  opacity: 0.45;
+}
+
+.job-row-gesture { display: contents; }
+.today-period-board__task-row,
+.today-period-board__all-day-work-item { touch-action: pan-y; }
