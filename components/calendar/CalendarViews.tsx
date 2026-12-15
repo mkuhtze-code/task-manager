@@ -12,6 +12,7 @@
  */
 
 import {
+  useEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -35,6 +36,7 @@ import {
   type OverlapPlacement,
   type TimelineWindow,
 } from '@/lib/calendar/grid';
+import { LONG_PRESS_MS } from '@/lib/gestures/swipe';
 
 export type CalendarRow = {
   day: CalendarDay;
@@ -250,20 +252,32 @@ function EventBlock({
   const item = placement.item.item;
   const durationMins = placement.endMins - placement.startMins;
   const short = durationMins < 30;
-  // Provider events and every other layer stay read-only. A Dokkit meeting can
-  // move by drag or by holding Alt with the up or down arrow.
+  // Provider events and every other layer stay read-only. A Dokkit meeting
+  // moves after a long hold and drag, or with Alt and the up or down arrow.
   const editable = item.layer === 'meetings' && item.kind === 'block' && Boolean(onMove);
   const external = item.layer === 'external';
   const dragRef = useRef<{
     pointerId: number;
+    startX: number;
     startY: number;
     startMins: number;
     minutesPerPx: number;
     moved: boolean;
+    movedBeforeHold: boolean;
+    held: boolean;
   } | null>(null);
+  const holdTimerRef = useRef<number | null>(null);
   const suppressClickRef = useRef(false);
   const previewRef = useRef<number | null>(null);
   const [previewMins, setPreviewMins] = useState<number | null>(null);
+
+  function clearHoldTimer() {
+    if (holdTimerRef.current !== null) {
+      globalThis.clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+  }
+  useEffect(() => clearHoldTimer, []);
 
   function setPreview(minutes: number | null) {
     previewRef.current = minutes;
@@ -275,31 +289,52 @@ function EventBlock({
     const host = event.currentTarget.parentElement;
     if (!host || host.clientHeight <= 0) return;
     const span = Math.max(1, window.endMins - window.startMins);
+    const button = event.currentTarget;
+    const pointerId = event.pointerId;
+    clearHoldTimer();
     dragRef.current = {
-      pointerId: event.pointerId,
+      pointerId,
+      startX: event.clientX,
       startY: event.clientY,
       startMins: placement.startMins,
       minutesPerPx: span / host.clientHeight,
       moved: false,
+      movedBeforeHold: false,
+      held: false,
     };
     try {
-      event.currentTarget.setPointerCapture(event.pointerId);
+      button.setPointerCapture(pointerId);
     } catch {
       /* capture is a bonus; the block still follows the pointer */
     }
-    setPreview(placement.startMins);
+    holdTimerRef.current = globalThis.setTimeout(() => {
+      const drag = dragRef.current;
+      if (!drag || drag.pointerId !== pointerId) return;
+      drag.held = true;
+      holdTimerRef.current = null;
+      setPreview(drag.startMins);
+    }, LONG_PRESS_MS) as unknown as number;
   }
 
   function onPointerMove(event: ReactPointerEvent<HTMLButtonElement>) {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
+    const dx = event.clientX - drag.startX;
     const dy = event.clientY - drag.startY;
+    if (!drag.held) {
+      if (Math.hypot(dx, dy) > 10) {
+        clearHoldTimer();
+        drag.movedBeforeHold = true;
+      }
+      return;
+    }
     if (Math.abs(dy) >= 3) drag.moved = true;
     const delta = Math.round(dy * drag.minutesPerPx);
     setPreview(snapMove(drag.startMins, delta, durationMins, window));
   }
 
   function finishDrag(event: ReactPointerEvent<HTMLButtonElement>, commit: boolean) {
+    clearHoldTimer();
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
     dragRef.current = null;
@@ -308,7 +343,15 @@ function EventBlock({
     }
     const next = previewRef.current;
     setPreview(null);
-    if (!commit || !drag.moved || next === null || next === drag.startMins || !onMove) return;
+    if (commit && drag.movedBeforeHold) {
+      // A drag that started before the hold does not move or open the detail.
+      suppressClickRef.current = true;
+      setTimeout(() => {
+        suppressClickRef.current = false;
+      }, 300);
+      return;
+    }
+    if (!drag.held || !commit || !drag.moved || next === null || next === drag.startMins || !onMove) return;
     // A drag ends with a click on the block. Do not open the detail panel.
     suppressClickRef.current = true;
     setTimeout(() => {
@@ -359,7 +402,8 @@ function EventBlock({
       aria-label={eventLabel(item, previewMins ?? undefined, clash)}
       aria-describedby={editable ? 'calendar-move-hint' : undefined}
       aria-keyshortcuts={editable ? 'Alt+ArrowUp Alt+ArrowDown' : undefined}
-      title={editable ? 'Drag up or down to move. Hold Alt and press the up or down arrow.' : undefined}
+      title={editable ? 'Hold, then drag up or down to move. Hold Alt and press the up or down arrow.' : undefined}
+      onTouchStart={(event) => event.stopPropagation()}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={(event) => finishDrag(event, true)}

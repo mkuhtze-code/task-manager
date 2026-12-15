@@ -47,6 +47,7 @@ import CalendarDetail from '@/components/calendar/CalendarDetail';
 import LayerBar from '@/components/calendar/LayerBar';
 import ClashStrip from '@/components/calendar/ClashStrip';
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
+import { resolveSwipe } from '@/lib/gestures/swipe';
 
 const DEFAULT_WORK_START = '08:00';
 const DEFAULT_WORK_END = '16:00';
@@ -137,6 +138,7 @@ export default function CalendarPage() {
   const requestRef = useRef(0);
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const movingRef = useRef(false);
+  const swipeRef = useRef<{ x: number; y: number } | null>(null);
 
   const openItem = useCallback((item: CalendarLensItem) => {
     const active = document.activeElement;
@@ -399,6 +401,27 @@ export default function CalendarPage() {
 
   function goToday() {
     setAnchorKey(dateKey(new Date()));
+  }
+
+  function onCalendarTouchStart(event: React.TouchEvent<HTMLDivElement>) {
+    if (event.touches.length !== 1) return;
+    const touch = event.touches[0];
+    swipeRef.current = { x: touch.clientX, y: touch.clientY };
+  }
+
+  function onCalendarTouchEnd(event: React.TouchEvent<HTMLDivElement>) {
+    const start = swipeRef.current;
+    swipeRef.current = null;
+    if (!start) return;
+    const touch = event.changedTouches[0];
+    const direction = resolveSwipe(touch.clientX - start.x, touch.clientY - start.y, {
+      minDistance: 52,
+    });
+    if (!direction) return;
+    if (direction === 'left') setAnchorKey(dateKey(addDays(anchor, 1)));
+    else if (direction === 'right') setAnchorKey(dateKey(addDays(anchor, -1)));
+    else if (direction === 'up') setAnchorKey(dateKey(addDays(anchor, 7)));
+    else setAnchorKey(dateKey(addDays(anchor, -7)));
   }
 
   /** Drag or keyboard move: save one meeting at a new time on its own day. */
@@ -804,7 +827,15 @@ export default function CalendarPage() {
         </p>
       ) : null}
 
-      <div className={`calendar-stage calendar-stage--${view}`}>
+      <div
+        className={`calendar-stage calendar-stage--${view}`}
+        data-calendar-swipe="true"
+        onTouchStart={onCalendarTouchStart}
+        onTouchEnd={onCalendarTouchEnd}
+        onTouchCancel={() => {
+          swipeRef.current = null;
+        }}
+      >
         {view === 'day' && dayRow && lens ? (
           <>
             <DayTimeline
