@@ -1124,6 +1124,9 @@ export default function CalendarPage() {
             selectedKey={selectedKey}
             visible={visibleLayers}
             onSelect={openItem}
+            onLongPress={(item) => {
+              if (teamKindForItem(item)) setQuickItem(item);
+            }}
             onOpenDay={(day) => openDay(day.key)}
           />
         ) : null}

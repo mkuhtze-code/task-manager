@@ -53,6 +53,12 @@ describe('Calendar layer contract', () => {
     expect(page).toContain('MonthGrid');
     expect(page).toContain('aria-label="Calendar view"');
 
+    // Month chips hold for the same quick actions as day and week.
+    expect(views).toContain('function MonthChip');
+    expect(page).toMatch(
+      /<MonthGrid[\s\S]*?onLongPress=\{\(item\) => \{\n\s*if \(teamKindForItem\(item\)\) setQuickItem\(item\);\n\s*\}\}[\s\S]*?onOpenDay=/
+    );
+
     // Each drawing reads the shared day lens, so origin and counted minutes
     // cannot drift between views.
     expect(views).toContain('clipToDay');
