@@ -193,3 +193,19 @@ test('phone: the active timer title shows in full without an ellipsis', async ({
   expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
   expect(metrics.textOverflow).not.toBe('ellipsis');
 });
+
+test('phone: Today information labels are at least 11px', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await stubBackend(page);
+  await preparePage(page, 'light');
+  await gotoSurface(page, '/app');
+  await expect(page.locator('.today-next-commitment__label').first()).toBeVisible({ timeout: 20_000 });
+  const sizes = await page.evaluate(() =>
+    ['.today-next-commitment__label', '.today-period-board__commitment-kind']
+      .map((selector) => document.querySelector(selector))
+      .filter((node): node is Element => node !== null)
+      .map((node) => Number.parseFloat(getComputedStyle(node).fontSize))
+  );
+  expect(sizes.length).toBeGreaterThan(0);
+  for (const size of sizes) expect(size).toBeGreaterThanOrEqual(11);
+});

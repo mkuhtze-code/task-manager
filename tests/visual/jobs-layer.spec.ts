@@ -136,3 +136,13 @@ test('phone: job task completion has a 44px tap area', async ({ page }) => {
   expect(area!.height).toBeGreaterThanOrEqual(44);
   expect(area!.pointerEvents).not.toBe('none');
 });
+
+test('phone: job header metric labels are at least 11px', async ({ page }) => {
+  await openJobs(page, 390, 844);
+  await page.locator('a.ins-object-row[data-experience-object="job"]').first().click();
+  await expect(page).toHaveURL(new RegExp('/app/jobs/' + JOB_HOLLOWAY + '$'));
+  const label = page.locator('.job-detail-surface .job-head__metrics span').first();
+  await expect(label).toBeVisible();
+  const size = await label.evaluate((node) => Number.parseFloat(getComputedStyle(node).fontSize));
+  expect(size).toBeGreaterThanOrEqual(11);
+});

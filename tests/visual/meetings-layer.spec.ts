@@ -181,3 +181,17 @@ test('wide: Meetings keeps the register and opens the same record grammar', asyn
   await expectNoOverflow(page);
   await expect(page).toHaveScreenshot('meetings-wide-detail.png');
 });
+
+test('phone: meeting kickers and next step label are at least 11px', async ({ page }) => {
+  await openMeetings(page, 390, 844);
+  await page.locator('a.ins-object-row[data-experience-object="meeting"]').first().click();
+  await expect(page).toHaveURL(new RegExp('/app/meetings/' + MEETING + '$'));
+  await expect(page.locator('.meeting-next-step__label').first()).toBeVisible();
+  await expect(page.locator('.meeting-record-card__kicker').first()).toBeVisible();
+  const sizes = await page.evaluate(() =>
+    ['.meeting-next-step__label', '.meeting-record-card__kicker'].map((selector) =>
+      Number.parseFloat(getComputedStyle(document.querySelector(selector)!).fontSize)
+    )
+  );
+  for (const size of sizes) expect(size).toBeGreaterThanOrEqual(11);
+});

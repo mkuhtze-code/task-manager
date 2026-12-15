@@ -894,3 +894,10 @@ a.today-next-commitment strong { text-decoration: none; }
 .today-hero .today-capacity-gauge[data-capacity-state='outside'] .today-capacity-gauge__copy strong {
   color: var(--today-hero-muted);
 }
+
+@media (max-width: 767px) {
+  .today-period-board__commitment-kind,
+  .today-next-commitment__label {
+    font-size: 11px;
+  }
+}

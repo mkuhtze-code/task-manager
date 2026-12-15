@@ -200,3 +200,13 @@ test('phone: the trip banner subtitle wraps without an ellipsis', async ({ page 
   expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
   expect(metrics.whiteSpace).not.toBe('nowrap');
 });
+
+test('phone: travel day metrics are at least 11px', async ({ page }) => {
+  await openTravel(page, 390, 844);
+  await page.locator('a.ins-object-row[data-experience-object="trip"]').first().click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bristol site week');
+  const metric = page.locator('.travel-detail-surface .trip-day-plan-glance__item span').first();
+  await expect(metric).toBeVisible();
+  const size = await metric.evaluate((node) => Number.parseFloat(getComputedStyle(node).fontSize));
+  expect(size).toBeGreaterThanOrEqual(11);
+});

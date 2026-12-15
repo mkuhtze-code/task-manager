@@ -6971,3 +6971,11 @@ a.selected-day-item:focus-visible {
   font-size: 12px;
   line-height: 1.4;
 }
+
+@media (max-width: 767px) {
+  .job-detail-surface .job-head__metrics span,
+  .job-detail-surface .job-head__eyebrow,
+  .job-detail-surface .job-group-label {
+    font-size: 11px;
+  }
+}

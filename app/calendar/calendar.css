@@ -2062,4 +2062,9 @@
     content: '';
     transform: translate(-50%, -50%);
   }
+  .calendar-event__meta,
+  .calendar-week__weekday,
+  .calendar-month__weekdays span {
+    font-size: 11px;
+  }
 }
