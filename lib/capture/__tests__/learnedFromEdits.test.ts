@@ -9,6 +9,7 @@ import {
 import { learnedRulesFromModel } from '@/lib/speech/learnedRuleSync';
 import { emptyPersonalLanguageModel, type PersonalLanguageModel } from '@/lib/speech/types';
 import { resolveCaptureProposals } from '../resolve';
+import { jobAliasCandidate } from '../learnedAliases';
 
 const TODAY = '2026-12-14';
 
@@ -100,6 +101,20 @@ describe('learning from his edits', () => {
       },
     });
     expect(resolved?.jobId).toBe('job-riverside');
+  });
+
+  it('learns a bare job nickname but not a word that describes something else', () => {
+    // "Hendo" names the job, so the next capture can link it.
+    expect(jobAliasCandidate({
+      sourceText: 'Call about Hendo.',
+      jobName: 'Henderson 2451',
+    })).toBe('Hendo');
+    // "Kilmore" describes the leak. It is a place, not a name for the job, so
+    // linking the card must not teach it as a job nickname.
+    expect(jobAliasCandidate({
+      sourceText: 'Phone the plumber about the Kilmore leak.',
+      jobName: 'Holloway extension',
+    })).toBeNull();
   });
 
   it('learns a name correction so the next capture spells it right', () => {

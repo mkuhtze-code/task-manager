@@ -97,6 +97,10 @@ the same text.
   Ordinary rewording is not learned.
 - Review-card edits count too: an accepted proposal whose title fixes a
   workspace term is a correction, not a rewrite.
+- A job nickname is learned only when the card uses it bare ("Call about
+  Hendo"). A word after a determiner ("the Kilmore leak") describes something
+  else, so it is a place or a detail, not a name for the job, and it teaches
+  nothing.
 - Nothing is persisted until the user accepts a proposal that contains the
   corrected term. Unaccepted edits stay in memory.
 - An accepted correction is stored in two places from the same evidence: a
