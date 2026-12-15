@@ -315,6 +315,70 @@
   background: color-mix(in srgb, var(--steel) 4%, var(--surface));
 }
 
+.today-redesign-mobile__quick-actions .today-teams-link {
+  display: inline-flex;
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 720;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.today-redesign-mobile__quick-actions .today-teams-link:hover {
+  border-color: color-mix(in srgb, var(--steel) 48%, var(--line));
+  background: color-mix(in srgb, var(--steel) 7%, var(--paper));
+  color: var(--steel);
+}
+
+.today-redesign-mobile__quick-actions .today-teams-link:focus-visible {
+  outline: 2px solid var(--steel);
+  outline-offset: 2px;
+}
+
+.today-teams-link__icon {
+  display: inline-flex;
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  align-items: center;
+  justify-content: center;
+}
+
+.today-teams-link__icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+@media (max-width: 380px) {
+  .today-redesign-mobile__quick-actions {
+    gap: 6px;
+  }
+  .today-redesign-mobile__quick-actions .today-teams-link {
+    gap: 4px;
+    padding-inline: 8px;
+  }
+  .today-redesign-mobile .today-closeout-primary {
+    gap: 8px;
+    padding-right: 10px;
+    padding-left: 8px;
+  }
+  .today-redesign-mobile .today-closeout-primary__icon {
+    flex-basis: 30px;
+    width: 30px;
+    height: 30px;
+  }
+}
+
 /* ── The period ledger becomes one time rail ──────────────────── */
 
 .today-period-board {

@@ -4,8 +4,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TodayHeader } from '@/components/TodayHeader';
 
 vi.mock('@/components/GearMenu', () => ({ default: () => <button type="button">Settings</button> }));
+const teamsState = vi.hoisted(() => ({ hasTeam: false }));
+vi.mock('@/components/teams/TeamNavProvider', () => ({
+  useTeamsNav: () => ({ hasTeam: teamsState.hasTeam }),
+}));
 
-afterEach(() => cleanup());
+afterEach(() => {
+  teamsState.hasTeam = false;
+  cleanup();
+});
 
 function renderMobileTodayHeader() {
   const props = {
@@ -110,6 +117,21 @@ describe('compact mobile Today composition', () => {
     expect(utilityRow.querySelector('.today-closeout-primary')).toBeTruthy();
     expect(utilityRow.querySelector('[aria-controls="today-mobile-overflow"]')?.textContent).toBe('More');
     expect(view.container.querySelector('.ins-today-instrument__reference-header')?.contains(utilityRow)).toBe(false);
+  });
+
+  it('shows Teams in the mobile header only when the caller owns or belongs to a team', () => {
+    teamsState.hasTeam = false;
+    renderMobileTodayHeader();
+    expect(screen.queryByRole('link', { name: 'Teams' })).toBeNull();
+    cleanup();
+
+    teamsState.hasTeam = true;
+    const { container } = renderMobileTodayHeader();
+    const link = screen.getByRole('link', { name: 'Teams' });
+    expect(link.getAttribute('href')).toBe('/teams');
+    expect(link.textContent).toBe('Teams');
+    expect(screen.getByTestId('today-header-utility-row').contains(link)).toBe(true);
+    expect(container.querySelector('.today-redesign-mobile__quick-actions')?.contains(link)).toBe(true);
   });
 
   it('uses the same capacity wording in compact desktop and mobile', () => {

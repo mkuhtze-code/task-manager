@@ -5,11 +5,14 @@
  */
 
 import type { DayObjectCommitment } from '@/lib/today/dayObject';
+import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
 import { fmtClock, fmtMins } from '@/lib/timeFormat';
 import { TodayInstrument } from '@/components/today/TodayInstrument';
 import { TodayCapacityGauge } from '@/components/today/TodayCapacityGauge';
 import { deriveTodayCapacityProgress, formatTodayCapacity } from '@/lib/todayCapacityPresentation';
+import { SectionGlyph, TEAMS_NAV_ITEM } from '@/components/SurfaceNav';
+import { useTeamsNav } from '@/components/teams/TeamNavProvider';
 
 export type TodayDayDepth = {
   clockRemainingMins: number;
@@ -124,6 +127,7 @@ export function TodayHeader(props: {
   const [depthOpen, setDepthOpen] = useState(false);
   const [headerCollapsed, setHeaderCollapsed] = useState(false);
   const [timelineOpen, setTimelineOpen] = useState(false);
+  const { hasTeam } = useTeamsNav();
 
   const depth = dayDepth;
   const usable = depth?.usableMins ?? minutesLeftToday;
@@ -240,6 +244,20 @@ export function TodayHeader(props: {
                 </button>
               ) : null}
               <div className="today-redesign-mobile__quick-actions">
+                {hasTeam ? (
+                  <Link
+                    href={TEAMS_NAV_ITEM.path}
+                    prefetch={false}
+                    className="today-teams-link"
+                    data-testid="today-teams-control"
+                    aria-label="Teams"
+                  >
+                    <span className="today-teams-link__icon" aria-hidden="true">
+                      <SectionGlyph surface="teams" />
+                    </span>
+                    <span className="today-teams-link__label">Teams</span>
+                  </Link>
+                ) : null}
                 <button type="button" className="today-more-btn" aria-expanded={toolsOpen} aria-controls="today-mobile-overflow" aria-label="More" title={toolsOpen ? 'Close tools' : 'More tools'} onClick={() => setToolsOpen(value => !value)}>
                   <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.5" fill="currentColor" /><circle cx="12" cy="12" r="1.5" fill="currentColor" /><circle cx="19" cy="12" r="1.5" fill="currentColor" /></svg>
                   <span className="today-more-btn__label">More</span>

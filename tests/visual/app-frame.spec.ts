@@ -57,6 +57,78 @@ test('phone: one dock, one capture entry, four stable tabs', async ({ page }) =>
   await expect(capture).toHaveCount(0);
 });
 
+test('phone: a team adds a Today header control, not a fifth dock tab', async ({ page }) => {
+  await stubBackend(page);
+  await page.route('**/api/teams', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        teams: [{ teamId: 'team-1', teamName: 'Ashworth crew', role: 'owner' }],
+      }),
+    });
+  });
+  await preparePage(page, 'light');
+
+  for (const width of [360, 390, 430]) {
+    await page.setViewportSize({ width, height: 844 });
+    await gotoSurface(page, '/app');
+
+    const dock = page.locator('[data-instrument-dock]');
+    await expect(dock).toBeVisible();
+    const tabs = dock.getByRole('tab');
+    await expect(tabs).toHaveCount(4);
+    await expect(page.getByRole('tab', { name: 'Teams' })).toHaveCount(0);
+
+    const tabBoxes = await tabs.evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const rect = node.getBoundingClientRect();
+        return { top: rect.top, bottom: rect.bottom, left: rect.left, right: rect.right, height: rect.height };
+      })
+    );
+    for (const box of tabBoxes) {
+      expect(Math.abs(box.top - tabBoxes[0].top)).toBeLessThanOrEqual(1);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.left).toBeGreaterThanOrEqual(0);
+      expect(box.right).toBeLessThanOrEqual(width + 1);
+    }
+
+    const dockBox = await dock.boundingBox();
+    expect(dockBox).not.toBeNull();
+    expect(dockBox!.height).toBeLessThanOrEqual(100);
+    const capture = page.locator('[data-testid="surface-capture-primary"]');
+    await expect(capture).toHaveCount(1);
+    const captureBox = await capture.boundingBox();
+    expect(captureBox).not.toBeNull();
+    expect(captureBox!.y + captureBox!.height).toBeLessThanOrEqual(dockBox!.y + 1);
+    for (const box of tabBoxes) {
+      const overlaps =
+        captureBox!.x < box.right &&
+        captureBox!.x + captureBox!.width > box.left &&
+        captureBox!.y < box.bottom &&
+        captureBox!.y + captureBox!.height > box.top;
+      expect(overlaps).toBe(false);
+    }
+
+    const teamsLink = page.getByTestId('today-teams-control');
+    await expect(teamsLink).toBeVisible();
+    await expect(teamsLink).toHaveAttribute('href', /\/app\/teams$/);
+    const linkBox = await teamsLink.boundingBox();
+    expect(linkBox).not.toBeNull();
+    expect(linkBox!.width).toBeGreaterThanOrEqual(44);
+    expect(linkBox!.height).toBeGreaterThanOrEqual(44);
+    expect(linkBox!.x).toBeGreaterThanOrEqual(0);
+    expect(linkBox!.x + linkBox!.width).toBeLessThanOrEqual(width + 1);
+    expect(linkBox!.y).toBeGreaterThanOrEqual(0);
+    expect(linkBox!.y + linkBox!.height).toBeLessThanOrEqual(844);
+  }
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await gotoSurface(page, '/app');
+  await page.getByTestId('today-teams-control').click();
+  await page.waitForURL((url) => url.pathname === '/app/teams');
+});
+
 test('phone: a queue route marks one current destination', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await gotoSurface(page, '/app/incoming');
