@@ -360,19 +360,19 @@
 }
 
 @media (max-width: 380px) {
-  .today-redesign-mobile__quick-actions {
+  .today-redesign-mobile__quick-actions.has-teams {
     gap: 6px;
   }
-  .today-redesign-mobile__quick-actions .today-teams-link {
+  .today-redesign-mobile__quick-actions.has-teams .today-teams-link {
     gap: 4px;
     padding-inline: 8px;
   }
-  .today-redesign-mobile .today-closeout-primary {
+  .today-redesign-mobile__controls.has-teams .today-closeout-primary {
     gap: 8px;
     padding-right: 10px;
     padding-left: 8px;
   }
-  .today-redesign-mobile .today-closeout-primary__icon {
+  .today-redesign-mobile__controls.has-teams .today-closeout-primary__icon {
     flex-basis: 30px;
     width: 30px;
     height: 30px;

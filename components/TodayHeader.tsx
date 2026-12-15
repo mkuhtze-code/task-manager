@@ -234,7 +234,7 @@ export function TodayHeader(props: {
           selectedDateLabel={selectedDateLabel}
           readLabel={dayReadWithCommitment}
           secondary={
-            <div className="today-redesign-mobile__controls" data-testid="today-header-utility-row">
+            <div className={`today-redesign-mobile__controls${hasTeam ? ' has-teams' : ''}`} data-testid="today-header-utility-row">
               {showRealityCheck && onRealityCheck ? (
                 <button type="button" className="today-closeout-primary" onClick={onRealityCheck}>
                   <span className="today-closeout-primary__icon" aria-hidden="true">
@@ -243,7 +243,7 @@ export function TodayHeader(props: {
                   <span className="today-closeout-primary__copy"><strong>Close the day</strong><span>Planned vs actual</span></span>
                 </button>
               ) : null}
-              <div className="today-redesign-mobile__quick-actions">
+              <div className={`today-redesign-mobile__quick-actions${hasTeam ? ' has-teams' : ''}`}>
                 {hasTeam ? (
                   <Link
                     href={TEAMS_NAV_ITEM.path}

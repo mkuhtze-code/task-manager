@@ -434,16 +434,6 @@
 .ins-system-dock__settings{display:flex;align-items:center;justify-content:center}
 .ins-system-dock__settings .gear-menu-wrap > .gear-btn{background:var(--paper)}
 .ins-system-dock[data-has-incoming="true"]{grid-template-columns:minmax(0,1fr) auto}
-@media (max-width: 380px) {
-  .ins-system-dock {
-    gap: 6px;
-    padding-right: 8px;
-    padding-left: 8px;
-  }
-  .ins-system-dock__actions {
-    gap: 6px;
-  }
-}
 
 /* One capture control, one fixed point above the dock, on every surface. */
 .surface-capture-fab {
