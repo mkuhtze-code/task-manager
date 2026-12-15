@@ -62,7 +62,7 @@ async function getSwRegistration(): Promise<ServiceWorkerRegistration | null> {
     return null;
   }
   try {
-    const existing = await navigator.serviceWorker.getRegistration('/app/');
+    const existing = await navigator.serviceWorker.getRegistration('/app');
     if (existing?.active) return existing;
 
     const raced = await Promise.race([
