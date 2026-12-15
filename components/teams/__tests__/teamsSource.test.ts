@@ -51,6 +51,7 @@ describe('Dokkit Teams source contracts', () => {
     expect(read('components/MeetingObjectLink.tsx')).toMatch(/LongPress|LONG_PRESS_MS/);
     expect(read('app/calendar/page.tsx')).toMatch(/teamActionLabel/);
     expect(read('components/calendar/CalendarViews.tsx')).toMatch(/useLongPressItem/);
+    expect(read('components/calendar/CalendarViews.tsx')).toMatch(/function MonthChip[\s\S]*?useLongPressItem/);
     expect(read('components/calendar/CalendarDetail.tsx')).toMatch(/TeamItemAction/);
     expect(read('components/TaskDetailSheet.tsx')).toMatch(/TeamItemAction/);
     expect(read('app/jobs/[jobId]/page.tsx')).toMatch(/TeamItemAction/);

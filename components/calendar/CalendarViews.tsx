@@ -840,17 +840,51 @@ function chipTime(item: CalendarLensItem): string {
   return item.allDay ? '' : clockLabel(item.startAt);
 }
 
+function MonthChip({
+  item,
+  selected,
+  onSelect,
+  onLongPress,
+}: {
+  item: CalendarLensItem;
+  selected: boolean;
+  onSelect: (item: CalendarLensItem) => void;
+  onLongPress?: (item: CalendarLensItem) => void;
+}) {
+  const press = useLongPressItem(item, onSelect, onLongPress);
+  return (
+    <button
+      type="button"
+      className={`calendar-month__chip calendar-month__chip--${item.kind}`}
+      data-origin={item.origin}
+      data-layer={item.layer}
+      data-kind={item.kind}
+      data-state={item.status}
+      data-selected={selected ? 'true' : undefined}
+      aria-pressed={selected}
+      aria-label={eventLabel(item)}
+      {...press}
+    >
+      <span className="calendar-month__chip-glyph" data-layer={item.layer} aria-hidden="true" />
+      <span className="calendar-month__chip-time">{chipTime(item)}</span>
+      <span className="calendar-month__chip-title">{item.title}</span>
+    </button>
+  );
+}
+
 export function MonthGrid({
   rows,
   selectedKey,
   visible,
   onSelect,
+  onLongPress,
   onOpenDay,
 }: {
   rows: CalendarRow[];
   selectedKey: string | null;
   visible: Set<CalendarLayer>;
   onSelect: (item: CalendarLensItem) => void;
+  onLongPress?: (item: CalendarLensItem) => void;
   onOpenDay: (day: CalendarDay) => void;
 }) {
   const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -897,23 +931,13 @@ export function MonthGrid({
               </button>
               <div className="calendar-month__chips">
                 {shown.map((item) => (
-                  <button
+                  <MonthChip
                     key={item.key}
-                    type="button"
-                    className={`calendar-month__chip calendar-month__chip--${item.kind}`}
-                    data-origin={item.origin}
-                    data-layer={item.layer}
-                    data-kind={item.kind}
-                    data-state={item.status}
-                    data-selected={selectedKey === item.key ? 'true' : undefined}
-                    aria-pressed={selectedKey === item.key}
-                    aria-label={eventLabel(item)}
-                    onClick={() => onSelect(item)}
-                  >
-                    <span className="calendar-month__chip-glyph" data-layer={item.layer} aria-hidden="true" />
-                    <span className="calendar-month__chip-time">{chipTime(item)}</span>
-                    <span className="calendar-month__chip-title">{item.title}</span>
-                  </button>
+                    item={item}
+                    selected={selectedKey === item.key}
+                    onSelect={onSelect}
+                    onLongPress={onLongPress}
+                  />
                 ))}
                 {hidden > 0 ? (
                   <button
