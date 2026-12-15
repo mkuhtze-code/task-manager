@@ -1044,4 +1044,7 @@
     content: '';
     transform: translate(-50%, -50%);
   }
+  .travel-detail-surface .trip-day-plan-glance__item span {
+    font-size: 11px;
+  }
 }

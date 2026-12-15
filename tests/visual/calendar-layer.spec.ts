@@ -745,3 +745,16 @@ test('phone: calendar controls have at least 44px tap areas', async ({ page }) =
     expect(area!.pointerEvents, selector).not.toBe('none');
   }
 });
+
+test('phone: calendar event meta and weekday labels are at least 11px', async ({ page }) => {
+  await openCalendar(page, 390, 844, 'light');
+  const meta = page.locator('.calendar-event__meta').first();
+  await expect(meta).toBeVisible();
+  const metaSize = await meta.evaluate((node) => Number.parseFloat(getComputedStyle(node).fontSize));
+  expect(metaSize).toBeGreaterThanOrEqual(11);
+  await page.getByRole('button', { name: 'Month', exact: true }).click();
+  const weekday = page.locator('.calendar-month__weekdays span').first();
+  await expect(weekday).toBeVisible();
+  const weekdaySize = await weekday.evaluate((node) => Number.parseFloat(getComputedStyle(node).fontSize));
+  expect(weekdaySize).toBeGreaterThanOrEqual(11);
+});
