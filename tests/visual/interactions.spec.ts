@@ -47,6 +47,22 @@ test.describe('theming', () => {
     await themeButtons.filter({ hasText: 'Light' }).click();
     await expect(page.locator('html')).not.toHaveAttribute('data-theme', 'dark');
   });
+
+  test('shows an error when saving the theme fails', async ({ page }) => {
+    await page.route('**/rest/v1/user_settings**', async (route) => {
+      if (route.request().method() === 'GET') return route.fallback();
+      await route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({ message: 'write failed' }),
+      });
+    });
+    await gotoSurface(page, '/app/preferences');
+
+    await page.locator('.segmented-btn').filter({ hasText: 'Dark' }).click();
+    await expect(page.locator('html')).not.toHaveAttribute('data-theme', 'dark');
+    await expect(page.locator('.settings-status[role="alert"]')).toContainText(/could not save theme/i, { timeout: 5_000 });
+  });
 });
 
 test.describe('sheets', () => {
