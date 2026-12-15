@@ -162,6 +162,19 @@ test.describe('teams phone', () => {
   });
 });
 
+test.describe('notifications', () => {
+  test('shows a connection error when a test notification cannot be sent', async ({ page }) => {
+    await page.route('**/api/send-test-notification', (route) => route.abort('failed'));
+    await gotoSurface(page, '/app/preferences');
+
+    await page.getByRole('button', { name: 'Send test' }).click();
+    await expect(page.locator('.settings-status')).toContainText(
+      /couldn.t send the test notification.*connection/i,
+      { timeout: 5_000 }
+    );
+  });
+});
+
 test.describe('sheets', () => {
   test('opens and closes the capture sheet', async ({ page }) => {
     await gotoSurface(page, '/app');

@@ -648,16 +648,20 @@ export default function Preferences() {
 
   async function sendTestNotification() {
     setNotifStatus('Sending test notification...');
-    const res = await fetch(apiUrl('/api/send-test-notification'), {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${session.access_token}`,
-      },
-      body: JSON.stringify({}),
-    });
-    const data = await res.json();
-    setNotifStatus(res.ok ? 'Test notification sent — check your phone.' : 'Couldn’t send the test notification: ' + (data.error || 'unknown error'));
+    try {
+      const res = await fetch(apiUrl('/api/send-test-notification'), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({}),
+      });
+      const data = await res.json().catch(() => ({} as { error?: string }));
+      setNotifStatus(res.ok ? 'Test notification sent — check your phone.' : 'Couldn’t send the test notification: ' + (data.error || 'unknown error'));
+    } catch {
+      setNotifStatus('Couldn’t send the test notification. Check your connection and try again.');
+    }
   }
 
   // One truthful reading of the connection, used for the status line and the
