@@ -148,6 +148,20 @@ test.describe('scrolling', () => {
   });
 });
 
+test.describe('quick search', () => {
+  test('shows clock-only meeting times without an invalid date', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await gotoSurface(page, '/app');
+
+    await page.getByRole('button', { name: /Jump to/ }).click();
+    await page.getByRole('combobox', { name: 'Search Dokkit' }).fill('Bramble');
+    const meeting = page.getByRole('option', { name: /Survey with the Bramble builder/ });
+    await expect(meeting).toBeVisible({ timeout: 10_000 });
+    await expect(meeting).toContainText('09:30');
+    await expect(meeting).not.toContainText('Invalid Date');
+  });
+});
+
 test.describe('chrome', () => {
   test('keeps the product navigation pinned while the page scrolls', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
