@@ -47,13 +47,14 @@ test('phone: one dock, one capture entry, four stable tabs', async ({ page }) =>
     .evaluate((node) => Number.parseFloat(getComputedStyle(node).paddingBottom));
   expect(clearance).toBeGreaterThanOrEqual(150);
 
-  // The same control and the same selection follow the user to Jobs.
+  // Jobs owns its create action in the instrument, so the frame adds no second one.
   await page.getByRole('tab', { name: /^Jobs/ }).click();
   await page.waitForURL((url) => url.pathname === '/app/jobs');
   await expect(page.getByRole('tab', { name: /^Jobs/ })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('tab', { name: 'Today' })).toHaveAttribute('aria-selected', 'false');
-  await expect(capture).toHaveCount(1);
-  await expect(capture).toHaveText(/New job/);
+  await expect(page.getByText('Every job')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('button', { name: /New job/i }).first()).toBeVisible();
+  await expect(capture).toHaveCount(0);
 });
 
 test('phone: a queue route marks one current destination', async ({ page }) => {

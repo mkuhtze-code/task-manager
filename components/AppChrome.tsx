@@ -49,11 +49,12 @@ export default function AppChrome({
   const [enterDirection, setEnterDirection] = useState<'next' | 'previous' | null>(null);
   const [primaryAction, setPrimaryAction] = useState(() => getDesktopPrimaryAction());
 
-  // The dock carries the one settings control. The floating capture control
-  // carries the one create action. Both sit at the same point on every
-  // mobile surface, so nothing has to move between pages.
+  // Today has no create button in its body, so the frame carries its one
+  // capture control. The other surfaces keep the create action in their own
+  // instrument and never show a second floating copy.
   const captureLabel = primaryAction && primaryAction.label !== 'Dock it' ? primaryAction.label : 'Capture';
-  const showSurfaceCapture = Boolean(session?.user?.id) && Boolean(lens) && Boolean(primaryAction);
+  const showSurfaceCapture =
+    pathname === '/' && Boolean(session?.user?.id) && Boolean(lens) && Boolean(primaryAction);
 
   useEffect(() => {
     const refresh = () => setPrimaryAction(getDesktopPrimaryAction());
