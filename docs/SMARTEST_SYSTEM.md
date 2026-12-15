@@ -237,7 +237,7 @@ Dokkit stores job coordinates, route evidence, and traffic-aware durations. A fu
 
 - **Skill:** **The Quiet System** - [`.agents/skills/dokkit-smart-system/SKILL.md`](../.agents/skills/dokkit-smart-system/SKILL.md).
 - **Top three moves:** (1) native Android capture on the shared capture path with a durable queue; (2) "what next" answered from the LiveDay model; (3) job date change with a complete preview and Undo.
-- **PR:** __PR_LINK__
+- **PR:** [PR #776](https://github.com/mkuhtze-code/task-manager/pull/776)
 
 ### What I could not check
 
