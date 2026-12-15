@@ -1295,3 +1295,26 @@ body[data-gear-open="true"] .surface-capture-fab {
 .desk-workspace__return a:hover{text-decoration:underline}
 .desk-workspace__return a:focus-visible{outline:2px solid var(--steel);outline-offset:3px;border-radius:3px}
 @media(prefers-reduced-motion:reduce){.desk-workspace__return a{transition:none}}
+
+/* On phone Today, the capture control owns a clear band above the dock so the
+   first card and body copy never sit under it. */
+@media (max-width: 767px) {
+  .experience-mobile-frame.has-surface-capture {
+    height: 100dvh;
+    overflow: hidden;
+  }
+  .experience-mobile-frame.has-surface-capture .instrument-shell {
+    min-height: 0;
+    overflow: hidden;
+  }
+  .experience-mobile-frame.has-surface-capture .instrument-shell__body {
+    min-height: 0;
+    overflow: hidden;
+  }
+  .experience-mobile-frame.has-surface-capture .experience-mobile-frame__workspace[data-surface-capture="true"] {
+    min-height: 0;
+    margin-bottom: calc(156px + env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+    overscroll-behavior: auto;
+  }
+}
