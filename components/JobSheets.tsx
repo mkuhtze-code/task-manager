@@ -1,7 +1,7 @@
 'use client';
 import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import type { Job } from '@/lib/jobTypes';
 import LocationAutocomplete from '@/components/LocationAutocomplete';
@@ -202,13 +202,15 @@ export function JobEditSheet(props: {
     lat: number | null,
     lng: number | null,
     scheduledDate: string | null
-  ) => void;
+  ) => Promise<boolean> | boolean;
   onDelete: () => void;
 }) {
   const { job, saving, context, onClose, onSave, onDelete } = props;
   const dialogRef = useDialogA11y(onClose);
   const { form, setForm } = useJobForm(job);
   const [error, setError] = useState('');
+  const [pending, setPending] = useState(false);
+  const pendingSaveRef = useRef<Promise<boolean> | null>(null);
   const [trip, setTrip] = useState<ActiveTripSummary | null>(null);
   const [tripDayIndex, setTripDayIndex] = useState(0);
   const [tripTotalDays, setTripTotalDays] = useState(0);
@@ -241,21 +243,58 @@ export function JobEditSheet(props: {
     })();
   }, [context?.userId]);
 
-  function commit() {
+  function resetToSaved() {
+    setForm({
+      name: job.name || '',
+      client: job.client || '',
+      locationText: job.location_text || '',
+      scheduledDate: job.scheduled_date || '',
+      coords: job.lat != null && job.lng != null ? { lat: job.lat, lng: job.lng } : null,
+    });
+  }
+
+  function commit(): Promise<boolean> {
+    if (pendingSaveRef.current) return pendingSaveRef.current;
     const trimmed = form.name.trim();
     if (trimmed.length === 0) {
       setError('Give the job a name');
-      return;
+      return Promise.resolve(false);
     }
     setError('');
-    onSave(
-      trimmed,
-      form.client.trim(),
-      form.locationText.trim(),
-      form.coords?.lat ?? null,
-      form.coords?.lng ?? null,
-      form.scheduledDate || null
-    );
+    setPending(true);
+    const request = (async () => {
+      try {
+        const saved = await onSave(
+          trimmed,
+          form.client.trim(),
+          form.locationText.trim(),
+          form.coords?.lat ?? null,
+          form.coords?.lng ?? null,
+          form.scheduledDate || null
+        );
+        if (saved === false) {
+          setError('Could not save the job. No changes were saved.');
+          resetToSaved();
+          return false;
+        }
+        return true;
+      } catch (err) {
+        console.error('Could not save the job:', err);
+        setError('Could not save the job. No changes were saved.');
+        resetToSaved();
+        return false;
+      } finally {
+        setPending(false);
+      }
+    })().finally(() => {
+      pendingSaveRef.current = null;
+    });
+    pendingSaveRef.current = request;
+    return request;
+  }
+
+  async function saveAndClose() {
+    if (await commit()) onClose();
   }
 
   const openTasks = context?.openTasks ?? 0;
@@ -264,13 +303,13 @@ export function JobEditSheet(props: {
   const meetings = context?.meetings ?? 0;
   const progressPct =
     totalTasks > 0 ? Math.round((doneTasks / totalTasks) * 100) : null;
+  const busy = saving || pending;
 
   return (
     <div
       className="sheet-backdrop"
       onClick={() => {
-        commit();
-        onClose();
+        void saveAndClose();
       }}
     >
       <div
@@ -282,7 +321,7 @@ export function JobEditSheet(props: {
         aria-label="Job"
       >
         <div className="task-detail-header ins-detail-sheet-header" style={{ justifyContent: 'flex-end' }}>
-          <SheetDismiss onDismiss={() => { commit(); onClose(); }} label="Close" />
+          <SheetDismiss onDismiss={() => { void saveAndClose(); }} label="Close" />
         </div>
 
         <p className="job-detail-kicker">Job</p>
@@ -296,7 +335,7 @@ export function JobEditSheet(props: {
           className="task-detail-name"
           value={form.name}
           onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-          onBlur={commit}
+          onBlur={() => { void commit(); }}
           placeholder="Job name"
           aria-invalid={Boolean(error)}
           aria-describedby={error ? 'edit-job-error' : undefined}
@@ -309,14 +348,14 @@ export function JobEditSheet(props: {
             type="text"
             value={form.client}
             onChange={(e) => setForm((f) => ({ ...f, client: e.target.value }))}
-            onBlur={commit}
+            onBlur={() => { void commit(); }}
             placeholder="Optional"
           />
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           <label htmlFor="edit-job-date" className="settings-label">Scheduled date (optional)</label>
-          <input id="edit-job-date" type="date" value={form.scheduledDate} onChange={(e) => setForm((f) => ({ ...f, scheduledDate: e.target.value }))} onBlur={commit} />
+          <input id="edit-job-date" type="date" value={form.scheduledDate} onChange={(e) => setForm((f) => ({ ...f, scheduledDate: e.target.value }))} onBlur={() => { void commit(); }} />
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -412,8 +451,8 @@ export function JobEditSheet(props: {
           </p>
         )}
 
-        <button className="btn btn-steel" onClick={commit} disabled={saving}>
-          {saving ? 'Saving…' : 'Save'}
+        <button className="btn btn-steel" onClick={() => { void saveAndClose(); }} disabled={busy}>
+          {busy ? 'Saving…' : 'Save'}
         </button>
 
         <div className="detail-delete">
