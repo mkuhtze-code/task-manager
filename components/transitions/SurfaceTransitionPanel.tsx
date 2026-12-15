@@ -24,15 +24,17 @@ export default function SurfaceTransitionPanel(props: {
   surface: 'jobs' | 'meetings';
 }) {
   const { assessment, loading, error, day, surface } = props;
-  const sequence = assessment?.sequence ?? [];
+  if (!assessment || (assessment.transitions.length === 0 && !assessment.disruptions?.length)) return null;
+  const sequence = assessment.sequence ?? [];
   const byId = new Map(sequence.map((item) => [item.id, item]));
   const title = surface === 'jobs' ? 'Workday movement' : 'Commitment movement';
+  const linkCount = assessment.transitions.length;
   return (
     <section className="surface-transition-panel ins-list-section" aria-label={title} data-testid={surface + '-transition-panel'}>
       <header className="surface-transition-panel__header">
-        <div className="surface-transition-panel__heading"><span className="surface-transition-panel__eyebrow">SHARED TRANSITION ENGINE · <span className="surface-transition-panel__day">{assessment?.day ?? day ?? 'WORKSPACE TODAY'}</span></span><h2>{title}</h2></div>
+        <div className="surface-transition-panel__heading"><span className="surface-transition-panel__eyebrow">Day route · <span className="surface-transition-panel__day">{assessment.day ?? day ?? 'today'}</span></span><h2>{title}</h2></div>
         <span className="surface-transition-panel__count">
-          {loading ? 'Checking' : assessment ? String(assessment.transitions.length).padStart(2, '0') + ' LINKS' : 'READ ONLY'}
+          {loading ? 'Checking' : `${linkCount} ${linkCount === 1 ? 'connection' : 'connections'}`}
         </span>
       </header>
       {loading ? <p className="surface-transition-panel__empty">Assessing fixed commitments…</p> : null}
@@ -63,7 +65,7 @@ export default function SurfaceTransitionPanel(props: {
           })}
         </div>
       ) : null}
-      {assessment ? <p className="surface-transition-panel__footnote">Read-only assessment. Saved route evidence is used only when adjacent; missing travel evidence remains unknown. No schedule or itinerary changes are made.</p> : null}
+      <p className="surface-transition-panel__footnote">Read-only check. Dokkit uses saved travel times where it has them. It does not change your schedule.</p>
     </section>
   );
 }
