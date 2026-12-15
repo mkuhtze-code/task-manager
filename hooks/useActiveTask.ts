@@ -2,10 +2,17 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
+import { createSingleFlight } from '@/lib/async/singleFlight';
 import {
   clearActiveTimerNotification,
   showActiveTimerNotification,
 } from '@/lib/activeTimerNotify';
+
+const activeTaskFlight = createSingleFlight<{ task: ActiveTaskSnapshot | null } | null>();
+let lastActiveTaskFetchAt = 0;
+let latestActiveTask: ActiveTaskSnapshot | null = null;
+let hasFetchedActiveTask = false;
+const REFRESH_COALESCE_MS = 500;
 
 export type ActiveTaskSnapshot = {
   id: string;
@@ -37,30 +44,40 @@ export function useActiveTask() {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [stopping, setStopping] = useState(false);
 
-  const refresh = useCallback(async () => {
-    const { data: sessionData } = await supabase.auth.getSession();
-    const uid = sessionData.session?.user?.id;
-    if (!uid) {
-      setTask(null);
-      void clearActiveTimerNotification();
+  const refresh = useCallback(async (force = false) => {
+    if (!force && Date.now() - lastActiveTaskFetchAt < REFRESH_COALESCE_MS && hasFetchedActiveTask) {
+      setTask(latestActiveTask);
       return;
     }
+    // Fetch once, then let every mounted hook apply the result to its own
+    // state. Sharing only the promise left a second hook (for example the
+    // desktop timer bar mounting after the phone one) with no task at all.
+    const result = await activeTaskFlight.run(async () => {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const uid = sessionData.session?.user?.id;
+      if (!uid) return { task: null };
 
-    const { data, error } = await supabase
-      .from('tasks')
-      .select('id, text, estimate_mins, logged_mins, started_at, user_id')
-      .eq('user_id', uid)
-      .eq('status', 'active')
-      .not('started_at', 'is', null)
-      .order('started_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
+      const { data, error } = await supabase
+        .from('tasks')
+        .select('id, text, estimate_mins, logged_mins, started_at, user_id')
+        .eq('user_id', uid)
+        .eq('status', 'active')
+        .not('started_at', 'is', null)
+        .order('started_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
 
-    if (error) {
-      console.error('useActiveTask', error);
-      return;
-    }
-    const next = data as ActiveTaskSnapshot | null;
+      if (error) {
+        console.error('useActiveTask', error);
+        return null;
+      }
+      return { task: data as ActiveTaskSnapshot | null };
+    });
+    if (!result) return;
+    lastActiveTaskFetchAt = Date.now();
+    hasFetchedActiveTask = true;
+    latestActiveTask = result.task;
+    const next = result.task;
     setTask(next);
     if (next) pushNotification(next);
     else void clearActiveTimerNotification();
@@ -98,7 +115,7 @@ export function useActiveTask() {
       if (detail.type === 'stopped' || detail.type === 'completed') {
         void clearActiveTimerNotification();
       }
-      void refresh();
+      void refresh(true);
     };
     window.addEventListener('dokkit:task-activity', onLocal);
 
@@ -154,7 +171,7 @@ export function useActiveTask() {
     window.history.replaceState({}, '', url.pathname + url.search + url.hash);
 
     void (async () => {
-      await refresh();
+      await refresh(true);
       window.dispatchEvent(
         new CustomEvent('dokkit:stop-from-notification', {
           detail: { taskId },
