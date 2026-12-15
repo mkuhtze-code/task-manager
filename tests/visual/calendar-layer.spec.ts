@@ -206,6 +206,9 @@ async function dragMeeting(page: Page, block: Locator, pixels: number) {
   const y = box.y + Math.min(10, box.height / 2);
   await page.mouse.move(x, y);
   await page.mouse.down();
+  // Moving a block needs a deliberate hold first, so a normal drag or scroll
+  // never shifts a meeting by accident.
+  await expect(block).toHaveAttribute('data-dragging', 'true');
   await page.mouse.move(x, y + pixels, { steps: 12 });
   await page.mouse.up();
 }
