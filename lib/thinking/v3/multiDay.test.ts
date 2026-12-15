@@ -305,4 +305,18 @@ describe('buildMultiDayAllocation', () => {
     expect(result.assignments.a.date).toBe('2026-12-08');
     expect(result.days[0].availableMins).toBe(15);
   });
+
+  it('keeps work anchored to today visible as an exception instead of moving it to a later day', () => {
+    const tasks = [
+      task('fits', 45, 0, { surface_date: '2026-12-07' }),
+      task('overflow', 45, 1, { surface_date: '2026-12-07' }),
+    ];
+    const result = allocate(tasks);
+
+    expect(result.assignments.fits.date).toBe('2026-12-07');
+    expect(result.assignments.overflow).toBeUndefined();
+    expect(result.unallocatedIds).toContain('overflow');
+    expect(result.days[0].plan?.byId.overflow?.fit).toBe('unknown');
+    expect(result.days[1].taskIds).not.toContain('overflow');
+  });
 });
