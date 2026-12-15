@@ -282,7 +282,7 @@ The second sweep used the same production build, stubs and fixture day at 390 ×
 
 ### S4 — Test notification sticks on Sending when the connection drops (severity 2)
 
-- **Fix status:** Fixed in PR #769 (merge commit `PENDING769`).
+- **Fix status:** Fixed in PR #769 (merge commit `56ae3375e7f1f270405f3f58d257da88ea82656e`).
 - **Where:** `sendTestNotification` in `app/preferences/page.tsx` had no `try/catch` and called `res.json()` directly.
 - **What the owner sees:** Tapping Send test with a failed connection leaves the status on `Sending test notification...` and no error. See [`sweep2-preferences-notif-error-fixed-390.png`](peak-evidence/sweep2-preferences-notif-error-fixed-390.png).
 - **Why it is wrong:** A failed notification send looks like it is still in progress.
@@ -298,7 +298,7 @@ The second sweep used the same production build, stubs and fixture day at 390 ×
 
 ### S6 — Settings phone eyebrow is 9.5 px and controls are under 44 px (severity 2)
 
-- **Fix status:** Fixed in PR #771 (merge commit `PENDING771`).
+- **Fix status:** Fixed in PR #771 (merge commit `2777acadf2f30eac7597a729fe870fcd0bf8bf11`).
 - **Where:** `app/preferences/preferences.css` sets the hero eyebrow to 9.5 px; nav links are 36 px, segmented and day buttons 30–36 px, selects 38 px and Save 40 px.
 - **What the owner sees:** On Preferences at 390 px, the eyebrow is too small and many controls are below the 44 px tap target. See [`sweep2-preferences-phone-fixed-390.png`](peak-evidence/sweep2-preferences-phone-fixed-390.png).
 - **Why it is wrong:** Daily settings are hard to read and tap on a phone.
