@@ -3,6 +3,11 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import { resolveEntitlements } from '@/lib/billing/entitlements';
+import {
+  loadCachedEntitlements,
+  peekCachedEntitlements,
+  peekLatestEntitlements,
+} from '@/lib/billing/entitlementsCache';
 import type { Entitlements } from '@/lib/billing/types';
 
 const FALLBACK = resolveEntitlements({ accountTier: 'free', billingStatus: 'none' });
@@ -16,8 +21,11 @@ export function useEntitlements(userId?: string | null): {
   entitlements: Entitlements;
   loading: boolean;
 } {
-  const [entitlements, setEntitlements] = useState<Entitlements>(FALLBACK);
-  const [loading, setLoading] = useState(true);
+  const initial =
+    peekCachedEntitlements(userId) ??
+    (userId === undefined ? peekLatestEntitlements() : null);
+  const [entitlements, setEntitlements] = useState<Entitlements>(initial ?? FALLBACK);
+  const [loading, setLoading] = useState(!initial);
 
   useEffect(() => {
     let cancelled = false;
@@ -37,23 +45,38 @@ export function useEntitlements(userId?: string | null): {
         return;
       }
 
+      const cached = peekCachedEntitlements(uid);
+      if (cached) {
+        if (!cancelled) {
+          setEntitlements(cached);
+          setLoading(false);
+        }
+        return;
+      }
+
       if (!cancelled) setLoading(true);
 
-      const { data } = await supabase
-        .from('user_settings')
-        .select('account_tier, billing_status')
-        .eq('user_id', uid)
-        .maybeSingle();
+      try {
+        const next = await loadCachedEntitlements(uid, async () => {
+          const { data } = await supabase
+            .from('user_settings')
+            .select('account_tier, billing_status')
+            .eq('user_id', uid)
+            .maybeSingle();
+          return resolveEntitlements({
+            accountTier: data?.account_tier as string | undefined,
+            billingStatus: data?.billing_status as string | undefined,
+          });
+        });
 
-      if (cancelled) return;
-
-      setEntitlements(
-        resolveEntitlements({
-          accountTier: data?.account_tier as string | undefined,
-          billingStatus: data?.billing_status as string | undefined,
-        })
-      );
-      setLoading(false);
+        if (cancelled) return;
+        setEntitlements(next);
+        setLoading(false);
+      } catch {
+        if (cancelled) return;
+        setEntitlements(FALLBACK);
+        setLoading(false);
+      }
     })();
 
     return () => {

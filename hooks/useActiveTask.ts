@@ -2,10 +2,15 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
+import { createSingleFlight } from '@/lib/async/singleFlight';
 import {
   clearActiveTimerNotification,
   showActiveTimerNotification,
 } from '@/lib/activeTimerNotify';
+
+const activeTaskFlight = createSingleFlight<void>();
+let lastActiveTaskFetchAt = 0;
+const REFRESH_COALESCE_MS = 500;
 
 export type ActiveTaskSnapshot = {
   id: string;
@@ -37,33 +42,38 @@ export function useActiveTask() {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [stopping, setStopping] = useState(false);
 
-  const refresh = useCallback(async () => {
-    const { data: sessionData } = await supabase.auth.getSession();
-    const uid = sessionData.session?.user?.id;
-    if (!uid) {
-      setTask(null);
-      void clearActiveTimerNotification();
-      return;
-    }
+  const refresh = useCallback(async (force = false) => {
+    if (!force && Date.now() - lastActiveTaskFetchAt < REFRESH_COALESCE_MS) return;
+    await activeTaskFlight.run(async () => {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const uid = sessionData.session?.user?.id;
+      if (!uid) {
+        setTask(null);
+        void clearActiveTimerNotification();
+        lastActiveTaskFetchAt = Date.now();
+        return;
+      }
 
-    const { data, error } = await supabase
-      .from('tasks')
-      .select('id, text, estimate_mins, logged_mins, started_at, user_id')
-      .eq('user_id', uid)
-      .eq('status', 'active')
-      .not('started_at', 'is', null)
-      .order('started_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
+      const { data, error } = await supabase
+        .from('tasks')
+        .select('id, text, estimate_mins, logged_mins, started_at, user_id')
+        .eq('user_id', uid)
+        .eq('status', 'active')
+        .not('started_at', 'is', null)
+        .order('started_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
 
-    if (error) {
-      console.error('useActiveTask', error);
-      return;
-    }
-    const next = data as ActiveTaskSnapshot | null;
-    setTask(next);
-    if (next) pushNotification(next);
-    else void clearActiveTimerNotification();
+      lastActiveTaskFetchAt = Date.now();
+      if (error) {
+        console.error('useActiveTask', error);
+        return;
+      }
+      const next = data as ActiveTaskSnapshot | null;
+      setTask(next);
+      if (next) pushNotification(next);
+      else void clearActiveTimerNotification();
+    });
   }, []);
 
   useEffect(() => {
@@ -98,7 +108,7 @@ export function useActiveTask() {
       if (detail.type === 'stopped' || detail.type === 'completed') {
         void clearActiveTimerNotification();
       }
-      void refresh();
+      void refresh(true);
     };
     window.addEventListener('dokkit:task-activity', onLocal);
 
@@ -154,7 +164,7 @@ export function useActiveTask() {
     window.history.replaceState({}, '', url.pathname + url.search + url.hash);
 
     void (async () => {
-      await refresh();
+      await refresh(true);
       window.dispatchEvent(
         new CustomEvent('dokkit:stop-from-notification', {
           detail: { taskId },
