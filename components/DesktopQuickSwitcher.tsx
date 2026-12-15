@@ -24,6 +24,14 @@ type RecordResult = {
 
 type LauncherResult = Destination | RecordResult;
 
+function formatMeetingStart(startTime: string | null): string | null {
+  if (!startTime) return null;
+  const parsed = new Date(startTime);
+  if (!Number.isNaN(parsed.getTime())) return parsed.toLocaleDateString();
+  const clock = /^(\d{1,2}:\d{2})/.exec(startTime.trim());
+  return clock ? clock[1] : startTime;
+}
+
 const DESTINATIONS: Destination[] = [
   { label: 'Today', description: 'Your day, commitments and available time', path: '/', group: 'Workspace', keywords: 'day plan tasks schedule home', glyph: 'T' },
   { label: 'Incoming', description: 'Review items waiting to be placed', path: '/incoming', group: 'Workspace', keywords: 'inbox capture email approvals', glyph: 'I' },
@@ -111,7 +119,7 @@ export default function DesktopQuickSwitcher() {
         })),
         ...(meetings.data ?? []).map((meeting) => ({
           label: meeting.text || 'Untitled meeting',
-          description: [meeting.start_time ? new Date(meeting.start_time).toLocaleDateString() : null, meeting.location_text].filter(Boolean).join(' · ') || 'Meeting',
+          description: [formatMeetingStart(meeting.start_time), meeting.location_text].filter(Boolean).join(' · ') || 'Meeting',
           path: `/meetings/${meeting.id}`,
           group: 'Records' as const,
           kind: 'Meeting' as const,

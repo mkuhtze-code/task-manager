@@ -344,4 +344,18 @@
   .team-portal .team-member-actions {
     justify-content: flex-start;
   }
+
+  .team-portal .team-field > span,
+  .team-portal .team-offer-heading,
+  .team-portal .team-you,
+  .team-portal .team-activity-time,
+  .team-portal .team-action {
+    font-size: 11px;
+  }
+
+  .team-portal .team-input,
+  .team-portal .team-invite-form .btn,
+  .team-portal .team-action {
+    min-height: 44px;
+  }
 }

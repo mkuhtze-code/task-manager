@@ -214,8 +214,14 @@ export function buildMultiDayAllocation(params: {
     windows = freeWindows(planningNow, workEndMins, commitments);
     const availableMins = windows.reduce((total, window) => total + window.mins, 0);
     const eligible = [...remaining.values()].filter((task) => {
-      const notBefore = parseDate(task.surface_date) ?? parseDate(task.due_date);
+      const surfaceDate = parseDate(task.surface_date);
+      const dueDate = parseDate(task.due_date);
+      const notBefore = surfaceDate ?? dueDate;
       if (notBefore && notBefore > date) return false;
+      // Work that belongs to the start day stays visible there as an
+      // exception. Do not move it to a later day and hide it from Today.
+      if (offset > 0 && task.due_today) return false;
+      if (offset > 0 && ((surfaceDate && surfaceDate <= startDate) || (dueDate && dueDate <= startDate))) return false;
       // Active work is already in progress on Today. Do not create a new
       // projected placement for it or carry it into a future day.
       if (task.status === 'active') return false;

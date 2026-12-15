@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { preparePage } from './support/session';
+import { preparePage, TEST_USER_ID } from './support/session';
 import { stubBackend, gotoSurface, settle } from './support/app';
 
 /**
@@ -46,6 +46,119 @@ test.describe('theming', () => {
 
     await themeButtons.filter({ hasText: 'Light' }).click();
     await expect(page.locator('html')).not.toHaveAttribute('data-theme', 'dark');
+  });
+
+  test('shows an error when saving the theme fails', async ({ page }) => {
+    await page.route('**/rest/v1/user_settings**', async (route) => {
+      if (route.request().method() === 'GET') return route.fallback();
+      await route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({ message: 'write failed' }),
+      });
+    });
+    await gotoSurface(page, '/app/preferences');
+
+    await page.locator('.segmented-btn').filter({ hasText: 'Dark' }).click();
+    await expect(page.locator('html')).not.toHaveAttribute('data-theme', 'dark');
+    await expect(page.locator('.settings-status[role="alert"]')).toContainText(/could not save theme/i, { timeout: 5_000 });
+  });
+});
+
+test.describe('teams phone', () => {
+  test('uses readable labels and 44px targets on the team screen', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.route('**/api/teams/**', async (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (path.endsWith('/api/teams/team-1')) {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            team: {
+              id: 'team-1',
+              name: 'Ashworth crew',
+              ownerId: TEST_USER_ID,
+              viewerRole: 'owner',
+              isOwner: true,
+              canInvite: true,
+              canManageMembers: true,
+              canDeleteTeam: true,
+              activeSeats: 2,
+              seatLimit: 5,
+              members: [
+                {
+                  userId: TEST_USER_ID,
+                  role: 'admin',
+                  isOwner: true,
+                  isViewer: true,
+                  joinedAt: null,
+                  email: 'visual@dokkit.test',
+                  displayName: 'Visual Baseline',
+                },
+                {
+                  userId: 'member-1',
+                  role: 'member',
+                  isOwner: false,
+                  isViewer: false,
+                  joinedAt: null,
+                  email: 'jamie@example.com',
+                  displayName: 'Jamie',
+                },
+              ],
+              pendingInvites: [
+                {
+                  userId: 'invitee-1',
+                  role: 'member',
+                  email: 'sam@example.com',
+                  displayName: 'Sam',
+                },
+              ],
+              activity: [
+                {
+                  id: 'a1',
+                  action: 'team_created',
+                  role: null,
+                  actorId: TEST_USER_ID,
+                  actorEmail: null,
+                  actorName: 'Visual Baseline',
+                  targetId: null,
+                  targetEmail: null,
+                  targetName: null,
+                  createdAt: '2026-03-01T10:00:00.000Z',
+                },
+              ],
+            },
+          }),
+        });
+        return;
+      }
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ incoming: [], sent: [] }) });
+    });
+    await gotoSurface(page, '/app/teams/team-1');
+    await expect(page.getByRole('heading', { name: 'Ashworth crew' })).toBeVisible({ timeout: 10_000 });
+
+    const readable = await page.evaluate(() => {
+      const selectors = ['.team-you', '.team-field > span', '.team-offer-heading', '.team-action', '.team-activity-time'];
+      return Array.from(document.querySelectorAll<HTMLElement>(selectors.join(','))).map((el) => ({
+        text: el.textContent?.trim(),
+        size: parseFloat(window.getComputedStyle(el).fontSize),
+      }));
+    });
+    expect(readable.length).toBeGreaterThan(0);
+    for (const item of readable) {
+      expect(item.size, `${item.text} font size`).toBeGreaterThanOrEqual(11);
+    }
+
+    const targets = await page.evaluate(() =>
+      Array.from(
+        document.querySelectorAll<HTMLElement>('.team-portal .team-action, .team-portal .team-input, .team-portal .team-invite-form .btn')
+      ).map((el) => ({ text: el.textContent?.trim() || el.getAttribute('placeholder') || el.tagName, height: el.getBoundingClientRect().height }))
+    );
+    expect(targets.length).toBeGreaterThan(0);
+    for (const target of targets) {
+      expect(target.height, `${target.text} target height`).toBeGreaterThanOrEqual(44);
+    }
   });
 });
 
@@ -171,6 +284,20 @@ test.describe('scrolling', () => {
     test.skip(scrolled === null, 'no inner scroll container on this surface');
     expect(scrolled!.moved, 'inner panel should scroll').toBe(true);
     expect(scrolled!.after, 'inner scroll must not move the document').toBe(scrolled!.before);
+  });
+});
+
+test.describe('quick search', () => {
+  test('shows clock-only meeting times without an invalid date', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await gotoSurface(page, '/app');
+
+    await page.getByRole('button', { name: /Jump to/ }).click();
+    await page.getByRole('combobox', { name: 'Search Dokkit' }).fill('Bramble');
+    const meeting = page.getByRole('option', { name: /Survey with the Bramble builder/ });
+    await expect(meeting).toBeVisible({ timeout: 10_000 });
+    await expect(meeting).toContainText('09:30');
+    await expect(meeting).not.toContainText('Invalid Date');
   });
 });
 
