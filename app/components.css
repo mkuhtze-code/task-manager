@@ -310,16 +310,20 @@ label,
   align-items: baseline;
   gap: 8px;
   min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
+  white-space: normal;
+  overflow: visible;
 }
 
 .dokkit-player-title {
+  flex: 0 1 auto;
   min-width: 0;
-  overflow: hidden;
+  overflow: visible;
   font-size: 12px;
   font-weight: 650;
-  text-overflow: ellipsis;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  white-space: normal;
 }
 
 .dokkit-player-meta {
@@ -361,7 +365,7 @@ label,
 .dokkit-player--over .dokkit-player-meta { color: var(--warning); }
 
 @media (max-width: 767px) {
-  .dokkit-player-title { max-width: 44vw; }
+  .dokkit-player-title { max-width: none; }
 }
 
 .error-boundary-shell {
