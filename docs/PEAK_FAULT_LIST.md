@@ -1,6 +1,6 @@
 # Dokkit PEAK fault list — core daily path
 
-This is the first pass of the PEAK quality program. The six severity 3 faults are now fixed in follow-up PRs. Each fixed fault below gives its PR and merge commit. The summary shows open and fixed counts.
+This is the first pass of the PEAK quality program. All 19 faults found in this pass are now fixed. Each fixed fault below gives its PR and merge commit. The summary shows open and fixed counts.
 
 ## How this list was made
 
@@ -22,9 +22,9 @@ This is the first pass of the PEAK quality program. The six severity 3 faults ar
 | Severity | Open | Fixed | Total |
 | --- | ---: | ---: | ---: |
 | 3 | 0 | 6 | 6 |
-| 2 | 9 | 0 | 9 |
-| 1 | 4 | 0 | 4 |
-| **Total** | **13** | **6** | **19** |
+| 2 | 0 | 9 | 9 |
+| 1 | 0 | 4 | 4 |
+| **Total** | **0** | **19** | **19** |
 
 ---
 
@@ -32,6 +32,7 @@ This is the first pass of the PEAK quality program. The six severity 3 faults ar
 
 ### A1 — Floating create button covers content at rest on phone (severity 2)
 
+- **Fix status:** Fixed in PR #752 (merge commit `742e1144591fa199ef6264fd549158a90fd15322`).
 - **Where:** `app/shell.css:439-443` (`.surface-capture-fab`), `app/shell.css:62,75-76` (bottom padding only), `components/AppChrome.tsx:179-181`.
 - **What the owner sees:** On Today at 390 × 844 with scroll at the top, the fixed Capture button covers the right half of the first task row. Measured at rest: button `x 254.9–374, y 696–748`; first row `x 57–361, y 702.9–774` — a 119 × 45 px overlap. On Travel the same fixed button covers the last line of the Daily mobility description. See [`today-phone-390.png`](peak-evidence/today-phone-390.png) and [`travel-phone-390.png`](peak-evidence/travel-phone-390.png).
 - **Why it is wrong:** The page can scroll clear at the bottom, but the first screen is already under the button. Text and row actions are hidden until the owner scrolls.
@@ -39,6 +40,7 @@ This is the first pass of the PEAK quality program. The six severity 3 faults ar
 
 ### A2 — The same create action appears twice on Jobs, Meetings and Travel (severity 2)
 
+- **Fix status:** Fixed in PR #753 (merge commit `f6f434a54349b1828db1c3908076ab459a0a06ee`).
 - **Where:** `components/instrument/SurfaceInstrument.tsx:14` renders the instrument primary button; `components/AppChrome.tsx:52-56,179-181` renders a second fixed button using the registered label. Labels are registered in `app/jobs/page.tsx:116`, `app/meetings/page.tsx:102`, `app/travel/page.tsx:75`.
 - **What the owner sees:** Travel shows **Plan trip** in the dark header card and a second **+ Plan trip** button floating over the page. Jobs shows **New job** twice. Meetings shows **Record** twice. See [`travel-phone-390.png`](peak-evidence/travel-phone-390.png).
 - **Why it is wrong:** Two controls look like two different actions. They do the same thing, and the floating copy also covers content (A1).
@@ -46,6 +48,7 @@ This is the first pass of the PEAK quality program. The six severity 3 faults ar
 
 ### A3 — Persistent header and trip lines are cut off on phone (severity 2)
 
+- **Fix status:** Fixed in PR #758 (merge commit `c16462fe5389ffe0a71c5724162052953374856c`).
 - **Where:** `components/ActiveTimerBar.tsx:53`, `app/components.css:317-323,364`; `components/TravelAwarenessBanner.tsx:130-133`, `app/surfaces.css:6784-6790`.
 - **What the owner sees:** On every phone page the active task reads `Site visit — Bramble Close ...` (measured 172 px visible, 211 px needed; ellipsis). The trip banner reads `Drop samples at the Bristol depot · Meet the site man...` (measured 328 px visible, 443 px needed; ellipsis). See [`today-phone-390.png`](peak-evidence/today-phone-390.png), [`travel-phone-390.png`](peak-evidence/travel-phone-390.png).
 - **Why it is wrong:** The owner loses the end of the active task name and the stop names in the context he uses on every screen.
@@ -53,6 +56,7 @@ This is the first pass of the PEAK quality program. The six severity 3 faults ar
 
 ### A4 — Internal "SHARED TRANSITION ENGINE" panel is shown to the owner (severity 2)
 
+- **Fix status:** Fixed in PR #754 (merge commit `52370d93c8c02a7fcc69a2eb118f4be0024c4965`).
 - **Where:** `components/transitions/SurfaceTransitionPanel.tsx:31-42` renders the eyebrow `SHARED TRANSITION ENGINE · <day>`, the title `WORKDAY MOVEMENT` / `COMMITMENT MOVEMENT`, the count `00 LINKS`, and the paragraph `No fixed-time commitments are recorded for this date. Flexible and date-only items remain outside the timed sequence.` It is mounted on Jobs mobile (`app/jobs/page.tsx:671`), Meetings mobile (`app/meetings/page.tsx:612`) and the Meetings desktop inspector (`app/meetings/page.tsx:494`).
 - **What the owner sees:** At the bottom of the Jobs and Meetings phone pages, and in the Meetings desktop right panel, a large read-only block with developer wording: `SHARED TRANSITION ENGINE · 2026-03-02`, `WORKDAY MOVEMENT`, `00 LINKS`, `Read-only assessment. Saved route evidence is used only when adjacent; missing travel evidence remains unknown. No schedule or itinerary changes are made.` See [`jobs-phone-390.png`](peak-evidence/jobs-phone-390.png) and [`meetings-desktop-1440.png`](peak-evidence/meetings-desktop-1440.png).
 - **Why it is wrong:** This is internal engine language, not owner language. On a day with no transitions it adds a long empty section to both lists and makes the app look unfinished.
@@ -60,6 +64,7 @@ This is the first pass of the PEAK quality program. The six severity 3 faults ar
 
 ### A5 — Phone information text is 8–10.5 px across daily surfaces (severity 2)
 
+- **Fix status:** Fixed in PR #759 (merge commit `fdb180992b776dc8dcbaf7fb5dbb117788ced403`).
 - **Where:** Today kicks/labels 9–10 px (`app/today.css:533-539,552-559`); Meeting kickers 8 px and Next step label 9 px (`app/meetings/meetings.css:384-390,646-652`); Calendar event meta 8.5 px and weekday labels 8.5 px (`app/calendar/calendar.css:616-624,780`); Travel day metrics 9 px (`app/travel/travel.css:909-916`); Job header metric labels 8 px (`app/surfaces.css:4405`).
 - **What the owner sees:** On phone, labels and secondary lines such as `PEOPLE`, `AGREED`, `FOLLOW-THROUGH`, `MEETING`, `NEXT STEP`, `read-only · clash`, `UNVERIFIED LEGS` and `COMMITTED` are very small. Measured computed sizes: 8 px, 8.5 px, 9 px, 10 px, 10.5 px. See [`meeting-phone-390.png`](peak-evidence/meeting-phone-390.png), [`calendar-day-390.png`](peak-evidence/calendar-day-390.png), [`travel-detail-390.png`](peak-evidence/travel-detail-390.png).
 - **Why it is wrong:** The owner asked for no text too small to read on a phone. These labels carry record meaning, not decoration.
@@ -92,6 +97,7 @@ This is the first pass of the PEAK quality program. The six severity 3 faults ar
 
 ### T3 — Trip line runs words together on Today (severity 1)
 
+- **Fix status:** Fixed in PR #756 (merge commit `86232d7f9f82968745b43e080bc98290619b10bf`).
 - **Where:** `components/today/TodayLiveShell.tsx:40-46`. The label span and the link are adjacent with no space or gap.
 - **What the owner sees:** `On trip todayBristol site week →` on phone and desktop. See [`today-phone-390.png`](peak-evidence/today-phone-390.png).
 - **Why it is wrong:** Two separate pieces of text look like one misspelt word. Desktop Today has the same line.
@@ -125,6 +131,7 @@ This is the first pass of the PEAK quality program. The six severity 3 faults ar
 
 ### K1 — Calendar phone event context is clipped (severity 2)
 
+- **Fix status:** Fixed in PR #760 (merge commit `ef772cbebac90800856553e6405636dce9b938c0`).
 - **Where:** `components/calendar/CalendarViews.tsx:334-341` builds one meta line; `app/calendar/calendar.css:616-624` sets `8.5px`, `white-space: nowrap`, `text-overflow: ellipsis`.
 - **What the owner sees:** In phone day view, Supplier call meta is `10:00a · Bristol depot · read-only · clash` with 135 px visible and 161 px needed. Bramble design review is `10:30a · Bramble Close, Bath · read-only · clash` with 135 px visible and 191 px needed. The `read-only · clash` end is cut off. See [`calendar-day-390.png`](peak-evidence/calendar-day-390.png).
 - **Why it is wrong:** The owner cannot see which events clash or which are read-only from the block itself. The clash strip above does not label each block.
@@ -132,6 +139,7 @@ This is the first pass of the PEAK quality program. The six severity 3 faults ar
 
 ### K2 — Many phone tap targets are under 44 px (severity 2)
 
+- **Fix status:** Fixed in PR #755 (merge commit `ab6b2f68398224bd8cb42f0fad00f3c73ed9cd43`).
 - **Where and measured:**
   - Calendar month day buttons: 22 × 22 px; event chips: 24 × 24 px (`app/calendar/calendar.css:931-936`, `components/calendar/CalendarViews.tsx:713`). See [`calendar-month-390.png`](peak-evidence/calendar-month-390.png).
   - Calendar layer/filter buttons: 32–34 px high (`app/calendar/calendar.css:89` toolbar area; measured `calendar-layer` 34 px, `calendar-layers__action` 32 px).
@@ -142,6 +150,7 @@ This is the first pass of the PEAK quality program. The six severity 3 faults ar
 
 ### K3 — Travel detail repeats "Drive unknown" and jargon (severity 1)
 
+- **Fix status:** Fixed in PR #762 (merge commit `5f201e95a2a9945f0f8a93e9d322238f763cdc04`).
 - **Where:** `components/TripDayPanel.tsx:80-96` shows `0m KNOWN DRIVE` / `2 UNVERIFIED LEGS` and then `Drive unknown`; `components/TripStopRow.tsx:83-84` adds `drive time unverified` on every stop; `lib/travel/driveLegs.ts:38` defines `Drive unknown`; each gap row repeats `drive unknown`.
 - **What the owner sees:** `Drive unknown`, then `Drive unknown` again for each leg, plus `drive time unverified` under every stop. See [`travel-detail-390.png`](peak-evidence/travel-detail-390.png).
 - **Why it is wrong:** The same missing value is stated three ways and at least twice on the same screen. The wording is technical, not the owner's language.
@@ -153,6 +162,7 @@ This is the first pass of the PEAK quality program. The six severity 3 faults ar
 
 ### J1 — Job task rows say "No estimate" under tasks that have estimates (severity 2)
 
+- **Fix status:** Fixed in PR #757 (merge commit `a3f6ab160ec71e2a0b0d32a98cb1f7f46ae50c44`).
 - **Where:** `components/jobs/JobWorkPlan.tsx:75-89` renders `TaskCard` without `sequentialFit`; `components/TaskCard.tsx:67` defaults it to `'unknown_estimate'`; `components/TaskCard.tsx:249-254` shows the `No estimate` cue.
 - **What the owner sees:** On Holloway extension, Call plumber (10m), Chase invoice (10m) and Price up glazing (45m) each show `No estimate` next to the duration. See [`job-phone-390.png`](peak-evidence/job-phone-390.png).
 - **Why it is wrong:** The page contradicts itself in the same row. It also makes real estimates look untrusted.
@@ -168,6 +178,7 @@ This is the first pass of the PEAK quality program. The six severity 3 faults ar
 
 ### J3 — Job header shows "Travel2" with no gap (severity 1)
 
+- **Fix status:** Fixed in PR #763 (merge commit `0e9bbd565209d56d3786c7d83b58e00835bc4e61`).
 - **Where:** `components/JobTripPill.tsx:72` passes `count` to `PillReveal`; `components/PillReveal.tsx:90-93` renders the label and `<span className="pill-reveal-count">` next to each other. No `.pill-reveal-count` rule exists in CSS; `docs/CSS_C0_INVENTORY.md:164` records that `pill-reveal.css` was deleted.
 - **What the owner sees:** At the top of a job page: `Travel2` and `Drive`. See [`job-desktop-1440.png`](peak-evidence/job-desktop-1440.png) (same control on phone).
 - **Why it is wrong:** The count reads as part of the word. The matching popover also has no layout styling, so it drops into normal flow instead of opening as a panel.
@@ -197,6 +208,7 @@ This is the first pass of the PEAK quality program. The six severity 3 faults ar
 
 ### M3 — A saved meeting note is hidden behind a closed Notes button (severity 2)
 
+- **Fix status:** Fixed in PR #761 (merge commit `818dc53f6e2979571ae27baa6374bd5f22755eb3`).
 - **Where:** `app/meetings/[meetingId]/page.tsx:1033-1050` puts the note textarea inside `<PillReveal label="Notes">`. `PillReveal` starts closed (`components/PillReveal.tsx:28`).
 - **What the owner sees:** The fixture meeting has `notes: "Agreed to move the soil pipe run under the floor."` The loaded body text does not contain that sentence on phone or desktop. The Notes section shows only a `Notes` button; the text appears after tapping it. See [`meeting-phone-390.png`](peak-evidence/meeting-phone-390.png) and [`meeting-notes-390.png`](peak-evidence/meeting-notes-390.png).
 - **Why it is wrong:** A note he already saved looks missing, so he may write it again or assume it was lost.
@@ -204,6 +216,7 @@ This is the first pass of the PEAK quality program. The six severity 3 faults ar
 
 ### M4 — Meeting "Next step" repeats information already on the record (severity 1)
 
+- **Fix status:** Fixed in PR #764 (merge commit `cedef996fa25412f092be7fa96b1e1787fb5dbd7`).
 - **Where:** `components/meetings/MeetingNextStep.tsx:30-36` and `lib/meetings/nextStep.ts:73-79`. Before the meeting ends it always returns `Open brief` with `Time, place and job for this visit.`
 - **What the owner sees:** The record directly below already shows `Mon 2 Mar · 9:30a → 10:15a`, `Bramble Close, Bath`, and `Bramble Close bathroom`. The sticky bar still says **Next step: Time, place and job for this visit. / Open brief**, which jumps to the same visible block. See [`meeting-phone-390.png`](peak-evidence/meeting-phone-390.png).
 - **Why it is wrong:** It suggests key facts are missing when they are present, and the "next step" is a scroll to what is already on screen.

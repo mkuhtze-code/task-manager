@@ -78,6 +78,7 @@ export default function Preferences() {
   const [notificationStyle, setNotificationStyle] = useState<'default' | 'silent'>('default');
   const [notifStatus, setNotifStatus] = useState('');
   const [savedMsg, setSavedMsg] = useState('');
+  const [themeMsg, setThemeMsg] = useState('');
 
   const [theme, setTheme] = useState<Theme>(() => {
     if (typeof window === 'undefined') return 'system';
@@ -488,7 +489,11 @@ export default function Preferences() {
     if (error) {
       setTheme(previous);
       applyTheme(previous);
+      setThemeMsg('Could not save theme: ' + error);
+      setTimeout(() => setThemeMsg(''), 4000);
+      return;
     }
+    setThemeMsg('');
   }
 
   async function saveExportPrefs(next: MeetingExportPreferences) {
@@ -725,6 +730,7 @@ export default function Preferences() {
             </button>
           ))}
         </div>
+        {themeMsg && <div className="settings-status" role="alert">{themeMsg}</div>}
       </div>
         </div>
 
