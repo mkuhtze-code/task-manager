@@ -46,5 +46,6 @@ describe('TodayLiveShell composition contract', () => {
     expect(shell.firstElementChild?.getAttribute('role')).toBe('status');
     expect(shell.lastElementChild?.getAttribute('data-testid')).toBe('today-day-object-contract');
     expect(container.querySelectorAll('[data-testid="today-day-object-contract"]')).toHaveLength(1);
+    expect(container.querySelector('.today-travel-regime')?.textContent).toBe('Travel day Wellington →');
   });
 });
