@@ -19,6 +19,10 @@ const bearer='Bearer dkt_live_'+'a'.repeat(44);
 function request(body:unknown) {
  return new NextRequest('https://dokkit.space/app/api/mcp',{method:'POST',headers:{authorization:bearer,'content-type':'application/json'},body:JSON.stringify(body)});
 }
+/** The result carries one text copy; this reads it back. */
+function payload(body:any) {
+ return JSON.parse(body.result.content[0].text);
+}
 describe('remote MCP transport',()=>{
  beforeEach(()=>{
   vi.clearAllMocks();
@@ -67,7 +71,7 @@ describe('remote MCP transport',()=>{
   }}));
   const body=await response.json();
   expect(body.result.isError).not.toBe(true);
-  expect(body.result.structuredContent).toMatchObject({authority:'preview_only',persistedRecordsChanged:false});
+  expect(payload(body)).toMatchObject({authority:'preview_only',persistedRecordsChanged:false});
   expect(readDay).toHaveBeenCalledTimes(1);
   expect(stage).not.toHaveBeenCalled();
   expect(commit).not.toHaveBeenCalled();
@@ -127,13 +131,13 @@ describe('remote MCP transport',()=>{
   const response=await POST(request({jsonrpc:'2.0',id:40,method:'tools/call',params:{name:'dokkit_assess_day_transitions',arguments:{date:'2026-12-05',timeZone:'Pacific/Auckland'}}}));
   const body=await response.json();
   expect(body.result.isError).toBe(false);
-  expect(body.result.structuredContent.transitions).toHaveLength(4);
-  expect(body.result.structuredContent.sequence.map((item:{id:string})=>item.id)).toEqual(['task-1','meeting-1','stop-1','stop-2']);
-  expect(body.result.structuredContent.sequence[1].jobContext).toMatchObject({id:'job-1',name:'Riverside'});
-  expect(body.result.structuredContent.dateOnlyJobs).toEqual([{id:'job-1',name:'Riverside',location:'12 River Road',scheduledDate:'2026-12-05'}]);
-  expect(body.result.structuredContent.transitions[3].evidence).toMatchObject({status:'known',source:'saved_itinerary',durationMins:20});
-  expect(body.result.structuredContent.travelContext.stops).toHaveLength(2);
-  expect(body.result.structuredContent.persistedRecordsChanged).toBe(false);
+  expect(payload(body).transitions).toHaveLength(4);
+  expect(payload(body).sequence.map((item:{id:string})=>item.id)).toEqual(['task-1','meeting-1','stop-1','stop-2']);
+  expect(payload(body).sequence[1].jobContext).toMatchObject({id:'job-1',name:'Riverside'});
+  expect(payload(body).dateOnlyJobs).toEqual([{id:'job-1',name:'Riverside',location:'12 River Road',scheduledDate:'2026-12-05'}]);
+  expect(payload(body).transitions[3].evidence).toMatchObject({status:'known',source:'saved_itinerary',durationMins:20});
+  expect(payload(body).travelContext.stops).toHaveLength(2);
+  expect(payload(body).persistedRecordsChanged).toBe(false);
   expect(readDay).toHaveBeenCalledOnce();
  });
  it('exposes a confirmed trip-local timezone revision through the travel:manage scope',async()=>{
@@ -141,7 +145,7 @@ describe('remote MCP transport',()=>{
   const response=await POST(request({jsonrpc:'2.0',id:30,method:'tools/call',params:{name:'dokkit_set_trip_timezone',arguments:{tripId:'11111111-1111-4111-8111-111111111111',expectedUpdatedAt:'2026-12-05T01:00:00.000Z',timeZone:'Europe/London',confirmed:true}}}));
   const body=await response.json();
   expect(body.result.isError).toBe(false);
-  expect(body.result.structuredContent.trip.time_zone).toBe('Europe/London');
+  expect(payload(body).trip.time_zone).toBe('Europe/London');
   expect(reviseTripTimezone).toHaveBeenCalledTimes(1);
  });
  it('uses the saved Trip timezone rather than a caller-supplied workspace timezone',async()=>{
@@ -160,17 +164,17 @@ describe('remote MCP transport',()=>{
   const response=await POST(request({jsonrpc:'2.0',id:31,method:'tools/call',params:{name:'dokkit_assess_travel_day',arguments:{tripDayId:'11111111-1111-4111-8111-111111111111',timeZone:'Pacific/Auckland'}}}));
   const body=await response.json();
   expect(body.result.isError).toBe(false);
-  expect(body.result.structuredContent.sequence.map((item:{kind:string;id:string})=>[item.kind,item.id])).toEqual([
+  expect(payload(body).sequence.map((item:{kind:string;id:string})=>[item.kind,item.id])).toEqual([
    ['meeting','meeting-1'],['stop','stop-1'],
   ]);
-  expect(body.result.structuredContent.sequence[0]).toMatchObject({
-   title:'Supplier review',startTimeLocal:'09:30',status:'unverifiable',latestDepartureMins:null,
+  expect(payload(body).sequence[0]).toMatchObject({
+   title:'Supplier review',startTimeLocal:'09:30',status:'unverifiable',
   });
-  expect(body.result.structuredContent.persistedRecordsChanged).toBe(false);
-  expect(body.result.structuredContent.transitions).toHaveLength(2);
-  expect(body.result.structuredContent.transitions[0]).toMatchObject({
+  expect(payload(body).persistedRecordsChanged).toBe(false);
+  expect(payload(body).transitions).toHaveLength(2);
+  expect(payload(body).transitions[0]).toMatchObject({
    id:'day-base->meeting-1', status:'unverifiable',
-   evidence:{status:'unknown',source:'unknown',durationMins:null},
+   evidence:{status:'unknown',source:'unknown'},
   });
  });
 
@@ -212,9 +216,10 @@ describe('remote MCP transport',()=>{
   const response=await POST(request({jsonrpc:'2.0',id:11,method:'tools/call',params:{name:'dokkit_list_inbox',arguments:{}}}));
   const body=await response.json();
   expect(body.result.isError).toBe(false);
-  expect(body.result.structuredContent.inboxCount).toBe(1);
-  expect(body.result.structuredContent.batches[0].source).toBe('email');
-  expect(body.result.structuredContent.emailMessages[0].subject).toBe('Quote');
+  expect(body.result).not.toHaveProperty('structuredContent');
+  expect(payload(body).inboxCount).toBe(1);
+  expect(payload(body).batches[0].source).toBe('email');
+  expect(payload(body).emailMessages[0].subject).toBe('Quote');
   expect(dbFrom).toHaveBeenCalledWith('integration_proposals');
   expect(dbFrom).toHaveBeenCalledWith('inbound_messages');
  });
@@ -224,7 +229,8 @@ describe('remote MCP transport',()=>{
   dbFrom.mockImplementation((table:string)=>table==='user_settings'?settings:tasks);
   const response=await POST(request({jsonrpc:'2.0',id:23,method:'tools/call',params:{name:'dokkit_list_tasks',arguments:{date:'2026-12-03',timeZone:'Pacific/Auckland'}}}));
   const body=await response.json();
-  expect(body.result.structuredContent.tasks[0]).toMatchObject({intended_time:null,storedIntendedTime:'15:00',isCarriedForward:true});
+  expect(payload(body).tasks[0]).toMatchObject({storedIntendedTime:'15:00',isCarriedForward:true});
+  expect(payload(body).tasks[0]).not.toHaveProperty('intended_time');
  });
 
  it('returns measured work history and descriptive estimate patterns without treating missing actuals as zero',async()=>{
@@ -240,11 +246,11 @@ describe('remote MCP transport',()=>{
   const response=await POST(request({jsonrpc:'2.0',id:25,method:'tools/call',params:{name:'dokkit_read_working_context',arguments:{days:90,limit:50}}}));
   const body=await response.json();
   expect(body.result.isError).toBe(false);
-  expect(body.result.structuredContent.totals).toMatchObject({completedCount:3,measuredCount:2,estimateComparisonCount:2,averageEstimateMins:25,averageActualMins:30,averageVarianceMins:5});
-  expect(body.result.structuredContent.byJob[0]).toMatchObject({id:'job-1',name:'Riverside',completedCount:2,measuredCount:2});
-  expect(body.result.structuredContent.byTaskType[0]).toMatchObject({id:'type-1',name:'Site work',completedCount:2});
-  expect(body.result.structuredContent.recentCompleted[2].actualMins).toBe(null);
-  expect(body.result.structuredContent.interpretation).toContain('Descriptive history only');
+  expect(payload(body).totals).toMatchObject({completedCount:3,measuredCount:2,estimateComparisonCount:2,averageEstimateMins:25,averageActualMins:30,averageVarianceMins:5});
+  expect(payload(body).byJob[0]).toMatchObject({id:'job-1',name:'Riverside',completedCount:2,measuredCount:2});
+  expect(payload(body).byTaskType[0]).toMatchObject({id:'type-1',name:'Site work',completedCount:2});
+  expect(payload(body).recentCompleted[2].actualMins).toBeUndefined();
+  expect(payload(body).interpretation).toContain('Descriptive history only');
   expect(tasks.not).toHaveBeenCalledWith('completed_at','is',null);
  });
  it('reads meetings in workspace-local dates and flags title clock conflicts',async()=>{
@@ -253,7 +259,7 @@ describe('remote MCP transport',()=>{
   dbFrom.mockImplementation((table:string)=>table==='meetings'?meeting:attendees);
   const response=await POST(request({jsonrpc:'2.0',id:24,method:'tools/call',params:{name:'dokkit_list_meetings',arguments:{startDate:'2026-12-04',endDate:'2026-12-04',timeZone:'Pacific/Auckland'}}}));
   const body=await response.json();
-  expect(body.result.structuredContent.meetings[0]).toMatchObject({startTimeLocal:'09:00',titleTimeMismatch:true});
+  expect(payload(body).meetings[0]).toMatchObject({startTimeLocal:'09:00',titleTimeMismatch:true});
  });
 
  it('assesses an owned Travel day with local meetings through the shared deterministic engine',async()=>{
@@ -271,9 +277,10 @@ describe('remote MCP transport',()=>{
   const response=await POST(request({jsonrpc:'2.0',id:42,method:'tools/call',params:{name:'dokkit_assess_travel_day',arguments:{tripDayId:day.id,timeZone:'Pacific/Auckland'}}}));
   const body=await response.json();
   expect(body.result.isError).toBe(false);
-  expect(body.result.structuredContent.persistedRecordsChanged).toBe(false);
-  expect(body.result.structuredContent.meetings[0]).toMatchObject({id:'meeting-1',status:'unverifiable',slackMins:null});
-  expect(body.result.structuredContent.evidence.unknownRoutesRemainUnknown).toBe(true);
+  expect(payload(body).persistedRecordsChanged).toBe(false);
+  expect(payload(body).meetings[0]).toMatchObject({id:'meeting-1',status:'unverifiable'});
+  expect(payload(body).meetings[0]).not.toHaveProperty('slackMins');
+  expect(payload(body).evidence.unknownRoutesRemainUnknown).toBe(true);
   expect(dbFrom).toHaveBeenCalledWith('trip_days');
   expect(dbFrom).toHaveBeenCalledWith('trips');
  });
@@ -302,8 +309,8 @@ describe('remote MCP transport',()=>{
   expect(body.result.isError).toBe(false);
   expect(stage).toHaveBeenCalledOnce();
   expect(commit).toHaveBeenCalledOnce();
-  expect(body.result.structuredContent.status).toBe('committed');
-  expect(body.result.structuredContent.committed).toBe(1);
+  expect(payload(body).status).toBe('committed');
+  expect(payload(body).committed).toBe(1);
  });
  it('creates structured agent tasks without passing natural language through Capture interpretation',async()=>{
   const proposals=[{proposalId:'agent-task-1',operation:'create',summary:'Call Jordan about warranty',estimateMins:30,jobId:'22222222-2222-4222-8222-222222222222',locationText:'Mellons Bay'}];
@@ -333,7 +340,7 @@ describe('remote MCP transport',()=>{
   const response=await POST(request({jsonrpc:'2.0',id:33,method:'tools/call',params:{name:'dokkit_create_subtask',arguments:{taskId:'11111111-1111-4111-8111-111111111111',requestId:'7e57b5e4-3c6d-4c5b-8a2f-2e9c2a8f31c7',text:'Measure flashing',mins:20,confirmed:true}}}));
   const body=await response.json();
   expect(body.result.isError).toBe(false);
-  expect(body.result.structuredContent.subtask).toMatchObject({task_id:'11111111-1111-4111-8111-111111111111',text:'Measure flashing',mins:20});
+  expect(payload(body).subtask).toMatchObject({task_id:'11111111-1111-4111-8111-111111111111',text:'Measure flashing',mins:20});
   expect(subtask.insert).toHaveBeenCalledWith(expect.objectContaining({id:'7e57b5e4-3c6d-4c5b-8a2f-2e9c2a8f31c7',user_id:'user-1',task_id:'11111111-1111-4111-8111-111111111111'}));
  });
  it('does not expose job creation without jobs:manage',async()=>{
@@ -356,7 +363,7 @@ describe('remote MCP transport',()=>{
   expect(body.result.isError).toBe(false);
   expect(createJob).toHaveBeenCalledOnce();
   expect(await createJob.mock.calls[0][0].json()).toMatchObject({requestId:'4f2a94b8-90d7-4d28-a8d5-76a3b57d9b31'});
-  expect(body.result.structuredContent.job.id).toBe('job-1');
+  expect(payload(body).job.id).toBe('job-1');
  });
  it('records an explicitly requested meeting using the workspace-local wall clock',async()=>{
   const response=await POST(request({jsonrpc:'2.0',id:16,method:'tools/call',params:{name:'dokkit_create_meeting',arguments:{text:'Riverside inspection',durationMins:60,startTime:'2026-12-03T10:00',timeZone:'Pacific/Auckland',requestId:'7e57b5e4-3c6d-4c5b-8a2f-2e9c2a8f31c7',impactReviewed:true,confirmed:true}}}));
@@ -364,7 +371,7 @@ describe('remote MCP transport',()=>{
   expect(body.result.isError).toBe(false);
   expect(createMeeting).toHaveBeenCalledOnce();
   expect(await createMeeting.mock.calls[0][0].json()).toMatchObject({requestId:'7e57b5e4-3c6d-4c5b-8a2f-2e9c2a8f31c7',startTime:'2026-12-02T21:00:00.000Z'});
-  expect(body.result.structuredContent.id).toBe('meeting-1');
+  expect(payload(body).id).toBe('meeting-1');
  });
  it('rejects timed meeting creation without an explicit workspace timezone',async()=>{
   const response=await POST(request({jsonrpc:'2.0',id:21,method:'tools/call',params:{name:'dokkit_create_meeting',arguments:{text:'Riverside inspection',startTime:'2026-12-03T10:00',requestId:'7e57b5e4-3c6d-4c5b-8a2f-2e9c2a8f31c7',confirmed:true}}}));
@@ -390,7 +397,7 @@ describe('remote MCP transport',()=>{
   const body=await response.json();
   expect(body.result.isError).toBe(false);
   expect(createTrip).toHaveBeenCalledOnce();
-  expect(body.result.structuredContent.trip.tripId).toBe('trip-1');
+  expect(payload(body).trip.tripId).toBe('trip-1');
  });
  it('does not expose trip creation without travel:manage',async()=>{
   auth.mockResolvedValue({ok:true,userId:'user-1',tokenId:'token-1',scopes:['today:read','travel:read']});
