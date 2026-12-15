@@ -169,6 +169,22 @@ function parseClockMatch(text: string, offset: number): { token: string; clock: 
   };
 }
 
+/** "9" in "at 9" or "before 9" means 9am, not an arbitrary number. */
+function parseBareHourMatch(text: string, offset: number): { token: string; clock: ParsedClock } | null {
+  const m = text.slice(offset).match(/^(\d{1,2})(?=$|[\s,.;:!?])/);
+  if (!m) return null;
+  const hour = parseInt(m[1], 10);
+  if (hour < 0 || hour > 23) return null;
+  return {
+    token: m[0],
+    clock: {
+      hour,
+      minute: 0,
+      label: `${String(hour).padStart(2, '0')}:00`,
+    },
+  };
+}
+
 // ── Calendar date tokens: today, tomorrow, tonight, weekday names ─────
 const WEEKDAYS_BY_INDEX: { name: string; names: string[] }[] = [
   { name: 'Sunday', names: ['sunday', 'sun'] },
@@ -221,8 +237,13 @@ export function parseThought(raw: string, today: string = localDateStr(new Date(
 
   let i = 0;
   while (i < working.length) {
-    // Try a clock token at this offset.
-    const clock = parseClockMatch(working, i);
+    // Try a clock token at this offset. A bare hour is a clock only after a
+    // time preposition: "at 9", "before 9", "by 9". Plain numbers in task
+    // text ("order 9 screws") stay untouched.
+    const clock = parseClockMatch(working, i) ??
+      (/(?:\bat|\bbefore|\bby)\s+$/i.test(working.slice(0, i))
+        ? parseBareHourMatch(working, i)
+        : null);
     if (clock) {
       if (time === null) {
         time = clock.clock;

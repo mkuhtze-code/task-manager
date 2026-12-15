@@ -527,6 +527,32 @@ describe('Capture Dock UI authorization boundary', () => {
   });
 
 
+  it('leaves the Time field blank when capture found only a day word', async () => {
+    mocks.processCaptureSpeech.mockReturnValueOnce({
+      outcome: 'CREATE_TASK',
+      uiMode: 'confirm_proposals',
+      rawText: 'Call the client tomorrow',
+      surfaceSummary: 'Call the client tomorrow',
+      collection: null,
+      proposals: [{
+        actId: 'act-day-only',
+        kind: 'action',
+        summary: 'Call the client tomorrow',
+        temporalRaw: 'tomorrow',
+        temporalResolvedDate: '2026-10-28',
+        temporalRelation: 'on',
+        blocked: false,
+        reason: 'positive_action',
+      }],
+    } as never);
+
+    renderCaptureSheet();
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Review day dump' }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole('button', { name: 'Review day dump' }));
+    const time = await screen.findByLabelText(/^Time for /) as HTMLInputElement;
+    expect(time.value).toBe('');
+  });
+
   it('locks rapid repeated batch commits to one in-flight proposal write', async () => {
     let finishCreate!: (value: string) => void;
     mocks.addTaskWithOverrides.mockImplementationOnce(() => new Promise((resolve) => {
