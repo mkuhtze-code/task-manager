@@ -116,3 +116,27 @@ test('wide: the day header states the same read and numbers', async ({ page }) =
   await expect(page.getByText('Site visit — Bramble Close bathroom').first()).toBeVisible();
   await expect(page.locator('[data-testid="surface-capture-primary"]')).toHaveCount(1);
 });
+
+test('phone: Today commitment edit has at least a 44px tap area', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await stubBackend(page, { meetings: TODAY_MEETINGS, calendar_events: [] });
+  await preparePage(page, 'light');
+  await gotoSurface(page, '/app');
+  const edit = page.locator('.today-period-board__commitment-edit').first();
+  await expect(edit).toBeAttached({ timeout: 20_000 });
+  await edit.scrollIntoViewIfNeeded();
+  await expect(edit).toBeVisible();
+  const area = await edit.evaluate((node) => {
+    const style = getComputedStyle(node, '::after');
+    return {
+      content: style.content,
+      width: Math.max(Number.parseFloat(style.width) || 0, Number.parseFloat(style.minWidth) || 0),
+      height: Math.max(Number.parseFloat(style.height) || 0, Number.parseFloat(style.minHeight) || 0),
+      pointerEvents: style.pointerEvents,
+    };
+  });
+  expect(area.content).not.toBe('none');
+  expect(area.width).toBeGreaterThanOrEqual(44);
+  expect(area.height).toBeGreaterThanOrEqual(44);
+  expect(area.pointerEvents).not.toBe('none');
+});

@@ -153,3 +153,33 @@ test('wide: Travel keeps the register and opens the same trip record', async ({ 
   await expectNoOverflow(page);
   await expect(page).toHaveScreenshot('travel-wide-detail.png');
 });
+
+test('phone: travel controls have at least 44px tap areas', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const activities = fixtures.activities.map((activity) => ({ ...activity, lat: 51.3811, lng: -2.359 }));
+  await stubBackend(page, { trips, trip_days: tripDays, activities });
+  await preparePage(page, 'light');
+  await gotoSurface(page, '/app/travel');
+  await expect(page.locator('body')).toContainText('Bristol site week');
+  await settleChrome(page, true);
+  await page.locator('a.ins-object-row[data-experience-object="trip"]').first().click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bristol site week');
+  for (const selector of ['.trip-stop-maps-link', '.ins-travel-stop-row .check-btn', '.trip-timezone-trigger']) {
+    const area = await page.evaluate((sel) => {
+      const node = document.querySelector(sel);
+      if (!node) return null;
+      const style = getComputedStyle(node, '::after');
+      return {
+        content: style.content,
+        width: Math.max(Number.parseFloat(style.width) || 0, Number.parseFloat(style.minWidth) || 0),
+        height: Math.max(Number.parseFloat(style.height) || 0, Number.parseFloat(style.minHeight) || 0),
+        pointerEvents: style.pointerEvents,
+      };
+    }, selector);
+    expect(area, selector).not.toBeNull();
+    expect(area!.content, selector).not.toBe('none');
+    expect(area!.width, selector).toBeGreaterThanOrEqual(44);
+    expect(area!.height, selector).toBeGreaterThanOrEqual(44);
+    expect(area!.pointerEvents, selector).not.toBe('none');
+  }
+});

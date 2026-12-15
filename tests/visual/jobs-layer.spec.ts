@@ -113,3 +113,25 @@ test('wide: Jobs keeps the register and opens the detail at the same grammar', a
   await expectNoOverflow(page);
   await expect(page).toHaveScreenshot('jobs-wide-detail.png');
 });
+
+test('phone: job task completion has a 44px tap area', async ({ page }) => {
+  await openJobs(page, 390, 844);
+  await page.locator('a.ins-object-row[data-experience-object="job"]').first().click();
+  await expect(page).toHaveURL(new RegExp('/app/jobs/' + JOB_HOLLOWAY + '$'));
+  const area = await page.evaluate(() => {
+    const node = document.querySelector('.check-btn');
+    if (!node) return null;
+    const style = getComputedStyle(node, '::after');
+    return {
+      content: style.content,
+      width: Math.max(Number.parseFloat(style.width) || 0, Number.parseFloat(style.minWidth) || 0),
+      height: Math.max(Number.parseFloat(style.height) || 0, Number.parseFloat(style.minHeight) || 0),
+      pointerEvents: style.pointerEvents,
+    };
+  });
+  expect(area).not.toBeNull();
+  expect(area!.content).not.toBe('none');
+  expect(area!.width).toBeGreaterThanOrEqual(44);
+  expect(area!.height).toBeGreaterThanOrEqual(44);
+  expect(area!.pointerEvents).not.toBe('none');
+});
