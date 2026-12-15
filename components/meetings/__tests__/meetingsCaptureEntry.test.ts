@@ -10,7 +10,7 @@ describe('Meetings phone capture entry', () => {
   const instrument = read('components/meetings/MeetingsInstrument.tsx');
 
   it('shows the shared capture control on Meetings as well as Today', () => {
-    expect(chrome).toContain("(pathname === '/' || pathname === '/meetings')");
+    expect(chrome).toContain("(pathname === '/' || pathname === '/meetings' || pathname === '/calendar')");
     expect(chrome).toContain('<SurfaceCapture label={captureLabel} onOpen={requestCaptureOpen} />');
     expect(chrome).toContain("data-surface-capture={showSurfaceCapture ? 'true' : undefined}");
   });

@@ -42,13 +42,13 @@ export default function AppChrome({
   const lens = lensForPath(pathname);
   const [primaryAction, setPrimaryAction] = useState(() => getDesktopPrimaryAction());
 
-  // On phones, Today and Meetings have no create button in their body, so the
-  // frame carries their one capture control. The other surfaces keep the
-  // create action in their own instrument and never show a second floating
-  // copy. Desktop keeps Record inside the Meetings instrument.
+  // On phones, Today, Meetings and Calendar have no create button in the
+  // body, so the frame carries their one capture control. The other surfaces
+  // keep the create action in their own instrument and never show a second
+  // floating copy. Desktop keeps Record inside the Meetings instrument.
   const captureLabel = primaryAction && primaryAction.label !== 'Dock it' ? primaryAction.label : 'Capture';
   const showSurfaceCapture =
-    (pathname === '/' || pathname === '/meetings') &&
+    (pathname === '/' || pathname === '/meetings' || pathname === '/calendar') &&
     Boolean(session?.user?.id) &&
     Boolean(lens) &&
     Boolean(primaryAction);

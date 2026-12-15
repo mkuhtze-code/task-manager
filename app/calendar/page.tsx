@@ -16,7 +16,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import { authedPatch } from '@/lib/authedFetch';
-import { fmtMins, timeStringToMinutes } from '@/lib/timeFormat';
+import { fmtMins, parseMins, timeStringToMinutes } from '@/lib/timeFormat';
 import {
   buildDayLens,
   type CalendarLensEvent,
@@ -48,6 +48,9 @@ import LayerBar from '@/components/calendar/LayerBar';
 import ClashStrip from '@/components/calendar/ClashStrip';
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import { resolveSwipe } from '@/lib/gestures/swipe';
+import { CaptureSheet } from '@/components/CaptureSheet';
+import type { CaptureCommitOverrides } from '@/lib/capture/commit';
+import { registerDesktopPrimaryAction } from '@/lib/captureOpen';
 import {
   WHEEL_STEP_COOLDOWN_MS,
   WHEEL_STEP_THRESHOLD,
@@ -135,6 +138,17 @@ export default function CalendarPage() {
   const [failedLayers, setFailedLayers] = useState<CalendarLayer[]>([]);
   const [workStart, setWorkStart] = useState(DEFAULT_WORK_START);
   const [workEnd, setWorkEnd] = useState(DEFAULT_WORK_END);
+  const [captureOpen, setCaptureOpen] = useState(false);
+  const [captureText, setCaptureText] = useState('');
+  const [captureTime, setCaptureTime] = useState('');
+  const [captureLocation, setCaptureLocation] = useState('');
+  const [captureLocationCoords, setCaptureLocationCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [manualLocationToggle, setManualLocationToggle] = useState(false);
+  const [showReminderField, setShowReminderField] = useState(false);
+  const [captureSurfaceDate, setCaptureSurfaceDate] = useState('');
+  const [captureJobId, setCaptureJobId] = useState<string | null>(null);
+  const [captureError, setCaptureError] = useState('');
+  const localTasksRef = useRef<CalendarLensTask[]>([]);
 
   const todayKey = useMemo(() => dateKey(new Date()), []);
   const [view, setView] = useState<CalendarView>('day');
@@ -150,6 +164,27 @@ export default function CalendarPage() {
   const wheelAccumRef = useRef(0);
   const wheelLockRef = useRef(0);
   anchorKeyRef.current = anchorKey;
+
+  // The calendar opens the normal capture sheet with the viewed day preset.
+  useEffect(() => registerDesktopPrimaryAction('Capture', () => {
+    setCaptureSurfaceDate(anchorKey);
+    setShowReminderField(true);
+    setCaptureError('');
+    setCaptureOpen(true);
+  }), [anchorKey]);
+
+  function closeCapture() {
+    setCaptureOpen(false);
+    setCaptureText('');
+    setCaptureTime('');
+    setCaptureLocation('');
+    setCaptureLocationCoords(null);
+    setManualLocationToggle(false);
+    setShowReminderField(false);
+    setCaptureSurfaceDate('');
+    setCaptureJobId(null);
+    setCaptureError('');
+  }
 
   const openItem = useCallback((item: CalendarLensItem) => {
     const active = document.activeElement;
@@ -265,7 +300,10 @@ export default function CalendarPage() {
     if (settings?.work_end) setWorkEnd(settings.work_end);
     setEvents((eventsResult.data ?? []) as CalendarLensEvent[]);
     setMeetings((meetingsResult.data ?? []) as CalendarLensMeeting[]);
-    setTasks(failed.includes('tasks') ? [] : ((tasksResult.data ?? []) as CalendarLensTask[]));
+    const remoteTasks = failed.includes('tasks') ? [] : ((tasksResult.data ?? []) as CalendarLensTask[]);
+    const remoteIds = new Set(remoteTasks.map((task) => task.id));
+    const locallyCaptured = localTasksRef.current.filter((task) => !remoteIds.has(task.id));
+    setTasks([...remoteTasks, ...locallyCaptured]);
     setJobs(failed.includes('jobs') ? [] : ((jobsResult.data ?? []) as CalendarLensJob[]));
     setFailedLayers(failed);
     setFetching(false);
@@ -461,6 +499,110 @@ export default function CalendarPage() {
     else if (direction === 'right') setAnchorKey(dateKey(addDays(anchor, -1)));
     else if (direction === 'up') setAnchorKey(dateKey(addDays(anchor, 7)));
     else setAnchorKey(dateKey(addDays(anchor, -7)));
+  }
+
+  async function addTask(overrides?: CaptureCommitOverrides): Promise<string | null> {
+    if (!session?.user?.id) {
+      setCaptureError('Sign in to add a task.');
+      return null;
+    }
+    const userId = session.user.id;
+    const originalInput = (overrides?.originalInput ?? captureText).trim();
+    if (!originalInput) {
+      setCaptureError('Give the task a name');
+      return null;
+    }
+    const text = overrides?.text?.trim() || originalInput;
+    const mins = overrides?.estimateMins ?? parseMins(captureTime || '0m') ?? 0;
+    const requestedSurfaceDate =
+      overrides?.surfaceDate !== undefined
+        ? overrides.surfaceDate
+        : showReminderField && captureSurfaceDate.length > 0
+          ? captureSurfaceDate
+          : null;
+    const cleanDate = (value: string | null | undefined) => {
+      const trimmed = value?.trim();
+      return trimmed ? trimmed : null;
+    };
+    const surfaceDate = overrides?.timeRole === 'conditional' ? null : cleanDate(requestedSurfaceDate);
+    const dueDate = overrides?.timeRole === 'conditional' ? null : cleanDate(overrides?.dueDate);
+    const intended = overrides?.timeRole === 'conditional' ? null : overrides?.intendedTime ?? null;
+    const jobId = overrides?.jobId ?? captureJobId ?? null;
+    const locationText = overrides?.locationText ?? (captureLocation.trim() || null);
+    const id = overrides?.idempotencyTaskId ?? (
+      typeof crypto !== 'undefined' && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `capture-${Date.now()}-${Math.random().toString(36).slice(2)}`
+    );
+
+    const { data: created, error: insertError } = await supabase
+      .from('tasks')
+      .insert({
+        id,
+        user_id: userId,
+        text,
+        estimate_mins: Math.max(0, mins),
+        source: 'came_up',
+        order_index: 0,
+        surface_date: surfaceDate,
+        due_date: dueDate,
+        intended_time: intended,
+        location_text: locationText,
+        lat: captureLocationCoords?.lat ?? null,
+        lng: captureLocationCoords?.lng ?? null,
+        original_input: originalInput,
+        time_role: overrides?.timeRole ?? null,
+        trigger_condition: overrides?.triggerCondition ?? null,
+        depends_on_task_id: overrides?.dependsOnTaskId ?? null,
+      })
+      .select()
+      .single();
+
+    let data = created as Record<string, unknown> | null;
+    if (insertError) {
+      if (overrides?.idempotencyTaskId && insertError.code === '23505') {
+        const { data: existing, error: lookupError } = await supabase
+          .from('tasks')
+          .select()
+          .eq('id', id)
+          .eq('user_id', userId)
+          .maybeSingle();
+        if (lookupError || !existing) {
+          console.error('[Calendar] could not confirm captured task', lookupError ?? insertError);
+          setCaptureError('Could not confirm the save. Your capture is still here; retry when ready.');
+          return null;
+        }
+        data = existing as Record<string, unknown>;
+      } else {
+        console.error('[Calendar] capture insert failed', insertError);
+        setCaptureError("Couldn't add the task");
+        return null;
+      }
+    }
+    if (!data) return null;
+
+    const lensTask: CalendarLensTask = {
+      id: String(data.id ?? id),
+      text: String(data.text ?? text),
+      surface_date: (data.surface_date as string | null) ?? null,
+      due_date: (data.due_date as string | null) ?? null,
+      intended_time: (data.intended_time as string | null) ?? null,
+      estimate_mins: (data.estimate_mins as number | null) ?? null,
+      status: (data.status as string | null) ?? 'pending',
+      time_role: (data.time_role as string | null) ?? null,
+      job_id: (data.job_id as string | null) ?? null,
+      location_text: (data.location_text as string | null) ?? null,
+    };
+    localTasksRef.current = [
+      ...localTasksRef.current.filter((task) => task.id !== lensTask.id),
+      lensTask,
+    ];
+    setTasks((current) => [
+      ...current.filter((task) => task.id !== lensTask.id),
+      lensTask,
+    ]);
+    if (!overrides?.preserveCaptureState) closeCapture();
+    return lensTask.id;
   }
 
   /** Drag or keyboard move: save one meeting at a new time on its own day. */
@@ -974,6 +1116,67 @@ export default function CalendarPage() {
 
       {selectedItem ? (
         <CalendarDetail item={selectedItem} onClose={closeDetail} />
+      ) : null}
+
+      {captureOpen ? (
+        <CaptureSheet
+          taskText={captureText}
+          setTaskText={setCaptureText}
+          taskTime={captureTime}
+          setTaskTime={setCaptureTime}
+          captureSuggestion={null}
+          captureLocationSuggestion={null}
+          captureLocationMemorySuggestion={null}
+          captureJobSuggestion={null}
+          captureContext={null}
+          locationFieldVisible={false}
+          captureLocation={captureLocation}
+          setCaptureLocation={setCaptureLocation}
+          captureLocationCoords={captureLocationCoords}
+          setCaptureLocationCoords={setCaptureLocationCoords}
+          manualLocationToggle={manualLocationToggle}
+          setManualLocationToggle={setManualLocationToggle}
+          showReminderField={showReminderField}
+          setShowReminderField={setShowReminderField}
+          captureSurfaceDate={captureSurfaceDate}
+          setCaptureSurfaceDate={setCaptureSurfaceDate}
+          jobs={jobs.map((job) => ({
+            id: job.id,
+            name: job.name,
+            client: job.client ?? null,
+            location_text: job.location_text ?? null,
+            lat: null,
+            lng: null,
+            created_at: '',
+            scheduled_date: job.scheduled_date ?? null,
+          }))}
+          captureJobId={captureJobId}
+          setCaptureJobId={setCaptureJobId}
+          thought={null}
+          intendedTime=""
+          locationResolution={null}
+          declinedResolution={false}
+          onConfirmResolution={() => {}}
+          onDeclineResolution={() => {}}
+          error={captureError}
+          onClose={closeCapture}
+          userId={session?.user?.id ?? null}
+          addTaskWithOverrides={async (overrides: CaptureCommitOverrides) => await addTask(overrides)}
+          supportsCaptureUpdates={false}
+          graphTasks={tasks.map((task) => ({
+            id: task.id,
+            text: task.text,
+            status: task.status ?? 'pending',
+            jobId: task.job_id ?? null,
+            surfaceDate: task.surface_date,
+            dueDate: task.due_date ?? null,
+          }))}
+          dockMeetings={meetings.map((meeting) => ({
+            id: meeting.id,
+            text: meeting.text,
+            startAt: meeting.start_time,
+          }))}
+        />
       ) : null}
     </div>
   );
