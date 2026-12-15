@@ -10,6 +10,8 @@ import { ACTION_VERBS } from '@/lib/speech/verbs';
 
 export type LearnedAliasKind = 'word' | 'name' | 'job' | 'place' | 'time';
 
+const DETERMINERS = new Set(['the', 'a', 'an']);
+
 function key(value: string): string {
   return value.normalize('NFKC').toLocaleLowerCase().replace(/\s+/g, ' ').trim();
 }
@@ -94,10 +96,17 @@ export function jobAliasCandidate(input: {
   const verbs = new Set(ACTION_VERBS.map((verb) => verb.toLocaleLowerCase()));
   // The first word is capitalised by grammar, not because it is a name.
   const body = input.sourceText.replace(/^\s*\S+\s*/, ' ');
+  const tokens = body.match(/[\p{L}\p{N}'’-]+/gu) ?? [];
   const words = [...new Set(body.match(/\b\p{Lu}[\p{L}'’-]{2,}\b/gu) ?? [])]
     .filter((word) => {
       const lower = word.toLocaleLowerCase();
-      return !known.has(lower) && !verbs.has(lower);
+      if (known.has(lower) || verbs.has(lower)) return false;
+      // A nickname is used bare: "Call about Hendo". A word after a
+      // determiner describes something else ("the Kilmore leak"), so it is a
+      // place or a detail, not a name for the job. The learner never guesses.
+      const at = tokens.findIndex((token) => token.toLocaleLowerCase() === lower);
+      const previous = at > 0 ? tokens[at - 1].toLocaleLowerCase() : '';
+      return !DETERMINERS.has(previous);
     });
   return words.length === 1 ? words[0] : null;
 }
