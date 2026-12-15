@@ -172,3 +172,24 @@ test('phone: Today commitment edit has at least a 44px tap area', async ({ page 
   expect(area.height).toBeGreaterThanOrEqual(44);
   expect(area.pointerEvents).not.toBe('none');
 });
+
+test('phone: the active timer title shows in full without an ellipsis', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await stubBackend(page);
+  await preparePage(page, 'light');
+  await gotoSurface(page, '/app');
+
+  const title = page.locator('.dokkit-player-title').first();
+  await expect(title).toBeVisible({ timeout: 20_000 });
+  await expect(title).toHaveText('Site visit — Bramble Close bathroom');
+  const metrics = await title.evaluate((node) => {
+    const style = getComputedStyle(node);
+    return {
+      scrollWidth: node.scrollWidth,
+      clientWidth: node.clientWidth,
+      textOverflow: style.textOverflow,
+    };
+  });
+  expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
+  expect(metrics.textOverflow).not.toBe('ellipsis');
+});

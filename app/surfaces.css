@@ -6783,10 +6783,12 @@ a.selected-day-item:focus-visible {
 .travel-aware-banner-chev { color: var(--ink-muted, #5b646b); font-weight: 700; }
 .travel-aware-banner-sub {
   padding-left: 18px;
-  overflow: hidden;
+  overflow: visible;
   color: var(--ink-muted, #5b646b);
   font-size: 12px; line-height: 1.35;
-  text-overflow: ellipsis; white-space: nowrap;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  white-space: normal;
 }
 .travel-aware-banner-until { color: var(--ink-muted, #5b646b); }
 

@@ -183,3 +183,20 @@ test('phone: travel controls have at least 44px tap areas', async ({ page }) => 
     expect(area!.pointerEvents, selector).not.toBe('none');
   }
 });
+
+test('phone: the trip banner subtitle wraps without an ellipsis', async ({ page }) => {
+  await openTravel(page, 390, 844);
+
+  const sub = page.locator('.travel-aware-banner-sub').first();
+  await expect(sub).toBeVisible();
+  const metrics = await sub.evaluate((node) => {
+    const style = getComputedStyle(node);
+    return {
+      scrollWidth: node.scrollWidth,
+      clientWidth: node.clientWidth,
+      whiteSpace: style.whiteSpace,
+    };
+  });
+  expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
+  expect(metrics.whiteSpace).not.toBe('nowrap');
+});
