@@ -1,7 +1,8 @@
 'use client';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
+import { prefetchNavRoutes } from '@/lib/navigation/prefetchRoutes';
 import { authedGet } from '@/lib/authedFetch';
 import { SectionGlyph, useSurfaceNavController, type NavSurface } from '@/components/SurfaceNav';
 import { useTravellingIndicator } from '@/hooks/useTravellingIndicator';
@@ -10,6 +11,7 @@ import type { InstrumentLens } from '@/components/instrument/AppShell';
 type QueueResponse = { proposals?: Array<{ proposals?: Array<{ status?: string }> }> };
 export default function SystemDock({ lens, onAdd, addLabel, settings }: { lens: InstrumentLens; onAdd?: () => void; addLabel?: string; settings?: ReactNode }) {
   const pathname = usePathname() || '/';
+  const router = useRouter();
   // The path is the source of truth. On a queue route such as /incoming no
   // lens is current, so every tab stays tappable and the Incoming action
   // carries the selected state instead.
@@ -18,6 +20,42 @@ export default function SystemDock({ lens, onAdd, addLabel, settings }: { lens: 
   const { ordered, isPro, onTab } = useSurfaceNavController(activeKey);
   const { containerRef, registerTab } = useTravellingIndicator(activeKey);
   const [incomingCount, setIncomingCount] = useState(0);
+
+  // Warm the other tabs only after the first screen has loaded and the main
+  // thread is idle, so a tap does not wait for the route chunk and RSC fetch.
+  useEffect(() => {
+    if (!isPro) return;
+    let timer: number | undefined;
+    let idle: number | undefined;
+    let cancelled = false;
+    const run = () => {
+      if (cancelled) return;
+      prefetchNavRoutes(router, ordered, activeKey, isPro);
+    };
+    const start = () => {
+      timer = window.setTimeout(() => {
+        const w = window as Window & {
+          requestIdleCallback?: (cb: () => void, options?: { timeout: number }) => number;
+        };
+        if (typeof w.requestIdleCallback === 'function') {
+          idle = w.requestIdleCallback(run, { timeout: 1000 });
+        } else {
+          run();
+        }
+      }, 500);
+    };
+    if (document.readyState === 'complete') start();
+    else window.addEventListener('load', start, { once: true });
+    return () => {
+      cancelled = true;
+      window.removeEventListener('load', start);
+      if (timer !== undefined) window.clearTimeout(timer);
+      const w = window as Window & { cancelIdleCallback?: (id: number) => void };
+      if (idle !== undefined && typeof w.cancelIdleCallback === 'function') {
+        w.cancelIdleCallback(idle);
+      }
+    };
+  }, [activeKey, isPro, ordered, router]);
   const refreshIncoming = useCallback(async () => {
     try {
       const result = await authedGet<QueueResponse>('/api/incoming/proposals');
