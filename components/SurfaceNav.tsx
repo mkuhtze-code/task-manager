@@ -3,13 +3,15 @@
 /**
  * Mobile surface nav — always-visible equal tabs for Today / Jobs / Meetings / Travel.
  * No overflow menu, no three-dots, no partial rail.
- * Free: Pro destinations route to billing with feature=… (still one-tap visible).
+ * Free: when the plan gate switch is closed, Pro destinations route to billing
+ * with feature=… (still one-tap visible). Default open: they open normally.
  */
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { PlusIcon } from '@/components/icons';
 import { useEntitlements } from '@/hooks/useEntitlements';
+import { hasProAccess } from '@/lib/billing/planGates';
 import type { Surface } from '@/lib/thinking/types';
 /** Quiet local visit count — optional; never blocks nav. */
 function recordSurfaceVisitQuiet(surface: string) {
@@ -138,7 +140,7 @@ export function useSurfaceNavController(
 ) {
   const router = useRouter();
   const { entitlements } = useEntitlements();
-  const isPro = entitlements.isPro;
+  const isPro = hasProAccess(entitlements);
   // The phone dock always has the same four tabs, one row. Teams lives in the
   // Today header when the caller owns or belongs to a team.
   const ordered = SURFACE_NAV_ITEMS;

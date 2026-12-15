@@ -1,12 +1,37 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   TEAM_PLAN,
   canAddTeamMember,
   resolveTeamEntitlements,
 } from '../entitlements';
+import { PLAN_GATES_OPEN_FLAG } from '@/lib/billing/planGates';
+
+afterEach(() => vi.unstubAllEnvs());
 
 describe('team entitlements', () => {
-  it('gives a free account no team and no seat', () => {
+  it('gives a free account one team with the plan seats by default', () => {
+    vi.stubEnv(PLAN_GATES_OPEN_FLAG, '');
+    const ent = resolveTeamEntitlements({
+      accountTier: 'free',
+      billingStatus: 'none',
+    });
+
+    expect(ent).toMatchObject({
+      canCreateTeam: true,
+      maxTeams: TEAM_PLAN.maxTeams,
+      maxSeatsPerTeam: TEAM_PLAN.maxSeatsPerTeam,
+      teamsRemaining: 1,
+    });
+    expect(
+      canAddTeamMember({ entitlements: ent, activeSeats: 0 })
+    ).toEqual({ allowed: true });
+    expect(
+      canAddTeamMember({ entitlements: ent, activeSeats: TEAM_PLAN.maxSeatsPerTeam })
+    ).toEqual({ allowed: false, reason: 'seat_limit_reached' });
+  });
+
+  it('gives a free account no team and no seat when the plan gate switch is closed', () => {
+    vi.stubEnv(PLAN_GATES_OPEN_FLAG, 'false');
     const ent = resolveTeamEntitlements({
       accountTier: 'free',
       billingStatus: 'none',
@@ -51,7 +76,8 @@ describe('team entitlements', () => {
     expect(ent.canCreateTeam).toBe(true);
   });
 
-  it('takes the team away when billing is canceled', () => {
+  it('takes the team away when billing is canceled and the switch is closed', () => {
+    vi.stubEnv(PLAN_GATES_OPEN_FLAG, 'false');
     const ent = resolveTeamEntitlements({
       accountTier: 'free',
       billingStatus: 'canceled',
