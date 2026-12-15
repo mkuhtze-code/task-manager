@@ -1,6 +1,6 @@
 # Dokkit PEAK fault list — core daily path
 
-This is the first pass of the PEAK quality program. All 19 faults found in this pass are now fixed. Each fixed fault below gives its PR and merge commit. The summary shows open and fixed counts.
+This list covers the first PEAK pass and the second sweep after it. The first pass found 19 faults. The second sweep found 6 more. All 25 faults are now fixed. Each fixed fault below gives its PR and merge commit. The summaries show open and fixed counts.
 
 ## How this list was made
 
@@ -19,12 +19,25 @@ This is the first pass of the PEAK quality program. All 19 faults found in this 
 
 ## Summary
 
+### First pass
+
 | Severity | Open | Fixed | Total |
 | --- | ---: | ---: | ---: |
 | 3 | 0 | 6 | 6 |
 | 2 | 0 | 9 | 9 |
 | 1 | 0 | 4 | 4 |
 | **Total** | **0** | **19** | **19** |
+
+### Second sweep
+
+| Severity | Open | Fixed | Total |
+| --- | ---: | ---: | ---: |
+| 3 | 0 | 1 | 1 |
+| 2 | 0 | 5 | 5 |
+| 1 | 0 | 0 | 0 |
+| **Total** | **0** | **6** | **6** |
+
+**Overall:** 0 open, 25 fixed.
 
 ---
 
@@ -236,3 +249,69 @@ This is a capability gap for the owner, not a defect in an existing Quote surfac
 - **Checked at 1440 × 900:** Today (including More tools panel), Calendar day and week, Jobs list, Job detail, Meetings list, Meeting detail, Travel list, Travel detail.
 - **Not exercised in this pass:** Voice dictation was present (`components/MicButton.tsx`, `components/CaptureSheet.tsx:1599-1601`) but no microphone/speech run was made, so no voice fault is claimed. First-paint timing and loading speed were not measured; no blank screen appeared in the fixture runs. Task-note save failure was read in code, not forced in the browser. Quote has no surface to test. Real production data and security grants were not touched.
 - **Screenshot note:** A full-page screenshot can place fixed bottom bars mid-page. A1 and the Travel overlap are measured in the 390 × 844 viewport, not taken from a full-page artifact.
+
+---
+
+## Second sweep — settings, search, teams, notes, notifications, lost connection, long idle, phone keyboard, big day
+
+The second sweep used the same production build, stubs and fixture day at 390 × 844 and 1440 × 900. It added 6 faults: 1 severity 3 and 5 severity 2. All 6 are fixed.
+
+### S1 — A big day hides 21 of 37 tasks on Today (severity 3)
+
+- **Fix status:** Fixed in PR #766 (merge commit `34612023b42b6ad3f4802e98a2d7158306f43de7`).
+- **Where:** `lib/thinking/v3/multiDay.ts` allocation eligibility spreads tasks anchored to the start day to later days; `components/today/TodayPage.tsx:2619` filters Today to today-assigned ids.
+- **What the owner sees:** With 37 open tasks due today, Today renders only about 16. The other 21 disappear from the day without moving to a visible future list. See [`sweep2-big-day-fixed-390.png`](peak-evidence/sweep2-big-day-fixed-390.png) and [`sweep2-big-day-fixed-list-390.png`](peak-evidence/sweep2-big-day-fixed-list-390.png).
+- **Why it is wrong:** The owner loses sight of work that belongs to today.
+- **Smallest fix:** Never allocate tasks with `due_today` or a surface or due date on or before the start day to later days. Keep them on Today as overflow.
+
+### S2 — Quick search shows `Invalid Date` for clock-only meeting times (severity 2)
+
+- **Fix status:** Fixed in PR #767 (merge commit `ff00f87bc5c6eea1879b3e1f3a670066099dd627`).
+- **Where:** `components/DesktopQuickSwitcher.tsx:114` passed `meeting.start_time` to `new Date().toLocaleDateString()`.
+- **What the owner sees:** Searching Bramble shows `Invalid Date · Bramble Close, Bath` for a meeting whose `start_time` is `09:30`. See [`sweep2-quick-search-fixed-1440.png`](peak-evidence/sweep2-quick-search-fixed-1440.png).
+- **Why it is wrong:** A record row shows an error string instead of the meeting time.
+- **Smallest fix:** Format valid dates as dates and show clock-only values as `HH:MM`.
+
+### S3 — Theme save failure reverts with no message (severity 2)
+
+- **Fix status:** Fixed in PR #768 (merge commit `7af300b90df7a7be995020b714fbd607e5f5832a`).
+- **Where:** `saveTheme` in `app/preferences/page.tsx` reverted the theme when `persistUserSettings` returned an error, with no status message.
+- **What the owner sees:** With the settings write returning 500, tapping Dark puts the theme back to light and shows nothing.
+- **Why it is wrong:** The saved choice fails silently, so the owner cannot tell why the setting did not stick.
+- **Smallest fix:** Keep the previous theme, show an inline alert with the error, and clear it on the next successful save. See [`sweep2-preferences-theme-error-fixed-390.png`](peak-evidence/sweep2-preferences-theme-error-fixed-390.png).
+
+### S4 — Test notification sticks on Sending when the connection drops (severity 2)
+
+- **Fix status:** Fixed in PR #769 (merge commit `56ae3375e7f1f270405f3f58d257da88ea82656e`).
+- **Where:** `sendTestNotification` in `app/preferences/page.tsx` had no `try/catch` and called `res.json()` directly.
+- **What the owner sees:** Tapping Send test with a failed connection leaves the status on `Sending test notification...` and no error. See [`sweep2-preferences-notif-error-fixed-390.png`](peak-evidence/sweep2-preferences-notif-error-fixed-390.png).
+- **Why it is wrong:** A failed notification send looks like it is still in progress.
+- **Smallest fix:** Catch fetch and JSON errors and show a clear connection message.
+
+### S5 — Team phone labels are 9–10 px and controls 30–38 px (severity 2)
+
+- **Fix status:** Fixed in PR #770 (merge commit `333a16353428032b576e270a1eaae5901aa9cb09`).
+- **Where:** `app/teams/[teamId]/team.css` sets `.team-you` 9 px, `.team-field > span`, `.team-offer-heading` and `.team-activity-time` 10 px, `.team-action` 10 px with 30 px height, and inputs 38 px.
+- **What the owner sees:** On the team screen at 390 px, labels are too small and action buttons are hard to tap. See [`sweep2-team-phone-fixed-390.png`](peak-evidence/sweep2-team-phone-fixed-390.png).
+- **Why it is wrong:** Daily content is hard to read and small adjacent controls cause missed taps.
+- **Smallest fix:** At 520 px and below, raise small labels to 11 px and make inputs, invite buttons and member actions at least 44 px tall.
+
+### S6 — Settings phone eyebrow is 9.5 px and controls are under 44 px (severity 2)
+
+- **Fix status:** Fixed in PR #771 (merge commit `2777acadf2f30eac7597a729fe870fcd0bf8bf11`).
+- **Where:** `app/preferences/preferences.css` sets the hero eyebrow to 9.5 px; nav links are 36 px, segmented and day buttons 30–36 px, selects 38 px and Save 40 px.
+- **What the owner sees:** On Preferences at 390 px, the eyebrow is too small and many controls are below the 44 px tap target. See [`sweep2-preferences-phone-fixed-390.png`](peak-evidence/sweep2-preferences-phone-fixed-390.png).
+- **Why it is wrong:** Daily settings are hard to read and tap on a phone.
+- **Smallest fix:** At 760 px and below, set the eyebrow to 11 px and lift controls to at least 44 px.
+
+## Capability gaps found in the second sweep
+
+- **Recurring tasks:** No recurring task editor, repeat field or recurrence model exists in the app. Work-location weekday preferences are the only repeating setting. No recurring feature was built.
+- **Notes list:** No notes list route or component exists. Notes live on meetings and tasks. No notes list feature was built.
+- **User notifications list:** No user-facing notifications list exists. Only an admin page exists at `app/admin/notifications/page.tsx`. No new list feature was built.
+
+## Second sweep coverage notes and limits
+
+- **Phone keyboard open:** At 390 × 500, the capture sheet keeps the primary `Review day dump` button visible. The secondary `Time, place, job…` row sits below the fold. A real soft keyboard was not simulated in Chromium, so no blocking keyboard fault is claimed.
+- **Long idle:** Reviewed `hooks/useNow.ts` and `hooks/useActiveTask.ts`; timers derive elapsed time from `started_at` and refresh on focus and poll. No fault recorded and no long idle browser run was made.
+- **Phone screenshots:** Second-sweep captures are at 390 × 844 (or 1440 × 900 for quick search) and live in [`docs/peak-evidence/`](peak-evidence/).
