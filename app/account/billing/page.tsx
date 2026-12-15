@@ -7,8 +7,9 @@ import AppHeader from '@/components/AppHeader';
 import '../account.css';
 import { supabase } from '@/lib/supabaseClient';
 import { authedFetch, authedGet } from '@/lib/authedFetch';
-import type { BillingInvoiceRow, BillingSummary, ProFeature } from '@/lib/billing';
-import { PRO_FEATURE_COPY } from '@/lib/billing';
+import type { ProFeature } from '@/lib/billing/types';
+import type { BillingInvoiceRow, BillingSummary } from '@/lib/billing/summaryTypes';
+import { PRO_FEATURE_COPY } from '@/lib/billing/types';
 import {
   buildStorageQuota,
   formatStorageBytes,

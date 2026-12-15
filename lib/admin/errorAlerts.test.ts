@@ -57,7 +57,7 @@ vi.mock('@/lib/email', () => ({
   serverErrorAlertAdmin: (...args: unknown[]) => mocks.alert(...args),
 }));
 
-vi.mock('@/lib/billing/stripe', () => ({
+vi.mock('@/lib/appUrl', () => ({
   appBaseUrl: () => 'https://dokkit.space/app',
 }));
 

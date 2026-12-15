@@ -5,7 +5,8 @@ export {
   tierFromStripeStatus,
   canUseFeature,
 } from './entitlements';
-export { getStripe, getStripePriceMonthly, appBaseUrl, isStripeConfigured } from './stripe';
+export { getStripe, getStripePriceMonthly, isStripeConfigured } from './stripe';
+export { appBaseUrl } from '../appUrl';
 
 export type { BillingSummary, BillingInvoiceRow } from './summaryTypes';
 

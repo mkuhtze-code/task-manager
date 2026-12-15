@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { PRO_FEATURE_COPY, type ProFeature } from '@/lib/billing';
+import { PRO_FEATURE_COPY, type ProFeature } from '@/lib/billing/types';
 
 /**
  * Calm Pro gate — explains the surface, price path via billing, no traps.

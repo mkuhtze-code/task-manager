@@ -1,4 +1,4 @@
-import { appBaseUrl } from '@/lib/billing/stripe';
+import { appBaseUrl } from '@/lib/appUrl';
 import { sendEmail, teamTaskOffer } from '@/lib/email';
 import type { TaskOfferEmail } from './taskOffers';
 

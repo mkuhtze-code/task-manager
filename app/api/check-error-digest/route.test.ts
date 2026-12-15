@@ -53,7 +53,7 @@ vi.mock('@/lib/supabaseAdmin', () => ({
 vi.mock('@/lib/logError', () => ({
   logError: (...args: unknown[]) => mocks.logError(...args),
 }));
-vi.mock('@/lib/billing/stripe', () => ({
+vi.mock('@/lib/appUrl', () => ({
   appBaseUrl: () => 'https://dokkit.space/app',
 }));
 vi.mock('@/lib/email', () => ({

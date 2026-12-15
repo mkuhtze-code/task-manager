@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import type { ProFeature } from '@/lib/billing';
+import type { ProFeature } from '@/lib/billing/types';
 
 /**
  * When entitlements have loaded and the user is not allowed on this Pro
