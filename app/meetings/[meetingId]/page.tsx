@@ -3,7 +3,7 @@
 import '../meetings.css';
 import '../../surface-hero.css';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabaseClient';
@@ -89,6 +89,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
   const [actions, setActions] = useState<MeetingAction[]>([]);
   const [media, setMedia] = useState<MeetingMedia[]>([]);
   const [notes, setNotes] = useState('');
+  const notesSaveRef = useRef<Promise<void> | null>(null);
 
   const [addingPerson, setAddingPerson] = useState(false);
   const [addingDecision, setAddingDecision] = useState(false);
@@ -352,20 +353,29 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
 
   async function saveNotes() {
     if (!meeting || notes.trim() === (meeting.notes || '')) return;
+    if (notesSaveRef.current) return notesSaveRef.current;
     if (!meeting.updated_at) {
       setError('Reload this commitment before saving notes.');
       return;
     }
+    const request = (async () => {
+      try {
+        const result = await authedPatch(`/api/meetings/${meeting.id}`, {
+          expectedUpdatedAt: meeting.updated_at,
+          notes: notes.trim() || null,
+        });
+        if (!result.meeting || !result.verified) throw new Error(result.error || "Couldn't verify notes");
+        setMeeting(result.meeting as Meeting);
+        setError(null);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Couldn't save notes");
+      }
+    })();
+    notesSaveRef.current = request;
     try {
-      const result = await authedPatch(`/api/meetings/${meeting.id}`, {
-        expectedUpdatedAt: meeting.updated_at,
-        notes: notes.trim() || null,
-      });
-      if (!result.meeting || !result.verified) throw new Error(result.error || "Couldn't verify notes");
-      setMeeting(result.meeting as Meeting);
-      setError(null);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't save notes");
+      await request;
+    } finally {
+      notesSaveRef.current = null;
     }
   }
 
@@ -1037,7 +1047,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
               <h2 className="meeting-record-card__title">Notes</h2>
             </div>
           </header>
-          <PillReveal label="Notes">
+          <PillReveal label="Notes" onClose={() => { void saveNotes(); }}>
           <textarea
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
