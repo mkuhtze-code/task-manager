@@ -214,10 +214,12 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
   useEffect(() => { actionLockRef.current = false; }, [selectedId]);
   const selected = rowProps.rows.find(row => row.task.id === selectedId) ?? null;
   const taskDuration = (row: TodayTaskRowModel) => {
-    const taskPlan = liveDayPlan?.byId[row.task.id];
-    const mins = taskPlan?.estimatedRemainingMins ?? row.remainingForThis;
+    // The row, action sheet and active timer must all show the estimate the
+    // person entered, after logged time. The planner's blended duration is a
+    // capacity input, not the task's duration.
+    const mins = row.remainingForThis;
     if (!Number.isFinite(mins) || mins <= 0) return isWaitingForTrigger(row.task) ? 'When possible' : 'Duration unknown';
-    return (taskPlan && !taskPlan.durationKnown ? '≈ ' : '') + fmtMins(mins);
+    return fmtMins(mins);
   };
   const taskTimeLabel = (row: TodayTaskRowModel) => {
     const priorDayTime = Boolean(row.task.surface_date && row.task.surface_date.slice(0, 10) < viewedDate);

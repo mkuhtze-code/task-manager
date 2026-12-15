@@ -113,14 +113,13 @@ export function deriveTodayTaskRowModels({
       !waiting && task.estimate_mins > 0 && typeof plannedFit?.estimatedRemainingMins === 'number'
         ? Math.max(0, plannedFit.estimatedRemainingMins)
         : null;
-    const enteredRemainingMins = Math.max(0, remainingForThis);
-    const planDelta = plannerMins == null ? 0 : Math.abs(plannerMins - enteredRemainingMins);
-    const planAdjustmentVisible =
-      task.status !== 'done' &&
-      plannerMins != null &&
-      planDelta >= 5 &&
-      planDelta / Math.max(enteredRemainingMins, plannerMins, 1) >= 0.15;
-    const learnedPlanMins = planAdjustmentVisible ? plannerMins : null;
+    const enteredRemainingMins = Math.max(0, Math.round(remainingForThis));
+    // Show every real difference explicitly. A hidden 5m or 15% threshold
+    // makes the plan look like it agrees when it does not.
+    const learnedPlanMins =
+      task.status !== 'done' && plannerMins != null && Math.round(plannerMins) !== enteredRemainingMins
+        ? plannerMins
+        : null;
     const isLocated = !waiting && isRouteStop(task);
     const locatedIdx = isLocated ? locatedIndexById[task.id] : -1;
     // A conditional act whose linked task is done is no longer waiting. It
