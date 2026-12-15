@@ -1,6 +1,6 @@
 # Dokkit PEAK fault list — core daily path
 
-This is the first pass of the PEAK quality program. It lists faults only. No app code changed in this pass.
+This is the first pass of the PEAK quality program. The six severity 3 faults are now fixed in follow-up PRs. Each fixed fault below gives its PR and merge commit. The summary shows open and fixed counts.
 
 ## How this list was made
 
@@ -19,12 +19,12 @@ This is the first pass of the PEAK quality program. It lists faults only. No app
 
 ## Summary
 
-| Severity | Count |
-| --- | ---: |
-| 3 | 6 |
-| 2 | 9 |
-| 1 | 4 |
-| **Total** | **19** |
+| Severity | Open | Fixed | Total |
+| --- | ---: | ---: | ---: |
+| 3 | 0 | 6 | 6 |
+| 2 | 9 | 0 | 9 |
+| 1 | 4 | 0 | 4 |
+| **Total** | **13** | **6** | **19** |
 
 ---
 
@@ -71,6 +71,7 @@ This is the first pass of the PEAK quality program. It lists faults only. No app
 
 ### T1 — Task duration ignores the entered estimate and disagrees across the same screen (severity 3)
 
+- **Fix status:** Fixed in PR #746 (merge commit `49f651b5aa2af06df1bd6bfaba3f1789b542053e`).
 - **Where:** `lib/dayFit.ts:161-169` blends the entered estimate with a learned suggestion; `lib/thinking/v3/liveDay.ts:743` stores that value as `estimatedRemainingMins`; `components/today/TodayPeriodBoard.tsx:216-220,559` shows it in the row and action sheet; `components/today/CompletionDurationPrompt.tsx:83` shows the raw estimate; `lib/today/taskRowModels.ts:118-123` hides the adjustment when it is under 5 minutes or 15%.
 - **What the owner sees:**
   - Order oak skirting has an entered estimate of 15m. Today row and action sheet show **18m**; the completion question says **Planned 15m**.
@@ -83,6 +84,7 @@ This is the first pass of the PEAK quality program. It lists faults only. No app
 
 ### T2 — A task with a 90m estimate becomes "Duration unknown" after another task is completed (severity 3)
 
+- **Fix status:** Fixed in PR #749 (merge commit `fac80aa58fc85586dd428411d14a8793e2f29b57`).
 - **Where:** `components/today/TodayPeriodBoard.tsx:216-220`. `taskDuration` returns `Duration unknown` when the planner value is `<= 0`, even when `row.remainingForThis` (entered estimate minus logged time) is still positive.
 - **What the owner sees:** After completing Order oak skirting, the active Site visit row reads `9a · Bramble Close bathroom · Duration unknown`, while the top timer bar still says `25m left`. The fixture task has `estimate_mins: 90`. See [`today-after-complete-390.png`](peak-evidence/today-after-complete-390.png).
 - **Why it is wrong:** A known estimate is shown as missing, right after the owner completes a task. He cannot tell whether he has 25 minutes or no estimate.
@@ -101,6 +103,7 @@ This is the first pass of the PEAK quality program. It lists faults only. No app
 
 ### C1 — Capture drops the clock time "at 9", puts the day word "tomorrow" in the Time field, and saves no time (severity 3)
 
+- **Fix status:** Fixed in PR #745 (merge commit `581cbda06ebe391a330cda250b30594d6653bb82`).
 - **Where:** `components/CaptureSheet.tsx:1731` uses `proposal.intendedTime ?? String(proposal.legacyFields?.temporalRaw ?? '')` as the Time input value. The saved task request from the review screen was: `due_date: "2026-03-03"`, `intended_time: null`, `text: "Call the plumber about the Kilmore leak at 9"`, `estimate_mins: 20`.
 - **What the owner sees:** Typing `Call the plumber about the Kilmore leak tomorrow at 9 for 20 minutes` and tapping **Review day dump** gives:
   - Title: `Call the plumber about the Kilmore leak at 9`
@@ -157,6 +160,7 @@ This is the first pass of the PEAK quality program. It lists faults only. No app
 
 ### J2 — Editing a client or job can fail with no message (severity 3)
 
+- **Fix status:** Fixed in PR #747 (merge commit `c578e9795e004881869d097504ca69218233dc97`).
 - **Where:** `components/JobSheets.tsx:244-258` calls `onSave(...)` and ignores its result; `components/JobSheets.tsx:409-417` only renders an error set for an empty name; `app/jobs/[jobId]/page.tsx:283-299` returns `false` on a failed update without showing anything.
 - **What the owner sees:** In **Edit job**, change Client and tap **Save**. When the save request fails, the sheet stays open, the field keeps the new value, and no error, alert or notice appears. Observed with a 500 response: `alertText: null`, `dialogOpen: true`, `clientValue: "Holloway Builders"`.
 - **Why it is wrong:** This is a silent save failure. The owner believes the client was saved; it was not. If he closes the sheet, the change is gone.
@@ -177,6 +181,7 @@ This is the first pass of the PEAK quality program. It lists faults only. No app
 
 ### M1 — Meeting note edits are not saved when the owner taps outside the Notes panel (severity 3)
 
+- **Fix status:** Fixed in PR #748 (merge commit `59b2336af90b3f03001c851a11292069b4545007`).
 - **Where:** `components/PillReveal.tsx:42-56` closes the panel on an outside `mousedown`; `app/meetings/[meetingId]/page.tsx:1040-1049` saves only on textarea `onBlur`. When the panel closes on mousedown, the textarea unmounts before a blur save runs.
 - **What the owner sees:** Open **Notes** on a meeting, edit the note, then tap elsewhere on the page (the normal way to finish on a phone). The Notes panel closes. No save request is sent. With a network log: `OUTSIDE_PATCHES []`. Pressing Tab instead sends one PATCH. The edited text remains only in memory; leaving or reloading the page loses it. See [`meeting-notes-390.png`](peak-evidence/meeting-notes-390.png).
 - **Why it is wrong:** This is silent lost work. Nothing tells the owner the note was not saved.
@@ -184,6 +189,7 @@ This is the first pass of the PEAK quality program. It lists faults only. No app
 
 ### M2 — Meeting note save failure is shown 900 px above where the owner is typing (severity 3)
 
+- **Fix status:** Fixed in PR #750 (merge commit `3b4b25f01eea5e8fc2fdc582a4bd035c5a0d92ea`).
 - **Where:** `app/meetings/[meetingId]/page.tsx:353-369` puts the failure into the page `error` state; `app/meetings/[meetingId]/page.tsx:763-766` renders it at the top of `.content`, above the record sections.
 - **What the owner sees:** Scroll to Notes and press Tab to save. With a failed save, an alert exists but is out of view: viewport height 844, page scroll 1401, alert top at **−897 px**. No message is visible near the Notes field; the text stays in the textarea. See [`meeting-phone-390.png`](peak-evidence/meeting-phone-390.png).
 - **Why it is wrong:** The owner cannot see that the save failed. This behaves as a silent failure on the screen he is using.
