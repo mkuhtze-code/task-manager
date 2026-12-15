@@ -2126,16 +2126,16 @@ export default function TripDayView() {
         {selectedDay && selectedDay.base_location_text && meetingTravelAssessment.assessment.stops.length > 0 && (
           (() => {
             const startLeg = legs.find((l) => l.insertIndex === 0 && l.fromId === null);
-            const known = !!startLeg && startLeg.directMins > 0;
+            if (!startLeg || startLeg.directMins <= 0) return null;
             return (
               <TravelLeg
-                label={known ? displayDriveEstimate(startLeg!.directMins) : displayDriveEstimate(null)}
+                label={displayDriveEstimate(startLeg.directMins)}
                 detail={`Travel from ${selectedDay.base_location_text}`}
-                action={known ? (
-                  <button onClick={() => findNearby(startLeg!)} aria-label="Find something nearby on this drive">
+                action={(
+                  <button onClick={() => findNearby(startLeg)} aria-label="Find something nearby on this drive">
                     <CompassIcon size={12} /> Nearby
                   </button>
-                ) : undefined}
+                )}
               />
             );
           })()
@@ -2209,11 +2209,10 @@ export default function TripDayView() {
                   ? `Job · ${jobs.find((job) => job.id === a.job_id)?.name || 'Linked job'}`
                   : a.stop_kind === 'work' ? 'Work site' : null}
                 driveGlanceLabel={travelSortMode !== 'manual'
-                  ? (sequenceIndex < meetingTravelAssessment.assessment.stops.length - 1 ? 'unknown' : null)
+                  ? null
                   : legAfterThis
-                    ? legAfterThis.directMins > 0 ? displayDriveEstimate(legAfterThis.directMins) : displayDriveEstimate(null)
-                    : a.drive_mins_to_next > 0 ? displayDriveEstimate(a.drive_mins_to_next)
-                    : idx < sortedActivities.length - 1 || (idx === sortedActivities.length - 1 && !!selectedDay?.base_location_text) ? 'unknown' : null}
+                    ? legAfterThis.directMins > 0 ? displayDriveEstimate(legAfterThis.directMins) : null
+                    : a.drive_mins_to_next > 0 ? displayDriveEstimate(a.drive_mins_to_next) : null}
                 mapsUrl={buildGoogleMapsDirectionsUrl({ lat: a.lat, lng: a.lng, locationText: a.location_text, label: a.text })}
                 driveLabel={travelSortMode === 'manual' && legAfterThis && legAfterThis.directMins > 0 ? fmtMins(legAfterThis.directMins) : null}
                 driveDetail={travelSortMode === 'manual' && legAfterThis && legAfterThis.directMins > 0

@@ -81,7 +81,6 @@ export default function TripStopRow({
                   </span>
                 )}
                 {conflict && <span className="activity-meta-conflict">won't make it</span>}
-                {!conflict && routeUnverifiable && <span className="trip-stop-drive-unknown">drive time unverified</span>}
                 {!conflict && tightArrival && <span className="trip-stop-arrival-tight">tight arrival{latestDepartureLabel ? ` · leave by ${latestDepartureLabel}` : ''}</span>}
               </div>
             )}
@@ -94,7 +93,7 @@ export default function TripStopRow({
               presence: a.presence, time_type: a.time_type, fixed_time: a.fixed_time,
               estimate_mins: a.estimate_mins, fmtMins, fmtClock,
             })}
-            {driveGlanceLabel && <span className="trip-stop-drive-unknown"> · drive {driveGlanceLabel}</span>}
+            {driveGlanceLabel && driveGlanceLabel !== 'unknown' && driveGlanceLabel !== 'Travel time not set yet' && <span className="trip-stop-drive-unknown"> · drive {driveGlanceLabel}</span>}
           </span>
           {a.activity_type !== 'flight' && a.time_type === 'flexible' && manualSort ? (
             <button className="drag-handle-btn ins-travel-stop-row__handle" onPointerDown={(e) => { e.stopPropagation(); onPointerDown(e); }}
