@@ -146,3 +146,25 @@ test('phone: job header metric labels are at least 11px', async ({ page }) => {
   const size = await label.evaluate((node) => Number.parseFloat(getComputedStyle(node).fontSize));
   expect(size).toBeGreaterThanOrEqual(11);
 });
+
+test('phone: job Travel pill separates its count and opens a positioned popover', async ({ page }) => {
+  await openJobs(page, 390, 844);
+  await page.locator('a.ins-object-row[data-experience-object="job"]').first().click();
+  await expect(page).toHaveURL(new RegExp('/app/jobs/' + JOB_HOLLOWAY + '$'));
+  const wrap = page.locator('.pill-reveal').filter({ hasText: 'Travel' }).first();
+  const trigger = wrap.getByRole('button', { name: /Travel/ });
+  const count = wrap.locator('.pill-reveal-count');
+  await expect(trigger).toBeVisible();
+  await expect(count).toBeVisible();
+  const margin = await count.evaluate((node) => parseFloat(getComputedStyle(node).marginLeft));
+  expect(margin).toBeGreaterThanOrEqual(4);
+  await trigger.click();
+  const panel = wrap.getByRole('dialog');
+  await expect(panel).toBeVisible();
+  const positioning = await panel.evaluate((node) => {
+    const style = getComputedStyle(node);
+    return { position: style.position, zIndex: Number(style.zIndex) || 0 };
+  });
+  expect(positioning.position).toBe('absolute');
+  expect(positioning.zIndex).toBeGreaterThan(0);
+});
