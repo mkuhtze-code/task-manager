@@ -181,6 +181,8 @@ jobs:
           grep -E "^ +[0-9]+\) |pixels \\(ratio|Snapshot:" visual-tests.log | sed 's/^ *//' | head -40
           echo '=== detail ==='
           sed -n '/^  1) /,/^  2) /p' visual-tests.log | head -80
+          echo '=== page snapshot ==='
+          head -120 test-results/*/error-context.md || true
           node scripts/visual-diff-report.mjs test-results || true
           exit $status
 
