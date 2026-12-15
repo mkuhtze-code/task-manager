@@ -39,7 +39,7 @@ export function TodayLiveShell({
     <div className="today-live-shell" data-testid="today-live-shell">
       {travelRegimeLabel && travelTripId && travelTripName ? (
         <div className="today-travel-regime ins-today-instrument__regime" role="status">
-          <span>{travelRegimeLabel}</span>
+          <span>{travelRegimeLabel}</span>{' '}
           <Link href={`/travel/${travelTripId}`} aria-label={`Open trip: ${travelTripName}`}>
             {travelTripName} →
           </Link>
