@@ -169,7 +169,7 @@ export default function AppChrome({
   }
 
   return (
-    <div className="experience-mobile-frame">
+    <div className={`experience-mobile-frame${showSurfaceCapture ? ' has-surface-capture' : ''}`}>
       <OfflineSyncBootstrap userId={session?.user?.id ?? null} />
       <div className="experience-mobile-frame__signals" aria-label="Current status">
         <ActiveTimerBar />

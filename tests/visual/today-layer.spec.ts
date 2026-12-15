@@ -93,6 +93,38 @@ test('phone: day identity, capacity, fixed commitments, next work', async ({ pag
   await expect(page.locator('[data-testid="surface-capture-primary"]')).toHaveCount(1);
 });
 
+test('phone: the capture control never sits over the first task row', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await gotoSurface(page, '/app');
+
+  const capture = page.locator('[data-testid="surface-capture-primary"]');
+  await expect(capture).toBeVisible({ timeout: 20_000 });
+  const firstTask = page
+    .locator('.today-period-board__task-row')
+    .filter({ hasText: 'Site visit — Bramble Close bathroom' })
+    .first();
+  await expect(firstTask).toBeVisible({ timeout: 20_000 });
+  const workspace = page.locator('.experience-mobile-frame__workspace');
+  const captureBox = await capture.boundingBox();
+  const taskBox = await firstTask.boundingBox();
+  const workspaceBox = await workspace.boundingBox();
+  expect(captureBox).not.toBeNull();
+  expect(taskBox).not.toBeNull();
+  expect(workspaceBox).not.toBeNull();
+  // The scrolling workspace ends above the capture control, so no row can paint
+  // under it even when the first task is partly scrolled at the fold.
+  expect(workspaceBox!.y + workspaceBox!.height).toBeLessThanOrEqual(captureBox!.y + 1);
+  const visibleTop = Math.max(taskBox!.y, workspaceBox!.y);
+  const visibleBottom = Math.min(taskBox!.y + taskBox!.height, workspaceBox!.y + workspaceBox!.height);
+  const overlaps =
+    visibleBottom > visibleTop &&
+    captureBox!.x < taskBox!.x + taskBox!.width &&
+    captureBox!.x + captureBox!.width > taskBox!.x &&
+    captureBox!.y < visibleBottom &&
+    captureBox!.y + captureBox!.height > visibleTop;
+  expect(overlaps).toBe(false);
+});
+
 test('wide: the day header states the same read and numbers', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await gotoSurface(page, '/app');
