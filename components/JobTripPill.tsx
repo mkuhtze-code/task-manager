@@ -69,7 +69,7 @@ export default function JobTripPill(props: { userId: string }) {
   if (!trip) return null;
 
   return (
-    <PillReveal label="Travel" count={stopCount || undefined} align="end">
+    <PillReveal label="Travel" count={stopCount || undefined} align="end" panelClassName="pill-reveal-panel--popover">
       <div className="job-meetings-popover">
         <p className="job-meetings-popover-empty" style={{ marginBottom: 8 }}>
           You're on <strong>{trip.name}</strong> — Day {dayIndex} of {totalDays}
