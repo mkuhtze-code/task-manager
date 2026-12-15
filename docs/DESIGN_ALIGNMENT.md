@@ -311,4 +311,4 @@ Pieces 10a–10c are deliberately separate: each surface can be shipped, reviewe
 
 **Biggest mismatch found**: the day itself. The site sells a dark, clock-positioned 09:00–18:00 day rail as its main idea, and shows that same day twice (horizontal hero, then vertical close). The app's Today shows a light paper screen with a night hero card, a capacity ring, and period groups, and never draws a time axis at all. Under that sits the palette split: the site is night-only `#05070f` with pale blue `#8da8ff`; the app defaults to warm paper `#f1efe6` with `#2451d4`.
 
-**PR**: <link will be added>
+**PR**: https://github.com/mkuhtze-code/task-manager/pull/784
