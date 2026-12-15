@@ -3,7 +3,7 @@
 .day-dial {
   position: fixed;
   inset: 0;
-  z-index: 95;
+  z-index: var(--z-sheet);
   display: grid;
   place-items: end center;
   background: rgba(5, 11, 17, 0.62);
@@ -18,7 +18,7 @@
   gap: 14px;
   width: min(440px, 100%);
   max-height: 92dvh;
-  padding: 16px 18px max(18px, env(safe-area-inset-bottom, 0px));
+  padding: 16px 18px max(24px, calc(env(safe-area-inset-bottom, 0px) + 12px));
   overflow-y: auto;
   overscroll-behavior: contain;
   border-radius: 24px 24px 0 0;

@@ -119,6 +119,14 @@
   font-weight: 700;
 }
 
+.today-hero .today-capacity-gauge[data-capacity-state="available"] .today-capacity-gauge__copy strong {
+  color: var(--today-hero-ink);
+}
+
+.today-hero .today-capacity-gauge[data-capacity-state="available"] .today-capacity-gauge__kicker {
+  color: var(--today-hero-muted);
+}
+
 .today-hero .today-capacity-gauge[data-capacity-state="clear"] .today-capacity-gauge__copy strong {
   color: var(--today-hero-glow);
 }
