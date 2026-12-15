@@ -118,13 +118,21 @@ export default function TeamActionSheet({
             title: item.title.trim(),
             notes: item.notes ?? undefined,
             suggestedMins: item.estimateMins ?? undefined,
+            ...(item.id ? { taskId: item.id } : {}),
           }
         );
         if (!res.ok) {
           setError(res.data.error || 'Could not send the task.');
           return;
         }
-        const message = `Task sent to ${targetName}.`;
+        if (item.id && typeof window !== 'undefined') {
+          window.dispatchEvent(
+            new CustomEvent('dokkit:team-task-pushed', {
+              detail: { taskId: item.id },
+            })
+          );
+        }
+        const message = `Task sent to ${targetName}. It is in their Today now and has left your plate.`;
         setNotice(message);
         onSent?.(message);
       } else {
@@ -232,7 +240,7 @@ export default function TeamActionSheet({
 
             {item.kind === 'task' ? (
               <p className="team-actions__hint">
-                They see the task offer and accept it. It then goes into their own list.
+                It lands in their Today now, marked new. They accept it there, and it leaves your plate.
               </p>
             ) : (
               <p className="team-actions__hint">

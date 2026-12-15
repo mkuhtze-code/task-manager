@@ -98,23 +98,23 @@ export function teamTaskOffer(params: {
   teamName: string;
   title: string;
   fromName: string;
-  teamUrl: string;
+  todayUrl: string;
 }): { subject: string; html: string; text: string } {
   const subject = `${params.fromName} gave you a task in ${params.teamName}`;
   const text = `${params.fromName} offered you a task in ${params.teamName}:
 
 ${params.title}
 
-Accept it to add it to your own task list:
-${params.teamUrl}
+It is waiting in your Today, marked new. Open it to accept or acknowledge it:
+${params.todayUrl}
 
-If you do not want the task, you can decline it. Nothing is added until you accept.`;
+After you accept, the new mark goes and your team sees it as accepted in Teams.`;
   const html = wrap(`
 <h2 style="font-size:16px;font-weight:600;">${escapeHtml(params.fromName)} gave you a task</h2>
 <p><strong>${escapeHtml(params.title)}</strong></p>
-<p>Team: ${escapeHtml(params.teamName)}. Nothing is added to your list until you accept.</p>
-<p><a href="${escapeHtml(params.teamUrl)}" style="display:inline-block;padding:10px 16px;border-radius:6px;background:#1f5f8b;color:#fff;text-decoration:none;">Open the team</a></p>
-<p style="font-size:13px;color:#555;">If you do not want the task, you can decline it on the team screen.</p>
+<p>Team: ${escapeHtml(params.teamName)}. It is waiting in your Today, marked new.</p>
+<p><a href="${escapeHtml(params.todayUrl)}" style="display:inline-block;padding:10px 16px;border-radius:6px;background:#1f5f8b;color:#fff;text-decoration:none;">Open Today</a></p>
+<p style="font-size:13px;color:#555;">Accept it in Today so your team knows you saw it.</p>
 `);
   return { subject, html, text };
 }

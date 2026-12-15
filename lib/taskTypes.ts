@@ -69,7 +69,18 @@ export type Task = {
   depends_on_task_id?: string | null;
   /** Derived at read time: the linked task is done. Never persisted. */
   depends_on_ready?: boolean;
+  /** Team offer that delivered this task, when a teammate pushed it. */
+  team_offer_id?: string | null;
+  /** Set when the receiver accepts the pushed task in Today. */
+  team_offer_acknowledged_at?: string | null;
 };
+
+/** True while a pushed task is new and still waiting for the receiver to accept. */
+export function isPushedTaskWaiting(
+  task: { team_offer_id?: string | null; team_offer_acknowledged_at?: string | null } | null | undefined
+): boolean {
+  return Boolean(task?.team_offer_id && !task.team_offer_acknowledged_at);
+}
 
 /**
  * A conditional task waits for its trigger until the task it depends on is

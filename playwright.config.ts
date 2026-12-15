@@ -143,6 +143,13 @@ export default defineConfig({
       metadata: { theme: 'light', viewport: 'responsive' },
       use: { viewport: { width: 1440, height: 900 } },
     },
+    // Team task push delivery is checked on a 390px phone viewport.
+    {
+      name: 'team-task-push',
+      testMatch: /team-task-push\.spec\.ts/,
+      metadata: { theme: 'light', viewport: '390' },
+      use: { viewport: { width: 390, height: 844 } },
+    },
   ],
   webServer: process.env.VISUAL_BASE_URL
     ? undefined

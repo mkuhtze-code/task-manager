@@ -75,7 +75,7 @@ import { resolveJobAndLocation, deriveAliasTerm, type JobLocationResolution, typ
 import type { SurfaceEvent, Surface } from '@/lib/thinking/types';
 import { determineBase, nearestNeighborOrder, weaveGeoOrder, type Coords } from '@/lib/todayRoute';
 import { sortTasks } from '@/lib/taskSort';
-import { authedFetch, authedPatch, apiUrl } from '@/lib/authedFetch';
+import { authedFetch, authedPatch, authedSend, apiUrl } from '@/lib/authedFetch';
 import {
   INITIALIZED_FOR_KEY,
   DEFAULT_WORK_DAYS,
@@ -248,6 +248,50 @@ export function TodayPage() {
   }
   const tasksRef = useRef(tasks);
   tasksRef.current = tasks;
+  const [focusTaskId, setFocusTaskId] = useState<string | null>(null);
+
+  // The push email opens Today with ?task=<id>. Read it after mount so server
+  // and client markup match, then scroll the pushed row into view once loaded.
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('task');
+    if (id) setFocusTaskId(id);
+  }, []);
+
+  useEffect(() => {
+    if (!focusTaskId || !tasks.some((task) => task.id === focusTaskId)) return;
+    const frame = requestAnimationFrame(() => {
+      const node = document.querySelector<HTMLElement>(
+        `[data-task-id="${CSS.escape(focusTaskId)}"]`
+      );
+      node?.scrollIntoView({ block: 'center' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [focusTaskId, tasks]);
+
+  // A task pushed from Today leaves the owner's plate at once. The server
+  // moved the row to the receiver; drop the local copy and the cache without
+  // queueing a delete, because the task still exists for the receiver.
+  useEffect(() => {
+    const onTeamPushed = (event: Event) => {
+      const taskId = (event as CustomEvent<{ taskId?: string }>).detail?.taskId;
+      if (!taskId) return;
+      const current = tasksRef.current;
+      const remaining = current.filter((task) => task.id !== taskId);
+      if (remaining.length === current.length) return;
+      tasksRef.current = remaining;
+      setTasks(remaining);
+      setOpenTaskId((id) => (id === taskId ? null : id));
+      setExpandedId((id) => (id === taskId ? null : id));
+      const userId = session?.user?.id;
+      if (userId) cacheOpenTasks(userId, remaining);
+      refreshDayModel();
+    };
+    window.addEventListener('dokkit:team-task-pushed', onTeamPushed);
+    return () => window.removeEventListener('dokkit:team-task-pushed', onTeamPushed);
+    // refreshDayModel only bumps the day-model revision.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session?.user?.id]);
+
   const [subtasksByTask, setSubtasksByTask] = useState<Record<string, Subtask[]>>({});
   const [subDraftText, setSubDraftText] = useState<Record<string, string>>({});
   const [subDraftTime, setSubDraftTime] = useState<Record<string, string>>({});
@@ -2233,6 +2277,38 @@ export function TodayPage() {
     void completeTask(pending.taskId, mins);
   }
 
+  /**
+   * Accept a pushed task right in Today. One call acknowledges the task and
+   * moves the same offer row to accepted, so Teams shows the new state too.
+   */
+  async function acceptPushedTask(taskId: string): Promise<void> {
+    const userId = session?.user?.id;
+    if (!userId) return;
+    try {
+      const res = await authedSend<{ acknowledgedAt?: string; error?: string }>(
+        '/api/teams/offers/acknowledge',
+        'POST',
+        { taskId }
+      );
+      if (!res.ok) {
+        alert(res.data.error || 'Could not accept this task.');
+        return;
+      }
+      const acknowledgedAt = res.data.acknowledgedAt || new Date().toISOString();
+      const next = tasksRef.current.map((task) =>
+        task.id === taskId
+          ? { ...task, team_offer_acknowledged_at: acknowledgedAt }
+          : task
+      );
+      tasksRef.current = next;
+      setTasks(next);
+      cacheOpenTasks(userId, next);
+      refreshDayModel();
+    } catch {
+      alert('Could not accept this task. Check your connection and try again.');
+    }
+  }
+
   /** List-as-task ops for speech capture (tasks + subtasks, not collections). */
   const listOps: TaskListOps | null = session?.user?.id
     ? {
@@ -3021,6 +3097,7 @@ export function TodayPage() {
         isLoading={!taskDataReady && tasks.length === 0 && !taskLoadError}
         captureOpen={captureOpen}
         isDesktop={isDesktop}
+        focusTaskId={focusTaskId}
         onEmailDrop={(email: DroppedEmail) => {
           // First classify the inbound evidence. The user chooses task, meeting
           // or an explicitly signalled work order before any domain write.
@@ -3119,6 +3196,7 @@ export function TodayPage() {
           onStop: stopTask,
           onToggleSubtaskDone: toggleSubtaskDone,
           onSaveInfo: saveTaskInfo,
+          onAcceptPushed: acceptPushedTask,
         }}
       />
 

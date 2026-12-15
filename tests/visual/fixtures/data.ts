@@ -178,6 +178,8 @@ const TASK_DEFAULTS = {
   lng: null,
   job_id: null,
   info: '',
+  team_offer_id: null,
+  team_offer_acknowledged_at: null,
 };
 
 const tasks = TASK_SEEDS.map((seed) => ({
