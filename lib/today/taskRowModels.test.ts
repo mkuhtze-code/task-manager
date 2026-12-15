@@ -75,6 +75,36 @@ describe('deriveTodayTaskRowModels fit projection', () => {
     expect(tasks.map((item) => item.id)).toEqual(['long', 'short', 'unknown']);
     expect(tasks.every((item) => item.status === 'pending')).toBe(true);
   });
+
+  it('exposes a learned plan note for any real difference, with no hidden threshold', () => {
+    const tasks = [task('oak', 15, 0)];
+    const plan = {
+      fitsIds: ['oak'],
+      overflowIds: [],
+      byId: {
+        oak: { id: 'oak', durationKnown: true, estimatedRemainingMins: 18, fitLabel: 'Fits', reason: 'Fits', inWindow: true },
+      },
+    } as unknown as LiveDayPlan;
+    const rows = deriveTodayTaskRowModels({
+      ordered: tasks,
+      visibleTasks: tasks,
+      subtasksByTask: {},
+      learnedSuggestions: new Map(),
+      taskCapacity: 60,
+      remainingForTask: (item) => item.estimate_mins,
+      effectiveRemainingForTask: (item) => item.estimate_mins,
+      liveDayPlan: plan,
+      locatedIndexById: {},
+      isRouteStop: () => false,
+      jobs: [],
+      isDesktop: false,
+      openTaskId: null,
+      expandedId: null,
+    });
+
+    expect(rows[0].remainingForThis).toBe(15);
+    expect(rows[0].learnedPlanMins).toBe(18);
+  });
 });
 
 describe('deriveTodayTaskRowModels conditional follow-ups', () => {

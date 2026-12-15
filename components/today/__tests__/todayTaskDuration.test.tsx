@@ -1,0 +1,127 @@
+// @vitest-environment happy-dom
+import { createRef } from 'react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { TodayTaskRowModel } from '@/components/today/TodayFigureMarks';
+import { TodayPeriodBoard } from '@/components/today/TodayPeriodBoard';
+import type { Task } from '@/lib/taskTypes';
+import type { LiveDayPlan } from '@/lib/thinking/v3/liveDay';
+
+afterEach(() => cleanup());
+
+function task(): Task {
+  return {
+    id: 't1',
+    user_id: 'u1',
+    text: 'Order oak skirting',
+    status: 'pending',
+    source: 'planned',
+    estimate_mins: 15,
+    logged_mins: 0,
+    started_at: null,
+    due_today: true,
+    due_date: null,
+    surface_date: null,
+    intended_time: null,
+    order_index: 0,
+    job_id: null,
+    location_text: null,
+    lat: null,
+    lng: null,
+    info: '',
+    time_role: null,
+    trigger_condition: null,
+    depends_on_task_id: null,
+    depends_on_ready: false,
+  } as unknown as Task;
+}
+
+function row(): TodayTaskRowModel {
+  return {
+    task: task(),
+    index: 0,
+    remainingForThis: 15,
+    liveLogged: 0,
+    overCap: false,
+    sequentialFit: 'in',
+    dueLabel: null,
+    fitLabel: 'Fits',
+    fitReason: null,
+    anyActive: false,
+    subs: [],
+    learnedHint: null,
+    learnedPlanMins: 18,
+    jobLabel: null,
+    expanded: false,
+    isLocated: false,
+    locatedIdx: -1,
+  };
+}
+
+describe('Today row duration', () => {
+  it('shows the entered remaining estimate in the row and action sheet, not the adjusted plan', () => {
+    const item = task();
+    const liveDayPlan = {
+      byId: {
+        t1: {
+          id: 't1',
+          estimatedRemainingMins: 18,
+          durationKnown: true,
+          fit: 'possible',
+          fitLabel: 'Fits',
+          reason: 'Fits well',
+          duplicateOfIds: [],
+          projectedStartMs: null,
+          inWindow: true,
+        },
+      },
+      sequence: { carryIds: [] },
+      fitsIds: ['t1'],
+      overflowIds: [],
+      plannedTaskMins: 18,
+      remainingWorkMins: 18,
+    } as unknown as LiveDayPlan;
+    const rowElsRef = createRef<Record<string, HTMLDivElement | null>>() as unknown as React.MutableRefObject<Record<string, HTMLDivElement | null>>;
+    rowElsRef.current = {};
+    const { container } = render(
+      <TodayPeriodBoard
+        taskLoadError={null}
+        isDesktop={false}
+        rowProps={{
+          rows: [row()],
+          onToggleExpand: vi.fn(),
+          sortMode: 'manual',
+          orderedIds: ['t1'],
+          rowElsRef,
+          dragRowStyle: () => ({}),
+          handleDragHandlePointerDown: vi.fn(),
+          handleDragHandlePointerMove: vi.fn(),
+          handleDragHandlePointerUp: vi.fn(),
+          driveFromBaseMins: 0,
+          baseDriveKnown: false,
+          verifiedRouteLegIds: [],
+          onComplete: vi.fn(),
+          onStart: vi.fn(),
+          onStop: vi.fn(),
+          onOpenDetails: vi.fn(),
+          geoAware: false,
+          originLabel: 'Base',
+          returnLabel: null,
+          locatedInOrder: [item],
+          onToggleSubtaskDone: vi.fn(),
+          onSaveInfo: vi.fn(),
+        }}
+        liveDayPlan={liveDayPlan}
+        onCarry={vi.fn()}
+        onDismissMetadata={vi.fn()}
+      />
+    );
+
+    expect(container.textContent).toContain('15m');
+    expect(container.textContent).not.toContain('18m');
+
+    fireEvent.click(screen.getByRole('button', { name: /Order oak skirting/ }));
+    const dialog = screen.getByRole('dialog', { name: /Actions for Order oak skirting/ });
+    expect(within(dialog).getByText('15m')).toBeTruthy();
+  });
+});
