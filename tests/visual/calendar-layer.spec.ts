@@ -758,3 +758,27 @@ test('phone: calendar event meta and weekday labels are at least 11px', async ({
   const weekdaySize = await weekday.evaluate((node) => Number.parseFloat(getComputedStyle(node).fontSize));
   expect(weekdaySize).toBeGreaterThanOrEqual(11);
 });
+
+test('phone: calendar event meta wraps to show the clash and read-only state', async ({ page }) => {
+  await openCalendar(page, 390, 844, 'light');
+  const meta = page.locator('.calendar-event__meta').filter({ hasText: 'read-only' }).first();
+  await expect(meta).toBeVisible();
+  const metrics = await meta.evaluate((node) => {
+    const style = getComputedStyle(node);
+    const nodeRect = node.getBoundingClientRect();
+    const parentRect = node.parentElement!.getBoundingClientRect();
+    return {
+      text: node.textContent ?? '',
+      scrollWidth: node.scrollWidth,
+      clientWidth: node.clientWidth,
+      fontSize: Number.parseFloat(style.fontSize),
+      whiteSpace: style.whiteSpace,
+      fits: nodeRect.bottom <= parentRect.bottom + 1 && nodeRect.right <= parentRect.right + 1,
+    };
+  });
+  expect(metrics.text).toContain('read-only · clash');
+  expect(metrics.whiteSpace).not.toBe('nowrap');
+  expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
+  expect(metrics.fontSize).toBeGreaterThanOrEqual(11);
+  expect(metrics.fits).toBe(true);
+});
