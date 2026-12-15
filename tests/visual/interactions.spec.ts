@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { preparePage } from './support/session';
+import { preparePage, TEST_USER_ID } from './support/session';
 import { stubBackend, gotoSurface, settle } from './support/app';
 
 /**
@@ -62,6 +62,103 @@ test.describe('theming', () => {
     await page.locator('.segmented-btn').filter({ hasText: 'Dark' }).click();
     await expect(page.locator('html')).not.toHaveAttribute('data-theme', 'dark');
     await expect(page.locator('.settings-status[role="alert"]')).toContainText(/could not save theme/i, { timeout: 5_000 });
+  });
+});
+
+test.describe('teams phone', () => {
+  test('uses readable labels and 44px targets on the team screen', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.route('**/api/teams/**', async (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (path.endsWith('/api/teams/team-1')) {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            team: {
+              id: 'team-1',
+              name: 'Ashworth crew',
+              ownerId: TEST_USER_ID,
+              viewerRole: 'owner',
+              isOwner: true,
+              canInvite: true,
+              canManageMembers: true,
+              canDeleteTeam: true,
+              activeSeats: 2,
+              seatLimit: 5,
+              members: [
+                {
+                  userId: TEST_USER_ID,
+                  role: 'admin',
+                  isOwner: true,
+                  isViewer: true,
+                  joinedAt: null,
+                  email: 'visual@dokkit.test',
+                  displayName: 'Visual Baseline',
+                },
+                {
+                  userId: 'member-1',
+                  role: 'member',
+                  isOwner: false,
+                  isViewer: false,
+                  joinedAt: null,
+                  email: 'jamie@example.com',
+                  displayName: 'Jamie',
+                },
+              ],
+              pendingInvites: [
+                {
+                  userId: 'invitee-1',
+                  role: 'member',
+                  email: 'sam@example.com',
+                  displayName: 'Sam',
+                },
+              ],
+              activity: [
+                {
+                  id: 'a1',
+                  action: 'team_created',
+                  role: null,
+                  actorId: TEST_USER_ID,
+                  actorEmail: null,
+                  actorName: 'Visual Baseline',
+                  targetId: null,
+                  targetEmail: null,
+                  targetName: null,
+                  createdAt: '2026-03-01T10:00:00.000Z',
+                },
+              ],
+            },
+          }),
+        });
+        return;
+      }
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ incoming: [], sent: [] }) });
+    });
+    await gotoSurface(page, '/app/teams/team-1');
+    await expect(page.getByRole('heading', { name: 'Ashworth crew' })).toBeVisible({ timeout: 10_000 });
+
+    const readable = await page.evaluate(() => {
+      const selectors = ['.team-you', '.team-field > span', '.team-offer-heading', '.team-action', '.team-activity-time'];
+      return Array.from(document.querySelectorAll<HTMLElement>(selectors.join(','))).map((el) => ({
+        text: el.textContent?.trim(),
+        size: parseFloat(window.getComputedStyle(el).fontSize),
+      }));
+    });
+    expect(readable.length).toBeGreaterThan(0);
+    for (const item of readable) {
+      expect(item.size, `${item.text} font size`).toBeGreaterThanOrEqual(11);
+    }
+
+    const targets = await page.evaluate(() =>
+      Array.from(
+        document.querySelectorAll<HTMLElement>('.team-portal .team-action, .team-portal .team-input, .team-portal .team-invite-form .btn')
+      ).map((el) => ({ text: el.textContent?.trim() || el.getAttribute('placeholder') || el.tagName, height: el.getBoundingClientRect().height }))
+    );
+    expect(targets.length).toBeGreaterThan(0);
+    for (const target of targets) {
+      expect(target.height, `${target.text} target height`).toBeGreaterThanOrEqual(44);
+    }
   });
 });
 
