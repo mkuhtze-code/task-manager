@@ -16,6 +16,8 @@ export default function PillReveal(props: {
   className?: string;
   /** Extra classes on the overlay panel (e.g. pill-reveal-panel--wide). */
   panelClassName?: string;
+  /** Called when the panel closes, before its contents unmount. */
+  onClose?: () => void;
 }) {
   const {
     label,
@@ -24,12 +26,23 @@ export default function PillReveal(props: {
     align = 'start',
     className = '',
     panelClassName = '',
+    onClose,
   } = props;
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const triggerId = useId();
   const panelId = useId();
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  function closePanel() {
+    setOpen(false);
+    onCloseRef.current?.();
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -47,7 +60,7 @@ export default function PillReveal(props: {
 
     function onDoc(e: MouseEvent) {
       if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
-        setOpen(false);
+        closePanel();
       }
     }
     document.addEventListener('mousedown', onDoc);
@@ -73,7 +86,7 @@ export default function PillReveal(props: {
         // Close the non-modal disclosure before the event reaches an enclosing modal.
         event.preventDefault();
         event.stopPropagation();
-        setOpen(false);
+        closePanel();
         triggerRef.current?.focus();
       }}
     >
@@ -85,7 +98,10 @@ export default function PillReveal(props: {
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-controls={panelId}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          if (open) closePanel();
+          else setOpen(true);
+        }}
       >
         {label}
         {typeof count === 'number' && count > 0 ? (
