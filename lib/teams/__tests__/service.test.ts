@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type {
   TeamActivityRow,
   TeamMemberRow,
@@ -23,6 +23,8 @@ import type {
   TeamSettings,
   TeamStore,
 } from '../store';
+
+afterEach(() => vi.unstubAllEnvs());
 
 const OWNER = 'owner-1';
 const ADMIN = 'admin-1';
@@ -230,7 +232,21 @@ function invite(store: FakeStore, userId: string, email: string, role?: unknown)
 }
 
 describe('createTeam', () => {
-  it('blocks a free account before any write', async () => {
+  it('creates a team for a free account while plan gates are open', async () => {
+    vi.stubEnv('NEXT_PUBLIC_PLAN_GATES_OPEN', '');
+    const store = new FakeStore();
+    store.settings.set(OWNER, { account_tier: 'free', billing_status: 'none' });
+
+    const result = await createTeam(store, { userId: OWNER, name: 'Crew' });
+
+    expect(result.ok).toBe(true);
+    expect(store.teamInserts).toEqual([
+      { name: 'Crew', owner_id: OWNER, created_by: OWNER },
+    ]);
+  });
+
+  it('blocks a free account before any write when the plan gate switch is closed', async () => {
+    vi.stubEnv('NEXT_PUBLIC_PLAN_GATES_OPEN', 'false');
     const store = new FakeStore();
     store.settings.set(OWNER, { account_tier: 'free', billing_status: 'none' });
 
@@ -438,7 +454,8 @@ describe('inviteTeamMember', () => {
     expect(result.ok).toBe(true);
   });
 
-  it('blocks an invite when the owner has no team plan', async () => {
+  it('blocks an invite when the owner has no team plan and the switch is closed', async () => {
+    vi.stubEnv('NEXT_PUBLIC_PLAN_GATES_OPEN', 'false');
     const store = new FakeStore();
     seedTeam(store);
     addMember(store, ADMIN, 'admin');
@@ -447,6 +464,18 @@ describe('inviteTeamMember', () => {
     const result = await invite(store, ADMIN, 'invitee@test.local');
 
     expect(result).toMatchObject({ ok: false, status: 403 });
+  });
+
+  it('allows an invite for a free owner while plan gates are open', async () => {
+    vi.stubEnv('NEXT_PUBLIC_PLAN_GATES_OPEN', '');
+    const store = new FakeStore();
+    seedTeam(store);
+    addMember(store, ADMIN, 'admin');
+    store.settings.set(OWNER, { account_tier: 'free', billing_status: 'none' });
+
+    const result = await invite(store, ADMIN, 'invitee@test.local');
+
+    expect(result.ok).toBe(true);
   });
 
   it('rejects an unknown email and the owner', async () => {
@@ -639,7 +668,8 @@ describe('acceptTeamInvite', () => {
     expect(result.value.activeSeats).toBe(5);
   });
 
-  it('blocks the join when the owner has no team plan', async () => {
+  it('blocks the join when the owner has no team plan and the switch is closed', async () => {
+    vi.stubEnv('NEXT_PUBLIC_PLAN_GATES_OPEN', 'false');
     const store = new FakeStore();
     seedTeam(store);
     addMember(store, INVITEE, 'member', 'invited');
@@ -651,6 +681,20 @@ describe('acceptTeamInvite', () => {
     expect(store.members.find((row) => row.user_id === INVITEE)?.status).toBe(
       'invited'
     );
+  });
+
+  it('allows the join for a free owner while plan gates are open', async () => {
+    vi.stubEnv('NEXT_PUBLIC_PLAN_GATES_OPEN', '');
+    const store = new FakeStore();
+    seedTeam(store);
+    addMember(store, INVITEE, 'member', 'invited');
+    store.settings.set(OWNER, { account_tier: 'free', billing_status: 'none' });
+
+    const result = await accept(store);
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.activeSeats).toBe(2);
   });
 
   it('does not let a different account accept the invite', async () => {

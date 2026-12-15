@@ -143,6 +143,13 @@ export default defineConfig({
       metadata: { theme: 'light', viewport: 'responsive' },
       use: { viewport: { width: 1440, height: 900 } },
     },
+    // Free-plan gate contract: screens open, tab routes direct, billing stays.
+    {
+      name: 'free-plan-gates',
+      testMatch: /free-plan-gates\.spec\.ts/,
+      metadata: { theme: 'light', viewport: 'responsive' },
+      use: { viewport: { width: 1440, height: 900 } },
+    },
     // Team task push delivery is checked on a 390px phone viewport.
     {
       name: 'team-task-push',
