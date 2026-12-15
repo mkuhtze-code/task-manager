@@ -89,6 +89,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
   const [actions, setActions] = useState<MeetingAction[]>([]);
   const [media, setMedia] = useState<MeetingMedia[]>([]);
   const [notes, setNotes] = useState('');
+  const [notesError, setNotesError] = useState<string | null>(null);
   const notesSaveRef = useRef<Promise<void> | null>(null);
 
   const [addingPerson, setAddingPerson] = useState(false);
@@ -355,7 +356,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
     if (!meeting || notes.trim() === (meeting.notes || '')) return;
     if (notesSaveRef.current) return notesSaveRef.current;
     if (!meeting.updated_at) {
-      setError('Reload this commitment before saving notes.');
+      setNotesError('Reload this commitment before saving notes.');
       return;
     }
     const request = (async () => {
@@ -366,9 +367,10 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
         });
         if (!result.meeting || !result.verified) throw new Error(result.error || "Couldn't verify notes");
         setMeeting(result.meeting as Meeting);
+        setNotesError(null);
         setError(null);
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Couldn't save notes");
+        setNotesError(e instanceof Error ? e.message : "Couldn't save notes");
       }
     })();
     notesSaveRef.current = request;
@@ -1057,6 +1059,11 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
             style={{ width: '100%', boxSizing: 'border-box' }}
           />
           </PillReveal>
+          {notesError ? (
+            <p role="alert" style={{ color: 'var(--hazard)', fontSize: 12, lineHeight: 1.4, margin: '8px 0 0' }}>
+              {notesError}
+            </p>
+          ) : null}
         </section>
 
         {linkedJob && session?.user?.id && (
