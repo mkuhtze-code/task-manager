@@ -721,3 +721,27 @@ test('layers: hidden Tasks leaves the Week drawing but keeps the clash and count
   await expect(page.locator('.calendar-event')).toHaveCount(2);
   await expect(page.locator('.calendar-week__band')).toHaveCount(1);
 });
+
+test('phone: calendar controls have at least 44px tap areas', async ({ page }) => {
+  await openCalendar(page, 390, 844, 'light');
+  await page.getByRole('button', { name: 'Month', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Month grid' })).toBeVisible();
+  for (const selector of ['.calendar-month__date', '.calendar-month__chip', '.calendar-layer', '.calendar-layers__action']) {
+    const area = await page.evaluate((sel) => {
+      const node = document.querySelector(sel);
+      if (!node) return null;
+      const style = getComputedStyle(node, '::after');
+      return {
+        content: style.content,
+        width: Math.max(Number.parseFloat(style.width) || 0, Number.parseFloat(style.minWidth) || 0),
+        height: Math.max(Number.parseFloat(style.height) || 0, Number.parseFloat(style.minHeight) || 0),
+        pointerEvents: style.pointerEvents,
+      };
+    }, selector);
+    expect(area, selector).not.toBeNull();
+    expect(area!.content, selector).not.toBe('none');
+    expect(area!.width, selector).toBeGreaterThanOrEqual(44);
+    expect(area!.height, selector).toBeGreaterThanOrEqual(44);
+    expect(area!.pointerEvents, selector).not.toBe('none');
+  }
+});
