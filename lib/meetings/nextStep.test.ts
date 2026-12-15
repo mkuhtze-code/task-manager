@@ -34,6 +34,21 @@ describe('the next-step rule', () => {
     expect(detail).toBe('Time, place and job for this visit.');
   });
 
+  it('offers notes when the brief already has time, place and job', () => {
+    const before = deriveNextStep({ ...base, kind: 'meeting', briefComplete: true });
+    expect(before.step).toEqual({ label: 'Add notes', href: '#meeting-observations' });
+    expect(before.detail).not.toContain('Time, place and job');
+
+    const during = deriveNextStep({
+      ...base,
+      kind: 'meeting',
+      briefComplete: true,
+      startTime: at(14, 9, 30),
+    });
+    expect(during.step).toEqual({ label: 'Add notes', href: '#meeting-observations' });
+    expect(during.detail).toBe('Write what was said, then add actions.');
+  });
+
   it('asks for notes and actions once the meeting has ended', () => {
     // The record ends at 10:00, the moment the rule reads the clock.
     const { step, detail } = deriveNextStep({
