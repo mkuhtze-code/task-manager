@@ -1690,6 +1690,14 @@
 .reality-check-sheet .reality-mins-options button { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px; min-width: 0; min-height: 46px; padding: 6px 9px; border-radius: 9px; font-size: 10px; white-space: normal; }
 .reality-check-sheet .reality-mins-options button span { color: var(--ink-muted); font-size: 9px; }
 .reality-check-sheet .reality-mins-options button.is-selected { border-color: var(--steel); background: color-mix(in srgb, var(--steel) 8%, var(--paper)); color: var(--steel); }
+/* Completion prompt — one question, one tap. */
+.duration-ask-body { display: grid; gap: 10px; padding-top: 4px; }
+.duration-ask-body__heading { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.duration-ask-body__heading strong { color: var(--ink); font-size: 12px; font-weight: 760; }
+.duration-ask-body__heading span { color: var(--ink-muted); font-size: 10px; }
+.duration-ask-options { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
+.duration-ask-options button { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px; min-width: 0; min-height: 52px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--paper); color: var(--ink); font: inherit; font-size: 11px; text-align: left; white-space: normal; cursor: pointer; }
+.duration-ask-options button span { color: var(--ink-muted); font-size: 10px; }
 .reality-check-empty { display: grid; justify-items: start; gap: 9px; padding: 24px 18px; border: 1px dashed color-mix(in srgb, var(--steel) 35%, var(--line)); border-radius: 16px; background: color-mix(in srgb, var(--steel) 3%, var(--paper)); }
 .reality-check-empty__mark { color: var(--steel); font-size: 30px; line-height: 1; }
 .reality-check-empty h3 { margin: 0; color: var(--ink); font-size: 19px; letter-spacing: -.04em; }

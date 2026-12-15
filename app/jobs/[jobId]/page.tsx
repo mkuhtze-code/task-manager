@@ -18,6 +18,7 @@ import type { Subtask, Task } from '@/lib/taskTypes';
 import { fmtMins, localDateStr, parseMins, isScheduledForLater } from '@/lib/timeFormat';
 import { doneTasksOf, groupJobTasks, isJobDone, jobProgress, jobNextTask } from '@/lib/jobUtils';
 import { TaskDetailSheet } from '@/components/TaskDetailSheet';
+import { CompletionDurationPrompt, shouldAskCompletionDuration } from '@/components/today/CompletionDurationPrompt';
 import { useTransitionImpactReview } from '@/hooks/useTransitionImpactReview';
 import { CaptureSheet } from '@/components/CaptureSheet';
 import type { CaptureCommitOverrides } from '@/lib/capture/commit';
@@ -88,6 +89,7 @@ export default function JobDetailPage() {
   const [mobileTab, setMobileTab] = useState<'tasks' | 'evidence' | 'drive' | 'more'>('tasks');
   const [desktopInspectorTab, setDesktopInspectorTab] = useState<'evidence' | 'connections' | 'drive'>('evidence');
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
+  const [pendingCompletionDuration, setPendingCompletionDuration] = useState<{ taskId: string; text: string; estimateMins: number } | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [subDraftText, setSubDraftText] = useState<Record<string, string>>({});
   const [subDraftTime, setSubDraftTime] = useState<Record<string, string>>({});
@@ -401,6 +403,31 @@ export default function JobDetailPage() {
     return persist();
   }
 
+  /**
+   * Complete a task, asking once for its time when no timer ran.
+   * Same rule and wording as Today.
+   */
+  function requestComplete(id: string): boolean | Promise<boolean> {
+    const task = tasks.find((t) => t.id === id);
+    if (!task) return completeTask(id);
+    let logged = task.logged_mins || 0;
+    if (task.status === 'active' && task.started_at) {
+      logged += (Date.now() - new Date(task.started_at).getTime()) / 60000;
+    }
+    if (!shouldAskCompletionDuration({ estimateMins: task.estimate_mins, loggedMins: logged, source: task.source })) {
+      return completeTask(id);
+    }
+    setPendingCompletionDuration({ taskId: task.id, text: task.text, estimateMins: task.estimate_mins });
+    return true;
+  }
+
+  function chooseCompletionDuration(mins: number | null) {
+    const pending = pendingCompletionDuration;
+    if (!pending) return;
+    setPendingCompletionDuration(null);
+    void completeTask(pending.taskId, mins);
+  }
+
   async function saveTaskInfo(id: string, info: string) {
     const { error } = await supabase.from('tasks').update({ info }).eq('id', id);
     if (error) {
@@ -448,14 +475,20 @@ export default function JobDetailPage() {
     setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, status: 'pending', started_at: null, logged_mins: newLogged } : t)));
   }
 
-  async function completeTask(id: string): Promise<boolean> {
+  async function completeTask(id: string, recordedMins?: number | null): Promise<boolean> {
     const task = tasks.find((t) => t.id === id);
     if (!task) return false;
     let finalLogged = task.logged_mins;
     if (task && task.status === 'active' && task.started_at) {
       finalLogged += (Date.now() - new Date(task.started_at).getTime()) / 60000;
     }
-    const measured = Math.round(finalLogged);
+    // A reported duration is a real measurement. Without one, no measurement
+    // exists and the learner gets nothing from this completion.
+    const reported =
+      typeof recordedMins === 'number' && Number.isFinite(recordedMins) && recordedMins > 0
+        ? Math.round(recordedMins)
+        : null;
+    const measured = reported ?? Math.round(finalLogged);
     const loop = task && isStarterTask(task)
       ? { actualForDb: 0, trainMins: null as number | null, source: 'none' as const, actualSource: null }
       : closeCompletionLoop({
@@ -1057,7 +1090,7 @@ export default function JobDetailPage() {
             onSetExpandedId={setExpandedId}
             onSetOpenTaskId={setOpenTaskId}
             remainingForTask={remainingForTask}
-            onComplete={completeTask}
+            onComplete={requestComplete}
             onStart={startTask}
             onStop={stopTask}
             onToggleSubtaskDone={toggleSubtaskDone}
@@ -1185,6 +1218,13 @@ export default function JobDetailPage() {
           </div>
 
           {transitionReview.dialog}
+          {pendingCompletionDuration && (
+            <CompletionDurationPrompt
+              taskText={pendingCompletionDuration.text}
+              estimateMins={pendingCompletionDuration.estimateMins}
+              onChoose={chooseCompletionDuration}
+            />
+          )}
           {openTask && (
             <TaskDetailSheet
               presentation={isDesktop ? 'pane' : 'sheet'}
@@ -1198,7 +1238,7 @@ export default function JobDetailPage() {
               estimateSuggestion={suggestEstimate(openTask.text, history, clusters)}
               onClose={() => setOpenTaskId(null)}
               onSave={updateTask}
-              onComplete={completeTask}
+              onComplete={requestComplete}
               onStart={startTask}
               onStop={stopTask}
               onToggleDue={toggleDueToday}
