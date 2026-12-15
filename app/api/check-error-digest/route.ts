@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { logError } from '@/lib/logError';
-import { appBaseUrl } from '@/lib/billing/stripe';
+import { appBaseUrl } from '@/lib/appUrl';
 import {
   contactInbox,
   sendEmail,

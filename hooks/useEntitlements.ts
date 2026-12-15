@@ -2,10 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
-import {
-  resolveEntitlements,
-  type Entitlements,
-} from '@/lib/billing';
+import { resolveEntitlements } from '@/lib/billing/entitlements';
+import type { Entitlements } from '@/lib/billing/types';
 
 const FALLBACK = resolveEntitlements({ accountTier: 'free', billingStatus: 'none' });
 

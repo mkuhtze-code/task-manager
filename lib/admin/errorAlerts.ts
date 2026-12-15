@@ -1,5 +1,5 @@
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
-import { appBaseUrl } from '@/lib/billing/stripe';
+import { appBaseUrl } from '@/lib/appUrl';
 import { adminEmails } from './adminEmails';
 import { ALERT_MARKER_PREFIX } from './errorMarkers';
 

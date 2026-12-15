@@ -17,7 +17,8 @@ import {
   formatStoragePercent,
   type StorageQuota,
 } from '@/lib/storageQuota';
-import type { AccountTier, BillingSummary } from '@/lib/billing';
+import type { AccountTier } from '@/lib/billing/types';
+import type { BillingSummary } from '@/lib/billing/summaryTypes';
 import './account.css';
 
 type Section = 'profile' | 'teams' | 'plan' | 'security' | 'storage' | 'data';
