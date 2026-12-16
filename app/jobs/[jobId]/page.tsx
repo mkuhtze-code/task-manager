@@ -1263,6 +1263,14 @@ export default function JobDetailPage() {
               onAddSubtask={addSubtask}
               onToggleSubtaskDone={toggleSubtaskDone}
               onDeleteSubtask={deleteSubtask}
+              onSubtaskUpdated={(taskId, subtask) =>
+                setSubtasksByTask((prev) => ({
+                  ...prev,
+                  [taskId]: (prev[taskId] || []).map((item) =>
+                    item.id === subtask.id ? { ...item, ...subtask } : item
+                  ),
+                }))
+              }
               onDelete={deleteTask}
               onSaveInfo={saveTaskInfo}
               onMoveToJob={moveTaskToJob}

@@ -358,6 +358,8 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
   const actionsIntendedTime = actions?.surface_date && actions.surface_date.slice(0, 10) < viewedDate
     ? null
     : actions?.intended_time ?? null;
+  const actionSubtasks = selected?.subs ?? [];
+  const actionSubtasksDone = actionSubtasks.filter((subtask) => subtask.done).length;
   const actionsPlan = actions ? liveDayPlan?.byId[actions.id] : null;
   const actionsProjectedDate = actionsPlan?.projectedStartMs != null ? new Date(actionsPlan.projectedStartMs) : null;
   const actionsSuggestedPeriod = actionsProjectedDate
@@ -770,6 +772,55 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
               <div><span>PLACE</span><strong>{actions.location_text || 'No place set'}</strong></div>
               <div><span>MINUTES</span><strong>{selected ? taskDuration(selected) : 'Unknown'}</strong></div>
             </section>
+            {actionSubtasks.length > 0 ? (
+              <section className="today-task-sheet__subtasks" aria-label="Sub-tasks">
+                <div className="today-task-sheet__subtasks-head">
+                  <span>SUB-TASKS</span>
+                  <strong className="mono">
+                    {actionSubtasksDone}/{actionSubtasks.length}
+                  </strong>
+                </div>
+                <div className="today-task-sheet__subtask-list">
+                  {actionSubtasks.map((subtask) => (
+                    <button
+                      key={subtask.id}
+                      type="button"
+                      className={
+                        subtask.done
+                          ? 'today-task-sheet__subtask is-done'
+                          : 'today-task-sheet__subtask'
+                      }
+                      aria-pressed={subtask.done}
+                      aria-label={
+                        subtask.done
+                          ? `Mark "${subtask.text}" incomplete`
+                          : `Complete "${subtask.text}"`
+                      }
+                      onClick={() =>
+                        rowProps.onToggleSubtaskDone(
+                          subtask.id,
+                          actions.id,
+                          subtask.done
+                        )
+                      }
+                    >
+                      <span
+                        className="today-task-sheet__subtask-check"
+                        aria-hidden="true"
+                      />
+                      <span className="today-task-sheet__subtask-text">
+                        {subtask.text}
+                      </span>
+                      {subtask.mins > 0 ? (
+                        <span className="today-task-sheet__subtask-mins mono">
+                          {fmtMins(subtask.mins)}
+                        </span>
+                      ) : null}
+                    </button>
+                  ))}
+                </div>
+              </section>
+            ) : null}
             {actionDuplicateTitles.length ? (
               <p className="today-period-board__duplicate-note" role="status">
                 Possible duplicate of {actionDuplicateTitles.map((text) => `“${text}”`).join(' and ')}. Check both before you start.
