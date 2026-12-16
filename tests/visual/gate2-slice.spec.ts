@@ -129,7 +129,11 @@ test('Gate 2 seven-step slice', async ({ page }) => {
     await page.getByRole('button', { name: 'Back to Today' }).click();
 
     await page.reload();
-    await expect(page.getByText(RETRY_TITLE)).toHaveCount(1, { timeout: 20_000 });
+    // The task title can also appear in the previous task's "Next: …" line,
+    // so count the task card headings themselves, not every text match.
+    await expect(
+      page.locator('.today-period-board__task-copy > strong').filter({ hasText: RETRY_TITLE }),
+    ).toHaveCount(1, { timeout: 20_000 });
     const saved = backend.rows('tasks').filter((row) => row.text === RETRY_TITLE);
     expect(saved).toHaveLength(1);
     expect(backend.inserts('tasks').filter((row) => row.text === RETRY_TITLE)).toHaveLength(1);
