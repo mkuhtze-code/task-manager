@@ -1393,6 +1393,12 @@ html[data-dokkit-splash-seen="1"] .dokkit-splash-backdrop {
   .app-header .gear-menu-wrap { display: none; }
 }
 
+/* On phones one shared shell control owns settings on every page. */
+@media (max-width: 767px) {
+  .app-header .gear-menu-wrap,
+  .pk-header .gear-menu-wrap { display: none; }
+}
+
 /* Shared utility: tabular figures for times, durations, IDs and counts. */
 .mono {
   font-family: var(--font-mono);

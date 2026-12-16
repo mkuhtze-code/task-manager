@@ -61,6 +61,11 @@ export default function AppChrome({
     return subscribeDesktopPrimaryAction(refresh);
   }, []);
 
+  const gearContext = pathname.startsWith('/travel') ? 'travel' : pathname.startsWith('/jobs') ? 'jobs' : 'work';
+  const mobileGear = session?.user?.id ? (
+    <GearMenu context={gearContext} userId={session.user.id} />
+  ) : null;
+
   // These pages already carry a gear menu: AppHeader on the settings pages.
   // The shell does not add a second one.
 
@@ -135,14 +140,7 @@ export default function AppChrome({
           hasMobileDock ? (
             <SystemDock
               lens={lens ?? 'today'}
-              settings={
-                session?.user?.id ? (
-                  <GearMenu
-                    context={pathname.startsWith('/travel') ? 'travel' : pathname.startsWith('/jobs') ? 'jobs' : 'work'}
-                    userId={session.user.id}
-                  />
-                ) : null
-              }
+              settings={hasMobileDock ? mobileGear : null}
             />
           ) : null
         }
@@ -163,6 +161,11 @@ export default function AppChrome({
           {children}
         </main>
       </AppShell>
+      {!hasMobileDock && mobileGear ? (
+        <div className="mobile-gear-slot" data-mobile-gear>
+          {mobileGear}
+        </div>
+      ) : null}
     </div>
   );
 }

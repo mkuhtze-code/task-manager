@@ -10,6 +10,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import { fetchNextTaskRules, type NextTaskRule } from '@/lib/nextTaskRules';
+import { TrashIcon } from '@/components/icons';
 
 export default function NextTaskRulesPanel({ userId }: { userId: string | null }) {
   const [rules, setRules] = useState<NextTaskRule[]>([]);
@@ -64,6 +65,7 @@ export default function NextTaskRulesPanel({ userId }: { userId: string | null }
 
   async function removeRule(rule: NextTaskRule) {
     if (!userId || busyId) return;
+    if (!window.confirm(`Remove the order rule "${rule.before_label}" before "${rule.after_label}"? Dokkit will stop using it.`)) return;
     setBusyId(rule.id);
     setStatus('');
     const { error } = await supabase
@@ -118,12 +120,12 @@ export default function NextTaskRulesPanel({ userId }: { userId: string | null }
                 </button>{' '}
                 <button
                   type="button"
-                  className="btn-text"
+                  className="btn btn-danger prefs-danger-compact"
                   disabled={busyId === rule.id}
                   aria-label={`Remove order rule ${rule.before_label} before ${rule.after_label}`}
                   onClick={() => void removeRule(rule)}
                 >
-                  Remove
+                  <TrashIcon size={14} /> Remove
                 </button>
               </span>
             </li>

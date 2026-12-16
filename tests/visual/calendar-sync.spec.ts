@@ -276,7 +276,7 @@ async function openPreferences(page: Page, backend: Backend) {
 }
 
 function calendarRow(page: Page, name: RegExp) {
-  return page.getByRole('button', { name });
+  return page.getByRole('switch', { name });
 }
 
 function calendarRead(page: Page) {
@@ -290,15 +290,15 @@ test('mocked sync: a selection changes what the day counts', async ({ page }) =>
   // The default calendar is on; the birthday calendar starts off.
   const workRow = calendarRow(page, /^Work/);
   const birthdayRow = calendarRow(page, /^Birthdays/);
-  await expect(workRow).toHaveAttribute('aria-pressed', 'true');
-  await expect(birthdayRow).toHaveAttribute('aria-pressed', 'false');
+  await expect(workRow).toHaveAttribute('aria-checked', 'true');
+  await expect(birthdayRow).toHaveAttribute('aria-checked', 'false');
   await expect(page.locator('[data-calendar-sync]')).toHaveAttribute(
     'data-calendar-sync',
     'synced'
   );
 
   await birthdayRow.click();
-  await expect(birthdayRow).toHaveAttribute('aria-pressed', 'true');
+  await expect(birthdayRow).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByText('Calendar selection saved and synced.')).toBeVisible();
   expect(backend.state.selectionCalls).toBe(1);
   expect(backend.events.find((event) => event.id === 'birthday-event')?.status).toBe(
@@ -315,9 +315,9 @@ test('mocked sync: a selection changes what the day counts', async ({ page }) =>
 
   // Deselecting removes it from capacity again, without a reload.
   await gotoSurface(page, '/app/preferences');
-  await expect(birthdayRow).toHaveAttribute('aria-pressed', 'true');
+  await expect(birthdayRow).toHaveAttribute('aria-checked', 'true');
   await birthdayRow.click();
-  await expect(birthdayRow).toHaveAttribute('aria-pressed', 'false');
+  await expect(birthdayRow).toHaveAttribute('aria-checked', 'false');
 
   await gotoSurface(page, '/app/calendar');
   await expect(calendarRead(page)).toHaveText(
@@ -341,7 +341,7 @@ test('recovery: a failed sync keeps the saved choice and the next sync repairs i
       { exact: true }
     )
   ).toBeVisible();
-  await expect(calendarRow(page, /^Birthdays/)).toHaveAttribute('aria-pressed', 'true');
+  await expect(calendarRow(page, /^Birthdays/)).toHaveAttribute('aria-checked', 'true');
   const status = page.locator('[data-calendar-sync]');
   await expect(status).toHaveAttribute('data-calendar-sync', 'failed');
   await expect(status).toContainText('Last sync failed');

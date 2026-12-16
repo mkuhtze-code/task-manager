@@ -52,6 +52,35 @@ function InfoIcon() {
   );
 }
 
+function PreferenceSwitch({
+  label,
+  checked,
+  onChange,
+  disabled = false,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      className="settings-check-row prefs-switch-row"
+      onClick={onChange}
+      disabled={disabled}
+    >
+      <span className="settings-check-label">{label}</span>
+      <span className="prefs-switch-state" aria-hidden="true">{checked ? 'On' : 'Off'}</span>
+      <span className="prefs-switch" aria-hidden="true">
+        <span className="prefs-switch-thumb" />
+      </span>
+    </button>
+  );
+}
+
 type Theme = 'light' | 'dark' | 'system';
 
 function applyTheme(theme: Theme) {
@@ -341,6 +370,7 @@ export default function Preferences() {
   }
 
   async function disconnectCalendar() {
+    if (!window.confirm('Disconnect Microsoft Calendar? External commitments from it will stop appearing in Today.')) return;
     setDisconnecting(true);
     setCalendarMessage('');
     try {
@@ -919,7 +949,7 @@ export default function Preferences() {
         </div>
 
         <span className="settings-label">Include by default</span>
-        <div className="settings-check-list">
+        <div className="settings-check-list prefs-switch-list">
           {([
             { key: 'includeParticipants', label: 'Participants' },
             { key: 'includeObservations', label: 'Observations' },
@@ -929,26 +959,21 @@ export default function Preferences() {
             { key: 'includePhotos', label: 'Photos' },
             { key: 'includeAudio', label: 'Voice notes' },
           ] as { key: keyof MeetingExportPreferences; label: string }[]).map((row) => (
-            <button key={row.key} className="settings-check-row" onClick={() => toggleExportPref(row.key)} aria-pressed={Boolean(exportPrefs[row.key])}>
-              <span className="export-check">{Boolean(exportPrefs[row.key]) ? (
-                <svg width="11" height="11" viewBox="0 0 11 11" fill="none" aria-hidden="true">
-                  <path d="M1.5 5.5l2.5 2.5L9.5 3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              ) : null}</span>
-              <span className="settings-check-label">{row.label}</span>
-            </button>
+            <PreferenceSwitch
+              key={row.key}
+              label={row.label}
+              checked={Boolean(exportPrefs[row.key])}
+              onChange={() => toggleExportPref(row.key)}
+            />
           ))}
         </div>
 
         <span className="settings-label">Transcripts</span>
-        <button className="settings-check-row" onClick={() => toggleExportPref('transcribe')} aria-pressed={Boolean(exportPrefs.transcribe)} style={{ border: '1px solid var(--line)', borderRadius: 'var(--radius-sm)' }}>
-          <span className="export-check">{Boolean(exportPrefs.transcribe) ? (
-            <svg width="11" height="11" viewBox="0 0 11 11" fill="none" aria-hidden="true">
-              <path d="M1.5 5.5l2.5 2.5L9.5 3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          ) : null}</span>
-          <span className="settings-check-label">Write transcripts of voice notes</span>
-        </button>
+        <PreferenceSwitch
+          label="Write transcripts of voice notes"
+          checked={Boolean(exportPrefs.transcribe)}
+          onChange={() => toggleExportPref('transcribe')}
+        />
         <p className="settings-hint">
           No transcription provider is set up yet — transcripts come with the export once one is connected.
           Voice notes always export with or without a transcript.
@@ -1001,22 +1026,15 @@ export default function Preferences() {
                 {conn.calendars.length > 0 && (
                   <>
                     <span className="settings-label">Calendars for Today</span>
-                    <div className="settings-check-list">
+                    <div className="settings-check-list prefs-switch-list">
                       {conn.calendars.map((cal) => (
-                        <button
+                        <PreferenceSwitch
                           key={cal.id}
-                          className="settings-check-row"
-                          onClick={() => toggleExternalCalendar(cal)}
-                          aria-pressed={cal.selected}
+                          label={`${cal.name}${cal.is_default ? ' (default)' : ''}`}
+                          checked={cal.selected}
+                          onChange={() => void toggleExternalCalendar(cal)}
                           disabled={calendarsSavingId === cal.id}
-                        >
-                          <span className="export-check">{cal.selected ? (
-                            <svg width="11" height="11" viewBox="0 0 11 11" fill="none" aria-hidden="true">
-                              <path d="M1.5 5.5l2.5 2.5L9.5 3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-                            </svg>
-                          ) : null}</span>
-                          <span className="settings-check-label">{cal.name}{cal.is_default ? ' (default)' : ''}</span>
-                        </button>
+                        />
                       ))}
                     </div>
                   </>
@@ -1033,7 +1051,7 @@ export default function Preferences() {
                 {retryingCalendarSync ? 'Syncing…' : 'Retry calendar sync'}
               </button>
             )}
-            <button className="btn btn-ghost" onClick={disconnectCalendar} disabled={disconnecting}>
+            <button className="btn btn-danger" onClick={disconnectCalendar} disabled={disconnecting}>
               {disconnecting ? 'Disconnecting…' : 'Disconnect calendar'}
             </button>
           </>
@@ -1083,7 +1101,7 @@ export default function Preferences() {
 
         <div className="settings-row">
           <button className="btn btn-steel ux-button ux-button--primary" onClick={enableNotifications}>Enable notifications</button>
-          <button className="btn-text ux-button ux-button--quiet" onClick={sendTestNotification}>Send test</button>
+          <button className="btn btn-ghost" onClick={sendTestNotification}>Send test</button>
         </div>
 
         <div className="settings-row">

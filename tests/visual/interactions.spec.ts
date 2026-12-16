@@ -188,6 +188,76 @@ test.describe('preferences phone', () => {
   });
 });
 
+test.describe('settings gear phone', () => {
+  test('sits in one place and keeps its menu inside a 360px screen', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    const positions: Array<{ x: number; y: number }> = [];
+
+    for (const path of ['/app/preferences', '/app/account', '/app']) {
+      await gotoSurface(page, path);
+      const gear = page.locator('[aria-label="Settings and tools"]:visible');
+      await expect(gear, `one visible gear on ${path}`).toHaveCount(1);
+      const box = await gear.boundingBox();
+      expect(box, `gear box on ${path}`).toBeTruthy();
+      positions.push({ x: box!.x, y: box!.y });
+
+      await gear.click();
+      const menu = page.getByRole('menu');
+      await expect(menu).toBeVisible();
+      const menuBox = await menu.boundingBox();
+      expect(menuBox, `menu box on ${path}`).toBeTruthy();
+      expect(menuBox!.x, `left edge on ${path}`).toBeGreaterThanOrEqual(8);
+      expect(menuBox!.x + menuBox!.width, `right edge on ${path}`).toBeLessThanOrEqual(352);
+      expect(menuBox!.y, `top edge on ${path}`).toBeGreaterThanOrEqual(8);
+      expect(menuBox!.y + menuBox!.height, `bottom edge on ${path}`).toBeLessThanOrEqual(792);
+      await page.keyboard.press('Escape');
+      await expect(menu).toBeHidden();
+    }
+
+    for (const position of positions.slice(1)) {
+      expect(Math.abs(position.x - positions[0].x), 'gear x position is the same').toBeLessThanOrEqual(1);
+      expect(Math.abs(position.y - positions[0].y), `gear y position is the same: ${JSON.stringify(positions)}`).toBeLessThanOrEqual(1);
+    }
+  });
+});
+
+test.describe('preferences controls phone', () => {
+  test('shows Done as a button and switches with clear on and off states', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await gotoSurface(page, '/app/preferences');
+
+    const done = page.getByRole('link', { name: 'Done' });
+    await expect(done).toBeVisible();
+    const doneBox = await done.boundingBox();
+    expect(doneBox!.height).toBeGreaterThanOrEqual(44);
+    const doneStyle = await done.evaluate((el) => {
+      const style = window.getComputedStyle(el);
+      return { border: style.borderTopWidth, radius: style.borderTopLeftRadius, background: style.backgroundColor };
+    });
+    expect(doneStyle.border).not.toBe('0px');
+    expect(doneStyle.radius).not.toBe('0px');
+    expect(doneStyle.background).not.toBe('rgba(0, 0, 0, 0)');
+
+    await expect(page.getByText('Export defaults')).toBeVisible({ timeout: 10_000 });
+    const firstSwitch = page.getByRole('switch').first();
+    const before = await firstSwitch.getAttribute('aria-checked');
+    await expect(firstSwitch.locator('.prefs-switch-state')).toHaveText(before === 'true' ? 'On' : 'Off');
+    const track = firstSwitch.locator('.prefs-switch');
+    const trackBox = await track.boundingBox();
+    expect(trackBox!.width).toBeGreaterThanOrEqual(44);
+    expect(trackBox!.height).toBeGreaterThanOrEqual(24);
+
+    await firstSwitch.click();
+    await expect(firstSwitch).toHaveAttribute('aria-checked', before === 'true' ? 'false' : 'true');
+    await expect(firstSwitch.locator('.prefs-switch-state')).toHaveText(before === 'true' ? 'Off' : 'On');
+
+    const day = page.getByRole('button', { name: 'Monday' });
+    const dayBox = await day.boundingBox();
+    expect(dayBox!.height).toBeGreaterThanOrEqual(44);
+    expect(dayBox!.width).toBeGreaterThanOrEqual(44);
+  });
+});
+
 test.describe('notifications', () => {
   test('shows a connection error when a test notification cannot be sent', async ({ page }) => {
     await page.route('**/api/send-test-notification', (route) => route.abort('failed'));
