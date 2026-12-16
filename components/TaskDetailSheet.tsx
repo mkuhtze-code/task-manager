@@ -65,6 +65,8 @@ export function TaskDetailSheet(props: {
     current: boolean
   ) => void;
   onDeleteSubtask: (subId: string, taskId: string) => void;
+  /** Keeps the parent's live subtask list in sync after a rename or estimate edit. */
+  onSubtaskUpdated?: (taskId: string, subtask: Subtask) => void;
   onDelete: (id: string) => void;
   onSaveInfo: (id: string, info: string) => void;
   onMoveToJob: (id: string, jobId: string | null) => void;
@@ -98,6 +100,7 @@ export function TaskDetailSheet(props: {
     onAddSubtask,
     onToggleSubtaskDone,
     onDeleteSubtask,
+    onSubtaskUpdated,
     onDelete,
     onSaveInfo,
     onMoveToJob,
@@ -508,6 +511,12 @@ export function TaskDetailSheet(props: {
       return;
     }
 
+    const updatedSubtask = {
+      ...subtask,
+      text: nextText,
+      mins: nextMins,
+    };
+
     setLocalSubs((current) =>
       current.map((item) =>
         item.id === subtask.id
@@ -519,6 +528,7 @@ export function TaskDetailSheet(props: {
           : item
       )
     );
+    onSubtaskUpdated?.(task.id, updatedSubtask);
 
     setSavingSubtaskId(null);
     cancelEditSubtask();

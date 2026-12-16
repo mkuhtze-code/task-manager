@@ -22,6 +22,7 @@ import {
 
 import type { SurfaceKey } from '@/lib/surfaceCopy';
 import { useEntitlements } from '@/hooks/useEntitlements';
+import { hasProAccess } from '@/lib/billing/planGates';
 import { NAVIGATION_SPINE, lensForPath } from '@/lib/navigation/spine';
 import { useTeamsNav } from '@/components/teams/TeamNavProvider';
 
@@ -194,7 +195,7 @@ export default function DesktopProductNav({ variant = 'top' }: { variant?: 'top'
     useEntitlements();
   const { hasTeam } = useTeamsNav();
 
-  const isPro = entitlements.isPro;
+  const isPro = hasProAccess(entitlements);
 
   const [proOpen, setProOpen] =
     useState(false);

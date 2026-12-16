@@ -1,12 +1,29 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   canUseFeature,
   resolveEntitlements,
   tierFromStripeStatus,
 } from '../entitlements';
+import { PLAN_GATES_OPEN_FLAG } from '../planGates';
+
+afterEach(() => vi.unstubAllEnvs());
 
 describe('resolveEntitlements', () => {
-  it('free cannot use pro surfaces', () => {
+  it('opens pro surfaces for free accounts while keeping their free billing state', () => {
+    vi.stubEnv(PLAN_GATES_OPEN_FLAG, '');
+    const e = resolveEntitlements({ accountTier: 'free', billingStatus: 'none' });
+    expect(e.tier).toBe('free');
+    expect(e.isPro).toBe(false);
+    expect(e.canUseJobs).toBe(true);
+    expect(e.canUseMeetings).toBe(true);
+    expect(e.canUseTravel).toBe(true);
+    expect(e.canUseCalendar).toBe(true);
+    expect(e.canCreateTeam).toBe(true);
+    expect(canUseFeature(e, 'jobs')).toBe(true);
+  });
+
+  it('free cannot use pro surfaces when the plan gate switch is closed', () => {
+    vi.stubEnv(PLAN_GATES_OPEN_FLAG, 'false');
     const e = resolveEntitlements({ accountTier: 'free', billingStatus: 'none' });
     expect(e.isPro).toBe(false);
     expect(e.canUseJobs).toBe(false);
@@ -38,7 +55,8 @@ describe('resolveEntitlements', () => {
     expect(e.canUseMeetings).toBe(true);
   });
 
-  it('canceled free loses pro', () => {
+  it('canceled free loses pro when the plan gate switch is closed', () => {
+    vi.stubEnv(PLAN_GATES_OPEN_FLAG, 'false');
     const e = resolveEntitlements({
       accountTier: tierFromStripeStatus('canceled').accountTier,
       billingStatus: tierFromStripeStatus('canceled').billingStatus,

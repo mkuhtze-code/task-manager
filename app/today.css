@@ -950,6 +950,106 @@ a.today-next-commitment strong { text-decoration: none; }
   font-size: 10.5px;
 }
 
+.today-period-board__sheet-backdrop .today-task-sheet__subtasks {
+  display: grid;
+  gap: 7px;
+  padding: 0 16px 12px;
+}
+
+.today-period-board__sheet-backdrop .today-task-sheet__subtasks-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.today-period-board__sheet-backdrop .today-task-sheet__subtasks-head span {
+  color: var(--today-hero-muted);
+  font-size: 8.5px;
+  font-weight: 760;
+  letter-spacing: 0.13em;
+}
+
+.today-period-board__sheet-backdrop .today-task-sheet__subtasks-head strong {
+  color: var(--today-hero-muted);
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.today-period-board__sheet-backdrop .today-task-sheet__subtask-list {
+  display: grid;
+  gap: 6px;
+}
+
+.today-period-board__sheet-backdrop .today-task-sheet__subtask {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 11px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--today-hero-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.today-period-board__sheet-backdrop .today-task-sheet__subtask:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.6);
+  outline-offset: 2px;
+}
+
+.today-period-board__sheet-backdrop .today-task-sheet__subtask-check {
+  position: relative;
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid rgba(255, 255, 255, 0.45);
+  border-radius: 6px;
+}
+
+.today-period-board__sheet-backdrop .today-task-sheet__subtask.is-done .today-task-sheet__subtask-check {
+  border-color: var(--today-hero-ink);
+  background: var(--today-hero-ink);
+}
+
+.today-period-board__sheet-backdrop .today-task-sheet__subtask.is-done .today-task-sheet__subtask-check::after {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #14202a;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+  content: '✓';
+}
+
+.today-period-board__sheet-backdrop .today-task-sheet__subtask-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--today-hero-ink);
+  font-size: 12.5px;
+  font-weight: 620;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.today-period-board__sheet-backdrop .today-task-sheet__subtask.is-done .today-task-sheet__subtask-text {
+  color: var(--today-hero-muted);
+  text-decoration: line-through;
+}
+
+.today-period-board__sheet-backdrop .today-task-sheet__subtask-mins {
+  flex: 0 0 auto;
+  color: var(--today-hero-muted);
+  font-size: 10px;
+  font-weight: 600;
+}
+
 .today-period-board__sheet-backdrop .today-task-sheet__actions {
   gap: 9px;
   padding: 0 16px;

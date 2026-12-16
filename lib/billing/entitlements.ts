@@ -4,6 +4,7 @@ import type {
   Entitlements,
   ProFeature,
 } from './types';
+import { arePlanGatesOpen } from './planGates';
 
 const PRO_TIERS: AccountTier[] = ['premium', 'trusted_tester'];
 const ACTIVE_BILLING: BillingStatus[] = ['active', 'trialing'];
@@ -25,17 +26,20 @@ export function resolveEntitlements(input: {
     ACTIVE_BILLING.includes(billingStatus) ||
     inBillingGrace;
 
+  // The plan gate switch opens each gated capability without changing the
+  // account's billing state. `isPro` stays the billing truth so checkout,
+  // summaries and the direct subscription page keep working for free users.
+  const canUseProSurfaces = isPro || arePlanGatesOpen();
+
   return {
     tier,
     billingStatus,
     isPro,
-    canUseJobs: isPro,
-    canUseMeetings: isPro,
-    canUseTravel: isPro,
-    canUseCalendar: isPro,
-    // Teams are a paid capability. The create flow arrives with the team
-    // invites PR; this flag is the one entitlement it will read.
-    canCreateTeam: isPro,
+    canUseJobs: canUseProSurfaces,
+    canUseMeetings: canUseProSurfaces,
+    canUseTravel: canUseProSurfaces,
+    canUseCalendar: canUseProSurfaces,
+    canCreateTeam: canUseProSurfaces,
     inBillingGrace,
   };
 }

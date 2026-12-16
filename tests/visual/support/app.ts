@@ -80,13 +80,27 @@ export const SUBSCRIPTION_ROW = {
   account_tier: 'premium',
   billing_status: 'active',
 };
+export const FREE_SUBSCRIPTION_ROW = {
+  user_id: '00000000-0000-4000-8000-000000000001',
+  account_tier: 'free',
+  billing_status: 'none',
+};
+
+export type StubBackendOptions = {
+  subscriptionRow?: typeof SUBSCRIPTION_ROW;
+};
 
 /** Answers Supabase REST, Supabase auth and Dokkit `/api/*` with fixtures. */
-export async function stubBackend(page: Page, overrides: RestFixtureOverrides = {}) {
+export async function stubBackend(
+  page: Page,
+  overrides: RestFixtureOverrides = {},
+  options: StubBackendOptions = {}
+) {
   // Fonts first: a live CDN would make every baseline machine-dependent.
   await pinFonts(page);
 
   const fixtures = { ...REST_FIXTURES, ...overrides };
+  const subscriptionRow = options.subscriptionRow ?? SUBSCRIPTION_ROW;
 
   await page.route('**/rest/v1/**', async (route) => {
     const request = route.request();
@@ -100,7 +114,7 @@ export async function stubBackend(page: Page, overrides: RestFixtureOverrides = 
     const select = url.searchParams.get('select') ?? '';
     let rows =
       table === 'user_settings' && SUBSCRIPTION_SELECT.test(select)
-        ? [SUBSCRIPTION_ROW]
+        ? [subscriptionRow]
         : fixtures[table] ?? [];
 
     // Honour the column filters the app writes. Detail routes ask for one row
