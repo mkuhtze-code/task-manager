@@ -15,6 +15,7 @@ import {
   type DayCommitment,
 } from '@/lib/calendar/planning';
 import type { CalendarLayer } from '@/lib/calendar/layers';
+import type { NextTaskEvidence } from '@/lib/nextTaskRules';
 
 export type CalendarLensEvent = {
   id: string;
@@ -52,6 +53,11 @@ export type CalendarLensTask = {
   time_role?: string | null;
   job_id?: string | null;
   location_text?: string | null;
+  order_index?: number | null;
+  logged_mins?: number | null;
+  due_today?: boolean | null;
+  requires_visit?: boolean | null;
+  drive_mins_to_next?: number | null;
 };
 
 /** A job is a dated container. It reads as a band, not a block of hours. */
@@ -86,6 +92,13 @@ export type CalendarLensItem = {
   durationMins: number;
   /** A task's expected effort. It does not reserve calendar time. */
   estimateMins: number | null;
+  /** Shared next-work evidence for task markers. No invented clock time. */
+  nextWork?: {
+    rank: number;
+    isNext: boolean;
+    why: string[];
+    windowLabel: string;
+  } | null;
 };
 
 export type CalendarDayLens = {
@@ -177,7 +190,12 @@ function clockMinutes(value: string | null | undefined): number | null {
 function taskItem(
   task: CalendarLensTask,
   dayStart: Date,
-  date: string
+  date: string,
+  ranking?: {
+    rankById?: Record<string, number>;
+    nextTaskId?: string | null;
+    taskEvidenceById?: Record<string, NextTaskEvidence>;
+  }
 ): CalendarLensItem | null {
   if (task.status === 'done') return null;
   // A conditional act waits for its trigger. It is not work you can place yet.
@@ -204,6 +222,14 @@ function taskItem(
     minutes: 0,
     durationMins: 0,
     estimateMins: Math.max(0, task.estimate_mins ?? 0) || null,
+    nextWork: ranking?.rankById?.[task.id] != null
+      ? {
+          rank: ranking.rankById[task.id],
+          isNext: ranking.nextTaskId === task.id,
+          why: ranking.taskEvidenceById?.[task.id]?.why ?? [],
+          windowLabel: ranking.taskEvidenceById?.[task.id]?.windowLabel ?? '',
+        }
+      : null,
   };
 }
 
@@ -231,8 +257,16 @@ function jobItem(job: CalendarLensJob, dayStart: Date, date: string): CalendarLe
   };
 }
 
-const byStart = (a: CalendarLensItem, b: CalendarLensItem) =>
-  a.startAt.getTime() - b.startAt.getTime() || a.title.localeCompare(b.title);
+const byStart = (a: CalendarLensItem, b: CalendarLensItem) => {
+  const startDiff = a.startAt.getTime() - b.startAt.getTime();
+  if (startDiff !== 0) return startDiff;
+  if (a.kind === 'marker' && b.kind === 'marker') {
+    const rankA = a.nextWork?.rank ?? Number.MAX_SAFE_INTEGER;
+    const rankB = b.nextWork?.rank ?? Number.MAX_SAFE_INTEGER;
+    if (rankA !== rankB) return rankA - rankB;
+  }
+  return a.title.localeCompare(b.title);
+};
 
 export function buildDayLens(input: {
   date: string;
@@ -242,6 +276,10 @@ export function buildDayLens(input: {
   jobs?: CalendarLensJob[];
   workStartMins: number;
   workEndMins: number;
+  /** Shared next-work projection for task markers on this day. */
+  taskRankById?: Record<string, number>;
+  nextTaskId?: string | null;
+  taskEvidenceById?: Record<string, NextTaskEvidence>;
 }): CalendarDayLens {
   const { start: dayStart, end: dayEnd } = dayBounds(input.date);
   const windowStart = atMinutes(dayStart, input.workStartMins);
@@ -267,7 +305,11 @@ export function buildDayLens(input: {
   // Markers and bands are commitments without counted hours. They belong in
   // the day read even when their time sits outside the work window.
   for (const task of input.tasks ?? []) {
-    const item = taskItem(task, dayStart, input.date);
+    const item = taskItem(task, dayStart, input.date, {
+      rankById: input.taskRankById,
+      nextTaskId: input.nextTaskId,
+      taskEvidenceById: input.taskEvidenceById,
+    });
     if (item) items.push(item);
   }
   for (const job of input.jobs ?? []) {

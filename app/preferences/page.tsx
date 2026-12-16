@@ -11,6 +11,7 @@ import { useEntitlements } from '@/hooks/useEntitlements';
 import LocationAutocomplete from '@/components/LocationAutocomplete';
 import SavedPlacesPanel from '@/components/SavedPlacesPanel';
 import LearnedCapturePanel from '@/components/LearnedCapturePanel';
+import NextTaskRulesPanel from '@/components/NextTaskRulesPanel';
 import type { MeetingExportPreferences } from '@/lib/meetingExport';
 import { DEFAULT_MEETING_EXPORT_PREFS, normalizeMeetingExportPrefs } from '@/lib/meetingExport';
 import type { SequentialFitEodPolicy } from '@/lib/today/sequentialFit';
@@ -1065,6 +1066,11 @@ export default function Preferences() {
         <div className="prefs-section" id="prefs-learned">
           <div className="prefs-section-label">What Dokkit has learned</div>
           <LearnedCapturePanel userId={session?.user?.id ?? null} />
+        </div>
+
+        <div className="prefs-section" id="prefs-next-order">
+          <div className="prefs-section-label">Next work order</div>
+          <NextTaskRulesPanel userId={session?.user?.id ?? null} />
         </div>
 
         <div className="prefs-section" id="prefs-alerts">

@@ -18,6 +18,13 @@ import { supabase } from '@/lib/supabaseClient';
 import { authedPatch } from '@/lib/authedFetch';
 import { fmtMins, parseMins, timeStringToMinutes } from '@/lib/timeFormat';
 import {
+  buildNextTaskCommitments,
+  buildNextWorkProjection,
+  fetchNextTaskRules,
+  type NextTaskRule,
+} from '@/lib/nextTaskRules';
+import type { Task } from '@/lib/taskTypes';
+import {
   buildDayLens,
   type CalendarLensEvent,
   type CalendarLensItem,
@@ -107,6 +114,8 @@ function contextLabel(item: CalendarLensItem): string {
   if (item.layer === 'tasks') {
     return [
       'Task marker',
+      item.nextWork?.isNext ? 'Next' : null,
+      item.nextWork?.windowLabel || null,
       item.estimateMins ? `est. ${fmtMins(item.estimateMins)}` : 'no estimate',
       item.location,
     ]
@@ -126,7 +135,44 @@ function contextLabel(item: CalendarLensItem): string {
 }
 
 function byStart(a: CalendarLensItem, b: CalendarLensItem): number {
-  return a.startAt.getTime() - b.startAt.getTime() || a.title.localeCompare(b.title);
+  const startDiff = a.startAt.getTime() - b.startAt.getTime();
+  if (startDiff !== 0) return startDiff;
+  if (a.kind === 'marker' && b.kind === 'marker') {
+    const rankA = a.nextWork?.rank ?? Number.MAX_SAFE_INTEGER;
+    const rankB = b.nextWork?.rank ?? Number.MAX_SAFE_INTEGER;
+    if (rankA !== rankB) return rankA - rankB;
+  }
+  return a.title.localeCompare(b.title);
+}
+
+function calendarTaskAsTask(task: CalendarLensTask): Task {
+  const status: Task['status'] =
+    task.status === 'active' || task.status === 'done' ? task.status : 'pending';
+  return {
+    id: task.id,
+    text: task.text,
+    status,
+    source: 'planned',
+    estimate_mins: Math.max(0, task.estimate_mins ?? 0),
+    logged_mins: Math.max(0, task.logged_mins ?? 0),
+    started_at: null,
+    due_today: Boolean(task.due_today),
+    order_index: task.order_index ?? 0,
+    created_at: '',
+    due_date: task.due_date ?? null,
+    surface_date: task.surface_date,
+    intended_time: task.intended_time,
+    location_text: task.location_text ?? null,
+    lat: null,
+    lng: null,
+    requires_visit: task.requires_visit ?? null,
+    drive_mins_to_next: Math.max(0, task.drive_mins_to_next ?? 0),
+    route_polyline: null,
+    info: '',
+    job_id: task.job_id ?? null,
+    original_input: null,
+    time_role: (task.time_role ?? null) as Task['time_role'],
+  };
 }
 
 type MoveNotice = {
@@ -148,6 +194,7 @@ export default function CalendarPage() {
   const [events, setEvents] = useState<CalendarLensEvent[]>([]);
   const [meetings, setMeetings] = useState<CalendarLensMeeting[]>([]);
   const [tasks, setTasks] = useState<CalendarLensTask[]>([]);
+  const [nextTaskRules, setNextTaskRules] = useState<NextTaskRule[]>([]);
   const [jobs, setJobs] = useState<CalendarLensJob[]>([]);
   const [hiddenLayers, setHiddenLayers] = useState<Set<CalendarLayer>>(() => new Set());
   const [soloLayer, setSoloLayer] = useState<CalendarLayer | null>(null);
@@ -255,7 +302,7 @@ export default function CalendarPage() {
     const rangeEndKey = dateKey(to);
     const userId = session.user.id;
 
-    const [settingsResult, eventsResult, meetingsResult, tasksResult, jobsResult] = await Promise.all([
+    const [settingsResult, eventsResult, meetingsResult, tasksResult, jobsResult, nextRules] = await Promise.all([
       supabase
         .from('user_settings')
         .select('work_start, work_end')
@@ -279,7 +326,7 @@ export default function CalendarPage() {
       // due date but no surface date still belongs to its due day.
       supabase
         .from('tasks')
-        .select('id, text, surface_date, due_date, intended_time, estimate_mins, status, time_role, job_id, location_text')
+        .select('id, text, surface_date, due_date, intended_time, estimate_mins, status, time_role, job_id, location_text, order_index, logged_mins, due_today, requires_visit, drive_mins_to_next')
         .eq('user_id', userId)
         .neq('status', 'done')
         .or(
@@ -291,6 +338,7 @@ export default function CalendarPage() {
         .eq('user_id', userId)
         .gte('scheduled_date', rangeStartKey)
         .lte('scheduled_date', rangeEndKey),
+      fetchNextTaskRules(supabase, userId),
     ]);
 
     if (request !== requestRef.current) return;
@@ -324,6 +372,7 @@ export default function CalendarPage() {
     const remoteIds = new Set(remoteTasks.map((task) => task.id));
     const locallyCaptured = localTasksRef.current.filter((task) => !remoteIds.has(task.id));
     setTasks([...remoteTasks, ...locallyCaptured]);
+    setNextTaskRules(nextRules ?? []);
     setJobs(failed.includes('jobs') ? [] : ((jobsResult.data ?? []) as CalendarLensJob[]));
     setFailedLayers(failed);
     setFetching(false);
@@ -394,6 +443,39 @@ export default function CalendarPage() {
   const rows = useMemo(
     () =>
       days.map((day) => {
+        const anchorNow = day.key === todayKey
+          ? new Date()
+          : new Date(
+              day.date.getFullYear(),
+              day.date.getMonth(),
+              day.date.getDate(),
+              Math.floor(workStartMins / 60),
+              workStartMins % 60
+            );
+        const dayTasks = tasks
+          .filter((task) => (task.surface_date ?? task.due_date ?? null) === day.key)
+          .map(calendarTaskAsTask);
+        const dayCommitments = buildNextTaskCommitments([
+          ...events.map((event) => ({
+            title: event.title,
+            start_at: event.start_at,
+            end_at: event.end_at,
+            all_day: event.all_day,
+          })),
+          ...meetings.map((meeting) => ({
+            title: meeting.text,
+            start_time: meeting.start_time,
+            duration_mins: meeting.duration_mins,
+          })),
+        ]).filter((commitment) => dateKey(commitment.start) === day.key);
+        const ranking = buildNextWorkProjection({
+          tasks: dayTasks,
+          commitments: dayCommitments,
+          rules: nextTaskRules,
+          now: anchorNow,
+          workStartMins,
+          workEndMins,
+        });
         const lens = buildDayLens({
           date: day.key,
           events,
@@ -402,6 +484,9 @@ export default function CalendarPage() {
           jobs,
           workStartMins,
           workEndMins,
+          taskRankById: ranking.rankById,
+          nextTaskId: ranking.nextTaskId,
+          taskEvidenceById: ranking.evidenceById,
         });
         return {
           day,
@@ -410,7 +495,7 @@ export default function CalendarPage() {
           blockedMins: lens.blockedMins,
         };
       }),
-    [days, events, meetings, tasks, jobs, workStartMins, workEndMins]
+    [days, events, meetings, tasks, jobs, workStartMins, workEndMins, nextTaskRules, todayKey]
   );
 
   const dayRow = rows.find((row) => row.day.key === anchorKey) ?? rows[0];
@@ -623,6 +708,11 @@ export default function CalendarPage() {
       time_role: (data.time_role as string | null) ?? null,
       job_id: (data.job_id as string | null) ?? null,
       location_text: (data.location_text as string | null) ?? null,
+      order_index: 0,
+      logged_mins: 0,
+      due_today: false,
+      requires_visit: null,
+      drive_mins_to_next: 0,
     };
     localTasksRef.current = [
       ...localTasksRef.current.filter((task) => task.id !== lensTask.id),
@@ -772,7 +862,12 @@ export default function CalendarPage() {
   function renderRow(item: CalendarLensItem) {
     // Blocks outside the workday carry the only tag that adds information.
     // A marker or a band already says its form in the glance and context.
-    const rowTag = item.kind === 'block' && item.minutes === 0 ? 'Not counted' : null;
+    const rowTag =
+      item.kind === 'marker' && item.nextWork?.isNext
+        ? 'NEXT'
+        : item.kind === 'block' && item.minutes === 0
+          ? 'Not counted'
+          : null;
     const body = (
       <>
         <span
@@ -790,7 +885,12 @@ export default function CalendarPage() {
               {item.kind === 'block' ? ` · ${fmtMins(item.durationMins)}` : ''}
             </span>
           </span>
-          <span className="ins-object-row__context">{contextLabel(item)}</span>
+          <span
+            className="ins-object-row__context"
+            title={item.nextWork?.why.length ? item.nextWork.why.join(' · ') : undefined}
+          >
+            {contextLabel(item)}
+          </span>
         </span>
         {rowTag ? <span className="calendar-row__tag">{rowTag}</span> : null}
       </>

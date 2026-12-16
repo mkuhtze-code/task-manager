@@ -8,6 +8,7 @@ import {
 import { isWaitingForTrigger, type Task, type Subtask } from '@/lib/taskTypes';
 import type { Job } from '@/lib/jobTypes';
 import type { LiveDayPlan } from '@/lib/thinking/v3/liveDay';
+import type { NextWorkProjection } from '@/lib/nextTaskRules';
 
 type DeriveTodayTaskRowsInput = {
   ordered: Task[];
@@ -19,6 +20,7 @@ type DeriveTodayTaskRowsInput = {
   remainingForTask: (task: Task) => number;
   effectiveRemainingForTask: (task: Task) => number;
   liveDayPlan: LiveDayPlan;
+  nextWork?: NextWorkProjection | null;
   locatedIndexById: Record<string, number>;
   isRouteStop: (task: Task) => boolean;
   jobs: Job[];
@@ -42,6 +44,7 @@ export function deriveTodayTaskRowModels({
   remainingForTask,
   effectiveRemainingForTask,
   liveDayPlan,
+  nextWork = null,
   locatedIndexById,
   isRouteStop,
   jobs,
@@ -52,6 +55,7 @@ export function deriveTodayTaskRowModels({
   let cumulative = 0;
   const todayStr = localDateStr(new Date());
   const visibleTaskIds = new Set(visibleTasks.map((task) => task.id));
+  const taskTitleById = new Map(ordered.map((task) => [task.id, task.text] as const));
   const capacityRemainingById = new Map(
     ordered.map((task) => [task.id, effectiveRemainingForTask(task)] as const)
   );
@@ -125,6 +129,9 @@ export function deriveTodayTaskRowModels({
     // A conditional act whose linked task is done is no longer waiting. It
     // counts as ordinary work: it takes capacity, a fit cue and a place.
     const dependencyReady = task.time_role === 'conditional' && !waiting;
+    const nextEvidence = nextWork?.evidenceById[task.id] ?? null;
+    const nextAfterId = nextWork?.nextAfterTaskIdById[task.id] ?? null;
+    const nextAfterLabel = nextAfterId ? taskTitleById.get(nextAfterId) ?? null : null;
 
     return {
       task,
@@ -148,6 +155,13 @@ export function deriveTodayTaskRowModels({
       expanded: isDesktop ? openTaskId === task.id : expandedId === task.id,
       isLocated,
       locatedIdx,
+      nextEvidence: nextEvidence
+        ? {
+            ...nextEvidence,
+            isNext: nextWork?.nextTaskId === task.id,
+            nextAfterLabel,
+          }
+        : null,
     };
   });
 }
