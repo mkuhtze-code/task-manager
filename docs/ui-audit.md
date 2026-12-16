@@ -1,6 +1,6 @@
 # Dokkit UI audit
 
-Status: active. Batch 1 covers the mobile gear and the Preferences page. Later batches add their own routes and controls to this document.
+Status: active. Batch 1 covers the mobile gear and the Preferences page. Batch 2 covers Account, account billing, change password and Teams. Later batches add their own routes and controls to this document.
 
 ## How the audit is done
 
@@ -69,11 +69,48 @@ Route: `/preferences`. Files: `app/preferences/page.tsx`, `app/preferences/prefe
 | Notifications | Enable notifications, Send test | Primary button and bordered quiet button. | Request permission or send a test. | Pass. |
 | Notifications | Default / Silent | Segmented buttons with a filled active state. | Save the notification style. | Pass. |
 
+## Batch 2 — Account and security
+
+Routes: `/account` (Profile, Teams, Plan & billing, Security, Storage, Data), `/account/billing`, `/account/change-password`, `/teams`, `/teams/[teamId]`. Files: `app/account/page.tsx`, `app/account/billing/page.tsx`, `app/account/change-password/page.tsx`, `app/account/account.css`, `app/teams/page.tsx`, `app/teams/[teamId]/page.tsx`, `app/teams/[teamId]/team.css`, `app/teams/teams-home.css`, `components/teams/TeamHomeView.tsx`, `components/TeamDetailView.tsx`, `components/TeamInvites.tsx`, `components/YourTeams.tsx`, `components/CreateTeamForm.tsx`, `components/InviteMemberForm.tsx`, `app/shell.css`, `app/components.css`, `app/surfaces.css`.
+
+Checked at 360 × 800, 360 × 640 and 1440 × 900, light and dark. States: default, focus, open confirmations and disclosures, disabled inputs and buttons, loading labels, empty Teams, Teams load error, free and paid billing, invoice list, long account email and long member names.
+
+| Where | Control | Looks like now | Meant to do | Result |
+| --- | --- | --- | --- | --- |
+| Shared AppHeader on Account, Billing, Change password and Team detail (`app/shell.css`) | Done | Shared filled primary button with border, 44 × 44 minimum. | Return to the parent page. | Fail → Pass (fixed). Was a plain 40px text link on Account, Teams home and Team detail; now the shared filled button, 44px, border and contrast in both themes. |
+| Account section navigation (`app/surfaces.css`) | Profile, Teams, Plan & billing, Security, Storage, Data | Horizontally scrollable row of 44px bordered tabs; active tab has a steel fill, border and inset left bar. | Open an Account section and show the current one. | Fail → Pass (fixed). Was 37px mobile and 42px desktop; now 44px on all widths, scrolls when wider than the phone, and keeps an active shape plus `aria-current`. |
+| Account profile (`app/account/account.css`) | Account hero and profile details | Wrapping email heading and readable cards; no horizontal overflow. | Read the signed-in email, plan and member details. | Fail → Pass (fixed). Long email used ellipsis/nowrap; now wraps with `overflow-wrap: anywhere` and stays inside the screen. |
+| Account Data — Support (`app/account/account.css`) | `support@dokkit.space`, Privacy, Terms | Underlined inline links with a 44px touch area without changing text flow. | Open email or public site pages. | Fail → Pass (fixed). Links were 15px high; now 44px hit areas with 44px minimum width, no overlap or overflow. |
+| Account Data — Delete account (`app/account/page.tsx`, `app/account/account.css`, `app/components.css`) | Delete account…, Type DELETE input, Delete permanently, Cancel | Bordered danger trigger and confirmation; input has label and border; Cancel is a neutral bordered button. | Ask for typed confirmation, delete only after confirmation, or cancel. | Fail → Pass (fixed). Danger classes had no styling and Cancel looked like a text link; now shared danger button border/tint/text with `--danger`, 44px controls, and neutral Cancel. |
+| Account Teams section (`components/YourTeams.tsx`, `components/CreateTeamForm.tsx`, `app/account/account.css`) | Team row link, invite Decline / Confirm decline / Keep invite, Accept, Create team | 44px bordered rows; Decline is neutral bordered; confirmation text turns danger with border/tint; form fields are labelled and 44px. | Open a team, respond to an invitation, or create a team. | Fail → Pass (fixed). Team link was 37.9px; Decline 36px and Accept 40px; input 43px; long names clipped. Now 44px targets, wrapping names, visible labels/borders and theme-aware danger confirmation. |
+| Account Billing — plan cards (`app/account/billing/page.tsx`, `app/surfaces.css`) | Manage billing, Upgrade to Dokkit, Update payment method | Bordered buttons; Update payment method now uses the same `.account-actions` row and fits its label. | Open Stripe billing or upgrade. | Fail → Pass (fixed). Update payment method was a `.btn-text` text link; now a 44px bordered ghost button. |
+| Account Billing — free plan (`app/account/billing/page.tsx`, `app/surfaces.css`) | Highlighted feature, Learn more on dokkit.space | Highlighted feature row has a 3px left accent bar plus existing tint; Learn more is an underlined link with 44px hit area. | Show why the free plan stopped and link to details. | Fail → Pass (fixed). Highlight relied on colour alone; now has a left bar. Learn more was 15px high; now 44px touch area without overflow. |
+| Account Billing — invoices (`app/account/billing/page.tsx`, `app/account/account.css`) | View invoice | Underlined 44px link. | Open the invoice PDF. | Fail → Pass (fixed). Was below target height; now 44px hit area and visibly underlined. |
+| Change password (`app/account/change-password/page.tsx`, `app/account/account.css`) | Current password, New password, Confirm password, Update Password | Labelled bordered inputs, 44px high; filled primary button; disabled inputs use muted tint, reduced opacity and blocked cursor; focus ring visible. | Validate and update the password. | Fail → Pass (fixed). Inputs were 43px and disabled inputs looked active; now 44px, explicit disabled style and visible focus ring. Error alert stays inside the card. |
+| Teams home (`components/teams/TeamHomeView.tsx`, `app/teams/teams-home.css`) | Done, Setup and invites, fold summaries, Report back, file/status/note inputs, empty Setup link, Try again | 44px filled Done; underlined 44px text links; fold rows show a chevron that rotates when open; member form controls and file input 44px; disabled controls muted. | Review team dashboard, open work details or report back. | Fail → Pass (fixed). Setup link was 18px, member buttons/inputs 42px, file input 40px; fold summaries hid their marker; no explicit focus style. Now 44px targets, visible rotating chevron, focus outline and disabled input style. |
+| Team detail (`components/TeamDetailView.tsx`, `components/TeamInvites.tsx`, `components/InviteMemberForm.tsx`, `app/teams/[teamId]/team.css`) | Open Teams tab, Remove, Make admin, Confirm remove, email, role, Send invite, Resend, Cancel invite | 44px controls on all widths; Remove and Cancel invite use danger border/tint/text; pending and confirm buttons stack safely; fields labelled with borders and disabled style. | Manage members and invites, with confirmation before removal or cancellation. | Fail → Pass (fixed). Open Teams tab was 15px; desktop team actions 30px and inputs/Send invite 38px; danger actions were bare text; names/emails clipped. Now 44px targets, shared danger style, wrapping text and visible focus/disabled states. |
+
+### Rule summary for Batch 2
+
+| Rule | Result | Evidence |
+| --- | --- | --- |
+| 1. Buttons look like buttons | Pass after fixes | Same-size/height bordered or filled controls for Done, Delete, invite, billing, team and form actions. |
+| 2. Links look like links, not ordinary actions | Pass after fixes | Inline `support@dokkit.space`, Privacy, Terms, Back to account, Setup and learn-more links stay underlined; Update payment method and Cancel are now buttons. |
+| 3. Danger actions use danger styling and confirm | Pass after fixes | Delete account, Remove Jamie, Cancel invite and Decline confirmation use `--danger` border/tint/text and ask before acting. |
+| 4. Toggles show state | Pass (no toggles in this area) | No toggle controls on these routes. |
+| 5. Tap targets at least 44 × 44 and inside the screen edge | Pass after fixes | Browser audit found no target under 44 × 44; account navigation scrolls internally without page overflow. |
+| 6. Nothing cut off or outside the screen | Pass after fixes | No horizontal page overflow at 360 × 800, 360 × 640 or 1440 × 900; long email and names wrap; no clipped text found. |
+| 7. Inputs have visible label and border | Pass after fixes | Account, password, create-team, invite and member inputs report a label and at least a 1px border in the browser checks. |
+| 8. Menus, dropdowns and sheets open inside and have a close route | Pass (no new menus in this area) | Existing native selects fit inside the screen; confirmations have Cancel/Keep invite; team members use inline confirmations. |
+| 9. Focus and disabled states are visible | Pass after fixes | Keyboard Tab checks show an outline or focus ring in both themes; disabled inputs use muted tint, reduced opacity and `not-allowed`; team detail/portal focus rules added. |
+| 10. No gesture-only action | Pass | All actions have a visible button or link. |
+| 11. Active/selected/locked state not by colour alone | Pass after fixes | Account active tab has fill plus border and inset bar; open team folds show a rotated chevron; billing highlight has a left bar; disabled controls show opacity and cursor. |
+
 ## Remaining routes
 
 These routes are queued for the later batches. No result is recorded for them yet.
 
-- Batch 2: Account, account billing, change password, teams.
+- Batch 2: complete (see above).
 - Batch 3: Calendar, Connections, Incoming, Feedback, Contact.
 - Batch 4: Today and Capture.
 - Batch 5: Jobs.
@@ -89,3 +126,9 @@ Batch 1 is covered by:
 - Browser tests at 360px for one gear position, an in-screen menu, Done styling, switch state and 44px targets.
 - Updated 360/900/1440 light and dark screenshots for affected surfaces.
 - Typecheck, full test suite, production build, and the repository CI checks.
+
+Batch 2 is covered by:
+
+- Browser tests in `tests/visual/account-security.spec.ts` (`account-security` project): every control checked at 360 × 800, 360 × 640 and 1440 × 900 in light and dark for 44 × 44 size, screen-edge fit, overflow, clipped text, labels, borders, focus indicators and disabled styles; checks for Done styling, danger styling and confirmations, active Account tab, fold chevron/open state, billing highlight and invoices, free/paid billing, empty/error Teams states and long email wrapping.
+- Visual baselines in `tests/visual/__screenshots__/account-security.spec.ts/`: Account profile, Account delete confirmation, Billing portal, Change password, Teams home and Team detail at 360px and 1440px in light and dark (24 images, reviewed at both widths and themes).
+- Typecheck, unit tests, production build and repository CI checks.

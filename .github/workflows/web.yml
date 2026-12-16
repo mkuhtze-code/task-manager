@@ -91,7 +91,9 @@ jobs:
 
     services:
       postgres:
-        image: postgres:16
+        # Official Docker Hub image mirror on ECR Public; avoids unauthenticated
+        # Docker Hub pulls failing with HTTP 429 on shared runner IPs.
+        image: public.ecr.aws/docker/library/postgres:16
         env:
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: dokkit_test

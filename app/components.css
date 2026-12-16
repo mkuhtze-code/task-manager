@@ -45,6 +45,23 @@ button.btn-ghost:disabled {
   transform: none;
 }
 
+/* Danger actions stay visible as danger actions without relying on bare text. */
+.btn.btn-danger {
+  border-color: color-mix(in srgb, var(--danger) 50%, var(--line));
+  background: color-mix(in srgb, var(--danger) 8%, var(--surface));
+  color: var(--danger);
+  font-weight: 650;
+}
+.btn.btn-danger:hover:not(:disabled) {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 14%, var(--surface));
+}
+.btn.btn-danger:disabled {
+  border-color: var(--line);
+  background: color-mix(in srgb, var(--danger) 4%, var(--surface));
+  color: var(--danger);
+}
+
 .btn-text {
   display: inline-flex;
   min-height: 36px;

@@ -52,14 +52,47 @@
 
 .account-portal .account-hero h1 {
   margin: 2px 0 0;
-  overflow: hidden;
   color: var(--today-hero-ink);
   font-size: clamp(1.15rem, 4.6vw, 1.75rem);
   font-weight: 760;
   letter-spacing: -0.035em;
   line-height: 1.15;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+}
+
+/* Account actions use the shared button height at every width. */
+.account-portal .btn {
+  min-height: 44px;
+}
+
+.account-portal .account-input:disabled {
+  border-color: var(--line);
+  background: color-mix(in srgb, var(--steel) 12%, var(--paper));
+  color: var(--ink-muted);
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+/* Inline links keep their text flow but get a full 44px touch area. */
+.account-portal .account-muted a,
+.account-portal .account-footnote a {
+  display: inline-flex;
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  margin: -13px -4px;
+  padding-inline: 4px;
+  vertical-align: middle;
+}
+.account-portal .account-muted .btn-text {
+  min-height: 44px;
+  margin: -13px -8px;
+  padding-inline: 8px;
+  vertical-align: middle;
+}
+.account-portal .account-invoice-row .btn-text {
+  min-height: 44px;
 }
 
 .account-portal .account-hero__read {
@@ -154,18 +187,21 @@
   text-decoration: none;
 }
 
+.account-portal .account-team-main {
+  min-height: 44px;
+  justify-content: center;
+}
+
 .account-portal .account-team-main:hover .account-team-name {
   text-decoration: underline;
 }
 
 .account-portal .account-invite-name,
 .account-portal .account-team-name {
-  overflow: hidden;
   color: var(--ink);
   font-size: 13px;
   font-weight: 680;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .account-portal .account-invite-role,
@@ -188,7 +224,7 @@
 }
 
 .account-portal .account-invite-decline {
-  min-height: 36px;
+  min-height: 44px;
   padding: 0 11px;
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -217,12 +253,14 @@
 
 /* The danger tone is an enabled-only cue; a disabled button keeps the muted look. */
 .account-portal .account-invite-decline.is-danger:not(:disabled) {
-  border-color: #b34d4d;
-  color: #8f3636;
+  border-color: color-mix(in srgb, var(--danger) 50%, var(--line));
+  background: color-mix(in srgb, var(--danger) 7%, var(--surface));
+  color: var(--danger);
 }
 
 .account-portal .account-invite-decline.is-danger:hover:not(:disabled) {
-  background: color-mix(in srgb, #b34d4d 7%, var(--surface));
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 13%, var(--surface));
 }
 
 .account-portal .account-invite .btn:focus-visible {

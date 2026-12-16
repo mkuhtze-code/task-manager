@@ -302,14 +302,16 @@ function BillingPageInner() {
           </p>
         )}
         {showPortal && (
-          <button
-            type="button"
-            className="btn-text account-inline-action"
-            disabled={busy}
-            onClick={() => void openPortal()}
-          >
-            Update payment method
-          </button>
+          <div className="account-actions">
+            <button
+              type="button"
+              className="btn btn-ghost"
+              disabled={busy}
+              onClick={() => void openPortal()}
+            >
+              Update payment method
+            </button>
+          </div>
         )}
       </section>
 
@@ -374,7 +376,7 @@ function BillingPageInner() {
                       href={inv.pdfUrl || inv.hostedUrl || '#'}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="btn-text"
+                      className="btn-text account-invoice-link"
                     >
                       View
                     </a>
