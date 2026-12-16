@@ -178,7 +178,17 @@ test('390px: pushing a task removes it from the owner Today at once', async ({ p
 
   await gotoSurface(page, '/app');
   const targetTask = 'Order oak skirting — 12 metres';
-  const row = page.locator('.today-period-board__task-row').filter({ hasText: targetTask }).first();
+  // Match the task heading itself: the previous task's "Next: …" line also
+  // names this task, so a plain row text filter would open the wrong task.
+  const targetTitle = page
+    .locator('.today-period-board__task-copy > strong')
+    .filter({ hasText: targetTask });
+  const row = page
+    .locator('.today-period-board__task-row')
+    .filter({
+      has: page.locator('.today-period-board__task-copy > strong', { hasText: targetTask }),
+    })
+    .first();
   await expect(row).toBeVisible({ timeout: 20_000 });
   await row.scrollIntoViewIfNeeded();
   await row.click();
@@ -198,9 +208,7 @@ test('390px: pushing a task removes it from the owner Today at once', async ({ p
   ).toBeVisible();
   await teamSheet.getByRole('button', { name: 'Close', exact: true }).click();
 
-  await expect(
-    page.locator('.today-period-board__task-row').filter({ hasText: targetTask })
-  ).toHaveCount(0);
+  await expect(targetTitle).toHaveCount(0);
   await settle(page);
   await page.screenshot({
     path: 'docs/screenshots/teams/teams-13-owner-today-after-push.png',
