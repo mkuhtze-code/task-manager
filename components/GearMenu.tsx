@@ -32,6 +32,45 @@ function GearIcon() {
   );
 }
 
+export type GearMenuPosition = { top: number; left: number; maxHeight: number };
+
+/**
+ * Keep the menu inside the visible screen. The old code pinned its right edge
+ * to the trigger, so a gear near the left edge pushed the menu off screen.
+ */
+export function computeGearMenuPosition({
+  trigger,
+  viewport,
+  menuWidth,
+  menuHeight,
+}: {
+  trigger: { left: number; right: number; top: number; bottom: number };
+  viewport: { left: number; top: number; width: number; height: number };
+  menuWidth: number;
+  menuHeight: number;
+}): GearMenuPosition {
+  const edge = 8;
+  const maxMenuHeight = 320;
+  const width = Math.min(menuWidth, Math.max(1, viewport.width - edge * 2));
+  const preferredHeight = Math.min(menuHeight, maxMenuHeight, Math.max(1, viewport.height - edge * 2));
+  const below = Math.max(0, viewport.top + viewport.height - edge - trigger.bottom - edge);
+  const above = Math.max(0, trigger.top - viewport.top - edge - edge);
+  const placeBelow = below >= Math.min(preferredHeight, 180) || below >= above;
+  const available = placeBelow ? below : above;
+  const height = Math.max(1, Math.min(preferredHeight, available));
+  const top = placeBelow
+    ? Math.min(trigger.bottom + edge, viewport.top + viewport.height - edge - height)
+    : Math.max(viewport.top + edge, trigger.top - height - edge);
+  const preferredLeft = trigger.right - width;
+  const maxLeft = viewport.left + viewport.width - edge - width;
+  const left = Math.min(Math.max(preferredLeft, viewport.left + edge), Math.max(viewport.left + edge, maxLeft));
+  return {
+    top: Math.round(top),
+    left: Math.round(left),
+    maxHeight: Math.round(height),
+  };
+}
+
 // userId: when the mounting page already knows who is signed in, passing
 // it here skips a redundant getSession() round-trip per mount. Optional —
 // without it the menu resolves the session itself, so existing call sites
@@ -48,9 +87,7 @@ export default function GearMenu({
   const [menuOpen, setMenuOpen] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [mounted, setMounted] = useState(false);
-  const [menuPos, setMenuPos] = useState<{ top: number; right: number; maxHeight: number } | null>(
-    null
-  );
+  const [menuPos, setMenuPos] = useState<GearMenuPosition | null>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -83,23 +120,20 @@ export default function GearMenu({
     const btn = btnRef.current;
     if (!btn) return;
     const r = btn.getBoundingClientRect();
-    const viewport = window.visualViewport;
-    const safeTop = Math.max(8, (viewport?.offsetTop ?? 0) + 8);
-    const safeBottom = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight) - 8;
-    const below = Math.max(0, safeBottom - r.bottom - 8);
-    const above = Math.max(0, r.top - safeTop - 8);
-    const menuHeight = Math.min(menuRef.current?.scrollHeight || 320, 320);
-    const placeBelow = below >= Math.min(menuHeight, 180) || below >= above;
-    const available = placeBelow ? below : above;
-    const maxHeight = Math.max(1, Math.min(320, available));
-    const top = placeBelow
-      ? Math.min(r.bottom + 8, safeBottom - maxHeight)
-      : Math.max(safeTop, r.top - maxHeight - 8);
-    setMenuPos({
-      top: Math.round(top),
-      right: Math.max(8, Math.round(window.innerWidth - r.right)),
-      maxHeight: Math.round(maxHeight),
-    });
+    const vv = window.visualViewport;
+    setMenuPos(
+      computeGearMenuPosition({
+        trigger: { left: r.left, right: r.right, top: r.top, bottom: r.bottom },
+        viewport: {
+          left: vv?.offsetLeft ?? 0,
+          top: vv?.offsetTop ?? 0,
+          width: vv?.width ?? window.innerWidth,
+          height: vv?.height ?? window.innerHeight,
+        },
+        menuWidth: menuRef.current?.offsetWidth || 248,
+        menuHeight: menuRef.current?.scrollHeight || 320,
+      })
+    );
   }
 
   // The open menu owns the top layer. Hide the floating capture control while
@@ -131,7 +165,7 @@ export default function GearMenu({
       window.visualViewport?.removeEventListener('resize', onReposition);
       window.visualViewport?.removeEventListener('scroll', onReposition);
     };
-  }, [menuOpen]);
+  }, [menuOpen, isAdmin]);
 
   // Place the menu in the browser top layer so sticky app chrome cannot cover it.
   useLayoutEffect(() => {
@@ -189,9 +223,7 @@ export default function GearMenu({
             style={{
               position: 'fixed',
               top: menuPos.top,
-              right: menuPos.right,
-              bottom: 'auto',
-              left: 'auto',
+              left: menuPos.left,
               margin: 0,
               zIndex: 2147483647,
               maxHeight: menuPos.maxHeight,

@@ -21,6 +21,7 @@ import {
 import { removeNameAlias, removeVocabularyEntry } from '@/lib/capture/learnedAliases';
 import { loadSpeechLanguageModel, saveSpeechLanguageModel } from '@/lib/speech/speechModelStore';
 import { syncSpeechLearnedRules } from '@/lib/speech/learnedRuleSync';
+import { TrashIcon } from '@/components/icons';
 
 const KIND_LABEL: Record<LearnedLexiconKind, string> = {
   word: 'Word',
@@ -45,6 +46,7 @@ export default function LearnedCapturePanel({ userId }: { userId: string | null 
 
   function removeRule(spoken: string) {
     if (!userId) return;
+    if (!window.confirm(`Remove the learned rule for "${spoken}"? Future captures will stop using it.`)) return;
     const model = loadSpeechLanguageModel(userId);
     const next = removeVocabularyEntry(removeNameAlias(model, spoken), spoken);
     saveSpeechLanguageModel(next);
@@ -54,6 +56,7 @@ export default function LearnedCapturePanel({ userId }: { userId: string | null 
 
   function removeTime(phrase: string) {
     if (!userId) return;
+    if (!window.confirm(`Remove the learned time "${phrase}"? Future captures will stop using it.`)) return;
     const next = removeTimePhrase(timePhrases, phrase);
     setTimePhrases(next);
     saveLearnedTimePhrases(userId, next);
@@ -82,11 +85,11 @@ export default function LearnedCapturePanel({ userId }: { userId: string | null 
               </span>
               <button
                 type="button"
-                className="btn-text"
+                className="btn btn-danger prefs-danger-compact"
                 aria-label={`Remove learned rule ${rule.spoken}`}
                 onClick={() => removeRule(rule.spoken)}
               >
-                Remove
+                <TrashIcon size={14} /> Remove
               </button>
             </li>
           ))}
@@ -98,11 +101,11 @@ export default function LearnedCapturePanel({ userId }: { userId: string | null 
               </span>
               <button
                 type="button"
-                className="btn-text"
+                className="btn btn-danger prefs-danger-compact"
                 aria-label={`Remove learned time ${entry.phrase}`}
                 onClick={() => removeTime(entry.phrase)}
               >
-                Remove
+                <TrashIcon size={14} /> Remove
               </button>
             </li>
           ))}

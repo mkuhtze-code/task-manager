@@ -6495,7 +6495,9 @@ a.selected-day-item:focus-visible {
   .prefs-page .segmented-btn,
   .prefs-page .sort-option-btn,
   .prefs-page .day-toggle-btn,
-  .prefs-page .settings-check-row {
+  .prefs-page .settings-check-row,
+  .prefs-switch,
+  .prefs-switch-thumb {
     transition: none;
   }
   .account-portal .account-subnav-item:hover,

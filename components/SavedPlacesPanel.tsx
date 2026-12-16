@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import { validateSavedPlaceDraft, type SavedPlace } from '@/lib/capture/savedPlaces';
 import LocationAutocomplete from '@/components/LocationAutocomplete';
+import { TrashIcon } from '@/components/icons';
 
 type LocationKind = 'project' | 'supplier' | 'depot' | 'other';
 
@@ -78,6 +79,7 @@ export default function SavedPlacesPanel({ userId }: { userId: string | null }) 
 
   async function deletePlace(place: SavedPlace) {
     if (!userId || busy) return;
+    if (!window.confirm(`Delete saved place "${place.name}"? This cannot be undone.`)) return;
     setBusy(true); setMessage('');
     const { error } = await supabase.from('saved_places').delete().eq('id', place.id).eq('user_id', userId);
     setBusy(false);
@@ -111,7 +113,7 @@ export default function SavedPlacesPanel({ userId }: { userId: string | null }) 
                 </div>
                 <div className="settings-row">
                   <button className="btn btn-ghost" onClick={() => beginEdit(place)} disabled={busy}>Edit</button>
-                  <button className="btn btn-ghost" onClick={() => void deletePlace(place)} disabled={busy} aria-label={`Delete ${place.name}`}>Delete</button>
+                  <button type="button" className="btn btn-danger prefs-danger-compact" onClick={() => void deletePlace(place)} disabled={busy} aria-label={`Delete ${place.name}`}><TrashIcon size={14} /> Delete</button>
                 </div>
               </div>
             </li>

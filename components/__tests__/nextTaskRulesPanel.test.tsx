@@ -27,6 +27,8 @@ const initialRule = {
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
 
@@ -95,12 +97,27 @@ describe('Preferences learned work-order rules', () => {
     setup();
     render(<NextTaskRulesPanel userId="user-1" />);
     await screen.findByText('Call supplier');
+    vi.stubGlobal('confirm', vi.fn(() => true));
 
-    fireEvent.click(screen.getByRole('button', { name: /Remove order rule Call supplier before Check quote/ }));
+    const remove = screen.getByRole('button', { name: /Remove order rule Call supplier before Check quote/ });
+    expect(remove.className).toContain('btn-danger');
+    fireEvent.click(remove);
 
     await waitFor(() => expect(mocks.remove).toHaveBeenCalled());
     expect(await screen.findByText(/Nothing learned yet/)).toBeTruthy();
     expect(screen.queryByText('Call supplier')).toBeNull();
+  });
+
+  it('does not remove a rule when the confirmation is cancelled', async () => {
+    setup();
+    render(<NextTaskRulesPanel userId="user-1" />);
+    await screen.findByText('Call supplier');
+    vi.stubGlobal('confirm', vi.fn(() => false));
+
+    fireEvent.click(screen.getByRole('button', { name: /Remove order rule Call supplier before Check quote/ }));
+
+    expect(mocks.remove).not.toHaveBeenCalled();
+    expect(screen.getByText('Call supplier')).toBeTruthy();
   });
 
   it('keeps the earlier rule and reports an edit failure', async () => {
@@ -112,6 +129,7 @@ describe('Preferences learned work-order rules', () => {
     });
     render(<NextTaskRulesPanel userId="user-1" />);
     await screen.findByText('Call supplier');
+    vi.stubGlobal('confirm', vi.fn(() => true));
 
     fireEvent.click(screen.getByRole('button', { name: /Remove order rule Call supplier before Check quote/ }));
 

@@ -95,13 +95,13 @@ export default function SystemDock({ lens, onAdd, addLabel, settings }: { lens: 
         })}
       </div>
       <div className="ins-system-dock__actions">
-        {settings ? <div className="ins-system-dock__settings">{settings}</div> : null}
         {showIncoming ? <Link href="/incoming" className="ins-system-dock__incoming"
           aria-current={onIncoming ? 'page' : undefined}
           aria-label={incomingCount > 0 ? incomingCount + ' incoming proposals need review' : 'Incoming'} title="Incoming">
           <MailIcon />{incomingCount > 0 ? <span className="ins-system-dock__incoming-count">{incomingCount > 99 ? '99+' : incomingCount}</span> : null}
         </Link> : null}
         {onAdd ? <button type="button" className="ins-system-dock__primary" onClick={onAdd} aria-label={addLabel ?? 'Add'}><PlusIconFallback /></button> : null}
+        {settings ? <div className="ins-system-dock__settings">{settings}</div> : null}
       </div>
     </nav>
   );

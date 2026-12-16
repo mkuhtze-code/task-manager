@@ -81,6 +81,24 @@
   color: var(--ink);
 }
 
+/* Done is the page's exit action, so it uses a real button shape. */
+.prefs-page .app-header .ins-nav-done {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--steel);
+  border-radius: var(--radius-sm);
+  background: var(--steel);
+  color: var(--surface);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+.prefs-page .app-header .ins-nav-done:hover {
+  border-color: color-mix(in srgb, var(--steel) 80%, var(--ink));
+  background: color-mix(in srgb, var(--steel) 88%, var(--ink));
+}
+
 .prefs-plan-note {
   margin: 0;
   font-size: var(--text-sm);
@@ -188,11 +206,78 @@
 .prefs-content :is(input,select,textarea)::placeholder { color: var(--ink-muted); opacity: .8; }
 .prefs-content .segmented { display: flex; flex-wrap: wrap; gap: 4px; width: fit-content; max-width: 100%; padding: 4px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: color-mix(in srgb,var(--paper) 78%,var(--surface)); }
 .prefs-content .segmented-btn { min-height: 36px; padding: 0 12px; border: 1px solid transparent; border-radius: 5px; background: transparent; color: var(--ink-muted); font-size: 12px; font-weight: 650; }
-.prefs-content .segmented-btn.active { border-color: var(--line); background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.prefs-content .segmented-btn.active { border-color: var(--steel); background: var(--steel); color: var(--surface); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
 .prefs-content .sort-option-btn,.prefs-content .settings-check-row { min-width: 0; border-color: var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); }
-.prefs-content .sort-option-btn.active { border-color: color-mix(in srgb,var(--steel) 62%,var(--line)); background: color-mix(in srgb,var(--steel) 8%,var(--surface)); }
-.prefs-content .day-toggle-btn { border-color: var(--line); background: var(--surface); color: var(--ink-muted); }
-.prefs-content .day-toggle-btn.active { border-color: var(--steel); background: color-mix(in srgb,var(--steel) 10%,var(--surface)); color: var(--steel); }
+.prefs-content .sort-option-btn { display: grid; width: 100%; gap: 3px; padding: 10px 12px; text-align: left; }
+.prefs-content .sort-option-label { font-size: 13px; font-weight: 700; }
+.prefs-content .sort-option-btn.active { border-color: var(--steel); background: color-mix(in srgb,var(--steel) 10%,var(--surface)); box-shadow: inset 3px 0 0 var(--steel); }
+.prefs-content .day-toggle-row { display: grid; grid-template-columns: repeat(7, minmax(44px, 1fr)); gap: 6px; }
+.prefs-content .day-toggle-btn { display: inline-flex; min-width: 44px; min-height: 44px; align-items: center; justify-content: center; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink-muted); font-weight: 750; }
+.prefs-content .day-toggle-btn.active { border-color: var(--steel); background: var(--steel); color: var(--surface); box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+
+/* On and Off are shown by the track, the knob and a word. */
+.prefs-switch-list { display: grid; gap: 8px; }
+.prefs-content .prefs-switch-row {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  text-align: left;
+}
+.prefs-content .prefs-switch-row[aria-checked="true"] {
+  border-color: color-mix(in srgb, var(--steel) 55%, var(--line));
+  background: color-mix(in srgb, var(--steel) 6%, var(--surface));
+}
+.prefs-switch-row .settings-check-label { flex: 1 1 auto; min-width: 0; color: var(--ink); font-size: 13px; font-weight: 600; line-height: 1.3; }
+.prefs-switch-state { flex: 0 0 auto; min-width: 2em; color: var(--ink-muted); font-size: 12px; font-weight: 750; text-align: right; }
+.prefs-switch-row[aria-checked="true"] .prefs-switch-state { color: var(--steel); }
+.prefs-switch {
+  position: relative;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 26px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--ink) 22%, var(--surface));
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+.prefs-switch-thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+  transition: transform 160ms cubic-bezier(.2,.8,.2,1);
+}
+.prefs-switch-row[aria-checked="true"] .prefs-switch { border-color: var(--steel); background: var(--steel); }
+.prefs-switch-row[aria-checked="true"] .prefs-switch-thumb { transform: translateX(18px); }
+.prefs-switch-row:disabled { cursor: not-allowed; opacity: 0.65; }
+
+/* Delete, Remove and Disconnect are danger actions, not plain words. */
+.prefs-page .btn.btn-danger {
+  border-color: color-mix(in srgb, var(--danger) 50%, var(--line));
+  background: color-mix(in srgb, var(--danger) 8%, var(--surface));
+  color: var(--danger);
+  font-weight: 650;
+}
+.prefs-page .btn.btn-danger:hover:not(:disabled) {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 14%, var(--surface));
+}
+.prefs-page .btn.btn-danger:disabled {
+  border-color: var(--line);
+  background: color-mix(in srgb, var(--danger) 4%, var(--surface));
+  color: var(--danger);
+}
+.prefs-page .prefs-danger-compact { min-height: 44px; padding-inline: 10px; gap: 6px; white-space: nowrap; }
 @media (max-width:760px) {
   .prefs-page > .prefs-body { padding-inline: 12px; }
   .prefs-hero__eyebrow { font-size: 11px; }
@@ -209,6 +294,7 @@
   .prefs-content .settings-check-row { min-height: 44px; }
   .prefs-content .segmented-btn,
   .prefs-content .day-toggle-btn { min-height: 44px; }
+  .prefs-content .day-toggle-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
 /* Desktop: the band heads the content column, and the settings nav starts at
