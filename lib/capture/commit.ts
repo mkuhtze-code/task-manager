@@ -42,6 +42,11 @@ export type CaptureCommitInput = {
     defaultEstimateMins?: number;
   };
   createId?: () => string;
+  /** Append a subtask to an existing task for a matched list append. */
+  appendSubtask?: (
+    parentTaskId: string,
+    text: string,
+  ) => Promise<boolean | number | void> | boolean | number | void;
   /** Provenance of the transcript behind this review. Carried, never required. */
   transcription?: TranscriptionEvidence | null;
 };
@@ -186,6 +191,43 @@ export async function commitCaptureProposals(
     // a create proposal. C4 may later resolve and promote its target explicitly.
     if (proposal.operation === 'update' && !proposal.existingTaskId) {
       proposal.operation = 'create';
+    }
+    // A matched "add X to Y list" attaches the item as a subtask of task Y.
+    if (proposal.subtaskParentTaskId) {
+      const parentTaskId = proposal.subtaskParentTaskId;
+      const parentName = proposal.subtaskParentName || 'the list';
+      const idempotencyTaskId = proposal.idempotencyTaskId ?? createId();
+      proposal.idempotencyTaskId = idempotencyTaskId;
+      try {
+        if (!input.appendSubtask) {
+          throw new Error(`Cannot add a subtask to ${parentName} on this surface.`);
+        }
+        const appended = await input.appendSubtask(parentTaskId, proposal.summary.trim());
+        if (appended === false || appended === 0) {
+          throw new Error(`Could not add "${proposal.summary.trim()}" to ${parentName}.`);
+        }
+        proposal.status = 'created';
+        proposal.createdTaskId = parentTaskId;
+        proposal.selected = false;
+        proposal.error = null;
+        results.push({
+          proposalId: proposal.proposalId,
+          status: 'created',
+          taskId: parentTaskId,
+          idempotencyTaskId,
+        });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Could not add this subtask.';
+        proposal.status = 'failed';
+        proposal.error = message;
+        results.push({
+          proposalId: proposal.proposalId,
+          status: 'failed',
+          idempotencyTaskId,
+          error: message,
+        });
+      }
+      continue;
     }
     if (proposal.operation === 'update' && input.context?.supportsUpdates !== true) {
       const error = 'This capture surface does not support task updates yet. Nothing was changed.';

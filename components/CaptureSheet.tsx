@@ -87,6 +87,7 @@ import { loadSpeechLanguageModel, saveSpeechLanguageModel } from '@/lib/speech/s
 import { learnAcceptedTokenCorrections } from '@/lib/speech/learning';
 import { syncSpeechLearnedRules } from '@/lib/speech/learnedRuleSync';
 import { commitCaptureProposals, type CaptureCommitOverrides } from '@/lib/capture/commit';
+import { applyListAppendAttachment, listAppendCandidates } from '@/lib/capture/listAppend';
 import { jobCodesFromName, resolveCaptureProposals, type CaptureGraphTask } from '@/lib/capture/resolve';
 import type { EnrichedMeaning } from '@/lib/enrichment/types';
 import { mergeEnrichmentProposal } from '@/lib/enrichment/mergeProposal';
@@ -1094,6 +1095,12 @@ async function executeReviewedCaptureBatch(batchOverride?: PendingCaptureBatch) 
     proposals: batch.proposals,
     transcription,
     write: (overrides) => addTaskWithOverrides(overrides),
+    appendSubtask: listOps
+      ? async (parentTaskId, text) => {
+          const added = await listOps.appendSubtasks(parentTaskId, [text]);
+          return typeof added === 'number' ? added > 0 : added !== false;
+        }
+      : undefined,
     context: {
       surfaceDate: captureSurfaceDate || null,
       jobId: captureJobId,
@@ -1326,6 +1333,19 @@ async function tryDock(options: { reviewOnly?: boolean } = {}) {
       graph: captureGraphContext, rawText: line, suggestions: proposalSuggestions,
     });
 
+    // "Add Ryobi drill to Archtech list": when the named target is one of his
+    // real tasks or lists, the card is the subtask, attached to that task.
+    // With no match, the normal interpretation stays in place.
+    const attachedProposals = applyListAppendAttachment({
+      text: line,
+      proposals: enrichedInterpretation.proposals,
+      candidates: listOps ? listAppendCandidates(listTasks, graphTasks) : [],
+    });
+    const hasListAppendAttachment = attachedProposals !== enrichedInterpretation.proposals;
+    const attachedInterpretation = hasListAppendAttachment
+      ? { ...enrichedInterpretation, proposals: attachedProposals, outcome: 'single' as const }
+      : enrichedInterpretation;
+
     // List and collection mutations remain outside the task-proposal executor.
     const detected = detectCaptureCollection(line, buildCollectionContext());
     const collectionIntent = detected?.intent ?? detectListIntent(line, listTasks);
@@ -1349,7 +1369,7 @@ async function tryDock(options: { reviewOnly?: boolean } = {}) {
       'mark', 'complete', 'check', 'close', 'reopen', 'update',
     ]);
     const collectionItems = detected?.previewItems ?? [];
-    const hasIndependentTaskProposal = enrichedInterpretation.proposals.some((proposal) => {
+    const hasIndependentTaskProposal = attachedInterpretation.proposals.some((proposal) => {
       if (!canReview(proposal)) return false;
       if (proposal.reason === 'context_anchor' || proposal.timeRole === 'event') return true;
       const actionVerb = String(proposal.legacyFields?.actionVerb ?? '').toLocaleLowerCase();
@@ -1387,7 +1407,7 @@ async function tryDock(options: { reviewOnly?: boolean } = {}) {
       !captureLocation.trim() && !currentThought?.locationHint ? safeProposedLocation : null;
     const enrichedJobFallback = !effectiveCaptureJobId && proposedJob ? proposedJob.id : null;
 
-    if (isListIntent && collectionIntent && !hasIndependentTaskProposal) {
+    if (isListIntent && collectionIntent && !hasIndependentTaskProposal && !hasListAppendAttachment) {
       if (options.reviewOnly) {
         setCollectionFeedback('A list action was detected but has not been applied. Use the explicit list action path to continue.');
         return;
@@ -1405,11 +1425,11 @@ async function tryDock(options: { reviewOnly?: boolean } = {}) {
     // that he can tidy in review.
     const keptProposals = ensureCaptureKept({
       rawText: line,
-      proposals: enrichedInterpretation.proposals,
+      proposals: attachedInterpretation.proposals,
     });
-    const keptInterpretation = keptProposals === enrichedInterpretation.proposals
-      ? enrichedInterpretation
-      : { ...enrichedInterpretation, proposals: keptProposals, outcome: 'single' as const };
+    const keptInterpretation = keptProposals === attachedInterpretation.proposals
+      ? attachedInterpretation
+      : { ...attachedInterpretation, proposals: keptProposals, outcome: 'single' as const };
     const keptReviewableCount = keptProposals.filter(canReview).length;
 
     // A concrete proposal is enough to enter review. Confidence, unresolved
@@ -1655,6 +1675,7 @@ onClick={(e) => e.stopPropagation()}
                     <span> · Role: {proposal.timeRole ?? 'unknown'}</span>
                     {proposal.legacyFields?.geminiSuggested === true && geminiSuggestions.length === 0 ? <span> · Earlier Gemini advice — inspect fields</span> : null}
                     {proposal.operation === 'update' && proposal.existingTaskId ? <span> · Updates existing task</span> : null}
+                    {proposal.subtaskParentTaskId && proposal.subtaskParentName ? <span> · Subtask of: {proposal.subtaskParentName}</span> : null}
                     {proposal.jobId ? <span> · Job: {jobs.find((job) => job.id === proposal.jobId)?.name ?? 'Linked job'}</span> : null}
                     {proposalPlaceCandidate(review) && !findSavedPlaceMatch(proposalPlaceCandidate(review)!, savedPlaces) ? (
                       <button type="button" className="btn-text" onClick={() => {
@@ -1676,6 +1697,11 @@ onClick={(e) => e.stopPropagation()}
                     {proposal.status === 'excluded' ? <span> · Needs individual review</span> : null}
                     {proposal.status === 'failed' ? <span role="alert"> · {proposal.error || 'Failed; select to retry'}</span> : null}
                     </header>
+                    {proposal.subtaskParentTaskId && proposal.subtaskParentName ? (
+                      <p className="settings-help capture-proposal-parent" data-testid="capture-subtask-parent">
+                        Adds <strong>{proposal.summary}</strong> as a subtask of <strong>{proposal.subtaskParentName}</strong>.
+                      </p>
+                    ) : null}
                     {geminiSuggestions.length > 0 ? (
                       <section className="capture-gemini-suggestions" aria-label="Optional Gemini suggestions">
                         <div className="capture-gemini-suggestions__header"><strong>Optional suggestions</strong><span>Nothing changes unless you accept it.</span></div>
@@ -1736,7 +1762,7 @@ onClick={(e) => e.stopPropagation()}
                       {proposal.blocked || confidenceLabel ? <span className="capture-proposal-confidence">{proposal.blocked ? 'Not ready · ' + (proposal.blockReason || 'Needs a decision') : confidenceLabel}</span> : null}
                     </div>
                     </div>
-                    {proposal.status !== 'created' && !proposal.blocked ? <footer className="capture-review-item__footer"><div className="capture-proposal-actions"><label>Second action<input type="text" aria-label={`Second action from ${proposal.summary}`} placeholder="Enter another action to split out" value={splitDrafts[proposal.proposalId] ?? ''} onChange={(e)=>setSplitDrafts((c)=>({...c,[proposal.proposalId]:e.target.value}))} /></label><button type="button" className="btn-text" disabled={!splitDrafts[proposal.proposalId]?.trim()} onClick={()=>{const second=splitDrafts[proposal.proposalId]?.trim();if(!second)return;const splitItem:CaptureProposalItem={...proposal,proposalId:`${proposal.proposalId}-split-${createBatchTaskId()}`,operation:'create',summary:second,sourceText:second,existingTaskId:null,idempotencyTaskId:createBatchTaskId(),createdTaskId:null,status:'pending',selected:true,error:null};setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.flatMap((p)=>p.proposalId===proposal.proposalId?[p,splitItem]:[p])}):c);setSplitDrafts((c)=>({...c,[proposal.proposalId]:''}));}}>Split action</button><button type="button" className="btn-text" onClick={()=>setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.filter((p)=>p.proposalId!==proposal.proposalId)}):c)}>Remove</button></div></footer> : null}
+                    {proposal.status !== 'created' && !proposal.blocked ? <footer className="capture-review-item__footer"><div className="capture-proposal-actions"><label>Second action<input type="text" aria-label={`Second action from ${proposal.summary}`} placeholder="Enter another action to split out" value={splitDrafts[proposal.proposalId] ?? ''} onChange={(e)=>setSplitDrafts((c)=>({...c,[proposal.proposalId]:e.target.value}))} /></label><button type="button" className="btn-text" disabled={!splitDrafts[proposal.proposalId]?.trim()} onClick={()=>{const second=splitDrafts[proposal.proposalId]?.trim();if(!second)return;const splitItem:CaptureProposalItem={...proposal,proposalId:`${proposal.proposalId}-split-${createBatchTaskId()}`,operation:'create',summary:second,sourceText:second,existingTaskId:null,subtaskParentTaskId:null,subtaskParentName:null,idempotencyTaskId:createBatchTaskId(),createdTaskId:null,status:'pending',selected:true,error:null};setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.flatMap((p)=>p.proposalId===proposal.proposalId?[p,splitItem]:[p])}):c);setSplitDrafts((c)=>({...c,[proposal.proposalId]:''}));}}>Split action</button><button type="button" className="btn-text" onClick={()=>setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.filter((p)=>p.proposalId!==proposal.proposalId)}):c)}>Remove</button></div></footer> : null}
                   </div>
                 </div>
               </article></li>
