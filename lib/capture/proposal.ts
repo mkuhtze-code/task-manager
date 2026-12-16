@@ -52,6 +52,10 @@ export type CaptureProposalItem = {
   dependsOnProposalId?: string | null;
   estimateMins?: number | null;
   existingTaskId?: string | null;
+  /** Existing task this card adds a subtask to, when a list append matched. */
+  subtaskParentTaskId?: string | null;
+  /** Name of that task, so review can show where the subtask will attach. */
+  subtaskParentName?: string | null;
   jobId?: string | null;
   locationText?: string | null;
   blocked?: boolean;
@@ -211,6 +215,8 @@ type ReviewedProposalLike = {
   estimateMins?: number | null;
   dependsOnProposalId?: string | null;
   existingTaskId?: string | null;
+  subtaskParentTaskId?: string | null;
+  subtaskParentName?: string | null;
   jobId?: string | null;
   locationText?: string | null;
   confidence?: number | null;
@@ -592,6 +598,8 @@ export function reviewedProposalsToCaptureInterpretation(
       bookingAsAct: proposal.bookingAsAct ?? canonical.bookingAsAct,
       estimateMins: proposal.estimateMins ?? canonical.estimateMins,
       existingTaskId: proposal.existingTaskId ?? null,
+      subtaskParentTaskId: proposal.subtaskParentTaskId ?? null,
+      subtaskParentName: proposal.subtaskParentName ?? null,
       dependsOnProposalId: proposal.dependsOnProposalId ?? null,
       jobId: proposal.jobId ?? proposal.entityLinks?.find((link) => link.kind === 'job')?.entityId ?? null,
       locationText: proposal.locationText ?? proposal.entityLinks?.find((link) => link.kind === 'place')?.label ?? null,
@@ -643,6 +651,8 @@ export function captureProposalToReviewed<T extends ReviewedProposalLike>(
     bookingAsAct: proposal.bookingAsAct ?? false,
     estimateMins: proposal.estimateMins ?? null,
     existingTaskId: proposal.existingTaskId ?? null,
+    subtaskParentTaskId: proposal.subtaskParentTaskId ?? null,
+    subtaskParentName: proposal.subtaskParentName ?? null,
     dependsOnProposalId: proposal.dependsOnProposalId ?? null,
     jobId: proposal.jobId ?? null,
     locationText: proposal.locationText ?? null,
