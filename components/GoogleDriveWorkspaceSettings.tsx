@@ -253,7 +253,15 @@ export default function GoogleDriveWorkspaceSettings() {
           onChange={(event) => setFolderLayout((current) => updateFolderNode(current, node.key, { name: event.target.value }))}
         />
         <button type="button" disabled={depth >= 5} onClick={() => addFolder(node.key)}>Add subfolder</button>
-        <button type="button" aria-label={'Remove ' + node.name} onClick={() => setFolderLayout((current) => removeFolderNode(current, node.key))}>Remove</button>
+        <button
+          type="button"
+          className="btn btn-danger"
+          aria-label={'Remove ' + node.name}
+          onClick={() => {
+            if (!window.confirm('Remove this folder from the layout?')) return;
+            setFolderLayout((current) => removeFolderNode(current, node.key));
+          }}
+        >Remove</button>
       </div>
       {node.children?.length ? <div className="drive-tree-node__children">{renderFolderNodes(node.children, depth + 1)}</div> : null}
     </div>
@@ -268,7 +276,7 @@ export default function GoogleDriveWorkspaceSettings() {
         {connections.length ? connections.map((connection) => (
           <div className="settings-row" key={connection.id}>
             <span className="settings-help">{connection.connected_email || 'Google account'} · {connection.connection_status}</span>
-              <button className="btn btn-ghost" type="button" disabled={busy} onClick={() => void disconnect(connection.id)}>Disconnect</button>
+              <button className="btn btn-danger" type="button" disabled={busy} onClick={() => void disconnect(connection.id)}>Disconnect</button>
           </div>
         )) : <p className="settings-help">No Google Drive account connected.</p>}
         <button className="btn btn-steel ux-button ux-button--primary" type="button" disabled={busy} onClick={() => void connect()}>{busy ? 'Opening Google…' : connections.length ? 'Connect another account' : 'Connect Google Drive'}</button>

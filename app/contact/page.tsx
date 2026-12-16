@@ -1,7 +1,7 @@
 'use client';
 
 import { FormEvent, useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { supabase } from '@/lib/supabaseClient';
 import AppHeader from '@/components/AppHeader';
 import './contact.css';
@@ -34,7 +34,6 @@ function hasUnreadAdminReply(item: ContactItem, replies: Reply[]): boolean {
 }
 
 export default function ContactPage() {
-  const router = useRouter();
   const [session, setSession] = useState<Awaited<
     ReturnType<typeof supabase.auth.getSession>
   >['data']['session']>(null);
@@ -342,6 +341,10 @@ export default function ContactPage() {
                         {unread ? (
                           <span className="contact-thread__unread">Reply</span>
                         ) : null}
+                        <span className="contact-thread__toggle" aria-hidden="true">
+                          {open ? 'Hide' : 'Open'}
+                          <span className="contact-thread__chevron">▾</span>
+                        </span>
                       </span>
                     </button>
                     {open && (
@@ -359,18 +362,21 @@ export default function ContactPage() {
                           </div>
                         ))}
                         <div className="contact-thread__composer">
-                          <textarea
-                            value={replyDraft[item.id] || ''}
-                            onChange={(e) =>
-                              setReplyDraft((prev) => ({
-                                ...prev,
-                                [item.id]: e.target.value,
-                              }))
-                            }
-                            rows={2}
-                            placeholder="Write a reply…"
-                            className="contact-input feedback-textarea"
-                          />
+                          <label className="contact-field contact-reply-field">
+                            <span>Reply</span>
+                            <textarea
+                              value={replyDraft[item.id] || ''}
+                              onChange={(e) =>
+                                setReplyDraft((prev) => ({
+                                  ...prev,
+                                  [item.id]: e.target.value,
+                                }))
+                              }
+                              rows={2}
+                              placeholder="Write a reply…"
+                              className="contact-input feedback-textarea"
+                            />
+                          </label>
                           <button
                             type="button"
                             className="btn btn-ghost"
@@ -392,9 +398,9 @@ export default function ContactPage() {
 
       {!session && (
         <p className="contact-signin">
-          <button type="button" onClick={() => router.push('/')}>
+          <Link href="/" className="contact-signin__link">
             Sign in
-          </button>{' '}
+          </Link>{' '}
           to see past messages in the app.
         </p>
       )}

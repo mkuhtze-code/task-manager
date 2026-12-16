@@ -29,6 +29,7 @@ export function ClaudeIntegrationSettings() {
   const [oauthGrants, setOauthGrants] = useState<OAuthGrant[]>([]);
   const [oauthLoading, setOauthLoading] = useState(true);
   const [oauthError, setOauthError] = useState('');
+  const [confirmRevokeId, setConfirmRevokeId] = useState('');
 
   const loadKeys = useCallback(async () => {
     setLoading(true);
@@ -106,6 +107,7 @@ export function ClaudeIntegrationSettings() {
 
   async function revokeKey(id: string) {
     if (busy) return;
+    setConfirmRevokeId('');
     setBusy(true);
     setError('');
     try {
@@ -183,7 +185,14 @@ export function ClaudeIntegrationSettings() {
             {keys.map((key) => (
               <article key={key.id} className="claude-settings-page__key" data-revoked={!!key.revoked_at}>
                 <div><strong>{key.name}</strong><small>Created {new Date(key.created_at).toLocaleDateString()} · {key.scopes.join(', ')}</small><small>{key.last_used_at ? 'Last used ' + new Date(key.last_used_at).toLocaleString() : 'Not used yet'} · Expires {key.expires_at ? new Date(key.expires_at).toLocaleDateString() : 'Never'}</small></div>
-                {key.revoked_at ? <span>Revoked</span> : <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void revokeKey(key.id)}>Revoke</button>}
+                {key.revoked_at ? <span>Revoked</span> : confirmRevokeId === key.id ? (
+                  <div className="claude-settings-page__key-actions">
+                    <button type="button" className="btn btn-danger" disabled={busy} onClick={() => void revokeKey(key.id)}>Confirm revoke</button>
+                    <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setConfirmRevokeId('')}>Cancel</button>
+                  </div>
+                ) : (
+                  <button type="button" className="btn btn-danger" disabled={busy} onClick={() => setConfirmRevokeId(key.id)}>Revoke</button>
+                )}
               </article>
             ))}
           </div>
