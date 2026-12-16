@@ -157,6 +157,14 @@ export default defineConfig({
       metadata: { theme: 'light', viewport: '390' },
       use: { viewport: { width: 390, height: 844 } },
     },
+    // Account and security rule checks set their own phone and desktop widths
+    // and both themes, with paired light/dark visual baselines.
+    {
+      name: 'account-security',
+      testMatch: /account-security\.spec\.ts/,
+      metadata: { theme: 'light', viewport: 'responsive' },
+      use: { viewport: { width: 1440, height: 900 } },
+    },
   ],
   webServer: process.env.VISUAL_BASE_URL
     ? undefined

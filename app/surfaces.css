@@ -5933,7 +5933,7 @@ a.selected-day-item:focus-visible {
 .account-portal .account-subnav-item {
   display: flex;
   align-items: center;
-  min-height: 42px;
+  min-height: 44px;
   padding: 0 11px;
   border: 1px solid transparent;
   border-radius: 4px;
@@ -6068,7 +6068,7 @@ a.selected-day-item:focus-visible {
 }
 .account-portal .account-input {
   width: 100%;
-  min-height: 43px;
+  min-height: 44px;
   padding: 9px 11px;
   border: 1px solid var(--line);
   border-radius: 5px;
@@ -6099,6 +6099,7 @@ a.selected-day-item:focus-visible {
 .account-portal .billing-feature-item.is-highlight {
   margin-inline: -8px;
   padding-inline: 8px;
+  border-left: 3px solid var(--family-accent);
   background: var(--family-accent-soft);
 }
 .account-portal .account-invoice-right { display: grid; justify-items: end; gap: 3px; color: var(--ink); font-size: 12px; font-weight: 680; }
@@ -6117,7 +6118,7 @@ a.selected-day-item:focus-visible {
     scrollbar-width: none;
   }
   .account-portal .account-subnav::-webkit-scrollbar { display: none; }
-  .account-portal .account-subnav-item { flex: 0 0 auto; min-height: 37px; padding-inline: 11px; white-space: nowrap; }
+  .account-portal .account-subnav-item { flex: 0 0 auto; min-height: 44px; padding-inline: 11px; white-space: nowrap; }
   .account-portal .account-main { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .account-portal .account-card-danger { grid-column: 1; }
 }

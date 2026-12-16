@@ -173,6 +173,26 @@
   text-decoration: none;
 }
 
+/* Done is the page's exit action, so every AppHeader treats it as a button. */
+.app-header .ins-nav-done {
+  min-width: 44px;
+  min-height: 44px;
+  justify-content: center;
+  padding: 0 16px;
+  border: 1px solid var(--steel);
+  border-radius: var(--radius-sm);
+  background: var(--steel);
+  color: var(--surface);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+.app-header .ins-nav-done:hover {
+  border-color: color-mix(in srgb, var(--steel) 80%, var(--ink));
+  background: color-mix(in srgb, var(--steel) 88%, var(--ink));
+}
+
 .ins-nav-dismiss {
   display: inline-flex;
   width: 44px;

@@ -183,8 +183,15 @@ function TeamBoardView({ board }: { board: TeamBoard }) {
                           {due ? ` · Due ${due}` : ''}
                         </span>
                       </span>
-                      <span className={`teams-home__chip teams-home__chip--${work.kind}`}>
-                        {latest ? latest.statusLabel : work.statusLabel}
+                      <span className="teams-home__fold-end">
+                        <span className={`teams-home__chip teams-home__chip--${work.kind}`}>
+                          {latest ? latest.statusLabel : work.statusLabel}
+                        </span>
+                        <span className="teams-home__fold-chevron" aria-hidden="true">
+                          <svg width="14" height="14" viewBox="0 0 20 20" fill="none">
+                            <path d="m5 7.5 5 5 5-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                          </svg>
+                        </span>
                       </span>
                     </summary>
                     <div className="teams-home__fold-body">
@@ -223,8 +230,15 @@ function TeamBoardView({ board }: { board: TeamBoard }) {
                           : offer.statusLabel}
                       </span>
                     </span>
-                    <span className="teams-home__chip teams-home__chip--task">
-                      {offer.statusLabel}
+                    <span className="teams-home__fold-end">
+                      <span className="teams-home__chip teams-home__chip--task">
+                        {offer.statusLabel}
+                      </span>
+                      <span className="teams-home__fold-chevron" aria-hidden="true">
+                        <svg width="14" height="14" viewBox="0 0 20 20" fill="none">
+                          <path d="m5 7.5 5 5 5-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                      </span>
                     </span>
                   </summary>
                   <div className="teams-home__fold-body">

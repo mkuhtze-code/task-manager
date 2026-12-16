@@ -86,13 +86,24 @@
 }
 
 .teams-home__setup-link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
   justify-self: start;
-  margin-top: 4px;
   color: var(--steel);
   font-size: 12px;
   font-weight: 650;
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+
+.teams-portal .btn {
+  min-height: 44px;
+}
+
+.teams-portal :is(button, a, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--steel);
+  outline-offset: 3px;
 }
 
 .teams-home__stats {
@@ -183,6 +194,27 @@
 
 .teams-home__fold[open] .teams-home__fold-summary {
   border-bottom: 1px solid var(--line);
+}
+
+.teams-home__fold-end {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 7px;
+}
+
+.teams-home__fold-chevron {
+  display: inline-flex;
+  color: var(--ink-muted);
+  transition: transform 160ms ease;
+}
+
+.teams-home__fold[open] .teams-home__fold-chevron {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .teams-home__fold-chevron { transition: none; }
 }
 
 .teams-home__fold-body {
@@ -399,14 +431,14 @@
 }
 
 .teams-home__work-actions .btn {
-  min-height: 42px;
+  min-height: 44px;
   padding-inline: 14px;
   font-size: 12px;
 }
 
 .teams-home__action-link {
   display: inline-flex;
-  min-height: 42px;
+  min-height: 44px;
   align-items: center;
   padding: 0 4px;
   color: var(--steel);
@@ -441,7 +473,7 @@
 
 .teams-home__input {
   width: 100%;
-  min-height: 42px;
+  min-height: 44px;
   padding: 8px 10px;
   border: 1px solid var(--line);
   border-radius: 9px;
@@ -451,6 +483,15 @@
   font-size: 13px;
 }
 
+.teams-home__input:disabled,
+.teams-home__file:disabled {
+  border-color: var(--line);
+  background: color-mix(in srgb, var(--steel) 12%, var(--paper));
+  color: var(--ink-muted);
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
 .teams-home__textarea {
   resize: vertical;
   line-height: 1.4;
@@ -458,6 +499,7 @@
 
 .teams-home__file {
   width: 100%;
+  min-height: 44px;
   color: var(--ink-muted);
   font: inherit;
   font-size: 12px;
@@ -470,7 +512,7 @@
 }
 
 .teams-home__form-actions .btn {
-  min-height: 42px;
+  min-height: 44px;
   padding-inline: 14px;
   font-size: 12px;
 }

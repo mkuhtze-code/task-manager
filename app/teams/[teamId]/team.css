@@ -112,7 +112,7 @@
 
 .team-portal .team-input {
   width: 100%;
-  min-height: 38px;
+  min-height: 44px;
   padding: 0 11px;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -133,9 +133,17 @@
   opacity: 0.8;
 }
 
+.team-portal .team-input:disabled {
+  border-color: var(--line);
+  background: color-mix(in srgb, var(--steel) 12%, var(--paper));
+  color: var(--ink-muted);
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
 .team-portal .team-invite-form .btn {
   flex: none;
-  min-height: 38px;
+  min-height: 44px;
   border-radius: 8px;
 }
 
@@ -230,12 +238,10 @@
   align-items: center;
   gap: 7px;
   min-width: 0;
-  overflow: hidden;
   color: var(--ink);
   font-size: 13px;
   font-weight: 680;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .team-portal .team-you {
@@ -251,11 +257,9 @@
 }
 
 .team-portal .team-member-email {
-  overflow: hidden;
   color: var(--ink-muted);
   font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .team-portal .team-member-side {
@@ -280,15 +284,15 @@
 }
 
 .team-portal .team-action {
-  min-height: 30px;
-  padding: 0 9px;
+  min-height: 44px;
+  padding: 0 10px;
   border: 1px solid var(--line);
   border-radius: 7px;
   background: var(--surface);
   color: var(--ink-muted);
   cursor: pointer;
   font: inherit;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 650;
 }
 
@@ -307,14 +311,16 @@
   transform: none;
 }
 
-.team-portal .team-action-danger {
-  color: #a94747;
+.team-portal .team-action-danger:not(:disabled) {
+  border-color: color-mix(in srgb, var(--danger) 48%, var(--line));
+  background: color-mix(in srgb, var(--danger) 7%, var(--surface));
+  color: var(--danger);
 }
 
 .team-portal .team-action-danger:hover:not(:disabled) {
-  border-color: #b34d4d;
-  background: color-mix(in srgb, #b34d4d 7%, var(--surface));
-  color: #8f3636;
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 13%, var(--surface));
+  color: var(--danger);
 }
 
 @media (max-width: 520px) {
@@ -361,8 +367,15 @@
 }
 
 .team-portal .team-home-link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  margin: -13px -4px;
+  padding-inline: 4px;
   color: var(--steel);
   font-weight: 650;
   text-decoration: underline;
   text-underline-offset: 2px;
+  vertical-align: middle;
 }

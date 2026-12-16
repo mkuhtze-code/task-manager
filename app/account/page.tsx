@@ -509,7 +509,7 @@ export default function AccountPage() {
                 {!deleteOpen ? (
                   <button
                     type="button"
-                    className="btn btn-ghost danger-btn"
+                    className="btn btn-ghost btn-danger"
                     onClick={() => setDeleteOpen(true)}
                   >
                     Delete account…
@@ -529,7 +529,7 @@ export default function AccountPage() {
                     <div className="account-actions">
                       <button
                         type="button"
-                        className="btn danger-btn-solid"
+                        className="btn btn-danger"
                         disabled={deleting}
                         onClick={() => void handleDeleteAccount()}
                       >
@@ -537,7 +537,7 @@ export default function AccountPage() {
                       </button>
                       <button
                         type="button"
-                        className="btn-text ux-button ux-button--quiet"
+                        className="btn btn-ghost"
                         onClick={() => {
                           setDeleteOpen(false);
                           setDeleteConfirmText('');
