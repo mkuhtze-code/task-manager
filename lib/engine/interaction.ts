@@ -74,6 +74,9 @@ function travelSliceFromInput(input: InteractionInput): TravelReasoningSlice | n
 function isQueryUtterance(text: string): boolean {
   const lower = text.toLowerCase();
   return (
+    /\b(?:what(?:'s| is)\s+next|what\s+next|what\s+comes\s+next|what\s+should\s+i\s+do\s+next|next\s+task)\b/i.test(
+      lower
+    ) ||
     /\b(?:have\s+i\s+got\s+time|do\s+i\s+have\s+time|can\s+i\s+(?:fit|make|go|see)|is\s+there\s+time|will\s+it\s+fit|should\s+i)\b/i.test(
       lower
     ) ||

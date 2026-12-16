@@ -76,6 +76,41 @@ export function answerFeasibility(
   options: { capacityMode?: 'visit' | 'task' } = {}
 ): InteractionAnswer {
   const facts: string[] = [...cycle.facts];
+  const asksNext =
+    /\b(?:what(?:'s| is)\s+next|what\s+next|what\s+should\s+i\s+do\s+next|what\s+do\s+i\s+do\s+next|what\s+comes\s+next|next\s+task)\b/i.test(
+      utterance
+    );
+  if (asksNext) {
+    const next = input.context.nextWork;
+    const nextFacts = [...facts, 'next_work_question'];
+    if (!next?.title) {
+      return {
+        text: "I do not have today's ranked work here, so I cannot say what comes next. Open Today to see the next task.",
+        fits: null,
+        evidence: [...nextFacts, 'next_work_unavailable'],
+        confidence: 'low',
+        fitState: null,
+        decision: null,
+        decisionTrace: null,
+      };
+    }
+    nextFacts.push(`next_task=${next.title}`);
+    if (next.windowLabel) nextFacts.push(`next_window=${next.windowLabel}`);
+    if (next.unknownEstimate) nextFacts.push('next_estimate_unknown');
+    if (next.unknownTravel) nextFacts.push('next_travel_unknown');
+    const detail = [next.title, next.windowLabel, ...(next.why ?? [])]
+      .filter(Boolean)
+      .join(' · ');
+    return {
+      text: `Next: ${detail}`,
+      fits: null,
+      evidence: nextFacts,
+      confidence: 'medium',
+      fitState: null,
+      decision: null,
+      decisionTrace: null,
+    };
+  }
   const travelCtx = input.context.travel;
   const onTrip = Boolean(travelCtx?.tripId);
   if (onTrip && travelCtx) {

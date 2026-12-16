@@ -14,13 +14,34 @@ type ReviewState =
         sequence: Array<{ id: string; title: string }>;
         baselineStatusCounts: Record<string, number>;
         projectedStatusCounts: Record<string, number>;
-        dateOnlyChanges?: Array<{ jobId: string; title: string; fromDate: string | null; toDate: string | null; note?: string; sourceDayJobs?: Array<{ id: string; name: string }>; destinationDayJobs?: Array<{ id: string; name: string }> }>;
+        dateOnlyChanges?: Array<{
+          jobId: string;
+          title: string;
+          fromDate: string | null;
+          toDate: string | null;
+          note?: string;
+          sourceDayJobs?: Array<{ id: string; name: string }>;
+          destinationDayJobs?: Array<{ id: string; name: string }>;
+          nextWorkChanges?: Array<{
+            date: string;
+            role: 'source' | 'destination';
+            before: { taskId: string; title: string; windowLabel: string; why: string[]; unknownEstimate: boolean; unknownTravel: boolean } | null;
+            after: { taskId: string; title: string; windowLabel: string; why: string[]; unknownEstimate: boolean; unknownTravel: boolean } | null;
+          }>;
+        }>;
       };
     };
 
 const labels: Record<string, string> = {
   clear: 'Clear', tight: 'Tight arrival', conflict: 'Conflict', unverifiable: 'Route or timing unknown',
 };
+
+type NextWorkSnapshot = { taskId: string; title: string; windowLabel: string; why: string[]; unknownEstimate: boolean; unknownTravel: boolean };
+
+function nextWorkText(snapshot: NextWorkSnapshot | null): string {
+  if (!snapshot) return 'No open task on this date.';
+  return [snapshot.title, snapshot.windowLabel, ...snapshot.why].filter(Boolean).join(' · ');
+}
 
 export default function TransitionImpactReviewDialog(props: {
   state: ReviewState;
@@ -67,6 +88,19 @@ export default function TransitionImpactReviewDialog(props: {
                 <div style={{ fontSize: 12, opacity: .7, marginTop: 4 }}>{change.note || 'The Job remains date-only and is not assigned a time.'}</div>
                 {change.sourceDayJobs?.length ? <div style={{ fontSize: 12, opacity: .7, marginTop: 6 }}>Other Jobs on source date: {change.sourceDayJobs.map((job) => job.name).join(', ')}</div> : null}
                 {change.destinationDayJobs?.length ? <div style={{ fontSize: 12, opacity: .7, marginTop: 4 }}>Other Jobs on destination date: {change.destinationDayJobs.map((job) => job.name).join(', ')}</div> : null}
+                {change.nextWorkChanges?.length ? (
+                  <div style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid rgba(26,41,51,.12)' }} data-testid="job-preview-next-work">
+                    <div style={{ fontSize: 11, letterSpacing: '.08em', textTransform: 'uppercase', opacity: .65, marginBottom: 6 }}>Next work · before → after</div>
+                    {change.nextWorkChanges.map((day) => (
+                      <div key={`${day.role}:${day.date}`} style={{ marginBottom: 8 }}>
+                        <div style={{ fontSize: 12, fontWeight: 650 }}>{day.role === 'source' ? 'Source day' : 'Destination day'} · {day.date}</div>
+                        <div style={{ fontSize: 12, opacity: .8, marginTop: 2 }}>Before: {nextWorkText(day.before)}</div>
+                        <div style={{ fontSize: 12, opacity: .8, marginTop: 2 }}>After: {nextWorkText(day.after)}</div>
+                      </div>
+                    ))}
+                    <div style={{ fontSize: 11, opacity: .65 }}>Only the Job date moves. Open tasks stay on their dates.</div>
+                  </div>
+                ) : null}
               </div>
             ))}
             <div style={{ display: 'grid', gap: 8 }}>

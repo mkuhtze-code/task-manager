@@ -8,6 +8,7 @@ import { DAY_SEGMENTS, type DayObjectCommitment } from '@/lib/today/dayObject';
 import { commitmentDurationMins, commitmentMinute, deriveDayObjectSegments, inferredDayPartMinute, isDayAnchorWorkRow, taskMinute } from '@/lib/today/dayObject';
 import { fmtClock, fmtMins, localDateStr } from '@/lib/timeFormat';
 import type { LiveDayPlan } from '@/lib/thinking/v3/liveDay';
+import type { NextOrderActionResult, NextWorkProjection } from '@/lib/nextTaskRules';
 import { isWaitingForTrigger, isPushedTaskWaiting, type Task } from '@/lib/taskTypes';
 import { deriveTodayCommitmentTransitions } from '@/lib/today/todayCommitmentTransitions';
 import { commitmentKindLabel } from '@/lib/commitments/project';
@@ -42,6 +43,9 @@ type Props = {
   focusTaskId?: string | null;
   commitments?: DayObjectCommitment[];
   liveDayPlan?: LiveDayPlan;
+  nextWork?: NextWorkProjection | null;
+  onNotThisOne?: (taskId: string) => Promise<NextOrderActionResult>;
+  onMoveTaskRank?: (taskId: string, direction: 'earlier' | 'later') => Promise<NextOrderActionResult>;
   onMoveTaskPeriod?: (taskId: string, period: PeriodId) => Promise<boolean>;
   onEditCommitment?: (meetingId: string) => void;
   onCapture?: (origin: { x: number; y: number }) => void;
@@ -85,7 +89,7 @@ const clockLabel = (value: string, timeLabel?: string) => {
   return fmtClock(`${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`);
 };
 
-export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWorkHours = false, isDesktop, rowProps, commitments = [], liveDayPlan, onMoveTaskPeriod, onEditCommitment, onCapture, captureOpen = false, isLoading = false, onCarry, onDismissMetadata, focusTaskId = null }: Props) {
+export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWorkHours = false, isDesktop, rowProps, commitments = [], liveDayPlan, nextWork, onNotThisOne, onMoveTaskRank, onMoveTaskPeriod, onEditCommitment, onCapture, captureOpen = false, isLoading = false, onCarry, onDismissMetadata, focusTaskId = null }: Props) {
   const viewedDate = localDateStr(new Date());
   const belongsOnViewedDay = (row: TodayTaskRowModel) => !row.task.surface_date || row.task.surface_date.slice(0, 10) <= viewedDate;
   const allDayWorkRows = useMemo(() => rowProps.rows.filter((row) => belongsOnViewedDay(row) && isDayAnchorWorkRow(row)), [rowProps.rows, viewedDate]);
@@ -131,6 +135,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
   const allDayCommitments = commitments.filter(item => item.all_day && localDateStr(new Date(item.start_at)) === viewedDate);
   const dayItemCount = periods.reduce((sum, period) => sum + itemCount(period), 0) + allDayCommitments.length + allDayWorkRows.length + placementItemCount + futureDueRows.length;
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [sheetStatus, setSheetStatus] = useState('');
   const [dragTaskId, setDragTaskId] = useState<string | null>(null);
   const [dragPeriodId, setDragPeriodId] = useState<PeriodId | null>(null);
   const [dropStatus, setDropStatus] = useState('');
@@ -346,6 +351,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
       quickSuppressClickRef.current = null;
       return;
     }
+    setSheetStatus('');
     setSelectedId(id);
   };
   const actions = selected ? selected.task : null;
@@ -372,7 +378,35 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
         return minute != null && minute >= period.range[0] && minute < period.range[1];
       })?.label ?? null
     : null;
-  const closeSheet = () => setSelectedId(null);
+  const closeSheet = () => {
+    setSelectedId(null);
+    setSheetStatus('');
+  };
+  const actionEvidence = selected?.nextEvidence ?? null;
+  const actionNextAfterId = actions ? nextWork?.nextAfterTaskIdById[actions.id] ?? null : null;
+  const actionNextAfterTitle = actionNextAfterId
+    ? rowProps.rows.find((row) => row.task.id === actionNextAfterId)?.task.text ?? null
+    : null;
+  const actionRankIndex = actions && nextWork ? nextWork.orderedIds.indexOf(actions.id) : -1;
+  const actionOrderedCount = nextWork?.orderedIds.length ?? 0;
+  const runOrderAction = async (action: () => Promise<NextOrderActionResult>) => {
+    if (actionLockRef.current) return;
+    actionLockRef.current = true;
+    setSheetStatus('');
+    let result: NextOrderActionResult;
+    try {
+      result = await action();
+    } catch {
+      result = { saved: false, message: 'Could not save that order. The list kept its order.' };
+    }
+    actionLockRef.current = false;
+    if (result.saved) {
+      setDropStatus(result.message);
+      closeSheet();
+    } else {
+      setSheetStatus(result.message);
+    }
+  };
   const moveSelectedTask = async (periodId: PeriodId) => {
     if (!actions || !onMoveTaskPeriod || actionLockRef.current) return;
     actionLockRef.current = true;
@@ -410,7 +444,8 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                 .filter((value): value is string => typeof value === 'string' && value.trim().length > 0)
                 .filter((value, index, values) => values.findIndex((candidate) => candidate.toLocaleLowerCase() === value.toLocaleLowerCase()) === index)
                 .filter((value) => !row.task.text.toLocaleLowerCase().includes(value.toLocaleLowerCase()));
-              const meta = [...facets, taskDuration(row)].filter(Boolean).join(' · ');
+              const nextAfter = row.nextEvidence?.nextAfterLabel;
+              const meta = [...facets, taskDuration(row), nextAfter ? `Next: ${nextAfter}` : null].filter(Boolean).join(' · ');
               const label = (row.task.estimate_mins ?? 0) >= 420 ? 'All-day' : 'Long-block';
               return (
               <Fragment key={row.task.id}>
@@ -534,6 +569,11 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                       );
                     }
                     const row = entry.row;
+                    const rowNext = row.nextEvidence ?? null;
+                    const isNextTask = Boolean(rowNext?.isNext);
+                    const nextWhy = isNextTask && rowNext
+                      ? [rowNext.windowLabel, ...rowNext.why].filter(Boolean).join(' · ')
+                      : null;
                     const arrival = arrivalLabel(row.task.id, Boolean(row.task.location_text));
                     const metadata = [taskTimeLabel(row), row.jobLabel, taskDuration(row), row.task.location_text, arrival].filter(Boolean);
                     const duplicateOfIds = liveDayPlan?.byId[row.task.id]?.duplicateOfIds ?? [];
@@ -543,13 +583,14 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                     return (
                       <Fragment key={entry.id}>
                         <div
-                          className={`today-period-board__task-line${focusTaskId === row.task.id ? ' is-focused' : ''}`}
+                          className={`today-period-board__task-line${focusTaskId === row.task.id ? ' is-focused' : ''}${isNextTask ? ' is-next' : ''}`}
                           data-task-id={row.task.id}
+                          data-next-task={isNextTask ? 'true' : undefined}
                         >
                         <button
                           type="button"
                           draggable={isDesktop && !!onMoveTaskPeriod && row.task.status !== 'done'}
-                          className={`today-period-board__task-row${dragTaskId === row.task.id ? ' is-dragging' : ''}${focusTaskId === row.task.id ? ' is-focused' : ''}${isPushedTaskWaiting(row.task) ? ' is-pushed' : ''}`}
+                          className={`today-period-board__task-row${dragTaskId === row.task.id ? ' is-dragging' : ''}${focusTaskId === row.task.id ? ' is-focused' : ''}${isPushedTaskWaiting(row.task) ? ' is-pushed' : ''}${isNextTask ? ' is-next' : ''}`}
                           data-status={row.task.status}
                           data-role={row.task.time_role ?? 'task'}
                           data-drop-settled={settledTaskId === row.task.id}
@@ -564,17 +605,19 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                         >
                           <span className={`today-period-board__task-state is-${row.task.status}`} aria-hidden="true" />
                           <span className="today-period-board__task-copy">
-                            <strong>{newFlag(row.task)}{row.task.text}</strong>
+                            <strong>{newFlag(row.task)}{isNextTask ? <span className="today-period-board__next-flag">NEXT</span> : null}{row.task.text}</strong>
                             <small>
                               {waitingFlag(row.task)}
-                              {isPushedTaskWaiting(row.task) && (metadata.length || duplicateOfIds.length) ? ' · ' : ''}
+                              {isPushedTaskWaiting(row.task) && (metadata.length || duplicateOfIds.length || rowNext?.nextAfterLabel) ? ' · ' : ''}
                               {metadata.join(' · ')}
+                              {rowNext?.nextAfterLabel ? <span className="today-period-board__next-after">{metadata.length ? ' · ' : ''}Next: {rowNext.nextAfterLabel}</span> : null}
+                              {nextWhy ? <span className="today-period-board__next-why"> · {nextWhy}</span> : null}
                               {duplicateOfIds.length ? (
                                 <span
                                   className="today-period-board__duplicate-flag"
                                   title={duplicateTitles.length ? `Possible duplicate of ${duplicateTitles.join(' and ')}` : 'Possible duplicate'}
                                 >
-                                  {metadata.length ? ' · ' : ''}Possible duplicate
+                                  {metadata.length || rowNext?.nextAfterLabel || nextWhy ? ' · ' : ''}Possible duplicate
                                 </span>
                               ) : null}
                             </small>
@@ -669,7 +712,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                   onClick={() => openTask(row.task.id)}
                 >
                   <span className={`today-period-board__task-state is-${row.task.status}`} aria-hidden="true" />
-                  <span className="today-period-board__task-copy"><strong>{newFlag(row.task)}{row.task.text}</strong><small>{waitingFlag(row.task)}{isPushedTaskWaiting(row.task) ? ' · ' : ''}{[row.jobLabel, taskDuration(row), row.task.location_text, liveDayPlan?.byId[row.task.id]?.reason].filter(Boolean).join(' · ')}</small></span>
+                  <span className="today-period-board__task-copy"><strong>{newFlag(row.task)}{row.nextEvidence?.isNext ? <span className="today-period-board__next-flag">NEXT</span> : null}{row.task.text}</strong><small>{waitingFlag(row.task)}{isPushedTaskWaiting(row.task) ? ' · ' : ''}{[row.jobLabel, taskDuration(row), row.task.location_text, liveDayPlan?.byId[row.task.id]?.reason, row.nextEvidence?.nextAfterLabel ? `Next: ${row.nextEvidence.nextAfterLabel}` : null, row.nextEvidence?.isNext ? [row.nextEvidence.windowLabel, ...row.nextEvidence.why].filter(Boolean).join(' · ') : null].filter(Boolean).join(' · ')}</small></span>
                   <span className="today-period-board__task-chevron" aria-hidden="true">›</span>
                 </button>
                 {acceptPushedButton(row.task)}
@@ -770,6 +813,13 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
               <div><span>PLACE</span><strong>{actions.location_text || 'No place set'}</strong></div>
               <div><span>MINUTES</span><strong>{selected ? taskDuration(selected) : 'Unknown'}</strong></div>
             </section>
+            {actionEvidence ? (
+              <p className="today-period-board__next-evidence" data-testid="today-task-next-evidence">
+                <strong>{actionEvidence.isNext ? 'NEXT' : 'WORK ORDER'}</strong>{' '}
+                {[actionEvidence.windowLabel, ...actionEvidence.why].filter(Boolean).join(' · ')}
+                {actionNextAfterTitle ? ` · Next: ${actionNextAfterTitle}` : ''}
+              </p>
+            ) : null}
             {actionDuplicateTitles.length ? (
               <p className="today-period-board__duplicate-note" role="status">
                 Possible duplicate of {actionDuplicateTitles.map((text) => `“${text}”`).join(' and ')}. Check both before you start.
@@ -784,6 +834,44 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                 <div className="today-task-sheet__placement" aria-label="Place task in a period">
                   <span>PLACE IN THE DAY</span>
                   <div>{PERIODS.map(period => <button key={period.id} type="button" onClick={() => void moveSelectedTask(period.id)}>{period.label}</button>)}</div>
+                </div>
+              ) : null}
+              {actions.status !== 'done' && !actionsWaiting && !isPushedTaskWaiting(actions) && (onNotThisOne || onMoveTaskRank) ? (
+                <div className="today-task-sheet__placement today-task-sheet__order" aria-label="Work order">
+                  <span>WORK ORDER</span>
+                  <div>
+                    {onNotThisOne ? (
+                      <button
+                        type="button"
+                        data-testid="task-sheet-not-this-one"
+                        disabled={!actionNextAfterId}
+                        onClick={() => void runOrderAction(() => onNotThisOne(actions.id))}
+                      >
+                        Not this one
+                      </button>
+                    ) : null}
+                    {onMoveTaskRank ? (
+                      <>
+                        <button
+                          type="button"
+                          data-testid="task-sheet-move-earlier"
+                          disabled={actionRankIndex <= 0}
+                          onClick={() => void runOrderAction(() => onMoveTaskRank(actions.id, 'earlier'))}
+                        >
+                          Move earlier
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="task-sheet-move-later"
+                          disabled={actionRankIndex < 0 || actionRankIndex >= actionOrderedCount - 1}
+                          onClick={() => void runOrderAction(() => onMoveTaskRank(actions.id, 'later'))}
+                        >
+                          Move later
+                        </button>
+                      </>
+                    ) : null}
+                  </div>
+                  {sheetStatus ? <p role="status" className="today-task-sheet__order-status">{sheetStatus}</p> : null}
                 </div>
               ) : null}
               <div className="today-task-sheet__secondary">

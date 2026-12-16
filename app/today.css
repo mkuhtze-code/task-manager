@@ -593,6 +593,42 @@
   background: color-mix(in srgb, var(--steel) 6%, transparent);
 }
 
+.today-period-board__next-flag {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 9px;
+  font-weight: 780;
+  letter-spacing: 0.06em;
+  line-height: 1.55;
+  vertical-align: 1px;
+}
+
+.today-period-board__task-line.is-next .today-period-board__task-row {
+  background: color-mix(in srgb, var(--steel) 5%, transparent);
+}
+
+.today-period-board__next-after {
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.today-period-board__next-why {
+  color: var(--ink-muted);
+}
+
+.today-period-board__next-evidence {
+  margin: 8px 0 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
 .today-period-board__new-flag,
 .today-period-board__waiting-flag,
 .today-day-object__task-new,
@@ -948,6 +984,30 @@ a.today-next-commitment strong { text-decoration: none; }
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
   margin-top: 6px;
+}
+
+.today-period-board__sheet-backdrop .today-task-sheet__order > div {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.today-period-board__sheet-backdrop .today-task-sheet__order button {
+  min-height: 44px;
+}
+
+.today-period-board__sheet-backdrop .today-task-sheet__order-status {
+  margin: 6px 0 0;
+  color: var(--today-hero-muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.today-period-board__sheet-backdrop .today-period-board__next-evidence {
+  border-color: rgba(255, 255, 255, 0.14);
+  color: var(--today-hero-muted);
+}
+
+.today-period-board__sheet-backdrop .today-period-board__next-evidence strong {
+  color: var(--today-hero-ink);
 }
 
 .today-period-board__sheet-backdrop .today-task-sheet__placement button,

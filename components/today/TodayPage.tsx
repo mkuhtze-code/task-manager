@@ -110,10 +110,15 @@ import {
   noteOpenRealityWindow,
   type RealityUpdate,
 } from '@/lib/realityCapture';
+import { planOverflowCarry } from '@/lib/dayFit';
 import {
-  planOverflowCarry,
-  sequenceOrderIdsForOpenTasks,
-} from '@/lib/dayFit';
+  buildNextTaskCommitments,
+  buildNextWorkProjection,
+  fetchNextTaskRules,
+  recordNextTaskPreference,
+  type NextOrderActionResult,
+  type NextTaskRule,
+} from '@/lib/nextTaskRules';
 import { buildLiveDayPlan } from '@/lib/thinking/v3/liveDay';
 import { buildMultiDayAllocation, type MultiDayAllocationDayInput } from '@/lib/thinking/v3/multiDay';
 import { estimateContextFrom, useTodayIntelligence } from '@/lib/today/useTodayIntelligence';
@@ -332,6 +337,7 @@ export function TodayPage() {
   const [workEnd, setWorkEnd] = useState('16:00');
   const [workDays, setWorkDays] = useState<number[]>(DEFAULT_WORK_DAYS);
   const [sortMode, setSortMode] = useState<SortMode>('capacity_first');
+  const [nextTaskRules, setNextTaskRules] = useState<NextTaskRule[]>([]);
   const [todayFitEodPolicy, setTodayFitEodPolicy] = useState<SequentialFitEodPolicy>('allow_start_carry');
 
   useEffect(() => {
@@ -841,6 +847,8 @@ export function TodayPage() {
      * run concurrently.
      */
 
+    const nextRulesPromise = fetchNextTaskRules(supabase, userId);
+
     const settingsPromise = supabase
       .from('user_settings')
       .select(
@@ -1009,6 +1017,7 @@ export function TodayPage() {
       { data: historyRows },
       { data: aliasRows },
       { data: doneJobRows },
+      nextRules,
     ] = await Promise.all([
       settingsPromise,
       meetingsPromise,
@@ -1021,7 +1030,9 @@ export function TodayPage() {
       historyPromise,
       aliasesPromise,
       doneJobsPromise,
+      nextRulesPromise,
     ]);
+    setNextTaskRules(nextRules ?? []);
 
     const detectedTimezone =
       typeof Intl !== 'undefined'
@@ -2747,6 +2758,31 @@ export function TodayPage() {
     .filter((task) => task.time_role === 'conditional')
     .sort((a, b) => a.order_index - b.order_index);
 
+  const nextWorkCommitments = [
+    ...buildNextTaskCommitments([
+      ...todayMeetings.map((meeting) => ({
+        title: meeting.text,
+        start_time: meeting.start_time,
+        duration_mins: meeting.duration_mins,
+      })),
+      ...calendarEvents.map((event) => ({
+        title: event.title,
+        start_at: event.start_at,
+        end_at: event.end_at,
+        all_day: event.all_day,
+      })),
+    ]),
+    ...travelDayCommitments.planning.map((item) => ({ start: item.start, end: item.end })),
+  ];
+  const rankedNextWork = buildNextWorkProjection({
+    tasks: schedulableVisibleTasks.filter((task) => task.status !== 'done'),
+    commitments: nextWorkCommitments,
+    rules: nextTaskRules,
+    now,
+    workStartMins: workStartMinutes,
+    workEndMins: workEndMinutes,
+  });
+
   let ordered: Task[];
   try {
     if (geoAware && currentBase.coords) {
@@ -2764,27 +2800,26 @@ export function TodayPage() {
       // geo_aware selected but no base configured — falls back to manual
       // order rather than pretending a route exists.
       ordered = [...sortTasks(schedulableVisibleTasks, 'manual'), ...conditionalVisibleTasks, ...futureDueVisibleTasks];
+    } else if (sortMode === 'capacity_first') {
+      const visibleById = new Map(schedulableVisibleTasks.map((task) => [task.id, task]));
+      const rankedTasks = rankedNextWork.orderedIds
+        .map((id) => visibleById.get(id))
+        .filter((task): task is Task => Boolean(task));
+      const rankedIds = new Set(rankedTasks.map((task) => task.id));
+      ordered = [
+        ...rankedTasks,
+        ...schedulableVisibleTasks.filter((task) => !rankedIds.has(task.id)),
+        ...conditionalVisibleTasks,
+        ...futureDueVisibleTasks,
+      ];
     } else {
-      const preferredOrderIds =
-        sortMode === 'capacity_first'
-          ? sequenceOrderIdsForOpenTasks({
-              openTasks: schedulableVisibleTasks.filter((t) => t.status !== 'done'),
-              history,
-              clusters,
-              runtime,
-              remainingWindowMins: taskCapacity,
-              commitments: [...dayCommitments, ...travelDayCommitments.planning],
-              now,
-              workEndMins: workEndMinutes,
-            })
-          : null;
       ordered = [
         ...sortTasks(
           schedulableVisibleTasks,
           sortMode,
           effectiveRemainingForTask,
           taskCapacity,
-          preferredOrderIds
+          null
         ),
         ...conditionalVisibleTasks,
         ...futureDueVisibleTasks,
@@ -2797,6 +2832,87 @@ export function TodayPage() {
   // Guard: weaveGeoOrder must never leave holes (visit-intent vs lat/lng mismatch).
   ordered = ordered.filter((t): t is Task => t != null && typeof t.id === 'string');
   const orderedIds = ordered.map((t) => t.id);
+
+  const openOrderedForNext = ordered.filter(
+    (task) => task.status !== 'done' && !futureDueIds.has(task.id) && task.time_role !== 'conditional'
+  );
+  const nextWork = buildNextWorkProjection({
+    tasks: openOrderedForNext,
+    commitments: nextWorkCommitments,
+    rules: nextTaskRules,
+    now,
+    workStartMins: workStartMinutes,
+    workEndMins: workEndMinutes,
+    lockOrderIds: openOrderedForNext.map((task) => task.id),
+  });
+
+  const upsertNextTaskRule = (rule: NextTaskRule) => {
+    setNextTaskRules((current) => [
+      rule,
+      ...current.filter(
+        (item) =>
+          item.id !== rule.id &&
+          !(item.before_task_id === rule.before_task_id && item.after_task_id === rule.after_task_id)
+      ),
+    ]);
+  };
+  const recordOrderPair = async (
+    beforeTaskId: string,
+    afterTaskId: string
+  ): Promise<NextOrderActionResult> => {
+    if (!session?.user?.id) return { saved: false, message: 'Sign in to save this order.' };
+    const before = tasks.find((task) => task.id === beforeTaskId);
+    const after = tasks.find((task) => task.id === afterTaskId);
+    if (!before || !after) return { saved: false, message: 'That task is no longer open.' };
+    const result = await recordNextTaskPreference(supabase, {
+      beforeTaskId,
+      afterTaskId,
+      beforeLabel: before.text,
+      afterLabel: after.text,
+    });
+    if (result.status === 'saved' && result.rule) {
+      upsertNextTaskRule(result.rule);
+      return {
+        saved: true,
+        message: `Saved. "${before.text}" now comes before "${after.text}".`,
+      };
+    }
+    if (result.status === 'conflict') {
+      return {
+        saved: false,
+        message:
+          result.message ||
+          `Kept the earlier order rule between "${before.text}" and "${after.text}".`,
+      };
+    }
+    return {
+      saved: false,
+      message: result.message || 'Could not save that order. The list kept its order.',
+    };
+  };
+  const handleNotThisOne = async (taskId: string): Promise<NextOrderActionResult> => {
+    const nextId = nextWork.nextAfterTaskIdById[taskId];
+    if (!nextId) return { saved: false, message: 'No other open task to put before this one.' };
+    return recordOrderPair(nextId, taskId);
+  };
+  const handleMoveTaskRank = async (
+    taskId: string,
+    direction: 'earlier' | 'later'
+  ): Promise<NextOrderActionResult> => {
+    const ids = nextWork.orderedIds;
+    const index = ids.indexOf(taskId);
+    if (index < 0) return { saved: false, message: 'That task is not in today’s order.' };
+    const targetId = ids[direction === 'earlier' ? index - 1 : index + 1];
+    if (!targetId) {
+      return {
+        saved: false,
+        message: direction === 'earlier' ? 'That task is already first.' : 'That task is already last.',
+      };
+    }
+    return direction === 'earlier'
+      ? recordOrderPair(taskId, targetId)
+      : recordOrderPair(targetId, taskId);
+  };
 
   const {
     routeDriveMins,
@@ -3016,6 +3132,7 @@ export function TodayPage() {
     remainingForTask,
     effectiveRemainingForTask,
     liveDayPlan,
+    nextWork,
     locatedIndexById,
     isRouteStop: (task) => isRouteStop(task, visitOpts),
     jobs,
@@ -3091,6 +3208,9 @@ export function TodayPage() {
         travelTripId={travelTodayContext?.tripId ?? null}
         travelTripName={travelTodayContext?.tripName ?? null}
         liveDayPlan={liveDayPlan}
+        nextWork={nextWork}
+        onNotThisOne={handleNotThisOne}
+        onMoveTaskRank={handleMoveTaskRank}
         taskLoadError={taskLoadError}
         overloaded={overloaded}
         outsideWorkHours={!isWorkDay}

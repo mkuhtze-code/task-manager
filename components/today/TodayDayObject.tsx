@@ -8,6 +8,7 @@ import { readDroppedEmail, type DroppedEmail } from '@/lib/capture/parseDroppedE
 import type { DayObjectCommitment } from '@/lib/today/dayObject';
 import type { LiveDayPlan } from '@/lib/thinking/v3/liveDay';
 import type { Task } from '@/lib/taskTypes';
+import type { NextOrderActionResult, NextWorkProjection } from '@/lib/nextTaskRules';
 
 
 const isInternalTaskDrag = (types: readonly string[]) => types.includes('application/x-dokkit-task');
@@ -40,6 +41,9 @@ type TodayDayObjectProps = {
   focusTaskId?: string | null;
   commitments?: DayObjectCommitment[];
   liveDayPlan?: LiveDayPlan;
+  nextWork?: NextWorkProjection | null;
+  onNotThisOne?: (taskId: string) => Promise<NextOrderActionResult>;
+  onMoveTaskRank?: (taskId: string, direction: 'earlier' | 'later') => Promise<NextOrderActionResult>;
   onEmailDrop?: (email: DroppedEmail) => void;
   onMoveTaskPeriod?: (taskId: string, period: 'morning' | 'midday' | 'afternoon' | 'evening') => Promise<boolean>;
   onEditCommitment?: (meetingId: string) => void;
@@ -58,6 +62,9 @@ export function TodayDayObject({
   rowProps,
   commitments = [],
   liveDayPlan,
+  nextWork,
+  onNotThisOne,
+  onMoveTaskRank,
   onEmailDrop,
   onMoveTaskPeriod,
   onEditCommitment,
@@ -140,6 +147,9 @@ export function TodayDayObject({
           rowProps={rowProps}
           commitments={commitments}
           liveDayPlan={liveDayPlan}
+          nextWork={nextWork}
+          onNotThisOne={onNotThisOne}
+          onMoveTaskRank={onMoveTaskRank}
           onMoveTaskPeriod={onMoveTaskPeriod}
           onEditCommitment={onEditCommitment}
           onCapture={onCapture}

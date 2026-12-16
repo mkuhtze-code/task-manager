@@ -2,6 +2,12 @@
 
 import { Fragment, type MutableRefObject, type ReactNode } from 'react';
 import { isPushedTaskWaiting, isWaitingForTrigger, type Subtask, type Task } from '@/lib/taskTypes';
+import type { NextTaskEvidence } from '@/lib/nextTaskRules';
+
+export type TodayTaskRowEvidence = NextTaskEvidence & {
+  isNext: boolean;
+  nextAfterLabel: string | null;
+};
 
 export type TodayTaskRowModel = {
   task: Task;
@@ -21,6 +27,7 @@ export type TodayTaskRowModel = {
   expanded: boolean;
   isLocated: boolean;
   locatedIdx: number;
+  nextEvidence?: TodayTaskRowEvidence | null;
 };
 
 export type TodayFigureMarksProps = {

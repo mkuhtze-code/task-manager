@@ -43,6 +43,14 @@ export type InteractionInput = {
       durationMins?: number | null;
     }>;
     remainingMinsToday?: number | null;
+    /** Shared ranked next task from the day model. Read-only; never a write. */
+    nextWork?: {
+      title: string;
+      windowLabel?: string | null;
+      why?: string[];
+      unknownEstimate?: boolean;
+      unknownTravel?: boolean;
+    } | null;
     openTaskCount?: number;
     todayDate?: string;
     visitDurationMins?: number | null;
