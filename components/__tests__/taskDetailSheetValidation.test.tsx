@@ -1,10 +1,13 @@
 // @vitest-environment happy-dom
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Task } from '@/lib/taskTypes';
+import type { Subtask, Task } from '@/lib/taskTypes';
 import { TaskDetailSheet } from '@/components/TaskDetailSheet';
 
-vi.mock('@/lib/supabaseClient', () => ({ supabase: {} }));
+const { updateEq } = vi.hoisted(() => ({ updateEq: vi.fn() }));
+vi.mock('@/lib/supabaseClient', () => ({
+  supabase: { from: () => ({ update: () => ({ eq: updateEq }) }) },
+}));
 vi.mock('@/lib/taskIntelligence', () => ({ explainEstimate: () => null }));
 vi.mock('@/lib/speech', () => ({ processCaptureSpeech: vi.fn() }));
 vi.mock('@/hooks/useCaptureSpeech', () => ({ textForCaptureField: (value: string) => value }));
@@ -22,7 +25,7 @@ vi.mock('@/components/ContextLine', () => ({ default: () => null }));
 vi.mock('@/components/TaskConnections', () => ({ TaskConnections: () => null }));
 vi.mock('@/components/TaskJobField', () => ({ TaskJobField: () => null }));
 
-function renderTaskDetail() {
+function renderTaskDetail(overrides: { subs?: Subtask[]; onSubtaskUpdated?: (taskId: string, subtask: Subtask) => void } = {}) {
   const props = {
     task: {
       id: 'task-1',
@@ -65,6 +68,7 @@ function renderTaskDetail() {
     subDraftTime: '',
     setSubDraftText: vi.fn(),
     setSubDraftTime: vi.fn(),
+    ...overrides,
   };
   const view = render(<TaskDetailSheet {...props} />);
   return { ...view, props };
@@ -72,6 +76,7 @@ function renderTaskDetail() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  updateEq.mockResolvedValue({ error: null });
 });
 
 describe('TaskDetailSheet validation recovery', () => {
@@ -171,5 +176,36 @@ describe('TaskDetailSheet validation recovery', () => {
     expect(screen.getByText('Could not read that time, try 15m, 1.5h, or 0m')).toBeTruthy();
     expect(props.onComplete).not.toHaveBeenCalled();
     expect(props.onClose).not.toHaveBeenCalled();
+  });
+
+  it('sends a renamed subtask back to the parent live list', async () => {
+    const onSubtaskUpdated = vi.fn();
+    const subtask: Subtask = {
+      id: 'sub-1',
+      task_id: 'task-1',
+      text: 'Old step',
+      mins: 15,
+      done: false,
+    };
+    renderTaskDetail({ subs: [subtask], onSubtaskUpdated });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit sub-task "Old step"' }));
+    fireEvent.change(screen.getByLabelText('Sub-task name'), {
+      target: { value: 'New step' },
+    });
+    fireEvent.change(screen.getByLabelText('Sub-task estimate'), {
+      target: { value: '20m' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() =>
+      expect(onSubtaskUpdated).toHaveBeenCalledWith('task-1', {
+        id: 'sub-1',
+        task_id: 'task-1',
+        text: 'New step',
+        mins: 20,
+        done: false,
+      })
+    );
   });
 });
