@@ -165,6 +165,14 @@ export default defineConfig({
       metadata: { theme: 'light', viewport: 'responsive' },
       use: { viewport: { width: 1440, height: 900 } },
     },
+    // Calendar, Connections, Incoming, Contact and Claude rule checks set their
+    // own phone and desktop widths and both themes, with paired visual baselines.
+    {
+      name: 'calendar-connections-incoming',
+      testMatch: /calendar-connections-incoming\.spec\.ts/,
+      metadata: { theme: 'light', viewport: 'responsive' },
+      use: { viewport: { width: 1440, height: 900 } },
+    },
   ],
   webServer: process.env.VISUAL_BASE_URL
     ? undefined

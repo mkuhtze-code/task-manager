@@ -6194,14 +6194,14 @@ a.selected-day-item:focus-visible {
 .connections-page .incoming-page__sender-row input {
   width: 100%;
   min-width: 0;
-  min-height: 43px;
+  min-height: 44px;
   padding: 9px 11px;
   border: 1px solid var(--line);
   border-radius: 5px;
   background: var(--paper);
   color: var(--ink);
 }
-.connections-page .incoming-page__sender-row .btn { min-height: 43px; border-radius: 5px; }
+.connections-page .incoming-page__sender-row .btn { min-height: 44px; border-radius: 5px; }
 .connections-page .incoming-page__notice { margin-top: 14px; }
 @media (max-width: 640px) {
   .connections-page .incoming-page__mailbox { grid-template-columns: minmax(0, 1fr); }
@@ -6981,4 +6981,201 @@ a.selected-day-item:focus-visible {
   .job-detail-surface .job-group-label {
     font-size: 11px;
   }
+}
+
+/* Batch 3 audit: Incoming, Connections and Claude controls keep 44px targets,
+   visible danger actions and clear disabled states. */
+.incoming-attention { min-height: 44px; }
+.incoming-page .btn { min-height: 44px; }
+.incoming-page__back {
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.incoming-page__attachments a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+}
+.incoming-page__attachments a:focus-visible {
+  outline: 2px solid var(--steel);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.incoming-page__proposal-select {
+  min-height: 44px;
+  align-items: center;
+}
+.incoming-page__proposal-select input { margin: 0; }
+.incoming-page__proposal-select:has(input:disabled) {
+  color: var(--ink-muted);
+  cursor: not-allowed;
+}
+.incoming-page__proposal-select input:disabled { cursor: not-allowed; }
+
+.connections-page .prefs-section {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.connections-page .prefs-section-label {
+  padding: 0 2px 5px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: .11em;
+  text-transform: uppercase;
+}
+.connections-page .settings-panel {
+  display: grid;
+  gap: 13px;
+  min-width: 0;
+  padding: clamp(15px, 2vw, 21px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--elevation-paper);
+}
+.connections-page .settings-panel-title {
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -.02em;
+}
+.connections-page .settings-help {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.connections-page .settings-label {
+  display: block;
+  margin-top: 2px;
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+.connections-page .settings-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  min-width: 0;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.connections-page .settings-row:last-child { border-bottom: 0; }
+.connections-page .settings-hint {
+  color: var(--ink-muted);
+  font-size: 10px;
+  overflow-wrap: anywhere;
+}
+.connections-page .settings-status {
+  padding: 10px 12px;
+  border-left: 3px solid var(--steel);
+  background: color-mix(in srgb, var(--steel) 7%, var(--surface));
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.connections-page .btn { min-height: 44px; }
+.connections-page .settings-panel input:not([type="checkbox"]):not([type="radio"]),
+.connections-page .settings-panel select { min-height: 44px; }
+.connections-page .drive-layout-editor {
+  background: color-mix(in srgb, var(--paper) 80%, var(--surface));
+}
+.connections-page .drive-tree-node__row { min-height: 44px; }
+.connections-page .drive-tree-node__row input { min-height: 44px; }
+.connections-page .drive-tree-node__row button,
+.connections-page .drive-layout-editor__toolbar button,
+.connections-page .drive-layout-editor__saved-row button { min-height: 44px; }
+.connections-page .drive-rule-builder input { min-height: 44px; }
+.connections-page .drive-tree-node__row button.btn-danger {
+  border-color: color-mix(in srgb, var(--danger) 50%, var(--line));
+  background: color-mix(in srgb, var(--danger) 8%, var(--surface));
+  color: var(--danger);
+  font-weight: 650;
+}
+.connections-page .drive-tree-node__row button.btn-danger:hover:not(:disabled) {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 14%, var(--surface));
+}
+.connections-page .drive-tree-node__row button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+.connections-page .drive-layout-editor__toolbar,
+.connections-page .drive-layout-editor__saved-row { flex-wrap: wrap; }
+.connections-page .incoming-page__notice a {
+  display: inline-flex;
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  margin: -13px -4px;
+  padding-inline: 4px;
+  vertical-align: middle;
+}
+
+.claude-settings-page .btn { min-height: 44px; }
+.claude-settings-page__create :is(input, select) { min-height: 44px; }
+.claude-settings-page__notice a {
+  display: inline-flex;
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  margin: -13px -4px;
+  padding-inline: 4px;
+  vertical-align: middle;
+}
+.claude-settings-page__key-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.claude-settings-page__key-actions .btn { flex: 1 1 auto; }
+.claude-review-page__evidence,
+.claude-review-page__warning,
+.claude-review-page__error,
+.claude-review-page__state { overflow-wrap: anywhere; }
+@media (max-width: 440px) {
+  .claude-settings-page__key-actions { width: 100%; }
+  .claude-settings-page__key-actions .btn { width: 100%; }
+}
+
+/* Calendar and other CaptureSheet entry points: reveal controls are real 44px buttons. */
+.capture-sheet .reveal-reminder-link {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.capture-sheet .reveal-reminder-link:hover {
+  border-color: var(--steel);
+  color: var(--steel);
+}
+.capture-sheet .reveal-reminder-link:focus-visible {
+  outline: 2px solid var(--steel);
+  outline-offset: 2px;
+}
+
+/* Quick action and team action sheets keep the close control at 44px. */
+.quick-actions .ins-nav-dismiss {
+  flex: 0 0 44px;
+  min-width: 44px;
+  min-height: 44px;
 }

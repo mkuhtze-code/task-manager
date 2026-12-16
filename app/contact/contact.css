@@ -393,21 +393,6 @@ textarea.contact-input {
   font-size: 12px;
 }
 
-.contact-signin button {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--steel);
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.contact-signin button:focus-visible {
-  outline: 2px solid var(--steel);
-  outline-offset: 3px;
-  border-radius: 3px;
-}
 
 @keyframes contact-rise {
   from {
@@ -450,4 +435,92 @@ textarea.contact-input {
   .contact-thread__message {
     transition: none;
   }
+}
+
+/* Batch 3 audit: 44px targets, visible labels and clear open/disabled states. */
+.contact-page .btn { min-height: 44px; }
+.contact-hero__read a {
+  display: inline-flex;
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  margin: -13px -4px;
+  padding-inline: 4px;
+  vertical-align: middle;
+}
+.contact-hero__read a:focus-visible {
+  outline: 2px solid var(--today-hero-ink);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.contact-anon {
+  min-height: 44px;
+  align-items: center;
+}
+.contact-anon input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+.contact-anon:has(input:disabled) {
+  opacity: .7;
+  cursor: not-allowed;
+}
+.contact-input:disabled {
+  border-color: var(--line);
+  background: color-mix(in srgb, var(--steel) 12%, var(--paper));
+  color: var(--ink-muted);
+  cursor: not-allowed;
+  opacity: .7;
+}
+.contact-thread__summary {
+  min-height: 44px;
+  border-radius: 6px;
+}
+.contact-thread__summary:focus-visible {
+  outline: 2px solid var(--steel);
+  outline-offset: 2px;
+}
+.contact-thread__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  color: var(--ink-muted);
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.contact-thread__chevron {
+  display: inline-block;
+  transition: transform 140ms ease;
+}
+.contact-thread__summary[aria-expanded='true'] .contact-thread__chevron {
+  transform: rotate(180deg);
+}
+.contact-reply-field { gap: 5px; }
+.contact-thread__composer .btn { min-height: 44px; }
+.contact-signin__link {
+  display: inline-flex;
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  margin: -13px -4px;
+  padding-inline: 4px;
+  color: var(--steel);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  vertical-align: middle;
+}
+.contact-signin__link:focus-visible {
+  outline: 2px solid var(--steel);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .contact-thread__chevron { transition: none; }
 }
