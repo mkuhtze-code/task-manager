@@ -318,8 +318,8 @@ Checked at 360 × 800, 360 × 640 and 1440 × 900, light and dark. States: captu
 | Where | Control | Looks like now | Meant to do | Result |
 | --- | --- | --- | --- | --- |
 | Today capture review card | Kind, Meeting title, Person, About, Day, Time, Job | Labelled fields on the same bordered card as tasks; Time empty shows “No fixed time”. | Review and change the one meeting before Add. | Pass. |
-| Meetings desktop header | Capture on Today | Primary link in the shared instrument header. | Open Today with Capture open. | Pass. |
-| Meetings phone | Shared Capture control | Same control and position as Today. | Open Capture without a Meetings entry form. | Pass. |
+| Meetings desktop header | Add meeting, Capture on Today | Primary bordered button, with a quiet secondary link beside it in the shared instrument header. | Open the New meeting form on Meetings with the shown day preset, or open Today with Capture open. | Pass. |
+| Meetings phone | Shared Add meeting control | Same control and position as Today, now labelled Add meeting. | Open the New meeting form directly on Meetings with the shown or selected day preset. | Pass. |
 | Commitment edit sheet (`MeetingEditSheet`) | Date and Time (optional) | Two bordered controls; an empty Time keeps the day-only state. | Edit a meeting from Today or Meetings; adding a time makes it timed. | Pass. |
 | Today and Meetings day-only row | No fixed time | Quiet label where a clock time normally sits. | Show a day-only meeting on its day without a fixed clock time. | Pass. |
 | Day-only capacity | Day-only commitments | No capacity subtraction and no unplaced fixed block. | Keep day-only meetings out of fixed-time capacity maths. | Pass. |

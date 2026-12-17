@@ -16,7 +16,9 @@ describe('R3 Jobs and Meetings composition contract',()=>{
     expect(jp).toContain('canCreate={canJobs}');
     expect(jp).toContain("registerDesktopPrimaryAction('New job'");
   });
-  it('links Capture on Today on desktop and preserves Meetings pulse',()=>{
+  it('keeps Add meeting primary and Capture on Today secondary on desktop and preserves Meetings pulse',()=>{
+    expect(mi).toContain('meetings-add-primary');
+    expect(mi).toContain('Add meeting');
     expect(mi).toContain('meetings-capture-link');
     expect(mi).toContain('Capture on Today');
     expect(mi).toContain('liveCount');
@@ -24,9 +26,10 @@ describe('R3 Jobs and Meetings composition contract',()=>{
     expect(mi).toContain('upcomingCount');
     expect(mi).toContain('flexibleCount');
     expect(mp).toContain('<MeetingsInstrument');
+    expect(mp).toContain('canCreate={isDesktop ? canMeetings : false}');
     expect(mp).toContain('canCapture={isDesktop ? canMeetings : false}');
     expect(mp).toContain('meeting-pulse');
-    expect(mp).toContain("registerDesktopPrimaryAction('Capture on Today'");
+    expect(mp).toContain("registerDesktopPrimaryAction('Add meeting'");
   });
   it('uses one shared settings menu in the shell',()=>{
     expect(chrome).toContain('<GearMenu');

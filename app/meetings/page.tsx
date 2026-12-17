@@ -19,6 +19,12 @@ import { localDateStr } from '@/lib/timeFormat';
 import SurfaceDatePicker from '@/components/SurfaceDatePicker';
 import { ExperienceFilterBar } from '@/components/ExperienceFilterBar';
 import { buildMeetingsSurfaceModel } from '@/lib/meetings/meetingSurface';
+import {
+  NewMeetingSheet,
+  type NewMeetingPayload,
+} from '@/components/MeetingSheets';
+import { commitMeetingCreate } from '@/lib/offline/entityBridges';
+import { mutationNotice, retryQueuedMutations } from '@/lib/offline/recovery';
 import { useEntitlements } from '@/hooks/useEntitlements';
 import { useProRedirect } from '@/hooks/useProRedirect';
 import { useNow } from '@/hooks/useNow';
@@ -58,6 +64,8 @@ export default function MeetingsHome() {
   const [openActionsByMeeting, setOpenActionsByMeeting] = useState<
     Record<string, number>
   >({});
+  const [newMeetingOpen, setNewMeetingOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [listFilter, setListFilter] =
     useState<MeetingsListFilter>('all');
   const [search, setSearch] = useState('');
@@ -91,8 +99,8 @@ export default function MeetingsHome() {
 
   useEffect(() => {
     if (!canMeetings) return;
-    return registerDesktopPrimaryAction('Capture on Today', () => router.push('/?capture=1'));
-  }, [canMeetings, router]);
+    return registerDesktopPrimaryAction('Add meeting', () => setNewMeetingOpen(true));
+  }, [canMeetings]);
 
   useProRedirect(
     !entLoading && Boolean(session),
@@ -192,6 +200,59 @@ export default function MeetingsHome() {
   useEffect(() => {
     if (session) load();
   }, [session?.user?.id, load]);
+
+  async function createMeeting(payload: NewMeetingPayload) {
+    if (!canMeetings || !session?.user?.id) return;
+    const persist = async () => {
+      setSaving(true);
+      setError(null);
+      setNotice(null);
+      try {
+        const result = await commitMeetingCreate({
+          userId: session.user.id,
+          fields: {
+            text: payload.text, kind: payload.kind, durationMins: payload.durationMins,
+            startTime: payload.startTime, plannedDate: payload.plannedDate,
+            jobId: payload.jobId, locationText: payload.locationText,
+            lat: payload.lat, lng: payload.lng,
+            notes: payload.notes || null,
+            participants: payload.participants,
+          },
+        });
+        if (result.state === 'failed' || !result.data) {
+          console.error('Meeting insert failed', result.error);
+          setError(result.error === 'Meetings requires a Dokkit plan' ? 'Meetings requires a Dokkit plan' : "Couldn't record the meeting");
+          setNotice(mutationNotice(result, 'The meeting'));
+          return false;
+        }
+        setNewMeetingOpen(false);
+        if (result.state === 'queued') {
+          // No server id exists yet, so there is no detail route to open. Try
+          // the queue now so a short outage clears without a reload.
+          setNotice(mutationNotice(result, 'The meeting'));
+          void retryQueuedMutations(session.user.id);
+          return true;
+        }
+        router.push(`/meetings/${result.data.id}`);
+        return true;
+      } catch (e) {
+        console.error('Meeting insert failed', e);
+        setError("Couldn't record the meeting");
+        return false;
+      } finally {
+        setSaving(false);
+      }
+    };
+    if (payload.startTime) {
+      await transitionReview.reviewBeforeCommit(undefined, {
+        operation: 'create', proposalId: `meeting-${Date.now()}`, kind: 'meeting',
+        title: payload.text, startAt: payload.startTime, durationMins: payload.durationMins,
+        place: payload.locationText,
+      }, persist);
+      return;
+    }
+    await persist();
+  }
 
   const jobName = useCallback(
     (id: string | null): string | null =>
@@ -438,7 +499,7 @@ export default function MeetingsHome() {
           </DesktopWorkspaceSlot>
         </>
       ) : null}
-      <MeetingsInstrument liveCount={surface.live.length} todayCount={surface.today.length} upcomingCount={surface.upcoming.length} flexibleCount={surface.flexible.length} pastCount={surface.past.length} pulseMeta={surface.pulseMeta || null} pulseAttention={surface.pulseAttention} canCapture={isDesktop ? canMeetings : false} />
+      <MeetingsInstrument liveCount={surface.live.length} todayCount={surface.today.length} upcomingCount={surface.upcoming.length} flexibleCount={surface.flexible.length} pastCount={surface.past.length} pulseMeta={surface.pulseMeta || null} pulseAttention={surface.pulseAttention} canCreate={isDesktop ? canMeetings : false} onCreate={isDesktop ? () => setNewMeetingOpen(true) : undefined} canCapture={isDesktop ? canMeetings : false} />
 
       {!isDesktop && !loading ? (
         <section className="meeting-pulse" aria-label="Meeting pulse">
@@ -554,7 +615,15 @@ export default function MeetingsHome() {
       {!isDesktop ? <SurfaceTransitionPanel assessment={transitionContext.assessment} loading={transitionContext.loading} error={transitionContext.error} day={transitionDay} surface="meetings" /> : null}
 
       {transitionReview.dialog}
-
+      {newMeetingOpen ? (
+        <NewMeetingSheet
+          saving={saving}
+          jobs={jobs}
+          initialDate={selectedDate ?? undefined}
+          onClose={() => setNewMeetingOpen(false)}
+          onCreate={createMeeting}
+        />
+      ) : null}
 
     </div>
   );
