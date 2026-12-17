@@ -87,6 +87,13 @@ export default defineConfig({
       metadata: { theme: 'light', viewport: 'responsive' },
       use: { viewport: { width: 1440, height: 900 } },
     },
+    // Desktop batch 1: layout and overlay regressions outside the phone matrix.
+    {
+      name: 'desktop-batch-1',
+      testMatch: /desktop-batch-1\.spec\.ts/,
+      metadata: { theme: 'light', viewport: 'responsive' },
+      use: { viewport: { width: 1440, height: 900 } },
+    },
     // The Meetings layer sets its own phone and wide widths per test.
     {
       name: 'meetings-layer',

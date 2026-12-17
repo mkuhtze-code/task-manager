@@ -2563,39 +2563,6 @@ export function TodayPage() {
     noteOpenRealityWindow(localDateStr(now), tasksForRealityCheck(tasks).length);
   }, [session, tasks, workEnd, workStart, workDays]);
 
-  if (!session) return null;
-
-
-
-  if (showOnboarding) {
-    return (
-      <OnboardingScreen
-        workStart={workStart}
-        setWorkStart={setWorkStart}
-        workEnd={workEnd}
-        setWorkEnd={setWorkEnd}
-        workDays={workDays}
-        onToggleWorkDay={toggleWorkDay}
-        homeLocation={homeLocation}
-        setHomeLocation={setHomeLocation}
-        onHomeSelected={handleHomeSelected}
-        workLocation={workLocation}
-        setWorkLocation={setWorkLocation}
-        onWorkSelected={handleWorkSelected}
-        onboardSaving={onboardSaving}
-        onComplete={completeOnboarding}
-      />
-    );
-  }
-
-  function remainingForTask(t: Task): number {
-    return remainingForTaskPure(t, subtasksByTask, now.getTime());
-  }
-
-  function effectiveRemainingForTask(t: Task): number {
-    return effectiveRemainingForTaskPure(t, subtasksByTask, history, clusters, runtime, now.getTime());
-  }
-
   // Capture draft commits and other unrelated Today state changes should not
   // rerun the calendar/capacity projection. Its inputs are stable while the
   // user types; recompute only when planning inputs or the clock snapshot change.
@@ -2753,6 +2720,39 @@ export function TodayPage() {
     calendarEvents,
     travelStopsToday,
   ]);
+
+  if (!session) return null;
+
+
+
+  if (showOnboarding) {
+    return (
+      <OnboardingScreen
+        workStart={workStart}
+        setWorkStart={setWorkStart}
+        workEnd={workEnd}
+        setWorkEnd={setWorkEnd}
+        workDays={workDays}
+        onToggleWorkDay={toggleWorkDay}
+        homeLocation={homeLocation}
+        setHomeLocation={setHomeLocation}
+        onHomeSelected={handleHomeSelected}
+        workLocation={workLocation}
+        setWorkLocation={setWorkLocation}
+        onWorkSelected={handleWorkSelected}
+        onboardSaving={onboardSaving}
+        onComplete={completeOnboarding}
+      />
+    );
+  }
+
+  function remainingForTask(t: Task): number {
+    return remainingForTaskPure(t, subtasksByTask, now.getTime());
+  }
+
+  function effectiveRemainingForTask(t: Task): number {
+    return effectiveRemainingForTaskPure(t, subtasksByTask, history, clusters, runtime, now.getTime());
+  }
 
   const dayVisibleTasks = visibleTasks.filter((task) => todayAssignedIds.has(task.id));
 
@@ -3288,7 +3288,7 @@ export function TodayPage() {
 
   return (
     <div
-      className={`app-shell${!isDesktop ? " today-redesign-page" : ""}${isDesktop && openTask ? " has-desk-detail" : ""}`}
+      className={`app-shell today-desk-page${!isDesktop ? " today-redesign-page" : ""}${isDesktop && openTask ? " has-desk-detail" : ""}`}
     >
       <TodayHeaderBridge
         overloaded={overloaded}

@@ -510,6 +510,15 @@ async function auditDayDialState(page: Page, tag: string) {
 
 async function closeDialogs(page: Page) {
   for (let i = 0; i < 5; i += 1) {
+    const detailPane = page.getByRole('region', { name: 'Task detail' });
+    if (await detailPane.isVisible().catch(() => false)) {
+      const closeDetail = detailPane.getByRole('button', { name: 'Close' }).first();
+      if (await closeDetail.isVisible().catch(() => false)) {
+        await closeDetail.click({ force: true, timeout: 2000 }).catch(() => {});
+        await page.waitForTimeout(200);
+        continue;
+      }
+    }
     const dialog = page.locator('[role="dialog"]:visible').first();
     if (!(await dialog.isVisible().catch(() => false))) break;
     const dismiss = dialog.locator('.ins-nav-dismiss, .sheet-dismiss, button[aria-label="Close"]').first();

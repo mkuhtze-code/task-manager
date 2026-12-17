@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { usePathname, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
 
@@ -224,25 +225,28 @@ export default function DesktopQuickSwitcher() {
   }
 
   return (
-    <div className="desk-quick-switcher">
-      <button
-        ref={triggerRef}
-        type="button"
-        className="desk-quick-switcher__trigger"
-        onClick={() => setOpen(true)}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-keyshortcuts="Control+K Meta+K"
-      >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-          <circle cx="10.8" cy="10.8" r="6.8" />
-          <path d="m16 16 5 5" />
-        </svg>
-        <span>Jump to…</span>
-        <kbd>Ctrl / ⌘ K</kbd>
-      </button>
+    <>
+      <div className="desk-quick-switcher">
+        <button
+          ref={triggerRef}
+          type="button"
+          className="desk-quick-switcher__trigger"
+          onClick={() => setOpen(true)}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          aria-keyshortcuts="Control+K Meta+K"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <circle cx="10.8" cy="10.8" r="6.8" />
+            <path d="m16 16 5 5" />
+          </svg>
+          <span>Jump to…</span>
+          <kbd>Ctrl / ⌘ K</kbd>
+        </button>
+      </div>
 
-      {open ? (
+      {open && typeof document !== 'undefined'
+        ? createPortal(
         <div
           className="desk-quick-switcher__backdrop"
           onMouseDown={(event) => {
@@ -315,8 +319,10 @@ export default function DesktopQuickSwitcher() {
               <span><kbd>Esc</kbd> Close</span>
             </footer>
           </section>
-        </div>
-      ) : null}
-    </div>
+        </div>,
+            document.body
+          )
+        : null}
+    </>
   );
 }

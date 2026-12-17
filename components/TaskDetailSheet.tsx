@@ -2,6 +2,7 @@
 import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { Subtask, Task, TaskContext } from '@/lib/taskTypes';
 import type { Job } from '@/lib/jobTypes';
 import { fmtClock, fmtMins, fmtSurfaceDate, parseMins } from '@/lib/timeFormat';
@@ -1232,7 +1233,7 @@ export function TaskDetailSheet(props: {
   ) : null;
 
   if (isPane) {
-    return (
+    const pane = (
       <div
         className="desk-pane-detail"
         ref={dialogRef}
@@ -1493,6 +1494,10 @@ export function TaskDetailSheet(props: {
         </div>
       </div>
     );
+    // Portal the desktop inspector to the document so it is never trapped in
+    // the scrolling Today board or below the fold. It stays a non-modal pane:
+    // the day remains visible and usable beside it.
+    return typeof document !== 'undefined' ? createPortal(pane, document.body) : pane;
   }
 
   /* ── Mobile sheet ─────────────────────────────────────────────── */

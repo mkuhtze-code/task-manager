@@ -40,6 +40,8 @@ export default function AppChrome({
   const { headerProps } = useTodayHeaderState();
   const pathname = usePathname();
   const lens = lensForPath(pathname);
+  const isAdminRoute = pathname === '/admin' || pathname.startsWith('/admin/');
+  const signedIn = Boolean(session?.user?.id);
   const isTeamsHome = pathname === '/teams';
   const hasMobileDock = Boolean(session?.user?.id && (lens !== null || pathname.startsWith('/incoming'))) || Boolean(isTeamsHome && session?.user?.id);
   const [primaryAction, setPrimaryAction] = useState(() => getDesktopPrimaryAction());
@@ -68,6 +70,19 @@ export default function AppChrome({
 
   // These pages already carry a gear menu: AppHeader on the settings pages.
   // The shell does not add a second one.
+
+  // Admin owns its own layout, top bar and sidebar. It must not be nested in
+  // the Dokkit app rail.
+  if (isAdminRoute) {
+    return <>{children}</>;
+  }
+
+  // Signed-out desktop pages (login, welcome, reset) stand alone on the paper
+  // background. They must never show the signed-in rail, settings or log out.
+  // Phone keeps its existing frame so page padding and layout stay unchanged.
+  if (!signedIn && isDesktop) {
+    return <div className="auth-standalone">{children}</div>;
+  }
 
   if (isDesktop) {
     return (

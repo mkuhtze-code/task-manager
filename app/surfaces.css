@@ -3073,12 +3073,13 @@
 }
 
 .desk-sidebar {
+  padding: 12px;
   background: var(--paper);
   border-right-color: var(--line);
 }
 
 .desk-sidebar-brand {
-  min-height: 48px;
+  min-height: 36px;
   color: var(--ink);
   font-size: var(--text-sm);
   font-weight: 700;
@@ -3173,13 +3174,13 @@
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: var(--space-2);
-  padding: var(--space-2) 0 var(--space-3);
+  gap: 4px;
+  padding: 0 0 8px;
 }
 
 .desk-product-nav--rail .desk-product-brand {
-  min-height: 44px;
-  padding-inline: var(--space-3);
+  min-height: 36px;
+  padding: 4px 10px;
   color: var(--ink);
   font-size: 16px;
   font-weight: 750;
@@ -3190,14 +3191,14 @@
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 4px;
+  gap: 2px;
 }
 
 .desk-product-nav--rail .desk-product-tab {
   width: 100%;
-  min-height: 44px;
+  min-height: 36px;
   justify-content: flex-start;
-  padding-inline: var(--space-3);
+  padding-inline: 10px;
   text-align: left;
 }
 
@@ -3216,8 +3217,17 @@
 }
 
 .desk-sidebar > .desk-sidebar-brand {
-  margin-top: var(--space-3);
-  padding-inline: var(--space-3);
+  margin-top: 8px;
+  padding: 4px 10px;
+}
+
+.desk-sidebar-nav,
+.desk-sidebar .desk-nav-group {
+  gap: 2px;
+}
+
+.desk-sidebar-tools {
+  padding-top: 8px;
 }
 
 @media (max-width: 767px) {
