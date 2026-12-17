@@ -968,7 +968,7 @@ test('phone: focus rings are visible on the detail controls in light and dark', 
 
 /* ------------------------------------------------------------------ */
 
-test('wide: a day-only meeting shows No fixed time and Capture on Today links to Today capture', async ({ page }) => {
+test('wide: Add meeting opens the form with today preset and Capture on Today links to Today capture', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const dayOnly = {
     ...withIsoTimes[0],
@@ -986,12 +986,76 @@ test('wide: a day-only meeting shows No fixed time and Capture on Today links to
   await gotoSurface(page, '/app/meetings');
   await expect(page.locator('body')).toContainText('Call Sam');
   await expect(page.locator('body')).toContainText('No fixed time');
+  const add = page.locator('[data-testid="meetings-add-primary"]');
+  await expect(add).toBeVisible();
+  await expect(add).toContainText('Add meeting');
   const capture = page.locator('[data-testid="meetings-capture-link"]');
   await expect(capture).toBeVisible();
   await expect(capture).toHaveText('Capture on Today');
   await settleChrome(page, true);
   await expect(page).toHaveScreenshot('meetings-day-only-wide.png');
+
+  await add.click();
+  const dialog = page.getByRole('dialog', { name: 'New meeting' });
+  await expect(dialog).toBeVisible();
+  await expect(page).toHaveURL(/\/app\/meetings$/);
+  await expect(dialog.getByLabel('Description')).toBeVisible();
+  await dialog.getByRole('button', { name: /Time, place, job and notes/ }).click();
+  await expect(dialog.getByLabel('Date')).toHaveValue('2026-03-02');
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
   await capture.click();
   await expect(page).toHaveURL(/\/app\?capture=1$/);
   await expect(page.locator('.capture-sheet')).toBeVisible();
+});
+
+test('phone: the Add meeting control opens the meeting form on Meetings with the selected day', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await stubBackend(page, { meetings: withIsoTimes });
+  await preparePage(page, 'light');
+  await gotoSurface(page, '/app/meetings');
+  await expect(page.locator('body')).toContainText('Survey with the Bramble builder');
+  await settleChrome(page, true);
+
+  await page.getByRole('button', { name: 'Select date' }).click();
+  await page.getByLabel('Jump to date').fill('2026-03-05');
+  await expect(page.getByRole('dialog', { name: 'Choose a date' })).toHaveCount(0);
+
+  const pill = page.locator('[data-testid="surface-capture-primary"]');
+  await expect(pill).toBeVisible();
+  await expect(pill).toHaveText('Add meeting');
+  await pill.click();
+
+  await expect(page).toHaveURL(/\/app\/meetings$/);
+  const dialog = page.getByRole('dialog', { name: 'New meeting' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByLabel('Description')).toBeVisible();
+  await dialog.getByRole('button', { name: /Time, place, job and notes/ }).click();
+  await expect(dialog.getByLabel('Date')).toHaveValue('2026-03-05');
+
+  let posted: Record<string, unknown> | null = null;
+  await page.route('**/api/meetings', async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    posted = route.request().postDataJSON() as Record<string, unknown>;
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        id: 'm4000000-0000-4000-8000-000000000001',
+        text: 'Call Sam', kind: 'call', status: 'scheduled', duration_mins: 30,
+        start_time: null, planned_date: '2026-03-05', source: 'manual',
+        updated_at: '2026-03-02T09:00:00.000Z',
+      }),
+    });
+  });
+  await dialog.getByLabel('Description').fill('Call Sam');
+  await dialog.getByLabel('Type').selectOption('call');
+  await page.getByRole('dialog').getByRole('button', { name: 'Add call' }).click();
+  await expect.poll(() => posted).not.toBeNull();
+  expect(posted).toMatchObject({
+    text: 'Call Sam', kind: 'call', durationMins: 30,
+    startTime: null, plannedDate: '2026-03-05',
+  });
+  await expect(page).toHaveURL(/\/app\/meetings\/m4000000-0000-4000-8000-000000000001$/);
 });

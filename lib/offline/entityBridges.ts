@@ -92,10 +92,14 @@ export type MeetingCreateFields = {
   kind?: string | null;
   durationMins: number;
   startTime: string | null;
+  plannedDate?: string | null;
   jobId: string | null;
   locationText?: string | null;
   lat?: number | null;
   lng?: number | null;
+  notes?: string | null;
+  details?: Record<string, unknown> | null;
+  participants?: string[];
 };
 
 function meetingRow(
@@ -110,11 +114,14 @@ function meetingRow(
     kind: fields.kind ?? null,
     duration_mins: fields.durationMins,
     start_time: fields.startTime,
+    planned_date: fields.plannedDate ?? null,
     status: fields.startTime ? 'scheduled' : 'planned',
     job_id: fields.jobId,
     location_text: fields.locationText ?? null,
     lat: fields.lat ?? null,
     lng: fields.lng ?? null,
+    notes: fields.notes ?? null,
+    details: fields.details ?? {},
     source: 'manual',
   };
 }
@@ -139,10 +146,14 @@ export async function commitMeetingCreate(input: {
         kind: input.fields.kind,
         durationMins: input.fields.durationMins,
         startTime: input.fields.startTime,
+        plannedDate: input.fields.plannedDate ?? null,
         jobId: input.fields.jobId,
         locationText: input.fields.locationText,
         lat: input.fields.lat,
         lng: input.fields.lng,
+        notes: input.fields.notes ?? null,
+        details: input.fields.details ?? {},
+        participants: input.fields.participants ?? [],
       });
       if (!json?.id) {
         const error = new Error(String(json?.error || 'Could not record the meeting'));

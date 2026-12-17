@@ -2885,6 +2885,9 @@
 .ins-surface-instrument__command-context{color:var(--ink-muted);font-size:9px;font-weight:760;letter-spacing:.12em;line-height:1.2}
 .ins-surface-instrument__action{min-height:42px;flex:0 0 auto;padding:0 15px;border:1px solid var(--steel);border-radius:7px;background:var(--steel);color:white;font-size:13px;font-weight:720;box-shadow:0 3px 8px color-mix(in srgb,var(--steel) 22%,transparent)}
 .ins-surface-instrument__action span{margin-right:5px;font-size:16px;line-height:1}
+.ins-surface-instrument__actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex:0 0 auto;min-width:0}
+.ins-surface-instrument__secondary{display:inline-flex;align-items:center;min-height:44px;padding:0 13px;border:1px solid rgba(255,255,255,.34);border-radius:7px;background:rgba(255,255,255,.08);color:#f4f7fb;font-size:13px;font-weight:650;text-decoration:none;white-space:nowrap}
+.ins-surface-instrument__secondary:hover{border-color:rgba(255,255,255,.7);background:rgba(255,255,255,.14)}
 .ins-surface-instrument--meetings:before{background:color-mix(in srgb,var(--steel) 74%,var(--ink))}
 .ins-surface-instrument--travel:before{background:color-mix(in srgb,var(--steel) 55%,var(--warning))}
 .surface-controls--instrument{display:flex;align-items:center;gap:10px;min-width:0;margin:0 0 14px;padding:8px 0 10px;border-bottom:1px solid var(--line)}
