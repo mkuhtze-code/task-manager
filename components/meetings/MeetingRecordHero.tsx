@@ -1,102 +1,133 @@
 'use client';
 
-import Link from 'next/link';
+import type { MeetingParticipant } from '@/lib/meetingTypes';
+import type {
+  CommitmentAction,
+  CommitmentPlan,
+} from '@/lib/meetings/commitmentDetail';
+import type { CommitmentDetails } from '@/lib/meetings/commitmentDetails';
+import CommitmentActionButton from '@/components/meetings/CommitmentActionButton';
 
 export type MeetingRecordHeroProps = {
-  /** The two shapes share one record. An appointment brief is shorter. */
-  shape?: 'meeting' | 'appointment';
+  title: string;
+  plan: CommitmentPlan;
   windowLabel: string;
   locationText: string | null;
   jobName: string | null;
-  jobHref: string | null;
-  kind: string | null;
-  status: string | null;
-  attendeeCount: number;
-  observationCount: number;
-  decisionCount: number;
-  actionCount: number;
-  openActionCount: number;
+  participants: MeetingParticipant[];
+  details: CommitmentDetails;
+  markingDone?: boolean;
+  onAction: (action: CommitmentAction) => void;
   onEdit: () => void;
 };
 
-function label(value: string | null): string | null {
-  if (!value) return null;
-  const cleaned = value.replace(/_/g, ' ').trim();
-  return cleaned || null;
+function peopleSummary(participants: MeetingParticipant[]): string {
+  if (participants.length === 0) return 'No one added';
+  const names = participants.slice(0, 2).map((person) => person.name).join(', ');
+  return participants.length > 2 ? `${names} +${participants.length - 2}` : names;
 }
 
-/**
- * The meeting record panel.
- *
- * The page title lives in the detail header, as it does on a Job. This panel
- * carries the facts that place the conversation: when, where and with which
- * Job, plus the record counts and the one commitment action. It is neutral
- * paper, so a Meeting reads as the same object as a Job, task or trip.
- */
+function briefFacts(
+  plan: CommitmentPlan,
+  windowLabel: string,
+  locationText: string | null,
+  jobName: string | null,
+  participants: MeetingParticipant[],
+  details: CommitmentDetails,
+): { label: string; value: string }[] {
+  const place = locationText?.trim() || 'No place added';
+  const job = jobName?.trim() || 'No job linked';
+  const who = peopleSummary(participants);
+  const when = { label: 'When', value: windowLabel };
+
+  if (plan.kind === 'call') {
+    return [when, { label: 'Who', value: who }];
+  }
+  if (plan.kind === 'meeting') {
+    return [when, { label: 'Where', value: place }, { label: 'Who', value: who }];
+  }
+  if (plan.kind === 'booking') {
+    return [
+      when,
+      { label: 'Provider', value: details.provider?.trim() || place },
+      { label: 'Cost', value: details.cost?.trim() || 'Not set' },
+    ];
+  }
+  if (plan.kind === 'event') {
+    return [when, { label: 'Where', value: place }, { label: 'Who', value: who }];
+  }
+  if (plan.kind === 'appointment' || plan.kind === 'inspection') {
+    return [when, { label: 'Where', value: place }, { label: 'Job', value: job }];
+  }
+  return [when, { label: 'Where', value: place }, { label: 'Job', value: job }];
+}
+
+/** The first screen: what this commitment is and the one step that matters now. */
 export default function MeetingRecordHero({
-  shape = 'meeting',
+  title,
+  plan,
   windowLabel,
   locationText,
   jobName,
-  jobHref,
-  kind,
-  status,
-  attendeeCount,
-  observationCount,
-  decisionCount,
-  actionCount,
-  openActionCount,
+  participants,
+  details,
+  markingDone = false,
+  onAction,
   onEdit,
 }: MeetingRecordHeroProps) {
-  const kindLabel = label(kind);
-  const statusLabel = label(status);
-  const isAppointment = shape === 'appointment';
-  const panelLabel = isAppointment ? 'Appointment brief' : 'Conversation record';
+  const facts = briefFacts(plan, windowLabel, locationText, jobName, participants, details);
+  const { primary, secondary, detail } = plan.nextStep;
 
   return (
-    <section
-      className="meeting-record-hero ins-detail-identity-panel"
-      aria-label={panelLabel}
+    <article
+      id="meeting-brief"
+      className="commitment-brief ins-detail-identity-panel"
+      aria-label={`${plan.kindLabel} brief`}
+      data-commitment-brief
     >
-      <div className="meeting-record-hero__identity">
-        <p className="meeting-record-hero__kicker">{panelLabel}</p>
-        <p className="meeting-record-hero__context">
-          <span>{windowLabel}</span>
-          {locationText ? <span>{locationText}</span> : null}
-          {jobName ? (
-            jobHref ? <Link href={jobHref}>{jobName}</Link> : <span>{jobName}</span>
-          ) : null}
-        </p>
-        {(kindLabel || statusLabel) && (
-          <div className="meeting-record-hero__tags">
-            {kindLabel ? <span>{kindLabel}</span> : null}
-            {statusLabel ? <span>{statusLabel}</span> : null}
+      <div className="commitment-brief__head">
+        <div className="commitment-brief__heading">
+          <div className="commitment-brief__kickers">
+            <span className="commitment-kicker">{plan.kindLabel}</span>
+            <span className="commitment-state" data-phase={plan.phase}>{plan.stateLabel}</span>
+            {plan.tentative ? <span className="commitment-tag">Tentative</span> : null}
           </div>
-        )}
+          <h1 className="meeting-detail-title commitment-brief__title">{title}</h1>
+        </div>
+        <button type="button" className="commitment-btn commitment-btn--quiet" onClick={onEdit}>
+          Edit
+        </button>
       </div>
 
-      <button type="button" className="meeting-record-hero__action" onClick={onEdit}>
-        Edit commitment
-      </button>
+      <dl className="commitment-brief__facts">
+        {facts.map((fact) => (
+          <div key={fact.label} className="commitment-brief__fact">
+            <dt>{fact.label}</dt>
+            <dd>{fact.value}</dd>
+          </div>
+        ))}
+      </dl>
 
-      <div className="meeting-record-hero__metrics" aria-label="Record counts">
-        <div>
-          <strong>{attendeeCount}</strong>
-          <span>People</span>
-        </div>
-        <div>
-          <strong>{observationCount}</strong>
-          <span>Evidence</span>
-        </div>
-        <div className={openActionCount > 0 ? 'is-open' : undefined}>
-          <strong>{decisionCount}</strong>
-          <span>Decisions</span>
-        </div>
-        <div className={openActionCount > 0 ? 'is-open' : undefined}>
-          <strong>{actionCount}</strong>
-          <span>Actions</span>
-        </div>
-      </div>
-    </section>
+      <section className="commitment-next-step" aria-label="Next step">
+        <span className="commitment-kicker">Next step</span>
+        <p className="commitment-next-step__detail">{detail}</p>
+        {primary || secondary ? (
+          <div className="commitment-next-step__actions">
+            {primary ? (
+              <CommitmentActionButton
+                action={primary}
+                variant="primary"
+                disabled={primary.kind === 'done' && markingDone}
+                busyLabel="Marking done…"
+                onAction={onAction}
+              />
+            ) : null}
+            {secondary ? (
+              <CommitmentActionButton action={secondary} variant="quiet" onAction={onAction} />
+            ) : null}
+          </div>
+        ) : null}
+      </section>
+    </article>
   );
 }

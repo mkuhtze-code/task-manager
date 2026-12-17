@@ -28,6 +28,8 @@ export default function MeetingNextStep(props: {
     briefComplete: props.briefComplete,
   });
 
+  if (!step) return null;
+
   return (
     <div className="meeting-next-step" role="region" aria-label="Next step">
       <span className="meeting-next-step__label">Next step</span>

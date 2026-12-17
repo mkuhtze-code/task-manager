@@ -3,6 +3,13 @@
 import { useMemo, useState } from 'react';
 import type { Job } from '@/lib/jobTypes';
 import type { CommitmentKind, CommitmentStatus } from '@/lib/meetingTypes';
+import {
+  DETAIL_LIMITS,
+  normalizeCommitmentDetails,
+  readCommitmentDetails,
+  type CommitmentDetailKey,
+  type CommitmentDetails,
+} from '@/lib/meetings/commitmentDetails';
 import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import LocationAutocomplete from '@/components/LocationAutocomplete';
@@ -17,6 +24,7 @@ export type MeetingRevision = {
   locationText: string | null;
   lat: number | null;
   lng: number | null;
+  details: CommitmentDetails;
 };
 
 function localInputValue(value: string | null) {
@@ -39,8 +47,68 @@ type MeetingEditRecord = {
   location_text?: string | null;
   lat?: number | null;
   lng?: number | null;
+  details?: CommitmentDetails | null;
   updated_at?: string;
 };
+
+type DetailField = {
+  key: CommitmentDetailKey;
+  label: string;
+  placeholder: string;
+  type?: 'text' | 'url' | 'tel';
+  multiline?: boolean;
+};
+
+function detailFields(kind: CommitmentKind): DetailField[] {
+  const briefLabel = kind === 'call' || kind === 'meeting' ? 'Agenda' : 'Brief';
+  const briefPlaceholder =
+    kind === 'call' ? 'What do you need to cover on the call?'
+      : kind === 'meeting' ? 'What do you want to cover?'
+        : kind === 'inspection' ? 'What are you checking?'
+          : kind === 'appointment' ? 'Anything to know before the visit?'
+            : kind === 'booking' ? 'Anything to remember before you go?'
+              : kind === 'event' ? 'What is this event about?'
+                : 'What do you need to remember?';
+  const brief: DetailField = {
+    key: 'brief',
+    label: briefLabel,
+    placeholder: briefPlaceholder,
+    multiline: true,
+  };
+
+  if (kind === 'call') {
+    return [
+      { key: 'phone', label: 'Phone number', placeholder: '+44 7700 900000', type: 'tel' },
+      { key: 'joinUrl', label: 'Join link', placeholder: 'https://…', type: 'url' },
+      brief,
+    ];
+  }
+  if (kind === 'appointment' || kind === 'inspection') {
+    return [
+      { key: 'arrivalWindow', label: 'Arrival window', placeholder: 'e.g. 08:45–09:00' },
+      { key: 'travelNote', label: 'Travel note', placeholder: 'e.g. Leave by 08:10; parking on site' },
+      { key: 'accessNote', label: 'Access note', placeholder: 'Gate code, entrance or site contact' },
+      brief,
+    ];
+  }
+  if (kind === 'booking') {
+    return [
+      { key: 'reference', label: 'Booking reference', placeholder: 'Confirmation or reference' },
+      { key: 'provider', label: 'Provider', placeholder: 'Who the booking is with' },
+      { key: 'cost', label: 'Cost', placeholder: 'e.g. £85 or Paid' },
+      { key: 'bookingUrl', label: 'Booking link', placeholder: 'https://…', type: 'url' },
+      brief,
+    ];
+  }
+  return [brief];
+}
+
+function detailSectionTitle(kind: CommitmentKind): string {
+  if (kind === 'call') return 'Call details';
+  if (kind === 'appointment' || kind === 'inspection') return 'Visit details';
+  if (kind === 'booking') return 'Booking details';
+  return 'Brief';
+}
 
 export default function MeetingEditSheet(props: {
   meeting: MeetingEditRecord;
@@ -61,17 +129,27 @@ export default function MeetingEditSheet(props: {
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(
     meeting.lat != null && meeting.lng != null ? { lat: meeting.lat, lng: meeting.lng } : null
   );
+  // One object holds every kind's facts. Changing Type only swaps the visible
+  // fields; hidden values stay here and are still sent with the save.
+  const [details, setDetails] = useState<CommitmentDetails>(() => readCommitmentDetails(meeting.details));
   const [error, setError] = useState('');
   const kindLabels = useMemo(() => ({
     appointment: 'Appointment', meeting: 'Meeting', call: 'Call',
     inspection: 'Inspection', event: 'Event', booking: 'Booking', other: 'Other',
   }), []);
+  const fields = detailFields(kind);
+
+  function setDetail(key: CommitmentDetailKey, value: string) {
+    setDetails((current) => ({ ...current, [key]: value }));
+  }
 
   async function submit() {
     const mins = Number(duration);
     if (!text.trim()) return setError('Give this commitment a title.');
     if (!Number.isInteger(mins) || mins < 1 || mins > 1440) return setError('Duration must be between 1 and 1440 minutes.');
     if (when && !Number.isFinite(new Date(when).getTime())) return setError('Choose a valid date and time.');
+    const checked = normalizeCommitmentDetails(details);
+    if (!checked.ok) return setError(checked.error);
     setError('');
     await onSave({
       text: text.trim(),
@@ -83,52 +161,101 @@ export default function MeetingEditSheet(props: {
       locationText: location.trim() || null,
       lat: coords?.lat ?? null,
       lng: coords?.lng ?? null,
+      details: checked.value,
     });
   }
 
   return (
     <div className="sheet-backdrop" onClick={onClose}>
-      <div ref={dialogRef} className="capture-sheet new-meeting-sheet" role="dialog" aria-modal="true" aria-label="Edit commitment" onClick={(event) => event.stopPropagation()}>
+      <div ref={dialogRef} className="capture-sheet new-meeting-sheet commitment-edit-sheet" role="dialog" aria-modal="true" aria-label="Edit commitment" onClick={(event) => event.stopPropagation()}>
         <div className="task-detail-header ins-detail-sheet-header" style={{ marginBottom: 0 }}>
           <div className="settings-panel-title">Commitment details</div>
           <SheetDismiss onDismiss={onClose} label="Close" />
         </div>
-        <label className="settings-label" htmlFor="commitment-edit-title">Title</label>
-        <input id="commitment-edit-title" value={text} onChange={(event) => setText(event.target.value)} />
-        <label className="settings-label" htmlFor="commitment-edit-kind">Type</label>
-        <select id="commitment-edit-kind" value={kind} onChange={(event) => setKind(event.target.value as CommitmentKind)}>
-          {Object.entries(kindLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select>
-        <label className="settings-label" htmlFor="commitment-edit-status">Status</label>
-        <select id="commitment-edit-status" value={status} onChange={(event) => setStatus(event.target.value as CommitmentStatus)}>
-          <option value="scheduled">Scheduled</option><option value="tentative">Tentative</option>
-          <option value="completed">Completed</option><option value="cancelled">Cancelled</option><option value="no_show">No-show</option>
-        </select>
-        <label className="settings-label" htmlFor="commitment-edit-when">Date and time</label>
-        <input id="commitment-edit-when" type="datetime-local" value={when} onChange={(event) => setWhen(event.target.value)} />
-        <label className="settings-label" htmlFor="commitment-edit-duration">Duration (minutes)</label>
-        <input id="commitment-edit-duration" type="number" min="1" max="1440" value={duration} onChange={(event) => setDuration(event.target.value)} />
-        <label className="settings-label" htmlFor="commitment-edit-job">Related job</label>
-        <select id="commitment-edit-job" value={jobId} onChange={(event) => setJobId(event.target.value)}>
-          <option value="">No job linked</option>
-          {jobs.map((job) => <option key={job.id} value={job.id}>{job.name}</option>)}
-        </select>
-        <label className="settings-label" htmlFor="commitment-edit-location">Location</label>
-        <LocationAutocomplete
-          id="commitment-edit-location"
-          aria-label="Location"
-          value={location}
-          placeholder="Address, venue or call location"
-          onChange={(value) => { setLocation(value); setCoords(null); }}
-          onPlaceSelected={(place) => {
-            setLocation(place.formattedAddress);
-            setCoords({ lat: place.lat, lng: place.lng });
-          }}
-        />
-        {error ? <p role="alert" style={{ color: 'var(--hazard)', fontSize: 12 }}>{error}</p> : null}
-        <div className="capture-row">
+        <div className="commitment-edit-body">
+          <label className="settings-label" htmlFor="commitment-edit-title">Title</label>
+          <input id="commitment-edit-title" value={text} onChange={(event) => setText(event.target.value)} />
+
+          <div className="commitment-edit-grid">
+            <div>
+              <label className="settings-label" htmlFor="commitment-edit-kind">Type</label>
+              <select id="commitment-edit-kind" value={kind} onChange={(event) => setKind(event.target.value as CommitmentKind)}>
+                {Object.entries(kindLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="settings-label" htmlFor="commitment-edit-status">Status</label>
+              <select id="commitment-edit-status" value={status} onChange={(event) => setStatus(event.target.value as CommitmentStatus)}>
+                <option value="scheduled">Scheduled</option><option value="tentative">Tentative</option>
+                <option value="completed">Completed</option><option value="cancelled">Cancelled</option><option value="no_show">No-show</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="commitment-edit-grid">
+            <div>
+              <label className="settings-label" htmlFor="commitment-edit-when">Date and time</label>
+              <input id="commitment-edit-when" type="datetime-local" value={when} onChange={(event) => setWhen(event.target.value)} />
+            </div>
+            <div>
+              <label className="settings-label" htmlFor="commitment-edit-duration">Duration (minutes)</label>
+              <input id="commitment-edit-duration" type="number" min="1" max="1440" value={duration} onChange={(event) => setDuration(event.target.value)} />
+            </div>
+          </div>
+
+          <label className="settings-label" htmlFor="commitment-edit-job">Related job</label>
+          <select id="commitment-edit-job" value={jobId} onChange={(event) => setJobId(event.target.value)}>
+            <option value="">No job linked</option>
+            {jobs.map((job) => <option key={job.id} value={job.id}>{job.name}</option>)}
+          </select>
+
+          <label className="settings-label" htmlFor="commitment-edit-location">Location</label>
+          <LocationAutocomplete
+            id="commitment-edit-location"
+            aria-label="Location"
+            value={location}
+            placeholder="Address, venue or call location"
+            onChange={(value) => { setLocation(value); setCoords(null); }}
+            onPlaceSelected={(place) => {
+              setLocation(place.formattedAddress);
+              setCoords({ lat: place.lat, lng: place.lng });
+            }}
+          />
+
+          <fieldset className="commitment-edit-details">
+            <legend>{detailSectionTitle(kind)}</legend>
+            {fields.map((field) => (
+              <div key={field.key} className="commitment-edit-field">
+                <label className="settings-label" htmlFor={`commitment-edit-${field.key}`}>{field.label}</label>
+                {field.multiline ? (
+                  <textarea
+                    id={`commitment-edit-${field.key}`}
+                    value={details[field.key] ?? ''}
+                    maxLength={DETAIL_LIMITS[field.key]}
+                    placeholder={field.placeholder}
+                    rows={3}
+                    onChange={(event) => setDetail(field.key, event.target.value)}
+                  />
+                ) : (
+                  <input
+                    id={`commitment-edit-${field.key}`}
+                    type={field.type ?? 'text'}
+                    value={details[field.key] ?? ''}
+                    maxLength={DETAIL_LIMITS[field.key]}
+                    placeholder={field.placeholder}
+                    inputMode={field.type === 'tel' ? 'tel' : undefined}
+                    onChange={(event) => setDetail(field.key, event.target.value)}
+                  />
+                )}
+              </div>
+            ))}
+          </fieldset>
+
+          {error ? <p className="commitment-edit-error" role="alert">{error}</p> : null}
+        </div>
+        <div className="capture-row commitment-edit-actions">
           <button type="button" className="btn btn-steel" style={{ flex: 1 }} disabled={saving} onClick={() => void submit()}>{saving ? 'Saving…' : 'Save commitment'}</button>
-          <button type="button" className="btn-text ux-button ux-button--quiet" onClick={onClose}>Cancel</button>
+          <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
         </div>
       </div>
     </div>

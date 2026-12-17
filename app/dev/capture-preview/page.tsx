@@ -11,6 +11,7 @@ import { notFound } from 'next/navigation';
 import { CaptureSheet } from '@/components/CaptureSheet';
 import type { CaptureCommitOverrides } from '@/lib/capture/commit';
 import type { Job } from '@/lib/jobTypes';
+import type { TaskListOps } from '@/lib/speech/taskListBridge';
 
 export default function CapturePreviewPage() {
   if (process.env.NODE_ENV === 'production') notFound();
@@ -35,6 +36,20 @@ function CapturePreview() {
   const [captureSurfaceDate, setCaptureSurfaceDate] = useState('2026-12-14');
   const [captureJobId, setCaptureJobId] = useState<string | null>(null);
   const [written, setWritten] = useState<WrittenTask[]>([]);
+  const [subtasks, setSubtasks] = useState<Array<{ taskId: string; text: string }>>([]);
+  const listTasks = [{ id: 'task-archtech', text: 'Archtech', info: null, jobId: null, jobName: null }];
+  const listOps: TaskListOps = {
+    createListTask: async () => null,
+    appendSubtasks: async (taskId, texts) => {
+      setSubtasks((rows) => [...rows, ...texts.map((text) => ({ taskId, text }))]);
+      return texts.length;
+    },
+    completeSubtasks: async () => 0,
+    removeSubtasks: async () => 0,
+    openTask: () => undefined,
+    getSubtaskTexts: async () => [],
+    listTasks: () => listTasks,
+  };
 
   const jobs: Job[] = [
     {
@@ -92,6 +107,8 @@ function CapturePreview() {
         error=""
         onClose={() => undefined}
         userId={null}
+        listTasks={listTasks}
+        listOps={listOps}
         addTaskWithOverrides={async (overrides: CaptureCommitOverrides) => {
           const id = `task-${Math.random().toString(36).slice(2)}`;
           setWritten((rows) => [...rows, {
@@ -105,7 +122,7 @@ function CapturePreview() {
         }}
       />
       <pre data-testid="written-tasks" style={{ padding: 16, whiteSpace: 'pre-wrap' }}>
-        {JSON.stringify(written, null, 2)}
+        {JSON.stringify({ written, subtasks }, null, 2)}
       </pre>
     </div>
   );

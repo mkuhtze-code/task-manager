@@ -36,6 +36,7 @@ describe('PillReveal closing', () => {
 
   it('wires the meeting Notes panel to save its draft when the panel closes', () => {
     const page = readFileSync(join(process.cwd(), 'app/meetings/[meetingId]/page.tsx'), 'utf8');
-    expect(page).toContain('onClose={() => { void saveNotes(); }}');
+    expect(page).toContain('function closeSheet() {');
+    expect(page).toContain("if (sheetPanel === 'notes') void saveNotes();");
   });
 });

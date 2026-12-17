@@ -67,7 +67,10 @@ describe('Act C1 shared drill-in chrome', () => {
     expect(jobs).toContain('job-detail-surface');
     expect(jobs).toContain('className="job-head ins-detail-identity-panel"');
     expect(meetings).toContain('meeting-detail-surface');
-    expect(meetings).toContain('meeting-detail-content');
+    expect(meetings).toContain('commitment-detail');
+    expect(meetings).toContain('commitment-main');
+    expect(meetings).toContain('buildCommitmentPlan');
+    expect(meetings).toContain('<DepthSheet');
     expect(surfaces).toContain('.job-detail-surface .job-head');
     expect(surfaces).toContain('.job-detail-surface .job-mobile-tabs');
     expect(surfaces).toContain('.job-detail-surface .job-group-label');

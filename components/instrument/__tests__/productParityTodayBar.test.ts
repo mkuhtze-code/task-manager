@@ -11,6 +11,7 @@ describe('Product parity — Today is the floor', () => {
   const jobDetail = read('app/jobs/[jobId]/page.tsx');
   const jobWorkPlan = read('components/jobs/JobWorkPlan.tsx');
   const meetingDetail = read('app/meetings/[meetingId]/page.tsx');
+  const meetingPanel = read('components/meetings/CommitmentRecordPanel.tsx');
   const tripDetail = read('app/travel/[tripId]/page.tsx');
   const chrome = read('components/AppChrome.tsx');
   const dock = read('components/instrument/SystemDock.tsx');
@@ -90,11 +91,14 @@ describe('Product parity — Today is the floor', () => {
     expect(jobFiles).toContain('ins-detail-empty');
   });
 
-  it('Meeting decisions and actions use the same record-card and empty-state grammar as attendees and notes', () => {
-    expect(meetingDetail).toContain('meeting-record-card ins-detail-section');
-    expect(meetingDetail).toContain('meeting-record-card__head');
-    expect(meetingDetail).toContain('meeting-record-empty');
-    expect(meetingDetail).toContain('ins-detail-section--notes');
+  it('Meeting commitments share one record panel across phone sheets and desktop tabs', () => {
+    expect(meetingDetail).toContain('<CommitmentRecordPanel');
+    expect(meetingDetail).toContain('<MeetingObservations');
+    expect(meetingPanel).toContain('commitment-panel-section');
+    expect(meetingPanel).toContain('commitment-panel-head');
+    expect(meetingPanel).toContain('commitment-empty');
+    expect(meetingPanel).toContain("import MeetingObservations from '@/components/MeetingObservations'");
+    expect(meetingPanel).toContain('observationsPanel');
   });
 
   it('Trip detail has an explicit day-sequence section and keeps the existing trip-day instrument', () => {

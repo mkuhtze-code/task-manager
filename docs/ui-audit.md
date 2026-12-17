@@ -178,6 +178,40 @@ Checked at 360 × 800, 360 × 640 and 1440 × 900, light and dark. States: Today
 | 10. No gesture-only action | Pass | Every action has a visible button or link, including task rows, day dial, mobility ordering, map handoff and sub-task editing. |
 | 11. Selected, active and locked states not by colour alone | Pass after fixes | Active date, selected task/meeting, selected review action, completed sub-task, blocked Capture proposals and active Day dial states use borders, fills, checks or text in addition to colour. |
 
+## Batch 6 — Meetings
+
+Route: `/app/meetings/[meetingId]`. Files: `app/meetings/[meetingId]/page.tsx`, `app/meetings/meetings.css`, `components/meetings/MeetingRecordHero.tsx`, `CommitmentFacts.tsx`, `CommitmentOutcomes.tsx`, `CommitmentRecordPanel.tsx`, `CommitmentActionButton.tsx`, `MeetingEditSheet.tsx`, `MeetingNextStep.tsx`, `components/MeetingCaptureDock.tsx`, `components/MeetingObservations.tsx`, `components/MeetingObservationTile.tsx`, `lib/meetings/commitmentDetail.ts`, `lib/meetings/commitmentDetails.ts`, `lib/meetings/nextStep.ts`, `app/api/meetings/[meetingId]/route.ts`, `supabase/migrations/20261223120000_commitment_details.sql`.
+
+Checked at 360 × 800, 360 × 640 and 1440 × 900, light and dark. States: all seven kinds (appointment, meeting, call, inspection, event, booking, other), upcoming, happening now, ended and not closed, done, no-show, tentative, unscheduled and cancelled, Notes failure and success, Copy reference, Log and Edit sheets, More sheets and desktop inspector tabs, and inline delete confirmation.
+
+| Where | Control | Looks like now | Meant to do | Result |
+| --- | --- | --- | --- | --- |
+| Commitment Brief (`MeetingRecordHero.tsx`, `meetings.css`) | Kind, clock state, title, facts, Next step, Edit | One framed Brief for every kind: kind kicker and clock state chip, title, at most three compact facts, then the next step with its primary and secondary actions. Edit keeps its label on one line. | Tell the owner what this commitment is and the single next step. | Fail → Pass (fixed). Edit wrapped to two lines on 360px; fixed with a non-shrinking button. The phone sticky next-step bar showed while the Brief was visible and sat behind the dock; now it waits until the Brief leaves view and clears the dock, with page bottom padding to match. |
+| Kind facts (`CommitmentFacts.tsx`) | Where, Job, Who, Phone, Join link, Booking reference, Provider, Cost, Booking link, Brief, Arrival window, Travel, Access, Agenda, Reference | Each kind shows only its table facts. Links and Copy/Manage people/On this trip actions are 44px. Only `http/https` links render as clickable; phone uses `tel:`. | Read kind facts and take the related action. | Pass. |
+| Outcome preview (`CommitmentOutcomes.tsx`) | Notes, decisions and actions preview, Capture, View all outcomes | Phone keeps at most two preview rows and points to View all outcomes; desktop opens the outcomes tab. Capture and edit controls meet 44px. | Preview the outcome and open the full record. | Pass. |
+| Phone sheets (`CommitmentRecordPanel.tsx`, `MeetingObservations.tsx`, `MeetingObservationTile.tsx`) | More rows: Notes & media / Call notes / Follow-ups / Connections & files / Free notes / Share & export / Delete commitment; people rows where applicable | Full-height sheets stay inside 360px and 360 × 640; headers and sections wrap; every button, input, chip and speaker chip is at least 44px. Observation delete uses an inline danger confirmation. | Reach every part of the record from the phone. | Fail → Pass (fixed). The speaker chip in the Log sheet was 42px wide; now at least 44px. Free notes keep the failed save error next to the textarea and show Notes saved on success. |
+| Desktop navigator and inspector (`page.tsx`, `CommitmentRecordPanel.tsx`) | Navigator section links, inspector tabs, More tab, Edit, delete | Centre column, related conversations navigator and inspector tabs per kind (for example Call notes, Follow-ups, On the call, More when done; On the call, Call notes, Follow-ups, More when upcoming). Tabs keep their kind labels; People is a tab on desktop and a More row on phone when it is not part of the kind facts. | Keep the full record beside the Brief on desktop. | Pass. |
+| Edit sheet and API (`MeetingEditSheet.tsx`, `MeetingPATCH route`, `commitmentDetails.ts`) | Title, Type, Status, Date and time, Duration, Related job, Location, kind fields, Save commitment, Cancel | Kind-specific inputs are labelled and 44px; hidden fields stay in the single `meetings.details` object when Type changes. Server validates allowed keys, lengths and link schemes, and keeps the same revision check. | Correct the commitment and save without losing hidden kind facts. | Pass. |
+| Capture Log sheet (`MeetingCaptureDock.tsx`) | Capture action, Site / Table, observation kind buttons, textarea, Photo, Voice, Save | Capture opens with the kind preset (Call and Meeting start in Table; others in Site). Site and Table stay inside the full Log sheet; call labels use What was said and Person. | Log what happened with the right preset without leaving the sheet. | Pass. |
+| Share, export and delete (`CommitmentRecordPanel.tsx`, `MeetingExport.tsx`, `JobFilesPanel.tsx`) | Export, Job files, Copy, Delete commitment, Delete permanently, Cancel | Share & export keeps Export reachable; connections keeps Job files; Copy shows an inline status; delete uses danger styling and an inline confirmation instead of a browser dialog. | Use existing capabilities and delete safely. | Pass. |
+| Meetings list (`app/meetings/page.tsx`) | List rows, sections and register | Unchanged. Existing phone and wide list baselines still match. | Keep the list contract intact. | Pass. |
+
+### Rule summary for Batch 6
+
+| Rule | Result | Evidence |
+| --- | --- | --- |
+| 1. Buttons look like buttons | Pass after fixes | Brief actions, kind facts actions, sheet actions, copy, capture and Edit use bordered or filled controls at 44px; Edit no longer wraps. |
+| 2. Links look like links, not ordinary actions | Pass | Meeting back link and job links are underlined; phone, join, booking and directions links use button styling with link targets where appropriate. |
+| 3. Danger actions use danger styling and confirm | Pass | Observation delete and commitment delete use danger styling and inline confirmation; commitment delete requires Delete permanently. |
+| 4. Toggles show state | Pass | Segmented capture controls and inspector tabs expose pressed and selected state with fill, border and `aria-pressed` / `aria-selected`; clock states use text labels. |
+| 5. Tap targets at least 44 × 44 and inside the screen edge | Pass after fixes | Browser audit found no target under 44px in the main column, phone chrome, sheets or desktop navigator/inspector after the speaker chip was fixed. |
+| 6. Nothing cut off or outside the screen | Pass after fixes | No horizontal overflow at 360 × 800, 360 × 640 or 1440 × 900; titles, facts and sheet text wrap; the phone sticky bar clears the dock and the page has bottom clearance. |
+| 7. Inputs have visible label and border | Pass | Edit fields, Free notes, capture textarea and kind inputs have visible labels, borders and focus rings. |
+| 8. Menus, dropdowns and sheets open inside and have a close route | Pass after fixes | More, record, Log and Edit sheets fit at 360 × 800 and 360 × 640; every sheet has a 44px Close control and Escape closes it. |
+| 9. Focus and disabled states are visible | Pass | Focus rings pass on the Brief controls in light and dark; disabled save and busy states use muted styling and correct labels. |
+| 10. No gesture-only action | Pass | Every swipe or carousel action has visible Previous / Next buttons; every More row is a button. |
+| 11. Selected, active and locked states not by colour alone | Pass | Clock states, tentative and cancelled tags use words; active tabs and segmented controls use shape plus border/fill; links and destructive actions use text labels. |
+
 ## Remaining routes
 
 These routes are queued for the later batches. No result is recorded for them yet.
@@ -186,7 +220,7 @@ These routes are queued for the later batches. No result is recorded for them ye
 - Batch 3: complete (see above).
 - Batch 4: complete (see above).
 - Batch 5: Jobs.
-- Batch 6: Meetings.
+- Batch 6: complete (see above).
 - Batch 7: Travel.
 - Batch 8: Analytics, Welcome, reset password, OAuth consent, admin pages, development previews.
 
@@ -216,3 +250,11 @@ Batch 4 is covered by:
 - Browser tests in `tests/visual/today-capture.spec.ts` (`today-capture` project): every control checked at 360 × 800, 360 × 640 and 1440 × 900 in light and dark for 44 × 44 size, screen-edge fit, overflow, clipped text, labels, borders, focus indicators, disabled styles, danger styling and confirmations; checks for Today, Day dial, Daily mobility, task action sheet, quick actions, team sheet, Task detail with sub-tasks, Capture empty/review/discard confirmation, Reality Check and partial row, date picker, selected day, email drop review with missing body and choices, New job, New meeting, Job edit, Meeting edit, transition review, post-stop prompt, duration prompt and map handoff.
 - Visual baselines in `tests/visual/__screenshots__/today-capture.spec.ts/`: Today, Task action sheet, Task detail, Capture review, Reality Check, Date picker, Email drop, New meeting and Transition review at 360px and 1440px in light and dark (36 images, reviewed at both widths and themes). Existing Today baselines in `tests/visual/__screenshots__/surfaces.spec.ts/` were updated and reviewed at 360px in light and dark.
 - Typecheck, unit tests, production build and repository CI checks.
+
+Batch 6 is covered by:
+
+- Unit, API and component tests: `lib/meetings/commitmentDetail.test.ts`, `commitmentDetails.test.ts`, `nextStep.test.ts`, `app/api/meetings/[meetingId]/__tests__/route.test.ts`, `components/meetings/__tests__/commitmentDetail.test.tsx`, `captureDockPreset.test.tsx`, `meetingsLayer.test.tsx`, plus the existing meeting observation and object suites.
+- Browser tests in `tests/visual/meetings-layer.spec.ts` (`meetings-layer` project): 22 tests checking all seven kinds at 360 × 800, 360 × 640 and 1440 × 900 in light and dark for 44 × 44 targets, overflow, sheet fit, focus rings, labels, clock states, tentative/unscheduled/cancelled, capture presets, capability reachability, Notes failure and success, Copy reference, inline delete confirmation, sticky phone next step and desktop tabs; existing phone and wide list checks and baselines remain unchanged.
+- Visual baselines in `tests/visual/__screenshots__/meetings-layer.spec.ts/`: 46 new baselines covering seven kinds at phone/wide in light and dark (28), five clock states for Call and Appointment (10) and Log/Edit sheets for Call and Booking in light and dark (8), plus the two unchanged list baselines.
+- Migration checks: `node scripts/check-migrations.mjs --static`.
+- Typecheck, full build validation, unit tests, production build and repository CI checks.
