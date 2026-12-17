@@ -965,3 +965,311 @@ test('phone: focus rings are visible on the detail controls in light and dark', 
     expect(outline.color).not.toBe('rgba(0, 0, 0, 0)');
   }
 });
+
+/* ------------------------------------------------------------------ */
+/* Record sheet — New appointment / New call on phone, light + dark. */
+/* ------------------------------------------------------------------ */
+
+async function openRecordSheet(page: Page, theme: 'light' | 'dark' = 'light', height = 800) {
+  await page.setViewportSize({ width: 360, height });
+  await stubBackend(page, { meetings: withIsoTimes });
+  await preparePage(page, theme);
+  await gotoSurface(page, '/app/meetings');
+  const trigger = page.locator('[data-testid="surface-capture-primary"]');
+  await expect(trigger).toContainText('Record', { timeout: 20_000 });
+  await settleChrome(page, true);
+  await settle(page);
+  await trigger.click();
+  const dialog = page.locator('.meeting-create-sheet');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('heading', { level: 2, name: 'New meeting' })).toBeVisible();
+  await expect(dialog.locator('#new-meeting-text')).toBeFocused();
+  return dialog;
+}
+
+for (const kind of ['appointment', 'call'] as const) {
+  test(`record sheet baselines: ${kind} light and dark`, async ({ page }) => {
+    for (const theme of ['light', 'dark'] as const) {
+      const dialog = await openRecordSheet(page, theme);
+      await dialog.getByLabel('Type').selectOption(kind);
+      await expect(dialog.getByRole('heading', { level: 2 })).toHaveText(`New ${kind}`);
+      await expect(dialog.getByRole('button', { name: `Add ${kind}`, exact: true })).toBeVisible();
+      await dialog.locator('#new-meeting-text').focus();
+      await page.mouse.move(2, 2);
+      await expectSheetFits(page);
+      await expect(dialog).toHaveScreenshot(`record-sheet-${kind}-phone-${theme}.png`);
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+    }
+  });
+}
+
+test('phone: Record sheet keeps clean rows, 44px targets, readable When and no clipped placeholders', async ({ page }) => {
+  const dialog = await openRecordSheet(page, 'light');
+  await expectSheetFits(page);
+  await expect(
+    dialog.getByText('Describe it in your own words and Dokkit fills in the date, time and place.'),
+  ).toBeVisible();
+  await expect(dialog.getByRole('group', { name: 'When' })).toContainText(
+    '2 Mar 2026 · No fixed time · 30 min',
+  );
+  await expect(dialog.locator('.mic-btn')).toBeVisible();
+  await expect(dialog.locator('.mic-btn')).toHaveAttribute('aria-label', /voice|dictat/i);
+
+  type Box = { x: number; y: number; width: number; height: number; right: number; bottom: number };
+  type FieldStyle = { borderWidth: number; borderStyle: string; fontSize: number };
+  type PlaceholderFit = { placeholder: number; content: number };
+  type RecordGeometry = {
+    sheet: Box; kind: Box; kindLabel: Box; text: Box; textLabel: Box; mic: Box;
+    attendees: Box; attendeesLabel: Box; whenLabel: Box; whenCard: Box; whenValue: Box;
+    disclosure: Box; add: Box; cancel: Box;
+    kindStyle: FieldStyle; textStyle: FieldStyle; attendeesStyle: FieldStyle; labelStyle: FieldStyle;
+    descriptionPlaceholder: PlaceholderFit; attendeesPlaceholder: PlaceholderFit;
+  };
+  const geometry = await page.evaluate(() => {
+    const rect = (selector: string) => {
+      const el = document.querySelector(selector);
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { x: r.x, y: r.y, width: r.width, height: r.height, right: r.right, bottom: r.bottom };
+    };
+    const styles = (selector: string) => {
+      const el = document.querySelector(selector);
+      if (!el) return null;
+      const s = getComputedStyle(el);
+      return {
+        borderWidth: Number.parseFloat(s.borderTopWidth),
+        borderStyle: s.borderTopStyle,
+        fontSize: Number.parseFloat(s.fontSize),
+      };
+    };
+    const fit = (selector: string) => {
+      const el = document.querySelector(selector) as HTMLInputElement | null;
+      if (!el) return null;
+      const s = getComputedStyle(el);
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return null;
+      ctx.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+      const content = el.clientWidth - Number.parseFloat(s.paddingLeft) - Number.parseFloat(s.paddingRight);
+      return { placeholder: ctx.measureText(el.placeholder).width, content };
+    };
+    return {
+      sheet: rect('.meeting-create-sheet'),
+      kind: rect('#new-meeting-kind'),
+      kindLabel: rect('label[for="new-meeting-kind"]'),
+      text: rect('#new-meeting-text'),
+      textLabel: rect('label[for="new-meeting-text"]'),
+      mic: rect('.meeting-create-sheet .mic-btn'),
+      attendees: rect('#new-meeting-participants'),
+      attendeesLabel: rect('label[for="new-meeting-participants"]'),
+      whenLabel: rect('#new-meeting-when-label'),
+      whenCard: rect('.meeting-create-when'),
+      whenValue: rect('.meeting-create-when__value'),
+      disclosure: rect('.meeting-create-disclosure'),
+      add: rect('.meeting-create-primary'),
+      cancel: rect('.meeting-create-secondary'),
+      kindStyle: styles('#new-meeting-kind'),
+      textStyle: styles('#new-meeting-text'),
+      attendeesStyle: styles('#new-meeting-participants'),
+      labelStyle: styles('.meeting-create-label'),
+      descriptionPlaceholder: fit('#new-meeting-text'),
+      attendeesPlaceholder: fit('#new-meeting-participants'),
+    };
+  });
+
+  expect(geometry).not.toBeNull();
+  const g = geometry as unknown as RecordGeometry;
+  for (const key of Object.keys(g) as Array<keyof RecordGeometry>) {
+    expect(g[key], key).not.toBeNull();
+  }
+  const sheet = g.sheet;
+  const innerLeft = sheet.x + 16;
+  const innerRight = sheet.right - 17;
+
+  // One field per row, full width, label above the input.
+  for (const [label, control] of [
+    ['kind', 'kind'],
+    ['text', 'text'],
+    ['attendees', 'attendees'],
+  ] as const) {
+    const labelBox = g[`${label}Label`];
+    expect(labelBox.bottom, `${label} label sits above its control`).toBeLessThanOrEqual(g[control].y - 4);
+  }
+  for (const field of ['kind', 'attendees', 'disclosure'] as const) {
+    expect(Math.abs(g[field].x - innerLeft), `${field} left edge`).toBeLessThanOrEqual(1);
+    expect(Math.abs(g[field].right - innerRight), `${field} right edge`).toBeLessThanOrEqual(1);
+    expect(g[field].height, `${field} height`).toBeGreaterThanOrEqual(43.5);
+  }
+  // The mic sits beside the description input, with a clear gap and no overlap.
+  expect(g.text.right + 4, 'gap between description and mic').toBeLessThanOrEqual(g.mic.x);
+  expect(Math.abs(g.mic.x + g.mic.width - innerRight), 'mic right edge').toBeLessThanOrEqual(1);
+  expect(Math.abs(g.text.y - g.mic.y), 'description and mic aligned').toBeLessThanOrEqual(1);
+  expect(g.mic.width).toBeGreaterThanOrEqual(43.5);
+  expect(g.mic.height).toBeGreaterThanOrEqual(43.5);
+  expect(g.text.height).toBeGreaterThanOrEqual(43.5);
+
+  // Labels above inputs, readable size, visible borders on every input.
+  expect(g.labelStyle.fontSize).toBeGreaterThanOrEqual(11);
+  for (const field of ['kindStyle', 'textStyle', 'attendeesStyle'] as const) {
+    expect(g[field].borderWidth).toBeGreaterThanOrEqual(1);
+    expect(g[field].borderStyle).not.toBe('none');
+  }
+  expect(g.descriptionPlaceholder.placeholder).toBeLessThanOrEqual(g.descriptionPlaceholder.content);
+  expect(g.attendeesPlaceholder.placeholder).toBeLessThanOrEqual(g.attendeesPlaceholder.content);
+
+  // Readable When row: label above the card, value inside, no raw ISO date.
+  expect(g.whenLabel.bottom, 'When label above card').toBeLessThanOrEqual(g.whenCard.y - 4);
+  expect(g.whenCard.height).toBeGreaterThanOrEqual(43.5);
+  expect(Math.abs(g.whenCard.right - innerRight), 'When card right edge').toBeLessThanOrEqual(1);
+  expect(g.whenValue.right, 'When value fits inside its card').toBeLessThanOrEqual(g.whenCard.right - 8);
+  expect(g.whenCard.x).toBeGreaterThanOrEqual(sheet.x + 16);
+  expect(g.whenCard.right).toBeLessThanOrEqual(innerRight + 1);
+
+  // Footer actions: 48px, clear gap, comfortable padding from the sheet bottom.
+  for (const button of ['add', 'cancel'] as const) {
+    expect(g[button].height, `${button} height`).toBeGreaterThanOrEqual(43.5);
+    expect(sheet.bottom - g[button].bottom, `${button} below clearance`).toBeGreaterThanOrEqual(12);
+  }
+  expect(g.cancel.x - g.add.right, 'gap between footer buttons').toBeGreaterThanOrEqual(7);
+  expect(Math.abs(g.add.y - g.cancel.y), 'footer buttons aligned').toBeLessThanOrEqual(1);
+
+  // Type language follows the chosen kind everywhere.
+  const type = dialog.getByLabel('Type');
+  const cases: Array<[string, string]> = [
+    ['appointment', 'appointment'],
+    ['meeting', 'meeting'],
+    ['call', 'call'],
+    ['inspection', 'inspection'],
+    ['event', 'event'],
+    ['booking', 'booking'],
+    ['other', 'commitment'],
+  ];
+  for (const [value, word] of cases) {
+    await type.selectOption(value);
+    await expect(dialog.getByRole('heading', { level: 2 })).toHaveText(`New ${word}`);
+    await expect(dialog.getByRole('button', { name: `Add ${word}`, exact: true })).toBeVisible();
+    if (value !== 'other') {
+      const copy = await page.evaluate(() =>
+        Array.from(document.querySelectorAll('.meeting-create-sheet *'))
+          .filter((el) => el.children.length === 0 && el.tagName !== 'OPTION' && el.getAttribute('aria-hidden') !== 'true')
+          .map((el) => el.textContent ?? '')
+          .join(' '),
+      );
+      expect(copy, `copy for ${value}`).not.toMatch(/commitment/i);
+      expect(copy, `copy for ${value}`).not.toContain('Give this meeting');
+    }
+  }
+});
+
+test('phone: Record sheet keeps a blue focus ring, follows Type, and closes with Escape', async ({ page }) => {
+  for (const theme of ['light', 'dark'] as const) {
+    const dialog = await openRecordSheet(page, theme);
+    const steel = await page.evaluate(() => {
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--steel)';
+      document.body.appendChild(probe);
+      const color = getComputedStyle(probe).color;
+      probe.remove();
+      return color;
+    });
+    for (const selector of ['#new-meeting-kind', '#new-meeting-text', '#new-meeting-participants'] as const) {
+      await dialog.locator(selector).focus();
+      const outline = await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement;
+        const style = getComputedStyle(el);
+        return { width: style.outlineWidth, style: style.outlineStyle, color: style.outlineColor };
+      });
+      expect(outline.style, `${theme} ${selector} ring style`).not.toBe('none');
+      expect(Number.parseFloat(outline.width), `${theme} ${selector} ring width`).toBeGreaterThanOrEqual(2);
+      expect(outline.color, `${theme} ${selector} uses the steel focus ring`).toBe(steel);
+    }
+    await dialog.getByLabel('Description').fill('Dentist check-up');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+  }
+});
+
+test('phone: Record sheet shows the smart parse preview and job confirmation', async ({ page }) => {
+  const dialog = await openRecordSheet(page, 'light');
+
+  // Validation keeps the sheet open and says what is missing.
+  await dialog.getByRole('button', { name: 'Add meeting', exact: true }).click();
+  await expect(dialog.getByRole('alert')).toHaveText('Add a description');
+  await expect(dialog).toBeVisible();
+  await expectSheetFits(page);
+
+  // Plain text parses the date and time into readable chips and the When row.
+  await dialog.getByLabel('Description').fill('Dentist tomorrow at 2pm');
+  const panel = dialog.locator('.unified-thought-panel');
+  await expect(panel).toBeVisible();
+  await expect(panel.locator('.unified-thought-intent')).toHaveText('Title: Dentist');
+  await expect(panel.locator('.unified-thought-chip', { hasText: '3 Mar 2026' })).toContainText('Date');
+  await expect(panel.locator('.unified-thought-chip', { hasText: '2 pm' })).toContainText('Time');
+  await expect(dialog.getByRole('group', { name: 'When' })).toContainText('3 Mar 2026 · 2 pm · 30 min');
+  await expectSheetFits(page);
+
+  // A job mention asks for confirmation and then shows in the When card.
+  await dialog.getByLabel('Description').fill('Meeting with Tim at Ashworth kitchen refit tomorrow at 2pm');
+  await expect(panel.locator('.unified-thought-confirm')).toContainText('Ashworth kitchen refit');
+  await expect(panel.locator('.unified-thought-confirm button').first()).toHaveCSS('min-height', '44px');
+  await panel.getByRole('button', { name: 'Yes', exact: true }).click();
+  await expect(dialog.getByRole('group', { name: 'When' })).toContainText('Job: Ashworth kitchen refit');
+
+  // Optional details: labelled, full width, 44px targets, readable When values.
+  await dialog.getByRole('button', { name: /time, place, job and notes/i }).click();
+  for (const label of ['Date', 'Time (optional)', 'Duration', 'Where (optional)', 'Notes (optional)']) {
+    await expect(dialog.getByLabel(label, { exact: true })).toBeVisible();
+  }
+  await expect(dialog.getByText('Job (optional)', { exact: true })).toBeVisible();
+  for (const label of ['Date', 'Time (optional)', 'Duration', 'Where (optional)', 'Notes (optional)']) {
+    const control = dialog.getByLabel(label, { exact: true });
+    const box = await control.boundingBox();
+    const sheetBox = await dialog.boundingBox();
+    expect(box, label).not.toBeNull();
+    expect(sheetBox).not.toBeNull();
+    expect(box!.height, `${label} target height`).toBeGreaterThanOrEqual(43.5);
+    expect(Math.abs(box!.x - (sheetBox!.x + 16)), `${label} left edge`).toBeLessThanOrEqual(1);
+    expect(Math.abs(box!.x + box!.width - (sheetBox!.x + sheetBox!.width - 17)), `${label} right edge`).toBeLessThanOrEqual(1);
+  }
+  await dialog.getByLabel('Date', { exact: true }).fill('2026-12-17');
+  await dialog.getByLabel('Time (optional)', { exact: true }).fill('14:30');
+  await dialog.getByLabel('Duration', { exact: true }).fill('1h');
+  await expect(dialog.getByRole('group', { name: 'When' })).toContainText('17 Dec 2026 · 2:30 pm · 1 hr');
+  await expectSheetFits(page);
+});
+
+test('phone: Record sheet fits 360×640, scrolls its body and keeps the footer visible', async ({ page }) => {
+  const dialog = await openRecordSheet(page, 'light', 640);
+  await expectSheetFits(page);
+  const sheetBox = await dialog.boundingBox();
+  expect(sheetBox).not.toBeNull();
+  expect(sheetBox!.y + sheetBox!.height).toBeLessThanOrEqual(641);
+
+  const disclosure = dialog.getByRole('button', { name: /time, place, job and notes/i });
+  await expect(disclosure).toBeInViewport();
+  await disclosure.click();
+
+  const body = await page.evaluate(() => {
+    const el = document.querySelector('.meeting-create-body') as HTMLElement;
+    const style = getComputedStyle(el);
+    return { scrollHeight: el.scrollHeight, clientHeight: el.clientHeight, overflowY: style.overflowY };
+  });
+  expect(body.overflowY).toBe('auto');
+  expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
+
+  await dialog.getByLabel('Notes (optional)', { exact: true }).scrollIntoViewIfNeeded();
+  await expect(dialog.getByLabel('Notes (optional)', { exact: true })).toBeInViewport();
+  const add = dialog.getByRole('button', { name: 'Add meeting', exact: true });
+  const cancel = dialog.getByRole('button', { name: 'Cancel', exact: true });
+  await expect(add).toBeInViewport();
+  await expect(cancel).toBeInViewport();
+  await expectSheetFits(page);
+
+  const addBox = await add.boundingBox();
+  const cancelBox = await cancel.boundingBox();
+  expect(addBox).not.toBeNull();
+  expect(cancelBox).not.toBeNull();
+  expect(cancelBox!.x - (addBox!.x + addBox!.width)).toBeGreaterThanOrEqual(7);
+  expect(addBox!.y + addBox!.height).toBeLessThanOrEqual(sheetBox!.y + sheetBox!.height - 12);
+});
