@@ -7,6 +7,8 @@ import { resolveCaptureProposals } from '@/lib/capture/resolve';
 import type { CaptureProposalItem } from '@/lib/capture/proposal';
 import type { CaptureCommitOverrides } from '@/lib/capture/commit';
 import type { CaptureGraphContext } from '@/lib/capture/resolve';
+import { parseInboundEmail, type ParsedInboundEmail } from '@/lib/integrations/inboundEmailContent';
+import { parseRawInboundEmail } from '@/lib/integrations/emailTriage';
 
 export const runtime = 'nodejs';
 
@@ -98,6 +100,26 @@ export async function POST(request: NextRequest, context: Context) {
     return NextResponse.json({ error: 'This proposal expired. Stage a fresh proposal before committing.' }, { status: 410 });
   }
 
+  // Keep the readable email with every task created from this batch. The
+  // linked inbound message is the source; raw_text is the fallback if the
+  // provider row was removed after staging.
+  let sourceEmail: ParsedInboundEmail | null = null;
+  if (batch.source === 'email') {
+    const { data: linked, error: emailError } = await supabaseAdmin.from('inbound_messages')
+      .select('subject,from_address,received_at,body_text')
+      .eq('proposal_batch_id', batch.id).eq('user_id', userId)
+      .order('created_at', { ascending: true }).limit(1).maybeSingle();
+    if (emailError) console.error('[proposal-commit] email context lookup failed', emailError.message);
+    sourceEmail = linked
+      ? parseInboundEmail({
+          subject: linked.subject ?? '',
+          from: linked.from_address ?? '',
+          receivedAt: linked.received_at ?? null,
+          text: linked.body_text ?? '',
+        })
+      : parseRawInboundEmail(batch.raw_text ?? '');
+  }
+
   const graph = await loadGraph(userId);
   if (!graph) return NextResponse.json({ error: 'Could not refresh authorised task context.' }, { status: 503 });
   if (!Array.isArray(batch.proposals)) {
@@ -167,6 +189,7 @@ export async function POST(request: NextRequest, context: Context) {
           trigger_condition: overrides.triggerCondition,
           location_text: overrides.locationText,
           job_id: overrides.jobId,
+          ...(overrides.info !== undefined ? { info: overrides.info } : {}),
         };
         let updateQuery = supabaseAdmin.from('tasks')
           .update(patch).eq('id', overrides.updateTaskId).eq('user_id', userId)
@@ -180,11 +203,12 @@ export async function POST(request: NextRequest, context: Context) {
         // a retry arrives with the old expectedUpdatedAt. Verify the requested
         // end state before reporting a concurrency conflict.
         const { data: current, error: currentError } = await supabaseAdmin.from('tasks')
-          .select('id,text,estimate_mins,surface_date,due_date,intended_time,time_role,trigger_condition,location_text,job_id')
+          .select('id,text,info,estimate_mins,surface_date,due_date,intended_time,time_role,trigger_condition,location_text,job_id')
           .eq('id', overrides.updateTaskId).eq('user_id', userId).maybeSingle();
         if (currentError) throw new Error(currentError.message);
         const alreadyApplied = !!current &&
           current.text === patch.text &&
+          (overrides.info === undefined || current.info === overrides.info) &&
           current.estimate_mins === patch.estimate_mins &&
           current.surface_date === patch.surface_date &&
           current.due_date === patch.due_date &&
@@ -222,7 +246,12 @@ export async function POST(request: NextRequest, context: Context) {
         requires_visit: null,
         drive_mins_to_next: 0,
         route_polyline: null,
-        info: '',
+        info: overrides.info ?? sourceEmail?.summary ?? '',
+        source_email_subject: sourceEmail?.subject || null,
+        source_email_from: sourceEmail?.from || null,
+        source_email_received_at: sourceEmail?.receivedAt || null,
+        source_email_summary: sourceEmail?.summary || null,
+        source_email_body: sourceEmail?.readableBody || null,
         job_id: overrides.jobId,
         original_input: overrides.originalInput,
         time_role: overrides.timeRole,

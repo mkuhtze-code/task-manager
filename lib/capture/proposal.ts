@@ -39,6 +39,8 @@ export type CaptureProposalItem = {
   summary: string;
   /** Raw slice or source span when known. */
   sourceText?: string;
+  /** Initial notes shown in the task Info section; edited by the owner. */
+  info?: string | null;
   surfaceDate?: string | null;
   dueDate?: string | null;
   intendedTime?: string | null;
@@ -207,6 +209,7 @@ type ReviewedProposalLike = {
   summary: string;
   operation?: CaptureOperation;
   sourceText?: string;
+  info?: string | null;
   actionVerb?: string;
   objectText?: string;
   temporalRaw?: string;
@@ -600,6 +603,7 @@ export function reviewedProposalsToCaptureInterpretation(
       operation: proposal.operation ?? 'create',
       ...canonical,
       sourceText: proposal.sourceText ?? proposal.summary,
+      ...(typeof proposal.info === 'string' ? { info: proposal.info } : {}),
       intendedTime: proposal.intendedTime ?? canonical.intendedTime,
       timeRole: proposal.timeRole ?? canonical.timeRole,
       bookingAsAct: proposal.bookingAsAct ?? canonical.bookingAsAct,
@@ -654,6 +658,7 @@ export function captureProposalToReviewed<T extends ReviewedProposalLike>(
     summary: proposal.summary,
     operation: proposal.operation,
     sourceText: proposal.sourceText,
+    ...(proposal.info !== undefined ? { info: proposal.info } : {}),
     surfaceDate: proposal.surfaceDate ?? null,
     dueDate: proposal.dueDate ?? null,
     intendedTime: proposal.intendedTime ?? null,

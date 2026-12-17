@@ -1,0 +1,11 @@
+console: Error: Minified React error #300; visit https://react.dev/errors/300 for the full message or use the non-minified dev environment for full errors and additional helpful warnings.
+    at fA (http://127.0.0.1:3100/app/_next/static/chunks/3bzjgd87juqnu.js:1:73448)
+    at fz (http://127.0.0.1:3100/app/_next/static/chunks/3bzjgd87juqnu.js:1:73337)
+    at g5 (http://127.0.0.1:3100/app/_next/static/chunks/3bzjgd87juqnu.js:1:93858)
+    at ho (http://127.0.0.1:3100/app/_next/static/chunks/3bzjgd87juqnu.js:1:105547)
+    at jv (http://127.0.0.1:3100/app/_next/static/chunks/3bzjgd87juqnu.js:1:150000)
+    at http://127.0.0.1:3100/app/_next/static/chunks/3bzjgd87juqnu.js:1:149845
+    at ju (http://127.0.0.1:3100/app/_next/static/chunks/3bzjgd87juqnu.js:1:149853)
+    at jj (http://127.0.0.1:3100/app/_next/static/chunks/3bzjgd87juqnu.js:1:145662)
+    at j1 (http://127.0.0.1:3100/app/_next/static/chunks/3bzjgd87juqnu.js:1:172146)
+    at jY (http://127.0.0.1:3100/app/_next/static/chunks/3bzjgd87juqnu.js:1:170360)

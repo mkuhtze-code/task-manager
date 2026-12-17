@@ -1,0 +1,12 @@
+{
+  "viewport": {
+    "w": 1280,
+    "h": 800
+  },
+  "document": {
+    "scrollHeight": 800,
+    "scrollWidth": 1280
+  },
+  "selectors": {},
+  "scrollers": []
+}

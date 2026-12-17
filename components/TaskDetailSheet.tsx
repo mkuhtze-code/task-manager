@@ -21,6 +21,7 @@ import {
   StopIcon,
 } from '@/components/icons';
 import { TaskInfo } from '@/components/TaskInfo';
+import { TaskEmailEvidence } from '@/components/EmailEvidence';
 import ContextLine from '@/components/ContextLine';
 import {
   TaskConnections,
@@ -52,7 +53,8 @@ export function TaskDetailSheet(props: {
     locationText: string | null,
     lat: number | null,
     lng: number | null,
-    requiresVisit?: boolean | null
+    requiresVisit?: boolean | null,
+    intendedTime?: string | null,
   ) => void | boolean | Promise<void | boolean>;
   onComplete: (id: string) => void | boolean | Promise<void | boolean>;
   onStart: (id: string) => void;
@@ -126,6 +128,9 @@ export function TaskDetailSheet(props: {
   const [locationText, setLocationText] = useState(
     task.location_text || ''
   );
+  const [intendedTime, setIntendedTime] = useState(
+    task.intended_time || ''
+  );
   const [locationCoords, setLocationCoords] = useState<{
     lat: number;
     lng: number;
@@ -190,6 +195,7 @@ export function TaskDetailSheet(props: {
     setText(task.text);
     setTimeStr(fmtMins(task.estimate_mins));
     setSurfaceDate(task.surface_date || '');
+    setIntendedTime(task.intended_time || '');
     setLocationText(task.location_text || '');
     setLocationCoords(
       task.lat != null && task.lng != null
@@ -227,6 +233,7 @@ export function TaskDetailSheet(props: {
       text,
       timeStr,
       surfaceDate,
+      intendedTime,
       locationText,
       locationCoords?.lat ?? null,
       locationCoords?.lng ?? null,
@@ -256,6 +263,11 @@ export function TaskDetailSheet(props: {
     const visit =
       visitOverride !== undefined ? visitOverride : requiresVisit;
     const nextSurfaceDate = surfaceDate.length > 0 ? surfaceDate : null;
+    const nextIntendedTime = intendedTime.trim().length > 0 ? intendedTime.trim() : null;
+    if (nextIntendedTime && !/^\d{2}:\d{2}$/.test(nextIntendedTime)) {
+      setError('Time must use HH:MM.');
+      return false;
+    }
     const nextLocationText = locationText.trim().length > 0 ? locationText.trim() : null;
     const nextLat = locationCoords?.lat ?? null;
     const nextLng = locationCoords?.lng ?? null;
@@ -264,6 +276,7 @@ export function TaskDetailSheet(props: {
       trimmed,
       mins,
       nextSurfaceDate,
+      nextIntendedTime,
       nextLocationText,
       nextLat,
       nextLng,
@@ -288,7 +301,8 @@ export function TaskDetailSheet(props: {
           nextLocationText,
           nextLat,
           nextLng,
-          visit
+          visit,
+          nextIntendedTime
         );
         if (result === false) {
           setError('Could not save your changes. Your edits are still here; try again.');
@@ -1354,7 +1368,8 @@ export function TaskDetailSheet(props: {
 
           <div className="desk-detail-grid desk-detail-grid-primary">
             <section className="desk-detail-panel desk-detail-panel-primary">
-              <h3 className="desk-detail-panel-title">Notes</h3>
+              <h3 className="desk-detail-panel-title">Info</h3>
+              <TaskEmailEvidence task={task} />
               <TaskInfo
                 value={task.info || ''}
                 onSave={(info) => onSaveInfo(task.id, info)}
@@ -1380,6 +1395,17 @@ export function TaskDetailSheet(props: {
                   onChange={(e) => setTimeStr(e.target.value)}
                   onBlur={() => commit()}
                   placeholder="15m"
+                />
+              </label>
+              <label className="desk-detail-field">
+                <span className="desk-detail-label">Planned time</span>
+                <input
+                  type="time"
+                  className="desk-detail-input"
+                  value={intendedTime}
+                  onChange={(e) => setIntendedTime(e.target.value)}
+                  onBlur={() => commit()}
+                  aria-label="Planned time"
                 />
               </label>
               <label className="desk-detail-field">
@@ -1602,6 +1628,18 @@ export function TaskDetailSheet(props: {
 
               {travelBlock}
 
+              <span className="settings-label">Planned time</span>
+              <div className="capture-row">
+                <input
+                  type="time"
+                  className="time-input"
+                  value={intendedTime}
+                  onChange={(e) => setIntendedTime(e.target.value)}
+                  onBlur={() => commit()}
+                  aria-label="Planned time"
+                />
+              </div>
+
               <span className="settings-label">
                 {context === 'job' ? 'When' : 'Later day'}
               </span>
@@ -1646,7 +1684,8 @@ export function TaskDetailSheet(props: {
             </div>
 
         <section className="detail-primary-block">
-          <h3 className="detail-primary-title">Notes</h3>
+          <h3 className="detail-primary-title">Info</h3>
+          <TaskEmailEvidence task={task} />
           <TaskInfo
             value={task.info || ''}
             onSave={(info) => onSaveInfo(task.id, info)}

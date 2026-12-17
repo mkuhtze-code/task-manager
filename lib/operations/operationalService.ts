@@ -9,7 +9,7 @@ import { emptyWorkingMemory } from '@/lib/engine/workingMemory';
 
 type DbClient = typeof supabaseAdmin;
 type SubtaskChanges = { text?: string; mins?: number; done?: boolean };
-type InboxChanges = Partial<Pick<CaptureProposalItem, 'summary' | 'surfaceDate' | 'dueDate' | 'intendedTime' | 'estimateMins' | 'jobId' | 'locationText' | 'existingTaskId'>>;
+type InboxChanges = Partial<Pick<CaptureProposalItem, 'summary' | 'info' | 'surfaceDate' | 'dueDate' | 'intendedTime' | 'estimateMins' | 'jobId' | 'locationText' | 'existingTaskId'>>;
 
 /** Domain failures are safe to return to an authenticated operational client. */
 export class OperationalServiceError extends Error {
@@ -406,7 +406,25 @@ export async function reviseInboxProposal(
   input: { batchId: string; proposalId: string; expectedUpdatedAt: string; changes: InboxChanges },
   db: DbClient = supabaseAdmin,
 ) {
-  const changes = input.changes;
+  const changes = { ...input.changes };
+  if (changes.summary !== undefined) {
+    if (typeof changes.summary !== 'string' || !changes.summary.trim()) reject('Task title cannot be empty.');
+    if (changes.summary.length > 500) reject('Task title is too long.');
+    changes.summary = changes.summary.trim();
+  }
+  if (changes.info !== undefined) {
+    if (typeof changes.info !== 'string') reject('Notes must be text.');
+    if (changes.info.length > 20000) reject('Notes are too long.');
+    changes.info = changes.info;
+  }
+  if (changes.surfaceDate !== undefined && changes.surfaceDate !== null && !/^\d{4}-\d{2}-\d{2}$/.test(String(changes.surfaceDate))) reject('Day must use YYYY-MM-DD.');
+  if (changes.dueDate !== undefined && changes.dueDate !== null && !/^\d{4}-\d{2}-\d{2}$/.test(String(changes.dueDate))) reject('Day must use YYYY-MM-DD.');
+  if (changes.intendedTime !== undefined && changes.intendedTime !== null && !/^\d{2}:\d{2}$/.test(String(changes.intendedTime))) reject('Time must use HH:MM.');
+  if (changes.estimateMins !== undefined && changes.estimateMins !== null && (!Number.isFinite(Number(changes.estimateMins)) || Number(changes.estimateMins) < 0 || Number(changes.estimateMins) > 1440)) reject('Minutes must be between 0 and 1440.');
+  if (changes.locationText !== undefined && changes.locationText !== null) {
+    if (typeof changes.locationText !== 'string') reject('Place must be text.');
+    if (changes.locationText.length > 500) reject('Place is too long.');
+  }
   if (typeof changes.jobId === 'string') {
     const { data, error } = await db.from('jobs').select('id').eq('id', changes.jobId).eq('user_id', userId).maybeSingle();
     if (error) throw error;

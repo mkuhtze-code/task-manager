@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/verifyUser';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { INBOUND_ATTACHMENT_BUCKET } from '@/lib/integrations/inboundEmailAttachments';
+import { parseInboundEmail } from '@/lib/integrations/inboundEmailContent';
 
 export const runtime = 'nodejs';
 
@@ -54,7 +55,7 @@ export async function GET(request: NextRequest) {
 
   const { data, error } = await supabaseAdmin
     .from('integration_proposals')
-    .select('id,source,raw_text,proposals,status,created_at,expires_at,approved_at')
+    .select('id,source,raw_text,proposals,status,created_at,expires_at,approved_at,updated_at')
     .eq('user_id', auth.userId)
     .in('status', ['needs_review', 'approved'])
     .gt('expires_at', new Date().toISOString())
@@ -99,10 +100,21 @@ export async function GET(request: NextRequest) {
     list.push(row);
     attachmentsByMessage.set(row.inbound_message_id, list);
   }
-  const messagesWithAttachments = await Promise.all(messages.map(async (message) => ({
-    ...message,
-    attachments: await withAttachmentLinks(attachmentsByMessage.get(message.id) ?? []),
-  })));
+  const messagesWithAttachments = await Promise.all(messages.map(async (message) => {
+    const parsed = parseInboundEmail({
+      subject: message.subject ?? '',
+      from: message.from_address ?? '',
+      receivedAt: message.received_at ?? null,
+      text: message.body_text ?? '',
+    });
+    return {
+      ...message,
+      email_title: parsed.title,
+      email_summary: parsed.summary,
+      email_body: parsed.readableBody,
+      attachments: await withAttachmentLinks(attachmentsByMessage.get(message.id) ?? []),
+    };
+  }));
   const emailByBatch = new Map<string, (typeof messagesWithAttachments)[number]>(
     messagesWithAttachments
       .filter((row) => typeof row.proposal_batch_id === 'string')

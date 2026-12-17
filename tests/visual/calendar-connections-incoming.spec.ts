@@ -967,6 +967,8 @@ for (const theme of ['light', 'dark'] as const) {
 
       await gotoSurface(page, '/app/incoming');
       await page.locator('h1', { hasText: 'Incoming' }).waitFor();
+      await expect(page.locator('body')).toContainText('Thursday tile delivery and the Elm leak');
+      await settle(page);
       await expect(page).toHaveScreenshot(`incoming-${theme}-${viewport.name}.png`);
 
       mailboxMode = 'connected';

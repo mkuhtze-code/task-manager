@@ -3,7 +3,8 @@ import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { resolveCaptureProposals } from '@/lib/capture/resolve';
 import { interpretServerCapture, loadServerCaptureContext } from '@/lib/capture/serverCapture';
 import { normalizePoliteEmailRequests } from '@/lib/capture/parseDroppedEmail';
-import { classifyEmailAct, prepareEmailInterpretationText } from './emailTriage';
+import { classifyEmailAct, parseRawInboundEmail, type InboundEmailContentInput } from './emailTriage';
+import { isMeaningfulEmailSubject, parseInboundEmail } from './inboundEmailContent';
 
 function validTimeZone(value: unknown): value is string {
   if (typeof value !== 'string' || !value.trim()) return false;
@@ -21,7 +22,13 @@ function localDateInZone(timeZone: string, now = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
-export async function stageInboundEmail(userId: string, rawText: string, timeZone?: string, referenceInstant: Date = new Date()) {
+export async function stageInboundEmail(
+  userId: string,
+  rawText: string,
+  timeZone?: string,
+  referenceInstant: Date = new Date(),
+  emailInput?: InboundEmailContentInput,
+) {
   const [{ context, error: contextError }, settings] = await Promise.all([
     loadServerCaptureContext(userId),
     supabaseAdmin.from('user_settings').select('timezone').eq('user_id', userId).maybeSingle(),
@@ -34,14 +41,20 @@ export async function stageInboundEmail(userId: string, rawText: string, timeZon
     : validTimeZone(settings.data?.timezone) ? settings.data.timezone : 'UTC';
   const anchorInstant = Number.isFinite(referenceInstant.getTime()) ? referenceInstant : new Date();
   const todayIso = localDateInZone(workspaceTimeZone, anchorInstant);
-  // Keep the stored source untouched for audit, but run the newest email body
-  // through the same polite-request normalisation used by dragged email.
-  const newestText = prepareEmailInterpretationText(rawText);
-  const captureText = normalizePoliteEmailRequests(newestText);
+  const parsed = emailInput ? parseInboundEmail(emailInput) : parseRawInboundEmail(rawText);
+  // Keep the stored source untouched for audit, but run the newest authored
+  // request through the same polite-request normalisation used by dragged email.
+  const newestText = parsed.authoredText;
+  const captureText = normalizePoliteEmailRequests(newestText.trim());
+  if (!captureText) return null;
   const interpretation = interpretServerCapture({ text: captureText, todayIso, userId, context });
   if (!interpretation.proposals.length) return null;
-  const resolved = resolveCaptureProposals({ rawText: captureText, proposals:interpretation.proposals, context:graph });
-  // Keep the webhook's deterministic path fast; advisory enrichment must not delay review.
+  const resolved = resolveCaptureProposals({ rawText: captureText, proposals: interpretation.proposals, context: graph });
+  const meaningfulSubject = isMeaningfulEmailSubject(parsed.subject);
+  // One clear task can use a meaningful subject as its title. With several
+  // actions, or without a meaningful subject, Capture's own concise summary
+  // from the cleaned request stays in place.
+  const canUseEmailTitle = resolved.length === 1 && meaningfulSubject;
   const proposals = resolved.map((p) => {
     const emailTriage = p.sourceText?.trim() ? classifyEmailAct(p.sourceText) : {
       intent: 'unclear' as const, responsibility: 'unclear' as const, confidence: 0.2,
@@ -49,19 +62,21 @@ export async function stageInboundEmail(userId: string, rawText: string, timeZon
     };
     return {
       ...p,
-      jobName:p.jobId ? graph.jobs.find((j) => j.id === p.jobId)?.name ?? null : null,
+      ...(canUseEmailTitle && parsed.title ? { summary: parsed.title } : {}),
+      info: parsed.summary,
+      jobName: p.jobId ? graph.jobs.find((j) => j.id === p.jobId)?.name ?? null : null,
       // External commitments, completed updates, questions and FYI content are
       // visible for context but are never preselected as work owned by the user.
-      selected:!!p.sourceText?.trim() && !['sender_commitment','completed_update','question','information'].includes(emailTriage.intent), status:'pending' as const,
-      idempotencyTaskId:p.idempotencyTaskId ?? randomUUID(), createdTaskId:null,
-      legacyFields:{ ...(p.legacyFields ?? {}), emailTriage },
+      selected: !!p.sourceText?.trim() && !['sender_commitment', 'completed_update', 'question', 'information'].includes(emailTriage.intent), status: 'pending' as const,
+      idempotencyTaskId: p.idempotencyTaskId ?? randomUUID(), createdTaskId: null,
+      legacyFields: { ...(p.legacyFields ?? {}), emailTriage },
     };
   });
   const id = randomUUID();
   const { data, error } = await supabaseAdmin.from('integration_proposals').insert({
-    id, user_id:userId, token_id:null, source:'email', raw_text:rawText.slice(0,20000),
-    proposals, status:'needs_review',
+    id, user_id: userId, token_id: null, source: 'email', raw_text: rawText.slice(0, 20000),
+    proposals, status: 'needs_review',
   }).select('id,created_at,expires_at').single();
   if (error || !data) throw new Error('Could not stage inbound email proposals.');
-  return { id:data.id, proposals, createdAt:data.created_at, expiresAt:data.expires_at };
+  return { id: data.id, proposals, createdAt: data.created_at, expiresAt: data.expires_at };
 }

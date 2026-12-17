@@ -25,7 +25,7 @@ vi.mock('@/components/ContextLine', () => ({ default: () => null }));
 vi.mock('@/components/TaskConnections', () => ({ TaskConnections: () => null }));
 vi.mock('@/components/TaskJobField', () => ({ TaskJobField: () => null }));
 
-function renderTaskDetail(overrides: { subs?: Subtask[]; onSubtaskUpdated?: (taskId: string, subtask: Subtask) => void } = {}) {
+function renderTaskDetail(overrides: Record<string, unknown> = {}) {
   const props = {
     task: {
       id: 'task-1',
@@ -206,6 +206,45 @@ describe('TaskDetailSheet validation recovery', () => {
         mins: 20,
         done: false,
       })
+    );
+  });
+
+  it('shows the source email summary and full thread in Info and edits the planned time on the same task', () => {
+    const { props } = renderTaskDetail({
+      task: {
+        id: 'task-email',
+        text: 'Roof repair at 42 Main St',
+        estimate_mins: 0,
+        surface_date: null,
+        location_text: null,
+        lat: null,
+        lng: null,
+        requires_visit: null,
+        status: 'pending',
+        due_today: false,
+        created_at: '2026-12-17T00:00:00.000Z',
+        job_id: null,
+        intended_time: '08:43',
+        logged_mins: 0,
+        started_at: null,
+        info: 'Please inspect the roof leak.',
+        order_index: 0,
+        source_email_subject: 'Roof repair at 42 Main St',
+        source_email_from: 'client@example.com',
+        source_email_received_at: '2026-12-17T08:43:00.000Z',
+        source_email_summary: 'Please inspect the roof leak and send a quote by Friday.',
+        source_email_body: 'Please inspect the roof leak and send a quote by Friday.\n\nSent from my iPhone',
+      } as unknown as Task,
+    });
+    expect(screen.getByText('SOURCE EMAIL')).toBeTruthy();
+    expect(screen.getByText('Please inspect the roof leak and send a quote by Friday.')).toBeTruthy();
+    expect(screen.getByText('Show full email')).toBeTruthy();
+    expect((screen.getByLabelText('Planned time') as HTMLInputElement).value).toBe('08:43');
+
+    fireEvent.change(screen.getByLabelText('Planned time'), { target: { value: '09:15' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(props.onSave).toHaveBeenCalledWith(
+      'task-email', 'Roof repair at 42 Main St', 0, null, null, null, null, null, '09:15',
     );
   });
 });

@@ -1,0 +1,178 @@
+{
+  "today": {
+    "markerMs": 319,
+    "cls": 0.1911,
+    "shifts": [
+      {
+        "value": 0.068,
+        "source": "instrument-shell"
+      },
+      {
+        "value": 0.0308,
+        "source": "instrument-shell"
+      },
+      {
+        "value": 0.0008,
+        "source": "desk-nav-group desk-nav-group-secondary"
+      },
+      {
+        "value": 0.0001,
+        "source": "SPAN"
+      },
+      {
+        "value": 0.0482,
+        "source": "instrument-shell"
+      },
+      {
+        "value": 0.0404,
+        "source": "today-day-object today-day-object--period-board"
+      },
+      {
+        "value": 0.003,
+        "source": "desk-sidebar-nav"
+      }
+    ],
+    "domContentLoaded": null,
+    "loadEvent": null
+  },
+  "jobs": {
+    "markerMs": 126,
+    "cls": 0.1977,
+    "shifts": [
+      {
+        "value": 0.1282,
+        "source": "instrument-shell"
+      },
+      {
+        "value": 0.0008,
+        "source": "desk-nav-group desk-nav-group-secondary"
+      },
+      {
+        "value": 0,
+        "source": ""
+      },
+      {
+        "value": 0.0175,
+        "source": "desk-workspace__inspector"
+      },
+      {
+        "value": 0.0482,
+        "source": "instrument-shell"
+      },
+      {
+        "value": 0.003,
+        "source": "desk-sidebar-nav"
+      }
+    ],
+    "domContentLoaded": null,
+    "loadEvent": null
+  },
+  "meetings": {
+    "markerMs": 160,
+    "cls": 0.1925,
+    "shifts": [
+      {
+        "value": 0.1282,
+        "source": "instrument-shell"
+      },
+      {
+        "value": 0.0008,
+        "source": "desk-nav-group desk-nav-group-secondary"
+      },
+      {
+        "value": 0.0482,
+        "source": "instrument-shell"
+      },
+      {
+        "value": 0.0123,
+        "source": "desk-workspace__inspector"
+      },
+      {
+        "value": 0.003,
+        "source": "desk-sidebar-nav"
+      }
+    ],
+    "domContentLoaded": null,
+    "loadEvent": null
+  },
+  "calendar": {
+    "markerMs": 114,
+    "cls": 0.0824,
+    "shifts": [
+      {
+        "value": 0.0308,
+        "source": "instrument-shell"
+      },
+      {
+        "value": 0.0004,
+        "source": "desk-nav-group desk-nav-group-secondary"
+      },
+      {
+        "value": 0,
+        "source": ""
+      },
+      {
+        "value": 0.0482,
+        "source": "instrument-shell"
+      },
+      {
+        "value": 0.003,
+        "source": "desk-sidebar-nav"
+      }
+    ],
+    "domContentLoaded": null,
+    "loadEvent": null
+  },
+  "travel": {
+    "markerMs": 91,
+    "cls": 0.1835,
+    "shifts": [
+      {
+        "value": 0.1282,
+        "source": "instrument-shell"
+      },
+      {
+        "value": 0.0041,
+        "source": "desk-workspace__inspector"
+      },
+      {
+        "value": 0.0482,
+        "source": "instrument-shell"
+      },
+      {
+        "value": 0,
+        "source": "desk-travel-register__count"
+      },
+      {
+        "value": 0.003,
+        "source": "desk-sidebar-nav"
+      }
+    ],
+    "domContentLoaded": null,
+    "loadEvent": null
+  },
+  "analytics": {
+    "markerMs": 147,
+    "cls": 0.0803,
+    "shifts": [
+      {
+        "value": 0.0315,
+        "source": "instrument-shell"
+      },
+      {
+        "value": 0.0458,
+        "source": "instrument-shell"
+      },
+      {
+        "value": 0,
+        "source": ""
+      },
+      {
+        "value": 0.003,
+        "source": "desk-sidebar-nav"
+      }
+    ],
+    "domContentLoaded": null,
+    "loadEvent": null
+  }
+}

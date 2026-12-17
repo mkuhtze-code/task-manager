@@ -10,14 +10,14 @@ describe('inbound email triage', () => {
     expect(extractNewestEmailBody('Please review the quote.\n\nCall Ben after lunch.'))
       .toBe('Please review the quote.\n\nCall Ben after lunch.');
   });
-  it('keeps the newest authored text and excludes a forwarded message body', () => {
+  it('reads the forwarded message body when the outer note is only FYI', () => {
     const raw = 'Subject: Fwd: Quote\nFrom: miles@example.com\n\nFYI\n\n---------- Forwarded message ---------\nFrom: client@example.com\nDate: Tue\nSubject: Quote\nTo: miles@example.com\n\nPlease send the revised quote by Friday.';
-    expect(extractNewestEmailBody(raw)).toBe('FYI');
+    expect(extractNewestEmailBody(raw)).toBe('Please send the revised quote by Friday.');
   });
 
-  it('stops at a Begin forwarded message boundary', () => {
+  it('reads the message inside a Begin forwarded message envelope', () => {
     const raw = 'Subject: Fwd: Quote\nFrom: miles@example.com\n\nPlease see below.\n\nBegin forwarded message:\nFrom: client@example.com\nSubject: Quote\n\nPlease send the revised quote by Friday.';
-    expect(extractNewestEmailBody(raw)).toBe('Please see below.');
+    expect(extractNewestEmailBody(raw)).toBe('Please send the revised quote by Friday.');
   });
   it('does not let an action-like subject become a task when the body is informational', () => {
     expect(prepareEmailInterpretationText('Subject: Call Ben tomorrow\nFrom: client@example.com\n\nFYI, the quote is attached.'))
