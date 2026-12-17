@@ -8,7 +8,8 @@ import { createClient } from '@supabase/supabase-js';
 import { parseInboundEmail } from '../lib/integrations/inboundEmailContent.ts';
 
 const apply = process.argv.includes('--apply');
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
+const rawUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || '';
+const url = rawUrl.replace(/\/rest\/v1\/?$/i, '').replace(/\/+$/, '');
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
 if (!url || !key) {
   console.error('Set NEXT_PUBLIC_SUPABASE_URL (or SUPABASE_URL) and SUPABASE_SERVICE_ROLE_KEY.');
