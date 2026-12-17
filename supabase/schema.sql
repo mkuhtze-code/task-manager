@@ -123,7 +123,6 @@ create table if not exists meetings (
   text text not null,
   duration_mins int not null,
   start_time timestamptz,
-  trip_id uuid references trips(id) on delete set null,
   kind text not null default 'meeting' check (kind in ('appointment','meeting','call','inspection','event','booking','other')),
   status text not null default 'scheduled' check (status in ('scheduled','tentative','completed','cancelled','no_show')),
   source text not null default 'manual' check (source in ('manual', 'outlook', 'claude')),
@@ -255,6 +254,10 @@ create table if not exists trips (
   time_zone text not null default 'UTC',
   created_at timestamptz not null default now()
 );
+
+-- Commitment-to-trip link, added after trips exists so fresh schemas load.
+alter table meetings
+  add column if not exists trip_id uuid references trips(id) on delete set null;
 
 -- ── Trip days (one itinerary per calendar day of a trip) ─────────
 create table if not exists trip_days (
