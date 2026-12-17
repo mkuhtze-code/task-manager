@@ -5,6 +5,7 @@ import './components.css';
 import './surfaces.css';
 import AppChrome from '@/components/AppChrome';
 import AppProviders from '@/components/providers/AppProviders';
+import CalendarAutoSync from '@/components/connections/CalendarAutoSync';
 
 export const metadata = {
   title: 'Dokkit',
@@ -69,6 +70,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <AppProviders>
           <AppChrome>{children}</AppChrome>
+          <CalendarAutoSync />
         </AppProviders>
       </body>
     </html>

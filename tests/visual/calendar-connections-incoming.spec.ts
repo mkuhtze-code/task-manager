@@ -296,6 +296,24 @@ async function installFixtures(page: Page) {
     return route.fallback();
   });
 
+  await page.route('**/api/calendar/connections**', async (route) => {
+    if (route.request().method() === 'GET') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          connections: [],
+          google: { configured: false, redirectUri: 'https://www.dokkit.space/app/api/auth/google-calendar/callback' },
+        }),
+      });
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, syncStatus: 'ok', synced: 0 }) });
+  });
+
+  await page.route('**/api/calendar/reviews**', async (route) => {
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ reviews: [] }) });
+  });
+
   await page.route('**/api/meetings/**', async (route) => {
     const req = route.request();
     if (req.method() === 'PATCH') {

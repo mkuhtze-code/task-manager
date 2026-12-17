@@ -14,7 +14,7 @@
 import { planCalendarSelection } from '@/lib/calendar/selection';
 import { shouldSkipCalendarSync } from '@/lib/calendar/syncPolicy';
 import { localDayBounds } from '@/lib/calendar/time';
-import type { CalendarProviderAdapter } from '@/lib/calendar/provider';
+import type { CalendarProviderAdapter, CalendarWindowOptions } from '@/lib/calendar/provider';
 import type {
   CalendarConnectionRow,
   ExternalCalendarRow,
@@ -75,27 +75,20 @@ export type CalendarSyncOutcome =
 
 export function computeSyncWindow(
   userTimeZone: string,
-  now = new Date()
+  now = new Date(),
+  horizon: CalendarWindowOptions = { daysBack: SYNC_HORIZON_DAYS, daysAhead: SYNC_HORIZON_DAYS }
 ): SyncWindow {
-  const localToday = localDayBounds(
-    now.toISOString().slice(0, 10),
-    userTimeZone,
-    userTimeZone
-  );
-  const startRow = localDayBounds(
-    new Date(localToday.startUtc.getTime() - SYNC_HORIZON_DAYS * 86400000)
-      .toISOString()
-      .slice(0, 10),
-    userTimeZone,
-    userTimeZone
-  );
-  const endRow = localDayBounds(
-    new Date(localToday.endUtc.getTime() + SYNC_HORIZON_DAYS * 86400000)
-      .toISOString()
-      .slice(0, 10),
-    userTimeZone,
-    userTimeZone
-  );
+  // Work in local calendar dates so a DST change cannot shift the window.
+  const localDate = new Intl.DateTimeFormat('en-CA', {
+    timeZone: userTimeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now);
+  const shift = (date: string, days: number) =>
+    new Date(Date.parse(date + 'T12:00:00Z') + days * 86400000).toISOString().slice(0, 10);
+  const startRow = localDayBounds(shift(localDate, -horizon.daysBack), userTimeZone, userTimeZone);
+  const endRow = localDayBounds(shift(localDate, horizon.daysAhead + 1), userTimeZone, userTimeZone);
   return {
     startUtc: startRow.startUtc.toISOString(),
     endUtc: endRow.endUtc.toISOString(),
@@ -119,6 +112,7 @@ export async function resolveAccessToken(input: {
   store: CalendarSyncStore;
   now?: number;
 }): Promise<string> {
+  if (input.adapter.authMode === 'feed') return '';
   const nowMs = input.now ?? Date.now();
   const credentials = await input.store.loadCredentials(input.connection);
   const expiresAt = input.connection.expires_at
@@ -206,7 +200,7 @@ export async function runCalendarSync(input: {
 
   try {
     const timeZone = (await store.getUserTimeZone(connection.user_id)) || 'UTC';
-    const window = computeSyncWindow(timeZone, new Date(nowMs));
+    const window = computeSyncWindow(timeZone, new Date(nowMs), adapter.window);
     const accessToken = await resolveAccessToken({
       connection,
       adapter,
@@ -237,11 +231,21 @@ export async function runCalendarSync(input: {
       );
     }
 
+    // One invitation can appear in two selected calendars. Keep the first copy
+    // by provider-stable key so it never blocks the day twice.
+    const seen = new Set<string>();
+    const uniqueEvents = events.filter((event) => {
+      const key = event.dedupeKey ?? event.id;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+
     const result = await store.replaceCalendarEvents(
       connection.id,
       connection.user_id,
       adapter.provider,
-      events,
+      uniqueEvents,
       window
     );
 

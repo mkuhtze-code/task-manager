@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const batch = await syncAllConnections('microsoft');
+    const batch = await syncAllConnections();
     return NextResponse.json({
       checked: batch.checked,
       synced: batch.synced,

@@ -172,8 +172,6 @@ export default function Preferences() {
   useEffect(() => {
     if (session) {
       loadSettings();
-      loadCalendarConnection();
-      loadExternalCalendars();
     }
   }, [session]);
 
@@ -1002,79 +1000,14 @@ export default function Preferences() {
           )}
         </div>
 
-      {CALENDAR_CONNECT_ENABLED && (
-      entitlementsLoading ? (
-        <div className="settings-panel">
-          <p className="settings-help">Checking calendar access…</p>
-        </div>
-      ) : entitlements.canUseCalendar ? (
       <div className="settings-panel">
         <div className="settings-panel-title">Calendar</div>
-        {calendarMessage && <div className="settings-status">{calendarMessage}</div>}
-        {calendarConnection ? (
-          <>
-            <p className="settings-help">
-              Connected Microsoft{calendarConnection.connected_email ? ` as ${calendarConnection.connected_email}` : ''}.
-              External commitments pull into Today and drop off when they end.
-            </p>
-            <p className="settings-hint" data-calendar-sync={calendarSync.state}>
-              ✓ Calendar access (read-only). {calendarSync.label}
-              {calendarSync.detail ? ` — ${calendarSync.detail}` : ''}
-            </p>
-            {calendarConnectionsState.map((conn) => (
-              <div key={conn.connection_id}>
-                {conn.calendars.length > 0 && (
-                  <>
-                    <span className="settings-label">Calendars for Today</span>
-                    <div className="settings-check-list prefs-switch-list">
-                      {conn.calendars.map((cal) => (
-                        <PreferenceSwitch
-                          key={cal.id}
-                          label={`${cal.name}${cal.is_default ? ' (default)' : ''}`}
-                          checked={cal.selected}
-                          onChange={() => void toggleExternalCalendar(cal)}
-                          disabled={calendarsSavingId === cal.id}
-                        />
-                      ))}
-                    </div>
-                  </>
-                )}
-              </div>
-            ))}
-            {calendarListMsg && <span className="settings-status">{calendarListMsg}</span>}
-            {calendarSync.canRetry && (
-              <button
-                className="btn btn-ghost"
-                onClick={retryCalendarSync}
-                disabled={retryingCalendarSync}
-              >
-                {retryingCalendarSync ? 'Syncing…' : 'Retry calendar sync'}
-              </button>
-            )}
-            <button className="btn btn-danger" onClick={disconnectCalendar} disabled={disconnecting}>
-              {disconnecting ? 'Disconnecting…' : 'Disconnect calendar'}
-            </button>
-          </>
-        ) : (
-          <>
-            <p className="settings-help">
-              Meetings block capacity in Today while they run. Read-only, synced automatically.
-            </p>
-            <button className="btn btn-steel ux-button ux-button--primary" onClick={connectCalendar} disabled={connecting}>
-              {connecting ? 'Connecting…' : 'Connect Microsoft Calendar'}
-            </button>
-          </>
-        )}
+        <p className="settings-help">
+          Google Calendar, Outlook and read-only .ics feeds now live in Connections.
+          Connect an account, choose which calendars count in Today, and review changes before they touch Dokkit meetings.
+        </p>
+        <Link className="btn btn-steel" href="/connections#calendar">Open calendar connections</Link>
       </div>
-      ) : (
-        <div className="settings-panel">
-          <p className="prefs-plan-note">
-            Calendar integration is available on the Dokkit plan.{' '}
-            <Link href="/account/billing">View plan</Link>
-          </p>
-        </div>
-      )
-      )}
 
         <div className="prefs-section" id="prefs-places">
           <div className="prefs-section-label">Saved places</div>
