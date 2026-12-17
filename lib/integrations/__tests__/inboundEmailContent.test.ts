@@ -64,6 +64,44 @@ describe('parseInboundEmail', () => {
     expect(parsed.summary).toContain('material warranty documents');
   });
 
+  it('unwraps the Outlook mobile underscore forward envelope and removes the signature disclaimer', () => {
+    const parsed = parseInboundEmail({
+      subject: 'Fw: Hand over',
+      from: 'milesk@archtech.co.nz',
+      receivedAt: '2026-12-17T05:24:05.000Z',
+      text: [
+        '',
+        'Get Outlook for Android<https://aka.ms/AAb9ysg>',
+        '________________________________',
+        'From: Natasha Peters <NatashaP@ksholdings.co.nz>',
+        'Sent: Thursday, 17 December 2026 16:22:33',
+        'To: Miles Kuhtze <MilesK@archtech.co.nz>',
+        'Subject: Hand over',
+        '',
+        'Hi Miles,',
+        '',
+        'I hope you are recovering well. With Wednesday, 23 December being your last day, could you please send Krishanu and me a brief summary of the QS work you have been handling for The Roofing Store?',
+        '',
+        'Thanks, Miles. I appreciate your help with the handover.',
+        '',
+        'Thanks',
+        'Natasha Peters   l   HR Manager l   KS HOLDINGS LTD',
+        'P  +64 9 277 2715 Ext 858 l  M +64 21 0825 4731',
+        'natashap@ksholdings.co.nz  l  www.ksholdings.co.nz',
+        '',
+        'This e-mail and any files transmitted with it contain confidential information and are intended only for the individual named.',
+      ].join('\n'),
+    });
+    expect(parsed.forwarded).toBe(true);
+    expect(parsed.subject).toBe('Hand over');
+    expect(parsed.title).toBe('Hand over');
+    expect(parsed.authoredText).toContain('send Krishanu and me a brief summary');
+    expect(parsed.authoredText).not.toMatch(/Get Outlook|aka\.ms|HR Manager|confidential|ksholdings\.co\.nz/i);
+    expect(parsed.summary).toContain('brief summary of the QS work');
+    expect(parsed.readableBody).toContain('send Krishanu and me a brief summary');
+    expect(parsed.readableBody).not.toContain('aka.ms');
+  });
+
   it('keeps older quoted replies in the readable thread but out of the title and request', () => {
     const parsed = parseInboundEmail({
       subject: 'Re: Quote follow-up',

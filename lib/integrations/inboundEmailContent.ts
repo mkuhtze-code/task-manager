@@ -33,7 +33,8 @@ export type ParsedInboundEmail = {
 const SIGN_OFF = /^(?:thanks|thank you|many thanks|cheers|kind regards|regards|best regards|best|sent from my .*)[,.!]?$/i;
 const GREETING = /^(?:hi|hello|hey|hiya|good (?:morning|afternoon|evening)|dear)\b[^.!?\n]{0,60}[,!:]?\s*$/i;
 const GENERIC_SUBJECT = /^(?:email|message|mail|inbox|no subject|untitled|forwarded (?:message|email)|fwd?|re)$/i;
-const TRAILER_LINE = /^(?:get outlook for (?:android|ios|mac|windows)|sent from (?:my|mail|outlook)|please consider the environment|caution:\s*this email originated|this email(?: and any attachments)? (?:is|are) confidential|the information (?:in|contained in) this email|if you (?:are|have) received this (?:email|message) in error|confidentiality (?:notice|disclaimer)|disclaimer:)/i;
+const TRAILER_LINE = /^(?:get outlook for (?:android|ios|mac|windows)|sent from (?:my|mail|outlook)|please consider the environment|caution:\s*this email originated|this e-?mail(?: and any (?:attachments|files))? (?:is|are|contains|contain|and any files transmitted with it contain) confidential|this e-?mail and any (?:attachments|files)|the information (?:in|contained in) this email|if you (?:are|have) received this (?:email|message) in error|confidentiality (?:notice|disclaimer)|disclaimer:)/i;
+const SIGNATURE_TAIL = /confidential|unsubscribe|please notify|notify the sender|intended recipient|named addressee|www\.|https?:\/\/|\b[\w.+-]+@[\w.-]+\.[a-z]{2,}\b|\+?\d[\d()\s-]{7,}/i;
 const REQUEST_SIGNAL = /\b(?:please|kindly|could you|can you|would you|will you|need you to|i need|we need|send|email|call|ring|phone|text|message|book|schedule|quote|invoice|order|pay|fix|repair|replace|check|inspect|measure|review|confirm|arrange|prepare|provide|supply|deliver|collect|pick up|install|attend|visit|complete|finish|chase|follow up|reply|respond|update|sort|organi[sz]e|clean|remove|come (?:out|over|in)|look at)\b/i;
 const NON_REQUEST = /^(?:fyi|for your information|just to let you know|see below|please see below|forwarding (?:this|below)|forwarded|thanks|thank you|cheers|hi|hello|hey|good (?:morning|afternoon|evening))\b[\s.!?,:-]*$/i;
 const BARE_LINK = /^(?:<)?https?:\/\/\S+(?:>)?$/i;
@@ -62,9 +63,10 @@ function stripFooter(text: string): string {
     // An exact sign-off followed by only a short signature block is the tail.
     if (SIGN_OFF.test(line) && line.split(/\s+/).length <= 4) {
       const tail = lines.slice(index + 1).map(cleanLine).filter(Boolean);
-      if (tail.length > 0 && tail.length <= 8 && tail.every((item) => item.length <= 100)) {
+      if (tail.length > 0 && tail.length <= 25) {
         const rest = tail.join(' ');
-        if (!REQUEST_SIGNAL.test(rest) || tail.every((item) => BARE_LINK.test(item) || /^(?:tel|m|p|e|w)\s*[:.]/i.test(item) || item.length <= 60)) {
+        if (SIGNATURE_TAIL.test(rest) || !REQUEST_SIGNAL.test(rest) ||
+            (tail.length <= 8 && tail.every((item) => item.length <= 100 || BARE_LINK.test(item)))) {
           break;
         }
       }
@@ -126,7 +128,7 @@ function headerValue(block: string, names: string[]): string {
   return '';
 }
 
-type ForwardBlock = { subject: string; from: string; sent: string; body: string };
+type ForwardBlock = { subject: string; from: string; sent: string; body: string; markerLine: number };
 
 /** Read the first forwarded envelope, including Apple and Outlook forms. */
 function extractForwarded(text: string): ForwardBlock | null {
@@ -137,6 +139,13 @@ function extractForwarded(text: string): ForwardBlock | null {
     const line = cleanLine(lines[index]);
     if (/^-{2,}\s*forwarded message\s*-{2,}$/i.test(line)) { marker = index; break; }
     if (/^begin forwarded message:\s*$/i.test(line)) { marker = index; apple = true; break; }
+    // Outlook mobile writes a line of underscores before an inline forward
+    // envelope (From / Sent / Subject). Unlike quoted history, this is the
+    // message the owner forwarded for Dokkit to read.
+    if (/^_{5,}$/.test(line)) {
+      const block = lines.slice(index + 1, index + 10).join('\n');
+      if (/^from\s*:/im.test(block) && /^subject\s*:/im.test(block)) { marker = index; break; }
+    }
   }
   if (marker < 0) return null;
   let cursor = marker + 1;
@@ -151,7 +160,7 @@ function extractForwarded(text: string): ForwardBlock | null {
   const block = headers.join('\n');
   // Outlook sometimes has no blank line between the envelope and body.
   if (!/^subject\s*:/im.test(block) && !/^from\s*:/im.test(block)) {
-    return { subject: '', from: '', sent: '', body: lines.slice(marker + 1).join('\n') };
+    return { subject: '', from: '', sent: '', body: lines.slice(marker + 1).join('\n'), markerLine: marker };
   }
   let body = lines.slice(cursor).join('\n');
   if (apple) {
@@ -164,6 +173,7 @@ function extractForwarded(text: string): ForwardBlock | null {
     from: headerValue(block, ['From']),
     sent: headerValue(block, ['Date', 'Sent']),
     body,
+    markerLine: marker,
   };
 }
 
@@ -217,7 +227,7 @@ function readableThread(text: string): string {
   const lines = normaliseNewlines(text).split('\n').filter((raw) => {
     const line = cleanLine(raw);
     const lower = line.toLowerCase();
-    if (TRAILER_LINE.test(lower) || /^get outlook for /i.test(lower) || BARE_LINK.test(line)) return false;
+    if (TRAILER_LINE.test(lower) || /^get outlook for /i.test(lower) || /^this e-?mail\b/i.test(lower) || BARE_LINK.test(line)) return false;
     if (/^<https?:\/\/aka\.ms\//i.test(line)) return false;
     if (/^if you (?:are|have) received this (?:email|message) in error/i.test(lower)) return false;
     return true;
@@ -230,7 +240,7 @@ export function parseInboundEmail(input: InboundEmailContentInput): ParsedInboun
   const readable = readableThread(source);
   const outerSubject = cleanLine(input.subject ?? '');
   const forward = extractForwarded(source);
-  const outerRaw = forward ? source.slice(0, source.search(/^-{2,}\s*forwarded message\s*-{2,}$|^begin forwarded message:\s*$/im)) : source;
+  const outerRaw = forward ? normaliseNewlines(source).split('\n').slice(0, forward.markerLine).join('\n') : source;
   const outerCleaned = tidy(stripQuotedHistory(stripFooter(outerRaw)));
   const forwardBody = forward ? tidy(stripQuotedHistory(stripFooter(forward.body))) : '';
   const outerHasRealRequest = hasRequest(outerCleaned);
