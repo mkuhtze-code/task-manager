@@ -3781,7 +3781,7 @@ export function TodayPage() {
           }
           onOpenSibling={(id) => setOpenTaskId(id)}
           onClose={() => setOpenTaskId(null)}
-          onSave={async (id, text, mins, surfaceDate, locationText, lat, lng, requiresVisit) => {
+          onSave={async (id, text, mins, surfaceDate, locationText, lat, lng, requiresVisit, intendedTime) => {
             const existing = tasks.find((task) => task.id === id);
             const sameFixedDay = existing?.intended_time && existing.surface_date && surfaceDate === existing.surface_date;
             const movedFixedDay = existing?.intended_time && existing.surface_date && surfaceDate && surfaceDate !== existing.surface_date;
@@ -3789,16 +3789,16 @@ export function TodayPage() {
               return transitionReview.reviewBeforeCommit(undefined, {
                 targetId: id, targetDate: surfaceDate, startMinute: timeStringToMinutes(existing.intended_time!),
                 durationMins: Math.max(0, mins - (existing.logged_mins || 0)), place: locationText, title: text,
-              }, async () => updateTask(id, text, mins, surfaceDate, locationText, lat, lng, requiresVisit),
+              }, async () => updateTask(id, text, mins, surfaceDate, locationText, lat, lng, requiresVisit, intendedTime),
               '/api/transitions/preview-transfer', { sourceDate: existing.surface_date!.slice(0, 10) });
             }
             if (sameFixedDay) {
               return transitionReview.reviewBeforeCommit(existing.surface_date!, {
                 operation: 'update', targetId: id, startMinute: timeStringToMinutes(existing.intended_time!),
                 durationMins: Math.max(0, mins - (existing.logged_mins || 0)), place: locationText,
-              }, async () => updateTask(id, text, mins, surfaceDate, locationText, lat, lng, requiresVisit));
+              }, async () => updateTask(id, text, mins, surfaceDate, locationText, lat, lng, requiresVisit, intendedTime));
             }
-            return updateTask(id, text, mins, surfaceDate, locationText, lat, lng, requiresVisit);
+            return updateTask(id, text, mins, surfaceDate, locationText, lat, lng, requiresVisit, intendedTime);
           }}
           onComplete={requestComplete}
           onStart={startTask}

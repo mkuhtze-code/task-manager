@@ -22,9 +22,12 @@ export function useOfflineStatus(userId: string | null | undefined) {
       refresh();
       if (userId) void flushSyncQueue(userId).then(refresh);
     });
+    const onFlushed = () => refresh();
+    window.addEventListener('dokkit:sync-flushed', onFlushed);
     const t = setInterval(refresh, 5000);
     return () => {
       unsub();
+      window.removeEventListener('dokkit:sync-flushed', onFlushed);
       clearInterval(t);
     };
   }, [userId]);

@@ -46,6 +46,31 @@ describe('stageInboundEmail',()=>{
   expect(mocks.resolve.mock.calls[0][0].rawText).toBe('send the revised quote by Friday.');
   expect(mocks.insert.mock.calls[0][1].raw_text).toBe(raw);
  });
+ it('uses the real subject and body, never the phone footer, for one task',async()=>{
+  const proposal={proposalId:'proposal-1',operation:'create',summary:'Get Outlook for Android',sourceText:'Get Outlook for Android',confidence:0.9};
+  mocks.interpret.mockReturnValue({proposals:[proposal]});
+  mocks.resolve.mockReturnValue([proposal]);
+  await stageInboundEmail('user-1','Subject: Fwd: Roof leak\nFrom: owner@example.com\n\nFYI\n\nGet Outlook for Android',undefined,new Date('2026-12-17T08:43:00.000Z'),{
+   subject:'Fwd: Roof leak',from:'owner@example.com',receivedAt:'2026-12-17T08:43:00.000Z',
+   text:'FYI\n\nGet Outlook for Android\n\n---------- Forwarded message ---------\nSubject: Roof repair at 42 Main St\n\nCould you please inspect the roof leak and send a quote by Friday?\n\nSent from my iPhone',
+  });
+  expect(mocks.interpret.mock.calls[0][0].text).toContain('inspect the roof leak and send a quote by Friday');
+  expect(mocks.interpret.mock.calls[0][0].text).not.toMatch(/Get Outlook|Sent from my iPhone|FYI/);
+  expect(mocks.insert.mock.calls[0][1].proposals[0]).toMatchObject({
+   summary:'Roof repair at 42 Main St',
+   info:expect.stringContaining('inspect the roof leak'),
+  });
+ });
+ it('keeps separate body titles when one email contains several actions',async()=>{
+  const first={proposalId:'proposal-1',operation:'create',summary:'Call Ben',sourceText:'Call Ben',confidence:0.9};
+  const second={proposalId:'proposal-2',operation:'create',summary:'Send quote',sourceText:'Send quote',confidence:0.9};
+  mocks.interpret.mockReturnValue({proposals:[first,second]});
+  mocks.resolve.mockReturnValue([first,second]);
+  await stageInboundEmail('user-1','Subject: Site work\nFrom: owner@example.com\n\nCall Ben.\nSend quote.',undefined,new Date(),{
+   subject:'Site work',from:'owner@example.com',text:'Call Ben.\nSend quote.'
+  });
+  expect(mocks.insert.mock.calls[0][1].proposals.map((item:any)=>item.summary)).toEqual(['Call Ben','Send quote']);
+ });
  it('keeps sender commitments visible but not preselected as user work',async()=>{
   const senderCommitment={proposalId:'proposal-2',operation:'create',summary:'Send revised quote',sourceText:"I'll send the revised quote by Friday",confidence:0.9};
   mocks.interpret.mockReturnValue({proposals:[senderCommitment]});

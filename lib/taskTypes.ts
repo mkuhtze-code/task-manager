@@ -53,6 +53,12 @@ export type Task = {
   // paper. Plain multiline text; never auto-interpreted into subtasks,
   // reminders, or any other structure.
   info: string;
+  // Read-only source email evidence for tasks captured from Inbound.
+  source_email_subject?: string | null;
+  source_email_from?: string | null;
+  source_email_received_at?: string | null;
+  source_email_summary?: string | null;
+  source_email_body?: string | null;
   // Optional Job this task belongs to. Purely additive context — a Job
   // never overrides this task's own scheduling, estimate, location,
   // status or ordering. Null means the task isn't part of a Job.

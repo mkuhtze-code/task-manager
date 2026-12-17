@@ -938,3 +938,24 @@
 .task-job-option-check { flex: 0 0 auto; color: var(--steel); font-size: 13px; font-weight: 800; }
 .task-job-empty { display: grid; gap: 3px; padding: 10px; color: var(--ink-muted); font-size: 11px; }
 .task-job-empty strong { color: var(--ink); font-size: 12px; }
+
+/* Source email evidence inside the task Info section. */
+.task-email-evidence {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--steel);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--steel) 4%, var(--paper));
+}
+.task-email-evidence__head { display: grid; gap: 3px; min-width: 0; }
+.task-email-evidence__kicker { color: var(--steel); font-size: 9px; font-weight: 850; letter-spacing: .13em; }
+.task-email-evidence__head strong { font-size: 13px; font-weight: 720; overflow-wrap: anywhere; }
+.task-email-evidence__head small { color: var(--ink-muted); font-size: 11px; overflow-wrap: anywhere; }
+.task-email-evidence__summary { margin: 0; font-size: 13px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.task-email-evidence__full summary { min-height: 44px; display: flex; align-items: center; color: var(--steel); font-size: 12px; font-weight: 700; cursor: pointer; }
+.task-email-evidence__full pre { margin: 4px 0 0; padding: 10px; max-height: 50vh; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--paper); font-family: inherit; font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.capture-proposal-info { display: grid; gap: 5px; margin-top: 10px; color: var(--ink-muted); font-size: 11px; font-weight: 650; }
+.capture-proposal-info textarea { min-height: 64px; padding: 9px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--paper); color: var(--ink); font: inherit; font-size: 13px; resize: vertical; }

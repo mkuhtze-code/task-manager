@@ -7828,6 +7828,30 @@ a.selected-day-item:focus-visible {
   }
 }
 
+/* Incoming email review: readable email first, then editable captures. */
+.incoming-page__email-card { display: grid; gap: 9px; padding: 14px; border: 1px solid var(--line); border-left: 3px solid var(--steel); border-radius: var(--radius-md); background: color-mix(in srgb, var(--steel) 4%, var(--paper)); min-width: 0; }
+.incoming-page__email-kicker { color: var(--steel); font-size: 9px; font-weight: 850; letter-spacing: .13em; }
+.incoming-page__email-subject { font-size: 15px; font-weight: 760; overflow-wrap: anywhere; }
+.incoming-page__email-card .incoming-page__email-meta { color: var(--ink-muted); font-size: 11px; overflow-wrap: anywhere; }
+.incoming-page__email-about { display: grid; gap: 3px; padding-top: 8px; border-top: 1px solid var(--line); }
+.incoming-page__email-about span { color: var(--ink-muted); font-size: 10px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; }
+.incoming-page__email-about p { margin: 0; color: var(--ink); font-size: 13px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.incoming-page__email-full summary { display: flex; align-items: center; min-height: 44px; color: var(--steel); font-size: 12px; font-weight: 700; cursor: pointer; }
+.incoming-page__email-full pre { margin: 4px 0 0; padding: 10px; max-height: 50vh; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--paper); font-family: inherit; font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.incoming-page__proposal-info { margin: 4px 0; padding: 8px 10px; border-left: 2px solid var(--line); color: var(--ink); font-size: 12px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
+.incoming-page__proposal-info strong { display: block; margin-bottom: 2px; color: var(--ink-muted); font-size: 9px; letter-spacing: .08em; text-transform: uppercase; }
+.incoming-page__capture-edit { display: grid; gap: 8px; margin-top: 8px; }
+.incoming-page__edit-toggle { min-height: 44px; justify-self: start; }
+.incoming-page__edit-form { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--paper); }
+.incoming-page__edit-form label { display: grid; gap: 4px; min-width: 0; color: var(--ink-muted); font-size: 11px; font-weight: 650; }
+.incoming-page__edit-form input, .incoming-page__edit-form textarea, .incoming-page__edit-form select { width: 100%; min-height: 44px; box-sizing: border-box; padding: 8px 9px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; }
+.incoming-page__edit-form textarea { resize: vertical; }
+.incoming-page__edit-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.incoming-page__edit-wide { grid-column: 1 / -1; }
+.incoming-page__edit-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.incoming-page__edit-actions button { min-height: 44px; }
+@media (max-width: 420px) { .incoming-page__edit-grid { grid-template-columns: minmax(0, 1fr); } .incoming-page__edit-wide { grid-column: auto; } }
+
 /* Calendar connections and meeting calendar panel */
 .calendar-connections { display: grid; gap: 16px; }
 .calendar-connections__head, .calendar-connections__feed { display: grid; gap: 4px; }
