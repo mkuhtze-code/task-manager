@@ -20,6 +20,7 @@ import SurfaceCapture from '@/components/instrument/SurfaceCapture';
 import { getDesktopPrimaryAction, requestCaptureOpen, subscribeDesktopPrimaryAction } from '@/lib/captureOpen';
 import { lensForPath } from '@/lib/navigation/spine';
 import { OfflineSyncBootstrap } from '@/components/OfflineSyncBootstrap';
+import AdminAnnouncementBanner from '@/components/AdminAnnouncementBanner';
 
 /**
  * Dokkit application chrome.
@@ -108,6 +109,10 @@ export default function AppChrome({
             </>
           )}
 
+          {session?.user?.id && (
+            <AdminAnnouncementBanner accessToken={session.access_token ?? null} />
+          )}
+
           {pathname === '/' && session?.user?.id && headerProps && (
             <div className="persistent-today-header-shell">
               <TodayHeader
@@ -171,6 +176,7 @@ export default function AppChrome({
               <TodayHeader {...headerProps} />
             </div>
           ) : null}
+          {session?.user?.id ? <AdminAnnouncementBanner accessToken={session.access_token ?? null} /> : null}
           {session?.user?.id ? <TravelAwarenessBanner userId={session.user.id} /> : null}
           {session?.user?.id ? <OfflineStatusBar userId={session.user.id} /> : null}
           {children}

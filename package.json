@@ -12,6 +12,7 @@
     "check:migrations": "node scripts/check-migrations.mjs",
     "test:watch": "vitest",
     "test:visual": "playwright test",
+    "test:admin": "vitest run lib/admin/__tests__ app/api/admin/__tests__",
     "test:visual:update": "playwright test --update-snapshots",
     "test:speech": "vitest run lib/speech",
     "test:stt": "NODE_ENV=test vitest run lib/speech/__tests__/composition.test.ts lib/speech/__tests__/sttUpstream.test.ts lib/speech/__tests__/telemetry.test.ts lib/speech/__tests__/locale.test.ts lib/__tests__/speechCaptureAssembly.test.ts lib/__tests__/useSpeechToText.test.tsx lib/capture/__tests__/cleanTranscript.test.ts lib/speech/__tests__/normalise.test.ts",

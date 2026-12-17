@@ -2,12 +2,14 @@
 
 import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import './admin.css';
 import Link from 'next/link';
+import './admin.css';
 import { supabase } from '@/lib/supabaseClient';
 import { AdminContext } from './AdminContext';
 import AdminSidebar from '@/components/admin/AdminSidebar';
-import UpLink from '@/components/instrument/nav/UpLink';
+import AdminQuickSearch from '@/components/admin/AdminTopTools';
+import AdminThemeToggle from '@/components/admin/AdminThemeToggle';
+import { adminBreadcrumbs } from '@/components/admin/nav';
 
 // Admin shell: persistent left navigation + top chrome around an untouched
 // main workspace. Authorization is enforced here (UI gate) and independently
@@ -22,7 +24,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const router = useRouter();
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setSession(data.session));
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+      if (!data.session) setLoading(false);
+    });
   }, []);
 
   useEffect(() => {
@@ -66,6 +71,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     );
   }
 
+  const crumbs = adminBreadcrumbs(pathname);
+
   return (
     <AdminContext.Provider value={{ session }}>
       <div className="adm-shell">
@@ -79,13 +86,29 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             >
               <MenuIcon />
             </button>
-            {pathname !== '/admin' && <UpLink href="/admin" label="Admin" />}
             <Link href="/admin" className="adm-brand">
               DOKKIT <span className="adm-brand-dim">ADMIN</span>
             </Link>
+            <nav className="adm-crumbs" aria-label="Breadcrumb">
+              {crumbs.map((c, i) => {
+                const last = i === crumbs.length - 1;
+                return (
+                  <span key={`${c.label}-${i}`} className="adm-crumb">
+                    {i > 0 && <span className="adm-crumb-sep" aria-hidden>/</span>}
+                    {!last && c.href ? (
+                      <Link href={c.href} className="adm-crumb-link">{c.label}</Link>
+                    ) : (
+                      <span className="adm-crumb-current" aria-current={last ? 'page' : undefined}>{c.label}</span>
+                    )}
+                  </span>
+                );
+              })}
+            </nav>
           </div>
           <div className="adm-topbar-right">
-            <Link href="/" className="adm-action-link" onClick={() => setSidebarOpen(false)}>
+            <AdminQuickSearch accessToken={session.access_token} />
+            <AdminThemeToggle />
+            <Link href="/" className="adm-action-link adm-open-app" onClick={() => setSidebarOpen(false)}>
               Open app →
             </Link>
             <span className="adm-topbar-email" title={session.user.email || undefined}>

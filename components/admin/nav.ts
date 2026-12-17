@@ -1,5 +1,4 @@
-// Admin navigation — three pillars for a production SaaS console.
-// Business is primary. Users and Production are operational depth.
+// Admin navigation — grouped for a working console.
 // `implemented` means a real page exists (never dead-end navigation).
 
 export type AdminNavItem = {
@@ -17,42 +16,14 @@ export type AdminNavGroup = {
 
 export const ADMIN_NAV: AdminNavGroup[] = [
   {
-    group: 'Business',
+    group: 'Overview',
     items: [
       {
         slug: 'overview',
         title: 'Overview',
         href: '/admin',
         implemented: true,
-        description: 'Business command centre — revenue posture, subscribers, attention.',
-      },
-      {
-        slug: 'revenue',
-        title: 'Revenue',
-        href: '/admin/revenue',
-        implemented: true,
-        description: 'Subscription revenue signals from Dokkit billing records and Stripe.',
-      },
-      {
-        slug: 'subscriptions',
-        title: 'Subscriptions',
-        href: '/admin/subscriptions',
-        implemented: true,
-        description: 'Live subscription status counts (no card data).',
-      },
-      {
-        slug: 'stripe',
-        title: 'Stripe',
-        href: '/admin/stripe',
-        implemented: true,
-        description: 'Payment infrastructure status and configuration posture.',
-      },
-      {
-        slug: 'trials',
-        title: 'Trials',
-        href: '/admin/trials',
-        implemented: true,
-        description: 'Trialing subscriptions and conversion posture.',
+        description: 'Key numbers, trends, recent activity and alerts that need attention.',
       },
     ],
   },
@@ -61,10 +32,24 @@ export const ADMIN_NAV: AdminNavGroup[] = [
     items: [
       {
         slug: 'users',
-        title: 'Accounts',
+        title: 'Users',
         href: '/admin/users',
         implemented: true,
-        description: 'User accounts, tiers, and account status controls.',
+        description: 'Search, filter and manage user accounts.',
+      },
+      {
+        slug: 'teams',
+        title: 'Teams',
+        href: '/admin/teams',
+        implemented: true,
+        description: 'Teams, members, owners, seats and activity.',
+      },
+      {
+        slug: 'support',
+        title: 'Support tools',
+        href: '/admin/support',
+        implemented: true,
+        description: 'User export and a safe read-only data view.',
       },
       {
         slug: 'activity',
@@ -81,58 +66,30 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         description: 'User feedback inbox and threads.',
       },
       {
-        slug: 'support',
-        title: 'Support',
-        href: '/admin/support',
-        implemented: true,
-        description: 'Support queue via Feedback.',
-      },
-      {
         slug: 'sessions',
         title: 'Sessions',
         href: '/admin/sessions',
         implemented: true,
         description: 'Session policy — live device lists withheld for privacy.',
       },
-      {
-        slug: 'admin-access',
-        title: 'Admin access',
-        href: '/admin/admin-access',
-        implemented: true,
-        description: 'Who holds administrator membership.',
-      },
-      {
-        slug: 'audit-log',
-        title: 'Audit log',
-        href: '/admin/audit-log',
-        implemented: true,
-        description: 'Administrative action audit trail.',
-      },
     ],
   },
   {
-    group: 'Production',
+    group: 'Product',
     items: [
       {
-        slug: 'alerts',
-        title: 'Alerts',
-        href: '/admin/alerts',
-        implemented: true,
-        description: 'System attention signals.',
-      },
-      {
-        slug: 'errors',
-        title: 'Errors',
-        href: '/admin/errors',
-        implemented: true,
-        description: 'Error log and unresolved issues.',
-      },
-      {
         slug: 'usage',
-        title: 'Usage',
+        title: 'Usage analytics',
         href: '/admin/usage',
         implemented: true,
-        description: 'Cross-product usage aggregates.',
+        description: 'Signups, active users, captures, tasks, meetings and retention.',
+      },
+      {
+        slug: 'plans',
+        title: 'Plans and credits',
+        href: '/admin/plans',
+        implemented: true,
+        description: 'Plan definitions, entitlements and credit balances.',
       },
       {
         slug: 'today',
@@ -176,6 +133,65 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         implemented: true,
         description: 'Pattern-related aggregates.',
       },
+    ],
+  },
+  {
+    group: 'Configuration',
+    items: [
+      {
+        slug: 'system-settings',
+        title: 'System settings',
+        href: '/admin/system-settings',
+        implemented: true,
+        description: 'Limits and service status. Secrets stay in the environment.',
+      },
+      {
+        slug: 'feature-flags',
+        title: 'Feature flags',
+        href: '/admin/feature-flags',
+        implemented: true,
+        description: 'Flags with a real effect in the app.',
+      },
+      {
+        slug: 'announcements',
+        title: 'Announcements',
+        href: '/admin/announcements',
+        implemented: true,
+        description: 'Messages shown to signed-in users in the app.',
+      },
+      {
+        slug: 'audit-log',
+        title: 'Audit log',
+        href: '/admin/audit-log',
+        implemented: true,
+        description: 'Administrative action audit trail with before and after values.',
+      },
+      {
+        slug: 'admin-access',
+        title: 'Admin access',
+        href: '/admin/admin-access',
+        implemented: true,
+        description: 'Who holds administrator membership.',
+      },
+    ],
+  },
+  {
+    group: 'Operations',
+    items: [
+      {
+        slug: 'alerts',
+        title: 'Alerts',
+        href: '/admin/alerts',
+        implemented: true,
+        description: 'System attention signals.',
+      },
+      {
+        slug: 'errors',
+        title: 'Errors',
+        href: '/admin/errors',
+        implemented: true,
+        description: 'Error log and unresolved issues.',
+      },
       {
         slug: 'infrastructure',
         title: 'Infrastructure',
@@ -211,26 +227,38 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         implemented: true,
         description: 'Push / FCM posture.',
       },
+    ],
+  },
+  {
+    group: 'Business',
+    items: [
       {
-        slug: 'feature-flags',
-        title: 'Feature flags',
-        href: '/admin/feature-flags',
+        slug: 'revenue',
+        title: 'Revenue',
+        href: '/admin/revenue',
         implemented: true,
-        description: 'Feature flag policy.',
+        description: 'Subscription revenue signals from Dokkit billing records and Stripe.',
       },
       {
-        slug: 'system-settings',
-        title: 'System settings',
-        href: '/admin/system-settings',
+        slug: 'subscriptions',
+        title: 'Subscriptions',
+        href: '/admin/subscriptions',
         implemented: true,
-        description: 'Global settings policy — secrets stay in env.',
+        description: 'Live subscription status counts (no card data).',
       },
       {
-        slug: 'announcements',
-        title: 'Announcements',
-        href: '/admin/announcements',
+        slug: 'stripe',
+        title: 'Stripe',
+        href: '/admin/stripe',
         implemented: true,
-        description: 'In-app announcements posture.',
+        description: 'Payment infrastructure status and configuration posture.',
+      },
+      {
+        slug: 'trials',
+        title: 'Trials',
+        href: '/admin/trials',
+        implemented: true,
+        description: 'Trialing subscriptions and conversion posture.',
       },
     ],
   },
@@ -244,4 +272,22 @@ export function findAdminSection(
     if (item) return { group: group.group, item };
   }
   return null;
+}
+
+/** Breadcrumb trail for an admin pathname. */
+export function adminBreadcrumbs(pathname: string): { label: string; href?: string }[] {
+  const parts = pathname.split('/').filter(Boolean); // ['admin', ...]
+  const crumbs: { label: string; href?: string }[] = [{ label: 'Admin', href: '/admin' }];
+  if (parts.length <= 1) return crumbs;
+  const slug = parts[1];
+  const section = findAdminSection(slug);
+  if (section) {
+    crumbs.push({ label: section.item.title, href: section.item.href });
+  } else {
+    crumbs.push({ label: slug });
+  }
+  if (parts.length > 2) {
+    crumbs.push({ label: slug === 'users' ? 'User detail' : slug === 'teams' ? 'Team detail' : 'Detail' });
+  }
+  return crumbs;
 }

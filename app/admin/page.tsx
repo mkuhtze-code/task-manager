@@ -17,6 +17,7 @@ import BusinessStatus from '@/components/admin/BusinessStatus';
 import InfrastructureSummary from '@/components/admin/InfrastructureSummary';
 import BarChart from '@/components/admin/BarChart';
 import StatusIndicator from '@/components/admin/StatusIndicator';
+import KeyNumbers from '@/components/admin/KeyNumbers';
 
 // Server data comes in as the raw system state; we map the overall page
 // status onto one of the shared SystemState values for the badge.
@@ -140,6 +141,12 @@ export default function AdminOverview() {
         <p className={data.overall === 'operational' ? 'adm-page-detail' : `adm-page-detail adm-page-detail-${data.overall}`}>
           {data.overallDetail}
         </p>
+      )}
+
+      {data.keyNumbers && data.keyNumbers.length > 0 && (
+        <AdminPanel title="Key numbers" subtitle="Users, active users, teams, jobs, tasks, meetings and captures">
+          <KeyNumbers numbers={data.keyNumbers} />
+        </AdminPanel>
       )}
 
       <div className="adm-top-banner">
