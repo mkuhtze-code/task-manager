@@ -35,7 +35,7 @@ export default function MeetingCalendarPanel({
   const load = useCallback(async () => {
     try {
       const result = await authedGet<State & { error?: string }>(`/api/calendar/meetings/${meetingId}`);
-      if (!result.ok) throw new Error(result.data.error || 'Could not load calendar status.');
+      if (!result.ok || !Array.isArray(result.data.calendars)) throw new Error(result.data.error || 'Could not load calendar status.');
       setState(result.data);
       setCalendarId((current) => current || result.data.calendars.find((c) => c.is_default)?.id || result.data.calendars[0]?.id || '');
     } catch (cause) {

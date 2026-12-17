@@ -56,13 +56,19 @@ export default function CalendarConnections() {
   const load = useCallback(async (syncFirst = false) => {
     setLoading(true);
     try {
-      if (syncFirst) await authedFetch('/api/calendar/connections', { force: true });
+      let syncError = '';
+      if (syncFirst) {
+        const syncResult = await authedFetch('/api/calendar/connections', { force: true });
+        if (!syncResult?.ok) syncError = syncResult?.error || 'Calendar sync did not complete. Your connection is saved; try again shortly.';
+      }
       const result = await authedGet<{ connections?: Connection[]; reviews?: Review[]; google?: { configured: boolean; redirectUri: string }; error?: string }>('/api/calendar/connections');
       if (!result.ok) throw new Error(result.data.error || 'Could not load calendar connections.');
       setConnections(result.data.connections || []);
       setGoogle(result.data.google || null);
       const reviewResult = await authedGet<{ reviews?: Review[] }>('/api/calendar/reviews');
       setReviews(reviewResult.ok ? (reviewResult.data.reviews || []) : []);
+      if (syncError) setError(syncError);
+      else if (syncFirst) setMessage('Calendars synced. Selected commitments are included in Today.');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not load calendar connections.');
     } finally {
@@ -159,6 +165,7 @@ export default function CalendarConnections() {
       const payload = await authedFetch('/api/calendar/calendars', { calendarId: calendar.id, selected: !calendar.selected });
       if (!payload?.ok) throw new Error(payload?.error || 'Could not update this calendar.');
       if (payload.syncStatus === 'error') setError(payload.syncError || 'Choice saved, but the follow-up sync failed.');
+      else setMessage('Calendar selection saved and synced.');
       await load(false);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not update this calendar.');
@@ -266,7 +273,7 @@ export default function CalendarConnections() {
           <strong>Sync now</strong>
           <small>Also refreshes when Today or Connections opens if the last sync is over five minutes old.</small>
         </div>
-        <button type="button" className="btn btn-ghost" disabled={busy === 'sync' || connections.length === 0} onClick={() => { setBusy('sync'); setError(''); setMessage(''); void load(true).finally(() => { setBusy(''); setMessage('Calendars synced.'); }); }}>
+        <button type="button" className="btn btn-ghost" disabled={busy === 'sync' || connections.length === 0} onClick={() => { setBusy('sync'); setError(''); setMessage(''); void load(true).finally(() => { setBusy(''); }); }}>
           {busy === 'sync' ? 'Syncing…' : 'Sync now'}
         </button>
       </div>

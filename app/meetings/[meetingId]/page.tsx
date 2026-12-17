@@ -836,9 +836,21 @@ export default function MeetingDetail() {
                 : sheetPanel === 'delete' ? 'Delete commitment'
                   : plan.kindLabel;
 
-  const filesNode = linkedJob && session?.user?.id ? (
-    <JobFilesPanel jobId={linkedJob.id} userId={session.user.id} variant="meeting" />
-  ) : null;
+  const filesNode = (
+    <>
+      {meeting.start_time && ['scheduled', 'tentative'].includes(meeting.status ?? 'scheduled') ? (
+        <MeetingCalendarPanel
+          meetingId={meeting.id}
+          meeting={meeting}
+          meetingUpdatedAt={meeting.updated_at}
+          onChanged={() => { void load(); }}
+        />
+      ) : null}
+      {linkedJob && session?.user?.id ? (
+        <JobFilesPanel jobId={linkedJob.id} userId={session.user.id} variant="meeting" />
+      ) : null}
+    </>
+  );
 
   const exportNode = session?.user?.id ? (
     <MeetingExport
@@ -1089,14 +1101,6 @@ export default function MeetingDetail() {
             onPhoto={addPhotoShortcut}
           />
 
-          {meeting.start_time && ['scheduled', 'tentative'].includes(meeting.status ?? 'scheduled') ? (
-            <MeetingCalendarPanel
-              meetingId={meeting.id}
-              meeting={meeting}
-              meetingUpdatedAt={meeting.updated_at}
-              onChanged={() => { void load(); }}
-            />
-          ) : null}
 
           <CommitmentOutcomes
             plan={plan}
