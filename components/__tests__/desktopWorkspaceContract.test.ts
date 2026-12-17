@@ -98,8 +98,9 @@ describe('desktop workspace foundation', () => {
     const meetingDetail = readFileSync('app/meetings/[meetingId]/page.tsx', 'utf8');
     expect(meetingDetail).toContain('desk-meeting-navigator');
     expect(meetingDetail).toContain('desk-meeting-inspector');
-    expect(meetingDetail).toContain("desktopInspectorTab === 'people'");
-    expect(meetingDetail).toContain("desktopInspectorTab === 'outcomes'");
+    expect(meetingDetail).toContain('plan.tabOrder.map');
+    expect(meetingDetail).toContain('renderRecordPanel(desktopTab)');
+    expect(meetingDetail).toContain('aria-controls="commitment-inspector-panel"');
     const travel = readFileSync('app/travel/page.tsx', 'utf8');
     expect(travel).toContain('desk-travel-register');
     expect(travel).toContain('desk-travel-overview');

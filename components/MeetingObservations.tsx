@@ -13,6 +13,7 @@ import MeetingObservationGrid from '@/components/MeetingObservationGrid';
 // never cancel the draft. Capture sits ABOVE the carousel/grid.
 export default function MeetingObservations(props: {
   id?: string;
+  title?: string;
   observations: MeetingObservation[];
   mediaByObservation: Map<string, MeetingMedia[]>;
   saving: boolean;
@@ -42,6 +43,8 @@ export default function MeetingObservations(props: {
   onCancelObservation: () => void;
   photoInputRef: RefObject<HTMLInputElement>;
   onPhotoInputChange: (e: ChangeEvent<HTMLInputElement>) => void;
+  /** The page can own one always-mounted picker so Log works before this panel mounts. */
+  renderPhotoInput?: boolean;
 }) {
   const {
     observations,
@@ -64,6 +67,7 @@ export default function MeetingObservations(props: {
     onCancelObservation,
     photoInputRef,
     onPhotoInputChange,
+    renderPhotoInput = true,
   } = props;
 
   const sortedObservations = useMemo(() => {
@@ -98,9 +102,9 @@ export default function MeetingObservations(props: {
   }
 
   return (
-    <section id={props.id} className="detail-section ins-detail-section">
+    <section id={props.id} className="detail-section ins-detail-section commitment-observations">
       <div className="detail-section-title-row ins-detail-section__header">
-        <div className="detail-section-title ins-detail-section__title">Notes</div>
+        <div className="detail-section-title ins-detail-section__title">{props.title ?? 'Notes'}</div>
         <div className="observation-header-actions">
           {count > 0 && (
             <button
@@ -141,7 +145,7 @@ export default function MeetingObservations(props: {
 
       {count === 0 && !capturing && (
         <p className="meeting-empty ins-detail-empty">
-          Notes, photos, and what was said. Use the capture bar above, or + Note here.
+          Notes, photos, and what was said. Use Log, or + Note here.
         </p>
       )}
 
@@ -169,14 +173,16 @@ export default function MeetingObservations(props: {
         />
       )}
 
-      <input
-        ref={photoInputRef}
-        type="file"
-        accept="image/*"
-        capture="environment"
-        style={{ display: 'none' }}
-        onChange={onPhotoInputChange}
-      />
+      {renderPhotoInput ? (
+        <input
+          ref={photoInputRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          style={{ display: 'none' }}
+          onChange={onPhotoInputChange}
+        />
+      ) : null}
     </section>
   );
 }

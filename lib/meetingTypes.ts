@@ -2,6 +2,8 @@
 // relate to a Job, but that relationship is optional. Provider-owned calendar
 // events remain in calendar_events and are projected into the same commitment
 // read model without creating a second Dokkit meeting record.
+import type { CommitmentDetails } from '@/lib/meetings/commitmentDetails';
+
 export type MeetingSource = 'manual' | 'claude' | 'outlook' | 'team';
 
 export type CommitmentKind = 'appointment' | 'meeting' | 'call' | 'inspection' | 'event' | 'booking' | 'other';
@@ -32,6 +34,8 @@ export type Meeting = {
   kind?: CommitmentKind | null;
   /** Explicit lifecycle; optional while reading legacy rows. */
   status?: CommitmentStatus | null;
+  /** Optional kind-specific facts; empty on legacy rows. */
+  details?: CommitmentDetails | null;
   updated_at?: string;
 };
 

@@ -4,6 +4,7 @@ import { authenticateClaudeRequest } from '@/lib/claudeAuth';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { assertCanUseMeetings } from '@/lib/billing/serverEntitlements';
 import type { CommitmentKind, CommitmentStatus, Meeting } from '@/lib/meetingTypes';
+import { normalizeCommitmentDetails } from '@/lib/meetings/commitmentDetails';
 
 export const runtime = 'nodejs';
 
@@ -19,14 +20,28 @@ type RevisionBody = {
   lat?: number | null;
   lng?: number | null;
   notes?: string | null;
+  details?: unknown;
 };
 
 const kinds: CommitmentKind[] = ['appointment', 'meeting', 'call', 'inspection', 'event', 'booking', 'other'];
 const statuses: CommitmentStatus[] = ['scheduled', 'tentative', 'completed', 'cancelled', 'no_show'];
 
+function sameJsonValue(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  if (Array.isArray(a) || Array.isArray(b)) return false;
+  const aObj = a as Record<string, unknown>;
+  const bObj = b as Record<string, unknown>;
+  const aKeys = Object.keys(aObj);
+  const bKeys = Object.keys(bObj);
+  if (aKeys.length !== bKeys.length) return false;
+  return aKeys.every((key) => Object.prototype.hasOwnProperty.call(bObj, key) && sameJsonValue(aObj[key], bObj[key]));
+}
+
 function sameRevision(row: Meeting, patch: Record<string, unknown>) {
   return Object.entries(patch).every(([key, value]) => {
     const current = (row as unknown as Record<string, unknown>)[key];
+    if (key === 'details') return sameJsonValue(current, value);
     return current === value;
   });
 }
@@ -97,6 +112,11 @@ export async function PATCH(req: NextRequest, { params }: { params: { meetingId:
   if (body.notes !== undefined) {
     if (body.notes !== null && typeof body.notes !== 'string') return NextResponse.json({ error: 'notes must be text or null.' }, { status: 400 });
     patch.notes = typeof body.notes === 'string' ? body.notes.trim() || null : null;
+  }
+  if (body.details !== undefined) {
+    const checked = normalizeCommitmentDetails(body.details);
+    if (!checked.ok) return NextResponse.json({ error: checked.error }, { status: 400 });
+    patch.details = checked.value;
   }
   if (Object.keys(patch).length === 0) return NextResponse.json({ error: 'No commitment changes supplied.' }, { status: 400 });
 
