@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { preparePage, TEST_USER_ID } from './support/session';
-import { stubBackend, gotoSurface, settle } from './support/app';
+import { stubBackend, gotoSurface, settle, type RestFixtureOverrides } from './support/app';
 
 const TODAY_MEETINGS = [
   {
@@ -128,8 +128,8 @@ const MOBILITY_PAYLOAD = {
   },
 };
 
-async function installFixtures(page: Page) {
-  await stubBackend(page, { meetings: TODAY_MEETINGS, calendar_events: [], subtasks: TODAY_SUBTASKS });
+async function installFixtures(page: Page, overrides: RestFixtureOverrides = {}) {
+  await stubBackend(page, { meetings: TODAY_MEETINGS, calendar_events: [], subtasks: TODAY_SUBTASKS, ...overrides });
   await page.route('**/api/mobility/day-assessment**', async (route) => {
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MOBILITY_PAYLOAD) });
   });
@@ -411,6 +411,103 @@ async function openTaskSheet(page: Page, text: string) {
   await sheet.waitFor({ timeout: 5000 });
 }
 
+const DIAL_SETTINGS = {
+  user_id: TEST_USER_ID,
+  work_start: '08:00',
+  work_end: '16:00',
+  work_days: [1, 2, 3, 4, 5],
+  onboarded: true,
+};
+
+function dialTask(estimateMins: number, text: string) {
+  return {
+    id: 'd1000000-0000-4000-8000-000000000001',
+    user_id: TEST_USER_ID,
+    text,
+    status: 'pending',
+    source: 'planned',
+    estimate_mins: estimateMins,
+    logged_mins: 0,
+    started_at: null,
+    due_today: true,
+    order_index: 0,
+    created_at: '2026-03-01T09:00:00.000Z',
+    surface_date: '2026-03-02',
+    due_date: null,
+    intended_time: null,
+    location_text: null,
+    lat: null,
+    lng: null,
+    requires_visit: null,
+    drive_mins_to_next: 0,
+    route_polyline: null,
+    info: '',
+    job_id: null,
+    original_input: null,
+    time_role: null,
+    trigger_condition: null,
+    team_offer_id: null,
+    team_offer_acknowledged_at: null,
+  };
+}
+
+function dayDialTrigger(page: Page) {
+  return page.locator('.today-hero__dial:visible, .today-day-object-header__dial:visible').first();
+}
+
+async function openDayDial(page: Page) {
+  await dayDialTrigger(page).click();
+  await page.locator('.day-dial__card').waitFor({ timeout: 5000 });
+  await page.waitForTimeout(450);
+}
+
+async function expectDayDialTargets(page: Page, label: string) {
+  const handle = page.getByRole('slider', { name: 'Preview time in the workday' });
+  if (await handle.isVisible().catch(() => false)) {
+    const box = await handle.boundingBox();
+    expect(box, `${label} handle box`).not.toBeNull();
+    expect(box!.width, `${label} handle width`).toBeGreaterThanOrEqual(44);
+    expect(box!.height, `${label} handle height`).toBeGreaterThanOrEqual(44);
+  }
+  const svgBox = await page.locator('.day-dial__svg').boundingBox();
+  expect(svgBox, `${label} ring box`).not.toBeNull();
+  const hitBandCssPx = (svgBox!.width / 280) * 44;
+  expect(hitBandCssPx, `${label} ring hit band`).toBeGreaterThanOrEqual(43.5);
+}
+
+/** Audit the Day dial plus its Committed, Room and preview panels. */
+async function auditDayDialState(page: Page, tag: string) {
+  await openDayDial(page);
+  await expectAuditRules(page, `${tag} daydial`);
+  await expectDayDialTargets(page, `${tag} daydial`);
+
+  for (const stat of ['Committed', 'Workday left', 'Room'] as const) {
+    const button = page.locator('.day-dial__stat').filter({ hasText: stat }).first();
+    const failingRoom = page.locator('.day-dial__stat[data-stat="room"]');
+    const target = stat === 'Room' ? failingRoom : button;
+    await target.click();
+    await page.waitForTimeout(80);
+    await expectAuditRules(page, `${tag} daydial-${stat.toLowerCase().replace(' ', '-')}`);
+    if (stat === 'Workday left') {
+      const nextFixed = page.getByRole('button', { name: /Preview next fixed commitment/ });
+      if (await nextFixed.isVisible().catch(() => false)) {
+        await nextFixed.click();
+        await page.waitForTimeout(80);
+        await expectAuditRules(page, `${tag} daydial-preview`);
+        await page.getByRole('button', { name: 'Back to now' }).click();
+        await page.waitForTimeout(80);
+      } else {
+        await page.getByRole('button', { name: 'Close details', exact: true }).click();
+      }
+    } else {
+      await page.getByRole('button', { name: 'Close details', exact: true }).click();
+    }
+    await page.waitForTimeout(60);
+  }
+  await page.locator('.day-dial__close').click();
+  await page.waitForTimeout(150);
+}
+
 async function closeDialogs(page: Page) {
   for (let i = 0; i < 5; i += 1) {
     const dialog = page.locator('[role="dialog"]:visible').first();
@@ -457,15 +554,8 @@ for (const theme of ['light', 'dark'] as const) {
           await more.click().catch(() => {});
         }
 
-        // Day dial (phone only)
-        const dial = page.locator('.today-hero__dial:visible').first();
-        if (await dial.count()) {
-          await dial.click();
-          await page.locator('.day-dial__card').waitFor();
-          await page.waitForTimeout(450);
-          await expectAuditRules(page, `${tag} daydial`);
-          await page.locator('.day-dial__close').click();
-        }
+        // Day dial on phone and desktop, including its panels and preview.
+        await auditDayDialState(page, tag);
 
         // Task action sheet
         await openTaskSheet(page, 'Order oak skirting');
@@ -675,6 +765,101 @@ for (const theme of ['light', 'dark'] as const) {
     });
     }
 
+    test(`day dial states and real actions (${theme})`, async ({ page }) => {
+      test.setTimeout(180_000);
+      await page.setViewportSize({ width: 360, height: 800 });
+      await preparePage(page, theme);
+      const emptyDay: RestFixtureOverrides = {
+        tasks: [],
+        meetings: [],
+        calendar_events: [],
+        subtasks: [],
+        activities: [],
+        trips: [],
+        trip_days: [],
+        user_settings: [DIAL_SETTINGS],
+      };
+      const openState = async (fixtures: RestFixtureOverrides, state: string, kicker: string) => {
+        // Replace the previous state's fixture routes, not stack new ones on top.
+        await page.unroute('**/rest/v1/**');
+        await page.unroute('**/api/**');
+        await installFixtures(page, fixtures);
+        await gotoSurface(page, '/app');
+        await dayDialTrigger(page).waitFor({ timeout: 20000 });
+        await openDayDial(page);
+        const card = page.locator('.day-dial__card');
+        await expect(card).toHaveAttribute('data-state', state);
+        await expect(card.locator('.day-dial__kicker')).toHaveText(kicker);
+        return card;
+      };
+
+      // Clear: full workday as room, Add work opens Capture.
+      await openState({ ...emptyDay }, 'clear', 'Day clear');
+      await expect(page.locator('.day-dial__panel')).toHaveCount(0);
+      await page.locator('.day-dial__stat[data-stat="committed"]').click();
+      await expect(page.getByRole('button', { name: 'Close details', exact: true })).toBeVisible();
+      await page.getByRole('button', { name: 'Close details', exact: true }).click();
+      await page.locator('.day-dial__stat[data-stat="room"]').click();
+      await expect(page.getByRole('button', { name: 'Add work' })).toBeVisible();
+      await page.getByRole('button', { name: 'Add work' }).click();
+      await expect(page.locator('.capture-sheet')).toBeVisible();
+      await expect(page.locator('.day-dial__card')).toHaveCount(0);
+      await closeDialogs(page);
+
+      // Full: committed fills the rest of the workday and Add work is hidden.
+      await openState(
+        { ...emptyDay, tasks: [dialTask(420, 'Fill the whole workday')] },
+        'full',
+        'Day full',
+      );
+      await expect(page.locator('.day-dial__headline')).toHaveText('0m room');
+      await page.locator('.day-dial__stat[data-stat="room"]').click();
+      await expect(page.getByText(/No room left\./)).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Add work' })).toHaveCount(0);
+      await page.locator('.day-dial__close').click();
+
+      // Over: the third box becomes Over by and the copy stays plain.
+      await openState(
+        { ...emptyDay, tasks: [dialTask(500, 'A very long task')] },
+        'over',
+        'Over the workday',
+      );
+      await expect(page.locator('.day-dial__headline')).toHaveText('1h 20m');
+      await expect(page.locator('.day-dial__stat[data-stat="room"]')).toContainText('Over by');
+      await page.locator('.day-dial__stat[data-stat="room"]').click();
+      await expect(page.getByRole('button', { name: 'Add work' })).toHaveCount(0);
+      await page.locator('.day-dial__close').click();
+
+      // Outside: a day off shows no preview and no room number.
+      await openState(
+        { ...emptyDay, user_settings: [{ ...DIAL_SETTINGS, work_days: [2, 3, 4, 5, 6] }] },
+        'outside',
+        'Outside work hours',
+      );
+      await expect(page.locator('.day-dial__headline')).toHaveText('Day off');
+      await expect(page.getByRole('slider')).toHaveCount(0);
+      await expect(page.getByText('No workday today to preview')).toBeVisible();
+      await page.locator('.day-dial__stat[data-stat="room"]').click();
+      await expect(page.getByText('Today is not a work day. There is no workday time to allocate.')).toBeVisible();
+      await page.locator('.day-dial__close').click();
+
+      // Ended: the workday is over, not over capacity.
+      await openState(
+        {
+          ...emptyDay,
+          tasks: [dialTask(30, 'Still open at the end of the day')],
+          user_settings: [{ ...DIAL_SETTINGS, work_end: '09:00' }],
+        },
+        'ended',
+        'Workday ended',
+      );
+      await expect(page.locator('.day-dial__headline')).toHaveText('Ended');
+      await expect(page.getByRole('slider')).toHaveCount(0);
+      await expect(page.locator('.day-dial__stat[data-stat="room"]')).toContainText('Room');
+      await expect(page.locator('.day-dial__stat[data-stat="room"]')).not.toContainText('Over by');
+      await page.locator('.day-dial__close').click();
+    });
+
     test('focus, disabled, danger and confirmations pass', async ({ page }) => {
       test.setTimeout(180_000);
       await installFixtures(page);
@@ -687,6 +872,31 @@ for (const theme of ['light', 'dark'] as const) {
         await page.locator('.today-period-board__task-row').first().waitFor({ timeout: 20000 });
         if (!danger) danger = await dangerColor(page);
         await focusAudit(page, `${theme} ${vp.name} today`);
+
+        // Day dial: visible focus on every control, real arrow keys and a ring tap.
+        await openDayDial(page);
+        await focusAudit(page, `${theme} ${vp.name} day dial`);
+        const slider = page.getByRole('slider', { name: 'Preview time in the workday' });
+        await slider.focus();
+        await page.keyboard.press('ArrowRight');
+        await expect(slider).toHaveAttribute('aria-valuenow', '5');
+        await page.keyboard.press('PageUp');
+        await expect(slider).toHaveAttribute('aria-valuenow', '20');
+        await page.keyboard.press('Home');
+        await expect(slider).toHaveAttribute('aria-valuenow', '0');
+        await page.keyboard.press('End');
+        await expect(slider).toHaveAttribute('aria-valuetext', /end of workday/);
+        await page.keyboard.press('Home');
+        await expect(page.getByRole('region', { name: 'Time preview' })).toHaveCount(0);
+        const ringBox = await page.locator('.day-dial__svg').boundingBox();
+        expect(ringBox).not.toBeNull();
+        // Tap the right side of the ring (roughly a quarter of the workday left).
+        await page.mouse.click(ringBox!.x + ringBox!.width * 0.9, ringBox!.y + ringBox!.height * 0.5);
+        await expect(page.getByRole('region', { name: 'Time preview' })).toBeVisible();
+        await page.getByRole('button', { name: 'Back to now' }).click();
+        await expect(page.getByRole('region', { name: 'Time preview' })).toHaveCount(0);
+        await page.locator('.day-dial__close').click();
+        await page.waitForTimeout(200);
       }
 
       // Disabled email-drop primary choice and focus inside the drop sheet.
@@ -797,6 +1007,33 @@ for (const theme of ['light', 'dark'] as const) {
         await page.locator('.today-period-board__task-row').first().waitFor({ timeout: 20000 });
         await settle(page);
         await expect(page).toHaveScreenshot(`today-${theme}-${viewport.name}.png`);
+
+        await openDayDial(page);
+        await settle(page);
+        await expect(page).toHaveScreenshot(`day-dial-${theme}-${viewport.name}.png`);
+        await page.locator('.day-dial__stat[data-stat="committed"]').click();
+        await settle(page);
+        await expect(page).toHaveScreenshot(`day-dial-committed-${theme}-${viewport.name}.png`);
+        await page.getByRole('button', { name: 'Close details', exact: true }).click();
+        await page.locator('.day-dial__stat[data-stat="workday"]').click();
+        const nextFixed = page.getByRole('button', { name: /Preview next fixed commitment/ });
+        if (await nextFixed.isVisible().catch(() => false)) {
+          await nextFixed.click();
+        } else {
+          const nextSlot = page.locator('.day-dial__slot').first();
+          if (await nextSlot.count()) {
+            await nextSlot.click();
+          } else {
+            const jump = page.getByRole('button', { name: /Jump to/ }).first();
+            if (await jump.count()) await jump.click();
+          }
+        }
+        await expect(page.getByRole('region', { name: 'Time preview' })).toBeVisible();
+        await settle(page);
+        await expect(page).toHaveScreenshot(`day-dial-preview-${theme}-${viewport.name}.png`);
+        await page.getByRole('button', { name: 'Back to now' }).click();
+        await page.locator('.day-dial__close').click();
+        await page.waitForTimeout(200);
 
         await openTaskSheet(page, 'Order oak skirting');
         await settle(page);

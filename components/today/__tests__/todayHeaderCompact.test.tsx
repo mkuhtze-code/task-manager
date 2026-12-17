@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TodayHeader } from '@/components/TodayHeader';
 
@@ -97,5 +97,50 @@ describe('TodayHeader compact day-object mode', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Day context' }));
     expect(screen.getByRole('region', { name: 'Day context' })).toBeTruthy();
     expect(screen.getByText('No reliable repeat-work signal yet.')).toBeTruthy();
+  });
+
+  it('opens the Day dial from the desktop capacity ring button and returns focus on close', async () => {
+    render(
+      <TodayHeader
+        overloaded={false}
+        weekdayLabel="Monday"
+        dateOnlyLabel="Nov 4"
+        isWorkDay
+        minutesLeftToday={240}
+        remainingWorkMins={180}
+        nowPercent={0.5}
+        planWidthPercent={0.2}
+        workStart="08:00"
+        workEnd="16:00"
+        geoAware={false}
+        recalculatingRoute={false}
+        currentBaseLabel={null}
+        onRecalcRoute={vi.fn()}
+        routeError={null}
+        hasRoute={false}
+        onViewMap={vi.fn()}
+        datePickerControl={<button type="button">Choose date</button>}
+        userId="test-user"
+        commitments={[]}
+        onDockIt={vi.fn()}
+        onOpenTask={vi.fn()}
+        isDesktop
+        compactDayObject
+      />
+    );
+
+    const trigger = screen.getByRole('button', { name: 'Open the day dial' });
+    expect(trigger.className).toContain('today-day-object-header__dial');
+    fireEvent.click(trigger);
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(screen.getByText('Left in the day')).toBeTruthy();
+    expect(screen.getByRole('slider', { name: 'Preview time in the workday' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Room: 1h. Open details.' }));
+    expect(screen.getByRole('button', { name: 'Add work' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close the day dial' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
   });
 });

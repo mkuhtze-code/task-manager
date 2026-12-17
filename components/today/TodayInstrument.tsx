@@ -1,9 +1,10 @@
 'use client';
 
-import { useRef, useState, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { formatTodayCapacity } from '@/lib/todayCapacityPresentation';
 import { TodayCapacityGauge } from '@/components/today/TodayCapacityGauge';
-import { DayDial } from '@/components/today/DayDial';
+import { DayDialLauncher } from '@/components/today/DayDialLauncher';
+import { makeFallbackDayDialData, type DayDialData } from '@/lib/today/dayDial';
 import { fmtMins } from '@/lib/timeFormat';
 
 export type TodayInstrumentProps = {
@@ -20,6 +21,11 @@ export type TodayInstrumentProps = {
   selectedDateLabel?: 'Past day' | 'Upcoming day';
   readLabel?: string | null;
   secondary?: ReactNode;
+  dial?: DayDialData | null;
+  onOpenTask?: (taskId: string) => void;
+  onAddWork?: () => void;
+  onOpenMap?: () => void;
+  onEditCommitment?: (meetingId: string) => void;
 };
 
 /** The shared Today header: identity, date, capacity and secondary tools. */
@@ -36,14 +42,20 @@ export function TodayInstrument({
   selectedDateLabel,
   readLabel = null,
   secondary,
+  dial = null,
+  onOpenTask,
+  onAddWork,
+  onOpenMap,
+  onEditCommitment,
 }: TodayInstrumentProps) {
-  const [dialOpen, setDialOpen] = useState(false);
-  const dialButtonRef = useRef<HTMLButtonElement>(null);
-  const closeDial = () => {
-    setDialOpen(false);
-    dialButtonRef.current?.focus();
-  };
   const capacity = formatTodayCapacity({ overloaded, isWorkDay, minutesLeftToday, remainingWorkMins });
+  const dialData =
+    dial ??
+    makeFallbackDayDialData({
+      committedMins: remainingWorkMins,
+      workdayLeftMins: minutesLeftToday,
+      isWorkDay,
+    });
   const runwayPct =
     capacityProgress01 != null && Number.isFinite(capacityProgress01)
       ? Math.round(Math.max(0, Math.min(capacityProgress01, 1)) * 100)
@@ -65,16 +77,19 @@ export function TodayInstrument({
             {selectedDateView ? (
               <TodayCapacityGauge capacity={capacity} progress01={capacityProgress01} hidden />
             ) : (
-              <button
-                type="button"
-                ref={dialButtonRef}
-                className="today-hero__dial"
-                onClick={() => setDialOpen(true)}
-                aria-label="Open the day dial"
-                aria-haspopup="dialog"
+              <DayDialLauncher
+                triggerClassName="today-hero__dial"
+                dial={dialData}
+                weekdayLabel={weekdayLabel}
+                dateOnlyLabel={dateOnlyLabel}
+                readLabel={readLabel}
+                onOpenTask={onOpenTask}
+                onAddWork={onAddWork}
+                onOpenMap={onOpenMap}
+                onEditCommitment={onEditCommitment}
               >
                 <TodayCapacityGauge capacity={capacity} progress01={capacityProgress01} />
-              </button>
+              </DayDialLauncher>
             )}
           </div>
         </div>
@@ -92,18 +107,6 @@ export function TodayInstrument({
         ) : null}
       </div>
       {secondary ? <div className="ins-today-instrument__secondary">{secondary}</div> : null}
-      <DayDial
-        open={dialOpen}
-        onClose={closeDial}
-        capacity={capacity}
-        progress01={capacityProgress01}
-        remainingWorkMins={remainingWorkMins}
-        minutesLeftToday={minutesLeftToday}
-        isWorkDay={isWorkDay}
-        weekdayLabel={weekdayLabel}
-        dateOnlyLabel={dateOnlyLabel}
-        readLabel={readLabel}
-      />
     </section>
   );
 }

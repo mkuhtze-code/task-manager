@@ -10,6 +10,8 @@ import { useState, type ReactNode } from 'react';
 import { fmtClock, fmtMins } from '@/lib/timeFormat';
 import { TodayInstrument } from '@/components/today/TodayInstrument';
 import { TodayCapacityGauge } from '@/components/today/TodayCapacityGauge';
+import { DayDialLauncher } from '@/components/today/DayDialLauncher';
+import { makeFallbackDayDialData, type DayDialData } from '@/lib/today/dayDial';
 import { deriveTodayCapacityProgress, formatTodayCapacity } from '@/lib/todayCapacityPresentation';
 import { SectionGlyph, TEAMS_NAV_ITEM } from '@/components/SurfaceNav';
 import { useTeamsNav } from '@/components/teams/TeamNavProvider';
@@ -81,6 +83,9 @@ export function TodayHeader(props: {
     taskSubsTotal?: number;
   } | null;
   dayDepth?: TodayDayDepth | null;
+  dial?: DayDialData | null;
+  onOpenTask?: (taskId: string) => void;
+  onEditCommitment?: (meetingId: string) => void;
   moreContent?: ReactNode;
   patternInsight?: {
     taskText: string;
@@ -119,6 +124,9 @@ export function TodayHeader(props: {
     onDockIt,
     deskContext = null,
     dayDepth = null,
+    dial = null,
+    onOpenTask,
+    onEditCommitment,
     patternInsight = null,
     moreContent = null,
   } = props;
@@ -150,6 +158,13 @@ export function TodayHeader(props: {
     travelMins: depth?.travelMins,
     committedMins: depth?.committedMins,
   });
+  const dialData =
+    dial ??
+    makeFallbackDayDialData({
+      committedMins: committed,
+      workdayLeftMins: Math.max(usable, 0),
+      isWorkDay,
+    });
   const plannedPct = Math.min((planned / capacityTotal) * 100, 100);
   const fixedPct = Math.min((fixed / capacityTotal) * 100, Math.max(100 - plannedPct, 0));
   const travelPct = Math.min((travel / capacityTotal) * 100, Math.max(100 - plannedPct - fixedPct, 0));
@@ -233,6 +248,11 @@ export function TodayHeader(props: {
           selectedDateView={selectedDateView}
           selectedDateLabel={selectedDateLabel}
           readLabel={dayReadWithCommitment}
+          dial={dialData}
+          onOpenTask={onOpenTask}
+          onAddWork={onDockIt}
+          onOpenMap={onViewMap}
+          onEditCommitment={onEditCommitment}
           secondary={
             <div className={`today-redesign-mobile__controls${hasTeam ? ' has-teams' : ''}`} data-testid="today-header-utility-row">
               {showRealityCheck && onRealityCheck ? (
@@ -318,7 +338,23 @@ export function TodayHeader(props: {
               </>
             ) : null}
           </div>
-          <TodayCapacityGauge capacity={capacityPresentation} progress01={capacityProgress?.progress01 ?? null} hidden={selectedDateView} className="today-day-object-header__capacity" />
+          {selectedDateView ? (
+            <TodayCapacityGauge capacity={capacityPresentation} progress01={capacityProgress?.progress01 ?? null} hidden className="today-day-object-header__capacity" />
+          ) : (
+            <DayDialLauncher
+              triggerClassName="today-day-object-header__dial"
+              dial={dialData}
+              weekdayLabel={weekdayLabel}
+              dateOnlyLabel={dateOnlyLabel}
+              readLabel={dayReadWithCommitment}
+              onOpenTask={onOpenTask}
+              onAddWork={onDockIt}
+              onOpenMap={onViewMap}
+              onEditCommitment={onEditCommitment}
+            >
+              <TodayCapacityGauge capacity={capacityPresentation} progress01={capacityProgress?.progress01 ?? null} className="today-day-object-header__capacity" />
+            </DayDialLauncher>
+          )}
         </div>
         <div className="today-day-object-header__controls" data-testid="today-header-utility-row">
           {showRealityCheck && onRealityCheck ? <button type="button" className="today-closeout-primary today-closeout-primary--desktop" onClick={onRealityCheck}><strong>Close the day</strong><span>Planned vs actual</span></button> : null}

@@ -17,7 +17,14 @@ import ContextLine from '@/components/ContextLine';
 import MeetingEditSheet, { type MeetingRevision } from '@/components/meetings/MeetingEditSheet';
 import { TodayLiveShell } from '@/components/today/TodayLiveShell';
 import type { DroppedEmail } from '@/lib/capture/parseDroppedEmail';
-import { deriveActiveCommitments, deriveTodayCapacity, sumRemainingTaskDemand } from '@/lib/today/dayCapacity';
+import { deriveActiveCommitments, deriveTodayCapacity, isTaskDemandForDay, sumRemainingTaskDemand } from '@/lib/today/dayCapacity';
+import {
+  formatDialTimeLabel,
+  type DayDialData,
+  type DayDialFixedItem,
+  type DayDialTaskItem,
+  type DayDialTimedCommitment,
+} from '@/lib/today/dayDial';
 import { deriveTodayRoute } from '@/lib/today/dayRoute';
 import { useTodayRouteController } from '@/lib/today/useTodayRouteController';
 import { deriveTodayTaskRowModels } from '@/lib/today/taskRowModels';
@@ -79,6 +86,7 @@ import { authedFetch, authedPatch, authedSend, apiUrl } from '@/lib/authedFetch'
 import {
   INITIALIZED_FOR_KEY,
   DEFAULT_WORK_DAYS,
+  isWaitingForTrigger,
   type Meeting,
   type SortMode,
   type Subtask,
@@ -3122,6 +3130,104 @@ export function TodayPage() {
     workEndMinutes,
   });
 
+  // Day dial data comes from the same real lists and totals as Today. Nothing
+  // here changes capacity, ordering or the fit planner.
+  const countedDialTasks = ordered.filter(
+    (task) => task.status !== 'done' && !isWaitingForTrigger(task) && isTaskDemandForDay(task, todayStr)
+  );
+  const countedDialTaskIds = new Set(countedDialTasks.map((task) => task.id));
+  const dialTaskItems: DayDialTaskItem[] = countedDialTasks
+    .map((task) => {
+      const minutes = effectiveRemainingForTask(task);
+      const plan = liveDayPlan.byId[task.id];
+      return {
+        id: task.id,
+        title: task.text.trim() || 'Untitled task',
+        minutes,
+        inferred: plan ? !plan.durationKnown : undefined,
+      };
+    })
+    .filter((task) => task.minutes > 0);
+  const dialRoomCandidates: DayDialTaskItem[] = dayVisibleTasks
+    .filter((task) => task.status !== 'done' && !countedDialTaskIds.has(task.id))
+    .map((task) => {
+      const minutes = effectiveRemainingForTask(task);
+      const plan = liveDayPlan.byId[task.id];
+      return {
+        id: task.id,
+        title: task.text.trim() || 'Untitled task',
+        minutes,
+        inferred: plan ? !plan.durationKnown : undefined,
+      };
+    })
+    .filter((task) => task.minutes > 0);
+
+  const timedDialCommitments: Array<DayDialTimedCommitment & { kind: string; recordId?: string; editable: boolean }> =
+    activeCommitments
+      .map((item) => {
+        const startMs = new Date(item.start_at).getTime();
+        const endMs = new Date(item.end_at).getTime();
+        const kind = item.kind ?? 'calendar';
+        const record = kind === 'meeting' && item.recordId
+          ? meetings.find((meeting) => meeting.id === item.recordId)
+          : undefined;
+        return {
+          id: item.id,
+          recordId: item.recordId,
+          title: item.title.trim() || 'Commitment',
+          startMs,
+          endMs,
+          kind,
+          editable: Boolean(kind === 'meeting' && item.recordId && record?.updated_at),
+        };
+      })
+      .filter((item) => Number.isFinite(item.startMs) && Number.isFinite(item.endMs) && item.endMs > item.startMs)
+      .sort((a, b) => a.startMs - b.startMs || a.endMs - b.endMs);
+
+  const dialFixedItems: DayDialFixedItem[] = [
+    ...timedDialCommitments
+      .filter((item) => item.kind !== 'travel')
+      .map((item) => ({
+        id: item.id,
+        recordId: item.recordId,
+        title: item.title,
+        timeLabel: formatDialTimeLabel(item.startMs, item.endMs),
+        editable: item.editable,
+      })),
+    ...todayMeetings
+      .filter((meeting) => meeting.source !== 'outlook' && !meeting.start_time && meeting.duration_mins > 0)
+      .map((meeting) => ({
+        id: `manual-${meeting.id}`,
+        recordId: meeting.id,
+        title: meeting.text.trim() || 'Commitment',
+        timeLabel: fmtMins(meeting.duration_mins),
+        editable: Boolean(meeting.updated_at),
+      })),
+  ];
+  const timedFixedOnly = timedDialCommitments.filter((item) => item.kind !== 'travel');
+  const fixedOverlaps = timedFixedOnly.some(
+    (item, index) => index > 0 && timedFixedOnly[index - 1].endMs > item.startMs
+  );
+
+  const dialData: DayDialData = {
+    nowMs: now.getTime(),
+    workStart: todayTravelWindow.startClock,
+    workEnd: todayTravelWindow.endClock,
+    isWorkDay,
+    committedMins: remainingWorkMins,
+    workdayLeftMins: Math.max(minutesLeftToday, 0),
+    taskMins: dayDepth.plannedTaskMins,
+    fixedMins: dayDepth.fixedMins,
+    travelMins: dayDepth.travelMins,
+    tasks: dialTaskItems,
+    fixedItems: dialFixedItems,
+    fixedCommitments: timedDialCommitments.map(({ id, title, startMs, endMs }) => ({ id, title, startMs, endMs })),
+    roomCandidates: dialRoomCandidates,
+    fixedNote: fixedOverlaps ? 'Overlapping fixed time counts once.' : null,
+    travelLabel: dayDepth.travelMins > 0 ? (travelRegimeLabel || 'Travel') : null,
+    hasRoute,
+  };
+
   const taskRowModels = deriveTodayTaskRowModels({
     ordered,
     visibleTasks: dayVisibleTasks.filter((task) => !futureDueIds.has(task.id)),
@@ -3183,6 +3289,13 @@ export function TodayPage() {
         })}
         deskContext={deskContext}
         dayDepth={dayDepth}
+        dial={dialData}
+        onOpenTask={(taskId) => { setExpandedId(null); setOpenTaskId(taskId); }}
+        onEditCommitment={(meetingId) => {
+          const record = meetings.find((item) => item.id === meetingId);
+          if (record?.updated_at) setEditingCommitment(record);
+          else alert('Refresh Today before editing this commitment.');
+        }}
         patternInsight={patternInsight}
         moreContent={!selectedDateView ? <DailyMobilityPanel key={selectedDate} date={selectedDate} /> : null}
       />
