@@ -31,11 +31,20 @@ describe('Today phone layout', () => {
     );
   });
 
-  it('reserves a scroll band above the fixed capture control', () => {
+  it('keeps the full-height scroller and enough padding to clear the fixed capture control', () => {
     expect(shellCss).toMatch(
-      /\.experience-mobile-frame__workspace\[data-surface-capture="true"\]\s*\{[^}]*padding-bottom:\s*calc\(156px \+ env\(safe-area-inset-bottom,\s*0px\)\);/
+      /\.experience-mobile-frame__workspace\[data-surface-capture="true"\]\s*\{[^}]*padding-bottom:\s*calc\(184px \+ env\(safe-area-inset-bottom,\s*0px\)\);/
     );
     expect(shellCss).toMatch(/\.surface-capture-fab\s*\{[^}]*bottom:\s*calc\(96px \+ env\(safe-area-inset-bottom,\s*0px\)\);/);
     expect(shellCss).toMatch(/\.surface-capture-fab\s*\{[^}]*min-height:\s*52px;/);
+    const captureWorkspaceRule =
+      shellCss.match(
+        /\.experience-mobile-frame\.has-surface-capture \.experience-mobile-frame__workspace\[data-surface-capture="true"\]\s*\{([^}]*)\} /
+      )?.[1] ??
+      shellCss.match(
+        /\.experience-mobile-frame\.has-surface-capture \.experience-mobile-frame__workspace\[data-surface-capture="true"\]\s*\{([^}]*)\}/
+      )?.[1] ?? '';
+    expect(captureWorkspaceRule).toContain('overflow-y: auto;');
+    expect(captureWorkspaceRule).not.toContain('margin-bottom');
   });
 });

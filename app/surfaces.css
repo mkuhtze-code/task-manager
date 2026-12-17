@@ -3123,9 +3123,9 @@
 }
 
 /* Today's floating capture control is fixed at the lower right on desktop.
-   Reserve room so the last row can scroll clear of it. */
+   Reserve room so the last row can scroll clear of it, with a gap. */
 .desk-main-body--capture {
-  padding-bottom: calc(var(--space-4) + 64px);
+  padding-bottom: calc(var(--space-4) + 80px);
 }
 
 @media (max-width: 767px) {

@@ -93,36 +93,63 @@ test('phone: day identity, capacity, fixed commitments, next work', async ({ pag
   await expect(page.locator('[data-testid="surface-capture-primary"]')).toHaveCount(1);
 });
 
-test('phone: the capture control never sits over the first task row', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+test('phone: content fills the screen under capture and the last card scrolls clear', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
   await gotoSurface(page, '/app');
 
   const capture = page.locator('[data-testid="surface-capture-primary"]');
   await expect(capture).toBeVisible({ timeout: 20_000 });
-  const firstTask = page
-    .locator('.today-period-board__task-row')
-    .filter({ hasText: 'Site visit — Bramble Close bathroom' })
-    .first();
-  await expect(firstTask).toBeVisible({ timeout: 20_000 });
-  const workspace = page.locator('.experience-mobile-frame__workspace');
-  const captureBox = await capture.boundingBox();
-  const taskBox = await firstTask.boundingBox();
-  const workspaceBox = await workspace.boundingBox();
-  expect(captureBox).not.toBeNull();
-  expect(taskBox).not.toBeNull();
-  expect(workspaceBox).not.toBeNull();
-  // The scrolling workspace ends above the capture control, so no row can paint
-  // under it even when the first task is partly scrolled at the fold.
-  expect(workspaceBox!.y + workspaceBox!.height).toBeLessThanOrEqual(captureBox!.y + 1);
-  const visibleTop = Math.max(taskBox!.y, workspaceBox!.y);
-  const visibleBottom = Math.min(taskBox!.y + taskBox!.height, workspaceBox!.y + workspaceBox!.height);
-  const overlaps =
-    visibleBottom > visibleTop &&
-    captureBox!.x < taskBox!.x + taskBox!.width &&
-    captureBox!.x + captureBox!.width > taskBox!.x &&
-    captureBox!.y < visibleBottom &&
-    captureBox!.y + captureBox!.height > visibleTop;
-  expect(overlaps).toBe(false);
+  await expect(page.locator('.today-period-board__task-row').first()).toBeVisible({ timeout: 20_000 });
+
+  const layout = await page.evaluate(() => {
+    const workspace = document.querySelector('.experience-mobile-frame__workspace') as HTMLElement;
+    const dock = document.querySelector('[data-instrument-dock]') as HTMLElement;
+    const pill = document.querySelector('[data-testid="surface-capture-primary"]') as HTMLElement;
+    const ws = workspace.getBoundingClientRect();
+    const dockBox = dock.getBoundingClientRect();
+    const pillBox = pill.getBoundingClientRect();
+    return {
+      viewportHeight: window.innerHeight,
+      workspaceBottom: ws.bottom,
+      workspaceScrolls: workspace.scrollHeight > workspace.clientHeight,
+      dockTop: dockBox.top,
+      pillTop: pillBox.top,
+      pillBottom: pillBox.bottom,
+      pillPosition: getComputedStyle(pill).position,
+    };
+  });
+  // The workspace runs to the bottom of the screen; the capture pill floats on top.
+  expect(Math.abs(layout.workspaceBottom - layout.viewportHeight)).toBeLessThanOrEqual(1.5);
+  expect(layout.workspaceScrolls).toBe(true);
+  expect(layout.pillPosition).toBe('fixed');
+  expect(layout.pillBottom).toBeLessThanOrEqual(layout.dockTop + 1);
+
+  // At the end of the scroll, the last card clears both the pill and the dock.
+  await page.evaluate(() => {
+    const workspace = document.querySelector('.experience-mobile-frame__workspace') as HTMLElement;
+    workspace.scrollTop = workspace.scrollHeight;
+  });
+  await page.waitForTimeout(200);
+  const end = await page.evaluate(() => {
+    const cards = Array.from(
+      document.querySelectorAll<HTMLElement>('.today-period-board__period, .today-future-reminders, .today-placement-review'),
+    ).filter((node) => node.getBoundingClientRect().width > 0);
+    const last = cards.reduce((lowest, node) =>
+      node.getBoundingClientRect().bottom > lowest.getBoundingClientRect().bottom ? node : lowest,
+    );
+    const lastBox = last.getBoundingClientRect();
+    const pill = document.querySelector('[data-testid="surface-capture-primary"]') as HTMLElement;
+    const dock = document.querySelector('[data-instrument-dock]') as HTMLElement;
+    return {
+      lastTop: lastBox.top,
+      lastBottom: lastBox.bottom,
+      pillTop: pill.getBoundingClientRect().top,
+      dockTop: dock.getBoundingClientRect().top,
+    };
+  });
+  expect(end.lastTop).toBeGreaterThan(0);
+  expect(end.lastBottom).toBeLessThanOrEqual(end.pillTop - 8);
+  expect(end.lastBottom).toBeLessThanOrEqual(end.dockTop - 8);
 });
 
 test('wide: the day header states the same read and numbers', async ({ page }) => {
