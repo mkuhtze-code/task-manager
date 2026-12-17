@@ -8,9 +8,9 @@ import { isTeamId, isUserId } from '@/lib/teams/validation';
 
 export const runtime = 'nodejs';
 
-type Params = { params: { teamId: string; memberId: string } };
+type Params = { params: Promise<{ teamId: string; memberId: string }> };
 
-function badIds(params: Params['params']): NextResponse | null {
+function badIds(params: Awaited<Params['params']>): NextResponse | null {
   if (!isTeamId(params.teamId)) {
     return NextResponse.json({ error: 'A valid team id is required.' }, { status: 400 });
   }
@@ -21,7 +21,8 @@ function badIds(params: Params['params']): NextResponse | null {
 }
 
 /** Change one member between admin and member. */
-export async function PATCH(request: NextRequest, { params }: Params) {
+export async function PATCH(request: NextRequest, context: Params) {
+  const params = await context.params;
   const auth = await verifyUser(request);
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
@@ -70,7 +71,8 @@ export async function PATCH(request: NextRequest, { params }: Params) {
 }
 
 /** Remove one member from the team. The row is kept as removed. */
-export async function DELETE(request: NextRequest, { params }: Params) {
+export async function DELETE(request: NextRequest, context: Params) {
+  const params = await context.params;
   const auth = await verifyUser(request);
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });

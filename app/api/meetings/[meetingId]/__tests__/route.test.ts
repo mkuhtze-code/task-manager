@@ -139,7 +139,7 @@ describe('commitment revision PATCH — details', () => {
           brief: 'Cover the lead time.',
         },
       }),
-      { params: { meetingId: MEETING_ID } }
+      { params: Promise.resolve({ meetingId: MEETING_ID }) }
     );
     const body = await response.json();
 
@@ -177,7 +177,7 @@ describe('commitment revision PATCH — details', () => {
 
     const response = await PATCH(
       request({ expectedUpdatedAt: OLD_STAMP, kind: 'booking', details }),
-      { params: { meetingId: MEETING_ID } }
+      { params: Promise.resolve({ meetingId: MEETING_ID }) }
     );
 
     expect(response.status).toBe(200);
@@ -199,7 +199,7 @@ describe('commitment revision PATCH — details', () => {
 
     for (const payload of badBodies) {
       const response = await PATCH(request({ expectedUpdatedAt: OLD_STAMP, ...payload }), {
-        params: { meetingId: MEETING_ID },
+        params: Promise.resolve({ meetingId: MEETING_ID }),
       });
       expect(response.status).toBe(400);
     }
@@ -216,7 +216,7 @@ describe('commitment revision PATCH — details', () => {
 
     const response = await PATCH(
       request({ expectedUpdatedAt: OLD_STAMP, details: { brief: 'My brief.' } }),
-      { params: { meetingId: MEETING_ID } }
+      { params: Promise.resolve({ meetingId: MEETING_ID }) }
     );
     const body = await response.json();
 
@@ -235,7 +235,7 @@ describe('commitment revision PATCH — details', () => {
 
     const response = await PATCH(
       request({ expectedUpdatedAt: OLD_STAMP, details }),
-      { params: { meetingId: MEETING_ID } }
+      { params: Promise.resolve({ meetingId: MEETING_ID }) }
     );
     const body = await response.json();
 
@@ -253,7 +253,7 @@ describe('commitment revision PATCH — details', () => {
         expectedUpdatedAt: OLD_STAMP,
         details: { brief: 'Cover the lead time.', phone: '+44 7700 900123' },
       }),
-      { params: { meetingId: MEETING_ID } }
+      { params: Promise.resolve({ meetingId: MEETING_ID }) }
     );
 
     expect(response.status).toBe(409);
@@ -268,7 +268,7 @@ describe('commitment revision PATCH — details', () => {
 
     const response = await PATCH(
       request({ expectedUpdatedAt: OLD_STAMP, kind: 'booking', details }),
-      { params: { meetingId: MEETING_ID } }
+      { params: Promise.resolve({ meetingId: MEETING_ID }) }
     );
     const body = await response.json();
 
@@ -285,7 +285,7 @@ describe('commitment revision PATCH — details', () => {
 
     const response = await PATCH(
       request({ expectedUpdatedAt: OLD_STAMP, status: 'completed' }),
-      { params: { meetingId: MEETING_ID } }
+      { params: Promise.resolve({ meetingId: MEETING_ID }) }
     );
 
     expect(response.status).toBe(200);

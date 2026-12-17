@@ -10,7 +10,7 @@ import type { CaptureGraphContext } from '@/lib/capture/resolve';
 
 export const runtime = 'nodejs';
 
-type Context = { params: { proposalId: string } };
+type Context = { params: Promise<{ proposalId: string }> };
 
 async function loadGraph(userId: string): Promise<CaptureGraphContext | null> {
   const [tasks, jobs, savedPlaces] = await Promise.all([
@@ -64,7 +64,7 @@ export async function POST(request: NextRequest, context: Context) {
     }, { status: 428 });
   }
 
-  const { proposalId } = context.params;
+  const { proposalId } = await context.params;
   if (!/^[0-9a-f-]{36}$/i.test(proposalId)) return NextResponse.json({ error: 'Invalid proposal id.' }, { status: 400 });
 
   const { data: batch, error: batchError } = await supabaseAdmin

@@ -5,11 +5,12 @@ import { planTripDateRangeChange } from '@/lib/travel/planMutations';
 
 export const runtime = 'nodejs';
 
-type Params = { params: { tripId: string } };
+type Params = { params: Promise<{ tripId: string }> };
 
 export async function POST(req: NextRequest, { params }: Params) {
   const auth = await verifyUser(req);
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+  const { tripId } = await params;
 
   let body: { startDate?: string; endDate?: string; confirmOrphans?: boolean; confirmedPlanKey?: string } = {};
   try {
@@ -24,7 +25,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   }
 
   const { data: trip, error: tripError } = await supabaseAdmin
-    .from('trips').select('id, user_id, start_date, end_date').eq('id', params.tripId).maybeSingle();
+    .from('trips').select('id, user_id, start_date, end_date').eq('id', tripId).maybeSingle();
   if (tripError || !trip || trip.user_id !== auth.userId) {
     return NextResponse.json({ error: 'Trip not found.' }, { status: 404 });
   }

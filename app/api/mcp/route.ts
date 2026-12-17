@@ -224,7 +224,7 @@ export async function POST(request: NextRequest) {
     if (name === 'dokkit_promote_meeting_action') {
       if (!hasOnlyKeys(args, ['actionId','confirmed']) || typeof args.actionId !== 'string' || !/^[0-9a-f-]{36}$/i.test(args.actionId) || args.confirmed !== true) return toolError(rpc.id, 'Meeting action promotion requires a valid actionId and confirmed:true after a direct user instruction.');
       const promotionRequest = new NextRequest(new URL('/app/api/meetings/actions/' + args.actionId + '/promote', request.url), { method: 'POST', headers: { authorization: request.headers.get('authorization') ?? '', 'content-type': 'application/json' }, body: JSON.stringify({ confirmed: true }) });
-      const response = await promoteMeetingAction(promotionRequest, { params: { actionId: args.actionId } });
+      const response = await promoteMeetingAction(promotionRequest, { params: Promise.resolve({ actionId: args.actionId }) });
       const result = await response.json();
       if (!response.ok) return toolError(rpc.id, typeof result.error === 'string' ? result.error : 'The meeting action could not be promoted.');
       return toolResult(rpc.id, result);
@@ -243,7 +243,7 @@ export async function POST(request: NextRequest) {
         headers: { authorization: request.headers.get('authorization') ?? '', 'content-type': 'application/json' },
         body: JSON.stringify({ timeZone: args.timeZone, expectedUpdatedAt: args.expectedUpdatedAt }),
       });
-      const timezoneResponse = await reviseTripTimeZone(timezoneRequest, { params: { tripId: args.tripId } });
+      const timezoneResponse = await reviseTripTimeZone(timezoneRequest, { params: Promise.resolve({ tripId: args.tripId }) });
       const timezoneResult = await timezoneResponse.json();
       if (!timezoneResponse.ok) return toolError(rpc.id, typeof timezoneResult.error === 'string' ? timezoneResult.error : 'Trip timezone could not be saved.');
       return toolResult(rpc.id, timezoneResult);
@@ -385,7 +385,7 @@ export async function POST(request: NextRequest) {
     }
     const authorization = request.headers.get('authorization') || '';
       const headers = new Headers({ authorization, 'content-type': 'application/json' });
-      const response = await commitProposals(new NextRequest(new URL('/app/api/claude/v1/proposals/' + encodeURIComponent(approved.batchId) + '/commit', request.url), { method: 'POST', headers, body: JSON.stringify({ confirmed: true }) }), { params: { proposalId: approved.batchId } });
+      const response = await commitProposals(new NextRequest(new URL('/app/api/claude/v1/proposals/' + encodeURIComponent(approved.batchId) + '/commit', request.url), { method: 'POST', headers, body: JSON.stringify({ confirmed: true }) }), { params: Promise.resolve({ proposalId: approved.batchId }) });
       const result = await response.json();
       const { data: verifiedBatch, error: batchReadError } = await supabaseAdmin.from('integration_proposals')
         .select('id,status,updated_at,proposals,committed_at').eq('id', approved.batchId).eq('user_id', auth.userId).maybeSingle();
@@ -812,7 +812,7 @@ export async function POST(request: NextRequest) {
       if ((typeof taskChanges.intendedTime === 'string' || typeof taskChanges.surfaceDate === 'string') && args.impactReviewed !== true) return toolError(rpc.id, 'Preview the fixed-time change with dokkit_preview_day_change or dokkit_preview_day_transfer, review it with the user, then retry with impactReviewed:true and confirmed:true.');
       response = await reviseTask(new NextRequest(new URL('/app/api/claude/v1/tasks/' + encodeURIComponent(args.taskId) + '/revise', request.url), {
         method: 'POST', headers, body: JSON.stringify({ requestId: args.requestId, expectedUpdatedAt: args.expectedUpdatedAt, changes: args.changes, confirmed: true }),
-      }), { params: { taskId: args.taskId } });
+      }), { params: Promise.resolve({ taskId: args.taskId }) });
     } else if (name === 'dokkit_create_job') {
       const allowed = ['name','client','locationText','lat','lng','scheduledDate','requestId','confirmed'];
       const uuid = typeof args.requestId === 'string' && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$/.test(args.requestId);
@@ -840,7 +840,7 @@ export async function POST(request: NextRequest) {
       if (!stageResponse.ok || typeof staged.proposalId !== 'string') return jsonRpc(rpc.id, { isError: true, structuredContent: staged, content: [{ type: 'text', text: JSON.stringify(staged) }] });
       if (!Array.isArray(staged.proposals) || staged.proposals.length === 0) return toolResult(rpc.id, { ...staged, committed: false, message: staged.message || 'No valid structured proposals were produced. Nothing was written.' });
       const batchId = staged.proposalId;
-      const commitResponse = await commitProposals(new NextRequest(new URL('/app/api/claude/v1/proposals/' + encodeURIComponent(batchId) + '/commit', request.url), { method: 'POST', headers, body: JSON.stringify({ confirmed: true }) }), { params: { proposalId: batchId } });
+      const commitResponse = await commitProposals(new NextRequest(new URL('/app/api/claude/v1/proposals/' + encodeURIComponent(batchId) + '/commit', request.url), { method: 'POST', headers, body: JSON.stringify({ confirmed: true }) }), { params: Promise.resolve({ proposalId: batchId }) });
       const committed = await commitResponse.json();
       const outcome = { batchId, stagedCount: staged.proposals.length, ...committed };
       return jsonRpc(rpc.id, { isError: !commitResponse.ok, structuredContent: outcome, content: [{ type: 'text', text: JSON.stringify(outcome) }] });
@@ -851,7 +851,7 @@ export async function POST(request: NextRequest) {
       if (!stageResponse.ok || typeof staged.proposalId !== 'string') return jsonRpc(rpc.id, { isError: true, structuredContent: staged, content: [{ type: 'text', text: JSON.stringify(staged) }] });
       if (!Array.isArray(staged.proposals) || staged.proposals.length === 0) return toolResult(rpc.id, { ...staged, committed: false, message: staged.message || 'Dokkit needs more information. Nothing was written.' });
       const batchId = staged.proposalId;
-      const commitResponse = await commitProposals(new NextRequest(new URL('/app/api/claude/v1/proposals/' + encodeURIComponent(batchId) + '/commit', request.url), { method: 'POST', headers, body: JSON.stringify({ confirmed: true }) }), { params: { proposalId: batchId } });
+      const commitResponse = await commitProposals(new NextRequest(new URL('/app/api/claude/v1/proposals/' + encodeURIComponent(batchId) + '/commit', request.url), { method: 'POST', headers, body: JSON.stringify({ confirmed: true }) }), { params: Promise.resolve({ proposalId: batchId }) });
       const committed = await commitResponse.json();
       const outcome = { batchId, stagedCount: staged.proposals.length, ...committed };
       return jsonRpc(rpc.id, { isError: !commitResponse.ok, structuredContent: outcome, content: [{ type: 'text', text: JSON.stringify(outcome) }] });

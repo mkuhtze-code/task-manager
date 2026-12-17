@@ -26,7 +26,7 @@ function call(teamId = TEAM) {
     new NextRequest(`https://dokkit.space/app/api/teams/${teamId}`, {
       headers: { authorization: 'Bearer test' },
     }),
-    { params: { teamId } }
+    { params: Promise.resolve({ teamId }) }
   );
 }
 

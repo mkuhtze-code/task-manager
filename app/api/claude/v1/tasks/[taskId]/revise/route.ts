@@ -7,7 +7,7 @@ import type { CaptureProposalItem } from '@/lib/capture/proposal';
 
 export const runtime = 'nodejs';
 
-type Context = { params: { taskId: string } };
+type Context = { params: Promise<{ taskId: string }> };
 
 function validDate(value: unknown): value is string {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -27,7 +27,7 @@ export async function POST(request: NextRequest, context: Context) {
   const auth = await authenticateClaudeRequest(request, 'tasks:manage');
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
-  const taskId = context.params.taskId;
+  const { taskId } = await context.params;
   if (!/^[0-9a-f-]{36}$/i.test(taskId)) return NextResponse.json({ error: 'Invalid task id.' }, { status: 400 });
 
   let body: { confirmed?: unknown; requestId?: unknown; expectedUpdatedAt?: unknown; changes?: unknown } = {};
@@ -217,7 +217,7 @@ export async function POST(request: NextRequest, context: Context) {
     method: 'POST',
     headers,
     body: JSON.stringify({ confirmed: true }),
-  }), { params: { proposalId: commitBatchId } });
+  }), { params: Promise.resolve({ proposalId: commitBatchId }) });
   const result = await response.json();
   const updated = response.status === 200 && result.status === 'committed' && Number(result.committed) > 0;
   return NextResponse.json({ ...result, updated, taskId, revision: true, requestId: body.requestId, batchId: commitBatchId }, { status: response.status });

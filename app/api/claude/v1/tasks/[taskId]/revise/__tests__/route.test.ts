@@ -42,13 +42,13 @@ describe('Claude task revision endpoint', () => {
   });
 
   it('requires explicit confirmation before querying or writing', async () => {
-    const response = await POST(request({ requestId, expectedUpdatedAt: updatedAt, changes: { estimateMins: 60 } }), { params: { taskId } });
+    const response = await POST(request({ requestId, expectedUpdatedAt: updatedAt, changes: { estimateMins: 60 } }), { params: Promise.resolve({ taskId }) });
     expect(response.status).toBe(428);
     expect(from).not.toHaveBeenCalled();
   });
 
   it('rejects forbidden status and deletion fields', async () => {
-    const response = await POST(request({ confirmed: true, requestId, expectedUpdatedAt: updatedAt, changes: { status: 'done' } }), { params: { taskId } });
+    const response = await POST(request({ confirmed: true, requestId, expectedUpdatedAt: updatedAt, changes: { status: 'done' } }), { params: Promise.resolve({ taskId }) });
     expect(response.status).toBe(400);
     expect(from).not.toHaveBeenCalled();
   });
@@ -58,7 +58,7 @@ describe('Claude task revision endpoint', () => {
     const response = await POST(request({
       confirmed: true, requestId, expectedUpdatedAt: updatedAt,
       changes: { estimateMins: 60, locationText: '897 Ridge Road, Riverhead', timeRole: 'act', dueDate: '2026-12-03', surfaceDate: null },
-    }), { params: { taskId } });
+    }), { params: Promise.resolve({ taskId }) });
     expect(response.status).toBe(200);
     expect((await response.json()).updated).toBe(true);
     expect(existing.insert).toHaveBeenCalledWith(expect.objectContaining({
@@ -75,7 +75,7 @@ describe('Claude task revision endpoint', () => {
 
   it('rejects stale task versions before staging a revision', async () => {
     const { insert } = setup('2026-12-02T10:05:00.000Z');
-    const response = await POST(request({ confirmed: true, requestId, expectedUpdatedAt: updatedAt, changes: { estimateMins: 60 } }), { params: { taskId } });
+    const response = await POST(request({ confirmed: true, requestId, expectedUpdatedAt: updatedAt, changes: { estimateMins: 60 } }), { params: Promise.resolve({ taskId }) });
     expect(response.status).toBe(409);
     expect(insert.insert).not.toHaveBeenCalled();
     expect(commit).not.toHaveBeenCalled();
@@ -84,7 +84,7 @@ describe('Claude task revision endpoint', () => {
   it('treats a retry as successful when the task write landed but proposal status did not', async () => {
     const rawText = JSON.stringify({ taskId, expectedUpdatedAt: updatedAt, changes: { estimateMins: 60 } });
     const { insert } = setup('2026-12-02T10:01:00.000Z', { id: 'batch-existing', raw_text: rawText, status: 'needs_review' }, { estimate_mins: 60 });
-    const response = await POST(request({ confirmed: true, requestId, expectedUpdatedAt: updatedAt, changes: { estimateMins: 60 } }), { params: { taskId } });
+    const response = await POST(request({ confirmed: true, requestId, expectedUpdatedAt: updatedAt, changes: { estimateMins: 60 } }), { params: Promise.resolve({ taskId }) });
     expect(response.status).toBe(200);
     expect((await response.json()).alreadyApplied).toBe(true);
     expect(insert.insert).not.toHaveBeenCalled();
@@ -93,7 +93,7 @@ describe('Claude task revision endpoint', () => {
 
   it('returns an existing committed request without creating a second proposal', async () => {
     const { insert } = setup(updatedAt, { id: 'batch-existing', raw_text: JSON.stringify({ taskId, expectedUpdatedAt: updatedAt, changes: { estimateMins: 60 } }), status: 'committed' });
-    const response = await POST(request({ confirmed: true, requestId, expectedUpdatedAt: updatedAt, changes: { estimateMins: 60 } }), { params: { taskId } });
+    const response = await POST(request({ confirmed: true, requestId, expectedUpdatedAt: updatedAt, changes: { estimateMins: 60 } }), { params: Promise.resolve({ taskId }) });
     expect(response.status).toBe(200);
     expect((await response.json()).alreadyExisted).toBe(true);
     expect(insert.insert).not.toHaveBeenCalled();
@@ -110,12 +110,12 @@ describe('Claude task revision endpoint', () => {
 
     const response = await POST(request({
       confirmed: true, requestId, expectedUpdatedAt: updatedAt, changes: { estimateMins: 60 },
-    }), { params: { taskId } });
+    }), { params: Promise.resolve({ taskId }) });
 
     expect(response.status).toBe(200);
     expect((await response.json()).updated).toBe(true);
     expect(commit).toHaveBeenCalledOnce();
-    expect(commit.mock.calls[0][1]).toEqual({ params: { proposalId: 'batch-winner' } });
+    expect(await commit.mock.calls[0][1].params).toEqual({ proposalId: 'batch-winner' });
   });
 
 });

@@ -52,11 +52,11 @@ function request(method: 'POST' | 'DELETE') {
 }
 
 function resend(ids = { teamId: TEAM, memberId: MEMBER }) {
-  return POST(request('POST'), { params: ids });
+  return POST(request('POST'), { params: Promise.resolve(ids) });
 }
 
 function cancel(ids = { teamId: TEAM, memberId: MEMBER }) {
-  return DELETE(request('DELETE'), { params: ids });
+  return DELETE(request('DELETE'), { params: Promise.resolve(ids) });
 }
 
 describe('POST/DELETE /api/teams/[teamId]/invites/[memberId]', () => {

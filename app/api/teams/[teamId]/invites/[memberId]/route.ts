@@ -10,9 +10,9 @@ import { sendTeamInviteEmail } from '@/lib/teams/inviteEmail';
 
 export const runtime = 'nodejs';
 
-type Params = { params: { teamId: string; memberId: string } };
+type Params = { params: Promise<{ teamId: string; memberId: string }> };
 
-function badIds(params: Params['params']): NextResponse | null {
+function badIds(params: Awaited<Params['params']>): NextResponse | null {
   if (!isTeamId(params.teamId)) {
     return NextResponse.json({ error: 'A valid team id is required.' }, { status: 400 });
   }
@@ -23,7 +23,8 @@ function badIds(params: Params['params']): NextResponse | null {
 }
 
 /** Send the invite email again. The row stays invited if the send fails. */
-export async function POST(request: NextRequest, { params }: Params) {
+export async function POST(request: NextRequest, context: Params) {
+  const params = await context.params;
   const auth = await verifyUser(request);
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
@@ -80,7 +81,8 @@ export async function POST(request: NextRequest, { params }: Params) {
 }
 
 /** Cancel one pending invite and return the remaining invites. */
-export async function DELETE(request: NextRequest, { params }: Params) {
+export async function DELETE(request: NextRequest, context: Params) {
+  const params = await context.params;
   const auth = await verifyUser(request);
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });

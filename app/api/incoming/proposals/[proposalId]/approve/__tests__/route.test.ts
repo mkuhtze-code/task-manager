@@ -42,7 +42,7 @@ describe('incoming proposal approval', () => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ selectedProposalIds: ['proposal-1'] }),
-    }), { params: { proposalId: id } });
+    }), { params: Promise.resolve({ proposalId: id }) });
     expect(response.status).toBe(401);
     expect(mocks.from).not.toHaveBeenCalled();
   });
@@ -53,7 +53,7 @@ describe('incoming proposal approval', () => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', authorization: 'Bearer session-token' },
       body: JSON.stringify({ selectedProposalIds: ['proposal-1'] }),
-    }), { params: { proposalId: id } });
+    }), { params: Promise.resolve({ proposalId: id }) });
     expect(response.status).toBe(200);
     expect(mocks.from).toHaveBeenCalledWith('integration_proposals');
     expect(mocks.query.eq).toHaveBeenCalledWith('user_id', 'owner-1');

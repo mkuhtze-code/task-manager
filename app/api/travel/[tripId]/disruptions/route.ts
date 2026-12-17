@@ -9,7 +9,7 @@ export const runtime = 'nodejs';
 const KINDS: TravelDisruptionKind[] = ['delay','cancellation','schedule_change','missed_connection','booking_change','closure','weather','other'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-export async function GET(request: NextRequest, context: { params: Promise<{ tripId: string }> | { tripId: string } }) {
+export async function GET(request: NextRequest, context: { params: Promise<{ tripId: string }> }) {
   const machineAuth = await authenticateClaudeRequest(request, 'travel:read');
   const auth = machineAuth.ok ? { ok: true as const, userId: machineAuth.userId } : await verifyUser(request);
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
@@ -24,7 +24,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ tri
   }
 }
 
-export async function POST(request: NextRequest, context: { params: Promise<{ tripId: string }> | { tripId: string } }) {
+export async function POST(request: NextRequest, context: { params: Promise<{ tripId: string }> }) {
   const machineAuth = await authenticateClaudeRequest(request, 'travel:manage');
   const auth = machineAuth.ok ? { ok: true as const, userId: machineAuth.userId } : await verifyUser(request);
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
@@ -57,7 +57,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ tr
 }
 
 
-export async function PATCH(request: NextRequest, context: { params: Promise<{ tripId: string }> | { tripId: string } }) {
+export async function PATCH(request: NextRequest, context: { params: Promise<{ tripId: string }> }) {
   const machineAuth = await authenticateClaudeRequest(request, 'travel:manage');
   const auth = machineAuth.ok ? { ok: true as const, userId: machineAuth.userId } : await verifyUser(request);
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });

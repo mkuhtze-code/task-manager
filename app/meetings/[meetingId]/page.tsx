@@ -4,7 +4,7 @@ import '../meetings.css';
 import '../../surface-hero.css';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabaseClient';
 import type {
@@ -65,7 +65,8 @@ import { readCommitmentDetails } from '@/lib/meetings/commitmentDetails';
 
 type ConnectedTask = { id: string; text: string; status: string };
 
-export default function MeetingDetail({ params }: { params: { meetingId: string } }) {
+export default function MeetingDetail() {
+  const params = useParams<{ meetingId: string }>();
   const meetingId = params.meetingId;
   const router = useRouter();
   const { isDesktop } = useSurfaceMode();

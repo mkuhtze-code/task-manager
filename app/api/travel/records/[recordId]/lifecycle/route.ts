@@ -8,7 +8,7 @@ export const runtime = 'nodejs';
 
 export async function POST(
   request: NextRequest,
-  context: { params: Promise<{ recordId: string }> | { recordId: string } },
+  context: { params: Promise<{ recordId: string }> },
 ) {
   const machineAuth = await authenticateClaudeRequest(request, 'travel:manage');
   const auth = machineAuth.ok ? { ok: true as const, userId: machineAuth.userId } : await verifyUser(request);

@@ -8,7 +8,7 @@ import type { CaptureProposalItem } from '@/lib/capture/proposal';
 
 export const runtime = 'nodejs';
 
-type Context = { params: { actionId: string } };
+type Context = { params: Promise<{ actionId: string }> };
 
 /**
  * Promote one recorded meeting action into the canonical task ledger.
@@ -35,15 +35,16 @@ export async function POST(request: NextRequest, { params }: Context) {
 
   const gate = await assertCanUseMeetings(userId);
   if (!gate.ok) return NextResponse.json({ error: gate.error }, { status: gate.status });
+  const { actionId } = await params;
 
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(params.actionId)) {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(actionId)) {
     return NextResponse.json({ error: 'Invalid meeting action id.' }, { status: 400 });
   }
 
   const { data: action, error: actionError } = await supabaseAdmin
     .from('meeting_actions')
     .select('id,user_id,meeting_id,text,task_id')
-    .eq('id', params.actionId)
+    .eq('id', actionId)
     .eq('user_id', userId)
     .maybeSingle();
   if (actionError) return NextResponse.json({ error: 'Could not load the meeting action.' }, { status: 503 });

@@ -41,7 +41,7 @@ export default function MeetingObservations(props: {
   onToggleVoice: () => void;
   onRemoveDraftMedia: (index: number) => void;
   onCancelObservation: () => void;
-  photoInputRef: RefObject<HTMLInputElement>;
+  photoInputRef: RefObject<HTMLInputElement | null>;
   onPhotoInputChange: (e: ChangeEvent<HTMLInputElement>) => void;
   /** The page can own one always-mounted picker so Log works before this panel mounts. */
   renderPhotoInput?: boolean;

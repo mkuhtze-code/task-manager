@@ -41,11 +41,11 @@ function request(method: 'PATCH' | 'DELETE', body?: string) {
 }
 
 function patch(body: unknown, ids = { teamId: TEAM, memberId: MEMBER }) {
-  return PATCH(request('PATCH', JSON.stringify(body)), { params: ids });
+  return PATCH(request('PATCH', JSON.stringify(body)), { params: Promise.resolve(ids) });
 }
 
 function remove(ids = { teamId: TEAM, memberId: MEMBER }) {
-  return DELETE(request('DELETE'), { params: ids });
+  return DELETE(request('DELETE'), { params: Promise.resolve(ids) });
 }
 
 describe('PATCH/DELETE /api/teams/[teamId]/members/[memberId]', () => {
@@ -105,7 +105,7 @@ describe('PATCH/DELETE /api/teams/[teamId]/members/[memberId]', () => {
     expect(badMember.status).toBe(400);
 
     const badBody = await PATCH(request('PATCH', '{'), {
-      params: { teamId: TEAM, memberId: MEMBER },
+      params: Promise.resolve({ teamId: TEAM, memberId: MEMBER }),
     });
     expect(badBody.status).toBe(400);
     expect(mocks.changeRole).not.toHaveBeenCalled();
