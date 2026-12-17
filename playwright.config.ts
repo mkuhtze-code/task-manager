@@ -173,6 +173,14 @@ export default defineConfig({
       metadata: { theme: 'light', viewport: 'responsive' },
       use: { viewport: { width: 1440, height: 900 } },
     },
+    // Today and its sheets set their own phone and desktop widths and both
+    // themes, with paired visual baselines.
+    {
+      name: 'today-capture',
+      testMatch: /today-capture\.spec\.ts/,
+      metadata: { theme: 'light', viewport: 'responsive' },
+      use: { viewport: { width: 1440, height: 900 } },
+    },
   ],
   webServer: process.env.VISUAL_BASE_URL
     ? undefined

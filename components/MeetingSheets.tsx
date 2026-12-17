@@ -277,15 +277,17 @@ export function NewMeetingSheet(props: {
 
         {moreOpen ? (
           <div className="capture-more-body">
-            <div className="reminder-date-row" style={{ flexWrap: "wrap", gap: 8 }}>
-              <input type="date" value={dateInput} onChange={(e) => { setDateInput(e.target.value); prefilled.current.date = true; }} aria-label="Meeting date" />
-              <input type="time" value={timeInput} onChange={(e) => { setTimeInput(e.target.value); prefilled.current.time = true; }} aria-label="Meeting time" />
-              <input type="text" value={durationInput} onChange={(e) => setDurationInput(e.target.value)} placeholder="30m" style={{ width: 70 }} aria-label="Duration" />
+            <div className="reminder-date-row meeting-detail-fields" style={{ flexWrap: "wrap", gap: 8 }}>
+              <label><span>Date</span><input type="date" value={dateInput} onChange={(e) => { setDateInput(e.target.value); prefilled.current.date = true; }} aria-label="Meeting date" /></label>
+              <label><span>Time</span><input type="time" value={timeInput} onChange={(e) => { setTimeInput(e.target.value); prefilled.current.time = true; }} aria-label="Meeting time" /></label>
+              <label><span>Duration</span><input type="text" value={durationInput} onChange={(e) => setDurationInput(e.target.value)} placeholder="30m" style={{ width: 70 }} aria-label="Duration" /></label>
             </div>
 
             <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-              <span className="settings-label">Where (optional)</span>
+              <label className="settings-label" htmlFor="new-meeting-location">Where (optional)</label>
               <LocationAutocomplete
+                id="new-meeting-location"
+                aria-label="Where (optional)"
                 value={locationText}
                 placeholder="Where does the meeting happen?"
                 onChange={(t) => setLocationText(t)}
@@ -318,8 +320,8 @@ export function NewMeetingSheet(props: {
             )}
 
             <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-              <span className="settings-label">Notes (optional — raw capture)</span>
-              <textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Anything jotted down before or during the meeting" rows={3} style={{ width: "100%", boxSizing: "border-box", resize: "vertical" }} />
+              <label className="settings-label" htmlFor="new-meeting-notes">Notes (optional — raw capture)</label>
+              <textarea id="new-meeting-notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Anything jotted down before or during the meeting" rows={3} style={{ width: "100%", boxSizing: "border-box", resize: "vertical" }} />
             </div>
           </div>
         ) : null}

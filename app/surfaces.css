@@ -1601,13 +1601,14 @@
 .capture-review-item[data-status="created"] { border-color: color-mix(in srgb, var(--steel) 38%, var(--line)); background: color-mix(in srgb, var(--steel) 5%, var(--paper)); }
 .capture-review-item[data-blocked="true"] { border-color: color-mix(in srgb, var(--warning) 38%, var(--line)); }
 .capture-batch-review-choice { display: grid; grid-template-columns: 24px minmax(0,1fr); align-items: start; gap: 10px; min-width: 0; }
-.capture-batch-review-choice > input[type="checkbox"] { width: 20px; height: 20px; margin: 8px 0 0; accent-color: var(--steel); }
+.capture-batch-review-check { display: grid; width: 44px; min-width: 44px; height: 44px; place-items: center; justify-self: start; margin: -10px 0 -10px -12px; cursor: pointer; }
+.capture-batch-review-check > input[type="checkbox"] { width: 20px; height: 20px; margin: 0; accent-color: var(--steel); }
 .capture-batch-review-content { display: grid; gap: 8px; min-width: 0; color: var(--ink-muted); font-size: 10px; line-height: 1.4; overflow-wrap: anywhere; }
-.capture-review-item .capture-batch-review-edit { display: block; width: 100%; min-width: 0; min-height: 42px; max-height: 72px; padding: 7px 9px; border: 0; border-bottom: 1px solid color-mix(in srgb, var(--steel) 42%, var(--line)); border-radius: 0; background: transparent; color: var(--ink); font-family: inherit; font-size: 13px; font-weight: 760; letter-spacing: -.025em; line-height: 1.25; resize: none; overflow-y: auto; overflow-wrap: anywhere; white-space: pre-wrap; }
+.capture-review-item .capture-batch-review-edit { display: block; width: 100%; min-width: 0; min-height: 44px; max-height: 72px; padding: 7px 9px; border: 0; border-bottom: 1px solid color-mix(in srgb, var(--steel) 42%, var(--line)); border-radius: 0; background: transparent; color: var(--ink); font-family: inherit; font-size: 13px; font-weight: 760; letter-spacing: -.025em; line-height: 1.25; resize: none; overflow-y: auto; overflow-wrap: anywhere; white-space: pre-wrap; }
 .capture-proposal-facets { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; width: 100%; margin: 0; padding-top: 11px; border-top: 1px solid color-mix(in srgb, var(--line) 80%, transparent); }
 .capture-proposal-facets label { display: grid; gap: 5px; min-width: 0; color: var(--ink-muted); font-size: 9px; font-weight: 760; letter-spacing: .04em; text-transform: uppercase; }
 .capture-proposal-facets label > span { display: flex; min-height: 38px; align-items: center; padding: 0 9px; border: 1px solid var(--line); border-radius: 8px; background: color-mix(in srgb, var(--ink) 2%, var(--paper)); color: var(--ink); font-size: 11px; font-weight: 650; letter-spacing: 0; text-transform: none; }
-.capture-proposal-facets input, .capture-proposal-facets select { min-height: 40px; padding: 6px 8px; border-radius: 8px; font-size: 11px; }
+.capture-proposal-facets input, .capture-proposal-facets select { min-height: 44px; padding: 6px 8px; border-radius: 8px; font-size: 11px; }
 .capture-proposal-confidence { grid-column: 1 / -1; align-self: center; color: var(--steel); font-size: 10px; font-weight: 750; }
 
 .capture-proposal-origin { display: inline-flex; width: fit-content; align-items: center; padding: 3px 6px; border: 1px solid color-mix(in srgb, var(--steel) 24%, var(--line)); border-radius: 5px; color: var(--ink-muted); font-size: 8px; font-weight: 820; letter-spacing: .09em; }
@@ -1631,8 +1632,8 @@
 
 .capture-proposal-actions { display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: end; gap: 6px; width: 100%; margin: 0; }
 .capture-proposal-actions label { display: grid; gap: 4px; min-width: 0; color: var(--ink-muted); font-size: 9px; }
-.capture-proposal-actions input { min-height: 38px; padding: 6px; font-size: 10px; }
-.capture-proposal-actions button, .capture-review-item .btn-text { min-height: 38px; padding: 0 8px; font-size: 10px; white-space: nowrap; }
+.capture-proposal-actions input { min-height: 44px; padding: 6px 8px; font-size: 11px; }
+.capture-proposal-actions button, .capture-review-item .btn-text { min-height: 44px; padding: 0 10px; font-size: 11px; white-space: nowrap; }
 .capture-dock-btn { position: sticky; bottom: 0; z-index: 3; width: 100%; min-height: 52px; margin-top: 2px; border-radius: 13px; box-shadow: 0 -8px 20px color-mix(in srgb, var(--paper) 88%, transparent); font-size: 13px; font-weight: 780; }
 .capture-commit-confirmation { padding: 14px 16px; border-color: color-mix(in srgb, var(--steel) 35%, var(--line)); border-radius: 13px; }
 .capture-commit-confirmation strong { color: var(--ink); font-size: 15px; }
@@ -1674,13 +1675,13 @@
 .reality-check-sheet .reality-remaining-block { display: grid; gap: 7px; padding: 11px 0 2px; border-top: 1px solid var(--line); }
 .reality-remaining-block > label { color: var(--ink); font-size: 11px; font-weight: 760; }
 .reality-remaining-block__control { display: flex; align-items: center; gap: 9px; max-width: 220px; }
-.reality-remaining-block__control input { width: 112px; min-height: 42px; padding: 8px 10px; border: 1px solid var(--line-strong, var(--line)); border-radius: 9px; background: var(--surface); color: var(--ink); font: inherit; font-variant-numeric: tabular-nums; }
+.reality-remaining-block__control input { width: 112px; min-height: 44px; padding: 8px 10px; border: 1px solid var(--line-strong, var(--line)); border-radius: 9px; background: var(--surface); color: var(--ink); font: inherit; font-variant-numeric: tabular-nums; }
 .reality-remaining-block__control input[aria-invalid="true"] { border-color: var(--warning, #b47b3e); box-shadow: 0 0 0 1px color-mix(in srgb, var(--warning, #b47b3e) 22%, transparent); }
 .reality-remaining-block__control span { color: var(--ink-muted); font-size: 10px; }
 .reality-remaining-block > small { color: var(--ink-muted); font-size: 9px; line-height: 1.4; }
 .reality-check-sheet .reality-actual-entry { display: grid; gap: 6px; margin: 8px 0; }
 .reality-actual-entry > label { color: var(--ink-muted); font-size: 10px; font-weight: 750; }
-.reality-actual-entry input { width: 112px; min-height: 40px; padding: 8px 10px; border: 1px solid var(--line-strong, var(--line)); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-variant-numeric: tabular-nums; }
+.reality-actual-entry input { width: 112px; min-height: 44px; padding: 8px 10px; border: 1px solid var(--line-strong, var(--line)); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-variant-numeric: tabular-nums; }
 .reality-actual-entry input[aria-invalid="true"] { border-color: var(--warning, #b47b3e); box-shadow: 0 0 0 1px color-mix(in srgb, var(--warning, #b47b3e) 22%, transparent); }
 .reality-check-sheet .reality-mins-block { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
 .reality-mins-block__heading { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
@@ -4165,7 +4166,7 @@ button.ins-detail-state--error {
   line-height: 1.55;
   white-space: pre-wrap;
 }
-.email-drop-review__evidence > a { color: var(--steel); font-size: 11px; font-weight: 750; }
+.email-drop-review__evidence > a { display: inline-flex; min-height: 44px; align-items: center; width: fit-content; color: var(--steel); font-size: 11px; font-weight: 750; text-decoration: underline; text-underline-offset: 2px; }
 .email-drop-review__instruction { margin: 0; color: var(--ink-muted); font-size: 11px; line-height: 1.5; }
 .email-drop-review__choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
 .email-drop-review__choice {
@@ -4342,9 +4343,10 @@ button.ins-detail-state--error {
 .email-drop-review__choice:disabled { opacity: .55; cursor: not-allowed; transform: none; }
 
 .email-drop-review__file-picker {
+  position: relative;
   display: flex;
   width: fit-content;
-  min-height: 34px;
+  min-height: 44px;
   align-items: center;
   justify-content: center;
   padding: 0 11px;
@@ -4359,11 +4361,11 @@ button.ins-detail-state--error {
 .email-drop-review__file-picker:hover { border-color: var(--steel); color: var(--steel); }
 .email-drop-review__file-picker input {
   position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
 }
 .email-drop-review__file-picker:focus-within { outline: 2px solid var(--steel); outline-offset: 3px; }
 

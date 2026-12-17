@@ -521,12 +521,12 @@ function MapView(props: {
           <div className="map-sheet-handoff" role="region" aria-label="Open in Google Maps">
             <span className="map-sheet-handoff-label">Open “{pendingOpen.label}” in Maps?</span>
             <div className="map-sheet-handoff-actions">
-              <button type="button" className="spatial-strip-action" onClick={() => setPendingOpen(null)}>
+              <button type="button" className="btn btn-ghost" onClick={() => setPendingOpen(null)}>
                 Cancel
               </button>
               <button
                 type="button"
-                className="spatial-strip-action"
+                className="btn btn-steel"
                 onClick={() => {
                   window.open(pendingOpen.url, '_blank', 'noopener,noreferrer');
                   setPendingOpen(null);
