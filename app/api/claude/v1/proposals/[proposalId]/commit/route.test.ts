@@ -107,7 +107,7 @@ describe('email proposal commit context', () => {
       text: 'Roof repair at 42 Main St',
       info: 'Please inspect the roof leak and send a quote by Friday.',
       source_email_subject: 'Roof repair at 42 Main St',
-      source_email_from: 'owner@example.com',
+      source_email_from: 'client@example.com',
       source_email_received_at: createdAt,
       source_email_summary: 'Please inspect the roof leak and send a quote by Friday.',
       created_via: 'email',
