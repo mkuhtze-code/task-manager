@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { commitmentShape, deriveNextStep } from '@/lib/meetings/nextStep';
+import { deriveNextStep } from '@/lib/meetings/nextStep';
 
 const now = new Date('2026-12-14T10:00:00.000Z');
 
@@ -14,97 +14,65 @@ const base = {
   now,
 };
 
-describe('the next-step rule', () => {
-  it('reads a missing kind as a meeting', () => {
-    expect(commitmentShape(null)).toBe('meeting');
-    expect(commitmentShape(undefined)).toBe('meeting');
-    expect(commitmentShape('meeting')).toBe('meeting');
-    expect(commitmentShape('call')).toBe('meeting');
-    expect(commitmentShape('appointment')).toBe('appointment');
-    expect(commitmentShape('inspection')).toBe('appointment');
-    expect(commitmentShape('booking')).toBe('appointment');
-    expect(commitmentShape('event')).toBe('appointment');
-    expect(commitmentShape('other')).toBe('appointment');
+describe('the next-step wrapper', () => {
+  it('reads a missing kind as a meeting and exposes the planner plan', () => {
+    const missing = deriveNextStep({ ...base, kind: null });
+    expect(missing.plan.kind).toBe('meeting');
+    expect(missing.plan.kindLabel).toBe('Meeting');
+    expect(deriveNextStep({ ...base, kind: 'call' }).plan.kind).toBe('call');
   });
 
-  it('opens the brief for a meeting that has not ended', () => {
-    const { step, detail } = deriveNextStep({ ...base, kind: 'meeting' });
-
-    expect(step).toEqual({ label: 'Open brief', href: '#meeting-brief' });
-    expect(detail).toBe('Time, place and job for this visit.');
-  });
-
-  it('offers notes when the brief already has time, place and job', () => {
-    const before = deriveNextStep({ ...base, kind: 'meeting', briefComplete: true });
-    expect(before.step).toEqual({ label: 'Add notes', href: '#meeting-observations' });
-    expect(before.detail).not.toContain('Time, place and job');
-
-    const during = deriveNextStep({
-      ...base,
-      kind: 'meeting',
-      briefComplete: true,
-      startTime: at(14, 9, 30),
-    });
-    expect(during.step).toEqual({ label: 'Add notes', href: '#meeting-observations' });
-    expect(during.detail).toBe('Write what was said, then add actions.');
-  });
-
-  it('asks for notes and actions once the meeting has ended', () => {
-    // The record ends at 10:00, the moment the rule reads the clock.
-    const { step, detail } = deriveNextStep({
-      ...base,
-      kind: 'meeting',
-      startTime: at(14, 9, 15),
-    });
-
+  it('asks for people for a meeting that has none', () => {
+    const { step, detail, plan } = deriveNextStep({ ...base, kind: 'meeting' });
+    expect(plan.phase).toBe('upcoming');
     expect(step).toEqual({
-      label: 'Add notes and actions',
-      href: '#meeting-observations',
+      label: 'Add people',
+      href: null,
+      action: { kind: 'panel', label: 'Add people', panel: 'people' },
     });
-    expect(detail).toBe('Write what was said, then add actions.');
+    expect(detail).toBe('Name who will be there.');
   });
 
-  it('offers the done tap after an appointment', () => {
-    const { step, detail } = deriveNextStep({
-      ...base,
-      kind: 'appointment',
-      startTime: at(12, 15),
-    });
-
-    expect(step).toEqual({ label: 'Mark done', href: null });
-    expect(detail).toBe('One tap when the visit is over.');
+  it('returns a null step when cancelled even though the plan still has detail', () => {
+    const cancelled = deriveNextStep({ ...base, kind: 'call', status: 'cancelled' });
+    expect(cancelled.step).toBeNull();
+    expect(cancelled.detail).toBe('This commitment was cancelled. You can still edit the record.');
   });
 
-  it('drops the done tap once a record is closed', () => {
-    const appointment = deriveNextStep({
+  it('turns link actions into hrefs the wrapper can render', () => {
+    const join = deriveNextStep({
       ...base,
-      kind: 'appointment',
-      status: 'completed',
+      kind: 'call',
+      details: { joinUrl: 'https://meet.example.com/room' },
     });
-    expect(appointment.step).toEqual({
-      label: 'Add a note',
-      href: '#meeting-observations',
+    expect(join.step).toEqual({
+      label: 'Join call',
+      href: 'https://meet.example.com/room',
+      action: { kind: 'link', label: 'Join call', href: 'https://meet.example.com/room' },
     });
-    expect(appointment.detail).toBe(
-      'Marked done. Notes and actions can still be added.'
-    );
-
-    const meeting = deriveNextStep({
-      ...base,
-      kind: 'meeting',
-      status: 'completed',
-    });
-    expect(meeting.step.label).toBe('Add notes and actions');
+    expect(join.detail).toBe('Call details are ready.');
   });
 
-  it('names a no-show instead of saying done', () => {
-    const { step, detail } = deriveNextStep({
-      ...base,
-      kind: 'meeting',
-      status: 'no_show',
-    });
+  it('follows the clock for ended and done records', () => {
+    const ended = deriveNextStep({ ...base, kind: 'meeting', startTime: at(14, 9, 15) });
+    expect(ended.plan.phase).toBe('past');
+    expect(ended.step?.label).toBe('Add notes and actions');
+    expect(ended.step?.href).toBeNull();
+    expect(ended.detail).toBe('Write what was said, then add actions.');
 
-    expect(step.label).toBe('Add notes and actions');
-    expect(detail).toBe('Not attended. Notes and actions can still be added.');
+    const done = deriveNextStep({ ...base, kind: 'meeting', status: 'completed' });
+    expect(done.plan.phase).toBe('done');
+    expect(done.step?.label).toBe('Add notes and actions');
+    expect(done.detail).toBe('Marked done. Notes and actions can still be added.');
+
+    const noShow = deriveNextStep({ ...base, kind: 'meeting', status: 'no_show' });
+    expect(noShow.plan.phase).toBe('no_show');
+    expect(noShow.detail).toBe('Not attended. Notes and actions can still be added.');
+
+    const appointment = deriveNextStep({ ...base, kind: 'appointment', startTime: at(12, 15) });
+    expect(appointment.step?.label).toBe('Mark done');
+    expect(appointment.step?.action.kind).toBe('done');
+    expect(appointment.step?.href).toBeNull();
+    expect(appointment.detail).toBe('One tap when it is over.');
   });
 });

@@ -6,6 +6,7 @@ import type { CapturedMedia } from '@/lib/meetingCapture';
 import type { CaptureSpeaker } from '@/components/MeetingSheets';
 import { AudioNote, PhotoImage } from '@/components/MediaRender';
 import { CloseIcon } from '@/components/icons';
+import type { CommitmentKind } from '@/lib/meetingTypes';
 
 /** How this meeting is being run — drives labels and default capture kinds. */
 export type MeetingCaptureMode = 'site' | 'table';
@@ -66,22 +67,34 @@ type Props = {
   onSubmitAttendee: (name: string) => Promise<void> | void;
   observationOpen?: boolean;
   onBeginObservation?: () => void;
+  /** Initial capture style for the commitment kind. The Site/Table switch stays usable. */
+  preset?: CommitmentKind;
 };
 
-const SITE_KINDS: { id: CaptureKind; label: string; speaker?: CaptureSpeaker }[] = [
-  { id: 'discussion', label: 'Note', speaker: 'note' },
-  { id: 'discussion', label: 'Customer', speaker: 'customer' },
-  { id: 'discussion', label: 'Us', speaker: 'us' },
-  { id: 'decision', label: 'Decision' },
-  { id: 'action', label: 'Action' },
-];
+type CaptureKindOption = { id: CaptureKind; label: string; speaker?: CaptureSpeaker };
 
-const TABLE_KINDS: { id: CaptureKind; label: string; speaker?: CaptureSpeaker }[] = [
-  { id: 'discussion', label: 'Discussion', speaker: 'note' },
-  { id: 'decision', label: 'Decision' },
-  { id: 'action', label: 'Action' },
-  { id: 'attendee', label: 'Attendee' },
-];
+function siteKinds(preset?: CommitmentKind): CaptureKindOption[] {
+  return [
+    { id: 'discussion', label: preset === 'inspection' ? 'Finding' : 'Note', speaker: 'note' },
+    { id: 'discussion', label: 'Customer', speaker: 'customer' },
+    { id: 'discussion', label: 'Us', speaker: 'us' },
+    { id: 'decision', label: 'Decision' },
+    { id: 'action', label: 'Action' },
+  ];
+}
+
+function tableKinds(preset?: CommitmentKind): CaptureKindOption[] {
+  return [
+    { id: 'discussion', label: preset === 'call' ? 'What was said' : 'Discussion', speaker: 'note' },
+    { id: 'decision', label: 'Decision' },
+    { id: 'action', label: 'Action' },
+    { id: 'attendee', label: preset === 'call' ? 'Person' : 'Attendee' },
+  ];
+}
+
+function modeForPreset(preset?: CommitmentKind): MeetingCaptureMode {
+  return preset === 'call' || preset === 'meeting' ? 'table' : 'site';
+}
 
 export default function MeetingCaptureDock(props: Props) {
   const {
@@ -99,16 +112,19 @@ export default function MeetingCaptureDock(props: Props) {
     onSubmitDecision,
     onSubmitAction,
     onSubmitAttendee,
-    observationOpen,
-    onBeginObservation,
-  } = props;
+      observationOpen,
+  onBeginObservation,
+  preset,
+} = props;
 
-  const [mode, setMode] = useState<MeetingCaptureMode>(() => readMeetingCaptureMode(meetingId));
+  const [mode, setMode] = useState<MeetingCaptureMode>(() =>
+    preset ? modeForPreset(preset) : readMeetingCaptureMode(meetingId),
+  );
   const [kindIndex, setKindIndex] = useState(0);
   const [localText, setLocalText] = useState('');
   const textRef = useRef<HTMLTextAreaElement | null>(null);
 
-  const kinds = mode === 'site' ? SITE_KINDS : TABLE_KINDS;
+  const kinds = mode === 'site' ? siteKinds(preset) : tableKinds(preset);
   const active = kinds[Math.min(kindIndex, kinds.length - 1)] ?? kinds[0];
   const isObservation = active.id === 'discussion';
 
@@ -119,6 +135,12 @@ export default function MeetingCaptureDock(props: Props) {
     writeMeetingCaptureMode(meetingId, mode);
     setKindIndex(0);
   }, [mode, meetingId]);
+
+  useEffect(() => {
+    if (!preset) return;
+    setMode(modeForPreset(preset));
+    setKindIndex(0);
+  }, [preset]);
 
   useEffect(() => {
     const el = textRef.current;
@@ -132,15 +154,17 @@ export default function MeetingCaptureDock(props: Props) {
     if (mode === 'site') {
       if (active.label === 'Customer') return 'What did the customer say or want?';
       if (active.label === 'Us') return 'What did you commit to or need to check?';
+      if (active.label === 'Finding') return 'What did you find?';
       if (active.id === 'decision') return 'What was decided on site?';
       if (active.id === 'action') return 'What needs to happen next?';
       return 'What did you see, hear, or notice?';
     }
     if (active.id === 'decision') return 'Decision — what was agreed?';
     if (active.id === 'action') return 'Action — who does what by when?';
-    if (active.id === 'attendee') return 'Attendee name';
+    if (active.id === 'attendee') return preset === 'call' ? 'Person name' : 'Attendee name';
+    if (active.label === 'What was said') return 'What did the caller say?';
     return 'Discussion point — what was said?';
-  }, [mode, active]);
+  }, [mode, active, preset]);
 
   const canSave =
     !saving &&
@@ -328,16 +352,16 @@ export default function MeetingCaptureDock(props: Props) {
           onClick={() => void submit()}
           disabled={!canSave}
         >
-          {saving ? 'Saving…' : saveLabel(active)}
+          {saving ? 'Saving…' : saveLabel(active, preset)}
         </button>
       </div>
     </section>
   );
 }
 
-function saveLabel(active: { id: CaptureKind; label: string }): string {
+function saveLabel(active: { id: CaptureKind; label: string }, preset?: CommitmentKind): string {
   if (active.id === 'decision') return 'Log decision';
   if (active.id === 'action') return 'Log action';
-  if (active.id === 'attendee') return 'Add attendee';
+  if (active.id === 'attendee') return preset === 'call' ? 'Add person' : 'Add attendee';
   return 'Save';
 }

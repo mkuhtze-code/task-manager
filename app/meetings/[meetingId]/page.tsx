@@ -28,17 +28,15 @@ import { syncMeetingMediaToCloud, deleteCloudMedia } from '@/lib/mediaCloud';
 import { fmtMeetingWindow } from '@/lib/meetingUtils';
 import { useMeetingMediaCapture } from '@/hooks/useMeetingMediaCapture';
 import { useObservationDrafting } from '@/hooks/useObservationDrafting';
+import { useNow } from '@/hooks/useNow';
 import MeetingObservations from '@/components/MeetingObservations';
 import { TeamItemAction } from '@/components/teams/TeamActionSheet';
 import MeetingCaptureDock from '@/components/MeetingCaptureDock';
 import MeetingExport from '@/components/MeetingExport';
 import UpLink from '@/components/instrument/nav/UpLink';
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
-import { TrashIcon } from '@/components/icons';
+import DepthSheet from '@/components/instrument/DepthSheet';
 import { checkStorageQuota, STORAGE_FULL_MESSAGE, isQuotaErrorMessage } from '@/lib/assertStorageQuota';
-import { MeetingConnections } from '@/components/MeetingConnections';
-import PillReveal from '@/components/PillReveal';
-import MeetingTripPill from '@/components/MeetingTripPill';
 import JobFilesPanel from '@/components/JobFilesPanel';
 import type { Job } from '@/lib/jobTypes';
 import { closeCompletionLoop } from '@/lib/thinking/evidence/closeCompletionLoop';
@@ -49,19 +47,29 @@ import { useProRedirect } from '@/hooks/useProRedirect';
 import MeetingsPlanGate from '@/components/MeetingsPlanGate';
 import MeetingEditSheet, { type MeetingRevision } from '@/components/meetings/MeetingEditSheet';
 import MeetingRecordHero from '@/components/meetings/MeetingRecordHero';
-import MeetingInlineComposer from '@/components/meetings/MeetingInlineComposer';
+import CommitmentFacts from '@/components/meetings/CommitmentFacts';
+import CommitmentOutcomes from '@/components/meetings/CommitmentOutcomes';
+import CommitmentRecordPanel from '@/components/meetings/CommitmentRecordPanel';
+import CommitmentActionButton from '@/components/meetings/CommitmentActionButton';
 import { authedFetch, authedPatch } from '@/lib/authedFetch';
 import { useTransitionImpactReview } from '@/hooks/useTransitionImpactReview';
 import { useSurfaceMode } from '@/hooks/useSurfaceMode';
 import { DesktopWorkspaceSlot } from '@/components/DesktopWorkspace';
-import MeetingNextStep from '@/components/meetings/MeetingNextStep';
-import { commitmentShape } from '@/lib/meetings/nextStep';
+import {
+  buildCommitmentPlan,
+  type CommitmentAction,
+  type CommitmentPanel,
+  type CommitmentTabId,
+} from '@/lib/meetings/commitmentDetail';
+import { readCommitmentDetails } from '@/lib/meetings/commitmentDetails';
+
+type ConnectedTask = { id: string; text: string; status: string };
 
 export default function MeetingDetail({ params }: { params: { meetingId: string } }) {
   const meetingId = params.meetingId;
   const router = useRouter();
   const { isDesktop } = useSurfaceMode();
-  const [desktopInspectorTab, setDesktopInspectorTab] = useState<'people' | 'outcomes' | 'context'>('outcomes');
+  const now = useNow(30_000);
 
   const [session, setSession] = useState<any>(null);
   const { entitlements, loading: entLoading } = useEntitlements(session?.user?.id);
@@ -80,7 +88,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
   const [markingDone, setMarkingDone] = useState(false);
   const [jobName, setJobName] = useState<string | null>(null);
   const [linkedJob, setLinkedJob] = useState<Job | null>(null);
-  const [jobTasks, setJobTasks] = useState<{ id: string; text: string; status: string }[]>([]);
+  const [jobTasks, setJobTasks] = useState<ConnectedTask[]>([]);
   const [siblingMeetings, setSiblingMeetings] = useState<Meeting[]>([]);
   const [allJobs, setAllJobs] = useState<Job[]>([]);
   const [linkingJob, setLinkingJob] = useState(false);
@@ -90,21 +98,48 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
   const [actions, setActions] = useState<MeetingAction[]>([]);
   const [media, setMedia] = useState<MeetingMedia[]>([]);
   const [notes, setNotes] = useState('');
-  const [notesOpen, setNotesOpen] = useState(false);
   const [notesError, setNotesError] = useState<string | null>(null);
-  const notesSaveRef = useRef<Promise<void> | null>(null);
+  const notesSaveRef = useRef<Promise<boolean> | null>(null);
 
-  const [addingPerson, setAddingPerson] = useState(false);
-  const [addingDecision, setAddingDecision] = useState(false);
-  const [addingAction, setAddingAction] = useState(false);
-  const [promotingActionId, setPromotingActionId] = useState<string | null>(null);
-  const [participantInput, setParticipantInput] = useState('');
-  const [decisionInput, setDecisionInput] = useState('');
-  const [actionInput, setActionInput] = useState('');
+  const [desktopTab, setDesktopTab] = useState<CommitmentTabId>('record');
+  const [sheetPanel, setSheetPanel] = useState<CommitmentPanel | null>(null);
+  const [logOpen, setLogOpen] = useState(false);
+  const [copyStatus, setCopyStatus] = useState<string | null>(null);
+  const [briefInView, setBriefInView] = useState(true);
+  const lastKindRef = useRef<string | null>(null);
 
   const cap = useMeetingMediaCapture();
   const draft = useObservationDrafting(meetingId);
   const capturingObservation = draft.state.phase === 'open';
+  const details = useMemo(() => readCommitmentDetails(meeting?.details), [meeting?.details]);
+
+  const plan = useMemo(
+    () =>
+      buildCommitmentPlan({
+        kind: meeting?.kind ?? 'meeting',
+        status: meeting?.status ?? 'scheduled',
+        startTime: meeting?.start_time ?? null,
+        durationMins: meeting?.duration_mins ?? 30,
+        now,
+        details,
+        locationText: meeting?.location_text ?? null,
+        lat: meeting?.lat ?? null,
+        lng: meeting?.lng ?? null,
+        participantCount: participants.length,
+      }),
+    [
+      meeting?.kind,
+      meeting?.status,
+      meeting?.start_time,
+      meeting?.duration_mins,
+      meeting?.location_text,
+      meeting?.lat,
+      meeting?.lng,
+      details,
+      participants.length,
+      now,
+    ],
+  );
 
   function startObservation() {
     draft.begin();
@@ -121,6 +156,12 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
   }
 
   function addObservationPhoto() {
+    cap.pickPhoto((m) => draft.addMedia(m));
+  }
+
+  function addPhotoShortcut() {
+    if (draft.state.phase !== 'open') draft.begin();
+    setLogOpen(true);
     cap.pickPhoto((m) => draft.addMedia(m));
   }
 
@@ -157,6 +198,36 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
     return () => listener.subscription.unsubscribe();
   }, []);
+
+  useEffect(() => {
+    if (!copyStatus) return;
+    const timer = window.setTimeout(() => setCopyStatus(null), 2500);
+    return () => window.clearTimeout(timer);
+  }, [copyStatus]);
+
+  useEffect(() => {
+    if (!meeting) return;
+    const kindKey = meeting.kind ?? 'meeting';
+    if (lastKindRef.current === kindKey) return;
+    lastKindRef.current = kindKey;
+    setDesktopTab(plan.defaultTab);
+  }, [meeting, plan.defaultTab]);
+
+  useEffect(() => {
+    if (isDesktop || !meeting || loading || entLoading) return;
+    const brief = document.getElementById('meeting-brief');
+    if (!brief) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      setBriefInView(false);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => setBriefInView(entry.isIntersecting),
+      { threshold: 0 },
+    );
+    observer.observe(brief);
+    return () => observer.disconnect();
+  }, [isDesktop, meeting, loading, entLoading, plan.kind, plan.phase]);
 
   const load = useCallback(async () => {
     if (!session) return;
@@ -237,7 +308,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
           .order('start_time', { ascending: false })
           .limit(10),
       ]);
-      setJobTasks((taskRows as { id: string; text: string; status: string }[]) || []);
+      setJobTasks((taskRows as ConnectedTask[]) || []);
       setSiblingMeetings((sibRows as Meeting[]) || []);
     } else {
       setLinkedJob(null);
@@ -354,14 +425,15 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
     });
   }, [meeting, session?.user?.id, history, clusters]);
 
-  async function saveNotes() {
-    if (!meeting || notes.trim() === (meeting.notes || '')) return;
+  async function saveNotes(): Promise<boolean> {
+    if (!meeting) return false;
+    if (notes.trim() === (meeting.notes || '')) return true;
     if (notesSaveRef.current) return notesSaveRef.current;
     if (!meeting.updated_at) {
       setNotesError('Reload this commitment before saving notes.');
-      return;
+      return false;
     }
-    const request = (async () => {
+    const request = (async (): Promise<boolean> => {
       try {
         const result = await authedPatch(`/api/meetings/${meeting.id}`, {
           expectedUpdatedAt: meeting.updated_at,
@@ -369,15 +441,18 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
         });
         if (!result.meeting || !result.verified) throw new Error(result.error || "Couldn't verify notes");
         setMeeting(result.meeting as Meeting);
+        setNotes(result.meeting.notes || '');
         setNotesError(null);
         setError(null);
+        return true;
       } catch (e) {
         setNotesError(e instanceof Error ? e.message : "Couldn't save notes");
+        return false;
       }
     })();
     notesSaveRef.current = request;
     try {
-      await request;
+      return await request;
     } finally {
       notesSaveRef.current = null;
     }
@@ -408,8 +483,8 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
     }
   }
 
-  async function addRow(table: string, text: string, textKey = 'text') {
-    if (!session || !text.trim()) return;
+  async function addRow(table: string, text: string, textKey = 'text'): Promise<boolean> {
+    if (!session || !text.trim()) return false;
     const { error: e } = await supabase.from(table).insert({
       user_id: session.user.id,
       meeting_id: meetingId,
@@ -418,21 +493,20 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
     if (e) {
       console.error(e);
       setError("Couldn't save that — try again");
-      return;
+      return false;
     }
     setError(null);
     await load();
+    return true;
   }
 
-  async function addParticipant() {
-    if (!session) return;
-    const name = normalizePersonName(participantInput);
-    if (!name) return;
+  async function addParticipant(rawName: string): Promise<boolean> {
+    if (!session) return false;
+    const name = normalizePersonName(rawName);
+    if (!name) return false;
     if (personAlreadyAdded(participants, name)) {
-      setParticipantInput('');
-      setAddingPerson(false);
       setError(null);
-      return;
+      return true;
     }
     const { error: e } = await supabase.from('meeting_participants').insert({
       user_id: session.user.id,
@@ -442,31 +516,15 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
     if (e) {
       console.error(e);
       setError("Couldn't add that person — try again");
-      return;
+      return false;
     }
     setError(null);
-    setParticipantInput('');
-    setAddingPerson(false);
     await load();
-  }
-
-  async function addDecision() {
-    if (!decisionInput.trim()) return;
-    await addRow('meeting_decisions', decisionInput);
-    setDecisionInput('');
-    setAddingDecision(false);
-  }
-
-  async function addAction() {
-    if (!actionInput.trim()) return;
-    await addRow('meeting_actions', actionInput);
-    setActionInput('');
-    setAddingAction(false);
+    return true;
   }
 
   async function promoteAction(action: MeetingAction) {
-    if (action.task_id || promotingActionId) return;
-    setPromotingActionId(action.id);
+    if (action.task_id) return;
     setError(null);
     try {
       const result = await authedFetch(`/api/meetings/actions/${action.id}/promote`, {});
@@ -476,19 +534,17 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not add this action to the task ledger.');
-    } finally {
-      setPromotingActionId(null);
     }
   }
 
-  async function addObservation(draft: {
+  async function addObservation(draftPayload: {
     text: string;
     media: CapturedMedia[];
     speaker?: CaptureSpeaker;
   }): Promise<boolean> {
     if (!session) return false;
-    const attributed = formatObservationText(draft.text, draft.speaker ?? 'note');
-    const prepared = buildObservationDraft(attributed || draft.text, draft.media);
+    const attributed = formatObservationText(draftPayload.text, draftPayload.speaker ?? 'note');
+    const prepared = buildObservationDraft(attributed || draftPayload.text, draftPayload.media);
     if (!prepared) return false;
     setSaving(true);
     setError(null);
@@ -646,8 +702,9 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
   }
 
   async function deleteMeeting() {
-    if (!meeting || !confirm('Delete this meeting and all its notes?')) return;
+    if (!meeting) return;
     setSaving(true);
+    setError(null);
     for (const m of media) {
       if (m.local_uri) void deleteMediaBlob(m.local_uri);
       if (m.storage_path) void deleteCloudMedia(m.storage_path);
@@ -657,19 +714,84 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
     if (error) {
       console.error(error);
       setError("Couldn't delete the meeting");
-      return;
+      throw new Error("Couldn't delete the commitment.");
     }
     router.push('/meetings');
   }
 
+  async function copyReference(value: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopyStatus('Reference copied.');
+    } catch {
+      setError('Could not copy the reference. Select it and copy it by hand.');
+    }
+  }
+
+  function openLog() {
+    setError(null);
+    setLogOpen(true);
+  }
+
+  function closeLogSheet() {
+    if (
+      draft.state.phase === 'open' &&
+      !draft.state.text.trim() &&
+      draft.state.media.length === 0
+    ) {
+      cancelObservation();
+    }
+    setLogOpen(false);
+  }
+
+  function openPanel(panel: CommitmentPanel) {
+    if (isDesktop) {
+      const tab: CommitmentTabId =
+        panel === 'record' || panel === 'outcomes' || panel === 'people' ? panel : 'more';
+      setDesktopTab(tab);
+      window.requestAnimationFrame(() => {
+        document.getElementById('commitment-inspector')?.scrollIntoView({ block: 'start' });
+      });
+      return;
+    }
+    setSheetPanel(panel);
+  }
+
+  function closeSheet() {
+    if (sheetPanel === 'notes') void saveNotes();
+    setSheetPanel(null);
+  }
+
+  function handleAction(action: CommitmentAction) {
+    if (action.kind === 'capture') {
+      openLog();
+      return;
+    }
+    if (action.kind === 'edit') {
+      setEditingCommitment(true);
+      return;
+    }
+    if (action.kind === 'done') {
+      void markDone();
+      return;
+    }
+    if (action.kind === 'copy') {
+      void copyReference(action.value);
+      return;
+    }
+    if (action.kind === 'panel') {
+      openPanel(action.panel);
+    }
+  }
+
   if (loading || entLoading) {
     return (
-      <div className="app-shell meeting-detail-surface">
-        <div className="app-header ins-detail-instrument ins-detail-instrument--meeting meeting-detail-return">
+      <div className="app-shell meeting-detail-surface commitment-detail">
+        <header className="app-header commitment-topbar ins-detail-instrument ins-detail-instrument--meeting">
           <UpLink href="/meetings" label="Meetings" />
-        </div>
-        <div className="content meeting-detail-content">
-          <InstrumentLoadingState label="Loading meeting" variant="detail" />
+        </header>
+        <div className="content commitment-page">
+          <InstrumentLoadingState label="Loading commitment" variant="detail" />
         </div>
       </div>
     );
@@ -681,15 +803,14 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
 
   if (!meeting) {
     return (
-      <div className="app-shell">
-        <div className="app-header ins-detail-instrument ins-detail-instrument--meeting">
+      <div className="app-shell meeting-detail-surface commitment-detail">
+        <header className="app-header commitment-topbar ins-detail-instrument ins-detail-instrument--meeting">
           <UpLink href="/meetings" label="Meetings" />
-          <div className="app-title">Meeting</div>
-        </div>
-        <div className="content">
+        </header>
+        <div className="content commitment-page">
           <p className="ins-detail-state ins-detail-state--error" role="alert">{error || 'Meeting not found'}</p>
           {error ? (
-            <button type="button" className="btn-steel" onClick={() => void load()} disabled={saving}>
+            <button type="button" className="btn-steel commitment-retry" onClick={() => void load()} disabled={saving}>
               Try again
             </button>
           ) : null}
@@ -699,433 +820,391 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
   }
 
   const mediaByObservation = groupMediaByObservation(media);
+  const openActionCount = actions.filter((action) => !action.task_id).length;
+  const windowLabel = fmtMeetingWindow(meeting.start_time, meeting.duration_mins);
+  const sheetTitle =
+    sheetPanel === 'record' ? plan.recordLabel
+      : sheetPanel === 'outcomes' ? plan.outcomesLabel
+        : sheetPanel === 'people' ? plan.peopleLabel
+          : sheetPanel === 'connections' ? 'Connections & files'
+            : sheetPanel === 'notes' ? 'Free notes'
+              : sheetPanel === 'export' ? 'Share & export'
+                : sheetPanel === 'delete' ? 'Delete commitment'
+                  : plan.kindLabel;
+
+  const filesNode = linkedJob && session?.user?.id ? (
+    <JobFilesPanel jobId={linkedJob.id} userId={session.user.id} variant="meeting" />
+  ) : null;
+
+  const exportNode = session?.user?.id ? (
+    <MeetingExport
+      userId={session.user.id}
+      meetingId={meetingId}
+      meeting={meeting}
+      participants={participants}
+      observations={observations}
+      decisions={decisions}
+      actions={actions}
+      jobName={jobName}
+      media={media}
+    />
+  ) : null;
+
+  const observationsNode = (
+    <MeetingObservations
+      id="meeting-observations"
+      title={plan.recordLabel}
+      observations={observations}
+      mediaByObservation={mediaByObservation}
+      saving={saving}
+      onSaveObservation={saveObservation}
+      onDelete={(id) => void removeRow('meeting_observations', id)}
+      onAddMedia={addMediaToObservation}
+      onSaveEdit={saveObservationEdit}
+      capturing={capturingObservation}
+      onStartObservation={startObservation}
+      draftText={draft.state.text}
+      draftMedia={draft.state.media}
+      recording={cap.recording}
+      captureError={cap.captureError}
+      onTextChange={draft.setText}
+      onAddPhoto={addObservationPhoto}
+      onToggleVoice={() => void toggleObservationVoice()}
+      onRemoveDraftMedia={removeDraftMedia}
+      onCancelObservation={cancelObservation}
+      photoInputRef={cap.photoRef}
+      onPhotoInputChange={cap.onPhotoInputChange}
+      renderPhotoInput={false}
+    />
+  );
+
+  const recordMeeting: Meeting = meeting;
+
+  function renderRecordPanel(panel: CommitmentPanel) {
+    return (
+      <CommitmentRecordPanel
+        panel={panel}
+        plan={plan}
+        meeting={recordMeeting}
+        details={details}
+        participants={participants}
+        decisions={decisions}
+        actions={actions}
+        observations={observations}
+        media={media}
+        mediaByObservation={mediaByObservation}
+        jobName={jobName}
+        linkedJob={linkedJob}
+        allJobs={allJobs}
+        jobTasks={jobTasks}
+        siblingMeetings={siblingMeetings}
+        linkingJob={linkingJob}
+        userId={session.user.id}
+        saving={saving}
+        notes={notes}
+        notesError={notesError}
+        onNotesChange={setNotes}
+        onSaveNotes={saveNotes}
+        onAddParticipant={addParticipant}
+        onRemoveRow={removeRow}
+        onAddDecision={async (text) => { await addRow('meeting_decisions', text); }}
+        onAddAction={async (text) => { await addRow('meeting_actions', text); }}
+        onPromoteAction={promoteAction}
+        onLinkJob={linkJob}
+        onDelete={deleteMeeting}
+        files={filesNode}
+        exportPanel={exportNode}
+        observationsPanel={observationsNode}
+      />
+    );
+  }
+
+  const moreRows: {
+    id: string;
+    label: string;
+    meta: string;
+    panel: CommitmentPanel;
+    danger?: boolean;
+  }[] = [
+    {
+      id: 'record',
+      label: plan.recordLabel,
+      meta: `${observations.length} note${observations.length === 1 ? '' : 's'}${media.length ? ` · ${media.length} media` : ''}`,
+      panel: 'record',
+    },
+    {
+      id: 'outcomes',
+      label: plan.outcomesLabel,
+      meta: `${decisions.length} decision${decisions.length === 1 ? '' : 's'} · ${openActionCount} open action${openActionCount === 1 ? '' : 's'}`,
+      panel: 'outcomes',
+    },
+    ...(!plan.showPeopleInBlock
+      ? [{
+          id: 'people',
+          label: 'People',
+          meta: `${participants.length} listed`,
+          panel: 'people' as CommitmentPanel,
+        }]
+      : []),
+    {
+      id: 'connections',
+      label: 'Connections & files',
+      meta: linkedJob ? linkedJob.name : 'Job, tasks and files',
+      panel: 'connections',
+    },
+    {
+      id: 'notes',
+      label: 'Free notes',
+      meta: notes.trim() ? 'Saved notes' : 'No notes yet',
+      panel: 'notes',
+    },
+    {
+      id: 'export',
+      label: 'Share & export',
+      meta: 'Export this record',
+      panel: 'export',
+    },
+    {
+      id: 'delete',
+      label: 'Delete commitment',
+      meta: 'Removes the record',
+      panel: 'delete',
+      danger: true,
+    },
+  ];
+
+  const primaryAction = plan.nextStep.primary;
+  const siblings = siblingMeetings.filter((item) => item.id !== meeting.id);
 
   return (
-    <div className="app-shell meeting-detail-surface" data-meeting-id={meeting.id}>
+    <div
+      className={`app-shell meeting-detail-surface commitment-detail${isDesktop ? ' is-desktop' : ' is-phone'}`}
+      data-meeting-id={meeting.id}
+      data-kind={plan.kind}
+      data-phase={plan.phase}
+    >
       {isDesktop ? (
         <>
           <DesktopWorkspaceSlot region="navigator">
-            <aside className="desk-meeting-navigator">
-              <header className="desk-meeting-navigator__heading"><span>MEETING REGISTER</span><strong>Related conversations</strong></header>
-              <nav className="desk-meeting-navigator__list" aria-label="Related meetings">
-                {siblingMeetings.filter((item) => item.id !== meeting.id).slice(0, 12).map((item) => <Link key={item.id} href={`/meetings/${item.id}`} className="desk-meeting-navigator__item"><strong>{item.text || 'Untitled meeting'}</strong><small>{fmtMeetingWindow(item.start_time, item.duration_mins)}</small></Link>)}
-                {siblingMeetings.filter((item) => item.id !== meeting.id).length === 0 ? <p className="desk-meeting-navigator__empty">No related conversations.</p> : null}
+            <aside className="desk-meeting-navigator commitment-navigator">
+              <header className="desk-meeting-navigator__heading">
+                <span>COMMITMENT REGISTER</span>
+                <strong>Related conversations</strong>
+              </header>
+              <nav className="desk-meeting-navigator__list" aria-label="Related commitments">
+                {siblings.slice(0, 12).map((item) => (
+                  <Link key={item.id} href={`/meetings/${item.id}`} className="desk-meeting-navigator__item">
+                    <strong>{item.text || 'Untitled meeting'}</strong>
+                    <small>{fmtMeetingWindow(item.start_time, item.duration_mins)}</small>
+                  </Link>
+                ))}
+                {siblings.length === 0 ? <p className="desk-meeting-navigator__empty">No related conversations.</p> : null}
               </nav>
               <div className="desk-meeting-navigator__divider" />
-              <nav className="desk-meeting-navigator__sections" aria-label="Meeting sections"><a href="#meeting-observations">Observations & media</a><button type="button" onClick={() => setDesktopInspectorTab("people")}>People</button><button type="button" onClick={() => setDesktopInspectorTab("outcomes")}>Decisions & actions</button><a href="#meeting-freeform-notes">Notes</a></nav>
+              <nav className="desk-meeting-navigator__sections" aria-label="Commitment sections">
+                <a href="#meeting-brief">Brief</a>
+                <a href="#commitment-facts">{plan.kindBlockTitle}</a>
+                <button type="button" onClick={() => setDesktopTab('record')}>{plan.recordLabel}</button>
+                <button type="button" onClick={() => setDesktopTab('outcomes')}>{plan.outcomesLabel}</button>
+                <button type="button" onClick={() => setDesktopTab('people')}>{plan.peopleLabel}</button>
+              </nav>
             </aside>
           </DesktopWorkspaceSlot>
           <DesktopWorkspaceSlot region="inspector">
-            <aside className="desk-meeting-inspector">
-              <header className="desk-meeting-inspector__heading"><span>CONTEXTUAL INSPECTOR</span><strong>Meeting record</strong></header>
-              <div className="desk-meeting-inspector__tabs" role="tablist" aria-label="Meeting inspector">
-                {(['outcomes', 'people', 'context'] as const).map((tab) => <button key={tab} type="button" role="tab" aria-selected={desktopInspectorTab === tab} className={desktopInspectorTab === tab ? 'is-active' : ''} onClick={() => setDesktopInspectorTab(tab)}>{tab === 'outcomes' ? 'Outcomes' : tab === 'people' ? 'People' : 'Context'}</button>)}
+            <aside className="desk-meeting-inspector commitment-inspector" id="commitment-inspector">
+              <header className="desk-meeting-inspector__heading">
+                <span>RECORD</span>
+                <strong>{plan.kindLabel} record</strong>
+              </header>
+              <div className="desk-meeting-inspector__tabs commitment-inspector-tabs" role="tablist" aria-label={`${plan.kindLabel} record`}>
+                {plan.tabOrder.map((tab) => (
+                  <button
+                    key={tab.id}
+                    id={`commitment-tab-${tab.id}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={desktopTab === tab.id}
+                    aria-controls="commitment-inspector-panel"
+                    className={desktopTab === tab.id ? 'is-active' : ''}
+                    onClick={() => setDesktopTab(tab.id)}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
               </div>
-              {desktopInspectorTab === 'outcomes' ? <div className="desk-meeting-inspector__body">
-                <div className="desk-meeting-inspector__metrics"><div><strong>{observations.length}</strong><span>Observations</span></div><div><strong>{decisions.length}</strong><span>Decisions</span></div><div><strong>{actions.length}</strong><span>Actions</span></div></div>
-                <section id="meeting-decisions"><h2>Decisions recorded</h2>{decisions.length ? decisions.slice(0, 5).map((item) => <p key={item.id}>{item.text}</p>) : <small>No decisions recorded.</small>}</section>
-                <section id="meeting-actions"><h2>Follow-through</h2>{actions.length ? actions.slice(0, 8).map((item) => <div key={item.id} className="desk-meeting-inspector__action"><span>{item.text}</span><small>{item.task_id ? 'In task ledger' : 'Not yet placed'}</small></div>) : <small>No actions recorded.</small>}</section>
-              </div> : null}
-              {desktopInspectorTab === 'people' ? <div className="desk-meeting-inspector__body"><section id="meeting-attendees"><h2>Attendees <span>{participants.length}</span></h2>{participants.length ? participants.map((person) => <p key={person.id}>{person.name}</p>) : <small>No attendees listed.</small>}</section></div> : null}
-              {desktopInspectorTab === 'context' ? <div className="desk-meeting-inspector__body">
-                <section><h2>Linked Job</h2>{linkedJob ? <Link href={`/jobs/${linkedJob.id}`}>{linkedJob.name}</Link> : <small>No Job linked</small>}</section>
-                <section><h2>Location</h2><p>{meeting.location_text || 'No location recorded'}</p></section>
-                <section><h2>Commitment</h2><p>{fmtMeetingWindow(meeting.start_time, meeting.duration_mins)}</p><button type="button" className="meeting-pill meeting-pill--primary" onClick={() => setEditingCommitment(true)}>Edit commitment</button></section>
-              </div> : null}
+              <div
+                id="commitment-inspector-panel"
+                className="desk-meeting-inspector__body commitment-inspector__body meeting-detail-surface"
+                role="tabpanel"
+                aria-labelledby={`commitment-tab-${desktopTab}`}
+              >
+                {renderRecordPanel(desktopTab)}
+              </div>
             </aside>
           </DesktopWorkspaceSlot>
         </>
       ) : null}
 
-      <div className="app-header meeting-detail-header ins-detail-instrument ins-detail-instrument--meeting meeting-detail-return">
+      <header className="app-header commitment-topbar ins-detail-instrument ins-detail-instrument--meeting">
         <UpLink href="/meetings" label="Meetings" />
-        <h1 className="app-title meeting-detail-title">{meeting.text || 'Meeting'}</h1>
         <TeamItemAction
           item={{ kind: 'meeting', id: meeting.id, title: meeting.text || 'Meeting' }}
-          label="Give meeting to a teammate"
-          className="meeting-pill meeting-pill--quiet"
+          label="Give commitment to a teammate"
+          className="meeting-pill meeting-pill--quiet commitment-team-action"
         />
-      </div>
+      </header>
 
-      <MeetingNextStep
-        kind={meeting.kind}
-        status={meeting.status}
-        startTime={meeting.start_time}
-        durationMins={meeting.duration_mins}
-        briefComplete={Boolean(meeting.start_time && meeting.location_text && meeting.job_id)}
-        markingDone={markingDone}
-        onMarkDone={() => void markDone()}
-      />
+      <div className="content commitment-page">
+        <main className="commitment-main">
+          {error ? <p className="commitment-error commitment-page-error" role="alert">{error}</p> : null}
+          {copyStatus ? <p className="commitment-copied" role="status">{copyStatus}</p> : null}
 
-      <div id="meeting-brief" className="meeting-brief">
-        <MeetingRecordHero
-          shape={commitmentShape(meeting.kind)}
-          windowLabel={fmtMeetingWindow(meeting.start_time, meeting.duration_mins)}
-          locationText={meeting.location_text}
-          jobName={jobName}
-          jobHref={jobName && meeting.job_id ? `/jobs/${meeting.job_id}` : null}
-          kind={meeting.kind ?? 'meeting'}
-          status={meeting.status ?? 'scheduled'}
-          attendeeCount={participants.length}
-          observationCount={observations.length}
-          decisionCount={decisions.length}
-          actionCount={actions.length}
-          openActionCount={actions.filter((action) => !action.task_id).length}
-          onEdit={() => setEditingCommitment(true)}
-        />
-        <MeetingTripPill
-          userId={session.user.id}
-          meetingStartIso={meeting.start_time}
-        />
-      </div>
-
-      <div className="content meeting-detail-content ins-detail-content">
-        {error && (
-          <p className="meeting-capture-error" role="alert">
-            {error}
-          </p>
-        )}
-
-        <div className="meeting-record-capture">
-        <MeetingCaptureDock
-          meetingId={meetingId}
-          saving={saving}
-          recording={cap.recording}
-          captureError={cap.captureError}
-          draftText={draft.state.text}
-          draftMedia={draft.state.media}
-          onTextChange={draft.setText}
-          onAddPhoto={addObservationPhoto}
-          onToggleVoice={() => void toggleObservationVoice()}
-          onRemoveMedia={removeDraftMedia}
-          observationOpen={capturingObservation}
-          onBeginObservation={startObservation}
-          onSubmitObservation={saveObservation}
-          onSubmitDecision={async (text) => {
-            await addRow('meeting_decisions', text);
-            setDecisionInput('');
-            setAddingDecision(false);
-          }}
-          onSubmitAction={async (text) => {
-            await addRow('meeting_actions', text);
-            setActionInput('');
-            setAddingAction(false);
-          }}
-          onSubmitAttendee={async (name) => {
-            if (!session) return;
-            const n = normalizePersonName(name);
-            if (!n) return;
-            if (personAlreadyAdded(participants, n)) return;
-            const { error: e } = await supabase.from('meeting_participants').insert({
-              user_id: session.user.id,
-              meeting_id: meetingId,
-              name: n,
-            });
-            if (e) {
-              console.error(e);
-              setError("Couldn't add that person — try again");
-              return;
-            }
-            setParticipantInput('');
-            setAddingPerson(false);
-            await load();
-          }}
-        />
-        </div>
-
-        <section id={!isDesktop ? "meeting-attendees" : undefined} className="meeting-record-card ins-detail-section" aria-label="Attendees">
-          <header className="meeting-record-card__head">
-            <div className="meeting-record-card__heading">
-              <span className="meeting-record-card__kicker">People</span>
-              <h2 className="meeting-record-card__title">
-                In the room <span className="meeting-record-card__count">{participants.length}</span>
-              </h2>
-            </div>
-            <button
-              type="button"
-              className="meeting-record-action"
-              onClick={() => setAddingPerson((v) => !v)}
-              disabled={saving}
-            >
-              {addingPerson ? 'Cancel' : '+ Person'}
-            </button>
-          </header>
-          {addingPerson ? (
-            <MeetingInlineComposer
-              id="meeting-attendee-input"
-              label="Add a person"
-              placeholder="Name"
-              value={participantInput}
-              submitLabel="Add person"
-              disabled={saving}
-              onChange={setParticipantInput}
-              onSubmit={() => void addParticipant()}
-            />
-          ) : null}
-          {participants.length === 0 && !addingPerson ? (
-            <p className="meeting-record-empty">
-              No one listed yet. Add the people in the room so decisions and
-              actions have an owner.
-            </p>
-          ) : null}
-          {participants.length ? (
-            <ul className="meeting-chip-list" aria-label="Meeting attendees">
-              {participants.map((p) => (
-                <li key={p.id} className="meeting-chip">
-                  <span>{p.name}</span>
-                  <button
-                    type="button"
-                    className="meeting-chip__remove"
-                    aria-label={`Remove ${p.name}`}
-                    onClick={() => void removeRow('meeting_participants', p.id)}
-                  >
-                    <TrashIcon size={13} />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </section>
-
-        <MeetingObservations
-          id="meeting-observations"
-          observations={observations}
-          mediaByObservation={mediaByObservation}
-          saving={saving}
-          onSaveObservation={saveObservation}
-          onDelete={(id) => void removeRow('meeting_observations', id)}
-          onAddMedia={addMediaToObservation}
-          onSaveEdit={saveObservationEdit}
-          capturing={capturingObservation}
-          onStartObservation={startObservation}
-          draftText={draft.state.text}
-          draftMedia={draft.state.media}
-          recording={cap.recording}
-          captureError={cap.captureError}
-          onTextChange={draft.setText}
-          onAddPhoto={addObservationPhoto}
-          onToggleVoice={() => void toggleObservationVoice()}
-          onRemoveDraftMedia={removeDraftMedia}
-          onCancelObservation={cancelObservation}
-          photoInputRef={cap.photoRef}
-          onPhotoInputChange={cap.onPhotoInputChange}
-        />
-
-        <section id={!isDesktop ? "meeting-decisions" : undefined} className="meeting-record-card ins-detail-section" aria-label="Decisions">
-          <header className="meeting-record-card__head">
-            <div className="meeting-record-card__heading">
-              <span className="meeting-record-card__kicker">Agreed</span>
-              <h2 className="meeting-record-card__title">
-                Decisions <span className="meeting-record-card__count">{decisions.length}</span>
-              </h2>
-            </div>
-            <button
-              type="button"
-              className="meeting-record-action"
-              onClick={() => setAddingDecision((v) => !v)}
-              disabled={saving}
-            >
-              {addingDecision ? 'Cancel' : '+ Decision'}
-            </button>
-          </header>
-          {addingDecision ? (
-            <MeetingInlineComposer
-              id="meeting-decision-input"
-              label="Record a decision"
-              placeholder="What was agreed?"
-              value={decisionInput}
-              submitLabel="Add decision"
-              disabled={saving}
-              onChange={setDecisionInput}
-              onSubmit={() => void addDecision()}
-            />
-          ) : null}
-          {decisions.length === 0 && !addingDecision ? (
-            <p className="meeting-record-empty">
-              No decisions recorded. Write down what was agreed while it is
-              still fresh.
-            </p>
-          ) : null}
-          {decisions.length ? (
-            <ol className="meeting-ledger" aria-label="Decisions recorded">
-              {decisions.map((d, index) => (
-                <li key={d.id} className="meeting-ledger__row">
-                  <span className="meeting-ledger__index">{String(index + 1).padStart(2, '0')}</span>
-                  <span className="meeting-ledger__text">{d.text}</span>
-                  <button
-                    type="button"
-                    className="meeting-chip__remove"
-                    aria-label="Remove decision"
-                    onClick={() => void removeRow('meeting_decisions', d.id)}
-                  >
-                    <TrashIcon size={13} />
-                  </button>
-                </li>
-              ))}
-            </ol>
-          ) : null}
-        </section>
-
-        <section id={!isDesktop ? "meeting-actions" : undefined} className="meeting-record-card ins-detail-section" aria-label="Actions">
-          <header className="meeting-record-card__head">
-            <div className="meeting-record-card__heading">
-              <span className="meeting-record-card__kicker">Follow-through</span>
-              <h2 className="meeting-record-card__title">
-                Actions <span className="meeting-record-card__count">{actions.length}</span>
-              </h2>
-            </div>
-            <button
-              type="button"
-              className="meeting-record-action"
-              onClick={() => setAddingAction((v) => !v)}
-              disabled={saving}
-            >
-              {addingAction ? 'Cancel' : '+ Action'}
-            </button>
-          </header>
-          {addingAction ? (
-            <MeetingInlineComposer
-              id="meeting-action-input"
-              label="Record an action"
-              placeholder="What needs to happen next?"
-              value={actionInput}
-              submitLabel="Add action"
-              disabled={saving}
-              onChange={setActionInput}
-              onSubmit={() => void addAction()}
-            />
-          ) : null}
-          {actions.length === 0 && !addingAction ? (
-            <p className="meeting-record-empty">
-              No actions yet. Each action is a loop; place it in the task ledger
-              so it appears on your day.
-            </p>
-          ) : null}
-          {actions.length ? (
-            <ul className="meeting-action-list" aria-label="Meeting actions">
-              {actions.map((a) => (
-                <li key={a.id} className="meeting-action-row" data-placement={a.task_id ? 'ledger' : 'open'}>
-                  <span className="meeting-action-row__mark" aria-hidden="true" />
-                  <div className="meeting-action-row__main">
-                    <span className="meeting-action-row__text">{a.text}</span>
-                    <small className="meeting-action-row__state">
-                      {a.task_id ? 'In the task ledger' : 'Open loop — not yet in the task ledger'}
-                    </small>
-                  </div>
-                  {a.task_id ? (
-                    <span className="meeting-source-tag" aria-label="Added to task ledger">Placed</span>
-                  ) : (
-                    <button
-                      type="button"
-                      className="meeting-record-action meeting-record-action--solid"
-                      disabled={Boolean(promotingActionId)}
-                      onClick={() => void promoteAction(a)}
-                    >
-                      {promotingActionId === a.id ? 'Adding…' : 'Add to tasks'}
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="meeting-chip__remove"
-                    aria-label="Remove action"
-                    onClick={() => void removeRow('meeting_actions', a.id)}
-                    disabled={Boolean(a.task_id)}
-                    title={a.task_id ? 'Remove the task link from the task ledger before removing this action.' : undefined}
-                  >
-                    <TrashIcon size={13} />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </section>
-
-        <MeetingConnections
-          meeting={meeting}
-          job={linkedJob}
-          allJobs={allJobs}
-          jobTasks={jobTasks}
-          siblingMeetings={siblingMeetings}
-          linking={linkingJob}
-          onLinkJob={linkJob}
-        />
-
-        <section id="meeting-freeform-notes" className="meeting-record-card ins-detail-section ins-detail-section--notes" aria-label="Meeting notes">
-          <header className="meeting-record-card__head">
-            <div className="meeting-record-card__heading">
-              <span className="meeting-record-card__kicker">Free text</span>
-              <h2 className="meeting-record-card__title">Notes</h2>
-            </div>
-          </header>
-          <PillReveal
-            label={meeting.notes?.trim() ? 'Edit notes' : 'Add notes'}
-            onClose={() => { void saveNotes(); }}
-            onOpenChange={setNotesOpen}
-          >
-          <textarea
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            onBlur={() => void saveNotes()}
-            placeholder="Free-form notes for this meeting"
-            autoFocus
-            rows={4}
-            style={{ width: '100%', boxSizing: 'border-box' }}
-          />
-          </PillReveal>
-          {!notesOpen ? (
-            <p className="meeting-notes-saved" style={{ margin: '10px 0 0', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>
-              {notes.trim() || 'No notes yet.'}
-            </p>
-          ) : null}
-          {notesError ? (
-            <p role="alert" style={{ color: 'var(--hazard)', fontSize: 12, lineHeight: 1.4, margin: '8px 0 0' }}>
-              {notesError}
-            </p>
-          ) : null}
-        </section>
-
-        {linkedJob && session?.user?.id && (
-          <JobFilesPanel
-            jobId={linkedJob.id}
-            userId={session.user.id}
-            variant="meeting"
-          />
-        )}
-
-        {session?.user?.id && (
-          <MeetingExport
-            userId={session.user.id}
-            meetingId={meetingId}
-            meeting={meeting}
+          <MeetingRecordHero
+            title={meeting.text || plan.kindLabel}
+            plan={plan}
+            windowLabel={windowLabel}
+            locationText={meeting.location_text}
+            jobName={jobName}
             participants={participants}
+            details={details}
+            markingDone={markingDone}
+            onAction={handleAction}
+            onEdit={() => setEditingCommitment(true)}
+          />
+
+          <CommitmentFacts
+            meeting={meeting}
+            plan={plan}
+            details={details}
+            participants={participants}
+            jobName={jobName}
+            jobHref={jobName && meeting.job_id ? `/jobs/${meeting.job_id}` : null}
+            userId={session.user.id}
+            onAction={handleAction}
+            onEdit={() => setEditingCommitment(true)}
+            onPhoto={addPhotoShortcut}
+          />
+
+          <CommitmentOutcomes
+            plan={plan}
             observations={observations}
             decisions={decisions}
             actions={actions}
-            jobName={jobName}
             media={media}
+            onAction={handleAction}
+            onOpenPanel={openPanel}
           />
-        )}
 
-        <button
-          type="button"
-          className="btn-text"
-          style={{ color: 'var(--hazard)', marginTop: 16 }}
-          onClick={() => void deleteMeeting()}
-          disabled={saving}
-        >
-          Delete meeting
-        </button>
-        {transitionReview.dialog}
-        {editingCommitment ? (
-          <MeetingEditSheet
-            meeting={meeting}
-            jobs={allJobs}
-            saving={revisionSaving}
-            onClose={() => setEditingCommitment(false)}
-            onSave={saveCommitmentRevision}
-          />
-        ) : null}
+          {!isDesktop ? (
+            <nav className="commitment-more" aria-label="More of this record">
+              <header className="commitment-section-head">
+                <span className="commitment-kicker">More</span>
+                <h2>More of this record</h2>
+              </header>
+              <ul>
+                {moreRows.map((row) => (
+                  <li key={row.id}>
+                    <button
+                      type="button"
+                      className={`commitment-more-row${row.danger ? ' commitment-more-row--danger' : ''}`}
+                      onClick={() => openPanel(row.panel)}
+                    >
+                      <span className="commitment-more-row__copy">
+                        <strong>{row.label}</strong>
+                        <small>{row.meta}</small>
+                      </span>
+                      <span className="commitment-more-row__chevron" aria-hidden="true">›</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ) : null}
+        </main>
       </div>
+
+      <input
+        ref={cap.photoRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        style={{ display: 'none' }}
+        aria-hidden="true"
+        tabIndex={-1}
+        onChange={cap.onPhotoInputChange}
+      />
+
+      {!isDesktop && !briefInView && primaryAction ? (
+        <div className="commitment-mobile-next" role="region" aria-label="Next step">
+          <span className="commitment-mobile-next__label">{plan.kindLabel}</span>
+          <CommitmentActionButton
+            action={primaryAction}
+            variant="primary"
+            disabled={primaryAction.kind === 'done' && markingDone}
+            busyLabel="Marking done…"
+            onAction={handleAction}
+          />
+        </div>
+      ) : null}
+
+      {!isDesktop && sheetPanel ? (
+        <DepthSheet
+          onDismiss={closeSheet}
+          title={sheetTitle}
+          className="commitment-record-sheet"
+        >
+          {renderRecordPanel(sheetPanel)}
+        </DepthSheet>
+      ) : null}
+
+      {logOpen ? (
+        <DepthSheet
+          onDismiss={closeLogSheet}
+          title={plan.captureLabel}
+          className="commitment-log-sheet"
+        >
+          <MeetingCaptureDock
+            preset={plan.kind}
+            meetingId={meetingId}
+            saving={saving}
+            recording={cap.recording}
+            captureError={cap.captureError}
+            draftText={draft.state.text}
+            draftMedia={draft.state.media}
+            onTextChange={draft.setText}
+            onAddPhoto={addObservationPhoto}
+            onToggleVoice={() => void toggleObservationVoice()}
+            onRemoveMedia={removeDraftMedia}
+            observationOpen={capturingObservation}
+            onBeginObservation={startObservation}
+            onSubmitObservation={async (payload) => {
+              const ok = await saveObservation(payload);
+              if (ok) setLogOpen(false);
+              return ok;
+            }}
+            onSubmitDecision={async (text) => {
+              await addRow('meeting_decisions', text);
+            }}
+            onSubmitAction={async (text) => {
+              await addRow('meeting_actions', text);
+            }}
+            onSubmitAttendee={async (name) => {
+              await addParticipant(name);
+            }}
+          />
+        </DepthSheet>
+      ) : null}
+
+      {editingCommitment ? (
+        <MeetingEditSheet
+          meeting={meeting}
+          jobs={allJobs}
+          saving={revisionSaving}
+          onClose={() => setEditingCommitment(false)}
+          onSave={saveCommitmentRevision}
+        />
+      ) : null}
+      {transitionReview.dialog}
     </div>
   );
 }

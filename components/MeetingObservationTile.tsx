@@ -56,6 +56,7 @@ export default function MeetingObservationTile(props: {
   const cap = useMeetingMediaCapture();
 
   const [editing, setEditing] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [editText, setEditText] = useState('');
   const [removeIds, setRemoveIds] = useState<string[]>([]);
   const [newMedia, setNewMedia] = useState<CapturedMedia[]>([]);
@@ -465,15 +466,37 @@ export default function MeetingObservationTile(props: {
             )}
           </span>
 
-          <button
-            type="button"
-            className="meeting-pill meeting-pill--icon"
-            onClick={onDelete}
-            aria-label="Remove observation"
-            disabled={busy}
-          >
-            <TrashIcon size={14} />
-          </button>
+          {confirmingDelete ? (
+            <div className="observation-delete-confirm" role="group" aria-label="Remove observation confirmation">
+              <button
+                type="button"
+                className="meeting-pill meeting-pill--danger"
+                onClick={() => {
+                  setConfirmingDelete(false);
+                  onDelete?.();
+                }}
+              >
+                Confirm remove
+              </button>
+              <button
+                type="button"
+                className="meeting-pill"
+                onClick={() => setConfirmingDelete(false)}
+              >
+                Cancel
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="meeting-pill meeting-pill--icon meeting-pill--danger"
+              onClick={() => setConfirmingDelete(true)}
+              aria-label="Remove observation"
+              disabled={busy}
+            >
+              <TrashIcon size={14} />
+            </button>
+          )}
         </div>
       )}
 
