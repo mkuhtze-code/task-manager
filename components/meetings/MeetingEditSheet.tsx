@@ -20,6 +20,7 @@ export type MeetingRevision = {
   status: CommitmentStatus;
   durationMins: number;
   startTime: string | null;
+  plannedDate?: string | null;
   jobId: string | null;
   locationText: string | null;
   lat: number | null;
@@ -27,13 +28,31 @@ export type MeetingRevision = {
   details: CommitmentDetails;
 };
 
-function localInputValue(value: string | null) {
+function localDateValue(value: string | null) {
   if (!value) return '';
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) return '';
   const pad = (n: number) => String(n).padStart(2, '0');
-  return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()) +
-    'T' + pad(date.getHours()) + ':' + pad(date.getMinutes());
+  return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
+}
+
+function localTimeValue(value: string | null) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return pad(date.getHours()) + ':' + pad(date.getMinutes());
+}
+
+function localDateTimeIso(dateValue: string, timeValue: string | null): string | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateValue);
+  if (!match) return null;
+  const time = (timeValue ?? '').match(/^(\d{1,2}):(\d{2})$/);
+  const value = new Date(
+    Number(match[1]), Number(match[2]) - 1, Number(match[3]),
+    time ? Number(time[1]) : 0, time ? Number(time[2]) : 0, 0, 0,
+  );
+  return Number.isFinite(value.getTime()) ? value.toISOString() : null;
 }
 
 type MeetingEditRecord = {
@@ -41,6 +60,7 @@ type MeetingEditRecord = {
   text: string;
   duration_mins: number;
   start_time: string | null;
+  planned_date?: string | null;
   job_id?: string | null;
   kind?: CommitmentKind | null;
   status?: CommitmentStatus | null;
@@ -122,7 +142,8 @@ export default function MeetingEditSheet(props: {
   const [text, setText] = useState(meeting.text);
   const [kind, setKind] = useState<CommitmentKind>(meeting.kind ?? 'meeting');
   const [status, setStatus] = useState<CommitmentStatus>(meeting.status ?? 'scheduled');
-  const [when, setWhen] = useState(localInputValue(meeting.start_time));
+  const [dateValue, setDateValue] = useState(meeting.planned_date ?? localDateValue(meeting.start_time));
+  const [timeValue, setTimeValue] = useState(localTimeValue(meeting.start_time));
   const [duration, setDuration] = useState(String(meeting.duration_mins || 30));
   const [jobId, setJobId] = useState(meeting.job_id ?? '');
   const [location, setLocation] = useState(meeting.location_text ?? '');
@@ -147,16 +168,19 @@ export default function MeetingEditSheet(props: {
     const mins = Number(duration);
     if (!text.trim()) return setError('Give this commitment a title.');
     if (!Number.isInteger(mins) || mins < 1 || mins > 1440) return setError('Duration must be between 1 and 1440 minutes.');
-    if (when && !Number.isFinite(new Date(when).getTime())) return setError('Choose a valid date and time.');
+    if (dateValue && !/^\d{4}-\d{2}-\d{2}$/.test(dateValue)) return setError('Choose a valid date.');
+    if (timeValue && !/^\d{1,2}:\d{2}$/.test(timeValue)) return setError('Choose a valid time.');
     const checked = normalizeCommitmentDetails(details);
     if (!checked.ok) return setError(checked.error);
     setError('');
+    const hasFixedTime = Boolean(dateValue && timeValue);
     await onSave({
       text: text.trim(),
       kind,
       status,
       durationMins: mins,
-      startTime: when ? new Date(when).toISOString() : null,
+      startTime: hasFixedTime ? localDateTimeIso(dateValue, timeValue) : null,
+      plannedDate: dateValue && !timeValue ? dateValue : null,
       jobId: jobId || null,
       locationText: location.trim() || null,
       lat: coords?.lat ?? null,
@@ -194,14 +218,18 @@ export default function MeetingEditSheet(props: {
 
           <div className="commitment-edit-grid">
             <div>
-              <label className="settings-label" htmlFor="commitment-edit-when">Date and time</label>
-              <input id="commitment-edit-when" type="datetime-local" value={when} onChange={(event) => setWhen(event.target.value)} />
+              <label className="settings-label" htmlFor="commitment-edit-date">Date</label>
+              <input id="commitment-edit-date" type="date" value={dateValue} onChange={(event) => setDateValue(event.target.value)} />
             </div>
             <div>
-              <label className="settings-label" htmlFor="commitment-edit-duration">Duration (minutes)</label>
-              <input id="commitment-edit-duration" type="number" min="1" max="1440" value={duration} onChange={(event) => setDuration(event.target.value)} />
+              <label className="settings-label" htmlFor="commitment-edit-time">Time (optional)</label>
+              <input id="commitment-edit-time" type="time" value={timeValue} onChange={(event) => setTimeValue(event.target.value)} placeholder="No fixed time" />
             </div>
           </div>
+          <p className="settings-help">Leave Time empty for “No fixed time”.</p>
+
+          <label className="settings-label" htmlFor="commitment-edit-duration">Duration (minutes)</label>
+          <input id="commitment-edit-duration" type="number" min="1" max="1440" value={duration} onChange={(event) => setDuration(event.target.value)} />
 
           <label className="settings-label" htmlFor="commitment-edit-job">Related job</label>
           <select id="commitment-edit-job" value={jobId} onChange={(event) => setJobId(event.target.value)}>

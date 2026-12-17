@@ -131,6 +131,19 @@ describe('Today capacity integration', () => {
     expect(result.taskCapacity).toBe(135);
   });
 
+  it('shows a day-only meeting only on its day and does not subtract it as fixed time', () => {
+    const now = new Date(2026, 9, 15, 9, 0);
+    const dayOnly = { id: 'day-only', text: 'Call Sam', start_time: null, planned_date: '2026-10-15', duration_mins: 30, source: 'manual' } as unknown as Meeting;
+    const tomorrow = { id: 'tomorrow', text: 'Call Sam', start_time: null, planned_date: '2026-10-16', duration_mins: 30, source: 'manual' } as unknown as Meeting;
+    const result = deriveTodayCapacity({
+      tasks: [], meetings: [dayOnly, tomorrow], calendarEvents: [], now,
+      workDays: [now.getDay()], workStart: '08:00', workEnd: '17:00',
+    });
+    expect(result.todayMeetings.map((meeting) => meeting.id)).toEqual(['day-only']);
+    expect(result.untimedManualMins).toBe(0);
+    expect(result.taskCapacity).toBe(480);
+  });
+
   it('subtracts untimed manual meetings but not duplicate Outlook rows', () => {
     const now = new Date(2026, 9, 15, 9, 0);
     const untimedMeeting = (id: string, source: 'manual' | 'outlook') =>

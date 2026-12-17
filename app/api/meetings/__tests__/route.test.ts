@@ -129,6 +129,50 @@ describe('meeting creation API', () => {
     expect(participantQuery.insert).not.toHaveBeenCalled();
   });
 
+  it('saves a day-only meeting with plannedDate, brief and person', async () => {
+    verifyUser.mockResolvedValue({ ok: true, userId: 'owner-1' });
+    authenticateClaudeRequest.mockResolvedValue({ ok: false });
+    let participantInsert: unknown = null;
+    const meetingQuery: any = {
+      insert: vi.fn(() => meetingQuery),
+      select: vi.fn(() => meetingQuery),
+      single: vi.fn().mockResolvedValue({
+        data: { id: 'meeting-day', text: 'Call Sam', kind: 'call', start_time: null, planned_date: '2026-12-18', details: { brief: 'the fence' }, updated_at: '2026-12-17T09:00:00.000Z' },
+        error: null,
+      }),
+    };
+    const participantQuery: any = {
+      select: vi.fn(() => participantQuery),
+      eq: vi.fn(() => participantQuery),
+      insert: vi.fn((rows: unknown) => { participantInsert = rows; return participantQuery; }),
+      then: (resolve: (value: unknown) => unknown) => resolve({ data: [], error: null }),
+    };
+    from.mockImplementation((table: string) => table === 'meetings' ? meetingQuery : participantQuery);
+    const response = await POST(request({
+      text: 'Call Sam',
+      kind: 'call',
+      startTime: null,
+      plannedDate: '2026-12-18',
+      details: { brief: 'the fence' },
+      participants: ['Sam'],
+    }));
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body).toMatchObject({ id: 'meeting-day', planned_date: '2026-12-18' });
+    expect(meetingQuery.insert).toHaveBeenCalledWith(expect.objectContaining({
+      text: 'Call Sam', kind: 'call', start_time: null, planned_date: '2026-12-18',
+      details: { brief: 'the fence' }, notes: null,
+    }));
+    expect(participantInsert).toEqual([{ user_id: 'owner-1', meeting_id: 'meeting-day', name: 'Sam' }]);
+  });
+
+  it('rejects a bad plannedDate before writing', async () => {
+    verifyUser.mockResolvedValue({ ok: true, userId: 'owner-1' });
+    authenticateClaudeRequest.mockResolvedValue({ ok: false });
+    const response = await POST(request({ text: 'Call Sam', plannedDate: 'tomorrow' }));
+    expect(response.status).toBe(400);
+  });
+
   it('rejects a job link that does not belong to the authenticated owner', async () => {
     const jobQuery: any = {
       select: vi.fn(() => jobQuery),

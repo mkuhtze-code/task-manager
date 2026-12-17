@@ -22,10 +22,24 @@ export type CaptureCommitOverrides = {
   expectedUpdatedAt?: string;
 };
 
+export type CaptureMeetingCreate = {
+  proposalId: string;
+  text: string;
+  kind: import('@/lib/meetingTypes').CommitmentKind;
+  person: string | null;
+  about: string | null;
+  date: string | null;
+  time: string | null;
+  jobId: string | null;
+  locationText: string | null;
+  originalInput: string;
+};
+
 export type CaptureCommitResult = {
   proposalId: string;
   status: 'created' | 'failed' | 'skipped';
   taskId?: string | null;
+  meetingId?: string | null;
   idempotencyTaskId?: string;
   error?: string | null;
 };
@@ -34,6 +48,8 @@ export type CaptureCommitInput = {
   rawText: string;
   proposals: CaptureProposalItem[];
   write: (overrides: CaptureCommitOverrides) => string | null | void | Promise<string | null | void>;
+  /** Meeting proposals use the same meeting record API as the Meetings surface. */
+  createMeeting?: (meeting: CaptureMeetingCreate) => Promise<string | null | void>;
   context?: {
     surfaceDate?: string | null;
     jobId?: string | null;
@@ -189,6 +205,36 @@ export async function commitCaptureProposals(
     }
     // Without a resolved existingTaskId, an update-shaped interpretation is
     // a create proposal. C4 may later resolve and promote its target explicitly.
+    if (proposal.meetingKind) {
+      const idempotencyTaskId = proposal.idempotencyTaskId ?? createId();
+      proposal.idempotencyTaskId = idempotencyTaskId;
+      try {
+        if (!input.createMeeting) throw new Error('Meetings cannot be created from this surface.');
+        const meetingId = await input.createMeeting({
+          proposalId: proposal.proposalId,
+          text: proposal.summary.trim(),
+          kind: proposal.meetingKind,
+          person: proposal.meetingPerson?.trim() || null,
+          about: proposal.meetingAbout?.trim() || null,
+          date: proposal.surfaceDate ?? proposal.dueDate ?? input.context?.surfaceDate ?? null,
+          time: proposal.intendedTime?.trim() || null,
+          jobId: proposal.jobId ?? input.context?.jobId ?? null,
+          locationText: proposal.locationText ?? input.context?.locationText ?? null,
+          originalInput: input.rawText,
+        });
+        if (!meetingId) throw new Error('The meeting save was not confirmed. This proposal remains available to retry.');
+        proposal.status = 'created';
+        proposal.createdTaskId = null;
+        proposal.error = null;
+        results.push({ proposalId: proposal.proposalId, status: 'created', taskId: null, meetingId: String(meetingId), idempotencyTaskId });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Could not save this meeting.';
+        proposal.status = 'failed';
+        proposal.error = message;
+        results.push({ proposalId: proposal.proposalId, status: 'failed', idempotencyTaskId, error: message });
+      }
+      continue;
+    }
     if (proposal.operation === 'update' && !proposal.existingTaskId) {
       proposal.operation = 'create';
     }

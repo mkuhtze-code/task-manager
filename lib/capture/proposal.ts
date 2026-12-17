@@ -69,6 +69,10 @@ export type CaptureProposalItem = {
   createdTaskId?: string | null;
   confidence?: number | null;
   reason?: string | null;
+  /** Set when a clear meeting phrase makes this proposal a commitment, not a task. */
+  meetingKind?: import('@/lib/meetingTypes').CommitmentKind | null;
+  meetingPerson?: string | null;
+  meetingAbout?: string | null;
   /** Source-specific fields retained while existing review UI is adapted. */
   legacyFields?: Record<string, unknown>;
 };
@@ -221,6 +225,9 @@ type ReviewedProposalLike = {
   locationText?: string | null;
   confidence?: number | null;
   blockReason?: string | null;
+  meetingKind?: import('@/lib/meetingTypes').CommitmentKind | null;
+  meetingPerson?: string | null;
+  meetingAbout?: string | null;
   temporalRelation?: string;
   dependencyRaw?: string;
   dependencyKind?: string;
@@ -604,6 +611,9 @@ export function reviewedProposalsToCaptureInterpretation(
       jobId: proposal.jobId ?? proposal.entityLinks?.find((link) => link.kind === 'job')?.entityId ?? null,
       locationText: proposal.locationText ?? proposal.entityLinks?.find((link) => link.kind === 'place')?.label ?? null,
       confidence: proposal.confidence ?? null,
+      meetingKind: proposal.meetingKind ?? null,
+      meetingPerson: proposal.meetingPerson ?? null,
+      meetingAbout: proposal.meetingAbout ?? null,
       createdTaskId: proposal.createdTaskId ?? null,
       blocked: proposal.blocked ?? false,
       blockReason: proposal.blockReason ?? (proposal.blocked ? proposal.reason ?? 'Blocked by interpretation' : null),
@@ -657,6 +667,9 @@ export function captureProposalToReviewed<T extends ReviewedProposalLike>(
     jobId: proposal.jobId ?? null,
     locationText: proposal.locationText ?? null,
     confidence: proposal.confidence ?? null,
+    meetingKind: proposal.meetingKind ?? null,
+    meetingPerson: proposal.meetingPerson ?? null,
+    meetingAbout: proposal.meetingAbout ?? null,
     blockReason: proposal.blockReason ?? null,
     createdTaskId: proposal.createdTaskId ?? null,
     temporalResolvedDate: proposal.surfaceDate ?? proposal.dueDate ?? null,

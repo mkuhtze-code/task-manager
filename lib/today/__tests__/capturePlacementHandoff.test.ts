@@ -149,16 +149,17 @@ describe('Full dump compiler → C4 → reviewed commit → Today', () => {
     expect(resolved.some((proposal) => proposal.legacyFields?.situationalDayAnchor === true && proposal.jobId === 'job-mellons' && proposal.locationText === 'Mellons Bay')).toBe(true);
     const reviewed = resolved.map((proposal) => ({ ...proposal, selected: true, status: 'pending' as const }));
     const writes: CaptureCommitOverrides[] = [];
+    const meetings: unknown[] = [];
     const committed = await commitCaptureProposals({
       rawText, proposals: reviewed,
       write: async (overrides) => { writes.push(overrides); return 'task-' + writes.length; },
+      createMeeting: async (meeting) => { meetings.push(meeting); return 'meeting-1'; },
       createId: (() => { let id = 0; return () => 'compiler-' + (++id); })(),
     });
     expect(committed.completed).toBe(true);
     const allDayWrite = writes.find((write) => write.timeRole === 'event');
-    const timedWrite = writes.find((write) => write.text.includes('Call Jordan'));
     expect(allDayWrite).toMatchObject({ surfaceDate: '2026-11-26', jobId: 'job-mellons', locationText: 'Mellons Bay', estimateMins: 480 });
-    expect(timedWrite).toMatchObject({ intendedTime: '14:00' });
+    expect(meetings).toEqual([expect.objectContaining({ text: 'Call Jordan', kind: 'call', person: 'Jordan', date: '2026-11-26', time: '14:00' })]);
     const rows = writes.map((saved, index) => ({
       task: {
         id: 'task-' + (index + 1), text: saved.text, intended_time: saved.intendedTime,
@@ -170,7 +171,6 @@ describe('Full dump compiler → C4 → reviewed commit → Today', () => {
     const dayAnchors = rows.filter(isDayAnchorWorkRow);
     const segments = deriveDayObjectSegments(rows.filter((row) => !isDayAnchorWorkRow(row)), [], 0, undefined, '2026-11-26');
     expect(dayAnchors).toHaveLength(1);
-    expect(segments.find((segment) => segment.id === 'midday')?.rows.map((row) => row.task.text)).toContain(timedWrite?.text);
     expect(segments.some((segment) => segment.id === 'unplaced')).toBe(false);
   });
 });

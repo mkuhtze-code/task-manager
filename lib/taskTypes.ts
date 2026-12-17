@@ -105,6 +105,7 @@ export type Meeting = {
   text: string;
   duration_mins: number;
   start_time: string | null;
+  planned_date?: string | null;
   source: string;
   /** Present when loaded for cross-surface context (desktop connections). */
   job_id?: string | null;
@@ -115,6 +116,7 @@ export type Meeting = {
   lat?: number | null;
   lng?: number | null;
   notes?: string | null;
+  details?: Record<string, string> | null;
   updated_at?: string;
 };
 

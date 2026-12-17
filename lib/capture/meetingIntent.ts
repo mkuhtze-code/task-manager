@@ -1,0 +1,204 @@
+import type { CommitmentKind } from '@/lib/meetingTypes';
+import { parseThought } from '@/lib/unifiedInput/parse';
+import { localDateStr } from '@/lib/timeFormat';
+import type { CaptureProposalItem } from './proposal';
+
+/**
+ * Clear, meeting-like phrases become commitments. Everything else stays on the
+ * normal task/list path. This never blocks a capture and never asks a question.
+ */
+export type CaptureMeetingFields = {
+  meetingKind: CommitmentKind;
+  meetingPerson: string | null;
+  meetingAbout: string | null;
+};
+
+const TIME_OR_JOINER = /^(?:about|regarding|re|around|tomorrow|today|tonight|this|next|on|at|for|in|before|after|by|from|with|and|then|to|please)$/i;
+const NOT_A_PERSON = /^(?:the|a|an|my|our|his|her|their|them|him|it|back|up|out|in|off|over|down|around|through|plumber|builder|supplier|client|customer|office|team|everyone|someone|somebody)$/i;
+const LIST_SENTENCE = /\b(?:shopping|grocery|groceries|packing|materials|snag|question|idea)\s+list\b|\b(?:add|put)\b.+\bto\s+the\s+.+\blist\b/i;
+
+function titleCase(value: string): string {
+  if (!value) return value;
+  return value.charAt(0).toLocaleUpperCase() + value.slice(1);
+}
+
+function cleanPhrase(value: string): string {
+  return value.replace(/\s+/g, ' ').replace(/^[\s,.;:!?-]+|[\s,.;:!?-]+$/g, '').trim();
+}
+
+function personAfter(rest: string, allowArticle = false): string | null {
+  const cut = cleanPhrase(rest.split(/\s+(?:about|regarding|re|around|tomorrow|today|tonight|this\s+\w+|next\s+\w+|on\s+\w+|at\s+\d|\d{1,2}(?::\d{2})?\s*(?:am|pm)|for\s+\d)|[,.;!?]/i)[0] ?? '');
+  if (!cut) return null;
+  const words = cut.split(' ').filter(Boolean).slice(0, 3);
+  if (!words.length) return null;
+  const leading = allowArticle && /^(?:the|a|an)$/i.test(words[0]) ? words.slice(1) : words;
+  if (!leading.length || NOT_A_PERSON.test(leading[0])) return null;
+  if (leading.some((word) => TIME_OR_JOINER.test(word))) return null;
+  return leading.join(' ');
+}
+
+function aboutAfter(text: string): string | null {
+  const match = text.match(/\b(?:about|regarding|re|to\s+discuss)\s+(.+?)(?=\s+(?:tomorrow|today|tonight|this\s+(?:morning|afternoon|evening)|next\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|on\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|at\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)?|in\s+\d+\s*(?:mins?|minutes?|hours?))(?:\b|$)|[.!?;]|$)/i);
+  const candidate = match ? cleanPhrase(match[1]) : '';
+  if (candidate && !/^(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|today|tomorrow|tonight|this|next|\d)/i.test(candidate)) return candidate;
+  const forMatch = text.match(/\bfor\s+(?!\d+\s*(?:mins?|minutes?|hours?|hrs?)\b)(.+?)(?=\s+(?:tomorrow|today|tonight|this\s+(?:morning|afternoon|evening)|next\s+\w+|on\s+\w+|at\s+\d)|[.!?;]|$)/i);
+  const fallback = forMatch ? cleanPhrase(forMatch[1]) : '';
+  if (!fallback || /^(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|today|tomorrow|tonight|this|next|\d)/i.test(fallback)) return null;
+  return fallback;
+}
+
+function stripLead(value: string): string {
+  let text = value.trim();
+  // Remove a leading date / soft request wrapper while keeping the meeting phrase.
+  for (let i = 0; i < 4; i++) {
+    const next = text
+      .replace(/^(?:tomorrow|today|tonight|this\s+(?:morning|afternoon|evening)|next\s+\w+)\s*,?\s+/i, '')
+      .replace(/^(?:please|can\s+you|could\s+you|would\s+you|i\s+need\s+to|i\s+have\s+to|i\s+must|i\s+should|don'?t\s+forget\s+to)\s+/i, '')
+      .replace(/^remind\s+me\s+(?:to\s+)?/i, '');
+    if (next === text) break;
+    text = next;
+  }
+  return text.trim();
+}
+
+/** Detect one clear meeting-like phrase from a single capture span. */
+export function detectCaptureMeetingFields(
+  raw: string,
+  options?: { date?: string | null; time?: string | null; todayIso?: string },
+): (CaptureMeetingFields & { title: string; date: string | null; time: string | null }) | null {
+  const original = cleanPhrase(raw);
+  if (!original || /\?\s*$/.test(original)) return null;
+  if (LIST_SENTENCE.test(original)) return null;
+  if (/^(?:maybe|perhaps|possibly|might|could|should)\b/i.test(original)) return null;
+  if (/\b(?:already\s+)?(?:called|rang|met|visited|attended|booked)\b/i.test(original) && !/\bremind\s+me\b/i.test(original)) return null;
+  if (/\b(?:leave|keep|cancel|change|move|check|review|edit|update)\s+(?:the\s+|my\s+|a\s+|an\s+)?(?:booking|appointment|inspection|event|viewing)\b/i.test(original)) return null;
+  if (/\b(?:book|schedule|arrange|prepare|organize|organise|complete|finish)\b[^.!?;]*\b(?:inspection|appointment|viewing|event|booking)\b/i.test(original)) return null;
+
+  const text = stripLead(original).replace(/[.!?]+$/g, '').trim();
+  const rest = text;
+
+  let kind: CommitmentKind | null = null;
+  let title = '';
+  let person: string | null = null;
+
+  const siteVisit = rest.match(/^(?:site\s+visit)\b([\s\S]*)$/i);
+  const catchUp = rest.match(/^catch\s+up\s+with\s+([\s\S]+)$/i);
+  const meetWith = rest.match(/^meet(?:ing)?\s+with\s+([\s\S]+)$/i);
+  const callLike = rest.match(/^(call|ring|phone)\s+([\s\S]+)$/i);
+  const seePerson = rest.match(/^see\s+([\s\S]+)$/i);
+  const appointment = rest.match(/^(?:(.+?)\s+)?appointment\b([\s\S]*)$/i) ?? rest.match(/\bappointment\b([\s\S]*)$/i);
+  const inspection = rest.match(/^(?:(.+?)\s+)?inspection\b([\s\S]*)$/i) ?? rest.match(/\binspection\b([\s\S]*)$/i);
+  const viewing = rest.match(/^(?:(.+?)\s+)?viewing\b([\s\S]*)$/i) ?? rest.match(/\bviewing\b([\s\S]*)$/i);
+  const booking = rest.match(/^(?:(.+?)\s+)?booking\b([\s\S]*)$/i) ?? rest.match(/\bbooking\b([\s\S]*)$/i);
+  const event = rest.match(/^(?:(.+?)\s+)?event\b([\s\S]*)$/i) ?? rest.match(/\bevent\b([\s\S]*)$/i);
+
+  if (siteVisit) {
+    kind = 'inspection';
+    person = personAfter(siteVisit[1]);
+    title = 'Site visit' + (person ? ` with ${person}` : '');
+  } else if (catchUp) {
+    kind = 'meeting';
+    person = personAfter(catchUp[1]);
+    title = 'Catch up with' + (person ? ` ${person}` : '');
+  } else if (meetWith) {
+    kind = 'meeting';
+    person = personAfter(meetWith[1]);
+    title = 'Meet with' + (person ? ` ${person}` : '');
+  } else if (callLike) {
+    kind = 'call';
+    person = personAfter(callLike[2]);
+    if (!person) return null;
+    title = `Call ${person}`;
+  } else if (seePerson) {
+    kind = 'meeting';
+    person = personAfter(seePerson[1]);
+    if (!person) return null;
+    title = `See ${person}`;
+  } else if (appointment) {
+    const prefix = cleanPhrase(appointment[1] ?? '');
+    const withPerson = appointment[2]?.match(/\bwith\s+([\s\S]+)$/i);
+    person = withPerson ? personAfter(withPerson[1], true) : (prefix ? personAfter(prefix, true) : null);
+    kind = 'appointment';
+    title = (prefix && !TIME_OR_JOINER.test(prefix.split(' ')[0]) ? titleCase(prefix) + ' ' : 'Appointment ') + 'appointment' + (person ? ` with ${person}` : '');
+    title = title.replace(/^Appointment appointment/i, 'Appointment');
+  } else if (inspection) {
+    const prefix = cleanPhrase(inspection[1] ?? '');
+    const withPerson = inspection[2]?.match(/\bwith\s+([\s\S]+)$/i);
+    person = withPerson ? personAfter(withPerson[1]) : (prefix ? personAfter(prefix) : null);
+    kind = 'inspection';
+    title = (prefix && !TIME_OR_JOINER.test(prefix.split(' ')[0]) ? titleCase(prefix) + ' ' : '') + 'Inspection' + (person ? ` with ${person}` : '');
+  } else if (viewing) {
+    const prefix = cleanPhrase(viewing[1] ?? '');
+    const withPerson = viewing[2]?.match(/\bwith\s+([\s\S]+)$/i);
+    person = withPerson ? personAfter(withPerson[1]) : (prefix ? personAfter(prefix) : null);
+    kind = 'inspection';
+    title = (prefix && !TIME_OR_JOINER.test(prefix.split(' ')[0]) ? titleCase(prefix) + ' ' : '') + 'Viewing' + (person ? ` with ${person}` : '');
+  } else if (booking) {
+    const prefix = cleanPhrase(booking[1] ?? '');
+    person = prefix && !TIME_OR_JOINER.test(prefix.split(' ')[0]) ? personAfter(prefix) : null;
+    kind = 'booking';
+    title = person ? `${titleCase(person)} booking` : 'Booking';
+  } else if (event) {
+    const prefix = cleanPhrase(event[1] ?? '');
+    person = prefix && !TIME_OR_JOINER.test(prefix.split(' ')[0]) ? personAfter(prefix) : null;
+    kind = 'event';
+    title = person ? `${titleCase(person)} event` : 'Event';
+  }
+
+  if (!kind || !title) return null;
+
+  const about = aboutAfter(original);
+  const today = options?.todayIso ?? localDateStr(new Date());
+  const parsed = parseThought(original, today);
+  let date = options?.date ?? parsed.date ?? null;
+  let time = options?.time ?? parsed.time?.label ?? null;
+  if (time && !options?.time) {
+    const clock = time.match(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/i);
+    if (clock) {
+      let hour = Number(clock[1]);
+      const meridiem = clock[3]?.toLowerCase();
+      if (meridiem === 'pm' && hour < 12) hour += 12;
+      if (meridiem === 'am' && hour === 12) hour = 0;
+      time = `${String(hour).padStart(2, '0')}:${clock[2] ?? '00'}`;
+    }
+  }
+  if (time && !date) date = today;
+  return { meetingKind: kind, meetingPerson: person, meetingAbout: about, title, date, time };
+}
+
+/** Apply clear meeting phrases to the canonical proposals before review. */
+export function applyCaptureMeetingProposals(
+  proposals: CaptureProposalItem[],
+  rawText: string,
+  todayIso?: string,
+): CaptureProposalItem[] {
+  if (!proposals.length) return proposals;
+  return proposals.map((proposal) => {
+    if (proposal.operation !== 'create' || proposal.blocked || proposal.subtaskParentTaskId) return proposal;
+    const source = proposal.sourceText || (proposals.length === 1 ? rawText : proposal.summary);
+    const found = detectCaptureMeetingFields(source, {
+      date: proposal.surfaceDate ?? proposal.dueDate ?? null,
+      time: proposal.intendedTime ?? null,
+      todayIso,
+    });
+    if (!found) return proposal;
+    return {
+      ...proposal,
+      summary: found.title,
+      sourceText: proposal.sourceText || rawText,
+      surfaceDate: null,
+      dueDate: found.date,
+      intendedTime: found.time,
+      meetingKind: found.meetingKind,
+      meetingPerson: found.meetingPerson,
+      meetingAbout: found.meetingAbout,
+      estimateMins: proposal.estimateMins ?? null,
+      legacyFields: {
+        ...(proposal.legacyFields ?? {}),
+        kind: 'meeting',
+        meetingKind: found.meetingKind,
+        actionConfidence: 'high',
+      },
+    };
+  });
+}

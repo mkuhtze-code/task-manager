@@ -4,6 +4,7 @@ import { authenticateClaudeRequest } from '@/lib/claudeAuth';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { assertCanUseMeetings } from '@/lib/billing/serverEntitlements';
 import type { CommitmentKind, CommitmentStatus } from '@/lib/meetingTypes';
+import { normalizeCommitmentDetails } from '@/lib/meetings/commitmentDetails';
 
 export const runtime = 'nodejs';
 
@@ -13,11 +14,13 @@ type CreateBody = {
   status?: CommitmentStatus;
   durationMins?: number;
   startTime?: string | null;
+  plannedDate?: string | null;
   jobId?: string | null;
   locationText?: string | null;
   lat?: number | null;
   lng?: number | null;
   notes?: string | null;
+  details?: unknown;
   participants?: string[];
   requestId?: string;
 };
@@ -78,6 +81,12 @@ export async function POST(req: NextRequest) {
     typeof body.durationMins === 'number' && Number.isFinite(body.durationMins) && body.durationMins > 0 && body.durationMins <= 1440
       ? Math.round(body.durationMins)
       : 60;
+  const plannedDate = body.plannedDate ?? null;
+  if (plannedDate !== null && (typeof plannedDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(plannedDate) || Number.isNaN(Date.parse(`${plannedDate}T00:00:00Z`)))) {
+    return NextResponse.json({ error: 'plannedDate must be a YYYY-MM-DD date or null.' }, { status: 400 });
+  }
+  const checkedDetails = body.details === undefined ? { ok: true as const, value: {} } : normalizeCommitmentDetails(body.details);
+  if (!checkedDetails.ok) return NextResponse.json({ error: checkedDetails.error }, { status: 400 });
   if (body.jobId) {
     const { data: job, error: jobError } = await supabaseAdmin.from('jobs').select('id').eq('id', body.jobId).eq('user_id', auth.userId).maybeSingle();
     if (jobError) return NextResponse.json({ error: 'Could not verify the linked job.' }, { status: 503 });
@@ -89,12 +98,13 @@ export async function POST(req: NextRequest) {
   const participants = Array.isArray(body.participants)
     ? [...new Set(body.participants.filter((name): name is string => typeof name === 'string').map((name) => name.trim()).filter(Boolean))].slice(0, 30)
     : [];
-  const matchesRequest = (existing: { text: string; kind?: string; status?: string; duration_mins: number; start_time: string | null; job_id: string | null; location_text: string | null; lat: number | null; lng: number | null; notes: string | null }) =>
+  const matchesRequest = (existing: { text: string; kind?: string; status?: string; duration_mins: number; start_time: string | null; planned_date?: string | null; job_id: string | null; location_text: string | null; lat: number | null; lng: number | null; notes: string | null }) =>
     existing.text === text &&
     (existing.kind ?? 'meeting') === kind &&
     (existing.status ?? 'scheduled') === status &&
     existing.duration_mins === durationMins &&
     existing.start_time === (body.startTime ?? null) &&
+    (existing.planned_date ?? null) === plannedDate &&
     existing.job_id === (body.jobId ?? null) &&
     existing.location_text === (body.locationText ?? null) &&
     existing.lat === (body.lat ?? null) &&
@@ -107,7 +117,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ id: existing.id, alreadyExisted: true, ...attendeeResult }, { status: 200 });
   };
   if (machineAuth.ok && body.requestId) {
-    const { data: existing, error: lookupError } = await supabaseAdmin.from('meetings').select('id,text,kind,status,duration_mins,start_time,job_id,location_text,lat,lng,notes').eq('user_id', auth.userId).eq('integration_request_id', body.requestId).maybeSingle();
+    const { data: existing, error: lookupError } = await supabaseAdmin.from('meetings').select('id,text,kind,status,duration_mins,start_time,planned_date,job_id,location_text,lat,lng,notes').eq('user_id', auth.userId).eq('integration_request_id', body.requestId).maybeSingle();
     if (lookupError) return NextResponse.json({ error: 'Could not check the existing meeting request.' }, { status: 503 });
     if (existing) return recoverExisting(existing);
   }
@@ -123,6 +133,7 @@ export async function POST(req: NextRequest) {
       status,
       duration_mins: durationMins,
       start_time: body.startTime ?? null,
+      planned_date: plannedDate,
       source: machineAuth.ok ? 'claude' : 'manual',
       integration_request_id: machineAuth.ok ? body.requestId ?? null : null,
       job_id: body.jobId ?? null,
@@ -130,14 +141,15 @@ export async function POST(req: NextRequest) {
       lat: body.lat ?? null,
       lng: body.lng ?? null,
       notes: body.notes ?? null,
+      details: checkedDetails.value,
     })
-    .select('id')
+    .select('*')
     .single();
 
   if (error?.code === '23505' && machineAuth.ok && body.requestId) {
     // Recover the winning insert when two copies of the same MCP request race.
     const { data: existing, error: retryLookupError } = await supabaseAdmin.from('meetings')
-      .select('id,text,kind,status,duration_mins,start_time,job_id,location_text,lat,lng,notes')
+      .select('id,text,kind,status,duration_mins,start_time,planned_date,job_id,location_text,lat,lng,notes')
       .eq('user_id', auth.userId).eq('integration_request_id', body.requestId).maybeSingle();
     if (retryLookupError) return NextResponse.json({ error: 'The meeting request may have been saved, but its result could not be verified.' }, { status: 503 });
     if (existing) return recoverExisting(existing);
@@ -152,8 +164,8 @@ export async function POST(req: NextRequest) {
 
   const attendeeResult = await attachMissingParticipants(auth.userId, data.id, participants);
   if ('conflict' in attendeeResult && attendeeResult.conflict) {
-    return NextResponse.json({ id: data.id, warning: 'The meeting was saved, but attendee state needs review.' }, { status: 201 });
+    return NextResponse.json({ ...data, id: data.id, warning: 'The meeting was saved, but attendee state needs review.' }, { status: 201 });
   }
-  return NextResponse.json({ id: data.id, alreadyExisted: false, ...attendeeResult });
+  return NextResponse.json({ ...data, id: data.id, alreadyExisted: false, ...attendeeResult });
 }
 

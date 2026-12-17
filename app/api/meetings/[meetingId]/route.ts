@@ -15,6 +15,7 @@ type RevisionBody = {
   status?: CommitmentStatus;
   durationMins?: number;
   startTime?: string | null;
+  plannedDate?: string | null;
   jobId?: string | null;
   locationText?: string | null;
   lat?: number | null;
@@ -90,6 +91,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ me
   if (body.startTime !== undefined) {
     if (body.startTime !== null && (typeof body.startTime !== 'string' || !Number.isFinite(Date.parse(body.startTime)))) return NextResponse.json({ error: 'startTime must be a valid date-time or null.' }, { status: 400 });
     patch.start_time = body.startTime;
+  }
+  if (body.plannedDate !== undefined) {
+    if (body.plannedDate !== null && (typeof body.plannedDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(body.plannedDate) || Number.isNaN(Date.parse(`${body.plannedDate}T00:00:00Z`)))) return NextResponse.json({ error: 'plannedDate must be a YYYY-MM-DD date or null.' }, { status: 400 });
+    patch.planned_date = body.plannedDate;
   }
   if (body.jobId !== undefined) {
     if (body.jobId !== null && typeof body.jobId !== 'string') return NextResponse.json({ error: 'jobId must be a job id or null.' }, { status: 400 });

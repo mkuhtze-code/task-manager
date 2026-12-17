@@ -51,6 +51,27 @@ describe('meeting commitment lifecycle', () => {
     expect(model.upcoming).toEqual([]);
   });
 
+  it('shows a day-only meeting on its day with No fixed time and keeps it off today load', () => {
+    const model = buildMeetingsSurfaceModel({
+      meetings: [{ ...baseMeeting, start_time: null, planned_date: '2026-12-05', duration_mins: 30 }],
+      now,
+    });
+    expect(model.today).toHaveLength(1);
+    expect(model.flexible).toEqual([]);
+    expect(model.rows['meeting-1']).toMatchObject({
+      phase: 'today',
+      relativeLine: 'Today · No fixed time',
+    });
+    expect(model.todayLoadMins).toBe(0);
+
+    const future = buildMeetingsSurfaceModel({
+      meetings: [{ ...baseMeeting, id: 'meeting-2', start_time: null, planned_date: '2026-12-08' }],
+      now,
+    });
+    expect(future.upcoming).toHaveLength(1);
+    expect(future.rows['meeting-2']?.relativeLine).toBe('Tue · No fixed time');
+  });
+
   it('keeps no-show commitments in history without treating them as upcoming', () => {
     const model = buildMeetingsSurfaceModel({
       meetings: [{ ...baseMeeting, start_time: null, status: 'no_show' }],

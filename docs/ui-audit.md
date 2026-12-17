@@ -308,3 +308,18 @@ Batch 9 is covered by:
 - All 28 new baselines and the updated baselines were reviewed in light and dark at 360 × 640, 360 × 800 and 1440 × 900 before the final run.
 - Existing `today-capture` audit states at 360 × 640, 360 × 800 and 1440 × 900 in both themes pass; `today-layer.spec.ts` (including the new full-height scroll and last-card clearance test), `app-frame.spec.ts`, `meetings-layer.spec.ts` (28 tests), `calendar-layer.spec.ts` and `calendar-connections-incoming.spec.ts` pass.
 - Typecheck, unit tests, production build and repository CI checks.
+
+## Batch 5 — Capture meetings and day-only commitments
+
+Files: `components/CaptureSheet.tsx`, `components/meetings/MeetingEditSheet.tsx`, `components/meetings/MeetingsInstrument.tsx`, `components/instrument/SurfaceInstrument.tsx`, `app/meetings/page.tsx`, `components/today/TodayPage.tsx`, `components/today/SelectedDayView.tsx`.
+
+Checked at 360 × 800, 360 × 640 and 1440 × 900, light and dark. States: capture review card with meeting fields, day-only meeting with no time, timed meeting, date/time edit sheet, enabled and disabled primary action.
+
+| Where | Control | Looks like now | Meant to do | Result |
+| --- | --- | --- | --- | --- |
+| Today capture review card | Kind, Meeting title, Person, About, Day, Time, Job | Labelled fields on the same bordered card as tasks; Time empty shows “No fixed time”. | Review and change the one meeting before Add. | Pass. |
+| Meetings desktop header | Capture on Today | Primary link in the shared instrument header. | Open Today with Capture open. | Pass. |
+| Meetings phone | Shared Capture control | Same control and position as Today. | Open Capture without a Meetings entry form. | Pass. |
+| Commitment edit sheet (`MeetingEditSheet`) | Date and Time (optional) | Two bordered controls; an empty Time keeps the day-only state. | Edit a meeting from Today or Meetings; adding a time makes it timed. | Pass. |
+| Today and Meetings day-only row | No fixed time | Quiet label where a clock time normally sits. | Show a day-only meeting on its day without a fixed clock time. | Pass. |
+| Day-only capacity | Day-only commitments | No capacity subtraction and no unplaced fixed block. | Keep day-only meetings out of fixed-time capacity maths. | Pass. |

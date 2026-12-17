@@ -1118,3 +1118,44 @@ for (const theme of ['light', 'dark'] as const) {
     });
   });
 }
+
+test('phone: a clear call phrase reviews as one meeting and saves day-only with brief and person', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await installFixtures(page);
+  await preparePage(page, 'light');
+  let posted: Record<string, unknown> | null = null;
+  await page.route('**/api/meetings', async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    posted = route.request().postDataJSON() as Record<string, unknown>;
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        id: 'meeting-capture-1', text: 'Call Sam', kind: 'call', start_time: null,
+        planned_date: '2026-03-03', details: { brief: 'the fence' }, updated_at: '2026-03-02T09:00:00.000Z',
+      }),
+    });
+  });
+  await gotoSurface(page, '/app');
+  await page.locator('.today-period-board__task-row').first().waitFor({ timeout: 20000 });
+  await page.locator('[data-testid="surface-capture-primary"]').click();
+  await page.locator('.capture-sheet').waitFor();
+  await page.getByLabel('Capture your thoughts').fill('remind me to call Sam tomorrow about the fence');
+  await page.locator('.capture-dock-btn').click();
+  await page.locator('.capture-review-item').first().waitFor({ timeout: 15000 });
+  await expect(page.getByLabel(/^Kind for/)).toHaveValue('call');
+  await expect(page.getByLabel(/^Meeting title for/)).toHaveValue('Call Sam');
+  await expect(page.getByLabel(/^Person for/)).toHaveValue('Sam');
+  await expect(page.getByLabel(/^About for/)).toHaveValue('the fence');
+  await expect(page.getByLabel(/^Day for/)).toHaveValue('2026-03-03');
+  await expect(page.getByLabel(/^Time for/)).toHaveValue('');
+  await expect(page.getByText('No fixed time')).toBeVisible();
+  await settle(page);
+  await expect(page).toHaveScreenshot('capture-meeting-review-phone-light.png');
+  await page.getByRole('button', { name: 'Add selected to Today (1)' }).click();
+  await expect.poll(() => posted).not.toBeNull();
+  expect(posted).toMatchObject({
+    text: 'Call Sam', kind: 'call', durationMins: 30, startTime: null,
+    plannedDate: '2026-03-03', details: { brief: 'the fence' }, participants: ['Sam'],
+  });
+});

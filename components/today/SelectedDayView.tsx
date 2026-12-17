@@ -106,7 +106,7 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
           ? `status.neq.done,and(completed_at.gte.${startIso},completed_at.lt.${endIso})`
           : `surface_date.eq.${date},due_date.eq.${date},and(completed_at.gte.${startIso},completed_at.lt.${endIso})`
         ).order('order_index', { ascending: true }),
-        supabase.from('meetings').select('id,text,start_time,duration_mins,source,job_id').eq('user_id', userId).or(future
+        supabase.from('meetings').select('id,text,kind,status,start_time,planned_date,duration_mins,source,job_id,location_text').eq('user_id', userId).or(future
           ? `start_time.is.null,and(start_time.gte.${horizonStartIso},start_time.lt.${queryEndIso})`
           : `start_time.is.null,and(start_time.gte.${startIso},start_time.lt.${endIso})`
         ),
@@ -179,7 +179,7 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
         const dayEnd = localDayStart(addCalendarDays(dayDate, 1));
         const dayMeetings = meetings.filter((meeting) => meeting.start_time
           ? localDateStr(new Date(meeting.start_time)) === dayDate
-          : dayDate === todayDate);
+          : meeting.planned_date ? meeting.planned_date.slice(0, 10) === dayDate : dayDate === todayDate);
         const dayEvents = calendarEvents.filter((event) =>
           new Date(event.end_at).getTime() > dayStart.getTime() &&
           new Date(event.start_at).getTime() < dayEnd.getTime()
@@ -205,7 +205,7 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
             return { start: taskStart, end: new Date(taskStart.getTime() + Math.max(0, task.estimate_mins - task.logged_mins) * 60000) };
           });
         const untimedManualMins = dayMeetings
-          .filter((meeting) => meeting.source !== 'outlook' && !meeting.start_time)
+          .filter((meeting) => meeting.source !== 'outlook' && !meeting.start_time && !meeting.planned_date)
           .reduce((total, meeting) => total + Math.max(0, meeting.duration_mins || 0), 0);
         const availability = computeAvailability({
           now: planStart,
@@ -253,7 +253,7 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
         const dayEnd = localDayStart(addCalendarDays(date, 1));
         const dayMeetings = meetings.filter((meeting) => meeting.start_time
           ? localDateStr(new Date(meeting.start_time)) === date
-          : date === todayDate);
+          : meeting.planned_date ? meeting.planned_date.slice(0, 10) === date : date === todayDate);
         const dayEvents = calendarEvents.filter((event) =>
           new Date(event.end_at).getTime() > dayStart.getTime() &&
           new Date(event.start_at).getTime() < dayEnd.getTime()
@@ -395,9 +395,11 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
 
       const toCommitmentItem = (item: DayObjectCommitment): DayItem => {
         const activity = item.kind === 'travel' ? activities.find((row) => `travel-${row.id}` === item.id) : null;
-        const time = item.all_day ? 'All day' : item.scheduled || new Date(item.start_at).getTime() !== new Date(item.end_at).getTime()
-          ? clockLabel(item.start_at)
-          : null;
+        const time = !item.scheduled && item.kind === 'meeting'
+          ? 'No fixed time'
+          : item.all_day ? 'All day' : item.scheduled || new Date(item.start_at).getTime() !== new Date(item.end_at).getTime()
+            ? clockLabel(item.start_at)
+            : null;
         return {
           id: item.id,
           title: item.title,

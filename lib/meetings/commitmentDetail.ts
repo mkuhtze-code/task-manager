@@ -134,6 +134,13 @@ function durationText(mins: number): string {
   return m ? `${h}h ${m}m` : `${h}h`;
 }
 
+function localYmd(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 function sameLocalDay(a: Date, b: Date): boolean {
   return (
     a.getFullYear() === b.getFullYear() &&
@@ -145,11 +152,23 @@ function sameLocalDay(a: Date, b: Date): boolean {
 function stateLabelFor(input: {
   phase: CommitmentPhase;
   startTime: string | null;
+  plannedDate?: string | null;
   durationMins: number;
   now: Date;
 }): string {
   const { phase, durationMins, now } = input;
-  if (phase === 'unscheduled') return 'No fixed time';
+  if (phase === 'unscheduled') {
+    if (input.plannedDate && /^\d{4}-\d{2}-\d{2}$/.test(input.plannedDate)) {
+      const today = localYmd(now);
+      if (input.plannedDate === today) return 'Today · No fixed time';
+      const tomorrow = new Date(now);
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      if (input.plannedDate === localYmd(tomorrow)) return 'Tomorrow · No fixed time';
+      const d = new Date(`${input.plannedDate}T12:00:00`);
+      return `${d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} · No fixed time`;
+    }
+    return 'No fixed time';
+  }
   if (phase === 'done') return 'Done';
   if (phase === 'no_show') return 'No-show';
   if (phase === 'cancelled') return 'Cancelled';
@@ -190,6 +209,7 @@ type BuildInput = {
   kind: string | null | undefined;
   status: string | null | undefined;
   startTime: string | null;
+  plannedDate?: string | null;
   durationMins: number;
   now: Date;
   details?: CommitmentDetails | null;
@@ -405,6 +425,7 @@ export function buildCommitmentPlan(input: BuildInput): CommitmentPlan {
   const stateLabel = stateLabelFor({
     phase,
     startTime: input.startTime,
+    plannedDate: input.plannedDate ?? null,
     durationMins: input.durationMins,
     now: input.now,
   });
