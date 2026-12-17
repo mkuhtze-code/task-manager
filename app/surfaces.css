@@ -7844,12 +7844,12 @@ a.selected-day-item:focus-visible {
   color: var(--steel);
 }
 
-.desk-workspace__inspector-toolbar {
+aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .desk-workspace__inspector-toolbar {
   flex: 0 0 auto;
   min-height: 44px;
   padding: 0 8px 0 12px;
 }
-.desk-workspace__inspector-toolbar button {
+aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .desk-workspace__inspector-toolbar button {
   width: 44px;
   height: 44px;
   border: 1px solid var(--line);
