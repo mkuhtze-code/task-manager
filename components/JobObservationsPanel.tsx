@@ -200,18 +200,7 @@ export default function JobObservationsPanel(props: {
     >
       <button
         type="button"
-        className="job-group-label ins-detail-section__header"
-        style={{
-          background: 'none',
-          border: 'none',
-          padding: 0,
-          cursor: 'pointer',
-          width: '100%',
-          textAlign: 'left',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-        }}
+        className="job-group-label ins-detail-section__header job-group-toggle"
         onClick={() =>
           setCollapsed((current) => !current)
         }
@@ -300,11 +289,7 @@ export default function JobObservationsPanel(props: {
                             display: 'block',
                             fontSize: 13,
                             lineHeight: 1.4,
-                            overflow: 'hidden',
-                            textOverflow:
-                              'ellipsis',
-                            whiteSpace:
-                              'nowrap',
+                            overflowWrap: 'anywhere',
                           }}
                         >
                           {previewLabel(

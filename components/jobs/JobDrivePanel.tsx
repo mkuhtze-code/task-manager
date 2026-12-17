@@ -336,7 +336,7 @@ export default function JobDrivePanel({ jobId }: { jobId: string }) {
                   </span>
                   <a href={driveFolderUrl(link.drive_folder_id)} target="_blank" rel="noreferrer">Open folder in Drive</a>
                 </div>
-                <button type="button" className="job-drive-panel__action" disabled={busy} onClick={() => void unlink(link.id)}>Unlink</button>
+                <button type="button" className="job-drive-panel__action job-drive-panel__action--danger" disabled={busy} onClick={() => void unlink(link.id)}>Unlink</button>
 
                 <div className="job-drive-panel__contents">
                   <div className="job-drive-panel__contents-head">
