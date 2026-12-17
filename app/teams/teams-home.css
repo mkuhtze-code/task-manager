@@ -553,3 +553,26 @@
     padding: 18px;
   }
 }
+
+/* Desktop: Teams home uses the shared content width and two columns of cards. */
+@media (min-width: 1280px) {
+  .teams-portal > .app-header {
+    width: 100%;
+    max-width: calc(var(--desktop-content-max) + 24px);
+  }
+
+  .teams-home {
+    width: min(var(--desktop-content-max), 100%);
+  }
+
+  .teams-home__board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 16px 18px;
+  }
+
+  .teams-home__board > .teams-home__hero,
+  .teams-home__board > .teams-home__stats {
+    grid-column: 1 / -1;
+  }
+}

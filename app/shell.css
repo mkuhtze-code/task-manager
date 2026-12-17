@@ -632,7 +632,7 @@ body[data-gear-open="true"] .surface-capture-fab {
   grid-template-columns: 224px minmax(420px, 1fr) 320px;
 }
 
-@media (min-width: 1100px) and (max-width: 1439px) {
+@media (min-width: 1100px) and (max-width: 1279px) {
   .desk-workspace[data-has-navigator="true"] {
     grid-template-columns: 196px minmax(0, 1fr);
   }
@@ -679,7 +679,7 @@ body[data-gear-open="true"] .surface-capture-fab {
 /* Workspace viewport bounding — at wide desktop the three panes own their scroll
    instead of the document growing with their content. Narrower layouts keep
    document scrolling until the stacked inspector is visually accepted. */
-@media (min-width: 1440px) {
+@media (min-width: 1280px) {
   .desk-shell {
     height: 100dvh;
     overflow: hidden;
@@ -1277,7 +1277,7 @@ body[data-gear-open="true"] .surface-capture-fab {
   cursor: pointer;
 }
 
-@media (min-width: 1100px) and (max-width: 1439px) {
+@media (min-width: 1100px) and (max-width: 1279px) {
   .desk-workspace[data-has-navigator="true"][data-inspector-open="true"] {
     grid-template-columns: 196px minmax(0, 1fr);
   }
@@ -1354,5 +1354,133 @@ body[data-gear-open="true"] .surface-capture-fab {
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: auto;
+  }
+}
+
+/* Shared desktop type scale for the three-pane workspaces. The register and
+   inspector stay compact next to the canvas, but wide desktop type is no
+   longer fine print (9-11px) on a 1440+ monitor. */
+@media (min-width: 1440px) {
+  .desk-job-navigator__eyebrow,
+  .desk-job-inspector__eyebrow,
+  .desk-jobs-register__heading > span,
+  .desk-jobs-overview__heading > span,
+  .desk-meetings-register__heading > span,
+  .desk-meetings-overview__heading > span,
+  .desk-meeting-navigator__heading > span,
+  .desk-meeting-inspector__heading > span,
+  .desk-travel-register__heading > span,
+  .desk-travel-overview__heading > span,
+  .desk-trip-navigator__heading > span,
+  .desk-trip-inspector__heading > span,
+  .job-drive-panel__contents-head > span {
+    font-size: var(--desktop-label);
+  }
+
+  .desk-job-navigator__job-meta,
+  .desk-job-navigator__sections a,
+  .desk-job-navigator__sections button,
+  .desk-job-inspector__section h2 span,
+  .desk-job-inspector__meeting span,
+  .desk-job-inspector__empty,
+  .desk-jobs-register__heading small,
+  .desk-jobs-register__search span,
+  .desk-jobs-register__date > button,
+  .desk-jobs-register__filters button,
+  .desk-jobs-register__count,
+  .desk-jobs-overview__metrics span,
+  .desk-job-inspector__tabs button,
+  .desk-meetings-register__heading small,
+  .desk-meetings-register__search span,
+  .desk-meetings-register__date > span,
+  .desk-meetings-register__filters button,
+  .desk-meetings-overview__metrics span,
+  .desk-meeting-inspector__metrics span,
+  .desk-meeting-inspector__tabs button,
+  .desk-meeting-inspector__body p,
+  .desk-meeting-inspector__body small,
+  .desk-meeting-inspector__action span,
+  .desk-meeting-inspector__action small,
+  .desk-travel-register__heading small,
+  .desk-trip-navigator__heading small,
+  .desk-travel-register__search span,
+  .desk-travel-register__date > span,
+  .desk-travel-register__filters button,
+  .desk-travel-register__count,
+  .desk-travel-overview__metrics span,
+  .desk-trip-inspector__metrics span,
+  .desk-trip-navigator__day-number,
+  .desk-trip-inspector__stop > span {
+    font-size: var(--desktop-label);
+  }
+
+  .desk-job-navigator__job-name,
+  .desk-job-inspector__meeting strong,
+  .desk-job-inspector__section h2,
+  .desk-jobs-register__item-copy strong,
+  .desk-jobs-overview__section h2,
+  .desk-jobs-overview__section p,
+  .desk-jobs-overview__hint,
+  .desk-meetings-register__item strong,
+  .desk-meeting-navigator__item strong,
+  .desk-meetings-register__item small,
+  .desk-meeting-navigator__item small,
+  .desk-meetings-register__item-meta,
+  .desk-meetings-overview__section h2,
+  .desk-meeting-inspector__body h2,
+  .desk-meetings-overview__section p,
+  .desk-meeting-navigator__sections a,
+  .desk-meeting-navigator__sections button,
+  .desk-travel-register__item-copy strong,
+  .desk-travel-register__item-copy small,
+  .desk-trip-navigator__day-copy strong,
+  .desk-trip-navigator__day-copy small,
+  .desk-travel-overview__section h2,
+  .desk-trip-inspector__section h2,
+  .desk-travel-overview__section p,
+  .desk-trip-inspector__section p,
+  .desk-trip-inspector__stop strong,
+  .desk-trip-inspector__stop small,
+  .desk-trip-navigator__footer span,
+  .desk-trip-navigator__footer strong {
+    font-size: var(--desktop-meta);
+  }
+
+  .desk-jobs-register__search input,
+  .desk-meetings-register__search input,
+  .desk-travel-register__search input,
+  .desk-jobs-register__item-copy small,
+  .desk-job-inspector__meeting strong,
+  .desk-meetings-overview__section a,
+  .desk-meeting-inspector__body a,
+  .desk-travel-overview__section a,
+  .desk-travel-register__create {
+    font-size: var(--desktop-body);
+  }
+
+  .desk-jobs-register__heading strong,
+  .desk-jobs-overview__heading strong,
+  .desk-meetings-register__heading strong,
+  .desk-meetings-overview__heading strong,
+  .desk-meeting-navigator__heading strong,
+  .desk-meeting-inspector__heading strong,
+  .desk-travel-register__heading strong,
+  .desk-travel-overview__heading strong,
+  .desk-trip-navigator__heading strong,
+  .desk-trip-inspector__heading strong {
+    font-size: 16px;
+  }
+
+  /* Larger desktop names wrap instead of clipping inside the register rail. */
+  .desk-job-navigator__job-name,
+  .desk-jobs-register__item-copy strong,
+  .desk-meetings-register__item strong,
+  .desk-meeting-navigator__item strong,
+  .desk-travel-register__item-copy strong,
+  .desk-trip-navigator__day-copy strong {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 }

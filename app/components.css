@@ -1920,3 +1920,36 @@ html[data-dokkit-splash-seen="1"] .dokkit-splash-backdrop {
 .job-row-gesture { display: contents; }
 .today-period-board__task-row,
 .today-period-board__all-day-work-item { touch-action: pan-y; }
+
+/* Desktop: the running timer is one compact line, not a full-height bar. */
+@media (min-width: 960px) {
+  .desk-main .dokkit-player-inner {
+    min-height: 34px;
+    padding: 0 16px;
+    gap: 6px;
+  }
+  .desk-main .dokkit-player-copy {
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .desk-main .dokkit-player-title {
+    overflow: hidden;
+    font-size: 12.5px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .desk-main .dokkit-player-meta { font-size: 10.5px; }
+  .desk-main .dokkit-player-stop { width: 28px; height: 28px; }
+  .desk-main .dokkit-player-track { height: 1px; }
+}
+
+/* Desktop edit dialogs use one shared, wider panel size. */
+@media (min-width: 768px) {
+  .capture-sheet.new-job-sheet,
+  .capture-sheet.new-meeting-sheet {
+    width: min(var(--desktop-sheet-width, 680px), 100%);
+    max-width: min(var(--desktop-sheet-width, 680px), 100%);
+    max-height: min(88dvh, 860px);
+    padding: 24px;
+  }
+}
