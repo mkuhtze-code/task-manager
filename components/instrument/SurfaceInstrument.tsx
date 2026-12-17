@@ -1,8 +1,9 @@
 'use client';
 import type { ReactNode } from 'react';
+import Link from 'next/link';
 export type SurfaceInstrumentProps = {
  surface:'jobs'|'meetings'|'travel'; kicker:string; title:string; signal:ReactNode; signalLabel:string;
- meta?:ReactNode; metaAttention?:boolean; primaryLabel?:string; primaryTestId?:string; signalTestId?:string; readoutTestId?:string; activeCount?:number; upcomingCount?:number; onPrimary?:()=>void; testId:string;
+ meta?:ReactNode; metaAttention?:boolean; primaryLabel?:string; primaryHref?:string; primaryTestId?:string; signalTestId?:string; readoutTestId?:string; activeCount?:number; upcomingCount?:number; onPrimary?:()=>void; testId:string;
 };
 /** Single production header owner for Jobs, Meetings and Travel on mobile and desktop. */
 export default function SurfaceInstrument(p:SurfaceInstrumentProps) {
@@ -11,6 +12,6 @@ export default function SurfaceInstrument(p:SurfaceInstrumentProps) {
    <div className="ins-surface-instrument__identity"><p className="ins-surface-instrument__eyebrow">{p.kicker}</p><h1>{p.title}</h1></div>
    <div className="ins-surface-instrument__readout" aria-live="polite" data-testid={p.readoutTestId}><span className="ins-surface-instrument__readout-label">{p.signalLabel}</span><strong className="ins-surface-instrument__signal" data-testid={p.signalTestId}>{p.signal}</strong>{p.meta?<span className="ins-surface-instrument__meta" data-attention={p.metaAttention?'true':'false'}>{p.meta}</span>:null}</div>
   </div>
-  <div className="ins-surface-instrument__command"><span className="ins-surface-instrument__command-context">{p.surface==='jobs'?'WORK REGISTER':p.surface==='meetings'?'CONVERSATION RECORD':'MOVEMENT PLAN'}</span>{p.onPrimary&&p.primaryLabel?<button type="button" className="btn-steel ins-surface-instrument__action" onClick={p.onPrimary} data-testid={p.primaryTestId}><span aria-hidden="true">+</span>{p.primaryLabel}</button>:null}</div>
+  <div className="ins-surface-instrument__command"><span className="ins-surface-instrument__command-context">{p.surface==='jobs'?'WORK REGISTER':p.surface==='meetings'?'CONVERSATION RECORD':'MOVEMENT PLAN'}</span>{p.primaryHref&&p.primaryLabel?<Link href={p.primaryHref} className="btn-steel ins-surface-instrument__action" data-testid={p.primaryTestId}>{p.primaryLabel}</Link>:p.onPrimary&&p.primaryLabel?<button type="button" className="btn-steel ins-surface-instrument__action" onClick={p.onPrimary} data-testid={p.primaryTestId}><span aria-hidden="true">+</span>{p.primaryLabel}</button>:null}</div>
  </section>;
 }

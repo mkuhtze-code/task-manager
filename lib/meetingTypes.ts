@@ -15,6 +15,8 @@ export type Meeting = {
   text: string;
   duration_mins: number;
   start_time: string | null;
+  /** Optional local day (YYYY-MM-DD) for a day-only commitment with no clock time. */
+  planned_date?: string | null;
   source: MeetingSource;
   created_at: string;
   // Optional relationship to the Job the meeting was about. Same contract as

@@ -188,6 +188,18 @@ const SelectedDayView = dynamic(() => import('@/components/today/SelectedDayView
 /** Authenticated Today surface — mounted only after authReady && session. */
 
 /** Phase 5 context for V3 duration conditioning (job / place / hour). */
+function localMeetingStartIso(date: string | null, time: string | null): string | null {
+  if (!date || !time) return null;
+  const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  const timeMatch = /^(\d{1,2}):(\d{2})$/.exec(time.trim());
+  if (!dateMatch || !timeMatch) return null;
+  const value = new Date(
+    Number(dateMatch[1]), Number(dateMatch[2]) - 1, Number(dateMatch[3]),
+    Number(timeMatch[1]), Number(timeMatch[2]), 0, 0,
+  );
+  return Number.isFinite(value.getTime()) ? value.toISOString() : null;
+}
+
 function makeLocalTaskId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();
@@ -266,8 +278,13 @@ export function TodayPage() {
   // The push email opens Today with ?task=<id>. Read it after mount so server
   // and client markup match, then scroll the pushed row into view once loaded.
   useEffect(() => {
-    const id = new URLSearchParams(window.location.search).get('task');
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get('task');
     if (id) setFocusTaskId(id);
+    if (params.get('capture') === '1') {
+      setCaptureOrigin(null);
+      setCaptureOpen(true);
+    }
   }, []);
 
   useEffect(() => {
@@ -880,7 +897,7 @@ export function TodayPage() {
     nextDay.setDate(nextDay.getDate() + 1);
     const meetingsPromise = supabase
       .from('meetings')
-      .select('id, text, kind, status, duration_mins, start_time, source, job_id, location_text, lat, lng, notes, updated_at')
+      .select('id, text, kind, status, duration_mins, start_time, planned_date, source, job_id, location_text, lat, lng, notes, details, updated_at')
       .or(
         `start_time.is.null,and(start_time.gte.${dayStart.toISOString()},start_time.lt.${nextDay.toISOString()})`
       );
@@ -889,7 +906,7 @@ export function TodayPage() {
     horizonEnd.setDate(horizonEnd.getDate() + 14);
     const futureMeetingsPromise = supabase
       .from('meetings')
-      .select('id, text, kind, status, duration_mins, start_time, source, job_id, location_text')
+      .select('id, text, kind, status, duration_mins, start_time, planned_date, source, job_id, location_text')
       .gte('start_time', nextDay.toISOString())
       .lt('start_time', horizonEnd.toISOString())
       .neq('source', 'outlook');
@@ -2954,8 +2971,30 @@ export function TodayPage() {
   // Today is the integrator: manual meetings and calendar commitments are
   // represented together so the day shows the same time object the Meetings
   // surface owns, rather than silently treating meetings as capacity only.
+  const dayOnlyCommitments = todayMeetings
+    .filter((meeting) => meeting.source !== 'outlook' && !meeting.start_time && meeting.planned_date === todayStr)
+    .map((meeting) => {
+      const noon = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0, 0, 0).toISOString();
+      return {
+        id: `meeting-${meeting.id}`,
+        recordId: meeting.id,
+        title: meeting.text.trim() || 'Commitment',
+        start_at: noon,
+        end_at: noon,
+        all_day: false,
+        href: `/meetings/${meeting.id}`,
+        kind: 'meeting' as const,
+        status: meeting.status ?? 'scheduled',
+        detail: meeting.location_text ?? null,
+        jobLabel: meeting.job_id ? jobs.find((job) => job.id === meeting.job_id)?.name ?? null : null,
+        commitmentType: meeting.kind ?? 'meeting',
+        scheduled: false,
+        timeLabel: 'No fixed time',
+      };
+    });
   const activeCommitments = [
     ...deriveActiveCommitments({ calendarEvents, todayMeetings, jobs, now }),
+    ...dayOnlyCommitments,
     ...travelDayCommitments.display,
   ].sort((a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime());
 
@@ -3200,7 +3239,7 @@ export function TodayPage() {
         id: `manual-${meeting.id}`,
         recordId: meeting.id,
         title: meeting.text.trim() || 'Commitment',
-        timeLabel: fmtMins(meeting.duration_mins),
+        timeLabel: meeting.planned_date ? 'No fixed time' : fmtMins(meeting.duration_mins),
         editable: Boolean(meeting.updated_at),
       })),
   ];
@@ -3597,6 +3636,46 @@ export function TodayPage() {
             jobName: jobs.find((j) => j.id === t.job_id)?.name ?? null,
           }))}
           addTaskWithOverrides={async (o) => await addTask(o)}
+          createMeeting={async (meeting) => {
+            if (!session?.user?.id) throw new Error('Sign in to save a meeting.');
+            const dayOnly = Boolean(meeting.date && !meeting.time);
+            const startTime = dayOnly ? null : localMeetingStartIso(meeting.date, meeting.time);
+            const plannedDate = dayOnly ? meeting.date : null;
+            const result = await authedFetch('/api/meetings', {
+              text: meeting.text,
+              kind: meeting.kind,
+              durationMins: 30,
+              startTime,
+              plannedDate,
+              jobId: meeting.jobId,
+              locationText: meeting.locationText,
+              notes: null,
+              details: meeting.about ? { brief: meeting.about } : {},
+              participants: meeting.person ? [meeting.person] : [],
+            });
+            if (!result?.id) throw new Error(result?.error || 'Could not save this meeting.');
+            const saved = result as Partial<Meeting> & { id: string };
+            const row: Meeting = {
+              id: saved.id,
+              text: saved.text ?? meeting.text,
+              kind: saved.kind ?? meeting.kind,
+              status: saved.status ?? 'scheduled',
+              duration_mins: saved.duration_mins ?? 30,
+              start_time: saved.start_time ?? startTime,
+              planned_date: saved.planned_date ?? plannedDate,
+              source: 'manual',
+              job_id: saved.job_id ?? meeting.jobId,
+              location_text: saved.location_text ?? meeting.locationText,
+              lat: saved.lat ?? null,
+              lng: saved.lng ?? null,
+              notes: saved.notes ?? null,
+              details: saved.details ?? (meeting.about ? { brief: meeting.about } : {}),
+              updated_at: saved.updated_at ?? new Date().toISOString(),
+            };
+            setMeetings((current) => [row, ...current.filter((item) => item.id !== row.id)]);
+            refreshDayModel();
+            return row.id;
+          }}
           supportsCaptureUpdates={true}
           remainingMinsToday={Math.max(0, minutesLeftToday - remainingWorkMins)}
           dockMeetings={[
