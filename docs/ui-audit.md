@@ -329,7 +329,8 @@ Batch 5 is covered by:
 - Browser tests in `tests/visual/jobs-capture.spec.ts` (`jobs-capture` project): 14 tests checking Jobs at 360 × 800, 360 × 640 and 1440 × 900 in light and dark for 44 × 44 targets, screen-edge fit, overflow, clipped text, labels, borders, focus indicators, disabled styles, danger styling and confirmations; states cover the Jobs list (open, Done, All), New job sheet and validation, Job detail Tasks, expanded task card, Task detail sheet and desktop pane, JobSwitcher, Travel popover, Evidence and Files, Drive, More and Connections, Ashworth Tasks with Done open, Evidence and More, Job edit sheet and validation, desktop inspector tabs, empty register, filtered-empty list, load error, empty job detail and missing job error.
 - Focused checks for focus rings on the list, job detail, New job sheet and Job edit sheet; disabled Create folder; danger styling and confirmations for Delete job, Remove file, Delete folder and Unlink; and site-day links rendering in More and Connections.
 - Visual baselines in `tests/visual/__screenshots__/jobs-capture.spec.ts/`: 38 images — Jobs list, New job, Job detail Tasks, Done, Evidence, Drive, More, Job edit and empty job detail at 360px and 1440px in light and dark (36), plus the JobSwitcher at 360px in light and dark (2). All were reviewed at both widths and themes.
-- Existing `jobs-layer.spec.ts` checks and baselines remain passing.
+- Existing `jobs-layer.spec.ts` checks and baselines remain passing after the four list/detail baselines were refreshed for the fixed controls.
+- Updated and reviewed the six `surfaces.spec.ts` jobs baselines (`jobs-{light,dark}-{360,900,1440}.png`) for the fixed list controls.
 - Typecheck, lint, unit tests, production build and repository CI checks.
 
 Batch 6 is covered by:
