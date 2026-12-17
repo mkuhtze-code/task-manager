@@ -1,0 +1,20 @@
+{
+  "backdrop": {
+    "x": 0,
+    "y": 0,
+    "w": 1920,
+    "h": 1080,
+    "pos": "fixed",
+    "z": "10000"
+  },
+  "dialog": {
+    "x": 680,
+    "y": 140,
+    "w": 560,
+    "h": 620
+  },
+  "chain": [
+    "desk-sidebar desk-sidebar-settings transform=none filter=none contain=none overflow=auto",
+    "desk-shell transform=none filter=none contain=none overflow=hidden"
+  ]
+}
