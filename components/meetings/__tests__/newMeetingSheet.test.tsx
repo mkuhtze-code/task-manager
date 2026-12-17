@@ -163,6 +163,22 @@ describe('NewMeetingSheet behaviour', () => {
       participants: ['Sam', 'sam@example.com', 'Jamie'],
     });
     expect(payload.startTime).toMatch(/^2026-12-17T14:00/);
+    expect(payload.plannedDate).toBeNull();
+  });
+
+  it('submits a day-only meeting with the chosen day and no start time', () => {
+    const onCreate = vi.fn();
+    renderSheet({ initialDate: '2026-12-19', onCreate });
+    fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'Call Sam' } });
+    fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'call' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add call' }));
+    expect(onCreate).toHaveBeenCalledTimes(1);
+    expect(onCreate.mock.calls[0][0]).toMatchObject({
+      text: 'Call Sam',
+      kind: 'call',
+      startTime: null,
+      plannedDate: '2026-12-19',
+    });
   });
 
   it('shows the smart parse preview, fills the When summary and resolves a job', () => {

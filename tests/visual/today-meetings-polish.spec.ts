@@ -233,7 +233,7 @@ for (const theme of ['light', 'dark'] as const) {
         expect(top.pillPosition).toBe('fixed');
         expect(Math.abs((top.workspaceBottom ?? 0) - top.viewportHeight)).toBeLessThanOrEqual(1.5);
         expect(top.pillBottom ?? 0).toBeLessThanOrEqual((top.dockTop ?? top.viewportHeight) + 1);
-        await expect(page.locator('[data-testid="surface-capture-primary"]')).toContainText('Capture');
+        await expect(page.locator('[data-testid="surface-capture-primary"]')).toContainText('Add meeting');
 
         const controls = await page.evaluate(() => {
           const selectors = [
@@ -272,6 +272,8 @@ for (const theme of ['light', 'dark'] as const) {
         });
         expect(clipped).toEqual([]);
       } else {
+        await expect(page.locator('[data-testid="meetings-add-primary"]')).toBeVisible();
+        await expect(page.locator('[data-testid="meetings-add-primary"]')).toContainText('Add meeting');
         await expect(page.locator('[data-testid="meetings-capture-link"]')).toBeVisible();
         await expect(page.locator('[data-testid="meetings-capture-link"]')).toHaveText('Capture on Today');
         await expect(page.locator('[data-testid="surface-capture-primary"]')).toHaveCount(0);

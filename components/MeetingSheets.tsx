@@ -22,6 +22,7 @@ export type NewMeetingPayload = {
   kind: CommitmentKind;
   durationMins: number;
   startTime: string | null;
+  plannedDate: string | null;
   jobId: string | null;
   locationText: string | null;
   lat: number | null;
@@ -161,11 +162,13 @@ export function NewMeetingSheet(props: {
     const finalFacets = resolveMeetingSubmitFacets(
       preview, dateInput, timeInput, prefilled.current.date, prefilled.current.time,
     );
+    const startTime = finalFacets.clock ? combineDateAndTime(finalFacets.date, finalFacets.clock) : null;
     onCreate({
       text: title,
       kind,
       durationMins: mins,
-      startTime: combineDateAndTime(finalFacets.date, finalFacets.clock),
+      startTime,
+      plannedDate: startTime ? null : finalFacets.date,
       jobId,
       locationText: locationText.trim() || null,
       lat: coords?.lat ?? null,
