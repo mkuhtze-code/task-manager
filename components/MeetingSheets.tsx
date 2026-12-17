@@ -13,7 +13,7 @@ import MicButton from '@/components/MicButton';
 import { textForCaptureField } from '@/hooks/useCaptureSpeech';
 import { processCaptureSpeech } from '@/lib/speech';
 import { AudioNote, PhotoImage } from '@/components/MediaRender';
-import { CloseIcon, MapPinIcon, TrashIcon } from '@/components/icons';
+import { ChevronIcon, CloseIcon, MapPinIcon, TrashIcon } from '@/components/icons';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
 
@@ -29,6 +29,49 @@ export type NewMeetingPayload = {
   notes: string;
   participants: string[];
 };
+
+const KIND_LABELS: Record<CommitmentKind, string> = {
+  appointment: 'Appointment',
+  meeting: 'Meeting',
+  call: 'Call',
+  inspection: 'Inspection',
+  event: 'Event',
+  booking: 'Booking',
+  other: 'Commitment',
+};
+
+const KIND_OPTIONS: CommitmentKind[] = ['meeting', 'appointment', 'call', 'inspection', 'booking', 'event', 'other'];
+
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** Show a stored YYYY-MM-DD date as "17 Dec 2026". */
+function formatSheetDate(value: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return value;
+  const month = SHORT_MONTHS[Number(match[2]) - 1];
+  if (!month) return value;
+  return `${Number(match[3])} ${month} ${match[1]}`;
+}
+
+/** Show an input HH:MM time as "2 pm" or "2:30 pm". */
+function formatSheetTime(value: string): string {
+  const match = /^(\d{1,2}):(\d{2})/.exec(value);
+  if (!match) return value;
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (!Number.isFinite(hours) || !Number.isFinite(minutes)) return value;
+  const suffix = hours >= 12 ? 'pm' : 'am';
+  const hour12 = hours % 12 === 0 ? 12 : hours % 12;
+  return minutes === 0 ? `${hour12} ${suffix}` : `${hour12}:${String(minutes).padStart(2, '0')} ${suffix}`;
+}
+
+/** Show a minute count as "30 min" or "1 hr 30 min". */
+function formatSheetDuration(mins: number): string {
+  if (mins < 60) return `${mins} min`;
+  const hours = Math.floor(mins / 60);
+  const minutes = mins % 60;
+  return minutes ? `${hours} hr ${minutes} min` : `${hours} hr`;
+}
 
 // Record a meeting the way the user thinks: one thought in, facets out.
 // Sits on the SAME deterministic unified-thought parser tasks use — there
@@ -54,8 +97,8 @@ export function NewMeetingSheet(props: {
 
   const [text, setText] = useState(initialText);
   const [kind, setKind] = useState<CommitmentKind>('meeting');
-  const kindLabels: Record<CommitmentKind, string> = { appointment: 'Appointment', meeting: 'Meeting', call: 'Call', inspection: 'Inspection', event: 'Event', booking: 'Booking', other: 'Commitment' };
-  const commitmentLabel = kindLabels[kind];
+  const kindLabel = KIND_LABELS[kind];
+  const kindWord = kindLabel.toLowerCase();
   const [durationInput, setDurationInput] = useState('30m');
   const [dateInput, setDateInput] = useState(initialDate || today);
   const [timeInput, setTimeInput] = useState(initialTime);
@@ -106,7 +149,7 @@ export function NewMeetingSheet(props: {
   function submit() {
     const title = text.trim();
     if (title.length === 0) {
-      setError('Describe the meeting');
+      setError('Add a description');
       return;
     }
     if (!dateInput) {
@@ -133,203 +176,292 @@ export function NewMeetingSheet(props: {
   }
 
   const job = chosenJob();
+  const durationMins = parseMins(durationInput) ?? 30;
+  const whenSummary = `${dateInput ? formatSheetDate(dateInput) : 'No date'} · ${timeInput ? formatSheetTime(timeInput) : 'No fixed time'} · ${formatSheetDuration(durationMins)}`;
   const hasOptionalActive = Boolean(timeInput || durationInput !== '30m' || locationText.trim() || jobId || showJobField || notes.trim());
 
   return (
     <div className="sheet-backdrop" onClick={onClose}>
-      <div ref={dialogRef} className="capture-sheet new-meeting-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Record a meeting">
-        <div className="task-detail-header ins-detail-sheet-header" style={{ marginBottom: 0 }}>
-          <div className="settings-panel-title">Record a commitment</div>
+      <div
+        ref={dialogRef}
+        className="capture-sheet new-meeting-sheet meeting-create-sheet"
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="new-meeting-title"
+      >
+        <div className="meeting-create-head">
+          <div className="meeting-create-head__copy">
+            <h2 id="new-meeting-title" className="meeting-create-title">New {kindWord}</h2>
+            <p className="meeting-create-helper">Describe it in your own words and Dokkit fills in the date, time and place.</p>
+          </div>
           <SheetDismiss onDismiss={onClose} label="Close" />
         </div>
 
-        <p className="job-detail-kicker">{commitmentLabel}</p>
-        <p style={{ fontSize: 12, color: 'var(--ink-soft)', margin: '0 0 10px', lineHeight: 1.4 }}>
-          Give this meeting a starting point.
-        </p>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <label className="settings-label" htmlFor="new-commitment-kind">Type</label>
-          <select id="new-commitment-kind" value={kind} onChange={(event) => setKind(event.target.value as CommitmentKind)}>
-            <option value="meeting">Meeting</option><option value="appointment">Appointment</option><option value="call">Call</option><option value="inspection">Inspection</option><option value="booking">Booking</option><option value="event">Event</option><option value="other">Other commitment</option>
-          </select>
-        </div>
-
-        <div className="capture-text-row">
-          <input
-            type="text"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') submit(); }}
-            id="new-meeting-text"
-            aria-label="Meeting description"
-            placeholder="e.g. Dentist tomorrow at 2pm, supplier call Friday, site inspection…"
-            autoFocus
-          />
-          <MicButton
-            onResult={(spoken) => {
-              const result = processCaptureSpeech({ text: spoken });
-              const next = textForCaptureField(result);
-              setText((prev) => (prev.trim().length > 0 ? `${prev.trim()} ${next}` : next));
-            }}
-          />
-        </div>
-
-        {resolutionVisible && (
-          <div className="unified-thought-panel">
-            <div className="unified-thought-summary">
-              {preview.title && preview.title.length > 0 && (
-                <span className="unified-thought-intent">As: <strong>{preview.title}</strong></span>
-              )}
-              <span className="unified-thought-facets">
-                {preview.date && <span className="unified-thought-chip">📅 {preview.date}</span>}
-                {preview.clock && <span className="unified-thought-chip">⏰ {preview.clock.label}</span>}
-                {preview.locationHint && <span className="unified-thought-chip">📍 {preview.locationHint}</span>}
-              </span>
+        <div className="meeting-create-body">
+          <div className="meeting-create-field">
+            <label className="meeting-create-label" htmlFor="new-meeting-kind">Type</label>
+            <div className="meeting-create-select">
+              <select id="new-meeting-kind" value={kind} onChange={(event) => setKind(event.target.value as CommitmentKind)}>
+                {KIND_OPTIONS.map((option) => (
+                  <option key={option} value={option}>{KIND_LABELS[option]}</option>
+                ))}
+              </select>
+              <span className="meeting-create-select__chevron" aria-hidden="true"><ChevronIcon size={16} /></span>
             </div>
+          </div>
 
-            {!declinedResolution && proposal && (
-              <div className="unified-thought-confirm">
-                <span className="unified-thought-prompt">
-                  Do you mean{' '}
-                  <strong>
-                    {proposal.matchedField === 'location' && proposal.locationText
-                      ? proposal.locationText
-                      : proposal.jobName}
-                  </strong>
-                  {proposal.matchedField === 'location' ? ` (${proposal.jobName})` : ''}?
+          <div className="meeting-create-field">
+            <label className="meeting-create-label" htmlFor="new-meeting-text">Description</label>
+            <div className="meeting-create-input-row">
+              <input
+                type="text"
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') submit(); }}
+                id="new-meeting-text"
+                placeholder="e.g. Dentist tomorrow at 2pm"
+                autoFocus
+              />
+              <MicButton
+                onResult={(spoken) => {
+                  const result = processCaptureSpeech({ text: spoken });
+                  const next = textForCaptureField(result);
+                  setText((prev) => (prev.trim().length > 0 ? `${prev.trim()} ${next}` : next));
+                }}
+              />
+            </div>
+          </div>
+
+          {resolutionVisible && (
+            <div className="unified-thought-panel">
+              <div className="unified-thought-summary">
+                {preview.title && preview.title.length > 0 && (
+                  <span className="unified-thought-intent">Title: <strong>{preview.title}</strong></span>
+                )}
+                <span className="unified-thought-facets">
+                  {preview.date && (
+                    <span className="unified-thought-chip">
+                      <span className="unified-thought-chip__label">Date</span>
+                      {formatSheetDate(preview.date)}
+                    </span>
+                  )}
+                  {preview.clock && (
+                    <span className="unified-thought-chip">
+                      <span className="unified-thought-chip__label">Time</span>
+                      {formatSheetTime(`${preview.clock.hour}:${String(preview.clock.minute).padStart(2, '0')}`)}
+                    </span>
+                  )}
+                  {preview.locationHint && (
+                    <span className="unified-thought-chip">
+                      <span className="unified-thought-chip__label">Place</span>
+                      {preview.locationHint}
+                    </span>
+                  )}
                 </span>
-                <div className="unified-thought-actions">
-                  <button
-                    type="button"
-                    className="btn btn-steel"
-                    style={{ flex: 1 }}
-                    onClick={() => confirmResolution(proposal)}
-                  >
-                    Yes
-                  </button>
-                  <button type="button" className="btn-text" onClick={() => setDeclinedResolution(true)}>
-                    Not this
-                  </button>
-                </div>
               </div>
-            )}
 
-            {!declinedResolution && choices.length > 0 && (
-              <div className="unified-thought-choose">
-                <span className="unified-thought-prompt">Which one?</span>
-                <div className="sheet-inline-options">
-                  {choices.map((c) => (
+              {!declinedResolution && proposal && (
+                <div className="unified-thought-confirm">
+                  <span className="unified-thought-prompt">
+                    Do you mean{' '}
+                    <strong>
+                      {proposal.matchedField === 'location' && proposal.locationText
+                        ? proposal.locationText
+                        : proposal.jobName}
+                    </strong>
+                    {proposal.matchedField === 'location' ? ` (${proposal.jobName})` : ''}?
+                  </span>
+                  <div className="unified-thought-actions">
+                    <button type="button" className="meeting-create-primary" onClick={() => confirmResolution(proposal)}>
+                      Yes
+                    </button>
+                    <button type="button" className="meeting-create-secondary" onClick={() => setDeclinedResolution(true)}>
+                      Not this
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {!declinedResolution && choices.length > 0 && (
+                <div className="unified-thought-choose">
+                  <span className="unified-thought-prompt">Which one?</span>
+                  <div className="sheet-inline-options">
+                    {choices.map((c) => (
+                      <button
+                        type="button"
+                        key={c.jobId}
+                        className="move-day-option"
+                        onClick={() => confirmResolution(c)}
+                      >
+                        {c.matchedField === 'location' && c.locationText ? `${c.locationText} (${c.jobName})` : c.jobName}
+                      </button>
+                    ))}
+                    <button type="button" className="meeting-create-secondary" onClick={() => setDeclinedResolution(true)}>
+                      Not here
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="meeting-create-field">
+            <label className="meeting-create-label" htmlFor="new-meeting-participants">Attendees</label>
+            <input
+              id="new-meeting-participants"
+              type="text"
+              value={participantsInput}
+              onChange={(event) => setParticipantsInput(event.target.value)}
+              placeholder="Names or emails"
+            />
+          </div>
+
+          <div className="meeting-create-field">
+            <span className="meeting-create-label" id="new-meeting-when-label">When</span>
+            <div className="meeting-create-when" role="group" aria-labelledby="new-meeting-when-label">
+              <span className="meeting-create-when__value">{whenSummary}</span>
+              {job ? (
+                <span className="meeting-create-when__job">Job: <strong>{job.name}</strong></span>
+              ) : null}
+            </div>
+          </div>
+
+          <div className="meeting-create-field">
+            <span className="meeting-create-label" id="new-meeting-more-label">More details (optional)</span>
+            <button
+              type="button"
+              className="meeting-create-disclosure"
+              aria-expanded={moreOpen}
+              aria-controls="new-meeting-more"
+              aria-labelledby="new-meeting-more-label new-meeting-more-toggle"
+              onClick={() => setMoreOpen((v) => !v)}
+            >
+              <span id="new-meeting-more-toggle">
+                {moreOpen ? 'Hide details' : hasOptionalActive ? 'Edit time, place, job and notes' : 'Time, place, job and notes'}
+              </span>
+              <span className="meeting-create-disclosure__chevron" aria-hidden="true"><ChevronIcon size={16} /></span>
+            </button>
+          </div>
+
+          {moreOpen ? (
+            <div id="new-meeting-more" className="meeting-create-more">
+              <div className="meeting-create-field">
+                <label className="meeting-create-label" htmlFor="new-meeting-date">Date</label>
+                <input
+                  id="new-meeting-date"
+                  type="date"
+                  value={dateInput}
+                  onChange={(e) => { setDateInput(e.target.value); prefilled.current.date = true; }}
+                />
+              </div>
+
+              <div className="meeting-create-field">
+                <label className="meeting-create-label" htmlFor="new-meeting-time">Time (optional)</label>
+                <input
+                  id="new-meeting-time"
+                  type="time"
+                  value={timeInput}
+                  onChange={(e) => { setTimeInput(e.target.value); prefilled.current.time = true; }}
+                />
+              </div>
+
+              <div className="meeting-create-field">
+                <label className="meeting-create-label" htmlFor="new-meeting-duration">Duration</label>
+                <input
+                  id="new-meeting-duration"
+                  type="text"
+                  value={durationInput}
+                  onChange={(e) => setDurationInput(e.target.value)}
+                  placeholder="30m"
+                />
+              </div>
+
+              <div className="meeting-create-field">
+                <label className="meeting-create-label" htmlFor="new-meeting-location">Where (optional)</label>
+                <LocationAutocomplete
+                  id="new-meeting-location"
+                  aria-label="Where (optional)"
+                  value={locationText}
+                  placeholder="Search for a place or address"
+                  onChange={(t) => setLocationText(t)}
+                  onPlaceSelected={(r) => {
+                    setLocationText(r.formattedAddress);
+                    setCoords({ lat: r.lat, lng: r.lng });
+                  }}
+                />
+              </div>
+
+              <div className="meeting-create-field">
+                <span className="meeting-create-label">Job (optional)</span>
+                {job ? (
+                  <div className="meeting-create-job">
+                    <span className="meeting-create-job__name">{job.name}</span>
                     <button
                       type="button"
-                      key={c.jobId}
-                      className="move-day-option"
-                      onClick={() => confirmResolution(c)}
+                      className="meeting-create-secondary meeting-create-secondary--compact"
+                      onClick={() => { setJobId(null); setShowJobField(false); }}
                     >
-                      {c.matchedField === 'location' && c.locationText ? `${c.locationText} (${c.jobName})` : c.jobName}
+                      Clear
                     </button>
-                  ))}
-                  <button type="button" className="btn-text" onClick={() => setDeclinedResolution(true)}>
-                    Not here
+                  </div>
+                ) : !showJobField ? (
+                  <button type="button" className="meeting-create-disclosure" aria-expanded={false} onClick={() => setShowJobField(true)}>
+                    <span>Choose a job</span>
+                    <span className="meeting-create-disclosure__chevron" aria-hidden="true"><ChevronIcon size={16} /></span>
                   </button>
-                </div>
+                ) : jobs.length === 0 ? (
+                  <div className="meeting-create-job-empty">
+                    <span>No jobs yet. Add one from the Jobs tab.</span>
+                    <button
+                      type="button"
+                      className="meeting-create-secondary meeting-create-secondary--compact"
+                      onClick={() => setShowJobField(false)}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                ) : (
+                  <div className="meeting-create-job-list">
+                    {jobs.map((j) => (
+                      <button
+                        type="button"
+                        key={j.id}
+                        className="move-day-option"
+                        onClick={() => { setJobId(j.id); setShowJobField(false); }}
+                      >
+                        {j.name}
+                      </button>
+                    ))}
+                    <button type="button" className="meeting-create-secondary" onClick={() => setShowJobField(false)}>Cancel</button>
+                  </div>
+                )}
               </div>
-            )}
-          </div>
-        )}
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <label className="settings-label" htmlFor="new-meeting-participants">Attendees</label>
-          <input
-            id="new-meeting-participants"
-            type="text"
-            value={participantsInput}
-            onChange={(event) => setParticipantsInput(event.target.value)}
-            placeholder="Names or email addresses, separated by commas"
-          />
-        </div>
-
-        <div className="stop-context-strip" style={{ marginTop: 4 }}>
-          <div className="stop-context-line">
-            <span className="stop-context-kicker">When</span>
-            <span>
-              {dateInput ? dateInput : 'Today'}
-              {timeInput ? ` · ${timeInput}` : ' · no fixed time'}
-              {` · ${parseMins(durationInput) ?? 30}m`}
-            </span>
-          </div>
-          {job ? (
-            <div className="stop-context-line">
-              <span className="stop-context-kicker">About</span>
-              <span>{job.name}</span>
+              <div className="meeting-create-field">
+                <label className="meeting-create-label" htmlFor="new-meeting-notes">Notes (optional)</label>
+                <textarea
+                  id="new-meeting-notes"
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Anything to remember"
+                  rows={3}
+                />
+              </div>
             </div>
           ) : null}
         </div>
 
-        <button
-          type="button"
-          className={moreOpen ? "capture-more-toggle open" : "capture-more-toggle"}
-          aria-expanded={moreOpen}
-          onClick={() => setMoreOpen((v) => !v)}
-        >
-          {moreOpen ? "Less" : hasOptionalActive ? "Details" : "Time, place, job, notes…"}
-        </button>
-
-        {moreOpen ? (
-          <div className="capture-more-body">
-            <div className="reminder-date-row" style={{ flexWrap: "wrap", gap: 8 }}>
-              <input type="date" value={dateInput} onChange={(e) => { setDateInput(e.target.value); prefilled.current.date = true; }} aria-label="Meeting date" />
-              <input type="time" value={timeInput} onChange={(e) => { setTimeInput(e.target.value); prefilled.current.time = true; }} aria-label="Meeting time" />
-              <input type="text" value={durationInput} onChange={(e) => setDurationInput(e.target.value)} placeholder="30m" style={{ width: 70 }} aria-label="Duration" />
-            </div>
-
-            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-              <span className="settings-label">Where (optional)</span>
-              <LocationAutocomplete
-                value={locationText}
-                placeholder="Where does the meeting happen?"
-                onChange={(t) => setLocationText(t)}
-                onPlaceSelected={(r) => {
-                  setLocationText(r.formattedAddress);
-                  setCoords({ lat: r.lat, lng: r.lng });
-                }}
-              />
-            </div>
-
-            {job ? (
-              <div className="reminder-date-row">
-                <span className="settings-help">About <strong>{job.name}</strong></span>
-                <button type="button" className="btn-text" onClick={() => { setJobId(null); setShowJobField(false); }}>Remove</button>
-              </div>
-            ) : !showJobField ? (
-              <button type="button" className="reveal-reminder-link" onClick={() => setShowJobField(true)}>+ About a job</button>
-            ) : jobs.length === 0 ? (
-              <div className="reminder-date-row">
-                <span className="settings-help">No jobs yet — create one from the Jobs tab</span>
-                <button type="button" className="btn-text ux-button ux-button--quiet" onClick={() => setShowJobField(false)}>Cancel</button>
-              </div>
-            ) : (
-              <div className="job-picker">
-                {jobs.map((j) => (
-                  <button type="button" key={j.id} className="move-day-option" onClick={() => { setJobId(j.id); setShowJobField(false); }}>{j.name}</button>
-                ))}
-                <button type="button" className="btn-text ux-button ux-button--quiet" onClick={() => setShowJobField(false)}>Cancel</button>
-              </div>
-            )}
-
-            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-              <span className="settings-label">Notes (optional — raw capture)</span>
-              <textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Anything jotted down before or during the meeting" rows={3} style={{ width: "100%", boxSizing: "border-box", resize: "vertical" }} />
-            </div>
+        <div className="meeting-create-footer">
+          {error && (
+            <p id="new-meeting-error" role="alert" className="meeting-create-error">{error}</p>
+          )}
+          <div className="meeting-create-actions">
+            <button type="button" className="meeting-create-primary" onClick={submit} disabled={saving}>
+              {saving ? 'Saving…' : `Add ${kindWord}`}
+            </button>
+            <button type="button" className="meeting-create-secondary" onClick={onClose}>Cancel</button>
           </div>
-        ) : null}
-        {error && (
-          <p id="new-meeting-error" role="alert" style={{ color: 'var(--hazard)', fontSize: 12, margin: 0 }}>{error}</p>
-        )}
-
-        <div className="capture-row">
-          <button className="btn btn-steel" style={{ flex: 1 }} onClick={submit} disabled={saving}>{saving ? 'Saving…' : `Add ${commitmentLabel.toLowerCase()}`}</button>
-          <button className="btn-text ux-button ux-button--quiet" onClick={onClose}>Cancel</button>
         </div>
       </div>
     </div>
