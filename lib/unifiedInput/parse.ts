@@ -10,7 +10,7 @@
 // (remaining text) preserves everything else verbatim. Plain task text like
 // "Call the dentist" is left untouched.
 
-import { localDateStr } from '@/lib/timeFormat';
+import { localDateStr, parseClockText, to24Hour } from '@/lib/timeFormat';
 
 export type ParsedClock = {
   hour: number; // 0–23
@@ -138,6 +138,12 @@ const CLOCK_TOKEN_RE =
   /\b(\d{1,2})(?::(\d{2}))?\s*(a\.m\.|p\.m\.|am|pm)\b|\b(\d{1,2}):(\d{2})\b/i;
 
 function parseClockMatch(text: string, offset: number): { token: string; clock: ParsedClock } | null {
+  const wordStart = offset === 0 || !/[a-z0-9]/i.test(text[offset - 1]);
+  const word = wordStart ? text.slice(offset).match(/^(noon|midnight)\b/i) : null;
+  if (word) {
+    const clock = parseClockText(word[1]);
+    return clock ? { token: word[0], clock } : null;
+  }
   const re = CLOCK_TOKEN_RE;
   re.lastIndex = offset;
   const m = re.exec(text);
@@ -145,20 +151,19 @@ function parseClockMatch(text: string, offset: number): { token: string; clock: 
   const token = m[0];
   let hour: number | null;
   let minute = 0;
-  let pm = false;
+  let meridiem: 'am' | 'pm' | null = null;
   if (m[1] !== undefined) {
     // "10am"-style: digit + optional minutes + am/pm
     hour = parseInt(m[1], 10);
     if (m[2] !== undefined) minute = parseInt(m[2], 10);
-    pm = /p/i.test(m[3]);
+    meridiem = /p/i.test(m[3]) ? 'pm' : 'am';
   } else {
     // "HH:MM" style, no am/pm marker
     hour = parseInt(m[4], 10);
     minute = parseInt(m[5], 10);
   }
   if (hour === null || hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
-  if (pm && hour < 12) hour += 12;
-  if (m[1] !== undefined && hour === 12 && !pm) hour = 0; // 12am = midnight
+  if (meridiem) hour = to24Hour(hour, meridiem);
   return {
     token,
     clock: {

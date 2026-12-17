@@ -255,6 +255,10 @@ create table if not exists trips (
   created_at timestamptz not null default now()
 );
 
+-- Commitment-to-trip link, added after trips exists so fresh schemas load.
+alter table meetings
+  add column if not exists trip_id uuid references trips(id) on delete set null;
+
 -- ── Trip days (one itinerary per calendar day of a trip) ─────────
 create table if not exists trip_days (
   id uuid primary key default gen_random_uuid(),

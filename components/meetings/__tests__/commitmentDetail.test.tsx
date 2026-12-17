@@ -318,6 +318,32 @@ describe('CommitmentFacts', () => {
     expect(onEdit).toHaveBeenCalledTimes(1);
   });
 
+  it('shows the linked trip link and trip place for a booking', () => {
+    const details: CommitmentDetails = {};
+    const plan = makePlan('booking', { details, locationText: null });
+    render(
+      <CommitmentFacts
+        meeting={{ ...baseMeeting, kind: 'booking', details, location_text: null }}
+        plan={plan}
+        details={details}
+        participants={[]}
+        jobName={null}
+        jobHref={null}
+        userId="user-1"
+        trip={{ id: 'trip-fiji', name: 'Fiji', place: 'Sofitel Fiji' }}
+        onAction={() => {}}
+        onEdit={() => {}}
+        onPhoto={() => {}}
+      />,
+    );
+    expect(screen.getByRole('link', { name: 'Fiji' }).getAttribute('href')).toBe('/travel/trip-fiji');
+    expect(screen.getByText('Sofitel Fiji')).toBeTruthy();
+    expect(screen.queryByText('No location yet.')).toBeNull();
+    const providerFact = Array.from(document.querySelectorAll('.commitment-fact'))
+      .find((el) => el.textContent?.includes('Provider'));
+    expect(providerFact?.textContent).toContain('Fiji');
+  });
+
   it('never renders an unsafe join link', () => {
     const details: CommitmentDetails = { joinUrl: 'javascript:alert(1)' };
     const plan = makePlan('call', { details, locationText: null, lat: null, lng: null });

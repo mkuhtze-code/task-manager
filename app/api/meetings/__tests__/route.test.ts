@@ -166,6 +166,44 @@ describe('meeting creation API', () => {
     expect(participantInsert).toEqual([{ user_id: 'owner-1', meeting_id: 'meeting-day', name: 'Sam' }]);
   });
 
+  it('links a booking to an existing trip named in its title', async () => {
+    verifyUser.mockResolvedValue({ ok: true, userId: 'owner-1' });
+    authenticateClaudeRequest.mockResolvedValue({ ok: false });
+    let inserted: Record<string, unknown> | null = null;
+    const tripsQuery: any = {
+      select: vi.fn(() => tripsQuery),
+      eq: vi.fn(() => tripsQuery),
+      then: (resolve: (value: unknown) => unknown) => resolve({
+        data: [{ id: 'trip-fiji', name: 'Fiji', start_date: '2026-12-19', end_date: '2026-12-26' }],
+        error: null,
+      }),
+    };
+    const meetingQuery: any = {
+      insert: vi.fn((row: Record<string, unknown>) => { inserted = row; return meetingQuery; }),
+      select: vi.fn(() => meetingQuery),
+      single: vi.fn().mockResolvedValue({ data: { id: 'meeting-booking', trip_id: 'trip-fiji' }, error: null }),
+    };
+    const participantQuery: any = {
+      select: vi.fn(() => participantQuery),
+      eq: vi.fn(() => participantQuery),
+      then: (resolve: (value: unknown) => unknown) => resolve({ data: [], error: null }),
+    };
+    from.mockImplementation((table: string) => {
+      if (table === 'trips') return tripsQuery;
+      if (table === 'meetings') return meetingQuery;
+      return participantQuery;
+    });
+    const response = await POST(request({
+      text: 'Check in to hotel at 2pm tomorrow for the fiji trip',
+      kind: 'booking',
+      startTime: '2026-12-19T01:00:00.000Z',
+      durationMins: 30,
+    }));
+    expect(response.status).toBe(200);
+    expect(inserted).toMatchObject({ kind: 'booking', trip_id: 'trip-fiji' });
+    expect(inserted?.trip_id).toBe('trip-fiji');
+  });
+
   it('rejects a bad plannedDate before writing', async () => {
     verifyUser.mockResolvedValue({ ok: true, userId: 'owner-1' });
     authenticateClaudeRequest.mockResolvedValue({ ok: false });

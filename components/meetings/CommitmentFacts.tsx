@@ -15,6 +15,7 @@ import {
 } from '@/lib/meetings/commitmentDetails';
 import CommitmentActionButton from '@/components/meetings/CommitmentActionButton';
 import MeetingTripPill from '@/components/MeetingTripPill';
+import type { TripLinkInfo } from '@/lib/trips/matchTrip';
 
 function Fact({
   label,
@@ -65,6 +66,7 @@ export default function CommitmentFacts({
   jobName,
   jobHref,
   userId,
+  trip,
   onAction,
   onEdit,
   onPhoto,
@@ -76,6 +78,7 @@ export default function CommitmentFacts({
   jobName: string | null;
   jobHref: string | null;
   userId: string;
+  trip?: TripLinkInfo | null;
   onAction: (action: CommitmentAction) => void;
   onEdit: () => void;
   onPhoto: () => void;
@@ -84,8 +87,10 @@ export default function CommitmentFacts({
   const joinUrl = safeHttpUrl(details.joinUrl);
   const phone = telHref(details.phone);
   const bookingUrl = safeHttpUrl(details.bookingUrl);
-  const directions = directionsHref(meeting.location_text, meeting.lat, meeting.lng);
-  const place = meeting.location_text?.trim() || '';
+  const tripPlace = trip?.place?.trim() || trip?.name || '';
+  const displayPlace = meeting.location_text?.trim() || tripPlace || '';
+  const directions = directionsHref(displayPlace || meeting.location_text, meeting.lat, meeting.lng);
+  const place = displayPlace;
   const job = jobName ? (
     jobHref ? <Link className="commitment-link" href={jobHref}>{jobName}</Link> : <span>{jobName}</span>
   ) : (
@@ -180,8 +185,13 @@ export default function CommitmentFacts({
   } else if (kind === 'booking') {
     body = (
       <>
+        {trip ? (
+          <Fact label="Trip">
+            <Link className="commitment-link" href={`/travel/${trip.id}`}>{trip.name}</Link>
+          </Fact>
+        ) : null}
         <Fact label="Provider">
-          {details.provider?.trim() || <Missing onEdit={onEdit} action="Add provider">Not set.</Missing>}
+          {details.provider?.trim() || trip?.name?.trim() || <Missing onEdit={onEdit} action="Add provider">Not set.</Missing>}
         </Fact>
         <Fact
           label="Where"

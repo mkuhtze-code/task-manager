@@ -5,6 +5,7 @@ import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { assertCanUseMeetings } from '@/lib/billing/serverEntitlements';
 import type { CommitmentKind, CommitmentStatus } from '@/lib/meetingTypes';
 import { normalizeCommitmentDetails } from '@/lib/meetings/commitmentDetails';
+import { findTripMention } from '@/lib/trips/matchTrip';
 
 export const runtime = 'nodejs';
 
@@ -15,6 +16,7 @@ type CreateBody = {
   durationMins?: number;
   startTime?: string | null;
   plannedDate?: string | null;
+  tripId?: string | null;
   jobId?: string | null;
   locationText?: string | null;
   lat?: number | null;
@@ -95,16 +97,42 @@ export async function POST(req: NextRequest) {
   if (body.startTime != null && (typeof body.startTime !== 'string' || Number.isNaN(Date.parse(body.startTime)))) {
     return NextResponse.json({ error: 'startTime must be a valid date-time or null.' }, { status: 400 });
   }
+  if (body.tripId != null && typeof body.tripId !== 'string') {
+    return NextResponse.json({ error: 'tripId must be a trip id or null.' }, { status: 400 });
+  }
+  let tripId: string | null = null;
+  if (body.tripId) {
+    const { data: trip, error: tripError } = await supabaseAdmin.from('trips')
+      .select('id, name, start_date, end_date')
+      .eq('id', body.tripId).eq('user_id', auth.userId).maybeSingle();
+    if (tripError) return NextResponse.json({ error: 'Could not verify the linked trip.' }, { status: 503 });
+    if (!trip) return NextResponse.json({ error: 'tripId does not belong to this workspace.' }, { status: 400 });
+    tripId = String(trip.id);
+  } else {
+    // Never block capture if trip lookup fails; matching is a quiet enrichment.
+    try {
+      const { data: tripRows, error: tripError } = await supabaseAdmin.from('trips')
+        .select('id, name, start_date, end_date')
+        .eq('user_id', auth.userId);
+      if (!tripError && Array.isArray(tripRows)) {
+        const matched = findTripMention(text, tripRows as Array<{ id: string; name: string; start_date?: string | null; end_date?: string | null }>);
+        tripId = matched?.id ?? null;
+      }
+    } catch {
+      tripId = null;
+    }
+  }
   const participants = Array.isArray(body.participants)
     ? [...new Set(body.participants.filter((name): name is string => typeof name === 'string').map((name) => name.trim()).filter(Boolean))].slice(0, 30)
     : [];
-  const matchesRequest = (existing: { text: string; kind?: string; status?: string; duration_mins: number; start_time: string | null; planned_date?: string | null; job_id: string | null; location_text: string | null; lat: number | null; lng: number | null; notes: string | null }) =>
+  const matchesRequest = (existing: { text: string; kind?: string; status?: string; duration_mins: number; start_time: string | null; planned_date?: string | null; trip_id?: string | null; job_id: string | null; location_text: string | null; lat: number | null; lng: number | null; notes: string | null }) =>
     existing.text === text &&
     (existing.kind ?? 'meeting') === kind &&
     (existing.status ?? 'scheduled') === status &&
     existing.duration_mins === durationMins &&
     existing.start_time === (body.startTime ?? null) &&
     (existing.planned_date ?? null) === plannedDate &&
+    (existing.trip_id ?? null) === tripId &&
     existing.job_id === (body.jobId ?? null) &&
     existing.location_text === (body.locationText ?? null) &&
     existing.lat === (body.lat ?? null) &&
@@ -117,7 +145,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ id: existing.id, alreadyExisted: true, ...attendeeResult }, { status: 200 });
   };
   if (machineAuth.ok && body.requestId) {
-    const { data: existing, error: lookupError } = await supabaseAdmin.from('meetings').select('id,text,kind,status,duration_mins,start_time,planned_date,job_id,location_text,lat,lng,notes').eq('user_id', auth.userId).eq('integration_request_id', body.requestId).maybeSingle();
+    const { data: existing, error: lookupError } = await supabaseAdmin.from('meetings').select('id,text,kind,status,duration_mins,start_time,planned_date,trip_id,job_id,location_text,lat,lng,notes').eq('user_id', auth.userId).eq('integration_request_id', body.requestId).maybeSingle();
     if (lookupError) return NextResponse.json({ error: 'Could not check the existing meeting request.' }, { status: 503 });
     if (existing) return recoverExisting(existing);
   }
@@ -134,6 +162,7 @@ export async function POST(req: NextRequest) {
       duration_mins: durationMins,
       start_time: body.startTime ?? null,
       planned_date: plannedDate,
+      trip_id: tripId,
       source: machineAuth.ok ? 'claude' : 'manual',
       integration_request_id: machineAuth.ok ? body.requestId ?? null : null,
       job_id: body.jobId ?? null,
@@ -149,7 +178,7 @@ export async function POST(req: NextRequest) {
   if (error?.code === '23505' && machineAuth.ok && body.requestId) {
     // Recover the winning insert when two copies of the same MCP request race.
     const { data: existing, error: retryLookupError } = await supabaseAdmin.from('meetings')
-      .select('id,text,kind,status,duration_mins,start_time,planned_date,job_id,location_text,lat,lng,notes')
+      .select('id,text,kind,status,duration_mins,start_time,planned_date,trip_id,job_id,location_text,lat,lng,notes')
       .eq('user_id', auth.userId).eq('integration_request_id', body.requestId).maybeSingle();
     if (retryLookupError) return NextResponse.json({ error: 'The meeting request may have been saved, but its result could not be verified.' }, { status: 503 });
     if (existing) return recoverExisting(existing);

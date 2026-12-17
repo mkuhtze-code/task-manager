@@ -204,6 +204,22 @@ describe('NewMeetingSheet behaviour', () => {
     expect(document.querySelector('.meeting-create-when__job')?.textContent).toContain('Ashworth kitchen refit');
   });
 
+  it('submits the owner check-in title as a booking at 2pm, not 2am', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 18, 9, 0, 0));
+    const onCreate = vi.fn();
+    renderSheet({ initialDate: '', initialTime: '', onCreate });
+    fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'booking' } });
+    fireEvent.change(screen.getByLabelText('Description'), {
+      target: { value: 'Check in to hotel at 2pm tomorrow for the fiji trip' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add booking' }));
+    expect(onCreate).toHaveBeenCalledTimes(1);
+    const payload = onCreate.mock.calls[0][0];
+    expect(payload.startTime).toMatch(/^2026-12-19T14:00/);
+    expect(payload.durationMins).toBe(30);
+  });
+
   it('keeps focus safe actions: validation, saving state, focus and Escape close', () => {
     const onClose = vi.fn();
     const onCreate = vi.fn();

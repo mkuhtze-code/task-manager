@@ -3663,6 +3663,7 @@ export function TodayPage() {
               duration_mins: saved.duration_mins ?? 30,
               start_time: saved.start_time ?? startTime,
               planned_date: saved.planned_date ?? plannedDate,
+              trip_id: saved.trip_id ?? null,
               source: 'manual',
               job_id: saved.job_id ?? meeting.jobId,
               location_text: saved.location_text ?? meeting.locationText,
