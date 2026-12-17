@@ -8,10 +8,11 @@ import { teamFailureContext } from '@/lib/teams/failureContext';
 
 export const runtime = 'nodejs';
 
-type Params = { params: { teamId: string; assignmentId: string } };
+type Params = { params: Promise<{ teamId: string; assignmentId: string }> };
 
 /** The sender or a manager withdraws an open assignment. */
-export async function DELETE(request: NextRequest, { params }: Params) {
+export async function DELETE(request: NextRequest, context: Params) {
+  const params = await context.params;
   const auth = await verifyUser(request);
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });

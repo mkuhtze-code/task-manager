@@ -53,7 +53,7 @@ describe('trip timezone revision API', () => {
   });
 
   it('validates and verifies a timezone change with an optimistic concurrency token', async () => {
-    const response = await PATCH(request({ timeZone: 'Europe/London', expectedUpdatedAt: updatedAt }), { params: { tripId } });
+    const response = await PATCH(request({ timeZone: 'Europe/London', expectedUpdatedAt: updatedAt }), { params: Promise.resolve({ tripId }) });
     const body = await response.json();
     expect(response.status).toBe(200);
     expect(body.verified).toBe(true);
@@ -62,13 +62,13 @@ describe('trip timezone revision API', () => {
   });
 
   it('rejects invalid IANA timezone values before reading or writing', async () => {
-    const response = await PATCH(request({ timeZone: 'Mars/Olympus', expectedUpdatedAt: updatedAt }), { params: { tripId } });
+    const response = await PATCH(request({ timeZone: 'Mars/Olympus', expectedUpdatedAt: updatedAt }), { params: Promise.resolve({ tripId }) });
     expect(response.status).toBe(400);
     expect(from).not.toHaveBeenCalled();
   });
 
   it('requires the current trip version', async () => {
-    const response = await PATCH(request({ timeZone: 'Europe/London' }), { params: { tripId } });
+    const response = await PATCH(request({ timeZone: 'Europe/London' }), { params: Promise.resolve({ tripId }) });
     expect(response.status).toBe(400);
     expect(from).not.toHaveBeenCalled();
   });

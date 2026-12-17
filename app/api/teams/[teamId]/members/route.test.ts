@@ -61,7 +61,7 @@ function request(body: unknown) {
 }
 
 function call(body: unknown, teamId = TEAM) {
-  return POST(request(body), { params: { teamId } });
+  return POST(request(body), { params: Promise.resolve({ teamId }) });
 }
 
 describe('POST /api/teams/[teamId]/members', () => {
@@ -164,7 +164,7 @@ describe('POST /api/teams/[teamId]/members', () => {
     });
 
     const response = await POST(rawRequest('null'), {
-      params: { teamId: TEAM },
+      params: Promise.resolve({ teamId: TEAM }),
     });
 
     expect(response.status).toBe(400);
@@ -207,7 +207,7 @@ describe('POST /api/teams/[teamId]/members', () => {
         headers: { authorization: 'Bearer test' },
         body: '{',
       }),
-      { params: { teamId: TEAM } }
+      { params: Promise.resolve({ teamId: TEAM }) }
     );
     expect(badBody.status).toBe(400);
 

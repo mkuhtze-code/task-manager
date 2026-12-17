@@ -3,7 +3,7 @@ import { verifyUser } from '@/lib/verifyUser';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 
 export const runtime = 'nodejs';
-type Context = { params: { proposalId: string } };
+type Context = { params: Promise<{ proposalId: string }> };
 type StoredProposal = { proposalId: string; selected?: boolean; status?: string; [key: string]: unknown };
 
 /** Owner-only approval boundary for work arriving through Dokkit Incoming. */
@@ -11,7 +11,7 @@ export async function POST(request: NextRequest, context: Context) {
   const auth = await verifyUser(request);
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
-  const { proposalId } = context.params;
+  const { proposalId } = await context.params;
   if (!/^[0-9a-f-]{36}$/i.test(proposalId)) {
     return NextResponse.json({ error: 'Invalid proposal id.' }, { status: 400 });
   }

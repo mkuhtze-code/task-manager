@@ -12,10 +12,11 @@ import { teamFailureContext } from '@/lib/teams/failureContext';
 
 export const runtime = 'nodejs';
 
-type Params = { params: { teamId: string; assignmentId: string } };
+type Params = { params: Promise<{ teamId: string; assignmentId: string }> };
 
 /** Reports for one assignment, scoped to the caller's role in the team. */
-export async function GET(request: NextRequest, { params }: Params) {
+export async function GET(request: NextRequest, context: Params) {
+  const params = await context.params;
   const auth = await verifyUser(request);
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
@@ -59,7 +60,8 @@ export async function GET(request: NextRequest, { params }: Params) {
 }
 
 /** The person doing the work reports back with a status, note and photo. */
-export async function POST(request: NextRequest, { params }: Params) {
+export async function POST(request: NextRequest, context: Params) {
+  const params = await context.params;
   const auth = await verifyUser(request);
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });

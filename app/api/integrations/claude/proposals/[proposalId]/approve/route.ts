@@ -3,13 +3,13 @@ import { verifyUser } from '@/lib/verifyUser';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 
 export const runtime = 'nodejs';
-type Context = { params: { proposalId: string } };
+type Context = { params: Promise<{ proposalId: string }> };
 
 /** Only the signed-in workspace owner can cross the review → approved boundary. */
 export async function POST(request: NextRequest, context: Context) {
   const auth = await verifyUser(request);
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
-  const { proposalId } = context.params;
+  const { proposalId } = await context.params;
   const { data: batch, error: readError } = await supabaseAdmin.from('integration_proposals')
     .select('id,status,expires_at').eq('id', proposalId).eq('user_id', auth.userId).maybeSingle();
   if (readError) return NextResponse.json({ error: 'Could not verify this proposal.' }, { status: 500 });

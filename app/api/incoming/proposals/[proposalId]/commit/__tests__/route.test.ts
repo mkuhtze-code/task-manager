@@ -9,7 +9,7 @@ import { POST } from '@/app/api/incoming/proposals/[proposalId]/commit/route';
 describe('incoming commit route', () => {
   it('delegates to the shared approved-proposal commit engine', async () => {
     const request = new NextRequest('https://dokkit.space/app/api/incoming/proposals/batch-1/commit', { method: 'POST' });
-    const context = { params: { proposalId: 'batch-1' } };
+    const context = { params: Promise.resolve({ proposalId: 'batch-1' }) };
     const response = await POST(request, context);
     expect(commit).toHaveBeenCalledWith(request, context);
     expect(response.status).toBe(200);
