@@ -9,6 +9,7 @@ import type {
 } from '@/lib/meetingExport';
 import { planCounts, resolvePlanFromReview } from '@/lib/meetingExport';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
+import SheetDismiss from './instrument/nav/SheetDismiss';
 
 // ── Export review ────────────────────────────────────────────────────
 // The per-export surface: what goes in, adjusted once, for THIS export
@@ -114,6 +115,7 @@ export default function MeetingExportReview(props: Props) {
               What this export contains. This applies to this export only — your Preferences stay the same.
             </div>
           </div>
+          <SheetDismiss onDismiss={onCancel} label="Close" />
         </div>
 
         <div className="export-review-group">

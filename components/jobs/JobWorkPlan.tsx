@@ -112,8 +112,7 @@ export default function JobWorkPlan(props: JobWorkPlanProps) {
         <div>
           <button
             type="button"
-            className="job-group-label"
-            style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', width: '100%', textAlign: 'left' }}
+            className="job-group-label job-group-toggle"
             onClick={onToggleDone}
           >
             Done · {doneTasks.length}
