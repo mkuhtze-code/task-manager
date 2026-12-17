@@ -573,11 +573,21 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                     const row = entry.row;
                     const rowNext = row.nextEvidence ?? null;
                     const isNextTask = Boolean(rowNext?.isNext);
-                    const nextWhy = isNextTask && rowNext
-                      ? [rowNext.windowLabel, ...rowNext.why].filter(Boolean).join(' · ')
-                      : null;
+                    const nextWhyItems = isNextTask && rowNext ? rowNext.why : [];
+                    // The lead line names the time window and the main reason this task is next.
+                    // Estimate, carry, travel, order-rule and fit facts stay as quiet chips.
+                    const nextLeadWhy = nextWhyItems.find((item) =>
+                      item === 'Running now' ||
+                      item === 'Overdue' ||
+                      item === 'Due today' ||
+                      item.startsWith('Fixed ') ||
+                      item.startsWith('Fits ') ||
+                      item === 'No free window today'
+                    ) ?? nextWhyItems[0] ?? null;
+                    const nextChipWhy = nextWhyItems.filter((item) => item !== nextLeadWhy);
                     const arrival = arrivalLabel(row.task.id, Boolean(row.task.location_text));
                     const metadata = [taskTimeLabel(row), row.jobLabel, taskDuration(row), row.task.location_text, arrival].filter(Boolean);
+                    const nextMetadata = [row.jobLabel, taskDuration(row), row.task.location_text, arrival].filter(Boolean);
                     const duplicateOfIds = liveDayPlan?.byId[row.task.id]?.duplicateOfIds ?? [];
                     const duplicateTitles = duplicateOfIds
                       .map((id) => rowProps.rows.find((candidate) => candidate.task.id === id)?.task.text)
@@ -608,21 +618,61 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                           <span className={`today-period-board__task-state is-${row.task.status}`} aria-hidden="true" />
                           <span className="today-period-board__task-copy">
                             <strong>{newFlag(row.task)}{isNextTask ? <span className="today-period-board__next-flag">NEXT</span> : null}{row.task.text}</strong>
-                            <small>
-                              {waitingFlag(row.task)}
-                              {isPushedTaskWaiting(row.task) && (metadata.length || duplicateOfIds.length || rowNext?.nextAfterLabel) ? ' · ' : ''}
-                              {metadata.join(' · ')}
-                              {rowNext?.nextAfterLabel ? <span className="today-period-board__next-after">{metadata.length ? ' · ' : ''}Next: {rowNext.nextAfterLabel}</span> : null}
-                              {nextWhy ? <span className="today-period-board__next-why"> · {nextWhy}</span> : null}
-                              {duplicateOfIds.length ? (
-                                <span
-                                  className="today-period-board__duplicate-flag"
-                                  title={duplicateTitles.length ? `Possible duplicate of ${duplicateTitles.join(' and ')}` : 'Possible duplicate'}
-                                >
-                                  {metadata.length || rowNext?.nextAfterLabel || nextWhy ? ' · ' : ''}Possible duplicate
+                            {isNextTask ? (
+                              <>
+                                <span className="today-period-board__next-lead">
+                                  {rowNext?.windowLabel ? <span className="today-period-board__next-window">{rowNext.windowLabel}</span> : null}
+                                  {nextLeadWhy ? <span className="today-period-board__next-reason">{nextLeadWhy}</span> : null}
                                 </span>
-                              ) : null}
-                            </small>
+                                {nextChipWhy.length || duplicateOfIds.length ? (
+                                  <span className="today-period-board__next-chips">
+                                    {nextChipWhy.map((item) => (
+                                      <span
+                                        key={item}
+                                        className={`today-period-board__next-chip${item === 'Carried work' ? ' is-carry' : ''}`}
+                                      >
+                                        {item}
+                                      </span>
+                                    ))}
+                                    {duplicateOfIds.length ? (
+                                      <span
+                                        className="today-period-board__duplicate-flag"
+                                        title={duplicateTitles.length ? `Possible duplicate of ${duplicateTitles.join(' and ')}` : 'Possible duplicate'}
+                                      >
+                                        Possible duplicate
+                                      </span>
+                                    ) : null}
+                                  </span>
+                                ) : null}
+                                {nextMetadata.length || waitingFlag(row.task) || isPushedTaskWaiting(row.task) ? (
+                                  <small className="today-period-board__next-meta">
+                                    {waitingFlag(row.task)}
+                                    {isPushedTaskWaiting(row.task) && nextMetadata.length ? ' · ' : ''}
+                                    {nextMetadata.join(' · ')}
+                                  </small>
+                                ) : null}
+                                {rowNext?.nextAfterLabel ? (
+                                  <span className="today-period-board__next-after">
+                                    <span className="today-period-board__next-after-label">Next:</span> {rowNext.nextAfterLabel}
+                                  </span>
+                                ) : null}
+                              </>
+                            ) : (
+                              <small>
+                                {waitingFlag(row.task)}
+                                {isPushedTaskWaiting(row.task) && (metadata.length || duplicateOfIds.length || rowNext?.nextAfterLabel) ? ' · ' : ''}
+                                {metadata.join(' · ')}
+                                {rowNext?.nextAfterLabel ? <span className="today-period-board__next-after">{metadata.length ? ' · ' : ''}<span className="today-period-board__next-after-label">Next:</span> {rowNext.nextAfterLabel}</span> : null}
+                                {duplicateOfIds.length ? (
+                                  <span
+                                    className="today-period-board__duplicate-flag"
+                                    title={duplicateTitles.length ? `Possible duplicate of ${duplicateTitles.join(' and ')}` : 'Possible duplicate'}
+                                  >
+                                    {metadata.length || rowNext?.nextAfterLabel ? ' · ' : ''}Possible duplicate
+                                  </span>
+                                ) : null}
+                              </small>
+                            )}
                           </span>
                           <span className="today-period-board__task-chevron" aria-hidden="true">›</span>
                         </button>

@@ -181,6 +181,14 @@ export default defineConfig({
       metadata: { theme: 'light', viewport: 'responsive' },
       use: { viewport: { width: 1440, height: 900 } },
     },
+    // Today and Meetings polish: full-height scroll under capture, NEXT card,
+    // list rhythm and empty states at 360x640, 360x800 and 1440 in both themes.
+    {
+      name: 'today-meetings-polish',
+      testMatch: /today-meetings-polish\.spec\.ts/,
+      metadata: { theme: 'light', viewport: 'responsive' },
+      use: { viewport: { width: 1440, height: 900 } },
+    },
   ],
   webServer: process.env.VISUAL_BASE_URL
     ? undefined

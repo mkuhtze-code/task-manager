@@ -62,7 +62,7 @@ function makeNextWork(): NextWorkProjection {
   const firstEvidence = {
     rank: 1,
     tier: 'fits_window' as const,
-    why: ['Stored estimate 30m', 'Fits in the day'],
+    why: ['Stored estimate 30m', 'Carried work', 'Fits in the day'],
     windowLabel: '10:45–11:15',
     windowStartMs: 0,
     windowEndMs: 1,
@@ -153,6 +153,14 @@ describe('Today next-work order', () => {
     expect(firstLine?.textContent).toContain('Next: Call supplier about paint');
     expect(firstLine?.textContent).toContain('10:45–11:15');
     expect(firstLine?.textContent).toContain('Fits in the day');
+    const lead = firstLine?.querySelector('.today-period-board__next-lead');
+    expect(lead?.textContent).toContain('10:45–11:15');
+    expect(lead?.textContent).toContain('Fits in the day');
+    const chips = Array.from(firstLine?.querySelectorAll('.today-period-board__next-chip') ?? []).map((chip) => chip.textContent);
+    expect(chips).toContain('Stored estimate 30m');
+    expect(chips).toContain('Carried work');
+    expect(firstLine?.querySelector('.today-period-board__next-chip.is-carry')?.textContent).toBe('Carried work');
+    expect(firstLine?.querySelector('.today-period-board__next-after')?.textContent).toContain('Next: Call supplier about paint');
   });
 
   it('offers Not this one and move controls with evidence in the task action sheet', async () => {

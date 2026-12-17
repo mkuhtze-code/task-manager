@@ -1,0 +1,380 @@
+import { test, expect, type Page } from '@playwright/test';
+import { preparePage } from './support/session';
+import { stubBackend, gotoSurface, settle, settleChrome, REST_FIXTURES } from './support/app';
+
+/**
+ * Today and Meetings polish — full-height scrolling under the floating
+ * Capture / Record pill, clean NEXT card, list rhythm and empty states.
+ *
+ * Baselines cover 360 × 640, 360 × 800 and 1440 × 900 in light and dark,
+ * with a top capture and a scrolled-to-bottom capture for each.
+ */
+
+const CREATED = '2026-02-24T09:00:00.000Z';
+const BASE_MEETINGS = (REST_FIXTURES as unknown as Record<string, Array<Record<string, unknown>>>).meetings;
+const MEETINGS = BASE_MEETINGS.map((row, index) => ({
+  ...row,
+  start_time:
+    index === 0
+      ? '2026-03-02T09:30:00.000Z'
+      : index === 1
+        ? '2026-03-02T14:00:00.000Z'
+        : '2026-03-06T11:00:00.000Z',
+  source: 'planned',
+  updated_at: CREATED,
+}));
+
+const VIEWPORTS = [
+  { name: '360x640', width: 360, height: 640 },
+  { name: '360x800', width: 360, height: 800 },
+  { name: '1440', width: 1440, height: 900 },
+] as const;
+
+async function installFixtures(page: Page, overrides: Record<string, unknown[]> = {}) {
+  await stubBackend(page, { meetings: MEETINGS, calendar_events: [], ...overrides });
+  await page.route('**/api/teams', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        teams: [{ teamId: 'team-1', teamName: 'Ashworth crew', role: 'owner' }],
+      }),
+    });
+  });
+}
+
+async function scrollToEnd(page: Page) {
+  await page.evaluate(() => {
+    const root = document.querySelector<HTMLElement>(
+      '.today-period-board, .today-placement-review, .meetings-workspace, .meetings-shell .empty-state'
+    );
+    let node: HTMLElement | null = root;
+    while (node) {
+      const style = getComputedStyle(node);
+      if (/(auto|scroll)/.test(style.overflowY) && node.scrollHeight > node.clientHeight + 1) {
+        node.scrollTop = node.scrollHeight;
+      }
+      node = node.parentElement;
+    }
+    window.scrollTo(0, document.documentElement.scrollHeight + document.body.scrollHeight);
+  });
+  await page.waitForTimeout(200);
+}
+
+async function geometry(page: Page) {
+  return page.evaluate(() => {
+    const workspace = document.querySelector('.experience-mobile-frame__workspace') as HTMLElement | null;
+    const pill = document.querySelector('[data-testid="surface-capture-primary"]') as HTMLElement | null;
+    const dock = document.querySelector('[data-instrument-dock]') as HTMLElement | null;
+    const ws = workspace?.getBoundingClientRect();
+    const pillBox = pill?.getBoundingClientRect();
+    const dockBox = dock?.getBoundingClientRect();
+    return {
+      viewportHeight: window.innerHeight,
+      innerWidth: window.innerWidth,
+      scrollWidth: document.documentElement.scrollWidth,
+      workspaceBottom: ws?.bottom ?? null,
+      workspaceScrolls: workspace ? workspace.scrollHeight > workspace.clientHeight + 1 : false,
+      pillPresent: Boolean(pill),
+      pillPosition: pill ? getComputedStyle(pill).position : null,
+      pillTop: pillBox?.top ?? null,
+      pillBottom: pillBox?.bottom ?? null,
+      dockTop: dockBox?.top ?? null,
+    };
+  });
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  for (const viewport of VIEWPORTS) {
+    test(`Today ${theme} ${viewport.name}: full-height scroll, NEXT card and clear last card`, async ({ page }) => {
+      test.setTimeout(90_000);
+      await installFixtures(page);
+      await preparePage(page, theme);
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await gotoSurface(page, '/app');
+      await page.locator('.today-period-board__task-row').first().waitFor({ timeout: 20_000 });
+      await settleChrome(page, true);
+      await settle(page);
+      if (viewport.width < 768) {
+        await expect(page.locator('.today-redesign-mobile .today-teams-link')).toBeVisible({ timeout: 5000 });
+      }
+
+      const top = await geometry(page);
+      expect(top.scrollWidth).toBeLessThanOrEqual(top.innerWidth + 1);
+      if (viewport.width < 768) {
+        // Content fills the screen down to the bottom nav; the pill floats on top.
+        expect(top.pillPresent).toBe(true);
+        expect(top.pillPosition).toBe('fixed');
+        expect(Math.abs((top.workspaceBottom ?? 0) - top.viewportHeight)).toBeLessThanOrEqual(1.5);
+        expect(top.workspaceScrolls).toBe(true);
+        expect((top.pillBottom ?? 0)).toBeLessThanOrEqual((top.dockTop ?? top.viewportHeight) + 1);
+      } else {
+        const padding = await page.locator('.desk-main-body').evaluate((node) => Number.parseFloat(getComputedStyle(node).paddingBottom));
+        expect(padding).toBeGreaterThanOrEqual(88);
+      }
+
+      if (viewport.width < 768) {
+        // Utility row: Close the day, Teams and More share one height and stay >= 44px.
+        const utility = await page.evaluate(() => {
+          const selectors = [
+            '.today-redesign-mobile .today-closeout-primary',
+            '.today-redesign-mobile .today-teams-link',
+            '.today-redesign-mobile .today-more-btn',
+          ];
+          return selectors.map((selector) => {
+            const el = document.querySelector<HTMLElement>(selector);
+            if (!el) return null;
+            const r = el.getBoundingClientRect();
+            return { selector, width: r.width, height: r.height };
+          }).filter(Boolean) as Array<{ selector: string; width: number; height: number }>;
+        });
+        expect(utility.length).toBe(3);
+        for (const item of utility) {
+          expect(item.width, item.selector).toBeGreaterThanOrEqual(43.5);
+          expect(item.height, item.selector).toBeGreaterThanOrEqual(43.5);
+        }
+        const heights = utility.map((item) => Math.round(item.height));
+        expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1);
+      }
+
+      // NEXT card: title first, one short lead line, quiet chips and second line.
+      const nextCard = await page.evaluate(() => {
+        const row = document.querySelector<HTMLElement>('.today-period-board__task-line.is-next');
+        if (!row) return null;
+        const lead = row.querySelector<HTMLElement>('.today-period-board__next-lead');
+        const chips = Array.from(row.querySelectorAll<HTMLElement>('.today-period-board__next-chip'));
+        const title = row.querySelector<HTMLElement>('.today-period-board__task-copy > strong');
+        const state = row.querySelector<HTMLElement>('.today-period-board__task-state');
+        const after = row.querySelector<HTMLElement>('.today-period-board__next-after');
+        return {
+          title: title?.textContent ?? '',
+          titleTop: title?.getBoundingClientRect().top ?? 0,
+          stateTop: state?.getBoundingClientRect().top ?? 0,
+          leadText: lead?.textContent ?? '',
+          leadHeight: lead?.getBoundingClientRect().height ?? 0,
+          leadFontSize: lead ? Number.parseFloat(getComputedStyle(lead).fontSize) : 0,
+          chips: chips.map((chip) => chip.textContent ?? ''),
+          after: after?.textContent ?? '',
+          rowText: row.textContent ?? '',
+        };
+      });
+      expect(nextCard).not.toBeNull();
+      expect(nextCard!.title).toContain('Site visit');
+      expect(nextCard!.stateTop).toBeLessThanOrEqual(nextCard!.titleTop + 6);
+      expect(nextCard!.leadText.trim().length).toBeGreaterThan(0);
+      expect(nextCard!.leadFontSize).toBeGreaterThanOrEqual(12);
+      expect(nextCard!.rowText).not.toMatch(/Stored estimate[^·]*·\s*Fits/);
+      expect(nextCard!.after.trim().startsWith('Next:')).toBe(true);
+
+      await expect(page).toHaveScreenshot(`today-${theme}-${viewport.name}-top.png`);
+
+      if (viewport.name === '360x640') {
+        // Bring the NEXT card into view: title, one lead line, chips and a quiet second line.
+        await page.evaluate(() => {
+          const row = document.querySelector<HTMLElement>('.today-period-board__task-line.is-next')!;
+          const workspace = document.querySelector<HTMLElement>('.experience-mobile-frame__workspace')!;
+          workspace.scrollTop += row.getBoundingClientRect().top - 110;
+        });
+        await page.waitForTimeout(150);
+        const nextClear = await page.evaluate(() => {
+          const row = document.querySelector<HTMLElement>('.today-period-board__task-line.is-next')!;
+          const rowBox = row.getBoundingClientRect();
+          const pill = document.querySelector<HTMLElement>('[data-testid="surface-capture-primary"]')!;
+          return { top: rowBox.top, bottom: rowBox.bottom, pillTop: pill.getBoundingClientRect().top };
+        });
+        expect(nextClear.top).toBeGreaterThanOrEqual(40);
+        expect(nextClear.bottom).toBeLessThanOrEqual(nextClear.pillTop - 8);
+        await expect(page).toHaveScreenshot(`today-${theme}-360x640-next.png`);
+      }
+
+      await scrollToEnd(page);
+      const lastBox = await page.evaluate(() => {
+        const cards = Array.from(
+          document.querySelectorAll<HTMLElement>(
+            '.today-period-board__period, .today-future-reminders, .today-placement-review'
+          )
+        ).filter((node) => node.getBoundingClientRect().width > 0);
+        const last = cards.reduce((lowest, node) =>
+          node.getBoundingClientRect().bottom > lowest.getBoundingClientRect().bottom ? node : lowest
+        );
+        const r = last.getBoundingClientRect();
+        const cap = document.querySelector<HTMLElement>('[data-testid="surface-capture-primary"]');
+        const capBox = cap?.getBoundingClientRect();
+        const dock = document.querySelector<HTMLElement>('[data-instrument-dock]');
+        const dockBox = dock?.getBoundingClientRect();
+        return {
+          top: r.top,
+          bottom: r.bottom,
+          capTop: capBox?.top ?? window.innerHeight,
+          dockTop: dockBox?.top ?? window.innerHeight,
+          viewportHeight: window.innerHeight,
+        };
+      });
+      expect(lastBox.top).toBeGreaterThan(0);
+      expect(lastBox.bottom).toBeLessThanOrEqual(lastBox.capTop - 8);
+      expect(lastBox.bottom).toBeLessThanOrEqual(lastBox.dockTop - 8);
+      await expect(page).toHaveScreenshot(`today-${theme}-${viewport.name}-bottom.png`);
+    });
+
+    test(`Meetings ${theme} ${viewport.name}: full-height list, counts and clear last row`, async ({ page }) => {
+      test.setTimeout(90_000);
+      await installFixtures(page);
+      await preparePage(page, theme);
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await gotoSurface(page, '/app/meetings');
+      await expect(page.locator('body')).toContainText('Survey with the Bramble builder');
+      await settleChrome(page, true);
+      await settle(page);
+
+      const top = await geometry(page);
+      expect(top.scrollWidth).toBeLessThanOrEqual(top.innerWidth + 1);
+      if (viewport.width < 768) {
+        expect(top.pillPresent).toBe(true);
+        expect(top.pillPosition).toBe('fixed');
+        expect(Math.abs((top.workspaceBottom ?? 0) - top.viewportHeight)).toBeLessThanOrEqual(1.5);
+        expect(top.pillBottom ?? 0).toBeLessThanOrEqual((top.dockTop ?? top.viewportHeight) + 1);
+        await expect(page.locator('[data-testid="surface-capture-primary"]')).toContainText('Record');
+
+        const controls = await page.evaluate(() => {
+          const selectors = [
+            '.meetings-shell .surface-search',
+            '.meetings-shell .experience-filter-bar .segmented-btn',
+            '.meetings-shell .surface-date-picker-pill',
+          ];
+          return selectors.flatMap((selector) =>
+            Array.from(document.querySelectorAll<HTMLElement>(selector)).map((el) => {
+              const r = el.getBoundingClientRect();
+              return { selector, text: el.textContent?.trim() ?? '', width: r.width, height: r.height };
+            })
+          );
+        });
+        expect(controls.length).toBeGreaterThanOrEqual(5);
+        for (const control of controls) {
+          expect(control.height, `${control.selector} ${control.text}`).toBeGreaterThanOrEqual(43.5);
+          expect(control.width, `${control.selector} ${control.text}`).toBeGreaterThanOrEqual(43.5);
+        }
+
+        // Counts stay readable and nothing is clipped.
+        const clipped = await page.evaluate(() => {
+          const nodes = Array.from(
+            document.querySelectorAll<HTMLElement>(
+              '.meeting-pulse__label, .meeting-pulse__value, .meeting-pulse__note, .meeting-section-title, .meeting-section-lede, .meeting-section-count, .ins-object-row__identity, .ins-object-row__context'
+            )
+          );
+          return nodes
+            .filter((node) => node.getBoundingClientRect().width > 0)
+            .filter((node) => {
+              const style = getComputedStyle(node);
+              const hiddenX = ['hidden', 'clip', 'auto', 'scroll'].includes(style.overflowX);
+              return (hiddenX && node.scrollWidth > node.clientWidth + 1) || (node.scrollHeight > node.clientHeight + 2 && style.overflowY === 'hidden');
+            })
+            .map((node) => ({ cls: node.className, text: node.textContent?.trim().slice(0, 40) }));
+        });
+        expect(clipped).toEqual([]);
+      } else {
+        await expect(page.locator('[data-testid="meetings-record-primary"]')).toBeVisible();
+        await expect(page.locator('[data-testid="surface-capture-primary"]')).toHaveCount(0);
+      }
+
+      await expect(page).toHaveScreenshot(`meetings-${theme}-${viewport.name}-top.png`);
+
+      await scrollToEnd(page);
+      const end = await page.evaluate(() => {
+        const rows = Array.from(document.querySelectorAll<HTMLElement>('.meeting-list .ins-object-row'));
+        const last = rows.reduce((lowest, node) =>
+          node.getBoundingClientRect().bottom > lowest.getBoundingClientRect().bottom ? node : lowest
+        );
+        const r = last.getBoundingClientRect();
+        const cap = document.querySelector<HTMLElement>('[data-testid="surface-capture-primary"]');
+        const capBox = cap?.getBoundingClientRect();
+        const dock = document.querySelector<HTMLElement>('[data-instrument-dock]');
+        const dockBox = dock?.getBoundingClientRect();
+        return {
+          top: r.top,
+          bottom: r.bottom,
+          capTop: capBox?.top ?? window.innerHeight,
+          dockTop: dockBox?.top ?? window.innerHeight,
+          viewportHeight: window.innerHeight,
+        };
+      });
+      expect(end.top).toBeGreaterThan(0);
+      expect(end.bottom).toBeLessThanOrEqual(end.viewportHeight);
+      expect(end.bottom).toBeLessThanOrEqual(end.capTop - 8);
+      expect(end.bottom).toBeLessThanOrEqual(end.dockTop - 8);
+      await expect(page).toHaveScreenshot(`meetings-${theme}-${viewport.name}-bottom.png`);
+    });
+  }
+
+  test(`Meetings ${theme} empty states fit the phone`, async ({ page }) => {
+    test.setTimeout(60_000);
+    await installFixtures(page, { meetings: [], calendar_events: [] });
+    await preparePage(page, theme);
+    await page.setViewportSize({ width: 360, height: 640 });
+    await gotoSurface(page, '/app/meetings');
+    await expect(page.getByText('No conversations yet')).toBeVisible({ timeout: 15_000 });
+    await settleChrome(page, true);
+    await settle(page);
+
+    await scrollToEnd(page);
+    const empty = await page.evaluate(() => {
+      const card = document.querySelector<HTMLElement>('.meetings-shell .empty-state')!;
+      const r = card.getBoundingClientRect();
+      const pill = document.querySelector<HTMLElement>('[data-testid="surface-capture-primary"]')!;
+      const pillBox = pill.getBoundingClientRect();
+      const workspace = document.querySelector<HTMLElement>('.experience-mobile-frame__workspace')!;
+      return {
+        top: r.top,
+        left: r.left,
+        right: r.right,
+        bottom: r.bottom,
+        pillTop: pillBox.top,
+        pillRight: pillBox.right,
+        workspaceBottom: workspace.getBoundingClientRect().bottom,
+        viewportHeight: window.innerHeight,
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
+      };
+    });
+    expect(empty.scrollWidth).toBeLessThanOrEqual(empty.innerWidth + 1);
+    expect(empty.left).toBeGreaterThanOrEqual(0);
+    expect(empty.right).toBeLessThanOrEqual(empty.innerWidth + 0.5);
+    expect(empty.top).toBeGreaterThan(0);
+    expect(empty.bottom).toBeLessThanOrEqual(empty.pillTop - 8);
+    expect(Math.abs(empty.workspaceBottom - empty.viewportHeight)).toBeLessThanOrEqual(1.5);
+    await expect(page).toHaveScreenshot(`meetings-empty-${theme}-360x640.png`);
+  });
+
+  test(`Meetings ${theme} filtered empty state fits the phone`, async ({ page }) => {
+    test.setTimeout(60_000);
+    await installFixtures(page);
+    await preparePage(page, theme);
+    await page.setViewportSize({ width: 360, height: 640 });
+    await gotoSurface(page, '/app/meetings');
+    await expect(page.locator('body')).toContainText('Survey with the Bramble builder');
+    await settleChrome(page, true);
+    await settle(page);
+
+    await page.getByLabel('Search meetings').fill('nothing matches this');
+    await expect(page.getByText('Nothing in this view')).toBeVisible({ timeout: 5000 });
+    await scrollToEnd(page);
+    const filtered = await page.evaluate(() => {
+      const card = document.querySelector<HTMLElement>('.meetings-shell .empty-state')!;
+      const r = card.getBoundingClientRect();
+      const pill = document.querySelector<HTMLElement>('[data-testid="surface-capture-primary"]')!;
+      return {
+        top: r.top,
+        left: r.left,
+        right: r.right,
+        bottom: r.bottom,
+        pillTop: pill.getBoundingClientRect().top,
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
+      };
+    });
+    expect(filtered.scrollWidth).toBeLessThanOrEqual(filtered.innerWidth + 1);
+    expect(filtered.left).toBeGreaterThanOrEqual(0);
+    expect(filtered.right).toBeLessThanOrEqual(filtered.innerWidth + 0.5);
+    expect(filtered.top).toBeGreaterThan(0);
+    expect(filtered.bottom).toBeLessThanOrEqual(filtered.pillTop - 8);
+  });
+}

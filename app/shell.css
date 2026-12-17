@@ -70,10 +70,12 @@
   overscroll-behavior: auto;
 }
 
-/* The capture control sits above the dock. Content must be able to scroll
-   clear of both, not just the dock. */
+/* The capture control sits above the dock. Content runs under both all the
+   way to the bottom of the screen, and keeps enough bottom padding to scroll
+   the last card clear of both. */
 .experience-mobile-frame__workspace[data-surface-capture="true"] {
-  padding-bottom: calc(156px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(184px + env(safe-area-inset-bottom, 0px));
+  scroll-padding-bottom: calc(184px + env(safe-area-inset-bottom, 0px));
 }
 
 .persistent-today-header-shell {
@@ -1320,8 +1322,9 @@ body[data-gear-open="true"] .surface-capture-fab {
 .desk-workspace__return a:focus-visible{outline:2px solid var(--steel);outline-offset:3px;border-radius:3px}
 @media(prefers-reduced-motion:reduce){.desk-workspace__return a{transition:none}}
 
-/* On phone Today, the capture control owns a clear band above the dock so the
-   first card and body copy never sit under it. */
+/* On phone Today and Meetings, the workspace is the full-height scroller down to
+   the bottom of the screen. The capture pill and dock sit on top as fixed
+   panes; the workspace bottom padding keeps the last card clear of both. */
 @media (max-width: 767px) {
   .experience-mobile-frame.has-surface-capture {
     height: 100dvh;
@@ -1337,7 +1340,6 @@ body[data-gear-open="true"] .surface-capture-fab {
   }
   .experience-mobile-frame.has-surface-capture .experience-mobile-frame__workspace[data-surface-capture="true"] {
     min-height: 0;
-    margin-bottom: calc(156px + env(safe-area-inset-bottom, 0px));
     overflow-y: auto;
     overscroll-behavior: auto;
   }
