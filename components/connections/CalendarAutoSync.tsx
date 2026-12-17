@@ -1,0 +1,33 @@
+'use client';
+
+import { useEffect } from 'react';
+import { supabase } from '@/lib/supabaseClient';
+import { apiUrl } from '@/lib/authedFetch';
+
+/**
+ * When the app opens, ask the server to sync calendars. The server rate-limits
+ * this to once per five minutes per connection, so ordinary navigation is cheap.
+ * A sync failure is shown in Connections; it never blocks capture or Today.
+ */
+export default function CalendarAutoSync() {
+  useEffect(() => {
+    let cancelled = false;
+    const run = async () => {
+      try {
+        const { data } = await supabase.auth.getSession();
+        const token = data.session?.access_token;
+        if (!token || cancelled) return;
+        await fetch(apiUrl('/api/calendar/connections'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+          body: JSON.stringify({ force: false }),
+        });
+      } catch {
+        // Background refresh is best effort. Connections shows any sync error.
+      }
+    };
+    void run();
+    return () => { cancelled = true; };
+  }, []);
+  return null;
+}
