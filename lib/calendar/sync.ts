@@ -8,7 +8,7 @@
 
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { logError } from '@/lib/logError';
-import { microsoftCalendarProvider } from '@/lib/calendar/microsoft/provider';
+import { calendarAdapterFor } from '@/lib/calendar/providers';
 import {
   computeSyncWindow,
   planAndPersistCalendars,
@@ -84,43 +84,75 @@ export async function syncConnection(
   connection: CalendarConnectionRow,
   options: { force?: boolean } = {}
 ): Promise<CalendarSyncOutcome> {
-  if (connection.provider !== 'microsoft') {
+  const adapter = calendarAdapterFor(connection.provider);
+  if (!adapter) {
     return {
       status: 'failed',
       error: `Unsupported calendar provider: ${connection.provider}`,
       keptCachedEvents: true,
     };
   }
-  return runCalendarSync({
+  const outcome = await runCalendarSync({
     connection,
-    adapter: microsoftCalendarProvider,
+    adapter,
     store: supabaseCalendarSyncStore,
     force: options.force,
   });
+  if (outcome.status === 'synced' && connection.provider === 'google') {
+    try {
+      const { reconcileLinkedMeetings } = await import('@/lib/calendar/meetingCalendar');
+      await reconcileLinkedMeetings(connection);
+    } catch (error) {
+      await logError('server', 'calendar:reconcile-links', error, {
+        connectionId: connection.id,
+      }, connection.user_id);
+    }
+  }
+  return outcome;
 }
 
 // Discovers and persists the account's calendars without fetching events.
 // Used right after OAuth connect so Preferences can show the calendars (with
 // the default already selected) before the first cron sync. Best-effort: a
 // failure here only delays the calendar list, never the connection.
+export async function accessTokenForConnection(
+  connection: CalendarConnectionRow
+): Promise<string> {
+  const adapter = calendarAdapterFor(connection.provider);
+  if (!adapter) throw new Error(`Unsupported calendar provider: ${connection.provider}`);
+  return resolveAccessToken({
+    connection,
+    adapter,
+    store: supabaseCalendarSyncStore,
+  });
+}
+
 export async function seedConnectionCalendars(
   connection: CalendarConnectionRow
 ): Promise<void> {
-  if (connection.provider !== 'microsoft') {
+  const adapter = calendarAdapterFor(connection.provider);
+  if (!adapter) {
     throw new Error(`Unsupported calendar provider: ${connection.provider}`);
   }
   const accessToken = await resolveAccessToken({
     connection,
-    adapter: microsoftCalendarProvider,
+    adapter,
     store: supabaseCalendarSyncStore,
   });
-  const discovered = await microsoftCalendarProvider.listCalendars(accessToken);
+  const discovered = await adapter.listCalendars(accessToken);
   await planAndPersistCalendars({
     connection,
-    provider: microsoftCalendarProvider.provider,
+    provider: adapter.provider,
     store: supabaseCalendarSyncStore,
     discovered,
   });
+  if (adapter.provider === 'ics' && connection.label) {
+    await supabaseAdmin
+      .from('external_calendars')
+      .update({ name: connection.label })
+      .eq('connection_id', connection.id)
+      .eq('user_id', connection.user_id);
+  }
 }
 
 export interface CalendarSyncBatch {

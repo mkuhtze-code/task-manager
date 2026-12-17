@@ -48,6 +48,7 @@ import MeetingsPlanGate from '@/components/MeetingsPlanGate';
 import MeetingEditSheet, { type MeetingRevision } from '@/components/meetings/MeetingEditSheet';
 import MeetingRecordHero from '@/components/meetings/MeetingRecordHero';
 import CommitmentFacts from '@/components/meetings/CommitmentFacts';
+import MeetingCalendarPanel from '@/components/meetings/MeetingCalendarPanel';
 import CommitmentOutcomes from '@/components/meetings/CommitmentOutcomes';
 import CommitmentRecordPanel from '@/components/meetings/CommitmentRecordPanel';
 import CommitmentActionButton from '@/components/meetings/CommitmentActionButton';
@@ -1087,6 +1088,15 @@ export default function MeetingDetail() {
             onEdit={() => setEditingCommitment(true)}
             onPhoto={addPhotoShortcut}
           />
+
+          {meeting.start_time && ['scheduled', 'tentative'].includes(meeting.status ?? 'scheduled') ? (
+            <MeetingCalendarPanel
+              meetingId={meeting.id}
+              meeting={meeting}
+              meetingUpdatedAt={meeting.updated_at}
+              onChanged={() => { void load(); }}
+            />
+          ) : null}
 
           <CommitmentOutcomes
             plan={plan}

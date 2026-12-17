@@ -94,10 +94,7 @@ describe('GET /api/calendar/calendars — the signed-in user only', () => {
     const body = await response.json();
 
     expect(response.status).toBe(200);
-    expect(mocks.listUserCalendarConnections).toHaveBeenCalledWith(
-      'user-1',
-      'microsoft'
-    );
+    expect(mocks.listUserCalendarConnections).toHaveBeenCalledWith('user-1');
     // No server-wide connection read can leak another account.
     expect(mocks.listCalendarConnections).not.toHaveBeenCalled();
 

@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import type { CalendarProvider } from '@/lib/calendar/types';
 import { encryptToken } from '@/lib/calendar/tokens';
@@ -15,6 +16,10 @@ export interface CalendarConnectionRow {
   last_sync_at: string | null;
   sync_status: 'ok' | 'error';
   sync_error: string | null;
+  auth_kind?: 'oauth' | 'feed';
+  label?: string | null;
+  feed_url?: string | null;
+  last_attempt_at?: string | null;
 }
 
 export interface CalendarEventRow {
@@ -46,7 +51,7 @@ export interface ExternalCalendarRow {
 }
 
 const CONNECTION_COLUMNS =
-  'id,user_id,provider,connected_email,provider_account_id,access_token,refresh_token,expires_at,scopes,last_sync_at,sync_status,sync_error';
+  'id,user_id,provider,connected_email,provider_account_id,access_token,refresh_token,expires_at,scopes,last_sync_at,sync_status,sync_error,auth_kind,label,feed_url,last_attempt_at';
 
 export function connectionKey(
   userId: string,
@@ -141,6 +146,58 @@ export async function upsertConnection(
   return data as CalendarConnectionRow;
 }
 
+export async function upsertFeedConnection(input: {
+  userId: string;
+  label: string;
+  feedUrl: string;
+}): Promise<CalendarConnectionRow> {
+  const providerAccountId = createHash('sha256').update(input.feedUrl).digest('hex').slice(0, 32);
+  const { data, error } = await supabaseAdmin
+    .from('calendar_connections')
+    .upsert(
+      {
+        user_id: input.userId,
+        provider: 'ics',
+        auth_kind: 'feed',
+        provider_account_id: providerAccountId,
+        connected_email: null,
+        label: input.label,
+        feed_url: encryptToken(input.feedUrl),
+        access_token: null,
+        refresh_token: null,
+        expires_at: null,
+        scopes: null,
+        sync_status: 'ok',
+        sync_error: null,
+      },
+      { onConflict: 'user_id,provider,provider_account_id' }
+    )
+    .select(CONNECTION_COLUMNS)
+    .single();
+  if (error || !data) {
+    throw new Error(`Failed to save calendar feed: ${error?.message ?? 'no row'}`);
+  }
+  return data as CalendarConnectionRow;
+}
+
+export async function deleteCalendarConnectionForUser(
+  connectionId: string,
+  userId: string,
+  provider?: CalendarProvider
+): Promise<boolean> {
+  let query = supabaseAdmin
+    .from('calendar_connections')
+    .delete()
+    .eq('id', connectionId)
+    .eq('user_id', userId);
+  if (provider) query = query.eq('provider', provider);
+  const { data, error } = await query.select('id');
+  if (error) {
+    throw new Error(`Failed to delete calendar connection: ${error.message}`);
+  }
+  return (data?.length ?? 0) > 0;
+}
+
 export async function updateConnectionTokens(
   connectionId: string,
   accessToken: string,
@@ -171,6 +228,7 @@ export async function updateConnectionSyncStatus(
     .update({
       sync_status: status,
       sync_error: syncError,
+      last_attempt_at: new Date().toISOString(),
       ...(lastSyncAt ? { last_sync_at: lastSyncAt } : {}),
     })
     .eq('id', connectionId);
@@ -200,12 +258,23 @@ export async function replaceCalendarEvents(
     status: string;
     sourceUrl: string | null;
     lastModified: string | null;
+    dedupeKey?: string;
   }>,
   window: SyncWindow
 ): Promise<{ upserted: number; cancelled: number }> {
+  // Events linked to Dokkit meetings are represented by the meeting itself.
+  // Keep them out of the provider mirror so the day never counts them twice.
+  const { data: linkRows } = await supabaseAdmin
+    .from('calendar_meeting_links')
+    .select('external_calendar_id,provider_event_id')
+    .eq('connection_id', connectionId);
+  const linkedKeys = new Set(
+    (linkRows || []).map((row) => `${row.external_calendar_id ?? ''}:${row.provider_event_id}`)
+  );
+  const importable = events.filter((e) => !linkedKeys.has(`${e.calendarId ?? ''}:${e.id}`));
   let upserted = 0;
-  if (events.length > 0) {
-    const rows = events.map((e) => ({
+  if (importable.length > 0) {
+    const rows = importable.map((e) => ({
       connection_id: connectionId,
       user_id: userId,
       provider,
@@ -220,6 +289,7 @@ export async function replaceCalendarEvents(
       status: e.status,
       source_url: e.sourceUrl,
       last_modified: e.lastModified,
+      dedupe_key: e.dedupeKey ?? e.id,
     }));
     const { data, error } = await supabaseAdmin
       .from('calendar_events')
@@ -234,7 +304,7 @@ export async function replaceCalendarEvents(
   // Reconcile the fetch window: previously stored events that are no longer
   // returned (deleted, or moved outside the window) stop being active
   // commitments so they no longer consume the user's capacity.
-  const fetchedIds = events
+  const fetchedIds = importable
     .filter((e) => e.status !== 'cancelled')
     .map((e) => e.id);
   let reconcile = supabaseAdmin

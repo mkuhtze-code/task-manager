@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { authedFetch, authedGet, apiUrl } from '@/lib/authedFetch';
 import { supabase } from '@/lib/supabaseClient';
 import GoogleDriveWorkspaceSettings from '@/components/GoogleDriveWorkspaceSettings';
+import CalendarConnections from '@/components/connections/CalendarConnections';
 
 type Mailbox = { address: string; local_part?: string; allow_from?: string[] | null; created_at: string } | null;
 
@@ -107,6 +108,7 @@ export default function ConnectionsWorkspace() {
       <header className="incoming-page__header">
         <div><span className="incoming-page__eyebrow">DOKKIT SYSTEM · CONNECTED SERVICES</span><h1 id="connections-title">Connections</h1><p>Manage the services that can send information into Dokkit. Connected services can stage proposals; you retain control over what is added.</p></div>
       </header>
+      <CalendarConnections />
       <section className="incoming-page__mailbox" aria-label="Inbound email connection">
         <div className="incoming-page__mailbox-copy">
           <span>EMAIL INTAKE</span>
