@@ -129,7 +129,7 @@ export default function MeetingCalendarPanel({
 
   const link = state?.link || null;
   const review = state?.pendingReview || null;
-  if (!state) return null;
+  if (!state && !error) return null;
 
   return (
     <section className="meeting-calendar-panel" aria-label="Calendar">
@@ -137,51 +137,55 @@ export default function MeetingCalendarPanel({
         <span>CALENDAR</span>
         <strong>{link ? 'In Google Calendar' : 'Send to Google Calendar'}</strong>
       </div>
-      {!link ? (
+      {state ? (
         <>
-          <p className="commitment-empty">Send this meeting after a preview. Dokkit remains the place you edit it. Later Google changes need your choice before they touch it.</p>
-          {state.calendars.length > 0 ? (
-            <div className="meeting-calendar-panel__row">
-              <label htmlFor={`meeting-calendar-${meetingId}`}>Google calendar</label>
-              <select id={`meeting-calendar-${meetingId}`} value={calendarId} onChange={(event) => setCalendarId(event.target.value)}>
-                {state.calendars.map((calendar) => <option key={calendar.id} value={calendar.id}>{calendar.name}{calendar.is_default ? ' (default)' : ''}</option>)}
-              </select>
-              <button type="button" className="commitment-btn commitment-btn--quiet" disabled={!calendarId || Boolean(busy)} onClick={showPushPreview}>Preview and send</button>
-            </div>
+          {!link ? (
+            <>
+              <p className="commitment-empty">Send this meeting after a preview. Dokkit remains the place you edit it. Later Google changes need your choice before they touch it.</p>
+              {state.calendars.length > 0 ? (
+                <div className="meeting-calendar-panel__row">
+                  <label htmlFor={`meeting-calendar-${meetingId}`}>Google calendar</label>
+                  <select id={`meeting-calendar-${meetingId}`} value={calendarId} onChange={(event) => setCalendarId(event.target.value)}>
+                    {state.calendars.map((calendar) => <option key={calendar.id} value={calendar.id}>{calendar.name}{calendar.is_default ? ' (default)' : ''}</option>)}
+                  </select>
+                  <button type="button" className="commitment-btn commitment-btn--quiet" disabled={!calendarId || Boolean(busy)} onClick={showPushPreview}>Preview and send</button>
+                </div>
+              ) : (
+                <p className="commitment-empty">Connect Google Calendar in Settings → Connections first.</p>
+              )}
+            </>
           ) : (
-            <p className="commitment-empty">Connect Google Calendar in Settings → Connections first.</p>
+            <>
+              <p className="commitment-empty">{link.link_state === 'remote_missing' ? 'The Google event was deleted or is no longer visible.' : link.link_state === 'error' ? 'The last Google update did not finish.' : 'Linked to Google. Dokkit edits stay local until you choose Update Google.'}</p>
+              <div className="meeting-calendar-panel__row">
+                <button type="button" className="commitment-btn commitment-btn--quiet" disabled={Boolean(busy)} onClick={showUpdatePreview}>Preview and update Google</button>
+              </div>
+            </>
           )}
-        </>
-      ) : (
-        <>
-          <p className="commitment-empty">{link.link_state === 'remote_missing' ? 'The Google event was deleted or is no longer visible.' : link.link_state === 'error' ? 'The last Google update did not finish.' : 'Linked to Google. Dokkit edits stay local until you choose Update Google.'}</p>
-          <div className="meeting-calendar-panel__row">
-            <button type="button" className="commitment-btn commitment-btn--quiet" disabled={Boolean(busy)} onClick={showUpdatePreview}>Preview and update Google</button>
-          </div>
-        </>
-      )}
 
-      {review && review.state === 'pending' ? (
-        <div className="meeting-calendar-panel__review" role="group" aria-label="Google change review">
-          <strong>{review.kind === 'remote_cancelled' ? 'Google cancelled this event' : 'Google changed this event'}</strong>
-          <small>Google: {review.remote_snapshot.status === 'cancelled' ? 'Cancelled' : review.remote_snapshot.title} · {fmt(review.remote_snapshot.start)}</small>
-          <div className="meeting-calendar-panel__row">
-            <button type="button" className="commitment-btn commitment-btn--danger" disabled={Boolean(busy)} onClick={() => void resolve(review.id, 'use_google')}>Use Google version</button>
-            <button type="button" className="commitment-btn commitment-btn--quiet" disabled={Boolean(busy)} onClick={() => void resolve(review.id, 'keep_dokkit')}>Keep Dokkit</button>
-          </div>
-        </div>
-      ) : null}
+          {review && review.state === 'pending' ? (
+            <div className="meeting-calendar-panel__review" role="group" aria-label="Google change review">
+              <strong>{review.kind === 'remote_cancelled' ? 'Google cancelled this event' : 'Google changed this event'}</strong>
+              <small>Google: {review.remote_snapshot.status === 'cancelled' ? 'Cancelled' : review.remote_snapshot.title} · {fmt(review.remote_snapshot.start)}</small>
+              <div className="meeting-calendar-panel__row">
+                <button type="button" className="commitment-btn commitment-btn--danger" disabled={Boolean(busy)} onClick={() => void resolve(review.id, 'use_google')}>Use Google version</button>
+                <button type="button" className="commitment-btn commitment-btn--quiet" disabled={Boolean(busy)} onClick={() => void resolve(review.id, 'keep_dokkit')}>Keep Dokkit</button>
+              </div>
+            </div>
+          ) : null}
 
-      {preview ? (
-        <div className="meeting-calendar-panel__review" role="group" aria-label="Confirm calendar change">
-          <strong>{preview.title}</strong>
-          <small>{meeting.text || 'Meeting'} · {preview.start} to {preview.end}{preview.location ? ` · ${preview.location}` : ''}</small>
-          <small>Google will receive this title, date, time and place. It will not invite anyone. If Google changed first, nothing is overwritten and you will see a review.</small>
-          <div className="meeting-calendar-panel__row">
-            <button type="button" className="commitment-btn commitment-btn--quiet" disabled={Boolean(busy)} onClick={() => void confirmPreview()}>{busy === preview.action ? 'Saving…' : 'Confirm'}</button>
-            <button type="button" className="commitment-btn commitment-btn--quiet" disabled={Boolean(busy)} onClick={() => setPreview(null)}>Cancel</button>
-          </div>
-        </div>
+          {preview ? (
+            <div className="meeting-calendar-panel__review" role="group" aria-label="Confirm calendar change">
+              <strong>{preview.title}</strong>
+              <small>{meeting.text || 'Meeting'} · {preview.start} to {preview.end}{preview.location ? ` · ${preview.location}` : ''}</small>
+              <small>Google will receive this title, date, time and place. It will not invite anyone. If Google changed first, nothing is overwritten and you will see a review.</small>
+              <div className="meeting-calendar-panel__row">
+                <button type="button" className="commitment-btn commitment-btn--quiet" disabled={Boolean(busy)} onClick={() => void confirmPreview()}>{busy === preview.action ? 'Saving…' : 'Confirm'}</button>
+                <button type="button" className="commitment-btn commitment-btn--quiet" disabled={Boolean(busy)} onClick={() => setPreview(null)}>Cancel</button>
+              </div>
+            </div>
+          ) : null}
+        </>
       ) : null}
       {notice ? <p className="commitment-saved" role="status">{notice}</p> : null}
       {error ? <p className="commitment-error" role="alert">{error}</p> : null}

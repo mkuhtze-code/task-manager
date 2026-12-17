@@ -233,9 +233,9 @@ export default function MeetingDetail() {
     return () => observer.disconnect();
   }, [isDesktop, meeting, loading, entLoading, plan.kind, plan.phase]);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (silent = false) => {
     if (!session) return;
-    setLoading(true);
+    if (!silent) setLoading(true);
     setError(null);
     const userId = session.user.id;
 
@@ -843,7 +843,7 @@ export default function MeetingDetail() {
           meetingId={meeting.id}
           meeting={meeting}
           meetingUpdatedAt={meeting.updated_at}
-          onChanged={() => { void load(); }}
+          onChanged={() => { void load(true); }}
         />
       ) : null}
       {linkedJob && session?.user?.id ? (

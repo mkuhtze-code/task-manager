@@ -7252,16 +7252,17 @@ a.selected-day-item:focus-visible {
   min-height: 44px;
   padding: 0;
   place-items: center;
-  border: 0;
+  border: 1px solid var(--line);
   border-radius: 10px;
-  background: transparent;
-  color: var(--ink-muted);
+  background: var(--paper);
+  color: var(--ink);
   cursor: pointer;
 }
 
 .meeting-create-sheet .meeting-create-head .ins-nav-dismiss:hover {
-  background: color-mix(in srgb, var(--steel) 8%, transparent);
-  color: var(--ink);
+  border-color: var(--steel);
+  background: color-mix(in srgb, var(--steel) 8%, var(--paper));
+  color: var(--steel);
 }
 
 .meeting-create-sheet .meeting-create-body {

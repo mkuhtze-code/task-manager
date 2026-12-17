@@ -512,7 +512,7 @@ export default function MeetingExport(props: Props) {
                 Share
               </button>
             </div>
-            <button className="btn-text export-save-files" onClick={() => saveFiles(flow.plan, flow.result)}>
+            <button className="btn btn-ghost export-save-files" onClick={() => saveFiles(flow.plan, flow.result)}>
                 Save to files
               </button>
           </div>
