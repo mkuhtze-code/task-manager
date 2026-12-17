@@ -86,6 +86,7 @@ export function TaskInfo({
     <div className="task-info-input-wrap">
       <textarea
         className="task-info-input"
+        aria-label="Notes"
         value={draft}
         onChange={(e) => {
           setDraft(e.target.value);

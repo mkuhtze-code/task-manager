@@ -553,6 +553,8 @@ export function TaskDetailSheet(props: {
     subtaskId: string,
     taskId: string
   ) {
+    const target = localSubs.find((item) => item.id === subtaskId);
+    if (!window.confirm(`Delete sub-task "${target?.text || 'this step'}"?`)) return;
     if (editingSubtaskId === subtaskId) {
       cancelEditSubtask();
     }
@@ -646,7 +648,7 @@ export function TaskDetailSheet(props: {
             alignItems: 'center',
             justifyContent: 'center',
             gap: 5,
-            minHeight: 32,
+            minHeight: 44,
             padding: '5px 11px',
             border:
               '1px solid var(--line)',
@@ -688,6 +690,7 @@ export function TaskDetailSheet(props: {
           <input
             type="text"
             placeholder="Sub-task"
+            aria-label="Sub-task name"
             value={subDraftText}
             onChange={(e) =>
               setSubDraftText(
@@ -743,7 +746,7 @@ export function TaskDetailSheet(props: {
             className="btn btn-ghost"
             style={{
               padding: '4px 10px',
-              minHeight: 32,
+              minHeight: 44,
               fontSize: 12,
             }}
             onClick={() => {
@@ -799,12 +802,17 @@ export function TaskDetailSheet(props: {
                   subtaskFilter === value
                 }
                 style={{
-                  border: 0,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minWidth: 44,
+                  minHeight: 44,
+                  border: subtaskFilter === value ? '1px solid var(--steel)' : '1px solid transparent',
                   borderRadius: 999,
-                  padding: '5px 9px',
+                  padding: '0 12px',
                   background:
                     subtaskFilter === value
-                      ? 'var(--paper)'
+                      ? 'var(--surface)'
                       : 'transparent',
                   color:
                     subtaskFilter === value
@@ -813,7 +821,7 @@ export function TaskDetailSheet(props: {
                   fontSize: 11,
                   fontWeight:
                     subtaskFilter === value
-                      ? 650
+                      ? 700
                       : 550,
                   cursor: 'pointer',
                 }}
@@ -832,7 +840,7 @@ export function TaskDetailSheet(props: {
             }
             aria-label="Order sub-tasks"
             style={{
-              minHeight: 32,
+              minHeight: 44,
               padding: '5px 9px',
               border:
                 '1px solid var(--line)',
@@ -926,7 +934,7 @@ export function TaskDetailSheet(props: {
                     width: '100%',
                     boxSizing:
                       'border-box',
-                    minHeight: 36,
+                    minHeight: 44,
                     padding:
                       '7px 9px',
                     border:
@@ -972,7 +980,7 @@ export function TaskDetailSheet(props: {
                     }
                     style={{
                       width: 76,
-                      minHeight: 32,
+                      minHeight: 44,
                       boxSizing:
                         'border-box',
                       padding:
@@ -997,7 +1005,7 @@ export function TaskDetailSheet(props: {
                       s.id
                     }
                     style={{
-                      minHeight: 32,
+                      minHeight: 44,
                       padding:
                         '5px 10px',
                       fontSize: 12,
@@ -1022,7 +1030,7 @@ export function TaskDetailSheet(props: {
                       s.id
                     }
                     style={{
-                      minHeight: 32,
+                      minHeight: 44,
                       padding:
                         '5px 10px',
                       fontSize: 12,
@@ -1056,7 +1064,7 @@ export function TaskDetailSheet(props: {
             key={s.id}
             className="subtask-row"
             style={{
-              minHeight: 36,
+              minHeight: 44,
             }}
           >
             <button
@@ -1078,6 +1086,7 @@ export function TaskDetailSheet(props: {
 
             <button
               type="button"
+              className="subtask-edit-btn"
               onClick={() =>
                 beginEditSubtask(s)
               }
@@ -1085,10 +1094,10 @@ export function TaskDetailSheet(props: {
               style={{
                 flex: 1,
                 minWidth: 0,
-                padding: '3px 0',
-                border: 0,
-                background:
-                  'transparent',
+                padding: '4px 8px',
+                border: '1px solid var(--line-subtle)',
+                borderRadius: 10,
+                background: 'var(--paper)',
                 color: s.done
                   ? 'var(--ink-muted)'
                   : 'var(--ink)',
@@ -1114,7 +1123,6 @@ export function TaskDetailSheet(props: {
               aria-label={`Edit estimate for "${s.text}"`}
               className="tag mono"
               style={{
-                border: 0,
                 cursor: 'pointer',
                 background:
                   'var(--paper)',
@@ -1125,7 +1133,7 @@ export function TaskDetailSheet(props: {
 
             <button
               type="button"
-              className="icon-btn"
+              className="btn btn-danger subtask-delete-btn"
               onClick={() =>
                 handleSubtaskDelete(
                   s.id,
@@ -1252,6 +1260,7 @@ export function TaskDetailSheet(props: {
             onChange={(e) => setText(e.target.value)}
             onBlur={() => commit()}
             placeholder="Task name"
+            aria-label="Task name"
           />
 
           <div className="desk-detail-insight-strip" aria-label="Task signal">
@@ -1444,7 +1453,7 @@ export function TaskDetailSheet(props: {
             />
             <button
               type="button"
-              className="btn-text danger-text"
+              className="btn btn-danger"
               onClick={() => {
                 if (confirm(`Delete "${task.text}"?`)) {
                   onDelete(task.id);
@@ -1505,6 +1514,7 @@ export function TaskDetailSheet(props: {
           onChange={(e) => setText(e.target.value)}
           onBlur={() => commit()}
           placeholder="Task name"
+          aria-label="Task name"
         />
 
         {task.estimate_mins > 0 ? (
@@ -1598,6 +1608,7 @@ export function TaskDetailSheet(props: {
               <div className="reminder-date-row">
                 <input
                   type="date"
+                  aria-label={context === 'job' ? 'When' : 'Later day'}
                   value={surfaceDate}
                   onChange={(e) => setSurfaceDate(e.target.value)}
                   onBlur={() => commit()}
@@ -1658,7 +1669,7 @@ export function TaskDetailSheet(props: {
 
         <button
           type="button"
-          className="btn btn-ghost danger-btn task-detail-delete"
+          className="btn btn-danger task-detail-delete"
           onClick={() => {
             if (confirm(`Delete "${task.text}"?`)) {
               onDelete(task.id);

@@ -87,18 +87,18 @@ export default function SurfaceDatePicker({ selectedDate, onChange, className, l
         .surface-date-picker-heading h2 { margin: 2px 0 0; font-size: 20px; }
         .surface-date-picker-footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 12px; }
         .surface-date-picker-footer-actions { display: flex; align-items: center; gap: 10px; }
-        .surface-date-picker-lens { display: inline-flex; min-height: 44px; align-items: center; padding: 0 6px; color: var(--steel, #2451d4); font-size: 12px; font-weight: 650; text-decoration: none; }
-        .surface-date-picker-lens:hover { text-decoration: underline; }
+        .surface-date-picker-lens { display: inline-flex; min-height: 44px; align-items: center; padding: 0 6px; color: var(--steel, #2451d4); font-size: 12px; font-weight: 650; text-decoration: underline; text-underline-offset: 2px; }
+        .surface-date-picker-lens:hover { text-decoration-thickness: 2px; }
         .surface-date-picker-lens:focus-visible { outline: 2px solid var(--steel, #2451d4); outline-offset: 3px; border-radius: 6px; }
         .surface-date-picker-footer button { min-height: 44px; touch-action: manipulation; }
         .surface-date-carousel-wrap { min-width: 0; width: 100%; }
         .surface-date-tools { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin: 12px 0; }
         .surface-date-jump { display: flex; align-items: center; gap: 8px; color: var(--ink-muted, #667078); font-size: 12px; }
-        .surface-date-jump input { min-width: 0; max-width: 100%; min-height: 36px; padding: 6px 8px; border: 1px solid var(--line, #d5d9d8); border-radius: 9px; background: var(--paper, #fff); color: var(--ink, #1a2933); font: inherit; }
-        .surface-date-return { border: 0; padding: 8px 0; background: transparent; color: var(--steel, #2451d4); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+        .surface-date-jump input { min-width: 0; max-width: 100%; min-height: 44px; padding: 6px 8px; border: 1px solid var(--line, #d5d9d8); border-radius: 9px; background: var(--paper, #fff); color: var(--ink, #1a2933); font: inherit; }
+        .surface-date-return { display: inline-flex; min-height: 44px; align-items: center; border: 0; padding: 0 4px; background: transparent; color: var(--steel, #2451d4); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
         .surface-date-carousel { display: flex; align-items: stretch; gap: 7px; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; padding: 8px 2px 14px; scrollbar-width: none; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; }
         .surface-date-carousel::-webkit-scrollbar { display: none; }
-        .surface-date-chip { flex: 0 0 58px; min-width: 0; min-height: 78px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 8px 4px; border: 1px solid var(--line, #d5d9d8); border-radius: 13px; background: var(--paper, #fff); color: var(--ink, #1a2933); font: inherit; cursor: pointer; scroll-snap-align: center; transition: border-color .15s ease, background .15s ease; }
+        .surface-date-chip { flex: 0 0 66px; min-width: 0; min-height: 78px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 8px 4px; border: 1px solid var(--line, #d5d9d8); border-radius: 13px; background: var(--paper, #fff); color: var(--ink, #1a2933); font: inherit; cursor: pointer; scroll-snap-align: center; transition: border-color .15s ease, background .15s ease; }
         .surface-date-chip.is-active { border-color: var(--steel, #2451d4); background: var(--steel-wash, #e7ecff); box-shadow: inset 0 0 0 1px var(--steel, #2451d4); }
         .surface-date-chip.is-today:not(.is-active) { border-color: var(--steel, #2451d4); }
         .surface-date-weekday, .surface-date-month { color: var(--ink-muted, #667078); font-size: 10px; line-height: 1.2; }
@@ -110,7 +110,7 @@ export default function SurfaceDatePicker({ selectedDate, onChange, className, l
           .surface-date-picker-backdrop { align-items: flex-end; padding: 0; }
           .surface-date-picker-sheet { width: 100%; max-height: min(78dvh, 620px); margin: 0; border-radius: 20px 20px 0 0; padding: 16px 14px max(16px, env(safe-area-inset-bottom)); }
           .surface-date-carousel { gap: 6px; }
-          .surface-date-chip { flex-basis: 52px; min-height: 74px; }
+          .surface-date-chip { flex-basis: 66px; min-height: 74px; }
         }
         @keyframes today-date-fade { from { opacity: 0; } to { opacity: 1; } }
         @keyframes today-date-rise { from { opacity: .92; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }

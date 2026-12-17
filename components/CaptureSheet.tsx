@@ -1617,20 +1617,22 @@ onClick={(e) => e.stopPropagation()}
             return (
               <li key={proposal.proposalId} className="capture-batch-review-item"><article className="capture-review-item" data-status={proposal.status} data-blocked={proposal.blocked ? "true" : "false"}>
                 <div className="capture-batch-review-choice">
-                  <input
-                    type="checkbox"
-                    aria-label={`Select action: ${proposal.summary || review.objectText || 'Unclear action'}`}
-                    checked={proposal.selected !== false}
-                    disabled={proposal.status === 'created' || proposal.status === 'excluded'}
-                    onChange={(event) => setPendingCaptureBatch((current) => current ? ({
-                      ...current,
-                      proposals: current.proposals.map((item) =>
-                        item.proposalId === proposal.proposalId
-                          ? { ...item, selected: event.target.checked }
-                          : item
-                      ),
-                    }) : current)}
-                  />
+                  <label className="capture-batch-review-check">
+                    <input
+                      type="checkbox"
+                      aria-label={`Select action: ${proposal.summary || review.objectText || 'Unclear action'}`}
+                      checked={proposal.selected !== false}
+                      disabled={proposal.status === 'created' || proposal.status === 'excluded'}
+                      onChange={(event) => setPendingCaptureBatch((current) => current ? ({
+                        ...current,
+                        proposals: current.proposals.map((item) =>
+                          item.proposalId === proposal.proposalId
+                            ? { ...item, selected: event.target.checked }
+                            : item
+                        ),
+                      }) : current)}
+                    />
+                  </label>
                   <div className="capture-batch-review-content">
                     <header className="capture-review-item__header">
                     <textarea
@@ -1736,7 +1738,7 @@ onClick={(e) => e.stopPropagation()}
                       {proposal.blocked || confidenceLabel ? <span className="capture-proposal-confidence">{proposal.blocked ? 'Not ready · ' + (proposal.blockReason || 'Needs a decision') : confidenceLabel}</span> : null}
                     </div>
                     </div>
-                    {proposal.status !== 'created' && !proposal.blocked ? <footer className="capture-review-item__footer"><div className="capture-proposal-actions"><label>Second action<input type="text" aria-label={`Second action from ${proposal.summary}`} placeholder="Enter another action to split out" value={splitDrafts[proposal.proposalId] ?? ''} onChange={(e)=>setSplitDrafts((c)=>({...c,[proposal.proposalId]:e.target.value}))} /></label><button type="button" className="btn-text" disabled={!splitDrafts[proposal.proposalId]?.trim()} onClick={()=>{const second=splitDrafts[proposal.proposalId]?.trim();if(!second)return;const splitItem:CaptureProposalItem={...proposal,proposalId:`${proposal.proposalId}-split-${createBatchTaskId()}`,operation:'create',summary:second,sourceText:second,existingTaskId:null,idempotencyTaskId:createBatchTaskId(),createdTaskId:null,status:'pending',selected:true,error:null};setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.flatMap((p)=>p.proposalId===proposal.proposalId?[p,splitItem]:[p])}):c);setSplitDrafts((c)=>({...c,[proposal.proposalId]:''}));}}>Split action</button><button type="button" className="btn-text" onClick={()=>setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.filter((p)=>p.proposalId!==proposal.proposalId)}):c)}>Remove</button></div></footer> : null}
+                    {proposal.status !== 'created' && !proposal.blocked ? <footer className="capture-review-item__footer"><div className="capture-proposal-actions"><label>Second action<input type="text" aria-label={`Second action from ${proposal.summary}`} placeholder="Enter another action to split out" value={splitDrafts[proposal.proposalId] ?? ''} onChange={(e)=>setSplitDrafts((c)=>({...c,[proposal.proposalId]:e.target.value}))} /></label><button type="button" className="btn btn-ghost" disabled={!splitDrafts[proposal.proposalId]?.trim()} onClick={()=>{const second=splitDrafts[proposal.proposalId]?.trim();if(!second)return;const splitItem:CaptureProposalItem={...proposal,proposalId:`${proposal.proposalId}-split-${createBatchTaskId()}`,operation:'create',summary:second,sourceText:second,existingTaskId:null,idempotencyTaskId:createBatchTaskId(),createdTaskId:null,status:'pending',selected:true,error:null};setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.flatMap((p)=>p.proposalId===proposal.proposalId?[p,splitItem]:[p])}):c);setSplitDrafts((c)=>({...c,[proposal.proposalId]:''}));}}>Split action</button><button type="button" className="btn btn-danger" onClick={()=>{if(!window.confirm('Remove this proposed action from the review?'))return;setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.filter((p)=>p.proposalId!==proposal.proposalId)}):c);}}>Remove</button></div></footer> : null}
                   </div>
                 </div>
               </article></li>
@@ -1745,9 +1747,10 @@ onClick={(e) => e.stopPropagation()}
         </ul>
         <button
           type="button"
-          className="btn-text"
+          className="btn btn-danger"
           disabled={dockBusy}
           onClick={() => {
+            if (!window.confirm('Discard this capture? Nothing will be added.')) return;
             removePendingCaptureBatch(userId, pendingCaptureBatch.rawText);
             clearDraftText();
             setPendingCaptureBatch(null);
