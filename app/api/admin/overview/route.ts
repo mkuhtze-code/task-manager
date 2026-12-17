@@ -35,6 +35,7 @@ export async function GET(req: NextRequest) {
 
   try {
     const payload = await buildOverview();
+    payload.keyNumbers = await buildKeyNumbers(payload);
     await writeAdminAudit({
       actorId: access.userId,
       action: 'overview.view',
@@ -506,4 +507,60 @@ async function buildOverview(): Promise<OverviewPayload> {
 
 function fmtInt(n: number): string {
   return new Intl.NumberFormat('en-US').format(n);
+}
+
+/**
+ * Seven key numbers for the console overview, each with a daily trend over
+ * the last 14 days. Counts come from the tables already loaded for the
+ * overview plus lightweight reads for teams and captures.
+ */
+async function buildKeyNumbers(payload: OverviewPayload): Promise<OverviewPayload['keyNumbers']> {
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const now = new Date();
+  const startIso = new Date(now.getTime() - 14 * DAY_MS).toISOString();
+  const days: string[] = [];
+  for (let i = 13; i >= 0; i--) days.push(new Date(now.getTime() - i * DAY_MS).toISOString().slice(0, 10));
+  const bucket = () => Object.fromEntries(days.map((d) => [d, 0])) as Record<string, number>;
+
+  const [teamsRes, capturesRes, jobsRes, meetingsRes, tasksRes] = await Promise.all([
+    supabaseAdmin.from('teams').select('id', { count: 'exact', head: true }),
+    supabaseAdmin.from('tasks').select('id', { count: 'exact', head: true }).not('capture_request_id', 'is', null),
+    supabaseAdmin.from('jobs').select('created_at').gte('created_at', startIso).limit(5000),
+    supabaseAdmin.from('meetings').select('created_at').gte('created_at', startIso).limit(5000),
+    supabaseAdmin.from('tasks').select('created_at, completed_at').gte('created_at', startIso).limit(5000),
+  ]);
+
+  const bump = (map: Record<string, number>, iso: string | null | undefined) => {
+    if (!iso) return;
+    const d = iso.slice(0, 10);
+    if (d in map) map[d]++;
+  };
+
+  const userBuckets = bucket();
+  for (const s of payload.signups.series) bump(userBuckets, s.date);
+  const jobBuckets = bucket();
+  for (const r of (jobsRes.data || []) as any[]) bump(jobBuckets, r.created_at);
+  const meetingBuckets = bucket();
+  for (const r of (meetingsRes.data || []) as any[]) bump(meetingBuckets, r.created_at);
+  const taskBuckets = bucket();
+  for (const r of (tasksRes.data || []) as any[]) bump(taskBuckets, r.created_at);
+
+  const teamsTotal = typeof teamsRes.count === 'number' ? teamsRes.count : 0;
+  const capturesTotal = typeof capturesRes.count === 'number' ? capturesRes.count : 0;
+
+  const taskStart = payload.productAreas.find((a) => a.key === 'today')?.metrics.find((m) => m.key === 'open')?.value ?? 0;
+  const tasksTotal = (payload.topMetrics.find((m) => m.key === 'task-completions')?.value ?? 0) + taskStart;
+
+  const series = (map: Record<string, number>) => days.map((date) => ({ date, value: map[date] || 0 }));
+  const flat = days.map((date) => ({ date, value: 0 }));
+
+  return [
+    { key: 'users', label: 'Users', value: payload.accounts.total, display: fmtInt(payload.accounts.total), href: '/admin/users', series: payload.signups.series.length ? payload.signups.series.slice(-14) : series(userBuckets), note: 'All accounts.' },
+    { key: 'active-users', label: 'Active users (7d)', value: payload.accounts.activeUsers7d, display: fmtInt(payload.accounts.activeUsers7d), href: '/admin/users', series: flat, note: 'Task activity in the last 7 days.' },
+    { key: 'teams', label: 'Teams', value: teamsTotal, display: fmtInt(teamsTotal), href: '/admin/teams', series: flat, note: 'All teams.' },
+    { key: 'jobs', label: 'Jobs', value: payload.productAreas.find((a) => a.key === 'jobs')?.metrics.find((m) => m.key === 'total')?.value ?? 0, display: payload.productAreas.find((a) => a.key === 'jobs')?.metrics.find((m) => m.key === 'total')?.display ?? '0', href: '/admin/jobs', series: series(jobBuckets), note: 'Created per day, last 14 days.' },
+    { key: 'tasks', label: 'Tasks', value: tasksTotal, display: fmtInt(tasksTotal), href: '/admin/today', series: series(taskBuckets), note: 'Tasks created per day, last 14 days.' },
+    { key: 'meetings', label: 'Meetings', value: payload.productAreas.find((a) => a.key === 'meetings')?.metrics.find((m) => m.key === 'total')?.value ?? 0, display: payload.productAreas.find((a) => a.key === 'meetings')?.metrics.find((m) => m.key === 'total')?.display ?? '0', href: '/admin/meetings', series: series(meetingBuckets), note: 'Recorded per day, last 14 days.' },
+    { key: 'captures', label: 'Captures', value: capturesTotal, display: fmtInt(capturesTotal), href: '/admin/usage', series: flat, note: 'Tasks that came from Capture.' },
+  ];
 }

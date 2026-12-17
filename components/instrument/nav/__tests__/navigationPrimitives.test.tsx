@@ -63,12 +63,13 @@ describe('Instrument navigation primitives', () => {
     expect(page).toContain("searchParams.get('feature')");
     expect(page).toContain('PRO_FEATURE_COPY[highlightFeature]');
   });
-  it('uses shared Admin Up chrome on sections while preserving the hub exit and auth gate', () => {
+  it('uses the standalone admin shell with breadcrumbs while preserving the app exit and auth gate', () => {
     const layout = readFileSync('app/admin/layout.tsx', 'utf8');
     const hub = readFileSync('app/admin/page.tsx', 'utf8');
-    expect(layout).toContain("pathname !== '/admin' && <UpLink href=\"/admin\" label=\"Admin\" />");
-    expect(layout).toContain("if (!session || loading || isAdmin === null || !isAdmin)");
-    expect(layout).toContain('href="/" className="adm-action-link"');
+    expect(layout).toContain('adminBreadcrumbs(pathname)');
+    expect(layout).toContain('aria-label="Breadcrumb"');
+    expect(layout).toContain('if (!session || loading || isAdmin === null || !isAdmin)');
+    expect(layout).toContain('href="/" className="adm-action-link adm-open-app"');
     expect(hub).not.toContain('aria-label="Back"');
   });
   it('uses Done for app Contact while preserving Feedback redirect', () => {

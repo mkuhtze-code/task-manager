@@ -87,6 +87,17 @@ export type OverviewPayload = {
 
   topMetrics: OverviewMetric[];
 
+  /** Seven console key numbers with a 14-day trend. Optional for older fixtures. */
+  keyNumbers?: {
+    key: string;
+    label: string;
+    value: number;
+    display: string;
+    href: string;
+    note?: string;
+    series: ChartSeries[];
+  }[];
+
   signups: { series: ChartSeries[]; seriesLabel: string };
   errorsByDay: { series: ChartSeries[]; seriesLabel: string };
 

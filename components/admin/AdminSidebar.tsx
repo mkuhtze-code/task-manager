@@ -10,6 +10,8 @@ export default function AdminSidebar({
   pathname: string;
   onNavigate?: () => void;
 }) {
+  const activeSlug = pathname === '/admin' ? 'overview' : pathname.split('/')[2] || 'overview';
+
   return (
     <nav className="adm-sidebar" aria-label="Admin navigation">
       <div className="adm-sidebar-groups">
@@ -18,7 +20,7 @@ export default function AdminSidebar({
             <div className="adm-nav-heading">{group.group}</div>
             <ul className="adm-nav-list">
               {group.items.map((item) => {
-                const active = pathname === item.href;
+                const active = activeSlug === item.slug;
                 return (
                   <li key={item.slug}>
                     <Link
