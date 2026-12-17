@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf8');
 
-describe('Meetings phone capture entry', () => {
+describe('Meetings create entry', () => {
   const chrome = read('components/AppChrome.tsx');
   const page = read('app/meetings/page.tsx');
   const instrument = read('components/meetings/MeetingsInstrument.tsx');
@@ -15,11 +15,28 @@ describe('Meetings phone capture entry', () => {
     expect(chrome).toContain("data-surface-capture={showSurfaceCapture ? 'true' : undefined}");
   });
 
-  it('sends Meeting capture to Today instead of an entry form on Meetings', () => {
-    expect(page).toContain("registerDesktopPrimaryAction('Capture on Today', () => router.push('/?capture=1'))");
-    expect(page).not.toContain('<NewMeetingSheet');
-    expect(instrument).toContain('primaryLabel={p.canCapture?\'Capture on Today\':undefined}');
-    expect(instrument).toContain('primaryHref={p.canCapture?\'/?capture=1\':undefined}');
+  it('restores the direct Add meeting form on Meetings', () => {
+    expect(page).toContain("import {\n  NewMeetingSheet,\n  type NewMeetingPayload,\n} from '@/components/MeetingSheets'");
+    expect(page).toContain("registerDesktopPrimaryAction('Add meeting', () => setNewMeetingOpen(true))");
+    expect(page).toContain('<NewMeetingSheet');
+    expect(page).toContain('initialDate={selectedDate ?? undefined}');
+    expect(page).toContain('onCreate={createMeeting}');
+    expect(page).toContain('canCreate={isDesktop ? canMeetings : false}');
+    expect(page).toContain('onCreate={isDesktop ? () => setNewMeetingOpen(true) : undefined}');
+    expect(instrument).toContain('primaryLabel="Add meeting"');
+    expect(instrument).toContain('primaryTestId="meetings-add-primary"');
+    expect(instrument).toContain('onPrimary={p.canCreate && p.onCreate ? p.onCreate : undefined}');
+  });
+
+  it('keeps Capture on Today as a secondary desktop link', () => {
+    expect(instrument).toContain("secondaryLabel={p.canCapture?'Capture on Today':undefined}");
+    expect(instrument).toContain("secondaryHref={p.canCapture?'/?capture=1':undefined}");
+    expect(instrument).toContain('secondaryTestId="meetings-capture-link"');
     expect(page).toContain('canCapture={isDesktop ? canMeetings : false}');
+  });
+
+  it('sends day-only Add meeting saves with a planned date', () => {
+    expect(page).toContain('plannedDate: payload.plannedDate');
+    expect(page).toContain('participants: payload.participants');
   });
 });
