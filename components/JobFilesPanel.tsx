@@ -178,6 +178,7 @@ export default function JobFilesPanel(props: {
   }
 
   async function removeFile(m: JobMedia) {
+    if (!window.confirm(`Remove “${jobMediaDisplayName(m)}” from this job?`)) return;
     setError(null);
     const { error: delErr } = await supabase
       .from('job_media')
@@ -215,20 +216,12 @@ export default function JobFilesPanel(props: {
     >
       <div
         className="job-group-label ins-detail-section__header"
-        style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}
+        style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}
       >
         <button
           type="button"
+          className="job-group-toggle"
           onClick={() => setSectionCollapsed((c) => !c)}
-          style={{
-            background: 'none',
-            border: 'none',
-            padding: 0,
-            font: 'inherit',
-            color: 'inherit',
-            cursor: 'pointer',
-            textAlign: 'left',
-          }}
         >
           {variant === 'meeting' ? 'Job files' : 'Files'} · {files.length}
           <span style={{ fontSize: 12, color: 'var(--ink-muted)', marginLeft: 8 }}>
@@ -236,7 +229,7 @@ export default function JobFilesPanel(props: {
           </span>
         </button>
         {!sectionCollapsed && (
-          <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap', minWidth: 0, flex: '1 1 auto', justifyContent: 'flex-end' }}>
             <button
               type="button"
               className="meeting-pill"
@@ -276,25 +269,30 @@ export default function JobFilesPanel(props: {
           )}
 
           {newFolderOpen && (
-            <div style={{ display: 'flex', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
-              <input
-                type="text"
-                value={newFolderName}
-                onChange={(e) => setNewFolderName(e.target.value)}
-                placeholder="e.g. Plans, Orders"
-                style={{
-                  flex: 1,
-                  minWidth: 140,
-                  border: '1px solid var(--line)',
-                  borderRadius: 'var(--radius-sm)',
-                  padding: '8px 10px',
-                  fontSize: 14,
-                  background: 'var(--paper)',
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') void createFolder();
-                }}
-              />
+            <div style={{ display: 'flex', gap: 8, marginBottom: 10, flexWrap: 'wrap', alignItems: 'end' }}>
+              <label style={{ display: 'grid', gap: 4, flex: '1 1 140px', minWidth: 140, fontSize: 12, color: 'var(--ink-muted)' }}>
+                Folder name
+                <input
+                  type="text"
+                  value={newFolderName}
+                  onChange={(e) => setNewFolderName(e.target.value)}
+                  placeholder="e.g. Plans, Orders"
+                  style={{
+                    width: '100%',
+                    minWidth: 0,
+                    minHeight: 44,
+                    border: '1px solid var(--line)',
+                    borderRadius: 'var(--radius-sm)',
+                    padding: '8px 10px',
+                    fontSize: 14,
+                    background: 'var(--paper)',
+                    color: 'var(--ink)',
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') void createFolder();
+                  }}
+                />
+              </label>
               <button
                 type="button"
                 className="meeting-pill meeting-pill--primary"
@@ -350,10 +348,9 @@ export default function JobFilesPanel(props: {
                 </button>
                 <button
                   type="button"
-                  className="meeting-pill meeting-pill--quiet"
+                  className="meeting-pill meeting-pill--quiet meeting-pill--danger meeting-pill--icon"
                   aria-label={`Delete folder ${folder.name}`}
                   onClick={() => void deleteFolder(folder)}
-                  style={{ padding: '4px 8px' }}
                 >
                   ×
                 </button>
@@ -362,17 +359,18 @@ export default function JobFilesPanel(props: {
           </div>
 
           {folders.length > 0 && (
-            <div style={{ fontSize: 12, color: 'var(--ink-muted)', marginBottom: 8 }}>
-              New uploads go to:{' '}
+            <div style={{ fontSize: 12, color: 'var(--ink-muted)', marginBottom: 8, display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+              <label htmlFor={`job-upload-folder-${jobId}`}>New uploads go to:</label>
               <strong>
                 {uploadFolderId
                   ? folders.find((f) => f.id === uploadFolderId)?.name || 'Folder'
                   : 'Unfiled'}
               </strong>
               <select
+                id={`job-upload-folder-${jobId}`}
                 value={uploadFolderId || ''}
                 onChange={(e) => setUploadFolderId(e.target.value || null)}
-                style={{ marginLeft: 8, fontSize: 12 }}
+                style={{ minHeight: 44, padding: '0 8px', border: '1px solid var(--line)', borderRadius: 'var(--radius-sm)', background: 'var(--paper)', color: 'var(--ink)', fontSize: 12 }}
               >
                 <option value="">Unfiled</option>
                 {folders.map((f) => (
@@ -438,9 +436,11 @@ export default function JobFilesPanel(props: {
             {visibleFiles.map((m) => (
               <li
                 key={m.id}
+                className="job-file-row"
                 style={{
                   display: 'flex',
                   alignItems: 'center',
+                  flexWrap: 'wrap',
                   gap: 10,
                   padding: '8px 10px',
                   border: '1px solid var(--line)',
@@ -493,9 +493,7 @@ export default function JobFilesPanel(props: {
                     style={{
                       fontSize: 13,
                       fontWeight: 600,
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
+                      overflowWrap: 'anywhere',
                     }}
                   >
                     {jobMediaDisplayName(m)}
@@ -512,20 +510,22 @@ export default function JobFilesPanel(props: {
                         : ' · syncing…'}
                   </div>
                 </div>
-                <button
-                  type="button"
-                  className="meeting-pill meeting-pill--quiet"
-                  onClick={() => void openFile(m)}
-                >
-                  Open
-                </button>
-                <button
-                  type="button"
-                  className="meeting-pill meeting-pill--quiet"
-                  onClick={() => void removeFile(m)}
-                >
-                  Remove
-                </button>
+                <span className="job-file-row__actions">
+                  <button
+                    type="button"
+                    className="meeting-pill meeting-pill--quiet"
+                    onClick={() => void openFile(m)}
+                  >
+                    Open
+                  </button>
+                  <button
+                    type="button"
+                    className="meeting-pill meeting-pill--quiet meeting-pill--danger"
+                    onClick={() => void removeFile(m)}
+                  >
+                    Remove
+                  </button>
+                </span>
               </li>
             ))}
           </ul>

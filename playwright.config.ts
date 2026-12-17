@@ -189,6 +189,14 @@ export default defineConfig({
       metadata: { theme: 'light', viewport: 'responsive' },
       use: { viewport: { width: 1440, height: 900 } },
     },
+    // Jobs and its sheets set their own phone and desktop widths and both
+    // themes, with paired light/dark visual baselines.
+    {
+      name: 'jobs-capture',
+      testMatch: /jobs-capture\.spec\.ts/,
+      metadata: { theme: 'light', viewport: 'responsive' },
+      use: { viewport: { width: 1440, height: 900 } },
+    },
   ],
   webServer: process.env.VISUAL_BASE_URL
     ? undefined
