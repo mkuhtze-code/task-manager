@@ -212,6 +212,7 @@ export default function MeetingEditSheet(props: {
           <label className="settings-label" htmlFor="commitment-edit-location">Location</label>
           <LocationAutocomplete
             id="commitment-edit-location"
+            aria-label="Location"
             value={location}
             placeholder="Address, venue or call location"
             onChange={(value) => { setLocation(value); setCoords(null); }}

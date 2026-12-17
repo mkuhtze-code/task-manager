@@ -60,7 +60,7 @@ export function PostStopPrompt({
         <button
           type="button"
           className="btn btn-steel"
-          style={{ flex: 1, minHeight: 40 }}
+          style={{ flex: 1, minHeight: 44 }}
           disabled={busy}
           onClick={onDone}
         >
@@ -69,7 +69,7 @@ export function PostStopPrompt({
         <button
           type="button"
           className="btn btn-ghost"
-          style={{ flex: 1, minHeight: 40 }}
+          style={{ flex: 1, minHeight: 44 }}
           disabled={busy}
           onClick={onStillGoing}
         >

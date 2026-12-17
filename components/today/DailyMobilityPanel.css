@@ -2,7 +2,7 @@
 .daily-mobility-panel-head,.daily-mobility-mode-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .daily-mobility-eyebrow{font:600 10px/1.2 Inter,sans-serif;letter-spacing:.12em;color:var(--ink-muted,#68747c)}
 .daily-mobility-panel h2{margin:4px 0 0;font-size:16px;font-weight:650;color:var(--ink,#1a2933)}
-.daily-mobility-panel-head button{border:0;border-radius:8px;padding:9px 12px;background:#2451d4;color:white;font:600 12px Inter,sans-serif}
+.daily-mobility-panel-head button{min-height:44px;border:0;border-radius:8px;padding:0 14px;background:#2451d4;color:white;font:600 12px Inter,sans-serif}
 .daily-mobility-panel-head button:disabled{opacity:.55}
 .daily-mobility-panel p{margin:10px 0 0;color:var(--ink-muted,#68747c);font-size:12px;line-height:1.5}
 .daily-mobility-modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
@@ -13,6 +13,7 @@
 .daily-mobility-mode ol,.daily-mobility-panel details ul{margin:8px 0 0;padding-left:18px;color:var(--ink,#1a2933);font-size:11px;line-height:1.55}
 .daily-mobility-comparison{font-weight:550}
 .daily-mobility-panel details{margin-top:10px;color:var(--ink-muted,#68747c);font-size:11px}
+.daily-mobility-panel summary{display:flex;min-height:44px;align-items:center;cursor:pointer}
 .daily-mobility-error{color:var(--danger,#b42318)!important}
 @media(max-width:560px){.daily-mobility-panel{padding:13px}.daily-mobility-modes{grid-template-columns:1fr}.daily-mobility-mode-head{align-items:flex-start;flex-direction:column;gap:3px}}
 
@@ -22,7 +23,7 @@
 .daily-mobility-intention strong{font-size:13px;color:var(--ink,#1a2933)}
 .daily-mobility-intention p{margin:0}
 .daily-mobility-intention-actions{display:flex;flex-wrap:wrap;gap:6px}
-.daily-mobility-intention-actions button{min-height:34px;padding:0 10px;border:1px solid var(--line);border-radius:7px;background:var(--surface-raised,#fff);color:var(--ink);font:600 11px Inter,sans-serif}
+.daily-mobility-intention-actions button{min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface-raised,#fff);color:var(--ink);font:600 11px Inter,sans-serif}
 .daily-mobility-intention-actions button.quiet{background:transparent;color:var(--ink-muted)}
 .daily-mobility-intention-actions button:disabled{opacity:.45}
 
@@ -51,8 +52,8 @@
 .daily-mobility-map figcaption i.finish{background:#fff;border:1px solid #1a2933}
 .daily-mobility-map figcaption small{margin-left:auto}
 .daily-mobility-map-unavailable{margin:10px 0;padding:14px;border:1px dashed var(--line);border-radius:9px;color:var(--ink-muted);font-size:10px}
-.daily-mobility-order-actions{display:flex;gap:4px;margin-top:5px}
-.daily-mobility-order-actions button{width:25px;height:23px;border:1px solid var(--line);border-radius:5px;background:var(--surface-raised,#fff);color:var(--ink);font-size:13px;line-height:1}
+.daily-mobility-order-actions{display:flex;gap:6px;margin-top:6px}
+.daily-mobility-order-actions button{min-width:44px;width:44px;height:44px;border:1px solid var(--line);border-radius:9px;background:var(--surface-raised,#fff);color:var(--ink);font-size:15px;line-height:1}
 .daily-mobility-order-actions button:disabled{opacity:.3}
 
 .daily-mobility-map-image{display:block;width:100%;height:auto;aspect-ratio:2/1;object-fit:cover}

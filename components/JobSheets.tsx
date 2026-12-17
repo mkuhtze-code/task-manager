@@ -117,7 +117,7 @@ export function NewJobSheet(props: {
           A container for the work — tasks and evidence come next.
         </p>
 
-        <label htmlFor="new-job-name" className="sr-only">
+        <label htmlFor="new-job-name" className="settings-label">
           Job name
         </label>
         <input
@@ -151,8 +151,10 @@ export function NewJobSheet(props: {
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <label className="settings-label" id="new-job-location-label">Site / location</label>
+          <label className="settings-label" htmlFor="new-job-location">Site / location</label>
           <LocationAutocomplete
+            id="new-job-location"
+            aria-label="Site / location"
             value={form.locationText}
             placeholder="Where is the work? (optional)"
             onChange={(text) => setForm((f) => ({ ...f, locationText: text }))}
@@ -326,7 +328,7 @@ export function JobEditSheet(props: {
 
         <p className="job-detail-kicker">Job</p>
 
-        <label htmlFor="edit-job-name" className="sr-only">
+        <label htmlFor="edit-job-name" className="settings-label">
           Job name
         </label>
         <input
@@ -359,8 +361,10 @@ export function JobEditSheet(props: {
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <label className="settings-label" id="edit-job-location-label">Site / location</label>
+          <label className="settings-label" htmlFor="edit-job-location">Site / location</label>
           <LocationAutocomplete
+            id="edit-job-location"
+            aria-label="Site / location"
             value={form.locationText}
             placeholder="Where is the work?"
             onChange={(text) => setForm((f) => ({ ...f, locationText: text }))}
@@ -427,7 +431,7 @@ export function JobEditSheet(props: {
             <Link
               href="/meetings"
               className="meeting-pill"
-              style={{ textDecoration: 'none' }}
+              style={{ minHeight: 44 }}
               onClick={(e) => e.stopPropagation()}
             >
               Meetings
@@ -437,7 +441,7 @@ export function JobEditSheet(props: {
             <Link
               href={`/travel/${trip.id}`}
               className="meeting-pill"
-              style={{ textDecoration: 'none' }}
+              style={{ minHeight: 44 }}
               onClick={(e) => e.stopPropagation()}
             >
               Open trip →
@@ -457,14 +461,8 @@ export function JobEditSheet(props: {
 
         <div className="detail-delete">
           <button
-            className="btn-text"
-            style={{
-              color: 'var(--danger-text, var(--danger))',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              padding: 0,
-            }}
+            type="button"
+            className="btn btn-danger"
             onClick={() => {
               if (
                 confirm(

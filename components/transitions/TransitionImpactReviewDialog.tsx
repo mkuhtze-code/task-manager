@@ -1,5 +1,7 @@
 'use client';
 
+import { useDialogA11y } from '@/hooks/useDialogA11y';
+
 type ReviewState =
   | { kind: 'loading' }
   | { kind: 'error'; message: string }
@@ -49,6 +51,7 @@ export default function TransitionImpactReviewDialog(props: {
   onCancel: () => void;
 }) {
   const { state, onConfirm, onCancel } = props;
+  const dialogRef = useDialogA11y(onCancel);
   const title = state.kind === 'loading' ? 'Checking day impact' :
     state.kind === 'error' ? 'Impact check unavailable' : 'Review the day impact';
   const sequenceTitles = state.kind === 'preview'
@@ -58,17 +61,20 @@ export default function TransitionImpactReviewDialog(props: {
   return (
     <div role="presentation" onClick={state.kind === 'loading' ? undefined : onCancel}
       style={{ position: 'fixed', inset: 0, zIndex: 10050, background: 'rgba(10,18,24,.58)', display: 'grid', placeItems: 'center', padding: 20 }}>
-      <section role="dialog" aria-modal="true" aria-labelledby="transition-impact-title"
+      <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="transition-impact-title"
         onClick={(event) => event.stopPropagation()}
-        style={{ width: 'min(560px, 100%)', maxHeight: 'min(82vh, 760px)', overflow: 'auto', background: 'var(--surface, #f1efe6)', color: 'var(--ink, #1a2933)', border: '1px solid rgba(26,41,51,.18)', borderRadius: 14, padding: 22, boxShadow: '0 24px 80px rgba(0,0,0,.28)' }}>
-        <div style={{ fontSize: 11, letterSpacing: '.12em', textTransform: 'uppercase', opacity: .65, marginBottom: 8 }}>Dokkit · review before save</div>
+        style={{ position: 'relative', width: 'min(560px, 100%)', maxHeight: 'min(82vh, 760px)', overflow: 'auto', background: 'var(--surface, #f1efe6)', color: 'var(--ink, #1a2933)', border: '1px solid rgba(26,41,51,.18)', borderRadius: 14, padding: 22, boxShadow: '0 24px 80px rgba(0,0,0,.28)' }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
+          <div style={{ fontSize: 11, letterSpacing: '.12em', textTransform: 'uppercase', opacity: .65, marginBottom: 8 }}>Dokkit · review before save</div>
+          <button type="button" className="ins-nav-dismiss" aria-label="Close" onClick={onCancel} data-autofocus style={{ width: 44, height: 44, minWidth: 44, minHeight: 44, border: '1px solid var(--line, #d5d9d8)', borderRadius: 10, background: 'var(--paper, #fff)', color: 'var(--ink, #1a2933)', fontSize: 20 }}>×</button>
+        </div>
         <h2 id="transition-impact-title" style={{ margin: '0 0 12px', fontSize: 22, fontWeight: 650 }}>{title}</h2>
         {state.kind === 'loading' ? (
           <p style={{ margin: 0 }}>Assessing the proposed change against the current day. Nothing has been saved.</p>
         ) : state.kind === 'error' ? (
           <>
             <p style={{ margin: '0 0 18px' }}>{state.message}</p>
-            <button type="button" onClick={onCancel}>Return to editing</button>
+            <button type="button" className="btn btn-ghost" style={{ minHeight: 44 }} onClick={onCancel}>Return to editing</button>
           </>
         ) : (
           <>
@@ -120,9 +126,9 @@ export default function TransitionImpactReviewDialog(props: {
                 );
               })}
             </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 22 }}>
-              <button type="button" onClick={onCancel}>Keep editing</button>
-              <button type="button" onClick={onConfirm}>Continue and save</button>
+            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 10, marginTop: 22 }}>
+              <button type="button" className="btn btn-ghost" style={{ minHeight: 44 }} onClick={onCancel}>Keep editing</button>
+              <button type="button" className="btn btn-steel" style={{ minHeight: 44 }} onClick={onConfirm}>Continue and save</button>
             </div>
           </>
         )}

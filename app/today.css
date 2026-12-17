@@ -83,7 +83,7 @@
 
 .today-hero .ins-today-instrument__date-control button,
 .today-hero .ins-today-instrument__date-control [role="button"] {
-  min-height: 32px;
+  min-height: 44px;
   padding: 0 11px;
   border: 1px solid rgba(255, 255, 255, 0.24);
   border-radius: 999px;
@@ -775,6 +775,31 @@
 
 a.today-next-commitment strong { text-decoration: none; }
 
+.today-travel-regime a,
+.today-next-commitment a,
+.today-task-sheet__identity p a,
+.today-task-sheet__facets a {
+  position: relative;
+  display: inline-block;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.today-travel-regime a::after,
+.today-next-commitment a::after,
+.today-task-sheet__identity p a::after,
+.today-task-sheet__facets a::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 100%;
+  height: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  content: '';
+  transform: translate(-50%, -50%);
+}
+
 /* ── Anchor, reminders and review keep the same quiet card grammar ── */
 
 .today-period-board__all-day-work {
@@ -1113,7 +1138,7 @@ a.today-next-commitment strong { text-decoration: none; }
 .today-period-board__sheet-backdrop .today-task-sheet__placement button,
 .today-period-board__sheet-backdrop .today-task-sheet__secondary button,
 .today-period-board__sheet-backdrop .today-task-sheet__metadata-actions button {
-  min-height: 40px;
+  min-height: 44px;
   padding: 6px 8px;
   border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 10px;
@@ -1134,10 +1159,10 @@ a.today-next-commitment strong { text-decoration: none; }
 }
 
 .today-period-board__sheet-backdrop .today-task-sheet__metadata-actions button {
-  min-height: 34px;
-  border: 0;
-  background: transparent;
-  color: var(--today-hero-muted);
+  min-height: 44px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--today-hero-ink);
   font-size: 10px;
 }
 
@@ -1152,10 +1177,10 @@ a.today-next-commitment strong { text-decoration: none; }
 .today-hero .today-hero__dial {
   display: grid;
   place-items: center;
-  padding: 0;
-  border: 0;
+  padding: 2px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 999px;
-  background: transparent;
+  background: rgba(255, 255, 255, 0.05);
   cursor: pointer;
 }
 
