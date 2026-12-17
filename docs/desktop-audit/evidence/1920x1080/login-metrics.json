@@ -1,0 +1,61 @@
+{
+  "viewport": {
+    "w": 1920,
+    "h": 1080
+  },
+  "document": {
+    "scrollHeight": 1080,
+    "scrollWidth": 1920
+  },
+  "selectors": {
+    ".desk-sidebar": {
+      "x": 0,
+      "y": 0,
+      "w": 208,
+      "h": 1080,
+      "scrollH": 1080,
+      "scrollable": false
+    },
+    ".desk-main": {
+      "x": 208,
+      "y": 0,
+      "w": 1712,
+      "h": 1080,
+      "scrollH": 1080,
+      "scrollable": false
+    },
+    ".desk-main-body": {
+      "x": 208,
+      "y": 0,
+      "w": 1712,
+      "h": 1080,
+      "scrollH": 1080,
+      "scrollable": false
+    },
+    ".desk-product-nav": {
+      "x": 12,
+      "y": 16,
+      "w": 183,
+      "h": 309,
+      "scrollH": 308,
+      "scrollable": false
+    },
+    "#main-content": {
+      "x": 208,
+      "y": 0,
+      "w": 1712,
+      "h": 1080,
+      "scrollH": 1080,
+      "scrollable": false
+    },
+    ".auth-card": {
+      "x": 864,
+      "y": 346,
+      "w": 400,
+      "h": 347,
+      "scrollH": 347,
+      "scrollable": false
+    }
+  },
+  "scrollers": []
+}

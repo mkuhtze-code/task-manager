@@ -1,0 +1,2425 @@
+{
+  "today": {
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "document": {
+      "scrollHeight": 900,
+      "scrollWidth": 1440
+    },
+    "selectors": {
+      ".desk-sidebar": {
+        "x": 0,
+        "y": 0,
+        "w": 208,
+        "h": 900,
+        "scrollH": 938,
+        "scrollable": true
+      },
+      ".desk-main": {
+        "x": 208,
+        "y": 0,
+        "w": 1232,
+        "h": 900,
+        "scrollH": 900,
+        "scrollable": false
+      },
+      ".desk-main-body": {
+        "x": 208,
+        "y": 374,
+        "w": 1232,
+        "h": 526,
+        "scrollH": 1270,
+        "scrollable": true
+      },
+      ".desk-product-nav": {
+        "x": 12,
+        "y": 16,
+        "w": 183,
+        "h": 357,
+        "scrollH": 356,
+        "scrollable": false
+      },
+      "#main-content": {
+        "x": 208,
+        "y": 374,
+        "w": 1232,
+        "h": 526,
+        "scrollH": 1270,
+        "scrollable": true
+      },
+      ".today-period-board": {
+        "x": 232,
+        "y": 502,
+        "w": 920,
+        "h": 1046,
+        "scrollH": 1046,
+        "scrollable": false
+      }
+    },
+    "scrollers": [
+      {
+        "cls": "desk-main-body desk-main-body--capture",
+        "clientH": 526,
+        "scrollH": 1270,
+        "clientW": 1232,
+        "scrollW": 1232,
+        "x": 208,
+        "w": 1232
+      }
+    ]
+  },
+  "today-scrolled": {
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "document": {
+      "scrollHeight": 900,
+      "scrollWidth": 1440
+    },
+    "selectors": {
+      ".desk-sidebar": {
+        "x": 0,
+        "y": 0,
+        "w": 208,
+        "h": 900,
+        "scrollH": 938,
+        "scrollable": true
+      },
+      ".desk-main": {
+        "x": 208,
+        "y": 0,
+        "w": 1232,
+        "h": 900,
+        "scrollH": 900,
+        "scrollable": false
+      },
+      ".desk-main-body": {
+        "x": 208,
+        "y": 374,
+        "w": 1232,
+        "h": 526,
+        "scrollH": 1270,
+        "scrollable": true
+      },
+      ".desk-product-nav": {
+        "x": 12,
+        "y": 16,
+        "w": 183,
+        "h": 357,
+        "scrollH": 356,
+        "scrollable": false
+      },
+      "#main-content": {
+        "x": 208,
+        "y": 374,
+        "w": 1232,
+        "h": 526,
+        "scrollH": 1270,
+        "scrollable": true
+      },
+      ".today-period-board": {
+        "x": 232,
+        "y": -242,
+        "w": 920,
+        "h": 1046,
+        "scrollH": 1046,
+        "scrollable": false
+      }
+    },
+    "scrollers": [
+      {
+        "cls": "desk-main-body desk-main-body--capture",
+        "clientH": 526,
+        "scrollH": 1270,
+        "clientW": 1232,
+        "scrollW": 1232,
+        "x": 208,
+        "w": 1232
+      }
+    ]
+  },
+  "task-action-sheet": {
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "document": {
+      "scrollHeight": 900,
+      "scrollWidth": 1440
+    },
+    "selectors": {
+      ".desk-sidebar": {
+        "x": 0,
+        "y": 0,
+        "w": 208,
+        "h": 900,
+        "scrollH": 938,
+        "scrollable": true
+      },
+      ".desk-main": {
+        "x": 208,
+        "y": 0,
+        "w": 1232,
+        "h": 900,
+        "scrollH": 900,
+        "scrollable": false
+      },
+      ".desk-main-body": {
+        "x": 208,
+        "y": 374,
+        "w": 1232,
+        "h": 526,
+        "scrollH": 1270,
+        "scrollable": true
+      },
+      ".desk-product-nav": {
+        "x": 12,
+        "y": 16,
+        "w": 183,
+        "h": 357,
+        "scrollH": 356,
+        "scrollable": false
+      },
+      "#main-content": {
+        "x": 208,
+        "y": 374,
+        "w": 1232,
+        "h": 526,
+        "scrollH": 1270,
+        "scrollable": true
+      },
+      ".today-period-board": {
+        "x": 232,
+        "y": 502,
+        "w": 920,
+        "h": 1046,
+        "scrollH": 1046,
+        "scrollable": false
+      },
+      ".sheet-panel": {
+        "x": 440,
+        "y": 81,
+        "w": 560,
+        "h": 738,
+        "scrollH": 780,
+        "scrollable": true
+      }
+    },
+    "scrollers": [
+      {
+        "cls": "desk-main-body desk-main-body--capture",
+        "clientH": 526,
+        "scrollH": 1270,
+        "clientW": 1232,
+        "scrollW": 1232,
+        "x": 208,
+        "w": 1232
+      }
+    ]
+  },
+  "task-detail": {
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "document": {
+      "scrollHeight": 900,
+      "scrollWidth": 1440
+    },
+    "selectors": {
+      ".desk-sidebar": {
+        "x": 0,
+        "y": 0,
+        "w": 208,
+        "h": 900,
+        "scrollH": 938,
+        "scrollable": true
+      },
+      ".desk-main": {
+        "x": 208,
+        "y": 0,
+        "w": 1232,
+        "h": 900,
+        "scrollH": 900,
+        "scrollable": false
+      },
+      ".desk-main-body": {
+        "x": 208,
+        "y": 374,
+        "w": 1232,
+        "h": 526,
+        "scrollH": 2333,
+        "scrollable": true
+      },
+      ".desk-product-nav": {
+        "x": 12,
+        "y": 16,
+        "w": 183,
+        "h": 357,
+        "scrollH": 356,
+        "scrollable": false
+      },
+      "#main-content": {
+        "x": 208,
+        "y": 374,
+        "w": 1232,
+        "h": 526,
+        "scrollH": 2333,
+        "scrollable": true
+      },
+      ".today-period-board": {
+        "x": 232,
+        "y": 502,
+        "w": 920,
+        "h": 1046,
+        "scrollH": 1046,
+        "scrollable": false
+      },
+      ".desk-pane-detail": {
+        "x": 232,
+        "y": 1549,
+        "w": 1184,
+        "h": 1063,
+        "scrollH": 1063,
+        "scrollable": false
+      }
+    },
+    "scrollers": [
+      {
+        "cls": "desk-main-body desk-main-body--capture",
+        "clientH": 526,
+        "scrollH": 2333,
+        "clientW": 1232,
+        "scrollW": 1232,
+        "x": 208,
+        "w": 1232
+      }
+    ]
+  },
+  "capture-sheet": {
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "document": {
+      "scrollHeight": 900,
+      "scrollWidth": 1440
+    },
+    "selectors": {
+      ".desk-sidebar": {
+        "x": 0,
+        "y": 0,
+        "w": 208,
+        "h": 900,
+        "scrollH": 938,
+        "scrollable": true
+      },
+      ".desk-main": {
+        "x": 208,
+        "y": 0,
+        "w": 1232,
+        "h": 900,
+        "scrollH": 900,
+        "scrollable": false
+      },
+      ".desk-main-body": {
+        "x": 208,
+        "y": 374,
+        "w": 1232,
+        "h": 526,
+        "scrollH": 1270,
+        "scrollable": true
+      },
+      ".desk-product-nav": {
+        "x": 12,
+        "y": 16,
+        "w": 183,
+        "h": 357,
+        "scrollH": 356,
+        "scrollable": false
+      },
+      "#main-content": {
+        "x": 208,
+        "y": 374,
+        "w": 1232,
+        "h": 526,
+        "scrollH": 1270,
+        "scrollable": true
+      },
+      ".today-period-board": {
+        "x": 232,
+        "y": 502,
+        "w": 920,
+        "h": 1046,
+        "scrollH": 1046,
+        "scrollable": false
+      },
+      ".capture-sheet": {
+        "x": 310,
+        "y": 27,
+        "w": 820,
+        "h": 846,
+        "scrollH": 844,
+        "scrollable": false
+      },
+      ".sheet-panel": {
+        "x": 310,
+        "y": 27,
+        "w": 820,
+        "h": 846,
+        "scrollH": 844,
+        "scrollable": false
+      }
+    },
+    "scrollers": [
+      {
+        "cls": "desk-main-body desk-main-body--capture",
+        "clientH": 526,
+        "scrollH": 1270,
+        "clientW": 1232,
+        "scrollW": 1232,
+        "x": 208,
+        "w": 1232
+      }
+    ]
+  },
+  "capture-review": {
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "document": {
+      "scrollHeight": 900,
+      "scrollWidth": 1440
+    },
+    "selectors": {
+      ".desk-sidebar": {
+        "x": 0,
+        "y": 0,
+        "w": 208,
+        "h": 900,
+        "scrollH": 938,
+        "scrollable": true
+      },
+      ".desk-main": {
+        "x": 208,
+        "y": 0,
+        "w": 1232,
+        "h": 900,
+        "scrollH": 900,
+        "scrollable": false
+      },
+      ".desk-main-body": {
+        "x": 208,
+        "y": 374,
+        "w": 1232,
+        "h": 526,
+        "scrollH": 1270,
+        "scrollable": true
+      },
+      ".desk-product-nav": {
+        "x": 12,
+        "y": 16,
+        "w": 183,
+        "h": 357,
+        "scrollH": 356,
+        "scrollable": false
+      },
+      "#main-content": {
+        "x": 208,
+        "y": 374,
+        "w": 1232,
+        "h": 526,
+        "scrollH": 1270,
+        "scrollable": true
+      },
+      ".today-period-board": {
+        "x": 232,
+        "y": 502,
+        "w": 920,
+        "h": 1046,
+        "scrollH": 1046,
+        "scrollable": false
+      },
+      ".capture-sheet": {
+        "x": 310,
+        "y": 27,
+        "w": 820,
+        "h": 846,
+        "scrollH": 844,
+        "scrollable": false
+      },
+      ".sheet-panel": {
+        "x": 310,
+        "y": 27,
+        "w": 820,
+        "h": 846,
+        "scrollH": 844,
+        "scrollable": false
+      }
+    },
+    "scrollers": [
+      {
+        "cls": "desk-main-body desk-main-body--capture",
+        "clientH": 526,
+        "scrollH": 1270,
+        "clientW": 1232,
+        "scrollW": 1232,
+        "x": 208,
+        "w": 1232
+      }
+    ]
+  },
+  "quick-switcher": {
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "document": {
+      "scrollHeight": 900,
+      "scrollWidth": 1440
+    },
+    "selectors": {
+      ".desk-sidebar": {
+        "x": 0,
+        "y": 0,
+        "w": 208,
+        "h": 900,
+        "scrollH": 938,
+        "scrollable": true
+      },
+      ".desk-main": {
+        "x": 208,
+        "y": 0,
+        "w": 1232,
+        "h": 900,
+        "scrollH": 900,
+        "scrollable": false
+      },
+      ".desk-main-body": {
+        "x": 208,
+        "y": 374,
+        "w": 1232,
+        "h": 526,
+        "scrollH": 2252,
+        "scrollable": true
+      },
+      ".desk-product-nav": {
+        "x": 12,
+        "y": 16,
+        "w": 183,
+        "h": 357,
+        "scrollH": 356,
+        "scrollable": false
+      },
+      "#main-content": {
+        "x": 208,
+        "y": 374,
+        "w": 1232,
+        "h": 526,
+        "scrollH": 2252,
+        "scrollable": true
+      },
+      ".today-period-board": {
+        "x": 232,
+        "y": 502,
+        "w": 920,
+        "h": 1046,
+        "scrollH": 1046,
+        "scrollable": false
+      },
+      ".desk-pane-detail": {
+        "x": 232,
+        "y": 1549,
+        "w": 1184,
+        "h": 982,
+        "scrollH": 982,
+        "scrollable": false
+      },
+      ".desk-quick-switcher__dialog": {
+        "x": 440,
+        "y": 140,
+        "w": 560,
+        "h": 620,
+        "scrollH": 618,
+        "scrollable": false
+      }
+    },
+    "scrollers": [
+      {
+        "cls": "desk-main-body desk-main-body--capture",
+        "clientH": 526,
+        "scrollH": 2252,
+        "clientW": 1232,
+        "scrollW": 1232,
+        "x": 208,
+        "w": 1232
+      }
+    ]
+  },
+  "gear-menu": {
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "document": {
+      "scrollHeight": 900,
+      "scrollWidth": 1440
+    },
+    "selectors": {
+      ".desk-sidebar": {
+        "x": 0,
+        "y": 0,
+        "w": 208,
+        "h": 900,
+        "scrollH": 938,
+        "scrollable": true
+      },
+      ".desk-main": {
+        "x": 208,
+        "y": 0,
+        "w": 1232,
+        "h": 900,
+        "scrollH": 900,
+        "scrollable": false
+      },
+      ".desk-main-body": {
+        "x": 208,
+        "y": 374,
+        "w": 1232,
+        "h": 526,
+        "scrollH": 1270,
+        "scrollable": true
+      },
+      ".desk-product-nav": {
+        "x": 12,
+        "y": -6,
+        "w": 183,
+        "h": 357,
+        "scrollH": 356,
+        "scrollable": false
+      },
+      "#main-content": {
+        "x": 208,
+        "y": 374,
+        "w": 1232,
+        "h": 526,
+        "scrollH": 1270,
+        "scrollable": true
+      },
+      ".today-period-board": {
+        "x": 232,
+        "y": 502,
+        "w": 920,
+        "h": 1046,
+        "scrollH": 1046,
+        "scrollable": false
+      }
+    },
+    "scrollers": [
+      {
+        "cls": "desk-main-body desk-main-body--capture",
+        "clientH": 526,
+        "scrollH": 1270,
+        "clientW": 1232,
+        "scrollW": 1232,
+        "x": 208,
+        "w": 1232
+      }
+    ]
+  },
+  "meetings-list": {
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "document": {
+      "scrollHeight": 900,
+      "scrollWidth": 1440
+    },
+    "selectors": {
+      ".desk-sidebar": {
+        "x": 0,
+        "y": 0,
+        "w": 208,
+        "h": 900,
+        "scrollH": 938,
+        "scrollable": true
+      },
+      ".desk-main": {
+        "x": 208,
+        "y": 0,
+        "w": 1232,
+        "h": 900,
+        "scrollH": 900,
+        "scrollable": false
+      },
+      ".desk-main-body": {
+        "x": 208,
+        "y": 125,
+        "w": 1232,
+        "h": 775,
+        "scrollH": 775,
+        "scrollable": false
+      },
+      ".desk-product-nav": {
+        "x": 12,
+        "y": 16,
+        "w": 183,
+        "h": 357,
+        "scrollH": 356,
+        "scrollable": false
+      },
+      "#main-content": {
+        "x": 208,
+        "y": 125,
+        "w": 1232,
+        "h": 775,
+        "scrollH": 775,
+        "scrollable": false
+      },
+      ".desk-workspace": {
+        "x": 232,
+        "y": 141,
+        "w": 1184,
+        "h": 743,
+        "scrollH": 743,
+        "scrollable": false
+      },
+      ".desk-workspace__navigator": {
+        "x": 232,
+        "y": 141,
+        "w": 224,
+        "h": 743,
+        "scrollH": 743,
+        "scrollable": false
+      },
+      ".desk-workspace__main": {
+        "x": 456,
+        "y": 141,
+        "w": 608,
+        "h": 743,
+        "scrollH": 743,
+        "scrollable": false
+      },
+      ".desk-workspace__inspector": {
+        "x": 1072,
+        "y": 141,
+        "w": 344,
+        "h": 743,
+        "scrollH": 743,
+        "scrollable": false
+      }
+    },
+    "scrollers": []
+  },
+  "meeting-detail": {
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "document": {
+      "scrollHeight": 900,
+      "scrollWidth": 1440
+    },
+    "selectors": {
+      ".desk-sidebar": {
+        "x": 0,
+        "y": 0,
+        "w": 208,
+        "h": 900,
+        "scrollH": 938,
+        "scrollable": true
+      },
+      ".desk-main": {
+        "x": 208,
+        "y": 0,
+        "w": 1232,
+        "h": 900,
+        "scrollH": 900,
+        "scrollable": false
+      },
+      ".desk-main-body": {
+        "x": 208,
+        "y": 162,
+        "w": 1232,
+        "h": 738,
+        "scrollH": 738,
+        "scrollable": false
+      },
+      ".desk-product-nav": {
+        "x": 12,
+        "y": 16,
+        "w": 183,
+        "h": 357,
+        "scrollH": 356,
+        "scrollable": false
+      },
+      ".desk-context-strip": {
+        "x": 208,
+        "y": 47,
+        "w": 1232,
+        "h": 37,
+        "scrollH": 36,
+        "scrollable": false
+      },
+      "#main-content": {
+        "x": 208,
+        "y": 162,
+        "w": 1232,
+        "h": 738,
+        "scrollH": 738,
+        "scrollable": false
+      },
+      ".desk-workspace": {
+        "x": 232,
+        "y": 178,
+        "w": 1184,
+        "h": 706,
+        "scrollH": 706,
+        "scrollable": false
+      },
+      ".desk-workspace__navigator": {
+        "x": 232,
+        "y": 178,
+        "w": 224,
+        "h": 706,
+        "scrollH": 706,
+        "scrollable": false
+      },
+      ".desk-workspace__main": {
+        "x": 456,
+        "y": 178,
+        "w": 608,
+        "h": 706,
+        "scrollH": 706,
+        "scrollable": false
+      },
+      ".desk-workspace__inspector": {
+        "x": 1072,
+        "y": 178,
+        "w": 344,
+        "h": 706,
+        "scrollH": 706,
+        "scrollable": false
+      }
+    },
+    "scrollers": [
+      {
+        "cls": "desk-workspace__region-scroll",
+        "clientH": 706,
+        "scrollH": 870,
+        "clientW": 608,
+        "scrollW": 608,
+        "x": 456,
+        "w": 608
+      }
+    ]
+  },
+  "meeting-edit-sheet": {
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "document": {
+      "scrollHeight": 900,
+      "scrollWidth": 1440
+    },
+    "selectors": {
+      ".desk-sidebar": {
+        "x": 0,
+        "y": 0,
+        "w": 208,
+        "h": 900,
+        "scrollH": 938,
+        "scrollable": true
+      },
+      ".desk-main": {
+        "x": 208,
+        "y": 0,
+        "w": 1232,
+        "h": 900,
+        "scrollH": 900,
+        "scrollable": false
+      },
+      ".desk-main-body": {
+        "x": 208,
+        "y": 162,
+        "w": 1232,
+        "h": 738,
+        "scrollH": 738,
+        "scrollable": false
+      },
+      ".desk-product-nav": {
+        "x": 12,
+        "y": 16,
+        "w": 183,
+        "h": 357,
+        "scrollH": 356,
+        "scrollable": false
+      },
+      ".desk-context-strip": {
+        "x": 208,
+        "y": 47,
+        "w": 1232,
+        "h": 37,
+        "scrollH": 36,
+        "scrollable": false
+      },
+      "#main-content": {
+        "x": 208,
+        "y": 162,
+        "w": 1232,
+        "h": 738,
+        "scrollH": 738,
+        "scrollable": false
+      },
+      ".desk-workspace": {
+        "x": 232,
+        "y": 178,
+        "w": 1184,
+        "h": 706,
+        "scrollH": 706,
+        "scrollable": false
+      },
+      ".desk-workspace__navigator": {
+        "x": 232,
+        "y": 178,
+        "w": 224,
+        "h": 706,
+        "scrollH": 706,
+        "scrollable": false
+      },
+      ".desk-workspace__main": {
+        "x": 456,
+        "y": 178,
+        "w": 608,
+        "h": 706,
+        "scrollH": 706,
+        "scrollable": false
+      },
+      ".desk-workspace__inspector": {
+        "x": 1072,
+        "y": 178,
+        "w": 344,
+        "h": 706,
+        "scrollH": 706,
+        "scrollable": false
+      },
+      ".capture-sheet": {
+        "x": 440,
+        "y": 54,
+        "w": 560,
+        "h": 792,
+        "scrollH": 790,
+        "scrollable": false
+      }
+    },
+    "scrollers": [
+      {
+        "cls": "desk-workspace__region-scroll",
+        "clientH": 706,
+        "scrollH": 870,
+        "clientW": 608,
+        "scrollW": 608,
+        "x": 456,
+        "w": 608
+      }
+    ]
+  },
+  "calendar-day": {
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "document": {
+      "scrollHeight": 900,
+      "scrollWidth": 1440
+    },
+    "selectors": {
+      ".desk-sidebar": {
+        "x": 0,
+        "y": 0,
+        "w": 208,
+        "h": 900,
+        "scrollH": 986,
+        "scrollable": true
+      },
+      ".desk-main": {
+        "x": 208,
+        "y": 0,
+        "w": 1232,
+        "h": 900,
+        "scrollH": 900,
+        "scrollable": false
+      },
+      ".desk-main-body": {
+        "x": 208,
+        "y": 125,
+        "w": 1232,
+        "h": 775,
+        "scrollH": 1470,
+        "scrollable": true
+      },
+      ".desk-product-nav": {
+        "x": 12,
+        "y": 16,
+        "w": 183,
+        "h": 405,
+        "scrollH": 404,
+        "scrollable": false
+      },
+      "#main-content": {
+        "x": 208,
+        "y": 125,
+        "w": 1232,
+        "h": 775,
+        "scrollH": 1470,
+        "scrollable": true
+      },
+      ".calendar-shell": {
+        "x": 234,
+        "y": 141,
+        "w": 1180,
+        "h": 1438,
+        "scrollH": 1438,
+        "scrollable": false
+      },
+      ".calendar-stage": {
+        "x": 234,
+        "y": 501,
+        "w": 1180,
+        "h": 1079,
+        "scrollH": 1079,
+        "scrollable": false
+      },
+      ".calendar-timeline": {
+        "x": 234,
+        "y": 519,
+        "w": 794,
+        "h": 691,
+        "scrollH": 712,
+        "scrollable": true
+      }
+    },
+    "scrollers": [
+      {
+        "cls": "desk-main-body",
+        "clientH": 775,
+        "scrollH": 1470,
+        "clientW": 1232,
+        "scrollW": 1232,
+        "x": 208,
+        "w": 1232
+      }
+    ]
+  },
+  "calendar-week": {
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "document": {
+      "scrollHeight": 900,
+      "scrollWidth": 1440
+    },
+    "selectors": {
+      ".desk-sidebar": {
+        "x": 0,
+        "y": 0,
+        "w": 208,
+        "h": 900,
+        "scrollH": 986,
+        "scrollable": true
+      },
+      ".desk-main": {
+        "x": 208,
+        "y": 0,
+        "w": 1232,
+        "h": 900,
+        "scrollH": 900,
+        "scrollable": false
+      },
+      ".desk-main-body": {
+        "x": 208,
+        "y": 125,
+        "w": 1232,
+        "h": 775,
+        "scrollH": 1243,
+        "scrollable": true
+      },
+      ".desk-product-nav": {
+        "x": 12,
+        "y": 16,
+        "w": 183,
+        "h": 405,
+        "scrollH": 404,
+        "scrollable": false
+      },
+      "#main-content": {
+        "x": 208,
+        "y": 125,
+        "w": 1232,
+        "h": 775,
+        "scrollH": 1243,
+        "scrollable": true
+      },
+      ".calendar-shell": {
+        "x": 234,
+        "y": 141,
+        "w": 1180,
+        "h": 1211,
+        "scrollH": 1211,
+        "scrollable": false
+      },
+      ".calendar-stage": {
+        "x": 234,
+        "y": 533,
+        "w": 1180,
+        "h": 819,
+        "scrollH": 819,
+        "scrollable": false
+      },
+      ".calendar-week": {
+        "x": 234,
+        "y": 547,
+        "w": 1180,
+        "h": 805,
+        "scrollH": 803,
+        "scrollable": false
+      }
+    },
+    "scrollers": [
+      {
+        "cls": "desk-main-body",
+        "clientH": 775,
+        "scrollH": 1243,
+        "clientW": 1232,
+        "scrollW": 1232,
+        "x": 208,
+        "w": 1232
+      }
+    ]
+  },
+  "calendar-month": {
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "document": {
+      "scrollHeight": 900,
+      "scrollWidth": 1440
+    },
+    "selectors": {
+      ".desk-sidebar": {
+        "x": 0,
+        "y": 0,
+        "w": 208,
+        "h": 900,
+        "scrollH": 986,
+        "scrollable": true
+      },
+      ".desk-main": {
+        "x": 208,
+        "y": 0,
+        "w": 1232,
+        "h": 900,
+        "scrollH": 900,
+        "scrollable": false
+      },
+      ".desk-main-body": {
+        "x": 208,
+        "y": 125,
+        "w": 1232,
+        "h": 775,
+        "scrollH": 1186,
+        "scrollable": true
+      },
+      ".desk-product-nav": {
+        "x": 12,
+        "y": 16,
+        "w": 183,
+        "h": 405,
+        "scrollH": 404,
+        "scrollable": false
+      },
+      "#main-content": {
+        "x": 208,
+        "y": 125,
+        "w": 1232,
+        "h": 775,
+        "scrollH": 1186,
+        "scrollable": true
+      },
+      ".calendar-shell": {
+        "x": 234,
+        "y": 141,
+        "w": 1180,
+        "h": 1154,
+        "scrollH": 1154,
+        "scrollable": false
+      },
+      ".calendar-stage": {
+        "x": 234,
+        "y": 510,
+        "w": 1180,
+        "h": 785,
+        "scrollH": 785,
+        "scrollable": false
+      },
+      ".calendar-month": {
+        "x": 234,
+        "y": 524,
+        "w": 1180,
+        "h": 771,
+        "scrollH": 770,
+        "scrollable": false
+      }
+    },
+    "scrollers": [
+      {
+        "cls": "desk-main-body",
+        "clientH": 775,
+        "scrollH": 1186,
+        "clientW": 1232,
+        "scrollW": 1232,
+        "x": 208,
+        "w": 1232
+      }
+    ]
+  },
+  "jobs-list": {
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "document": {
+      "scrollHeight": 900,
+      "scrollWidth": 1440
+    },
+    "selectors": {
+      ".desk-sidebar": {
+        "x": 0,
+        "y": 0,
+        "w": 208,
+        "h": 900,
+        "scrollH": 938,
+        "scrollable": true
+      },
+      ".desk-main": {
+        "x": 208,
+        "y": 0,
+        "w": 1232,
+        "h": 900,
+        "scrollH": 900,
+        "scrollable": false
+      },
+      ".desk-main-body": {
+        "x": 208,
+        "y": 125,
+        "w": 1232,
+        "h": 775,
+        "scrollH": 775,
+        "scrollable": false
+      },
+      ".desk-product-nav": {
+        "x": 12,
+        "y": 16,
+        "w": 183,
+        "h": 357,
+        "scrollH": 356,
+        "scrollable": false
+      },
+      "#main-content": {
+        "x": 208,
+        "y": 125,
+        "w": 1232,
+        "h": 775,
+        "scrollH": 775,
+        "scrollable": false
+      },
+      ".desk-workspace": {
+        "x": 232,
+        "y": 141,
+        "w": 1184,
+        "h": 743,
+        "scrollH": 743,
+        "scrollable": false
+      },
+      ".desk-workspace__navigator": {
+        "x": 232,
+        "y": 141,
+        "w": 224,
+        "h": 743,
+        "scrollH": 743,
+        "scrollable": false
+      },
+      ".desk-workspace__main": {
+        "x": 456,
+        "y": 141,
+        "w": 608,
+        "h": 743,
+        "scrollH": 743,
+        "scrollable": false
+      },
+      ".desk-workspace__inspector": {
+        "x": 1072,
+        "y": 141,
+        "w": 344,
+        "h": 743,
+        "scrollH": 743,
+        "scrollable": false
+      },
+      ".jobs-shell": {
+        "x": 472,
+        "y": 161,
+        "w": 576,
+        "h": 635,
+        "scrollH": 635,
+        "scrollable": false
+      },
+      ".jobs-instrument": {
+        "x": 472,
+        "y": 161,
+        "w": 576,
+        "h": 226,
+        "scrollH": 226,
+        "scrollable": false
+      },
+      ".desk-jobs-register": {
+        "x": 232,
+        "y": 141,
+        "w": 223,
+        "h": 496,
+        "scrollH": 496,
+        "scrollable": false
+      },
+      ".desk-jobs-overview": {
+        "x": 1073,
+        "y": 177,
+        "w": 343,
+        "h": 587,
+        "scrollH": 587,
+        "scrollable": false
+      }
+    },
+    "scrollers": []
+  },
+  "job-detail": {
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "document": {
+      "scrollHeight": 900,
+      "scrollWidth": 1440
+    },
+    "selectors": {
+      ".desk-sidebar": {
+        "x": 0,
+        "y": 0,
+        "w": 208,
+        "h": 900,
+        "scrollH": 986,
+        "scrollable": true
+      },
+      ".desk-main": {
+        "x": 208,
+        "y": 0,
+        "w": 1232,
+        "h": 900,
+        "scrollH": 900,
+        "scrollable": false
+      },
+      ".desk-main-body": {
+        "x": 208,
+        "y": 162,
+        "w": 1232,
+        "h": 738,
+        "scrollH": 738,
+        "scrollable": false
+      },
+      ".desk-product-nav": {
+        "x": 12,
+        "y": 16,
+        "w": 183,
+        "h": 405,
+        "scrollH": 404,
+        "scrollable": false
+      },
+      ".desk-context-strip": {
+        "x": 208,
+        "y": 47,
+        "w": 1232,
+        "h": 37,
+        "scrollH": 36,
+        "scrollable": false
+      },
+      "#main-content": {
+        "x": 208,
+        "y": 162,
+        "w": 1232,
+        "h": 738,
+        "scrollH": 738,
+        "scrollable": false
+      },
+      ".desk-workspace": {
+        "x": 232,
+        "y": 178,
+        "w": 1184,
+        "h": 706,
+        "scrollH": 706,
+        "scrollable": false
+      },
+      ".desk-workspace__navigator": {
+        "x": 232,
+        "y": 178,
+        "w": 224,
+        "h": 706,
+        "scrollH": 706,
+        "scrollable": false
+      },
+      ".desk-workspace__main": {
+        "x": 456,
+        "y": 178,
+        "w": 608,
+        "h": 706,
+        "scrollH": 706,
+        "scrollable": false
+      },
+      ".desk-workspace__inspector": {
+        "x": 1072,
+        "y": 178,
+        "w": 344,
+        "h": 706,
+        "scrollH": 706,
+        "scrollable": false
+      },
+      ".desk-job-inspector": {
+        "x": 1073,
+        "y": 214,
+        "w": 343,
+        "h": 650,
+        "scrollH": 650,
+        "scrollable": false
+      }
+    },
+    "scrollers": [
+      {
+        "cls": "desk-workspace__region-scroll",
+        "clientH": 706,
+        "scrollH": 930,
+        "clientW": 608,
+        "scrollW": 608,
+        "x": 456,
+        "w": 608
+      }
+    ]
+  },
+  "new-job-sheet": {
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "document": {
+      "scrollHeight": 900,
+      "scrollWidth": 1440
+    },
+    "selectors": {
+      ".desk-sidebar": {
+        "x": 0,
+        "y": 0,
+        "w": 208,
+        "h": 900,
+        "scrollH": 938,
+        "scrollable": true
+      },
+      ".desk-main": {
+        "x": 208,
+        "y": 0,
+        "w": 1232,
+        "h": 900,
+        "scrollH": 900,
+        "scrollable": false
+      },
+      ".desk-main-body": {
+        "x": 208,
+        "y": 125,
+        "w": 1232,
+        "h": 775,
+        "scrollH": 775,
+        "scrollable": false
+      },
+      ".desk-product-nav": {
+        "x": 12,
+        "y": 16,
+        "w": 183,
+        "h": 357,
+        "scrollH": 356,
+        "scrollable": false
+      },
+      "#main-content": {
+        "x": 208,
+        "y": 125,
+        "w": 1232,
+        "h": 775,
+        "scrollH": 775,
+        "scrollable": false
+      },
+      ".desk-workspace": {
+        "x": 232,
+        "y": 141,
+        "w": 1184,
+        "h": 743,
+        "scrollH": 743,
+        "scrollable": false
+      },
+      ".desk-workspace__navigator": {
+        "x": 232,
+        "y": 141,
+        "w": 224,
+        "h": 743,
+        "scrollH": 743,
+        "scrollable": false
+      },
+      ".desk-workspace__main": {
+        "x": 456,
+        "y": 141,
+        "w": 608,
+        "h": 743,
+        "scrollH": 743,
+        "scrollable": false
+      },
+      ".desk-workspace__inspector": {
+        "x": 1072,
+        "y": 141,
+        "w": 344,
+        "h": 743,
+        "scrollH": 743,
+        "scrollable": false
+      },
+      ".jobs-shell": {
+        "x": 472,
+        "y": 161,
+        "w": 576,
+        "h": 635,
+        "scrollH": 635,
+        "scrollable": false
+      },
+      ".jobs-instrument": {
+        "x": 472,
+        "y": 161,
+        "w": 576,
+        "h": 226,
+        "scrollH": 226,
+        "scrollable": false
+      },
+      ".desk-jobs-register": {
+        "x": 232,
+        "y": 141,
+        "w": 223,
+        "h": 496,
+        "scrollH": 496,
+        "scrollable": false
+      },
+      ".desk-jobs-overview": {
+        "x": 1073,
+        "y": 177,
+        "w": 343,
+        "h": 587,
+        "scrollH": 587,
+        "scrollable": false
+      },
+      ".capture-sheet": {
+        "x": 440,
+        "y": 118,
+        "w": 560,
+        "h": 665,
+        "scrollH": 663,
+        "scrollable": false
+      },
+      ".new-job-sheet": {
+        "x": 440,
+        "y": 118,
+        "w": 560,
+        "h": 665,
+        "scrollH": 663,
+        "scrollable": false
+      }
+    },
+    "scrollers": []
+  },
+  "travel-list": {
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "document": {
+      "scrollHeight": 900,
+      "scrollWidth": 1440
+    },
+    "selectors": {
+      ".desk-sidebar": {
+        "x": 0,
+        "y": 0,
+        "w": 208,
+        "h": 900,
+        "scrollH": 938,
+        "scrollable": true
+      },
+      ".desk-main": {
+        "x": 208,
+        "y": 0,
+        "w": 1232,
+        "h": 900,
+        "scrollH": 900,
+        "scrollable": false
+      },
+      ".desk-main-body": {
+        "x": 208,
+        "y": 125,
+        "w": 1232,
+        "h": 775,
+        "scrollH": 775,
+        "scrollable": false
+      },
+      ".desk-product-nav": {
+        "x": 12,
+        "y": 16,
+        "w": 183,
+        "h": 357,
+        "scrollH": 356,
+        "scrollable": false
+      },
+      "#main-content": {
+        "x": 208,
+        "y": 125,
+        "w": 1232,
+        "h": 775,
+        "scrollH": 775,
+        "scrollable": false
+      },
+      ".desk-workspace": {
+        "x": 232,
+        "y": 141,
+        "w": 1184,
+        "h": 743,
+        "scrollH": 743,
+        "scrollable": false
+      },
+      ".desk-workspace__navigator": {
+        "x": 232,
+        "y": 141,
+        "w": 224,
+        "h": 743,
+        "scrollH": 743,
+        "scrollable": false
+      },
+      ".desk-workspace__main": {
+        "x": 456,
+        "y": 141,
+        "w": 608,
+        "h": 743,
+        "scrollH": 743,
+        "scrollable": false
+      },
+      ".desk-workspace__inspector": {
+        "x": 1072,
+        "y": 141,
+        "w": 344,
+        "h": 743,
+        "scrollH": 743,
+        "scrollable": false
+      },
+      ".travel-shell": {
+        "x": 472,
+        "y": 161,
+        "w": 576,
+        "h": 711,
+        "scrollH": 711,
+        "scrollable": false
+      },
+      ".desk-travel-register": {
+        "x": 232,
+        "y": 141,
+        "w": 223,
+        "h": 478,
+        "scrollH": 478,
+        "scrollable": false
+      },
+      ".desk-travel-overview": {
+        "x": 1073,
+        "y": 177,
+        "w": 343,
+        "h": 566,
+        "scrollH": 566,
+        "scrollable": false
+      }
+    },
+    "scrollers": []
+  },
+  "trip-detail": {
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "document": {
+      "scrollHeight": 900,
+      "scrollWidth": 1440
+    },
+    "selectors": {
+      ".desk-sidebar": {
+        "x": 0,
+        "y": 0,
+        "w": 208,
+        "h": 900,
+        "scrollH": 938,
+        "scrollable": true
+      },
+      ".desk-main": {
+        "x": 208,
+        "y": 0,
+        "w": 1232,
+        "h": 900,
+        "scrollH": 900,
+        "scrollable": false
+      },
+      ".desk-main-body": {
+        "x": 208,
+        "y": 162,
+        "w": 1232,
+        "h": 738,
+        "scrollH": 738,
+        "scrollable": false
+      },
+      ".desk-product-nav": {
+        "x": 12,
+        "y": 16,
+        "w": 183,
+        "h": 357,
+        "scrollH": 356,
+        "scrollable": false
+      },
+      ".desk-context-strip": {
+        "x": 208,
+        "y": 47,
+        "w": 1232,
+        "h": 37,
+        "scrollH": 36,
+        "scrollable": false
+      },
+      "#main-content": {
+        "x": 208,
+        "y": 162,
+        "w": 1232,
+        "h": 738,
+        "scrollH": 738,
+        "scrollable": false
+      },
+      ".desk-workspace": {
+        "x": 232,
+        "y": 178,
+        "w": 1184,
+        "h": 706,
+        "scrollH": 706,
+        "scrollable": false
+      },
+      ".desk-workspace__navigator": {
+        "x": 232,
+        "y": 178,
+        "w": 224,
+        "h": 706,
+        "scrollH": 706,
+        "scrollable": false
+      },
+      ".desk-workspace__main": {
+        "x": 456,
+        "y": 178,
+        "w": 608,
+        "h": 706,
+        "scrollH": 706,
+        "scrollable": false
+      },
+      ".desk-workspace__inspector": {
+        "x": 1072,
+        "y": 178,
+        "w": 344,
+        "h": 706,
+        "scrollH": 706,
+        "scrollable": false
+      },
+      ".travel-detail-surface": {
+        "x": 472,
+        "y": 194,
+        "w": 576,
+        "h": 851,
+        "scrollH": 851,
+        "scrollable": false
+      }
+    },
+    "scrollers": [
+      {
+        "cls": "desk-workspace__region-scroll",
+        "clientH": 706,
+        "scrollH": 883,
+        "clientW": 608,
+        "scrollW": 608,
+        "x": 456,
+        "w": 608
+      },
+      {
+        "cls": "desk-workspace__region-scroll",
+        "clientH": 670,
+        "scrollH": 684,
+        "clientW": 343,
+        "scrollW": 343,
+        "x": 1073,
+        "w": 343
+      }
+    ]
+  },
+  "analytics": {
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "document": {
+      "scrollHeight": 900,
+      "scrollWidth": 1440
+    },
+    "selectors": {
+      ".desk-sidebar": {
+        "x": 0,
+        "y": 0,
+        "w": 208,
+        "h": 900,
+        "scrollH": 938,
+        "scrollable": true
+      },
+      ".desk-main": {
+        "x": 208,
+        "y": 0,
+        "w": 1232,
+        "h": 900,
+        "scrollH": 900,
+        "scrollable": false
+      },
+      ".desk-main-body": {
+        "x": 208,
+        "y": 162,
+        "w": 1232,
+        "h": 738,
+        "scrollH": 1525,
+        "scrollable": true
+      },
+      ".desk-product-nav": {
+        "x": 12,
+        "y": 16,
+        "w": 183,
+        "h": 357,
+        "scrollH": 356,
+        "scrollable": false
+      },
+      ".desk-context-strip": {
+        "x": 208,
+        "y": 47,
+        "w": 1232,
+        "h": 37,
+        "scrollH": 36,
+        "scrollable": false
+      },
+      "#main-content": {
+        "x": 208,
+        "y": 162,
+        "w": 1232,
+        "h": 738,
+        "scrollH": 1525,
+        "scrollable": true
+      }
+    },
+    "scrollers": [
+      {
+        "cls": "desk-main-body",
+        "clientH": 738,
+        "scrollH": 1525,
+        "clientW": 1232,
+        "scrollW": 1232,
+        "x": 208,
+        "w": 1232
+      }
+    ]
+  },
+  "teams-home": {
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "document": {
+      "scrollHeight": 900,
+      "scrollWidth": 1440
+    },
+    "selectors": {
+      ".desk-sidebar": {
+        "x": 0,
+        "y": 0,
+        "w": 208,
+        "h": 900,
+        "scrollH": 938,
+        "scrollable": true
+      },
+      ".desk-main": {
+        "x": 208,
+        "y": 0,
+        "w": 1232,
+        "h": 900,
+        "scrollH": 900,
+        "scrollable": false
+      },
+      ".desk-main-body": {
+        "x": 208,
+        "y": 125,
+        "w": 1232,
+        "h": 775,
+        "scrollH": 1119,
+        "scrollable": true
+      },
+      ".desk-product-nav": {
+        "x": 12,
+        "y": 16,
+        "w": 183,
+        "h": 357,
+        "scrollH": 356,
+        "scrollable": false
+      },
+      "#main-content": {
+        "x": 208,
+        "y": 125,
+        "w": 1232,
+        "h": 775,
+        "scrollH": 1119,
+        "scrollable": true
+      },
+      ".teams-home": {
+        "x": 444,
+        "y": 215,
+        "w": 760,
+        "h": 903,
+        "scrollH": 903,
+        "scrollable": false
+      }
+    },
+    "scrollers": [
+      {
+        "cls": "desk-main-body",
+        "clientH": 775,
+        "scrollH": 1119,
+        "clientW": 1232,
+        "scrollW": 1232,
+        "x": 208,
+        "w": 1232
+      }
+    ]
+  },
+  "team-detail": {
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "document": {
+      "scrollHeight": 900,
+      "scrollWidth": 1440
+    },
+    "selectors": {
+      ".desk-sidebar": {
+        "x": 0,
+        "y": 0,
+        "w": 208,
+        "h": 900,
+        "scrollH": 938,
+        "scrollable": true
+      },
+      ".desk-main": {
+        "x": 208,
+        "y": 0,
+        "w": 1232,
+        "h": 900,
+        "scrollH": 900,
+        "scrollable": false
+      },
+      ".desk-main-body": {
+        "x": 208,
+        "y": 125,
+        "w": 1232,
+        "h": 775,
+        "scrollH": 972,
+        "scrollable": true
+      },
+      ".desk-product-nav": {
+        "x": 12,
+        "y": 16,
+        "w": 183,
+        "h": 357,
+        "scrollH": 356,
+        "scrollable": false
+      },
+      "#main-content": {
+        "x": 208,
+        "y": 125,
+        "w": 1232,
+        "h": 775,
+        "scrollH": 972,
+        "scrollable": true
+      }
+    },
+    "scrollers": [
+      {
+        "cls": "desk-main-body",
+        "clientH": 775,
+        "scrollH": 972,
+        "clientW": 1232,
+        "scrollW": 1232,
+        "x": 208,
+        "w": 1232
+      }
+    ]
+  },
+  "preferences": {
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "document": {
+      "scrollHeight": 900,
+      "scrollWidth": 1440
+    },
+    "selectors": {
+      ".desk-sidebar": {
+        "x": 0,
+        "y": 0,
+        "w": 208,
+        "h": 900,
+        "scrollH": 938,
+        "scrollable": true
+      },
+      ".desk-main": {
+        "x": 208,
+        "y": 0,
+        "w": 1232,
+        "h": 900,
+        "scrollH": 900,
+        "scrollable": false
+      },
+      ".desk-main-body": {
+        "x": 208,
+        "y": 162,
+        "w": 1232,
+        "h": 738,
+        "scrollH": 4982,
+        "scrollable": true
+      },
+      ".desk-product-nav": {
+        "x": 12,
+        "y": 16,
+        "w": 183,
+        "h": 357,
+        "scrollH": 356,
+        "scrollable": false
+      },
+      ".desk-context-strip": {
+        "x": 208,
+        "y": 47,
+        "w": 1232,
+        "h": 37,
+        "scrollH": 36,
+        "scrollable": false
+      },
+      "#main-content": {
+        "x": 208,
+        "y": 162,
+        "w": 1232,
+        "h": 738,
+        "scrollH": 4982,
+        "scrollable": true
+      },
+      ".prefs-page": {
+        "x": 232,
+        "y": 178,
+        "w": 1184,
+        "h": 4950,
+        "scrollH": 4950,
+        "scrollable": false
+      },
+      ".prefs-content": {
+        "x": 514,
+        "y": 458,
+        "w": 864,
+        "h": 4646,
+        "scrollH": 4646,
+        "scrollable": false
+      }
+    },
+    "scrollers": [
+      {
+        "cls": "desk-main-body",
+        "clientH": 738,
+        "scrollH": 4982,
+        "clientW": 1232,
+        "scrollW": 1232,
+        "x": 208,
+        "w": 1232
+      }
+    ]
+  },
+  "account": {
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "document": {
+      "scrollHeight": 900,
+      "scrollWidth": 1440
+    },
+    "selectors": {
+      ".desk-sidebar": {
+        "x": 0,
+        "y": 0,
+        "w": 208,
+        "h": 900,
+        "scrollH": 938,
+        "scrollable": true
+      },
+      ".desk-main": {
+        "x": 208,
+        "y": 0,
+        "w": 1232,
+        "h": 900,
+        "scrollH": 900,
+        "scrollable": false
+      },
+      ".desk-main-body": {
+        "x": 208,
+        "y": 162,
+        "w": 1232,
+        "h": 738,
+        "scrollH": 738,
+        "scrollable": false
+      },
+      ".desk-product-nav": {
+        "x": 12,
+        "y": 16,
+        "w": 183,
+        "h": 357,
+        "scrollH": 356,
+        "scrollable": false
+      },
+      ".desk-context-strip": {
+        "x": 208,
+        "y": 47,
+        "w": 1232,
+        "h": 37,
+        "scrollH": 36,
+        "scrollable": false
+      },
+      "#main-content": {
+        "x": 208,
+        "y": 162,
+        "w": 1232,
+        "h": 738,
+        "scrollH": 738,
+        "scrollable": false
+      }
+    },
+    "scrollers": []
+  },
+  "incoming": {
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "document": {
+      "scrollHeight": 900,
+      "scrollWidth": 1440
+    },
+    "selectors": {
+      ".desk-sidebar": {
+        "x": 0,
+        "y": 0,
+        "w": 208,
+        "h": 900,
+        "scrollH": 938,
+        "scrollable": true
+      },
+      ".desk-main": {
+        "x": 208,
+        "y": 0,
+        "w": 1232,
+        "h": 900,
+        "scrollH": 900,
+        "scrollable": false
+      },
+      ".desk-main-body": {
+        "x": 208,
+        "y": 125,
+        "w": 1232,
+        "h": 775,
+        "scrollH": 1319,
+        "scrollable": true
+      },
+      ".desk-product-nav": {
+        "x": 12,
+        "y": 16,
+        "w": 183,
+        "h": 357,
+        "scrollH": 356,
+        "scrollable": false
+      },
+      "#main-content": {
+        "x": 208,
+        "y": 125,
+        "w": 1232,
+        "h": 775,
+        "scrollH": 1319,
+        "scrollable": true
+      }
+    },
+    "scrollers": [
+      {
+        "cls": "desk-main-body",
+        "clientH": 775,
+        "scrollH": 1319,
+        "clientW": 1232,
+        "scrollW": 1232,
+        "x": 208,
+        "w": 1232
+      }
+    ]
+  },
+  "connections": {
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "document": {
+      "scrollHeight": 900,
+      "scrollWidth": 1440
+    },
+    "selectors": {
+      ".desk-sidebar": {
+        "x": 0,
+        "y": 0,
+        "w": 208,
+        "h": 900,
+        "scrollH": 938,
+        "scrollable": true
+      },
+      ".desk-main": {
+        "x": 208,
+        "y": 0,
+        "w": 1232,
+        "h": 900,
+        "scrollH": 900,
+        "scrollable": false
+      },
+      ".desk-main-body": {
+        "x": 208,
+        "y": 125,
+        "w": 1232,
+        "h": 775,
+        "scrollH": 2786,
+        "scrollable": true
+      },
+      ".desk-product-nav": {
+        "x": 12,
+        "y": 16,
+        "w": 183,
+        "h": 357,
+        "scrollH": 356,
+        "scrollable": false
+      },
+      "#main-content": {
+        "x": 208,
+        "y": 125,
+        "w": 1232,
+        "h": 775,
+        "scrollH": 2786,
+        "scrollable": true
+      }
+    },
+    "scrollers": [
+      {
+        "cls": "desk-main-body",
+        "clientH": 775,
+        "scrollH": 2786,
+        "clientW": 1232,
+        "scrollW": 1232,
+        "x": 208,
+        "w": 1232
+      }
+    ]
+  },
+  "admin-overview": {
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "document": {
+      "scrollHeight": 900,
+      "scrollWidth": 1440
+    },
+    "selectors": {},
+    "scrollers": []
+  },
+  "admin-users": {
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "document": {
+      "scrollHeight": 900,
+      "scrollWidth": 1440
+    },
+    "selectors": {
+      ".desk-sidebar": {
+        "x": 0,
+        "y": 0,
+        "w": 208,
+        "h": 900,
+        "scrollH": 938,
+        "scrollable": true
+      },
+      ".desk-main": {
+        "x": 208,
+        "y": 0,
+        "w": 1232,
+        "h": 900,
+        "scrollH": 900,
+        "scrollable": false
+      },
+      ".desk-main-body": {
+        "x": 208,
+        "y": 78,
+        "w": 1232,
+        "h": 822,
+        "scrollH": 1140,
+        "scrollable": true
+      },
+      ".desk-product-nav": {
+        "x": 12,
+        "y": 16,
+        "w": 183,
+        "h": 357,
+        "scrollH": 356,
+        "scrollable": false
+      },
+      "#main-content": {
+        "x": 208,
+        "y": 78,
+        "w": 1232,
+        "h": 822,
+        "scrollH": 1140,
+        "scrollable": true
+      },
+      ".adm-shell": {
+        "x": 232,
+        "y": 94,
+        "w": 1184,
+        "h": 1108,
+        "scrollH": 1108,
+        "scrollable": false
+      },
+      ".adm-main": {
+        "x": 232,
+        "y": 1032,
+        "w": 1184,
+        "h": 170,
+        "scrollH": 170,
+        "scrollable": false
+      },
+      ".adm-sidebar": {
+        "x": 232,
+        "y": 168,
+        "w": 1184,
+        "h": 848,
+        "scrollH": 848,
+        "scrollable": false
+      }
+    },
+    "scrollers": [
+      {
+        "cls": "desk-main-body",
+        "clientH": 822,
+        "scrollH": 1140,
+        "clientW": 1232,
+        "scrollW": 1232,
+        "x": 208,
+        "w": 1232
+      }
+    ]
+  },
+  "welcome": {
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "document": {
+      "scrollHeight": 900,
+      "scrollWidth": 1440
+    },
+    "selectors": {
+      ".desk-sidebar": {
+        "x": 0,
+        "y": 0,
+        "w": 208,
+        "h": 900,
+        "scrollH": 938,
+        "scrollable": true
+      },
+      ".desk-main": {
+        "x": 208,
+        "y": 0,
+        "w": 1232,
+        "h": 900,
+        "scrollH": 900,
+        "scrollable": false
+      },
+      ".desk-main-body": {
+        "x": 208,
+        "y": 78,
+        "w": 1232,
+        "h": 822,
+        "scrollH": 5626,
+        "scrollable": true
+      },
+      ".desk-product-nav": {
+        "x": 12,
+        "y": 16,
+        "w": 183,
+        "h": 357,
+        "scrollH": 356,
+        "scrollable": false
+      },
+      "#main-content": {
+        "x": 208,
+        "y": 78,
+        "w": 1232,
+        "h": 822,
+        "scrollH": 5626,
+        "scrollable": true
+      }
+    },
+    "scrollers": [
+      {
+        "cls": "desk-main-body",
+        "clientH": 822,
+        "scrollH": 5626,
+        "clientW": 1232,
+        "scrollW": 1232,
+        "x": 208,
+        "w": 1232
+      }
+    ]
+  }
+}
