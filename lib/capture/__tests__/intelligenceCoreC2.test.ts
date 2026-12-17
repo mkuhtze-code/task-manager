@@ -171,12 +171,15 @@ describe('Capture intelligence core C2 — golden dump corpus', () => {
     });
     const reviewed = resolved.map((proposal) => ({ ...proposal, selected: true, status: 'pending' as const }));
     const writes: Array<Record<string, unknown>> = [];
+    const meetings: Array<Record<string, unknown>> = [];
     const committed = await commitCaptureProposals({
       rawText: interpreted.rawText,
       proposals: reviewed,
       write: async (overrides) => { writes.push(overrides as unknown as Record<string, unknown>); return 'task-' + writes.length; },
+      createMeeting: async (meeting) => { meetings.push(meeting as unknown as Record<string, unknown>); return 'meeting-1'; },
     });
     expect(committed.completed).toBe(true);
+    expect(meetings).toEqual([expect.objectContaining({ text: 'Call Jordan', kind: 'call', person: 'Jordan', date: TODAY, time: '14:00' })]);
     const rows = writes.map((saved, index) => ({
       task: {
         id: 'task-' + index,
@@ -193,7 +196,6 @@ describe('Capture intelligence core C2 — golden dump corpus', () => {
     const dayAnchors = rows.filter(isDayAnchorWorkRow);
     const segments = deriveDayObjectSegments(rows.filter((row) => !isDayAnchorWorkRow(row)), [], 0, undefined, TODAY);
     expect(dayAnchors).toHaveLength(1);
-    expect(segments.find((segment) => segment.id === 'midday')?.rows.map((row) => row.task.text)).toContain('Call Jordan');
     const placementExceptions = segments.find((segment) => segment.id === 'unplaced')?.rows ?? [];
     expect(placementExceptions.some((row) => row.task.text?.includes('Prepare site materials'))).toBe(true);
     expect(placementExceptions.some((row) => row.task.text?.includes('Sort the paperwork'))).toBe(true);

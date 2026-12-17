@@ -83,7 +83,7 @@ const periodLoadLabel = (period: Period) => {
   return 'Busy';
 };
 const clockLabel = (value: string, timeLabel?: string) => {
-  if (timeLabel === 'Flexible' || timeLabel === 'All day' || timeLabel === 'Time unresolved') return timeLabel;
+  if (timeLabel === 'Flexible' || timeLabel === 'All day' || timeLabel === 'Time unresolved' || timeLabel === 'No fixed time') return timeLabel;
   if (timeLabel && /^([01]\d|2[0-3]):[0-5]\d$/.test(timeLabel)) return fmtClock(timeLabel);
   const date = new Date(value);
   return fmtClock(`${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`);

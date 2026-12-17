@@ -9,14 +9,15 @@ import { isTeamId } from '@/lib/teams/validation';
 
 export const runtime = 'nodejs';
 
-type Params = { params: { teamId: string } };
+type Params = { params: Promise<{ teamId: string }> };
 
 /**
  * The invited person accepts their own invite. The service checks the owner's
  * plan and the active seat count again, then sets the row to active. It never
  * reads a user id from the body.
  */
-export async function POST(request: NextRequest, { params }: Params) {
+export async function POST(request: NextRequest, context: Params) {
+  const params = await context.params;
   const auth = await verifyUser(request);
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });

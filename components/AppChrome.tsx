@@ -48,7 +48,7 @@ export default function AppChrome({
   // body, so the frame carries their one capture control. The other surfaces
   // keep the create action in their own instrument and never show a second
   // floating copy. Desktop keeps Record inside the Meetings instrument.
-  const captureLabel = primaryAction && primaryAction.label !== 'Dock it' ? primaryAction.label : 'Capture';
+  const captureLabel = primaryAction && primaryAction.label !== 'Dock it' && primaryAction.label !== 'Capture on Today' ? primaryAction.label : 'Capture';
   const showSurfaceCapture =
     (pathname === '/' || pathname === '/meetings' || pathname === '/calendar') &&
     Boolean(session?.user?.id) &&

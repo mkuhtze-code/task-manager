@@ -76,7 +76,10 @@ export function deriveTodayCapacity({
   const scheduledTasks = tasks.filter((task) => isScheduledForLater(task, todayStr));
 
   const todayMeetings = meetings.filter((meeting) => {
-    if (!meeting.start_time) return true;
+    if (!meeting.start_time) {
+      if (meeting.planned_date) return meeting.planned_date.slice(0, 10) === todayStr;
+      return true;
+    }
     return localDateStr(new Date(meeting.start_time)) === todayStr;
   });
   const todayDow = now.getDay();
@@ -114,7 +117,7 @@ export function deriveTodayCapacity({
 
   // Untimed manual meetings have no interval and remain flat subtractors.
   const untimedManualMins = todayMeetings
-    .filter((meeting) => meeting.source !== 'outlook' && !meeting.start_time)
+    .filter((meeting) => meeting.source !== 'outlook' && !meeting.start_time && !meeting.planned_date)
     .reduce((sum, meeting) => sum + meeting.duration_mins, 0);
   const taskCapacity = availability.availableMinutes - untimedManualMins;
 

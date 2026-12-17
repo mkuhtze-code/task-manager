@@ -38,7 +38,7 @@ function call(teamId = TEAM) {
         headers: { authorization: 'Bearer test' },
       }
     ),
-    { params: { teamId } }
+    { params: Promise.resolve({ teamId }) }
   );
 }
 

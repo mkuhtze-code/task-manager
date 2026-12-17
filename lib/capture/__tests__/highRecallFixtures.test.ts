@@ -195,7 +195,7 @@ describe('Capture high-recall deterministic fixture battery', () => {
     ].join('\n');
     for (const source of ['text', 'speech_transcript'] as const) {
       const result = interpretCapture({ text, source, todayIso: TODAY });
-      const gutter = result.proposals.find((proposal) => /gutter measurements/i.test(proposal.summary));
+      const gutter = result.proposals.find((proposal) => proposal.meetingPerson === 'Sam' || /gutter measurements/i.test(proposal.summary));
       const quote = result.proposals.find((proposal) => /revised quote/i.test(proposal.summary));
       expect(gutter?.estimateMins).toBe(30);
       expect(quote?.estimateMins).toBe(45);

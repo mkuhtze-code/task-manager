@@ -15,6 +15,7 @@ type RevisionBody = {
   status?: CommitmentStatus;
   durationMins?: number;
   startTime?: string | null;
+  plannedDate?: string | null;
   jobId?: string | null;
   locationText?: string | null;
   lat?: number | null;
@@ -46,7 +47,7 @@ function sameRevision(row: Meeting, patch: Record<string, unknown>) {
   });
 }
 
-export async function PATCH(req: NextRequest, { params }: { params: { meetingId: string } }) {
+export async function PATCH(req: NextRequest, { params }: { params: Promise<{ meetingId: string }> }) {
   const machineAuth = await authenticateClaudeRequest(req, 'meetings:manage');
   // Agent writes must use the MCP revise tool, which enforces confirmed:true,
   // request replay safety and the canonical operational-service contract.
@@ -58,6 +59,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { meetingId:
 
   const gate = await assertCanUseMeetings(auth.userId);
   if (!gate.ok) return NextResponse.json({ error: gate.error }, { status: gate.status });
+  const { meetingId } = await params;
 
   let body: RevisionBody;
   try { body = await req.json() as RevisionBody; }
@@ -90,6 +92,10 @@ export async function PATCH(req: NextRequest, { params }: { params: { meetingId:
     if (body.startTime !== null && (typeof body.startTime !== 'string' || !Number.isFinite(Date.parse(body.startTime)))) return NextResponse.json({ error: 'startTime must be a valid date-time or null.' }, { status: 400 });
     patch.start_time = body.startTime;
   }
+  if (body.plannedDate !== undefined) {
+    if (body.plannedDate !== null && (typeof body.plannedDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(body.plannedDate) || Number.isNaN(Date.parse(`${body.plannedDate}T00:00:00Z`)))) return NextResponse.json({ error: 'plannedDate must be a YYYY-MM-DD date or null.' }, { status: 400 });
+    patch.planned_date = body.plannedDate;
+  }
   if (body.jobId !== undefined) {
     if (body.jobId !== null && typeof body.jobId !== 'string') return NextResponse.json({ error: 'jobId must be a job id or null.' }, { status: 400 });
     if (body.jobId) {
@@ -121,7 +127,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { meetingId:
   if (Object.keys(patch).length === 0) return NextResponse.json({ error: 'No commitment changes supplied.' }, { status: 400 });
 
   const { data: current, error: readError } = await supabaseAdmin.from('meetings').select('*')
-    .eq('id', params.meetingId).eq('user_id', auth.userId).maybeSingle();
+    .eq('id', meetingId).eq('user_id', auth.userId).maybeSingle();
   if (readError) return NextResponse.json({ error: 'Could not load the commitment.' }, { status: 503 });
   if (!current) return NextResponse.json({ error: 'Commitment not found.' }, { status: 404 });
   if (current.updated_at !== body.expectedUpdatedAt) {
@@ -131,7 +137,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { meetingId:
 
   const { data: saved, error: saveError } = await supabaseAdmin.from('meetings')
     .update({ ...patch, updated_at: new Date().toISOString() })
-    .eq('id', params.meetingId).eq('user_id', auth.userId).eq('updated_at', body.expectedUpdatedAt)
+    .eq('id', meetingId).eq('user_id', auth.userId).eq('updated_at', body.expectedUpdatedAt)
     .select('*').maybeSingle();
   if (saveError) {
     console.error('[api/meetings/:id] revision', saveError);
@@ -139,14 +145,14 @@ export async function PATCH(req: NextRequest, { params }: { params: { meetingId:
   }
   if (!saved) {
     const { data: latest, error: latestError } = await supabaseAdmin.from('meetings').select('*')
-      .eq('id', params.meetingId).eq('user_id', auth.userId).maybeSingle();
+      .eq('id', meetingId).eq('user_id', auth.userId).maybeSingle();
     if (latestError) return NextResponse.json({ error: 'The save result could not be verified.' }, { status: 503 });
     if (latest && sameRevision(latest as Meeting, patch)) return NextResponse.json({ meeting: latest, alreadyApplied: true, verified: true });
     return NextResponse.json({ error: 'This commitment changed while it was being saved. Refresh and try again.', current: latest }, { status: 409 });
   }
 
   const { data: verified, error: verifyError } = await supabaseAdmin.from('meetings').select('*')
-    .eq('id', params.meetingId).eq('user_id', auth.userId).single();
+    .eq('id', meetingId).eq('user_id', auth.userId).single();
   if (verifyError || !verified) return NextResponse.json({ error: 'The commitment save could not be verified.' }, { status: 503 });
   return NextResponse.json({ meeting: verified, alreadyApplied: false, verified: true });
 }

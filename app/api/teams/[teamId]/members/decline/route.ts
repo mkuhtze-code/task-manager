@@ -8,13 +8,14 @@ import { isTeamId } from '@/lib/teams/validation';
 
 export const runtime = 'nodejs';
 
-type Params = { params: { teamId: string } };
+type Params = { params: Promise<{ teamId: string }> };
 
 /**
  * The invited person declines their own invite. The service only touches the
  * caller's row and only while it is still invited. The row becomes removed.
  */
-export async function POST(request: NextRequest, { params }: Params) {
+export async function POST(request: NextRequest, context: Params) {
+  const params = await context.params;
   const auth = await verifyUser(request);
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });

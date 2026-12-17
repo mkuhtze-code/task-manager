@@ -12,7 +12,7 @@ import { teamFailureContext } from '@/lib/teams/failureContext';
 
 export const runtime = 'nodejs';
 
-type Params = { params: { teamId: string } };
+type Params = { params: Promise<{ teamId: string }> };
 
 /** Invites are the most abusable team action: they send mail from our domain. */
 const MAX_INVITES_PER_TEAM_PER_HOUR = 20;
@@ -44,7 +44,8 @@ async function invitesThisHour(teamId: string): Promise<number | null> {
  * or an admin, that the owner's plan allows a seat, and that the team has a
  * free seat. An invite is not a seat until the person joins.
  */
-export async function POST(request: NextRequest, { params }: Params) {
+export async function POST(request: NextRequest, context: Params) {
+  const params = await context.params;
   const auth = await verifyUser(request);
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });

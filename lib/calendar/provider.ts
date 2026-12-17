@@ -2,9 +2,8 @@
  * The calendar provider boundary.
  *
  * The sync core knows only this interface: refresh a token, list calendars,
- * list events. Everything provider-specific — Graph URLs, field names, time
- * strings — lives in an adapter behind it (`lib/calendar/microsoft/provider`).
- * A new provider is a new adapter, not a new sync path.
+ * list events. Everything provider-specific lives in an adapter. A feed has
+ * authMode 'feed' and needs no token.
  */
 
 import type { CalendarConnectionRow, ExternalCalendarRow } from '@/lib/calendar/store';
@@ -22,8 +21,16 @@ export interface ProviderTokenSet {
   expiresIn: number | null;
 }
 
+export interface CalendarWindowOptions {
+  daysBack: number;
+  daysAhead: number;
+}
+
 export interface CalendarProviderAdapter {
   readonly provider: CalendarProvider;
+  /** OAuth providers refresh tokens. Feeds read a public URL. */
+  readonly authMode?: 'oauth' | 'feed';
+  readonly window?: CalendarWindowOptions;
   refresh(refreshToken: string): Promise<ProviderTokenSet>;
   listCalendars(accessToken: string): Promise<DiscoveredCalendar[]>;
   listEvents(input: {

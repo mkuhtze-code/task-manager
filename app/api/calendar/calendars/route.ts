@@ -24,10 +24,10 @@ export async function GET(req: NextRequest) {
   }
 
 
-  // The signed-in user's Microsoft connections only. Both reads are scoped to
+  // The signed-in user's calendar connections only. Both reads are scoped to
   // the caller, so another account's connection or calendar can never appear
   // here. The response never carries OAuth tokens.
-  const connections = await listUserCalendarConnections(auth.userId, 'microsoft');
+  const connections = await listUserCalendarConnections(auth.userId);
   const calendars = await listUserExternalCalendars(auth.userId);
   const connectionIds = new Set(connections.map((c) => c.id));
 

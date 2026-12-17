@@ -14,10 +14,11 @@ import { teamFailureContext } from '@/lib/teams/failureContext';
 
 export const runtime = 'nodejs';
 
-type Params = { params: { teamId: string } };
+type Params = { params: Promise<{ teamId: string }> };
 
 /** Work given to the caller, work the caller gave, and what they can give. */
-export async function GET(request: NextRequest, { params }: Params) {
+export async function GET(request: NextRequest, context: Params) {
+  const params = await context.params;
   const auth = await verifyUser(request);
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
@@ -54,7 +55,8 @@ export async function GET(request: NextRequest, { params }: Params) {
 }
 
 /** Give one job or meeting to one teammate. Only the owner or an admin may. */
-export async function POST(request: NextRequest, { params }: Params) {
+export async function POST(request: NextRequest, context: Params) {
+  const params = await context.params;
   const auth = await verifyUser(request);
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });

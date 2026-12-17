@@ -638,6 +638,25 @@ describe('MeetingEditSheet', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it('keeps a day-only commitment on its day with No fixed time and clears it when a time is added', async () => {
+    const onSave = vi.fn(async () => {});
+    render(
+      <MeetingEditSheet
+        meeting={{ ...baseMeeting, text: 'Call Sam', kind: 'call', start_time: null, planned_date: '2026-12-18' }}
+        jobs={[]}
+        saving={false}
+        onClose={() => {}}
+        onSave={onSave}
+      />,
+    );
+    expect((screen.getByLabelText('Date') as HTMLInputElement).value).toBe('2026-12-18');
+    expect((screen.getByLabelText('Time (optional)') as HTMLInputElement).value).toBe('');
+    fireEvent.click(screen.getByRole('button', { name: 'Save commitment' }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
+      startTime: null, plannedDate: '2026-12-18',
+    })));
+  });
+
   it('rejects a bad link in the sheet before saving', async () => {
     const onSave = vi.fn(async () => {});
     render(

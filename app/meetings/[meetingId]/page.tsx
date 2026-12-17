@@ -4,7 +4,7 @@ import '../meetings.css';
 import '../../surface-hero.css';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabaseClient';
 import type {
@@ -48,6 +48,7 @@ import MeetingsPlanGate from '@/components/MeetingsPlanGate';
 import MeetingEditSheet, { type MeetingRevision } from '@/components/meetings/MeetingEditSheet';
 import MeetingRecordHero from '@/components/meetings/MeetingRecordHero';
 import CommitmentFacts from '@/components/meetings/CommitmentFacts';
+import MeetingCalendarPanel from '@/components/meetings/MeetingCalendarPanel';
 import CommitmentOutcomes from '@/components/meetings/CommitmentOutcomes';
 import CommitmentRecordPanel from '@/components/meetings/CommitmentRecordPanel';
 import CommitmentActionButton from '@/components/meetings/CommitmentActionButton';
@@ -65,7 +66,8 @@ import { readCommitmentDetails } from '@/lib/meetings/commitmentDetails';
 
 type ConnectedTask = { id: string; text: string; status: string };
 
-export default function MeetingDetail({ params }: { params: { meetingId: string } }) {
+export default function MeetingDetail() {
+  const params = useParams<{ meetingId: string }>();
   const meetingId = params.meetingId;
   const router = useRouter();
   const { isDesktop } = useSurfaceMode();
@@ -119,6 +121,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
         kind: meeting?.kind ?? 'meeting',
         status: meeting?.status ?? 'scheduled',
         startTime: meeting?.start_time ?? null,
+        plannedDate: meeting?.planned_date ?? null,
         durationMins: meeting?.duration_mins ?? 30,
         now,
         details,
@@ -131,6 +134,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
       meeting?.kind,
       meeting?.status,
       meeting?.start_time,
+      meeting?.planned_date,
       meeting?.duration_mins,
       meeting?.location_text,
       meeting?.lat,
@@ -832,9 +836,21 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
                 : sheetPanel === 'delete' ? 'Delete commitment'
                   : plan.kindLabel;
 
-  const filesNode = linkedJob && session?.user?.id ? (
-    <JobFilesPanel jobId={linkedJob.id} userId={session.user.id} variant="meeting" />
-  ) : null;
+  const filesNode = (
+    <>
+      {meeting.start_time && ['scheduled', 'tentative'].includes(meeting.status ?? 'scheduled') ? (
+        <MeetingCalendarPanel
+          meetingId={meeting.id}
+          meeting={meeting}
+          meetingUpdatedAt={meeting.updated_at}
+          onChanged={() => { void load(); }}
+        />
+      ) : null}
+      {linkedJob && session?.user?.id ? (
+        <JobFilesPanel jobId={linkedJob.id} userId={session.user.id} variant="meeting" />
+      ) : null}
+    </>
+  );
 
   const exportNode = session?.user?.id ? (
     <MeetingExport
@@ -1084,6 +1100,7 @@ export default function MeetingDetail({ params }: { params: { meetingId: string 
             onEdit={() => setEditingCommitment(true)}
             onPhoto={addPhotoShortcut}
           />
+
 
           <CommitmentOutcomes
             plan={plan}

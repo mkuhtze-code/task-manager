@@ -70,7 +70,7 @@ describe('meeting action promotion', () => {
   });
 
   it('creates one canonical task and links it back to the meeting action', async () => {
-    const response = await POST(request(), { params: { actionId } });
+    const response = await POST(request(), { params: Promise.resolve({ actionId }) });
     const body = await response.json();
 
     expect(response.status).toBe(200);
@@ -85,14 +85,14 @@ describe('meeting action promotion', () => {
 
   it('requires explicit confirmation for machine promotion', async () => {
     authenticateClaudeRequest.mockResolvedValue({ ok: true, userId: 'owner-1' });
-    const response = await POST(request({ confirmed: false }), { params: { actionId } });
+    const response = await POST(request({ confirmed: false }), { params: Promise.resolve({ actionId }) });
     expect(response.status).toBe(428);
     expect(from).not.toHaveBeenCalled();
     expect(commitCaptureProposals).not.toHaveBeenCalled();
   });
 
   it('rejects malformed action identifiers before reading data', async () => {
-    const response = await POST(request(), { params: { actionId: 'not-a-uuid' } });
+    const response = await POST(request(), { params: Promise.resolve({ actionId: 'not-a-uuid' }) });
     expect(response.status).toBe(400);
     expect(from).not.toHaveBeenCalled();
   });

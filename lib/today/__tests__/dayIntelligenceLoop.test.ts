@@ -79,6 +79,7 @@ describe('Dokkit full day intelligence loop', () => {
       return { ...accepted, selected: true, status: 'pending' as const };
     });
     const writes: CaptureCommitOverrides[] = [];
+    const meetings: unknown[] = [];
     const committed = await commitCaptureProposals({
       rawText: RAW_DUMP,
       proposals: reviewed,
@@ -86,10 +87,12 @@ describe('Dokkit full day intelligence loop', () => {
         writes.push(overrides);
         return 'task-' + writes.length;
       },
+      createMeeting: async (meeting) => { meetings.push(meeting); return 'meeting-1'; },
       createId: (() => { let next = 0; return () => 'loop-' + (++next); })(),
     });
     expect(committed.completed).toBe(true);
-    expect(writes).toHaveLength(grounded.length);
+    expect(meetings).toEqual([expect.objectContaining({ text: 'Call Jordan today about the work', kind: 'call', person: 'Jordan', date: TODAY, time: '09:00' })]);
+    expect(writes).toHaveLength(grounded.length - 1);
     expect(writes.find((write) => write.timeRole === 'event')).toMatchObject({
       surfaceDate: TODAY,
       jobId: 'job-mellons',
@@ -121,16 +124,16 @@ describe('Dokkit full day intelligence loop', () => {
       TODAY,
     );
     const anchorWriteIndex = writes.findIndex((write) => write.timeRole === 'event');
-    const morningWriteIndex = writes.findIndex((write) => write.intendedTime === '09:00');
     const middayWriteIndex = writes.findIndex((write) => write.intendedTime === '12:00');
     const afternoonWriteIndex = writes.findIndex((write) => write.intendedTime === '15:00');
     const flexibleWriteIndex = writes.findIndex((write) => /van stock/i.test(write.text) && !write.intendedTime);
     expect(anchorWriteIndex).toBeGreaterThanOrEqual(0);
-    expect([morningWriteIndex, middayWriteIndex, afternoonWriteIndex, flexibleWriteIndex].every((index) => index >= 0)).toBe(true);
+    expect([middayWriteIndex, afternoonWriteIndex, flexibleWriteIndex].every((index) => index >= 0)).toBe(true);
+    expect(writes.some((write) => write.intendedTime === '09:00')).toBe(false);
     expect(writes[flexibleWriteIndex]).toMatchObject({ jobId: 'job-mellons', locationText: 'Mellons Bay' });
     expect(dayAnchors.map((row) => row.task.id)).toEqual(['task-' + (anchorWriteIndex + 1)]);
     const periodTaskIds = (periodId: string) => segments.find((segment) => segment.id === periodId)?.rows.map((row) => row.task.id) ?? [];
-    expect(periodTaskIds('morning')).toContain('task-' + (morningWriteIndex + 1));
+    expect(periodTaskIds('morning')).toEqual([]);
     expect(periodTaskIds('midday')).toContain('task-' + (middayWriteIndex + 1));
     expect(periodTaskIds('afternoon')).toContain('task-' + (afternoonWriteIndex + 1));
     expect(segments.find((segment) => segment.id === 'unplaced')?.rows.map((row) => row.task.id)).toContain('task-' + (flexibleWriteIndex + 1));
@@ -150,7 +153,7 @@ describe('Dokkit full day intelligence loop', () => {
     expect(capacity.visibleTasks.map((task) => task.id)).toEqual(tasks.map((task) => task.id));
     const committedTaskDemand = sumRemainingTaskDemand(capacity.visibleTasks, (task) => task.estimate_mins);
     const remainingWorkMins = capacity.availability.blockedMinutes + capacity.untimedManualMins + committedTaskDemand;
-    expect(committedTaskDemand).toBe(660);
+    expect(committedTaskDemand).toBe(615);
     expect(remainingWorkMins).toBeGreaterThan(capacity.minutesLeftToday);
     expect(capacity.minutesLeftToday).toBe(480);
 
@@ -176,7 +179,7 @@ describe('Dokkit full day intelligence loop', () => {
       workStartMinutes: 480,
       workEndMinutes: 960,
     });
-    expect(day.dayDepth).toMatchObject({ plannedTaskMins: 660, committedMins: 660, usableMins: 480 });
+    expect(day.dayDepth).toMatchObject({ plannedTaskMins: 615, committedMins: 615, usableMins: 480 });
     const dial = deriveTodayCapacityProgress({
       usableMins: day.dayDepth.usableMins,
       plannedTaskMins: day.dayDepth.plannedTaskMins,
@@ -184,13 +187,13 @@ describe('Dokkit full day intelligence loop', () => {
       travelMins: day.dayDepth.travelMins,
       committedMins: day.dayDepth.committedMins,
     });
-    expect(dial).toMatchObject({ committedMins: 660, usableMins: 480, progress01: 1 });
+    expect(dial).toMatchObject({ committedMins: 615, usableMins: 480, progress01: 1 });
 
     // CLOSE → Reality Check receives those same committed task identities.
     const closeout = tasksForRealityCheck(capacity.visibleTasks, TODAY);
     expect(closeout.map((task) => task.id)).toEqual(tasks.map((task) => task.id));
     const prefill = buildRealityPrefillMaps(closeout);
     expect(Object.keys(prefill.outcomes).sort()).toEqual(tasks.map((task) => task.id).sort());
-    expect(Object.values(prefill.outcomes)).toEqual(['carried', 'carried', 'carried', 'carried', 'carried']);
+    expect(Object.values(prefill.outcomes)).toEqual(['carried', 'carried', 'carried', 'carried']);
   });
 });

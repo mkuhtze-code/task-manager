@@ -31,7 +31,7 @@ function call(teamId = TEAM) {
       `https://dokkit.space/app/api/teams/${teamId}/members/decline`,
       { method: 'POST', headers: { authorization: 'Bearer test' } }
     ),
-    { params: { teamId } }
+    { params: Promise.resolve({ teamId }) }
   );
 }
 

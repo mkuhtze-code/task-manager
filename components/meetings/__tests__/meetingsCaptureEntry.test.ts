@@ -15,15 +15,11 @@ describe('Meetings phone capture entry', () => {
     expect(chrome).toContain("data-surface-capture={showSurfaceCapture ? 'true' : undefined}");
   });
 
-  it('opens the existing NewMeetingSheet through the registered Record action', () => {
-    expect(page).toContain("registerDesktopPrimaryAction('Record', () => setNewMeetingOpen(true))");
-    expect(page).toContain('<NewMeetingSheet');
-    expect(page).toContain('onCreate={createMeeting}');
-  });
-
-  it('keeps Record inside the instrument on desktop only, so the phone has one add control', () => {
-    expect(instrument).toContain('primaryLabel="Record"');
-    expect(page).toContain('canRecord={isDesktop ? canMeetings : false}');
-    expect(page).toContain('onRecord={isDesktop ? () => setNewMeetingOpen(true) : undefined}');
+  it('sends Meeting capture to Today instead of an entry form on Meetings', () => {
+    expect(page).toContain("registerDesktopPrimaryAction('Capture on Today', () => router.push('/?capture=1'))");
+    expect(page).not.toContain('<NewMeetingSheet');
+    expect(instrument).toContain('primaryLabel={p.canCapture?\'Capture on Today\':undefined}');
+    expect(instrument).toContain('primaryHref={p.canCapture?\'/?capture=1\':undefined}');
+    expect(page).toContain('canCapture={isDesktop ? canMeetings : false}');
   });
 });

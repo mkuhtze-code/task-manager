@@ -78,7 +78,7 @@ test.describe('free account with plan gates open', () => {
     // Preferences export defaults and calendar integration are unlocked.
     await gotoSurface(page, '/app/preferences');
     await expect(page.getByText('Export defaults', { exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Connect Microsoft Calendar' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Open calendar connections' })).toBeVisible();
     await expect(page.locator('.prefs-plan-note')).toHaveCount(0);
     await expect(page.getByText('available on the Dokkit plan')).toHaveCount(0);
   });

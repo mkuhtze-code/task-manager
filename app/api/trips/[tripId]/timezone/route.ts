@@ -17,7 +17,7 @@ function isIanaTimeZone(value: unknown): value is string {
 
 export async function PATCH(
   request: NextRequest,
-  context: { params: Promise<{ tripId: string }> | { tripId: string } },
+  context: { params: Promise<{ tripId: string }> },
 ) {
   const machineAuth = await authenticateClaudeRequest(request, 'travel:manage');
   const auth = machineAuth.ok

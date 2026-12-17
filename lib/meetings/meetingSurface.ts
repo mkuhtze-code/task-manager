@@ -231,6 +231,23 @@ export function classifyMeeting(
   }
 
   if (!meeting.start_time) {
+    const planned = meeting.planned_date ?? null;
+    if (planned && /^\d{4}-\d{2}-\d{2}$/.test(planned)) {
+      const today = localYmd(now);
+      const phase: MeetingPhase = planned < today ? 'past' : planned === today ? 'today' : 'upcoming';
+      const dayLabel = planned === today ? 'Today' : relativeDayLabel(now, new Date(`${planned}T12:00:00`).getTime());
+      return {
+        ...base,
+        phase,
+        phaseLabel: planned === today ? 'Today' : phase === 'past' ? 'To close' : 'Upcoming',
+        pressure: phase === 'past' ? (openActionCount > 0 ? 'open' : 'done') : 'open',
+        startMs: null,
+        endMs: null,
+        relativeLine: `${dayLabel} · No fixed time`,
+        minsToBoundary: null,
+        closeReason: phase === 'past' ? closeReasonFor(meeting, openActionCount) : null,
+      };
+    }
     return {
       ...base,
       phase: 'flexible',
@@ -321,18 +338,17 @@ export function classifyMeeting(
 }
 
 function sortByStart(a: Meeting, b: Meeting): number {
-  if (!a.start_time && !b.start_time) {
+  const aKey = a.start_time ?? (a.planned_date ? `${a.planned_date}T12:00:00` : null);
+  const bKey = b.start_time ?? (b.planned_date ? `${b.planned_date}T12:00:00` : null);
+  if (!aKey && !bKey) {
     return (
       new Date(b.created_at).getTime() -
       new Date(a.created_at).getTime()
     );
   }
-  if (!a.start_time) return -1;
-  if (!b.start_time) return 1;
-  return (
-    new Date(a.start_time).getTime() -
-    new Date(b.start_time).getTime()
-  );
+  if (!aKey) return -1;
+  if (!bKey) return 1;
+  return new Date(aKey).getTime() - new Date(bKey).getTime();
 }
 
 function sortPast(a: Meeting, b: Meeting): number {
@@ -402,10 +418,9 @@ export function buildMeetingsSurfaceModel(params: {
     (m) => !isClosedCommitment(m, rows[m.id]?.openActionCount ?? 0)
   );
 
-  const todayLoadMins = [...live, ...today].reduce(
-    (s, m) => s + Math.max(0, m.duration_mins || 0),
-    0
-  );
+  const todayLoadMins = [...live, ...today]
+    .filter((m) => Boolean(m.start_time))
+    .reduce((s, m) => s + Math.max(0, m.duration_mins || 0), 0);
 
   const openLoopCount = Object.values(rows).reduce(
     (s, r) => s + (r.openActionCount > 0 ? r.openActionCount : 0),

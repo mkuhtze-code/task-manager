@@ -25,6 +25,7 @@ import {
   type CaptureProposalItem,
 } from './proposal';
 import { assembleDayPlanProposals } from './dayPlanAssembly';
+import { applyCaptureMeetingProposals } from './meetingIntent';
 import {
   applyLearnedLexicon,
   buildLearnedLexicon,
@@ -711,7 +712,7 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
 
   // One row per planned act: join day/clock anchors to the work they describe,
   // drop plan instructions, and let corrections replace the row they correct.
-  const proposals = assembleDayPlanProposals({
+  const assembledProposals = assembleDayPlanProposals({
     proposals: widenSoleProposalSourceSpans(
       [
         ...actionProposalsWithEstimates,
@@ -724,6 +725,7 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
     rawText,
     todayIso: input.todayIso,
   });
+  const proposals = applyCaptureMeetingProposals(assembledProposals, rawText, input.todayIso);
 
   // Construct the detailed trace only when a test explicitly requests it.
   // This seam observes recovery decisions without changing production output.

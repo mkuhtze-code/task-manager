@@ -86,7 +86,9 @@ import { buildCaptureSpeechCorrectionMap, promoteAcceptedCaptureCorrections, typ
 import { loadSpeechLanguageModel, saveSpeechLanguageModel } from '@/lib/speech/speechModelStore';
 import { learnAcceptedTokenCorrections } from '@/lib/speech/learning';
 import { syncSpeechLearnedRules } from '@/lib/speech/learnedRuleSync';
-import { commitCaptureProposals, type CaptureCommitOverrides } from '@/lib/capture/commit';
+import { commitCaptureProposals, type CaptureCommitOverrides, type CaptureMeetingCreate } from '@/lib/capture/commit';
+import { commitmentKindLabel } from '@/lib/commitments/project';
+import type { CommitmentKind } from '@/lib/meetingTypes';
 import { applyListAppendAttachment, listAppendCandidates } from '@/lib/capture/listAppend';
 import { jobCodesFromName, resolveCaptureProposals, type CaptureGraphTask } from '@/lib/capture/resolve';
 import type { EnrichedMeaning } from '@/lib/enrichment/types';
@@ -349,6 +351,8 @@ listOps?: TaskListOps | null;
 listTasks?: ListTaskCandidate[];
 /** The single persistence writer used by the Capture proposal executor. */
 addTaskWithOverrides: (o: CaptureCommitOverrides) => void | Promise<string | null>;
+/** Meeting proposals save through the same meeting API as the Meetings page. */
+createMeeting?: (meeting: CaptureMeetingCreate) => Promise<string | null>;
 /** Whether this surface's writer can update an already-resolved task. */
 supportsCaptureUpdates?: boolean;
 graphTasks?: CaptureGraphTask[];
@@ -403,7 +407,9 @@ captureOrigin = null,
 userId = null,
 listOps = null,
 listTasks = [],
-addTaskWithOverrides,
+  addTaskWithOverrides,
+  createMeeting,
+
 supportsCaptureUpdates = false,
 graphTasks = [],
 graphCurrentJobId = null,
@@ -1095,6 +1101,7 @@ async function executeReviewedCaptureBatch(batchOverride?: PendingCaptureBatch) 
     proposals: batch.proposals,
     transcription,
     write: (overrides) => addTaskWithOverrides(overrides),
+    createMeeting,
     appendSubtask: listOps
       ? async (parentTaskId, text) => {
           const added = await listOps.appendSubtasks(parentTaskId, [text]);
@@ -1754,6 +1761,17 @@ onClick={(e) => e.stopPropagation()}
                       </section>
                     ) : null}
                     <div className="capture-review-item__facets">
+                    {proposal.meetingKind ? (
+                      <div className="capture-proposal-facets capture-meeting-fields" aria-label={`Meeting details for ${proposal.summary}`}>
+                        <label>Kind<select aria-label={`Kind for ${proposal.summary}`} value={proposal.meetingKind} disabled={proposal.status === 'created'} onChange={(e)=>setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.map((p)=>p.proposalId===proposal.proposalId?{...p,meetingKind:e.target.value as CommitmentKind}:p)}):c)}>{(['call','meeting','appointment','inspection','booking','event','other'] as CommitmentKind[]).map((kind)=><option key={kind} value={kind}>{commitmentKindLabel(kind)}</option>)}</select></label>
+                        <label>Title<input type="text" aria-label={`Meeting title for ${proposal.summary}`} value={proposal.summary} disabled={proposal.status === 'created'} onChange={(e)=>{const summary=e.target.value;setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.map((p)=>p.proposalId===proposal.proposalId?{...p,summary}:p)}):c);}} /></label>
+                        <label>Person<input type="text" aria-label={`Person for ${proposal.summary}`} placeholder="No person" value={proposal.meetingPerson ?? ''} disabled={proposal.status === 'created'} onChange={(e)=>setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.map((p)=>p.proposalId===proposal.proposalId?{...p,meetingPerson:e.target.value||null}:p)}):c)} /></label>
+                        <label>About<input type="text" aria-label={`About for ${proposal.summary}`} placeholder="Reason or topic" value={proposal.meetingAbout ?? ''} disabled={proposal.status === 'created'} onChange={(e)=>setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.map((p)=>p.proposalId===proposal.proposalId?{...p,meetingAbout:e.target.value||null}:p)}):c)} /></label>
+                        <label>Day<input type="date" aria-label={`Day for ${proposal.summary}`} value={proposal.surfaceDate ?? proposal.dueDate ?? ''} disabled={proposal.status === 'created'} onChange={(e)=>setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.map((p)=>p.proposalId===proposal.proposalId?{...p,dueDate:e.target.value||null,surfaceDate:null}:p)}):c)} /></label>
+                        <label>Time<input type="time" aria-label={`Time for ${proposal.summary}`} value={proposal.intendedTime ?? ''} disabled={proposal.status === 'created'} onChange={(e)=>setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.map((p)=>p.proposalId===proposal.proposalId?{...p,intendedTime:e.target.value||null}:p)}):c)} /><span>{proposal.intendedTime ? '' : 'No fixed time'}</span></label>
+                        <label>Job<select aria-label={`Job for ${proposal.summary}`} value={proposal.jobId ?? ''} disabled={proposal.status === 'created'} onChange={(e)=>setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.map((p)=>p.proposalId===proposal.proposalId?{...p,jobId:e.target.value||null}:p)}):c)}><option value="">No job link</option>{jobs.map((job)=><option key={job.id} value={job.id}>{job.name}</option>)}</select></label>
+                      </div>
+                    ) : (
                     <div className="capture-proposal-facets">
                       <label>Day<input type="date" aria-label={`Day for ${proposal.summary}`} value={proposal.timeRole === 'deadline' ? proposal.dueDate ?? '' : proposal.surfaceDate ?? proposal.dueDate ?? ''} disabled={proposal.status === 'created'} onChange={(e) => setPendingCaptureBatch((c) => c ? ({...c,proposals:c.proposals.map((p)=>p.proposalId===proposal.proposalId?(p.timeRole==='deadline'?{...p,dueDate:e.target.value||null}:{...p,surfaceDate:e.target.value||null}):p)}) : c)} /></label>
                       <label>Time<input type="text" aria-label={`Time for ${proposal.summary}`} placeholder="No fixed time" value={proposal.intendedTime ?? ''} disabled={proposal.status === 'created'} onChange={(e)=>setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.map((p)=>p.proposalId===proposal.proposalId?{...p,intendedTime:e.target.value||null}:p)}):c)} /></label>
@@ -1763,6 +1781,7 @@ onClick={(e) => e.stopPropagation()}
                       <label>Minutes<input type="number" min="0" max="1440" aria-label={`Estimate for ${proposal.summary}`} value={proposal.estimateMins ?? ''} disabled={proposal.status === 'created'} onChange={(e)=>setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.map((p)=>p.proposalId===proposal.proposalId?{...p,estimateMins:e.target.value===''?null:Math.max(0,Number(e.target.value))}:p)}):c)} /></label>
                       {proposal.blocked || confidenceLabel ? <span className="capture-proposal-confidence">{proposal.blocked ? 'Not ready · ' + (proposal.blockReason || 'Needs a decision') : confidenceLabel}</span> : null}
                     </div>
+                    )}
                     </div>
                     {proposal.status !== 'created' && !proposal.blocked ? <footer className="capture-review-item__footer"><div className="capture-proposal-actions"><label>Second action<input type="text" aria-label={`Second action from ${proposal.summary}`} placeholder="Enter another action to split out" value={splitDrafts[proposal.proposalId] ?? ''} onChange={(e)=>setSplitDrafts((c)=>({...c,[proposal.proposalId]:e.target.value}))} /></label><button type="button" className="btn btn-ghost" disabled={!splitDrafts[proposal.proposalId]?.trim()} onClick={()=>{const second=splitDrafts[proposal.proposalId]?.trim();if(!second)return;const splitItem:CaptureProposalItem={...proposal,proposalId:`${proposal.proposalId}-split-${createBatchTaskId()}`,operation:'create',summary:second,sourceText:second,existingTaskId:null,subtaskParentTaskId:null,subtaskParentName:null,idempotencyTaskId:createBatchTaskId(),createdTaskId:null,status:'pending',selected:true,error:null};setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.flatMap((p)=>p.proposalId===proposal.proposalId?[p,splitItem]:[p])}):c);setSplitDrafts((c)=>({...c,[proposal.proposalId]:''}));}}>Split action</button><button type="button" className="btn btn-danger" onClick={()=>{if(!window.confirm('Remove this proposed action from the review?'))return;setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.filter((p)=>p.proposalId!==proposal.proposalId)}):c);}}>Remove</button></div></footer> : null}
                   </div>

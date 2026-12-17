@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   runCaptureDock: vi.fn(),
   executeCpuDecision: vi.fn(),
   addTaskWithOverrides: vi.fn(),
+  createMeeting: vi.fn(),
   addTask: vi.fn(),
   setTaskText: vi.fn(),
   onClose: vi.fn(),
@@ -141,6 +142,7 @@ function renderCaptureSheet(initialOverrides: Partial<Parameters<typeof CaptureS
     listOps: null,
     listTasks: [],
     addTaskWithOverrides: mocks.addTaskWithOverrides,
+    createMeeting: mocks.createMeeting,
   };
   Object.assign(props, initialOverrides);
   const view = render(<CaptureSheet {...props} />);
@@ -155,6 +157,8 @@ beforeEach(() => {
   if (typeof window !== 'undefined') window.sessionStorage.clear();
   mocks.addTaskWithOverrides.mockReset();
   mocks.addTaskWithOverrides.mockResolvedValue('task-1');
+  mocks.createMeeting.mockReset();
+  mocks.createMeeting.mockResolvedValue('meeting-1');
   mocks.detectCaptureCollection.mockReturnValue(null);
   mocks.detectListIntent.mockReturnValue(null);
   mocks.processCaptureSpeech.mockImplementation(({ text }: { text: string }) => ({
@@ -688,17 +692,20 @@ describe('Capture Dock UI authorization boundary', () => {
     expect(mocks.addTaskWithOverrides).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Add selected to Today (2)' }));
-    await waitFor(() => expect(mocks.addTaskWithOverrides).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(mocks.createMeeting).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mocks.addTaskWithOverrides).toHaveBeenCalledTimes(1));
     expect(mocks.runCaptureDock).not.toHaveBeenCalled();
     expect(mocks.executeCpuDecision).not.toHaveBeenCalled();
     expect(mocks.addTask).not.toHaveBeenCalled();
-    expect(mocks.addTaskWithOverrides).toHaveBeenNthCalledWith(1, expect.objectContaining({
+    expect(mocks.createMeeting).toHaveBeenCalledWith(expect.objectContaining({
       text: 'Call John',
-      dueDate: '2026-10-28',
-      surfaceDate: '2026-10-28',
+      kind: 'call',
+      person: 'John',
+      date: '2026-10-28',
+      time: null,
       originalInput: 'Call the client tomorrow',
     }));
-    expect(mocks.addTaskWithOverrides).toHaveBeenNthCalledWith(2, expect.objectContaining({
+    expect(mocks.addTaskWithOverrides).toHaveBeenCalledWith(expect.objectContaining({
       text: 'Email Sarah',
       dueDate: '2026-10-30',
       surfaceDate: '2026-10-30',
@@ -752,9 +759,13 @@ describe('Capture Dock UI authorization boundary', () => {
     fireEvent.change(editAction, { target: { value: 'Call John about the revised quote' } });
 
     fireEvent.click(screen.getByRole('button', { name: 'Add selected to Today (2)' }));
-    await waitFor(() => expect(mocks.addTaskWithOverrides).toHaveBeenCalledTimes(2));
-    expect(mocks.addTaskWithOverrides).toHaveBeenNthCalledWith(1, expect.objectContaining({
+    await waitFor(() => expect(mocks.createMeeting).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mocks.addTaskWithOverrides).toHaveBeenCalledTimes(1));
+    expect(mocks.createMeeting).toHaveBeenCalledWith(expect.objectContaining({
       text: 'Call John about the revised quote',
+    }));
+    expect(mocks.addTaskWithOverrides).toHaveBeenCalledWith(expect.objectContaining({
+      text: 'Email Sarah',
     }));
   });
 
@@ -795,24 +806,22 @@ describe('Capture Dock UI authorization boundary', () => {
         },
       ],
     } as never);
-    mocks.addTaskWithOverrides
-      .mockResolvedValueOnce('task-john')
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce('task-sarah');
+    mocks.createMeeting.mockResolvedValueOnce(null);
 
     renderCaptureSheet();
     await waitFor(() => expect((screen.getByRole('button', { name: 'Review day dump' }) as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(screen.getByRole('button', { name: 'Review day dump' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Add selected to Today (2)' }));
 
-    await waitFor(() => expect(mocks.addTaskWithOverrides).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(mocks.addTaskWithOverrides).toHaveBeenCalledTimes(1));
     expect(await screen.findByText(/Created 1; 1 need retry/i)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Add selected to Today (1)' })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Add selected to Today (1)' }));
-    await waitFor(() => expect(mocks.addTaskWithOverrides).toHaveBeenCalledTimes(3));
-    expect(mocks.addTaskWithOverrides).toHaveBeenCalledTimes(3);
-    expect(mocks.addTaskWithOverrides).toHaveBeenNthCalledWith(3, expect.objectContaining({ text: 'Email Sarah' }));
+    await waitFor(() => expect(mocks.createMeeting).toHaveBeenCalledTimes(2));
+    expect(mocks.addTaskWithOverrides).toHaveBeenCalledTimes(1);
+    expect(mocks.createMeeting).toHaveBeenLastCalledWith(expect.objectContaining({ text: 'Call John' }));
+    expect(mocks.addTaskWithOverrides).toHaveBeenCalledWith(expect.objectContaining({ text: 'Email Sarah' }));
   });
 
 
@@ -833,11 +842,14 @@ describe('Capture Dock UI authorization boundary', () => {
     await waitFor(() => expect((screen.getByRole('button', { name: 'Review day dump' }) as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(screen.getByRole('button', { name: 'Review day dump' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Add selected to Today (1)' }));
-    await waitFor(() => expect(mocks.addTaskWithOverrides).toHaveBeenCalledTimes(1));
-    expect(mocks.addTaskWithOverrides).toHaveBeenCalledWith(expect.objectContaining({
+    await waitFor(() => expect(mocks.createMeeting).toHaveBeenCalledTimes(1));
+    expect(mocks.addTaskWithOverrides).not.toHaveBeenCalled();
+    expect(mocks.createMeeting).toHaveBeenCalledWith(expect.objectContaining({
       text: 'Call Ben',
-      dueDate: expectedFridayDate,
-      surfaceDate: null,
+      kind: 'call',
+      person: 'Ben',
+      date: expectedFridayDate,
+      time: null,
       originalInput: 'Remind me to call Ben on Friday',
     }));
     expect(screen.getByText(/1 item added/i)).toBeTruthy();
@@ -861,10 +873,12 @@ describe('Capture Dock UI authorization boundary', () => {
     await waitFor(() => expect((screen.getByRole('button', { name: 'Review day dump' }) as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(screen.getByRole('button', { name: 'Review day dump' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Add selected to Today (1)' }));
-    await waitFor(() => expect(mocks.addTaskWithOverrides).toHaveBeenCalledTimes(1));
-    expect(mocks.addTaskWithOverrides).toHaveBeenCalledWith(expect.objectContaining({
-      dueDate: '2026-10-30',
-      surfaceDate: null,
+    await waitFor(() => expect(mocks.createMeeting).toHaveBeenCalledTimes(1));
+    expect(mocks.addTaskWithOverrides).not.toHaveBeenCalled();
+    expect(mocks.createMeeting).toHaveBeenCalledWith(expect.objectContaining({
+      text: 'Call Ben',
+      date: '2026-10-30',
+      time: null,
       originalInput: 'Call Ben',
     }));
   });
