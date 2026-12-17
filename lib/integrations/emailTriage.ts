@@ -1,3 +1,5 @@
+import { parseInboundEmail, type InboundEmailContentInput, type ParsedInboundEmail } from './inboundEmailContent';
+
 export type EmailActIntent = 'user_request' | 'sender_commitment' | 'completed_update' | 'question' | 'information' | 'unclear';
 export type EmailActTriage = {
   intent: EmailActIntent;
@@ -6,28 +8,24 @@ export type EmailActTriage = {
   explanation: string;
 };
 
+/** Split the webhook's "Subject/From + blank line + body" audit text. */
+export function parseRawInboundEmail(rawText: string): ParsedInboundEmail {
+  const normalised = rawText.replace(/\r\n?/g, '\n');
+  const boundary = /\n\n/.exec(normalised);
+  const prefix = boundary ? normalised.slice(0, boundary.index) : '';
+  const hasHeaders = !!boundary && /^(?:subject|from|to|date|cc|reply-to):/im.test(prefix);
+  const header = (name: string) => prefix.match(new RegExp('^' + name + ':\\s*(.*)$', 'im'))?.[1]?.trim() ?? '';
+  const body = hasHeaders && boundary ? normalised.slice(boundary.index + 2) : normalised;
+  return parseInboundEmail({
+    subject: hasHeaders ? header('Subject') : '',
+    from: hasHeaders ? header('From') : '',
+    receivedAt: hasHeaders ? header('Date') || null : null,
+    text: body,
+  });
+}
+
 export function extractNewestEmailBody(rawText: string): string {
-  const boundary = /\r?\n\r?\n/.exec(rawText);
-  const headerPrefix = boundary?.index != null ? rawText.slice(0, boundary.index) : '';
-  const hasHeaders = !!boundary && /^(?:subject|from|to|date|cc|reply-to):/im.test(headerPrefix);
-  const body = hasHeaders && boundary?.index != null
-    ? rawText.slice(boundary.index + boundary[0].length)
-    : rawText;
-  const lines = body.replace(/\r\n?/g, '\n').split('\n');
-  const kept: string[] = [];
-  for (let index = 0; index < lines.length; index += 1) {
-    const trimmed = lines[index].trim();
-    if (/^(?:begin forwarded message:|[-]{2,}\s*forwarded message\s*[-]{2,})$/i.test(trimmed)) {
-      // Forwarded content is third-party context, not the sender's authored
-      // commitment. Stop here rather than promoting quoted instructions.
-      break;
-    }
-    if (/^(?:[-]{2,}\s*original message\s*[-]{2,}|on .{3,}wrote:|from:\s|sent:\s|to:\s|subject:\s)/i.test(trimmed)) break;
-    if (/^>/.test(trimmed)) break;
-    if (/^--\s*$/.test(trimmed)) break;
-    kept.push(lines[index]);
-  }
-  return kept.join('\n').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  return parseRawInboundEmail(rawText).authoredText;
 }
 
 const SENDER_COMMITMENT = /^(?:i'll|i’ll|we'll|we’ll|i will|we will|i am going to|we are going to|i'm going to|i’m going to|we're going to|we’re going to)\s+(?:send|email|call|message|text|prepare|draft|write|create|make|finish|complete|check|inspect|measure|quote|invoice|order|book|schedule|confirm|chase|follow up|reply|respond|review|arrange|deliver|collect|pick up|pay|repair|replace|update|provide|supply|organise|organize|install|attend|meet|visit|bring|forward|return)\b/i;
@@ -48,6 +46,8 @@ export function classifyEmailAct(value: string): EmailActTriage {
 }
 
 export function prepareEmailInterpretationText(rawText: string): string {
-  // Subject is retained as metadata, never fed to the task compiler.
+  // Subject is used for the task title, never as a standalone Capture action.
   return extractNewestEmailBody(rawText);
 }
+
+export type { InboundEmailContentInput, ParsedInboundEmail };

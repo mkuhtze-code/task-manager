@@ -57,7 +57,8 @@ export function createTodayTaskActions(deps: TodayTaskActionsDependencies) {
     locationText: string | null,
     lat: number | null,
     lng: number | null,
-    requiresVisit?: boolean | null
+    requiresVisit?: boolean | null,
+    intendedTime?: string | null,
   ): Promise<boolean> {
     const payload: Partial<Task> = {
       text,
@@ -69,6 +70,9 @@ export function createTodayTaskActions(deps: TodayTaskActionsDependencies) {
     };
     if (requiresVisit !== undefined) {
       payload.requires_visit = requiresVisit;
+    }
+    if (intendedTime !== undefined) {
+      payload.intended_time = intendedTime;
     }
     if (!queueTaskPatch(id, payload)) {
       const { error } = await supabase.from('tasks').update(payload).eq('id', id);
@@ -88,6 +92,7 @@ export function createTodayTaskActions(deps: TodayTaskActionsDependencies) {
               location_text: locationText,
               lat,
               lng,
+              ...(intendedTime !== undefined ? { intended_time: intendedTime } : {}),
               requires_visit:
                 requiresVisit !== undefined ? requiresVisit : t.requires_visit,
             }

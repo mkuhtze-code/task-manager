@@ -371,17 +371,17 @@ export default function JobDetailPage() {
     );
   }
 
-  async function updateTask(id: string, text: string, mins: number, surfaceDate: string | null, locationText: string | null, lat: number | null, lng: number | null): Promise<boolean> {
+  async function updateTask(id: string, text: string, mins: number, surfaceDate: string | null, locationText: string | null, lat: number | null, lng: number | null, _requiresVisit?: boolean | null, intendedTime?: string | null): Promise<boolean> {
     const persist = async () => {
       const { error } = await supabase
         .from('tasks')
-        .update({ text, estimate_mins: mins, surface_date: surfaceDate, location_text: locationText, lat, lng })
+        .update({ text, estimate_mins: mins, surface_date: surfaceDate, location_text: locationText, lat, lng, ...(intendedTime !== undefined ? { intended_time: intendedTime } : {}) })
         .eq('id', id);
       if (error) {
         console.error('[job-task] save failed', { taskId: id, message: error.message });
         return false;
       }
-      setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, text, estimate_mins: mins, surface_date: surfaceDate, location_text: locationText, lat, lng } : t)));
+      setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, text, estimate_mins: mins, surface_date: surfaceDate, location_text: locationText, lat, lng, ...(intendedTime !== undefined ? { intended_time: intendedTime } : {}) } : t)));
       return true;
     };
     const existing = tasks.find((task) => task.id === id);
