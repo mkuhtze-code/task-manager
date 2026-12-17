@@ -44,6 +44,21 @@ describe('capture meeting detection — clear phrases only', () => {
     expect(fields?.meetingAbout ?? null).toBe(about);
   });
 
+  it('turns the owner check-in title into a booking with the 2pm time and tidy title', () => {
+    const result = interpretCapture({
+      text: 'Check in to hotel at 2pm tomorrow for the fiji trip',
+      source: 'text',
+      todayIso: '2026-12-18',
+    });
+    expect(result.proposals).toHaveLength(1);
+    expect(result.proposals[0]).toMatchObject({
+      meetingKind: 'booking',
+      summary: 'Check in to hotel for the fiji trip',
+      dueDate: '2026-12-19',
+      intendedTime: '14:00',
+    });
+  });
+
   it('keeps a list sentence out of meeting detection', () => {
     const result = interpretCapture({
       text: 'add milk to the shopping list',

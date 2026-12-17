@@ -2,7 +2,7 @@ import type { Job } from '@/lib/jobTypes';
 import type { Meeting } from '@/lib/meetingTypes';
 import { parseThought, type ParsedClock } from '@/lib/unifiedInput/parse';
 import { resolveJobAndLocation, type JobLocationResolution } from '@/lib/unifiedInput/resolve';
-import { localDateStr, fmtClock } from '@/lib/timeFormat';
+import { localDateStr, fmtClock, parseClockText } from '@/lib/timeFormat';
 
 // ── Meeting-time helpers ──────────────────────────────────────────────
 // start_time is a timestamptz. The user thinks in local date + clock; we set
@@ -14,12 +14,7 @@ export const MEETING_DEFAULT_START_HOUR = 9;
 
 // Turns an <input type="time"> value ("14:30") into a ParsedClock, or null.
 export function parseTimeInput(v: string): ParsedClock | null {
-  const m = String(v).trim().match(/^(\d{1,2}):(\d{2})$/);
-  if (!m) return null;
-  const hour = parseInt(m[1], 10);
-  const minute = parseInt(m[2], 10);
-  if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
-  return { hour, minute, label: String(v).trim() };
+  return parseClockText(v);
 }
 
 export function combineDateAndTime(dateStr: string, clock: ParsedClock | null): string | null {

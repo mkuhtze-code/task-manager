@@ -93,6 +93,7 @@ export type MeetingCreateFields = {
   durationMins: number;
   startTime: string | null;
   plannedDate?: string | null;
+  tripId?: string | null;
   jobId: string | null;
   locationText?: string | null;
   lat?: number | null;
@@ -115,6 +116,7 @@ function meetingRow(
     duration_mins: fields.durationMins,
     start_time: fields.startTime,
     planned_date: fields.plannedDate ?? null,
+    trip_id: fields.tripId ?? null,
     status: fields.startTime ? 'scheduled' : 'planned',
     job_id: fields.jobId,
     location_text: fields.locationText ?? null,
@@ -147,6 +149,7 @@ export async function commitMeetingCreate(input: {
         durationMins: input.fields.durationMins,
         startTime: input.fields.startTime,
         plannedDate: input.fields.plannedDate ?? null,
+        tripId: input.fields.tripId ?? null,
         jobId: input.fields.jobId,
         locationText: input.fields.locationText,
         lat: input.fields.lat,

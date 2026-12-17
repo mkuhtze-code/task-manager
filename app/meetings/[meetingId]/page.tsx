@@ -63,6 +63,8 @@ import {
   type CommitmentTabId,
 } from '@/lib/meetings/commitmentDetail';
 import { readCommitmentDetails } from '@/lib/meetings/commitmentDetails';
+import { findTripMention, resolveTripPlace, type TripLinkInfo } from '@/lib/trips/matchTrip';
+import { localDateStr } from '@/lib/timeFormat';
 
 type ConnectedTask = { id: string; text: string; status: string };
 
@@ -89,6 +91,7 @@ export default function MeetingDetail() {
   const [revisionSaving, setRevisionSaving] = useState(false);
   const [markingDone, setMarkingDone] = useState(false);
   const [jobName, setJobName] = useState<string | null>(null);
+  const [linkedTrip, setLinkedTrip] = useState<TripLinkInfo | null>(null);
   const [linkedJob, setLinkedJob] = useState<Job | null>(null);
   const [jobTasks, setJobTasks] = useState<ConnectedTask[]>([]);
   const [siblingMeetings, setSiblingMeetings] = useState<Meeting[]>([]);
@@ -253,6 +256,43 @@ export default function MeetingDetail() {
     }
     setMeeting(m as Meeting);
     setNotes(m.notes || '');
+
+    void (async () => {
+      let trip: { id: string; name: string; start_date?: string | null; end_date?: string | null } | null = null;
+      if (m.trip_id) {
+        const { data } = await supabase.from('trips')
+          .select('id, name, start_date, end_date')
+          .eq('id', m.trip_id).eq('user_id', userId).maybeSingle();
+        trip = data;
+      } else if ((m.kind ?? 'meeting') === 'booking' || /\btrip\b/i.test(m.text || '')) {
+        const { data } = await supabase.from('trips')
+          .select('id, name, start_date, end_date')
+          .eq('user_id', userId);
+        if (Array.isArray(data)) {
+          const match = findTripMention(m.text || '', data as Array<{ id: string; name: string; start_date?: string | null; end_date?: string | null }>);
+          trip = match ? { ...match } : null;
+        }
+      }
+      if (!trip) {
+        setLinkedTrip(null);
+        return;
+      }
+      const [daysResult, staysResult] = await Promise.all([
+        supabase.from('trip_days').select('date, base_location_text').eq('trip_id', trip.id).eq('user_id', userId),
+        supabase.from('accommodations').select('location_text, check_in_date').eq('trip_id', trip.id).eq('user_id', userId),
+      ]);
+      const startDate = m.start_time ? localDateStr(new Date(m.start_time)) : (m.planned_date ?? null);
+      setLinkedTrip({
+        id: trip.id,
+        name: trip.name,
+        place: resolveTripPlace({
+          tripName: trip.name,
+          preferredDate: startDate && m.start_time && !Number.isNaN(new Date(m.start_time).getTime()) ? startDate : null,
+          tripDays: (daysResult.data ?? []) as Array<{ date?: string | null; base_location_text?: string | null }>,
+          accommodations: (staysResult.data ?? []) as Array<{ location_text?: string | null; check_in_date?: string | null }>,
+        }),
+      });
+    })();
 
     const run = async (table: string) => {
       const { data } = await supabase
@@ -1096,6 +1136,7 @@ export default function MeetingDetail() {
             jobName={jobName}
             jobHref={jobName && meeting.job_id ? `/jobs/${meeting.job_id}` : null}
             userId={session.user.id}
+            trip={linkedTrip}
             onAction={handleAction}
             onEdit={() => setEditingCommitment(true)}
             onPhoto={addPhotoShortcut}

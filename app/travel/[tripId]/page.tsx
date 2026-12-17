@@ -1813,11 +1813,10 @@ export default function TripDayView() {
       const dayEnd = zonedWallTimeToIso(nextDateStr, '00:00:00', travelTimeZone);
       const { data, error: meetingsError } = await supabase
         .from('meetings')
-        .select('id, text, start_time, duration_mins')
+        .select('id, text, start_time, planned_date, duration_mins, trip_id')
         .eq('user_id', uid)
         .in('status', ['scheduled', 'tentative'])
-        .gte('start_time', dayStart)
-        .lt('start_time', dayEnd)
+        .or(`trip_id.eq.${tripId},and(start_time.gte.${dayStart},start_time.lt.${dayEnd}),and(planned_date.eq.${dateStr})`)
         .order('start_time', { ascending: true });
       if (cancelled) return;
       if (meetingsError) {
@@ -1826,7 +1825,13 @@ export default function TripDayView() {
         setDayMeetingsLoading(false);
         return;
       }
-      const rows = (data || []).map(
+      const rows = (data || [])
+        .filter((m: { start_time: string | null; planned_date?: string | null }) => {
+          const start = m.start_time ? new Date(m.start_time) : null;
+          const day = start && Number.isFinite(start.getTime()) ? dateInTimeZone(start, travelTimeZone) : null;
+          return day === dateStr || (m.planned_date ?? null) === dateStr;
+        })
+        .map(
         (m: { id: string; text: string; start_time: string | null; duration_mins?: number }) => ({
           id: m.id,
           text: m.text,
@@ -1840,7 +1845,7 @@ export default function TripDayView() {
     return () => {
       cancelled = true;
     };
-  }, [session?.user?.id, selectedDay?.date, dayMeetingsRetry, travelTimeZone]);
+  }, [session?.user?.id, selectedDay?.date, dayMeetingsRetry, travelTimeZone, tripId]);
 
   const openActivity = openActivityId ? activities.find((a) => a.id === openActivityId) || null : null;
   const orderedIds = activities.map((a) => a.id);

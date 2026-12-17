@@ -123,6 +123,7 @@ create table if not exists meetings (
   text text not null,
   duration_mins int not null,
   start_time timestamptz,
+  trip_id uuid references trips(id) on delete set null,
   kind text not null default 'meeting' check (kind in ('appointment','meeting','call','inspection','event','booking','other')),
   status text not null default 'scheduled' check (status in ('scheduled','tentative','completed','cancelled','no_show')),
   source text not null default 'manual' check (source in ('manual', 'outlook', 'claude')),

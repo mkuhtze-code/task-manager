@@ -112,6 +112,7 @@ export type Meeting = {
   duration_mins: number;
   start_time: string | null;
   planned_date?: string | null;
+  trip_id?: string | null;
   source: string;
   /** Present when loaded for cross-surface context (desktop connections). */
   job_id?: string | null;

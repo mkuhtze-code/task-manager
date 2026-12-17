@@ -14,6 +14,7 @@
  *   become an executable create_task request.
  */
 
+import { parseClockText } from '@/lib/timeFormat';
 import type {
   Confidence,
   Constraint,
@@ -89,30 +90,7 @@ function pushConstraint(
  *   midnight   -> 00:00
  */
 function normaliseTimeHint(value: string): string | null {
-  const raw = value.trim().toLowerCase();
-
-  if (raw === 'noon') return '12:00';
-  if (raw === 'midnight') return '00:00';
-
-  const match = raw.match(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm)$/);
-
-  if (!match) return null;
-
-  let hour = Number(match[1]);
-  const minute = Number(match[2] ?? '00');
-  const meridiem = match[3];
-
-  if (hour < 1 || hour > 12 || minute < 0 || minute > 59) {
-    return null;
-  }
-
-  if (meridiem === 'am') {
-    if (hour === 12) hour = 0;
-  } else if (hour !== 12) {
-    hour += 12;
-  }
-
-  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+  return parseClockText(value)?.label ?? null;
 }
 
 /**

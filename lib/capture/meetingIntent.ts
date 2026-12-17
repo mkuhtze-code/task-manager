@@ -1,6 +1,7 @@
 import type { CommitmentKind } from '@/lib/meetingTypes';
 import { parseThought } from '@/lib/unifiedInput/parse';
-import { localDateStr } from '@/lib/timeFormat';
+import { localDateStr, parseClockText } from '@/lib/timeFormat';
+import { stripAppliedCaptureTemporalPhrase } from './captureSemantics';
 import type { CaptureProposalItem } from './proposal';
 
 /**
@@ -81,6 +82,7 @@ export function detectCaptureMeetingFields(
   let title = '';
   let person: string | null = null;
 
+  const checkInBooking = /^(?:hotel\s+)?check[\s-]?in\s+to\b/i.test(rest);
   const siteVisit = rest.match(/^(?:site\s+visit)\b([\s\S]*)$/i);
   const catchUp = rest.match(/^catch\s+up\s+with\s+([\s\S]+)$/i);
   const meetWith = rest.match(/^meet(?:ing)?\s+with\s+([\s\S]+)$/i);
@@ -92,7 +94,12 @@ export function detectCaptureMeetingFields(
   const booking = rest.match(/^(?:(.+?)\s+)?booking\b([\s\S]*)$/i) ?? rest.match(/\bbooking\b([\s\S]*)$/i);
   const event = rest.match(/^(?:(.+?)\s+)?event\b([\s\S]*)$/i) ?? rest.match(/\bevent\b([\s\S]*)$/i);
 
-  if (siteVisit) {
+  if (checkInBooking) {
+    kind = 'booking';
+    person = null;
+    const tidied = stripAppliedCaptureTemporalPhrase(original, original, true);
+    title = titleCase(cleanPhrase(tidied)) || 'Booking';
+  } else if (siteVisit) {
     kind = 'inspection';
     person = personAfter(siteVisit[1]);
     title = 'Site visit' + (person ? ` with ${person}` : '');
@@ -153,14 +160,7 @@ export function detectCaptureMeetingFields(
   let date = options?.date ?? parsed.date ?? null;
   let time = options?.time ?? parsed.time?.label ?? null;
   if (time && !options?.time) {
-    const clock = time.match(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/i);
-    if (clock) {
-      let hour = Number(clock[1]);
-      const meridiem = clock[3]?.toLowerCase();
-      if (meridiem === 'pm' && hour < 12) hour += 12;
-      if (meridiem === 'am' && hour === 12) hour = 0;
-      time = `${String(hour).padStart(2, '0')}:${clock[2] ?? '00'}`;
-    }
+    time = parseClockText(time)?.label ?? time;
   }
   if (time && !date) date = today;
   return { meetingKind: kind, meetingPerson: person, meetingAbout: about, title, date, time };

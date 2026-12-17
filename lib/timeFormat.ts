@@ -9,6 +9,41 @@ export function localDateStr(d: Date): string {
   return `${y}-${m}-${day}`;
 }
 
+export type ParsedClockTime = { hour: number; minute: number; label: string };
+
+/** 12-hour clock hour plus meridiem to 0–23 hour. 12am = 0, 12pm = 12. */
+export function to24Hour(hour: number, meridiem: 'am' | 'pm'): number {
+  if (meridiem === 'am') return hour === 12 ? 0 : hour;
+  return hour === 12 ? 12 : hour + 12;
+}
+
+/** Parse "2pm", "2 pm", "2:30pm", "14:00", "12am", "12pm", "noon", "midnight". */
+export function parseClockText(raw: string): ParsedClockTime | null {
+  const value = String(raw).trim().toLowerCase().replace(/\s+/g, ' ');
+  if (!value) return null;
+  if (value === 'noon') return { hour: 12, minute: 0, label: '12:00' };
+  if (value === 'midnight') return { hour: 0, minute: 0, label: '00:00' };
+  const m = value.replace(/\./g, '').match(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/);
+  if (!m) return null;
+  const hasColon = m[2] !== undefined;
+  const meridiem = m[3] as 'am' | 'pm' | undefined;
+  if (!meridiem && !hasColon) return null;
+  let hour = parseInt(m[1], 10);
+  const minute = m[2] !== undefined ? parseInt(m[2], 10) : 0;
+  if (!Number.isFinite(hour) || !Number.isFinite(minute) || minute < 0 || minute > 59) return null;
+  if (meridiem) {
+    if (hour < 1 || hour > 12) return null;
+    hour = to24Hour(hour, meridiem);
+  } else if (hour < 0 || hour > 23) {
+    return null;
+  }
+  return {
+    hour,
+    minute,
+    label: `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`,
+  };
+}
+
 export function parseMins(raw: string): number | null {
   const str = raw.trim().toLowerCase();
   if (str.length === 0) return 0;
