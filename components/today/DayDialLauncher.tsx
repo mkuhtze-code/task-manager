@@ -1,0 +1,70 @@
+'use client';
+
+import { useRef, useState, type ReactNode } from 'react';
+import { DayDial } from '@/components/today/DayDial';
+import type { DayDialData } from '@/lib/today/dayDial';
+
+type DayDialLauncherProps = {
+  triggerClassName: string;
+  triggerLabel?: string;
+  dial: DayDialData;
+  weekdayLabel: string;
+  dateOnlyLabel: string;
+  readLabel?: string | null;
+  onOpenTask?: (taskId: string) => void;
+  onAddWork?: () => void;
+  onOpenMap?: () => void;
+  onEditCommitment?: (meetingId: string) => void;
+  children: ReactNode;
+};
+
+/** One trigger and sheet owner for both the phone hero and the desktop Today header. */
+export function DayDialLauncher({
+  triggerClassName,
+  triggerLabel = 'Open the day dial',
+  dial,
+  weekdayLabel,
+  dateOnlyLabel,
+  readLabel = null,
+  onOpenTask,
+  onAddWork,
+  onOpenMap,
+  onEditCommitment,
+  children,
+}: DayDialLauncherProps) {
+  const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  const closeDial = () => {
+    setOpen(false);
+    triggerRef.current?.focus();
+  };
+
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        className={triggerClassName}
+        onClick={() => setOpen(true)}
+        aria-label={triggerLabel}
+        aria-haspopup="dialog"
+      >
+        {children}
+      </button>
+      <DayDial
+        open={open}
+        onClose={closeDial}
+        onNavigate={() => setOpen(false)}
+        data={dial}
+        weekdayLabel={weekdayLabel}
+        dateOnlyLabel={dateOnlyLabel}
+        readLabel={readLabel}
+        onOpenTask={onOpenTask}
+        onAddWork={onAddWork}
+        onOpenMap={onOpenMap}
+        onEditCommitment={onEditCommitment}
+      />
+    </>
+  );
+}
