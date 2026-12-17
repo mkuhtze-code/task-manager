@@ -192,6 +192,10 @@
   background: #ffffff;
 }
 
+.meetings-shell .ins-surface-instrument__action {
+  min-height: 44px;
+}
+
 @media (min-width: 900px) {
   .meetings-shell .ins-surface-instrument__hero,
   .travel-shell .ins-surface-instrument__hero {

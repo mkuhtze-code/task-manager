@@ -3286,8 +3286,311 @@
   overflow-wrap: anywhere;
 }
 
-.commitment-panel-stack .meeting-export-history-toggle {
+.commitment-panel-stack .meeting-export-history-toggle,
+.meeting-export-history-toggle {
+  display: inline-flex;
+  align-items: center;
   min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm, 8px);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.meeting-export-history-toggle:hover {
+  border-color: var(--steel);
+  color: var(--steel);
+}
+
+/* Desktop Meetings register, overview and inspector controls keep 44px targets. */
+.desk-meetings-register__search input {
+  min-height: 44px;
+}
+
+.desk-meetings-overview__section a,
+.desk-meeting-inspector__body a {
+  min-height: 44px;
+  justify-content: center;
+}
+
+aside.desk-workspace__inspector:has(.desk-meeting-inspector, .desk-meetings-overview) .desk-workspace__inspector-toolbar {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 8px 0 12px;
+}
+
+aside.desk-workspace__inspector:has(.desk-meeting-inspector, .desk-meetings-overview) .desk-workspace__inspector-toolbar button {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm, 8px);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+aside.desk-workspace__inspector:has(.desk-meeting-inspector, .desk-meetings-overview) .desk-workspace__inspector-toolbar button:hover {
+  border-color: var(--steel);
+  color: var(--steel);
+}
+
+/* Export review sheet ------------------------------------------------- */
+.meeting-export-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 16px max(16px, env(safe-area-inset-bottom, 0px));
+}
+
+.meeting-export-sheet .capture-sheet-header {
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.meeting-export-sheet .capture-sheet-header > div {
+  min-width: 0;
+}
+
+.meeting-export-sheet .capture-sheet-title {
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.meeting-export-sheet .capture-sheet-hint {
+  margin-top: 4px;
+  color: var(--ink-muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.meeting-export-sheet .ins-nav-dismiss {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.meeting-export-sheet .ins-nav-dismiss:hover {
+  border-color: var(--steel);
+  color: var(--steel);
+}
+
+.export-review-group {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.export-review-label {
+  color: var(--ink-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.meeting-export-sheet .segmented {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.meeting-export-sheet .segmented-btn {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.meeting-export-sheet .segmented-btn.active {
+  border-color: var(--steel);
+  background: var(--steel);
+  color: var(--surface);
+}
+
+.export-review-section {
+  border-top: 1px solid color-mix(in srgb, var(--line) 78%, transparent);
+}
+
+.export-review-section:first-of-type {
+  border-top: 0;
+}
+
+.export-select-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 4px;
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 78%, transparent);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+
+.export-review-section .export-select-row:last-child,
+.export-review-sub:last-child .export-select-row {
+  border-bottom: 0;
+}
+
+.export-select-row:hover {
+  background: color-mix(in srgb, var(--steel) 4%, transparent);
+}
+
+.export-select-row--sub {
+  padding-left: 20px;
+}
+
+.export-select-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.export-select-label--wrap {
+  white-space: normal;
+}
+
+.export-select-meta {
+  flex: 0 0 auto;
+  color: var(--ink-muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.export-check {
+  display: inline-flex;
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line-strong, var(--line));
+  border-radius: 5px;
+  background: var(--paper);
+  color: var(--steel);
+}
+
+.export-select-row[aria-pressed="true"] .export-check {
+  border-color: var(--steel);
+  background: color-mix(in srgb, var(--steel) 12%, var(--paper));
+}
+
+.export-media-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 0 8px 20px;
+}
+
+.export-chip {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.export-chip.active {
+  border-color: var(--steel);
+  background: color-mix(in srgb, var(--steel) 12%, var(--paper));
+}
+
+.export-select-row:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.export-review-actions {
+  display: grid;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.export-review-summary {
+  color: var(--ink-muted);
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.export-review-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.meeting-export-sheet .btn,
+.meeting-export-sheet .btn-steel,
+.meeting-export-sheet .btn-ghost {
+  min-height: 44px;
+}
+
+.meeting-export-sheet .export-review-buttons .btn {
+  flex: 1 1 auto;
+}
+
+.export-missing-list {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.export-summary-line {
+  font-size: 13px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.export-save-files {
+  width: 100%;
+  min-height: 44px;
+}
+
+@media (max-width: 400px) {
+  .export-select-meta {
+    white-space: normal;
+    text-align: right;
+  }
 }
 
 /* Phone sheets fill the height and stay inside 360px. */
