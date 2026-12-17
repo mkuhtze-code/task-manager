@@ -255,7 +255,7 @@ export function parseInboundEmail(input: InboundEmailContentInput): ParsedInboun
   const fallbackTitle = chooseMainSentence(authoredText);
   const title = (meaningful || fallbackTitle || 'Email').slice(0, 180);
   const summary = makeSummary(authoredText);
-  const from = cleanLine(input.from ?? '') || forward?.from || null;
+  const from = forward?.from || cleanLine(input.from ?? '') || null;
   const receivedAt = input.receivedAt ?? null;
   return {
     subject: subject.slice(0, 1000),

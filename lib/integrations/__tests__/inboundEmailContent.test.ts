@@ -93,6 +93,7 @@ describe('parseInboundEmail', () => {
       ].join('\n'),
     });
     expect(parsed.forwarded).toBe(true);
+    expect(parsed.from).toBe('Natasha Peters <NatashaP@ksholdings.co.nz>');
     expect(parsed.subject).toBe('Hand over');
     expect(parsed.title).toBe('Hand over');
     expect(parsed.authoredText).toContain('send Krishanu and me a brief summary');
