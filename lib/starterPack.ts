@@ -35,12 +35,15 @@ export function buildStarterPackSpec(
 ): StarterPackSpec {
   const role = answers.role;
   const work = answers.workType;
+  const pressures = answers.studentPressures ?? [];
+  const help = answers.helpWith ?? [];
+  const eaters = answers.dayEaters ?? [];
 
   if (role === 'professional' && work === 'trades_field') {
     return {
       jobName: 'Example · Sample site',
       jobClient: 'Demo client',
-      welcomeLine: 'A few example site tasks — delete anytime.',
+      welcomeLine: 'Example site tasks are ready. Remove them anytime.',
       tasks: [
         { text: 'Measure up on site', estimateMins: 45, onJob: true },
         { text: 'Order materials', estimateMins: 20, onJob: true },
@@ -53,11 +56,11 @@ export function buildStarterPackSpec(
     return {
       jobName: profile.jobsEmphasis !== 'off' ? 'Example · Active client' : undefined,
       jobClient: 'Demo',
-      welcomeLine: 'Example work items so the day isn’t empty.',
+      welcomeLine: 'Example work items are ready. Remove them anytime.',
       tasks: [
         { text: 'Prep for client call', estimateMins: 30, onJob: true },
         { text: 'Send follow-up notes', estimateMins: 15, onJob: true },
-        { text: 'Clear inbox admin', estimateMins: 25 },
+        { text: eaters.includes('admin') ? 'Clear admin and quotes' : 'Clear inbox admin', estimateMins: 25 },
       ],
     };
   }
@@ -65,43 +68,63 @@ export function buildStarterPackSpec(
   if (role === 'professional' && work === 'creative') {
     return {
       jobName: 'Example · Current project',
-      welcomeLine: 'A light project shape — change or remove freely.',
+      welcomeLine: 'Example project tasks are ready. Remove them anytime.',
       tasks: [
         { text: 'Sketch first pass', estimateMins: 60, onJob: true },
         { text: 'Gather references', estimateMins: 30, onJob: true },
-        { text: 'Admin / invoices', estimateMins: 20 },
+        { text: 'Admin and invoices', estimateMins: 20 },
       ],
     };
   }
 
   if (role === 'student') {
+    const tasks: StarterTaskSpec[] = [];
+    if (pressures.includes('exams')) {
+      tasks.push({ text: 'Make an exam revision plan', estimateMins: 30 });
+      tasks.push({ text: 'Review key topics', estimateMins: 45 });
+    } else if (pressures.includes('assignments')) {
+      tasks.push({ text: 'Draft assignment outline', estimateMins: 40 });
+      tasks.push({ text: 'Read the reading list', estimateMins: 35 });
+    } else if (pressures.includes('research')) {
+      tasks.push({ text: 'Summarise research notes', estimateMins: 45 });
+      tasks.push({ text: 'Outline the next chapter', estimateMins: 40 });
+    } else if (pressures.includes('group_projects')) {
+      tasks.push({ text: 'Check in with the group', estimateMins: 15 });
+      tasks.push({ text: 'Add your part to the draft', estimateMins: 40 });
+    } else if (pressures.includes('classes_plus_work')) {
+      tasks.push({ text: 'Plan classes around your shift', estimateMins: 20 });
+      tasks.push({ text: 'Review lecture notes', estimateMins: 25 });
+    } else {
+      tasks.push({ text: 'Read assigned chapter', estimateMins: 45 });
+      tasks.push({ text: 'Review lecture notes', estimateMins: 25 });
+    }
+    tasks.push({ text: 'Clear one small admin task', estimateMins: 15 });
     return {
-      welcomeLine: 'A few study examples — clear when you’re ready.',
-      tasks: [
-        { text: 'Read assigned chapter', estimateMins: 45 },
-        { text: 'Draft assignment outline', estimateMins: 40 },
-        { text: 'Review lecture notes', estimateMins: 25 },
-      ],
+      welcomeLine: 'Example study tasks are ready. Remove them anytime.',
+      tasks,
     };
   }
 
   if (role === 'personal') {
     return {
-      welcomeLine: 'A couple of everyday examples — nothing permanent.',
+      welcomeLine: 'A few everyday examples. Nothing is permanent.',
       tasks: [
         { text: 'Book an appointment', estimateMins: 15 },
         { text: 'Pay a bill', estimateMins: 10 },
-        { text: 'Reply to that message', estimateMins: 10 },
+        { text: help.includes('rolling_over') ? 'Finish one small thing' : 'Reply to that message', estimateMins: 10 },
       ],
     };
   }
 
   // knowledge_worker / other
+  const focusTask = answers.dayFeel === 'interrupt_driven' || eaters.includes('meetings')
+    ? 'Block a focus slot between meetings'
+    : 'Block focus time for deep work';
   return {
-    welcomeLine: 'Starter tasks so Today isn’t blank — remove whenever.',
+    welcomeLine: 'Example tasks are ready. Remove them anytime.',
     tasks: [
-      { text: 'Block focus time for deep work', estimateMins: 50 },
-      { text: 'Triage messages', estimateMins: 20 },
+      { text: focusTask, estimateMins: 50 },
+      { text: help.includes('what_fits_today') ? 'List what fits today' : 'Triage messages', estimateMins: 20 },
       { text: 'Plan the next step on a project', estimateMins: 25 },
     ],
   };
@@ -113,7 +136,8 @@ export function isStarterTask(task: { source?: string | null }): boolean {
 
 /**
  * Insert starter job + tasks for a newly onboarded user.
- * Best-effort; failures are logged and never block onboarding.
+ * Best-effort and idempotent: failures are logged and never block onboarding.
+ * Retrying after a dropped response must not duplicate examples.
  */
 export async function seedStarterPack(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -127,17 +151,39 @@ export async function seedStarterPack(
   let jobId: string | null = null;
 
   try {
+    // If the user already has any task, examples must not be added. This makes
+    // a retry after a lost response safe and keeps existing users untouched.
+    const { data: existingTasks } = await supabase
+      .from('tasks')
+      .select('id')
+      .eq('user_id', userId)
+      .limit(1);
+    if (Array.isArray(existingTasks) && existingTasks.length > 0) {
+      return { taskCount: 0, jobId: null };
+    }
+
     if (spec.jobName && profile.jobsEmphasis !== 'off') {
-      const { data: job, error: jobErr } = await supabase
+      const { data: existingJob } = await supabase
         .from('jobs')
-        .insert({
-          user_id: userId,
-          name: spec.jobName,
-          client: spec.jobClient ?? null,
-        })
         .select('id')
-        .single();
-      if (!jobErr && job?.id) jobId = job.id as string;
+        .eq('user_id', userId)
+        .eq('name', spec.jobName)
+        .limit(1);
+      const reused = Array.isArray(existingJob) ? existingJob[0]?.id : existingJob?.id;
+      if (reused) {
+        jobId = reused as string;
+      } else {
+        const { data: job, error: jobErr } = await supabase
+          .from('jobs')
+          .insert({
+            user_id: userId,
+            name: spec.jobName,
+            client: spec.jobClient ?? null,
+          })
+          .select('id')
+          .single();
+        if (!jobErr && job?.id) jobId = job.id as string;
+      }
     }
 
     const rows = spec.tasks.map((t, i) => ({

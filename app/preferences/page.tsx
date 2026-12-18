@@ -16,6 +16,8 @@ import type { MeetingExportPreferences } from '@/lib/meetingExport';
 import { DEFAULT_MEETING_EXPORT_PREFS, normalizeMeetingExportPrefs } from '@/lib/meetingExport';
 import type { SequentialFitEodPolicy } from '@/lib/today/sequentialFit';
 import { describeCalendarSync } from '@/lib/calendar/recovery';
+import { describeOnboardingAnswers, sanitizeOnboardingAnswers } from '@/lib/onboardingAnswers';
+import { getOnboardingDefaults } from '@/lib/onboardingDefaults';
 
 const DAY_OPTIONS: { label: string; name: string; value: number }[] = [
   { label: 'M', name: 'Monday', value: 1 },
@@ -109,6 +111,7 @@ export default function Preferences() {
   const [notifStatus, setNotifStatus] = useState('');
   const [savedMsg, setSavedMsg] = useState('');
   const [themeMsg, setThemeMsg] = useState('');
+  const [setupLines, setSetupLines] = useState<string[]>([]);
 
   const [theme, setTheme] = useState<Theme>(() => {
     if (typeof window === 'undefined') return 'system';
@@ -204,11 +207,21 @@ export default function Preferences() {
     const userId = session.user.id;
     const { data: settings } = await supabase
       .from('user_settings')
-      .select('work_start, work_end, work_days, work_location_preferences, notification_style, sort_mode, today_fit_eod_policy, theme, home_location_text, home_lat, home_lng, work_location_text, work_lat, work_lng, meeting_export_prefs')
+      .select('work_start, work_end, work_days, work_location_preferences, notification_style, sort_mode, today_fit_eod_policy, theme, home_location_text, home_lat, home_lng, work_location_text, work_lat, work_lng, meeting_export_prefs, onboarding_answers, role, work_type, carry_style, day_shape, jobs_emphasis, travel_emphasis, meetings_emphasis')
       .eq('user_id', userId)
       .maybeSingle();
     if (settings) {
       setExportPrefs(normalizeMeetingExportPrefs(settings.meeting_export_prefs));
+      const savedAnswers = sanitizeOnboardingAnswers(settings.onboarding_answers);
+      if (savedAnswers) {
+        const defaults = getOnboardingDefaults(savedAnswers);
+        setSetupLines([
+          ...describeOnboardingAnswers(savedAnswers).slice(0, 2),
+          ...defaults.summaryLines,
+        ]);
+      } else {
+        setSetupLines([]);
+      }
       setSortMode((settings.sort_mode as SortMode) || 'capacity_first');
       setTodayFitEodPolicy(
         settings.today_fit_eod_policy === 'strict_finish' ? 'strict_finish' : 'allow_start_carry'
@@ -732,6 +745,7 @@ export default function Preferences() {
         <div className="prefs-layout">
           <nav className="prefs-nav" aria-label="Preferences sections">
             <span className="prefs-nav__label">Settings</span>
+            {setupLines.length ? <a href="#prefs-setup">Your setup</a> : null}
             <a href="#prefs-look">Appearance</a>
             <a href="#prefs-day">Work pattern</a>
             <a href="#prefs-today">Today behavior</a>
@@ -740,6 +754,22 @@ export default function Preferences() {
             <a href="#prefs-alerts">Notifications</a>
           </nav>
           <div className="prefs-content">
+        {setupLines.length ? (
+          <div className="prefs-section" id="prefs-setup">
+            <div className="prefs-section-label">Your setup</div>
+            <div className="settings-panel">
+              <div className="settings-panel-title">From your first setup</div>
+              <ul className="prefs-setup-list">
+                {setupLines.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+              <p className="settings-help">
+                These set your starting order and estimates. Dokkit learns from how you work after this.
+              </p>
+            </div>
+          </div>
+        ) : null}
         <div className="prefs-section" id="prefs-look">
           <div className="prefs-section-label">Look</div>
       <div className="settings-panel">

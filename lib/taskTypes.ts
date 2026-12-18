@@ -156,12 +156,12 @@ export const ROW_GAP = 8;
 // Same day-label set used on the Preferences page, so onboarding and
 // Preferences look and behave identically rather than as two slightly
 // different implementations of the same control.
-export const DAY_OPTIONS: { label: string; value: number }[] = [
-  { label: 'M', value: 1 },
-  { label: 'T', value: 2 },
-  { label: 'W', value: 3 },
-  { label: 'T', value: 4 },
-  { label: 'F', value: 5 },
-  { label: 'S', value: 6 },
-  { label: 'S', value: 0 },
+export const DAY_OPTIONS: { label: string; name: string; value: number }[] = [
+  { label: 'M', name: 'Monday', value: 1 },
+  { label: 'T', name: 'Tuesday', value: 2 },
+  { label: 'W', name: 'Wednesday', value: 3 },
+  { label: 'T', name: 'Thursday', value: 4 },
+  { label: 'F', name: 'Friday', value: 5 },
+  { label: 'S', name: 'Saturday', value: 6 },
+  { label: 'S', name: 'Sunday', value: 0 },
 ];

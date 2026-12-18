@@ -49,7 +49,7 @@ Routes below are grouped by navigation class; dynamic segments are route pattern
 | /analytics | Utility hub | **Migrated in N2:** Done → / in both render branches |
 | /feedback | Legacy utility path | Redirects to `/contact`; redirect unchanged |
 | /contact | App support utility | **Migrated in N3:** Done → `/`; public marketing site remains separate and unchanged |
-| /welcome | Auth/onboarding | Auth flow; unchanged |
+| /welcome | Auth/onboarding | Public welcome and sign in/onboarding keep local Back and full-screen setup; tabs change screens, no gesture-only action |
 | /reset-password | Auth recovery | Signed-out-safe; unchanged |
 | /admin | Privileged utility hub | Existing **Open app** → `/` exit retained; no generic Back was present |
 | /admin/[section] | Privileged utility section | **Migrated in N3:** shared AdminLayout Up → Admin → `/admin`; gate unchanged |

@@ -49,7 +49,7 @@ test('desktop: onboarded false renders onboarding without a hooks crash', async 
   await preparePage(page, 'light');
   await gotoSurface(page, '/app');
 
-  await expect(page.getByRole('heading', { name: 'What does your day revolve around?' })).toBeVisible({
+  await expect(page.getByRole('heading', { name: 'What best describes your day?' })).toBeVisible({
     timeout: 20_000,
   });
   await expect(page.locator('.onboard-card')).toBeVisible();

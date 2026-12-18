@@ -52,10 +52,24 @@ import { registerCaptureOpen } from '@/lib/captureOpen';
 import { useSurfaceMode } from '@/hooks/useSurfaceMode';
 import { useDesktopWorkspaceKeys } from '@/hooks/useDesktopWorkspaceKeys';
 import type { OnboardingAnswers } from '@/lib/onboardingTypes';
-import { seedStarterPack } from '@/lib/starterPack';
+import { sanitizeOnboardingAnswers } from '@/lib/onboardingAnswers';
 import {
+  buildOnboardingCompletionPayload,
+  clearFirstRun,
+  clearPendingOnboarding,
+  flushPendingOnboarding,
+  hasPendingFirstRun,
+  markFirstRun,
+  postOnboardingCompletion,
+  readPendingOnboarding,
+  savePendingOnboarding,
+} from '@/lib/onboardingSync';
+import { clearStarterPack, isStarterTask } from '@/lib/starterPack';
+import {
+  firstSessionLine,
   orderedNavSurfaces,
   dayOrderHint,
+  todayEmptyCopy,
 } from '@/lib/surfaceCopy';
 import { persistNavOrder } from '@/components/DesktopProductNav';
 import { useTransitionImpactReview } from '@/hooks/useTransitionImpactReview';
@@ -64,7 +78,6 @@ import {
   defaultUserProfile,
   profileFromAnswers,
   profileFromSettings,
-  settingsPatchFromProfile,
   type UserProfile,
 } from '@/lib/userProfile';
 import { isReliableActualMins, resolveActualForLearning, trainableActualMins, durationSourceFrom } from '@/lib/thinking/durationQuality';
@@ -491,6 +504,11 @@ export function TodayPage() {
   // users never see a flash of it before settings load.
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [onboardSaving, setOnboardSaving] = useState(false);
+  const [onboardError, setOnboardError] = useState('');
+  const [onboardingSyncPending, setOnboardingSyncPending] = useState(false);
+  const [firstRunVisible, setFirstRunVisible] = useState(false);
+  const [firstRunDismissed, setFirstRunDismissed] = useState(false);
+  const onboardingCompletedRef = useRef(false);
   const [userProfile, setUserProfile] = useState<UserProfile>(() => defaultUserProfile());
 
   const [taskText, setTaskText] = useState('');
@@ -759,6 +777,29 @@ export function TodayPage() {
       if (shouldRecord) sessionStorage.setItem(PASSIVE_TODAY_KEY, '1');
     } catch {}
     if (shouldRecord) recordEvent('today', false);
+  }, [session]);
+
+  // Retry a setup saved on this phone when the connection comes back.
+  useEffect(() => {
+    if (!session) return;
+    const userId = session.user.id;
+    const retryPending = () => {
+      if (!readPendingOnboarding(userId)) return;
+      void flushPendingOnboarding({ userId, token: session.access_token, endpoint: apiUrl('/api/account/complete-onboarding') }).then((result) => {
+        if (result.status === 'synced') {
+          onboardingCompletedRef.current = true;
+          setOnboardingSyncPending(false);
+          void loadEverything();
+        } else if (result.status === 'rejected') {
+          clearPendingOnboarding(userId);
+          setOnboardingSyncPending(false);
+        }
+      });
+    };
+    window.addEventListener('online', retryPending);
+    if (typeof navigator !== 'undefined' && navigator.onLine) retryPending();
+    return () => window.removeEventListener('online', retryPending);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session]);
 
   // ── Personal Gravity redirect ───────────────────────────────────
@@ -1102,18 +1143,57 @@ export function TodayPage() {
       }
 
       // Seed the thinking engine from onboarding priors (or column overrides).
-      setUserProfile(profileFromSettings(settings));
-      {
-        const p = profileFromSettings(settings);
-        persistNavOrder(orderedNavSurfaces(p));
+      let activeProfile = profileFromSettings(settings);
+      let showSetup = settings.onboarded === false && !onboardingCompletedRef.current;
+
+      // A setup completed on a weak connection is kept on this phone until the
+      // server confirms it. Retry now and never strand the person in setup.
+      const pending = readPendingOnboarding(userId);
+      if (settings.onboarded === true) {
+        clearPendingOnboarding(userId);
+        setOnboardingSyncPending(false);
+      } else if (pending) {
+        const flushed = await flushPendingOnboarding({
+          userId,
+          token: session.access_token,
+          endpoint: apiUrl('/api/account/complete-onboarding'),
+        });
+        if (flushed.status === 'rejected') {
+          clearPendingOnboarding(userId);
+          setOnboardingSyncPending(false);
+          showSetup = true;
+        } else {
+          showSetup = false;
+          setOnboardingSyncPending(flushed.status === 'pending');
+          if (flushed.status === 'synced') onboardingCompletedRef.current = true;
+        }
+        activeProfile = profileFromAnswers(pending.onboarding_answers);
+        setWorkStart(pending.work_start || '08:00');
+        setWorkEnd(pending.work_end || '16:00');
+        setWorkDays(
+          pending.work_days && pending.work_days.length > 0
+            ? pending.work_days
+            : DEFAULT_WORK_DAYS
+        );
+        setHomeLocation(pending.home_location_text || '');
+        setWorkLocation(pending.work_location_text || '');
+        setSortMode(activeProfile.suggestedSortMode);
+        markFirstRun(userId);
       }
+
+      setUserProfile(activeProfile);
+      setSortMode((current) =>
+        pending && activeProfile ? activeProfile.suggestedSortMode : current
+      );
+      persistNavOrder(orderedNavSurfaces(activeProfile));
+      setFirstRunVisible(hasPendingFirstRun(userId) || Boolean(pending));
 
       // onboarded defaults false on the column; only explicit false shows
       // the welcome screen — anything truthy skips it.
       // Always sync both ways so a successful completeOnboarding is not
       // undone by a stale in-memory flag, and a failed write cannot leave
       // the UI stuck on Today while the DB still says not onboarded.
-      setShowOnboarding(settings.onboarded === false);
+      setShowOnboarding(showSetup);
     }
 
     setMeetings(meetingRows || []);
@@ -1314,14 +1394,19 @@ export function TodayPage() {
     setWorkCoords({ lat: result.lat, lng: result.lng });
   }
 
-  async function completeOnboarding(answers: OnboardingAnswers) {
+  async function completeOnboarding(rawAnswers: OnboardingAnswers) {
     if (!session) return;
+    const answers = sanitizeOnboardingAnswers(rawAnswers);
+    if (!answers) {
+      setOnboardError('Please choose your role again.');
+      return;
+    }
     setOnboardSaving(true);
+    setOnboardError('');
 
+    const userId = session.user.id;
     const profile = profileFromAnswers(answers);
-    const priorPatch = settingsPatchFromProfile(profile);
-
-    const payload = {
+    const payload = buildOnboardingCompletionPayload(answers, profile, {
       work_start: workStart,
       work_end: workEnd,
       work_days: workDays,
@@ -1331,57 +1416,61 @@ export function TodayPage() {
       work_location_text: workLocation || null,
       work_lat: workCoords?.lat ?? null,
       work_lng: workCoords?.lng ?? null,
-      onboarding_answers: answers,
-      role: answers.role,
-      work_type: answers.workType ?? null,
-      carry_style: answers.carryStyle,
-      day_shape: answers.dayShape ?? answers.dayFeel ?? null,
-      ...priorPatch,
-    };
+    });
 
-    try {
-      const res = await fetch(apiUrl('/api/account/complete-onboarding'), {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${session.access_token}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(payload),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(json?.error || 'Could not save your setup');
-      }
-    } catch (e: unknown) {
+    // Save locally first so a dropped connection never loses the answers.
+    savePendingOnboarding(userId, payload);
+    const result = await postOnboardingCompletion({
+      token: session.access_token,
+      payload,
+      endpoint: apiUrl('/api/account/complete-onboarding'),
+    });
+
+    if (result.status === 'rejected') {
       setOnboardSaving(false);
-      const msg = e instanceof Error ? e.message : 'Could not save your setup';
-      console.error(e);
-      alert(msg);
+      setOnboardError(result.message);
       return;
     }
 
+    if (result.status === 'synced') {
+      clearPendingOnboarding(userId);
+      onboardingCompletedRef.current = true;
+    }
+
     setOnboardSaving(false);
+    setOnboardingSyncPending(result.status === 'pending');
 
     // Apply immediately so the first Today session is already adapted.
     setUserProfile(profile);
     setSortMode(profile.suggestedSortMode);
-    const navOrder = orderedNavSurfaces(profile);
-    persistNavOrder(navOrder);
+    persistNavOrder(orderedNavSurfaces(profile));
+    markFirstRun(userId);
+    setFirstRunVisible(true);
+    setFirstRunDismissed(false);
 
     // Leave the questionnaire before any reload.
     setShowOnboarding(false);
-
-    try {
-      await seedStarterPack(supabase, session.user.id, answers, profile);
-    } catch (e) {
-      console.error('[onboarding] starter pack', e);
-    }
 
     try {
       await loadEverything();
     } catch {
       // ignore
     }
+  }
+
+  async function removeStarterExamples() {
+    if (!session) return;
+    await clearStarterPack(supabase, session.user.id).catch(() => {});
+    setTasks((prev) => prev.filter((task) => !isStarterTask(task)));
+    clearFirstRun(session.user.id);
+    setFirstRunVisible(false);
+    setFirstRunDismissed(true);
+  }
+
+  function dismissFirstRunNote() {
+    if (session) clearFirstRun(session.user.id);
+    setFirstRunVisible(false);
+    setFirstRunDismissed(true);
   }
 
 
@@ -2768,6 +2857,7 @@ export function TodayPage() {
         setWorkLocation={setWorkLocation}
         onWorkSelected={handleWorkSelected}
         onboardSaving={onboardSaving}
+        onboardError={onboardError}
         onComplete={completeOnboarding}
       />
     );
@@ -3374,7 +3464,55 @@ export function TodayPage() {
         <SelectedDayView date={selectedDate} userId={session.user.id} />
       ) : (
       <>
-      
+      {(() => {
+        const starterCount = tasks.filter(isStarterTask).length;
+        const showFirstRun = !firstRunDismissed && (firstRunVisible || starterCount > 0);
+        if (!showFirstRun && !onboardingSyncPending) return null;
+        const empty = todayEmptyCopy(userProfile);
+        return (
+          <section
+            className="today-first-run"
+            aria-label={showFirstRun ? 'Getting started' : 'Setup sync'}
+            data-testid="today-first-run"
+          >
+            {showFirstRun ? (
+              <div className="today-first-run__body">
+                <div className="today-first-run__copy">
+                  <div className="today-first-run__head">
+                    <p className="today-first-run__eyebrow">First day</p>
+                    <button
+                      type="button"
+                      className="today-first-run__dismiss"
+                      aria-label="Dismiss first day note"
+                      onClick={dismissFirstRunNote}
+                    >
+                      ×
+                    </button>
+                  </div>
+                  <strong>{firstSessionLine(userProfile) ?? empty.sub}</strong>
+                  <p>
+                    {starterCount > 0
+                      ? `${starterCount} example ${starterCount === 1 ? 'task added' : 'tasks added'}.`
+                      : empty.sub}
+                  </p>
+                </div>
+                {starterCount > 0 ? (
+                  <div className="today-first-run__actions">
+                    <button type="button" className="btn btn-ghost" onClick={() => void removeStarterExamples()}>
+                      Remove examples
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+            {onboardingSyncPending ? (
+              <p className="today-first-run__sync" role="status">
+                Saved on this phone. Setup will finish syncing when you are back online.
+              </p>
+            ) : null}
+          </section>
+        );
+      })()}
 
       <TodayLiveShell
         commitments={activeCommitments}

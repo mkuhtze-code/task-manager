@@ -1,11 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { hasOAuthClientIdClaim } from '@/lib/oauthAccessToken';
+import { dayShapeColumn, sanitizeOnboardingAnswers } from '@/lib/onboardingAnswers';
+import { profileFromAnswers, settingsPatchFromProfile, type UserProfile } from '@/lib/userProfile';
+import { seedStarterPack } from '@/lib/starterPack';
 
 /**
  * Persist onboarding with service role.
  * Strategy: ensure row → persist profile and derived defaults → mark onboarded → verify.
  * A profile write failure must leave onboarding incomplete so the user can retry.
+ *
+ * Idempotent: a phone retry after a dropped response writes the same profile,
+ * marks onboarded again and never duplicates the starter pack.
  */
 export async function POST(req: NextRequest) {
   const authHeader = req.headers.get('authorization');
@@ -42,9 +48,6 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // Persist the complete profile before marking onboarding complete. A user must
-  // never be allowed past setup when their answers were not actually saved.
-
   // 2) Persist profile, hours and derived priors before setting onboarded.
   const profilePatch: Record<string, unknown> = {};
   const copy = (key: string) => {
@@ -59,17 +62,36 @@ export async function POST(req: NextRequest) {
   copy('work_location_text');
   copy('work_lat');
   copy('work_lng');
-  copy('onboarding_answers');
-  copy('role');
-  copy('work_type');
-  copy('carry_style');
-  copy('day_shape');
-  copy('soft_cost_scale');
-  copy('same_day_protection');
-  copy('jobs_emphasis');
-  copy('travel_emphasis');
-  copy('meetings_emphasis');
-  copy('sort_mode');
+
+  const answers = body.onboarding_answers !== undefined
+    ? sanitizeOnboardingAnswers(body.onboarding_answers)
+    : null;
+  let profile: UserProfile | null = null;
+
+  if (answers) {
+    // Answers are the source of truth. Derive the flat columns and planning
+    // priors on the server so they always match the saved answers.
+    profile = profileFromAnswers(answers);
+    profilePatch.onboarding_answers = answers;
+    profilePatch.role = answers.role;
+    profilePatch.work_type = answers.workType ?? null;
+    profilePatch.carry_style = answers.carryStyle;
+    profilePatch.day_shape = dayShapeColumn(answers);
+    Object.assign(profilePatch, settingsPatchFromProfile(profile));
+  } else {
+    // Backward-compatible flat payload (older clients).
+    copy('onboarding_answers');
+    copy('role');
+    copy('work_type');
+    copy('carry_style');
+    copy('day_shape');
+    copy('soft_cost_scale');
+    copy('same_day_protection');
+    copy('jobs_emphasis');
+    copy('travel_emphasis');
+    copy('meetings_emphasis');
+    copy('sort_mode');
+  }
 
   if (Object.keys(profilePatch).length > 0) {
     const { error: profileError } = await supabaseAdmin
@@ -105,5 +127,22 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Your setup could not be verified. Please retry.' }, { status: 500 });
   }
 
-  return NextResponse.json({ ok: true, onboarded: true, profileSaved: true });
+  // 4) Seed role-matched example work. Best effort and idempotent: a failed
+  // seed never fails completion and never strands the person before Today.
+  let starterTaskCount = 0;
+  if (answers && profile) {
+    try {
+      const seeded = await seedStarterPack(supabaseAdmin, userId, answers, profile);
+      starterTaskCount = seeded.taskCount;
+    } catch (e) {
+      console.error('[complete-onboarding] starter pack', e);
+    }
+  }
+
+  return NextResponse.json({
+    ok: true,
+    onboarded: true,
+    profileSaved: true,
+    starterTaskCount,
+  });
 }
