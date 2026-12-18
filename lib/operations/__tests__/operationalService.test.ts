@@ -126,6 +126,21 @@ describe('shared task lifecycle service', () => {
     expect(db.rpc).toHaveBeenCalledWith('dokkit_task_lifecycle', expect.objectContaining({ p_actual_mins: null }));
   });
 
+  it('records no measured time for a never-started completion', async () => {
+    const pending = { ...baseTask, status: 'pending', estimate_mins: 0, logged_mins: 0, started_at: null };
+    const persisted = { ...pending, status: 'done', actual_mins: null, completed_at: new Date().toISOString() };
+    const { db } = makeDb(pending, persisted, { alreadyApplied: false, measuredMins: 0 });
+    const result = await applyTaskLifecycle('user-1', {
+      taskId: baseTask.id,
+      requestId: '12121212-1212-4212-8212-121212121212',
+      expectedUpdatedAt: baseTask.updated_at,
+      action: 'complete',
+    }, db as never);
+    expect(closeCompletionLoop).not.toHaveBeenCalled();
+    expect(db.rpc).toHaveBeenCalledWith('dokkit_task_lifecycle', expect.objectContaining({ p_actual_mins: null }));
+    expect(result.learning).toMatchObject({ trainMins: null, source: 'none' });
+  });
+
   it('rejects a lifecycle request without a valid caller version token', async () => {
     const { db } = makeDb(baseTask, baseTask, {});
     await expect(applyTaskLifecycle('user-1', {

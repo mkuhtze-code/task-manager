@@ -35,6 +35,7 @@ export type CaptureMeetingCreate = {
   jobId: string | null;
   locationText: string | null;
   originalInput: string;
+  idempotencyTaskId?: string;
 };
 
 export type CaptureCommitResult = {
@@ -171,7 +172,8 @@ export async function commitCaptureProposals(
   // the task its named predecessor produced in this same commit.
   const createdTaskIdByProposalId = new Map<string, string>();
 
-  for (const proposal of proposals) {
+  for (let proposalIndex = 0; proposalIndex < proposals.length; proposalIndex += 1) {
+    let proposal = proposals[proposalIndex];
     if (proposal.status === 'created') {
       if (proposal.createdTaskId) {
         createdTaskIdByProposalId.set(proposal.proposalId, proposal.createdTaskId);
@@ -208,12 +210,19 @@ export async function commitCaptureProposals(
     }
     // Without a resolved existingTaskId, an update-shaped interpretation is
     // a create proposal. C4 may later resolve and promote its target explicitly.
+    if (proposal.meetingKind && !input.createMeeting) {
+      // Surface has no meeting writer. Fall back to a normal task so a
+      // captured call/remind item is never lost. Main app gates are unchanged.
+      const { meetingKind: _kind, meetingPerson: _person, meetingAbout: _about, ...taskProposal } = proposal;
+      const fallbackDate = proposal.dueDate ?? proposal.surfaceDate ?? input.context?.surfaceDate ?? null;
+      proposal = { ...taskProposal, surfaceDate: fallbackDate, dueDate: fallbackDate, timeRole: proposal.intendedTime ? 'act' : proposal.timeRole ?? 'act' };
+      proposals[proposalIndex] = proposal;
+    }
     if (proposal.meetingKind) {
       const idempotencyTaskId = proposal.idempotencyTaskId ?? createId();
       proposal.idempotencyTaskId = idempotencyTaskId;
       try {
-        if (!input.createMeeting) throw new Error('Meetings cannot be created from this surface.');
-        const meetingId = await input.createMeeting({
+        const meetingId = await input.createMeeting!({
           proposalId: proposal.proposalId,
           text: proposal.summary.trim(),
           kind: proposal.meetingKind,
@@ -224,6 +233,7 @@ export async function commitCaptureProposals(
           jobId: proposal.jobId ?? input.context?.jobId ?? null,
           locationText: proposal.locationText ?? input.context?.locationText ?? null,
           originalInput: input.rawText,
+          idempotencyTaskId,
         });
         if (!meetingId) throw new Error('The meeting save was not confirmed. This proposal remains available to retry.');
         proposal.status = 'created';

@@ -9,6 +9,38 @@ import type { CaptureCommitOverrides } from '@/lib/capture/commit';
 import type { CaptureGraphContext } from '@/lib/capture/resolve';
 import { parseInboundEmail, type ParsedInboundEmail } from '@/lib/integrations/inboundEmailContent';
 import { parseRawInboundEmail } from '@/lib/integrations/emailTriage';
+import { POST as createMeetingRoute } from '@/app/api/meetings/route';
+import { createSubtask } from '@/lib/operations/operationalService';
+
+/** Convert a workspace-local wall clock to UTC without guessing the server zone. */
+function localWallToUtc(day: string, clock: string, timeZone: string): string | null {
+  const match = clock.trim().match(/^(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)?$/i);
+  if (!match || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+  let hour = Number(match[1]);
+  const minute = Number(match[2] ?? '0');
+  if (match[3]) {
+    if (hour < 1 || hour > 12) return null;
+    const pm = /^p/i.test(match[3]);
+    hour = hour % 12 + (pm ? 12 : 0);
+  }
+  if (hour > 23 || minute > 59) return null;
+  const target = Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)), hour, minute, 0);
+  let guess = target;
+  try {
+    const formatter = new Intl.DateTimeFormat('en-CA', {
+      timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+    });
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      const parts = Object.fromEntries(formatter.formatToParts(new Date(guess)).filter((part) => part.type !== 'literal').map((part) => [part.type, part.value]));
+      const represented = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day), Number(parts.hour), Number(parts.minute), Number(parts.second));
+      const correction = target - represented;
+      guess += correction;
+      if (correction === 0) break;
+    }
+    return new Date(guess).toISOString();
+  } catch { return null; }
+}
 
 export const runtime = 'nodejs';
 
@@ -43,6 +75,7 @@ export async function POST(request: NextRequest, context: Context) {
   }
   let userId: string;
   let ownerSessionAuth = false;
+  const machineScopes: string[] = machineAuth.ok ? machineAuth.scopes : [];
   if (machineAuth.ok) {
     userId = machineAuth.userId;
   } else {
@@ -172,10 +205,44 @@ export async function POST(request: NextRequest, context: Context) {
     .order('order_index', { ascending: false }).limit(1).maybeSingle();
   let nextOrder = Number(orderRow?.order_index ?? 0) + 1;
 
+  const timeZone = typeof (storedProposals as Array<{ legacyFields?: { timeZone?: unknown } }>).find((item) => typeof item.legacyFields?.timeZone === 'string')?.legacyFields?.timeZone === 'string'
+    ? String((storedProposals as Array<{ legacyFields?: { timeZone?: unknown } }>).find((item) => typeof item.legacyFields?.timeZone === 'string')?.legacyFields?.timeZone)
+    : 'UTC';
+  const canCreateMeetingFromCapture = machineAuth.ok && machineScopes.includes('meetings:manage');
   const result = await commitCaptureProposals({
     rawText: batch.raw_text,
     proposals: stagedProposals,
     context: { supportsUpdates: true, defaultEstimateMins: 0 },
+    ...(canCreateMeetingFromCapture ? {
+      createMeeting: async (meeting) => {
+        const startTime = meeting.date && meeting.time ? localWallToUtc(meeting.date, meeting.time, timeZone) : null;
+        const request = new NextRequest('https://dokkit.space/app/api/meetings', {
+          method: 'POST', headers: { authorization: '', 'content-type': 'application/json' },
+          body: JSON.stringify({
+            requestId: meeting.idempotencyTaskId ?? meeting.proposalId,
+            text: meeting.text,
+            kind: meeting.kind,
+            startTime,
+            plannedDate: meeting.date,
+            jobId: meeting.jobId,
+            locationText: meeting.locationText,
+            notes: meeting.about ? 'About: ' + meeting.about : null,
+          }),
+        });
+        const response = await createMeetingRoute(request);
+        const data = await response.json().catch(() => ({}));
+        return response.ok && typeof data.id === 'string' ? data.id : null;
+      },
+    } : {}),
+    appendSubtask: async (parentTaskId, text) => {
+      // Deterministic UUID from parent + text keeps retries idempotent.
+      let hash = 2166136261;
+      for (const char of `${parentTaskId}\u0000${text}`) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
+      const hex = (hash >>> 0).toString(16).padStart(8, '0');
+      const requestId = `${hex}-${hex.slice(0, 4)}-4${hex.slice(1, 4)}-8${hex.slice(2, 4)}-${hex}${hex.slice(0, 4)}`;
+      const result = await createSubtask(userId, { taskId: parentTaskId, requestId, text });
+      return !!result?.subtask?.id;
+    },
     write: async (overrides: CaptureCommitOverrides) => {
       if (overrides.updateTaskId) {
         const patch = {

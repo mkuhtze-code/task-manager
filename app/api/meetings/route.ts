@@ -79,11 +79,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Meeting text is required' }, { status: 400 });
   }
 
-  const durationMins =
-    typeof body.durationMins === 'number' && Number.isFinite(body.durationMins) && body.durationMins > 0 && body.durationMins <= 1440
-      ? Math.round(body.durationMins)
-      : 60;
   const plannedDate = body.plannedDate ?? null;
+  const dayOnly = body.startTime == null && plannedDate != null;
+  const durationMins =
+    body.durationMins === undefined && dayOnly
+      ? 0
+      : typeof body.durationMins === 'number' && Number.isFinite(body.durationMins) && body.durationMins > 0 && body.durationMins <= 1440
+        ? Math.round(body.durationMins)
+        : 60;
   if (plannedDate !== null && (typeof plannedDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(plannedDate) || Number.isNaN(Date.parse(`${plannedDate}T00:00:00Z`)))) {
     return NextResponse.json({ error: 'plannedDate must be a YYYY-MM-DD date or null.' }, { status: 400 });
   }
@@ -96,6 +99,9 @@ export async function POST(req: NextRequest) {
   }
   if (body.startTime != null && (typeof body.startTime !== 'string' || Number.isNaN(Date.parse(body.startTime)))) {
     return NextResponse.json({ error: 'startTime must be a valid date-time or null.' }, { status: 400 });
+  }
+  if (body.startTime == null && plannedDate == null && machineAuth.ok) {
+    return NextResponse.json({ error: 'A meeting needs a date. Supply startTime or plannedDate.' }, { status: 400 });
   }
   if (body.tripId != null && typeof body.tripId !== 'string') {
     return NextResponse.json({ error: 'tripId must be a trip id or null.' }, { status: 400 });
@@ -125,12 +131,18 @@ export async function POST(req: NextRequest) {
   const participants = Array.isArray(body.participants)
     ? [...new Set(body.participants.filter((name): name is string => typeof name === 'string').map((name) => name.trim()).filter(Boolean))].slice(0, 30)
     : [];
-  const matchesRequest = (existing: { text: string; kind?: string; status?: string; duration_mins: number; start_time: string | null; planned_date?: string | null; trip_id?: string | null; job_id: string | null; location_text: string | null; lat: number | null; lng: number | null; notes: string | null }) =>
+  const sameInstant = (left: string | null | undefined, right: string | null | undefined) => {
+    if (left == null || right == null) return (left ?? null) === (right ?? null);
+    const leftTime = Date.parse(left);
+    const rightTime = Date.parse(right);
+    return Number.isFinite(leftTime) && Number.isFinite(rightTime) ? leftTime === rightTime : left === right;
+  };
+  const matchesRequest = (existing: { text: string; kind?: string; status?: string; duration_mins: number | null; start_time: string | null; planned_date?: string | null; trip_id?: string | null; job_id: string | null; location_text: string | null; lat: number | null; lng: number | null; notes: string | null }) =>
     existing.text === text &&
     (existing.kind ?? 'meeting') === kind &&
     (existing.status ?? 'scheduled') === status &&
     existing.duration_mins === durationMins &&
-    existing.start_time === (body.startTime ?? null) &&
+    sameInstant(existing.start_time, body.startTime ?? null) &&
     (existing.planned_date ?? null) === plannedDate &&
     (existing.trip_id ?? null) === tripId &&
     existing.job_id === (body.jobId ?? null) &&
@@ -148,6 +160,17 @@ export async function POST(req: NextRequest) {
     const { data: existing, error: lookupError } = await supabaseAdmin.from('meetings').select('id,text,kind,status,duration_mins,start_time,planned_date,trip_id,job_id,location_text,lat,lng,notes').eq('user_id', auth.userId).eq('integration_request_id', body.requestId).maybeSingle();
     if (lookupError) return NextResponse.json({ error: 'Could not check the existing meeting request.' }, { status: 503 });
     if (existing) return recoverExisting(existing);
+    // A fresh requestId with identical details must not create a duplicate MCP
+    // meeting. Only machine-created meetings are considered; owner records are never merged.
+    const { data: candidates, error: duplicateError } = await supabaseAdmin.from('meetings')
+      .select('id,text,kind,status,duration_mins,start_time,planned_date,trip_id,job_id,location_text,lat,lng,notes')
+      .eq('user_id', auth.userId).eq('source', 'claude').eq('text', text).order('created_at', { ascending: false }).limit(25);
+    if (duplicateError) return NextResponse.json({ error: 'Could not check for an identical meeting.' }, { status: 503 });
+    const duplicate = (candidates ?? []).find((candidate) => matchesRequest(candidate as never));
+    if (duplicate) {
+      const attendeeResult = await attachMissingParticipants(auth.userId, duplicate.id, participants, true);
+      if (!('conflict' in attendeeResult && attendeeResult.conflict)) return NextResponse.json({ id: duplicate.id, alreadyExisted: true, deduplicated: true, ...attendeeResult }, { status: 200 });
+    }
   }
   if (body.lat != null && (typeof body.lat !== 'number' || !Number.isFinite(body.lat) || Math.abs(body.lat) > 90)) return NextResponse.json({ error: 'lat must be between -90 and 90.' }, { status: 400 });
   if (body.lng != null && (typeof body.lng !== 'number' || !Number.isFinite(body.lng) || Math.abs(body.lng) > 180)) return NextResponse.json({ error: 'lng must be between -180 and 180.' }, { status: 400 });
@@ -159,7 +182,7 @@ export async function POST(req: NextRequest) {
       text,
       kind,
       status,
-      duration_mins: durationMins,
+      duration_mins: durationMins as number,
       start_time: body.startTime ?? null,
       planned_date: plannedDate,
       trip_id: tripId,

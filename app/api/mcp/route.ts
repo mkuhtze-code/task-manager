@@ -43,8 +43,8 @@ const tools: McpTool[] = [
   { name: 'dokkit_list_jobs', requiredScope: 'jobs:read', description: 'List the authenticated user’s jobs with client, location and scheduled date.', inputSchema: { type: 'object', properties: { limit: { type: 'integer', minimum: 1, maximum: 100 } }, additionalProperties: false } },
   { name: 'dokkit_create_job', requiredScope: 'jobs:manage', description: 'Create a job the user has explicitly asked you to create, using Dokkit’s existing job API and entitlement checks. This is a real write. Require confirmed:true only after a direct user instruction. No delete operation is available.', inputSchema: { type: 'object', properties: { requestId: { type: 'string', pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$' }, name: { type: 'string', minLength: 1, maxLength: 200 }, client: { type: 'string', maxLength: 200 }, locationText: { type: 'string', maxLength: 500 }, lat: { type: 'number', minimum: -90, maximum: 90 }, lng: { type: 'number', minimum: -180, maximum: 180 }, scheduledDate: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' }, confirmed: { type: 'boolean', const: true } }, required: ['name','requestId','confirmed'], additionalProperties: false } },
   { name: 'dokkit_promote_meeting_action', requiredScope: 'tasks:manage', description: 'Promote one recorded meeting action into the canonical task ledger, linked back to its meeting and related Job. The action ID is the stable task identity, so retries cannot create duplicate tasks. Requires a direct user instruction and confirmed:true. This is a real task write.', inputSchema: { type: 'object', properties: { actionId: { type: 'string' }, confirmed: { type: 'boolean', const: true } }, required: ['actionId','confirmed'], additionalProperties: false } },
-  { name: 'dokkit_create_meeting', requiredScope: 'meetings:manage', description: 'Create a universal commitment (appointment, meeting, call, inspection, event or booking) the user has explicitly asked you to record, using Dokkit’s existing meeting API and entitlement checks. For timed meetings, supply startTime as a workspace-local YYYY-MM-DDTHH:mm wall clock (no UTC offset) and timeZone as an IANA zone; Dokkit converts it to UTC. Validate any linked job belongs to this workspace. This is a real write; require confirmed:true only after a direct user instruction. No delete operation is available.', inputSchema: { type: 'object', properties: { text: { type: 'string', minLength: 1, maxLength: 500 }, kind: { type: 'string', enum: ['appointment','meeting','call','inspection','event','booking','other'] }, status: { type: 'string', enum: ['scheduled','tentative','completed','cancelled','no_show'] }, requestId: { type: 'string', pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$' }, durationMins: { type: 'integer', minimum: 1, maximum: 1440 }, startTime: { type: ['string','null'], description: 'Workspace-local YYYY-MM-DDTHH:mm wall clock, without a UTC offset.' }, timeZone: { type: 'string', description: 'IANA time zone, for example Pacific/Auckland.' }, jobId: { type: ['string','null'] }, locationText: { type: ['string','null'] }, lat: { type: ['number','null'], minimum: -90, maximum: 90 }, lng: { type: ['number','null'], minimum: -180, maximum: 180 }, notes: { type: ['string','null'] }, participants: { type: 'array', maxItems: 30, items: { type: 'string', maxLength: 120 } }, impactReviewed: { type: 'boolean' }, confirmed: { type: 'boolean', const: true } }, required: ['text','requestId','confirmed'], additionalProperties: false } },
-  { name: 'dokkit_list_tasks', requiredScope: 'tasks:read', description: 'List the authenticated workspace’s tasks. intended_time is the effective time for the requested workspace-local day; storedIntendedTime preserves the original stored value, and carried tasks have no effective time. Read-only.', inputSchema: { type: 'object', properties: { limit: { type: 'integer', minimum: 1, maximum: 200 }, date: { type: 'string' }, timeZone: { type: 'string' } }, additionalProperties: false } },
+  { name: 'dokkit_create_meeting', requiredScope: 'meetings:manage', description: 'Create a universal commitment (appointment, meeting, call, inspection, event or booking) the user has explicitly asked you to record, using Dokkit’s existing meeting API and entitlement checks. Supply either startTime as a workspace-local YYYY-MM-DDTHH:mm wall clock (no UTC offset) with timeZone, or plannedDate (YYYY-MM-DD) for a day-only commitment that has no fixed time. A meeting cannot be saved without a date. Dokkit warns when a clock in the text disagrees with startTime. This is a real write; require confirmed:true only after a direct user instruction. No delete operation is available.', inputSchema: { type: 'object', properties: { text: { type: 'string', minLength: 1, maxLength: 500 }, kind: { type: 'string', enum: ['appointment','meeting','call','inspection','event','booking','other'] }, status: { type: 'string', enum: ['scheduled','tentative','completed','cancelled','no_show'] }, requestId: { type: 'string', pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$' }, durationMins: { type: 'integer', minimum: 1, maximum: 1440 }, startTime: { type: ['string','null'], description: 'Workspace-local YYYY-MM-DDTHH:mm wall clock, without a UTC offset.' }, plannedDate: { type: ['string','null'], description: 'Workspace-local YYYY-MM-DD for a day-only commitment with no fixed time.' }, timeZone: { type: 'string', description: 'IANA time zone, for example Pacific/Auckland.' }, jobId: { type: ['string','null'] }, locationText: { type: ['string','null'] }, lat: { type: ['number','null'], minimum: -90, maximum: 90 }, lng: { type: ['number','null'], minimum: -180, maximum: 180 }, notes: { type: ['string','null'] }, participants: { type: 'array', maxItems: 30, items: { type: 'string', maxLength: 120 } }, impactReviewed: { type: 'boolean' }, confirmed: { type: 'boolean', const: true } }, required: ['text','requestId','confirmed'], additionalProperties: false } },
+  { name: 'dokkit_list_tasks', requiredScope: 'tasks:read', description: 'List the authenticated workspace’s tasks, filtered by workspace-local date and status. date returns tasks surfaced on that date plus carried open tasks; undated and later-dated tasks are excluded. status is open (default), done or all. intended_time is the effective time for the requested day; storedIntendedTime preserves the original stored value. Read-only.', inputSchema: { type: 'object', properties: { limit: { type: 'integer', minimum: 1, maximum: 200 }, date: { type: 'string' }, status: { type: 'string', enum: ['open','done','all'] }, timeZone: { type: 'string' } }, additionalProperties: false } },
   { name: 'dokkit_read_working_context', requiredScope: 'tasks:read', description: 'Read an evidence-based summary of completed work from the authenticated workspace: recent completed tasks, measured time versus estimates, and patterns by Job and task type. Read-only; it does not expose account preferences or security settings.', inputSchema: { type: 'object', properties: { days: { type: 'integer', minimum: 30, maximum: 365 }, limit: { type: 'integer', minimum: 1, maximum: 200 }, jobId: { type: 'string' } }, additionalProperties: false } },
   { name: 'dokkit_revise_task', requiredScope: 'tasks:manage', description: 'Revise one open task through Dokkit Capture’s shared commit writer after explicit user confirmation. Requires taskId, stable UUID requestId, current updatedAt and allow-listed changes. Supports title, estimate, dates, intended time, action/event role, location, Job and trigger condition. Cannot change status, start/stop work or delete tasks.', inputSchema: { type: 'object', properties: { taskId: { type: 'string' }, requestId: { type: 'string', pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$' }, expectedUpdatedAt: { type: 'string' }, changes: { type: 'object', properties: { text: { type: 'string', minLength: 1, maxLength: 500 }, estimateMins: { type: 'integer', minimum: 0, maximum: 1440 }, surfaceDate: { type: ['string','null'] }, dueDate: { type: ['string','null'] }, intendedTime: { type: ['string','null'] }, timeRole: { type: 'string', enum: ['act','event','deadline','arrival','conditional','unknown'] }, locationText: { type: ['string','null'], maxLength: 500 }, jobId: { type: ['string','null'] }, triggerCondition: { type: ['string','null'], maxLength: 500 } }, additionalProperties: false }, impactReviewed: { type: 'boolean' }, confirmed: { type: 'boolean', const: true } }, required: ['taskId','requestId','expectedUpdatedAt','changes','confirmed'], additionalProperties: false } },
   { name: 'dokkit_create_tasks', requiredScope: 'tasks:manage', description: 'Create the tasks the user has explicitly asked you to create. Send the request through Dokkit Capture, resolve against the live workspace, then commit the resulting Claude-originated proposals immediately. This is a real task write; require confirmed:true only when the user directly instructed creation. Ambiguous or blocked items remain uncommitted and must be clarified. No Incoming approval is required for this directly authorised action.', inputSchema: { type: 'object', properties: { rawText: { type: 'string', minLength: 1, maxLength: 20000 }, timeZone: { type: 'string' }, requestId: { type: 'string', pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$' }, confirmed: { type: 'boolean', const: true } }, required: ['rawText', 'requestId', 'confirmed'], additionalProperties: false } },
@@ -331,6 +331,17 @@ export async function POST(request: NextRequest) {
     if (name === 'dokkit_approve_inbox_proposals') {
       if (!hasOnlyKeys(args, ['batchId','expectedUpdatedAt','proposalIds','confirmed']) || typeof args.expectedUpdatedAt !== 'string' || !Number.isFinite(Date.parse(args.expectedUpdatedAt)) || typeof args.batchId !== 'string' || !/^[0-9a-f-]{36}$/i.test(args.batchId) || !Array.isArray(args.proposalIds) || !args.proposalIds.length || args.proposalIds.length > 50 || args.proposalIds.some((id: unknown) => typeof id !== 'string' || !id.trim()) || args.confirmed !== true) return toolError(rpc.id, 'Approval requires batchId, 1–50 proposalIds and confirmed:true after an explicit user instruction.');
       const approved = await approveInboxProposals(auth.userId, { batchId: args.batchId, proposalIds: args.proposalIds as string[], expectedUpdatedAt: args.expectedUpdatedAt });
+      const authorization = request.headers.get('authorization') || '';
+      const headers = new Headers({ authorization, 'content-type': 'application/json' });
+      const response = await commitProposals(new NextRequest(new URL('/app/api/claude/v1/proposals/' + encodeURIComponent(approved.batchId) + '/commit', request.url), { method: 'POST', headers, body: JSON.stringify({ confirmed: true }) }), { params: Promise.resolve({ proposalId: approved.batchId }) });
+      const result = await response.json().catch(() => ({}));
+      const { data: verifiedBatch, error: batchReadError } = await supabaseAdmin.from('integration_proposals')
+        .select('id,status,updated_at,proposals,committed_at').eq('id', approved.batchId).eq('user_id', auth.userId).maybeSingle();
+      if (batchReadError) throw batchReadError;
+      const committed = response.ok && result?.committed === true && verifiedBatch?.status === 'committed';
+      const outcome = { approved: true, committed, alreadyApproved: approved.alreadyApproved ?? false, alreadyCommitted: approved.alreadyCommitted ?? false, batchId: approved.batchId, batch: verifiedBatch, commitResult: result, ...(committed ? {} : { message: result?.message || 'Approval was recorded, but one or more items did not commit. They remain in review.' }) };
+      return jsonRpc(rpc.id, { isError: !committed, structuredContent: outcome, content: [{ type: 'text', text: JSON.stringify(outcome) }] });
+    }
     if (name === 'dokkit_list_travel_records') {
       if (!hasOnlyKeys(args, ['tripId','limit']) || typeof args.tripId !== 'string' || !/^[0-9a-f-]{36}$/i.test(args.tripId) || (args.limit !== undefined && (!Number.isInteger(args.limit) || Number(args.limit) < 1 || Number(args.limit) > 200))) return toolError(rpc.id, 'Provide an owned tripId and optional limit from 1 to 200.');
       return toolResult(rpc.id, await listTravelRecords(auth.userId, { tripId: args.tripId, limit: args.limit as number | undefined }));
@@ -355,14 +366,14 @@ export async function POST(request: NextRequest) {
     if (name === 'dokkit_assess_travel_recovery') {
       const allowed = ['tripId','disruptionId','options'];
       const uuid = (value: unknown) => typeof value === 'string' && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$/.test(value);
-      if (!hasOnlyKeys(args, allowed) || !uuid(args.tripId) || !uuid(args.disruptionId) || !Array.isArray(args.options) || args.options.length < 1 || args.options.length > 20) return toolError(rpc.id, 'Provide an owned Trip, active disruption and 1–20 recovery options.');
+      if (!hasOnlyKeys(args, allowed) || !uuid(args.tripId) || !uuid(args.disruptionId) || !Array.isArray(args.options) || args.options.length < 1 || args.options.length > 20) return errorRpc(rpc.id, -32602, 'Provide an owned Trip, active disruption and 1–20 recovery options.');
       const optionFields = ['id','label','proposedArrivalAt','transferEstimateMins','bookingUrl','sourceLabel'];
       for (const option of args.options) {
         if (!hasOnlyKeys(option, optionFields) || typeof option.id !== 'string' || !option.id.trim() || typeof option.label !== 'string' || !option.label.trim() || option.label.length > 200 ||
             (option.proposedArrivalAt !== null && typeof option.proposedArrivalAt !== 'string') ||
             (option.transferEstimateMins !== undefined && option.transferEstimateMins !== null && (!Number.isInteger(option.transferEstimateMins) || option.transferEstimateMins < 0 || option.transferEstimateMins > 1440)) ||
             (option.bookingUrl !== undefined && option.bookingUrl !== null && typeof option.bookingUrl !== 'string') ||
-            (option.sourceLabel !== undefined && option.sourceLabel !== null && typeof option.sourceLabel !== 'string')) return toolError(rpc.id, 'Each recovery option must contain only supported fields and valid timing/estimate values.');
+            (option.sourceLabel !== undefined && option.sourceLabel !== null && typeof option.sourceLabel !== 'string')) return errorRpc(rpc.id, -32602, 'Each recovery option must contain only supported fields and valid timing/estimate values.');
       }
       return toolResult(rpc.id, await assessTravelDisruptionRecovery(auth.userId, { tripId: args.tripId, disruptionId: args.disruptionId, options: args.options as never }));
     }
@@ -382,15 +393,6 @@ export async function POST(request: NextRequest) {
       const uuid = (value: unknown) => typeof value === 'string' && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$/.test(value);
       if (!hasOnlyKeys(args, allowed) || !uuid(args.disruptionId) || typeof args.expectedUpdatedAt !== 'string' || !Number.isFinite(Date.parse(args.expectedUpdatedAt)) || typeof args.status !== 'string' || !TRAVEL_DISRUPTION_STATUSES.includes(args.status as TravelDisruptionStatus) || args.confirmed !== true) return toolError(rpc.id, 'Disruption review requires a valid ID, current expectedUpdatedAt, supported status and confirmed:true.');
       return toolResult(rpc.id, await updateTravelDisruptionStatus(auth.userId, { disruptionId: args.disruptionId, expectedUpdatedAt: args.expectedUpdatedAt, status: args.status as TravelDisruptionStatus }));
-    }
-    const authorization = request.headers.get('authorization') || '';
-      const headers = new Headers({ authorization, 'content-type': 'application/json' });
-      const response = await commitProposals(new NextRequest(new URL('/app/api/claude/v1/proposals/' + encodeURIComponent(approved.batchId) + '/commit', request.url), { method: 'POST', headers, body: JSON.stringify({ confirmed: true }) }), { params: Promise.resolve({ proposalId: approved.batchId }) });
-      const result = await response.json();
-      const { data: verifiedBatch, error: batchReadError } = await supabaseAdmin.from('integration_proposals')
-        .select('id,status,updated_at,proposals,committed_at').eq('id', approved.batchId).eq('user_id', auth.userId).maybeSingle();
-      if (batchReadError) throw batchReadError;
-      return jsonRpc(rpc.id, { isError: !response.ok, structuredContent: { approved: response.ok, committed: response.ok, batchId: approved.batchId, batch: verifiedBatch, commitResult: result }, content: [{ type: 'text', text: JSON.stringify({ approved: response.ok, committed: response.ok, batch: verifiedBatch, commitResult: result }) }] });
     }
     if (name === 'dokkit_read_working_context') {
       if (!hasOnlyKeys(args, ['days', 'limit', 'jobId']) ||
@@ -495,9 +497,10 @@ export async function POST(request: NextRequest) {
       });
     }
     if (name === 'dokkit_list_tasks') {
-      if (!hasOnlyKeys(args, ['limit', 'date', 'timeZone']) ||
+      if (!hasOnlyKeys(args, ['limit', 'date', 'status', 'timeZone']) ||
           (args.date !== undefined && !validDate(args.date)) ||
-          (args.timeZone !== undefined && typeof args.timeZone !== 'string')) return toolError(rpc.id, 'Only limit, a valid local date and an IANA timeZone are accepted.');
+          (args.status !== undefined && !['open','done','all'].includes(String(args.status))) ||
+          (args.timeZone !== undefined && typeof args.timeZone !== 'string')) return toolError(rpc.id, 'Only limit, a valid local date, status (open, done or all) and an IANA timeZone are accepted.');
       const limit = args.limit === undefined ? 100 : args.limit;
       if (!Number.isInteger(limit) || limit < 1 || limit > 200) return toolError(rpc.id, 'limit must be an integer from 1 to 200.');
       const { data: settings, error: settingsError } = await supabaseAdmin.from('user_settings').select('timezone').eq('user_id', auth.userId).maybeSingle();
@@ -508,13 +511,29 @@ export async function POST(request: NextRequest) {
         new Intl.DateTimeFormat('en', { timeZone });
         day = (args.date as string | undefined) || localDateForZone(new Date(), timeZone);
       } catch { return toolError(rpc.id, 'timeZone must be a valid IANA time-zone name.'); }
-      const { data, error } = await supabaseAdmin.from('tasks').select('id,text,status,surface_date,due_date,intended_time,time_role,estimate_mins,logged_mins,job_id,location_text,created_at,updated_at').eq('user_id', auth.userId).order('created_at', { ascending: false }).limit(limit);
+      const statusFilter = (args.status as string | undefined) ?? 'open';
+      const { data, error } = await supabaseAdmin.from('tasks').select('id,text,status,surface_date,due_date,intended_time,time_role,estimate_mins,logged_mins,job_id,location_text,created_at,updated_at,completed_at').eq('user_id', auth.userId).order('created_at', { ascending: false }).limit(1000);
       if (error) throw error;
-      const tasks = (data ?? []).map((task) => {
+      const nextDayLabel = localDateForZone(new Date(Date.parse(day + 'T12:00:00.000Z') + 36 * 3600000), timeZone);
+      const dayStartUtc = zonedLocalDateTimeToUtc(day + 'T00:00', timeZone);
+      const dayEndUtc = zonedLocalDateTimeToUtc(nextDayLabel + 'T00:00', timeZone);
+      const tasks = (data ?? []).filter((task) => {
+        if (statusFilter === 'open' && task.status === 'done') return false;
+        if (statusFilter === 'done' && task.status !== 'done') return false;
+        if (args.date === undefined) return true;
+        if (statusFilter === 'done') {
+          const completed = task.completed_at ? Date.parse(task.completed_at) : NaN;
+          return !!dayStartUtc && !!dayEndUtc && Number.isFinite(completed) && completed >= Date.parse(dayStartUtc) && completed < Date.parse(dayEndUtc);
+        }
+        const surface = task.surface_date?.slice(0, 10) ?? null;
+        if (!surface || surface > day) return false;
+        const due = task.due_date?.slice(0, 10) ?? null;
+        return !due || due >= day;
+      }).slice(0, limit).map((task) => {
         const carried = !!task.surface_date && task.surface_date.slice(0, 10) < day;
         return { ...task, storedIntendedTime: task.intended_time ?? null, intended_time: carried ? null : task.intended_time ?? null, isCarriedForward: carried };
       });
-      return toolResult(rpc.id, { date: day, timeZone, timeZoneSource: args.timeZone ? 'request' : settings?.timezone ? 'workspace' : 'UTC_fallback', tasks });
+      return toolResult(rpc.id, { date: day, status: statusFilter, timeZone, timeZoneSource: args.timeZone ? 'request' : settings?.timezone ? 'workspace' : 'UTC_fallback', tasks });
     }
     if (name === 'dokkit_list_jobs') {
       if (!hasOnlyKeys(args, ['limit'])) return toolError(rpc.id, 'Only limit is accepted.');
@@ -530,8 +549,14 @@ export async function POST(request: NextRequest) {
       const start = zonedLocalDateTimeToUtc(args.startDate + 'T00:00', args.timeZone);
       const end = zonedLocalDateTimeToUtc(nextDay.toISOString().slice(0, 10) + 'T00:00', args.timeZone);
       if (!start || !end) return toolError(rpc.id, 'The date range or IANA timeZone could not be resolved.');
-      const { data, error } = await supabaseAdmin.from('meetings').select('id,text,kind,status,duration_mins,start_time,source,job_id,location_text,lat,lng,notes,summary,updated_at').eq('user_id', auth.userId).gte('start_time', start).lt('start_time', end).order('start_time', { ascending: true }).limit(200);
-      if (error) throw error;
+      const timedResult = await supabaseAdmin.from('meetings').select('id,text,kind,status,duration_mins,start_time,planned_date,source,job_id,location_text,lat,lng,notes,summary,updated_at').eq('user_id', auth.userId).gte('start_time', start).lt('start_time', end).order('start_time', { ascending: true }).limit(200);
+      if (timedResult.error) throw timedResult.error;
+      let dayOnlyRows: any[] = [];
+      try {
+        const dayOnlyResult = await supabaseAdmin.from('meetings').select('id,text,kind,status,duration_mins,start_time,planned_date,source,job_id,location_text,lat,lng,notes,summary,updated_at').eq('user_id', auth.userId).is('start_time', null).gte('planned_date', args.startDate).lte('planned_date', args.endDate).order('planned_date', { ascending: true }).limit(200);
+        if (!dayOnlyResult.error) dayOnlyRows = dayOnlyResult.data ?? [];
+      } catch { dayOnlyRows = []; }
+      const data = [...(timedResult.data ?? []), ...dayOnlyRows.filter((row) => !(timedResult.data ?? []).some((item) => item.id === row.id))];
       const ids = (data ?? []).map((meeting) => meeting.id);
       const { data: attendees, error: attendeeError } = ids.length ? await supabaseAdmin.from('meeting_participants').select('meeting_id,name').eq('user_id', auth.userId).in('meeting_id', ids) : { data: [], error: null };
       if (attendeeError) throw attendeeError;
@@ -539,7 +564,7 @@ export async function POST(request: NextRequest) {
         const startTimeLocal = meeting.start_time ? localClockForInstant(meeting.start_time, args.timeZone as string) : null;
         const titleMinutes = titleClockMinutes(meeting.text);
         const actualMinutes = startTimeLocal ? Number(startTimeLocal.slice(0, 2)) * 60 + Number(startTimeLocal.slice(3, 5)) : null;
-        return { ...meeting, startTimeLocal, timeZone: args.timeZone, titleTimeMismatch: titleMinutes !== null && actualMinutes !== null ? titleMinutes !== actualMinutes : null, participants: (attendees ?? []).filter((person) => person.meeting_id === meeting.id).map((person) => person.name) };
+        return { ...meeting, startTimeLocal, timeZone: args.timeZone, timeLabel: meeting.start_time ? null : 'No fixed time', titleTimeMismatch: titleMinutes !== null && actualMinutes !== null ? titleMinutes !== actualMinutes : null, participants: (attendees ?? []).filter((person) => person.meeting_id === meeting.id).map((person) => person.name) };
       });
       return toolResult(rpc.id, { dateRange: { startDate: args.startDate, endDate: args.endDate }, timeZone: args.timeZone, meetings });
     }
@@ -799,6 +824,39 @@ export async function POST(request: NextRequest) {
       const url = new URL('/app/api/claude/v1/day', request.url);
       url.searchParams.set('date', args.date); url.searchParams.set('timeZone', args.timeZone);
       response = await readDay(new NextRequest(url, { headers }));
+      const dayData = await response.json().catch(() => ({}));
+      if (!response.ok) return jsonRpc(rpc.id, { isError: true, content: [{ type: 'text', text: JSON.stringify(dayData) }], structuredContent: dayData });
+      const compact = {
+        schemaVersion: dayData.schemaVersion,
+        authority: dayData.authority,
+        day: dayData.day,
+        timeZone: dayData.timeZone,
+        generatedAt: dayData.generatedAt,
+        capacity: dayData.capacity,
+        commitments: dayData.commitments ?? [],
+        openWork: (dayData.openWork ?? []).map((task: any) => ({
+          id: task.id, title: task.title, status: task.status, remainingEstimateMins: task.remainingEstimateMins,
+          durationKnown: task.durationKnown, dueDate: task.dueDate, intendedTime: task.intendedTime,
+          timeRole: task.timeRole, surfaceDate: task.surfaceDate, isCarriedForward: task.isCarriedForward,
+          isOverdue: task.isOverdue, placementState: task.placementState, job: task.job, place: task.place,
+        })),
+        jobs: dayData.jobs ?? [],
+        operationalAssessment: dayData.operationalAssessment ? {
+          coverage: dayData.operationalAssessment.coverage,
+          summary: dayData.operationalAssessment.summary,
+          conflicts: dayData.operationalAssessment.conflicts ?? [],
+          timeline: dayData.operationalAssessment.timeline ?? [],
+          transitions: dayData.operationalAssessment.transitions ?? [],
+          dateOnlyJobs: dayData.operationalAssessment.dateOnlyJobs ?? [],
+        } : null,
+        operationalReasoning: dayData.operationalReasoning ? {
+          asOf: dayData.operationalReasoning.asOf,
+          v3Day: dayData.operationalReasoning.v3Day,
+          consensus: dayData.operationalReasoning.consensus,
+        } : null,
+        travel: dayData.travel ?? null,
+      };
+      return toolResult(rpc.id, compact);
     } else if (name === 'dokkit_revise_task') {
       const allowed = ['taskId','requestId','expectedUpdatedAt','changes','confirmed','impactReviewed'];
       const requestIdValid = typeof args.requestId === 'string' && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$/.test(args.requestId);
@@ -809,7 +867,16 @@ export async function POST(request: NextRequest) {
           !args.changes || typeof args.changes !== 'object' || Array.isArray(args.changes) ||
           args.confirmed !== true) return toolError(rpc.id, 'Task revision requires taskId, current expectedUpdatedAt, supported changes and confirmed:true.');
       const taskChanges = args.changes as Record<string, unknown>;
-      if ((typeof taskChanges.intendedTime === 'string' || typeof taskChanges.surfaceDate === 'string') && args.impactReviewed !== true) return toolError(rpc.id, 'Preview the fixed-time change with dokkit_preview_day_change or dokkit_preview_day_transfer, review it with the user, then retry with impactReviewed:true and confirmed:true.');
+      const changesFixedTime = 'intendedTime' in taskChanges && taskChanges.intendedTime !== null && taskChanges.intendedTime !== undefined;
+      const changesClock = 'intendedTime' in taskChanges;
+      if ((changesFixedTime || (changesClock && typeof taskChanges.surfaceDate === 'string')) && args.impactReviewed !== true) {
+        const { data: currentTask } = await supabaseAdmin.from('tasks').select('intended_time,surface_date').eq('id', args.taskId).eq('user_id', auth.userId).maybeSingle();
+        const newTime = taskChanges.intendedTime;
+        const newDate = 'surfaceDate' in taskChanges ? taskChanges.surfaceDate : currentTask?.surface_date ?? null;
+        const fixedTimeChanges = changesClock && String(newTime ?? '') !== String(currentTask?.intended_time ?? '') && (newTime != null || currentTask?.intended_time != null);
+        const fixedDateMoves = String(newDate ?? '') !== String(currentTask?.surface_date ?? '') && (newTime != null || currentTask?.intended_time != null);
+        if (fixedTimeChanges || fixedDateMoves) return toolError(rpc.id, 'Preview the fixed-time change with dokkit_preview_day_change or dokkit_preview_day_transfer, review it with the user, then retry with impactReviewed:true and confirmed:true.');
+      }
       response = await reviseTask(new NextRequest(new URL('/app/api/claude/v1/tasks/' + encodeURIComponent(args.taskId) + '/revise', request.url), {
         method: 'POST', headers, body: JSON.stringify({ requestId: args.requestId, expectedUpdatedAt: args.expectedUpdatedAt, changes: args.changes, confirmed: true }),
       }), { params: Promise.resolve({ taskId: args.taskId }) });
@@ -819,13 +886,26 @@ export async function POST(request: NextRequest) {
       if (!hasOnlyKeys(args, allowed) || !uuid || typeof args.name !== 'string' || !args.name.trim() || args.name.length > 200 || args.confirmed !== true || (args.client !== undefined && (typeof args.client !== 'string' || args.client.length > 200)) || (args.locationText !== undefined && (typeof args.locationText !== 'string' || args.locationText.length > 500)) || (args.lat !== undefined && (typeof args.lat !== 'number' || !Number.isFinite(args.lat) || Math.abs(args.lat) > 90)) || (args.lng !== undefined && (typeof args.lng !== 'number' || !Number.isFinite(args.lng) || Math.abs(args.lng) > 180)) || (args.scheduledDate !== undefined && !validDate(args.scheduledDate))) return toolError(rpc.id, 'A valid job name and confirmed:true are required; optional fields must be valid.');
       response = await createJob(new NextRequest(new URL('/app/api/jobs', request.url), { method: 'POST', headers, body: JSON.stringify({ requestId: args.requestId, name: args.name, client: args.client, locationText: args.locationText, lat: args.lat, lng: args.lng, scheduledDate: args.scheduledDate }) }));
     } else if (name === 'dokkit_create_meeting') {
-      const allowed = ['text','kind','status','durationMins','startTime','timeZone','jobId','locationText','lat','lng','notes','participants','requestId','confirmed','impactReviewed'];
+      const allowed = ['text','kind','status','durationMins','startTime','plannedDate','timeZone','jobId','locationText','lat','lng','notes','participants','requestId','confirmed','impactReviewed'];
       const uuid = typeof args.requestId === 'string' && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$/.test(args.requestId);
-      if (!hasOnlyKeys(args, allowed) || !uuid || typeof args.text !== 'string' || !args.text.trim() || args.text.length > 500 || args.confirmed !== true || (args.kind !== undefined && !['appointment','meeting','call','inspection','event','booking','other'].includes(args.kind)) || (args.status !== undefined && !['scheduled','tentative','completed','cancelled','no_show'].includes(args.status)) || (args.durationMins !== undefined && (!Number.isInteger(args.durationMins) || args.durationMins < 1 || args.durationMins > 1440)) || (args.startTime !== undefined && args.startTime !== null && typeof args.startTime !== 'string') || (args.timeZone !== undefined && (typeof args.timeZone !== 'string' || args.timeZone.length > 100)) || (args.jobId !== undefined && args.jobId !== null && (typeof args.jobId !== 'string' || !args.jobId.trim())) || (args.locationText !== undefined && args.locationText !== null && typeof args.locationText !== 'string') || (args.lat !== undefined && args.lat !== null && (typeof args.lat !== 'number' || !Number.isFinite(args.lat) || Math.abs(args.lat) > 90)) || (args.lng !== undefined && args.lng !== null && (typeof args.lng !== 'number' || !Number.isFinite(args.lng) || Math.abs(args.lng) > 180)) || (args.notes !== undefined && args.notes !== null && typeof args.notes !== 'string') || (args.participants !== undefined && (!Array.isArray(args.participants) || args.participants.length > 30 || args.participants.some((person: unknown) => typeof person !== 'string' || person.length > 120)))) return toolError(rpc.id, 'Meeting details are invalid or confirmed:true is missing.');
-      const normalizedStartTime = args.startTime == null ? args.startTime : zonedLocalDateTimeToUtc(args.startTime, args.timeZone);
+      if (!hasOnlyKeys(args, allowed) || !uuid || typeof args.text !== 'string' || !args.text.trim() || args.text.length > 500 || args.confirmed !== true || (args.kind !== undefined && !['appointment','meeting','call','inspection','event','booking','other'].includes(args.kind)) || (args.status !== undefined && !['scheduled','tentative','completed','cancelled','no_show'].includes(args.status)) || (args.durationMins !== undefined && (!Number.isInteger(args.durationMins) || args.durationMins < 1 || args.durationMins > 1440)) || (args.startTime !== undefined && args.startTime !== null && typeof args.startTime !== 'string') || (args.plannedDate !== undefined && args.plannedDate !== null && !validDate(args.plannedDate)) || (args.timeZone !== undefined && (typeof args.timeZone !== 'string' || args.timeZone.length > 100)) || (args.jobId !== undefined && args.jobId !== null && (typeof args.jobId !== 'string' || !args.jobId.trim())) || (args.locationText !== undefined && args.locationText !== null && typeof args.locationText !== 'string') || (args.lat !== undefined && args.lat !== null && (typeof args.lat !== 'number' || !Number.isFinite(args.lat) || Math.abs(args.lat) > 90)) || (args.lng !== undefined && args.lng !== null && (typeof args.lng !== 'number' || !Number.isFinite(args.lng) || Math.abs(args.lng) > 180)) || (args.notes !== undefined && args.notes !== null && typeof args.notes !== 'string') || (args.participants !== undefined && (!Array.isArray(args.participants) || args.participants.length > 30 || args.participants.some((person: unknown) => typeof person !== 'string' || person.length > 120)))) return toolError(rpc.id, 'Meeting details are invalid or confirmed:true is missing.');
+      if (args.startTime == null && args.plannedDate == null) return toolError(rpc.id, 'A meeting needs a date. Supply startTime with timeZone, or plannedDate for a day-only commitment.');
+      const normalizedStartTime = args.startTime == null ? null : zonedLocalDateTimeToUtc(args.startTime, args.timeZone);
       if (args.startTime != null && !normalizedStartTime) return toolError(rpc.id, 'Timed meetings require a valid workspace-local startTime and IANA timeZone.');
       if (args.startTime != null && args.impactReviewed !== true) return toolError(rpc.id, 'Preview the fixed-time meeting with dokkit_preview_day_change, review it with the user, then retry with impactReviewed:true and confirmed:true.');
-      response = await createMeeting(new NextRequest(new URL('/app/api/meetings', request.url), { method: 'POST', headers, body: JSON.stringify({ requestId: args.requestId, text: args.text, kind: args.kind, status: args.status, durationMins: args.durationMins, startTime: normalizedStartTime, jobId: args.jobId, locationText: args.locationText, lat: args.lat, lng: args.lng, notes: args.notes, participants: args.participants }) }));
+      const resolvedPlannedDate = args.plannedDate ?? (normalizedStartTime ? localDateForZone(new Date(normalizedStartTime), args.timeZone) : null);
+      if (args.startTime != null && args.plannedDate && resolvedPlannedDate !== args.plannedDate) return toolError(rpc.id, 'plannedDate does not match the date of startTime.');
+      response = await createMeeting(new NextRequest(new URL('/app/api/meetings', request.url), { method: 'POST', headers, body: JSON.stringify({ requestId: args.requestId, text: args.text, kind: args.kind, status: args.status, durationMins: args.durationMins, startTime: normalizedStartTime, plannedDate: resolvedPlannedDate, jobId: args.jobId, locationText: args.locationText, lat: args.lat, lng: args.lng, notes: args.notes, participants: args.participants }) }));
+      const meetingData = await response.json().catch(() => ({}));
+      if (response.ok && normalizedStartTime) {
+        const stated = titleClockMinutes(args.text as string);
+        const actualClock = localClockForInstant(normalizedStartTime, args.timeZone as string);
+        const actual = Number(actualClock.slice(0, 2)) * 60 + Number(actualClock.slice(3, 5));
+        if (stated !== null && stated !== actual) {
+          meetingData.timeWarning = 'The text says ' + args.text.match(/\b(?:at\s*)?\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)/i)?.[0] + ' but startTime is ' + actualClock + '. Check which time is correct.';
+        }
+      }
+      return jsonRpc(rpc.id, { isError: !response.ok, content: [{ type: 'text', text: JSON.stringify(meetingData) }], structuredContent: meetingData });
     } else if (name === 'dokkit_create_trip') {
       const allowed = ['requestId','name','startDate','endDate','intent','confirmed'];
       const uuid = typeof args.requestId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(args.requestId);

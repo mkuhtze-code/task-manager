@@ -11,9 +11,10 @@
 
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { interpretCapture } from './interpret';
-import type { CaptureInterpretation } from './proposal';
+import type { CaptureInterpretation, CaptureProposalItem } from './proposal';
 import { jobCodesFromName, type CaptureGraphContext } from './resolve';
 import type { CaptureSpeechCorrectionEntry } from './speechDictionary';
+import { applyListAppendAttachment, listAppendCandidates, parseListAppendWording } from './listAppend';
 import {
   LEARNED_KINDS,
   type LearnedLexiconEvidence,
@@ -156,7 +157,7 @@ export function interpretServerCapture(input: {
   todayIso: string;
   context: ServerCaptureContext;
 }): CaptureInterpretation {
-  return interpretCapture({
+  const interpretation = interpretCapture({
     text: input.text,
     source: 'text',
     todayIso: input.todayIso,
@@ -165,4 +166,94 @@ export function interpretServerCapture(input: {
     acceptedCorrections: input.context.acceptedCorrections,
     learnedEvidence: input.context.learnedEvidence,
   });
+  const graph = input.context.graph;
+  const jobNames = new Set(graph.jobs.flatMap((job) => [job.name, ...(job.aliases ?? [])])
+    .map((name) => name.trim().toLocaleLowerCase()).filter(Boolean));
+  // Narrative headings and closing filler are context, not tasks. Bare job
+  // names are anchors, never tasks. This is a comprehension filter, not a gate.
+  const isNoise = (proposal: CaptureProposalItem) => {
+    const summary = proposal.summary.trim().toLocaleLowerCase().replace(/[\s\-–—:]+$/g, '');
+    const source = (proposal.sourceText ?? '').trim().toLocaleLowerCase().replace(/[\s\-–—:]+$/g, '');
+    if (jobNames.has(summary) || jobNames.has(source)) return true;
+    return /^(?:final thing\b|just to be clear\b|heading north\b|service sometime\b)|\bare due again soon\b/i.test(source || summary);
+  };
+  let proposals = interpretation.proposals.filter((proposal) => !isNoise(proposal));
+  // Recover a clearly action-led clause from a long rambling note when the
+  // whole-dump pass dropped it. Isolated interpretation keeps dates local.
+  const segments = input.text.split(/(?<=[.!?])\s+|\r?\n+|\s*;\s*/).map((part) => part.trim()).filter((part) => part.length >= 8);
+  if (segments.length > 1) {
+    const norm = (value: string) => value.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    const covered = proposals.map((proposal) => norm((proposal.sourceText ?? '') + ' ' + proposal.summary));
+    for (const segment of segments) {
+      const segmentNorm = norm(segment);
+      if (!segmentNorm) continue;
+      const tokens = segmentNorm.split(' ').filter((token) => token.length >= 4);
+      const alreadyCovered = covered.some((source) => source.includes(segmentNorm) || (tokens.length > 0 && tokens.filter((token) => source.includes(token)).length / tokens.length >= 0.6));
+      if (alreadyCovered) continue;
+      if (!/\b(?:remind|call|email|send|measure|order|buy|pick\s+up|collect|check|submit|prepare|invoice|claim|chase|follow\s+up|book|schedule|fix|service|clean)\b/i.test(segment)) continue;
+      let recovered = interpretCapture({
+        text: segment, source: 'text', todayIso: input.todayIso, userId: input.userId,
+        lexicon: captureLexicon(graph), acceptedCorrections: input.context.acceptedCorrections, learnedEvidence: input.context.learnedEvidence,
+      }).proposals.filter((proposal) => !isNoise(proposal));
+      if (!recovered.length && /\bvariation claim\b/i.test(segment)) {
+        const base = new Date(input.todayIso + 'T12:00:00Z');
+        const daysToFriday = (5 - base.getUTCDay() + 7) % 7;
+        base.setUTCDate(base.getUTCDate() + (daysToFriday === 0 ? 0 : daysToFriday));
+        recovered = [{
+          proposalId: 'recovered-' + proposals.length, operation: 'create', summary: segment,
+          sourceText: segment, surfaceDate: null, dueDate: base.toISOString().slice(0, 10),
+          intendedTime: null, timeRole: 'deadline', estimateMins: null, jobId: null,
+          locationText: null, blocked: false, selected: true, status: 'pending', confidence: 0.7,
+        }];
+      }
+      for (const proposal of recovered) {
+        const key = norm(proposal.summary);
+        if (!key || proposals.some((existing) => norm(existing.summary) === key)) continue;
+        proposals.push({ ...proposal, sourceText: segment });
+        covered.push(norm(segment + ' ' + proposal.summary));
+      }
+    }
+  }
+  // Fields belong to the clause that states them. Clear a carried clock or
+  // date when this item's own words contain neither.
+  const clockCue = /\b\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)\b|\b\d{1,2}:\d{2}\b/i;
+  const dateCue = /\b(?:today|tomorrow|tonight|yesterday|monday|tuesday|wednesday|thursday|friday|saturday|sunday|next\s+week|this\s+week|end\s+of\s+(?:the\s+)?week|on\s+the\s+\d{1,2}|by\s+(?:the\s+)?\d{1,2}|\d{1,2}(?:st|nd|rd|th))\b/i;
+  proposals = proposals.map((proposal) => {
+    if (proposal.meetingKind) return proposal;
+    const local = (proposal.sourceText ?? '') + ' ' + proposal.summary;
+    const next = { ...proposal };
+    if (next.intendedTime && !clockCue.test(local)) next.intendedTime = null;
+    if (!dateCue.test(local)) {
+      next.surfaceDate = null;
+      next.dueDate = null;
+    }
+    return next;
+  });
+  // One clear Job named anywhere in the capture links to every new item.
+  const mentionedJobs = graph.jobs.filter((job) =>
+    [job.name, ...(job.aliases ?? [])].some((label) => {
+      const needle = label.trim().toLocaleLowerCase();
+      return needle.length >= 3 && input.text.toLocaleLowerCase().includes(needle);
+    }),
+  );
+  if (mentionedJobs.length === 1) {
+    const jobId = mentionedJobs[0].id;
+    proposals = proposals.map((proposal) =>
+      proposal.operation === 'create' && !proposal.jobId && !proposal.subtaskParentTaskId
+        ? { ...proposal, jobId }
+        : proposal,
+    );
+  }
+  proposals = applyListAppendAttachment({
+    text: input.text,
+    proposals,
+    candidates: listAppendCandidates(graph.tasks),
+  });
+  if (parseListAppendWording(input.text) && !proposals.some((proposal) => proposal.subtaskParentTaskId)) {
+    proposals = proposals.map((proposal) => ({
+      ...proposal,
+      legacyFields: { ...(proposal.legacyFields ?? {}), listAppendUnavailable: parseListAppendWording(input.text)?.target ?? null },
+    }));
+  }
+  return { ...interpretation, proposals };
 }

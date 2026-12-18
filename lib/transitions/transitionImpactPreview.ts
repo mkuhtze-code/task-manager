@@ -92,9 +92,26 @@ export function previewWorkspaceDayChange(baseline: WorkspaceDayTransitionAssess
     return { transitionId: transition.id, before, after: transition, changed };
   }).filter((impact) => impact.changed);
 
+  const overlapCount = (items: typeof sequence) => {
+    let count = 0;
+    for (let i = 0; i < items.length; i += 1) {
+      const current = items[i];
+      if (typeof current.durationMins !== 'number') continue;
+      const end = current.startMinute + current.durationMins;
+      for (let j = i + 1; j < items.length; j += 1) {
+        if (items[j].startMinute >= end) break;
+        if (items[j].startMinute < end) count += 1;
+      }
+    }
+    return count;
+  };
+  const baselineCounts = countStatuses(baseline.transitions);
+  baselineCounts.conflict += overlapCount(baseline.sequence);
+  const projectedCounts = countStatuses(after);
+  projectedCounts.conflict += overlapCount(sequence);
   return {
     day: baseline.day, timeZone: baseline.timeZone, proposedChange: { ...change, targetId: changedId },
-    baselineStatusCounts: countStatuses(baseline.transitions), projectedStatusCounts: countStatuses(after),
+    baselineStatusCounts: baselineCounts, projectedStatusCounts: projectedCounts,
     impacts,
     sequence: sequence.map(({ id, kind, title, startMinute, durationMins, place, jobContext }) =>
       ({ id, kind, title, startMinute, durationMins, place, jobContext })),

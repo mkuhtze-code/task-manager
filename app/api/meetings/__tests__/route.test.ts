@@ -35,12 +35,14 @@ describe('meeting creation API', () => {
       eq: vi.fn(() => query),
       maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
       single: vi.fn().mockResolvedValue({ data: { id: 'meeting-1' }, error: null }),
+      order: vi.fn(() => query),
+      limit: vi.fn(() => query),
     };
     from.mockReturnValue(query);
   });
 
   it('accepts meetings:manage and marks the created record as Claude-originated', async () => {
-    const response = await POST(request({ text: 'Riverside inspection', durationMins: 60, requestId: 'a8d79a38-5205-4ca8-bcf9-611a043ac473' }));
+    const response = await POST(request({ text: 'Riverside inspection', durationMins: 60, plannedDate: '2026-12-03', requestId: 'a8d79a38-5205-4ca8-bcf9-611a043ac473' }));
     expect(response.status).toBe(200);
     expect(verifyUser).not.toHaveBeenCalled();
     expect(assertCanUseMeetings).toHaveBeenCalledWith('owner-1');
@@ -50,7 +52,7 @@ describe('meeting creation API', () => {
   });
 
   it('creates a typed appointment with an explicit tentative state', async () => {
-    const response = await POST(request({ text: 'Dentist', kind: 'appointment', status: 'tentative', requestId: 'a8d79a38-5205-4ca8-bcf9-611a043ac473' }));
+    const response = await POST(request({ text: 'Dentist', kind: 'appointment', status: 'tentative', plannedDate: '2026-12-03', requestId: 'a8d79a38-5205-4ca8-bcf9-611a043ac473' }));
     expect(response.status).toBe(200);
     const query = from.mock.results[0].value;
     expect(query.insert).toHaveBeenCalledWith(expect.objectContaining({ kind: 'appointment', status: 'tentative' }));
@@ -64,7 +66,7 @@ describe('meeting creation API', () => {
 
   it('recovers missing attendees when a meeting creation response is retried', async () => {
     const meeting = {
-      id: 'meeting-1', text: 'Riverside inspection', duration_mins: 60, start_time: null,
+      id: 'meeting-1', text: 'Riverside inspection', duration_mins: 60, start_time: null, planned_date: '2026-12-03',
       job_id: null, location_text: null, lat: null, lng: null, notes: null,
     };
     const meetingQuery: any = {
@@ -87,6 +89,7 @@ describe('meeting creation API', () => {
     const response = await POST(request({
       text: 'Riverside inspection',
       durationMins: 60,
+      plannedDate: '2026-12-03',
       participants: ['Ben', 'Sarah'],
       requestId: 'a8d79a38-5205-4ca8-bcf9-611a043ac473',
     }));
@@ -101,7 +104,7 @@ describe('meeting creation API', () => {
 
   it('rejects a meeting retry that conflicts with the persisted attendee list', async () => {
     const meeting = {
-      id: 'meeting-1', text: 'Riverside inspection', duration_mins: 60, start_time: null,
+      id: 'meeting-1', text: 'Riverside inspection', duration_mins: 60, start_time: null, planned_date: '2026-12-03',
       job_id: null, location_text: null, lat: null, lng: null, notes: null,
     };
     const meetingQuery: any = {
@@ -121,6 +124,7 @@ describe('meeting creation API', () => {
     const response = await POST(request({
       text: 'Riverside inspection',
       durationMins: 60,
+      plannedDate: '2026-12-03',
       participants: ['Sarah'],
       requestId: 'a8d79a38-5205-4ca8-bcf9-611a043ac473',
     }));

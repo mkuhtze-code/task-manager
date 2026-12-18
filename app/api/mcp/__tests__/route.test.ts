@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
-const {auth,readDay,stage,commit,createJob,createMeeting,createTrip,reviseTask,reviseTripTimezone,dbFrom}=vi.hoisted(()=>({auth:vi.fn(),readDay:vi.fn(),stage:vi.fn(),commit:vi.fn(),createJob:vi.fn(),createMeeting:vi.fn(),createTrip:vi.fn(),reviseTask:vi.fn(),reviseTripTimezone:vi.fn(),dbFrom:vi.fn()}));
+const {auth,readDay,stage,commit,createJob,createMeeting,createTrip,reviseTask,reviseTripTimezone,dbFrom,approveInbox}=vi.hoisted(()=>({auth:vi.fn(),readDay:vi.fn(),stage:vi.fn(),commit:vi.fn(),createJob:vi.fn(),createMeeting:vi.fn(),createTrip:vi.fn(),reviseTask:vi.fn(),reviseTripTimezone:vi.fn(),dbFrom:vi.fn(),approveInbox:vi.fn()}));
+vi.mock('@/lib/operations/operationalService', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/operations/operationalService')>();
+  return { ...actual, approveInboxProposals: (...args: unknown[]) => approveInbox(...args) };
+});
 vi.mock('@/lib/supabaseAdmin',()=>({supabaseAdmin:{from:(...args:unknown[])=>dbFrom(...args)}}));
 vi.mock('@/lib/claudeAuth',()=>({authenticateClaudeRequest:(...args:unknown[])=>auth(...args)}));
 vi.mock('@/app/api/claude/v1/day/route',()=>({GET:(...args:unknown[])=>readDay(...args)}));
@@ -439,6 +443,54 @@ describe('remote MCP transport',()=>{
   const response=await POST(request({jsonrpc:'2.0',id:7,method:'tools/call',params:{name:'dokkit_update_preferences',arguments:{timezone:'Pacific/Auckland'}}}));
   const body=await response.json();
   expect(body.error.code).toBe(-32602);
+ });
+ it('creates a day-only meeting with plannedDate and no default 60 minutes',async()=>{
+  createMeeting.mockResolvedValue(new Response(JSON.stringify({id:'meeting-day',planned_date:'2026-12-22',duration_mins:0}),{status:200,headers:{'content-type':'application/json'}}));
+  const response=await POST(request({jsonrpc:'2.0',id:50,method:'tools/call',params:{name:'dokkit_create_meeting',arguments:{text:'Day-only appointment',plannedDate:'2026-12-22',requestId:'7e57b5e4-3c6d-4c5b-8a2f-2e9c2a8f31c7',confirmed:true}}}));
+  const body=await response.json();
+  expect(body.result.isError).toBe(false);
+  const bodySent=await createMeeting.mock.calls[0][0].json();
+  expect(bodySent).toMatchObject({plannedDate:'2026-12-22',startTime:null});
+  expect(bodySent).not.toHaveProperty('durationMins');
+  expect(body.result.structuredContent.planned_date).toBe('2026-12-22');
+ });
+ it('rejects an undated meeting',async()=>{
+  const response=await POST(request({jsonrpc:'2.0',id:51,method:'tools/call',params:{name:'dokkit_create_meeting',arguments:{text:'No date',requestId:'7e57b5e4-3c6d-4c5b-8a2f-2e9c2a8f31c7',confirmed:true}}}));
+  const body=await response.json();
+  expect(body.result.isError).toBe(true);
+  expect(createMeeting).not.toHaveBeenCalled();
+ });
+ it('warns when the text clock disagrees with startTime',async()=>{
+  createMeeting.mockResolvedValue(new Response(JSON.stringify({id:'meeting-1'}),{status:200,headers:{'content-type':'application/json'}}));
+  const response=await POST(request({jsonrpc:'2.0',id:52,method:'tools/call',params:{name:'dokkit_create_meeting',arguments:{text:'MCP Test inspection at 3pm',startTime:'2026-12-22T09:00',timeZone:'Pacific/Auckland',requestId:'7e57b5e4-3c6d-4c5b-8a2f-2e9c2a8f31c7',impactReviewed:true,confirmed:true}}}));
+  const body=await response.json();
+  expect(body.result.structuredContent.timeWarning).toContain('09:00');
+ });
+ it('does not report committed when inbox commit only partially succeeds',async()=>{
+  approveInbox.mockResolvedValue({ batchId: '11111111-1111-4111-8111-111111111111', alreadyApproved: false, alreadyCommitted: false });
+  commit.mockResolvedValue(new Response(JSON.stringify({ status: 'partially_committed', committed: 1, message: 'Some items failed.' }), { status: 207, headers: { 'content-type': 'application/json' } }));
+  const batchQuery:any={select:vi.fn(()=>batchQuery),eq:vi.fn(()=>batchQuery),maybeSingle:vi.fn().mockResolvedValue({data:{id:'11111111-1111-4111-8111-111111111111',status:'approved',proposals:[]},error:null})};
+  dbFrom.mockImplementation(()=>batchQuery);
+  const result=await POST(request({jsonrpc:'2.0',id:53,method:'tools/call',params:{name:'dokkit_approve_inbox_proposals',arguments:{batchId:'11111111-1111-4111-8111-111111111111',expectedUpdatedAt:'2026-12-05T00:00:00.000Z',proposalIds:['p-1'],confirmed:true}}}));
+  const body=await result.json();
+  expect(body.result.structuredContent).toMatchObject({ approved: true, committed: false });
+  expect(body.result.isError).toBe(true);
+ });
+ it('filters list_tasks by date and status',async()=>{
+  const tasks:any={select:vi.fn(()=>tasks),eq:vi.fn(()=>tasks),order:vi.fn(()=>tasks),limit:vi.fn().mockResolvedValue({data:[
+   {id:'t1',text:'On day',status:'pending',surface_date:'2026-12-20',due_date:'2026-12-20',intended_time:'14:00'},
+   {id:'t2',text:'Carried',status:'pending',surface_date:'2026-12-19',due_date:null,intended_time:'09:00'},
+   {id:'t3',text:'Undated',status:'pending',surface_date:null,due_date:null},
+   {id:'t4',text:'Tomorrow',status:'pending',surface_date:'2026-12-21',due_date:'2026-12-21'},
+   {id:'t5',text:'Done today',status:'done',surface_date:'2026-12-20',due_date:null,completed_at:'2026-12-20T01:00:00.000Z'},
+  ],error:null})};
+  tasks.maybeSingle=vi.fn().mockResolvedValue({data:{timezone:'Pacific/Auckland'},error:null});
+  dbFrom.mockImplementation((table:string)=>tasks);
+  const response=await POST(request({jsonrpc:'2.0',id:54,method:'tools/call',params:{name:'dokkit_list_tasks',arguments:{date:'2026-12-20',timeZone:'Pacific/Auckland'}}}));
+  const body=await response.json();
+  expect(body.result.structuredContent.tasks.map((t:any)=>t.id)).toEqual(['t1','t2']);
+  const done=await POST(request({jsonrpc:'2.0',id:55,method:'tools/call',params:{name:'dokkit_list_tasks',arguments:{date:'2026-12-20',status:'done',timeZone:'Pacific/Auckland'}}}));
+  expect((await done.json()).result.structuredContent.tasks.map((t:any)=>t.id)).toEqual(['t5']);
  });
  it('rejects malformed recovery candidates before loading Trip data',async()=>{
   auth.mockResolvedValue({ok:true,userId:'user-1',tokenId:'token-1',scopes:['travel:read']});

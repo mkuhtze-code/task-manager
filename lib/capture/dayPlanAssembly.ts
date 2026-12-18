@@ -391,8 +391,9 @@ function mergeFacets(
 
   if (anchor.surfaceDate && !isDeadline) next.surfaceDate = next.surfaceDate ?? anchor.surfaceDate;
   if (anchor.dueDate) next.dueDate = isDeadline ? anchor.dueDate : next.dueDate ?? anchor.dueDate;
-  if (anchor.surfaceDate && isDeadline) next.dueDate = anchor.surfaceDate;
-  if (anchor.intendedTime) next.intendedTime = anchor.intendedTime;
+  if (anchor.surfaceDate && isDeadline && !next.dueDate) next.dueDate = anchor.surfaceDate;
+  // Never move a time that the action already owns. An anchor only fills a gap.
+  if (anchor.intendedTime && !next.intendedTime) next.intendedTime = anchor.intendedTime;
 
   const dayOfMonth = explicitDayOfMonth(source, todayIso);
   if (dayOfMonth) {

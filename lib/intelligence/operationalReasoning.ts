@@ -272,6 +272,13 @@ function buildV3DayReasoning(
 
   const openTasks = input.snapshot.slices.tasks.items
     .filter((task) => task.status !== 'done')
+    .filter((task) => {
+      const surface = task.surfaceDate?.slice(0, 10) ?? null;
+      const due = task.dueDate?.slice(0, 10) ?? null;
+      if (surface && surface > input.day) return false;
+      if (due && due > input.day) return false;
+      return true;
+    })
     .map(snapshotTaskToTask);
   const plan = buildLiveDayPlan({
     now: toLocalCivilTime(input.now),
@@ -393,6 +400,25 @@ export function wallClockMinutes(date: Date): number {
   return date.getUTCHours() * 60 + date.getUTCMinutes();
 }
 
+/** Convert a UTC-field wall clock in a zone to its real UTC instant. */
+function wallClockToRealIso(date: Date, timeZone: string): string {
+  const target = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(), date.getUTCHours(), date.getUTCMinutes(), date.getUTCSeconds());
+  let guess = target;
+  try {
+    const formatter = new Intl.DateTimeFormat('en-CA', {
+      timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+    });
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      const parts = Object.fromEntries(formatter.formatToParts(new Date(guess)).filter((part) => part.type !== 'literal').map((part) => [part.type, part.value]));
+      const correction = target - Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day), Number(parts.hour), Number(parts.minute), Number(parts.second));
+      guess += correction;
+      if (correction === 0) break;
+    }
+  } catch { /* keep the input instant */ }
+  return new Date(guess).toISOString();
+}
+
 /**
  * Assemble one read-only operational reasoning result from one snapshot.
  * Same snapshot + same inputs ⇒ byte-identical output.
@@ -446,7 +472,7 @@ export function buildOperationalReasoning(
     timeZone: input.timeZone,
     // A reasoning result must say when it was assembled. The caller supplies
     // the clock; this module never reads one on its own.
-    asOf: input.now ? input.now.toISOString() : new Date(0).toISOString(),
+    asOf: input.now ? wallClockToRealIso(input.now, input.timeZone) : new Date(0).toISOString(),
     operationalAssessment: assessment,
     v3Day,
     domains,
