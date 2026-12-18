@@ -41,6 +41,8 @@ export type CaptureProposalItem = {
   sourceText?: string;
   /** Initial notes shown in the task Info section; edited by the owner. */
   info?: string | null;
+  /** Explicit task priority from a confirmed revision: 0 none, 1 low, 2 normal, 3 high. */
+  priority?: number | null;
   surfaceDate?: string | null;
   dueDate?: string | null;
   intendedTime?: string | null;

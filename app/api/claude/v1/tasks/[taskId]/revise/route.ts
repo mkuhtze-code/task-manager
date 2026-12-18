@@ -48,7 +48,7 @@ export async function POST(request: NextRequest, context: Context) {
   }
 
   const changes = body.changes as Record<string, unknown>;
-  const allowed = ['text','estimateMins','surfaceDate','dueDate','intendedTime','timeRole','locationText','jobId','triggerCondition'];
+  const allowed = ['text','estimateMins','surfaceDate','dueDate','intendedTime','timeRole','locationText','jobId','triggerCondition','priority'];
   if (!Object.keys(changes).length || Object.keys(changes).some((key) => !allowed.includes(key))) {
     return NextResponse.json({ error: 'Changes must contain only supported task fields.' }, { status: 400 });
   }
@@ -78,6 +78,9 @@ export async function POST(request: NextRequest, context: Context) {
   if ('jobId' in changes && changes.jobId !== null && (typeof changes.jobId !== 'string' || !/^[0-9a-f-]{36}$/i.test(changes.jobId))) {
     return NextResponse.json({ error: 'jobId must be a valid id or null.' }, { status: 400 });
   }
+  if ('priority' in changes && changes.priority !== null && (!Number.isInteger(changes.priority) || Number(changes.priority) < 0 || Number(changes.priority) > 3)) {
+    return NextResponse.json({ error: 'priority must be an integer from 0 to 3.' }, { status: 400 });
+  }
 
   const canonicalChanges = Object.fromEntries(Object.keys(changes).sort().map((key) => [key, changes[key]]));
   const rawText = JSON.stringify({ taskId, expectedUpdatedAt: body.expectedUpdatedAt, changes: canonicalChanges });
@@ -99,7 +102,7 @@ export async function POST(request: NextRequest, context: Context) {
   }
 
   const { data: task, error: taskError } = await supabaseAdmin.from('tasks')
-    .select('id,text,status,updated_at,estimate_mins,surface_date,due_date,intended_time,time_role,location_text,job_id,trigger_condition')
+    .select('id,text,status,updated_at,estimate_mins,surface_date,due_date,intended_time,time_role,location_text,job_id,trigger_condition,priority')
     .eq('id', taskId).eq('user_id', auth.userId).maybeSingle();
   if (taskError) return NextResponse.json({ error: 'Could not load the task for revision.' }, { status: 503 });
   if (!task) return NextResponse.json({ error: 'Task not found in this workspace.' }, { status: 404 });
@@ -118,6 +121,7 @@ export async function POST(request: NextRequest, context: Context) {
     locationText: task.location_text,
     jobId: task.job_id,
     triggerCondition: task.trigger_condition,
+    priority: task.priority ?? 0,
   };
   const requestedValuesMatch = Object.entries(changes).every(([field, value]) =>
     currentValues[field] === (field === 'text' && typeof value === 'string' ? value.trim() : value)
@@ -156,6 +160,7 @@ export async function POST(request: NextRequest, context: Context) {
     jobId: jobId as string | null,
     locationText: value('locationText', task.location_text) as string | null,
     triggerCondition: value('triggerCondition', task.trigger_condition) as string | null,
+    ...('priority' in changes ? { priority: changes.priority === null ? 0 : changes.priority as number } : {}),
     blocked: false,
     selected: true,
     status: 'pending',

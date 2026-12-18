@@ -257,6 +257,7 @@ export async function POST(request: NextRequest, context: Context) {
           location_text: overrides.locationText,
           job_id: overrides.jobId,
           ...(overrides.info !== undefined ? { info: overrides.info } : {}),
+          ...(overrides.priority !== undefined ? { priority: overrides.priority ?? 0 } : {}),
         };
         let updateQuery = supabaseAdmin.from('tasks')
           .update(patch).eq('id', overrides.updateTaskId).eq('user_id', userId)
@@ -270,12 +271,13 @@ export async function POST(request: NextRequest, context: Context) {
         // a retry arrives with the old expectedUpdatedAt. Verify the requested
         // end state before reporting a concurrency conflict.
         const { data: current, error: currentError } = await supabaseAdmin.from('tasks')
-          .select('id,text,info,estimate_mins,surface_date,due_date,intended_time,time_role,trigger_condition,location_text,job_id')
+          .select('id,text,info,priority,estimate_mins,surface_date,due_date,intended_time,time_role,trigger_condition,location_text,job_id')
           .eq('id', overrides.updateTaskId).eq('user_id', userId).maybeSingle();
         if (currentError) throw new Error(currentError.message);
         const alreadyApplied = !!current &&
           current.text === patch.text &&
           (overrides.info === undefined || current.info === overrides.info) &&
+          (overrides.priority === undefined || (current.priority ?? 0) === (overrides.priority ?? 0)) &&
           current.estimate_mins === patch.estimate_mins &&
           current.surface_date === patch.surface_date &&
           current.due_date === patch.due_date &&
@@ -320,6 +322,7 @@ export async function POST(request: NextRequest, context: Context) {
         source_email_summary: sourceEmail?.summary || null,
         source_email_body: sourceEmail?.readableBody || null,
         job_id: overrides.jobId,
+        priority: overrides.priority ?? 0,
         original_input: overrides.originalInput,
         time_role: overrides.timeRole,
         trigger_condition: overrides.triggerCondition,

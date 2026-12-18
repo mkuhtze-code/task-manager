@@ -256,7 +256,7 @@ export async function reviseJob(
 
 export async function reviseMeeting(
   userId: string,
-  input: { meetingId: string; expectedUpdatedAt: string; changes: { text?: string; kind?: 'appointment' | 'meeting' | 'call' | 'inspection' | 'event' | 'booking' | 'other'; status?: 'scheduled' | 'tentative' | 'completed' | 'cancelled' | 'no_show'; durationMins?: number; startAt?: string | null; jobId?: string | null; locationText?: string | null; lat?: number | null; lng?: number | null; notes?: string | null; summary?: string | null } },
+  input: { meetingId: string; expectedUpdatedAt: string; changes: { text?: string; kind?: 'appointment' | 'meeting' | 'call' | 'inspection' | 'event' | 'booking' | 'other'; status?: 'scheduled' | 'tentative' | 'completed' | 'cancelled' | 'no_show'; durationMins?: number; startAt?: string | null; plannedDate?: string | null; jobId?: string | null; locationText?: string | null; lat?: number | null; lng?: number | null; notes?: string | null; summary?: string | null } },
   db: DbClient = supabaseAdmin,
 ) {
   if (!validTimestamp(input.expectedUpdatedAt)) reject('expectedUpdatedAt must be the timestamp returned by dokkit_list_meetings.');
@@ -281,6 +281,20 @@ export async function reviseMeeting(
   if (changes.startAt !== undefined) {
     if (changes.startAt !== null && (!validTimestamp(changes.startAt) || !/(?:Z|[+-]\d{2}:\d{2})$/i.test(changes.startAt))) reject('startAt must be an ISO timestamp with an explicit timezone or null.');
     patch.start_time = changes.startAt;
+  }
+  if (changes.plannedDate !== undefined) {
+    if (changes.plannedDate !== null && !validDateValue(changes.plannedDate)) reject('plannedDate must be a valid YYYY-MM-DD date or null.');
+    patch.planned_date = changes.plannedDate;
+  }
+  if (changes.startAt !== undefined || changes.plannedDate !== undefined || changes.durationMins !== undefined) {
+    const { data: current, error: currentError } = await db.from('meetings').select('start_time,planned_date,duration_mins')
+      .eq('id', input.meetingId).eq('user_id', userId).maybeSingle();
+    if (currentError) throw currentError;
+    if (!current) reject('Meeting not found in this workspace.');
+    const effectiveStart = 'start_time' in patch ? patch.start_time : current.start_time;
+    const effectivePlanned = 'planned_date' in patch ? patch.planned_date : current.planned_date;
+    if (!effectiveStart && !effectivePlanned) reject('A meeting needs a date. Supply startTime with timeZone, or plannedDate.');
+    if (!effectiveStart && changes.durationMins === undefined) patch.duration_mins = 0;
   }
   if (changes.jobId !== undefined) {
     if (!validateJobLink(changes.jobId)) reject('jobId must be a valid Job id or null.');
