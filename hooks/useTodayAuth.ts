@@ -11,6 +11,33 @@ import {
 } from '@/lib/auth/redirectUrls';
 
 /**
+ * Turn a Supabase auth error into a short message a person can act on.
+ * Raw server text such as "Signups not allowed for this instance" or
+ * "Error sending confirmation email" is confusing on the login card.
+ */
+export function describeAuthError(
+  error: { message?: string } | null | undefined,
+  fallback: string
+): string {
+  const message = error?.message?.trim() ?? '';
+  if (!message) return fallback;
+  const lower = message.toLowerCase();
+  if (lower.includes('invalid login credentials')) {
+    return 'Email or password is not correct.';
+  }
+  if (lower.includes('email not confirmed')) {
+    return 'Confirm your email first. Check your inbox for the link.';
+  }
+  if (lower.includes('signups not allowed') || lower.includes('signup_disabled')) {
+    return 'New sign-ups are closed right now. Please contact support@dokkit.space.';
+  }
+  if (lower.includes('email')) {
+    return 'Could not send a sign-in link. Check the email address and try again.';
+  }
+  return `${fallback} (${message})`;
+}
+
+/**
  * Today auth UX: session comes from AuthProvider (layout boundary).
  * Form state for AuthScreen stays here so non-Today surfaces stay lean.
  *
@@ -40,48 +67,97 @@ export function useTodayAuth(options: { returnPath?: string } = {}) {
   async function signInWithPassword(e: FormEvent) {
     e.preventDefault();
     setSignInError('');
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) setSignInError(error.message);
+    try {
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) setSignInError(describeAuthError(error, 'Could not sign in.'));
+    } catch (error) {
+      setSignInError(describeAuthError(error as { message?: string }, 'Could not sign in. Check your connection and try again.'));
+    }
+  }
+
+  async function signUpWithPassword(e: FormEvent) {
+    e.preventDefault();
+    setSignInError('');
+    try {
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: { emailRedirectTo: getAppRedirectUrl(window.location.origin, returnPath) },
+      });
+      if (error) {
+        setSignInError(describeAuthError(error, 'Could not create your account.'));
+        return;
+      }
+      // If email confirmation is required, no session comes back yet.
+      if (!data.session) {
+        setSignInError('Check your email to confirm your account, then sign in.');
+      }
+    } catch (error) {
+      setSignInError(
+        describeAuthError(error as { message?: string }, 'Could not create your account. Check your connection and try again.')
+      );
+    }
   }
 
   async function handleForgotPassword(e: FormEvent) {
     e.preventDefault();
     setSignInError('');
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: getPasswordRecoveryRedirectUrl(window.location.origin),
-    });
-    if (error) {
-      setSignInError(error.message);
-      return;
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: getPasswordRecoveryRedirectUrl(window.location.origin),
+      });
+      if (error) {
+        setSignInError(
+          describeAuthError(error, 'Could not send a reset email. Check the email address and try again.')
+        );
+        return;
+      }
+      setForgotPasswordSent(true);
+    } catch (error) {
+      setSignInError(
+        describeAuthError(error as { message?: string }, 'Could not send a reset email. Check your connection and try again.')
+      );
     }
-    setForgotPasswordSent(true);
   }
 
   async function handleMagicLink(e: FormEvent) {
     e.preventDefault();
     setSignInError('');
-    const { error } = await supabase.auth.signInWithOtp({
-      email,
-      options: { emailRedirectTo: getAppRedirectUrl(window.location.origin, returnPath) },
-    });
-    if (error) {
+    try {
+      const { error } = await supabase.auth.signInWithOtp({
+        email,
+        options: { emailRedirectTo: getAppRedirectUrl(window.location.origin, returnPath) },
+      });
+      if (error) {
+        setSignInError(
+          describeAuthError(error, 'Could not send a sign-in link. Please check the email address and try again.')
+        );
+        return;
+      }
+      setMagicLinkSent(true);
+    } catch (error) {
       setSignInError(
-        'Could not send a sign-in link. Please check the email address and try again.'
+        describeAuthError(error as { message?: string }, 'Could not send a sign-in link. Check your connection and try again.')
       );
-      return;
     }
-    setMagicLinkSent(true);
   }
 
   async function signInWithGoogle() {
     setSigningInWithGoogle(true);
     setSignInError('');
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: getAppRedirectUrl(window.location.origin, returnPath) },
-    });
-    if (error) {
-      setSignInError('Failed to sign in with Google.');
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: getAppRedirectUrl(window.location.origin, returnPath) },
+      });
+      if (error) {
+        setSignInError(describeAuthError(error, 'Failed to sign in with Google.'));
+        setSigningInWithGoogle(false);
+      }
+    } catch (error) {
+      setSignInError(
+        describeAuthError(error as { message?: string }, 'Failed to sign in with Google. Check your connection and try again.')
+      );
       setSigningInWithGoogle(false);
     }
   }
@@ -107,6 +183,7 @@ export function useTodayAuth(options: { returnPath?: string } = {}) {
     setShowForgotPassword,
     signingInWithGoogle,
     signInWithPassword,
+    signUpWithPassword,
     handleForgotPassword,
     handleMagicLink,
     signInWithGoogle,

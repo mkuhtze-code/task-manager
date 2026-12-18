@@ -35,6 +35,7 @@ export default function Home() {
     setShowForgotPassword,
     signingInWithGoogle,
     signInWithPassword,
+    signUpWithPassword,
     handleForgotPassword,
     handleMagicLink,
     signInWithGoogle,
@@ -77,6 +78,7 @@ export default function Home() {
         password={password}
         setPassword={setPassword}
         onPasswordSignIn={signInWithPassword}
+        onPasswordSignUp={signUpWithPassword}
         onForgotPassword={handleForgotPassword}
         forgotPasswordSent={forgotPasswordSent}
         setForgotPasswordSent={setForgotPasswordSent}
