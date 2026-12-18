@@ -63,6 +63,8 @@ export function AuthScreen(props: {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.com"
+                  autoComplete="email"
+                  inputMode="email"
                   required
                 />
               </label>
@@ -73,6 +75,7 @@ export function AuthScreen(props: {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Password"
+                  autoComplete="current-password"
                   required
                 />
               </label>
@@ -123,6 +126,8 @@ export function AuthScreen(props: {
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="you@example.com"
+                      autoComplete="email"
+                      inputMode="email"
                       required
                     />
                   </label>
@@ -181,6 +186,8 @@ export function AuthScreen(props: {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@example.com"
+                    autoComplete="email"
+                    inputMode="email"
                     required
                   />
                 </label>

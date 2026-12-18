@@ -28,7 +28,7 @@ describe('onboarding profile defaults', () => {
 
     expect(defaults.softCostScale).toBeGreaterThan(1);
     expect(defaults.sameDayProtection).toBe('high');
-    expect(defaults.summaryLines.some((line) => line.includes('estimate floor'))).toBe(true);
+    expect(defaults.summaryLines.some((line) => line.includes('more time allowed'))).toBe(true);
   });
 
   it('uses interruption load and a simplicity preference', () => {

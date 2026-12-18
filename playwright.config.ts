@@ -249,6 +249,13 @@ export default defineConfig({
       metadata: { theme: 'light', viewport: 'responsive' },
       use: { viewport: { width: 1440, height: 900 } },
     },
+    // Onboarding: full welcome-to-Today path on phone and desktop, light and dark.
+    {
+      name: 'onboarding',
+      testMatch: /onboarding\.spec\.ts/,
+      metadata: { theme: 'light', viewport: 'responsive' },
+      use: { viewport: { width: 1440, height: 900 } },
+    },
   ],
   webServer: process.env.VISUAL_BASE_URL
     ? undefined

@@ -7,39 +7,45 @@
    safest possible default. */
 
 .welcome-page {
-  --w-paper: #f1efe6;
-  --w-paper-raised: #ffffff;
-  --w-ink: #14181c;
-  --w-ink-hover: #262d33;
-  --w-ink-soft: #55636b;
-  --w-ink-faint: #93a3ab;
-  --w-line: #ddd7c6;
+  /* Shared app tokens: one light palette, one dark palette, one action colour. */
+  --w-paper: var(--paper);
+  --w-paper-raised: var(--surface);
+  --w-ink: var(--ink);
+  --w-ink-hover: color-mix(in srgb, var(--ink) 86%, var(--steel));
+  --w-ink-soft: var(--ink-muted);
+  --w-ink-faint: color-mix(in srgb, var(--ink-muted) 72%, transparent);
+  --w-line: var(--line);
 
-  --w-steel: #2451d4;
-  --w-steel-dark: #1a3aa0;
-  --w-steel-wash: #e4e9fb;
+  --w-steel: var(--steel);
+  --w-steel-dark: color-mix(in srgb, var(--steel) 78%, var(--ink));
+  --w-steel-wash: color-mix(in srgb, var(--steel) 12%, var(--surface));
 
-  --w-signature: #6d28d9;
-  --w-signature-wash: #efe6fb;
-  --w-signature-light: #c4a6f5;
+  --w-signature: var(--steel);
+  --w-signature-wash: color-mix(in srgb, var(--steel) 12%, var(--surface));
+  --w-signature-light: color-mix(in srgb, var(--steel) 60%, white);
 
   --w-moss: #15803d;
-  --w-moss-bg: #dcf1e2;
+  --w-moss-bg: color-mix(in srgb, #15803d 12%, var(--surface));
 
-  --w-hazard: #dc2626;
-  --w-hazard-bg: #fbe4e4;
+  --w-hazard: var(--danger);
+  --w-hazard-bg: color-mix(in srgb, var(--danger) 10%, var(--surface));
 
   --w-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 
-  background: var(--w-paper);
-  color: var(--w-ink);
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
 }
 
+.welcome-page :where(a, button, input, textarea):focus-visible {
+  outline: 2px solid var(--steel);
+  outline-offset: 2px;
+}
+
 .welcome-page .mono {
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 
@@ -113,7 +119,7 @@
 }
 
 .w-hero-eyebrow {
-  font-family: 'Space Mono', ui-monospace, monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -175,12 +181,12 @@
 }
 
 .w-btn-primary {
-  background: var(--w-ink);
-  color: var(--w-paper);
+  background: var(--w-steel);
+  color: #fff;
 }
 
 .w-btn-primary:hover {
-  background: var(--w-ink-hover);
+  background: color-mix(in srgb, var(--w-steel) 88%, var(--ink));
 }
 
 .w-btn-ghost {
@@ -209,14 +215,14 @@
 .rail-demo {
   background: var(--w-paper-raised);
   color: var(--w-ink);
-  border-radius: 18px;
+  border-radius: var(--radius-lg);
   border: 1px solid var(--w-line);
   padding: 28px 24px 20px;
   margin: 0 auto;
   max-width: 460px;
   position: relative;
   overflow: hidden;
-  box-shadow: 0 2px 8px rgba(20, 24, 28, 0.06), 0 20px 48px rgba(20, 24, 28, 0.1);
+  box-shadow: var(--elevation-paper);
   text-align: left;
   animation: w-pop-in 0.6s var(--w-spring) 0.24s both;
 }
@@ -242,12 +248,12 @@
   font-size: 32px;
   font-weight: 900;
   letter-spacing: -0.02em;
-  text-shadow: 0 0 18px rgba(36, 81, 212, 0.25);
   min-width: 5.5ch;
+  font-variant-numeric: tabular-nums;
 }
 
 .rail-demo-label {
-  font-family: 'Space Mono', ui-monospace, monospace;
+  font-family: var(--font-mono);
   font-size: 10px;
   font-weight: 700;
   text-transform: uppercase;
@@ -529,10 +535,10 @@
 
 .w-mockup-screen {
   background: var(--w-paper);
-  border: 8px solid var(--w-ink);
+  border: 8px solid var(--today-hero-bg);
   border-radius: 20px;
   padding: 16px 13px;
-  box-shadow: 0 20px 40px rgba(20, 24, 28, 0.18);
+  box-shadow: var(--elevation-paper);
   transform: rotate(-2deg);
   transition: transform 0.4s var(--w-spring);
 }
@@ -579,7 +585,7 @@
   font-size: 15px;
   font-weight: 800;
   letter-spacing: -0.02em;
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-family: var(--font-mono);
 }
 
 .w-mock-compare-label {
@@ -615,7 +621,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  background: white;
+  background: var(--surface);
   border-radius: 8px;
   padding: 8px 10px;
   margin-bottom: 6px;
@@ -709,7 +715,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: white;
+  background: var(--surface);
   border-radius: 8px;
   padding: 8px 10px;
   margin-bottom: 6px;
@@ -761,7 +767,7 @@
 }
 
 .w-form-field > span {
-  font-family: 'Space Mono', ui-monospace, monospace;
+  font-family: var(--font-mono);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -784,7 +790,7 @@
 
 .w-request-form input:disabled {
   border-color: var(--w-line);
-  background: #eae6d8;
+  background: color-mix(in srgb, var(--paper) 82%, var(--ink) 8%);
   color: var(--w-ink-soft);
   cursor: not-allowed;
   opacity: 0.72;
@@ -793,7 +799,7 @@
 .w-request-form input[type='email']:focus {
   outline: none;
   border-color: var(--w-steel);
-  box-shadow: 0 0 0 3px rgba(36, 81, 212, 0.18);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--steel) 22%, transparent);
 }
 
 .w-form-checkbox {
@@ -891,7 +897,7 @@
 }
 
 .w-principles-strip span {
-  font-family: 'Space Mono', ui-monospace, monospace;
+  font-family: var(--font-mono);
   font-size: 10.5px;
   font-weight: 700;
   text-transform: uppercase;
@@ -1005,7 +1011,7 @@
   font-size: 9px;
   font-weight: 700;
   color: var(--w-hazard);
-  background: white;
+  background: var(--surface);
   padding: 2px 7px;
   border-radius: 6px;
   flex-shrink: 0;
@@ -1054,8 +1060,8 @@
    as a pair rather than reading as two unrelated ideas. */
 
 .w-dark-panel {
-  background: var(--w-ink);
-  color: var(--w-paper);
+  background: var(--today-hero-bg);
+  color: var(--today-hero-ink);
   width: 100vw;
   margin-left: calc(50% - 50vw);
   margin-right: calc(50% - 50vw);
@@ -1070,21 +1076,21 @@
 
 .w-dark-panel .w-hero-eyebrow,
 .w-dark-panel .w-section-eyebrow {
-  color: var(--w-signature-light);
+  color: var(--today-hero-glow);
 }
 
 .w-dark-panel h1,
 .w-dark-panel h2 {
-  color: var(--w-paper);
+  color: var(--today-hero-ink);
 }
 
 .w-dark-panel .w-hero-sub,
 .w-dark-panel .w-section-lead {
-  color: rgba(241, 239, 230, 0.78);
+  color: var(--today-hero-muted);
 }
 
 .w-dark-panel .w-section-note {
-  color: rgba(241, 239, 230, 0.6);
+  color: var(--today-hero-muted);
 }
 
 .w-dark-panel .w-waiting-pill {
@@ -1104,17 +1110,17 @@
 }
 
 .w-dark-panel .w-btn-primary {
-  background: var(--w-paper);
-  color: var(--w-ink);
+  background: var(--w-steel);
+  color: #fff;
 }
 
 .w-dark-panel .w-btn-primary:hover {
-  background: #ffffff;
+  background: color-mix(in srgb, var(--w-steel) 88%, #fff);
 }
 
 .w-dark-panel .w-btn-ghost {
-  border-color: var(--w-paper);
-  color: var(--w-paper);
+  border-color: var(--today-hero-ink);
+  color: var(--today-hero-ink);
 }
 
 .w-dark-panel .w-btn-ghost:hover {
@@ -1122,7 +1128,7 @@
 }
 
 .w-section-eyebrow {
-  font-family: 'Space Mono', ui-monospace, monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -1263,13 +1269,13 @@
 }
 
 .w-compare-old {
-  background: #eae6d8;
+  background: color-mix(in srgb, var(--paper) 82%, var(--ink) 8%);
   border: 1px dashed var(--w-line);
 }
 
 .w-compare-new {
   background: var(--w-paper-raised);
-  box-shadow: 0 2px 6px rgba(20, 24, 28, 0.08);
+  box-shadow: var(--elevation-paper);
   opacity: 0;
   transform: translateY(14px) scale(0.97);
   transition: opacity 0.6s var(--w-spring) 0.1s, transform 0.6s var(--w-spring) 0.1s;
@@ -1382,7 +1388,7 @@
   gap: 6px;
   background: var(--w-hazard-bg);
   color: var(--w-hazard);
-  font-family: 'Space Mono', ui-monospace, monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;

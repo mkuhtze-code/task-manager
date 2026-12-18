@@ -177,6 +177,7 @@ The recursive repository tree also contains route/component-local stylesheets. T
 | `app/today-day-header.css` | Not imported; duplicate Today day-header selectors already exist in imported `today-header.css` | **Deleted in C0 batch 4** |
 | `app/ux-route-intent.css` | Not imported; its `task-travel-pref` / `task-travel-seg` selectors have no component markup references | **Deleted in C0 batch 2** |
 | `components/instrument/CutLineBadge.css` | Component-local; trace import before deciding |
+| `components/onboarding.css` | Component-local; imported only by `components/OnboardingScreen.tsx` |
 | `components/today/today-period-board.css` | Component-local at root C0 completion; deleted in Today C0 follow-up PR #452 |
 
 ## Duplicate concepts and cascade debt

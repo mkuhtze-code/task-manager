@@ -120,32 +120,32 @@ function buildSummaryLines(
   const lines: string[] = [];
 
   if (flags.jobsEmphasis === 'heavy') {
-    lines.push('Jobs are prominent in your workspace, suited to work that spans sites or multiple days.');
+    lines.push('Jobs are front and centre for site-based work.');
   } else if (flags.jobsEmphasis === 'medium') {
-    lines.push('Jobs are easy to reach when a piece of work needs its own context.');
+    lines.push('Jobs are easy to reach when work needs its own place.');
   } else if (flags.jobsEmphasis === 'off') {
-    lines.push('The workspace starts task-first, without pushing project structure.');
+    lines.push('Starts task-first. Jobs stay out of the way.');
   } else {
-    lines.push('Jobs remain available without taking over the workspace.');
+    lines.push('Jobs are there when you need them.');
   }
 
   if (flags.highTravel) {
-    lines.push('Travel-aware ordering is enabled so locations matter when arranging the day.');
+    lines.push('Places and travel shape the order of your day.');
   }
   if (flags.highMeetings) {
-    lines.push('Meetings receive stronger visual emphasis in the workspace.');
+    lines.push('Meetings stand out and count toward your day.');
   }
 
   if (flags.sameDayProtection === 'high') {
-    lines.push('Same-day work starts with stronger protection; flexible work can still move.');
+    lines.push('Same-day work is protected first.');
   } else if (flags.sameDayProtection === 'low') {
-    lines.push('The starting carry preference is flexible, so unfinished work can move forward cleanly.');
+    lines.push('Unfinished work moves to the next work day easily.');
   } else {
-    lines.push('The starting carry preference is balanced between same-day and flexible work.');
+    lines.push('A balance: some work stays, some moves.');
   }
 
   if (flags.softCostScale > 1) {
-    lines.push('Untimed tasks start with a larger estimate floor, reflecting the workload and interruptions you described.');
+    lines.push('Untimed tasks start with a little more time allowed.');
   }
 
   return lines.slice(0, 4);
@@ -153,11 +153,11 @@ function buildSummaryLines(
 /** Short label for the confirmation header. */
 export function getOnboardingHeadline(answers: OnboardingAnswers): string {
   const map: Record<UserRole, string> = {
-    professional: 'Here’s how Dokkit is set up for your work',
-    student: 'Here’s how Dokkit is set up for study',
-    knowledge_worker: 'Here’s how Dokkit is set up for you',
-    personal: 'Here’s how Dokkit is set up for you',
-    other: 'Here’s how Dokkit is set up for you',
+    professional: 'Your setup is ready for work',
+    student: 'Your setup is ready for study',
+    knowledge_worker: 'Your setup is ready',
+    personal: 'Your setup is ready',
+    other: 'Your setup is ready',
   };
   return map[answers.role] ?? map.other;
 }
