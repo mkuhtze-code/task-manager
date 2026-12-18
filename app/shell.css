@@ -1484,3 +1484,89 @@ body[data-gear-open="true"] .surface-capture-fab {
     overflow-wrap: anywhere;
   }
 }
+
+/* Batch 7 — Travel audit: desktop register, trip navigator and inspector controls. */
+.desk-travel-register__create,
+.desk-travel-register__search input,
+.desk-travel-register__filters button,
+.desk-travel-register__item,
+.desk-travel-overview__section a,
+.desk-trip-navigator__heading > a,
+.desk-trip-navigator__days button,
+.desk-trip-inspector__stop,
+.desk-trip-inspector__actions button {
+  min-height: 44px;
+}
+.desk-travel-register__create { display: inline-flex; align-items: center; justify-content: center; }
+.desk-travel-register__filters button { padding: 8px 10px; }
+.desk-travel-register__item { border-radius: var(--radius-sm); }
+.desk-travel-register__item:focus-visible,
+.desk-travel-overview__section a:focus-visible,
+.desk-trip-navigator__heading > a:focus-visible,
+.desk-trip-navigator__days button:focus-visible,
+.desk-trip-inspector__stop:focus-visible,
+.desk-trip-inspector__actions button:focus-visible,
+.desk-travel-register__create:focus-visible,
+.desk-travel-register__filters button:focus-visible,
+.desk-travel-register__search input:focus-visible,
+.desk-workspace__inspector-toolbar button:focus-visible {
+  outline: 2px solid var(--steel);
+  outline-offset: 2px;
+}
+.desk-travel-overview__section a {
+  justify-content: center;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.desk-trip-navigator__heading > a {
+  display: inline-flex;
+  align-items: center;
+  color: var(--steel);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.desk-trip-navigator__days button {
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+}
+.desk-trip-navigator__days button.is-active {
+  border-color: var(--steel);
+  font-weight: 700;
+}
+.desk-trip-inspector__stop {
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+}
+.desk-trip-inspector__stop.is-active {
+  border-color: var(--steel);
+  box-shadow: inset 2px 0 0 var(--steel);
+}
+.desk-trip-inspector__stop strong,
+.desk-trip-inspector__stop small {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.desk-trip-inspector__actions button {
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+}
+aside.desk-workspace__inspector:has(.desk-trip-inspector, .desk-travel-overview, .desk-travel-register, .desk-trip-day) .desk-workspace__inspector-toolbar {
+  flex: 0 0 auto;
+  min-height: 48px;
+  padding: 0 8px 0 12px;
+}
+aside.desk-workspace__inspector:has(.desk-trip-inspector, .desk-travel-overview, .desk-travel-register, .desk-trip-day) .desk-workspace__inspector-toolbar button {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  color: var(--ink-muted);
+}

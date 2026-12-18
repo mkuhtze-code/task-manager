@@ -166,6 +166,7 @@ export default function AccommodationSheet(props: {
   }
 
   async function deleteStay(id: string) {
+    if (!confirm('Remove this stay from the trip?')) return;
     await supabase.from('accommodations').delete().eq('id', id);
     await loadStays();
     onSynced();
@@ -173,7 +174,7 @@ export default function AccommodationSheet(props: {
 
   return (
     <div className="sheet-backdrop" onClick={onClose}>
-      <div ref={dialogRef} className="capture-sheet task-detail-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Stay">
+      <div ref={dialogRef} className="capture-sheet task-detail-sheet stay-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Stay">
         <div className="task-detail-header">
           <div className="settings-panel-title">Where you're staying</div>
           <SheetDismiss onDismiss={onClose} label="Close" />
@@ -194,14 +195,17 @@ export default function AccommodationSheet(props: {
                   {fmtDate(s.check_out_date)}{s.departure_time ? ` at ${fmtClock(s.departure_time)}` : ''}
                 </div>
               </div>
-              <button className="icon-btn" onClick={() => deleteStay(s.id)} aria-label="Remove stay"><TrashIcon /></button>
+              <button type="button" className="icon-btn stay-row__remove" onClick={() => void deleteStay(s.id)} aria-label="Remove stay"><TrashIcon /></button>
             </div>
           ))}
         </div>
 
         {adding ? (
           <>
+            <label className="settings-label" htmlFor="stay-location">Hotel or accommodation</label>
             <LocationAutocomplete
+              id="stay-location"
+              aria-label="Hotel or accommodation"
               value={location}
               placeholder="Hotel or accommodation"
               onChange={setLocation}
@@ -218,8 +222,9 @@ export default function AccommodationSheet(props: {
 
             <div className="capture-row">
               <div style={{ flex: 1 }}>
-                <span className="settings-label">Check-in date</span>
+                <label className="settings-label" htmlFor="stay-check-in">Check-in date</label>
                 <input
+                  id="stay-check-in"
                   type="date"
                   value={checkIn}
                   min={tripStartDate}
@@ -229,8 +234,9 @@ export default function AccommodationSheet(props: {
                 />
               </div>
               <div style={{ flex: 1 }}>
-                <span className="settings-label">Check-out date</span>
+                <label className="settings-label" htmlFor="stay-check-out">Check-out date</label>
                 <input
+                  id="stay-check-out"
                   type="date"
                   value={checkOut}
                   min={checkIn || tripStartDate}
@@ -242,6 +248,7 @@ export default function AccommodationSheet(props: {
             </div>
 
             <button
+              type="button"
               className={timesOpen ? 'detail-reveal active' : 'detail-reveal'}
               onClick={() => setTimesOpen(!timesOpen)}
               aria-expanded={timesOpen}
@@ -252,8 +259,9 @@ export default function AccommodationSheet(props: {
             {timesOpen && (
               <div className="capture-row">
                 <div style={{ flex: 1 }}>
-                  <span className="settings-label">Arrival</span>
+                  <label className="settings-label" htmlFor="stay-arrival">Arrival</label>
                   <input
+                    id="stay-arrival"
                     type="time"
                     value={arrivalTime}
                     onChange={(e) => setArrivalTime(e.target.value)}
@@ -261,8 +269,9 @@ export default function AccommodationSheet(props: {
                   />
                 </div>
                 <div style={{ flex: 1 }}>
-                  <span className="settings-label">Departure</span>
+                  <label className="settings-label" htmlFor="stay-departure">Departure</label>
                   <input
+                    id="stay-departure"
                     type="time"
                     value={departureTime}
                     onChange={(e) => setDepartureTime(e.target.value)}
@@ -272,7 +281,7 @@ export default function AccommodationSheet(props: {
               </div>
             )}
 
-            {error && <p style={{ color: 'var(--hazard)', fontSize: 12, margin: 0 }}>{error}</p>}
+            {error && <p role="alert" style={{ color: 'var(--danger)', fontSize: 12, margin: 0 }}>{error}</p>}
             <button className="btn btn-steel" onClick={saveStay} disabled={saving}>
               {saving ? 'Saving…' : 'Save stay'}
             </button>

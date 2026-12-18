@@ -405,7 +405,9 @@ function ActivityDetailSheet(props: {
           ))}
         </div>
 
+        <label className="settings-label" htmlFor="stop-detail-name">Stop name</label>
         <input
+          id="stop-detail-name"
           type="text"
           className="task-detail-name"
           value={text}
@@ -414,7 +416,10 @@ function ActivityDetailSheet(props: {
           placeholder="Stop name"
         />
 
+        <label className="settings-label" htmlFor="stop-detail-location">Place</label>
         <LocationAutocomplete
+          id="stop-detail-location"
+          aria-label="Place"
           biasLat={biasLat}
           biasLng={biasLng}
           radiusMeters={5000}
@@ -432,8 +437,9 @@ function ActivityDetailSheet(props: {
 
         {stopKind === 'work' && (
           <div style={{ marginBottom: 12 }}>
-            <span className="settings-label">Job</span>
+            <label className="settings-label" htmlFor="stop-detail-job">Job</label>
             <select
+              id="stop-detail-job"
               value={jobId || ''}
               onChange={(e) => {
                 const id = e.target.value || null;
@@ -500,8 +506,9 @@ function ActivityDetailSheet(props: {
 
         {(presence === 'duration' || presence === 'fixed') && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 8 }}>
-            <span className="settings-label">About</span>
+            <label className="settings-label" htmlFor="stop-detail-about">About</label>
             <input
+              id="stop-detail-about"
               type="text"
               value={estimateStr}
               onChange={(e) => setEstimateStr(e.target.value)}
@@ -512,8 +519,9 @@ function ActivityDetailSheet(props: {
         )}
         {presence === 'fixed' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 8 }}>
-            <span className="settings-label">At</span>
+            <label className="settings-label" htmlFor="stop-detail-at">At</label>
             <input
+              id="stop-detail-at"
               type="time"
               value={fixedTime}
               onChange={(e) => setFixedTime(e.target.value)}
@@ -617,14 +625,8 @@ function ActivityDetailSheet(props: {
 
         <div className="detail-delete">
           <button
-            className="btn-text"
-            style={{
-              color: 'var(--danger-text, var(--danger))',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              padding: 0,
-            }}
+            type="button"
+            className="btn btn-danger"
             onClick={handleDeleteClick}
           >
             <TrashIcon /> Remove stop
@@ -2258,14 +2260,19 @@ export default function TripDayView() {
               A place you&apos;ll be — not a task list.
             </p>
 
+            <label className="settings-label" htmlFor="trip-stop-name">Stop name</label>
             <input
+              id="trip-stop-name"
               type="text"
               value={captureText}
               onChange={(e) => setCaptureText(e.target.value)}
               placeholder="e.g. Supplier drop-off or Henderson site"
               autoFocus
             />
+            <label className="settings-label" htmlFor="trip-stop-location">Place (optional)</label>
             <LocationAutocomplete
+              id="trip-stop-location"
+              aria-label="Place (optional)"
               biasLat={selectedDay?.base_lat}
               biasLng={selectedDay?.base_lng}
               radiusMeters={5000}
@@ -2280,16 +2287,9 @@ export default function TripDayView() {
 
             <button
               type="button"
+              className="capture-more-toggle"
+              aria-expanded={captureMoreOpen}
               onClick={() => setCaptureMoreOpen((v) => !v)}
-              style={{
-                border: 'none',
-                background: 'transparent',
-                color: 'var(--ink-muted)',
-                fontSize: 13,
-                padding: '8px 0',
-                cursor: 'pointer',
-                textAlign: 'left',
-              }}
             >
               {captureMoreOpen ? 'Fewer options ▴' : 'More options ▾'}
             </button>
@@ -2320,8 +2320,9 @@ export default function TripDayView() {
 
                 {captureStopKind === 'work' && (
                   <div>
-                    <span className="settings-label">Job (optional)</span>
+                    <label className="settings-label" htmlFor="trip-stop-job">Job (optional)</label>
                     <select
+                      id="trip-stop-job"
                       value={captureJobId || ''}
                       onChange={(e) => {
                         const id = e.target.value || null;
@@ -2379,8 +2380,9 @@ export default function TripDayView() {
 
                 {(capturePresence === 'duration' || capturePresence === 'fixed') && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    <span className="settings-label">About</span>
+                    <label className="settings-label" htmlFor="trip-stop-about">About</label>
                     <input
+                      id="trip-stop-about"
                       type="text"
                       value={captureEstimate}
                       onChange={(e) => setCaptureEstimate(e.target.value)}
@@ -2390,8 +2392,9 @@ export default function TripDayView() {
                 )}
                 {capturePresence === 'fixed' && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    <span className="settings-label">At</span>
+                    <label className="settings-label" htmlFor="trip-stop-at">At</label>
                     <input
+                      id="trip-stop-at"
                       type="time"
                       value={captureFixedTime}
                       onChange={(e) => setCaptureFixedTime(e.target.value)}
