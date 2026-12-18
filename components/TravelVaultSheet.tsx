@@ -489,7 +489,7 @@ export default function TravelVaultSheet({
         </p>
 
         {error ? (
-          <p style={{ color: 'var(--danger)', fontSize: 13, marginBottom: 8 }}>{error}</p>
+          <p role="alert" style={{ color: 'var(--danger)', fontSize: 13, marginBottom: 8 }}>{error}</p>
         ) : null}
         {statusMsg ? (
           <p style={{ color: 'var(--ink)', fontSize: 13, marginBottom: 8, lineHeight: 1.35 }}>
@@ -512,8 +512,9 @@ export default function TravelVaultSheet({
           </button>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 16 }}>
-            <label className="field-label">Paste confirmation / email / speech</label>
+            <label className="field-label" htmlFor="vault-paste">Paste confirmation / email / speech</label>
             <textarea
+              id="vault-paste"
               className="field-input"
               rows={4}
               value={paste}
@@ -526,8 +527,9 @@ export default function TravelVaultSheet({
               </button>
             ) : null}
 
-            <label className="field-label">Attach file (optional)</label>
+            <label className="field-label" htmlFor="vault-file">Attach file (optional)</label>
             <input
+              id="vault-file"
               type="file"
               accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.txt,.eml,.doc,.docx,application/pdf,image/*"
               onChange={(e) => {
@@ -556,7 +558,7 @@ export default function TravelVaultSheet({
               </p>
             )}
 
-            <label className="field-label">Type</label>
+            <span className="field-label">Type</span>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               {TRAVEL_DOC_TYPE_OPTIONS.map((opt) => (
                 <button
@@ -583,17 +585,18 @@ export default function TravelVaultSheet({
 
             {docType === 'booking' ? (
               <>
-                <label className="field-label">Place / accommodation</label>
+                <label className="field-label" htmlFor="vault-place">Place / accommodation</label>
                 <input
+                  id="vault-place"
                   className="field-input"
                   value={place}
                   onChange={(e) => setPlace(e.target.value)}
                   placeholder="Hotel, address, or accommodation"
                 />
                 {tripDays.length > 0 ? (
-                  <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 13, color: 'var(--ink)', cursor: 'pointer' }}>
+                  <label className="vault-check-row">
                     <input type="checkbox" checked={addStayToItinerary} onChange={(e) => setAddStayToItinerary(e.target.checked)} />
-                    Add as a stay stop on the check-in day
+                    <span>Add as a stay stop on the check-in day</span>
                   </label>
                 ) : null}
               </>
@@ -601,16 +604,7 @@ export default function TravelVaultSheet({
 
             {docType === 'flight' ? (
               <>
-              <label
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  fontSize: 13,
-                  color: 'var(--ink)',
-                  cursor: 'pointer',
-                }}
-              >
+              <label className="vault-check-row">
                 <input
                   type="checkbox"
                   checked={addToItinerary}
@@ -628,82 +622,88 @@ export default function TravelVaultSheet({
                 ) : null}
               </label>
               {tripDays.length > 0 && addToItinerary ? (
-                <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 13, color: 'var(--ink)', cursor: 'pointer' }}>
+                <label className="vault-check-row">
                   <input type="checkbox" checked={shapeDay} onChange={(e) => setShapeDay(e.target.checked)} />
-                  Use flight times as this day’s boundaries
-                  <span style={{ color: 'var(--ink-muted)', fontSize: 11 }}>(landing opens after 45 min; departure closes the window)</span>
+                  <span>Use flight times as this day’s boundaries <span style={{ color: 'var(--ink-muted)', fontSize: 11 }}>(landing opens after 45 min; departure closes the window)</span></span>
                 </label>
               ) : null}
               </>
             ) : null}
 
-            <label className="field-label">Title</label>
+            <label className="field-label" htmlFor="vault-title">Title</label>
             <input
+              id="vault-title"
               className="field-input"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Flight NZ512"
             />
 
-            <label className="field-label">Reference</label>
+            <label className="field-label" htmlFor="vault-reference">Reference</label>
             <input
+              id="vault-reference"
               className="field-input"
               value={reference}
               onChange={(e) => setReference(e.target.value)}
               placeholder="PNR / booking ref"
             />
 
-            <label className="field-label">Carrier / provider</label>
+            <label className="field-label" htmlFor="vault-carrier">Carrier / provider</label>
             <input
+              id="vault-carrier"
               className="field-input"
               value={carrier}
               onChange={(e) => setCarrier(e.target.value)}
               placeholder="Air New Zealand"
             />
 
-            <label className="field-label">When</label>
+            <span className="field-label">When</span>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {tripDays.length > 0 ? (
-                <select
-                  className="field-input"
-                  value={eventDate}
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    setEventDate(value);
+                <label className="field-label" style={{ marginBottom: 0 }}>Date (optional)
+                  <select
+                    className="field-input"
+                    value={eventDate}
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      setEventDate(value);
 
-                  }}
-                  style={{ width: '100%' }}
-                >
-                  <option value="">Date (optional)</option>
-                  {tripDays.map((d) => (
-                    <option key={d.id} value={d.date}>
-                      {d.date}
-                    </option>
-                  ))}
-                </select>
+                    }}
+                    style={{ width: '100%' }}
+                  >
+                    <option value="">No date</option>
+                    {tripDays.map((d) => (
+                      <option key={d.id} value={d.date}>
+                        {d.date}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               ) : (
-                <input
-                  className="field-input"
-                  type="date"
-                  value={eventDate}
-                  onChange={(e) => setEventDate(e.target.value)}
-                />
+                <label className="field-label" style={{ marginBottom: 0 }}>Date (optional)
+                  <input
+                    className="field-input"
+                    type="date"
+                    value={eventDate}
+                    onChange={(e) => setEventDate(e.target.value)}
+                    style={{ width: '100%' }}
+                  />
+                </label>
               )}
               {docType === 'booking' ? (
-                <>
-                  <span className="field-label" style={{ fontSize: 11 }}>Check-out (optional)</span>
+                <label className="field-label" style={{ marginBottom: 0, fontSize: 11 }}>Check-out (optional)
                   {tripDays.length > 0 ? (
                     <select className="field-input" value={checkoutDate} onChange={(e) => setCheckoutDate(e.target.value)} style={{ width: '100%' }}>
                       <option value="">No check-out date</option>
                       {tripDays.map((d) => <option key={d.id} value={d.date}>{d.date}</option>)}
                     </select>
                   ) : (
-                    <input className="field-input" type="date" value={checkoutDate} onChange={(e) => setCheckoutDate(e.target.value)} />
+                    <input className="field-input" type="date" value={checkoutDate} onChange={(e) => setCheckoutDate(e.target.value)} style={{ width: '100%' }} />
                   )}
-                </>
+                </label>
               ) : null}
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                <div style={{ flex: 1 }}>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
+                <label style={{ flex: 1, minWidth: 0, fontSize: 11 }}>
                   <span className="field-label" style={{ fontSize: 11 }}>
                     Starts
                   </span>
@@ -712,9 +712,10 @@ export default function TravelVaultSheet({
                     type="time"
                     value={startTime}
                     onChange={(e) => setStartTime(e.target.value)}
+                    style={{ width: '100%' }}
                   />
-                </div>
-                <div style={{ flex: 1 }}>
+                </label>
+                <label style={{ flex: 1, minWidth: 0, fontSize: 11 }}>
                   <span className="field-label" style={{ fontSize: 11 }}>
                     Ends (optional)
                   </span>
@@ -723,8 +724,9 @@ export default function TravelVaultSheet({
                     type="time"
                     value={endTime}
                     onChange={(e) => setEndTime(e.target.value)}
+                    style={{ width: '100%' }}
                   />
-                </div>
+                </label>
               </div>
               <p style={{ fontSize: 11, color: 'var(--ink-muted)', margin: 0 }}>
                 Flights, transfers, and bookings land on the itinerary at this time when you add
@@ -732,8 +734,9 @@ export default function TravelVaultSheet({
               </p>
             </div>
 
-            <label className="field-label">Notes / full text</label>
+            <label className="field-label" htmlFor="vault-body">Notes / full text</label>
             <textarea
+              id="vault-body"
               className="field-input"
               rows={3}
               value={body}
@@ -799,16 +802,10 @@ export default function TravelVaultSheet({
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
                   <button
                     type="button"
+                    className="vault-doc-toggle"
+                    aria-expanded={open}
                     onClick={() => setExpandedId(open ? null : d.id)}
-                    style={{
-                      flex: 1,
-                      textAlign: 'left',
-                      background: 'none',
-                      border: 'none',
-                      padding: 0,
-                      cursor: 'pointer',
-                      color: 'inherit',
-                    }}
+                    style={{ flex: 1 }}
                   >
                     <div style={{ fontSize: 11, color: 'var(--ink-muted)', marginBottom: 2 }}>
                       {docTypeLabel(d.doc_type)} · {travelRecordKindLabel(d.record_kind)}{['flight','accommodation','ground_transport','reservation','activity'].includes(d.record_kind ?? 'other') ? ` · ${(d.booking_status ?? 'unconfirmed').replace('_', ' ')}` : ''}
@@ -848,7 +845,7 @@ export default function TravelVaultSheet({
                   </button>
                   <button
                     type="button"
-                    className="gear-btn"
+                    className="gear-btn vault-doc-remove"
                     aria-label={`Remove ${d.title}`}
                     onClick={() =>
                       removeDoc(d.id, d.title, d.activity_id, d.storage_path)
@@ -908,7 +905,7 @@ export default function TravelVaultSheet({
                       <button
                         type="button"
                         className="btn-text"
-                        style={{ fontSize: 13, display: 'block', marginTop: 4 }}
+                        style={{ fontSize: 13, marginTop: 4 }}
                         onClick={() => {
                           const dayDate = tripDays.find((day) => day.id === d.trip_day_id)?.date;
                           if (dayDate) {

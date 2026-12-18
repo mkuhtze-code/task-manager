@@ -1,6 +1,6 @@
 # Dokkit UI audit
 
-Status: active. Batches 1–6 cover the mobile gear, Preferences, Account and security, Calendar/Connections/Incoming/Feedback/Contact, Today with its sheets, Jobs with its register, detail workspace, sheets and popups, and Meetings with its list, detail workspace, sheets, calendar controls and export review. Later batches add their own routes and controls to this document.
+Status: active. Batches 1–7 cover the mobile gear, Preferences, Account and security, Calendar/Connections/Incoming/Feedback/Contact, Today with its sheets, Jobs with its register, detail workspace, sheets and popups, Meetings with its list, detail workspace, sheets, calendar controls and export review, and Travel with its list, trip detail, days, sheets, vault, banner and states. Later batches add their own routes and controls to this document.
 
 ## How the audit is done
 
@@ -253,6 +253,46 @@ Checked at 360 × 800, 360 × 640 and 1440 × 900, light and dark. States: the M
 | 10. No gesture-only action | Pass | Every swipe or carousel action has visible Previous / Next buttons; every More row is a button. |
 | 11. Selected, active and locked states not by colour alone | Pass | Clock states, tentative and cancelled tags use words; active tabs and segmented controls use shape plus border/fill; links and destructive actions use text labels. |
 
+## Batch 7 — Travel
+
+Routes: `/app/travel`, `/app/travel/[tripId]`, and the Today travel banner. Files: `app/travel/page.tsx`, `app/travel/overview.css`, `app/travel/[tripId]/page.tsx`, `app/travel/travel.css`, `app/shell.css`, `components/TripDateRangeEditor.tsx`, `components/TripTimeZoneControl.tsx`, `components/DaySheet.tsx`, `components/AccommodationSheet.tsx`, `components/LibrarySheet.tsx`, `components/FindPlaceSheet.tsx`, `components/TravelVaultSheet.tsx`.
+
+Checked at 360 × 800, 360 × 640 and 1440 × 900, light and dark. States: trip list with filters, search, empty, filtered-empty and load error; trip detail with day tabs, sequence, tools, timezone editor, date editor, desktop navigator and inspector; Plan a trip, capture stop, activity detail, day shape, stay, library (list, add, edit, schedule, places), find place (empty, results, error), map, vault (list, empty, adding, booking, flight, expanded document, disruption form, recovery panel) and the Today travel banner at phone and compact desktop sizes. PR #814 day-meeting query and PR #816 compact desktop travel pill remain intact.
+
+| Where | Control | Looks like now | Meant to do | Result |
+| --- | --- | --- | --- | --- |
+| Trip list (`app/travel/page.tsx`, `overview.css`, `shell.css`) | Plan trip, search, filter tabs, trip rows, delete | Plan trip, search, tabs and delete are 44px; delete is a bordered danger button; rows wrap at phone width; desktop register create, filters, search and rows are 44px. | Find, filter and plan a trip. | Fail → Pass (fixed). Plan trip was 42px, search and tabs 40px, delete 40px transparent with no danger styling; desktop inspector close was 28px. |
+| Trip detail (`app/travel/[tripId]/page.tsx`, `travel.css`) | Back to all trips, Edit dates, Add stop, timezone trigger, tools strip, Day details, maps links | 44px targets and visible borders/underlines; Edit dates fields labelled and 44px; timezone editor stays inside 360px with 44px inputs and bordered Cancel/Save. | Read the trip day, edit dates or timezone, and open day tools. | Fail → Pass (fixed). Edit dates was 38px, Add stop 43px, tools 36px, Day details 29px, timezone trigger 30px, maps link 18px; the timezone editor overflowed the phone screen. |
+| Plan a trip sheet (`app/travel/page.tsx`, `overview.css`) | Close, Name, Work / Personal, Today / Weekend / Week, Start date, End date, Create trip | Labelled inputs with visible borders, 44px pills and buttons, active Work/Personal shows border and fill. | Create a trip with dates. | Fail → Pass (fixed). Name and dates had no associated labels and pills were 30px. |
+| Capture stop and activity detail (`app/travel/[tripId]/page.tsx`, `travel.css`) | Add stop sheet fields, More options, kind and presence pills, Remove stop, Done here, Move to another day | Labelled fields, bordered More options, 44px pills, danger Remove stop with confirmation. | Add or edit a stop safely. | Fail → Pass (fixed). Pills were 30px, More options was an unstyled inline text button, About/At fields were unlabelled and Remove stop was a bare text button. |
+| Day shape, stay and library sheets (`DaySheet.tsx`, `AccommodationSheet.tsx`, `LibrarySheet.tsx`, `travel.css`) | Day pills, sort pills, stay/library links, check-in/out and arrival/departure, remove stay, library rows, Schedule, Delete from library, place search | 44px pills and bordered row/sheet buttons; fields labelled; disabled map link is muted and not-allowed; stay delete asks for confirmation and uses danger styling; library close button closes the sheet. | Shape a day, edit stays, and manage library ideas. | Fail → Pass (fixed). These sheets had almost no CSS: 30px pills and rows, unlabelled stay dates, bare library Schedule/Delete buttons, library inner Close returned to the list instead of closing, and stay delete had no confirmation or danger styling. |
+| Find place and map (`FindPlaceSheet.tsx`, `travel.css`) | Place or address, bias and category pills, result Add stop, Directions, Close | Bias and category pills wrap inside the sheet at 44px; Add stop is 44px; Directions is an underlined 44px link; empty, no-match and error states fit. | Search, add a place or open directions. | Fail → Pass (fixed). The category row ran off the phone screen and pills were 30px; the Directions link was small. |
+| Vault and disruption (`TravelVaultSheet.tsx`, `travel/TravelDisruptionPanel.tsx`, `TravelRecoveryComparison.tsx`, `travel.css`) | Paste, file, Type pills, booking/flight fields, checkboxes, document rows, remove, booking status, open file, Report disruption, recovery options | Every field is labelled and 44px; type pills and check rows are 44px; document rows are bordered expand buttons with `aria-expanded`; remove is danger-styled; disruption and recovery controls use shared 44px buttons and fields. | Store and review travel evidence and record a disruption. | Fail → Pass (fixed). Document expand buttons were unstyled and had no expanded state, most fields were unlabelled, file input was 43px, check rows were 20px and remove was not danger-styled. |
+| Desktop trip workspace (`app/shell.css`, `page.tsx`) | All trips link, day navigator, inspector stops, inspector tools, close context panel | 44px bordered buttons with focus rings; navigator days and inspector stops keep text wrapping; inspector toolbar close is 44px on travel screens. | Work the trip from the desktop register, navigator and inspector. | Fail → Pass (fixed). Desktop All trips was 15px, navigator and inspector buttons were unstyled, inspector actions 36px and Close context panel 28px. |
+| Travel banner (`components/TravelAwarenessBanner.tsx`, `app/surfaces.css`) | Today banner and desktop pill | Phone banner fits 360px with 44px controls; desktop stays a compact 34px one-row pill under 44px tall. | See the active trip from Today without pushing the page down. | Pass. Banner is 328 × 82 at 360px and 1200 × 34 at 1440px. |
+
+### Rule summary for Batch 7
+
+| Rule | Result | Evidence |
+| --- | --- | --- |
+| 1. Buttons look like buttons | Pass after fixes | Travel-scoped rules give sheet and inline text buttons a visible border and background; destructive controls use filled or bordered danger styling; desktop navigator and inspector buttons have borders; More options, vault document rows and library rows are bordered controls. |
+| 2. Links look like links, not ordinary actions | Pass after fixes | All trips, Open in Maps, Directions and recovery provider links are underlined with 44px hit areas; desktop All trips is a 44px underlined link. |
+| 3. Danger actions use danger styling and confirm | Pass after fixes | Trip delete, Remove stop, Remove stay, Remove from vault and Delete from library use danger styling; all ask for confirmation and name what is removed. |
+| 4. Toggles show state | Pass | Trip intent, capture kind and presence, find-place bias and category, library add/edit tabs and vault document rows expose border/fill plus `aria-pressed` or `aria-expanded`; disabled controls are muted with `not-allowed`. |
+| 5. Tap targets at least 44 × 44 and inside the screen edge | Pass after fixes | Browser audit passes list, detail, desktop workspace, all sheets and banner across 360 × 800, 360 × 640 and 1440 × 900 in light and dark; fixed sizes range from 28px to 43px. |
+| 6. Nothing cut off or outside the screen | Pass after fixes | No horizontal overflow; long trip, stop, place, library and vault text wraps; find-place pills wrap; the phone timezone editor is a viewport-centred dialog; all dialogs sit inside the screen. |
+| 7. Inputs have visible label and border | Pass after fixes | Plan trip, capture, activity detail, stay, library, vault and find-place fields have associated labels and visible borders; timezone and date editor fields are labelled. |
+| 8. Menus, dropdowns and sheets open inside and have a close route | Pass after fixes | Every travel sheet fits 360 × 800, 360 × 640 and 1440 × 900, has a visible 44px Close or Cancel control and closes on Escape; library inner headers now close the sheet. |
+| 9. Focus and disabled states are visible | Pass after fixes | Keyboard focus audit passes list, detail, desktop inspector, capture, plan, activity, stay, library, find place and vault; disabled map, save and submit controls show muted styling and correct labels. |
+| 10. No gesture-only action | Pass | Day switcher, tool strip, navigator and sheets all have visible buttons; no travel action depends on a swipe. |
+| 11. Selected, active and locked states not by colour alone | Pass | Active day tabs, intent, kind, presence, bias and category pills use fill and border plus `aria-pressed`/`aria-selected`; booking status and evidence use words; dark-theme filled pills use dark ink for contrast. |
+
+### Checks for Batch 7
+
+- Browser tests: `tests/visual/travel-capture.spec.ts` (`travel-capture` project) covers list/detail at 360 × 800, 360 × 640, 1440 × 900 in light and dark, focus rings, filters/search, empty and error states, plan/date/timezone/day/capture/activity/stay/library/find place/map/vault/disruption/recovery sheets, and the compact travel banner. New baselines are in `tests/visual/__screenshots__/travel-capture.spec.ts/`.
+- Existing `travel-layer.spec.ts` (with a wait for stop links before measuring), `surfaces.spec.ts` travel baselines, `desktop-batch-2.spec.ts` and the travel part of `meetings-layer.spec.ts` pass; refreshed `travel-layer` and `surfaces` travel baselines reflect the 44px controls.
+- Typecheck, unit tests, production build and migration checks pass.
+
 ## Batch 9 — Today and Meetings floating capture polish
 
 Routes: `/app` (Today) and `/app/meetings` (Meetings list). Files: `app/shell.css`, `app/surfaces.css`, `app/today.css`, `app/meetings/meetings.css`, `components/today/TodayPeriodBoard.tsx`.
@@ -297,6 +337,7 @@ These routes are queued for the later batches. No result is recorded for them ye
 - Batch 4: complete (see above).
 - Batch 5: complete (see above).
 - Batch 6: complete (see above).
+- Batch 7: complete (see above).
 - Batch 7: Travel.
 - Batch 8: Analytics, Welcome, reset password, OAuth consent, admin pages, development previews.
 - Batch 9: complete (Today and Meetings polish; see above).

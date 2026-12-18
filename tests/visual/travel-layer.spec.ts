@@ -164,6 +164,7 @@ test('phone: travel controls have at least 44px tap areas', async ({ page }) => 
   await settleChrome(page, true);
   await page.locator('a.ins-object-row[data-experience-object="trip"]').first().click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bristol site week');
+  await expect(page.locator('.trip-stop-maps-link').first()).toBeVisible();
   for (const selector of ['.trip-stop-maps-link', '.ins-travel-stop-row .check-btn', '.trip-timezone-trigger']) {
     const area = await page.evaluate((sel) => {
       const node = document.querySelector(sel);

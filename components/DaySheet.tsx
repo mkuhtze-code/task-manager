@@ -199,7 +199,7 @@ export default function DaySheet(props: DaySheetProps) {
 
         <div className="day-sheet-section">
           <span className="settings-label">Jump to day</span>
-          <div className="day-toggle-row" style={{ overflowX: 'auto', width: '100%' }}>
+          <div className="day-toggle-row" style={{ flexWrap: 'wrap', width: '100%' }}>
             {tripDays.map((d) => {
               const dl = fmtDayLabel(d.date);
               return (

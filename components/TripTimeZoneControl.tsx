@@ -74,8 +74,8 @@ export default function TripTimeZoneControl(props: {
           <p>Trip days and linked appointments use this local clock. Existing appointment instants are not changed.</p>
           {error ? <p className="trip-timezone-error" role="alert">{error}</p> : null}
           <div className="trip-timezone-actions">
-            <button type="button" className="btn-text" onClick={() => setOpen(false)} disabled={saving}>Cancel</button>
-            <button type="button" className="btn-steel" onClick={() => void save()} disabled={saving || !value.trim()}>
+            <button type="button" className="btn btn-ghost" onClick={() => setOpen(false)} disabled={saving}>Cancel</button>
+            <button type="button" className="btn btn-steel" onClick={() => void save()} disabled={saving || !value.trim()}>
               {saving ? 'Saving…' : 'Save timezone'}
             </button>
           </div>

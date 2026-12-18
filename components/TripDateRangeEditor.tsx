@@ -39,11 +39,11 @@ export default function TripDateRangeEditor({ startDate, endDate, saving, onCanc
     >
       <label style={{ display: 'grid', gap: 4, fontSize: 12, color: 'var(--ink-muted)' }}>
         Starts
-        <input type="date" value={start} onChange={(event) => setStart(event.target.value)} required />
+        <input className="field-input" type="date" value={start} onChange={(event) => setStart(event.target.value)} required />
       </label>
       <label style={{ display: 'grid', gap: 4, fontSize: 12, color: 'var(--ink-muted)' }}>
         Ends
-        <input type="date" value={end} onChange={(event) => setEnd(event.target.value)} required />
+        <input className="field-input" type="date" value={end} onChange={(event) => setEnd(event.target.value)} required />
       </label>
       {error && <p role="alert" style={{ flexBasis: '100%', margin: 0, color: 'var(--danger, #a33)', fontSize: 12 }}>{error}</p>}
       <div style={{ display: 'flex', gap: 8 }}>

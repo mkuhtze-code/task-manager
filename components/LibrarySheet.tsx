@@ -4,7 +4,7 @@ import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import LocationAutocomplete from '@/components/LocationAutocomplete';
-import { CloseIcon, TrashIcon } from '@/components/icons';
+import { TrashIcon } from '@/components/icons';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { cacheTravelDayActivities, queueTravelMutation } from '@/lib/travel/travelOffline';
 import { flushSyncQueue } from '@/lib/offline';
@@ -236,15 +236,19 @@ export default function LibrarySheet({ tripId, tripName, tripDays, onClose, onSc
 
   const addEditForm = (
     <>
-      <span className="settings-label">Name</span>
+      <label className="settings-label" htmlFor="library-name">Name</label>
       <input
+        id="library-name"
         type="text"
         value={name}
         onChange={(e) => setName(e.target.value)}
         placeholder="e.g. Tony's Italian"
         autoFocus
       />
+      <label className="settings-label" htmlFor="library-location">Location (optional)</label>
       <LocationAutocomplete
+        id="library-location"
+        aria-label="Location (optional)"
         value={location}
         placeholder="Location (optional)"
         onChange={setLocation}
@@ -255,17 +259,17 @@ export default function LibrarySheet({ tripId, tripName, tripDays, onClose, onSc
         }}
       />
       {location.length > 0 && !coords && (
-        <p style={{ fontSize: 11, color: 'var(--ink-faint)', margin: 0 }}>
+        <p style={{ fontSize: 11, color: 'var(--ink-muted)', margin: 0 }}>
           Pick a suggestion so it can anchor routing later.
         </p>
       )}
-      <span className="settings-label">Notes</span>
-      <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional" />
-      {error && <p style={{ color: 'var(--hazard)', fontSize: 12, margin: 0 }}>{error}</p>}
-      <button className="btn btn-steel" onClick={saveItem} disabled={saving}>
+      <label className="settings-label" htmlFor="library-notes">Notes</label>
+      <input id="library-notes" type="text" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional" />
+      {error && <p role="alert" style={{ color: 'var(--danger)', fontSize: 12, margin: 0 }}>{error}</p>}
+      <button type="button" className="btn btn-steel" onClick={saveItem} disabled={saving}>
         {saving ? 'Saving…' : editing ? 'Save' : 'Save to library'}
       </button>
-      <button className="btn-text ux-button ux-button--quiet" onClick={() => { setEditing(null); setMode('list'); }}>Cancel</button>
+      <button type="button" className="btn-text ux-button ux-button--quiet" onClick={() => { setEditing(null); setMode('list'); }}>Cancel</button>
     </>
   );
 
@@ -287,8 +291,8 @@ export default function LibrarySheet({ tripId, tripName, tripDays, onClose, onSc
                   No dates, no decisions — just ideas you can schedule onto a day later.
                 </div>
                 <div className="library-actions">
-                  <button className="btn btn-steel" onClick={openAdd}>+ Add to library</button>
-                  <button className="btn btn-ghost" onClick={openPlaces}>Search places</button>
+                  <button type="button" className="btn btn-steel" onClick={openAdd}>+ Add to library</button>
+                  <button type="button" className="btn btn-ghost" onClick={openPlaces}>Search places</button>
                 </div>
               </div>
             ) : (
@@ -296,17 +300,17 @@ export default function LibrarySheet({ tripId, tripName, tripDays, onClose, onSc
                 <div className="library-list">
                   {items.map((item) => (
                     <div key={item.id} className="library-row">
-                      <button className="library-row-open" onClick={() => openEdit(item)}>
+                      <button type="button" className="library-row-open" onClick={() => openEdit(item)}>
                         <span className="library-row-title">{item.name}</span>
                         {item.location_text && <span className="library-row-meta">{item.location_text}</span>}
                       </button>
-                      <button className="btn-text" onClick={() => openSchedule(item)}>Schedule</button>
+                      <button type="button" className="btn-text" onClick={() => openSchedule(item)}>Schedule</button>
                     </div>
                   ))}
                 </div>
                 <div className="library-actions">
-                  <button className="btn btn-ghost" onClick={openAdd}>+ Add to library</button>
-                  <button className="btn btn-ghost" onClick={openPlaces}>Search places</button>
+                  <button type="button" className="btn btn-ghost" onClick={openAdd}>+ Add to library</button>
+                  <button type="button" className="btn btn-ghost" onClick={openPlaces}>Search places</button>
                 </div>
               </>
             )}
@@ -317,12 +321,13 @@ export default function LibrarySheet({ tripId, tripName, tripDays, onClose, onSc
           <>
             <div className="task-detail-header">
               <div className="settings-panel-title">Search places</div>
-              <button className="gear-btn" onClick={() => setMode('list')} aria-label="Close">
-                <CloseIcon />
-              </button>
+              <SheetDismiss onDismiss={onClose} label="Close" />
             </div>
             <p className="settings-help">Pick a place to save it to the library.</p>
+            <label className="settings-label" htmlFor="library-places">Search places</label>
             <LocationAutocomplete
+              id="library-places"
+              aria-label="Search places"
               value={location}
               placeholder="Search places"
               onChange={setLocation}
@@ -331,8 +336,8 @@ export default function LibrarySheet({ tripId, tripName, tripDays, onClose, onSc
                 savePlacesItem(placesNameRef.current, result.formattedAddress, result.lat, result.lng)
               }
             />
-            {error && <p style={{ color: 'var(--hazard)', fontSize: 12, margin: 0 }}>{error}</p>}
-            <button className="btn-text ux-button ux-button--quiet" onClick={() => setMode('list')}>Cancel</button>
+            {error && <p role="alert" style={{ color: 'var(--danger)', fontSize: 12, margin: 0 }}>{error}</p>}
+            <button type="button" className="btn-text ux-button ux-button--quiet" onClick={() => setMode('list')}>Cancel</button>
           </>
         )}
 
@@ -340,17 +345,15 @@ export default function LibrarySheet({ tripId, tripName, tripDays, onClose, onSc
           <>
             <div className="task-detail-header">
               <div className="settings-panel-title">{editing ? 'Library item' : 'Add to library'}</div>
-              <button className="gear-btn" onClick={() => { setEditing(null); setMode('list'); }} aria-label="Close">
-                <CloseIcon />
-              </button>
+              <SheetDismiss onDismiss={onClose} label="Close" />
             </div>
             {addEditForm}
             {mode === 'edit' && (
               <div className="detail-delete">
                 <button
-                  className="btn-text"
-                  style={{ color: 'var(--danger-text, var(--danger))', display: 'inline-flex', alignItems: 'center', gap: 6, padding: 0 }}
-                  onClick={deleteEditingItem}
+                  type="button"
+                  className="btn btn-danger"
+                  onClick={() => void deleteEditingItem()}
                 >
                   <TrashIcon /> Delete from library
                 </button>
@@ -363,9 +366,7 @@ export default function LibrarySheet({ tripId, tripName, tripDays, onClose, onSc
           <>
             <div className="task-detail-header">
               <div className="settings-panel-title">Schedule</div>
-              <button className="gear-btn" onClick={() => setMode('list')} aria-label="Close">
-                <CloseIcon />
-              </button>
+              <SheetDismiss onDismiss={onClose} label="Close" />
             </div>
             <p className="nearby-context">{scheduling.name} — which day?</p>
             <div className="day-toggle-row" style={{ flexWrap: 'wrap', width: '100%' }}>
@@ -374,8 +375,9 @@ export default function LibrarySheet({ tripId, tripName, tripDays, onClose, onSc
                 return (
                   <button
                     key={d.id}
+                    type="button"
                     className="day-toggle-btn pill"
-                    onClick={() => scheduleForDay(scheduling, d.id)}
+                    onClick={() => void scheduleForDay(scheduling, d.id)}
                     disabled={saving}
                   >
                     {label.weekday} {label.date}
@@ -383,8 +385,8 @@ export default function LibrarySheet({ tripId, tripName, tripDays, onClose, onSc
                 );
               })}
             </div>
-            {error && <p style={{ color: 'var(--hazard)', fontSize: 12, margin: 0 }}>{error}</p>}
-            <button className="btn-text ux-button ux-button--quiet" onClick={() => setMode('list')} disabled={saving}>Cancel</button>
+            {error && <p role="alert" style={{ color: 'var(--danger)', fontSize: 12, margin: 0 }}>{error}</p>}
+            <button type="button" className="btn-text ux-button ux-button--quiet" onClick={() => setMode('list')} disabled={saving}>Cancel</button>
           </>
         )}
       </div>

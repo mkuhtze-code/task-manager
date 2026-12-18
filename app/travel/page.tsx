@@ -579,8 +579,9 @@ export default function TravelHome() {
             </div>
 
             <div className="sheet-body">
-              <label className="field-label">Name</label>
+              <label className="field-label" htmlFor="trip-plan-name">Name</label>
               <input
+                id="trip-plan-name"
                 className="field-input"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -588,9 +589,9 @@ export default function TravelHome() {
                 autoFocus
               />
 
-              <label className="field-label" style={{ marginTop: 14 }}>
+              <span className="field-label" style={{ marginTop: 14, display: 'block' }}>
                 Intent
-              </label>
+              </span>
               <div className="surface-filters" style={{ marginBottom: 8 }}>
                 <button
                   type="button"
@@ -610,9 +611,9 @@ export default function TravelHome() {
                 </button>
               </div>
 
-              <label className="field-label" style={{ marginTop: 14 }}>
+              <span className="field-label" style={{ marginTop: 14, display: 'block' }}>
                 Dates
-              </label>
+              </span>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
                 <button type="button" className="meeting-pill" onClick={() => applyDatePreset('today')}>
                   Today
@@ -629,18 +630,24 @@ export default function TravelHome() {
                 </button>
               </div>
               <div style={{ display: 'flex', gap: 8 }}>
-                <input
-                  type="date"
-                  className="field-input"
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                />
-                <input
-                  type="date"
-                  className="field-input"
-                  value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                />
+                <label style={{ flex: 1, minWidth: 0 }}>
+                  <span className="field-label">Start date</span>
+                  <input
+                    type="date"
+                    className="field-input"
+                    value={startDate}
+                    onChange={(e) => setStartDate(e.target.value)}
+                  />
+                </label>
+                <label style={{ flex: 1, minWidth: 0 }}>
+                  <span className="field-label">End date</span>
+                  <input
+                    type="date"
+                    className="field-input"
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                  />
+                </label>
               </div>
 
               {error ? (

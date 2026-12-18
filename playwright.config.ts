@@ -219,6 +219,14 @@ export default defineConfig({
       metadata: { theme: 'light', viewport: 'responsive' },
       use: { viewport: { width: 1440, height: 900 } },
     },
+    // Travel and its sheets set their own phone and desktop widths and both
+    // themes, with paired light/dark visual baselines.
+    {
+      name: 'travel-capture',
+      testMatch: /travel-capture\.spec\.ts/,
+      metadata: { theme: 'light', viewport: 'responsive' },
+      use: { viewport: { width: 1440, height: 900 } },
+    },
     // Admin console: desktop widths 1280, 1440 and 1920 in light and dark.
     {
       name: 'admin-console',

@@ -1048,3 +1048,407 @@
     font-size: 11px;
   }
 }
+
+/* Batch 7 — Travel audit: touch targets, labels, sheets, danger and desktop controls. */
+.travel-detail-surface :is(.btn, .btn-steel, .btn-ghost, .btn-primary, .btn-secondary) {
+  min-height: 44px;
+}
+.travel-detail-surface .btn-primary {
+  border-color: var(--steel);
+  background: var(--steel);
+  color: #fff;
+  font-weight: 700;
+}
+.travel-detail-surface .btn-secondary {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+}
+:root[data-theme="dark"] .travel-detail-surface .btn-primary:not(:disabled) { color: #101a24; }
+.travel-detail-surface :is(button.btn-primary, button.btn-secondary):disabled {
+  border-color: var(--line);
+  background: color-mix(in srgb, var(--steel) 18%, var(--surface));
+  color: var(--ink-muted);
+  cursor: not-allowed;
+  opacity: .7;
+}
+
+.travel-detail-surface button.btn-text,
+.travel-shell button.btn-text {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  text-align: center;
+  cursor: pointer;
+}
+.travel-detail-surface button.btn-text:hover,
+.travel-shell button.btn-text:hover {
+  border-color: var(--steel);
+  color: var(--steel);
+}
+.travel-detail-surface button.btn-text:disabled,
+.travel-shell button.btn-text:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+.travel-detail-surface a.btn-text,
+.travel-shell a.btn-text {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--steel);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.travel-detail-surface :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea),
+.travel-shell :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  min-height: 44px;
+}
+.travel-detail-surface .field-label,
+.travel-detail-surface .settings-label {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.travel-detail-surface .meeting-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.travel-detail-surface .meeting-pill--primary {
+  border-color: var(--steel);
+  background: var(--steel);
+  color: #fff;
+}
+:root[data-theme="dark"] .travel-detail-surface .meeting-pill--primary:not(:disabled) { color: #101a24; }
+.travel-detail-surface .meeting-pill:disabled { opacity: .55; cursor: not-allowed; }
+
+.travel-detail-surface .day-toggle-btn,
+.travel-detail-surface .day-toggle-btn.pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.travel-detail-surface .day-toggle-btn.active,
+.travel-detail-surface .day-toggle-btn[aria-pressed="true"] {
+  border-color: var(--steel);
+  background: var(--steel);
+  color: #fff;
+}
+:root[data-theme="dark"] .travel-detail-surface .day-toggle-btn.active:not(:disabled),
+:root[data-theme="dark"] .travel-detail-surface .day-toggle-btn[aria-pressed="true"]:not(:disabled) {
+  color: #101a24;
+}
+.travel-detail-surface .day-toggle-btn:disabled { opacity: .55; cursor: not-allowed; }
+
+/* Detail header and day controls. */
+.travel-detail-surface .trip-record-panel__action,
+.travel-detail-surface .trip-day-add-stop,
+.travel-detail-surface .trip-day-panel-fit.ins-travel-day__details {
+  min-height: 44px;
+}
+.travel-detail-surface .trip-day-panel-fit.ins-travel-day__details {
+  align-items: center;
+}
+.travel-detail-surface .ins-travel-tools button {
+  min-height: 44px;
+  padding: 0 12px;
+  font-size: var(--text-xs);
+}
+.travel-detail-surface .travel-detail-title,
+.travel-detail-surface .trip-record-panel__context,
+.travel-detail-surface .ins-travel-day__window,
+.travel-detail-surface .ins-travel-stop-row__name,
+.travel-detail-surface .travel-sequence-meeting__title {
+  overflow-wrap: anywhere;
+}
+.travel-detail-surface .trip-stop-maps-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 0;
+  color: var(--steel);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.travel-detail-surface .trip-stop-maps-link::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 100%;
+  height: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  content: '';
+  transform: translate(-50%, -50%);
+}
+.travel-detail-surface .trip-timezone-trigger {
+  position: relative;
+  min-height: 44px;
+}
+.travel-detail-surface .trip-timezone-trigger::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 100%;
+  height: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  content: '';
+  transform: translate(-50%, -50%);
+}
+.trip-timezone-editor {
+  left: 0;
+  right: auto;
+  width: min(340px, calc(100vw - 32px));
+}
+.trip-timezone-editor input { min-height: 44px; }
+.trip-timezone-editor :is(.btn, .btn-steel, .btn-ghost, button) { min-height: 44px; }
+@media (max-width: 520px) {
+  .trip-timezone-editor {
+    position: fixed;
+    top: 50%;
+    right: 16px;
+    left: 16px;
+    width: auto;
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+    transform: translateY(-50%);
+  }
+}
+
+.travel-detail-surface .ins-travel-date-editor input { min-height: 44px; }
+.travel-detail-surface .ins-travel-date-editor label { gap: 4px; }
+
+/* Activity detail and shared travel sheets. */
+.travel-detail-surface .detail-reveal {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
+}
+.travel-detail-surface .detail-reveal.active { border-color: var(--steel); }
+.travel-detail-surface .detail-reveal:disabled { opacity: .55; cursor: not-allowed; }
+.travel-detail-surface .stop-detail-sheet .task-detail-name {
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  font-size: var(--text-md);
+  font-weight: 650;
+}
+.travel-detail-surface .stop-detail-sheet .capture-row,
+.travel-detail-surface .stay-sheet .capture-row { align-items: stretch; }
+.travel-detail-surface .detail-delete { display: flex; }
+.travel-detail-surface .detail-delete .btn { width: 100%; justify-content: center; }
+.travel-detail-surface .find-place-bias,
+.travel-detail-surface .find-place-categories {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+.travel-detail-surface .find-place-result-actions .btn { min-height: 44px; }
+.travel-detail-surface .find-place-directions {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  color: var(--steel);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.travel-detail-surface .find-place-error { color: var(--danger); }
+.travel-detail-surface .place-field {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.travel-detail-surface .place-field-control { position: relative; min-width: 0; }
+.travel-detail-surface .place-field-input { min-height: 44px; padding: 0 var(--space-3); text-overflow: ellipsis; }
+.travel-detail-surface .place-field-list {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 4px);
+  right: 0;
+  left: 0;
+  display: grid;
+  max-height: 220px;
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-strong);
+  box-shadow: var(--elevation-paper);
+}
+.travel-detail-surface .place-field-option {
+  display: grid;
+  gap: 2px;
+  min-height: 44px;
+  align-content: center;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.travel-detail-surface .place-field-option.is-active,
+.travel-detail-surface .place-field-option:hover {
+  background: color-mix(in srgb, var(--steel) 8%, var(--paper));
+}
+.travel-detail-surface .place-field-option-secondary { color: var(--ink-muted); font-size: var(--text-xs); }
+.travel-detail-surface .place-field-empty { padding: 8px 10px; color: var(--ink-muted); font-size: var(--text-sm); }
+.travel-detail-surface .place-field-hint { margin: 0; color: var(--ink-muted); font-size: var(--text-xs); }
+.travel-detail-surface .place-field-error { margin: 0; color: var(--danger); font-size: var(--text-xs); }
+.travel-detail-surface .capture-more-toggle { border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); padding: 0 12px; }
+
+/* Day shape sheet. */
+.day-sheet { gap: 10px; }
+.day-sheet .day-sheet-section { display: grid; gap: 8px; }
+.day-sheet .day-sheet-links { display: grid; gap: 8px; }
+.day-sheet .day-sheet-link {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
+}
+.day-sheet .day-sheet-link span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.day-sheet .day-sheet-link:disabled { opacity: .55; cursor: not-allowed; }
+
+/* Stay sheet. */
+.stay-list { display: grid; gap: 8px; }
+.stay-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+}
+.stay-row > div { min-width: 0; }
+.stay-row-title { font-weight: 650; overflow-wrap: anywhere; }
+.stay-row-meta { color: var(--ink-muted); font-size: var(--text-sm); }
+.stay-row__remove {
+  flex: 0 0 44px;
+  border-color: color-mix(in srgb, var(--danger) 48%, var(--line));
+  background: color-mix(in srgb, var(--danger) 6%, var(--surface));
+  color: var(--danger);
+}
+
+/* Library sheet. */
+.library-list { display: grid; gap: 8px; }
+.library-row { display: flex; align-items: stretch; gap: 8px; min-width: 0; }
+.library-row-open {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.library-row-title { font-weight: 650; overflow-wrap: anywhere; }
+.library-row-meta { color: var(--ink-muted); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.library-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.library-actions .btn { flex: 1 1 auto; }
+.library-row .btn-text { flex: 0 0 auto; }
+
+/* Vault sheet. */
+.vault-check-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 0;
+  color: var(--ink);
+  font-size: 13px;
+  cursor: pointer;
+}
+.vault-check-row input { margin-top: 2px; }
+.vault-doc-toggle {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.vault-doc-toggle:hover { border-color: var(--steel); }
+.vault-doc-remove {
+  flex: 0 0 44px;
+  border-color: color-mix(in srgb, var(--danger) 48%, var(--line));
+  background: color-mix(in srgb, var(--danger) 6%, var(--surface));
+  color: var(--danger);
+}

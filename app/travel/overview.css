@@ -155,3 +155,120 @@
     transition: none;
   }
 }
+
+/* Batch 7 — Travel audit: touch targets, danger styling and readable controls. */
+.travel-shell .ins-surface-instrument--constructed .ins-surface-instrument__action,
+.travel-shell .surface-controls--instrument .surface-search,
+.travel-shell .surface-controls--instrument .segmented-btn {
+  min-height: 44px;
+}
+
+.travel-shell .travel-row__delete {
+  width: 44px;
+  height: 44px;
+  margin-right: 0;
+  border: 1px solid color-mix(in srgb, var(--danger) 48%, var(--line));
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--danger) 6%, var(--surface));
+  color: var(--danger);
+  opacity: 1;
+}
+
+.travel-shell .travel-row__delete:hover,
+.travel-shell .travel-row__delete:focus-visible {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 13%, var(--surface));
+  color: var(--danger);
+}
+
+/* Plan a trip sheet controls and labels. */
+.travel-shell :is(.btn, .btn-steel, .btn-ghost) {
+  min-height: 44px;
+}
+.travel-shell :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  min-height: 44px;
+}
+.travel-shell .field-label {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.travel-shell .field-input {
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  color: var(--ink);
+}
+.travel-shell .meeting-pill,
+.travel-shell .surface-filter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.travel-shell .meeting-pill--primary,
+.travel-shell .surface-filter.is-active {
+  border-color: var(--steel);
+  background: var(--steel);
+  color: #fff;
+}
+:root[data-theme="dark"] .travel-shell .meeting-pill--primary:not(:disabled),
+:root[data-theme="dark"] .travel-shell .surface-filter.is-active:not(:disabled) {
+  color: #101a24;
+}
+.travel-shell .place-field {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.travel-shell .place-field-control { position: relative; min-width: 0; }
+.travel-shell .place-field-input { min-height: 44px; padding: 0 var(--space-3); text-overflow: ellipsis; }
+.travel-shell .place-field-list {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 4px);
+  right: 0;
+  left: 0;
+  display: grid;
+  max-height: 220px;
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-strong);
+  box-shadow: var(--elevation-paper);
+}
+.travel-shell .place-field-option {
+  display: grid;
+  gap: 2px;
+  min-height: 44px;
+  align-content: center;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.travel-shell .place-field-option.is-active,
+.travel-shell .place-field-option:hover {
+  background: color-mix(in srgb, var(--steel) 8%, var(--paper));
+}
+.travel-shell .place-field-option-secondary { color: var(--ink-muted); font-size: var(--text-xs); }
+.travel-shell .place-field-empty { padding: 8px 10px; color: var(--ink-muted); font-size: var(--text-sm); }
+.travel-shell .place-field-hint { margin: 0; color: var(--ink-muted); font-size: var(--text-xs); }
+.travel-shell .place-field-error { margin: 0; color: var(--danger); font-size: var(--text-xs); }
