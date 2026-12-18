@@ -1,6 +1,6 @@
 # Dokkit UI audit
 
-Status: active. Batches 1–7 cover the mobile gear, Preferences, Account and security, Calendar/Connections/Incoming/Feedback/Contact, Today with its sheets, Jobs with its register, detail workspace, sheets and popups, Meetings with its list, detail workspace, sheets, calendar controls and export review, and Travel with its list, trip detail, days, sheets, vault, banner and states. Later batches add their own routes and controls to this document.
+Status: active. Batches 1–8 cover the mobile gear, Preferences, Account and security, Calendar/Connections/Incoming/Feedback/Contact, Today with its sheets, Jobs with its register, detail workspace, sheets and popups, Meetings with its list, detail workspace, sheets, calendar controls and export review, Travel with its list, trip detail, days, sheets, vault, banner and states, and Analytics, Teams and the public pages (Welcome, sign in, reset password and OAuth consent). The Admin Console is recorded separately below. Later batches add their own routes and controls to this document.
 
 ## How the audit is done
 
@@ -293,6 +293,45 @@ Checked at 360 × 800, 360 × 640 and 1440 × 900, light and dark. States: trip 
 - Existing `travel-layer.spec.ts` (with a wait for stop links before measuring), `surfaces.spec.ts` travel baselines, `desktop-batch-2.spec.ts` and the travel part of `meetings-layer.spec.ts` pass; refreshed `travel-layer` and `surfaces` travel baselines reflect the 44px controls.
 - Typecheck, unit tests, production build and migration checks pass.
 
+## Batch 8 — Analytics, Teams and public pages
+
+Routes: `/app/analytics` (Patterns), `/app/teams`, `/app/teams/[teamId]`, `/app/welcome`, `/app` signed out (sign in), `/app/reset-password`, `/app/oauth/consent`. Files: `app/analytics/page.tsx`, `app/analytics/patterns.css`, `components/teams/TeamHomeView.tsx`, `app/teams/teams-home.css`, `components/TeamDetailView.tsx`, `components/InviteMemberForm.tsx`, `app/teams/[teamId]/team.css`, `app/welcome/page.tsx`, `app/welcome/welcome.css`, `components/RequestAccessForm.tsx`, `components/AuthScreen.tsx`, `components/auth.css`, `app/reset-password/page.tsx`, `app/oauth/consent/page.tsx`, `components/AppChrome.tsx`.
+
+Checked at 360 × 800, 360 × 640 and 1440 × 900, light and dark. States: Analytics with seeded evidence, All time and 60 days, Evidence open, empty and load error; Teams member home with task offer, report form open, no team, load error and team detail with invite form, remove and cancel-invite confirmations; Welcome top and request-access form with disabled fields, error and sent states; Sign in default, forgot password, sent and error states; Reset password invalid link, ready form, validation errors, update error and success; OAuth consent details, missing identifier, load error and Deny. Admin screens were not touched.
+
+| Where | Control | Looks like now | Meant to do | Result |
+| --- | --- | --- | --- | --- |
+| Analytics header and evidence (`app/analytics/page.tsx`, `app/analytics/patterns.css`) | Done, All time / 60 days, Evidence, retry button, long task and group names | Done is 44 × 44 with a border; All time and 60 days are 44px with a visible border, fill and inset bar on the active choice; Evidence is a bordered 44px button with a rotating chevron and an open border; the load retry button is a 44px bordered amber-tinted button; long task and group names wrap instead of clipping. | Return to Today, change the evidence window, open the evidence and retry a failed load. | Fail → Pass (fixed). Done was 40px wide, the scope buttons were 28px and showed the active choice by fill alone, Evidence was a 28px bare summary, the retry button was unstyled and names were cut with an ellipsis. |
+| Analytics sections and states (`app/analytics/page.tsx`, `patterns.css`) | Hero ring and KPIs, prediction record and scatter, 14-day rhythm, belief cards, behaviour facts, aside panels | Charts, cards and text stay inside 360px and 1440px; empty and error states use the same card grammar; dark theme uses theme surfaces and readable chart labels. | Read the learning record without horizontal scroll or clipped text. | Pass after wrapping and error-button fixes. |
+| Sign in (`components/AuthScreen.tsx`, `components/auth.css`) | Email, Password, Sign in, Sign in with Google, Forgot password?, New user? Sign up, Back to sign in, Back | Inputs have visible Email and Password labels above bordered fields; Forgot password?, New user? Sign up and Back are 44px bordered secondary buttons; focus uses a light ring on the dark card; disabled controls are muted with a blocked cursor; errors show as alerts. | Sign in, recover a password or switch to sign up. | Fail → Pass (fixed). Fields had placeholders only, the secondary actions were 36px bare text buttons, and the dark-theme focus outline was low contrast. |
+| Reset password (`app/reset-password/page.tsx`, `components/auth.css`, `components/AppChrome.tsx`) | New password, Confirm new password, Set new password, Back to sign in, invalid-link state | Labelled bordered password fields; Set new password is 44px filled; validation, update error and success messages sit inside the card; the page stands alone with no workspace rail, timer or banners even when the link carries a session. | Set a new password from a recovery link, or learn that the link is invalid. | Fail → Pass (fixed). Password fields had placeholders only, and the ready form rendered inside the signed-in desktop shell with sidebar and timer bars. |
+| OAuth consent (`app/oauth/consent/page.tsx`, `components/auth.css`, `components/AppChrome.tsx`) | Approve connection, Deny, publisher and capability text, missing-id and load-error states | The card stands alone without the workspace rail or timer bars; Approve and Deny are 44px filled and bordered buttons; the card stays inside 360 × 800, 360 × 640 and 1440 × 900 and scrolls internally; long publisher and note text wraps; errors show as alerts. | Approve or deny an assistant connection, or read why the request cannot load. | Fail → Pass (fixed). The signed-in consent page showed the workspace sidebar, timer bar and travel banner around the card. Focus and disabled button states were added. |
+| Welcome (`app/welcome/page.tsx`, `app/welcome/welcome.css`, `components/RequestAccessForm.tsx`) | Sign in, Request access, Already invited? Sign in, Your name, Email, updates checkbox, Request access submit | Sign in is 44px and bordered; form inputs have visible labels and borders; the checkbox row has a visible border and 44px hit area; disabled fields and submit show a muted state; errors and the sent message show as alert/status; the demo task name wraps instead of clipping at 360px. | Read the public page, sign in or request private-beta access. | Fail → Pass (fixed). Sign in was 39px, the request fields had placeholders only, the checkbox was 16px without a bordered row, and the reshuffle demo clipped “Draft proposal” at 360px. |
+| Teams member home and offers (`components/teams/TeamHomeView.tsx`, `app/teams/teams-home.css`) | Task offer Accept / Decline, Mark done, Report back / Close report, Status, Note, Photo, Send report, Cancel | Controls are 44px bordered or filled; report fields have visible labels and borders; disabled fields and buttons are muted with a blocked cursor; folds show a rotating chevron; empty and error states fit inside the screen. | Accept or decline an offer, mark work done, or send a report back. | Pass (rechecked; Batch 2 fixes hold). No new failures found. |
+| Team detail (`components/TeamDetailView.tsx`, `components/InviteMemberForm.tsx`, `app/teams/[teamId]/team.css`) | Open the Teams tab, Email, Role, Send invite, Remove, Confirm remove, Cancel, Cancel invite, Confirm cancel, Back | Open the Teams tab is an underlined 44px link; invite fields have labels and borders; Send invite is disabled and muted until an email is typed; Remove and Cancel invite use danger colour, border and tint and ask for confirmation with a danger confirm and neutral cancel/back. | Manage members and invites safely. | Pass (rechecked; Batch 2 fixes hold). No new failures found. |
+
+### Rule summary for Batch 8
+
+| Rule | Result | Evidence |
+| --- | --- | --- |
+| 1. Buttons look like buttons | Pass after fixes | Done, scope controls, Evidence, retry, secondary auth buttons, Approve/Deny, welcome actions and team actions all use visible borders or fills and clear labels. |
+| 2. Links look like links, not ordinary actions | Pass after fixes | Sign in on Welcome is a bordered nav link; Open the Teams tab is underlined; Forgot password?, Back to sign in and other secondary auth actions are now buttons rather than bare text. |
+| 3. Danger actions use danger styling and confirm | Pass | Remove, Confirm remove, Cancel invite and Confirm cancel use `--danger` styling and an inline confirmation with Cancel or Back. No other danger actions exist on these routes. |
+| 4. Toggles show state | Pass | All time / 60 days expose `aria-pressed` plus fill, border and inset bar; Evidence exposes the native open state plus a rotating chevron; team folds rotate their chevron; the welcome checkbox is a native checkbox with a bordered row. |
+| 5. Tap targets at least 44 × 44 and inside the screen edge | Pass after fixes | Browser audit passes Analytics, Welcome, Sign in, Forgot password, Reset password, OAuth consent and Teams at 360 × 800, 360 × 640 and 1440 × 900 in both themes. Fixed sizes were 28–40px. |
+| 6. Nothing cut off or outside the screen | Pass after fixes | No horizontal overflow at any checked size; Analytics names wrap; the welcome demo label wraps; consent and reset cards stay inside the viewport; OAuth errors and all empty/error states fit. |
+| 7. Inputs have visible label and border | Pass after fixes | Auth, reset, welcome request and team fields report visible labels and at least a 1px border; the welcome checkbox row has a visible border and label. |
+| 8. Menus, dropdowns and sheets open inside and have a close route | Pass after fixes | OAuth consent and reset password open as standalone cards inside 360 × 640, 360 × 800 and 1440 × 900; consent content scrolls inside the card; Back to sign in, Cancel, Back and Escape-free page navigation provide visible exits. |
+| 9. Focus and disabled states are visible | Pass after fixes | Keyboard focus checks pass on Analytics, Welcome, Sign in, Reset password, OAuth consent and Teams in both themes. Disabled auth fields, welcome fields, invite submit and report form controls show muted colour, opacity and `not-allowed`. |
+| 10. No gesture-only action | Pass | Every action has a visible button or link; theme buttons, evidence disclosure and team actions are real controls. |
+| 11. Selected, active and locked states not by colour alone | Pass after fixes | Active scope choice has fill, border and inset bar; open Evidence has a rotated chevron and border; open report uses Close report and `aria-expanded`; team folds rotate their chevron; danger confirmations use words and borders. |
+
+### Checks for Batch 8
+
+- Browser tests: `tests/visual/analytics-teams-public.spec.ts` (`analytics-teams-public` project) has 6 tests per run across light and dark: full rule audit at 360 × 800, 360 × 640 and 1440 × 900 for Analytics, Welcome, Sign in, Forgot password, Reset password, OAuth consent and Teams; focus rings; disabled styles; validation, error and success states; empty and load-error states; team remove and cancel-invite confirmations; and reachable Deny. New baselines are in `tests/visual/__screenshots__/analytics-teams-public.spec.ts/` (26 images: Analytics, Welcome top, Welcome request form, Sign in, Reset password, OAuth consent at 360 and 1440 in both themes, plus Teams member report at 360 in both themes).
+- Existing baselines refreshed for the fixed controls: `surfaces.spec.ts` Analytics and Welcome at 360, 900 and 1440 in light and dark (12 images), and `desktop-batch-1.spec.ts` signed-out login desktop (1 image). Existing `account-security.spec.ts` Teams screens remain green.
+- Typecheck, unit tests, production build and repository CI checks.
+
 ## Batch 9 — Today and Meetings floating capture polish
 
 Routes: `/app` (Today) and `/app/meetings` (Meetings list). Files: `app/shell.css`, `app/surfaces.css`, `app/today.css`, `app/meetings/meetings.css`, `components/today/TodayPeriodBoard.tsx`.
@@ -330,7 +369,7 @@ Checked at 360 × 640, 360 × 800 and 1440 × 900, light and dark. States: Today
 
 ## Remaining routes
 
-These routes are queued for the later batches. No result is recorded for them yet.
+All user-facing routes are covered by Batches 1–9. Developer-only previews (`/dev/*`) are not part of the audit.
 
 - Batch 2: complete (see above).
 - Batch 3: complete (see above).
@@ -338,8 +377,7 @@ These routes are queued for the later batches. No result is recorded for them ye
 - Batch 5: complete (see above).
 - Batch 6: complete (see above).
 - Batch 7: complete (see above).
-- Batch 7: Travel.
-- Batch 8: Analytics, Welcome, reset password, OAuth consent, admin pages, development previews.
+- Batch 8: complete (Analytics, Teams, Welcome, sign in, reset password and OAuth consent; the Admin Console is recorded earlier).
 - Batch 9: complete (Today and Meetings polish; see above).
 
 ## Checks
@@ -414,7 +452,7 @@ Checked at 360 × 800, 360 × 640 and 1440 × 900, light and dark. States: captu
 | Today and Meetings day-only row | No fixed time | Quiet label where a clock time normally sits. | Show a day-only meeting on its day without a fixed clock time. | Pass. |
 | Day-only capacity | Day-only commitments | No capacity subtraction and no unplaced fixed block. | Keep day-only meetings out of fixed-time capacity maths. | Pass. |
 
-## Batch 8 — Admin console
+## Batch 8 (Admin) — Admin console
 
 Route group: `/admin` and every `/admin/*` page. Files: `app/admin/layout.tsx`, `app/admin/admin.css`, `app/admin/page.tsx`, `app/admin/users/page.tsx`, `app/admin/users/[userId]/page.tsx`, `app/admin/teams/page.tsx`, `app/admin/teams/[teamId]/page.tsx`, `app/admin/plans/page.tsx`, `app/admin/usage/page.tsx`, `app/admin/audit-log/page.tsx`, `app/admin/system-settings/page.tsx`, `app/admin/feature-flags/page.tsx`, `app/admin/announcements/page.tsx`, `app/admin/support/page.tsx`, `components/admin/*`, `components/AdminAnnouncementBanner.tsx`, `app/api/admin/*`, `app/api/announcements/active/route.ts`.
 

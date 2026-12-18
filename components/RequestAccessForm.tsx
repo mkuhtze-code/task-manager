@@ -35,28 +35,34 @@ export default function RequestAccessForm() {
 
   if (status === 'sent') {
     const firstName = name.trim().split(' ')[0] || 'there';
-    return <div className="w-form-sent">Thanks, {firstName} — you're on the list.</div>;
+    return <div className="w-form-sent" role="status">Thanks, {firstName} — you're on the list.</div>;
   }
 
   return (
     <form className="w-request-form" onSubmit={handleSubmit}>
       <div className="w-form-row">
-        <input
-          type="text"
-          placeholder="Your name"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          required
-          disabled={status === 'sending'}
-        />
-        <input
-          type="email"
-          placeholder="you@example.com"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-          disabled={status === 'sending'}
-        />
+        <label className="w-form-field">
+          <span>Your name</span>
+          <input
+            type="text"
+            placeholder="Your name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            required
+            disabled={status === 'sending'}
+          />
+        </label>
+        <label className="w-form-field">
+          <span>Email</span>
+          <input
+            type="email"
+            placeholder="you@example.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            disabled={status === 'sending'}
+          />
+        </label>
       </div>
       <label className="w-form-checkbox">
         <input
@@ -67,7 +73,7 @@ export default function RequestAccessForm() {
         />
         <span>Send me occasional updates about Dokkit</span>
       </label>
-      {error && <p className="w-form-error">{error}</p>}
+      {error && <p className="w-form-error" role="alert">{error}</p>}
       <button type="submit" className="w-btn w-btn-primary" disabled={status === 'sending'} style={{ width: '100%' }}>
         {status === 'sending' ? 'Sending…' : 'Request access'}
       </button>

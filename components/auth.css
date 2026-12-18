@@ -98,6 +98,20 @@
   margin-top: 4px;
 }
 
+.auth-field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.auth-field > span {
+  color: rgba(228, 238, 248, 0.76);
+  font-size: 10px;
+  font-weight: 760;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
 .auth-card input {
   width: 100%;
   min-height: 46px;
@@ -123,6 +137,14 @@
   box-shadow: 0 0 0 3px rgba(159, 208, 255, 0.18);
 }
 
+.auth-card input:disabled {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(228, 238, 248, 0.58);
+  cursor: not-allowed;
+  opacity: 0.72;
+}
+
 .auth-card .btn {
   width: 100%;
   min-height: 47px;
@@ -135,6 +157,22 @@
 
 .auth-card .btn:hover {
   transform: translateY(-1px);
+}
+
+.auth-card .btn:disabled,
+.auth-card .btn-text:disabled {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(228, 238, 248, 0.55);
+  box-shadow: none;
+  cursor: not-allowed;
+  opacity: 0.72;
+  transform: none;
+}
+
+.auth-card :is(.btn, .btn-text):focus-visible {
+  outline: 2px solid #9fd0ff;
+  outline-offset: 2px;
 }
 
 .auth-card .btn-steel {
@@ -190,27 +228,33 @@
 }
 
 .auth-card .btn-text {
+  display: inline-flex;
   width: 100%;
-  padding: 6px 0;
-  border: 0;
-  background: transparent;
-  color: rgba(228, 238, 248, 0.62);
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(228, 238, 248, 0.82);
   font: inherit;
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 12.5px;
+  font-weight: 650;
   text-align: center;
   cursor: pointer;
-  transition: color 140ms ease;
+  transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease;
 }
 
 .auth-card .btn-text:hover {
+  border-color: rgba(255, 255, 255, 0.34);
+  background: rgba(255, 255, 255, 0.1);
   color: #f7fafc;
 }
 
 .auth-card .btn-text:focus-visible {
-  outline: 2px solid rgba(255, 255, 255, 0.6);
+  outline: 2px solid #9fd0ff;
   outline-offset: 2px;
-  border-radius: 4px;
 }
 
 .auth-error,

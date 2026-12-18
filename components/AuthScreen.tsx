@@ -56,22 +56,28 @@ export function AuthScreen(props: {
             <div className="auth-divider">or</div>
 
             <form onSubmit={onPasswordSignIn} className="auth-form">
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-                required
-              />
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Password"
-                required
-              />
+              <label className="auth-field">
+                <span>Email</span>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  required
+                />
+              </label>
+              <label className="auth-field">
+                <span>Password</span>
+                <input
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Password"
+                  required
+                />
+              </label>
               <button type="submit" className="btn btn-steel">Sign in</button>
-              {signInError && <p className="auth-error">{signInError}</p>}
+              {signInError && <p className="auth-error" role="alert">{signInError}</p>}
             </form>
             <button
               className="btn-text"
@@ -94,7 +100,7 @@ export function AuthScreen(props: {
             <p className="auth-sub">Enter your email to receive a password reset link.</p>
             {forgotPasswordSent ? (
               <>
-                <p className="auth-sent">Check your email for a password reset link.</p>
+                <p className="auth-sent" role="status">Check your email for a password reset link.</p>
                 <button
                   className="btn-text"
                   onClick={() => {
@@ -110,15 +116,18 @@ export function AuthScreen(props: {
             ) : (
               <>
                 <form onSubmit={onForgotPassword} className="auth-form">
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@example.com"
-                    required
-                  />
+                  <label className="auth-field">
+                    <span>Email</span>
+                    <input
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="you@example.com"
+                      required
+                    />
+                  </label>
                   <button type="submit" className="btn btn-steel">Send reset link</button>
-                  {signInError && <p className="auth-error">{signInError}</p>}
+                  {signInError && <p className="auth-error" role="alert">{signInError}</p>}
                 </form>
                 <button
                   className="btn-text"
@@ -150,7 +159,7 @@ export function AuthScreen(props: {
 
             {magicLinkSent ? (
               <>
-                <p className="auth-sent">Check your email for a sign-in link.</p>
+                <p className="auth-sent" role="status">Check your email for a sign-in link.</p>
                 <button
                   className="btn-text"
                   onClick={() => {
@@ -165,15 +174,18 @@ export function AuthScreen(props: {
               </>
             ) : (
               <form onSubmit={onMagicLink} className="auth-form">
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  required
-                />
+                <label className="auth-field">
+                  <span>Email</span>
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    required
+                  />
+                </label>
                 <button type="submit" className="btn btn-steel">Send magic link</button>
-                {signInError && <p className="auth-error">{signInError}</p>}
+                {signInError && <p className="auth-error" role="alert">{signInError}</p>}
               </form>
             )}
             {isNewUser && hasSignedInBefore && (

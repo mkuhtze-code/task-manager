@@ -85,11 +85,16 @@
 }
 
 .w-nav-signin {
+  display: inline-flex;
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
   font-size: 14px;
   font-weight: 600;
   color: var(--w-ink-soft);
   text-decoration: none;
-  padding: 8px 16px;
+  padding: 0 16px;
   border-radius: 8px;
   border: 1px solid var(--w-line);
   transition: transform 0.3s var(--w-spring), color 0.15s ease, background 0.15s ease;
@@ -148,10 +153,11 @@
 
 .w-btn {
   display: inline-flex;
+  min-height: 44px;
   align-items: center;
   justify-content: center;
   border-radius: 999px;
-  padding: 13px 28px;
+  padding: 12px 28px;
   font-size: 15px;
   font-weight: 650;
   letter-spacing: -0.01em;
@@ -748,16 +754,40 @@
   gap: 10px;
 }
 
+.w-form-field {
+  display: grid;
+  gap: 4px;
+  text-align: left;
+}
+
+.w-form-field > span {
+  font-family: 'Space Mono', ui-monospace, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--w-ink-soft);
+}
+
 .w-request-form input[type='text'],
 .w-request-form input[type='email'] {
   border: 1.5px solid var(--w-line);
   border-radius: 10px;
+  min-height: 44px;
   padding: 12px 14px;
   font-size: 15px;
   background: var(--w-paper-raised);
   font-family: inherit;
   width: 100%;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.w-request-form input:disabled {
+  border-color: var(--w-line);
+  background: #eae6d8;
+  color: var(--w-ink-soft);
+  cursor: not-allowed;
+  opacity: 0.72;
 }
 .w-request-form input[type='text']:focus,
 .w-request-form input[type='email']:focus {
@@ -769,16 +799,29 @@
 .w-form-checkbox {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
+  min-height: 44px;
+  padding: 0 11px;
+  border: 1px solid var(--w-line);
+  border-radius: 10px;
+  background: var(--w-paper-raised);
   font-size: 13px;
+  line-height: 1.35;
   color: var(--w-ink-soft);
   cursor: pointer;
 }
 
+.w-form-checkbox:has(input:disabled) {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
 .w-form-checkbox input {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   flex-shrink: 0;
+  margin: 0;
+  accent-color: var(--w-steel);
 }
 
 .w-form-error {
@@ -943,11 +986,12 @@
 
 .reshuffle-demo-label {
   flex: 1;
+  min-width: 0;
   font-size: 12.5px;
   font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.15;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .reshuffle-demo-mins {
