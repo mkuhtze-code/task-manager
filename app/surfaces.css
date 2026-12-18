@@ -8352,7 +8352,7 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
    compact persistent bars. Phone rules above stay unchanged. */
 @media (min-width: 960px) {
   /* The active-trip strip is one compact pill on desktop. */
-  .desk-main > .travel-aware-banner {
+  .desk-main .travel-aware-banner {
     flex-direction: row;
     align-items: center;
     gap: 10px;
@@ -8362,21 +8362,21 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
     padding: 4px 12px;
     border-radius: 999px;
   }
-  .desk-main > .travel-aware-banner-top {
+  .desk-main .travel-aware-banner-top {
     flex: 0 1 auto;
     min-width: 0;
     gap: 6px;
   }
-  .desk-main > .travel-aware-banner-title {
+  .desk-main .travel-aware-banner-title {
     flex: 0 1 auto;
     overflow: hidden;
     font-size: 12px;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .desk-main > .travel-aware-banner-chev,
-  .desk-main > .travel-aware-banner-until { display: none; }
-  .desk-main > .travel-aware-banner-sub {
+  .desk-main .travel-aware-banner-chev,
+  .desk-main .travel-aware-banner-until { display: none; }
+  .desk-main .travel-aware-banner-sub {
     min-width: 0;
     overflow: hidden;
     padding-left: 0;

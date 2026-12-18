@@ -1486,3 +1486,127 @@ a.today-next-commitment strong { text-decoration: none; }
     font-size: 11px;
   }
 }
+
+/* ── Desktop Batch 3: one-click task controls and compact action menu ── */
+.today-period-board__quick-actions {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  .today-period-board__quick-actions {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .today-period-board__quick-actions button {
+    display: grid;
+    width: 44px;
+    height: 44px;
+    place-items: center;
+    padding: 0;
+    border: 1px solid color-mix(in srgb, var(--ink) 12%, var(--line));
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--ink-muted);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 760;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .today-period-board__quick-actions button:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--steel) 45%, var(--line));
+    background: color-mix(in srgb, var(--steel) 7%, var(--surface));
+    color: var(--steel);
+  }
+
+  .today-period-board__quick-actions button:focus-visible {
+    outline: 2px solid var(--steel);
+    outline-offset: 2px;
+  }
+
+  .today-period-board__quick-actions button:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  .today-period-board__quick-actions .today-period-board__quick-check {
+    color: var(--steel);
+  }
+
+  .today-period-board__task-line.is-next .today-period-board__quick-actions button {
+    margin-block: 4px;
+  }
+
+  /* The desktop task menu is a compact action popover, not a full-height sheet. */
+  .today-period-board__sheet-backdrop .today-period-board__sheet--compact {
+    width: min(430px, calc(100vw - 40px));
+    max-height: min(84dvh, 680px);
+    gap: 10px;
+    padding: 14px 16px 16px;
+    border-radius: 16px;
+    box-shadow: 0 24px 70px rgba(8, 16, 24, 0.34);
+  }
+
+  .today-period-board__sheet--compact .today-period-board__sheet-handle {
+    display: none;
+  }
+
+  .today-period-board__sheet--compact .today-task-sheet__header {
+    padding: 2px 0 8px;
+  }
+
+  .today-period-board__sheet--compact .today-task-sheet__identity {
+    gap: 4px;
+  }
+
+  .today-period-board__sheet--compact .today-task-sheet__identity h2 {
+    font-size: 1.2rem;
+    letter-spacing: -0.03em;
+  }
+
+  .today-period-board__sheet--compact .today-task-sheet__facets {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+    padding: 0 0 8px;
+  }
+
+  .today-period-board__sheet--compact .today-task-sheet__facets > div {
+    padding: 6px 8px;
+    border-radius: 8px;
+  }
+
+  .today-period-board__sheet--compact .today-task-sheet__facets span {
+    font-size: 8px;
+  }
+
+  .today-period-board__sheet--compact .today-task-sheet__facets strong {
+    font-size: 10.5px;
+  }
+
+  .today-period-board__sheet--compact .today-task-sheet__actions {
+    gap: 7px;
+    padding: 0;
+  }
+
+  .today-period-board__sheet--compact .today-task-sheet__primary button,
+  .today-period-board__sheet--compact .today-task-sheet__completed {
+    min-height: 44px;
+    border-radius: 10px;
+  }
+
+  .today-period-board__sheet--compact .today-task-sheet__subtasks {
+    padding: 0 0 6px;
+  }
+
+  .today-period-board__sheet--compact .today-period-board__next-evidence,
+  .today-period-board__sheet--compact .today-period-board__duplicate-note,
+  .today-period-board__sheet--compact .today-period-board__trigger {
+    margin: 0;
+    padding: 7px 9px;
+    font-size: 10.5px;
+  }
+}

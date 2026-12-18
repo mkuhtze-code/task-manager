@@ -29,6 +29,7 @@ import { registerDesktopPrimaryAction } from '@/lib/captureOpen';
 import { JobsInstrument } from '@/components/jobs/JobsInstrument';
 import JobRow from '@/components/jobs/JobRow';
 import JobsDriveRegister from '@/components/jobs/JobsDriveRegister';
+import VirtualList from '@/components/VirtualList';
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import { useSurfaceTransitionAssessment } from '@/hooks/useSurfaceTransitionAssessment';
 import SurfaceTransitionPanel from '@/components/transitions/SurfaceTransitionPanel';
@@ -515,24 +516,29 @@ export default function JobsHome() {
                 {selectedDate ? <button type="button" onClick={() => setSelectedDate(null)}>Clear date</button> : null}
               </div>
               <nav className="desk-jobs-register__list" aria-label="Job register">
-                {filtered.map((job) => {
-                  const jobTasks = tasksByJob[job.id] || [];
-                  const openTasks = jobTasks.filter((task) => task.status !== 'done');
-                  const done = isJobDone(jobTasks);
-                  return (
-                    <Link key={job.id} href={'/jobs/' + job.id} className="desk-jobs-register__item">
-                      <span className="desk-jobs-register__status" data-state={done ? 'done' : 'open'} />
-                      <span className="desk-jobs-register__item-copy">
-                        <strong>{job.name}</strong>
-                        <small>{job.client || job.location_text || (done ? 'Completed' : 'No client set')}</small>
-                      </span>
-                      {driveByJob[job.id] ? (
-                        <span className="desk-jobs-register__drive" title={'Google Drive folder: ' + driveByJob[job.id]}>Drive</span>
-                      ) : null}
-                      <span className="desk-jobs-register__count">{openTasks.length}</span>
-                    </Link>
-                  );
-                })}
+                <VirtualList
+                  items={filtered}
+                  getKey={(job) => job.id}
+                  estimateSize={50}
+                  renderItem={(job) => {
+                    const jobTasks = tasksByJob[job.id] || [];
+                    const openTasks = jobTasks.filter((task) => task.status !== 'done');
+                    const done = isJobDone(jobTasks);
+                    return (
+                      <Link key={job.id} href={'/jobs/' + job.id} className="desk-jobs-register__item">
+                        <span className="desk-jobs-register__status" data-state={done ? 'done' : 'open'} />
+                        <span className="desk-jobs-register__item-copy">
+                          <strong>{job.name}</strong>
+                          <small>{job.client || job.location_text || (done ? 'Completed' : 'No client set')}</small>
+                        </span>
+                        {driveByJob[job.id] ? (
+                          <span className="desk-jobs-register__drive" title={'Google Drive folder: ' + driveByJob[job.id]}>Drive</span>
+                        ) : null}
+                        <span className="desk-jobs-register__count">{openTasks.length}</span>
+                      </Link>
+                    );
+                  }}
+                />
                 {!filtered.length ? <p className="desk-jobs-register__empty">No matching Jobs</p> : null}
               </nav>
             </div>

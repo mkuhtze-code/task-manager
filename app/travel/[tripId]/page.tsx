@@ -26,6 +26,7 @@ import TripStopRow from '@/components/TripStopRow';
 import TravelMeetingSequenceRow from '@/components/TravelMeetingSequenceRow';
 import MapView from '@/components/MapView';
 import { TravelLeg } from '@/components/TravelLeg';
+import VirtualList from '@/components/VirtualList';
 import { sortActivities, SortMode as TravelSortMode } from '@/lib/travelSort';
 import {
   CheckIcon,
@@ -1898,16 +1899,21 @@ export default function TripDayView() {
                 <small>{tripDays.length} {tripDays.length === 1 ? 'day' : 'days'} · {trip.time_zone || travelTimeZone}</small>
               </header>
               <nav className="desk-trip-navigator__days" role="tablist" aria-label="Trip day navigator">
-                {tripDays.map((day, index) => {
-                  const label = fmtDayLabel(day.date);
-                  const active = day.id === selectedDayId;
-                  return (
-                    <button key={day.id} type="button" role="tab" aria-selected={active} className={active ? 'is-active' : ''} onClick={() => setSelectedDayId(day.id)}>
-                      <span className="desk-trip-navigator__day-number">{String(index + 1).padStart(2, '0')}</span>
-                      <span className="desk-trip-navigator__day-copy"><strong>{label.weekday} · {label.date}</strong><small>{active ? activities.length + ' stops · selected' : day.date === todayStr ? 'Today' : 'Open day plan'}</small></span>
-                    </button>
-                  );
-                })}
+                <VirtualList
+                  items={tripDays}
+                  getKey={(day) => day.id}
+                  estimateSize={52}
+                  renderItem={(day, index) => {
+                    const label = fmtDayLabel(day.date);
+                    const active = day.id === selectedDayId;
+                    return (
+                      <button key={day.id} type="button" role="tab" aria-selected={active} className={active ? 'is-active' : ''} onClick={() => setSelectedDayId(day.id)}>
+                        <span className="desk-trip-navigator__day-number">{String(index + 1).padStart(2, '0')}</span>
+                        <span className="desk-trip-navigator__day-copy"><strong>{label.weekday} · {label.date}</strong><small>{active ? activities.length + ' stops · selected' : day.date === todayStr ? 'Today' : 'Open day plan'}</small></span>
+                      </button>
+                    );
+                  }}
+                />
               </nav>
               <div className="desk-trip-navigator__footer"><span>Trip dates</span><strong>{fmtDayLabel(trip.start_date).date} – {fmtDayLabel(trip.end_date).date}</strong></div>
             </aside>

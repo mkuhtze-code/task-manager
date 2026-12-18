@@ -33,6 +33,7 @@ import { useSurfaceReturnState } from '@/hooks/useSurfaceReturnState';
 import { registerDesktopPrimaryAction } from '@/lib/captureOpen';
 import { MeetingsInstrument } from '@/components/meetings/MeetingsInstrument';
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
+import VirtualList from '@/components/VirtualList';
 import { useSurfaceTransitionAssessment } from '@/hooks/useSurfaceTransitionAssessment';
 import SurfaceTransitionPanel from '@/components/transitions/SurfaceTransitionPanel';
 import { useTransitionImpactReview } from '@/hooks/useTransitionImpactReview';
@@ -480,10 +481,15 @@ export default function MeetingsHome() {
               </div>
               <div className="desk-meetings-register__date"><span>Day</span><SurfaceDatePicker selectedDate={selectedDate} onChange={setSelectedDate} /></div>
               <nav className="desk-meetings-register__list" aria-label="Meeting records">
-                {registerMeetings.length ? registerMeetings.map((meeting) => {
-                  const row = surface.rows[meeting.id];
-                  return <Link key={meeting.id} href={`/meetings/${meeting.id}`} className="desk-meetings-register__item"><span className="desk-meetings-register__item-copy"><strong>{meeting.text || 'Untitled meeting'}</strong><small>{fmtMeetingWindow(meeting.start_time, meeting.duration_mins)}{jobName(meeting.job_id) ? ` · ${jobName(meeting.job_id)}` : ''}</small></span><span className="desk-meetings-register__item-meta">{row?.openActionCount ? `${row.openActionCount} open` : (meeting.kind ?? 'meeting').replace('_', ' ')}</span></Link>;
-                }) : <p className="desk-meetings-register__empty">No matching meetings.</p>}
+                {registerMeetings.length ? <VirtualList
+                  items={registerMeetings}
+                  getKey={(meeting) => meeting.id}
+                  estimateSize={50}
+                  renderItem={(meeting) => {
+                    const row = surface.rows[meeting.id];
+                    return <Link key={meeting.id} href={`/meetings/${meeting.id}`} className="desk-meetings-register__item"><span className="desk-meetings-register__item-copy"><strong>{meeting.text || 'Untitled meeting'}</strong><small>{fmtMeetingWindow(meeting.start_time, meeting.duration_mins)}{jobName(meeting.job_id) ? ` · ${jobName(meeting.job_id)}` : ''}</small></span><span className="desk-meetings-register__item-meta">{row?.openActionCount ? `${row.openActionCount} open` : (meeting.kind ?? 'meeting').replace('_', ' ')}</span></Link>;
+                  }}
+                /> : <p className="desk-meetings-register__empty">No matching meetings.</p>}
               </nav>
             </aside>
           </DesktopWorkspaceSlot>

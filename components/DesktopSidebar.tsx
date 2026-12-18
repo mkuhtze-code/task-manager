@@ -158,18 +158,6 @@ export default function DesktopSidebar() {
               </Link>
             );
           })}
-          {isAdmin && (
-            <Link
-              href="/admin"
-              className={`desk-nav-item${pathname.startsWith('/admin') ? ' desk-nav-item-active' : ''}`}
-              aria-current={pathname.startsWith('/admin') ? 'page' : undefined}
-            >
-              <span className="desk-nav-icon" aria-hidden>
-                <Icon name="admin" />
-              </span>
-              <span className="desk-nav-label">Admin</span>
-            </Link>
-          )}
         </div>
         <div className="desk-nav-group desk-nav-group-secondary">
           <button
@@ -200,6 +188,20 @@ export default function DesktopSidebar() {
             </span>
             <span className="desk-nav-label">Log out</span>
           </button>
+          {/* Appended at the end so an admin arriving late never pushes the
+              Layout or Log out rows down. */}
+          {isAdmin && (
+            <Link
+              href="/admin"
+              className={`desk-nav-item${pathname.startsWith('/admin') ? ' desk-nav-item-active' : ''}`}
+              aria-current={pathname.startsWith('/admin') ? 'page' : undefined}
+            >
+              <span className="desk-nav-icon" aria-hidden>
+                <Icon name="admin" />
+              </span>
+              <span className="desk-nav-label">Admin</span>
+            </Link>
+          )}
         </div>
       </nav>
       <div className="desk-sidebar-tools" aria-label="Settings and tools">

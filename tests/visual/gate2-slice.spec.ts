@@ -82,7 +82,7 @@ test('Gate 2 seven-step slice', async ({ page }) => {
   });
 
   await test.step('4. follow a job relationship', async () => {
-    await page.getByRole('button', { name: new RegExp(EDITED_TITLE) }).click();
+    await page.getByRole('button', { name: new RegExp(`^Open task actions: ${EDITED_TITLE}\\.`) }).click();
     const actions = page.getByRole('dialog', { name: new RegExp(`Actions for ${EDITED_TITLE}`) });
     await expect(actions).toBeVisible();
     await actions.getByRole('button', { name: 'Edit task details' }).click();

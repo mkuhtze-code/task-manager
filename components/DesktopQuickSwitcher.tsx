@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { usePathname, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
+import { requestCaptureOpen } from '@/lib/captureOpen';
 
 type Destination = {
   label: string;
@@ -23,7 +24,22 @@ type RecordResult = {
   glyph: string;
 };
 
-type LauncherResult = Destination | RecordResult;
+type ActionResult = {
+  id: string;
+  label: string;
+  description: string;
+  group: 'Actions';
+  keywords: string;
+  glyph: string;
+  shortcut?: string;
+  run: () => void;
+};
+
+type LauncherResult = Destination | RecordResult | ActionResult;
+
+function isAction(item: LauncherResult): item is ActionResult {
+  return 'run' in item;
+}
 
 function formatMeetingStart(startTime: string | null): string | null {
   if (!startTime) return null;
@@ -39,11 +55,14 @@ const DESTINATIONS: Destination[] = [
   { label: 'Jobs', description: 'Projects, work and site activity', path: '/jobs', group: 'Workspace', keywords: 'projects clients sites tasks', glyph: 'J' },
   { label: 'Meetings', description: 'Appointments, decisions and follow-through', path: '/meetings', group: 'Workspace', keywords: 'appointments bookings people actions', glyph: 'M' },
   { label: 'Travel', description: 'Trips, itineraries and daily movement', path: '/travel', group: 'Workspace', keywords: 'trips itinerary commute routes', glyph: 'R' },
+  { label: 'Calendar', description: 'Day, week and month calendar', path: '/calendar', group: 'Workspace', keywords: 'schedule events diary', glyph: 'C' },
   { label: 'Patterns', description: 'Review how time and work are distributed', path: '/analytics', group: 'System', keywords: 'analytics insights history', glyph: 'P' },
   { label: 'Connections', description: 'Connected services and integrations', path: '/connections', group: 'System', keywords: 'integrations google calendar drive', glyph: 'C' },
   { label: 'Preferences', description: 'Configure Dokkit and workspace behaviour', path: '/preferences', group: 'System', keywords: 'settings configuration jobs drive', glyph: 'S' },
   { label: 'Account', description: 'Account and plan details', path: '/account', group: 'System', keywords: 'profile billing subscription', glyph: 'A' },
 ];
+
+const GROUPS = ['Actions', 'Workspace', 'Records', 'System'] as const;
 
 export default function DesktopQuickSwitcher() {
   const pathname = usePathname() || '/';
@@ -59,6 +78,60 @@ export default function DesktopQuickSwitcher() {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const wasOpenRef = useRef(false);
 
+  const actions = useMemo<ActionResult[]>(() => [
+    {
+      id: 'action-capture',
+      label: 'Capture a thought',
+      description: pathname === '/' ? 'Open Capture now' : 'Open Capture on Today',
+      group: 'Actions',
+      keywords: 'capture new task thought add dock',
+      glyph: '+',
+      shortcut: 'C',
+      run: () => {
+        if (pathname === '/') requestCaptureOpen();
+        else router.push('/?capture=1');
+      },
+    },
+    {
+      id: 'action-complete-task',
+      label: 'Complete focused task',
+      description: 'Mark the focused or next task done',
+      group: 'Actions',
+      keywords: 'done complete finish task',
+      glyph: '✓',
+      shortcut: 'D',
+      run: () => window.dispatchEvent(new CustomEvent('dokkit:task-action', { detail: { action: 'complete' } })),
+    },
+    {
+      id: 'action-start-task',
+      label: 'Start or stop focused task',
+      description: 'Run the timer for the focused task',
+      group: 'Actions',
+      keywords: 'start stop timer run task',
+      glyph: '▶',
+      shortcut: 'S',
+      run: () => window.dispatchEvent(new CustomEvent('dokkit:task-action', { detail: { action: 'toggle-start' } })),
+    },
+    {
+      id: 'action-shortcuts',
+      label: 'Keyboard shortcuts',
+      description: 'Open the desktop shortcut guide',
+      group: 'Actions',
+      keywords: 'help keys keyboard shortcuts guide',
+      glyph: '?',
+      shortcut: '?',
+      run: () => window.dispatchEvent(new Event('dokkit:open-shortcut-help')),
+    },
+  ], [pathname, router]);
+
+  const filteredActions = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    if (!needle) return actions;
+    return actions.filter((item) =>
+      `${item.label} ${item.description} ${item.keywords}`.toLowerCase().includes(needle)
+    );
+  }, [actions, query]);
+
   const filteredDestinations = useMemo(() => {
     const needle = query.trim().toLowerCase();
     if (!needle) return DESTINATIONS;
@@ -69,9 +142,15 @@ export default function DesktopQuickSwitcher() {
 
   const results: LauncherResult[] = useMemo(() => {
     const needle = query.trim();
-    if (needle.length < 2) return filteredDestinations;
-    return [...filteredDestinations, ...(recordQuery === needle ? recordResults : [])];
-  }, [filteredDestinations, query, recordQuery, recordResults]);
+    if (needle.length < 2) return [...filteredActions, ...filteredDestinations];
+    return [...filteredActions, ...filteredDestinations, ...(recordQuery === needle ? recordResults : [])];
+  }, [filteredActions, filteredDestinations, query, recordQuery, recordResults]);
+
+  useEffect(() => {
+    const onOpen = () => setOpen(true);
+    window.addEventListener('dokkit:open-quick-switcher', onOpen);
+    return () => window.removeEventListener('dokkit:open-quick-switcher', onOpen);
+  }, []);
 
   useEffect(() => {
     const needle = query.trim();
@@ -182,6 +261,16 @@ export default function DesktopQuickSwitcher() {
     if (path !== pathname) router.push(path);
   }
 
+  function selectResult(item: LauncherResult | undefined) {
+    if (!item) return;
+    if (isAction(item)) {
+      setOpen(false);
+      item.run();
+      return;
+    }
+    navigate(item.path);
+  }
+
   function handleDialogKeyDown(event: React.KeyboardEvent<HTMLElement>) {
     if (event.key === 'Tab') {
       const focusable = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('input, button:not(:disabled)'));
@@ -205,8 +294,7 @@ export default function DesktopQuickSwitcher() {
       setActiveIndex((current) => Math.max(0, current - 1));
     } else if (event.key === 'Enter') {
       event.preventDefault();
-      const selected = results[activeIndex];
-      if (selected) navigate(selected.path);
+      selectResult(results[activeIndex]);
     }
   }
 
@@ -219,8 +307,7 @@ export default function DesktopQuickSwitcher() {
       setActiveIndex((current) => Math.max(0, current - 1));
     } else if (event.key === 'Enter') {
       event.preventDefault();
-      const selected = results[activeIndex];
-      if (selected) navigate(selected.path);
+      selectResult(results[activeIndex]);
     }
   }
 
@@ -234,7 +321,7 @@ export default function DesktopQuickSwitcher() {
           onClick={() => setOpen(true)}
           aria-haspopup="dialog"
           aria-expanded={open}
-          aria-keyshortcuts="Control+K Meta+K"
+          aria-keyshortcuts="Control+K Meta+K /"
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
             <circle cx="10.8" cy="10.8" r="6.8" />
@@ -268,7 +355,7 @@ export default function DesktopQuickSwitcher() {
                   setActiveIndex(0);
                 }}
                 onKeyDown={handleInputKeyDown}
-                placeholder="Search Dokkit"
+                placeholder="Search actions, destinations and records"
                 aria-label="Search Dokkit"
                 aria-controls="desk-quick-switcher-results"
                 aria-expanded="true"
@@ -276,8 +363,8 @@ export default function DesktopQuickSwitcher() {
                 aria-autocomplete="list"
               />
             </div>
-            <div className="desk-quick-switcher__list" id="desk-quick-switcher-results" role="listbox" aria-label="Destinations and records">
-              {(['Workspace', 'Records', 'System'] as const).map((group) => {
+            <div className="desk-quick-switcher__list" id="desk-quick-switcher-results" role="listbox" aria-label="Actions, destinations and records">
+              {GROUPS.map((group) => {
                 const items = results.filter((item) => item.group === group);
                 if (!items.length) return null;
                 return (
@@ -286,22 +373,24 @@ export default function DesktopQuickSwitcher() {
                     {items.map((item) => {
                       const index = results.indexOf(item);
                       const active = index === activeIndex;
+                      const key = isAction(item) ? item.id : item.path;
                       return (
                         <button
-                          key={item.path}
+                          key={key}
                           type="button"
                           role="option"
                           aria-selected={active}
                           className="desk-quick-switcher__option"
+                          data-testid={isAction(item) ? `quick-action-${item.id}` : undefined}
                           onMouseEnter={() => setActiveIndex(index)}
-                          onClick={() => navigate(item.path)}
+                          onClick={() => selectResult(item)}
                         >
                           <span className="desk-quick-switcher__icon" aria-hidden="true">{item.glyph}</span>
                           <span className="desk-quick-switcher__copy">
                             <strong>{item.label}</strong>
                             <small>{item.description}</small>
                           </span>
-                          {'kind' in item ? <kbd>{item.kind}</kbd> : item.path === pathname ? <kbd>Current</kbd> : null}
+                          {isAction(item) ? (item.shortcut ? <kbd>{item.shortcut}</kbd> : null) : 'kind' in item ? <kbd>{item.kind}</kbd> : item.path === pathname ? <kbd>Current</kbd> : null}
                         </button>
                       );
                     })}
@@ -310,13 +399,14 @@ export default function DesktopQuickSwitcher() {
               })}
               {searchingRecords ? <div className="desk-quick-switcher__empty">Searching Jobs, Meetings and Trips…</div> : null}
               {!results.length && !searchingRecords ? (
-                <div className="desk-quick-switcher__empty">{recordSearchFailed ? 'Record search is unavailable. Try again.' : 'No destinations or records match this search.'}</div>
+                <div className="desk-quick-switcher__empty">{recordSearchFailed ? 'Record search is unavailable. Try again.' : 'No actions, destinations or records match this search.'}</div>
               ) : null}
             </div>
             <footer className="desk-quick-switcher__footer">
               <span><kbd>↑</kbd> <kbd>↓</kbd> Select</span>
               <span><kbd>↵</kbd> Open</span>
               <span><kbd>Esc</kbd> Close</span>
+              <span><kbd>?</kbd> Shortcuts</span>
             </footer>
           </section>
         </div>,
