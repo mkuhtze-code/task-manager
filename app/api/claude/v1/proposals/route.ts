@@ -119,6 +119,10 @@ export async function POST(request: NextRequest) {
 
   const safeProposals = proposals.map((proposal) => ({
     ...proposal,
+    legacyFields: {
+      ...(proposal.legacyFields ?? {}),
+      ...(typeof body.timeZone === 'string' ? { timeZone: body.timeZone } : {}),
+    },
     jobName: proposal.jobId ? graph.jobs.find((job) => job.id === proposal.jobId)?.name ?? null : null,
     selected: true,
     status: 'pending' as const,
@@ -173,6 +177,7 @@ export async function POST(request: NextRequest) {
     reviewRequired: true,
     committed: false,
     message: 'Nothing has been written. Present these proposals to the user and call the commit endpoint only after explicit approval.',
+    warnings: [...new Set(safeProposals.map((proposal) => (proposal.legacyFields as Record<string, unknown> | undefined)?.listAppendUnavailable).filter((value): value is string => typeof value === 'string' && !!value).map((target) => `No existing list named "${target}" was found. The item was kept as a task.`))],
     proposals: safeProposals.map((proposal) => ({
       proposalId: proposal.proposalId,
       operation: proposal.operation,

@@ -108,12 +108,12 @@ export async function GET(request: NextRequest) {
 
   const [taskResult, meetingResult, eventResult, jobResult, tripResult, durationHistory, futureMeetingResult, futureEventResult, futureTripResult] = await Promise.all([
     supabaseQueryTasks(auth.userId),
-    supabaseQueryMeetings(auth.userId, dayStart.toISOString(), dayEnd.toISOString()),
+    supabaseQueryMeetings(auth.userId, dayStart.toISOString(), dayEnd.toISOString(), day),
     supabaseQueryEvents(auth.userId, dayStart.toISOString(), dayEnd.toISOString()),
     supabaseQueryJobs(auth.userId),
     supabaseQueryTravelTrip(auth.userId, day, requestedDay === null),
     fetchDurationHistory(supabaseAdmin, auth.userId, 250),
-    supabaseAdmin.from('meetings').select('id,text,kind,status,duration_mins,start_time,source,job_id,location_text').eq('user_id', auth.userId).gte('start_time', dayEnd.toISOString()).lt('start_time', horizonEnd.toISOString()).neq('source', 'outlook'),
+    supabaseAdmin.from('meetings').select('id,text,kind,status,duration_mins,start_time,planned_date,source,job_id,location_text').eq('user_id', auth.userId).gte('start_time', dayEnd.toISOString()).lt('start_time', horizonEnd.toISOString()).neq('source', 'outlook'),
     supabaseAdmin.from('calendar_events').select('id,title,start_at,end_at,all_day,location,status').eq('user_id', auth.userId).neq('status', 'cancelled').lt('start_at', horizonEnd.toISOString()).gt('end_at', dayEnd.toISOString()),
     supabaseAdmin.from('trips').select('id,name,start_date,end_date,intent').eq('user_id', auth.userId).lte('start_date', horizonEndLabel).gte('end_date', nextDayLabel.toISOString().slice(0, 10)),
   ]);
@@ -561,17 +561,18 @@ export async function GET(request: NextRequest) {
   });
 
   const jobsSummary = jobs.map((job) => {
-    const jobTasks = tasks.filter((task) => task.job_id === job.id);
+    const jobTasks = plannerSourceTasks.filter((task) => task.job_id === job.id);
     return {
       id: job.id,
       name: job.name,
       openTaskCount: jobTasks.filter((task) => task.status !== 'done').length,
       location: job.location_text ?? null,
       scheduledDate: job.scheduled_date ?? null,
-      todayTaskCount: jobTasks.filter((task) => task.status !== 'done' && (
-        (task.surface_date && task.surface_date.slice(0, 10) <= day) ||
-        (!task.surface_date && day === today && !!task.intended_time)
-      )).length,
+      todayTaskCount: jobTasks.filter((task) => task.status !== 'done' &&
+        isTaskDemandForDay(task, day) &&
+        ((task.surface_date && task.surface_date.slice(0, 10) <= day) ||
+        (!task.surface_date && day === today && !!task.intended_time))
+      ).length,
     };
   });
 
@@ -704,6 +705,8 @@ export async function GET(request: NextRequest) {
             ? new Date(new Date(meeting.start_time).getTime() + Number(meeting.duration_mins) * 60000).toISOString()
             : null,
           status: meeting.status ?? null,
+          plannedDate: meeting.planned_date ?? null,
+          timeLabel: meeting.start_time ? null : 'No fixed time',
           jobId: meeting.job_id ?? null,
           locationText: meeting.location_text ?? null,
         })),
@@ -811,10 +814,10 @@ async function supabaseQueryTasks(userId: string) {
     .select('id,text,original_input,status,source,estimate_mins,logged_mins,surface_date,due_date,intended_time,time_role,trigger_condition,job_id,location_text,order_index,created_at,updated_at,started_at,due_today')
     .eq('user_id', userId).neq('status', 'done').order('order_index', { ascending: true });
 }
-async function supabaseQueryMeetings(userId: string, start: string, end: string) {
+async function supabaseQueryMeetings(userId: string, start: string, end: string, day: string) {
   return supabaseAdmin.from('meetings')
-    .select('id,text,kind,status,duration_mins,start_time,source,job_id,location_text')
-    .eq('user_id', userId).or('start_time.is.null,and(start_time.gte.' + start + ',start_time.lt.' + end + ')');
+    .select('id,text,kind,status,duration_mins,start_time,planned_date,source,job_id,location_text')
+    .eq('user_id', userId).or('and(start_time.gte.' + start + ',start_time.lt.' + end + '),and(start_time.is.null,planned_date.eq.' + day + ')');
 }
 async function supabaseQueryEvents(userId: string, start: string, end: string) {
   return supabaseAdmin.from('calendar_events')

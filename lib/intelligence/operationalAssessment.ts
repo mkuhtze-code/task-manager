@@ -105,18 +105,21 @@ export function buildUniversalOperationalAssessment(
   const conflicts: UniversalOperationalAssessment['conflicts'] = [];
   for (let left = 0; left < timeline.length; left += 1) {
     const current = timeline[left];
-    if (current.durationMins == null) continue;
-    const currentEnd = current.startMinute + current.durationMins;
+    const currentHasDuration = current.durationMins != null;
+    const currentEnd = currentHasDuration ? current.startMinute + (current.durationMins as number) : current.startMinute;
     for (let right = left + 1; right < timeline.length; right += 1) {
       const next = timeline[right];
-      if (next.startMinute >= currentEnd) break;
-      const overlapMins = Math.max(0, Math.min(currentEnd, next.startMinute + (next.durationMins ?? 0)) - next.startMinute);
+      if (currentHasDuration && next.startMinute >= currentEnd) break;
+      if (!currentHasDuration && next.startMinute > current.startMinute) break;
+      const overlapMins = currentHasDuration
+        ? Math.max(0, Math.min(currentEnd, next.startMinute + (next.durationMins ?? 0)) - next.startMinute)
+        : 0;
       conflicts.push({
         id: 'overlap:' + current.id + ':' + next.id, kind: 'overlap', severity: 'conflict',
         affectedIds: [current.id, next.id], overlapMins,
         explanation: overlapMins > 0
           ? current.title + ' overlaps ' + next.title + ' by ' + overlapMins + ' minutes.'
-          : current.title + ' runs into ' + next.title + '.',
+          : current.title + ' starts at the same time as ' + next.title + '.',
       });
     }
   }

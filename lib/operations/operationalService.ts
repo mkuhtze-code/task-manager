@@ -585,7 +585,8 @@ export async function applyTaskLifecycle(
       ? Math.max(0, (new Date(now).getTime() - new Date(task.started_at).getTime()) / 60000)
       : 0;
     const measuredMins = Math.round(Number(task.logged_mins ?? 0) + liveMins);
-    if (!isStarterTask(task)) {
+    // A never-started task has no measured time. Never invent one from hints.
+    if (measuredMins > 0 && !isStarterTask(task)) {
       const [{ history, clusters }, { count: subtaskCount, error: subtaskError }] = await Promise.all([
         fetchDurationMemory(db, userId),
         db.from('subtasks').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('task_id', input.taskId),
@@ -623,9 +624,9 @@ export async function applyTaskLifecycle(
         durationTrainingBlocked: Boolean(loop.durationTrainingBlocked),
       };
     } else {
-      // Starter examples are intentionally excluded from measured duration learning.
+      // Starter examples and unmeasured completions never train duration.
       actualMins = null;
-      learning = { trainMins: null, source: 'none', durationTrainingBlocked: true };
+      learning = { trainMins: null, source: 'none', durationTrainingBlocked: !isStarterTask(task) };
     }
   }
 
