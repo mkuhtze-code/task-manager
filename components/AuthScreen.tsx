@@ -21,6 +21,7 @@ export function AuthScreen(props: {
   password: string;
   setPassword: (v: string) => void;
   onPasswordSignIn: (e: React.FormEvent) => void;
+  onPasswordSignUp: (e: React.FormEvent) => void;
   onForgotPassword: (e: React.FormEvent) => void;
   forgotPasswordSent: boolean;
   setForgotPasswordSent: (v: boolean) => void;
@@ -31,7 +32,7 @@ export function AuthScreen(props: {
   const {
     hasSignedInBefore, isNewUser, setIsNewUser, showForgotPassword, setShowForgotPassword,
     signingInWithGoogle, onGoogleSignIn, signInError, email, setEmail, password, setPassword,
-    onPasswordSignIn, onForgotPassword, forgotPasswordSent, setForgotPasswordSent,
+    onPasswordSignIn, onPasswordSignUp, onForgotPassword, forgotPasswordSent, setForgotPasswordSent,
     magicLinkSent, setMagicLinkSent, onMagicLink,
   } = props;
 
@@ -178,22 +179,39 @@ export function AuthScreen(props: {
                 </button>
               </>
             ) : (
-              <form onSubmit={onMagicLink} className="auth-form">
-                <label className="auth-field">
-                  <span>Email</span>
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@example.com"
-                    autoComplete="email"
-                    inputMode="email"
-                    required
-                  />
-                </label>
-                <button type="submit" className="btn btn-steel">Send magic link</button>
-                {signInError && <p className="auth-error" role="alert">{signInError}</p>}
-              </form>
+              <>
+                <form onSubmit={onPasswordSignUp} className="auth-form">
+                  <label className="auth-field">
+                    <span>Email</span>
+                    <input
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="you@example.com"
+                      autoComplete="email"
+                      inputMode="email"
+                      required
+                    />
+                  </label>
+                  <label className="auth-field">
+                    <span>Password</span>
+                    <input
+                      type="password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="At least 6 characters"
+                      autoComplete="new-password"
+                      minLength={6}
+                      required
+                    />
+                  </label>
+                  <button type="submit" className="btn btn-steel">Create account</button>
+                  {signInError && <p className="auth-error" role="alert">{signInError}</p>}
+                </form>
+                <form onSubmit={onMagicLink} style={{ marginTop: 'var(--space-3)' }}>
+                  <button type="submit" className="btn-text">Send magic link instead</button>
+                </form>
+              </>
             )}
             {isNewUser && hasSignedInBefore && (
               <button

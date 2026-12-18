@@ -629,7 +629,7 @@ for (const theme of ['light', 'dark'] as const) {
       await anon.getByLabel('Email').fill('visual@dokkit.test');
       await anon.getByLabel('Password').fill('wrong password');
       await anon.getByRole('button', { name: 'Sign in', exact: true }).click();
-      await expect(anon.locator('.auth-error')).toContainText('Invalid login credentials');
+      await expect(anon.locator('.auth-error')).toContainText('Email or password is not correct.');
       await expectAuditRules(anon, `${theme} sign in error`);
       await anon.getByRole('button', { name: 'Forgot password?' }).click();
       await anon.getByLabel('Email').fill('visual@dokkit.test');

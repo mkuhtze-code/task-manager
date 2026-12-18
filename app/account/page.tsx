@@ -222,6 +222,7 @@ export default function AccountPage() {
         password={auth.password}
         setPassword={auth.setPassword}
         onPasswordSignIn={auth.signInWithPassword}
+        onPasswordSignUp={auth.signUpWithPassword}
         onForgotPassword={auth.handleForgotPassword}
         forgotPasswordSent={auth.forgotPasswordSent}
         setForgotPasswordSent={auth.setForgotPasswordSent}
