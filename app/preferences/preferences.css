@@ -319,3 +319,21 @@
 @media (max-width: 480px) {
   .workday-location-row { grid-template-columns: minmax(75px,1fr) minmax(145px,1.4fr); gap: 8px; }
 }
+
+/* Desktop: the settings column uses the shared width and two columns of cards. */
+@media (min-width: 1280px) {
+  .prefs-page > .prefs-body {
+    width: min(var(--desktop-content-max), 100%);
+    grid-template-columns: 184px minmax(0, 1fr);
+    column-gap: clamp(18px, 2.4vw, 40px);
+  }
+  .prefs-content {
+    display: block;
+    columns: 2;
+    column-gap: 20px;
+  }
+  .prefs-content .prefs-section {
+    break-inside: avoid;
+    margin-bottom: 20px;
+  }
+}

@@ -411,3 +411,26 @@ Checked at 1280 × 900, 1440 × 900 and 1920 × 900, light and dark. States: def
 - Migration check: `node scripts/check-migrations.mjs --static`.
 - Browser tests: `tests/visual/admin-console.spec.ts` (`admin-console` project): shell at 1280, 1440 and 1920, twelve screens plus dark Overview and Users screenshots at 1440, quick search with Ctrl K, user list search/filter/sort/open, user detail actions with success and error feedback, team actions, plan save and credit errors, usage range, audit before/after, settings, flags, announcements, support read-only view, theme toggle, focus ring and the in-app banner.
 - Existing pages (feedback, errors, activity, revenue, subscriptions, stripe, trials, sessions, admin access, alerts, today, jobs, meetings, travel, thinking, patterns, infrastructure, database, integrations, oauth, notifications) keep their pages and APIs.
+
+## Desktop batch 2 — wide layout, panes, sheets and bars
+
+Source: `docs/desktop-audit.md` items 6, 7, 9, 10, 14 and 18. Checked at 1280 × 800, 1440 × 900 and 1920 × 1080, light theme, with the shared visual fixture. Phone layouts stay unchanged.
+
+Shared tokens in `app/tokens.css`: `--desktop-content-max: 1320px`, `--desktop-page-gutter`, `--desktop-sheet-width: 680px`, and desktop label, meta and body type steps.
+
+| Where | Looks like now | Meant to do | Result |
+| --- | --- | --- | --- |
+| Today (`/app`, `app/surfaces.css`, `app/shell.css`) | Board and header share the 1320px content width and centre gutters instead of a 920px left-aligned column. On phone the day ring, controls and board stay the same. | Use wide desktop width without empty space on the right. | Pass. At 1920 the board is 1320px wide; at 1440 it fills the 1200px main area. Phone check passes at 390px. |
+| Workspace inspector (`app/shell.css`, Jobs / Meetings / Travel) | Three panes at 1280px and wider: register, canvas and inspector side by side with the shell bounded to the viewport. Below 1280 the inspector still stacks. | Keep the inspector as a right pane down to 1280px. | Pass. At 1280×800 the Job inspector sits beside the canvas and the shell height is 800px. |
+| Teams home and Team detail (`app/teams/teams-home.css`, `app/teams/[teamId]/team.css`) | 1320px width and two columns of sections/cards at 1280px and wider. Phone stays one column. | Use desktop width instead of a 760px centred column. | Pass. At 1440 the sections sit in two columns; phone keeps one column. |
+| Preferences (`app/preferences/preferences.css`) | 1320px width and two columns of setting sections at 1280px and wider; the sticky section nav stays on the left. | Cut the 4,950px single column to a two-column desktop layout. | Pass. At 1440 sections sit in two columns; phone stays single column. |
+| Connections (`components/ConnectionsWorkspace.tsx`, `app/surfaces.css`) | 1320px width and two columns of connection cards and Drive panels at 1280px and wider; the Drive section flattens into the grid. | Cut the 2,786px single column to a two-column desktop layout. | Pass. Grid has two columns at 1440; phone stays single column. |
+| Capture sheet (`app/surfaces.css`) | Desktop height is auto with a max of 84dvh / 880px, content hugs its body and the sheet opens near the top. | Stop the sheet growing to 820 × 1015 at 1920. | Pass. At 1920 the sheet is under 900px tall and near the top, not 1,015px. |
+| New job / Edit meeting dialogs (`app/components.css`) | Desktop width 680px with 24px padding and an 88dvh / 860px cap. | Give desktop edit dialogs a sensible width. | Pass. New job is 680px wide at 1440. |
+| Timer and travel bars (`app/components.css`, `app/surfaces.css`) | On desktop the running-task bar is a 34px line and the travel banner is one compact pill; phone layout keeps its existing banner. | Reduce the ~120px stacked bars on every desktop surface. | Pass. Timer line is 34px; travel pill is under 44px tall with one row. |
+| Shared desktop width and type scale (`app/tokens.css`, `app/shell.css`, `app/calendar/calendar.css`) | Today, Calendar, Teams, Preferences and Connections use the same 1320px max width and gutter tokens. At 1440+ the Jobs, Meetings and Travel registers and inspectors use the desktop type tokens instead of 9–11px fine print. | Make screens line up and keep desktop type readable. | Pass. Shared width tokens apply; register and inspector type steps up at 1440+. |
+
+### Checks for desktop batch 2
+
+- Browser tests: `tests/visual/desktop-batch-2.spec.ts` (`desktop-batch-2` project): Today width at 1920 and phone ring at 390, inspector beside canvas at 1280, Teams/Preferences/Connections two columns at 1440 with phone single column, Capture height and New job width, compact timer and travel bars.
+- Existing visual projects refreshed for the shared width, type and compact-bar changes. Admin screens and capture parsing are unchanged.

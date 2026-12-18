@@ -46,6 +46,14 @@
   --text-lg: 1.25rem;
   --text-title: clamp(1.5rem, 5vw, 2.25rem);
   --elevation-paper: 0 1px 2px rgba(26, 41, 51, 0.055), 0 8px 18px rgba(26, 41, 51, 0.035);
+
+  /* Shared desktop scale: one width, one gutter and one type step for wide screens. */
+  --desktop-content-max: 1320px;
+  --desktop-page-gutter: clamp(20px, 2.4vw, 36px);
+  --desktop-sheet-width: 680px;
+  --desktop-label: 11px;
+  --desktop-meta: 12px;
+  --desktop-body: 13px;
 }
 
 :root[data-theme="dark"] {

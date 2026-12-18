@@ -379,3 +379,20 @@
   text-underline-offset: 2px;
   vertical-align: middle;
 }
+
+/* Desktop: the team setup page uses the shared width with two card columns. */
+@media (min-width: 1280px) {
+  .team-portal .team-screen {
+    width: min(var(--desktop-content-max), 100%);
+  }
+
+  .team-portal .team-detail {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 14px 18px;
+  }
+
+  .team-portal .team-detail > :not(.team-card) {
+    grid-column: 1 / -1;
+  }
+}

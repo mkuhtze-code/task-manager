@@ -108,8 +108,9 @@ export default function ConnectionsWorkspace() {
       <header className="incoming-page__header">
         <div><span className="incoming-page__eyebrow">DOKKIT SYSTEM · CONNECTED SERVICES</span><h1 id="connections-title">Connections</h1><p>Manage the services that can send information into Dokkit. Connected services can stage proposals; you retain control over what is added.</p></div>
       </header>
+      <div className="connections-page__columns">
       <CalendarConnections />
-      <section className="incoming-page__mailbox" aria-label="Inbound email connection">
+      <section className="incoming-page__mailbox connections-page__source connections-page__email" aria-label="Inbound email connection">
         <div className="incoming-page__mailbox-copy">
           <span>EMAIL INTAKE</span>
           {loading ? <small>Checking your address…</small> : mailbox ? <><strong>{mailbox.address}</strong><small>Forward or BCC work email here. Messages appear in Incoming for your review.</small></> : <><strong>No inbound address yet</strong><small>Create a personal address such as milesk@inbox.dokkit.space.</small></>}
@@ -121,13 +122,14 @@ export default function ConnectionsWorkspace() {
         {mailbox ? <div className="incoming-page__sender-rules"><label htmlFor="connections-allow-from">Accepted senders <span>(comma-separated email addresses)</span></label><div className="incoming-page__sender-row"><input id="connections-allow-from" value={mailFrom} onChange={(event) => setMailFrom(event.target.value)} placeholder="Leave blank to accept any sender" /><button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void saveAllowFrom()}>Save sender rule</button></div><small>{mailbox.allow_from?.length ? 'Only these senders can submit work to this address.' : 'Any sender can submit work to this private address. Attachments are not processed.'}</small></div> : null}
       </section>
       <GoogleDriveWorkspaceSettings />
-      <section className="incoming-page__mailbox">
+      <section className="incoming-page__mailbox connections-page__source connections-page__agent">
         <div className="incoming-page__mailbox-copy"><span>AI ASSISTANTS & MCP</span><strong>Claude and connected agents</strong><small>Manage OAuth access, legacy API keys and the Dokkit MCP connection.</small></div>
         <div className="incoming-page__mailbox-actions"><Link className="btn btn-steel" href="/integrations/claude">Manage Claude & MCP</Link></div>
       </section>
       <p className="incoming-page__notice">All incoming email and agent proposals are reviewed in <Link href="/incoming">Incoming</Link>. Connections cannot approve or create work without your confirmation.</p>
       {notice ? <p className="incoming-page__notice" role="status">{notice}</p> : null}
       {error ? <p className="incoming-page__error" role="alert">{error}</p> : null}
+      </div>
     </section>
   );
 }

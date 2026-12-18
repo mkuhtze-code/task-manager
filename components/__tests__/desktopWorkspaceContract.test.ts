@@ -59,14 +59,14 @@ describe('desktop workspace foundation', () => {
     expect(css).toContain('.desk-workspace__show-inspector');
     expect(css).toContain('.desk-workspace__resize:focus-visible::after');
     expect(css).toContain('data-inspector-open="false"');
-    expect(css).toContain('@media (min-width: 1100px) and (max-width: 1439px)');
+    expect(css).toContain('@media (min-width: 1100px) and (max-width: 1279px)');
     expect(css).toContain('@media (min-width: 768px) and (max-width: 1099px)');
   });
 
   it('defines responsive desktop breakpoints and leaves mobile composition alone', () => {
     const css = readFileSync('app/shell.css', 'utf8');
     expect(css).toContain('.desk-workspace[data-has-navigator="true"][data-has-inspector="true"]');
-    expect(css).toContain('@media (min-width: 1100px) and (max-width: 1439px)');
+    expect(css).toContain('@media (min-width: 1100px) and (max-width: 1279px)');
     expect(css).toContain('@media (min-width: 768px) and (max-width: 1099px)');
     expect(css).toContain('@media (max-width: 767px)');
   });

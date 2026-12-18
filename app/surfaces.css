@@ -6144,6 +6144,11 @@ a.selected-day-item:focus-visible {
 }
 
 /* CONNECTIONS — the mailbox is a configured source, not just another card. */
+/* On phone and tablet the wrapper keeps the same rhythm as the Incoming grid. */
+.connections-page__columns { display: grid; gap: 13px; min-width: 0; }
+@media (min-width: 601px) {
+  .connections-page__columns { gap: 16px; }
+}
 .connections-page .incoming-page__mailbox {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -8341,4 +8346,99 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
 @media (max-width: 480px) {
   .calendar-connections__row > .btn { width: 100%; }
   .calendar-connections__review-actions .btn { flex: 1 1 auto; }
+}
+
+/* Desktop batch 2 — shared wide-screen layout, content-hugging sheets and
+   compact persistent bars. Phone rules above stay unchanged. */
+@media (min-width: 960px) {
+  /* The active-trip strip is one compact pill on desktop. */
+  .desk-main > .travel-aware-banner {
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+    width: auto;
+    max-width: calc(100% - 32px);
+    margin: 6px 16px 0;
+    padding: 4px 12px;
+    border-radius: 999px;
+  }
+  .desk-main > .travel-aware-banner-top {
+    flex: 0 1 auto;
+    min-width: 0;
+    gap: 6px;
+  }
+  .desk-main > .travel-aware-banner-title {
+    flex: 0 1 auto;
+    overflow: hidden;
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .desk-main > .travel-aware-banner-chev,
+  .desk-main > .travel-aware-banner-until { display: none; }
+  .desk-main > .travel-aware-banner-sub {
+    min-width: 0;
+    overflow: hidden;
+    padding-left: 0;
+    font-size: 11px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+@media (min-width: 768px) {
+  /* Capture hugs its content and opens near the top instead of stretching to
+     1,015px on a 1080p screen. */
+  .capture-act-backdrop {
+    align-items: flex-start;
+    padding-top: clamp(24px, 9vh, 88px);
+  }
+  .capture-sheet.day-act-sheet {
+    height: auto;
+    max-height: min(84dvh, 880px);
+  }
+  .capture-act-body { min-height: 0; }
+}
+
+@media (min-width: 1280px) {
+  /* Today uses the shared desktop content width instead of a 920px column. */
+  .desk-main .persistent-today-header-shell {
+    padding-inline: var(--desktop-page-gutter);
+  }
+  .desk-main .persistent-today-header-shell > * {
+    width: 100%;
+    max-width: var(--desktop-content-max);
+    margin-inline: auto;
+  }
+  .desk-main-body:has(.today-desk-page) {
+    padding-inline: var(--desktop-page-gutter);
+  }
+  .today-desk-page .today-live-shell {
+    width: 100%;
+    max-width: var(--desktop-content-max);
+    margin-inline: auto;
+  }
+  .today-desk-page .today-period-board { max-width: none; }
+
+  /* Connections uses the shared width and two columns of configured sources. */
+  .connections-page {
+    width: min(var(--desktop-content-max), 100%);
+  }
+  .connections-page__columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 16px 20px;
+    min-width: 0;
+  }
+  .connections-page__columns > * { min-width: 0; }
+  /* Calendar keeps its own two-column card layout across the full width;
+     email and Claude pair up beside each other below it. */
+  .connections-page__columns > .calendar-connections { grid-column: 1 / -1; grid-row: 1; }
+  .connections-page__columns > .connections-page__email { grid-column: 1; grid-row: 2; }
+  .connections-page__columns > .connections-page__agent { grid-column: 2; grid-row: 2; }
+  .connections-page__columns > .prefs-section { display: contents; }
+  .connections-page__columns > .prefs-section > .prefs-section-label { grid-column: 1 / -1; }
+  .connections-page__columns > .incoming-page__notice,
+  .connections-page__columns > .incoming-page__error { grid-column: 1 / -1; margin-top: 0; }
 }

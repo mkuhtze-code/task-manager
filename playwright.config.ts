@@ -94,6 +94,13 @@ export default defineConfig({
       metadata: { theme: 'light', viewport: 'responsive' },
       use: { viewport: { width: 1440, height: 900 } },
     },
+    // Desktop batch 2: wide layouts, panes, sheets and compact bars.
+    {
+      name: 'desktop-batch-2',
+      testMatch: /desktop-batch-2\.spec\.ts/,
+      metadata: { theme: 'light', viewport: 'responsive' },
+      use: { viewport: { width: 1440, height: 900 } },
+    },
     // The Meetings layer sets its own phone and wide widths per test.
     {
       name: 'meetings-layer',

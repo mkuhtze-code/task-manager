@@ -1188,7 +1188,7 @@
 @media (min-width: 900px) {
   .calendar-shell {
     width: 100%;
-    max-width: 1180px;
+    max-width: var(--desktop-content-max, 1320px);
     margin-inline: auto;
   }
 
