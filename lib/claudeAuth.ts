@@ -2,12 +2,22 @@ import { createHash } from 'node:crypto';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { hasOAuthClientIdClaim } from '@/lib/oauthAccessToken';
 
-export type ClaudeScope = 'today:read' | 'tasks:read' | 'tasks:manage' | 'jobs:read' | 'jobs:manage' | 'meetings:read' | 'meetings:manage' | 'travel:read' | 'travel:manage' | 'inbox:read' | 'inbox:manage';
+export type ClaudeScope = 'today:read' | 'tasks:read' | 'tasks:manage' | 'tasks:delete' | 'jobs:read' | 'jobs:manage' | 'meetings:read' | 'meetings:manage' | 'travel:read' | 'travel:manage' | 'inbox:read' | 'inbox:manage';
 export type ClaudeAuthResult =
   | { ok: true; userId: string; tokenId: string | null; scopes: ClaudeScope[]; authMethod: 'integration_token' | 'oauth' }
   | { ok: false; error: string; status: number };
 
 const ALL_SCOPES: ClaudeScope[] = ['today:read', 'tasks:read', 'tasks:manage', 'jobs:read', 'jobs:manage', 'meetings:read', 'meetings:manage', 'travel:read', 'travel:manage', 'inbox:read', 'inbox:manage'];
+
+function explicitOAuthDeleteScope(token: string): boolean {
+  try {
+    const payload = token.split('.')[1];
+    if (!payload) return false;
+    const claims = JSON.parse(Buffer.from(payload.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8')) as { scope?: unknown; scopes?: unknown };
+    const granted = typeof claims.scope === 'string' ? claims.scope.split(/\s+/) : Array.isArray(claims.scopes) ? claims.scopes.map(String) : [];
+    return granted.includes('tasks:delete');
+  } catch { return false; }
+}
 
 export function hashIntegrationToken(token: string): string {
   return createHash('sha256').update(token, 'utf8').digest('hex');
@@ -59,5 +69,5 @@ export async function authenticateClaudeRequest(
   if (error || !data.user) return { ok: false, error: 'The Dokkit OAuth access token is invalid or expired.', status: 401 };
   const accountError = await verifyActiveAccount(data.user.id);
   if (accountError) return { ok: false, error: accountError, status: accountError.includes('no longer active') ? 403 : 503 };
-  return { ok: true, userId: data.user.id, tokenId: null, scopes: ALL_SCOPES, authMethod: 'oauth' };
+  return { ok: true, userId: data.user.id, tokenId: null, scopes: explicitOAuthDeleteScope(token) ? [...ALL_SCOPES, 'tasks:delete'] : ALL_SCOPES, authMethod: 'oauth' };
 }

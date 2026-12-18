@@ -17,6 +17,8 @@ export type CaptureCommitOverrides = {
   estimateMins: number;
   /** Explicit Info value from a reviewed capture; omitted for ordinary captures. */
   info?: string;
+  /** Explicit task priority from a confirmed revision. */
+  priority?: number | null;
   /** Task this conditional act waits on, resolved from this same dump. */
   dependsOnTaskId?: string | null;
   updateTaskId?: string;
@@ -148,6 +150,7 @@ function overridesFor(
     dueDate: taskRevision ? proposal.dueDate ?? null : conditional ? null : rebasedDate ?? proposal.dueDate ?? contextSchedule.dueDate,
     estimateMins: proposal.estimateMins ?? context.defaultEstimateMins ?? 0,
     ...(typeof proposal.info === 'string' ? { info: proposal.info } : {}),
+    ...(proposal.priority !== undefined ? { priority: proposal.priority ?? 0 } : {}),
     dependsOnTaskId: conditional ? dependsOnTaskId : null,
     ...(proposal.operation === 'update' && proposal.existingTaskId
       ? { updateTaskId: proposal.existingTaskId }

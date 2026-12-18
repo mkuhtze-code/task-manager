@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
   const auth = await verifyUser(request);
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
-  let body: { name?: unknown; expiresInDays?: unknown } = {};
+  let body: { name?: unknown; expiresInDays?: unknown; allowTaskDelete?: unknown } = {};
   try { body = await request.json(); } catch {
     return NextResponse.json({ error: 'Invalid JSON body.' }, { status: 400 });
   }
@@ -39,6 +39,10 @@ export async function POST(request: NextRequest) {
   if (!name || expiresInDays === null) {
     return NextResponse.json({ error: 'Provide a key name and an expiry between 1 and 365 days.' }, { status: 400 });
   }
+  if (body.allowTaskDelete !== undefined && typeof body.allowTaskDelete !== 'boolean') {
+    return NextResponse.json({ error: 'allowTaskDelete must be true or false.' }, { status: 400 });
+  }
+  const allowTaskDelete = body.allowTaskDelete === true;
 
   const token = 'dkt_live_' + randomBytes(32).toString('base64url');
   const expiresAt = new Date(Date.now() + expiresInDays * 86400000).toISOString();
@@ -48,7 +52,7 @@ export async function POST(request: NextRequest) {
       user_id: auth.userId,
       name,
       token_hash: hashIntegrationToken(token),
-      scopes: ['today:read', 'tasks:read', 'tasks:manage', 'jobs:read', 'jobs:manage', 'meetings:read', 'meetings:manage', 'travel:read', 'travel:manage', 'inbox:read', 'inbox:manage'],
+      scopes: ['today:read', 'tasks:read', 'tasks:manage', ...(allowTaskDelete ? ['tasks:delete'] : []), 'jobs:read', 'jobs:manage', 'meetings:read', 'meetings:manage', 'travel:read', 'travel:manage', 'inbox:read', 'inbox:manage'],
       expires_at: expiresAt,
     })
     .select('id,name,scopes,created_at,expires_at')

@@ -107,7 +107,7 @@ export default function OAuthConsentPage() {
             </ul>
             <h2 className="oauth-heading">Access restrictions</h2>
             <p className="oauth-body">Claude has no MCP tools for account or profile management, authentication, security, preferences, notifications, billing, entitlements, or connection administration. It cannot change its own access or call Dokkit's general database or storage APIs.</p>
-            <p className="oauth-note">The current MCP release can read all four surfaces and create/update tasks through the Capture engine after explicit conversational confirmation. Direct job, meeting and travel mutations are not enabled yet. Email-originated proposals still require owner approval in Dokkit Incoming. We are keeping this consent description aligned with the tools that are actually deployed. You can revoke this connection from Dokkit's Claude & MCP connection settings.</p>
+            <p className="oauth-note">The current MCP release can read and edit tasks, jobs, meetings and travel after explicit confirmation. Agent-created task deletion is off unless the connection has the explicit tasks:delete scope. Email-originated proposals still require owner approval in Dokkit Incoming. You can revoke this connection from Dokkit's Claude & MCP connection settings.</p>
             <div className="oauth-actions">
               <button type="button" className="btn btn-steel" disabled={busy} onClick={() => void decide('approve')}>{busy ? 'Working…' : 'Approve connection'}</button>
               <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void decide('deny')}>Deny</button>
