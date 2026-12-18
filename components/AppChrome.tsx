@@ -45,6 +45,13 @@ export default function AppChrome({
   const pathname = usePathname();
   const lens = lensForPath(pathname);
   const isAdminRoute = pathname === '/admin' || pathname.startsWith('/admin/');
+  // Account recovery and assistant consent are public auth pages. They keep
+  // their own centred card without the workspace rail, timer or banners even
+  // when the link carries a session.
+  const isStandaloneAuth =
+    pathname === '/reset-password' ||
+    pathname === '/oauth/consent' ||
+    pathname.startsWith('/oauth/consent/');
   const signedIn = Boolean(session?.user?.id);
   // A returning browser carries this hint before auth resolves. Use it to keep
   // the desktop shell steady instead of flashing the signed-out page and then
@@ -90,6 +97,10 @@ export default function AppChrome({
   // the Dokkit app rail.
   if (isAdminRoute) {
     return <>{children}</>;
+  }
+
+  if (isStandaloneAuth) {
+    return <div className="auth-standalone">{children}</div>;
   }
 
   // Signed-out desktop pages (login, welcome, reset) stand alone on the paper

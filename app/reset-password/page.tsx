@@ -100,22 +100,28 @@ export default function ResetPassword() {
           </>
         ) : (
           <form onSubmit={handleSubmit} className="auth-form">
-            <input
-              type="password"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="New password"
-              disabled={loading}
-            />
-            <input
-              type="password"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              placeholder="Confirm new password"
-              disabled={loading}
-            />
-            {error && <p className="auth-error">{error}</p>}
-            {message && <p className="auth-sent">{message}</p>}
+            <label className="auth-field">
+              <span>New password</span>
+              <input
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="New password"
+                disabled={loading}
+              />
+            </label>
+            <label className="auth-field">
+              <span>Confirm new password</span>
+              <input
+                type="password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Confirm new password"
+                disabled={loading}
+              />
+            </label>
+            {error && <p className="auth-error" role="alert">{error}</p>}
+            {message && <p className="auth-sent" role="status">{message}</p>}
             <button type="submit" className="btn btn-steel" disabled={loading}>
               {loading ? 'Saving…' : 'Set new password'}
             </button>
