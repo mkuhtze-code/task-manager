@@ -354,28 +354,44 @@ export default function DesktopProductNav({ variant = 'top' }: { variant?: 'top'
             );
           })}
 
-          {!isPro && (
+          {/* Team membership arrives after first paint. Hold its rail slot so
+              the quick switcher and settings below never jump when it lands. */}
+          {variant === 'rail' && !hasTeam && (
+            <span
+              className="desk-product-tab desk-product-tab-placeholder"
+              aria-hidden="true"
+            />
+          )}
+
+          {(!isPro || variant === 'rail') && (
             <div
               className="desk-product-pro-wrap"
               ref={proRef}
             >
-              <button
-                type="button"
-                className="desk-product-tab desk-product-tab-plan"
-                aria-expanded={proOpen}
-                aria-haspopup="dialog"
-                onClick={() =>
-                  setProOpen(
-                    (value) => !value
-                  )
-                }
-              >
-                <span className="desk-product-tab-label">
-                  Dokkit
-                </span>
-              </button>
+              {isPro ? (
+                <span
+                  className="desk-product-tab desk-product-tab-placeholder"
+                  aria-hidden="true"
+                />
+              ) : (
+                <button
+                  type="button"
+                  className="desk-product-tab desk-product-tab-plan"
+                  aria-expanded={proOpen}
+                  aria-haspopup="dialog"
+                  onClick={() =>
+                    setProOpen(
+                      (value) => !value
+                    )
+                  }
+                >
+                  <span className="desk-product-tab-label">
+                    Dokkit
+                  </span>
+                </button>
+              )}
 
-              {proOpen && (
+              {!isPro && proOpen && (
                 <div
                   className="desk-plan-popover"
                   role="dialog"

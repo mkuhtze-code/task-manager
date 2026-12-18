@@ -29,6 +29,7 @@ import { fmtMeetingWindow } from '@/lib/meetingUtils';
 import { useMeetingMediaCapture } from '@/hooks/useMeetingMediaCapture';
 import { useObservationDrafting } from '@/hooks/useObservationDrafting';
 import { useNow } from '@/hooks/useNow';
+import VirtualList from '@/components/VirtualList';
 import MeetingObservations from '@/components/MeetingObservations';
 import { TeamItemAction } from '@/components/teams/TeamActionSheet';
 import MeetingCaptureDock from '@/components/MeetingCaptureDock';
@@ -1048,12 +1049,17 @@ export default function MeetingDetail() {
                 <strong>Related conversations</strong>
               </header>
               <nav className="desk-meeting-navigator__list" aria-label="Related commitments">
-                {siblings.slice(0, 12).map((item) => (
-                  <Link key={item.id} href={`/meetings/${item.id}`} className="desk-meeting-navigator__item">
-                    <strong>{item.text || 'Untitled meeting'}</strong>
-                    <small>{fmtMeetingWindow(item.start_time, item.duration_mins)}</small>
-                  </Link>
-                ))}
+                <VirtualList
+                  items={siblings}
+                  getKey={(item) => item.id}
+                  estimateSize={52}
+                  renderItem={(item) => (
+                    <Link key={item.id} href={`/meetings/${item.id}`} className="desk-meeting-navigator__item">
+                      <strong>{item.text || 'Untitled meeting'}</strong>
+                      <small>{fmtMeetingWindow(item.start_time, item.duration_mins)}</small>
+                    </Link>
+                  )}
+                />
                 {siblings.length === 0 ? <p className="desk-meeting-navigator__empty">No related conversations.</p> : null}
               </nav>
               <div className="desk-meeting-navigator__divider" />

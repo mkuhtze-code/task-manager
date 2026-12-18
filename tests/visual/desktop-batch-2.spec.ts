@@ -378,7 +378,7 @@ test('desktop: timer and travel bars are compact one-line strips', async ({ page
   expect(timerBox!.height).toBeGreaterThanOrEqual(28);
   expect(timerBox!.height).toBeLessThanOrEqual(40);
 
-  const banner = page.locator('.desk-main > .travel-aware-banner');
+  const banner = page.locator('.desk-main .travel-aware-banner');
   await expect(banner).toBeVisible();
   const bannerBox = await banner.boundingBox();
   expect(bannerBox).not.toBeNull();

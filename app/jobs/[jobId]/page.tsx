@@ -30,6 +30,7 @@ import JobFilesPanel from '@/components/JobFilesPanel';
 import JobObservationsPanel from '@/components/JobObservationsPanel';
 import JobSwitcher from '@/components/JobSwitcher';
 import { DesktopWorkspaceSlot } from '@/components/DesktopWorkspace';
+import VirtualList from '@/components/VirtualList';
 import JobWorkPlan from '@/components/jobs/JobWorkPlan';
 import JobFocusBridge from '@/components/jobs/JobFocusBridge';
 import JobTripPill from '@/components/JobTripPill';
@@ -880,12 +881,17 @@ export default function JobDetailPage() {
                 <strong>Workspace</strong>
               </div>
               <nav className="desk-job-navigator__register" aria-label="Jobs">
-                {jobs.map((item) => (
-                  <Link key={item.id} href={'/jobs/' + item.id} className={'desk-job-navigator__job' + (item.id === jobId ? ' is-active' : '')} aria-current={item.id === jobId ? 'page' : undefined}>
-                    <span className="desk-job-navigator__job-name">{item.name}</span>
-                    {item.client ? <span className="desk-job-navigator__job-meta">{item.client}</span> : null}
-                  </Link>
-                ))}
+                <VirtualList
+                  items={jobs}
+                  getKey={(item) => item.id}
+                  estimateSize={52}
+                  renderItem={(item) => (
+                    <Link key={item.id} href={'/jobs/' + item.id} className={'desk-job-navigator__job' + (item.id === jobId ? ' is-active' : '')} aria-current={item.id === jobId ? 'page' : undefined}>
+                      <span className="desk-job-navigator__job-name">{item.name}</span>
+                      {item.client ? <span className="desk-job-navigator__job-meta">{item.client}</span> : null}
+                    </Link>
+                  )}
+                />
               </nav>
               <div className="desk-job-navigator__divider" />
               <nav className="desk-job-navigator__sections" aria-label="Current job sections">

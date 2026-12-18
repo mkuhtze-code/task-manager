@@ -3,6 +3,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useState,
 } from 'react';
 
@@ -17,6 +18,13 @@ import {
   type SurfacePreference,
 } from '@/lib/surfaceMode';
 
+// Resolve the viewport before the browser paints so the first frame is already
+// the right shell. The server has no viewport, so state still starts at the
+// same mobile-safe default for hydration, then the layout effect corrects it
+// in the same commit as hydration.
+const useIsomorphicLayoutEffect =
+  typeof window === 'undefined' ? useEffect : useLayoutEffect;
+
 export function useSurfaceMode(): {
   mode: SurfaceMode;
   preference: SurfacePreference;
@@ -29,7 +37,7 @@ export function useSurfaceMode(): {
   const [isWide, setIsWide] = useState(false);
   const [ready, setReady] = useState(false);
 
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const storedPreference = readSurfacePreference();
     const wide = detectWideViewport();
 

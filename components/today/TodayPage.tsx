@@ -2306,6 +2306,33 @@ export function TodayPage() {
     return true;
   }
 
+  // Desktop shortcut actions (D complete, S start/stop) target the focused
+  // task, or the next open task on Today when nothing is focused.
+  useEffect(() => {
+    function onTaskAction(event: Event) {
+      const action = (event as CustomEvent<{ action?: string }>).detail?.action;
+      const today = localDateStr(new Date());
+      const candidates = tasksRef.current.filter(
+        (task) => task.status !== 'done' && !isScheduledForLater(task, today)
+      );
+      const target = openTaskId
+        ? tasksRef.current.find((task) => task.id === openTaskId && task.status !== 'done')
+        : candidates[0];
+      if (!target) return;
+      if (action === 'complete') {
+        void requestComplete(target.id);
+      } else if (action === 'toggle-start') {
+        if (target.status === 'active') void stopTask(target.id);
+        else if (target.estimate_mins > 0) void startTask(target.id);
+      }
+    }
+    window.addEventListener('dokkit:task-action', onTaskAction);
+    return () => window.removeEventListener('dokkit:task-action', onTaskAction);
+    // Task action functions are recreated on each render; listening against the
+    // latest task list keeps the shortcut in step with what is on screen.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openTaskId, tasks]);
+
   function chooseCompletionDuration(mins: number | null) {
     const pending = pendingCompletionDuration;
     if (!pending) return;

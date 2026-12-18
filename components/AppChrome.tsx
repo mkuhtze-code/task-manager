@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import ActiveTimerBar from '@/components/ActiveTimerBar';
 import IncomingAttention from '@/components/IncomingAttention';
@@ -12,6 +12,7 @@ import { useTodayAuth } from '@/hooks/useTodayAuth';
 import { useTodayHeaderState } from '@/components/today/TodayHeaderState';
 import DesktopContextStrip from '@/components/DesktopContextStrip';
 import DesktopSidebar from '@/components/DesktopSidebar';
+import DesktopCommandLayer from '@/components/DesktopCommandLayer';
 import DesktopWorkspace, { type DesktopWorkspaceSurface } from '@/components/DesktopWorkspace';
 import { useSurfaceMode } from '@/hooks/useSurfaceMode';
 import AppShell, { type InstrumentLens } from '@/components/instrument/AppShell';
@@ -36,13 +37,26 @@ export default function AppChrome({
 }: {
   children: React.ReactNode;
 }) {
+  const useIsomorphicLayoutEffect =
+    typeof window === 'undefined' ? useEffect : useLayoutEffect;
   const { isDesktop } = useSurfaceMode();
-  const { session } = useTodayAuth();
+  const { session, authReady } = useTodayAuth();
   const { headerProps } = useTodayHeaderState();
   const pathname = usePathname();
   const lens = lensForPath(pathname);
   const isAdminRoute = pathname === '/admin' || pathname.startsWith('/admin/');
   const signedIn = Boolean(session?.user?.id);
+  // A returning browser carries this hint before auth resolves. Use it to keep
+  // the desktop shell steady instead of flashing the signed-out page and then
+  // swapping to the full shell once the session arrives.
+  const [hasSignedInHint, setHasSignedInHint] = useState(false);
+  useIsomorphicLayoutEffect(() => {
+    try {
+      setHasSignedInHint(window.localStorage.getItem('dokkit-has-signed-in') === 'true');
+    } catch {
+      // Storage can be unavailable; authReady still settles the shell.
+    }
+  }, []);
   const isTeamsHome = pathname === '/teams';
   const hasMobileDock = Boolean(session?.user?.id && (lens !== null || pathname.startsWith('/incoming'))) || Boolean(isTeamsHome && session?.user?.id);
   const [primaryAction, setPrimaryAction] = useState(() => getDesktopPrimaryAction());
@@ -81,7 +95,7 @@ export default function AppChrome({
   // Signed-out desktop pages (login, welcome, reset) stand alone on the paper
   // background. They must never show the signed-in rail, settings or log out.
   // Phone keeps its existing frame so page padding and layout stay unchanged.
-  if (!signedIn && isDesktop) {
+  if (!signedIn && isDesktop && (authReady || !hasSignedInHint)) {
     return <div className="auth-standalone">{children}</div>;
   }
 
@@ -96,28 +110,35 @@ export default function AppChrome({
           <SurfaceCapture label={captureLabel} onOpen={requestCaptureOpen} />
         ) : null}
         <DesktopSidebar />
+        {signedIn ? <DesktopCommandLayer /> : null}
 
         <div className="desk-main">
-          <ActiveTimerBar />
+          {/* Fixed desktop slots keep the page body from moving when the
+              timer, travel banner or Today header resolve after first paint. */}
+          <div className="desk-status-chrome">
+            <ActiveTimerBar />
+
+            {session?.user?.id && (
+              <>
+                <TravelAwarenessBanner userId={session.user.id} />
+                <OfflineStatusBar userId={session.user.id} />
+              </>
+            )}
+
+            {session?.user?.id && (
+              <AdminAnnouncementBanner accessToken={session.access_token ?? null} />
+            )}
+          </div>
 
           <DesktopContextStrip />
 
-          {session?.user?.id && (
-            <>
-              <TravelAwarenessBanner userId={session.user.id} />
-              <OfflineStatusBar userId={session.user.id} />
-            </>
-          )}
-
-          {session?.user?.id && (
-            <AdminAnnouncementBanner accessToken={session.access_token ?? null} />
-          )}
-
-          {pathname === '/' && session?.user?.id && headerProps && (
+          {pathname === '/' && (signedIn || hasSignedInHint) && (
             <div className="persistent-today-header-shell">
-              <TodayHeader
-                {...headerProps}
-              />
+              {headerProps ? (
+                <TodayHeader
+                  {...headerProps}
+                />
+              ) : null}
             </div>
           )}
 

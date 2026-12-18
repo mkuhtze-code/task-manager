@@ -32,6 +32,7 @@ import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingSta
 import DailyMobilityPanel from '@/components/today/DailyMobilityPanel';
 import { useSurfaceMode } from '@/hooks/useSurfaceMode';
 import { DesktopWorkspaceSlot } from '@/components/DesktopWorkspace';
+import VirtualList from '@/components/VirtualList';
 
 type TravelListFilter = 'active' | 'upcoming' | 'past' | 'all';
 
@@ -468,19 +469,24 @@ export default function TravelHome() {
                 <SurfaceDatePicker selectedDate={selectedDate} onChange={setSelectedDate} />
               </div>
               <nav className="desk-travel-register__list" aria-label="Trips">
-                {sections.flatMap((section) => section.items).map((tripRow) => {
-                  const row = surface.rows[tripRow.id];
-                  return (
-                    <Link key={tripRow.id} href={`/travel/${tripRow.id}`} className="desk-travel-register__item">
-                      <span className="desk-travel-register__status" data-state={row?.phase ?? 'upcoming'} />
-                      <span className="desk-travel-register__item-copy">
-                        <strong>{tripRow.name}</strong>
-                        <small>{row?.relativeLine ?? fmtDateRange(tripRow.start_date, tripRow.end_date)}</small>
-                      </span>
-                      <span className="desk-travel-register__count">{row?.stopCount ?? '—'}</span>
-                    </Link>
-                  );
-                })}
+                <VirtualList
+                  items={sections.flatMap((section) => section.items)}
+                  getKey={(tripRow) => tripRow.id}
+                  estimateSize={50}
+                  renderItem={(tripRow) => {
+                    const row = surface.rows[tripRow.id];
+                    return (
+                      <Link key={tripRow.id} href={`/travel/${tripRow.id}`} className="desk-travel-register__item">
+                        <span className="desk-travel-register__status" data-state={row?.phase ?? 'upcoming'} />
+                        <span className="desk-travel-register__item-copy">
+                          <strong>{tripRow.name}</strong>
+                          <small>{row?.relativeLine ?? fmtDateRange(tripRow.start_date, tripRow.end_date)}</small>
+                        </span>
+                        <span className="desk-travel-register__count">{row?.stopCount ?? '—'}</span>
+                      </Link>
+                    );
+                  }}
+                />
                 {!sections.some((section) => section.items.length > 0) ? <p className="desk-travel-register__empty">No trips match this view.</p> : null}
               </nav>
               <button type="button" className="desk-travel-register__create" onClick={openCreate}>+ Plan a trip</button>

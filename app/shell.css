@@ -348,6 +348,12 @@
   box-shadow: inset 0 -2px 0 var(--steel);
 }
 
+/* Invisible slots keep late team / plan state from shifting the rail. */
+.desk-product-tab-placeholder {
+  visibility: hidden;
+  pointer-events: none;
+}
+
 
 .desk-sidebar-brand,
 .desk-product-brand {
@@ -1569,4 +1575,192 @@ aside.desk-workspace__inspector:has(.desk-trip-inspector, .desk-travel-overview,
   border-radius: var(--radius-sm);
   background: var(--paper);
   color: var(--ink-muted);
+}
+
+/* ── Desktop Batch 3: context menus and shortcut guide ── */
+.desk-context-menu {
+  position: fixed;
+  z-index: 10020;
+  display: flex;
+  width: 220px;
+  max-height: min(420px, 80vh);
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  box-shadow: 0 18px 50px rgba(8, 16, 24, 0.24);
+}
+
+.desk-context-menu__item {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.desk-context-menu__item:hover:not(:disabled),
+.desk-context-menu__item:focus-visible {
+  outline: none;
+  background: color-mix(in srgb, var(--steel) 10%, var(--paper));
+}
+
+.desk-context-menu__item.has-separator {
+  margin-top: 4px;
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 7px 7px;
+}
+
+.desk-context-menu__item.is-danger {
+  color: var(--danger);
+}
+
+.desk-context-menu__item:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.desk-shortcut-sheet__backdrop {
+  position: fixed;
+  z-index: 10010;
+  inset: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: min(14vh, 110px) 20px 24px;
+  background: rgba(12, 20, 28, 0.42);
+  backdrop-filter: blur(3px);
+}
+
+.desk-shortcut-sheet {
+  display: flex;
+  width: min(560px, 100%);
+  max-height: min(680px, 78vh);
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.28);
+}
+
+.desk-shortcut-sheet__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.desk-shortcut-sheet__eyebrow {
+  color: var(--ink-muted);
+  font-size: 9px;
+  font-weight: 760;
+  letter-spacing: 0.14em;
+}
+
+.desk-shortcut-sheet__header h2 {
+  margin: 4px 0 0;
+  font-size: 1.3rem;
+  letter-spacing: -0.03em;
+}
+
+.desk-shortcut-sheet__close {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.desk-shortcut-sheet__close:hover,
+.desk-shortcut-sheet__close:focus-visible {
+  outline: none;
+  border-color: var(--steel);
+  color: var(--steel);
+}
+
+.desk-shortcut-sheet__list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 10px 14px;
+  overflow-y: auto;
+}
+
+.desk-shortcut-sheet__row {
+  display: grid;
+  grid-template-columns: minmax(120px, auto) minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  padding: 7px 6px;
+  border-radius: 7px;
+}
+
+.desk-shortcut-sheet__row:hover {
+  background: color-mix(in srgb, var(--steel) 6%, var(--paper));
+}
+
+.desk-shortcut-sheet__row dt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.desk-shortcut-sheet__row dt kbd {
+  padding: 3px 6px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--paper) 88%, var(--ink) 4%);
+  color: var(--ink);
+  font: 10px ui-monospace, monospace;
+  white-space: nowrap;
+}
+
+.desk-shortcut-sheet__row dd {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.desk-shortcut-sheet__footer {
+  padding: 10px 20px 14px;
+  border-top: 1px solid var(--line);
+  color: var(--ink-muted);
+  font-size: 10.5px;
+}
+
+
+/* Desktop Batch 3: stable top-chrome slots stop layout shift on load. */
+@media (min-width: 1280px) {
+  .desk-main > .desk-status-chrome {
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: column;
+    min-height: 76px;
+  }
+
+  .desk-main .persistent-today-header-shell {
+    min-height: 250px;
+  }
 }
