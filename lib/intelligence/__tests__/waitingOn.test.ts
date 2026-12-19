@@ -1541,3 +1541,267 @@ describe('learning follow-up routes from real closes', () => {
     expect(future.items[0].routeSuggestion).toMatchObject({ route: 'email', reason: 'Morgan answers email, not tasks.' });
   });
 });
+
+function timedClosedWait(opts: {
+  id: string;
+  kind: WaitKind;
+  waitingOn?: string;
+  person?: { key: string; name: string } | null;
+  closedAt: string;
+  days?: number;
+  closedReason?: NonNullable<WaitingRecord['closedReason']>;
+}): WaitingRecord {
+  const days = opts.days ?? 4;
+  const closedDate = opts.closedAt.slice(0, 10);
+  const sinceDate = dateBefore(closedDate, days);
+  return record({
+    id: opts.id,
+    title: 'Closed wait',
+    kind: opts.kind,
+    waitingOn: opts.waitingOn ?? 'Client',
+    person: opts.person ?? null,
+    sinceDate,
+    createdAt: `${sinceDate}T00:00:00.000Z`,
+    closedAt: opts.closedAt,
+    closedReason: opts.closedReason ?? 'owner_closed',
+  });
+}
+
+function openMorganWait(id = 'wait-window-open', sinceDate = '2026-12-05'): WaitingRecord {
+  return record({
+    id,
+    title: 'Invoice query to Morgan',
+    kind: 'email',
+    waitingOn: 'Client',
+    person: MORGAN,
+    sinceDate,
+    createdAt: `${sinceDate}T08:00:00.000Z`,
+  });
+}
+
+describe('learning best quiet reply windows', () => {
+  it('stays quiet with no reply-window history', () => {
+    const result = buildWaitingOn({
+      today: TODAY,
+      records: [openMorganWait('wait-window-open', '2026-12-10')],
+      timing: { history: closedHistory('email', [4, 4]) },
+    });
+    expect(result.windowTiming.find((item) => item.kind === 'email')).toMatchObject({
+      slot: null, source: 'none', sampleCount: 0,
+    });
+    expect(result.personWindowTiming).toEqual([
+      expect.objectContaining({ key: MORGAN.key, kind: 'email', slot: null, source: 'none' }),
+    ]);
+    expect(result.items[0]).toMatchObject({
+      late: true, windowSuggestion: null,
+      lateLine: 'Open 9 days with Morgan. Normal for this kind is 4 days. Suggested next step: send a follow-up email.',
+    });
+  });
+
+  it('suggests the next quiet morning for a clear morning replier', () => {
+    const result = buildWaitingOn({
+      today: '2026-12-14',
+      now: '2026-12-14T06:00:00+13:00',
+      records: [
+        timedClosedWait({ id: 'closed-morning-1', kind: 'email', person: MORGAN, closedAt: '2026-12-08T09:00:00+13:00' }),
+        timedClosedWait({ id: 'closed-morning-2', kind: 'email', person: MORGAN, closedAt: '2026-12-09T09:30:00+13:00' }),
+        timedClosedWait({ id: 'closed-morning-3', kind: 'email', person: MORGAN, closedAt: '2026-12-10T10:00:00+13:00' }),
+        openMorganWait(),
+      ],
+    });
+    expect(result.windowTiming.find((item) => item.kind === 'email')).toMatchObject({
+      slot: 'morning', weekday: null, weekdaysOnly: true, source: 'learned', sampleCount: 3,
+    });
+    expect(result.personWindowTiming).toEqual([
+      expect.objectContaining({
+        key: MORGAN.key, name: 'Morgan', kind: 'email',
+        slot: 'morning', weekday: null, weekdaysOnly: true, source: 'learned', sampleCount: 3,
+      }),
+    ]);
+    expect(result.items[0].windowSuggestion).toMatchObject({
+      weekday: 1, slot: 'morning', label: 'Monday morning',
+      reason: 'Monday morning, when Morgan usually replies.',
+      source: 'person_learned', sampleCount: 3, ownerConfirms: true,
+      startDate: '2026-12-14', startMinute: 420, endMinute: 720,
+    });
+    expect(result.items[0].lateLine).toBe(
+      'Open 9 days with Morgan. Normal for Morgan is 4 days. Monday morning, when Morgan usually replies. Suggested next step: send a follow-up email.',
+    );
+  });
+
+  it('suggests Tuesday morning for a clear Tuesday replier', () => {
+    const result = buildWaitingOn({
+      today: '2026-12-14',
+      now: '2026-12-14T08:00:00+13:00',
+      records: [
+        timedClosedWait({ id: 'closed-tuesday-1', kind: 'email', person: MORGAN, closedAt: '2026-11-24T09:00:00+13:00' }),
+        timedClosedWait({ id: 'closed-tuesday-2', kind: 'email', person: MORGAN, closedAt: '2026-12-01T09:10:00+13:00' }),
+        timedClosedWait({ id: 'closed-tuesday-3', kind: 'email', person: MORGAN, closedAt: '2026-12-08T09:20:00+13:00' }),
+        openMorganWait(),
+      ],
+    });
+    expect(result.personWindowTiming).toEqual([
+      expect.objectContaining({
+        key: MORGAN.key, kind: 'email', slot: 'morning', weekday: 2, weekdaysOnly: true, source: 'learned', sampleCount: 3,
+      }),
+    ]);
+    expect(result.items[0].windowSuggestion).toMatchObject({
+      weekday: 2, slot: 'morning', label: 'Tuesday morning',
+      reason: 'Tuesday morning, when Morgan usually replies.',
+      startDate: '2026-12-15', startMinute: 420,
+    });
+  });
+
+  it('stays quiet when reply times are spread out', () => {
+    const result = buildWaitingOn({
+      today: '2026-12-14',
+      now: '2026-12-14T08:00:00+13:00',
+      records: [
+        timedClosedWait({ id: 'closed-wide-1', kind: 'email', person: MORGAN, closedAt: '2026-12-07T09:00:00+13:00' }),
+        timedClosedWait({ id: 'closed-wide-2', kind: 'email', person: MORGAN, closedAt: '2026-12-08T13:00:00+13:00' }),
+        timedClosedWait({ id: 'closed-wide-3', kind: 'email', person: MORGAN, closedAt: '2026-12-09T18:00:00+13:00' }),
+        timedClosedWait({ id: 'closed-wide-4', kind: 'email', person: MORGAN, closedAt: '2026-12-10T10:00:00+13:00' }),
+        openMorganWait(),
+      ],
+    });
+    expect(result.windowTiming.find((item) => item.kind === 'email')).toMatchObject({
+      slot: null, source: 'none', sampleCount: 4,
+    });
+    expect(result.items[0]).toMatchObject({
+      late: true, windowSuggestion: null,
+      lateLine: 'Open 9 days with Morgan. Normal for Morgan is 4 days. Suggested next step: send a follow-up email.',
+    });
+  });
+
+  it('pushes a window that already passed today to the next good day', () => {
+    const result = buildWaitingOn({
+      today: '2026-12-14',
+      now: '2026-12-14T13:00:00+13:00',
+      records: [
+        timedClosedWait({ id: 'closed-passed-1', kind: 'email', person: MORGAN, closedAt: '2026-12-08T09:00:00+13:00' }),
+        timedClosedWait({ id: 'closed-passed-2', kind: 'email', person: MORGAN, closedAt: '2026-12-09T09:30:00+13:00' }),
+        timedClosedWait({ id: 'closed-passed-3', kind: 'email', person: MORGAN, closedAt: '2026-12-10T10:00:00+13:00' }),
+        openMorganWait(),
+      ],
+    });
+    expect(result.items[0].windowSuggestion).toMatchObject({
+      weekday: 2, slot: 'morning', label: 'Tuesday morning', startDate: '2026-12-15',
+      reason: 'Tuesday morning, when Morgan usually replies.',
+    });
+  });
+
+  it('skips the weekend for a person who does not answer then', () => {
+    const result = buildWaitingOn({
+      today: '2026-12-18',
+      now: '2026-12-18T13:00:00+13:00',
+      records: [
+        timedClosedWait({ id: 'closed-weekend-1', kind: 'email', person: MORGAN, closedAt: '2026-12-08T09:00:00+13:00' }),
+        timedClosedWait({ id: 'closed-weekend-2', kind: 'email', person: MORGAN, closedAt: '2026-12-09T09:15:00+13:00' }),
+        timedClosedWait({ id: 'closed-weekend-3', kind: 'email', person: MORGAN, closedAt: '2026-12-10T09:30:00+13:00' }),
+        openMorganWait(),
+      ],
+    });
+    expect(result.personWindowTiming).toEqual([
+      expect.objectContaining({ slot: 'morning', weekday: null, weekdaysOnly: true }),
+    ]);
+    expect(result.items[0].windowSuggestion).toMatchObject({
+      weekday: 1, slot: 'morning', label: 'Monday morning', startDate: '2026-12-21',
+      reason: 'Monday morning, when Morgan usually replies.',
+    });
+  });
+
+  it('uses an owner window over learned history and resets back to the learned window', () => {
+    const records = [
+      timedClosedWait({ id: 'closed-owner-window-1', kind: 'email', person: MORGAN, closedAt: '2026-12-08T09:00:00+13:00' }),
+      timedClosedWait({ id: 'closed-owner-window-2', kind: 'email', person: MORGAN, closedAt: '2026-12-09T09:15:00+13:00' }),
+      timedClosedWait({ id: 'closed-owner-window-3', kind: 'email', person: MORGAN, closedAt: '2026-12-10T09:30:00+13:00' }),
+      openMorganWait(),
+    ];
+    const overridden = buildWaitingOn({
+      today: '2026-12-14',
+      now: '2026-12-14T06:00:00+13:00',
+      records,
+      timing: {
+        personWindowOverrides: [{ key: MORGAN.key, name: 'Morgan', kind: 'email', weekday: 2, slot: 'afternoon' }],
+      },
+    });
+    expect(overridden.personWindowTiming).toEqual([
+      expect.objectContaining({
+        key: MORGAN.key, kind: 'email', slot: 'afternoon', weekday: 2, source: 'override',
+        overrideWeekday: 2, overrideSlot: 'afternoon', sampleCount: 3,
+      }),
+    ]);
+    expect(overridden.items[0].windowSuggestion).toMatchObject({
+      weekday: 2, slot: 'afternoon', label: 'Tuesday afternoon',
+      reason: 'Your chosen window is Tuesday afternoon.', source: 'person_override',
+      startDate: '2026-12-15', startMinute: 720, endMinute: 1020,
+    });
+
+    const reset = buildWaitingOn({ today: '2026-12-14', now: '2026-12-14T06:00:00+13:00', records });
+    expect(reset.personWindowTiming).toEqual([
+      expect.objectContaining({ key: MORGAN.key, kind: 'email', slot: 'morning', source: 'learned' }),
+    ]);
+    expect(reset.items[0].windowSuggestion).toMatchObject({
+      slot: 'morning', label: 'Monday morning', reason: 'Monday morning, when Morgan usually replies.', source: 'person_learned',
+    });
+  });
+
+  it('never learns a night window but allows an owner-set night window', () => {
+    const records = [
+      timedClosedWait({ id: 'closed-night-1', kind: 'email', person: MORGAN, closedAt: '2026-12-08T21:00:00+13:00' }),
+      timedClosedWait({ id: 'closed-night-2', kind: 'email', person: MORGAN, closedAt: '2026-12-09T21:30:00+13:00' }),
+      timedClosedWait({ id: 'closed-night-3', kind: 'email', person: MORGAN, closedAt: '2026-12-10T22:00:00+13:00' }),
+      openMorganWait(),
+    ];
+    const learned = buildWaitingOn({ today: '2026-12-14', now: '2026-12-14T08:00:00+13:00', records });
+    expect(learned.windowTiming.find((item) => item.kind === 'email')).toMatchObject({ slot: null, source: 'none' });
+    expect(learned.items[0].windowSuggestion).toBeNull();
+
+    const owned = buildWaitingOn({
+      today: '2026-12-14',
+      now: '2026-12-14T08:00:00+13:00',
+      records,
+      timing: {
+        personWindowOverrides: [{ key: MORGAN.key, name: 'Morgan', kind: 'email', weekday: null, slot: 'night' }],
+      },
+    });
+    expect(owned.items[0].windowSuggestion).toMatchObject({
+      weekday: 1, slot: 'night', label: 'Monday night',
+      reason: 'Your chosen window is Monday night.', source: 'person_override',
+      startDate: '2026-12-14', startMinute: 1200,
+    });
+  });
+
+  it('reads NZ close times across UTC dates and daylight saving, then pushes across a year boundary', () => {
+    const acrossDst = buildWaitingOn({
+      today: '2026-12-14',
+      now: '2026-12-14T08:00:00+13:00',
+      records: [
+        timedClosedWait({ id: 'closed-dst-1', kind: 'email', person: MORGAN, closedAt: '2026-06-01T21:00:00.000Z' }),
+        timedClosedWait({ id: 'closed-dst-2', kind: 'email', person: MORGAN, closedAt: '2026-11-30T20:00:00.000Z' }),
+        timedClosedWait({ id: 'closed-dst-3', kind: 'email', person: MORGAN, closedAt: '2026-12-07T20:15:00.000Z' }),
+        openMorganWait(),
+      ],
+    });
+    expect(acrossDst.personWindowTiming).toEqual([
+      expect.objectContaining({ slot: 'morning', weekday: 2, weekdaysOnly: true, source: 'learned' }),
+    ]);
+    expect(acrossDst.items[0].windowSuggestion).toMatchObject({
+      weekday: 2, label: 'Tuesday morning', startDate: '2026-12-15',
+    });
+
+    const acrossYear = buildWaitingOn({
+      today: '2026-12-31',
+      now: '2026-12-31T13:00:00+13:00',
+      records: [
+        timedClosedWait({ id: 'closed-year-window-1', kind: 'email', person: MORGAN, closedAt: '2026-12-08T09:00:00+13:00' }),
+        timedClosedWait({ id: 'closed-year-window-2', kind: 'email', person: MORGAN, closedAt: '2026-12-09T09:15:00+13:00' }),
+        timedClosedWait({ id: 'closed-year-window-3', kind: 'email', person: MORGAN, closedAt: '2026-12-10T09:30:00+13:00' }),
+        openMorganWait(),
+      ],
+    });
+    expect(acrossYear.items[0].windowSuggestion).toMatchObject({
+      weekday: 5, slot: 'morning', label: 'Friday morning', startDate: '2027-01-01',
+    });
+  });
+});

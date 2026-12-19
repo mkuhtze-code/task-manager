@@ -7,7 +7,7 @@
  */
 
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
-import { buildWaitingOn, calendarDaysBetween, WAIT_KINDS, WAIT_ROUTES } from '@/lib/intelligence/waitingOn';
+import { buildWaitingOn, calendarDaysBetween, WAIT_KINDS, WAIT_ROUTES, WAIT_WINDOW_SLOTS } from '@/lib/intelligence/waitingOn';
 import { buildWhatNext } from '@/lib/intelligence/dayIntelligence';
 import { jobNextTask } from '@/lib/jobUtils';
 import type { Task } from '@/lib/taskTypes';
@@ -24,6 +24,8 @@ import type {
   WaitKind,
   WaitRoute,
   WaitRouteOverride,
+  WaitWindowOverride,
+  WaitWindowSlot,
   WaitingEvidence,
   WaitingOnResult,
   WaitingRecord,
@@ -139,7 +141,7 @@ export async function loadWaitingOn(
 ): Promise<WaitingOnResult> {
   const { today, timeZone } = input;
 
-  const [waitResult, offerResult, assignmentResult, replyResult, openTaskResult, overrideResult, personOverrideResult, routeOverrideResult] = await Promise.all([
+  const [waitResult, offerResult, assignmentResult, replyResult, openTaskResult, overrideResult, personOverrideResult, routeOverrideResult, windowOverrideResult] = await Promise.all([
     supabaseAdmin
       .from('waiting_items')
       .select(WAIT_COLUMNS)
@@ -183,6 +185,10 @@ export async function loadWaitingOn(
       .from('wait_person_route_overrides')
       .select('person_key,person_name,kind,route')
       .eq('user_id', userId),
+    supabaseAdmin
+      .from('wait_person_window_overrides')
+      .select('person_key,person_name,kind,weekday,slot')
+      .eq('user_id', userId),
   ]);
 
   if (waitResult.error) throw new Error('Could not read waits: ' + waitResult.error.message);
@@ -224,6 +230,20 @@ export async function loadWaitingOn(
       name: typeof row.person_name === 'string' ? row.person_name.trim() : null,
       kind: row.kind as WaitKind,
       route: row.route as WaitRouteOverride['route'],
+    }));
+  const windowOverrideRows = windowOverrideResult.error
+    ? []
+    : (windowOverrideResult.data ?? []) as Array<{ person_key: string; person_name: string; kind: string; weekday: number | null; slot: string }>;
+  const personWindowOverrides: WaitWindowOverride[] = windowOverrideRows
+    .filter((row) => typeof row.person_key === 'string' && row.person_key.trim()
+      && WAIT_KINDS.includes(row.kind as WaitKind) && WAIT_WINDOW_SLOTS.includes(row.slot as WaitWindowSlot)
+      && (row.weekday == null || (Number.isInteger(row.weekday) && row.weekday >= 0 && row.weekday <= 6)))
+    .map((row) => ({
+      key: row.person_key.trim(),
+      name: typeof row.person_name === 'string' ? row.person_name.trim() : null,
+      kind: row.kind as WaitKind,
+      weekday: row.weekday == null ? null : Number(row.weekday),
+      slot: row.slot as WaitWindowSlot,
     }));
 
   const acceptedTaskIds = offerRows
@@ -567,11 +587,12 @@ export async function loadWaitingOn(
 
   const result = buildWaitingOn({
     today,
+    now: new Date().toISOString(),
     records,
     offers,
     assignments,
     evidence,
-    timing: { history, overrides, personOverrides, personRouteOverrides },
+    timing: { history, overrides, personOverrides, personRouteOverrides, personWindowOverrides },
   });
 
   // Persist new evidence closures for recorded waits. The update only touches
