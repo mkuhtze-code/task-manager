@@ -140,7 +140,6 @@ import {
   type NextOrderActionResult,
   type NextTaskRule,
 } from '@/lib/nextTaskRules';
-import { buildWhatNext } from '@/lib/intelligence/dayIntelligence';
 import { buildLiveDayPlan } from '@/lib/thinking/v3/liveDay';
 import { buildMultiDayAllocation, type MultiDayAllocationDayInput } from '@/lib/thinking/v3/multiDay';
 import { estimateContextFrom, useTodayIntelligence } from '@/lib/today/useTodayIntelligence';
@@ -3001,17 +3000,6 @@ export function TodayPage() {
     lockOrderIds: openOrderedForNext.map((task) => task.id),
   });
 
-  const whatNext = buildWhatNext({
-    tasks: openOrderedForNext,
-    commitments: nextWorkCommitments,
-    rules: nextTaskRules,
-    now,
-    workStartMins: workStartMinutes,
-    workEndMins: workEndMinutes,
-    workDays,
-    jobNameById: Object.fromEntries(jobs.map((job) => [job.id, job.name])),
-  });
-
   const upsertNextTaskRule = (rule: NextTaskRule) => {
     setNextTaskRules((current) => [
       rule,
@@ -3550,7 +3538,6 @@ export function TodayPage() {
         travelTripName={travelTodayContext?.tripName ?? null}
         liveDayPlan={liveDayPlan}
         nextWork={nextWork}
-        whatNextMessage={whatNext.message}
         onNotThisOne={handleNotThisOne}
         onMoveTaskRank={handleMoveTaskRank}
         taskLoadError={taskLoadError}

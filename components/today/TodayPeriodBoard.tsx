@@ -46,7 +46,6 @@ type Props = {
   commitments?: DayObjectCommitment[];
   liveDayPlan?: LiveDayPlan;
   nextWork?: NextWorkProjection | null;
-  whatNextMessage?: string | null;
   onNotThisOne?: (taskId: string) => Promise<NextOrderActionResult>;
   onMoveTaskRank?: (taskId: string, direction: 'earlier' | 'later') => Promise<NextOrderActionResult>;
   onMoveTaskPeriod?: (taskId: string, period: PeriodId) => Promise<boolean>;
@@ -92,7 +91,7 @@ const clockLabel = (value: string, timeLabel?: string) => {
   return fmtClock(`${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`);
 };
 
-export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWorkHours = false, isDesktop, rowProps, commitments = [], liveDayPlan, nextWork, whatNextMessage, onNotThisOne, onMoveTaskRank, onMoveTaskPeriod, onEditCommitment, onCapture, captureOpen = false, isLoading = false, onCarry, onDismissMetadata, focusTaskId = null }: Props) {
+export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWorkHours = false, isDesktop, rowProps, commitments = [], liveDayPlan, nextWork, onNotThisOne, onMoveTaskRank, onMoveTaskPeriod, onEditCommitment, onCapture, captureOpen = false, isLoading = false, onCarry, onDismissMetadata, focusTaskId = null }: Props) {
   const viewedDate = localDateStr(new Date());
   const belongsOnViewedDay = (row: TodayTaskRowModel) => !row.task.surface_date || row.task.surface_date.slice(0, 10) <= viewedDate;
   const allDayWorkRows = useMemo(() => rowProps.rows.filter((row) => belongsOnViewedDay(row) && isDayAnchorWorkRow(row)), [rowProps.rows, viewedDate]);
@@ -628,9 +627,6 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
   return (
     <section className="today-period-board" aria-label="Today" data-day-state={taskLoadError ? 'error' : isLoading ? 'loading' : dayItemCount === 0 ? 'empty' : 'planned'} data-capacity-state={overloaded ? 'over' : 'within'} data-work-state={outsideWorkHours ? 'outside' : 'inside'} data-day-count={dayItemCount}>
       {taskLoadError ? <div className="empty-state" role="alert"><div className="empty-state-title">Couldn't load your tasks.</div><div className="empty-state-sub">{taskLoadError}</div></div> : null}
-      {whatNextMessage ? (
-        <p className="today-period-board__what-next" role="status" data-testid="what-next-line">{whatNextMessage}</p>
-      ) : null}
       {allDayWorkRows.length ? (
         <section className="today-period-board__all-day-work" aria-label="All-day and long-block work" data-count={allDayWorkRows.length}>
           <header className="today-period-board__all-day-work-heading">
