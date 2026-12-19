@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { authenticateClaudeRequest } from '@/lib/claudeAuth';
 import { deriveTodayCapacity, isTaskDemandForDay } from '@/lib/today/dayCapacity';
+import { buildWhatNext } from '@/lib/intelligence/dayIntelligence';
 import { DAY_SEGMENTS, inferredDayPartMinute, taskMinute } from '@/lib/today/dayObject';
 import { deriveDayTravelProjection } from '@/lib/today/dayTravelProjection';
 import { resolveTodayTravelWindow } from '@/lib/today/travelRegime';
@@ -789,7 +790,44 @@ export async function GET(request: NextRequest) {
     ...(operationalDayInput ?? {}),
   });
 
+  // Shared what-next line. MCP reads inherit it, so the agent and the screen
+  // give the same pick and the same reason.
+  const whatNextWorkStartMins = Number(travelWindow.startClock.slice(0, 2)) * 60 + Number(travelWindow.startClock.slice(3, 5));
+  const whatNextWorkEndMins = Number(travelWindow.endClock.slice(0, 2)) * 60 + Number(travelWindow.endClock.slice(3, 5));
+  const whatNextCommitments: Array<{ start: Date; end: Date; title?: string | null }> = [
+    ...(commitments ?? []).map((item: any) => ({
+      start: localizeInstant(item.startAt, timeZone),
+      end: localizeInstant(item.endAt, timeZone),
+      title: item.title ?? null,
+    })),
+    ...(travelDay?.date === day
+      ? deriveTravelDayCommitments(travelStops as never, day, trip?.id ?? 'trip', { timeZone: trip?.time_zone || timeZone }).planning
+      : []),
+  ];
+  if (travelProjection && ['all_day', 'work_hours'].includes(travelProjection.mode)) {
+    whatNextCommitments.push({
+      start: localWallDate(day, travelWindow.startClock.slice(0, 2), travelWindow.startClock.slice(3, 5)),
+      end: localWallDate(day, travelWindow.endClock.slice(0, 2), travelWindow.endClock.slice(3, 5)),
+      title: trip?.name ?? 'Travel',
+    });
+  }
+  const whatNextNow = localWallDate(
+    day,
+    day === today ? localNow.hour : travelWindow.startClock.slice(0, 2),
+    day === today ? localNow.minute : travelWindow.startClock.slice(3, 5),
+  );
+  const whatNext = buildWhatNext({
+    tasks: plannerSourceTasks as never,
+    commitments: whatNextCommitments,
+    now: whatNextNow,
+    workStartMins: whatNextWorkStartMins,
+    workEndMins: whatNextWorkEndMins,
+    workDays: Array.isArray(settings?.work_days) ? settings.work_days : [1, 2, 3, 4, 5],
+    jobNameById: Object.fromEntries(jobs.map((job: any) => [job.id, job.name ?? null])),
+  });
+
   return NextResponse.json({
+    whatNext,
     schemaVersion: 1,
     authority: 'read_only',
     day,

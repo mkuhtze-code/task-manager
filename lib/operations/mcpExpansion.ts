@@ -1,5 +1,6 @@
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { applyTaskLifecycle, OperationalServiceError, reviseMeeting } from '@/lib/operations/operationalService';
+import { suggestReschedule, type BusyInterval } from '@/lib/intelligence/dayIntelligence';
 
 type DbClient = typeof supabaseAdmin;
 
@@ -466,40 +467,74 @@ export async function readWeek(
   }
 
   const dayDates = Array.from({ length: 7 }, (_, index) => addDaysToDate(input.startDate, index));
-  const days = dayDates.map((date) => {
-    const dayTasks = tasks.filter((task) => {
-      if (task.status === 'done') {
-        return task.completed_at ? localDateForZone(task.completed_at, zoneInfo.timeZone) === date : false;
+  const weekStart = input.startDate;
+  const weekEnd = endDate;
+  // One task belongs to one day only. A task's surface date places it; a
+  // carried task with no later surface enters on the first day of the week.
+  // A due date is a deadline, not a span, so it never repeats the task.
+  const taskDayById = new Map<string, string>();
+  for (const task of tasks) {
+    if (task.status === 'done') {
+      if (task.completed_at) {
+        const completedDay = localDateForZone(task.completed_at, zoneInfo.timeZone);
+        if (completedDay >= weekStart && completedDay <= weekEnd) taskDayById.set(task.id, completedDay);
       }
-      const surface = task.surface_date ?? null;
-      const due = task.due_date ?? null;
-      return (surface && surface <= date) && (!due || due >= date);
-    }).map((task) => ({
+      continue;
+    }
+    const surface = task.surface_date ? String(task.surface_date).slice(0, 10) : null;
+    const due = task.due_date ? String(task.due_date).slice(0, 10) : null;
+    if (surface) {
+      if (surface >= weekStart && surface <= weekEnd) {
+        taskDayById.set(task.id, surface);
+      } else if (surface < weekStart && (!due || due >= weekStart)) {
+        taskDayById.set(task.id, weekStart);
+      }
+    } else if (due && due >= weekStart && due <= weekEnd) {
+      taskDayById.set(task.id, due);
+    }
+  }
+  const seenMeetingIds = new Set<string>();
+  const days = dayDates.map((date) => {
+    const dayTasks = tasks.filter((task) => taskDayById.get(task.id) === date).map((task) => ({
       ...task,
-      isCarriedForward: !!task.surface_date && task.surface_date < date,
-      intendedTime: task.surface_date && task.surface_date < date ? null : task.intended_time ?? null,
+      isCarriedForward: task.status !== 'done' && !!task.surface_date && String(task.surface_date).slice(0, 10) < date,
+      intendedTime: task.status !== 'done' && task.surface_date && String(task.surface_date).slice(0, 10) < date
+        ? null
+        : task.intended_time ?? null,
     }));
-    const dayMeetings = meetings.filter((meeting) => meeting.start_time
-      ? localDateForZone(meeting.start_time, zoneInfo.timeZone) === date
-      : meeting.planned_date === date
-    ).map((meeting) => ({
+    const dayMeetings = meetings.filter((meeting) => {
+      if (['cancelled', 'completed', 'no_show'].includes(meeting.status ?? 'scheduled')) return false;
+      if (meeting.id && seenMeetingIds.has(meeting.id)) return false;
+      const matches = meeting.start_time
+        ? localDateForZone(meeting.start_time, zoneInfo.timeZone) === date
+        : meeting.planned_date === date;
+      if (matches && meeting.id) seenMeetingIds.add(meeting.id);
+      return matches;
+    }).map((meeting) => ({
       ...meeting,
       startTimeLocal: meeting.start_time ? localClockForInstant(meeting.start_time, zoneInfo.timeZone) : null,
       timeLabel: meeting.start_time ? null : 'No fixed time',
     }));
+    const dayJobs = jobs.filter((job) => job.scheduled_date === date);
+    const dayTrips = trips.filter((trip) => trip.start_date <= date && trip.end_date >= date);
     return {
       date,
+      // A day with meetings only stays a date with meetings. Meetings are
+      // never copied into tasks, and an empty task list is not a task day.
+      kind: dayTasks.length > 0 ? 'tasks' : dayMeetings.length > 0 ? 'meetings' : dayJobs.length > 0 ? 'jobs' : dayTrips.length > 0 ? 'travel' : 'empty',
       tasks: dayTasks,
       meetings: dayMeetings,
-      jobs: jobs.filter((job) => job.scheduled_date === date),
-      trips: trips.filter((trip) => trip.start_date <= date && trip.end_date >= date),
+      jobs: dayJobs,
+      trips: dayTrips,
     };
   });
+  const unscheduledTasks = canTasks ? tasks.filter((task) => task.status !== 'done' && !taskDayById.has(task.id)) : [];
   return {
     startDate: input.startDate,
     endDate,
     timeZone: zoneInfo.timeZone,
     timeZoneSource: zoneInfo.source,
+    unscheduledTasks,
     availableDomains: {
       tasks: canTasks,
       meetings: canMeetings,
@@ -625,5 +660,136 @@ export async function undoAgentTaskDelete(
     alreadyApplied: Boolean(result.alreadyApplied),
     requestReplay: Boolean(result.requestReplay),
     verified: true,
+  };
+}
+
+function wallDateForInstant(value: Date | string, timeZone: string): Date {
+  const fields = Object.fromEntries(
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    }).formatToParts(new Date(value)).filter((part) => part.type !== 'literal').map((part) => [part.type, part.value]),
+  );
+  return new Date(
+    Number(fields.year), Number(fields.month) - 1, Number(fields.day),
+    Number(fields.hour), Number(fields.minute), 0, 0,
+  );
+}
+
+function wallDateFromParts(day: string, clock = '09:00'): Date {
+  const [year, month, date] = day.split('-').map(Number);
+  const [hour, minute] = clock.split(':').map(Number);
+  return new Date(year, month - 1, date, hour || 0, minute || 0, 0, 0);
+}
+
+function clockToMins(value: unknown, fallback: number): number {
+  if (typeof value !== 'string') return fallback;
+  const match = /^(\d{1,2}):(\d{2})/.exec(value);
+  if (!match) return fallback;
+  return Number(match[1]) * 60 + Number(match[2]);
+}
+
+/**
+ * Read-only reschedule suggestion for MCP. It reads the same task, linked Job
+ * and commitments as the app and calls the shared suggestion engine.
+ */
+export async function suggestTaskReschedule(
+  userId: string,
+  input: { taskId: string; phrase: string; timeZone?: unknown },
+  db: DbClient = supabaseAdmin,
+) {
+  if (!validUuid(input.taskId)) reject('A valid taskId is required.');
+  const phrase = typeof input.phrase === 'string' ? input.phrase.trim() : '';
+  if (!phrase || phrase.length > 300) reject('phrase must contain 1–300 characters.');
+  const zoneInfo = await workspaceTimeZone(userId, input.timeZone, db);
+  const task = await readOwnedTask(db, userId, input.taskId);
+  if (task.status === 'done') reject('Only an open Task can be rescheduled.');
+
+  const today = localDateForZone(new Date(), zoneInfo.timeZone);
+  const todayWall = wallDateForInstant(new Date(), zoneInfo.timeZone);
+  const horizon = addDaysToDate(today, 21);
+  const [settingsResult, meetingResult, eventResult, jobResult, tripResult] = await Promise.all([
+    db.from('user_settings').select('work_start,work_end,work_days').eq('user_id', userId).maybeSingle(),
+    db.from('meetings').select('id,text,start_time,planned_date,duration_mins,status,job_id').eq('user_id', userId).limit(500),
+    db.from('calendar_events').select('id,title,start_at,end_at,all_day,status').eq('user_id', userId).neq('status', 'cancelled').limit(500),
+    task.job_id
+      ? db.from('jobs').select('id,name,scheduled_date').eq('id', task.job_id).eq('user_id', userId).maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+    db.from('trips').select('id,name,start_date,end_date,time_zone').eq('user_id', userId).lte('start_date', horizon).gte('end_date', today).limit(50),
+  ]);
+  const failure = [settingsResult, meetingResult, eventResult, jobResult, tripResult].find((result: any) => result?.error);
+  if (failure?.error) throw failure.error;
+
+  const commitments: BusyInterval[] = [];
+  for (const meeting of (meetingResult.data ?? []) as any[]) {
+    if (['cancelled', 'completed', 'no_show'].includes(meeting.status ?? 'scheduled')) continue;
+    if (!meeting.start_time || !(Number(meeting.duration_mins) > 0)) continue;
+    const start = wallDateForInstant(meeting.start_time, zoneInfo.timeZone);
+    const end = new Date(start.getTime() + Number(meeting.duration_mins) * 60000);
+    commitments.push({ start, end, title: meeting.text?.trim() || 'Meeting', kind: 'meeting' });
+  }
+  for (const event of (eventResult.data ?? []) as any[]) {
+    if (event.status === 'cancelled') continue;
+    const start = wallDateForInstant(event.start_at, zoneInfo.timeZone);
+    const end = wallDateForInstant(event.end_at, zoneInfo.timeZone);
+    if (end.getTime() <= start.getTime()) continue;
+    commitments.push({ start, end, title: event.title?.trim() || 'Calendar event', kind: 'calendar', allDay: Boolean(event.all_day) });
+  }
+  const trips = (tripResult.data ?? []) as any[];
+  if (trips.length > 0) {
+    const tripDaysResult = await db.from('trip_days')
+      .select('id,trip_id,date').in('trip_id', trips.map((trip: any) => trip.id)).limit(200);
+    if (tripDaysResult.error) throw tripDaysResult.error;
+    const tripDays = (tripDaysResult.data ?? []) as any[];
+    if (tripDays.length > 0) {
+      const activitiesResult = await db.from('activities')
+        .select('id,text,trip_day_id,status,fixed_time,time_type,presence,estimate_mins')
+        .eq('user_id', userId).in('trip_day_id', tripDays.map((day: any) => day.id)).limit(500);
+      if (activitiesResult.error) throw activitiesResult.error;
+      const dayById = new Map(tripDays.map((day: any) => [day.id, day]));
+      for (const activity of (activitiesResult.data ?? []) as any[]) {
+        if ((activity.status ?? 'pending') === 'done') continue;
+        const tripDay = dayById.get(activity.trip_day_id);
+        if (!tripDay?.date) continue;
+        if (activity.presence === 'all_day' || activity.presence === 'work_hours') {
+          commitments.push({
+            start: wallDateFromParts(tripDay.date, '00:00'),
+            end: wallDateFromParts(addDaysToDate(tripDay.date, 1), '00:00'),
+            title: activity.text?.trim() || 'Travel', kind: 'travel', allDay: true,
+          });
+          continue;
+        }
+        if (activity.fixed_time && (activity.time_type === 'fixed' || activity.presence === 'fixed')) {
+          const start = wallDateFromParts(tripDay.date, activity.fixed_time);
+          const mins = Number(activity.estimate_mins);
+          const end = new Date(start.getTime() + (Number.isFinite(mins) && mins > 0 ? mins : 0) * 60000);
+          if (end.getTime() > start.getTime()) {
+            commitments.push({ start, end, title: activity.text?.trim() || 'Travel', kind: 'travel' });
+          }
+        }
+      }
+    }
+  }
+
+  const settings = settingsResult.data as any;
+  const workStartMins = clockToMins(settings?.work_start, 8 * 60);
+  const workEndMins = clockToMins(settings?.work_end, 16 * 60);
+  const workDays = Array.isArray(settings?.work_days) && settings.work_days.length > 0
+    ? settings.work_days.map(Number).filter((day: number) => Number.isInteger(day) && day >= 0 && day <= 6)
+    : [1, 2, 3, 4, 5];
+  const jobRow = jobResult.data as any;
+  return {
+    timeZone: zoneInfo.timeZone,
+    timeZoneSource: zoneInfo.source,
+    suggestion: suggestReschedule({
+      task,
+      phrase,
+      now: todayWall,
+      commitments,
+      workStartMins,
+      workEndMins,
+      workDays,
+      job: jobRow ? { id: jobRow.id, name: jobRow.name, date: jobRow.scheduled_date ?? null, endsAt: null } : null,
+    }),
   };
 }

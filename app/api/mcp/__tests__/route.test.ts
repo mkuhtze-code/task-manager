@@ -43,7 +43,7 @@ describe('remote MCP transport',()=>{
   auth.mockResolvedValue({ok:true,userId:'user-1',tokenId:'token-1',scopes:['today:read']});
   const response=await POST(request({jsonrpc:'2.0',id:1,method:'tools/list'}));
   const body=await response.json();
-  expect(body.result.tools.map((tool:{name:string})=>tool.name)).toEqual(['dokkit_read_day','dokkit_assess_daily_mobility','dokkit_assess_day_transitions','dokkit_preview_day_change','dokkit_preview_day_transfer','dokkit_read_week','dokkit_read_day_compact']);
+  expect(body.result.tools.map((tool:{name:string})=>tool.name)).toEqual(['dokkit_read_day','dokkit_assess_daily_mobility','dokkit_assess_day_transitions','dokkit_preview_day_change','dokkit_preview_day_transfer','dokkit_read_week','dokkit_read_day_compact','dokkit_what_next']);
  });
  it('exposes Trip-local change previews only with travel:read scope',async()=>{
   auth.mockResolvedValue({ok:true,userId:'user-1',tokenId:'token-1',scopes:['travel:read']});
@@ -76,6 +76,17 @@ describe('remote MCP transport',()=>{
   expect(stage).not.toHaveBeenCalled();
   expect(commit).not.toHaveBeenCalled();
  });
+ it('returns the shared what-next line through the read-only tool',async()=>{
+  auth.mockResolvedValue({ok:true,userId:'user-1',tokenId:'token-1',scopes:['today:read']});
+  const whatNext={hasSuggestion:true,taskId:'task-1',title:'Quote Henderson',message:'Next: Quote Henderson — Due today.',whyLine:'Due today',windowLabel:'09:00–09:30',tier:'due',jobName:null,confident:true,uncertain:false};
+  readDay.mockResolvedValueOnce(new Response(JSON.stringify({day:'2026-12-16',timeZone:'Pacific/Auckland',whatNext}),{headers:{'content-type':'application/json'}}));
+  const response=await POST(request({jsonrpc:'2.0',id:5,method:'tools/call',params:{name:'dokkit_what_next',arguments:{date:'2026-12-16',timeZone:'Pacific/Auckland'}}}));
+  const body=await response.json();
+  expect(body.result.isError).not.toBe(true);
+  expect(body.result.structuredContent).toMatchObject({day:'2026-12-16',timeZone:'Pacific/Auckland',whatNext});
+  expect(readDay).toHaveBeenCalledTimes(1);
+  expect(stage).not.toHaveBeenCalled();
+ });
  it('rejects calls outside the credential scopes before dispatch',async()=>{
   auth.mockResolvedValue({ok:true,userId:'user-1',tokenId:'token-1',scopes:['today:read']});
   const response=await POST(request({jsonrpc:'2.0',id:2,method:'tools/call',params:{name:'dokkit_create_tasks',arguments:{rawText:'Call Ben tomorrow at 9',confirmed:true}}}));
@@ -88,7 +99,7 @@ describe('remote MCP transport',()=>{
   const response=await POST(request({jsonrpc:'2.0',id:3,method:'tools/list'}));
   const body=await response.json();
   expect(body.result.tools.map((tool:{name:string})=>tool.name)).toEqual([
-   'dokkit_read_day','dokkit_assess_daily_mobility','dokkit_assess_day_transitions','dokkit_preview_day_change','dokkit_preview_travel_change','dokkit_preview_job_date_change','dokkit_preview_day_transfer','dokkit_revise_job','dokkit_list_jobs','dokkit_read_job','dokkit_close_job','dokkit_reopen_job','dokkit_create_job','dokkit_promote_meeting_action','dokkit_create_meeting','dokkit_list_tasks','dokkit_read_working_context','dokkit_revise_task','dokkit_create_tasks','dokkit_create_structured_tasks','dokkit_list_subtasks','dokkit_create_subtask','dokkit_revise_subtask','dokkit_start_task','dokkit_stop_task','dokkit_complete_task','dokkit_list_inbox','dokkit_revise_inbox_proposal','dokkit_dismiss_inbox_proposals','dokkit_approve_inbox_proposals','dokkit_revise_meeting','dokkit_list_meetings','dokkit_set_trip_timezone','dokkit_revise_trip_day','dokkit_revise_travel_activity','dokkit_list_travel','dokkit_list_travel_records','dokkit_create_travel_record','dokkit_revise_travel_record','dokkit_assess_travel_recovery','dokkit_list_travel_disruptions','dokkit_report_travel_disruption','dokkit_update_travel_disruption','dokkit_assess_travel_day','dokkit_create_trip','dokkit_read_task','dokkit_reschedule_task','dokkit_set_task_status','dokkit_reopen_task','dokkit_append_task_note','dokkit_read_meeting','dokkit_reschedule_meeting','dokkit_cancel_meeting','dokkit_search_tasks','dokkit_search_meetings','dokkit_read_week','dokkit_read_day_compact','dokkit_list_trips','dokkit_read_trip',
+   'dokkit_read_day','dokkit_assess_daily_mobility','dokkit_assess_day_transitions','dokkit_preview_day_change','dokkit_preview_travel_change','dokkit_preview_job_date_change','dokkit_preview_day_transfer','dokkit_revise_job','dokkit_list_jobs','dokkit_read_job','dokkit_close_job','dokkit_reopen_job','dokkit_create_job','dokkit_promote_meeting_action','dokkit_create_meeting','dokkit_list_tasks','dokkit_read_working_context','dokkit_revise_task','dokkit_create_tasks','dokkit_create_structured_tasks','dokkit_list_subtasks','dokkit_create_subtask','dokkit_revise_subtask','dokkit_start_task','dokkit_stop_task','dokkit_complete_task','dokkit_list_inbox','dokkit_revise_inbox_proposal','dokkit_dismiss_inbox_proposals','dokkit_approve_inbox_proposals','dokkit_revise_meeting','dokkit_list_meetings','dokkit_set_trip_timezone','dokkit_revise_trip_day','dokkit_revise_travel_activity','dokkit_list_travel','dokkit_list_travel_records','dokkit_create_travel_record','dokkit_revise_travel_record','dokkit_assess_travel_recovery','dokkit_list_travel_disruptions','dokkit_report_travel_disruption','dokkit_update_travel_disruption','dokkit_assess_travel_day','dokkit_create_trip','dokkit_read_task','dokkit_reschedule_task','dokkit_set_task_status','dokkit_reopen_task','dokkit_append_task_note','dokkit_read_meeting','dokkit_reschedule_meeting','dokkit_cancel_meeting','dokkit_search_tasks','dokkit_search_meetings','dokkit_read_week','dokkit_read_day_compact','dokkit_what_next','dokkit_suggest_reschedule','dokkit_list_trips','dokkit_read_trip',
   ]);
   const byName=new Map(body.result.tools.map((tool:{name:string;inputSchema:{required?:string[]}})=>[tool.name,tool]));
   for (const name of ['dokkit_start_task','dokkit_stop_task','dokkit_complete_task']) {

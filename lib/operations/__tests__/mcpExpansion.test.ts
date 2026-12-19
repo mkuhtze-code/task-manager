@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   addDaysToDate, appendTaskNote, deleteAgentTask, listJobs, listTrips, localClockForInstant,
   localDateForZone, readJob, readTask, readTrip, readWeek, searchMeetings, searchTasks,
-  setJobLifecycle, undoAgentTaskDelete, zonedLocalDateTimeToUtc,
+  setJobLifecycle, suggestTaskReschedule, undoAgentTaskDelete, zonedLocalDateTimeToUtc,
 } from '@/lib/operations/mcpExpansion';
 import { OperationalServiceError } from '@/lib/operations/operationalService';
 
@@ -30,6 +30,8 @@ function makeDb(tables: Record<string, any[]>, rpcResult: unknown = {}) {
       eq: vi.fn((key: string, value: unknown) => { call.filters.push([key, value]); return q; }),
       in: vi.fn((key: string, value: unknown[]) => { call.filters.push([key, { values: value }]); return q; }),
       lte: vi.fn((key: string, value: unknown) => { call.filters.push([key, value]); return q; }),
+      gte: vi.fn(() => q),
+      neq: vi.fn(() => q),
       order: vi.fn(() => q),
       limit: vi.fn((value: number) => { limit = value; return q; }),
       update: vi.fn((patch: unknown) => {
@@ -148,6 +150,55 @@ describe('MCP expansion read models and helpers', () => {
     expect(result.days[0].tasks.map((task: any) => task.id)).toEqual(['t1']);
     expect(result.days[0].meetings.map((meeting: any) => meeting.id)).toEqual([]);
     expect(result.days[1].meetings[0].startTimeLocal).toBe('09:00');
+  });
+
+  it('places each task once in the week and keeps meeting-only days as dates', async () => {
+    const { db } = makeDb({
+      user_settings: [{ user_id: 'u1', timezone: 'Pacific/Auckland' }],
+      tasks: [
+        { id: 'span', user_id: 'u1', text: 'Open all week', status: 'pending', surface_date: '2026-12-14', due_date: '2026-12-18', intended_time: '09:00', updated_at: NOW },
+        { id: 'unscheduled', user_id: 'u1', text: 'No date', status: 'pending', surface_date: null, due_date: null, updated_at: NOW },
+        { id: 'done', user_id: 'u1', text: 'Done work', status: 'done', surface_date: '2026-12-14', completed_at: '2026-12-15T21:00:00.000Z', updated_at: NOW },
+      ],
+      meetings: [
+        { id: 'm1', user_id: 'u1', text: 'Tuesday call', status: 'scheduled', start_time: '2026-12-14T21:00:00.000Z', planned_date: null, updated_at: NOW },
+        { id: 'm1', user_id: 'u1', text: 'Tuesday call', status: 'scheduled', start_time: '2026-12-14T21:00:00.000Z', planned_date: null, updated_at: NOW },
+        { id: 'm-cancelled', user_id: 'u1', text: 'Gone', status: 'cancelled', start_time: '2026-12-14T22:00:00.000Z', planned_date: null, updated_at: NOW },
+      ],
+    });
+    const result = await readWeek('u1', { startDate: '2026-12-14', scopes: ['tasks:read','meetings:read'] }, db);
+    const daysWithSpan = result.days.filter((day: any) => day.tasks.some((task: any) => task.id === 'span'));
+    expect(daysWithSpan.map((day: any) => day.date)).toEqual(['2026-12-14']);
+    expect(result.days.flatMap((day: any) => day.tasks.map((task: any) => task.id))).not.toContain('unscheduled');
+    expect(result.unscheduledTasks.map((task: any) => task.id)).toContain('unscheduled');
+    // Completed at 21:00Z on 15 Dec = 10:00 on 16 Dec in Auckland.
+    expect(result.days[2].tasks.map((task: any) => task.id)).toEqual(['done']);
+    const meetingDay = result.days[1];
+    expect(meetingDay.kind).toBe('meetings');
+    expect(meetingDay.tasks).toEqual([]);
+    expect(meetingDay.meetings.map((meeting: any) => meeting.id)).toEqual(['m1']);
+    expect(meetingDay.meetings[0].startTimeLocal).toBe('10:00');
+  });
+
+  it('suggest reschedule reads task and meetings with workspace-local time', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-14T20:00:00.000Z')); // Tue 15 Dec 09:00 in Auckland
+    try {
+      const { db } = makeDb({
+        user_settings: [{ user_id: 'u1', timezone: 'Pacific/Auckland', work_start: '08:00', work_end: '16:00', work_days: [1,2,3,4,5] }],
+        tasks: [{ id: ID, user_id: 'u1', text: 'Quote Henderson', status: 'pending', surface_date: '2026-12-15', due_date: null, intended_time: null, estimate_mins: 30, logged_mins: 0, requires_visit: null, location_text: null, drive_mins_to_next: 0, job_id: null }],
+        meetings: [{ id: 'm1', user_id: 'u1', text: 'Early call', status: 'scheduled', start_time: '2026-12-15T19:00:00.000Z', duration_mins: 60 }],
+        calendar_events: [], trips: [],
+      });
+      const result = await suggestTaskReschedule('u1', { taskId: ID, phrase: 'push to tomorrow' }, db);
+      expect(result.timeZone).toBe('Pacific/Auckland');
+      expect(result.suggestion.proposedDate).toBe('2026-12-16');
+      expect(result.suggestion.proposedTime).toBe('09:00');
+      expect(result.suggestion.ownerConfirms).toBe(true);
+      expect(result.suggestion.message).toContain('Move to Wed 16 Dec at 09:00.');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('lists trips and reads one owned trip with day stops', async () => {
