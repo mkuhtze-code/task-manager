@@ -2,6 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { authenticateClaudeRequest } from '@/lib/claudeAuth';
 import { verifyUser } from '@/lib/verifyUser';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
+import {
+  assertCompleteWorkspaceContext,
+  captureGraphFromWorkspaceContext,
+  loadWorkspaceContext,
+} from '@/lib/context/workspaceContext';
 import { commitCaptureProposals } from '@/lib/capture/commit';
 import { resolveCaptureProposals } from '@/lib/capture/resolve';
 import type { CaptureProposalItem } from '@/lib/capture/proposal';
@@ -47,24 +52,21 @@ export const runtime = 'nodejs';
 type Context = { params: Promise<{ proposalId: string }> };
 
 async function loadGraph(userId: string): Promise<CaptureGraphContext | null> {
-  const [tasks, jobs, savedPlaces] = await Promise.all([
-    supabaseAdmin.from('tasks').select('id,text,status,job_id,surface_date,due_date')
-      .eq('user_id', userId).neq('status', 'done'),
-    supabaseAdmin.from('jobs').select('id,name,location_text').eq('user_id', userId),
-    supabaseAdmin.from('saved_places').select('id,name,keywords').eq('user_id', userId),
-  ]);
-  if (tasks.error || jobs.error) return null;
-  return {
-    tasks: (tasks.data ?? []).map((task) => ({
-      id: task.id, text: task.text, status: task.status,
-      jobId: task.job_id, surfaceDate: task.surface_date, dueDate: task.due_date,
-    })),
-    jobs: (jobs.data ?? []).map((job) => ({ id: job.id, name: job.name, aliases: job.location_text ? [job.location_text] : [] })),
-    places: [
-        ...(savedPlaces.data ?? []).map((place) => ({ id: place.id, name: place.name, keywords: place.keywords ?? [] })),
-        ...(jobs.data ?? []).filter((job) => !!job.location_text).map((job) => ({ id: job.id, name: job.location_text as string })),
-      ],
-  };
+  try {
+    const workspace = await loadWorkspaceContext({
+      userId,
+      scope: 'base',
+      includeSavedPlaces: true,
+      maxTasks: 1000,
+      maxJobs: 1000,
+      orderTasks: false,
+    });
+    assertCompleteWorkspaceContext(workspace, ['tasks', 'jobs']);
+    return captureGraphFromWorkspaceContext(workspace);
+  } catch (error) {
+    console.error('[proposal-commit] context read failed', error instanceof Error ? error.message : error);
+    return null;
+  }
 }
 
 export async function POST(request: NextRequest, context: Context) {

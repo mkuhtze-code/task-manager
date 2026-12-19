@@ -7,6 +7,7 @@
  */
 
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
+import { assertCompleteWorkspaceContext, loadWorkspaceContext, type WorkspaceContext } from '@/lib/context/workspaceContext';
 import { buildWaitingOn, calendarDaysBetween, WAIT_KINDS, WAIT_ROUTES, WAIT_WINDOW_SLOTS } from '@/lib/intelligence/waitingOn';
 import { buildWhatNext } from '@/lib/intelligence/dayIntelligence';
 import { jobNextTask } from '@/lib/jobUtils';
@@ -139,11 +140,21 @@ function localWallDate(day: string, hour: number, minute = 0): Date {
 
 export async function loadWaitingOn(
   userId: string,
-  input: { today: string; timeZone: string },
+  input: { today: string; timeZone: string; workspaceContext?: WorkspaceContext },
 ): Promise<WaitingOnResult> {
   const { today, timeZone } = input;
+  const workspacePromise = input.workspaceContext
+    ? Promise.resolve(input.workspaceContext)
+    : loadWorkspaceContext({
+        userId,
+        scope: 'base',
+        day: today,
+        timeZone,
+        maxTasks: 500,
+        maxJobs: 1000,
+      });
 
-  const [waitResult, offerResult, assignmentResult, replyResult, openTaskResult, overrideResult, personOverrideResult, routeOverrideResult, windowOverrideResult] = await Promise.all([
+  const [waitResult, offerResult, assignmentResult, replyResult, workspace, overrideResult, personOverrideResult, routeOverrideResult, windowOverrideResult] = await Promise.all([
     supabaseAdmin
       .from('waiting_items')
       .select(WAIT_COLUMNS)
@@ -168,13 +179,7 @@ export async function loadWaitingOn(
       .eq('user_id', userId)
       .order('received_at', { ascending: false })
       .limit(100),
-    supabaseAdmin
-      .from('tasks')
-      .select('id,text,status,source,estimate_mins,logged_mins,started_at,due_today,order_index,created_at,due_date,surface_date,intended_time,location_text,lat,lng,requires_visit,drive_mins_to_next,route_polyline,info,job_id,original_input,time_role,trigger_condition,updated_at')
-      .eq('user_id', userId)
-      .neq('status', 'done')
-      .order('order_index', { ascending: true })
-      .limit(500),
+    workspacePromise,
     supabaseAdmin
       .from('wait_timing_overrides')
       .select('kind,normal_days')
@@ -194,6 +199,7 @@ export async function loadWaitingOn(
   ]);
 
   if (waitResult.error) throw new Error('Could not read waits: ' + waitResult.error.message);
+  assertCompleteWorkspaceContext(workspace, ['tasks', 'jobs']);
   const allRecords = ((waitResult.data ?? []) as Record<string, any>[]).map(mapRecord);
 
   // Evidence reads are optional in a workspace that has no team or email data
@@ -201,7 +207,9 @@ export async function loadWaitingOn(
   const offerRows = offerResult.error ? [] : (offerResult.data ?? []) as Record<string, any>[];
   const assignmentRows = assignmentResult.error ? [] : (assignmentResult.data ?? []) as Record<string, any>[];
   const replyRows = replyResult.error ? [] : (replyResult.data ?? []) as Record<string, any>[];
-  const openTasks = openTaskResult.error ? [] : (openTaskResult.data ?? []) as any[];
+  // The shared provider is bounded to the same 500 open tasks this loader
+  // used before; a caller-supplied day context is sliced to that same budget.
+  const openTasks = workspace.records.tasks.slice(0, 500) as any[];
   const overrideRows = overrideResult.error ? [] : (overrideResult.data ?? []) as Array<{ kind: string; normal_days: number }>;
   const overrides: Partial<Record<WaitKind, number>> = {};
   for (const row of overrideRows) {
@@ -334,13 +342,8 @@ export async function loadWaitingOn(
   for (const row of assignmentRows) if (row.kind === 'job' && typeof row.source_id === 'string') jobIds.add(row.source_id);
   for (const meeting of meetingById.values()) if (meeting.jobId) jobIds.add(meeting.jobId);
   if (jobIds.size > 0) {
-    const { data: jobRows } = await supabaseAdmin
-      .from('jobs')
-      .select('id,client')
-      .eq('user_id', userId)
-      .in('id', [...jobIds]);
-    for (const row of (jobRows ?? []) as Array<{ id: string; client: string | null }>) {
-      if (typeof row.client === 'string' && row.client.trim()) {
+    for (const row of workspace.records.jobs as Array<{ id: string; client: string | null }>) {
+      if (jobIds.has(String(row.id)) && typeof row.client === 'string' && row.client.trim()) {
         jobClientById.set(String(row.id), row.client.trim());
       }
     }
