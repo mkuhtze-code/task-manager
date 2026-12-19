@@ -1579,6 +1579,28 @@ function openMorganWait(id = 'wait-window-open', sinceDate = '2026-12-05'): Wait
   });
 }
 
+function unsentAsk(opts: {
+  id: string;
+  title?: string;
+  kind?: WaitKind;
+  waitingOn?: string;
+  person?: { key: string; name: string } | null;
+  seenAt?: string | null;
+  confirmedAt?: string | null;
+}): WaitingRecord {
+  return record({
+    id: opts.id,
+    title: opts.title ?? 'Quote for Henderson',
+    kind: opts.kind ?? 'quote',
+    waitingOn: opts.waitingOn ?? 'Client',
+    person: opts.person ?? null,
+    sinceDate: null,
+    createdAt: '2026-12-14T08:00:00.000Z',
+    askWindowSeenAt: opts.seenAt ?? null,
+    askWindowConfirmedAt: opts.confirmedAt ?? null,
+  });
+}
+
 describe('learning best quiet reply windows', () => {
   it('stays quiet with no reply-window history', () => {
     const result = buildWaitingOn({
@@ -1801,6 +1823,154 @@ describe('learning best quiet reply windows', () => {
       ],
     });
     expect(acrossYear.items[0].windowSuggestion).toMatchObject({
+      weekday: 5, slot: 'morning', label: 'Friday morning', startDate: '2027-01-01',
+    });
+  });
+});
+
+describe('quiet window suggestion for a new ask ready to go out', () => {
+  const tuesdayQuoteCloses = [
+    timedClosedWait({ id: 'ask-close-1', kind: 'quote', person: MORGAN, closedAt: '2026-11-24T09:00:00+13:00' }),
+    timedClosedWait({ id: 'ask-close-2', kind: 'quote', person: MORGAN, closedAt: '2026-12-01T09:10:00+13:00' }),
+    timedClosedWait({ id: 'ask-close-3', kind: 'quote', person: MORGAN, closedAt: '2026-12-08T09:20:00+13:00' }),
+  ];
+
+  it('stays quiet with no history for the person or kind', () => {
+    const result = buildWaitingOn({
+      today: '2026-12-14',
+      now: '2026-12-14T06:00:00+13:00',
+      records: [unsentAsk({ id: 'ask-quote', person: MORGAN })],
+    });
+    expect(result.askSuggestion).toBeNull();
+  });
+
+  it('picks the learned window for a new ask and says why in plain words', () => {
+    const result = buildWaitingOn({
+      today: '2026-12-14',
+      now: '2026-12-14T06:00:00+13:00',
+      records: [
+        ...tuesdayQuoteCloses,
+        unsentAsk({
+          id: 'ask-quote', title: 'Quote for Henderson', kind: 'quote',
+          waitingOn: 'Client', person: MORGAN,
+        }),
+      ],
+    });
+    expect(result.askSuggestion).toMatchObject({
+      waitId: 'ask-quote', personName: 'Morgan', kind: 'quote', ask: 'Quote for Henderson',
+      weekday: 2, slot: 'morning', label: 'Tuesday morning',
+      reason: 'Morgan answers on Tuesday mornings.',
+      nextStep: 'send it then', source: 'person_learned', sampleCount: 3,
+      ownerConfirms: true, startDate: '2026-12-15', startMinute: 420, endMinute: 720,
+      line: 'For Morgan: Quote for Henderson. Suggested window: Tuesday morning. Next step: send it then.',
+    });
+  });
+
+  it('stays quiet when the window is already now, and pushes a passed window', () => {
+    const records = [
+      ...tuesdayQuoteCloses,
+      unsentAsk({ id: 'ask-quote', title: 'Quote for Henderson', person: MORGAN }),
+    ];
+    const now = buildWaitingOn({ today: '2026-12-15', now: '2026-12-15T09:00:00+13:00', records });
+    expect(now.askSuggestion).toBeNull();
+
+    const before = buildWaitingOn({ today: '2026-12-15', now: '2026-12-15T06:00:00+13:00', records });
+    expect(before.askSuggestion).toMatchObject({ label: 'Tuesday morning', startDate: '2026-12-15' });
+
+    const passed = buildWaitingOn({ today: '2026-12-15', now: '2026-12-15T13:00:00+13:00', records });
+    expect(passed.askSuggestion).toMatchObject({ label: 'Tuesday morning', startDate: '2026-12-22' });
+  });
+
+  it('shows the same ask only once and never shows more than one ask', () => {
+    const base = [...tuesdayQuoteCloses, unsentAsk({ id: 'ask-a', title: 'Quote A', person: MORGAN })];
+    const first = buildWaitingOn({ today: '2026-12-14', now: '2026-12-14T06:00:00+13:00', records: base });
+    expect(first.askSuggestion?.waitId).toBe('ask-a');
+
+    const seen = buildWaitingOn({
+      today: '2026-12-14', now: '2026-12-14T06:00:00+13:00',
+      records: [...tuesdayQuoteCloses, unsentAsk({ id: 'ask-a', person: MORGAN, seenAt: '2026-12-14T05:00:00.000Z' })],
+    });
+    expect(seen.askSuggestion).toBeNull();
+
+    const confirmed = buildWaitingOn({
+      today: '2026-12-14', now: '2026-12-14T06:00:00+13:00',
+      records: [...tuesdayQuoteCloses, unsentAsk({ id: 'ask-a', person: MORGAN, confirmedAt: '2026-12-14T05:00:00.000Z' })],
+    });
+    expect(confirmed.askSuggestion).toBeNull();
+
+    const many = buildWaitingOn({
+      today: '2026-12-14', now: '2026-12-14T06:00:00+13:00',
+      records: [
+        ...tuesdayQuoteCloses,
+        unsentAsk({ id: 'ask-b', title: 'Quote B', person: MORGAN }),
+        unsentAsk({ id: 'ask-a', title: 'Quote A', person: MORGAN }),
+      ],
+    });
+    expect(many.askSuggestion?.waitId).toBe('ask-a');
+  });
+
+  it('skips the weekend for a new ask and uses the next weekday morning', () => {
+    const result = buildWaitingOn({
+      today: '2026-12-18',
+      now: '2026-12-18T13:00:00+13:00',
+      records: [
+        timedClosedWait({ id: 'ask-weekday-1', kind: 'quote', person: MORGAN, closedAt: '2026-12-08T09:00:00+13:00' }),
+        timedClosedWait({ id: 'ask-weekday-2', kind: 'quote', person: MORGAN, closedAt: '2026-12-09T09:15:00+13:00' }),
+        timedClosedWait({ id: 'ask-weekday-3', kind: 'quote', person: MORGAN, closedAt: '2026-12-10T09:30:00+13:00' }),
+        unsentAsk({ id: 'ask-weekend', person: MORGAN }),
+      ],
+    });
+    expect(result.askSuggestion).toMatchObject({
+      weekday: 1, slot: 'morning', label: 'Monday morning',
+      reason: 'Morgan answers in the morning.',
+      startDate: '2026-12-21',
+    });
+  });
+
+  it('uses an owner window for a new ask', () => {
+    const result = buildWaitingOn({
+      today: '2026-12-14',
+      now: '2026-12-14T06:00:00+13:00',
+      records: [...tuesdayQuoteCloses, unsentAsk({ id: 'ask-owner', person: MORGAN })],
+      timing: {
+        personWindowOverrides: [{ key: MORGAN.key, name: 'Morgan', kind: 'quote', weekday: 2, slot: 'afternoon' }],
+      },
+    });
+    expect(result.askSuggestion).toMatchObject({
+      weekday: 2, slot: 'afternoon', label: 'Tuesday afternoon',
+      reason: 'Your chosen window is Tuesday afternoon.', source: 'person_override',
+      startDate: '2026-12-15', startMinute: 720, endMinute: 1020,
+    });
+  });
+
+  it('reads NZ close times across UTC dates and DST and pushes a new ask across a year boundary', () => {
+    const acrossDst = buildWaitingOn({
+      today: '2026-12-14',
+      now: '2026-12-14T06:00:00+13:00',
+      records: [
+        timedClosedWait({ id: 'ask-dst-1', kind: 'quote', person: MORGAN, closedAt: '2026-06-01T21:00:00.000Z' }),
+        timedClosedWait({ id: 'ask-dst-2', kind: 'quote', person: MORGAN, closedAt: '2026-11-30T20:00:00.000Z' }),
+        timedClosedWait({ id: 'ask-dst-3', kind: 'quote', person: MORGAN, closedAt: '2026-12-07T20:15:00.000Z' }),
+        unsentAsk({ id: 'ask-dst', person: MORGAN }),
+      ],
+    });
+    expect(acrossDst.askSuggestion).toMatchObject({
+      weekday: 2, slot: 'morning', label: 'Tuesday morning',
+      reason: 'Morgan answers on Tuesday mornings.',
+      startDate: '2026-12-15',
+    });
+
+    const acrossYear = buildWaitingOn({
+      today: '2026-12-31',
+      now: '2026-12-31T13:00:00+13:00',
+      records: [
+        timedClosedWait({ id: 'ask-year-1', kind: 'quote', person: MORGAN, closedAt: '2026-12-08T09:00:00+13:00' }),
+        timedClosedWait({ id: 'ask-year-2', kind: 'quote', person: MORGAN, closedAt: '2026-12-09T09:15:00+13:00' }),
+        timedClosedWait({ id: 'ask-year-3', kind: 'quote', person: MORGAN, closedAt: '2026-12-10T09:30:00+13:00' }),
+        unsentAsk({ id: 'ask-year', person: MORGAN }),
+      ],
+    });
+    expect(acrossYear.askSuggestion).toMatchObject({
       weekday: 5, slot: 'morning', label: 'Friday morning', startDate: '2027-01-01',
     });
   });

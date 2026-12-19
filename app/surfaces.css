@@ -1888,6 +1888,37 @@
   min-width: 0;
   color: var(--today-ink);
 }
+.today-ask-window {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--today-line);
+  border-radius: var(--today-radius-sm);
+  background: var(--today-steel-wash);
+}
+.today-ask-window__line {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 620;
+  line-height: 1.35;
+}
+.today-ask-window__why {
+  margin: 0;
+  color: var(--today-muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+.today-ask-window__confirm {
+  justify-self: start;
+  border: 1px solid var(--today-line);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--today-ink);
+  font-size: 12px;
+  font-weight: 650;
+  padding: 5px 11px;
+  cursor: pointer;
+}
 .today-day-object,
 .today-day-object__stream,
 .today-period-board { width: 100%; min-width: 0; }

@@ -1,11 +1,12 @@
 'use client';
 
-import { useMemo, type ComponentProps } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import Link from 'next/link';
 import { TodayDayObject } from '@/components/today/TodayDayObject';
 import { useSurfaceTransitionAssessment } from '@/hooks/useSurfaceTransitionAssessment';
 import TravelDisruptionSignals from '@/components/transitions/TravelDisruptionSignals';
 import { commitmentKindLabel } from '@/lib/commitments/project';
+import { authedFetch } from '@/lib/authedFetch';
 import type { WaitingOnResult } from '@/lib/intelligence/waitingOn';
 
 type TodayLiveShellProps = ComponentProps<typeof TodayDayObject> & {
@@ -28,6 +29,25 @@ export function TodayLiveShell({
   ...dayObjectProps
 }: TodayLiveShellProps) {
   const transitionContext = useSurfaceTransitionAssessment(null, true);
+  const askSuggestion = waitingOn?.askSuggestion ?? null;
+  const [hiddenAskId, setHiddenAskId] = useState<string | null>(null);
+  const markedSeenRef = useRef<string | null>(null);
+  // Record that the one suggestion reached Today, so it is shown once and
+  // not every day. This only updates a receipt; nothing is sent.
+  useEffect(() => {
+    if (!askSuggestion || markedSeenRef.current === askSuggestion.waitId) return;
+    markedSeenRef.current = askSuggestion.waitId;
+    void authedFetch('/api/waits/ask-window', { waitId: askSuggestion.waitId, action: 'seen' }).catch(() => {});
+  }, [askSuggestion]);
+  const confirmAskWindow = async () => {
+    if (!askSuggestion) return;
+    setHiddenAskId(askSuggestion.waitId);
+    try {
+      await authedFetch('/api/waits/ask-window', { waitId: askSuggestion.waitId, action: 'confirm' });
+    } catch {
+      // Confirmation is a local acknowledgement too; nothing is sent.
+    }
+  };
   // The desktop header already names the next commitment under "Next up".
   // This line belongs to the mobile layout, where the header does not.
   const nextCommitment = useMemo(() => {
@@ -73,6 +93,21 @@ export function TodayLiveShell({
         </section>
       ) : null}
       <TodayDayObject {...dayObjectProps} />
+      {askSuggestion && hiddenAskId !== askSuggestion.waitId ? (
+        <section className="today-ask-window" aria-label="Suggested ask window" data-testid="today-ask-window">
+          <p className="today-ask-window__line">{askSuggestion.line}</p>
+          <p className="today-ask-window__why">
+            {askSuggestion.reason} You confirm. Nothing is sent.
+          </p>
+          <button
+            type="button"
+            className="today-ask-window__confirm"
+            onClick={() => void confirmAskWindow()}
+          >
+            Confirm window
+          </button>
+        </section>
+      ) : null}
     </div>
   );
 }
