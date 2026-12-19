@@ -116,6 +116,12 @@ describe('read-only day API travel projection', () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('private, no-store');
+    expect(body.waitingOn.timing).toHaveLength(5);
+    expect(body.waitingOn.timing.find((item: { kind: string }) => item.kind === 'quote')).toMatchObject({
+      source: 'default',
+      normalDays: 7,
+      sampleCount: 0,
+    });
     expect(body.travel).toMatchObject({
       trip: { id: 'trip-1', name: 'Riverside site day', intent: 'work', timeZone: 'Pacific/Auckland', localDate: '2026-12-02' },
       day: { id: 'trip-day-1', date: '2026-12-02', baseDriveMins: 0 },

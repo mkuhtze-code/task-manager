@@ -80,7 +80,8 @@ describe('remote MCP transport',()=>{
  it('returns the shared what-next line through the read-only tool',async()=>{
   auth.mockResolvedValue({ok:true,userId:'user-1',tokenId:'token-1',scopes:['today:read']});
   const whatNext={hasSuggestion:true,taskId:'task-1',title:'Quote Henderson',message:'Next: Quote Henderson — Due today.',whyLine:'Due today',windowLabel:'09:00–09:30',tier:'due',jobName:null,confident:true,uncertain:false};
-  const waitingOn={line:'Nothing is waiting on anyone.',items:[],closed:[{id:'wait-1',line:'Quote — closed by a reply email today. Next on this job: Send invoice.',unblocked:'Next on this job: Send invoice.'}],empty:true,today:'2026-12-16'};
+  const timing=[{kind:'email',label:'Reply email',normalDays:4,source:'learned',sampleCount:3,rangeMinDays:2,rangeMaxDays:5,wideVariation:false}];
+  const waitingOn={line:'Nothing is waiting on anyone.',items:[],closed:[{id:'wait-1',line:'Quote — closed by a reply email today. Next on this job: Send invoice.',unblocked:'Next on this job: Send invoice.'}],empty:true,today:'2026-12-16',timing};
   readDay.mockResolvedValueOnce(new Response(JSON.stringify({day:'2026-12-16',timeZone:'Pacific/Auckland',whatNext,waitingOn}),{headers:{'content-type':'application/json'}}));
   const response=await POST(request({jsonrpc:'2.0',id:5,method:'tools/call',params:{name:'dokkit_what_next',arguments:{date:'2026-12-16',timeZone:'Pacific/Auckland'}}}));
   const body=await response.json();
@@ -91,7 +92,8 @@ describe('remote MCP transport',()=>{
  });
  it('returns the shared waiting-on answer through the read-only tool',async()=>{
   auth.mockResolvedValue({ok:true,userId:'user-1',tokenId:'token-1',scopes:['today:read']});
-  const waitingOn={line:'Nothing is waiting on anyone.',items:[],empty:true,today:'2026-12-19'};
+  const timing=[{kind:'email',label:'Reply email',normalDays:4,source:'learned',sampleCount:3,rangeMinDays:2,rangeMaxDays:5,wideVariation:false}];
+  const waitingOn={line:'Nothing is waiting on anyone.',items:[],empty:true,today:'2026-12-19',timing};
   loadWaitingOn.mockResolvedValueOnce(waitingOn);
   const response=await POST(request({jsonrpc:'2.0',id:6,method:'tools/call',params:{name:'dokkit_waiting_on',arguments:{date:'2026-12-19',timeZone:'Pacific/Auckland'}}}));
   const body=await response.json();
