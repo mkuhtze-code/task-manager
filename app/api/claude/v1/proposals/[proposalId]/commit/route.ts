@@ -169,7 +169,7 @@ export async function POST(request: NextRequest, context: Context) {
   const groundedPending = pending.map((proposal) => {
     const clean = { ...proposal };
     if (clean.jobId && !graph.jobs.some((job) => job.id === clean.jobId)) clean.jobId = null;
-    if (clean.locationText && clean.legacyFields?.taskRevision !== true && clean.legacyFields?.explicitAddress !== true && !graph.places.some((place) =>
+    if (clean.locationText && !clean.travelRequirement && clean.legacyFields?.taskRevision !== true && clean.legacyFields?.explicitAddress !== true && !graph.places.some((place) =>
       [place.name, ...(place.keywords ?? [])].some((candidate) =>
         candidate.trim().toLocaleLowerCase() === clean.locationText?.trim().toLocaleLowerCase()
       )
@@ -224,6 +224,7 @@ export async function POST(request: NextRequest, context: Context) {
             requestId: meeting.idempotencyTaskId ?? meeting.proposalId,
             text: meeting.text,
             kind: meeting.kind,
+            durationMins: meeting.estimateMins ?? 30,
             startTime,
             plannedDate: meeting.date,
             jobId: meeting.jobId,
@@ -236,6 +237,26 @@ export async function POST(request: NextRequest, context: Context) {
         return response.ok && typeof data.id === 'string' ? data.id : null;
       },
     } : {}),
+    createWait: async (wait) => {
+      const { data, error } = await supabaseAdmin
+        .from('waiting_items')
+        .insert({
+          user_id: userId,
+          title: wait.title,
+          kind: wait.kind,
+          waiting_on: wait.waitingOn,
+          since_date: wait.sinceDate,
+          follow_up_on: wait.followUpOn,
+          follow_up_default: wait.followUpDefault,
+          note: wait.note,
+          source_type: wait.sourceType,
+          source_id: wait.sourceId,
+        })
+        .select('id')
+        .single();
+      if (error || !data?.id) throw new Error(error?.message || 'Could not save this wait.');
+      return data.id as string;
+    },
     appendSubtask: async (parentTaskId, text) => {
       // Deterministic UUID from parent + text keeps retries idempotent.
       let hash = 2166136261;
@@ -257,6 +278,7 @@ export async function POST(request: NextRequest, context: Context) {
           time_role: overrides.timeRole,
           trigger_condition: overrides.triggerCondition,
           location_text: overrides.locationText,
+          requires_visit: overrides.requiresVisit ?? null,
           job_id: overrides.jobId,
           ...(overrides.info !== undefined ? { info: overrides.info } : {}),
           ...(overrides.priority !== undefined ? { priority: overrides.priority ?? 0 } : {}),
@@ -314,7 +336,7 @@ export async function POST(request: NextRequest, context: Context) {
         location_text: overrides.locationText,
         lat: null,
         lng: null,
-        requires_visit: null,
+        requires_visit: overrides.requiresVisit ?? null,
         drive_mins_to_next: 0,
         route_polyline: null,
         info: overrides.info ?? sourceEmail?.summary ?? '',

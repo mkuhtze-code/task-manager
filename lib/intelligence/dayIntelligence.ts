@@ -59,6 +59,8 @@ export type BuildWhatNextInput = {
   jobNameById?: Record<string, string | null | undefined>;
   /** Extra effort already blocked by travel, when the caller knows it. */
   travelBlockedMins?: number | null;
+  /** Tasks blocked by an open waiting-on record (for example an outstanding quote input). */
+  blockedTaskIds?: string[];
 };
 
 const DEFAULT_WORK_START = 8 * 60;
@@ -206,7 +208,8 @@ export function buildWhatNext(input: BuildWhatNextInput): WhatNextSuggestion {
     uncertain: false,
   });
 
-  const open = input.tasks.filter((task) => task.status !== 'done' && task.time_role !== 'conditional');
+  const blockedIds = new Set(input.blockedTaskIds ?? []);
+  const open = input.tasks.filter((task) => task.status !== 'done' && task.time_role !== 'conditional' && !blockedIds.has(task.id));
   const active = open.find((task) => task.status === 'active');
   if (open.length === 0) return empty('Nothing open right now.');
 

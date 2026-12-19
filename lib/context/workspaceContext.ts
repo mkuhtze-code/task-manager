@@ -33,7 +33,8 @@ export type WorkspaceContextDomain =
   | 'savedPlaces'
   | 'futureMeetings'
   | 'futureCalendar'
-  | 'futureTravel';
+  | 'futureTravel'
+  | 'waiting';
 
 export type WorkspaceContextIssue = {
   domain: WorkspaceContextDomain;
@@ -56,6 +57,10 @@ export type WorkspaceTripRecord = Record<string, any>;
 export type WorkspaceTripDayRecord = Record<string, any>;
 export type WorkspaceActivityRecord = Record<string, any>;
 export type WorkspaceSavedPlaceRecord = Record<string, any>;
+export type WorkspaceWaitingRecord = Record<string, any>;
+export type WorkspaceTaskOfferRecord = Record<string, any>;
+export type WorkspaceTeamAssignmentRecord = Record<string, any>;
+export type WorkspaceInboundMessageRecord = Record<string, any>;
 
 export type WorkspaceContextRecords = {
   settings: WorkspaceSettingsRecord | null;
@@ -81,6 +86,11 @@ export type WorkspaceContextRecords = {
   futureActivities: WorkspaceActivityRecord[];
   durationHistory: HistoricalTask[];
   savedPlaces: WorkspaceSavedPlaceRecord[];
+  /** Waiting reconciliation inputs: recorded waits and their real team/email evidence. */
+  waitingItems: WorkspaceWaitingRecord[];
+  taskOffers: WorkspaceTaskOfferRecord[];
+  teamAssignments: WorkspaceTeamAssignmentRecord[];
+  inboundMessages: WorkspaceInboundMessageRecord[];
 };
 
 export type WorkspaceContext = {
@@ -173,6 +183,10 @@ const CALENDAR_COLUMNS = 'id,title,start_at,end_at,all_day,location,status';
 const TRIP_COLUMNS = 'id,name,intent,time_zone,start_date,end_date';
 const TRAVEL_DAY_COLUMNS = 'id,date,day_start,day_end,arrival_time,departure_time,drive_from_base_mins';
 const ACTIVITY_COLUMNS = 'id,text,status,stop_kind,presence,estimate_mins,job_id,activity_type,location_text,time_type,fixed_time,drive_mins_to_next,order_index';
+const WAITING_COLUMNS = 'id,title,kind,waiting_on,since_date,follow_up_on,follow_up_default,note,source_type,source_id,follow_up_task_id,resolved_at,created_at,closed_at,closed_reason,closed_evidence,outcome,outcome_at,ask_window_seen_at,ask_window_confirmed_at,updated_at';
+const TASK_OFFER_COLUMNS = 'id,title,status,target_user_id,resulting_task_id,job_id,created_at,resolved_at';
+const TEAM_ASSIGNMENT_COLUMNS = 'id,kind,source_id,title,target_user_id,status,created_at';
+const INBOUND_MESSAGE_COLUMNS = 'id,from_address,subject,body_text,received_at,status';
 
 function domainState(
   availability: WorkspaceContextDomainState['availability'],
@@ -302,6 +316,7 @@ function domainMap(scope: WorkspaceContextScope, issues: WorkspaceContextIssue[]
     futureMeetings: state('futureMeetings', scope === 'day', 'workspace_context.future_meetings'),
     futureCalendar: state('futureCalendar', scope === 'day', 'workspace_context.future_calendar'),
     futureTravel: state('futureTravel', scope !== 'base', 'workspace_context.future_travel'),
+    waiting: state('waiting', true, 'workspace_context.waiting'),
   };
 }
 
@@ -326,6 +341,10 @@ function emptyRecords(settings: WorkspaceSettingsRecord | null): WorkspaceContex
     futureActivities: [],
     durationHistory: [],
     savedPlaces: [],
+    waitingItems: [],
+    taskOffers: [],
+    teamAssignments: [],
+    inboundMessages: [],
   };
 }
 
@@ -380,6 +399,41 @@ async function loadBaseRecords(
   records.tasks = rowsOf(tasksResult);
   records.jobs = rowsOf(jobsResult);
   records.focusTask = (focusResult.data ?? null) as WorkspaceTaskRecord | null;
+  const waitingQuery = (table: string, columns: string, ownerColumn: string, orderColumn: string, limit: number) => {
+    let query: any = db.from(table).select(columns).eq(ownerColumn, input.userId);
+    query = typeof query?.order === 'function' ? query.order(orderColumn, { ascending: false }) : query;
+    return limitIfSupported(query, limit);
+  };
+  const [waitingResult, offersResult, assignmentsResult, repliesResult] = await Promise.all([
+    waitingQuery('waiting_items', WAITING_COLUMNS, 'user_id', 'updated_at', 200),
+    waitingQuery('task_offers', TASK_OFFER_COLUMNS, 'created_by', 'created_at', 100),
+    waitingQuery('team_work_assignments', TEAM_ASSIGNMENT_COLUMNS, 'created_by', 'created_at', 100),
+    waitingQuery('inbound_messages', INBOUND_MESSAGE_COLUMNS, 'user_id', 'received_at', 100),
+  ]) as QueryResult[];
+  const waitingFailed: string[] = [];
+  if (waitingResult.error) {
+    records.waitingItems = [];
+    waitingFailed.push('waits');
+  } else records.waitingItems = rowsOf(waitingResult);
+  if (offersResult.error) {
+    records.taskOffers = [];
+    waitingFailed.push('task offers');
+  } else records.taskOffers = rowsOf(offersResult);
+  if (assignmentsResult.error) {
+    records.teamAssignments = [];
+    waitingFailed.push('team assignments');
+  } else records.teamAssignments = rowsOf(assignmentsResult);
+  if (repliesResult.error) {
+    records.inboundMessages = [];
+    waitingFailed.push('inbound messages');
+  } else records.inboundMessages = rowsOf(repliesResult);
+  if (waitingFailed.length > 0) {
+    issues.push({
+      domain: 'waiting',
+      message: 'Could not read waiting evidence: ' + waitingFailed.join(', ') + '.',
+      source: 'waiting_items,task_offers,team_work_assignments,inbound_messages',
+    });
+  }
   if (savedResult.error) {
     issues.push({
       domain: 'savedPlaces',

@@ -62,6 +62,10 @@ export type CaptureProposalItem = {
   subtaskParentName?: string | null;
   jobId?: string | null;
   locationText?: string | null;
+  /** Structured travel leg: destination, duration and visit intent. */
+  travelRequirement?: import('./travelRequirement').CaptureTravelRequirement | null;
+  /** Explicit travel intent for routing, in the same shape tasks use. */
+  requiresVisit?: boolean | null;
   blocked?: boolean;
   blockReason?: string | null;
   selected?: boolean;
@@ -77,6 +81,18 @@ export type CaptureProposalItem = {
   meetingKind?: import('@/lib/meetingTypes').CommitmentKind | null;
   meetingPerson?: string | null;
   meetingAbout?: string | null;
+  /** Outstanding-information wait attached to this proposal (review/commit seam). */
+  waiting?: {
+    kind: import('@/lib/intelligence/waitingOn').WaitKind;
+    waitingOn: string;
+    title: string;
+    blocksProposalId?: string | null;
+    blocksSummary?: string | null;
+    sinceDate?: string | null;
+    followUpOn?: string | null;
+    followUpDefault?: 'task' | 'email' | 'message' | null;
+    forInformation?: string | null;
+  } | null;
   /** Source-specific fields retained while existing review UI is adapted. */
   legacyFields?: Record<string, unknown>;
 };
@@ -228,6 +244,9 @@ type ReviewedProposalLike = {
   subtaskParentName?: string | null;
   jobId?: string | null;
   locationText?: string | null;
+  travelRequirement?: CaptureProposalItem['travelRequirement'];
+  requiresVisit?: boolean | null;
+  waiting?: CaptureProposalItem['waiting'];
   confidence?: number | null;
   blockReason?: string | null;
   meetingKind?: import('@/lib/meetingTypes').CommitmentKind | null;
@@ -364,14 +383,27 @@ function extractSourceLineEstimate(
   // original line. Score each original line against both; accept only a
   // clearly identifying, unique best match to avoid borrowing effort from a
   // neighbouring instruction.
-  const scoredLines = rawText.split(/\r?\n/).map((line) => {
+  // Match effort to the act's own sentence plus following sentences that
+  // continue it. Never let a later action's duration ("40 minutes to get to
+  // Ellerslie") leak back onto an earlier action in the same typed line.
+  const sentenceList = rawText.split(/(?<=[.!?…])\s+|\r?\n+|\s*;\s*/).filter((item) => item.trim());
+  const matchScore = (line: string) => {
     const lineTokens = new Set(normalize(line).split(' '));
     const scores = candidates.map((tokens) => {
       const overlap = tokens.filter((token) => lineTokens.has(token)).length;
       return { overlap, ratio: overlap / tokens.length };
     });
-    return { line, score: Math.max(...scores.map((item) => item.ratio)), overlap: Math.max(...scores.map((item) => item.overlap)) };
-  }).filter((item) => item.score >= 0.6 && item.overlap >= 2)
+    return { score: Math.max(...scores.map((item) => item.ratio)), overlap: Math.max(...scores.map((item) => item.overlap)) };
+  };
+  const startsNewAct = /^(?:also\b|then\b|after\s+that\b|next\b|finally\b|one\s+more\b|another\s+thing\b|there(?:'s|\s+is)\s+another\b|i\s+also\b|i\s+need\s+to\b|i\s+have\s+to\b|i(?:'ve|\s+have)\s+got\b|i(?:'m|\s+am)\s+going\s+to\b|remind\b|call\b|ring\b|phone\b|email\b|send\b|order\b|buy\b|purchase\b|pick\b|collect\b|finish\b|complete\b|write\b|print\b|review\b|check\b|book\b|schedule\b|prepare\b|draft\b|submit\b|pay\b|invoice\b|chase\b|meet\b|drop\b|go\b|head\b|drive\b|travel\b|visit\b|at\s+\d{1,2}(?::\d{2})?\b|tomorrow\b|today\b|(?:mon|tue|wed|thu|fri|sat|sun)\w*\b)/i;
+  const units: string[] = [];
+  for (const sentence of sentenceList) {
+    const own = matchScore(sentence);
+    if (units.length === 0 || (own.score >= 0.6 && own.overlap >= 2) || startsNewAct.test(sentence.trim())) units.push(sentence);
+    else units[units.length - 1] += ' ' + sentence;
+  }
+  const scoredLines = units.map((line) => ({ line, ...matchScore(line) }))
+    .filter((item) => item.score >= 0.6 && item.overlap >= 2)
     .sort((a, b) => b.score - a.score || b.overlap - a.overlap);
   if (!scoredLines.length) return null;
   const best = scoredLines[0];
@@ -405,12 +437,21 @@ function canonicalTaskFields(input: {
   schedule?: CaptureSchedule | null;
   /** Time phrases the person has already corrected. */
   learnedTimePhrases?: readonly LearnedTimePhrase[] | null;
+  /** Reviewed proposals already carry a resolved date; trust it explicitly. */
+  trustResolvedDate?: boolean;
 }): Pick<CaptureProposalItem, 'summary' | 'surfaceDate' | 'dueDate' | 'intendedTime' | 'timeRole' | 'triggerCondition' | 'estimateMins' | 'bookingAsAct'> {
   const source = input.sourceText?.trim() || input.title.trim();
   const temporalRaw = input.temporalRaw?.trim();
-  const itemText = temporalRaw && !source.toLocaleLowerCase().includes(temporalRaw.toLocaleLowerCase())
-    ? `${source} ${temporalRaw}`
-    : source;
+  // Inherited discourse temporal metadata is only evidence when its words are
+  // actually in this act's own source (or its date is independently parsed
+  // from that source). This closes cross-clause date leaks such as today's
+  // date landing on a later "before I go to the site" clause.
+  const sourceHasTemporalRaw = !!temporalRaw && source.toLocaleLowerCase().includes(temporalRaw.toLocaleLowerCase());
+  const sourceParsed = parseThought(
+    stripCaptureReminderLead(source),
+    input.todayIso ?? localDateStr(new Date()),
+  );
+  const itemText = source;
   const estimate = extractCaptureEstimate(itemText);
   const cleanSource = estimate.text || source;
   // A real gate on the action: an encounter trigger ("when I next see James")
@@ -423,25 +464,25 @@ function canonicalTaskFields(input: {
   const conditional = !!triggerCondition;
   const bookingAsAct = isBookingForEvent(itemText);
   const timeRole = conditional ? 'conditional' : classifyCaptureTimeRole(itemText);
-  const parsed = parseThought(
-    stripCaptureReminderLead(cleanSource),
-    input.todayIso ?? localDateStr(new Date()),
-  );
+  const parsed = parseThought(stripCaptureReminderLead(cleanSource), input.todayIso ?? localDateStr(new Date()));
   const today = input.todayIso ?? localDateStr(new Date());
   const implicitToday = /\b(?:this\s+(?:morning|afternoon|evening)|later\s+today|after\s+smoko|all\s+day\s+today)\b/i.test(itemText) ||
     looseTimeImpliesToday(itemText);
   // A time the person already corrected wins over a fresh guess.
   const learnedTime = findLearnedTimePhrase(itemText, input.learnedTimePhrases);
+  const ownTemporalDate = input.trustResolvedDate || sourceHasTemporalRaw || !temporalRaw
+    ? input.temporalResolvedDate ?? null
+    : null;
   const resolvedDate = conditional || bookingAsAct
     ? null
     : resolveCaptureDueDate(
         itemText,
-        input.temporalResolvedDate ?? parsed.date ?? (implicitToday ? today : null),
+        ownTemporalDate ?? sourceParsed.date ?? parsed.date ?? (implicitToday ? today : null),
         today,
       );
   const scheduling = captureSchedulingFields({
     timeRole,
-    date: resolvedDate ?? input.temporalResolvedDate ?? null,
+    date: resolvedDate,
     bookingAsAct,
   });
   const dateWasApplied = !!(scheduling.dueDate || scheduling.surfaceDate);
@@ -607,7 +648,7 @@ export function speechResultToCaptureInterpretation(
       locationText: proposal.entityLinks?.find((link) => link.kind === 'place')?.label ??
         (extractCapturePlaceCandidate(act?.rawSpan ?? '') && /\b\d{1,5}\s+[A-Z][\p{L}'’.-]*\s+(?:Road|Rd|Street|St|Avenue|Ave|Drive|Dr|Lane|Ln|Terrace|Tce|Crescent|Cres|Place|Pl|Way|Highway|Hwy)\b/iu.test(act?.rawSpan ?? '')
           ? extractCapturePlaceCandidate(act?.rawSpan ?? '')
-          : /(?:\b(?:head(?:ing)?|go(?:ing)?|drive|travel(?:ling|ing)?|visit|arrive|stop|return|walk|ride|fly)\s+(?:to|towards|for|at)\b|\b(?:pick\s+up|collect|fetch|grab)\b[\s\S]*\bfrom\b)/i.test(act?.rawSpan ?? '')
+          : /(?:\b(?:head(?:ing)?|go(?:ing)?|get(?:ting)?|drive|travel(?:ling|ing)?|visit|arrive|stop|return|walk|ride|fly)\s+(?:to|towards|for|at)\b|\b(?:pick\s+up|collect|fetch|grab)\b[\s\S]*\bfrom\b)/i.test(act?.rawSpan ?? '')
             ? extractCapturePlaceCandidate(act?.rawSpan ?? '') : null),
       blocked: softAmbiguousAction ? false : proposal.blocked,
       blockReason: proposal.blocked && !softAmbiguousAction ? proposal.reason : null,
@@ -629,6 +670,13 @@ export function speechResultToCaptureInterpretation(
           /\b\d{1,5}\s+[A-Z][\p{L}'’.-]*\s+(?:Road|Rd|Street|St|Avenue|Ave|Drive|Dr|Lane|Ln|Terrace|Tce|Crescent|Cres|Place|Pl|Way|Highway|Hwy)\b/iu.test(
             act?.rawSpan ?? ''
           ),
+        // Cheap traceability: the original words and the interpretation
+        // reason ride with the review proposal into resolution and commit.
+        trace: {
+          sourceSpan: act?.rawSpan ?? null,
+          interpretationReason: softAmbiguousAction ? 'positive_action_low_confidence' : proposal.reason,
+          interpretationPath: 'speech_semantic_projection',
+        },
       },
     };
   });
@@ -663,6 +711,7 @@ export function reviewedProposalsToCaptureInterpretation(
       temporalResolvedDate: proposal.temporalResolvedDate ?? null,
       conditionRaw: proposal.conditionRaw,
       todayIso,
+      trustResolvedDate: true,
     });
     return {
       proposalId: proposal.proposalId ?? stableId(rawText, `${index}:${proposal.actId ?? proposal.summary}`),
@@ -681,6 +730,9 @@ export function reviewedProposalsToCaptureInterpretation(
       dependsOnProposalId: proposal.dependsOnProposalId ?? null,
       jobId: proposal.jobId ?? proposal.entityLinks?.find((link) => link.kind === 'job')?.entityId ?? null,
       locationText: proposal.locationText ?? proposal.entityLinks?.find((link) => link.kind === 'place')?.label ?? null,
+      travelRequirement: proposal.travelRequirement ?? null,
+      requiresVisit: proposal.requiresVisit ?? null,
+      waiting: proposal.waiting ?? null,
       confidence: proposal.confidence ?? null,
       meetingKind: proposal.meetingKind ?? null,
       meetingPerson: proposal.meetingPerson ?? null,
@@ -738,6 +790,9 @@ export function captureProposalToReviewed<T extends ReviewedProposalLike>(
     dependsOnProposalId: proposal.dependsOnProposalId ?? null,
     jobId: proposal.jobId ?? null,
     locationText: proposal.locationText ?? null,
+    travelRequirement: proposal.travelRequirement ?? null,
+    requiresVisit: proposal.requiresVisit ?? null,
+    waiting: proposal.waiting ?? null,
     confidence: proposal.confidence ?? null,
     meetingKind: proposal.meetingKind ?? null,
     meetingPerson: proposal.meetingPerson ?? null,

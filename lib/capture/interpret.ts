@@ -27,8 +27,11 @@ import {
 } from './proposal';
 import { assembleDayPlanProposals } from './dayPlanAssembly';
 import { applyCaptureMeetingProposals } from './meetingIntent';
+import { applyTravelRequirements } from './travelRequirement';
 import { findFreeTextActions } from './freeTextParser';
+import { detectWaitingInformationRelationships } from './waitingRelationship';
 import { localDateStr } from '@/lib/timeFormat';
+import { parseThought } from '@/lib/unifiedInput/parse';
 import {
   applyLearnedLexicon,
   buildLearnedLexicon,
@@ -265,9 +268,16 @@ function recoverUncoveredActionSegments(input: {
     .map((value) => new Set(value.split(' ').filter(Boolean)));
   if (covered.length === 0) return [];
 
+  // A compound sentence can be fully owned by several sibling proposals.
+  // Coverage is therefore measured against the union of existing proposal
+  // spans, not one sibling at a time; otherwise a three-action sentence is
+  // recompiled as one whole segment and duplicates each of its acts.
+  const unionCovered = new Set<string>();
+  for (const set of covered) for (const token of set) unionCovered.add(token);
   const isCovered = (segment: string) => {
     const tokens = normalizeCaptureSourceSpan(segment).split(' ').filter(Boolean);
     if (tokens.length === 0) return true;
+    if (tokens.filter((token) => unionCovered.has(token)).length / tokens.length >= 0.6) return true;
     return covered.some((set) => {
       const shared = tokens.filter((token) => set.has(token)).length;
       return shared / tokens.length >= 0.6;
@@ -288,6 +298,80 @@ function recoverUncoveredActionSegments(input: {
     }
   }
   return recovered;
+}
+
+/** A leading day phrase at the start of a day dump applies to the whole dump. */
+function leadingDumpDate(compilerText: string, todayIso?: string): string | null {
+  const today = todayIso ?? localDateStr(new Date());
+  const lead = compilerText.trim().match(
+    /^(?:(?:on|for)\s+)?(today|tomorrow|tonight|next\s+(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)|this\s+(?:morning|afternoon|evening)|(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday))(?:\s+(?:morning|afternoon|evening))?\b/i,
+  );
+  if (!lead) return null;
+  return parseThought(lead[0], today).date ?? null;
+}
+
+function applyLeadingDumpDate(
+  proposals: CaptureProposalItem[],
+  date: string | null,
+): CaptureProposalItem[] {
+  if (!date) return proposals;
+  return proposals.map((proposal) => {
+    if (proposal.surfaceDate || proposal.dueDate) return proposal;
+    if (proposal.timeRole === 'conditional' || proposal.bookingAsAct) return proposal;
+    if (proposal.reason === 'context_anchor') {
+      return { ...proposal, surfaceDate: date };
+    }
+    if (proposal.timeRole === 'event' || proposal.timeRole === 'arrival' || proposal.timeRole === 'unknown') {
+      return { ...proposal, surfaceDate: date, dueDate: null };
+    }
+    return { ...proposal, surfaceDate: null, dueDate: date };
+  });
+}
+
+const BARE_DAY_ANCHOR_RE = /^(?:today|tomorrow|tonight|yesterday|next\s+week|this\s+week|(?:next\s+)?(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday))(?:\s+(?:morning|afternoon|evening))?[.!]?$/i;
+
+/** A bare date anchor joins real work; it only becomes a row on its own. */
+function dropBareDateAnchorsBesideActions(
+  proposals: CaptureProposalItem[],
+): CaptureProposalItem[] {
+  if (!proposals.some((proposal) => proposal.reason !== 'context_anchor')) return proposals;
+  return proposals.filter((proposal) =>
+    !(proposal.reason === 'context_anchor' && BARE_DAY_ANCHOR_RE.test((proposal.sourceText ?? '').trim())),
+  );
+}
+
+/** Resolve a clear "X is waiting on me, so do that first" anaphor. */
+function resolveWaitingPersonAnaphora(
+  proposals: CaptureProposalItem[],
+): CaptureProposalItem[] {
+  const ANAPHORIC_ACTION_RE = /^(?:get|do|finish|sort|handle|take\s+care\s+of)\s+(?:that|this|it)(?:\s+done)?(?:\s+first)?\.?$/i;
+  return proposals.map((proposal) => {
+    if (!ANAPHORIC_ACTION_RE.test(proposal.summary)) return proposal;
+    const source = `${proposal.sourceText ?? ''} ${proposal.summary}`;
+    const waiting = source.match(/\b([A-Z][\p{L}'’-]+(?:\s+[A-Z][\p{L}'’-]+)?)\s+is\s+waiting\s+on\s+(?:me|us)\b/u);
+    if (!waiting) return proposal;
+    const person = waiting[1].trim();
+    return {
+      ...proposal,
+      summary: `Get back to ${person}`,
+      blocked: false,
+      blockReason: null,
+      confidence: Math.max(proposal.confidence ?? 0, 0.68),
+      reason: 'positive_action',
+      legacyFields: {
+        ...(proposal.legacyFields ?? {}),
+        kind: 'action',
+        actionVerb: 'get back',
+        objectText: person,
+        actionConfidence: 'medium',
+        referenceResolution: {
+          pronoun: 'that',
+          resolvedToPerson: person,
+          evidence: waiting[0],
+        },
+      },
+    };
+  });
 }
 
 function explicitEstimateMinutes(value: string): number | null {
@@ -767,6 +851,21 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
     }))
     .flatMap((proposal) => proposal ? [proposal] : []);
 
+  // Waiting for promised information ("James sends revised measurements, so
+  // the quote cannot be finalised until they arrive") becomes a real waiting
+  // relationship linked to the blocked quote task, in the same shapes the
+  // Waiting screen and what-next read.
+  for (const relation of detectWaitingInformationRelationships(compilerText, input.todayIso)) {
+    const sourceKey = normalizeCaptureSourceSpan(relation.sourceText);
+    const alreadyCovered = actionProposals.some((proposal) =>
+      normalizeCaptureSourceSpan(proposal.sourceText ?? '') === sourceKey ||
+      normalizeCaptureSourceSpan(proposal.summary) === normalizeCaptureSourceSpan(relation.quote.summary) ||
+      normalizeCaptureSourceSpan(proposal.summary) === normalizeCaptureSourceSpan(relation.wait.summary),
+    );
+    if (alreadyCovered) continue;
+    actionProposals.push(relation.quote, relation.wait);
+  }
+
   // Preserve explicit duration evidence when semantic projection omits it.
   const actionProposalsWithEstimates = actionProposals.map((proposal) => {
     if (proposal.estimateMins != null && proposal.estimateMins > 0) return proposal;
@@ -774,12 +873,19 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
     return estimateMins == null ? proposal : { ...proposal, estimateMins };
   });
 
+    const dumpDate = leadingDumpDate(compilerText, input.todayIso);
+  const datedActions = applyLeadingDumpDate(actionProposalsWithEstimates, dumpDate);
+  // Promote fixed meetings (not call instructions) before assembly so their
+  // own sentence duration joins the meeting row, never the action beside it.
+  const earlyMeetings = applyCaptureMeetingProposals(datedActions, rawText, input.todayIso)
+    .map((proposal, index) => proposal.meetingKind && proposal.meetingKind !== 'call' ? proposal : datedActions[index]);
+
   // One row per planned act: join day/clock anchors to the work they describe,
   // drop plan instructions, and let corrections replace the row they correct.
   const assembledProposals = assembleDayPlanProposals({
     proposals: widenSoleProposalSourceSpans(
       [
-        ...actionProposalsWithEstimates,
+        ...earlyMeetings,
         ...contextualAnchors,
         ...rawContextAnchors,
         ...dayAnchors,
@@ -789,7 +895,15 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
     rawText,
     todayIso: input.todayIso,
   });
-  const proposals = applyCaptureMeetingProposals(assembledProposals, rawText, input.todayIso);
+  const anchoredProposals = applyLeadingDumpDate(
+    resolveWaitingPersonAnaphora(assembledProposals),
+    dumpDate,
+  );
+  const proposals = applyCaptureMeetingProposals(
+    applyTravelRequirements(dropBareDateAnchorsBesideActions(anchoredProposals)),
+    rawText,
+    input.todayIso,
+  );
 
   // Construct the detailed trace only when a test explicitly requests it.
   // This seam observes recovery decisions without changing production output.

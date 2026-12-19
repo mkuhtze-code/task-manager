@@ -12,7 +12,21 @@ export type CaptureMeetingFields = {
   meetingKind: CommitmentKind;
   meetingPerson: string | null;
   meetingAbout: string | null;
+  location?: string | null;
 };
+
+function meetingDurationMins(text: string): number | null {
+  const numeric = text.match(/\b(\d{1,3})\s*(minutes?|mins?|hours?|hrs?)\b/i);
+  if (numeric) {
+    const amount = Number(numeric[1]);
+    const mins = /^h/i.test(numeric[2]) ? amount * 60 : amount;
+    return Number.isFinite(mins) && mins > 0 && mins <= 1440 ? mins : null;
+  }
+  if (/\bhalf\s+an\s+hour\b/i.test(text)) return 30;
+  if (/\bquarter\s+of\s+an\s+hour\b/i.test(text)) return 15;
+  if (/\b(?:an?|one)\s+hour\b/i.test(text)) return 60;
+  return null;
+}
 
 const TIME_OR_JOINER = /^(?:about|regarding|re|around|tomorrow|today|tonight|this|next|on|at|for|in|before|after|by|from|with|and|then|to|please)$/i;
 const NOT_A_PERSON = /^(?:the|a|an|my|our|his|her|their|them|him|it|back|up|out|in|off|over|down|around|through|plumber|builder|supplier|client|customer|office|team|everyone|someone|somebody)$/i;
@@ -55,6 +69,9 @@ function stripLead(value: string): string {
     const next = text
       .replace(/^(?:tomorrow|today|tonight|this\s+(?:morning|afternoon|evening)|next\s+\w+)\s*,?\s+/i, '')
       .replace(/^(?:please|can\s+you|could\s+you|would\s+you|i\s+need\s+to|i\s+have\s+to|i\s+must|i\s+should|don'?t\s+forget\s+to)\s+/i, '')
+      .replace(/^i(?:'ve|’ve|\s+have)\s+got\s+(?:a\s+)?/i, '')
+      .replace(/^i(?:'ve|’ve|\s+have)\s+(?:a\s+)?/i, '')
+      .replace(/^there(?:'s|\s+is)\s+(?:a\s+)?/i, '')
       .replace(/^remind\s+me\s+(?:to\s+)?/i, '');
     if (next === text) break;
     text = next;
@@ -109,12 +126,20 @@ export function detectCaptureMeetingFields(
     title = 'Catch up with' + (person ? ` ${person}` : '');
   } else if (meetWith) {
     kind = 'meeting';
-    person = personAfter(meetWith[1]);
-    title = 'Meet with' + (person ? ` ${person}` : '');
+    const meetingRest = cleanPhrase(meetWith[1]);
+    const role = meetingRest.match(/^(?:the\s+)?(client|customer)\b/i)?.[1] ?? null;
+    person = personAfter(meetWith[1], true) ?? role;
+    title = role ? `${titleCase(role)} meeting` : 'Meet with' + (person ? ` ${person}` : '');
   } else if (callLike) {
     kind = 'call';
     person = personAfter(callLike[2]);
     if (!person) return null;
+    // A compound action list ("call James ..., finish ..., get back ...") is
+    // not one call to every person named in the rest of the sentence.
+    const afterCall = rest.slice(rest.toLocaleLowerCase().indexOf(person.toLocaleLowerCase()) + person.length);
+    if (/[,;]\s*(?:and\s+)?(?:then\s+)?(?:call|email|send|message|text|meet|finish|complete|get|pick|buy|order|prepare|write|check|inspect|pay|book|schedule|go|head|drive|travel|visit|remind|tell|ask)\b/i.test(afterCall)) {
+      return null;
+    }
     title = `Call ${person}`;
   } else if (seePerson) {
     kind = 'meeting';
@@ -163,7 +188,11 @@ export function detectCaptureMeetingFields(
     time = parseClockText(time)?.label ?? time;
   }
   if (time && !date) date = today;
-  return { meetingKind: kind, meetingPerson: person, meetingAbout: about, title, date, time };
+  const locationMatch = original.match(/\b(?:at|in)\s+([A-Z][\p{L}'’-]+(?:\s+[A-Z][\p{L}'’-]+){0,2})(?=\s*(?:[,.;!?]|$|\s+(?:at|on|tomorrow|today|should|for|with)\b))/u);
+  const location = locationMatch && !/^(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Today|Tomorrow)$/i.test(locationMatch[1])
+    ? locationMatch[1].trim()
+    : null;
+  return { meetingKind: kind, meetingPerson: person, meetingAbout: about, location, title, date, time };
 }
 
 /** Apply clear meeting phrases to the canonical proposals before review. */
@@ -199,7 +228,11 @@ export function applyCaptureMeetingProposals(
       meetingKind: found.meetingKind,
       meetingPerson: found.meetingPerson,
       meetingAbout: found.meetingAbout,
-      estimateMins: proposal.estimateMins ?? null,
+      locationText: proposal.locationText ?? found.location ?? null,
+      // A fixed meeting is a commitment; a call instruction stays a normal
+      // action unless the interpreter already classified it as an event.
+      timeRole: found.meetingKind === 'call' ? proposal.timeRole : 'event',
+      estimateMins: proposal.estimateMins ?? meetingDurationMins(source),
       legacyFields: {
         ...(proposal.legacyFields ?? {}),
         kind: 'meeting',
