@@ -4,36 +4,22 @@
 // CI starts a fresh local Supabase stack, then runs this script with
 // DATABASE_URL pointing at it. Run with --static to check the file names only.
 import { execFileSync } from 'node:child_process';
-import { readdirSync } from 'node:fs';
 import path from 'node:path';
+import { checkDrift, readLocalMigrations } from './lib/migrationLedger.mjs';
 
 const staticOnly = process.argv.includes('--static');
 const root = process.cwd();
 const migrationsDir = path.join(root, 'supabase', 'migrations');
 const baselinePath = path.join(root, 'supabase', 'schema.sql');
 
-const files = readdirSync(migrationsDir)
-  .filter((name) => name.endsWith('.sql'))
-  .sort();
-
-const seen = new Map();
-const problems = [];
-for (const name of files) {
-  const match = /^(\d{14})_([a-z0-9_]+)\.sql$/.exec(name);
-  if (!match) {
-    problems.push(`${name}: expected <14 digits>_<snake_case>.sql`);
-    continue;
-  }
-  if (seen.has(match[1])) {
-    problems.push(`${match[1]}: used by ${seen.get(match[1])} and ${name}`);
-  }
-  seen.set(match[1], name);
-}
-
-if (problems.length > 0) {
-  console.error(problems.join('\n'));
+let localMigrations;
+try {
+  localMigrations = readLocalMigrations(migrationsDir);
+} catch (error) {
+  console.error(error.message);
   process.exit(1);
 }
+const files = localMigrations.map((migration) => migration.file);
 
 console.log(`Checked ${files.length} migration files: 14-digit versions, all unique.`);
 
@@ -94,4 +80,21 @@ if (result !== 'ok') {
   process.exit(1);
 }
 
-console.log(`Fresh database applied all ${files.length} migrations with the expected objects.`);
+const historyProbe = `
+  select coalesce(
+    json_agg(json_build_object('version', version, 'name', name) order by version),
+    '[]'::json
+  )
+  from supabase_migrations.schema_migrations;
+`;
+const historyJson = execFileSync('psql', [databaseUrl, '-tAc', historyProbe], {
+  encoding: 'utf8',
+}).trim();
+const drift = checkDrift(localMigrations, JSON.parse(historyJson));
+if (!drift.ok) {
+  console.error('Fresh database migration history drift:');
+  for (const problem of drift.problems) console.error(`- ${problem.message}`);
+  process.exit(1);
+}
+
+console.log(`Fresh database applied all ${files.length} migrations with the expected objects and matching history.`);
