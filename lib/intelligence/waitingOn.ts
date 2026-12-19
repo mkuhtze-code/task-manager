@@ -53,10 +53,14 @@ export type WaitPersonOverride = {
   normalDays: number;
 };
 
+export type WaitTimingTrend = 'faster' | 'slower' | 'steady';
+
 export type WaitDurationSample = {
   kind: WaitKind;
   /** Whole calendar days between opening and closing a real wait. */
   days: number;
+  /** Local date the wait closed, YYYY-MM-DD. Used to weight recent waits more. */
+  closedOn?: string | null;
   /** Who the wait was with, when the stored source identifies them. */
   personKey?: string | null;
   personName?: string | null;
@@ -77,6 +81,15 @@ export type PersonWaitTiming = {
   overrideDays: number | null;
   kindNormalDays: number;
   kindSource: WaitTiming['source'];
+  /** Normal from all waits, without recent weighting. */
+  overallNormalDays: number;
+  /** Normal with recent waits weighted more. */
+  recentNormalDays: number;
+  /** Closed waits in the recent window (last 180 days). */
+  recentSampleCount: number;
+  trend: WaitTimingTrend;
+  /** True only when recent waits clearly changed the effective normal. */
+  recentUsed: boolean;
 };
 
 export type WaitTiming = {
@@ -88,6 +101,15 @@ export type WaitTiming = {
   rangeMinDays: number | null;
   rangeMaxDays: number | null;
   wideVariation: boolean;
+  /** Normal from all waits, without recent weighting. */
+  overallNormalDays: number;
+  /** Normal with recent waits weighted more. */
+  recentNormalDays: number;
+  /** Closed waits in the recent window (last 180 days). */
+  recentSampleCount: number;
+  trend: WaitTimingTrend;
+  /** True only when recent waits clearly changed the effective normal. */
+  recentUsed: boolean;
 };
 
 export type WaitTimingInput = {
@@ -95,6 +117,8 @@ export type WaitTimingInput = {
   history?: WaitDurationSample[];
   overrides?: Partial<Record<WaitKind, number>>;
   personOverrides?: WaitPersonOverride[];
+  /** Local reading date, YYYY-MM-DD, used to age closed waits for recency. */
+  today?: string;
 };
 
 export type WaitClosureReason =
@@ -350,54 +374,191 @@ function slowerTypicalDay(sorted: number[]): number {
   return sorted[index] ?? 0;
 }
 
-/**
- * Learn a normal wait time per kind from real opened-to-closed durations.
- * Owner overrides win. With no history, a labelled default is returned and
- * stays quiet in the open list: no time limit is invented.
- */
-export function learnWaitTiming(input: WaitTimingInput = {}): WaitTiming[] {
-  const history = input.history ?? [];
-  return WAIT_KINDS.map((kind) => {
-    const durations = history
-      .filter((sample) => sample.kind === kind && Number.isFinite(sample.days) && sample.days >= 0)
-      .map((sample) => Math.max(0, Math.round(sample.days)))
-      .sort((a, b) => a - b);
-    const sampleCount = durations.length;
-    const rangeMinDays = sampleCount > 0 ? durations[0] : null;
-    const rangeMaxDays = sampleCount > 0 ? durations[sampleCount - 1] : null;
-    const median = sampleCount > 0 ? medianDays(durations) : null;
-    const wideVariation = sampleCount >= 3
-      && rangeMinDays != null
-      && rangeMaxDays != null
-      && median != null
-      && (rangeMaxDays - rangeMinDays) >= Math.max(2, Math.ceil(median * 1.5));
-    const normalDays = median == null
-      ? DEFAULT_WAIT_DAYS[kind]
-      : wideVariation
-        ? slowerTypicalDay(durations)
-        : median;
-    const override = input.overrides?.[kind];
-    if (typeof override === 'number' && Number.isFinite(override) && override >= 1) {
-      return {
-        kind,
-        label: WAIT_KIND_LABELS[kind],
-        normalDays: Math.round(override),
-        source: 'override',
-        sampleCount,
-        rangeMinDays,
-        rangeMaxDays,
-        wideVariation,
-      };
-    }
+/** Recent waits count more, but old waits fade slowly and still count. */
+const RECENCY_HALF_LIFE_DAYS = 90;
+/** How far back a wait counts as recent history. */
+const RECENT_WINDOW_DAYS = 180;
+/** At least this many recent waits are needed before a trend can move the line. */
+const MIN_RECENT_SAMPLES = 3;
+
+type RecentSummary = {
+  recentNormalDays: number;
+  recentSampleCount: number;
+  trend: WaitTimingTrend;
+};
+
+type SampleSummary = {
+  sampleCount: number;
+  rangeMinDays: number | null;
+  rangeMaxDays: number | null;
+  wideVariation: boolean;
+  overallNormalDays: number | null;
+  recentNormalDays: number | null;
+  recentSampleCount: number;
+  trend: WaitTimingTrend;
+};
+
+function weightedMedianDays(entries: Array<{ days: number; weight: number }>): number {
+  const sorted = [...entries].sort((a, b) => a.days - b.days);
+  const total = sorted.reduce((sum, entry) => sum + entry.weight, 0);
+  if (sorted.length === 0) return 0;
+  if (total <= 0) return medianDays(sorted.map((entry) => entry.days));
+  const half = total / 2;
+  let running = 0;
+  for (const entry of sorted) {
+    running += entry.weight;
+    if (running >= half) return Math.max(0, Math.round(entry.days));
+  }
+  return Math.max(0, Math.round(sorted[sorted.length - 1].days));
+}
+
+function summarizeSamples(samples: WaitDurationSample[], today?: string): SampleSummary {
+  const valid = samples
+    .filter((sample) => Number.isFinite(sample.days) && sample.days >= 0)
+    .map((sample) => ({ ...sample, days: Math.max(0, Math.round(sample.days)) }));
+  const durations = valid.map((sample) => sample.days).sort((a, b) => a - b);
+  const sampleCount = durations.length;
+  const rangeMinDays = sampleCount > 0 ? durations[0] : null;
+  const rangeMaxDays = sampleCount > 0 ? durations[sampleCount - 1] : null;
+  const median = sampleCount > 0 ? medianDays(durations) : null;
+  // A single odd very late wait on a short list must not swing the norm.
+  const wideVariation = sampleCount >= 4
+    && rangeMinDays != null
+    && rangeMaxDays != null
+    && median != null
+    && (rangeMaxDays - rangeMinDays) >= Math.max(2, Math.ceil(median * 1.5));
+  const overallNormalDays = median == null
+    ? null
+    : wideVariation
+      ? slowerTypicalDay(durations)
+      : median;
+  if (sampleCount === 0 || overallNormalDays == null) {
     return {
-      kind,
-      label: WAIT_KIND_LABELS[kind],
-      normalDays,
-      source: sampleCount > 0 ? 'learned' : 'default',
       sampleCount,
       rangeMinDays,
       rangeMaxDays,
       wideVariation,
+      overallNormalDays,
+      recentNormalDays: null,
+      recentSampleCount: 0,
+      trend: 'steady',
+    };
+  }
+
+  if (!today || !valid.some((sample) => typeof sample.closedOn === 'string' && sample.closedOn)) {
+    return {
+      sampleCount,
+      rangeMinDays,
+      rangeMaxDays,
+      wideVariation,
+      overallNormalDays,
+      recentNormalDays: overallNormalDays,
+      recentSampleCount: 0,
+      trend: 'steady',
+    };
+  }
+
+  const withAge = valid.map((sample) => {
+    const age = typeof sample.closedOn === 'string' && sample.closedOn
+      ? calendarDaysBetween(sample.closedOn, today)
+      : null;
+    const weight = age == null ? 1 : age < 0 ? 0 : 0.5 ** (age / RECENCY_HALF_LIFE_DAYS);
+    const recent = age != null && age >= 0 && age <= RECENT_WINDOW_DAYS;
+    return { ...sample, age, weight, recent };
+  });
+  const recentNormalDays = weightedMedianDays(withAge.map((sample) => ({ days: sample.days, weight: sample.weight })));
+  const recent = withAge.filter((sample) => sample.recent);
+  const recentSampleCount = recent.length;
+
+  let trend: WaitTimingTrend = 'steady';
+  const threshold = Math.max(2, Math.ceil(overallNormalDays * 0.25));
+  const difference = recentNormalDays - overallNormalDays;
+  if (recentSampleCount >= MIN_RECENT_SAMPLES && Math.abs(difference) >= threshold) {
+    const need = Math.ceil(recent.length * 2 / 3);
+    const faster = recent.filter((sample) => sample.days < overallNormalDays).length;
+    const slower = recent.filter((sample) => sample.days > overallNormalDays).length;
+    if (difference < 0 && faster >= need) trend = 'faster';
+    else if (difference > 0 && slower >= need) trend = 'slower';
+  }
+
+  return {
+    sampleCount,
+    rangeMinDays,
+    rangeMaxDays,
+    wideVariation,
+    overallNormalDays,
+    recentNormalDays,
+    recentSampleCount,
+    trend,
+  };
+}
+
+/**
+ * Learn a normal wait time per kind from real opened-to-closed durations.
+ * Recent waits count more, but the effective normal moves only when recent
+ * waits clearly agree. Owner overrides win. With no history, a labelled
+ * default is returned and stays quiet: no time limit is invented.
+ */
+export function learnWaitTiming(input: WaitTimingInput = {}): WaitTiming[] {
+  const history = input.history ?? [];
+  return WAIT_KINDS.map((kind) => {
+    const samples = history.filter((sample) => sample.kind === kind);
+    const summary = summarizeSamples(samples, input.today);
+    const recentSampleCount = summary.recentSampleCount;
+    const overallNormalDays = summary.overallNormalDays;
+    const recentNormalDays = summary.recentNormalDays;
+    const override = input.overrides?.[kind];
+    if (typeof override === 'number' && Number.isFinite(override) && override >= 1) {
+      const overrideDays = Math.round(override);
+      return {
+        kind,
+        label: WAIT_KIND_LABELS[kind],
+        normalDays: overrideDays,
+        source: 'override',
+        sampleCount: summary.sampleCount,
+        rangeMinDays: summary.rangeMinDays,
+        rangeMaxDays: summary.rangeMaxDays,
+        wideVariation: summary.wideVariation,
+        overallNormalDays: overrideDays,
+        recentNormalDays: overrideDays,
+        recentSampleCount,
+        trend: 'steady',
+        recentUsed: false,
+      };
+    }
+    if (overallNormalDays == null || recentNormalDays == null) {
+      const defaultDays = DEFAULT_WAIT_DAYS[kind];
+      return {
+        kind,
+        label: WAIT_KIND_LABELS[kind],
+        normalDays: defaultDays,
+        source: 'default',
+        sampleCount: 0,
+        rangeMinDays: null,
+        rangeMaxDays: null,
+        wideVariation: false,
+        overallNormalDays: defaultDays,
+        recentNormalDays: defaultDays,
+        recentSampleCount: 0,
+        trend: 'steady',
+        recentUsed: false,
+      };
+    }
+    const recentUsed = summary.trend !== 'steady';
+    return {
+      kind,
+      label: WAIT_KIND_LABELS[kind],
+      normalDays: recentUsed ? recentNormalDays : overallNormalDays,
+      source: 'learned',
+      sampleCount: summary.sampleCount,
+      rangeMinDays: summary.rangeMinDays,
+      rangeMaxDays: summary.rangeMaxDays,
+      wideVariation: summary.wideVariation,
+      overallNormalDays,
+      recentNormalDays,
+      recentSampleCount,
+      trend: summary.trend,
+      recentUsed,
     };
   });
 }
@@ -405,16 +566,19 @@ export function learnWaitTiming(input: WaitTimingInput = {}): WaitTiming[] {
 /**
  * Learn a normal time for each person and wait kind. A person's own history is
  * used only after 3 closed waits. It is blended with the kind time so one odd
- * wait cannot swing it. Owner overrides win; otherwise fall back to the kind.
+ * wait cannot swing it. Recent history can move the normal only when at least
+ * 3 recent waits clearly agree. Owner overrides win; otherwise fall back to the
+ * kind.
  */
 export function learnPersonWaitTiming(input: {
   history?: WaitDurationSample[];
   overrides?: WaitPersonOverride[];
   kindTiming?: WaitTiming[];
   people?: WaitPersonRef[];
+  today?: string;
 } = {}): PersonWaitTiming[] {
   const history = input.history ?? [];
-  const kindTiming = input.kindTiming ?? learnWaitTiming({ history });
+  const kindTiming = input.kindTiming ?? learnWaitTiming({ history, today: input.today });
   const kindByKind = new Map(kindTiming.map((item) => [item.kind, item]));
   const names = new Map<string, string>();
   const pairs = new Map<string, { key: string; kind: WaitKind }>();
@@ -432,26 +596,18 @@ export function learnPersonWaitTiming(input: {
 
   return [...pairs.values()]
     .map(({ key, kind }) => {
-      const kindInfo = kindByKind.get(kind) ?? learnWaitTiming({ history }).find((item) => item.kind === kind)!;
-      const durations = history
-        .filter((sample) => sample.personKey === key && sample.kind === kind && Number.isFinite(sample.days) && sample.days >= 0)
-        .map((sample) => Math.max(0, Math.round(sample.days)))
-        .sort((a, b) => a - b);
-      const sampleCount = durations.length;
-      const rangeMinDays = sampleCount > 0 ? durations[0] : null;
-      const rangeMaxDays = sampleCount > 0 ? durations[sampleCount - 1] : null;
-      const median = sampleCount > 0 ? medianDays(durations) : null;
-      const wideVariation = sampleCount >= 3
-        && rangeMinDays != null
-        && rangeMaxDays != null
-        && median != null
-        && (rangeMaxDays - rangeMinDays) >= Math.max(2, Math.ceil(median * 1.5));
-      const ownTypical = sampleCount > 0
-        ? wideVariation
-          ? slowerTypicalDay(durations)
-          : median!
-        : null;
-      const learnedDays = sampleCount >= 3 ? ownTypical : null;
+      const kindInfo = kindByKind.get(kind)
+        ?? learnWaitTiming({ history, today: input.today }).find((item) => item.kind === kind)!;
+      const samples = history.filter((sample) => sample.personKey === key && sample.kind === kind);
+      const summary = summarizeSamples(samples, input.today);
+      const sampleCount = summary.sampleCount;
+      const rangeMinDays = summary.rangeMinDays;
+      const rangeMaxDays = summary.rangeMaxDays;
+      const wideVariation = summary.wideVariation;
+      const overallOwn = summary.overallNormalDays;
+      const recentOwn = summary.recentNormalDays;
+      const ownTrend = summary.trend;
+      const learnedDays = sampleCount >= 3 ? overallOwn : null;
       const override = (input.overrides ?? []).find((item) => item.key === key && item.kind === kind
         && Number.isFinite(item.normalDays) && item.normalDays >= 1);
       const name = names.get(key) ?? 'Person';
@@ -473,6 +629,11 @@ export function learnPersonWaitTiming(input: {
           overrideDays,
           kindNormalDays: kindInfo.normalDays,
           kindSource: kindInfo.source,
+          overallNormalDays: overrideDays,
+          recentNormalDays: overrideDays,
+          recentSampleCount: summary.recentSampleCount,
+          trend: 'steady' as const,
+          recentUsed: false,
         };
       }
 
@@ -495,14 +656,29 @@ export function learnPersonWaitTiming(input: {
           overrideDays: null,
           kindNormalDays: kindInfo.normalDays,
           kindSource: kindInfo.source,
+          overallNormalDays: kindInfo.overallNormalDays,
+          recentNormalDays: kindInfo.recentNormalDays,
+          recentSampleCount: kindInfo.recentSampleCount,
+          trend: kindInfo.trend,
+          recentUsed: false,
         };
       }
 
-      if (sampleCount >= 3 && ownTypical != null) {
+      if (sampleCount >= 3 && overallOwn != null && recentOwn != null) {
         const weight = Math.min(0.85, sampleCount / (sampleCount + 1));
-        const blended = kindInfo.source === 'learned'
-          ? Math.max(0, Math.round(ownTypical * weight + kindInfo.normalDays * (1 - weight)))
-          : ownTypical;
+        const blend = (ownDays: number, kindDays: number) => kindInfo.source === 'learned'
+          ? Math.max(0, Math.round(ownDays * weight + kindDays * (1 - weight)))
+          : ownDays;
+        const ownEffective = ownTrend !== 'steady' ? recentOwn : overallOwn;
+        const blended = blend(ownEffective, kindInfo.normalDays);
+        const overallNormalDays = blend(overallOwn, kindInfo.overallNormalDays);
+        const recentNormalDays = blend(recentOwn, kindInfo.recentNormalDays);
+        const trend = ownTrend !== 'steady'
+          ? ownTrend
+          : kindInfo.source === 'learned' && kindInfo.recentUsed
+            ? kindInfo.trend
+            : 'steady';
+        const recentUsed = ownTrend !== 'steady' || (kindInfo.source === 'learned' && kindInfo.recentUsed);
         return {
           key,
           name,
@@ -518,6 +694,11 @@ export function learnPersonWaitTiming(input: {
           overrideDays: null,
           kindNormalDays: kindInfo.normalDays,
           kindSource: kindInfo.source,
+          overallNormalDays,
+          recentNormalDays,
+          recentSampleCount: summary.recentSampleCount,
+          trend,
+          recentUsed,
         };
       }
 
@@ -536,6 +717,11 @@ export function learnPersonWaitTiming(input: {
         overrideDays: null,
         kindNormalDays: kindInfo.normalDays,
         kindSource: kindInfo.source,
+        overallNormalDays: kindInfo.overallNormalDays,
+        recentNormalDays: kindInfo.recentNormalDays,
+        recentSampleCount: kindInfo.recentSampleCount,
+        trend: kindInfo.trend,
+        recentUsed: kindInfo.recentUsed,
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name) || WAIT_KINDS.indexOf(a.kind) - WAIT_KINDS.indexOf(b.kind));
@@ -1295,11 +1481,12 @@ export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
     return [{
       kind: item.kind,
       days,
+      closedOn: item.closedAt.slice(0, 10),
       personKey: item.person?.key ?? null,
       personName: item.person?.name ?? null,
     }];
   });
-  const timing = learnWaitTiming({ history, overrides: input.timing?.overrides });
+  const timing = learnWaitTiming({ history, overrides: input.timing?.overrides, today });
   const timingByKind = Object.fromEntries(timing.map((item) => [item.kind, item])) as Record<WaitKind, WaitTiming>;
   const people: WaitPersonRef[] = [
     ...closed.filter((item) => item.person).map((item) => ({ ...item.person!, kind: item.kind })),
@@ -1312,6 +1499,7 @@ export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
     overrides: input.timing?.personOverrides,
     kindTiming: timing,
     people,
+    today,
   });
 
   for (const { record, evidenceNote } of pendingRecords) {

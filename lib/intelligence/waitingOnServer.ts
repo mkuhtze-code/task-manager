@@ -472,6 +472,7 @@ export async function loadWaitingOn(
     history.push({
       kind,
       days,
+      closedOn: localDateInZone(closedAt, timeZone),
       personKey: person?.key ?? null,
       personName: person?.name ?? null,
     });
