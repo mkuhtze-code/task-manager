@@ -480,6 +480,71 @@ function canonicalTaskFields(input: {
   };
 }
 
+/**
+ * Build one canonical proposal from the general free-text action parser.
+ * Dates and clocks come only from the owner's words via the shared NZ parser.
+ */
+export function createFreeTextActionProposal(input: {
+  sourceText: string;
+  title: string;
+  actionVerb: string;
+  objectText: string;
+  temporalRaw?: string | null;
+  todayIso?: string;
+  schedule?: CaptureSchedule | null;
+  learnedTimePhrases?: readonly LearnedTimePhrase[] | null;
+  confidence?: number;
+}): CaptureProposalItem {
+  const today = input.todayIso ?? localDateStr(new Date());
+  const fields = canonicalTaskFields({
+    title: input.title,
+    sourceText: input.sourceText,
+    temporalRaw: input.temporalRaw ?? undefined,
+    todayIso: today,
+    schedule: input.schedule ?? null,
+    learnedTimePhrases: input.learnedTimePhrases ?? null,
+  });
+  const summary = fields.summary || input.title;
+  // The free-text parser already established a clear action verb. An unknown
+  // time role means the old classifier did not know the verb; treat it as an
+  // action so a stated day is a due date, not a floating surface date.
+  const timeRole = fields.timeRole === 'unknown' ? 'act' : fields.timeRole;
+  const statedDate = fields.dueDate ?? fields.surfaceDate;
+  const scheduling = timeRole === 'act'
+    ? { surfaceDate: null, dueDate: statedDate }
+    : { surfaceDate: fields.surfaceDate, dueDate: fields.dueDate };
+  return {
+    proposalId: stableId(input.sourceText, 'free-text:' + input.actionVerb + ':' + summary.toLocaleLowerCase()),
+    operation: 'create',
+    summary,
+    sourceText: input.sourceText,
+    surfaceDate: scheduling.surfaceDate,
+    dueDate: scheduling.dueDate,
+    intendedTime: fields.intendedTime,
+    timeRole,
+    bookingAsAct: fields.bookingAsAct,
+    triggerCondition: fields.triggerCondition,
+    estimateMins: fields.estimateMins,
+    jobId: null,
+    locationText: null,
+    blocked: false,
+    blockReason: null,
+    selected: true,
+    status: 'pending',
+    confidence: input.confidence ?? 0.72,
+    reason: 'free_text_parse',
+    legacyFields: {
+      kind: 'action',
+      actionVerb: input.actionVerb,
+      objectText: input.objectText,
+      temporalRaw: input.temporalRaw ?? null,
+      temporalResolvedDate: fields.dueDate ?? fields.surfaceDate ?? null,
+      temporalRelation: 'on',
+      actionConfidence: 'medium',
+    },
+  };
+}
+
 export function speechResultToCaptureInterpretation(
   result: SpeechCaptureLike,
   todayIso?: string,

@@ -60,6 +60,7 @@ describe('stageInboundEmail',()=>{
    summary:'Roof repair at 42 Main St',
    info:expect.stringContaining('inspect the roof leak'),
   });
+  expect(mocks.insert.mock.calls[0][1].proposals[0].info).not.toMatch(/Get Outlook|Sent from my iPhone|FYI/i);
  });
  it('keeps separate body titles when one email contains several actions',async()=>{
   const first={proposalId:'proposal-1',operation:'create',summary:'Call Ben',sourceText:'Call Ben',confidence:0.9};

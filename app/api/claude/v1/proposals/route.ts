@@ -34,7 +34,21 @@ export async function POST(request: NextRequest) {
 
   if (typeof body.rawText === 'string' && body.rawText.trim()) {
     rawText = body.rawText.trim().slice(0, 20_000);
-    const timeZone = typeof body.timeZone === 'string' ? body.timeZone : 'UTC';
+    // Use the request timezone when supplied; otherwise use the stored workspace
+    // timezone exactly like the MCP read tools, falling back to UTC only when no
+    // valid workspace timezone exists.
+    let timeZone = typeof body.timeZone === 'string' ? body.timeZone : null;
+    if (!timeZone) {
+      const { data: settings } = await supabaseAdmin.from('user_settings')
+        .select('timezone').eq('user_id', auth.userId).maybeSingle();
+      const stored = typeof settings?.timezone === 'string' ? settings.timezone : null;
+      if (stored) {
+        try { new Intl.DateTimeFormat('en-CA', { timeZone: stored }); timeZone = stored; }
+        catch { timeZone = 'UTC'; }
+      } else {
+        timeZone = 'UTC';
+      }
+    }
     let todayIso: string;
     try { todayIso = new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date()); }
     catch { return NextResponse.json({ error: 'timeZone must be a valid IANA time-zone name.' }, { status: 400 }); }

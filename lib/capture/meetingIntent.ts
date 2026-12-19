@@ -176,11 +176,18 @@ export function applyCaptureMeetingProposals(
   return proposals.map((proposal) => {
     if (proposal.operation !== 'create' || proposal.blocked || proposal.subtaskParentTaskId) return proposal;
     const source = proposal.sourceText || (proposals.length === 1 ? rawText : proposal.summary);
-    const found = detectCaptureMeetingFields(source, {
+    const options = {
       date: proposal.surfaceDate ?? proposal.dueDate ?? null,
       time: proposal.intendedTime ?? null,
       todayIso,
-    });
+    };
+    let found = detectCaptureMeetingFields(source, options);
+    // A free-text idiom ("give Ben a bell") was normalised to "Call Ben" by
+    // the parser. Detect the meeting from that canonical title while keeping
+    // the owner's original source span for review evidence.
+    if (!found && proposal.reason === 'free_text_parse' && proposal.summary && proposal.summary !== source) {
+      found = detectCaptureMeetingFields(proposal.summary, options);
+    }
     if (!found) return proposal;
     return {
       ...proposal,
