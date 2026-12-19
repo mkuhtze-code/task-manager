@@ -42,6 +42,7 @@ type TodayDayObjectProps = {
   commitments?: DayObjectCommitment[];
   liveDayPlan?: LiveDayPlan;
   nextWork?: NextWorkProjection | null;
+  whatNextMessage?: string | null;
   onNotThisOne?: (taskId: string) => Promise<NextOrderActionResult>;
   onMoveTaskRank?: (taskId: string, direction: 'earlier' | 'later') => Promise<NextOrderActionResult>;
   onEmailDrop?: (email: DroppedEmail) => void;
@@ -63,6 +64,7 @@ export function TodayDayObject({
   commitments = [],
   liveDayPlan,
   nextWork,
+  whatNextMessage,
   onNotThisOne,
   onMoveTaskRank,
   onEmailDrop,
@@ -148,6 +150,7 @@ export function TodayDayObject({
           commitments={commitments}
           liveDayPlan={liveDayPlan}
           nextWork={nextWork}
+          whatNextMessage={whatNextMessage}
           onNotThisOne={onNotThisOne}
           onMoveTaskRank={onMoveTaskRank}
           onMoveTaskPeriod={onMoveTaskPeriod}

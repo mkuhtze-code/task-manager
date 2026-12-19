@@ -241,6 +241,7 @@ export function buildTaggedDayCommitments(params: {
   };
 
   const commitments: DayCommitment[] = [];
+  const seenKeys = new Set<string>();
   let excludedMirrorCount = 0;
 
   for (const e of params.calendarEvents ?? []) {
@@ -251,6 +252,9 @@ export function buildTaggedDayCommitments(params: {
     if (end.getTime() <= start.getTime()) continue;
     if (!overlapsWindow(start, end)) continue;
     const recordId = e.id ?? `${e.start_at}-${e.end_at}`;
+    const dedupeKey = `${e.id ?? 'event'}|${start.getTime()}|${end.getTime()}`;
+    if (seenKeys.has(dedupeKey)) continue;
+    seenKeys.add(dedupeKey);
     commitments.push({
       key: `event-${recordId}`,
       recordId,
@@ -283,6 +287,9 @@ export function buildTaggedDayCommitments(params: {
       continue;
     }
     const recordId = m.id ?? `${m.start_time}-${m.duration_mins}`;
+    const dedupeKey = `${m.id ?? 'meeting'}|${start.getTime()}|${end.getTime()}`;
+    if (seenKeys.has(dedupeKey)) continue;
+    seenKeys.add(dedupeKey);
     commitments.push({
       key: `meeting-${recordId}`,
       recordId,
