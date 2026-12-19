@@ -21,6 +21,46 @@ export const WAIT_KINDS: WaitKind[] = ['quote', 'email', 'team_task', 'meeting_a
 export const FOLLOW_UP_KINDS: FollowUpKind[] = ['task', 'email', 'message'];
 export const WAIT_SOURCE_TYPES: WaitSourceType[] = ['job', 'task', 'meeting', 'offer', 'assignment', 'other'];
 
+export const WAIT_KIND_LABELS: Record<WaitKind, string> = {
+  quote: 'Quote sent',
+  email: 'Reply email',
+  team_task: 'Team handout',
+  meeting_ask: 'Meeting ask',
+  other: 'Follow-up',
+};
+
+/** Sensible defaults, shown as defaults only. They never trigger a late line. */
+export const DEFAULT_WAIT_DAYS: Record<WaitKind, number> = {
+  email: 5,
+  quote: 7,
+  team_task: 3,
+  meeting_ask: 7,
+  other: 5,
+};
+
+export type WaitDurationSample = {
+  kind: WaitKind;
+  /** Whole calendar days between opening and closing a real wait. */
+  days: number;
+};
+
+export type WaitTiming = {
+  kind: WaitKind;
+  label: string;
+  normalDays: number;
+  source: 'learned' | 'override' | 'default';
+  sampleCount: number;
+  rangeMinDays: number | null;
+  rangeMaxDays: number | null;
+  wideVariation: boolean;
+};
+
+export type WaitTimingInput = {
+  /** Optional local-zone history. When absent, closed records are measured by date. */
+  history?: WaitDurationSample[];
+  overrides?: Partial<Record<WaitKind, number>>;
+};
+
 export type WaitClosureReason =
   | 'owner_closed'
   | 'reply_email'
@@ -163,8 +203,13 @@ export type WaitingItem = {
   sinceDate: string | null;
   sinceLabel: string;
   followUpOn: string | null;
-  followUpStatus: 'due' | 'scheduled' | 'no_date';
+  followUpStatus: 'due' | 'scheduled' | 'no_date' | 'late';
   nextStep: string;
+  openDays: number | null;
+  /** True only when learned history or an owner setting says this wait is late. */
+  late: boolean;
+  /** One quiet timing line when the wait is open longer than normal, else null. */
+  lateLine: string | null;
   /** One plain line for the screen and an agent: no guilt and no inflated count. */
   line: string;
   /** Suggested follow-up only when the stored follow-up date is due. Owner confirms. */
@@ -184,6 +229,8 @@ export type WaitingClosedItem = {
   waitingOn: string;
   closedAt: string;
   closedReason: WaitClosureReason;
+  /** Opening date used to learn real wait durations. */
+  sinceDate: string | null;
   reasonLine: string;
   whenLabel: string;
   /** Short line for the real next step this close unblocks, or null. */
@@ -202,6 +249,8 @@ export type WaitingOnResult = {
   empty: boolean;
   /** Date the reading used for relative wording, YYYY-MM-DD. */
   today: string;
+  /** Learned, override or default normal time for each wait kind. */
+  timing: WaitTiming[];
 };
 
 export type BuildWaitingOnInput = {
@@ -210,6 +259,7 @@ export type BuildWaitingOnInput = {
   offers?: InferredOffer[];
   assignments?: InferredAssignment[];
   evidence?: WaitingEvidence;
+  timing?: WaitTimingInput;
 };
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -228,6 +278,76 @@ export function calendarDaysBetween(fromIso: string, toIso: string): number | nu
   const to = parseIsoParts(toIso);
   if (!from || !to) return null;
   return Math.round((Date.UTC(to.y, to.m - 1, to.d) - Date.UTC(from.y, from.m - 1, from.d)) / 86400000);
+}
+
+function waitDayCount(days: number): string {
+  return days === 1 ? '1 day' : `${days} days`;
+}
+
+function medianDays(sorted: number[]): number {
+  const mid = Math.floor(sorted.length / 2);
+  const value = sorted.length % 2 === 1
+    ? sorted[mid]
+    : (sorted[mid - 1] + sorted[mid]) / 2;
+  return Math.max(0, Math.round(value));
+}
+
+function slowerTypicalDay(sorted: number[]): number {
+  // Nearest-rank upper quartile: the slower typical wait, not the slowest.
+  const index = Math.max(0, Math.ceil(0.75 * sorted.length) - 1);
+  return sorted[index] ?? 0;
+}
+
+/**
+ * Learn a normal wait time per kind from real opened-to-closed durations.
+ * Owner overrides win. With no history, a labelled default is returned and
+ * stays quiet in the open list: no time limit is invented.
+ */
+export function learnWaitTiming(input: WaitTimingInput = {}): WaitTiming[] {
+  const history = input.history ?? [];
+  return WAIT_KINDS.map((kind) => {
+    const durations = history
+      .filter((sample) => sample.kind === kind && Number.isFinite(sample.days) && sample.days >= 0)
+      .map((sample) => Math.max(0, Math.round(sample.days)))
+      .sort((a, b) => a - b);
+    const sampleCount = durations.length;
+    const rangeMinDays = sampleCount > 0 ? durations[0] : null;
+    const rangeMaxDays = sampleCount > 0 ? durations[sampleCount - 1] : null;
+    const median = sampleCount > 0 ? medianDays(durations) : null;
+    const wideVariation = sampleCount >= 3
+      && rangeMinDays != null
+      && rangeMaxDays != null
+      && median != null
+      && (rangeMaxDays - rangeMinDays) >= Math.max(2, Math.ceil(median * 1.5));
+    const normalDays = median == null
+      ? DEFAULT_WAIT_DAYS[kind]
+      : wideVariation
+        ? slowerTypicalDay(durations)
+        : median;
+    const override = input.overrides?.[kind];
+    if (typeof override === 'number' && Number.isFinite(override) && override >= 1) {
+      return {
+        kind,
+        label: WAIT_KIND_LABELS[kind],
+        normalDays: Math.round(override),
+        source: 'override',
+        sampleCount,
+        rangeMinDays,
+        rangeMaxDays,
+        wideVariation,
+      };
+    }
+    return {
+      kind,
+      label: WAIT_KIND_LABELS[kind],
+      normalDays,
+      source: sampleCount > 0 ? 'learned' : 'default',
+      sampleCount,
+      rangeMinDays,
+      rangeMaxDays,
+      wideVariation,
+    };
+  });
 }
 
 export type ParsedWaitDate = {
@@ -307,6 +427,12 @@ function buildFollowUp(kind: FollowUpKind, title: string, waitingOn: string): Fo
   };
 }
 
+function suggestedAction(suggestion: FollowUpSuggestion): string {
+  if (suggestion.kind === 'email') return 'send a follow-up email';
+  if (suggestion.kind === 'task') return 'add a follow-up task';
+  return 'send a quiet message';
+}
+
 function buildItem(params: {
   id: string;
   recorded: boolean;
@@ -320,15 +446,18 @@ function buildItem(params: {
   followUpKind: FollowUpKind | null;
   note: string | null;
   evidenceNote?: string | null;
+  timing: WaitTiming;
   today: string;
 }): WaitingItem {
   const { today } = params;
   const sinceLabel = sincePhrase(params.sinceDate, today);
   const title = params.title.trim() || 'Wait';
   const waitingOn = params.waitingOn.trim() || 'someone';
+  const openDays = params.sinceDate ? calendarDaysBetween(params.sinceDate, today) : null;
   let followUpStatus: WaitingItem['followUpStatus'] = 'no_date';
   let nextStep = 'No follow-up date set.';
   let followUp: FollowUpSuggestion | null = null;
+  let lateLine: string | null = null;
 
   if (params.followUpOn) {
     const daysUntil = calendarDaysBetween(today, params.followUpOn);
@@ -349,9 +478,29 @@ function buildItem(params: {
           ? 'Follow up: add a task.'
           : 'Follow up: send a message.';
     }
+  } else if (
+    params.timing.source !== 'default'
+    && openDays != null
+    && openDays >= 0
+    && openDays > params.timing.normalDays
+  ) {
+    // Use learned history or the owner's own setting only. A default never
+    // calls a wait late, so no time limit is invented.
+    const suggestion = buildFollowUp(
+      params.followUpKind ?? defaultFollowUpKind(params.kind),
+      title,
+      waitingOn,
+    );
+    followUpStatus = 'late';
+    followUp = suggestion;
+    const action = suggestedAction(suggestion);
+    nextStep = `Suggested next step: ${action}.`;
+    lateLine = `Open ${waitDayCount(openDays)}. Normal for this kind is ${waitDayCount(params.timing.normalDays)}. Suggested next step: ${action}.`;
   }
 
-  const baseLine = `${title} — waiting on ${waitingOn} ${sinceLabel}. ${nextStep}`;
+  const baseLine = lateLine
+    ? `${title} — waiting on ${waitingOn} ${sinceLabel}. ${lateLine}`
+    : `${title} — waiting on ${waitingOn} ${sinceLabel}. ${nextStep}`;
   const evidenceNote = params.evidenceNote?.trim() || null;
   return {
     id: params.id,
@@ -366,6 +515,9 @@ function buildItem(params: {
     followUpOn: params.followUpOn,
     followUpStatus,
     nextStep,
+    openDays,
+    late: Boolean(lateLine),
+    lateLine,
     line: evidenceNote ? `${baseLine} ${evidenceNote}` : baseLine,
     followUp,
     note: params.note,
@@ -415,6 +567,7 @@ function buildClosedItem(params: {
   waitingOn: string;
   closedAt: string;
   closedReason: WaitClosureReason;
+  sinceDate?: string | null;
   jobId?: string | null;
   today: string;
   evidence?: WaitingEvidence;
@@ -435,6 +588,7 @@ function buildClosedItem(params: {
     waitingOn,
     closedAt: params.closedAt,
     closedReason: params.closedReason,
+    sinceDate: params.sinceDate ?? null,
     reasonLine: reason,
     whenLabel,
     unblocked,
@@ -670,6 +824,7 @@ function inferClosedOffer(
     sourceId: offer.id,
     title: `${prefix}: ${offer.title}`,
     waitingOn: offer.waitingOn,
+    sinceDate: offer.sinceDate,
     closedAt,
     closedReason: reason,
     jobId: offer.jobId ?? event.jobId ?? null,
@@ -710,6 +865,7 @@ function inferClosedOfferEvent(
     sourceId: event.id,
     title: `Task offer: ${event.title}`,
     waitingOn: event.waitingOn,
+    sinceDate: event.createdAt ? event.createdAt.slice(0, 10) : null,
     closedAt,
     closedReason: reason,
     jobId: event.jobId ?? null,
@@ -747,6 +903,7 @@ function inferClosedAssignment(
     sourceId: assignment.id,
     title: `${prefix}: ${assignment.title}`,
     waitingOn: assignment.waitingOn,
+    sinceDate: assignment.sinceDate,
     closedAt,
     closedReason: reason,
     jobId: assignment.jobId ?? event.jobId ?? null,
@@ -781,6 +938,7 @@ function inferClosedAssignmentEvent(
     sourceId: event.id,
     title: `${prefix}: ${event.title}`,
     waitingOn: event.waitingOn,
+    sinceDate: event.createdAt ? event.createdAt.slice(0, 10) : null,
     closedAt,
     closedReason: reason,
     jobId: event.jobId ?? null,
@@ -799,6 +957,9 @@ export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
   const evidence = input.evidence;
   const items: WaitingItem[] = [];
   const closed: WaitingClosedItem[] = [];
+  const pendingRecords: Array<{ record: WaitingRecord; evidenceNote: string | null }> = [];
+  const openOffers: InferredOffer[] = [];
+  const openAssignments: InferredAssignment[] = [];
 
   for (const record of input.records ?? []) {
     const storedClosedAt = record.closedAt ?? record.resolvedAt ?? null;
@@ -814,6 +975,7 @@ export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
         sourceId: record.sourceId,
         title: record.title,
         waitingOn: record.waitingOn,
+        sinceDate: record.sinceDate ?? record.createdAt.slice(0, 10),
         closedAt: storedClosedAt,
         closedReason: reason,
         jobId: recordJobId(record, evidence),
@@ -833,6 +995,7 @@ export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
         sourceId: record.sourceId,
         title: record.title,
         waitingOn: record.waitingOn,
+        sinceDate: record.sinceDate ?? record.createdAt.slice(0, 10),
         closedAt: closure.closedAt,
         closedReason: closure.reason,
         jobId: recordJobId(record, evidence),
@@ -841,6 +1004,53 @@ export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
       }));
       continue;
     }
+    pendingRecords.push({ record, evidenceNote: note });
+  }
+
+  const openOfferIds = new Set((input.offers ?? []).map((offer) => offer.id));
+  for (const offer of input.offers ?? []) {
+    const event = evidence?.offers?.find((item) => item.id === offer.id);
+    const closedOffer = inferClosedOffer(offer, event, evidence, today);
+    if (closedOffer) {
+      closed.push(closedOffer);
+      continue;
+    }
+    openOffers.push(offer);
+  }
+  for (const event of evidence?.offers ?? []) {
+    const closedOffer = inferClosedOfferEvent(event, openOfferIds, evidence, today);
+    if (closedOffer) closed.push(closedOffer);
+  }
+
+  const openAssignmentIds = new Set((input.assignments ?? []).map((assignment) => assignment.id));
+  for (const assignment of input.assignments ?? []) {
+    const event = evidence?.assignments?.find((item) => item.id === assignment.id);
+    const closedAssignment = inferClosedAssignment(assignment, event, evidence, today);
+    if (closedAssignment) {
+      closed.push(closedAssignment);
+      continue;
+    }
+    openAssignments.push(assignment);
+  }
+  for (const event of evidence?.assignments ?? []) {
+    const closedAssignment = inferClosedAssignmentEvent(event, openAssignmentIds, evidence, today);
+    if (closedAssignment) closed.push(closedAssignment);
+  }
+
+  closed.sort((a, b) => b.closedAt.localeCompare(a.closedAt));
+
+  // Learn from real opened-to-closed history. The loader passes local-zone
+  // samples; pure callers derive them from closed records by calendar date.
+  const history: WaitDurationSample[] = input.timing?.history ?? closed.flatMap((item) => {
+    if (!item.sinceDate) return [];
+    const days = calendarDaysBetween(item.sinceDate, item.closedAt.slice(0, 10));
+    if (days == null || days < 0) return [];
+    return [{ kind: item.kind, days }];
+  });
+  const timing = learnWaitTiming({ history, overrides: input.timing?.overrides });
+  const timingByKind = Object.fromEntries(timing.map((item) => [item.kind, item])) as Record<WaitKind, WaitTiming>;
+
+  for (const { record, evidenceNote } of pendingRecords) {
     items.push(buildItem({
       id: record.id,
       recorded: true,
@@ -853,19 +1063,14 @@ export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
       followUpOn: record.followUpOn,
       followUpKind: record.followUpDefault,
       note: record.note,
-      evidenceNote: note,
+      evidenceNote,
+      timing: timingByKind[record.kind],
       today,
     }));
   }
 
-  const openOfferIds = new Set((input.offers ?? []).map((offer) => offer.id));
-  for (const offer of input.offers ?? []) {
+  for (const offer of openOffers) {
     const event = evidence?.offers?.find((item) => item.id === offer.id);
-    const closedOffer = inferClosedOffer(offer, event, evidence, today);
-    if (closedOffer) {
-      closed.push(closedOffer);
-      continue;
-    }
     const prefix = offer.offerState === 'pending' ? 'Task offer' : 'Pushed task';
     let evidenceNote: string | null = null;
     if (offer.offerState === 'accepted' && event?.taskStatus === 'done' && !event.taskCompletedAt) {
@@ -884,22 +1089,13 @@ export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
       followUpKind: null,
       note: null,
       evidenceNote,
+      timing: timingByKind.team_task,
       today,
     }));
   }
-  for (const event of evidence?.offers ?? []) {
-    const closedOffer = inferClosedOfferEvent(event, openOfferIds, evidence, today);
-    if (closedOffer) closed.push(closedOffer);
-  }
 
-  const openAssignmentIds = new Set((input.assignments ?? []).map((assignment) => assignment.id));
-  for (const assignment of input.assignments ?? []) {
+  for (const assignment of openAssignments) {
     const event = evidence?.assignments?.find((item) => item.id === assignment.id);
-    const closedAssignment = inferClosedAssignment(assignment, event, evidence, today);
-    if (closedAssignment) {
-      closed.push(closedAssignment);
-      continue;
-    }
     let evidenceNote: string | null = null;
     if (event?.status === 'cancelled' && !event.cancelledAt) {
       evidenceNote = 'The handover was cancelled, but no cancellation time is stored.';
@@ -918,15 +1114,10 @@ export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
       followUpKind: null,
       note: null,
       evidenceNote,
+      timing: timingByKind.team_task,
       today,
     }));
   }
-  for (const event of evidence?.assignments ?? []) {
-    const closedAssignment = inferClosedAssignmentEvent(event, openAssignmentIds, evidence, today);
-    if (closedAssignment) closed.push(closedAssignment);
-  }
-
-  closed.sort((a, b) => b.closedAt.localeCompare(a.closedAt));
 
   if (items.length === 0) {
     return {
@@ -935,6 +1126,7 @@ export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
       closed,
       empty: true,
       today,
+      timing,
     };
   }
 
@@ -944,5 +1136,6 @@ export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
     closed,
     empty: false,
     today,
+    timing,
   };
 }

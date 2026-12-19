@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { authedGet, authedSend } from '@/lib/authedFetch';
 import { useTodayAuth } from '@/hooks/useTodayAuth';
-import type { FollowUpKind, WaitKind, WaitingOnResult, WaitingItem } from '@/lib/intelligence/waitingOn';
+import type { FollowUpKind, WaitKind, WaitTiming, WaitingOnResult, WaitingItem } from '@/lib/intelligence/waitingOn';
 
 const KIND_LABELS: Record<WaitKind, string> = {
   quote: 'Quote',
@@ -18,6 +18,20 @@ const FOLLOW_UP_LABELS: Record<FollowUpKind, string> = {
   email: 'Email draft',
   task: 'Task',
 };
+
+function timingSourceText(timing: WaitTiming): string {
+  const dayCount = (days: number) => days === 1 ? '1 day' : `${days} days`;
+  if (timing.source === 'override') {
+    const learned = timing.sampleCount > 0
+      ? ` Learned from ${timing.sampleCount} closed ${timing.sampleCount === 1 ? 'wait' : 'waits'} (range ${timing.rangeMinDays}–${timing.rangeMaxDays} days).`
+      : '';
+    return `Your setting: ${dayCount(timing.normalDays)}.${learned}`;
+  }
+  if (timing.source === 'learned') {
+    return `Learned from ${timing.sampleCount} closed ${timing.sampleCount === 1 ? 'wait' : 'waits'}: ${dayCount(timing.normalDays)} normal, range ${timing.rangeMinDays}–${timing.rangeMaxDays} days.${timing.wideVariation ? ' Times vary widely.' : ''}`;
+  }
+  return `Default: ${dayCount(timing.normalDays)}. No closed history yet.`;
+}
 
 export default function WaitingPage() {
   const { session, authReady } = useTodayAuth({ returnPath: '/waiting' });
@@ -35,6 +49,8 @@ export default function WaitingPage() {
   const [note, setNote] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [timingDrafts, setTimingDrafts] = useState<Partial<Record<WaitKind, string>>>({});
+  const [timingBusy, setTimingBusy] = useState<WaitKind | null>(null);
 
   const load = useCallback(async () => {
     const result = await authedGet<{ waitingOn?: WaitingOnResult; error?: string }>('/api/waits');
@@ -138,6 +154,33 @@ export default function WaitingPage() {
       return;
     }
     setNotice('Follow-up task added.');
+    await load();
+  }
+
+  async function saveTiming(kind: WaitKind, reset = false) {
+    setError(null);
+    setNotice(null);
+    let normalDays: number | null = null;
+    if (!reset) {
+      const raw = (timingDrafts[kind] ?? '').trim();
+      normalDays = Number(raw);
+      if (!raw || !Number.isInteger(normalDays) || normalDays < 1 || normalDays > 365) {
+        setError('Normal days must be a whole number from 1 to 365.');
+        return;
+      }
+    }
+    setTimingBusy(kind);
+    const result = await authedSend<{ error?: string }>('/api/waits/timing', 'PATCH', {
+      kind,
+      normalDays,
+    });
+    setTimingBusy(null);
+    if (!result.ok) {
+      setError(result.data.error || 'Could not save this time.');
+      return;
+    }
+    setTimingDrafts((current) => ({ ...current, [kind]: '' }));
+    setNotice(reset ? 'Timing reset to learned history.' : 'Normal time saved.');
     await load();
   }
 
@@ -261,6 +304,45 @@ export default function WaitingPage() {
               </ul>
             </section>
           ) : null}
+
+          <section aria-label="Follow-up timing" style={{ border: '1px solid rgba(127,127,127,0.35)', borderRadius: 10, padding: 16, marginBottom: 28 }}>
+            <h2 style={{ fontSize: 20, margin: '0 0 4px' }}>Follow-up timing</h2>
+            <p style={{ margin: '0 0 12px', opacity: 0.8 }}>
+              Normal times come from your own closed waits. Set your own time for any kind.
+            </p>
+            <div style={{ display: 'grid', gap: 12 }}>
+              {(data.timing ?? []).map((timing) => (
+                <div key={timing.kind} style={{ borderTop: '1px solid rgba(127,127,127,0.2)', paddingTop: 10 }}>
+                  <p style={{ margin: '0 0 6px', fontWeight: 600 }}>{timing.label}</p>
+                  <p style={{ margin: '0 0 8px', opacity: 0.8 }}>{timingSourceText(timing)}</p>
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                      Normal days
+                      <input
+                        type="number"
+                        min={1}
+                        max={365}
+                        step={1}
+                        aria-label={`Normal days for ${timing.label}`}
+                        value={timingDrafts[timing.kind] ?? ''}
+                        placeholder={String(timing.normalDays)}
+                        onChange={(event) => setTimingDrafts((current) => ({ ...current, [timing.kind]: event.target.value }))}
+                        style={{ width: 80 }}
+                      />
+                    </label>
+                    <button type="button" onClick={() => void saveTiming(timing.kind)} disabled={timingBusy === timing.kind}>
+                      {timingBusy === timing.kind ? 'Saving…' : 'Save time'}
+                    </button>
+                    {timing.source === 'override' ? (
+                      <button type="button" onClick={() => void saveTiming(timing.kind, true)} disabled={timingBusy === timing.kind}>
+                        Use learned
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
 
           <section aria-label="Record a wait" style={{ border: '1px solid rgba(127,127,127,0.35)', borderRadius: 10, padding: 16 }}>
             <h2 style={{ fontSize: 20, margin: '0 0 4px' }}>Record a wait</h2>

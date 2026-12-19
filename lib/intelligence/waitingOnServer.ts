@@ -7,7 +7,7 @@
  */
 
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
-import { buildWaitingOn } from '@/lib/intelligence/waitingOn';
+import { buildWaitingOn, calendarDaysBetween, WAIT_KINDS } from '@/lib/intelligence/waitingOn';
 import { buildWhatNext } from '@/lib/intelligence/dayIntelligence';
 import { jobNextTask } from '@/lib/jobUtils';
 import type { Task } from '@/lib/taskTypes';
@@ -20,6 +20,7 @@ import type {
   MeetingEvidence,
   OfferEvidence,
   WaitClosureReason,
+  WaitDurationSample,
   WaitKind,
   WaitingEvidence,
   WaitingOnResult,
@@ -136,7 +137,7 @@ export async function loadWaitingOn(
 ): Promise<WaitingOnResult> {
   const { today, timeZone } = input;
 
-  const [waitResult, offerResult, assignmentResult, replyResult, openTaskResult] = await Promise.all([
+  const [waitResult, offerResult, assignmentResult, replyResult, openTaskResult, overrideResult] = await Promise.all([
     supabaseAdmin
       .from('waiting_items')
       .select(WAIT_COLUMNS)
@@ -168,6 +169,10 @@ export async function loadWaitingOn(
       .neq('status', 'done')
       .order('order_index', { ascending: true })
       .limit(500),
+    supabaseAdmin
+      .from('wait_timing_overrides')
+      .select('kind,normal_days')
+      .eq('user_id', userId),
   ]);
 
   if (waitResult.error) throw new Error('Could not read waits: ' + waitResult.error.message);
@@ -179,6 +184,23 @@ export async function loadWaitingOn(
   const assignmentRows = assignmentResult.error ? [] : (assignmentResult.data ?? []) as Record<string, any>[];
   const replyRows = replyResult.error ? [] : (replyResult.data ?? []) as Record<string, any>[];
   const openTasks = openTaskResult.error ? [] : (openTaskResult.data ?? []) as any[];
+  const overrideRows = overrideResult.error ? [] : (overrideResult.data ?? []) as Array<{ kind: string; normal_days: number }>;
+  const overrides: Partial<Record<WaitKind, number>> = {};
+  for (const row of overrideRows) {
+    if (WAIT_KINDS.includes(row.kind as WaitKind) && Number.isFinite(row.normal_days)) {
+      overrides[row.kind as WaitKind] = row.normal_days;
+    }
+  }
+
+  // Real time between opening and closing, measured in the workspace zone.
+  const history: WaitDurationSample[] = allRecords.flatMap((record) => {
+    const closedAt = record.closedAt ?? record.resolvedAt;
+    if (!closedAt) return [];
+    const openedDate = record.sinceDate ?? localDateInZone(record.createdAt, timeZone);
+    const closedDate = localDateInZone(closedAt, timeZone);
+    const days = calendarDaysBetween(openedDate, closedDate);
+    return days != null && days >= 0 ? [{ kind: record.kind, days }] : [];
+  });
 
   const acceptedTaskIds = offerRows
     .filter((row) => row.status === 'accepted' && typeof row.resulting_task_id === 'string')
@@ -383,7 +405,14 @@ export async function loadWaitingOn(
     nextOnToday,
   };
 
-  const result = buildWaitingOn({ today, records, offers, assignments, evidence });
+  const result = buildWaitingOn({
+    today,
+    records,
+    offers,
+    assignments,
+    evidence,
+    timing: { history, overrides },
+  });
 
   // Persist new evidence closures for recorded waits. The update only touches
   // rows that are still open, so a closed wait can never reopen.

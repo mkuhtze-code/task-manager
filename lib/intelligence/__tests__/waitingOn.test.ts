@@ -2,9 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
   buildWaitingOn,
   calendarDaysBetween,
+  DEFAULT_WAIT_DAYS,
+  learnWaitTiming,
   parseWaitDate,
+  WAIT_KIND_LABELS,
   type InferredAssignment,
   type InferredOffer,
+  type WaitKind,
   type WaitingRecord,
 } from '../waitingOn';
 import { findNzDateTimes } from '@/lib/capture/nzDateTime';
@@ -474,5 +478,248 @@ describe('closing waits from real evidence', () => {
       closedAt: '2026-12-18T09:00:00.000Z',
       closedReason: 'reply_email',
     });
+  });
+});
+
+function closedHistory(kind: WaitKind, days: number[]) {
+  return days.map((value) => ({ kind, days: value }));
+}
+
+describe('learning follow-up timing', () => {
+  it('shows a labelled default and stays quiet when there is no history', () => {
+    const result = buildWaitingOn({
+      today: TODAY,
+      records: [record({
+        id: 'wait-old-no-history', title: 'Quote for Henderson', kind: 'quote', waitingOn: 'Client',
+        sinceDate: '2026-11-01',
+      })],
+      timing: { history: [], overrides: {} },
+    });
+    expect(result.timing.map((item) => item.label)).toEqual([
+      'Quote sent', 'Reply email', 'Team handout', 'Meeting ask', 'Follow-up',
+    ]);
+    expect(Object.values(WAIT_KIND_LABELS)).toEqual([
+      'Quote sent', 'Reply email', 'Team handout', 'Meeting ask', 'Follow-up',
+    ]);
+    const quote = result.timing.find((item) => item.kind === 'quote');
+    expect(quote).toMatchObject({
+      normalDays: DEFAULT_WAIT_DAYS.quote,
+      source: 'default',
+      sampleCount: 0,
+      rangeMinDays: null,
+      rangeMaxDays: null,
+      wideVariation: false,
+    });
+    expect(result.items[0]).toMatchObject({ openDays: 48, late: false, lateLine: null, followUp: null });
+    expect(result.items[0].line).toBe(
+      'Quote for Henderson — waiting on Client since 48 days ago. No follow-up date set.',
+    );
+  });
+
+  it('adds one quiet late line when history says the wait is open longer than normal', () => {
+    const result = buildWaitingOn({
+      today: TODAY,
+      records: [record({
+        id: 'wait-email-late', title: 'Invoice query to supplier', kind: 'email', waitingOn: 'Sam',
+        sinceDate: '2026-12-10', createdAt: '2026-12-10T08:00:00.000Z',
+      })],
+      timing: { history: closedHistory('email', [2, 4, 5]) },
+    });
+    expect(result.timing.find((item) => item.kind === 'email')).toMatchObject({
+      normalDays: 4,
+      source: 'learned',
+      sampleCount: 3,
+      rangeMinDays: 2,
+      rangeMaxDays: 5,
+      wideVariation: false,
+    });
+    const item = result.items[0];
+    expect(item).toMatchObject({
+      openDays: 9,
+      late: true,
+      followUpStatus: 'late',
+      lateLine: 'Open 9 days. Normal for this kind is 4 days. Suggested next step: send a follow-up email.',
+    });
+    expect(item.line).toBe(
+      'Invoice query to supplier — waiting on Sam since 9 days ago. Open 9 days. Normal for this kind is 4 days. Suggested next step: send a follow-up email.',
+    );
+    expect(item.followUp).toMatchObject({ kind: 'email', ownerConfirms: true });
+  });
+
+  it('keeps an early wait quiet, including when it equals the normal time', () => {
+    for (const [sinceDate, openDays] of [['2026-12-17', 2], ['2026-12-15', 4]] as const) {
+      const result = buildWaitingOn({
+        today: TODAY,
+        records: [record({
+          id: `wait-email-early-${openDays}`, title: 'Invoice query to supplier', kind: 'email', waitingOn: 'Sam',
+          sinceDate, createdAt: `${sinceDate}T08:00:00.000Z`,
+        })],
+        timing: { history: closedHistory('email', [2, 4, 5]) },
+      });
+      const item = result.items[0];
+      expect(item.openDays).toBe(openDays);
+      expect(item.late).toBe(false);
+      expect(item.lateLine).toBeNull();
+      expect(item.followUp).toBeNull();
+      expect(item.followUpStatus).toBe('no_date');
+      expect(item.line).toBe(
+        `Invoice query to supplier — waiting on Sam since ${openDays === 2 ? '2 days' : '4 days'} ago. No follow-up date set.`,
+      );
+    }
+  });
+
+  it('uses the slower typical time when a kind has wide variation', () => {
+    const timing = learnWaitTiming({ history: closedHistory('other', [2, 10, 20, 30]) });
+    expect(timing.find((item) => item.kind === 'other')).toMatchObject({
+      normalDays: 20,
+      source: 'learned',
+      sampleCount: 4,
+      rangeMinDays: 2,
+      rangeMaxDays: 30,
+      wideVariation: true,
+    });
+
+    const notYet = buildWaitingOn({
+      today: TODAY,
+      records: [record({
+        id: 'wait-followup-15', title: 'Chase council', kind: 'other', waitingOn: 'Council',
+        sinceDate: '2026-12-04', createdAt: '2026-12-04T08:00:00.000Z',
+      })],
+      timing: { history: closedHistory('other', [2, 10, 20, 30]) },
+    }).items[0];
+    expect(notYet.openDays).toBe(15);
+    expect(notYet.late).toBe(false);
+    expect(notYet.lateLine).toBeNull();
+
+    const late = buildWaitingOn({
+      today: TODAY,
+      records: [record({
+        id: 'wait-followup-21', title: 'Chase council', kind: 'other', waitingOn: 'Council',
+        sinceDate: '2026-11-28', createdAt: '2026-11-28T08:00:00.000Z',
+      })],
+      timing: { history: closedHistory('other', [2, 10, 20, 30]) },
+    }).items[0];
+    expect(late.openDays).toBe(21);
+    expect(late.late).toBe(true);
+    expect(late.lateLine).toBe(
+      'Open 21 days. Normal for this kind is 20 days. Suggested next step: add a follow-up task.',
+    );
+  });
+
+  it('lets the owner set their own normal time per kind and beats learned history', () => {
+    const withOverride = buildWaitingOn({
+      today: TODAY,
+      records: [record({
+        id: 'wait-quote-owner', title: 'Quote for Henderson', kind: 'quote', waitingOn: 'Client',
+        sinceDate: '2026-12-15', createdAt: '2026-12-15T08:00:00.000Z',
+      })],
+      timing: { history: [], overrides: { quote: 3 } },
+    });
+    expect(withOverride.timing.find((item) => item.kind === 'quote')).toMatchObject({
+      normalDays: 3,
+      source: 'override',
+      sampleCount: 0,
+    });
+    expect(withOverride.items[0]).toMatchObject({
+      openDays: 4,
+      late: true,
+      lateLine: 'Open 4 days. Normal for this kind is 3 days. Suggested next step: send a quiet message.',
+    });
+
+    const slowerOverride = buildWaitingOn({
+      today: TODAY,
+      records: [record({
+        id: 'wait-email-owner', title: 'Invoice query to supplier', kind: 'email', waitingOn: 'Sam',
+        sinceDate: '2026-12-13', createdAt: '2026-12-13T08:00:00.000Z',
+      })],
+      timing: { history: closedHistory('email', [3, 4, 5]), overrides: { email: 10 } },
+    });
+    expect(slowerOverride.timing.find((item) => item.kind === 'email')).toMatchObject({
+      normalDays: 10,
+      source: 'override',
+      sampleCount: 3,
+      rangeMinDays: 3,
+      rangeMaxDays: 5,
+    });
+    expect(slowerOverride.items[0].openDays).toBe(6);
+    expect(slowerOverride.items[0].late).toBe(false);
+
+    const clearedOverride = buildWaitingOn({
+      today: TODAY,
+      records: [record({
+        id: 'wait-email-reset', title: 'Invoice query to supplier', kind: 'email', waitingOn: 'Sam',
+        sinceDate: '2026-12-13', createdAt: '2026-12-13T08:00:00.000Z',
+      })],
+      timing: { history: closedHistory('email', [3, 4, 5]), overrides: {} },
+    });
+    expect(clearedOverride.timing.find((item) => item.kind === 'email')).toMatchObject({
+      normalDays: 4,
+      source: 'learned',
+    });
+    expect(clearedOverride.items[0].late).toBe(true);
+  });
+});
+
+describe('wait timing date regressions', () => {
+  it('measures closed history across a year boundary by calendar days', () => {
+    const result = buildWaitingOn({
+      today: '2027-01-06',
+      records: [
+        record({
+          id: 'closed-year-1', title: 'Quote one', kind: 'quote', waitingOn: 'Client',
+          sinceDate: '2026-12-31', createdAt: '2026-12-31T08:00:00.000Z',
+          closedAt: '2027-01-02T09:00:00.000Z', closedReason: 'owner_closed',
+        }),
+        record({
+          id: 'closed-year-2', title: 'Quote two', kind: 'quote', waitingOn: 'Client',
+          sinceDate: '2026-12-30', createdAt: '2026-12-30T08:00:00.000Z',
+          closedAt: '2027-01-02T15:00:00.000Z', closedReason: 'owner_closed',
+        }),
+        record({
+          id: 'open-year', title: 'Quote three', kind: 'quote', waitingOn: 'Client',
+          sinceDate: '2027-01-01', createdAt: '2027-01-01T08:00:00.000Z',
+        }),
+      ],
+    });
+    const quote = result.timing.find((item) => item.kind === 'quote');
+    expect(quote).toMatchObject({ source: 'learned', sampleCount: 2, rangeMinDays: 2, rangeMaxDays: 3, normalDays: 3 });
+    expect(result.items[0]).toMatchObject({ openDays: 5, late: true });
+    expect(result.items[0].lateLine).toContain('Normal for this kind is 3 days.');
+  });
+
+  it('ignores invalid closed durations and keeps future or undated waits quiet', () => {
+    const timing = learnWaitTiming({
+      history: [
+        { kind: 'email', days: -4 },
+        { kind: 'email', days: 2 },
+        { kind: 'email', days: 4 },
+      ],
+    });
+    expect(timing.find((item) => item.kind === 'email')).toMatchObject({
+      source: 'learned', sampleCount: 2, rangeMinDays: 2, rangeMaxDays: 4, normalDays: 3,
+    });
+
+    const future = buildWaitingOn({
+      today: TODAY,
+      records: [record({
+        id: 'wait-future-email', title: 'Invoice query', kind: 'email', waitingOn: 'Sam',
+        sinceDate: '2026-12-24', createdAt: '2026-12-24T08:00:00.000Z',
+      })],
+      timing: { history: closedHistory('email', [2, 3, 4]) },
+    }).items[0];
+    expect(future.openDays).toBe(-5);
+    expect(future.late).toBe(false);
+    expect(future.lateLine).toBeNull();
+
+    const undated = buildWaitingOn({
+      today: TODAY,
+      records: [record({
+        id: 'wait-undated', title: 'Awaiting answer', kind: 'email', waitingOn: 'Sam', sinceDate: null,
+      })],
+      timing: { history: closedHistory('email', [2, 3, 4]) },
+    }).items[0];
+    expect(undated.openDays).toBeNull();
+    expect(undated.late).toBe(false);
+    expect(undated.lateLine).toBeNull();
   });
 });
