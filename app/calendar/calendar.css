@@ -220,7 +220,7 @@
 }
 
 .calendar-day-weekday {
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.08em;
   line-height: 1.2;
@@ -238,7 +238,7 @@
 .calendar-day-load {
   overflow: hidden;
   max-width: 100%;
-  font-size: 11px;
+  font-size: 10px;
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
   text-overflow: ellipsis;
@@ -457,7 +457,7 @@
   border: 1px solid var(--line);
   border-radius: 999px;
   color: var(--ink-muted);
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -618,7 +618,7 @@
   overflow: hidden;
   margin-top: 1px;
   color: var(--ink-muted);
-  font-size: 11px;
+  font-size: 10px;
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
   text-overflow: ellipsis;
@@ -662,7 +662,7 @@
 .calendar-allday__label {
   padding-top: 3px;
   color: var(--ink-muted);
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 750;
   letter-spacing: 0.06em;
   text-align: right;
@@ -777,7 +777,7 @@
 }
 
 .calendar-week__weekday {
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -817,7 +817,7 @@
   justify-content: flex-end;
   padding: 0 8px 0 0;
   color: var(--ink-muted);
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 750;
   letter-spacing: 0.06em;
   text-align: right;
@@ -836,7 +836,7 @@
 }
 
 .calendar-week__allday-item {
-  font-size: 11px;
+  font-size: 10px;
   padding: 2px 6px;
 }
 
@@ -898,7 +898,7 @@
   padding: 7px 6px;
   border-right: 1px solid var(--line);
   color: var(--ink-muted);
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -1021,7 +1021,7 @@
 .calendar-month__chip-time {
   flex: 0 0 auto;
   color: var(--ink-muted);
-  font-size: 11px;
+  font-size: 10px;
   font-variant-numeric: tabular-nums;
   font-weight: 700;
 }
@@ -1040,7 +1040,7 @@
   background: transparent;
   color: var(--ink-muted);
   font: inherit;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 650;
   text-align: left;
   cursor: pointer;
@@ -1081,7 +1081,7 @@
 .calendar-detail__kicker {
   margin: 0;
   color: var(--ink-muted);
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -1347,13 +1347,13 @@
   .calendar-month__more {
     min-height: 24px;
     padding: 0 2px;
-    font-size: 11px;
+    font-size: 10px;
   }
 }
 
 @media (max-width: 359px) {
   .calendar-day-load {
-    font-size: 11px;
+    font-size: 10px;
   }
 
   .calendar-views__button {
@@ -1385,7 +1385,7 @@
 
 .calendar-layers__title {
   color: var(--ink-muted);
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -1479,7 +1479,7 @@
 
 .calendar-layer__form {
   color: var(--ink-muted);
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 600;
 }
 
@@ -1488,7 +1488,7 @@
   border-radius: 999px;
   background: color-mix(in srgb, var(--ink) 7%, transparent);
   color: var(--ink);
-  font-size: 11px;
+  font-size: 10px;
   font-variant-numeric: tabular-nums;
   font-weight: 750;
 }
@@ -1681,7 +1681,7 @@
 .calendar-band__label {
   padding-top: 3px;
   color: var(--ink-muted);
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 750;
   letter-spacing: 0.06em;
   text-align: right;
@@ -1741,7 +1741,7 @@
 .calendar-band__meta {
   flex: 0 0 auto;
   color: var(--ink-muted);
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 650;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -1792,7 +1792,7 @@
 .calendar-marker__time {
   flex: 0 0 auto;
   color: var(--ink-muted);
-  font-size: 11px;
+  font-size: 10px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1901,7 +1901,7 @@
   background: color-mix(in srgb, var(--ink) 3%, transparent);
   color: var(--ink);
   font: inherit;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 650;
   text-align: left;
   text-overflow: ellipsis;
