@@ -21,18 +21,40 @@ const FOLLOW_UP_LABELS: Record<FollowUpKind, string> = {
 
 const dayCount = (days: number) => days === 1 ? '1 day' : `${days} days`;
 
+function recentTimingText(timing: {
+  source: WaitTiming['source'] | PersonWaitTiming['source'];
+  overallNormalDays: number;
+  recentNormalDays: number;
+  recentSampleCount: number;
+  recentUsed: boolean;
+}): string {
+  if (timing.source === 'override') return 'Your setting stays in use.';
+  if (timing.recentSampleCount === 0 && timing.overallNormalDays === timing.recentNormalDays) {
+    return `Recent normal matches overall (${dayCount(timing.recentNormalDays)}).`;
+  }
+  if (timing.overallNormalDays === timing.recentNormalDays) {
+    return `Recent normal ${dayCount(timing.recentNormalDays)} matches overall ${dayCount(timing.overallNormalDays)}.`;
+  }
+  const base = `Recent normal ${dayCount(timing.recentNormalDays)} vs overall ${dayCount(timing.overallNormalDays)}.`;
+  if (timing.recentUsed) return `${base} Recent waits clearly support the change.`;
+  if (timing.recentSampleCount < 3) {
+    return `${base} Only ${timing.recentSampleCount} recent ${timing.recentSampleCount === 1 ? 'wait' : 'waits'}; too little to change the normal.`;
+  }
+  return `${base} The difference is small, so the normal stays at ${dayCount(timing.overallNormalDays)}.`;
+}
+
 function personTimingText(timing: PersonWaitTiming): string {
   if (timing.source === 'override') {
     const learned = timing.sampleCount > 0
       ? ` Learned from ${timing.sampleCount} closed ${timing.sampleCount === 1 ? 'wait' : 'waits'} (range ${timing.rangeMinDays}–${timing.rangeMaxDays} days).`
       : '';
-    return `Your setting for ${timing.name}: ${dayCount(timing.normalDays)}.${learned}`;
+    return `Your setting for ${timing.name}: ${dayCount(timing.normalDays)}.${learned} ${recentTimingText(timing)}`;
   }
   if (timing.source === 'learned') {
     const own = timing.learnedDays != null && timing.learnedDays !== timing.normalDays
-      ? ` Own typical ${dayCount(timing.learnedDays)}, blended with the kind time.`
+      ? ` Own overall typical ${dayCount(timing.learnedDays)}, blended with the kind time.`
       : '';
-    return `Learned from ${timing.sampleCount} closed ${timing.sampleCount === 1 ? 'wait' : 'waits'}: ${dayCount(timing.normalDays)} normal.${own} Range ${timing.rangeMinDays}–${timing.rangeMaxDays} days.${timing.wideVariation ? ' Times vary widely.' : ''}`;
+    return `Learned from ${timing.sampleCount} closed ${timing.sampleCount === 1 ? 'wait' : 'waits'}: ${dayCount(timing.normalDays)} normal.${own} Range ${timing.rangeMinDays}–${timing.rangeMaxDays} days.${timing.wideVariation ? ' Times vary widely.' : ''} ${recentTimingText(timing)}`;
   }
   const kindSource = timing.kindSource === 'default'
     ? 'default, stays quiet'
@@ -42,11 +64,10 @@ function personTimingText(timing: PersonWaitTiming): string {
   const shortHistory = timing.sampleCount > 0
     ? ` Only ${timing.sampleCount} past ${timing.sampleCount === 1 ? 'wait' : 'waits'} for ${timing.name}; not enough for a personal time.`
     : ` No past waits for ${timing.name} yet.`;
-  return `Falls back to kind time: ${dayCount(timing.normalDays)} (${kindSource}).${shortHistory}`;
+  return `Falls back to kind time: ${dayCount(timing.normalDays)} (${kindSource}).${shortHistory} ${recentTimingText(timing)}`;
 }
 
 function timingSourceText(timing: WaitTiming): string {
-  const dayCount = (days: number) => days === 1 ? '1 day' : `${days} days`;
   if (timing.source === 'override') {
     const learned = timing.sampleCount > 0
       ? ` Learned from ${timing.sampleCount} closed ${timing.sampleCount === 1 ? 'wait' : 'waits'} (range ${timing.rangeMinDays}–${timing.rangeMaxDays} days).`
@@ -54,7 +75,7 @@ function timingSourceText(timing: WaitTiming): string {
     return `Your setting: ${dayCount(timing.normalDays)}.${learned}`;
   }
   if (timing.source === 'learned') {
-    return `Learned from ${timing.sampleCount} closed ${timing.sampleCount === 1 ? 'wait' : 'waits'}: ${dayCount(timing.normalDays)} normal, range ${timing.rangeMinDays}–${timing.rangeMaxDays} days.${timing.wideVariation ? ' Times vary widely.' : ''}`;
+    return `Learned from ${timing.sampleCount} closed ${timing.sampleCount === 1 ? 'wait' : 'waits'}: ${dayCount(timing.normalDays)} normal, range ${timing.rangeMinDays}–${timing.rangeMaxDays} days.${timing.wideVariation ? ' Times vary widely.' : ''} ${recentTimingText(timing)}`;
   }
   return `Default: ${dayCount(timing.normalDays)}. No closed history yet.`;
 }
@@ -364,7 +385,7 @@ export default function WaitingPage() {
           <section aria-label="Follow-up timing" style={{ border: '1px solid rgba(127,127,127,0.35)', borderRadius: 10, padding: 16, marginBottom: 28 }}>
             <h2 style={{ fontSize: 20, margin: '0 0 4px' }}>Follow-up timing</h2>
             <p style={{ margin: '0 0 12px', opacity: 0.8 }}>
-              Normal times come from your own closed waits. Set your own time for any kind.
+              Normal times come from your own closed waits. Recent waits count more, and the normal moves only when recent waits clearly agree. Set your own time for any kind.
             </p>
             <div style={{ display: 'grid', gap: 12 }}>
               {(data.timing ?? []).map((timing) => (

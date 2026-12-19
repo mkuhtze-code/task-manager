@@ -1028,3 +1028,239 @@ describe('per-person timing date regressions', () => {
     expect(future.items[0]).toMatchObject({ openDays: -5, late: false, lateLine: null });
   });
 });
+
+type DatedWait = { days: number; closedOn: string };
+
+function datedPersonSamples(kind: WaitKind, person: { key: string; name: string }, entries: DatedWait[]) {
+  return entries.map((entry) => ({
+    kind,
+    days: entry.days,
+    closedOn: entry.closedOn,
+    personKey: person.key,
+    personName: person.name,
+  }));
+}
+
+describe('learning recent pace changes per person', () => {
+  it('moves to a faster recent time when a supplier clearly got faster', () => {
+    const history = datedPersonSamples('email', MORGAN, [
+      { days: 20, closedOn: '2026-02-01' },
+      { days: 21, closedOn: '2026-03-01' },
+      { days: 20, closedOn: '2026-04-01' },
+      { days: 22, closedOn: '2026-05-01' },
+      { days: 5, closedOn: '2026-11-20' },
+      { days: 5, closedOn: '2026-12-01' },
+      { days: 4, closedOn: '2026-12-10' },
+    ]);
+    const result = buildWaitingOn({
+      today: TODAY,
+      records: [
+        record({
+          id: 'wait-morgan-faster-late', title: 'Query to Morgan', kind: 'email', waitingOn: 'Client',
+          person: MORGAN, sinceDate: '2026-12-11', createdAt: '2026-12-11T08:00:00.000Z',
+        }),
+        record({
+          id: 'wait-morgan-faster-early', title: 'Second query to Morgan', kind: 'email', waitingOn: 'Client',
+          person: MORGAN, sinceDate: '2026-12-15', createdAt: '2026-12-15T08:00:00.000Z',
+        }),
+      ],
+      timing: { history },
+    });
+    expect(result.timing.find((item) => item.kind === 'email')).toMatchObject({
+      source: 'learned', normalDays: 5, overallNormalDays: 20, recentNormalDays: 5,
+      recentSampleCount: 3, trend: 'faster', recentUsed: true,
+    });
+    expect(result.personTiming).toEqual([
+      expect.objectContaining({
+        key: MORGAN.key, name: 'Morgan', kind: 'email', source: 'learned',
+        normalDays: 5, learnedDays: 20, overallNormalDays: 20, recentNormalDays: 5,
+        recentSampleCount: 3, trend: 'faster', recentUsed: true,
+      }),
+    ]);
+    const late = result.items.find((item) => item.id === 'wait-morgan-faster-late')!;
+    expect(late).toMatchObject({
+      openDays: 8, late: true, timingBasis: 'person_learned', normalDays: 5,
+      lateLine: 'Open 8 days with Morgan. Normal for Morgan is 5 days. Suggested next step: send a follow-up email.',
+    });
+    const early = result.items.find((item) => item.id === 'wait-morgan-faster-early')!;
+    expect(early).toMatchObject({ openDays: 4, late: false, lateLine: null });
+  });
+
+  it('moves to a slower recent time when a supplier clearly got slower', () => {
+    const history = datedPersonSamples('email', MORGAN, [
+      ...Array.from({ length: 20 }, () => ({ days: 4, closedOn: '2025-06-01' })),
+      { days: 19, closedOn: '2026-11-20' },
+      { days: 20, closedOn: '2026-12-01' },
+      { days: 21, closedOn: '2026-12-10' },
+    ]);
+    const result = buildWaitingOn({
+      today: TODAY,
+      records: [
+        record({
+          id: 'wait-morgan-slower-safe', title: 'Query to Morgan', kind: 'email', waitingOn: 'Client',
+          person: MORGAN, sinceDate: '2026-12-09', createdAt: '2026-12-09T08:00:00.000Z',
+        }),
+        record({
+          id: 'wait-morgan-slower-late', title: 'Second query to Morgan', kind: 'email', waitingOn: 'Client',
+          person: MORGAN, sinceDate: '2026-11-28', createdAt: '2026-11-28T08:00:00.000Z',
+        }),
+      ],
+      timing: { history },
+    });
+    expect(result.timing.find((item) => item.kind === 'email')).toMatchObject({
+      source: 'learned', normalDays: 20, overallNormalDays: 4, recentNormalDays: 20,
+      recentSampleCount: 3, trend: 'slower', recentUsed: true,
+    });
+    expect(result.personTiming).toEqual([
+      expect.objectContaining({
+        key: MORGAN.key, name: 'Morgan', kind: 'email', source: 'learned',
+        normalDays: 20, learnedDays: 4, overallNormalDays: 4, recentNormalDays: 20,
+        recentSampleCount: 3, trend: 'slower', recentUsed: true,
+      }),
+    ]);
+    const safe = result.items.find((item) => item.id === 'wait-morgan-slower-safe')!;
+    expect(safe).toMatchObject({ openDays: 10, late: false, lateLine: null, normalDays: 20 });
+    const late = result.items.find((item) => item.id === 'wait-morgan-slower-late')!;
+    expect(late).toMatchObject({
+      openDays: 21, late: true, timingBasis: 'person_learned', normalDays: 20,
+      lateLine: 'Open 21 days with Morgan. Normal for Morgan is 20 days. Suggested next step: send a follow-up email.',
+    });
+  });
+
+  it('keeps a steady person on the same line when recent and overall agree', () => {
+    const history = datedPersonSamples('email', MORGAN, [
+      { days: 5, closedOn: '2026-11-01' },
+      { days: 6, closedOn: '2026-11-10' },
+      { days: 5, closedOn: '2026-11-20' },
+      { days: 6, closedOn: '2026-11-25' },
+      { days: 5, closedOn: '2026-12-01' },
+      { days: 6, closedOn: '2026-12-10' },
+    ]);
+    const result = buildWaitingOn({
+      today: TODAY,
+      records: [record({
+        id: 'wait-morgan-steady', title: 'Query to Morgan', kind: 'email', waitingOn: 'Client',
+        person: MORGAN, sinceDate: '2026-12-12', createdAt: '2026-12-12T08:00:00.000Z',
+      })],
+      timing: { history },
+    });
+    expect(result.personTiming).toEqual([
+      expect.objectContaining({
+        key: MORGAN.key, kind: 'email', source: 'learned',
+        normalDays: 6, overallNormalDays: 6, recentNormalDays: 6,
+        trend: 'steady', recentUsed: false,
+      }),
+    ]);
+    expect(result.items[0]).toMatchObject({
+      openDays: 7, late: true, normalDays: 6,
+      lateLine: 'Open 7 days with Morgan. Normal for Morgan is 6 days. Suggested next step: send a follow-up email.',
+    });
+  });
+
+  it('does not let one odd very late wait swing the line', () => {
+    const history = datedPersonSamples('email', MORGAN, [
+      { days: 5, closedOn: '2026-11-01' },
+      { days: 5, closedOn: '2026-11-10' },
+      { days: 6, closedOn: '2026-11-20' },
+      { days: 5, closedOn: '2026-12-01' },
+      { days: 60, closedOn: '2026-12-18' },
+    ]);
+    const result = buildWaitingOn({
+      today: TODAY,
+      records: [record({
+        id: 'wait-morgan-odd', title: 'Query to Morgan', kind: 'email', waitingOn: 'Client',
+        person: MORGAN, sinceDate: '2026-12-11', createdAt: '2026-12-11T08:00:00.000Z',
+      })],
+      timing: { history },
+    });
+    expect(result.personTiming).toEqual([
+      expect.objectContaining({
+        key: MORGAN.key, kind: 'email', source: 'learned',
+        normalDays: 6, overallNormalDays: 6, recentNormalDays: 5,
+        recentSampleCount: 5, trend: 'steady', recentUsed: false,
+      }),
+    ]);
+    expect(result.items[0]).toMatchObject({
+      openDays: 8, late: true, normalDays: 6,
+      lateLine: 'Open 8 days with Morgan. Normal for Morgan is 6 days. Suggested next step: send a follow-up email.',
+    });
+  });
+
+  it('does not change the line with only one recent wait beside an old history', () => {
+    const history = datedPersonSamples('email', MORGAN, [
+      ...Array.from({ length: 20 }, () => ({ days: 4, closedOn: '2025-06-01' })),
+      { days: 20, closedOn: '2026-12-10' },
+    ]);
+    const result = buildWaitingOn({
+      today: TODAY,
+      records: [record({
+        id: 'wait-morgan-little-recent', title: 'Query to Morgan', kind: 'email', waitingOn: 'Client',
+        person: MORGAN, sinceDate: '2026-12-13', createdAt: '2026-12-13T08:00:00.000Z',
+      })],
+      timing: { history },
+    });
+    expect(result.personTiming).toEqual([
+      expect.objectContaining({
+        key: MORGAN.key, kind: 'email', source: 'learned',
+        normalDays: 4, overallNormalDays: 4, recentNormalDays: 20,
+        recentSampleCount: 1, trend: 'steady', recentUsed: false,
+      }),
+    ]);
+    expect(result.items[0]).toMatchObject({
+      openDays: 6, late: true, normalDays: 4,
+      lateLine: 'Open 6 days with Morgan. Normal for Morgan is 4 days. Suggested next step: send a follow-up email.',
+    });
+  });
+
+  it('ages recent waits by calendar days across a year boundary and ignores future close dates', () => {
+    const acrossYear = datedPersonSamples('email', MORGAN, [
+      { days: 20, closedOn: '2026-02-01' },
+      { days: 21, closedOn: '2026-03-01' },
+      { days: 20, closedOn: '2026-04-01' },
+      { days: 22, closedOn: '2026-05-01' },
+      { days: 5, closedOn: '2026-12-20' },
+      { days: 5, closedOn: '2026-12-31' },
+      { days: 4, closedOn: '2027-01-05' },
+    ]);
+    const result = buildWaitingOn({
+      today: '2027-01-10',
+      records: [record({
+        id: 'wait-morgan-year-recent', title: 'Query to Morgan', kind: 'email', waitingOn: 'Client',
+        person: MORGAN, sinceDate: '2027-01-02', createdAt: '2027-01-02T08:00:00.000Z',
+      })],
+      timing: { history: acrossYear },
+    });
+    expect(result.personTiming).toEqual([
+      expect.objectContaining({
+        key: MORGAN.key, kind: 'email', source: 'learned',
+        normalDays: 5, overallNormalDays: 20, recentNormalDays: 5,
+        recentSampleCount: 3, trend: 'faster', recentUsed: true,
+      }),
+    ]);
+    expect(result.items[0]).toMatchObject({
+      openDays: 8, late: true, normalDays: 5,
+      lateLine: 'Open 8 days with Morgan. Normal for Morgan is 5 days. Suggested next step: send a follow-up email.',
+    });
+
+    const futureClosed = datedPersonSamples('email', MORGAN, [
+      ...Array.from({ length: 20 }, () => ({ days: 4, closedOn: '2025-06-01' })),
+      { days: 20, closedOn: '2027-02-01' },
+    ]);
+    const future = buildWaitingOn({
+      today: '2026-12-19',
+      records: [record({
+        id: 'wait-morgan-future-close', title: 'Query to Morgan', kind: 'email', waitingOn: 'Client',
+        person: MORGAN, sinceDate: '2026-12-13', createdAt: '2026-12-13T08:00:00.000Z',
+      })],
+      timing: { history: futureClosed },
+    });
+    expect(future.personTiming).toEqual([
+      expect.objectContaining({
+        key: MORGAN.key, kind: 'email', source: 'learned',
+        normalDays: 4, overallNormalDays: 4, recentNormalDays: 4,
+        recentSampleCount: 0, trend: 'steady', recentUsed: false,
+      }),
+    ]);
+    expect(future.items[0]).toMatchObject({ openDays: 6, late: true, normalDays: 4 });
+  });
+});
