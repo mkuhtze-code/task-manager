@@ -158,7 +158,9 @@ test('wide: one rail, one selected lens, reserved capture clearance', async ({ p
   const products = page.locator('nav[aria-label="Products"]');
   await expect(products).toBeVisible();
   await expect(products.getByRole('link', { name: 'Today' })).toHaveAttribute('aria-current', 'page');
-  await expect(products.getByRole('link', { name: 'Incoming' })).toHaveCount(1);
+  await expect(
+    page.locator('.desk-sidebar').getByRole('link', { name: /Incoming/ })
+  ).toHaveCount(1);
   await expect(products.getByRole('link', { name: 'Jobs' })).toHaveCount(1);
 
   const capture = page.locator('[data-testid="surface-capture-primary"]');

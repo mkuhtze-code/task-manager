@@ -321,6 +321,39 @@ test('desktop: quick switcher overlay is portalled to the body and covers the vi
   await expect(page).toHaveScreenshot('quick-switcher-desktop.png');
 });
 
+test('desktop: sidebar has no test Layout control and remembers collapse', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await stubBackend(page);
+  await preparePage(page, 'light');
+  await openToday(page);
+
+  const sidebar = page.locator('.desk-sidebar');
+  await expect(sidebar).toBeVisible();
+  await expect(sidebar.getByText(/Layout/)).toHaveCount(0);
+  await expect(sidebar.getByRole('button', { name: /layout/i })).toHaveCount(0);
+
+  const main = sidebar.getByRole('navigation', { name: 'Products' });
+  await expect(main.getByRole('link', { name: /Today/ })).toBeVisible();
+  await expect(main.getByRole('link', { name: 'Jobs', exact: true })).toBeVisible();
+  await expect(main.getByRole('link', { name: 'Meetings', exact: true })).toBeVisible();
+  await expect(main.getByRole('link', { name: 'Travel', exact: true })).toBeVisible();
+  await expect(sidebar.getByRole('navigation', { name: 'More' }).getByRole('link', { name: /Incoming/ })).toBeVisible();
+  await expect(sidebar.getByRole('navigation', { name: 'Account and settings' }).getByRole('link', { name: 'Account' })).toBeVisible();
+
+  const wide = await sidebar.boundingBox();
+  await sidebar.getByRole('button', { name: 'Collapse sidebar' }).click();
+  await expect(sidebar).toHaveAttribute('data-collapsed', 'true');
+  await expect.poll(async () => (await sidebar.boundingBox())?.width ?? 999).toBeLessThanOrEqual(70);
+  const narrow = await sidebar.boundingBox();
+  expect(narrow!.width).toBeLessThan(wide!.width);
+
+  await page.reload({ waitUntil: 'load' });
+  await page.locator('.desk-sidebar').waitFor();
+  await expect(page.locator('.desk-sidebar')).toHaveAttribute('data-collapsed', 'true');
+  await page.locator('.desk-sidebar').getByRole('button', { name: 'Expand sidebar' }).click();
+  await expect(page.locator('.desk-sidebar')).toHaveAttribute('data-collapsed', 'false');
+});
+
 test('desktop: sidebar fits 800 and 900 heights with ~36px rows and visible Tools', async ({ page }) => {
   await stubBackend(page);
   await preparePage(page, 'light');

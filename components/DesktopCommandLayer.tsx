@@ -23,6 +23,7 @@ const SHORTCUTS: Array<{ keys: string[]; label: string }> = [
   { keys: ['D'], label: 'Complete the focused or next task' },
   { keys: ['S'], label: 'Start or stop the focused task' },
   { keys: ['?'], label: 'Open this shortcut guide' },
+  { keys: ['['], label: 'Collapse or expand the sidebar' },
   { keys: ['Right-click'], label: 'Open a task context menu' },
   { keys: ['Esc'], label: 'Close menus and sheets' },
 ];
@@ -78,6 +79,11 @@ export default function DesktopCommandLayer() {
       if (event.key === '?') {
         event.preventDefault();
         setHelpOpen(true);
+        return;
+      }
+      if (event.key === '[') {
+        event.preventDefault();
+        window.dispatchEvent(new Event('dokkit:toggle-sidebar'));
         return;
       }
       if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
