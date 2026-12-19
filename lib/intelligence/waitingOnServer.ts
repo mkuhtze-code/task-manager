@@ -7,7 +7,7 @@
  */
 
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
-import { buildWaitingOn, calendarDaysBetween, WAIT_KINDS } from '@/lib/intelligence/waitingOn';
+import { buildWaitingOn, calendarDaysBetween, WAIT_KINDS, WAIT_ROUTES } from '@/lib/intelligence/waitingOn';
 import { buildWhatNext } from '@/lib/intelligence/dayIntelligence';
 import { jobNextTask } from '@/lib/jobUtils';
 import type { Task } from '@/lib/taskTypes';
@@ -22,6 +22,8 @@ import type {
   WaitClosureReason,
   WaitDurationSample,
   WaitKind,
+  WaitRoute,
+  WaitRouteOverride,
   WaitingEvidence,
   WaitingOnResult,
   WaitingRecord,
@@ -137,7 +139,7 @@ export async function loadWaitingOn(
 ): Promise<WaitingOnResult> {
   const { today, timeZone } = input;
 
-  const [waitResult, offerResult, assignmentResult, replyResult, openTaskResult, overrideResult, personOverrideResult] = await Promise.all([
+  const [waitResult, offerResult, assignmentResult, replyResult, openTaskResult, overrideResult, personOverrideResult, routeOverrideResult] = await Promise.all([
     supabaseAdmin
       .from('waiting_items')
       .select(WAIT_COLUMNS)
@@ -177,6 +179,10 @@ export async function loadWaitingOn(
       .from('wait_person_timing_overrides')
       .select('person_key,person_name,kind,normal_days')
       .eq('user_id', userId),
+    supabaseAdmin
+      .from('wait_person_route_overrides')
+      .select('person_key,person_name,kind,route')
+      .eq('user_id', userId),
   ]);
 
   if (waitResult.error) throw new Error('Could not read waits: ' + waitResult.error.message);
@@ -206,6 +212,18 @@ export async function loadWaitingOn(
       name: typeof row.person_name === 'string' ? row.person_name.trim() : null,
       kind: row.kind as WaitKind,
       normalDays: row.normal_days,
+    }));
+  const routeOverrideRows = routeOverrideResult.error
+    ? []
+    : (routeOverrideResult.data ?? []) as Array<{ person_key: string; person_name: string; kind: string; route: string }>;
+  const personRouteOverrides: WaitRouteOverride[] = routeOverrideRows
+    .filter((row) => typeof row.person_key === 'string' && row.person_key.trim()
+      && WAIT_KINDS.includes(row.kind as WaitKind) && WAIT_ROUTES.includes(row.route as WaitRoute))
+    .map((row) => ({
+      key: row.person_key.trim(),
+      name: typeof row.person_name === 'string' ? row.person_name.trim() : null,
+      kind: row.kind as WaitKind,
+      route: row.route as WaitRouteOverride['route'],
     }));
 
   const acceptedTaskIds = offerRows
@@ -553,7 +571,7 @@ export async function loadWaitingOn(
     offers,
     assignments,
     evidence,
-    timing: { history, overrides, personOverrides },
+    timing: { history, overrides, personOverrides, personRouteOverrides },
   });
 
   // Persist new evidence closures for recorded waits. The update only touches

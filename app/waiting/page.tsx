@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { authedGet, authedSend } from '@/lib/authedFetch';
 import { useTodayAuth } from '@/hooks/useTodayAuth';
-import type { FollowUpKind, PersonWaitTiming, WaitKind, WaitTiming, WaitingOnResult, WaitingItem } from '@/lib/intelligence/waitingOn';
+import { WAIT_ROUTE_LABELS, type FollowUpKind, type PersonRouteTiming, type PersonWaitTiming, type WaitKind, type WaitRoute, type WaitTiming, type WaitingOnResult, type WaitingItem } from '@/lib/intelligence/waitingOn';
 
 const KIND_LABELS: Record<WaitKind, string> = {
   quote: 'Quote',
@@ -67,6 +67,23 @@ function personTimingText(timing: PersonWaitTiming): string {
   return `Falls back to kind time: ${dayCount(timing.normalDays)} (${kindSource}).${shortHistory} ${recentTimingText(timing)}`;
 }
 
+function routeHabitText(route: WaitRoute, name: string): string {
+  if (route === 'email') return `${name} answers email, not tasks.`;
+  if (route === 'task') return `${name} answers tasks, not email.`;
+  if (route === 'call') return `${name} answers phone calls.`;
+  return `${name} answers meetings.`;
+}
+
+function routePersonText(entry: PersonRouteTiming): string {
+  if (!entry.route || entry.source === 'none') return `No route history yet for ${entry.name}.`;
+  const label = WAIT_ROUTE_LABELS[entry.route];
+  if (entry.source === 'override') return `Your route for ${entry.name}: ${label}.`;
+  if (entry.source === 'learned') {
+    return `Learned from ${entry.sampleCount} closed ${entry.sampleCount === 1 ? 'wait' : 'waits'}: ${label}. ${routeHabitText(entry.route, entry.name)}`;
+  }
+  return `Falls back to the kind route: ${label}. No clear route history for ${entry.name} yet.`;
+}
+
 function timingSourceText(timing: WaitTiming): string {
   if (timing.source === 'override') {
     const learned = timing.sampleCount > 0
@@ -98,6 +115,8 @@ export default function WaitingPage() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [timingDrafts, setTimingDrafts] = useState<Record<string, string>>({});
   const [timingBusy, setTimingBusy] = useState<string | null>(null);
+  const [routeDrafts, setRouteDrafts] = useState<Record<string, string>>({});
+  const [routeBusy, setRouteBusy] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const result = await authedGet<{ waitingOn?: WaitingOnResult; error?: string }>('/api/waits');
@@ -261,13 +280,47 @@ export default function WaitingPage() {
     await load();
   }
 
+  async function savePersonRoute(person: PersonWaitTiming, reset = false) {
+    setError(null);
+    setNotice(null);
+    const draftKey = `route|${person.kind}|${person.key}`;
+    const raw = reset ? null : routeDrafts[draftKey] ?? '';
+    if (!reset && !raw) {
+      setError('Choose a route first.');
+      return;
+    }
+    if (raw && !(raw in WAIT_ROUTE_LABELS)) {
+      setError('Choose email, task, phone call or meeting.');
+      return;
+    }
+    setRouteBusy(draftKey);
+    const result = await authedSend<{ error?: string }>('/api/waits/route', 'PATCH', {
+      kind: person.kind,
+      personKey: person.key,
+      personName: person.name,
+      route: raw,
+    });
+    setRouteBusy(null);
+    if (!result.ok) {
+      setError(result.data.error || 'Could not save this route.');
+      return;
+    }
+    setRouteDrafts((current) => ({ ...current, [draftKey]: '' }));
+    setNotice(reset ? `Route for ${person.name} reset to learned history.` : `Route for ${person.name} saved.`);
+    await load();
+  }
+
   async function copyDraft(item: WaitingItem) {
     if (!item.followUp) return;
     const text = item.followUp.kind === 'email'
       ? `Subject: ${item.followUp.subject}\n\n${item.followUp.body}`
       : item.followUp.kind === 'message'
         ? item.followUp.text
-        : item.followUp.taskText;
+        : item.followUp.kind === 'call'
+          ? item.followUp.callText
+          : item.followUp.kind === 'meeting'
+            ? item.followUp.meetingText
+            : item.followUp.taskText;
     try {
       await navigator.clipboard.writeText(text);
       setCopiedId(item.id);
@@ -276,6 +329,13 @@ export default function WaitingPage() {
       setError('Could not copy the draft. Select the text and copy it.');
     }
   }
+
+  const routeByPersonKind = new Map(
+    (data?.personRouteTiming ?? []).map((entry) => [`${entry.key}|${entry.kind}`, entry]),
+  );
+  const kindRouteByKind = new Map(
+    (data?.routeTiming ?? []).map((entry) => [entry.kind, entry]),
+  );
 
   return (
     <main style={{ maxWidth: 860, margin: '0 auto', padding: '24px 16px 64px' }}>
@@ -323,6 +383,10 @@ export default function WaitingPage() {
                           </>
                         ) : item.followUp.kind === 'message' ? (
                           <p style={{ margin: '6px 0 8px' }}>{item.followUp.text}</p>
+                        ) : item.followUp.kind === 'call' ? (
+                          <p style={{ margin: '6px 0 8px' }}>{item.followUp.callText}</p>
+                        ) : item.followUp.kind === 'meeting' ? (
+                          <p style={{ margin: '6px 0 8px' }}>{item.followUp.meetingText}</p>
                         ) : (
                           <p style={{ margin: '6px 0 8px' }}>{item.followUp.taskText}</p>
                         )}
@@ -336,7 +400,7 @@ export default function WaitingPage() {
                             </button>
                           ) : (
                             <button type="button" onClick={() => void copyDraft(item)}>
-                              {copiedId === item.id ? 'Copied' : 'Copy draft'}
+                              {copiedId === item.id ? 'Copied' : item.followUp.kind === 'call' || item.followUp.kind === 'meeting' ? 'Copy suggestion' : 'Copy draft'}
                             </button>
                           )}
                         </div>
@@ -392,6 +456,11 @@ export default function WaitingPage() {
                 <div key={timing.kind} style={{ borderTop: '1px solid rgba(127,127,127,0.2)', paddingTop: 10 }}>
                   <p style={{ margin: '0 0 6px', fontWeight: 600 }}>{timing.label}</p>
                   <p style={{ margin: '0 0 8px', opacity: 0.8 }}>{timingSourceText(timing)}</p>
+                  <p style={{ margin: '0 0 8px', opacity: 0.8 }}>
+                    {kindRouteByKind.get(timing.kind)?.route
+                      ? `Route that closed waits like this: ${WAIT_ROUTE_LABELS[kindRouteByKind.get(timing.kind)!.route!]}.`
+                      : 'No route history for this kind yet.'}
+                  </p>
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                     <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                       Normal days
@@ -428,10 +497,38 @@ export default function WaitingPage() {
                 <div style={{ display: 'grid', gap: 12 }}>
                   {(data.personTiming ?? []).map((timing) => {
                     const draftKey = `person|${timing.kind}|${timing.key}`;
+                    const routeDraftKey = `route|${timing.kind}|${timing.key}`;
+                    const routeEntry = routeByPersonKind.get(`${timing.key}|${timing.kind}`);
                     return (
                       <div key={draftKey} style={{ borderTop: '1px solid rgba(127,127,127,0.2)', paddingTop: 10 }}>
                         <p style={{ margin: '0 0 6px', fontWeight: 600 }}>{timing.name} · {timing.kindLabel}</p>
                         <p style={{ margin: '0 0 8px', opacity: 0.8 }}>{personTimingText(timing)}</p>
+                        <p style={{ margin: '0 0 8px', opacity: 0.8 }}>
+                          {routeEntry ? routePersonText(routeEntry) : `No route history yet for ${timing.name}.`}
+                        </p>
+                        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8 }}>
+                          <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                            Route
+                            <select
+                              aria-label={`Route for ${timing.name} (${timing.kindLabel})`}
+                              value={routeDrafts[routeDraftKey] ?? ''}
+                              onChange={(event) => setRouteDrafts((current) => ({ ...current, [routeDraftKey]: event.target.value }))}
+                            >
+                              <option value="">Choose a route</option>
+                              {(Object.keys(WAIT_ROUTE_LABELS) as WaitRoute[]).map((route) => (
+                                <option key={route} value={route}>{WAIT_ROUTE_LABELS[route]}</option>
+                              ))}
+                            </select>
+                          </label>
+                          <button type="button" onClick={() => void savePersonRoute(timing)} disabled={routeBusy === routeDraftKey}>
+                            {routeBusy === routeDraftKey ? 'Saving…' : 'Save route'}
+                          </button>
+                          {routeEntry?.source === 'override' ? (
+                            <button type="button" onClick={() => void savePersonRoute(timing, true)} disabled={routeBusy === routeDraftKey}>
+                              Use learned route
+                            </button>
+                          ) : null}
+                        </div>
                         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                           <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                             Normal days
