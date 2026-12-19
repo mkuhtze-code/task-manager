@@ -54,9 +54,12 @@ describe('parseThought', () => {
   });
 
   it('parses a future weekday name', () => {
-    // Friday 2026-09-04 → next Monday is 2026-09-07
+    // Friday 2026-09-04 → Monday is 2026-09-07, and "next Monday" is the
+    // Monday of the following Monday–Sunday week, aligned with speech capture.
     expect(parseThought('meet on monday', TODAY).date).toBe('2026-09-07');
-    expect(parseThought('meet next monday', TODAY).date).toBe('2026-09-14');
+    expect(parseThought('meet next monday', TODAY).date).toBe('2026-09-07');
+    expect(parseThought('meet monday week', TODAY).date).toBe('2026-09-07');
+    expect(parseThought('meet friday week', TODAY).date).toBe('2026-09-11');
   });
 
   it('recognises road-type location phrases', () => {

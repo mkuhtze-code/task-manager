@@ -3,6 +3,7 @@
  * Does not call LLMs. Prefer preserving meaning over aggressive cleanup.
  */
 
+import { findNzDateTimes } from '@/lib/capture/nzDateTime';
 import type {
   Confidence,
   CorrectionSpan,
@@ -382,7 +383,7 @@ export function extractTemporals(text: string, todayIso?: string): TemporalRefer
   }
   // A vague modifier owns the whole phrase; do not also emit a more precise
   // "next week" anchor that would suppress it during overlap deduplication.
-  if (/\bnext\s+week\b/.test(lower) && !/\bsometime\s+next\s+week\b/.test(lower)) {
+  if (/\bnext\s+week\b/.test(lower) && !/\b(?:sometime\s+next\s+week|next\s+week\s+some\s*time)\b/.test(lower) && !/\bearly\s+next\s+week\b/.test(lower)) {
     const d = new Date(today);
     d.setDate(d.getDate() + 7);
     push('next week', 'relative_week', d, 'medium');
@@ -441,6 +442,31 @@ export function extractTemporals(text: string, todayIso?: string): TemporalRefer
       push(`next ${name}`, 'weekday', nextWeekday(today, i, true), 'high');
     } else if (plainRe.test(lower)) {
       push(name, 'weekday', nextWeekday(today, i, false), 'medium');
+    }
+  }
+
+  // Shared NZ parser adds wider phrases ("tomorrow arvo", "Thursday week",
+  // "the 12th", "in a fortnight", "after smoko", "Monday morning",
+  // "next week some time", "before the 20th") without inventing dates.
+  if (todayIso) {
+    const existingRaws = new Set(refs.map((ref) => ref.raw.toLowerCase()));
+    for (const mention of findNzDateTimes(text, todayIso)) {
+      const raw = mention.raw.toLowerCase();
+      if (existingRaws.has(raw)) continue;
+      // Existing specific refs keep their own wording (for example "end of the month"
+      // next to "end of month"); overlapping phrases are deduped below.
+      refs.push({
+        raw,
+        kind: mention.kind === 'tomorrow' ? 'tomorrow'
+          : mention.kind === 'today' ? 'today'
+            : mention.kind === 'yesterday' ? 'yesterday'
+              : mention.kind,
+        resolvedDate: mention.date,
+        resolvedTime: mention.time,
+        isCorrection: false,
+        confidence: mention.confidence,
+      });
+      existingRaws.add(raw);
     }
   }
 

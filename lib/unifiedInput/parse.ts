@@ -11,6 +11,7 @@
 // "Call the dentist" is left untouched.
 
 import { localDateStr, parseClockText, to24Hour } from '@/lib/timeFormat';
+import { findNzDateTimes, type NzTemporalMention } from '@/lib/capture/nzDateTime';
 
 export type ParsedClock = {
   hour: number; // 0–23
@@ -240,8 +241,54 @@ export function parseThought(raw: string, today: string = localDateStr(new Date(
   let date: string | null = null;
   let time: ParsedClock | null = null;
 
+  // One shared NZ date/time parser for every relative, weekday, day-part and
+  // calendar-day phrase. Only resolved spans are consumed; a vague phrase
+  // ("next week some time") stays in the owner's wording with no invented date.
+  const dateMentions = findNzDateTimes(working, today).filter((mention) =>
+    !!mention.date || !!mention.time
+  );
+  const mentionByStart = new Map<number, NzTemporalMention>();
+  for (const mention of dateMentions) {
+    if (!mentionByStart.has(mention.start)) mentionByStart.set(mention.start, mention);
+  }
+
   let i = 0;
   while (i < working.length) {
+    const dateMention = mentionByStart.get(i);
+    if (dateMention) {
+      const negation = working.slice(0, i).match(/\b(?:not|rather than|instead of)\s+(?:on\s+)?$/i);
+      if (negation) {
+        const suffix = working.slice(dateMention.end).match(/^\s+(?:necessarily|specifically|though|maybe)\b/i);
+        const end = dateMention.end + (suffix?.[0].length ?? 0);
+        consumed.push({ start: i - negation[0].length, end });
+        i = end;
+        continue;
+      }
+      if (date === null && dateMention.date) {
+        date = dateMention.date;
+        consumed.push({ start: dateMention.start, end: dateMention.end });
+        // Consume a leading "on" / "next" / "this" only when the shared
+        // mention did not already include it.
+        const before = working.slice(0, i).match(/(\s+(?:on|next|this))\s*$/i);
+        if (before) consumed.push({ start: i - before[1].length, end: i });
+      }
+      if (dateMention.time && time === null) {
+        const hour = Number(dateMention.time.slice(0, 2));
+        const minute = Number(dateMention.time.slice(3, 5));
+        if (Number.isFinite(hour) && Number.isFinite(minute)) {
+          time = {
+            hour,
+            minute,
+            label: `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`,
+          };
+        }
+      }
+      if (!consumed.some((span) => span.start === dateMention.start)) {
+        consumed.push({ start: dateMention.start, end: dateMention.end });
+      }
+      i = dateMention.end;
+      continue;
+    }
     // Try a clock token at this offset. A bare hour is a clock only after a
     // time preposition: "at 9", "before 9", "by 9". Plain numbers in task
     // text ("order 9 screws") stay untouched.
@@ -260,31 +307,6 @@ export function parseThought(raw: string, today: string = localDateStr(new Date(
         }
       }
       i += clock.token.length;
-      continue;
-    }
-
-    // Try a date word at this offset.
-    const lower = working.slice(i);
-    const dateMatch = matchDateWord(lower, today);
-    if (dateMatch) {
-      const negation = working.slice(0, i).match(/\b(?:not|rather than|instead of)\s+(?:on\s+)?$/i);
-      if (negation) {
-        const suffix = working.slice(i + dateMatch.matchLength).match(/^\s+(?:necessarily|specifically|though|maybe)\b/i);
-        const end = i + dateMatch.matchLength + (suffix?.[0].length ?? 0);
-        consumed.push({ start: i - negation[0].length, end });
-        i = end;
-        continue;
-      }
-      if (date === null) {
-        date = dateMatch.date;
-        consumed.push({ start: i, end: i + dateMatch.matchLength });
-        // Consume a leading "on" / "next" / "this".
-        const before = working.slice(0, i).match(/(\s+(?:on|next|this))\s*$/i);
-        if (before) {
-          consumed.push({ start: i - before[1].length, end: i });
-        }
-      }
-      i += dateMatch.matchLength;
       continue;
     }
 
@@ -386,11 +408,9 @@ function stripDateTimeTokens(slice: string, today: string): string {
       out = from.slice(clock.token.length);
       continue;
     }
-    const onDate = from.match(/^(?:on|next|this)\s+/i);
-    const dateFrom = onDate ? from.slice(onDate[0].length) : from;
-    const dateMatch = matchDateWord(dateFrom, today);
-    if (dateMatch) {
-      out = dateFrom.slice(dateMatch.matchLength);
+    const mention = findNzDateTimes(from, today)[0];
+    if (mention && mention.start === 0 && (mention.date || mention.time)) {
+      out = from.slice(mention.end);
       continue;
     }
     // No more leading date/time — return what remains (may still have leading space)

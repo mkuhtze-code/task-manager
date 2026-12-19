@@ -42,6 +42,8 @@ function nextFriday(today: string): string {
 export function resolveCaptureDueDate(text: string, parsedDate: string | null | undefined, today: string): string | null {
   if (extractEncounterConditionText(text)) return null;
   if (parsedDate) return parsedDate;
+  // A vague period phrase must never be turned into an invented date.
+  if (/\b(?:some\s*time\s+next\s+week|next\s+week\s+some\s*time|early\s+next\s+week|next\s+month|this\s+week)\b/i.test(text)) return null;
   if (/\bnext\s+week(?:'s)?\b/i.test(text)) return nextWeekMonday(today);
   if (/\bbefore\s+the\s+weekend\b/i.test(text)) return nextFriday(today);
   return null;
@@ -81,11 +83,17 @@ export function hasStrongJobNameMatch(summary: string, jobName: string): boolean
 export function stripAppliedCaptureTemporalPhrase(title: string, source: string, dateApplied: boolean): string {
   if (!dateApplied) return title.trim();
   const temporalPatterns = [
-    /\b(?:tomorrow(?:\s+(?:morning|afternoon|evening))?|today(?:\s+(?:morning|afternoon|evening))?|tonight|this\s+(?:morning|afternoon|evening|weekend)|next\s+week(?:'s)?|before\s+the\s+weekend)\b/ig,
-    /\bby\s+(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b/ig,
-    /\bnext\s+(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)(?:\s+(?:morning|afternoon|evening))?\b/ig,
+    /\b(?:tomorrow|today)\s+(?:morning|afternoon|evening|arvo)\b/ig,
+    /\b(?:tomorrow(?:\s+(?:morning|afternoon|evening))?|today(?:\s+(?:morning|afternoon|evening))?|tonight|this\s+(?:morning|afternoon|evening|arvo|weekend)|after\s+smoko|next\s+week(?:'s)?|before\s+the\s+weekend)\b/ig,
+    /\bby\s+(?:the\s+)?(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|tomorrow|today|\d{1,2}(?:st|nd|rd|th))\b/ig,
+    /\bbefore\s+(?:the\s+)?(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|tomorrow|today|\d{1,2}(?:st|nd|rd|th))\b/ig,
+    /\bnext\s+(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)(?:\s+(?:morning|afternoon|evening|arvo))?\b/ig,
+    /\b(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\s+(?:morning|afternoon|evening|arvo|week)\b/ig,
+    /\b(?:the\s+)?\d{1,2}(?:st|nd|rd|th)\b/ig,
+    /\bend\s+of\s+(?:the\s+)?(?:week|month)\b/ig,
+    /\bin\s+(?:a\s+)?fortnight(?:'s)?\b/ig,
     /\b(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b/ig,
-    /\bon\s+(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)(?:\s+(?:morning|afternoon|evening))?\b/ig,
+    /\bon\s+(?:the\s+)?(?:\d{1,2}(?:st|nd|rd|th)|(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)(?:\s+(?:morning|afternoon|evening|arvo))?)\b/ig,
     /\b(?:at|for)\s+\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)(?:\s+(?:on\s+)?(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday))?\b/ig,
     /\b(?:at|before|by)\s+(?:[01]?\d|2[0-3])(?::\d{2})?\b/ig,
     /\b(?:at\s+)?\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)\s+(?:on\s+)?(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b/ig,

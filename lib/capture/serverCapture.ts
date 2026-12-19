@@ -13,6 +13,8 @@ import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { interpretCapture } from './interpret';
 import type { CaptureInterpretation, CaptureProposalItem } from './proposal';
 import { jobCodesFromName, type CaptureGraphContext } from './resolve';
+import { findNzDateTimes } from './nzDateTime';
+import { hasFreeTextAction } from './freeTextParser';
 import type { CaptureSpeechCorrectionEntry } from './speechDictionary';
 import { applyListAppendAttachment, listAppendCandidates, parseListAppendWording } from './listAppend';
 import {
@@ -190,22 +192,12 @@ export function interpretServerCapture(input: {
       const tokens = segmentNorm.split(' ').filter((token) => token.length >= 4);
       const alreadyCovered = covered.some((source) => source.includes(segmentNorm) || (tokens.length > 0 && tokens.filter((token) => source.includes(token)).length / tokens.length >= 0.6));
       if (alreadyCovered) continue;
-      if (!/\b(?:remind|call|email|send|measure|order|buy|pick\s+up|collect|check|submit|prepare|invoice|claim|chase|follow\s+up|book|schedule|fix|service|clean)\b/i.test(segment)) continue;
-      let recovered = interpretCapture({
+      if (!hasFreeTextAction(segment, input.todayIso) &&
+          !/\b(?:remind|measure|variation\s+claim)\b/i.test(segment)) continue;
+      const recovered = interpretCapture({
         text: segment, source: 'text', todayIso: input.todayIso, userId: input.userId,
         lexicon: captureLexicon(graph), acceptedCorrections: input.context.acceptedCorrections, learnedEvidence: input.context.learnedEvidence,
       }).proposals.filter((proposal) => !isNoise(proposal));
-      if (!recovered.length && /\bvariation claim\b/i.test(segment)) {
-        const base = new Date(input.todayIso + 'T12:00:00Z');
-        const daysToFriday = (5 - base.getUTCDay() + 7) % 7;
-        base.setUTCDate(base.getUTCDate() + (daysToFriday === 0 ? 0 : daysToFriday));
-        recovered = [{
-          proposalId: 'recovered-' + proposals.length, operation: 'create', summary: segment,
-          sourceText: segment, surfaceDate: null, dueDate: base.toISOString().slice(0, 10),
-          intendedTime: null, timeRole: 'deadline', estimateMins: null, jobId: null,
-          locationText: null, blocked: false, selected: true, status: 'pending', confidence: 0.7,
-        }];
-      }
       for (const proposal of recovered) {
         const key = norm(proposal.summary);
         if (!key || proposals.some((existing) => norm(existing.summary) === key)) continue;
@@ -215,31 +207,63 @@ export function interpretServerCapture(input: {
     }
   }
   // Fields belong to the clause that states them. Clear a carried clock or
-  // date when this item's own words contain neither.
+  // date when this item's own words contain neither. Both cues use the shared
+  // NZ date/time parser so MCP and email match typed Capture.
   const clockCue = /\b\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)\b|\b\d{1,2}:\d{2}\b/i;
-  const dateCue = /\b(?:today|tomorrow|tonight|yesterday|monday|tuesday|wednesday|thursday|friday|saturday|sunday|next\s+week|this\s+week|end\s+of\s+(?:the\s+)?week|on\s+the\s+\d{1,2}|by\s+(?:the\s+)?\d{1,2}|\d{1,2}(?:st|nd|rd|th))\b/i;
+  const hasTemporalCue = (value: string) => findNzDateTimes(value, input.todayIso).length > 0;
   proposals = proposals.map((proposal) => {
     if (proposal.meetingKind) return proposal;
     const local = (proposal.sourceText ?? '') + ' ' + proposal.summary;
     const next = { ...proposal };
-    if (next.intendedTime && !clockCue.test(local)) next.intendedTime = null;
-    if (!dateCue.test(local)) {
+    if (next.intendedTime && !clockCue.test(local) && !findNzDateTimes(local, input.todayIso).some((item) => item.time)) next.intendedTime = null;
+    if (!hasTemporalCue(local)) {
       next.surfaceDate = null;
       next.dueDate = null;
     }
     return next;
   });
-  // One clear Job named anywhere in the capture links to every new item.
-  const mentionedJobs = graph.jobs.filter((job) =>
-    [job.name, ...(job.aliases ?? [])].some((label) => {
-      const needle = label.trim().toLocaleLowerCase();
-      return needle.length >= 3 && input.text.toLocaleLowerCase().includes(needle);
-    }),
-  );
+  // One clear job named anywhere in the capture links every new item. Matching
+  // is by whole normalized token sequence (name, alias, client or job code), so
+  // "12" never matches "120", "St" never matches "Street", and short names do
+  // not steal an unrelated capture.
+  const tokensOf = (value: string) => value
+    .normalize('NFKC')
+    .toLocaleLowerCase()
+    .replace(/[’']/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  const textTokens = tokensOf(input.text);
+  const containsTokens = (phraseTokens: string[]) => {
+    if (phraseTokens.length === 0) return false;
+    for (let start = 0; start <= textTokens.length - phraseTokens.length; start += 1) {
+      if (phraseTokens.every((token, offset) => textTokens[start + offset] === token)) return true;
+    }
+    return false;
+  };
+  const jobMentioned = (job: CaptureGraphContext['jobs'][number]) => {
+    const labels = [job.name, ...(job.aliases ?? []), ...(job.client ? [job.client] : [])]
+      .map(tokensOf)
+      .filter((tokens) => tokens.length > 0);
+    for (const tokens of labels) {
+      const joined = tokens.join('');
+      // Short word labels are too ambiguous for auto-linking; numeric codes
+      // still link when the whole code token matches exactly.
+      if (!/\d/.test(joined) && joined.length < 3) continue;
+      if (joined.length < 2) continue;
+      if (containsTokens(tokens)) return true;
+    }
+    const codes = [...(job.codes ?? []), ...jobCodesFromName(job.name)]
+      .map(tokensOf)
+      .filter((tokens) => tokens.length > 0 && tokens.join('').length >= 2);
+    return codes.some((tokens) => containsTokens(tokens));
+  };
+  const mentionedJobs = graph.jobs.filter(jobMentioned);
   if (mentionedJobs.length === 1) {
     const jobId = mentionedJobs[0].id;
     proposals = proposals.map((proposal) =>
-      proposal.operation === 'create' && !proposal.jobId && !proposal.subtaskParentTaskId
+      proposal.operation === 'create' && !proposal.subtaskParentTaskId
         ? { ...proposal, jobId }
         : proposal,
     );

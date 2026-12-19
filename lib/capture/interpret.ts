@@ -17,6 +17,7 @@ import { fromSpeechInterpretation } from '@/lib/semantic-contract/adapters';
 import { ACTION_VERB_SOURCE_INNER } from '@/lib/speech/verbs';
 import {
   speechResultToCaptureInterpretation,
+  createFreeTextActionProposal,
   createMaterialsOrderFallbackProposal,
   situationalDayAnchorToCaptureProposal,
   contextualAnchorToCaptureProposal,
@@ -26,6 +27,8 @@ import {
 } from './proposal';
 import { assembleDayPlanProposals } from './dayPlanAssembly';
 import { applyCaptureMeetingProposals } from './meetingIntent';
+import { findFreeTextActions } from './freeTextParser';
+import { localDateStr } from '@/lib/timeFormat';
 import {
   applyLearnedLexicon,
   buildLearnedLexicon,
@@ -656,6 +659,67 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
     },
   });
   actionProposals.push(...uncoveredActionProposals);
+
+  // General free-text parser recovery. Existing speech/semantic proposals win;
+  // this adds only clear action clauses that no proposal covers yet. The raw
+  // draft fallback still keeps every dump even when no clause is clear.
+  const parsedToday = input.todayIso ?? localDateStr(new Date());
+  // Never let the free-text parser override a deliberate ambiguity gate when
+  // every existing proposal is blocked (for example a bare pronoun revision).
+  const parserRecoveryAllowed = !(actionProposals.length > 0 && actionProposals.every((proposal) => proposal.blocked)) &&
+    // Source spans prove which clause each existing proposal owns. Without
+    // them (for example an injected speech result), adding another clause
+    // could double-create work; leave the supplied proposals intact.
+    (actionProposals.length === 0 || actionProposals.some((proposal) => !!proposal.sourceText?.trim()));
+  for (const parsedAction of parserRecoveryAllowed ? findFreeTextActions(compilerText, parsedToday) : []) {
+    const parsedKey = normalizeCaptureSourceSpan(parsedAction.summary);
+    const parsedTokens = new Set(parsedKey.split(' ').filter((token) => token.length >= 3));
+    const covered = actionProposals.some((proposal) => {
+      const existing = normalizeCaptureSourceSpan(
+        [proposal.summary, proposal.sourceText ?? '', String(proposal.legacyFields?.objectText ?? '')].join(' '),
+      );
+      const existingSummary = normalizeCaptureSourceSpan(proposal.summary);
+      if (existingSummary === parsedKey) return true;
+      const sourceKey = normalizeCaptureSourceSpan(parsedAction.sourceText);
+      const existingSource = normalizeCaptureSourceSpan(proposal.sourceText ?? '');
+      if (sourceKey && existingSource && (existingSource.includes(sourceKey) || sourceKey.includes(existingSource))) return true;
+      const existingTokens = new Set(existing.split(' ').filter((token) => token.length >= 3));
+      if (parsedTokens.size === 0 || existingTokens.size === 0) return false;
+      let shared = 0;
+      parsedTokens.forEach((token) => { if (existingTokens.has(token)) shared += 1; });
+      return shared / parsedTokens.size >= 0.6;
+    });
+    if (covered) continue;
+    // Also skip when every meaningful word of the parsed action is already
+    // represented across the existing proposals (e.g. a fused "either X or Y"
+    // clause beside the two existing conditional acts).
+    if (parsedTokens.size > 0) {
+      const allExistingTokens = new Set<string>();
+      for (const proposal of actionProposals) {
+        for (const token of normalizeCaptureSourceSpan(
+          [proposal.summary, proposal.sourceText ?? '', String(proposal.legacyFields?.objectText ?? '')].join(' '),
+        ).split(' ')) {
+          if (token.length >= 3) allExistingTokens.add(token);
+        }
+      }
+      let allShared = true;
+      parsedTokens.forEach((token) => { if (!allExistingTokens.has(token)) allShared = false; });
+      if (allShared) continue;
+    }
+    const proposal = createFreeTextActionProposal({
+      sourceText: parsedAction.sourceText,
+      title: parsedAction.summary,
+      actionVerb: parsedAction.actionVerb,
+      objectText: parsedAction.objectText,
+      temporalRaw: parsedAction.temporalRaw,
+      todayIso: parsedToday,
+      schedule: input.schedule ?? null,
+      learnedTimePhrases: input.learnedTimePhrases ?? null,
+      confidence: parsedAction.confidence,
+    });
+    if (!proposal.summary) continue;
+    actionProposals.push(proposal);
+  }
 
   const contextualAnchors = semanticActs
     .filter((act) => !mappedActIds.has(act.id))

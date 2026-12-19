@@ -55,6 +55,10 @@ export async function stageInboundEmail(
   // actions, or without a meaningful subject, Capture's own concise summary
   // from the cleaned request stays in place.
   const canUseEmailTitle = resolved.length === 1 && meaningfulSubject;
+  // Info keeps the short clean summary (or the clean authored body when no
+  // summary could be made). Footer/trailer text was already removed by
+  // parseInboundEmail, so informational junk never reaches Info.
+  const emailInfo = (parsed.summary || parsed.authoredText).slice(0, 2000);
   const proposals = resolved.map((p) => {
     const emailTriage = p.sourceText?.trim() ? classifyEmailAct(p.sourceText) : {
       intent: 'unclear' as const, responsibility: 'unclear' as const, confidence: 0.2,
@@ -63,7 +67,7 @@ export async function stageInboundEmail(
     return {
       ...p,
       ...(canUseEmailTitle && parsed.title ? { summary: parsed.title } : {}),
-      info: parsed.summary,
+      info: emailInfo,
       jobName: p.jobId ? graph.jobs.find((j) => j.id === p.jobId)?.name ?? null : null,
       // External commitments, completed updates, questions and FYI content are
       // visible for context but are never preselected as work owned by the user.

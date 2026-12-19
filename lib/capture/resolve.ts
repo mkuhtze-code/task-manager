@@ -119,16 +119,23 @@ function jobCodeMatches(source: string, job: CaptureGraphJob): boolean {
   const padded = ` ${normalize(source)} `;
   return codes.some((code) => {
     const normalized = normalize(code);
+    // A one-character numeric code would match almost any capture.
+    if (normalized.replace(/\s+/g, '').length < 2) return false;
     return !!normalized && padded.includes(` ${normalized} `);
   });
 }
 
 function jobLabelMatches(source: string, label: string): boolean {
+  const normalizedLabel = normalize(label);
+  const joined = normalizedLabel.replace(/\s+/g, '');
+  // Very short word labels are ambiguous; numeric codes have their own exact
+  // token matcher. Require at least three characters for word labels.
+  if (!/\d/.test(joined) && joined.length < 3) return false;
   if (phraseMatches(source, label)) return true;
 
   // Speakers often use the distinctive first word of a saved job name
   // ("Mellons" for "Mellons Bay", "Riverside" for "Riverside Apartments").
-  const distinctive = normalize(label).split(' ').find((token) =>
+  const distinctive = normalizedLabel.split(' ').find((token) =>
     token.length >= 5 && !['project', 'service', 'works'].includes(token)
   );
   return !!distinctive && normalize(source).split(' ').includes(distinctive);
@@ -215,12 +222,22 @@ function nearestScopedJob(
     rawLower.lastIndexOf(';', proposalStart),
     rawLower.lastIndexOf('\n', proposalStart),
   ) + 1;
+  const boundaryIndex = (needle: string, from: number): number => {
+    let index = rawLower.indexOf(needle, from);
+    while (index >= 0) {
+      const before = index === 0 ? '' : rawLower[index - 1];
+      const after = rawLower[index + needle.length] ?? '';
+      if (!/[a-z0-9]/.test(before) && !/[a-z0-9]/.test(after)) return index;
+      index = rawLower.indexOf(needle, index + 1);
+    }
+    return -1;
+  };
   const matches: Array<{ id: string; index: number }> = [];
   for (const job of context.jobs) {
     for (const label of [job.name, ...(job.aliases ?? [])]) {
-      const needle = label.toLocaleLowerCase();
-      if (!needle) continue;
-      let index = rawLower.indexOf(needle);
+      const needle = label.toLocaleLowerCase().trim();
+      if (!needle || needle.replace(/[^a-z0-9]/g, '').length < 3) continue;
+      let index = boundaryIndex(needle, sentenceStart);
       while (index >= sentenceStart && index < proposalStart) {
         const gap = rawText.slice(index + needle.length, proposalStart);
         const prefix = rawLower.slice(Math.max(sentenceStart, index - 16), index);
@@ -234,7 +251,7 @@ function nearestScopedJob(
         ) {
           matches.push({ id: job.id, index });
         }
-        index = rawLower.indexOf(needle, index + needle.length);
+        index = boundaryIndex(needle, index + needle.length);
       }
     }
   }
