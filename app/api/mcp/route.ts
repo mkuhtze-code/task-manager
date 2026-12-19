@@ -24,6 +24,7 @@ import { createTravelRecord, listTravelRecords, reviseTravelRecord } from '@/lib
 import { assessTravelDisruptionRecovery, createTravelDisruption, listTravelDisruptions, updateTravelDisruptionStatus } from '@/lib/travel/travelDisruptionOperations';
 import { TRAVEL_DISRUPTION_STATUSES, type TravelDisruptionStatus } from '@/lib/travel/travelDisruptionLifecycle';
 import { appendTaskNote, cancelMeeting, deleteAgentTask, listJobs, listTrips, readJob, readMeeting, readTask, readTrip, readWeek, reopenTask, rescheduleMeeting, searchMeetings, searchTasks, setJobLifecycle, setTaskStatus, suggestTaskReschedule, undoAgentTaskDelete, workspaceTimeZone } from '@/lib/operations/mcpExpansion';
+import { loadWaitingOn } from '@/lib/intelligence/waitingOnServer';
 import { GET as assessMobilityDay } from '@/app/api/mobility/day-assessment/route';
 
 export const runtime = 'nodejs';
@@ -91,6 +92,7 @@ const tools: McpTool[] = [
   { name: 'dokkit_read_week', requiredScope: 'today:read', description: 'Read seven workspace-local days grouped by date. Includes only domains the token can read; missing scopes are marked unavailable. Read-only.', inputSchema: { type: 'object', properties: { startDate: { type: 'string' }, timeZone: { type: 'string' } }, required: ['startDate'], additionalProperties: false } },
   { name: 'dokkit_read_day_compact', requiredScope: 'today:read', description: 'Read a compact day view with capacity, fixed commitments, main open work and warnings using the workspace time zone. Read-only.', inputSchema: { type: 'object', properties: { date: { type: 'string' }, timeZone: { type: 'string' } }, required: ['date'], additionalProperties: false } },
   { name: 'dokkit_what_next', requiredScope: 'today:read', description: 'Read the shared what-next pick for a workspace-local day, with one plain reason line. Uses the same ranking and real day state as Today and dokkit_read_day. Says plainly when there is nothing worth doing. No model call and no write.', inputSchema: { type: 'object', properties: { date: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' }, timeZone: { type: 'string' } }, additionalProperties: false } },
+  { name: 'dokkit_waiting_on', requiredScope: 'today:read', description: 'Read what is waiting on someone else, using the same plain lines and follow-up suggestions as the Waiting screen. Shows recorded waits and real task offers or handed-over team work that is still open. Never invents a date or a time limit; follow-up is suggested only when a stored follow-up date is due. No model call and no write.', inputSchema: { type: 'object', properties: { date: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' }, timeZone: { type: 'string' } }, additionalProperties: false } },
   { name: 'dokkit_suggest_reschedule', requiredScope: 'tasks:read', description: 'Suggest when one open Task could move, using the shared NZ date parser and the same working hours, meetings, blocks and travel as the app. Handles phrases like "push to tomorrow", "move to next week", "after this job" and "before the 20th". Read-only; it shows any clash and never changes the Task. The owner confirms the change.', inputSchema: { type: 'object', properties: { taskId: { type: 'string' }, phrase: { type: 'string', minLength: 1, maxLength: 300 }, timeZone: { type: 'string' } }, required: ['taskId','phrase'], additionalProperties: false } },
   { name: 'dokkit_list_trips', requiredScope: 'travel:read', description: 'List Trips without a required date range. Read-only; no booking changes.', inputSchema: { type: 'object', properties: { limit: { type: 'integer', minimum: 1, maximum: 100 } }, additionalProperties: false } },
   { name: 'dokkit_read_trip', requiredScope: 'travel:read', description: 'Read one Trip with days, stops, linked meetings and counts. Read-only; no booking changes.', inputSchema: { type: 'object', properties: { tripId: { type: 'string' } }, required: ['tripId'], additionalProperties: false } },
@@ -320,6 +322,14 @@ export async function POST(request: NextRequest) {
       const dayData = await dayResponse.json().catch(() => ({}));
       if (!dayResponse.ok) return toolError(rpc.id, typeof dayData.error === 'string' ? dayData.error : 'The workspace day could not be read.');
       return toolResult(rpc.id, { day: dayData.day ?? day, timeZone: dayData.timeZone ?? zone.timeZone, timeZoneSource: zone.source, whatNext: dayData.whatNext ?? null });
+    }
+    if (name === 'dokkit_waiting_on') {
+      if (!hasOnlyKeys(args, ['date','timeZone']) || (args.date !== undefined && !validDate(args.date))) return toolError(rpc.id, 'date must be YYYY-MM-DD.');
+      if (args.timeZone !== undefined) { try { new Intl.DateTimeFormat('en', { timeZone: String(args.timeZone) }).format(new Date(0)); } catch { return toolError(rpc.id, 'timeZone must be a valid IANA time zone.'); } }
+      const zone = await workspaceTimeZone(auth.userId, args.timeZone);
+      const day = (args.date as string | undefined) ?? localDateForZone(new Date(), zone.timeZone);
+      const waitingOn = await loadWaitingOn(auth.userId, { today: day, timeZone: zone.timeZone });
+      return toolResult(rpc.id, { date: day, timeZone: zone.timeZone, timeZoneSource: zone.source, waitingOn });
     }
     if (name === 'dokkit_suggest_reschedule') {
       if (!hasOnlyKeys(args, ['taskId','phrase','timeZone']) || !validUuid(args.taskId) || typeof args.phrase !== 'string' || !args.phrase.trim() || args.phrase.length > 300) return toolError(rpc.id, 'taskId and a reschedule phrase are required.');
