@@ -52,8 +52,8 @@ export default function DokkitSplash() {
     }
     const at = (target: number) => Math.max(0, cssStart + target - performance.now());
 
-    const wordmark = window.setTimeout(() => setPhase(1), at(1120));
-    const finishSequence = window.setTimeout(() => setSequenceDone(true), at(2700));
+    const wordmark = window.setTimeout(() => setPhase(1), at(260));
+    const finishSequence = window.setTimeout(() => setSequenceDone(true), at(700));
 
     return () => {
       window.clearTimeout(wordmark);
@@ -66,7 +66,7 @@ export default function DokkitSplash() {
 
     setPhase(2);
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const remove = window.setTimeout(() => setGone(true), reducedMotion ? 80 : 820);
+    const remove = window.setTimeout(() => setGone(true), reducedMotion ? 40 : 220);
     return () => window.clearTimeout(remove);
   }, [authReady, sequenceDone, gone]);
 
@@ -77,7 +77,13 @@ export default function DokkitSplash() {
   const wordClass = phase >= 1 ? 'dokkit-splash-scene dokkit-splash-scene--word in' : 'dokkit-splash-scene dokkit-splash-scene--word';
 
   return (
-    <div className={backdropClass} role="status" aria-label="Dokkit loading" aria-live="polite">
+    <div
+      className={backdropClass}
+      role="status"
+      aria-label="Dokkit loading"
+      aria-live="polite"
+      onClick={() => setSequenceDone(true)}
+    >
       <div className={logoClass} id="dokkitLogoScene" aria-hidden="true">
         <div className="dokkit-impact" />
         <img id="dokkitLogoImg" src="/app/android-chrome-512.png" alt="" />

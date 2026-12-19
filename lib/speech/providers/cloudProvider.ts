@@ -139,12 +139,9 @@ export function cloudProviderFromEnv(
       .trim();
   if (!endpoint) return null;
 
-  const apiKey =
-    (env.apiKey ??
-      (typeof process !== 'undefined'
-        ? process.env.NEXT_PUBLIC_DOKKIT_STT_API_KEY
-        : undefined) ??
-      undefined) || undefined;
+  // Never read a public STT key here. A NEXT_PUBLIC value ships in the
+  // browser bundle and can be abused. Use the server /api/stt proxy instead.
+  const apiKey = env.apiKey || undefined;
 
   const language =
     (env.language ??

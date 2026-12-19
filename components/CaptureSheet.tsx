@@ -2274,7 +2274,7 @@ onClick={(e) => e.stopPropagation()}
       }
       onClick={() => commitConfirmation ? onClose() : tryDock()}
     >
-      {commitConfirmation ? 'Back to Today' : dockBusy ? (pendingCaptureBatch ? 'Saving…' : 'Interpreting…') : transcriptNeedsInterpretation ? 'Re-interpret day' : pendingCaptureBatch?.completed ? 'Processed' : pendingCaptureBatch ? `${pendingCaptureBatch.proposals.some((item) => item.selected !== false && item.operation === 'update' && item.existingTaskId) ? 'Apply selected' : 'Add selected to Today'} (${pendingCaptureBatch.proposals.filter((item) => item.selected !== false && (item.status === 'pending' || item.status === 'failed')).length})` : 'Review day dump'}
+      {commitConfirmation ? 'Back to Today' : dockBusy ? (pendingCaptureBatch ? 'Saving…' : 'Interpreting…') : transcriptNeedsInterpretation ? 'Re-interpret day' : pendingCaptureBatch?.completed ? 'Processed' : pendingCaptureBatch ? `Add selected to Today (${pendingCaptureBatch.proposals.filter((item) => item.selected !== false && (item.status === 'pending' || item.status === 'failed')).length})` : 'Review day dump'}
     </button>
     </footer>
   </div>

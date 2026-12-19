@@ -634,7 +634,7 @@ for (const theme of ['light', 'dark'] as const) {
           const more2 = page.locator('.today-tools-btn:visible').first();
           if (await more2.count()) {
             await more2.click();
-            await page.getByRole('button', { name: /Close the loop/ }).click();
+            await page.getByRole('button', { name: /Close the day/ }).click();
           }
         }
         await page.locator('.reality-check-sheet').waitFor({ timeout: 5000 }).catch(() => {});
@@ -1080,7 +1080,7 @@ for (const theme of ['light', 'dark'] as const) {
           const tools = page.locator('.today-tools-btn:visible').first();
           if (await tools.count()) {
             await tools.click();
-            await page.getByRole('button', { name: /Close the loop/ }).click();
+            await page.getByRole('button', { name: /Close the day/ }).click();
           }
         }
         await page.locator('.reality-check-sheet').waitFor({ timeout: 5000 });

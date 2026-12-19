@@ -858,6 +858,18 @@ export function TodayPage() {
     };
   }, [session]);
 
+  // A calendar sync that finishes after first paint must refresh Today so
+  // new external commitments block capacity in this open session.
+  useEffect(() => {
+    if (!session) return;
+    const onCalendarSynced = () => {
+      void loadEverything();
+    };
+    window.addEventListener('dokkit:calendar-synced', onCalendarSynced);
+    return () => window.removeEventListener('dokkit:calendar-synced', onCalendarSynced);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session]);
+
   async function loadEverything() {
     const userId = session.user.id;
     setTaskDataReady(false);

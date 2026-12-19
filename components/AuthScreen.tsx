@@ -40,10 +40,10 @@ export function AuthScreen(props: {
     <div className="auth-shell">
       <div className="auth-card">
         <div className="auth-eyebrow">Dokkit</div>
-        {hasSignedInBefore && !isNewUser && !showForgotPassword ? (
+        {!isNewUser && !showForgotPassword ? (
           <>
-            <h1 className="auth-title">Welcome back</h1>
-            <p className="auth-sub">Sign in with your email and password.</p>
+            <h1 className="auth-title">{hasSignedInBefore ? 'Welcome back' : 'Sign in'}</h1>
+            <p className="auth-sub">Sign in with your email and password, or continue with Google.</p>
 
             <button
               type="button"
@@ -213,15 +213,13 @@ export function AuthScreen(props: {
                 </form>
               </>
             )}
-            {isNewUser && hasSignedInBefore && (
-              <button
-                className="btn-text"
-                onClick={() => setIsNewUser(false)}
-                style={{ marginTop: 'var(--space-3)' }}
-              >
-                Already have an account?
-              </button>
-            )}
+            <button
+              className="btn-text"
+              onClick={() => setIsNewUser(false)}
+              style={{ marginTop: 'var(--space-3)' }}
+            >
+              Already have an account? Sign in
+            </button>
           </>
         )}
       </div>
