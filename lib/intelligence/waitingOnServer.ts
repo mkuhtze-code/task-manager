@@ -95,6 +95,8 @@ function mapRecord(row: Record<string, any>): WaitingRecord {
     closedEvidence: row.closed_evidence ?? null,
     outcome: asOutcome(row.outcome),
     outcomeAt: typeof row.outcome_at === 'string' ? row.outcome_at : null,
+    askWindowSeenAt: typeof row.ask_window_seen_at === 'string' ? row.ask_window_seen_at : null,
+    askWindowConfirmedAt: typeof row.ask_window_confirmed_at === 'string' ? row.ask_window_confirmed_at : null,
   };
 }
 
@@ -128,7 +130,7 @@ async function readNames(userIds: string[]): Promise<Map<string, string>> {
   return names;
 }
 
-const WAIT_COLUMNS = 'id,title,kind,waiting_on,since_date,follow_up_on,follow_up_default,note,source_type,source_id,follow_up_task_id,resolved_at,created_at,closed_at,closed_reason,closed_evidence,outcome,outcome_at';
+const WAIT_COLUMNS = 'id,title,kind,waiting_on,since_date,follow_up_on,follow_up_default,note,source_type,source_id,follow_up_task_id,resolved_at,created_at,closed_at,closed_reason,closed_evidence,outcome,outcome_at,ask_window_seen_at,ask_window_confirmed_at';
 
 function localWallDate(day: string, hour: number, minute = 0): Date {
   const [year, month, date] = day.split('-').map(Number);

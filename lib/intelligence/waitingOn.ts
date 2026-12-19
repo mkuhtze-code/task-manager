@@ -188,6 +188,30 @@ export type WaitWindowSuggestion = {
   endMinute: number;
 };
 
+export type AskWindowSuggestion = {
+  /** Recorded wait id for the ask that is ready to go out. */
+  waitId: string;
+  person: WaitPerson | null;
+  personName: string;
+  kind: WaitKind;
+  kindLabel: string;
+  /** What the owner will ask about. */
+  ask: string;
+  weekday: number;
+  slot: WaitWindowSlot;
+  label: string;
+  /** Plain why line, for example "Morgan answers on Tuesday mornings." */
+  reason: string;
+  nextStep: string;
+  line: string;
+  source: 'person_override' | 'person_learned' | 'kind_learned';
+  sampleCount: number;
+  ownerConfirms: true;
+  startDate: string;
+  startMinute: number;
+  endMinute: number;
+};
+
 export type WaitDurationSample = {
   kind: WaitKind;
   /** Whole calendar days between opening and closing a real wait. */
@@ -297,6 +321,10 @@ export type WaitingRecord = {
   closedEvidence?: unknown;
   outcome?: 'accepted' | 'declined' | null;
   outcomeAt?: string | null;
+  /** Set after the one ask-window suggestion reaches Today. */
+  askWindowSeenAt?: string | null;
+  /** Set when the owner confirms the suggested ask window. */
+  askWindowConfirmedAt?: string | null;
 };
 
 export type InferredOffer = {
@@ -492,6 +520,8 @@ export type WaitingOnResult = {
   windowTiming: WaitWindowTiming[];
   /** Learned, owner-set or kind-fallback reply windows per person and kind. */
   personWindowTiming: PersonWindowTiming[];
+  /** One quiet window suggestion for a new ask that is ready to go out, else null. */
+  askSuggestion: AskWindowSuggestion | null;
 };
 
 export type BuildWaitingOnInput = {
@@ -2422,6 +2452,70 @@ export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
     }));
   }
 
+  // One quiet suggestion for a new ask that is ready to go out: an open
+  // recorded wait with no start date yet. Same learned windows and owner
+  // overrides as Waiting. Never shown when the window is already now, never
+  // repeated after it has been seen or confirmed, and never more than one.
+  const askCandidates: AskWindowSuggestion[] = [];
+  for (const { record } of pendingRecords) {
+    if (record.sinceDate || record.askWindowSeenAt || record.askWindowConfirmedAt) continue;
+    if (!WAIT_KINDS.includes(record.kind)) continue;
+    const person = record.person ?? null;
+    const window = resolveWaitWindow(record.kind, person, windowTiming, personWindowTiming);
+    if (!window) continue;
+    const range = WINDOW_RANGES[window.slot];
+    const todayWeekday = weekdayOfIso(today);
+    const todayMatchesWindow = todayWeekday != null
+      && (window.weekday != null ? window.weekday === todayWeekday : !window.weekdaysOnly || (todayWeekday !== 0 && todayWeekday !== 6));
+    const inWindowNow = todayMatchesWindow && (
+      range.start < range.end
+        ? currentMinute >= range.start && currentMinute < range.end
+        : currentMinute >= range.start || currentMinute < range.end
+    );
+    if (inWindowNow) continue;
+    const next = nextReplyWindow(today, currentMinute, window);
+    if (!next) continue;
+    const dayName = WAIT_WEEKDAY_NAMES[next.weekday];
+    const label = `${dayName} ${WAIT_WINDOW_LABELS[window.slot]}`;
+    const personName = person?.name?.trim() || record.waitingOn.trim() || 'someone';
+    const ask = record.title.trim() || 'Ask';
+    const slotPlural = window.slot === 'afternoon' ? 'afternoons' : `${window.slot}s`;
+    const reason = window.basis === 'person_override'
+      ? `Your chosen window is ${label}.`
+      : window.weekday != null
+        ? window.basis === 'person_learned' && personName !== 'someone'
+          ? `${personName} answers on ${dayName} ${slotPlural}.`
+          : `Replies for ${WAIT_KIND_LABELS[record.kind].toLowerCase()} usually come on ${dayName} ${slotPlural}.`
+        : window.basis === 'person_learned' && personName !== 'someone'
+          ? `${personName} answers in the ${window.slot}.`
+          : `Replies for ${WAIT_KIND_LABELS[record.kind].toLowerCase()} usually come in the ${window.slot}.`;
+    const nextStep = 'send it then';
+    askCandidates.push({
+      waitId: record.id,
+      person,
+      personName,
+      kind: record.kind,
+      kindLabel: WAIT_KIND_LABELS[record.kind],
+      ask,
+      weekday: next.weekday,
+      slot: window.slot,
+      label,
+      reason,
+      nextStep,
+      line: `For ${personName}: ${ask}. Suggested window: ${label}. Next step: ${nextStep}.`,
+      source: window.basis,
+      sampleCount: window.sampleCount,
+      ownerConfirms: true,
+      startDate: next.date,
+      startMinute: next.startMinute,
+      endMinute: next.endMinute,
+    });
+  }
+  askCandidates.sort((a, b) => a.startDate.localeCompare(b.startDate)
+    || a.startMinute - b.startMinute
+    || a.waitId.localeCompare(b.waitId));
+  const askSuggestion = askCandidates[0] ?? null;
+
   if (items.length === 0) {
     return {
       line: 'Nothing is waiting on anyone.',
@@ -2435,6 +2529,7 @@ export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
       personRouteTiming,
       windowTiming,
       personWindowTiming,
+      askSuggestion,
     };
   }
 
@@ -2450,5 +2545,6 @@ export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
     personRouteTiming,
     windowTiming,
     personWindowTiming,
+    askSuggestion,
   };
 }
