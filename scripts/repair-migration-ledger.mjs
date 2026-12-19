@@ -1,8 +1,10 @@
 #!/usr/bin/env node
-// Repair migration history records only.
+// Repair or restore migration history records only.
 //
 // Default mode is a dry run. Apply mode needs --apply and the plan fingerprint
-// printed by the dry run. This script never reads or executes migration SQL.
+// printed by the dry run. Restore mode replaces the history table with rows
+// from a saved history JSON file. This script never reads or executes
+// migration SQL.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import pg from 'pg';
@@ -10,10 +12,14 @@ import {
   buildRepairPlan,
   evaluateDatabaseDrift,
   HISTORY_TABLE,
+  historyMd5,
   readLiveHistory,
   readLocalMigrations,
   renderRepairSql,
+  validateHistorySnapshot,
 } from './lib/migrationLedger.mjs';
+
+const HISTORY_SUMMARY_QUERY = `select count(*)::int as count, md5(string_agg(version || '|' || coalesce(name, ''), E'\\n' order by version)) as md5 from ${HISTORY_TABLE}`;
 
 function argValue(name) {
   const index = process.argv.indexOf(name);
@@ -64,9 +70,87 @@ function printProblems(problems) {
   }
 }
 
+function readHistoryFile(filePath) {
+  let parsed;
+  try {
+    parsed = JSON.parse(readFileSync(filePath, 'utf8'));
+  } catch (error) {
+    throw new Error(`${filePath}: ${error.message}`);
+  }
+  const rows = Array.isArray(parsed) ? parsed : parsed?.history;
+  if (!Array.isArray(rows)) {
+    throw new Error(`${filePath}: expected an array or { "history": [...] }.`);
+  }
+  return rows;
+}
+
+function createClient(databaseUrl) {
+  return new pg.Client({
+    connectionString: databaseUrl,
+    connectionTimeoutMillis: 5000,
+    ssl: needsSsl(databaseUrl) ? { rejectUnauthorized: false } : false,
+  });
+}
+
+async function runRestore(snapshotRows, { dryRun, databaseUrl }) {
+  const targetMd5 = historyMd5(snapshotRows);
+
+  if (dryRun) {
+    console.log(`Restore dry run: snapshot has ${snapshotRows.length} history rows, MD5 ${targetMd5}.`);
+    console.log('DRY RUN ONLY. No database records were changed.');
+    return;
+  }
+
+  if (!databaseUrl) {
+    console.error('Restore apply mode needs a database URL. Set MIGRATION_LEDGER_DATABASE_URL or pass --database-url.');
+    process.exitCode = 1;
+    return;
+  }
+
+  const client = createClient(databaseUrl);
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query(`LOCK TABLE ${HISTORY_TABLE} IN EXCLUSIVE MODE`);
+
+    const beforeResult = await client.query(HISTORY_SUMMARY_QUERY);
+    const before = beforeResult.rows[0];
+
+    await client.query(`DELETE FROM ${HISTORY_TABLE}`);
+    for (const row of snapshotRows) {
+      await client.query(
+        `INSERT INTO ${HISTORY_TABLE} (version, name) VALUES ($1, $2)`,
+        [row.version, row.name],
+      );
+    }
+
+    const afterResult = await client.query(HISTORY_SUMMARY_QUERY);
+    const after = afterResult.rows[0];
+    if (Number(after.count) !== snapshotRows.length || after.md5 !== targetMd5) {
+      await client.query('ROLLBACK');
+      console.error('Restore verification failed. Transaction rolled back. Nothing was changed.');
+      console.error(`Expected ${snapshotRows.length} rows with MD5 ${targetMd5}.`);
+      console.error(`Found ${after.count} rows with MD5 ${after.md5 ?? 'null'}.`);
+      process.exitCode = 1;
+      return;
+    }
+
+    await client.query('COMMIT');
+    console.log(`Migration history restored: ${after.count} rows, MD5 ${after.md5}.`);
+    console.log(`Before restore: ${before.count} rows, MD5 ${before.md5 ?? 'null'}.`);
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    console.error(`Restore failed and was rolled back: ${error.message}`);
+    process.exitCode = 1;
+  } finally {
+    await client.end().catch(() => {});
+  }
+}
+
 async function main() {
   const apply = process.argv.includes('--apply');
   const dryRun = process.argv.includes('--dry-run') || !apply;
+  const restorePath = argValue('--restore');
   const historyPath = argValue('--history');
   const planFingerprint = argValue('--plan');
   const migrationsDir = path.resolve(argValue('--migrations-dir') ?? 'supabase/migrations');
@@ -77,6 +161,28 @@ async function main() {
   if (apply && dryRun) {
     console.error('Use either --dry-run or --apply, not both.');
     process.exit(1);
+  }
+
+  if (restorePath) {
+    if (planFingerprint) {
+      console.error('Use --restore or --plan, not both.');
+      process.exit(1);
+    }
+    let snapshotRows;
+    try {
+      snapshotRows = readHistoryFile(restorePath);
+    } catch (error) {
+      console.error(`Could not read migration history file: ${error.message}`);
+      process.exit(1);
+    }
+    const problems = validateHistorySnapshot(snapshotRows);
+    if (problems.length > 0) {
+      console.error('History snapshot check failed. Nothing was changed.');
+      printProblems(problems);
+      process.exit(1);
+    }
+    await runRestore(snapshotRows, { dryRun, databaseUrl });
+    return;
   }
 
   let local;
@@ -92,9 +198,7 @@ async function main() {
     let live;
     if (historyPath) {
       try {
-        const parsed = JSON.parse(readFileSync(historyPath, 'utf8'));
-        live = Array.isArray(parsed) ? parsed : parsed.history;
-        if (!Array.isArray(live)) throw new Error('expected an array or { "history": [...] }.');
+        live = readHistoryFile(historyPath);
       } catch (error) {
         console.error(`Could not read migration history file: ${error.message}`);
         process.exit(1);
@@ -104,11 +208,7 @@ async function main() {
         console.error('No database URL. Set MIGRATION_LEDGER_DATABASE_URL (or DATABASE_URL), pass --database-url, or use --history <file> for an offline dry run.');
         process.exit(1);
       }
-      const client = new pg.Client({
-        connectionString: databaseUrl,
-        connectionTimeoutMillis: 5000,
-        ssl: needsSsl(databaseUrl) ? { rejectUnauthorized: false } : false,
-      });
+      const client = createClient(databaseUrl);
       try {
         await client.connect();
         live = await readLiveHistory((sql) => client.query(sql));
@@ -146,11 +246,7 @@ async function main() {
     process.exit(1);
   }
 
-  const client = new pg.Client({
-    connectionString: databaseUrl,
-    connectionTimeoutMillis: 5000,
-    ssl: needsSsl(databaseUrl) ? { rejectUnauthorized: false } : false,
-  });
+  const client = createClient(databaseUrl);
 
   try {
     await client.connect();

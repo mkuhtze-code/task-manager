@@ -3,6 +3,8 @@ import {
   buildRepairPlan,
   checkDrift,
   evaluateDatabaseDrift,
+  historyMd5,
+  validateHistorySnapshot,
 } from '../lib/migrationLedger.mjs';
 
 const alpha = { version: '20260101000000', name: 'alpha' };
@@ -82,6 +84,25 @@ describe('migration history drift guard', () => {
         message: expect.stringContaining('supabase_migrations.schema_migrations is missing'),
       }),
     ]);
+  });
+
+  it('checks a history snapshot and hashes rows in version order', () => {
+    const rows = [
+      { version: '20260102000000', name: beta.name },
+      { version: '20260101000000', name: alpha.name },
+    ];
+
+    expect(validateHistorySnapshot(rows)).toEqual([]);
+    expect(validateHistorySnapshot([
+      { version: 'bad', name: alpha.name },
+      { version: '20260101000000', name: alpha.name },
+      { version: '20260101000000', name: beta.name },
+    ])).toEqual(expect.arrayContaining([
+      expect.stringContaining('version must be 14 digits'),
+      expect.stringContaining('appears more than once'),
+    ]));
+    expect(historyMd5(rows)).toBe(historyMd5([...rows].reverse()));
+    expect(historyMd5(rows)).toBe('1c5664b48952c8ca1288f7d20b172d1f');
   });
 
   it('re-keys a wrong-version row and deletes a duplicate-name stray', () => {

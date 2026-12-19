@@ -6,6 +6,41 @@ export const HISTORY_QUERY = `select version, name from ${HISTORY_TABLE} order b
 
 const MIGRATION_FILE_PATTERN = /^(\d{14})_([a-z0-9_]+)\.sql$/;
 
+export function historyMd5(rows) {
+  const text = [...rows]
+    .map((row) => ({ version: row.version, name: row.name ?? '' }))
+    .sort((a, b) => (a.version < b.version ? -1 : a.version > b.version ? 1 : 0))
+    .map((row) => `${row.version}|${row.name}`)
+    .join('\n');
+  return crypto.createHash('md5').update(text).digest('hex');
+}
+
+export function validateHistorySnapshot(rows) {
+  const problems = [];
+  if (!Array.isArray(rows) || rows.length === 0) {
+    return ['Snapshot must contain at least one history row.'];
+  }
+  const seenVersions = new Set();
+  rows.forEach((row, index) => {
+    const label = `Row ${index + 1}`;
+    if (!row || typeof row !== 'object') {
+      problems.push(`${label}: expected an object.`);
+      return;
+    }
+    if (typeof row.version !== 'string' || !/^\d{14}$/.test(row.version)) {
+      problems.push(`${label}: version must be 14 digits.`);
+    } else if (seenVersions.has(row.version)) {
+      problems.push(`Version ${row.version} appears more than once in the snapshot.`);
+    } else {
+      seenVersions.add(row.version);
+    }
+    if (typeof row.name !== 'string' || row.name.length === 0) {
+      problems.push(`${label}: name must be a non-empty string.`);
+    }
+  });
+  return problems;
+}
+
 export function parseMigrationFilename(filename) {
   const match = MIGRATION_FILE_PATTERN.exec(filename);
   if (!match) return null;
