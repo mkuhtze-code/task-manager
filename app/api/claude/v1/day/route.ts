@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { authenticateClaudeRequest } from '@/lib/claudeAuth';
 import { deriveTodayCapacity, isTaskDemandForDay } from '@/lib/today/dayCapacity';
 import { buildWhatNext } from '@/lib/intelligence/dayIntelligence';
@@ -10,13 +9,16 @@ import { resolveTodayTravelWindow } from '@/lib/today/travelRegime';
 import type { Task } from '@/lib/taskTypes';
 import { buildMultiDayAllocation } from '@/lib/thinking/v3/multiDay';
 import { buildRuntimeObservations } from '@/lib/thinking/runtimeObservations';
-import { fetchDurationHistory } from '@/lib/thinking/loadDurationHistory';
 import { computeAvailability, buildDayCommitments } from '@/lib/calendar/planning';
 import { deriveTravelDayCommitments } from '@/lib/today/travelDayCommitments';
 import { profileFromSettings } from '@/lib/userProfile';
-import { calendarDateOffset, localDateStrInTimeZone } from '@/lib/travelContext';
 import { listTravelDisruptions } from '@/lib/travel/travelDisruptionOperations';
-import { buildUniversalContextSnapshot } from '@/lib/cpu/context/contract';
+import {
+  assertCompleteWorkspaceContext,
+  buildWorkspaceContextSnapshot,
+  loadWorkspaceContext,
+  WorkspaceContextError,
+} from '@/lib/context/workspaceContext';
 import { buildOperationalReasoning } from '@/lib/intelligence/operationalReasoning';
 
 export const runtime = 'nodejs';
@@ -71,73 +73,72 @@ function localizeInstant(value: string, timeZone: string): Date {
   return localWallDate(p.year + '-' + p.month + '-' + p.day, p.hour, p.minute);
 }
 
-function validDay(value: string | null): value is string {
-  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const parsed = new Date(value + 'T00:00:00Z');
-  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
-}
-
 export async function GET(request: NextRequest) {
   const auth = await authenticateClaudeRequest(request, 'today:read');
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
-  const { data: savedSettings, error: settingsLookupError } = await supabaseAdmin
-    .from('user_settings').select('timezone,work_start,work_end,work_days,role,work_type,carry_style,day_shape,soft_cost_scale,same_day_protection,jobs_emphasis,travel_emphasis,meetings_emphasis,onboarding_answers').eq('user_id', auth.userId).maybeSingle();
-  if (settingsLookupError) {
-    console.error('[claude-day] settings lookup failed', settingsLookupError.message);
-    return NextResponse.json({ error: 'Could not read workspace settings.' }, { status: 500 });
-  }
-  const timeZone = request.nextUrl.searchParams.get('timeZone') || savedSettings?.timezone || 'UTC';
-  try { new Intl.DateTimeFormat('en', { timeZone }); } catch {
-    return NextResponse.json({ error: 'timeZone must be a valid IANA time-zone name.' }, { status: 400 });
-  }
-  const now = new Date();
-  const localNow = dateParts(now, timeZone);
-  const today = localNow.year + '-' + localNow.month + '-' + localNow.day;
   const requestedDay = request.nextUrl.searchParams.get('date');
-  const day = requestedDay ?? today;
-  if (!validDay(day)) return NextResponse.json({ error: 'date must be YYYY-MM-DD.' }, { status: 400 });
-
-  const dayStart = zonedBoundary(day, '00:00', timeZone);
-  // Find the next local midnight rather than assuming a 24-hour DST day.
-  const nextDayLabel = new Date(day + 'T12:00:00Z');
-  nextDayLabel.setUTCDate(nextDayLabel.getUTCDate() + 1);
-  const dayEnd = zonedBoundary(nextDayLabel.toISOString().slice(0, 10), '00:00', timeZone);
-  const horizonEndLabelDate = new Date(day + 'T12:00:00Z');
-  horizonEndLabelDate.setUTCDate(horizonEndLabelDate.getUTCDate() + 14);
-  const horizonEndLabel = horizonEndLabelDate.toISOString().slice(0, 10);
-  const horizonEnd = zonedBoundary(horizonEndLabel, '00:00', timeZone);
-
-  const [taskResult, meetingResult, eventResult, jobResult, tripResult, durationHistory, futureMeetingResult, futureEventResult, futureTripResult] = await Promise.all([
-    supabaseQueryTasks(auth.userId),
-    supabaseQueryMeetings(auth.userId, dayStart.toISOString(), dayEnd.toISOString(), day),
-    supabaseQueryEvents(auth.userId, dayStart.toISOString(), dayEnd.toISOString()),
-    supabaseQueryJobs(auth.userId),
-    supabaseQueryTravelTrip(auth.userId, day, requestedDay === null),
-    fetchDurationHistory(supabaseAdmin, auth.userId, 250),
-    supabaseAdmin.from('meetings').select('id,text,kind,status,duration_mins,start_time,planned_date,source,job_id,location_text').eq('user_id', auth.userId).gte('start_time', dayEnd.toISOString()).lt('start_time', horizonEnd.toISOString()).neq('source', 'outlook'),
-    supabaseAdmin.from('calendar_events').select('id,title,start_at,end_at,all_day,location,status').eq('user_id', auth.userId).neq('status', 'cancelled').lt('start_at', horizonEnd.toISOString()).gt('end_at', dayEnd.toISOString()),
-    supabaseAdmin.from('trips').select('id,name,start_date,end_date,intent').eq('user_id', auth.userId).lte('start_date', horizonEndLabel).gte('end_date', nextDayLabel.toISOString().slice(0, 10)),
-  ]);
-  const failure = [taskResult, meetingResult, eventResult, jobResult, tripResult].find((result) => result.error);
-  if (failure?.error) {
-    console.error('[claude-day] ledger read failed', failure.error);
-    return NextResponse.json({ error: 'Could not read the day ledger.' }, { status: 500 });
+  const requestedTimeZone = request.nextUrl.searchParams.get('timeZone');
+  const requestNow = new Date();
+  let workspace;
+  try {
+    workspace = await loadWorkspaceContext({
+      userId: auth.userId,
+      scope: 'day',
+      day: requestedDay,
+      timeZone: requestedTimeZone || null,
+      now: requestNow,
+      horizonDays: 14,
+      includeFuture: true,
+      includeDurationHistory: true,
+      maxTasks: 1000,
+      maxJobs: 1000,
+      maxMeetings: 1000,
+      maxEvents: 1000,
+      maxTrips: 1000,
+      maxTripDays: 1000,
+      maxActivities: 1000,
+      maxDurationHistory: 250,
+    });
+  } catch (error) {
+    if (error instanceof WorkspaceContextError) {
+      if (error.code === 'invalid_time_zone' || error.code === 'invalid_day') {
+        return NextResponse.json({ error: error.message }, { status: 400 });
+      }
+      const message = error.domain === 'settings'
+        ? error.message
+        : error.message === 'Could not read the travel day.' || error.message === 'Could not read the travel stops.'
+          ? error.message
+          : 'Could not read the day ledger.';
+      console.error('[claude-day] context read failed', error.domain ?? 'context', error.message);
+      return NextResponse.json({ error: message }, { status: 500 });
+    }
+    throw error;
   }
+  assertCompleteWorkspaceContext(workspace, ['tasks', 'jobs', 'meetings', 'calendar', 'travel']);
 
-  const plannerSourceTasks = taskResult.data ?? [];
+  const timeZone = workspace.timeZone;
+  const now = requestNow;
+  const localNow = workspace.localNow;
+  const today = workspace.today;
+  const day = workspace.day;
+  const plannerSourceTasks = workspace.records.tasks;
   const tasks = plannerSourceTasks.filter((task) => !task.surface_date || task.surface_date.slice(0, 10) <= day);
-  const meetings = (meetingResult.data ?? []).filter((meeting) => meeting.source !== 'outlook' && !['cancelled', 'completed', 'no_show'].includes(meeting.status ?? 'scheduled'));
-  const events = (eventResult.data ?? []).filter((event) => event.status !== 'cancelled');
-  const jobs = jobResult.data ?? [];
-  const settings = savedSettings;
+  const meetings: any[] = workspace.records.meetings.filter((meeting) => meeting.source !== 'outlook' && !['cancelled', 'completed', 'no_show'].includes(meeting.status ?? 'scheduled'));
+  const events: any[] = workspace.records.calendarEvents.filter((event) => event.status !== 'cancelled');
+  const jobs = workspace.records.jobs;
+  const settings = workspace.records.settings;
   const canReadTravelDetails = auth.scopes.includes('travel:read');
   const jobById = new Map(jobs.map((job) => [job.id, job]));
+  const durationHistory = workspace.records.durationHistory;
+  const futurePlanningUnavailable = workspace.issues.some((issue) =>
+    issue.domain === 'futureMeetings' || issue.domain === 'futureCalendar' || issue.domain === 'futureTravel',
+  );
 
   // Travel is the canonical trip-day presence record. It stays separate from
   // meetings/calendar commitments and never creates or schedules tasks.
-  const trip = tripResult.data ?? null;
-  let travelDay: {
+  const trip = workspace.records.activeTrip;
+  const travelDay = workspace.records.activeTravelDay as {
     id: string;
     date: string;
     day_start: string | null;
@@ -145,34 +146,8 @@ export async function GET(request: NextRequest) {
     arrival_time: string | null;
     departure_time: string | null;
     drive_from_base_mins: number | null;
-  } | null = null;
-  let travelStops: DayTravelStop[] = [];
-  if (trip) {
-    const travelDayResult = await supabaseAdmin
-      .from('trip_days')
-      .select('id,date,day_start,day_end,arrival_time,departure_time,drive_from_base_mins')
-      .eq('trip_id', trip.id)
-      .eq('date', trip.local_date)
-      .maybeSingle();
-    if (travelDayResult.error) {
-      console.error('[claude-day] travel day lookup failed', travelDayResult.error.message);
-      return NextResponse.json({ error: 'Could not read the travel day.' }, { status: 500 });
-    }
-    travelDay = travelDayResult.data ?? null;
-    if (travelDay) {
-      const travelStopsResult = await supabaseAdmin
-        .from('activities')
-        .select('id,text,status,stop_kind,presence,estimate_mins,job_id,activity_type,location_text,time_type,fixed_time,drive_mins_to_next,order_index')
-        .eq('trip_day_id', travelDay.id)
-        .eq('user_id', auth.userId)
-        .order('order_index', { ascending: true });
-      if (travelStopsResult.error) {
-        console.error('[claude-day] travel stops lookup failed', travelStopsResult.error.message);
-        return NextResponse.json({ error: 'Could not read the travel stops.' }, { status: 500 });
-      }
-      travelStops = travelStopsResult.data ?? [];
-    }
-  }
+  } | null;
+  const travelStops = workspace.records.activeTravelStops as DayTravelStop[];
 
   const travelWindow = resolveTodayTravelWindow({
     tripIntent: trip?.intent === 'work' || trip?.intent === 'personal' ? trip.intent : null,
@@ -331,22 +306,11 @@ export async function GET(request: NextRequest) {
     const untimedMeetingReserve = day === today ? meetings
       .filter((meeting) => !meeting.start_time)
       .reduce((sum, meeting) => sum + Math.max(0, Number(meeting.duration_mins || 0)), 0) : 0;
-    const futureMeetingRows = (futureMeetingResult.data ?? []).filter((meeting: any) => !['cancelled', 'completed', 'no_show'].includes(meeting.status ?? 'scheduled'));
-    const futureEventRows = futureEventResult.data ?? [];
-    const futureTrips = Array.isArray(futureTripResult.data) ? futureTripResult.data : [];
-    const futureTripIds = [...new Set(futureTrips.map((item: any) => item.id).filter(Boolean))];
-    const futureTripDayResult = futureTripIds.length
-      ? await supabaseAdmin.from('trip_days').select('id,trip_id,date').in('trip_id', futureTripIds).gte('date', nextDayLabel.toISOString().slice(0, 10)).lt('date', horizonEndLabel)
-      : { data: [], error: null };
-    const futureTripDays = Array.isArray(futureTripDayResult.data) ? futureTripDayResult.data : [];
-    const futureActivitiesResult = futureTripDays.length
-      ? await supabaseAdmin.from('activities').select('id,text,activity_type,fixed_time,time_type,location_text,trip_day_id,status,stop_kind,presence,estimate_mins,job_id').eq('user_id', auth.userId).in('trip_day_id', futureTripDays.map((item: any) => item.id))
-      : { data: [], error: null };
-    const futureActivities = futureActivitiesResult.data ?? [];
-    const futurePlanningUnavailable = Boolean(
-      futureMeetingResult.error || futureEventResult.error || futureTripResult.error ||
-      futureTripDayResult.error || futureActivitiesResult.error
-    );
+    const futureMeetingRows = workspace.records.futureMeetings.filter((meeting: any) => !['cancelled', 'completed', 'no_show'].includes(meeting.status ?? 'scheduled'));
+    const futureEventRows: any[] = workspace.records.futureCalendarEvents;
+    const futureTrips: any[] = workspace.records.futureTrips;
+    const futureTripDays: any[] = workspace.records.futureTripDays;
+    const futureActivities: any[] = workspace.records.futureActivities;
     const planningStartMins = Number(travelWindow.startClock.slice(0, 2)) * 60 + Number(travelWindow.startClock.slice(3, 5));
     const planningEndMins = Number(travelWindow.endClock.slice(0, 2)) * 60 + Number(travelWindow.endClock.slice(3, 5));
     const futureDays = [];
@@ -399,7 +363,7 @@ export async function GET(request: NextRequest) {
         commitments: [...commitmentsForDay, ...fixedTaskCommitments],
       });
       const dayTripDays = futureTripDays.filter((tripDay: any) => tripDay.date === futureDate);
-      const dayActivities = futureActivities.filter((activity: any) =>
+      const dayActivities: any[] = futureActivities.filter((activity: any) =>
         dayTripDays.some((tripDay: any) => tripDay.id === activity.trip_day_id)
       );
       const travelCommitments = dayTripDays.flatMap((tripDay: any) => {
@@ -644,130 +608,12 @@ export async function GET(request: NextRequest) {
   } : null;
 
   const contextCapturedAt = new Date().toISOString();
-  const contextProvenance = (source: string, note?: string) => ({
-    source,
-    capturedAt: contextCapturedAt,
-    asOf: day,
-    completeness: 'complete' as const,
-    note: note ?? null,
-  });
-  const contextClockMinutes = (value: string | null | undefined): number | null => {
-    if (!value || !/^\\d{1,2}:\\d{2}$/.test(value)) return null;
-    const [hour, minute] = value.split(':').map(Number);
-    return hour <= 23 && minute <= 59 ? hour * 60 + minute : null;
-  };
-  const universalContext = buildUniversalContextSnapshot({
-    // The snapshot is already scoped to this authenticated user. Avoid
-    // exposing the internal account identifier in the MCP/Claude payload.
-    userId: null,
+  const universalContext = buildWorkspaceContextSnapshot(workspace, {
     surface: 'claude.read_day',
-    capturedAt: contextCapturedAt,
-    timeZone,
+    travelDetails: canReadTravelDetails,
+    travelProjection,
     maxItems: 300,
-    slices: {
-      tasks: {
-        items: plannerSourceTasks.map((task: any) => ({
-          id: task.id,
-          text: task.text,
-          status: task.status === 'active' ? 'active' as const : task.status === 'done' ? 'done' as const : 'open' as const,
-          estimateMins: Number(task.estimate_mins || 0),
-          remainingMins: Math.max(0, Number(task.estimate_mins || 0) - Number(task.logged_mins || 0)),
-          surfaceDate: task.surface_date ?? null,
-          dueDate: task.due_date ?? null,
-          intendedTime: task.intended_time ?? null,
-          timeRole: task.time_role ?? null,
-          placementState: task.intended_time ? 'timed' : 'flexible',
-          isCarriedForward: Boolean(task.surface_date && task.surface_date.slice(0, 10) < day),
-          durationKnown: Number(task.estimate_mins || 0) > 0,
-          jobId: task.job_id ?? null,
-          locationText: task.location_text ?? null,
-        })),
-        knownCount: plannerSourceTasks.length,
-        availability: 'available',
-        provenance: contextProvenance('claude.read_day.tasks', 'Open task ledger; completed-task history is not included in this slice.'),
-      },
-      jobs: {
-        items: jobs.map((job: any) => ({
-          id: job.id,
-          name: job.name,
-          locationText: job.location_text ?? null,
-          scheduledDate: job.scheduled_date ?? null,
-        })),
-        knownCount: jobs.length,
-        availability: 'available',
-        provenance: contextProvenance('claude.read_day.jobs', 'Workspace Job records; task counts and linked records are separate slices.'),
-      },
-      meetings: {
-        items: meetings.map((meeting: any) => ({
-          id: meeting.id,
-          text: meeting.text,
-          startAt: meeting.start_time ?? null,
-          durationMins: Number(meeting.duration_mins || 0),
-          endAt: meeting.start_time && Number(meeting.duration_mins || 0) > 0
-            ? new Date(new Date(meeting.start_time).getTime() + Number(meeting.duration_mins) * 60000).toISOString()
-            : null,
-          status: meeting.status ?? null,
-          plannedDate: meeting.planned_date ?? null,
-          timeLabel: meeting.start_time ? null : 'No fixed time',
-          jobId: meeting.job_id ?? null,
-          locationText: meeting.location_text ?? null,
-        })),
-        knownCount: meetings.length,
-        availability: 'available',
-        provenance: contextProvenance('claude.read_day.meetings', 'Meetings for the requested workspace-local day, including untimed commitments.'),
-      },
-      calendar: {
-        items: events.map((event: any) => ({
-          id: event.id,
-          title: event.title,
-          startAt: event.start_at,
-          endAt: event.end_at,
-          allDay: Boolean(event.all_day),
-          locationText: event.location ?? null,
-          status: event.status ?? null,
-        })),
-        knownCount: events.length,
-        availability: 'available',
-        provenance: contextProvenance('claude.read_day.calendar_events', 'Calendar events overlapping the requested workspace-local day.'),
-      },
-      travel: {
-        items: canReadTravelDetails && trip && travelDay ? [{
-          tripId: trip.id,
-          tripName: trip.name,
-          intent: trip.intent === 'work' || trip.intent === 'personal' ? trip.intent : null,
-          dayId: travelDay.id,
-          dayDate: travelDay.date,
-          timeZone: trip.time_zone || 'UTC',
-          dayStartMins: contextClockMinutes(travelDay.day_start),
-          dayEndMins: contextClockMinutes(travelDay.day_end),
-          plannedMins: travelProjection?.blockedMins ?? null,
-          baseDriveMins: travelDay.drive_from_base_mins ?? null,
-          remainingMins: travelProjection?.taskCapacity ?? null,
-          stops: travelStops.map((stop, index) => ({
-            id: stop.id,
-            label: stop.text || 'Travel stop',
-            order: stop.order_index ?? index,
-            fixedTime: stop.fixed_time ?? null,
-            timeType: stop.time_type ?? null,
-            activityType: stop.activity_type ?? null,
-            stopKind: stop.stop_kind ?? null,
-            presence: stop.presence ?? null,
-            jobId: stop.job_id ?? null,
-            durationMins: stop.estimate_mins ?? null,
-            driveMinsToNext: stop.drive_mins_to_next ?? null,
-            status: stop.status ?? null,
-            locationText: stop.location_text ?? null,
-          })),
-        }] : [],
-        knownCount: canReadTravelDetails ? (trip && travelDay ? 1 : 0) : null,
-        availability: canReadTravelDetails ? 'available' : 'partial',
-        provenance: {
-          ...contextProvenance('claude.read_day.travel', 'The active Trip-local day; Trip timezone is carried separately from workspace timezone.'),
-          completeness: canReadTravelDetails ? 'complete' as const : 'partial' as const,
-          note: canReadTravelDetails ? null : 'Travel details are withheld by the credential scope; only derived capacity impact is available.',
-        },
-      },
-    },
+    capturedAt: contextCapturedAt,
     evidence: travelDisruptions.map((disruption) => ({
       id: String(disruption.id),
       kind: 'observation' as const,
@@ -831,7 +677,7 @@ export async function GET(request: NextRequest) {
   // closed by real evidence is already out of this list before Today reads it.
   let waitingOn = null;
   try {
-    waitingOn = await loadWaitingOn(auth.userId, { today: day, timeZone });
+    waitingOn = await loadWaitingOn(auth.userId, { today: day, timeZone, workspaceContext: workspace });
   } catch (error) {
     console.error('[claude-day] waiting read failed', error instanceof Error ? error.message : error);
   }
@@ -856,44 +702,4 @@ export async function GET(request: NextRequest) {
     jobs: jobsSummary,
     writeContract: { scope: 'capture_and_confirmed_scoped_writes', captureReviewRequired: true, proposalShape: 'CaptureProposalItem[]', commitAuthority: 'commitCaptureProposals', directConfirmedWrites: 'separate_scoped_tools', directWriteConfirmationRequired: true, autonomousMutation: false },
   }, { headers: { 'Cache-Control': 'private, no-store' } });
-}
-
-async function supabaseQueryTasks(userId: string) {
-  return supabaseAdmin.from('tasks')
-    .select('id,text,original_input,status,source,estimate_mins,logged_mins,surface_date,due_date,intended_time,time_role,trigger_condition,job_id,location_text,order_index,created_at,updated_at,started_at,due_today')
-    .eq('user_id', userId).neq('status', 'done').order('order_index', { ascending: true });
-}
-async function supabaseQueryMeetings(userId: string, start: string, end: string, day: string) {
-  return supabaseAdmin.from('meetings')
-    .select('id,text,kind,status,duration_mins,start_time,planned_date,source,job_id,location_text')
-    .eq('user_id', userId).or('and(start_time.gte.' + start + ',start_time.lt.' + end + '),and(start_time.is.null,planned_date.eq.' + day + ')');
-}
-async function supabaseQueryEvents(userId: string, start: string, end: string) {
-  return supabaseAdmin.from('calendar_events')
-    .select('id,title,start_at,end_at,all_day,location,status')
-    .eq('user_id', userId).neq('status', 'cancelled')
-    .lt('start_at', end).gt('end_at', start);
-}
-async function supabaseQueryJobs(userId: string) {
-  return supabaseAdmin.from('jobs').select('id,name,location_text,scheduled_date').eq('user_id', userId);
-}
-async function supabaseQueryTravelTrip(userId: string, day: string, useTripLocalToday: boolean) {
-  const { data, error } = await supabaseAdmin.from('trips')
-    .select('id,name,intent,time_zone,start_date,end_date')
-    .eq('user_id', userId)
-    .lte('start_date', useTripLocalToday ? calendarDateOffset(day, 2) : day)
-    .gte('end_date', useTripLocalToday ? calendarDateOffset(day, -2) : day)
-    .order('start_date', { ascending: false })
-    .limit(10);
-  if (error) return { data: null, error };
-  const active = (data ?? []).map((candidate) => {
-    const timeZone = candidate.time_zone || 'UTC';
-    const localDate = useTripLocalToday
-      ? localDateStrInTimeZone(new Date(), timeZone)
-      : day;
-    return { ...candidate, local_date: localDate };
-  }).find((candidate) =>
-    candidate.local_date >= candidate.start_date && candidate.local_date <= candidate.end_date
-  );
-  return { data: active ?? null, error: null };
 }

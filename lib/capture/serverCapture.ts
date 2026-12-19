@@ -10,6 +10,11 @@
  */
 
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
+import {
+  assertCompleteWorkspaceContext,
+  captureGraphFromWorkspaceContext,
+  loadWorkspaceContext,
+} from '@/lib/context/workspaceContext';
 import { interpretCapture } from './interpret';
 import type { CaptureInterpretation, CaptureProposalItem } from './proposal';
 import { jobCodesFromName, type CaptureGraphContext } from './resolve';
@@ -79,58 +84,44 @@ function validLearnedEvidence(rows: unknown): LearnedLexiconEvidence[] {
 export async function loadServerCaptureContext(
   userId: string,
 ): Promise<{ context: ServerCaptureContext; error: string | null }> {
-  const [tasks, jobs, savedPlaces, corrections, learned] = await Promise.all([
-    supabaseAdmin.from('tasks')
-      .select('id,text,status,job_id,surface_date,due_date')
-      .eq('user_id', userId).neq('status', 'done'),
-    supabaseAdmin.from('jobs').select('id,name,client,location_text').eq('user_id', userId),
-    supabaseAdmin.from('saved_places').select('id,name,keywords').eq('user_id', userId),
+  const [workspaceResult, corrections, learned] = await Promise.all([
+    loadWorkspaceContext({
+      userId,
+      scope: 'base',
+      includeSavedPlaces: true,
+      maxTasks: 1000,
+      maxJobs: 1000,
+      orderTasks: false,
+    }).then((workspace) => ({ workspace, error: null as unknown })).catch((error: unknown) => ({ workspace: null, error })),
     supabaseAdmin.from('capture_speech_dictionary')
       .select('source_token,target_token').eq('user_id', userId),
     supabaseAdmin.from('capture_learned_rules')
       .select('source_token,target_token,origin,evidence_count,kind').eq('user_id', userId),
   ]);
 
-  if (tasks.error || jobs.error || savedPlaces.error) {
-    return {
-      context: {
-        graph: EMPTY_GRAPH,
-        acceptedCorrections: [],
-        learnedEvidence: [],
-      },
-      error: 'Could not load the authorised Capture context.',
-    };
+  const emptyError = {
+    context: {
+      graph: EMPTY_GRAPH,
+      acceptedCorrections: [],
+      learnedEvidence: [],
+    },
+    error: 'Could not load the authorised Capture context.',
+  };
+  if (!workspaceResult.workspace) {
+    console.error('[capture] context read failed', workspaceResult.error instanceof Error ? workspaceResult.error.message : workspaceResult.error);
+    return emptyError;
+  }
+  const workspace = workspaceResult.workspace;
+  try {
+    assertCompleteWorkspaceContext(workspace, ['tasks', 'jobs']);
+  } catch {
+    return emptyError;
+  }
+  if (workspace.issues.some((issue) => issue.domain === 'savedPlaces')) {
+    return emptyError;
   }
 
-  const jobRows = jobs.data ?? [];
-  const graph: CaptureGraphContext = {
-    tasks: (tasks.data ?? []).map((task) => ({
-      id: task.id,
-      text: task.text,
-      status: task.status,
-      jobId: task.job_id,
-      surfaceDate: task.surface_date,
-      dueDate: task.due_date,
-    })),
-    jobs: jobRows.map((job) => ({
-      id: job.id,
-      name: job.name,
-      aliases: job.location_text ? [job.location_text] : [],
-      client: job.client ?? null,
-      codes: jobCodesFromName(job.name),
-    })),
-    places: [
-      ...(savedPlaces.data ?? []).map((place) => ({
-        id: place.id,
-        name: place.name,
-        keywords: place.keywords ?? [],
-      })),
-      ...jobRows
-        .filter((job) => !!job.location_text)
-        .map((job) => ({ id: job.id, name: job.location_text as string })),
-    ],
-  };
-
+  const graph: CaptureGraphContext = captureGraphFromWorkspaceContext(workspace);
   return {
     context: {
       graph,

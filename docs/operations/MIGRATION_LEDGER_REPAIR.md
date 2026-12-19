@@ -130,6 +130,21 @@ Checked against the live catalog on 19 December 2026 UTC with read-only queries.
 
 No local migration file is blocked.
 
+## Final post-merge state (19 December 2026)
+
+- Merge commit: `3e439db57e964d5757d0fb1b23637bb2a0bab3ac` (PR #838, restore mode and schema proof).
+- Live history row count: **78**.
+- Live history MD5: **`9b2e9a3c295278fbc26e485088153a40`**.
+- Duplicate live migration names: **0**.
+- Drift guard output against live history:
+
+  ```text
+  Migration history matches 78 local migrations. Names are unique.
+  ```
+
+- The 21 re-keyed versions are proven by the live catalog. They are live only because the ledger was re-keyed to their real versions; their migration SQL was not re-run.
+- The local `NEXT_PUBLIC_SUPABASE_URL` with `/rest/v1/` is a local preview environment issue only. It does not affect other environments. Keep the Supabase origin without `/rest/v1/` in local preview secrets.
+
 ## Drift guard
 
 ```sh

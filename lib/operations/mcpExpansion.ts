@@ -1,4 +1,5 @@
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
+import { loadWorkspaceContext, WorkspaceContextError } from '@/lib/context/workspaceContext';
 import { applyTaskLifecycle, OperationalServiceError, reviseMeeting } from '@/lib/operations/operationalService';
 import { suggestReschedule, type BusyInterval } from '@/lib/intelligence/dayIntelligence';
 
@@ -701,53 +702,61 @@ export async function suggestTaskReschedule(
   if (!validUuid(input.taskId)) reject('A valid taskId is required.');
   const phrase = typeof input.phrase === 'string' ? input.phrase.trim() : '';
   if (!phrase || phrase.length > 300) reject('phrase must contain 1–300 characters.');
-  const zoneInfo = await workspaceTimeZone(userId, input.timeZone, db);
-  const task = await readOwnedTask(db, userId, input.taskId);
+  if (input.timeZone !== undefined) assertTimeZone(input.timeZone);
+
+  let workspace;
+  try {
+    workspace = await loadWorkspaceContext({
+      userId,
+      scope: 'lookahead',
+      timeZone: typeof input.timeZone === 'string' ? input.timeZone : null,
+      horizonDays: 21,
+      maxTasks: 500,
+      maxJobs: 1000,
+      maxMeetings: 500,
+      maxEvents: 500,
+      maxTrips: 50,
+      maxTripDays: 200,
+      maxActivities: 500,
+      focusTaskId: input.taskId,
+      strictWorkspaceTimeZone: false,
+    }, db as unknown as typeof supabaseAdmin);
+  } catch (error) {
+    if (error instanceof WorkspaceContextError) {
+      if (error.code === 'invalid_time_zone') reject('timeZone must be a valid IANA time zone.');
+      throw error.causeValue ?? error;
+    }
+    throw error;
+  }
+  const zoneInfo = { timeZone: workspace.timeZone, source: workspace.timeZoneSource };
+  const task = workspace.records.focusTask ?? workspace.records.tasks.find((item) => item.id === input.taskId) ?? null;
+  if (!task) reject('Task not found in this workspace.');
   if (task.status === 'done') reject('Only an open Task can be rescheduled.');
 
-  const today = localDateForZone(new Date(), zoneInfo.timeZone);
-  const todayWall = wallDateForInstant(new Date(), zoneInfo.timeZone);
-  const horizon = addDaysToDate(today, 21);
-  const [settingsResult, meetingResult, eventResult, jobResult, tripResult] = await Promise.all([
-    db.from('user_settings').select('work_start,work_end,work_days').eq('user_id', userId).maybeSingle(),
-    db.from('meetings').select('id,text,start_time,planned_date,duration_mins,status,job_id').eq('user_id', userId).limit(500),
-    db.from('calendar_events').select('id,title,start_at,end_at,all_day,status').eq('user_id', userId).neq('status', 'cancelled').limit(500),
-    task.job_id
-      ? db.from('jobs').select('id,name,scheduled_date').eq('id', task.job_id).eq('user_id', userId).maybeSingle()
-      : Promise.resolve({ data: null, error: null }),
-    db.from('trips').select('id,name,start_date,end_date,time_zone').eq('user_id', userId).lte('start_date', horizon).gte('end_date', today).limit(50),
-  ]);
-  const failure = [settingsResult, meetingResult, eventResult, jobResult, tripResult].find((result: any) => result?.error);
-  if (failure?.error) throw failure.error;
+  const now = new Date(workspace.nowIso);
+  const todayWall = wallDateForInstant(now, zoneInfo.timeZone);
 
   const commitments: BusyInterval[] = [];
-  for (const meeting of (meetingResult.data ?? []) as any[]) {
+  for (const meeting of workspace.records.meetings as any[]) {
     if (['cancelled', 'completed', 'no_show'].includes(meeting.status ?? 'scheduled')) continue;
     if (!meeting.start_time || !(Number(meeting.duration_mins) > 0)) continue;
     const start = wallDateForInstant(meeting.start_time, zoneInfo.timeZone);
     const end = new Date(start.getTime() + Number(meeting.duration_mins) * 60000);
     commitments.push({ start, end, title: meeting.text?.trim() || 'Meeting', kind: 'meeting' });
   }
-  for (const event of (eventResult.data ?? []) as any[]) {
+  for (const event of workspace.records.calendarEvents as any[]) {
     if (event.status === 'cancelled') continue;
     const start = wallDateForInstant(event.start_at, zoneInfo.timeZone);
     const end = wallDateForInstant(event.end_at, zoneInfo.timeZone);
     if (end.getTime() <= start.getTime()) continue;
     commitments.push({ start, end, title: event.title?.trim() || 'Calendar event', kind: 'calendar', allDay: Boolean(event.all_day) });
   }
-  const trips = (tripResult.data ?? []) as any[];
+  const trips = workspace.records.trips as any[];
   if (trips.length > 0) {
-    const tripDaysResult = await db.from('trip_days')
-      .select('id,trip_id,date').in('trip_id', trips.map((trip: any) => trip.id)).limit(200);
-    if (tripDaysResult.error) throw tripDaysResult.error;
-    const tripDays = (tripDaysResult.data ?? []) as any[];
+    const tripDays = workspace.records.tripDays as any[];
     if (tripDays.length > 0) {
-      const activitiesResult = await db.from('activities')
-        .select('id,text,trip_day_id,status,fixed_time,time_type,presence,estimate_mins')
-        .eq('user_id', userId).in('trip_day_id', tripDays.map((day: any) => day.id)).limit(500);
-      if (activitiesResult.error) throw activitiesResult.error;
       const dayById = new Map(tripDays.map((day: any) => [day.id, day]));
-      for (const activity of (activitiesResult.data ?? []) as any[]) {
+      for (const activity of workspace.records.activities as any[]) {
         if ((activity.status ?? 'pending') === 'done') continue;
         const tripDay = dayById.get(activity.trip_day_id);
         if (!tripDay?.date) continue;
@@ -771,18 +780,20 @@ export async function suggestTaskReschedule(
     }
   }
 
-  const settings = settingsResult.data as any;
+  const settings = workspace.records.settings as any;
   const workStartMins = clockToMins(settings?.work_start, 8 * 60);
   const workEndMins = clockToMins(settings?.work_end, 16 * 60);
   const workDays = Array.isArray(settings?.work_days) && settings.work_days.length > 0
     ? settings.work_days.map(Number).filter((day: number) => Number.isInteger(day) && day >= 0 && day <= 6)
     : [1, 2, 3, 4, 5];
-  const jobRow = jobResult.data as any;
+  const jobRow = task.job_id
+    ? (workspace.records.jobs as any[]).find((job) => job.id === task.job_id) ?? null
+    : null;
   return {
     timeZone: zoneInfo.timeZone,
     timeZoneSource: zoneInfo.source,
     suggestion: suggestReschedule({
-      task,
+      task: task as any,
       phrase,
       now: todayWall,
       commitments,
