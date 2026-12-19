@@ -1,12 +1,13 @@
 /**
- * Waiting-on and follow-up reading.
+ * Waiting-on, follow-up and closure reading.
  *
- * One deterministic path for the Waiting screen, the waiting API and the
- * read-only MCP tool. It builds on the shared NZ date parser and the short
- * date label from dayIntelligence. It never invents a date, never invents a
- * follow-up time limit and never writes. A follow-up is suggested only when
- * the stored data has a follow-up date that is due. The owner confirms any
- * task, email draft or message.
+ * One deterministic path for the Waiting screen, the waiting API, Today and
+ * the read-only MCP tools. It builds on the shared NZ date parser and
+ * dayIntelligence. It never invents a date, a reply, a completion or a time
+ * limit, and it never writes. A wait closes only on stored evidence, records
+ * why and when it closed, and never reopens from an older signal. A follow-up
+ * is suggested only when the stored follow-up date is due. The owner confirms
+ * any task, email draft or message.
  */
 
 import { findNzDateTimes } from '@/lib/capture/nzDateTime';
@@ -19,6 +20,19 @@ export type WaitSourceType = 'job' | 'task' | 'meeting' | 'offer' | 'assignment'
 export const WAIT_KINDS: WaitKind[] = ['quote', 'email', 'team_task', 'meeting_ask', 'other'];
 export const FOLLOW_UP_KINDS: FollowUpKind[] = ['task', 'email', 'message'];
 export const WAIT_SOURCE_TYPES: WaitSourceType[] = ['job', 'task', 'meeting', 'offer', 'assignment', 'other'];
+
+export type WaitClosureReason =
+  | 'owner_closed'
+  | 'reply_email'
+  | 'team_task_accepted'
+  | 'team_task_declined'
+  | 'team_task_cancelled'
+  | 'team_task_completed'
+  | 'handover_completed'
+  | 'handover_cancelled'
+  | 'quote_accepted'
+  | 'quote_declined'
+  | 'meeting_completed';
 
 export type WaitingRecord = {
   id: string;
@@ -34,6 +48,14 @@ export type WaitingRecord = {
   followUpTaskId: string | null;
   resolvedAt: string | null;
   createdAt: string;
+  /** Optional link to a Job, resolved by the loader from the source row. */
+  jobId?: string | null;
+  /** Persisted closure fields. A closed row is never reopened by a stale signal. */
+  closedAt?: string | null;
+  closedReason?: WaitClosureReason | null;
+  closedEvidence?: unknown;
+  outcome?: 'accepted' | 'declined' | null;
+  outcomeAt?: string | null;
 };
 
 export type InferredOffer = {
@@ -43,6 +65,7 @@ export type InferredOffer = {
   sinceDate: string;
   /** pending = waiting for the teammate to answer; accepted = pushed task still open. */
   offerState: 'pending' | 'accepted';
+  jobId?: string | null;
 };
 
 export type InferredAssignment = {
@@ -51,6 +74,61 @@ export type InferredAssignment = {
   title: string;
   waitingOn: string;
   sinceDate: string;
+  jobId?: string | null;
+};
+
+export type EmailReplyEvidence = {
+  id: string;
+  fromAddress: string;
+  subject: string | null;
+  body: string | null;
+  receivedAt: string;
+  /** Workspace-local date of receivedAt, YYYY-MM-DD. */
+  receivedDate: string;
+};
+
+export type OfferEvidence = {
+  id: string;
+  title: string;
+  waitingOn: string;
+  status: 'pending' | 'accepted' | 'declined' | 'cancelled';
+  createdAt?: string | null;
+  resolvedAt?: string | null;
+  jobId?: string | null;
+  resultingTaskId?: string | null;
+  taskStatus?: string | null;
+  taskCompletedAt?: string | null;
+};
+
+export type AssignmentEvidence = {
+  id: string;
+  kind: 'job' | 'meeting';
+  title: string;
+  waitingOn: string;
+  status: 'open' | 'cancelled';
+  createdAt?: string | null;
+  doneAt?: string | null;
+  cancelledAt?: string | null;
+  jobId?: string | null;
+};
+
+export type MeetingEvidence = {
+  id: string;
+  text: string;
+  status: string | null;
+  jobId?: string | null;
+  completedAt?: string | null;
+};
+
+export type WaitingEvidence = {
+  replies?: EmailReplyEvidence[];
+  offers?: OfferEvidence[];
+  assignments?: AssignmentEvidence[];
+  meetings?: MeetingEvidence[];
+  /** Open task text per Job, from the real task ledger. */
+  nextTaskByJob?: Record<string, string | null>;
+  /** Next real step on Today, from the shared what-next engine. */
+  nextOnToday?: string | null;
 };
 
 export type FollowUpSuggestion =
@@ -92,12 +170,34 @@ export type WaitingItem = {
   /** Suggested follow-up only when the stored follow-up date is due. Owner confirms. */
   followUp: FollowUpSuggestion | null;
   note: string | null;
+  /** Plain note when real evidence was weak and the wait stays open. */
+  evidenceNote: string | null;
+};
+
+export type WaitingClosedItem = {
+  id: string;
+  recorded: boolean;
+  kind: WaitKind;
+  sourceType: WaitSourceType | null;
+  sourceId: string | null;
+  title: string;
+  waitingOn: string;
+  closedAt: string;
+  closedReason: WaitClosureReason;
+  reasonLine: string;
+  whenLabel: string;
+  /** Short line for the real next step this close unblocks, or null. */
+  unblocked: string | null;
+  /** One plain line for the screen and an agent. */
+  line: string;
 };
 
 export type WaitingOnResult = {
-  /** The single plain summary line. */
+  /** The single plain summary line for open waits. */
   line: string;
   items: WaitingItem[];
+  /** Closed waits with the reason, time and real unblocked step. */
+  closed: WaitingClosedItem[];
   /** True when the data holds no open wait. */
   empty: boolean;
   /** Date the reading used for relative wording, YYYY-MM-DD. */
@@ -109,6 +209,7 @@ export type BuildWaitingOnInput = {
   records?: WaitingRecord[];
   offers?: InferredOffer[];
   assignments?: InferredAssignment[];
+  evidence?: WaitingEvidence;
 };
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -218,6 +319,7 @@ function buildItem(params: {
   followUpOn: string | null;
   followUpKind: FollowUpKind | null;
   note: string | null;
+  evidenceNote?: string | null;
   today: string;
 }): WaitingItem {
   const { today } = params;
@@ -249,6 +351,8 @@ function buildItem(params: {
     }
   }
 
+  const baseLine = `${title} — waiting on ${waitingOn} ${sinceLabel}. ${nextStep}`;
+  const evidenceNote = params.evidenceNote?.trim() || null;
   return {
     id: params.id,
     recorded: params.recorded,
@@ -262,23 +366,481 @@ function buildItem(params: {
     followUpOn: params.followUpOn,
     followUpStatus,
     nextStep,
-    line: `${title} — waiting on ${waitingOn} ${sinceLabel}. ${nextStep}`,
+    line: evidenceNote ? `${baseLine} ${evidenceNote}` : baseLine,
     followUp,
     note: params.note,
+    evidenceNote,
   };
 }
 
+function reasonLine(reason: WaitClosureReason): string {
+  switch (reason) {
+    case 'reply_email': return 'closed by a reply email';
+    case 'team_task_accepted': return 'closed when the team task was accepted';
+    case 'team_task_declined': return 'closed when the team task was declined';
+    case 'team_task_cancelled': return 'closed when the team task was cancelled';
+    case 'team_task_completed': return 'closed when the team task was completed';
+    case 'handover_completed': return 'closed when the handover was completed';
+    case 'handover_cancelled': return 'closed when the handover was cancelled';
+    case 'quote_accepted': return 'closed when the quote was accepted';
+    case 'quote_declined': return 'closed when the quote was declined';
+    case 'meeting_completed': return 'closed when the meeting covered the ask';
+    case 'owner_closed': return 'closed by you';
+  }
+}
+
+function closedWhenLabel(closedAt: string, today: string): string {
+  const date = closedAt.slice(0, 10);
+  const days = calendarDaysBetween(date, today);
+  if (days === 0) return 'today';
+  if (days === 1) return 'yesterday';
+  return `on ${shortDateLabel(date)}`;
+}
+
+function unblockedLine(jobId: string | null | undefined, evidence: WaitingEvidence | undefined): string | null {
+  const jobNext = jobId ? evidence?.nextTaskByJob?.[jobId]?.trim() : null;
+  if (jobNext) return `Next on this job: ${jobNext}.`;
+  const todayNext = evidence?.nextOnToday?.trim();
+  if (todayNext) return `Next step on Today: ${todayNext}.`;
+  return null;
+}
+
+function buildClosedItem(params: {
+  id: string;
+  recorded: boolean;
+  kind: WaitKind;
+  sourceType: WaitSourceType | null;
+  sourceId: string | null;
+  title: string;
+  waitingOn: string;
+  closedAt: string;
+  closedReason: WaitClosureReason;
+  jobId?: string | null;
+  today: string;
+  evidence?: WaitingEvidence;
+}): WaitingClosedItem {
+  const title = params.title.trim() || 'Wait';
+  const waitingOn = params.waitingOn.trim() || 'someone';
+  const reason = reasonLine(params.closedReason);
+  const whenLabel = closedWhenLabel(params.closedAt, params.today);
+  const unblocked = unblockedLine(params.jobId, params.evidence);
+  const line = `${title} — ${reason} ${whenLabel}.${unblocked ? ` ${unblocked}` : ''}`;
+  return {
+    id: params.id,
+    recorded: params.recorded,
+    kind: params.kind,
+    sourceType: params.sourceType,
+    sourceId: params.sourceId,
+    title,
+    waitingOn,
+    closedAt: params.closedAt,
+    closedReason: params.closedReason,
+    reasonLine: reason,
+    whenLabel,
+    unblocked,
+    line,
+  };
+}
+
+function normalizeKey(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function senderMatchStrength(waitingOn: string, fromAddress: string): 'strong' | 'weak' | 'none' {
+  const email = fromAddress.trim().toLowerCase();
+  if (!email) return 'none';
+  const waiting = waitingOn.trim().toLowerCase();
+  if (!waiting) return 'none';
+  if (waiting.includes('@')) return waiting === email ? 'strong' : 'none';
+  const local = email.split('@')[0] ?? '';
+  const localNorm = normalizeKey(local);
+  const waitNorm = normalizeKey(waiting);
+  if (!localNorm || !waitNorm) return 'none';
+  if (waitNorm === localNorm) return 'strong';
+  const localParts = local.split(/[._-]+/).map(normalizeKey).filter(Boolean);
+  if (localParts.join('') === waitNorm) return 'strong';
+  if (localParts.includes(waitNorm)) return 'strong';
+  const waitParts = waiting.split(/[\s._-]+/).map(normalizeKey).filter(Boolean);
+  if (waitParts.some((part) => localParts.includes(part)) || localNorm.includes(waitNorm) || waitNorm.includes(localNorm)) {
+    return 'weak';
+  }
+  return 'none';
+}
+
+const TITLE_STOP_WORDS = new Set([
+  'this', 'that', 'with', 'from', 'your', 'about', 'have', 'been', 'will', 'into',
+  'wait', 'waiting', 'them', 'they', 'their', 'what', 'when', 'where', 'which',
+]);
+
+function titleTokens(title: string): string[] {
+  return title
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((word) => word.length >= 4 && !TITLE_STOP_WORDS.has(word));
+}
+
+function textHasTitleToken(title: string, text: string): boolean {
+  const tokens = titleTokens(title);
+  if (tokens.length === 0) return true;
+  const haystack = ` ${text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).join(' ')} `;
+  return tokens.some((token) => haystack.includes(` ${token} `));
+}
+
+function afterWaitStart(at: string, record: WaitingRecord): boolean {
+  // The wait's own start date is the authority when it is known. A reply or
+  // completion before that date is stale and never closes the wait.
+  if (record.sinceDate) return at.slice(0, 10) >= record.sinceDate;
+  const created = Date.parse(record.createdAt);
+  const when = Date.parse(at);
+  if (Number.isFinite(created) && Number.isFinite(when) && when <= created) return false;
+  return true;
+}
+
+type Closure = {
+  reason: WaitClosureReason;
+  closedAt: string;
+};
+
+function closureFromEmailReply(record: WaitingRecord, evidence: WaitingEvidence | undefined): { closure: Closure | null; note: string | null } {
+  if (record.kind !== 'email') return { closure: null, note: null };
+  const replies = [...(evidence?.replies ?? [])].sort((a, b) => a.receivedAt.localeCompare(b.receivedAt));
+  if (replies.length === 0) return { closure: null, note: null };
+  let weakNote: string | null = null;
+  for (const reply of replies) {
+    const strength = senderMatchStrength(record.waitingOn, reply.fromAddress);
+    if (strength === 'none') continue;
+    if (strength === 'weak') {
+      weakNote = `The sender ${reply.fromAddress} does not fully match ${record.waitingOn}.`;
+      continue;
+    }
+    if (!afterWaitStart(reply.receivedAt, record) || reply.receivedDate < (record.sinceDate ?? '')) {
+      weakNote = `A message from ${reply.fromAddress} is older than this wait.`;
+      continue;
+    }
+    const content = `${reply.subject ?? ''} ${reply.body ?? ''}`;
+    if (!textHasTitleToken(record.title, content)) {
+      weakNote = `A message from ${reply.fromAddress} arrived, but it does not mention ${record.title}.`;
+      continue;
+    }
+    return { closure: { reason: 'reply_email', closedAt: reply.receivedAt }, note: null };
+  }
+  return { closure: null, note: weakNote };
+}
+
+function closureFromOffer(record: WaitingRecord, evidence: WaitingEvidence | undefined): { closure: Closure | null; note: string | null } {
+  const events = evidence?.offers ?? [];
+  const linked = record.sourceType === 'offer' && record.sourceId
+    ? events.find((event) => event.id === record.sourceId)
+    : undefined;
+  const byText = linked ?? (record.kind === 'team_task'
+    ? events.find((event) => normalizeKey(event.title) === normalizeKey(record.title)
+      && senderMatchStrength(record.waitingOn, `${normalizeKey(event.waitingOn)}@local`) === 'strong')
+    : undefined);
+  if (!byText) return { closure: null, note: null };
+  if (byText.status === 'accepted') {
+    if (!byText.resolvedAt || !afterWaitStart(byText.resolvedAt, record)) {
+      return { closure: null, note: byText.resolvedAt ? 'The team task acceptance is older than this wait.' : 'The team task was accepted, but no acceptance time is stored.' };
+    }
+    return { closure: { reason: 'team_task_accepted', closedAt: byText.resolvedAt }, note: null };
+  }
+  if (byText.status === 'declined' || byText.status === 'cancelled') {
+    const at = byText.resolvedAt;
+    if (!at || !afterWaitStart(at, record)) {
+      return { closure: null, note: at ? 'The team task answer is older than this wait.' : 'The team task was answered, but no answer time is stored.' };
+    }
+    return { closure: { reason: byText.status === 'declined' ? 'team_task_declined' : 'team_task_cancelled', closedAt: at }, note: null };
+  }
+  if (byText.taskStatus === 'done') {
+    if (!byText.taskCompletedAt || !afterWaitStart(byText.taskCompletedAt, record)) {
+      return { closure: null, note: byText.taskCompletedAt ? 'The team task completion is older than this wait.' : 'The team task is done, but no completion time is stored.' };
+    }
+    return { closure: { reason: 'team_task_completed', closedAt: byText.taskCompletedAt }, note: null };
+  }
+  return { closure: null, note: null };
+}
+
+function closureFromAssignment(record: WaitingRecord, evidence: WaitingEvidence | undefined): { closure: Closure | null; note: string | null } {
+  const events = evidence?.assignments ?? [];
+  const linked = record.sourceType === 'assignment' && record.sourceId
+    ? events.find((event) => event.id === record.sourceId)
+    : undefined;
+  if (!linked) return { closure: null, note: null };
+  if (linked.doneAt) {
+    if (!afterWaitStart(linked.doneAt, record)) {
+      return { closure: null, note: 'The handover completion is older than this wait.' };
+    }
+    return { closure: { reason: 'handover_completed', closedAt: linked.doneAt }, note: null };
+  }
+  if (linked.status === 'cancelled') {
+    return {
+      closure: null,
+      note: linked.cancelledAt
+        ? 'The handover was cancelled before it was done.'
+        : 'The handover was cancelled, but no cancellation time is stored.',
+    };
+  }
+  return { closure: null, note: null };
+}
+
+function closureFromMeeting(record: WaitingRecord, evidence: WaitingEvidence | undefined): { closure: Closure | null; note: string | null } {
+  if (record.kind !== 'meeting_ask') return { closure: null, note: null };
+  const meetings = evidence?.meetings ?? [];
+  if (record.sourceType === 'meeting' && record.sourceId) {
+    const meeting = meetings.find((item) => item.id === record.sourceId);
+    if (!meeting) return { closure: null, note: 'The linked meeting was not found.' };
+    if (meeting.status !== 'completed') return { closure: null, note: 'The linked meeting is not marked done.' };
+    if (!meeting.completedAt || !afterWaitStart(meeting.completedAt, record)) {
+      return { closure: null, note: meeting.completedAt ? 'The meeting completion is older than this wait.' : 'The linked meeting is marked done, but it has no completion time.' };
+    }
+    return { closure: { reason: 'meeting_completed', closedAt: meeting.completedAt }, note: null };
+  }
+  const hasCompleted = meetings.some((item) => item.status === 'completed');
+  return {
+    closure: null,
+    note: hasCompleted ? 'A completed meeting exists, but this wait is not linked to it.' : null,
+  };
+}
+
+function closureFromRecordOutcome(record: WaitingRecord): Closure | null {
+  if (record.kind !== 'quote' || !record.outcome) return null;
+  const at = record.outcomeAt ?? record.closedAt ?? null;
+  if (!at) return null;
+  return {
+    reason: record.outcome === 'accepted' ? 'quote_accepted' : 'quote_declined',
+    closedAt: at,
+  };
+}
+
+function closureForOpenRecord(record: WaitingRecord, evidence: WaitingEvidence | undefined): { closure: Closure | null; note: string | null } {
+  const outcome = closureFromRecordOutcome(record);
+  if (outcome) return { closure: outcome, note: null };
+  const checks = [
+    closureFromEmailReply(record, evidence),
+    closureFromOffer(record, evidence),
+    closureFromAssignment(record, evidence),
+    closureFromMeeting(record, evidence),
+  ];
+  const closure = checks.find((item) => item.closure)?.closure ?? null;
+  if (closure) return { closure, note: null };
+  const note = checks.find((item) => item.note)?.note ?? null;
+  return { closure: null, note };
+}
+
+function recordJobId(record: WaitingRecord, evidence: WaitingEvidence | undefined): string | null {
+  if (record.jobId) return record.jobId;
+  if (record.sourceType === 'job' && record.sourceId) return record.sourceId;
+  if (record.sourceType === 'offer' && record.sourceId) {
+    return evidence?.offers?.find((item) => item.id === record.sourceId)?.jobId ?? null;
+  }
+  if (record.sourceType === 'assignment' && record.sourceId) {
+    return evidence?.assignments?.find((item) => item.id === record.sourceId)?.jobId ?? null;
+  }
+  if (record.sourceType === 'meeting' && record.sourceId) {
+    return evidence?.meetings?.find((item) => item.id === record.sourceId)?.jobId ?? null;
+  }
+  return null;
+}
+
+function inferClosedOffer(
+  offer: InferredOffer,
+  event: OfferEvidence | undefined,
+  evidence: WaitingEvidence | undefined,
+  today: string,
+): WaitingClosedItem | null {
+  if (!event) return null;
+  let reason: WaitClosureReason | null = null;
+  let closedAt: string | null = null;
+  if (event.status === 'accepted' && offer.offerState === 'pending' && event.resolvedAt) {
+    reason = 'team_task_accepted';
+    closedAt = event.resolvedAt;
+  } else if ((event.status === 'declined' || event.status === 'cancelled') && event.resolvedAt) {
+    reason = event.status === 'declined' ? 'team_task_declined' : 'team_task_cancelled';
+    closedAt = event.resolvedAt;
+  } else if (offer.offerState === 'accepted' && event.taskStatus === 'done' && event.taskCompletedAt) {
+    reason = 'team_task_completed';
+    closedAt = event.taskCompletedAt;
+  }
+  if (!reason || !closedAt) return null;
+  const prefix = offer.offerState === 'pending' ? 'Task offer' : 'Pushed task';
+  return buildClosedItem({
+    id: `offer:${offer.id}`,
+    recorded: false,
+    kind: 'team_task',
+    sourceType: 'offer',
+    sourceId: offer.id,
+    title: `${prefix}: ${offer.title}`,
+    waitingOn: offer.waitingOn,
+    closedAt,
+    closedReason: reason,
+    jobId: offer.jobId ?? event.jobId ?? null,
+    today,
+    evidence,
+  });
+}
+
+function inferClosedOfferEvent(
+  event: OfferEvidence,
+  openOfferIds: Set<string>,
+  evidence: WaitingEvidence | undefined,
+  today: string,
+): WaitingClosedItem | null {
+  if (openOfferIds.has(event.id) || event.status === 'pending') return null;
+  let reason: WaitClosureReason | null = null;
+  let closedAt: string | null = null;
+  if (event.status === 'accepted') {
+    if (event.taskStatus === 'done' && event.taskCompletedAt) {
+      reason = 'team_task_completed';
+      closedAt = event.taskCompletedAt;
+    } else if (event.resolvedAt) {
+      reason = 'team_task_accepted';
+      closedAt = event.resolvedAt;
+    }
+  } else if (event.status === 'declined' || event.status === 'cancelled') {
+    if (event.resolvedAt) {
+      reason = event.status === 'declined' ? 'team_task_declined' : 'team_task_cancelled';
+      closedAt = event.resolvedAt;
+    }
+  }
+  if (!reason || !closedAt) return null;
+  return buildClosedItem({
+    id: `offer:${event.id}`,
+    recorded: false,
+    kind: 'team_task',
+    sourceType: 'offer',
+    sourceId: event.id,
+    title: `Task offer: ${event.title}`,
+    waitingOn: event.waitingOn,
+    closedAt,
+    closedReason: reason,
+    jobId: event.jobId ?? null,
+    today,
+    evidence,
+  });
+}
+
+function inferClosedAssignment(
+  assignment: InferredAssignment,
+  event: AssignmentEvidence | undefined,
+  evidence: WaitingEvidence | undefined,
+  today: string,
+): WaitingClosedItem | null {
+  if (!event || assignment.kind === 'meeting') {
+    // Meeting handovers still close when done; keep both kinds.
+  }
+  if (!event) return null;
+  let reason: WaitClosureReason | null = null;
+  let closedAt: string | null = null;
+  if (event.doneAt) {
+    reason = 'handover_completed';
+    closedAt = event.doneAt;
+  } else if (event.status === 'cancelled' && event.cancelledAt) {
+    reason = 'handover_cancelled';
+    closedAt = event.cancelledAt;
+  }
+  if (!reason || !closedAt) return null;
+  const prefix = assignment.kind === 'job' ? 'Job handover' : 'Meeting handover';
+  return buildClosedItem({
+    id: `assignment:${assignment.id}`,
+    recorded: false,
+    kind: 'team_task',
+    sourceType: 'assignment',
+    sourceId: assignment.id,
+    title: `${prefix}: ${assignment.title}`,
+    waitingOn: assignment.waitingOn,
+    closedAt,
+    closedReason: reason,
+    jobId: assignment.jobId ?? event.jobId ?? null,
+    today,
+    evidence,
+  });
+}
+
+function inferClosedAssignmentEvent(
+  event: AssignmentEvidence,
+  openAssignmentIds: Set<string>,
+  evidence: WaitingEvidence | undefined,
+  today: string,
+): WaitingClosedItem | null {
+  if (openAssignmentIds.has(event.id)) return null;
+  let reason: WaitClosureReason | null = null;
+  let closedAt: string | null = null;
+  if (event.doneAt) {
+    reason = 'handover_completed';
+    closedAt = event.doneAt;
+  } else if (event.status === 'cancelled' && event.cancelledAt) {
+    reason = 'handover_cancelled';
+    closedAt = event.cancelledAt;
+  }
+  if (!reason || !closedAt) return null;
+  const prefix = event.kind === 'job' ? 'Job handover' : 'Meeting handover';
+  return buildClosedItem({
+    id: `assignment:${event.id}`,
+    recorded: false,
+    kind: 'team_task',
+    sourceType: 'assignment',
+    sourceId: event.id,
+    title: `${prefix}: ${event.title}`,
+    waitingOn: event.waitingOn,
+    closedAt,
+    closedReason: reason,
+    jobId: event.jobId ?? null,
+    today,
+    evidence,
+  });
+}
+
 /**
- * Build the plain waiting list from recorded waits and real team rows.
- * Only open records are read. Real team rows are included only when the
- * owner pushed or offered the work and it is still open.
+ * Build the plain waiting list and the closed list from recorded waits and
+ * real team or email evidence. Only open recorded waits can close; a closed
+ * wait is never reopened by a stale reply, offer or meeting.
  */
 export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
   const today = input.today;
+  const evidence = input.evidence;
   const items: WaitingItem[] = [];
+  const closed: WaitingClosedItem[] = [];
 
   for (const record of input.records ?? []) {
-    if (record.resolvedAt) continue;
+    const storedClosedAt = record.closedAt ?? record.resolvedAt ?? null;
+    if (storedClosedAt) {
+      const reason = record.closedReason ?? (record.kind === 'quote' && record.outcome
+        ? (record.outcome === 'accepted' ? 'quote_accepted' : 'quote_declined')
+        : 'owner_closed');
+      closed.push(buildClosedItem({
+        id: record.id,
+        recorded: true,
+        kind: record.kind,
+        sourceType: record.sourceType,
+        sourceId: record.sourceId,
+        title: record.title,
+        waitingOn: record.waitingOn,
+        closedAt: storedClosedAt,
+        closedReason: reason,
+        jobId: recordJobId(record, evidence),
+        today,
+        evidence,
+      }));
+      continue;
+    }
+
+    const { closure, note } = closureForOpenRecord(record, evidence);
+    if (closure) {
+      closed.push(buildClosedItem({
+        id: record.id,
+        recorded: true,
+        kind: record.kind,
+        sourceType: record.sourceType,
+        sourceId: record.sourceId,
+        title: record.title,
+        waitingOn: record.waitingOn,
+        closedAt: closure.closedAt,
+        closedReason: closure.reason,
+        jobId: recordJobId(record, evidence),
+        today,
+        evidence,
+      }));
+      continue;
+    }
     items.push(buildItem({
       id: record.id,
       recorded: true,
@@ -291,12 +853,24 @@ export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
       followUpOn: record.followUpOn,
       followUpKind: record.followUpDefault,
       note: record.note,
+      evidenceNote: note,
       today,
     }));
   }
 
+  const openOfferIds = new Set((input.offers ?? []).map((offer) => offer.id));
   for (const offer of input.offers ?? []) {
+    const event = evidence?.offers?.find((item) => item.id === offer.id);
+    const closedOffer = inferClosedOffer(offer, event, evidence, today);
+    if (closedOffer) {
+      closed.push(closedOffer);
+      continue;
+    }
     const prefix = offer.offerState === 'pending' ? 'Task offer' : 'Pushed task';
+    let evidenceNote: string | null = null;
+    if (offer.offerState === 'accepted' && event?.taskStatus === 'done' && !event.taskCompletedAt) {
+      evidenceNote = 'The team task is done, but no completion time is stored.';
+    }
     items.push(buildItem({
       id: `offer:${offer.id}`,
       recorded: false,
@@ -309,11 +883,27 @@ export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
       followUpOn: null,
       followUpKind: null,
       note: null,
+      evidenceNote,
       today,
     }));
   }
+  for (const event of evidence?.offers ?? []) {
+    const closedOffer = inferClosedOfferEvent(event, openOfferIds, evidence, today);
+    if (closedOffer) closed.push(closedOffer);
+  }
 
+  const openAssignmentIds = new Set((input.assignments ?? []).map((assignment) => assignment.id));
   for (const assignment of input.assignments ?? []) {
+    const event = evidence?.assignments?.find((item) => item.id === assignment.id);
+    const closedAssignment = inferClosedAssignment(assignment, event, evidence, today);
+    if (closedAssignment) {
+      closed.push(closedAssignment);
+      continue;
+    }
+    let evidenceNote: string | null = null;
+    if (event?.status === 'cancelled' && !event.cancelledAt) {
+      evidenceNote = 'The handover was cancelled, but no cancellation time is stored.';
+    }
     const prefix = assignment.kind === 'job' ? 'Job handover' : 'Meeting handover';
     items.push(buildItem({
       id: `assignment:${assignment.id}`,
@@ -327,14 +917,22 @@ export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
       followUpOn: null,
       followUpKind: null,
       note: null,
+      evidenceNote,
       today,
     }));
   }
+  for (const event of evidence?.assignments ?? []) {
+    const closedAssignment = inferClosedAssignmentEvent(event, openAssignmentIds, evidence, today);
+    if (closedAssignment) closed.push(closedAssignment);
+  }
+
+  closed.sort((a, b) => b.closedAt.localeCompare(a.closedAt));
 
   if (items.length === 0) {
     return {
       line: 'Nothing is waiting on anyone.',
       items: [],
+      closed,
       empty: true,
       today,
     };
@@ -343,6 +941,7 @@ export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
   return {
     line: items.length === 1 ? '1 wait is open.' : `${items.length} waits are open.`,
     items,
+    closed,
     empty: false,
     today,
   };

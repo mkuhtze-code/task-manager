@@ -3,6 +3,7 @@ import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { authenticateClaudeRequest } from '@/lib/claudeAuth';
 import { deriveTodayCapacity, isTaskDemandForDay } from '@/lib/today/dayCapacity';
 import { buildWhatNext } from '@/lib/intelligence/dayIntelligence';
+import { loadWaitingOn } from '@/lib/intelligence/waitingOnServer';
 import { DAY_SEGMENTS, inferredDayPartMinute, taskMinute } from '@/lib/today/dayObject';
 import { deriveDayTravelProjection } from '@/lib/today/dayTravelProjection';
 import { resolveTodayTravelWindow } from '@/lib/today/travelRegime';
@@ -826,8 +827,18 @@ export async function GET(request: NextRequest) {
     jobNameById: Object.fromEntries(jobs.map((job: any) => [job.id, job.name ?? null])),
   });
 
+  // The same live waits the Waiting screen and dokkit_waiting_on use. A wait
+  // closed by real evidence is already out of this list before Today reads it.
+  let waitingOn = null;
+  try {
+    waitingOn = await loadWaitingOn(auth.userId, { today: day, timeZone });
+  } catch (error) {
+    console.error('[claude-day] waiting read failed', error instanceof Error ? error.message : error);
+  }
+
   return NextResponse.json({
     whatNext,
+    waitingOn,
     schemaVersion: 1,
     authority: 'read_only',
     day,

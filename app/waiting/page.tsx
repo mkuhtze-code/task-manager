@@ -111,6 +111,19 @@ export default function WaitingPage() {
     await load();
   }
 
+  async function recordQuoteOutcome(item: WaitingItem, outcome: 'accepted' | 'declined') {
+    if (!item.recorded) return;
+    setBusyId(item.id);
+    setError(null);
+    const result = await authedSend<{ error?: string }>(`/api/waits/${encodeURIComponent(item.id)}`, 'PATCH', { outcome, confirmed: true });
+    setBusyId(null);
+    if (!result.ok) {
+      setError(result.data.error || 'Could not record the quote outcome.');
+      return;
+    }
+    await load();
+  }
+
   async function addTask(item: WaitingItem) {
     setBusyId(item.id);
     setError(null);
@@ -219,12 +232,35 @@ export default function WaitingPage() {
                           From team work. It closes when the work is done.
                         </span>
                       )}
+                      {item.recorded && item.kind === 'quote' ? (
+                        <>
+                          <button type="button" onClick={() => void recordQuoteOutcome(item, 'accepted')} disabled={busyId === item.id}>
+                            Quote accepted
+                          </button>
+                          <button type="button" onClick={() => void recordQuoteOutcome(item, 'declined')} disabled={busyId === item.id}>
+                            Quote declined
+                          </button>
+                        </>
+                      ) : null}
                     </div>
                   </li>
                 ))}
               </ul>
             )}
           </section>
+
+          {data.closed.length > 0 ? (
+            <section aria-label="Closed waits" style={{ marginBottom: 28 }}>
+              <h2 style={{ fontSize: 20, margin: '0 0 10px' }}>Closed from real evidence</h2>
+              <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 8 }}>
+                {data.closed.map((item) => (
+                  <li key={item.id} style={{ border: '1px solid rgba(127,127,127,0.25)', borderRadius: 8, padding: 10, opacity: 0.9 }}>
+                    {item.line}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
 
           <section aria-label="Record a wait" style={{ border: '1px solid rgba(127,127,127,0.35)', borderRadius: 10, padding: 16 }}>
             <h2 style={{ fontSize: 20, margin: '0 0 4px' }}>Record a wait</h2>

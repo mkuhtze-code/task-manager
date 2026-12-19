@@ -321,7 +321,7 @@ export async function POST(request: NextRequest) {
       const dayResponse = await readDay(new NextRequest(url, { headers: new Headers({ authorization: request.headers.get('authorization') || '' }) }));
       const dayData = await dayResponse.json().catch(() => ({}));
       if (!dayResponse.ok) return toolError(rpc.id, typeof dayData.error === 'string' ? dayData.error : 'The workspace day could not be read.');
-      return toolResult(rpc.id, { day: dayData.day ?? day, timeZone: dayData.timeZone ?? zone.timeZone, timeZoneSource: zone.source, whatNext: dayData.whatNext ?? null });
+      return toolResult(rpc.id, { day: dayData.day ?? day, timeZone: dayData.timeZone ?? zone.timeZone, timeZoneSource: zone.source, whatNext: dayData.whatNext ?? null, waitingOn: dayData.waitingOn ?? null });
     }
     if (name === 'dokkit_waiting_on') {
       if (!hasOnlyKeys(args, ['date','timeZone']) || (args.date !== undefined && !validDate(args.date))) return toolError(rpc.id, 'date must be YYYY-MM-DD.');
@@ -350,6 +350,7 @@ export async function POST(request: NextRequest) {
         timeZoneSource: zone.source,
         capacity: dayData.capacity ?? null,
         whatNext: dayData.whatNext ?? null,
+        waitingOn: dayData.waitingOn ?? null,
         commitments: (dayData.commitments ?? []).map((item: any) => ({ id: item.id, type: item.type, title: item.title, startAt: item.startAt, endAt: item.endAt, allDay: item.allDay, place: item.place, job: item.job ?? null })),
         openWork: (dayData.openWork ?? []).slice(0, 8).map((task: any) => ({ id: task.id, title: task.title, status: task.status, remainingEstimateMins: task.remainingEstimateMins, intendedTime: task.intendedTime, surfaceDate: task.surfaceDate, dueDate: task.dueDate, placementState: task.placementState, job: task.job ?? null })),
         warnings: [

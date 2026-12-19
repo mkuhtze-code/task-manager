@@ -80,11 +80,12 @@ describe('remote MCP transport',()=>{
  it('returns the shared what-next line through the read-only tool',async()=>{
   auth.mockResolvedValue({ok:true,userId:'user-1',tokenId:'token-1',scopes:['today:read']});
   const whatNext={hasSuggestion:true,taskId:'task-1',title:'Quote Henderson',message:'Next: Quote Henderson — Due today.',whyLine:'Due today',windowLabel:'09:00–09:30',tier:'due',jobName:null,confident:true,uncertain:false};
-  readDay.mockResolvedValueOnce(new Response(JSON.stringify({day:'2026-12-16',timeZone:'Pacific/Auckland',whatNext}),{headers:{'content-type':'application/json'}}));
+  const waitingOn={line:'Nothing is waiting on anyone.',items:[],closed:[{id:'wait-1',line:'Quote — closed by a reply email today. Next on this job: Send invoice.',unblocked:'Next on this job: Send invoice.'}],empty:true,today:'2026-12-16'};
+  readDay.mockResolvedValueOnce(new Response(JSON.stringify({day:'2026-12-16',timeZone:'Pacific/Auckland',whatNext,waitingOn}),{headers:{'content-type':'application/json'}}));
   const response=await POST(request({jsonrpc:'2.0',id:5,method:'tools/call',params:{name:'dokkit_what_next',arguments:{date:'2026-12-16',timeZone:'Pacific/Auckland'}}}));
   const body=await response.json();
   expect(body.result.isError).not.toBe(true);
-  expect(body.result.structuredContent).toMatchObject({day:'2026-12-16',timeZone:'Pacific/Auckland',whatNext});
+  expect(body.result.structuredContent).toMatchObject({day:'2026-12-16',timeZone:'Pacific/Auckland',whatNext,waitingOn});
   expect(readDay).toHaveBeenCalledTimes(1);
   expect(stage).not.toHaveBeenCalled();
  });
