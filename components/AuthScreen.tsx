@@ -42,7 +42,7 @@ export function AuthScreen(props: {
         <div className="auth-eyebrow">Dokkit</div>
         {!isNewUser && !showForgotPassword ? (
           <>
-            <h1 className="auth-title">{hasSignedInBefore ? 'Welcome back' : 'Sign in'}</h1>
+            <h1 className="auth-title">Welcome back</h1>
             <p className="auth-sub">Sign in with your email and password, or continue with Google.</p>
 
             <button
