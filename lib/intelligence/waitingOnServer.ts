@@ -137,7 +137,7 @@ export async function loadWaitingOn(
 ): Promise<WaitingOnResult> {
   const { today, timeZone } = input;
 
-  const [waitResult, offerResult, assignmentResult, replyResult, openTaskResult, overrideResult] = await Promise.all([
+  const [waitResult, offerResult, assignmentResult, replyResult, openTaskResult, overrideResult, personOverrideResult] = await Promise.all([
     supabaseAdmin
       .from('waiting_items')
       .select(WAIT_COLUMNS)
@@ -173,6 +173,10 @@ export async function loadWaitingOn(
       .from('wait_timing_overrides')
       .select('kind,normal_days')
       .eq('user_id', userId),
+    supabaseAdmin
+      .from('wait_person_timing_overrides')
+      .select('person_key,person_name,kind,normal_days')
+      .eq('user_id', userId),
   ]);
 
   if (waitResult.error) throw new Error('Could not read waits: ' + waitResult.error.message);
@@ -191,16 +195,18 @@ export async function loadWaitingOn(
       overrides[row.kind as WaitKind] = row.normal_days;
     }
   }
-
-  // Real time between opening and closing, measured in the workspace zone.
-  const history: WaitDurationSample[] = allRecords.flatMap((record) => {
-    const closedAt = record.closedAt ?? record.resolvedAt;
-    if (!closedAt) return [];
-    const openedDate = record.sinceDate ?? localDateInZone(record.createdAt, timeZone);
-    const closedDate = localDateInZone(closedAt, timeZone);
-    const days = calendarDaysBetween(openedDate, closedDate);
-    return days != null && days >= 0 ? [{ kind: record.kind, days }] : [];
-  });
+  const personOverrideRows = personOverrideResult.error
+    ? []
+    : (personOverrideResult.data ?? []) as Array<{ person_key: string; person_name: string; kind: string; normal_days: number }>;
+  const personOverrides = personOverrideRows
+    .filter((row) => typeof row.person_key === 'string' && row.person_key.trim()
+      && WAIT_KINDS.includes(row.kind as WaitKind) && Number.isFinite(row.normal_days))
+    .map((row) => ({
+      key: row.person_key.trim(),
+      name: typeof row.person_name === 'string' ? row.person_name.trim() : null,
+      kind: row.kind as WaitKind,
+      normalDays: row.normal_days,
+    }));
 
   const acceptedTaskIds = offerRows
     .filter((row) => row.status === 'accepted' && typeof row.resulting_task_id === 'string')
@@ -243,12 +249,13 @@ export async function loadWaitingOn(
       .map((row) => String(row.source_id)),
   ];
   const meetingById = new Map<string, MeetingEvidence>();
-  if (meetingIds.length > 0) {
+  const uniqueMeetingIds = [...new Set(meetingIds)];
+  if (uniqueMeetingIds.length > 0) {
     const { data } = await supabaseAdmin
       .from('meetings')
       .select('id,text,status,job_id,start_time,updated_at')
       .eq('user_id', userId)
-      .in('id', [...new Set(meetingIds)]);
+      .in('id', uniqueMeetingIds);
     for (const row of (data ?? []) as Array<Record<string, any>>) {
       meetingById.set(String(row.id), {
         id: String(row.id),
@@ -258,7 +265,44 @@ export async function loadWaitingOn(
         completedAt: row.status === 'completed' && typeof row.updated_at === 'string'
           ? row.updated_at
           : null,
+        participants: [],
       });
+    }
+    const { data: attendeeRows } = await supabaseAdmin
+      .from('meeting_participants')
+      .select('meeting_id,name')
+      .eq('user_id', userId)
+      .in('meeting_id', uniqueMeetingIds);
+    for (const row of (attendeeRows ?? []) as Array<{ meeting_id: string; name: string | null }>) {
+      const meeting = meetingById.get(String(row.meeting_id));
+      const name = typeof row.name === 'string' ? row.name.trim() : '';
+      if (meeting && name) meeting.participants = [...(meeting.participants ?? []), name];
+    }
+  }
+
+  // Job clients come from the stored Job row. No extra owner input is asked.
+  const jobClientById = new Map<string, string>();
+  const jobIds = new Set<string>();
+  for (const record of allRecords) {
+    if (record.sourceType === 'job' && record.sourceId) jobIds.add(record.sourceId);
+    else if (record.sourceType === 'task' && record.sourceId) {
+      const jobId = taskRows.get(record.sourceId)?.job_id;
+      if (jobId) jobIds.add(jobId);
+    }
+  }
+  for (const row of offerRows) if (typeof row.job_id === 'string') jobIds.add(row.job_id);
+  for (const row of assignmentRows) if (row.kind === 'job' && typeof row.source_id === 'string') jobIds.add(row.source_id);
+  for (const meeting of meetingById.values()) if (meeting.jobId) jobIds.add(meeting.jobId);
+  if (jobIds.size > 0) {
+    const { data: jobRows } = await supabaseAdmin
+      .from('jobs')
+      .select('id,client')
+      .eq('user_id', userId)
+      .in('id', [...jobIds]);
+    for (const row of (jobRows ?? []) as Array<{ id: string; client: string | null }>) {
+      if (typeof row.client === 'string' && row.client.trim()) {
+        jobClientById.set(String(row.id), row.client.trim());
+      }
     }
   }
 
@@ -268,6 +312,16 @@ export async function loadWaitingOn(
   ].filter(Boolean);
   const names = await readNames(targetIds);
   const nameOf = (id: string) => names.get(id) ?? 'Team member';
+  const normalizePersonKey = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const personFromName = (raw: string | null | undefined) => {
+    const name = typeof raw === 'string' ? raw.trim() : '';
+    const key = normalizePersonKey(name);
+    return key ? { key: `name:${key}`, name } : null;
+  };
+  const personFromUser = (targetUserId: string) => ({
+    key: `user:${targetUserId}`,
+    name: nameOf(targetUserId),
+  });
 
   const offerEvents: OfferEvidence[] = offerRows
     .filter((row) => typeof row.target_user_id === 'string' && row.target_user_id !== userId)
@@ -277,6 +331,7 @@ export async function loadWaitingOn(
         id: String(row.id),
         title: typeof row.title === 'string' && row.title.trim() ? row.title.trim() : 'Team task',
         waitingOn: nameOf(String(row.target_user_id)),
+        person: personFromUser(String(row.target_user_id)),
         status: row.status === 'accepted' || row.status === 'declined' || row.status === 'cancelled'
           ? row.status
           : 'pending',
@@ -299,6 +354,7 @@ export async function loadWaitingOn(
         kind,
         title: typeof row.title === 'string' && row.title.trim() ? row.title.trim() : 'Team work',
         waitingOn: nameOf(String(row.target_user_id)),
+        person: personFromUser(String(row.target_user_id)),
         status: row.status === 'cancelled' ? 'cancelled' : 'open',
         createdAt: typeof row.created_at === 'string' ? row.created_at : null,
         doneAt: doneByAssignment.get(String(row.id)) ?? null,
@@ -344,8 +400,44 @@ export async function loadWaitingOn(
     nextOnToday = suggestion.hasSuggestion ? suggestion.title : null;
   }
 
-  // Add resolved Job links for recorded waits so a close can show the next
-  // task on the same job or thread.
+  // Resolve who each recorded wait is with from its stored Job client, team
+  // target or meeting attendee. No extra owner input is asked.
+  const resolveRecordPerson = (record: WaitingRecord, jobId: string | null) => {
+    if (record.sourceType === 'offer' && record.sourceId) {
+      const row = offerRows.find((item) => String(item.id) === record.sourceId);
+      if (typeof row?.target_user_id === 'string' && row.target_user_id !== userId) {
+        return personFromUser(row.target_user_id);
+      }
+    }
+    if (record.sourceType === 'assignment' && record.sourceId) {
+      const row = assignmentRows.find((item) => String(item.id) === record.sourceId);
+      if (typeof row?.target_user_id === 'string' && row.target_user_id !== userId) {
+        return personFromUser(row.target_user_id);
+      }
+    }
+    if (record.sourceType === 'meeting' && record.sourceId) {
+      const participants = meetingById.get(record.sourceId)?.participants ?? [];
+      const wanted = normalizePersonKey(record.waitingOn);
+      const exact = wanted ? participants.find((name) => normalizePersonKey(name) === wanted) : undefined;
+      if (exact) return personFromName(exact);
+      if (participants.length === 1) return personFromName(participants[0]);
+      const partial = wanted
+        ? participants.find((name) => {
+          const key = normalizePersonKey(name);
+          return key.includes(wanted) || wanted.includes(key);
+        })
+        : undefined;
+      if (partial) return personFromName(partial);
+    }
+    if (jobId) {
+      const client = jobClientById.get(jobId);
+      if (client) return personFromName(client);
+    }
+    return null;
+  };
+
+  // Add resolved Job and person links for recorded waits so a close can show
+  // the next task and learning can use the real person.
   const records = allRecords.map((record) => {
     let jobId: string | null = null;
     if (record.sourceType === 'job') jobId = record.sourceId;
@@ -359,8 +451,55 @@ export async function loadWaitingOn(
     } else if (record.sourceType === 'meeting' && record.sourceId) {
       jobId = meetingById.get(record.sourceId)?.jobId ?? null;
     }
-    return { ...record, jobId };
+    return { ...record, jobId, person: resolveRecordPerson(record, jobId) };
   });
+
+  // Real time between opening and closing, measured in the workspace zone and
+  // tagged with the resolved person when the stored row identifies one.
+  const history: WaitDurationSample[] = [];
+  const addHistory = (
+    kind: WaitKind,
+    openedAt: string | null | undefined,
+    closedAt: string | null | undefined,
+    person: { key: string; name: string } | null,
+  ) => {
+    if (!openedAt || !closedAt) return;
+    const days = calendarDaysBetween(
+      localDateInZone(openedAt, timeZone),
+      localDateInZone(closedAt, timeZone),
+    );
+    if (days == null || days < 0) return;
+    history.push({
+      kind,
+      days,
+      personKey: person?.key ?? null,
+      personName: person?.name ?? null,
+    });
+  };
+  for (const record of records) {
+    addHistory(
+      record.kind,
+      record.sinceDate ?? record.createdAt,
+      record.closedAt ?? record.resolvedAt,
+      record.person ?? null,
+    );
+  }
+  for (const row of offerRows) {
+    if (typeof row.target_user_id !== 'string' || row.target_user_id === userId) continue;
+    let closedAt: string | null = null;
+    if (row.status === 'accepted') {
+      const task = typeof row.resulting_task_id === 'string' ? taskRows.get(row.resulting_task_id) : undefined;
+      closedAt = task?.completed_at ?? (typeof row.resolved_at === 'string' ? row.resolved_at : null);
+    } else if ((row.status === 'declined' || row.status === 'cancelled') && typeof row.resolved_at === 'string') {
+      closedAt = row.resolved_at;
+    }
+    if (closedAt) addHistory('team_task', row.created_at, closedAt, personFromUser(row.target_user_id));
+  }
+  for (const row of assignmentRows) {
+    if (typeof row.target_user_id !== 'string' || row.target_user_id === userId) continue;
+    const doneAt = doneByAssignment.get(String(row.id));
+    if (doneAt) addHistory('team_task', row.created_at, doneAt, personFromUser(row.target_user_id));
+  }
 
   const openOfferRows = offerRows.filter((row) => {
     if (typeof row.target_user_id !== 'string' || row.target_user_id === userId) return false;
@@ -379,6 +518,7 @@ export async function loadWaitingOn(
     id: String(row.id),
     title: typeof row.title === 'string' && row.title.trim() ? row.title.trim() : 'Team task',
     waitingOn: nameOf(String(row.target_user_id)),
+    person: personFromUser(String(row.target_user_id)),
     sinceDate: localDateInZone(String(row.created_at), timeZone),
     offerState: row.status === 'pending' ? 'pending' : 'accepted',
     jobId: typeof row.job_id === 'string' ? row.job_id : null,
@@ -391,6 +531,7 @@ export async function loadWaitingOn(
       kind,
       title: typeof row.title === 'string' && row.title.trim() ? row.title.trim() : 'Team work',
       waitingOn: nameOf(String(row.target_user_id)),
+      person: personFromUser(String(row.target_user_id)),
       sinceDate: localDateInZone(String(row.created_at), timeZone),
       jobId: kind === 'job' ? String(row.source_id) : meetingById.get(String(row.source_id))?.jobId ?? null,
     };
@@ -411,7 +552,7 @@ export async function loadWaitingOn(
     offers,
     assignments,
     evidence,
-    timing: { history, overrides },
+    timing: { history, overrides, personOverrides },
   });
 
   // Persist new evidence closures for recorded waits. The update only touches

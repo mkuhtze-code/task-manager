@@ -38,10 +38,45 @@ export const DEFAULT_WAIT_DAYS: Record<WaitKind, number> = {
   other: 5,
 };
 
+export type WaitPerson = {
+  /** Stable identity: user UUID for team work, normalized name for a client or attendee. */
+  key: string;
+  name: string;
+};
+
+export type WaitPersonRef = WaitPerson & { kind: WaitKind };
+
+export type WaitPersonOverride = {
+  key: string;
+  name?: string | null;
+  kind: WaitKind;
+  normalDays: number;
+};
+
 export type WaitDurationSample = {
   kind: WaitKind;
   /** Whole calendar days between opening and closing a real wait. */
   days: number;
+  /** Who the wait was with, when the stored source identifies them. */
+  personKey?: string | null;
+  personName?: string | null;
+};
+
+export type PersonWaitTiming = {
+  key: string;
+  name: string;
+  kind: WaitKind;
+  kindLabel: string;
+  normalDays: number;
+  source: 'learned' | 'override' | 'kind';
+  sampleCount: number;
+  rangeMinDays: number | null;
+  rangeMaxDays: number | null;
+  wideVariation: boolean;
+  learnedDays: number | null;
+  overrideDays: number | null;
+  kindNormalDays: number;
+  kindSource: WaitTiming['source'];
 };
 
 export type WaitTiming = {
@@ -59,6 +94,7 @@ export type WaitTimingInput = {
   /** Optional local-zone history. When absent, closed records are measured by date. */
   history?: WaitDurationSample[];
   overrides?: Partial<Record<WaitKind, number>>;
+  personOverrides?: WaitPersonOverride[];
 };
 
 export type WaitClosureReason =
@@ -88,6 +124,8 @@ export type WaitingRecord = {
   followUpTaskId: string | null;
   resolvedAt: string | null;
   createdAt: string;
+  /** Who the wait is with, resolved from the stored job, team or meeting row. */
+  person?: WaitPerson | null;
   /** Optional link to a Job, resolved by the loader from the source row. */
   jobId?: string | null;
   /** Persisted closure fields. A closed row is never reopened by a stale signal. */
@@ -106,6 +144,7 @@ export type InferredOffer = {
   /** pending = waiting for the teammate to answer; accepted = pushed task still open. */
   offerState: 'pending' | 'accepted';
   jobId?: string | null;
+  person?: WaitPerson | null;
 };
 
 export type InferredAssignment = {
@@ -115,6 +154,7 @@ export type InferredAssignment = {
   waitingOn: string;
   sinceDate: string;
   jobId?: string | null;
+  person?: WaitPerson | null;
 };
 
 export type EmailReplyEvidence = {
@@ -135,6 +175,7 @@ export type OfferEvidence = {
   createdAt?: string | null;
   resolvedAt?: string | null;
   jobId?: string | null;
+  person?: WaitPerson | null;
   resultingTaskId?: string | null;
   taskStatus?: string | null;
   taskCompletedAt?: string | null;
@@ -150,6 +191,7 @@ export type AssignmentEvidence = {
   doneAt?: string | null;
   cancelledAt?: string | null;
   jobId?: string | null;
+  person?: WaitPerson | null;
 };
 
 export type MeetingEvidence = {
@@ -158,6 +200,8 @@ export type MeetingEvidence = {
   status: string | null;
   jobId?: string | null;
   completedAt?: string | null;
+  /** Stored meeting attendees, used to name who a meeting ask is with. */
+  participants?: string[];
 };
 
 export type WaitingEvidence = {
@@ -200,6 +244,10 @@ export type WaitingItem = {
   sourceId: string | null;
   title: string;
   waitingOn: string;
+  /** Person or client this wait is with, resolved from stored data. */
+  person: WaitPerson | null;
+  timingBasis: 'person_override' | 'person_learned' | 'kind_override' | 'kind_learned' | 'default';
+  normalDays: number;
   sinceDate: string | null;
   sinceLabel: string;
   followUpOn: string | null;
@@ -229,6 +277,8 @@ export type WaitingClosedItem = {
   waitingOn: string;
   closedAt: string;
   closedReason: WaitClosureReason;
+  /** Who the wait was with, carried into per-person learning. */
+  person: WaitPerson | null;
   /** Opening date used to learn real wait durations. */
   sinceDate: string | null;
   reasonLine: string;
@@ -251,6 +301,8 @@ export type WaitingOnResult = {
   today: string;
   /** Learned, override or default normal time for each wait kind. */
   timing: WaitTiming[];
+  /** Learned, override or kind-fallback time for each known person and kind. */
+  personTiming: PersonWaitTiming[];
 };
 
 export type BuildWaitingOnInput = {
@@ -350,6 +402,184 @@ export function learnWaitTiming(input: WaitTimingInput = {}): WaitTiming[] {
   });
 }
 
+/**
+ * Learn a normal time for each person and wait kind. A person's own history is
+ * used only after 3 closed waits. It is blended with the kind time so one odd
+ * wait cannot swing it. Owner overrides win; otherwise fall back to the kind.
+ */
+export function learnPersonWaitTiming(input: {
+  history?: WaitDurationSample[];
+  overrides?: WaitPersonOverride[];
+  kindTiming?: WaitTiming[];
+  people?: WaitPersonRef[];
+} = {}): PersonWaitTiming[] {
+  const history = input.history ?? [];
+  const kindTiming = input.kindTiming ?? learnWaitTiming({ history });
+  const kindByKind = new Map(kindTiming.map((item) => [item.kind, item]));
+  const names = new Map<string, string>();
+  const pairs = new Map<string, { key: string; kind: WaitKind }>();
+
+  const addPerson = (key: string | null | undefined, name: string | null | undefined, kind: WaitKind) => {
+    const cleanKey = typeof key === 'string' ? key.trim() : '';
+    if (!cleanKey || !WAIT_KINDS.includes(kind)) return;
+    if (typeof name === 'string' && name.trim()) names.set(cleanKey, name.trim());
+    pairs.set(`${cleanKey}|${kind}`, { key: cleanKey, kind });
+  };
+
+  for (const sample of history) addPerson(sample.personKey, sample.personName, sample.kind);
+  for (const person of input.people ?? []) addPerson(person.key, person.name, person.kind);
+  for (const override of input.overrides ?? []) addPerson(override.key, override.name, override.kind);
+
+  return [...pairs.values()]
+    .map(({ key, kind }) => {
+      const kindInfo = kindByKind.get(kind) ?? learnWaitTiming({ history }).find((item) => item.kind === kind)!;
+      const durations = history
+        .filter((sample) => sample.personKey === key && sample.kind === kind && Number.isFinite(sample.days) && sample.days >= 0)
+        .map((sample) => Math.max(0, Math.round(sample.days)))
+        .sort((a, b) => a - b);
+      const sampleCount = durations.length;
+      const rangeMinDays = sampleCount > 0 ? durations[0] : null;
+      const rangeMaxDays = sampleCount > 0 ? durations[sampleCount - 1] : null;
+      const median = sampleCount > 0 ? medianDays(durations) : null;
+      const wideVariation = sampleCount >= 3
+        && rangeMinDays != null
+        && rangeMaxDays != null
+        && median != null
+        && (rangeMaxDays - rangeMinDays) >= Math.max(2, Math.ceil(median * 1.5));
+      const ownTypical = sampleCount > 0
+        ? wideVariation
+          ? slowerTypicalDay(durations)
+          : median!
+        : null;
+      const learnedDays = sampleCount >= 3 ? ownTypical : null;
+      const override = (input.overrides ?? []).find((item) => item.key === key && item.kind === kind
+        && Number.isFinite(item.normalDays) && item.normalDays >= 1);
+      const name = names.get(key) ?? 'Person';
+
+      if (override) {
+        const overrideDays = Math.round(override.normalDays);
+        return {
+          key,
+          name,
+          kind,
+          kindLabel: WAIT_KIND_LABELS[kind],
+          normalDays: overrideDays,
+          source: 'override' as const,
+          sampleCount,
+          rangeMinDays,
+          rangeMaxDays,
+          wideVariation,
+          learnedDays,
+          overrideDays,
+          kindNormalDays: kindInfo.normalDays,
+          kindSource: kindInfo.source,
+        };
+      }
+
+      // An explicit kind setting is also the owner's setting, so it wins over
+      // personal history. Otherwise a person with enough history blends with
+      // the learned kind time; a default is never blended or used to call late.
+      if (kindInfo.source === 'override') {
+        return {
+          key,
+          name,
+          kind,
+          kindLabel: WAIT_KIND_LABELS[kind],
+          normalDays: kindInfo.normalDays,
+          source: 'kind' as const,
+          sampleCount,
+          rangeMinDays,
+          rangeMaxDays,
+          wideVariation,
+          learnedDays,
+          overrideDays: null,
+          kindNormalDays: kindInfo.normalDays,
+          kindSource: kindInfo.source,
+        };
+      }
+
+      if (sampleCount >= 3 && ownTypical != null) {
+        const weight = Math.min(0.85, sampleCount / (sampleCount + 1));
+        const blended = kindInfo.source === 'learned'
+          ? Math.max(0, Math.round(ownTypical * weight + kindInfo.normalDays * (1 - weight)))
+          : ownTypical;
+        return {
+          key,
+          name,
+          kind,
+          kindLabel: WAIT_KIND_LABELS[kind],
+          normalDays: blended,
+          source: 'learned' as const,
+          sampleCount,
+          rangeMinDays,
+          rangeMaxDays,
+          wideVariation,
+          learnedDays,
+          overrideDays: null,
+          kindNormalDays: kindInfo.normalDays,
+          kindSource: kindInfo.source,
+        };
+      }
+
+      return {
+        key,
+        name,
+        kind,
+        kindLabel: WAIT_KIND_LABELS[kind],
+        normalDays: kindInfo.normalDays,
+        source: 'kind' as const,
+        sampleCount,
+        rangeMinDays,
+        rangeMaxDays,
+        wideVariation,
+        learnedDays: null,
+        overrideDays: null,
+        kindNormalDays: kindInfo.normalDays,
+        kindSource: kindInfo.source,
+      };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name) || WAIT_KINDS.indexOf(a.kind) - WAIT_KINDS.indexOf(b.kind));
+}
+
+type ResolvedWaitTiming = {
+  normalDays: number;
+  basis: WaitingItem['timingBasis'];
+  lateAllowed: boolean;
+};
+
+function resolveWaitTiming(
+  kind: WaitKind,
+  person: WaitPerson | null,
+  kindTiming: WaitTiming,
+  personTiming: PersonWaitTiming[],
+): ResolvedWaitTiming {
+  const personEntry = person
+    ? personTiming.find((item) => item.key === person.key && item.kind === kind)
+    : undefined;
+  if (personEntry) {
+    if (personEntry.source === 'override') {
+      return { normalDays: personEntry.normalDays, basis: 'person_override', lateAllowed: true };
+    }
+    if (personEntry.source === 'learned') {
+      return { normalDays: personEntry.normalDays, basis: 'person_learned', lateAllowed: true };
+    }
+    if (personEntry.kindSource === 'override') {
+      return { normalDays: personEntry.normalDays, basis: 'kind_override', lateAllowed: true };
+    }
+    if (personEntry.kindSource === 'learned') {
+      return { normalDays: personEntry.normalDays, basis: 'kind_learned', lateAllowed: true };
+    }
+    return { normalDays: personEntry.normalDays, basis: 'default', lateAllowed: false };
+  }
+  if (kindTiming.source === 'override') {
+    return { normalDays: kindTiming.normalDays, basis: 'kind_override', lateAllowed: true };
+  }
+  if (kindTiming.source === 'learned') {
+    return { normalDays: kindTiming.normalDays, basis: 'kind_learned', lateAllowed: true };
+  }
+  return { normalDays: kindTiming.normalDays, basis: 'default', lateAllowed: false };
+}
+
 export type ParsedWaitDate = {
   date: string | null;
   /** none = no text was given; no_date = text had no clear date; vague = only vague words. */
@@ -446,7 +676,8 @@ function buildItem(params: {
   followUpKind: FollowUpKind | null;
   note: string | null;
   evidenceNote?: string | null;
-  timing: WaitTiming;
+  person: WaitPerson | null;
+  timing: ResolvedWaitTiming;
   today: string;
 }): WaitingItem {
   const { today } = params;
@@ -479,7 +710,7 @@ function buildItem(params: {
           : 'Follow up: send a message.';
     }
   } else if (
-    params.timing.source !== 'default'
+    params.timing.lateAllowed
     && openDays != null
     && openDays >= 0
     && openDays > params.timing.normalDays
@@ -495,7 +726,12 @@ function buildItem(params: {
     followUp = suggestion;
     const action = suggestedAction(suggestion);
     nextStep = `Suggested next step: ${action}.`;
-    lateLine = `Open ${waitDayCount(openDays)}. Normal for this kind is ${waitDayCount(params.timing.normalDays)}. Suggested next step: ${action}.`;
+    const personName = params.person?.name?.trim() || null;
+    const withPerson = personName ? ` with ${personName}` : '';
+    const normalPhrase = params.timing.basis === 'person_override' || params.timing.basis === 'person_learned'
+      ? `Normal for ${personName ?? 'this person'} is ${waitDayCount(params.timing.normalDays)}.`
+      : `Normal for this kind is ${waitDayCount(params.timing.normalDays)}.`;
+    lateLine = `Open ${waitDayCount(openDays)}${withPerson}. ${normalPhrase} Suggested next step: ${action}.`;
   }
 
   const baseLine = lateLine
@@ -510,6 +746,9 @@ function buildItem(params: {
     sourceId: params.sourceId,
     title,
     waitingOn,
+    person: params.person,
+    timingBasis: params.timing.basis,
+    normalDays: params.timing.normalDays,
     sinceDate: params.sinceDate,
     sinceLabel,
     followUpOn: params.followUpOn,
@@ -567,6 +806,7 @@ function buildClosedItem(params: {
   waitingOn: string;
   closedAt: string;
   closedReason: WaitClosureReason;
+  person?: WaitPerson | null;
   sinceDate?: string | null;
   jobId?: string | null;
   today: string;
@@ -588,6 +828,7 @@ function buildClosedItem(params: {
     waitingOn,
     closedAt: params.closedAt,
     closedReason: params.closedReason,
+    person: params.person ?? null,
     sinceDate: params.sinceDate ?? null,
     reasonLine: reason,
     whenLabel,
@@ -824,6 +1065,7 @@ function inferClosedOffer(
     sourceId: offer.id,
     title: `${prefix}: ${offer.title}`,
     waitingOn: offer.waitingOn,
+    person: offer.person ?? event.person ?? null,
     sinceDate: offer.sinceDate,
     closedAt,
     closedReason: reason,
@@ -865,6 +1107,7 @@ function inferClosedOfferEvent(
     sourceId: event.id,
     title: `Task offer: ${event.title}`,
     waitingOn: event.waitingOn,
+    person: event.person ?? null,
     sinceDate: event.createdAt ? event.createdAt.slice(0, 10) : null,
     closedAt,
     closedReason: reason,
@@ -903,6 +1146,7 @@ function inferClosedAssignment(
     sourceId: assignment.id,
     title: `${prefix}: ${assignment.title}`,
     waitingOn: assignment.waitingOn,
+    person: assignment.person ?? event.person ?? null,
     sinceDate: assignment.sinceDate,
     closedAt,
     closedReason: reason,
@@ -938,6 +1182,7 @@ function inferClosedAssignmentEvent(
     sourceId: event.id,
     title: `${prefix}: ${event.title}`,
     waitingOn: event.waitingOn,
+    person: event.person ?? null,
     sinceDate: event.createdAt ? event.createdAt.slice(0, 10) : null,
     closedAt,
     closedReason: reason,
@@ -975,6 +1220,7 @@ export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
         sourceId: record.sourceId,
         title: record.title,
         waitingOn: record.waitingOn,
+        person: record.person ?? null,
         sinceDate: record.sinceDate ?? record.createdAt.slice(0, 10),
         closedAt: storedClosedAt,
         closedReason: reason,
@@ -995,6 +1241,7 @@ export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
         sourceId: record.sourceId,
         title: record.title,
         waitingOn: record.waitingOn,
+        person: record.person ?? null,
         sinceDate: record.sinceDate ?? record.createdAt.slice(0, 10),
         closedAt: closure.closedAt,
         closedReason: closure.reason,
@@ -1045,12 +1292,30 @@ export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
     if (!item.sinceDate) return [];
     const days = calendarDaysBetween(item.sinceDate, item.closedAt.slice(0, 10));
     if (days == null || days < 0) return [];
-    return [{ kind: item.kind, days }];
+    return [{
+      kind: item.kind,
+      days,
+      personKey: item.person?.key ?? null,
+      personName: item.person?.name ?? null,
+    }];
   });
   const timing = learnWaitTiming({ history, overrides: input.timing?.overrides });
   const timingByKind = Object.fromEntries(timing.map((item) => [item.kind, item])) as Record<WaitKind, WaitTiming>;
+  const people: WaitPersonRef[] = [
+    ...closed.filter((item) => item.person).map((item) => ({ ...item.person!, kind: item.kind })),
+    ...pendingRecords.filter((item) => item.record.person).map((item) => ({ ...item.record.person!, kind: item.record.kind })),
+    ...openOffers.filter((offer) => offer.person).map((offer) => ({ ...offer.person!, kind: 'team_task' as WaitKind })),
+    ...openAssignments.filter((assignment) => assignment.person).map((assignment) => ({ ...assignment.person!, kind: 'team_task' as WaitKind })),
+  ];
+  const personTiming = learnPersonWaitTiming({
+    history,
+    overrides: input.timing?.personOverrides,
+    kindTiming: timing,
+    people,
+  });
 
   for (const { record, evidenceNote } of pendingRecords) {
+    const person = record.person ?? null;
     items.push(buildItem({
       id: record.id,
       recorded: true,
@@ -1059,12 +1324,13 @@ export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
       sourceId: record.sourceId,
       title: record.title,
       waitingOn: record.waitingOn,
+      person,
       sinceDate: record.sinceDate,
       followUpOn: record.followUpOn,
       followUpKind: record.followUpDefault,
       note: record.note,
       evidenceNote,
-      timing: timingByKind[record.kind],
+      timing: resolveWaitTiming(record.kind, person, timingByKind[record.kind], personTiming),
       today,
     }));
   }
@@ -1076,6 +1342,7 @@ export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
     if (offer.offerState === 'accepted' && event?.taskStatus === 'done' && !event.taskCompletedAt) {
       evidenceNote = 'The team task is done, but no completion time is stored.';
     }
+    const person = offer.person ?? event?.person ?? null;
     items.push(buildItem({
       id: `offer:${offer.id}`,
       recorded: false,
@@ -1084,12 +1351,13 @@ export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
       sourceId: offer.id,
       title: `${prefix}: ${offer.title}`,
       waitingOn: offer.waitingOn,
+      person,
       sinceDate: offer.sinceDate,
       followUpOn: null,
       followUpKind: null,
       note: null,
       evidenceNote,
-      timing: timingByKind.team_task,
+      timing: resolveWaitTiming('team_task', person, timingByKind.team_task, personTiming),
       today,
     }));
   }
@@ -1101,6 +1369,7 @@ export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
       evidenceNote = 'The handover was cancelled, but no cancellation time is stored.';
     }
     const prefix = assignment.kind === 'job' ? 'Job handover' : 'Meeting handover';
+    const person = assignment.person ?? event?.person ?? null;
     items.push(buildItem({
       id: `assignment:${assignment.id}`,
       recorded: false,
@@ -1109,12 +1378,13 @@ export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
       sourceId: assignment.id,
       title: `${prefix}: ${assignment.title}`,
       waitingOn: assignment.waitingOn,
+      person,
       sinceDate: assignment.sinceDate,
       followUpOn: null,
       followUpKind: null,
       note: null,
       evidenceNote,
-      timing: timingByKind.team_task,
+      timing: resolveWaitTiming('team_task', person, timingByKind.team_task, personTiming),
       today,
     }));
   }
@@ -1127,6 +1397,7 @@ export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
       empty: true,
       today,
       timing,
+      personTiming,
     };
   }
 
@@ -1137,5 +1408,6 @@ export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
     empty: false,
     today,
     timing,
+    personTiming,
   };
 }
