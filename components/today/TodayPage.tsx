@@ -95,7 +95,8 @@ import { resolveJobAndLocation, deriveAliasTerm, type JobLocationResolution, typ
 import type { SurfaceEvent, Surface } from '@/lib/thinking/types';
 import { determineBase, nearestNeighborOrder, weaveGeoOrder, type Coords } from '@/lib/todayRoute';
 import { sortTasks } from '@/lib/taskSort';
-import { authedFetch, authedPatch, authedSend, apiUrl } from '@/lib/authedFetch';
+import { authedFetch, authedGet, authedPatch, authedSend, apiUrl } from '@/lib/authedFetch';
+import type { WaitingOnResult } from '@/lib/intelligence/waitingOn';
 import {
   INITIALIZED_FOR_KEY,
   DEFAULT_WORK_DAYS,
@@ -646,6 +647,7 @@ export function TodayPage() {
   // Surfaced in the task list when the tasks query itself fails, so a
   // load failure is never mistaken for "Nothing on your plate yet."
   const [taskLoadError, setTaskLoadError] = useState('');
+  const [waitingOn, setWaitingOn] = useState<WaitingOnResult | null>(null);
   const [taskDataReady, setTaskDataReady] = useState(false);
   const hasRedirected = useRef(false);
   // Guards Today's data load so it runs once per authenticated user.
@@ -739,6 +741,23 @@ export function TodayPage() {
     const msg = consumeMorningPlanMessage(today);
     if (msg) setRealityCheckMessage(msg);
   }, []);
+
+  // Live waits for Today. The same shared result as the Waiting screen and MCP;
+  // a wait closed by real evidence is not shown as waiting here.
+  useEffect(() => {
+    if (!session?.user?.id) {
+      setWaitingOn(null);
+      return;
+    }
+    let active = true;
+    void authedGet<{ waitingOn?: WaitingOnResult }>('/api/waits').then((result) => {
+      if (!active) return;
+      setWaitingOn(result.ok && result.data.waitingOn ? result.data.waitingOn : null);
+    }).catch(() => {
+      if (active) setWaitingOn(null);
+    });
+    return () => { active = false; };
+  }, [session?.user?.id]);
 
 
   // ── Load surface events for Personal Gravity ────────────────────
@@ -3527,6 +3546,7 @@ export function TodayPage() {
       })()}
 
       <TodayLiveShell
+        waitingOn={waitingOn}
         commitments={activeCommitments}
         onEditCommitment={(meetingId) => {
           const record = meetings.find((item) => item.id === meetingId);

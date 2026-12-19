@@ -235,3 +235,244 @@ describe('waiting date regressions', () => {
     expect(calendarDaysBetween('bad-date', TODAY)).toBeNull();
   });
 });
+
+describe('closing waits from real evidence', () => {
+  it('closes an email wait on a real reply and shows the unblocked next step', () => {
+    const result = buildWaitingOn({
+      today: TODAY,
+      records: [record({
+        id: 'wait-email',
+        title: 'Invoice query to supplier',
+        kind: 'email',
+        waitingOn: 'Sam',
+        sinceDate: '2026-12-15',
+        createdAt: '2026-12-15T08:00:00.000Z',
+      })],
+      evidence: {
+        replies: [{
+          id: 'mail-1',
+          fromAddress: 'sam@example.com',
+          subject: 'Re: Invoice query',
+          body: 'Here is the invoice.',
+          receivedAt: '2026-12-18T09:00:00.000Z',
+          receivedDate: '2026-12-18',
+        }],
+        nextOnToday: 'Send revised quote',
+      },
+    });
+    expect(result.items).toHaveLength(0);
+    expect(result.empty).toBe(true);
+    expect(result.closed).toHaveLength(1);
+    expect(result.closed[0]).toMatchObject({
+      closedReason: 'reply_email',
+      closedAt: '2026-12-18T09:00:00.000Z',
+      unblocked: 'Next step on Today: Send revised quote.',
+    });
+    expect(result.closed[0].line).toBe(
+      'Invoice query to supplier — closed by a reply email yesterday. Next step on Today: Send revised quote.',
+    );
+  });
+
+  it('closes an accepted team task when the pushed task is completed', () => {
+    const result = buildWaitingOn({
+      today: TODAY,
+      offers: [{
+        id: 'offer-1',
+        title: 'Fix tap',
+        waitingOn: 'Sam',
+        sinceDate: '2026-12-15',
+        offerState: 'accepted',
+        jobId: 'job-1',
+      }],
+      evidence: {
+        offers: [{
+          id: 'offer-1',
+          title: 'Fix tap',
+          waitingOn: 'Sam',
+          status: 'accepted',
+          jobId: 'job-1',
+          resolvedAt: '2026-12-15T10:00:00.000Z',
+          taskStatus: 'done',
+          taskCompletedAt: '2026-12-18T15:00:00.000Z',
+        }],
+        nextTaskByJob: { 'job-1': 'Send invoice' },
+      },
+    });
+    expect(result.items).toHaveLength(0);
+    expect(result.closed[0]).toMatchObject({
+      closedReason: 'team_task_completed',
+      unblocked: 'Next on this job: Send invoice.',
+    });
+    expect(result.closed[0].line).toBe(
+      'Pushed task: Fix tap — closed when the team task was completed yesterday. Next on this job: Send invoice.',
+    );
+  });
+
+  it('closes a completed handover and uses a job next step only when one exists', () => {
+    const result = buildWaitingOn({
+      today: TODAY,
+      assignments: [{
+        id: 'assign-1',
+        kind: 'job',
+        title: 'Riverside handover',
+        waitingOn: 'Sam',
+        sinceDate: '2026-12-16',
+        jobId: 'job-1',
+      }],
+      evidence: {
+        assignments: [{
+          id: 'assign-1',
+          kind: 'job',
+          title: 'Riverside handover',
+          waitingOn: 'Sam',
+          status: 'open',
+          jobId: 'job-1',
+          doneAt: '2026-12-18T12:00:00.000Z',
+        }],
+        nextTaskByJob: { 'job-1': 'Book inspection' },
+      },
+    });
+    expect(result.items).toHaveLength(0);
+    expect(result.closed[0]).toMatchObject({
+      closedReason: 'handover_completed',
+      unblocked: 'Next on this job: Book inspection.',
+    });
+
+    const noNext = buildWaitingOn({
+      today: TODAY,
+      records: [record({
+        id: 'wait-nothing-next', title: 'Quote for Henderson', kind: 'quote', waitingOn: 'Client',
+        sinceDate: '2026-12-10', outcome: 'declined', outcomeAt: '2026-12-18T09:00:00.000Z',
+      })],
+    });
+    expect(noNext.closed[0]).toMatchObject({ closedReason: 'quote_declined', unblocked: null });
+    expect(noNext.closed[0].line).toBe('Quote for Henderson — closed when the quote was declined yesterday.');
+  });
+
+  it('closes an accepted quote with the owner-recorded outcome', () => {
+    const result = buildWaitingOn({
+      today: TODAY,
+      records: [record({
+        id: 'wait-quote',
+        title: 'Quote for Henderson',
+        kind: 'quote',
+        waitingOn: 'Client',
+        sinceDate: '2026-12-10',
+        sourceType: 'job',
+        sourceId: 'job-1',
+        outcome: 'accepted',
+        outcomeAt: '2026-12-18T10:00:00.000Z',
+      })],
+      evidence: { nextTaskByJob: { 'job-1': 'Send contract' } },
+    });
+    expect(result.items).toHaveLength(0);
+    expect(result.closed[0]).toMatchObject({
+      closedReason: 'quote_accepted',
+      unblocked: 'Next on this job: Send contract.',
+    });
+    expect(result.closed[0].line).toBe(
+      'Quote for Henderson — closed when the quote was accepted yesterday. Next on this job: Send contract.',
+    );
+  });
+
+  it('closes a meeting ask only when the linked meeting is done and has a completion time', () => {
+    const result = buildWaitingOn({
+      today: TODAY,
+      records: [record({
+        id: 'wait-meeting',
+        title: 'Site measure for Riverside',
+        kind: 'meeting_ask',
+        waitingOn: 'Builder',
+        sinceDate: '2026-12-17',
+        createdAt: '2026-12-17T00:00:00.000Z',
+        sourceType: 'meeting',
+        sourceId: 'meeting-1',
+      })],
+      evidence: {
+        meetings: [{
+          id: 'meeting-1',
+          text: 'Site measure',
+          status: 'completed',
+          completedAt: '2026-12-19T02:00:00.000Z',
+        }],
+        nextOnToday: 'Call supplier',
+      },
+    });
+    expect(result.items).toHaveLength(0);
+    expect(result.closed[0]).toMatchObject({
+      closedReason: 'meeting_completed',
+      unblocked: 'Next step on Today: Call supplier.',
+    });
+    expect(result.closed[0].line).toBe(
+      'Site measure for Riverside — closed when the meeting covered the ask today. Next step on Today: Call supplier.',
+    );
+  });
+
+  it('keeps a wait open when evidence is weak or partial and says what is missing', () => {
+    const partialSender = buildWaitingOn({
+      today: TODAY,
+      records: [record({
+        id: 'wait-email-partial', title: 'Invoice query to supplier', kind: 'email', waitingOn: 'Sam Smith',
+        sinceDate: '2026-12-15', createdAt: '2026-12-15T08:00:00.000Z',
+      })],
+      evidence: { replies: [{
+        id: 'mail-1', fromAddress: 'sam@example.com', subject: 'Re: Invoice query', body: 'Here it is.',
+        receivedAt: '2026-12-18T09:00:00.000Z', receivedDate: '2026-12-18',
+      }] },
+    });
+    expect(partialSender.items).toHaveLength(1);
+    expect(partialSender.closed).toHaveLength(0);
+    expect(partialSender.items[0].evidenceNote).toContain('does not fully match Sam Smith');
+
+    const wrongThread = buildWaitingOn({
+      today: TODAY,
+      records: [record({
+        id: 'wait-email-thread', title: 'Invoice query to supplier', kind: 'email', waitingOn: 'Sam',
+        sinceDate: '2026-12-15', createdAt: '2026-12-15T08:00:00.000Z',
+      })],
+      evidence: { replies: [{
+        id: 'mail-2', fromAddress: 'sam@example.com', subject: 'Re: Saturday plans', body: 'See you there.',
+        receivedAt: '2026-12-18T09:00:00.000Z', receivedDate: '2026-12-18',
+      }] },
+    });
+    expect(wrongThread.items).toHaveLength(1);
+    expect(wrongThread.closed).toHaveLength(0);
+    expect(wrongThread.items[0].evidenceNote).toContain('does not mention Invoice query to supplier');
+
+    const unlinkedMeeting = buildWaitingOn({
+      today: TODAY,
+      records: [record({
+        id: 'wait-meeting-unlinked', title: 'Site measure for Riverside', kind: 'meeting_ask', waitingOn: 'Builder',
+        sinceDate: '2026-12-17', createdAt: '2026-12-17T00:00:00.000Z',
+      })],
+      evidence: { meetings: [{
+        id: 'meeting-1', text: 'Site measure', status: 'completed', completedAt: '2026-12-18T02:00:00.000Z',
+      }] },
+    });
+    expect(unlinkedMeeting.items).toHaveLength(1);
+    expect(unlinkedMeeting.closed).toHaveLength(0);
+    expect(unlinkedMeeting.items[0].evidenceNote).toContain('not linked to it');
+  });
+
+  it('never reopens a closed wait from a stale or later reply', () => {
+    const result = buildWaitingOn({
+      today: TODAY,
+      records: [record({
+        id: 'wait-closed', title: 'Invoice query to supplier', kind: 'email', waitingOn: 'Sam',
+        sinceDate: '2026-12-15', createdAt: '2026-12-15T08:00:00.000Z',
+        closedAt: '2026-12-18T09:00:00.000Z', closedReason: 'reply_email',
+      })],
+      evidence: { replies: [{
+        id: 'mail-again', fromAddress: 'sam@example.com', subject: 'Re: Invoice query', body: 'One more thing.',
+        receivedAt: '2026-12-19T09:00:00.000Z', receivedDate: '2026-12-19',
+      }] },
+    });
+    expect(result.items).toHaveLength(0);
+    expect(result.closed).toHaveLength(1);
+    expect(result.closed[0]).toMatchObject({
+      id: 'wait-closed',
+      closedAt: '2026-12-18T09:00:00.000Z',
+      closedReason: 'reply_email',
+    });
+  });
+});

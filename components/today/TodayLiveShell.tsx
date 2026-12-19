@@ -6,11 +6,13 @@ import { TodayDayObject } from '@/components/today/TodayDayObject';
 import { useSurfaceTransitionAssessment } from '@/hooks/useSurfaceTransitionAssessment';
 import TravelDisruptionSignals from '@/components/transitions/TravelDisruptionSignals';
 import { commitmentKindLabel } from '@/lib/commitments/project';
+import type { WaitingOnResult } from '@/lib/intelligence/waitingOn';
 
 type TodayLiveShellProps = ComponentProps<typeof TodayDayObject> & {
   travelRegimeLabel?: string | null;
   travelTripId?: string | null;
   travelTripName?: string | null;
+  waitingOn?: WaitingOnResult | null;
 };
 
 /**
@@ -22,6 +24,7 @@ export function TodayLiveShell({
   travelRegimeLabel,
   travelTripId,
   travelTripName,
+  waitingOn,
   ...dayObjectProps
 }: TodayLiveShellProps) {
   const transitionContext = useSurfaceTransitionAssessment(null, true);
@@ -59,6 +62,16 @@ export function TodayLiveShell({
         </div>
       ) : null}
       {transitionContext.assessment?.disruptions?.length ? <TravelDisruptionSignals signals={transitionContext.assessment.disruptions} compact /> : null}
+      {waitingOn && (waitingOn.items.length > 0 || waitingOn.closed.some((item) => item.unblocked)) ? (
+        <section className="today-waiting" aria-label="Waiting on" data-testid="today-waiting">
+          {waitingOn.items.map((item) => (
+            <p key={item.id} className="today-waiting__line">{item.line}</p>
+          ))}
+          {waitingOn.closed.filter((item) => item.unblocked).slice(0, 2).map((item) => (
+            <p key={item.id} className="today-waiting__line">{item.line}</p>
+          ))}
+        </section>
+      ) : null}
       <TodayDayObject {...dayObjectProps} />
     </div>
   );

@@ -93,7 +93,7 @@ export async function POST(request: NextRequest) {
       source_type: sourceType,
       source_id: sourceId,
     })
-    .select('id,title,kind,waiting_on,since_date,follow_up_on,follow_up_default,note,source_type,source_id,follow_up_task_id,resolved_at,created_at')
+    .select('id,title,kind,waiting_on,since_date,follow_up_on,follow_up_default,note,source_type,source_id,follow_up_task_id,resolved_at,created_at,closed_at,closed_reason,outcome,outcome_at')
     .single();
   if (error || !data) {
     console.error('[api/waits] create failed', error?.message);
