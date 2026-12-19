@@ -59,7 +59,7 @@ describe('Shell + detail construction C1', () => {
   });
 
   it('composes desktop product destinations and system utilities in one rail', () => {
-    expect(sidebar).toContain('<DesktopProductNav variant="rail" />');
+    expect(sidebar).toContain('<DesktopProductNav variant="rail"');
     expect(chrome).toContain('<DesktopSidebar />');
     expect(chrome).not.toContain('<DesktopProductNav />');
     expect(productNav).toContain("variant?: 'top' | 'rail'");

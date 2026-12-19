@@ -3073,28 +3073,105 @@
 }
 
 .desk-sidebar {
-  padding: 12px;
-  background: var(--paper);
+  background: color-mix(in srgb, var(--surface) 52%, var(--paper));
   border-right-color: var(--line);
 }
 
-.desk-sidebar-brand {
-  min-height: 36px;
-  color: var(--ink);
-  font-size: var(--text-sm);
-  font-weight: 700;
-  letter-spacing: 0.02em;
+.desk-sidebar__brand {
+  transition: color 120ms ease;
 }
 
-.desk-nav-item {
-  border-radius: var(--radius-md);
-  transition: color 180ms ease,
-    background-color 180ms ease;
-}
-
-.desk-nav-item-active {
-  background: color-mix(in srgb, var(--steel) 8%, var(--paper));
+.desk-sidebar__brand:hover .desk-sidebar__name {
   color: var(--steel);
+}
+
+.desk-sidebar__collapse {
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.desk-sidebar__collapse:hover {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  color: var(--ink);
+}
+
+.desk-sidebar__brand:focus-visible,
+.desk-sidebar__collapse:focus-visible,
+.desk-nav-item:focus-visible,
+.desk-product-nav--rail .desk-product-tab:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--steel) 62%, var(--paper));
+  outline-offset: -2px;
+}
+
+.desk-nav-item,
+.desk-product-nav--rail .desk-product-tab {
+  color: color-mix(in srgb, var(--ink) 84%, var(--paper));
+  transition: background-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
+}
+
+.desk-nav-item:hover,
+.desk-product-nav--rail .desk-product-tab:hover {
+  background: color-mix(in srgb, var(--ink) 5.5%, transparent);
+  color: var(--ink);
+}
+
+.desk-nav-item:hover .desk-nav-icon,
+.desk-product-nav--rail .desk-product-tab:hover .desk-nav-icon {
+  color: var(--ink);
+}
+
+.desk-nav-item--quiet {
+  color: var(--ink-muted);
+  font-weight: 520;
+}
+
+.desk-nav-item--quiet:hover {
+  color: var(--ink);
+}
+
+.desk-nav-item-active,
+.desk-product-nav--rail .desk-product-tab-active {
+  background: color-mix(in srgb, var(--steel) 9%, var(--paper));
+  box-shadow: inset 3px 0 0 var(--steel);
+  color: var(--steel);
+  font-weight: 650;
+}
+
+.desk-nav-item-active:hover,
+.desk-product-nav--rail .desk-product-tab-active:hover {
+  background: color-mix(in srgb, var(--steel) 11%, var(--paper));
+  color: var(--steel);
+}
+
+.desk-nav-item-active .desk-nav-icon,
+.desk-product-nav--rail .desk-product-tab-active .desk-nav-icon,
+.desk-nav-item-active:hover .desk-nav-icon,
+.desk-product-nav--rail .desk-product-tab-active:hover .desk-nav-icon {
+  color: var(--steel);
+}
+
+.desk-nav-item-active .desk-nav-badge {
+  background: color-mix(in srgb, var(--steel) 14%, transparent);
+  color: var(--steel);
+}
+
+.desk-nav-item-danger {
+  color: var(--danger);
+}
+
+.desk-nav-item-danger:hover {
+  background: color-mix(in srgb, var(--danger) 9%, transparent);
+  color: var(--danger);
+}
+
+.desk-nav-item-danger:hover .desk-nav-icon {
+  color: var(--danger);
+}
+
+.desk-sidebar-tools .gear-menu-wrap > .gear-btn {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  border-radius: 10px;
 }
 
 .desk-main {
@@ -3157,7 +3234,10 @@
 @media (prefers-reduced-motion: reduce) {
   .ins-system-dock__tab,
   .desk-nav-item,
-  .desk-product-tab {
+  .desk-product-tab,
+  .desk-sidebar,
+  .desk-sidebar__collapse svg,
+  .desk-quick-switcher__trigger {
     transition: none;
   }
 }
@@ -3165,69 +3245,53 @@
 
 /* Desktop navigation is one persistent rail, not a second top-bar generation. */
 .desk-product-nav--rail {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   width: 100%;
   min-width: 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 0;
+  background: transparent;
 }
 
-.desk-product-nav--rail .desk-product-nav-inner {
+.desk-product-nav--rail .desk-rail-nav,
+.desk-product-nav--rail .desk-rail-group {
   display: flex;
   flex-direction: column;
-  align-items: stretch;
-  gap: 4px;
-  padding: 0 0 8px;
-}
-
-.desk-product-nav--rail .desk-product-brand {
-  min-height: 36px;
-  padding: 4px 10px;
-  color: var(--ink);
-  font-size: 16px;
-  font-weight: 750;
-  letter-spacing: -0.025em;
-}
-
-.desk-product-nav--rail .desk-product-tabs {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
   gap: 2px;
+  min-width: 0;
 }
 
-.desk-product-nav--rail .desk-product-tab {
+.desk-product-nav--rail .desk-product-pro-wrap {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* The plan panel opens inside the rail so it is never clipped by the scroll area. */
+.desk-product-nav--rail .desk-plan-popover {
+  position: static;
   width: 100%;
-  min-height: 36px;
-  justify-content: flex-start;
-  padding-inline: 10px;
-  text-align: left;
-}
-
-.desk-product-nav--rail .desk-product-tab-active {
-  box-shadow: inset 3px 0 0 var(--steel);
+  margin-top: 6px;
+  border-radius: var(--radius-md);
 }
 
 .desk-product-nav--rail .desk-product-primary {
-  width: calc(100% - var(--space-3) * 2);
+  width: 100%;
+  min-height: 36px;
   justify-content: center;
-  margin-inline: var(--space-3);
+  gap: 8px;
+  margin-top: 4px;
+  padding: 0 10px;
+  font-size: 12px;
 }
 
-.desk-product-nav--rail .gear-btn {
-  margin-inline: var(--space-3);
-}
-
-.desk-sidebar > .desk-sidebar-brand {
-  margin-top: 8px;
-  padding: 4px 10px;
-}
-
-.desk-sidebar-nav,
-.desk-sidebar .desk-nav-group {
-  gap: 2px;
-}
-
-.desk-sidebar-tools {
-  padding-top: 8px;
+.desk-sidebar .desk-sidebar-brand {
+  min-height: 0;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  letter-spacing: 0.02em;
 }
 
 @media (max-width: 767px) {

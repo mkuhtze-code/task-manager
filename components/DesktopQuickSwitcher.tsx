@@ -319,6 +319,8 @@ export default function DesktopQuickSwitcher() {
           type="button"
           className="desk-quick-switcher__trigger"
           onClick={() => setOpen(true)}
+          aria-label="Jump to…"
+          title="Jump to… (Ctrl / ⌘ K)"
           aria-haspopup="dialog"
           aria-expanded={open}
           aria-keyshortcuts="Control+K Meta+K /"
