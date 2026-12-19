@@ -303,6 +303,22 @@ export function findNzDateTimes(text: string, todayIso: string): NzTemporalMenti
       confidence: /early/.test(phrase) ? 'low' : 'medium',
     });
   }
+  // Past relative phrases, e.g. "3 weeks ago" or "two days ago".
+  // Used for honest "since when" waits; never guessed from a vague span.
+  for (const match of text.matchAll(/\b(a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d{1,2})\s+(days?|weeks?|months?)\s+ago\b/gi)) {
+    const amountRaw = (group(match, 1) ?? '').toLowerCase();
+    const amount = NUMBER_WORDS[amountRaw] ?? Number(amountRaw);
+    if (!Number.isFinite(amount) || amount < 1) continue;
+    const unit = (group(match, 2) ?? '').toLowerCase();
+    const date = unit.startsWith('day')
+      ? addDays(today, -amount)
+      : unit.startsWith('week')
+        ? addDays(today, -amount * 7)
+        : addMonthsClamped(today, -amount);
+    push(candidates, text, match, {
+      date, time: null, kind: 'relative_day', confidence: 'high',
+    });
+  }
   for (const match of text.matchAll(/\b(?:(by|before|until|no\s+later\s+than|on|for|in)\s+)?(?:in\s+)?(a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d{1,2})\s+(days?|weeks?|months?)(?:\s+time)?\b/gi)) {
     const rawLower = match[0].toLowerCase();
     if (!/\bin\b/.test(rawLower)) continue;
