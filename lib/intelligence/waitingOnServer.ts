@@ -131,8 +131,6 @@ async function readNames(userIds: string[]): Promise<Map<string, string>> {
   return names;
 }
 
-const WAIT_COLUMNS = 'id,title,kind,waiting_on,since_date,follow_up_on,follow_up_default,note,source_type,source_id,follow_up_task_id,resolved_at,created_at,closed_at,closed_reason,closed_evidence,outcome,outcome_at,ask_window_seen_at,ask_window_confirmed_at';
-
 function localWallDate(day: string, hour: number, minute = 0): Date {
   const [year, month, date] = day.split('-').map(Number);
   return new Date(year, month - 1, date, hour, minute, 0, 0);
@@ -154,31 +152,7 @@ export async function loadWaitingOn(
         maxJobs: 1000,
       });
 
-  const [waitResult, offerResult, assignmentResult, replyResult, workspace, overrideResult, personOverrideResult, routeOverrideResult, windowOverrideResult] = await Promise.all([
-    supabaseAdmin
-      .from('waiting_items')
-      .select(WAIT_COLUMNS)
-      .eq('user_id', userId)
-      .order('updated_at', { ascending: false })
-      .limit(200),
-    supabaseAdmin
-      .from('task_offers')
-      .select('id,title,status,target_user_id,resulting_task_id,job_id,created_at,resolved_at')
-      .eq('created_by', userId)
-      .order('created_at', { ascending: false })
-      .limit(100),
-    supabaseAdmin
-      .from('team_work_assignments')
-      .select('id,kind,source_id,title,target_user_id,status,created_at')
-      .eq('created_by', userId)
-      .order('created_at', { ascending: false })
-      .limit(100),
-    supabaseAdmin
-      .from('inbound_messages')
-      .select('id,from_address,subject,body_text,received_at,status')
-      .eq('user_id', userId)
-      .order('received_at', { ascending: false })
-      .limit(100),
+  const [workspace, overrideResult, personOverrideResult, routeOverrideResult, windowOverrideResult] = await Promise.all([
     workspacePromise,
     supabaseAdmin
       .from('wait_timing_overrides')
@@ -198,18 +172,33 @@ export async function loadWaitingOn(
       .eq('user_id', userId),
   ]);
 
-  if (waitResult.error) throw new Error('Could not read waits: ' + waitResult.error.message);
   assertCompleteWorkspaceContext(workspace, ['tasks', 'jobs']);
-  const allRecords = ((waitResult.data ?? []) as Record<string, any>[]).map(mapRecord);
+  const waitingIssue = workspace.issues.find((issue) => issue.domain === 'waiting');
+  if (waitingIssue) throw new Error(waitingIssue.message);
+  const allRecords = ((workspace.records.waitingItems ?? []) as Record<string, any>[]).map(mapRecord);
 
-  // Evidence reads are optional in a workspace that has no team or email data
-  // yet; a failed optional read never invents a close or a wait.
-  const offerRows = offerResult.error ? [] : (offerResult.data ?? []) as Record<string, any>[];
-  const assignmentRows = assignmentResult.error ? [] : (assignmentResult.data ?? []) as Record<string, any>[];
-  const replyRows = replyResult.error ? [] : (replyResult.data ?? []) as Record<string, any>[];
+  // One canonical offer row per pushed task: repeated push notifications for
+  // the same resulting task are duplicates of one real event, not history.
+  const rawOfferRows = (workspace.records.taskOffers ?? []) as Record<string, any>[];
+  const offerByEventKey = new Map<string, Record<string, any>>();
+  for (const row of rawOfferRows) {
+    const key = typeof row.resulting_task_id === 'string' && row.resulting_task_id
+      ? `task:${row.resulting_task_id}`
+      : `offer:${String(row.id)}`;
+    const existing = offerByEventKey.get(key);
+    if (!existing || String(row.created_at ?? '') < String(existing.created_at ?? '')) {
+      offerByEventKey.set(key, row);
+    }
+  }
+  const offerRows = [...offerByEventKey.values()];
+  const assignmentRows = (workspace.records.teamAssignments ?? []) as Record<string, any>[];
+  const replyRows = (workspace.records.inboundMessages ?? []) as Record<string, any>[];
   // The shared provider is bounded to the same 500 open tasks this loader
   // used before; a caller-supplied day context is sliced to that same budget.
   const openTasks = workspace.records.tasks.slice(0, 500) as any[];
+  const blockedTaskIds = [...new Set(allRecords
+    .filter((record) => !record.closedAt && !record.resolvedAt && record.sourceType === 'task' && !!record.sourceId)
+    .map((record) => record.sourceId as string))];
   const overrideRows = overrideResult.error ? [] : (overrideResult.data ?? []) as Array<{ kind: string; normal_days: number }>;
   const overrides: Partial<Record<WaitKind, number>> = {};
   for (const row of overrideRows) {
@@ -420,7 +409,8 @@ export async function loadWaitingOn(
   // Real open work per Job, and the next real step on Today from the shared
   // what-next engine. No step is shown unless it exists.
   const tasksByJob = new Map<string, Task[]>();
-  for (const task of openTasks) {
+  const actionableTasks = openTasks.filter((task) => !blockedTaskIds.includes(task.id));
+  for (const task of actionableTasks) {
     if (!task.job_id) continue;
     const list = tasksByJob.get(task.job_id) ?? [];
     list.push(task as Task);
@@ -431,9 +421,10 @@ export async function loadWaitingOn(
     nextTaskByJob[jobId] = jobNextTask(jobTasks, today)?.text ?? null;
   }
   let nextOnToday: string | null = null;
-  if (openTasks.length > 0) {
+  if (actionableTasks.length > 0) {
     const suggestion = buildWhatNext({
-      tasks: openTasks,
+      tasks: actionableTasks,
+      blockedTaskIds,
       now: localWallDate(today, 12),
       workStartMins: 0,
       workEndMins: 1440,
@@ -500,13 +491,21 @@ export async function loadWaitingOn(
   // Real time between opening and closing, measured in the workspace zone and
   // tagged with the resolved person when the stored row identifies one.
   const history: WaitDurationSample[] = [];
+  const historyKeys = new Set<string>();
+  const recordedOfferIds = new Set(allRecords.filter((record) => record.sourceType === 'offer' && record.sourceId).map((record) => record.sourceId as string));
+  const recordedAssignmentIds = new Set(allRecords.filter((record) => record.sourceType === 'assignment' && record.sourceId).map((record) => record.sourceId as string));
   const addHistory = (
     kind: WaitKind,
     openedAt: string | null | undefined,
     closedAt: string | null | undefined,
     person: { key: string; name: string } | null,
+    eventKey?: string,
   ) => {
     if (!openedAt || !closedAt) return;
+    if (eventKey) {
+      if (historyKeys.has(eventKey)) return;
+      historyKeys.add(eventKey);
+    }
     const days = calendarDaysBetween(
       localDateInZone(openedAt, timeZone),
       localDateInZone(closedAt, timeZone),
@@ -526,10 +525,12 @@ export async function loadWaitingOn(
       record.sinceDate ?? record.createdAt,
       record.closedAt ?? record.resolvedAt,
       record.person ?? null,
+      `record:${record.id}`,
     );
   }
   for (const row of offerRows) {
     if (typeof row.target_user_id !== 'string' || row.target_user_id === userId) continue;
+    if (recordedOfferIds.has(String(row.id))) continue;
     let closedAt: string | null = null;
     if (row.status === 'accepted') {
       const task = typeof row.resulting_task_id === 'string' ? taskRows.get(row.resulting_task_id) : undefined;
@@ -537,18 +538,25 @@ export async function loadWaitingOn(
     } else if ((row.status === 'declined' || row.status === 'cancelled') && typeof row.resolved_at === 'string') {
       closedAt = row.resolved_at;
     }
-    if (closedAt) addHistory('team_task', row.created_at, closedAt, personFromUser(row.target_user_id));
+    if (closedAt) addHistory('team_task', row.created_at, closedAt, personFromUser(row.target_user_id), `offer:${String(row.id)}`);
   }
   for (const row of assignmentRows) {
     if (typeof row.target_user_id !== 'string' || row.target_user_id === userId) continue;
+    if (recordedAssignmentIds.has(String(row.id))) continue;
     const doneAt = doneByAssignment.get(String(row.id));
-    if (doneAt) addHistory('team_task', row.created_at, doneAt, personFromUser(row.target_user_id));
+    if (doneAt) addHistory('team_task', row.created_at, doneAt, personFromUser(row.target_user_id), `assignment:${String(row.id)}`);
   }
 
   const openOfferRows = offerRows.filter((row) => {
     if (typeof row.target_user_id !== 'string' || row.target_user_id === userId) return false;
     if (row.status === 'pending') return true;
-    if (row.status === 'accepted') return typeof row.resulting_task_id === 'string';
+    if (row.status === 'accepted' && typeof row.resulting_task_id === 'string') {
+      // An accepted pushed task is open only while its task is still open.
+      // A completed task closes the wait; it must not stay open as well.
+      const task = taskRows.get(row.resulting_task_id);
+      const taskStatus = String(task?.status ?? '').toLowerCase();
+      return !task || !['done', 'completed', 'closed'].includes(taskStatus);
+    }
     return false;
   });
   const openAssignmentRows = assignmentRows.filter((row) =>

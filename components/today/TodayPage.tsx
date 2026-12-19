@@ -1633,6 +1633,7 @@ export function TodayPage() {
     parsedThought?: ThoughtParts;
     intendedTime?: string | null;
     locationText?: string | null;
+    requiresVisit?: boolean | null;
     jobId?: string | null;
     surfaceDate?: string | null;
     dueDate?: string | null;
@@ -1862,7 +1863,7 @@ export function TodayPage() {
       location_text: locationText,
       lat,
       lng,
-      requires_visit: null,
+      requires_visit: engineOverrides?.requiresVisit ?? null,
       drive_mins_to_next: 0,
       route_polyline: null,
       info: engineOverrides?.info ?? '',
@@ -1896,6 +1897,7 @@ export function TodayPage() {
           due_date: dueDate,
           intended_time: intendedTime,
           location_text: locationText,
+          requires_visit: engineOverrides?.requiresVisit ?? null,
           lat,
           lng,
           job_id: jobId,
@@ -3841,7 +3843,7 @@ export function TodayPage() {
             const result = await authedFetch('/api/meetings', {
               text: meeting.text,
               kind: meeting.kind,
-              durationMins: 30,
+              durationMins: meeting.estimateMins ?? 30,
               startTime,
               plannedDate,
               jobId: meeting.jobId,
@@ -3857,7 +3859,7 @@ export function TodayPage() {
               text: saved.text ?? meeting.text,
               kind: saved.kind ?? meeting.kind,
               status: saved.status ?? 'scheduled',
-              duration_mins: saved.duration_mins ?? 30,
+              duration_mins: saved.duration_mins ?? meeting.estimateMins ?? 30,
               start_time: saved.start_time ?? startTime,
               planned_date: saved.planned_date ?? plannedDate,
               trip_id: saved.trip_id ?? null,
@@ -3873,6 +3875,24 @@ export function TodayPage() {
             setMeetings((current) => [row, ...current.filter((item) => item.id !== row.id)]);
             refreshDayModel();
             return row.id;
+          }}
+          createWait={async (wait) => {
+            if (!session?.user?.id) throw new Error('Sign in to save a wait.');
+            const result = await authedFetch('/api/waits', {
+              title: wait.title,
+              kind: wait.kind,
+              waitingOn: wait.waitingOn,
+              since: wait.sinceDate,
+              followUpOn: wait.followUpOn,
+              followUpDefault: wait.followUpDefault,
+              sourceType: wait.sourceType,
+              sourceId: wait.sourceId,
+              note: wait.note,
+            });
+            const id = result?.record?.id ?? result?.id;
+            if (!id) throw new Error(result?.error || 'Could not save this wait.');
+            refreshDayModel();
+            return String(id);
           }}
           supportsCaptureUpdates={true}
           remainingMinsToday={Math.max(0, minutesLeftToday - remainingWorkMins)}

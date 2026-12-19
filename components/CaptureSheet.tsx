@@ -86,7 +86,7 @@ import { buildCaptureSpeechCorrectionMap, promoteAcceptedCaptureCorrections, typ
 import { loadSpeechLanguageModel, saveSpeechLanguageModel } from '@/lib/speech/speechModelStore';
 import { learnAcceptedTokenCorrections } from '@/lib/speech/learning';
 import { syncSpeechLearnedRules } from '@/lib/speech/learnedRuleSync';
-import { commitCaptureProposals, type CaptureCommitOverrides, type CaptureMeetingCreate } from '@/lib/capture/commit';
+import { commitCaptureProposals, type CaptureCommitOverrides, type CaptureMeetingCreate, type CaptureWaitCreate } from '@/lib/capture/commit';
 import { commitmentKindLabel } from '@/lib/commitments/project';
 import type { CommitmentKind } from '@/lib/meetingTypes';
 import { applyListAppendAttachment, listAppendCandidates } from '@/lib/capture/listAppend';
@@ -351,8 +351,10 @@ listOps?: TaskListOps | null;
 listTasks?: ListTaskCandidate[];
 /** The single persistence writer used by the Capture proposal executor. */
 addTaskWithOverrides: (o: CaptureCommitOverrides) => void | Promise<string | null>;
-/** Meeting proposals save through the same meeting API as the Meetings page. */
-createMeeting?: (meeting: CaptureMeetingCreate) => Promise<string | null>;
+  /** Meeting proposals save through the same meeting API as the Meetings page. */
+  createMeeting?: (meeting: CaptureMeetingCreate) => Promise<string | null>;
+  /** Waiting proposals save through the same waiting_items API as Waiting. */
+  createWait?: (wait: CaptureWaitCreate) => Promise<string | null>;
 /** Whether this surface's writer can update an already-resolved task. */
 supportsCaptureUpdates?: boolean;
 graphTasks?: CaptureGraphTask[];
@@ -409,6 +411,7 @@ listOps = null,
 listTasks = [],
   addTaskWithOverrides,
   createMeeting,
+  createWait,
 
 supportsCaptureUpdates = false,
 graphTasks = [],
@@ -1102,6 +1105,7 @@ async function executeReviewedCaptureBatch(batchOverride?: PendingCaptureBatch) 
     transcription,
     write: (overrides) => addTaskWithOverrides(overrides),
     createMeeting,
+    createWait,
     appendSubtask: listOps
       ? async (parentTaskId, text) => {
           const added = await listOps.appendSubtasks(parentTaskId, [text]);

@@ -171,6 +171,24 @@ const stop = {
 };
 
 const savedPlace = { id: 'place-1', user_id: 'user-1', name: 'Yard', keywords: ['yard', 'depot'] };
+const waitingItem = {
+  id: 'wait-1',
+  title: 'Sierra Street quote',
+  kind: 'quote',
+  waiting_on: 'Miles Kuhtze',
+  since_date: '2026-12-01',
+  source_type: 'task',
+  source_id: 'task-1',
+};
+const taskOffer = {
+  id: 'offer-1',
+  title: 'Sierra Street quote',
+  status: 'accepted',
+  target_user_id: 'user-2',
+  resulting_task_id: 'task-1',
+};
+const teamAssignment = { id: 'assignment-1', kind: 'job', source_id: 'job-1', title: 'Riverside', status: 'open' };
+const inboundMessage = { id: 'message-1', from_address: 'miles@example.com', subject: 'Measurements', received_at: '2026-12-01T00:00:00.000Z' };
 
 const fixture = {
   user_settings: settings,
@@ -182,6 +200,10 @@ const fixture = {
   trips: [trip],
   trip_days: [tripDay],
   activities: [stop],
+  waiting_items: [waitingItem],
+  task_offers: [taskOffer],
+  team_work_assignments: [teamAssignment],
+  inbound_messages: [inboundMessage],
 };
 
 describe('server workspace context provider', () => {
@@ -207,6 +229,11 @@ describe('server workspace context provider', () => {
     expect(context.records.activeTravelDay).toMatchObject({ id: tripDay.id, date: tripDay.date });
     expect(context.records.activeTravelStops).toEqual([stop]);
     expect(context.records.durationHistory).toEqual(mocks.durationHistory);
+    expect(context.records.waitingItems).toEqual([waitingItem]);
+    expect(context.records.taskOffers).toEqual([taskOffer]);
+    expect(context.records.teamAssignments).toEqual([teamAssignment]);
+    expect(context.records.inboundMessages).toEqual([inboundMessage]);
+    expect(context.domains.waiting.availability).toBe('available');
 
     const snapshot = buildWorkspaceContextSnapshot(context, {
       surface: 'claude.read_day',

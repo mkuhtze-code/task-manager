@@ -128,17 +128,6 @@ function hasDuration(text: string): boolean {
   return new RegExp(DURATION_PHRASE_SOURCE, 'i').test(text);
 }
 
-/** A length stated by the sentence straight after an act, if that sentence
- *  does nothing but state the length. */
-function nextSentenceDuration(rawText: string, source: string): number | null {
-  if (!source) return null;
-  const at = rawText.toLocaleLowerCase().indexOf(source.toLocaleLowerCase());
-  if (at < 0) return null;
-  const next = rawText.slice(at + source.length).split(/(?<=[.!?])\s+/)[0]?.trim() ?? '';
-  if (!next || !durationOnly(next)) return null;
-  return durationsIn(next)[0] ?? null;
-}
-
 /** True when the clause states only a length, with no object of its own. */
 function durationOnly(text: string): boolean {
   if (!hasDuration(text)) return false;
@@ -189,7 +178,7 @@ function classifyFrame(proposal: CaptureProposalItem): FrameKind {
   // A prohibition is a frame unless a second, positive act follows it in the
   // same span. Then that positive act still needs to reach review.
   if (isBareProhibition(source)) return 'frame';
-  if (durationOnly(source)) return 'duration';
+  if (!appointment && durationOnly(source)) return 'duration';
   if (STANCE_FRAME_RE.test(source)) return 'frame';
   if (ASSISTANT_DIRECTIVE_RE.test(source) || ASSISTANT_DIRECTIVE_RE.test(summary)) return 'frame';
   if (PLAN_COMMENTARY_RE.test(source)) return 'frame';
@@ -230,18 +219,29 @@ function adjacentEstimate(rawText: string, source: string | undefined): number |
   const at = rawText.toLocaleLowerCase().indexOf(source.toLocaleLowerCase());
   if (at < 0) return null;
   const rest = rawText.slice(at + source.length);
-  const boundary = rest.match(/^[^.!?]*[.!?]?\s*/);
-  const first = boundary?.[0] ?? '';
-  const after = rest.slice(first.length);
-  const nextSentence = after.match(/^[^.!?]*[.!?]?/)?.[0] ?? '';
-  const window = /^\s*(?:allow|it\s+takes|that\s+takes|take|probably|roughly)\b/i.test(nextSentence)
-    ? first + nextSentence
-    : first;
+  const sourceEndsSentence = /[.!?…][)"']?\s*$/.test(source.trim());
+  const sameSentenceTail = sourceEndsSentence ? '' : (rest.match(/^[^.!?]*/)?.[0] ?? '');
+  const afterSame = sourceEndsSentence
+    ? rest.replace(/^\s*[.!?…]+\s*/, '')
+    : rest.slice(sameSentenceTail.length).replace(/^\s*[.!?…]+\s*/, '');
+  const nextSentence = afterSame.match(/^[^.!?]*[.!?]?/)?.[0]?.trim() ?? '';
+  // A following sentence only contributes when it is explicitly about the
+  // duration just described ("Allow 45 minutes"), never a new action that owns
+  // its own duration ("Also, I need to allow about 40 minutes ...").
+  const durationOnlyNext = /^(?:allow|it\s+takes|that\s+takes|take|probably|roughly)\b/i.test(nextSentence)
+    && !/\b(?:i|we)\s+(?:need|have|should|will|must)\b/i.test(nextSentence);
+  const window = [sameSentenceTail, durationOnlyNext ? nextSentence : ''].join(' ').trim();
+  if (!window) return null;
+  const hourMatch = window.match(/\b(?:an?|one)\s+hour\b/i);
+  const halfHour = window.match(/\bhalf\s+an\s+hour\b/i);
   const match = window.match(/\b(?:allow|takes?|about|for|roughly|probably)\s+(?:about\s+|around\s+)?(\d{1,3})\s*(minutes?|mins?|hours?|hrs?)\b/i)
     ?? window.match(/\b(\d{1,3})\s*(minutes?|mins?|hours?|hrs?)\b/i);
-  if (!match) return null;
-  const amount = Number(match[1]);
-  return /^(?:hours?|hrs?)$/i.test(match[2]) ? amount * 60 : amount;
+  if (match) {
+    const amount = Number(match[1]);
+    return /^(?:hours?|hrs?)$/i.test(match[2]) ? amount * 60 : amount;
+  }
+  if (halfHour) return 30;
+  return hourMatch ? 60 : null;
 }
 
 /** "make that an hour" corrects the duration of the row just described. */
@@ -362,15 +362,40 @@ function durationsIn(text: string): number[] {
  * ("Allow 30 minutes"). Otherwise it belongs to a neighbouring act, and review
  * would show the wrong duration on the card.
  */
+/** Sentences that follow an act without starting a different act. */
+function nearbyDurationContext(rawText: string, source: string): string {
+  const at = rawText.toLocaleLowerCase().indexOf(source.toLocaleLowerCase());
+  if (at < 0) return '';
+  const rest = rawText.slice(at + source.length);
+  const sourceEndsSentence = /[.!?…][)"']?\s*$/.test(source.trim());
+  const firstBreak = rest.search(/[.!?…](?:\s|$)/);
+  const sameTail = sourceEndsSentence || firstBreak < 0 ? '' : rest.slice(0, firstBreak + 1);
+  const remainder = sourceEndsSentence
+    ? rest.replace(/^\s*[.!?…]+\s*/, '')
+    : firstBreak < 0 ? '' : rest.slice(firstBreak + 1).replace(/^\s*/, '');
+  const sentences = remainder.split(/(?<=[.!?…])\s+/).filter(Boolean);
+  const parts: string[] = sameTail ? [sameTail] : [];
+  for (const sentence of sentences) {
+    // Stop before a sentence that introduces another act or a new fixed time.
+    if (/^(?:also\b|then\b|after\s+that\b|next\b|finally\b|one\s+more\b|another\s+thing\b|there(?:'s|\s+is)\s+another\b|i\s+also\b|i\s+need\s+to\b|i(?:'ve|\s+have)\s+got\b|i\s+have\s+to\b|at\s+\d{1,2}(?::\d{2})?\b|on\s+(?:mon|tue|wed|thu|fri|sat|sun)\w*\b|tomorrow\b)/i.test(sentence)) {
+      break;
+    }
+    parts.push(sentence);
+  }
+  return parts.join(' ');
+}
+
 function estimateSupported(rawText: string, source: string, estimate: number): boolean {
   if (durationsIn(source).includes(estimate)) return true;
   // A day-part work block carries its own length ("all morning" is 240).
   if (/\b(?:all[\s-]+day|whole\s+day|entire\s+day|all[\s-]+morning|whole\s+morning|all[\s-]+afternoon|whole\s+afternoon|all[\s-]+evening|most\s+of\s+the\s+(?:day|morning|afternoon))\b/i.test(source)) return true;
   const at = rawText.toLocaleLowerCase().indexOf(source.toLocaleLowerCase());
   if (at < 0) return false;
-  const rest = rawText.slice(at + source.length);
-  const window = rest.split(/(?<=[.!?])\s+|\n+/).slice(0, 3).join(' ');
-  return durationsIn(window).includes(estimate);
+  if (adjacentEstimate(rawText, source) === estimate) return true;
+  // A following sentence that still talks about this act ("It should only
+  // take 15 minutes", "That's a quick 10-minute job") supports it. The scan
+  // stops at the next unrelated act, so a later drive length cannot leak back.
+  return durationsIn(nearbyDurationContext(rawText, source)).includes(estimate);
 }
 
 function statedDuration(text: string): number | null {
@@ -665,7 +690,7 @@ export function assembleDayPlanProposals(input: {
     // A length stated in the sentence after the act ("Allow 60 minutes")
     // belongs to that act when nothing else has claimed it.
     if (next.estimateMins == null && source) {
-      const adjacent = nextSentenceDuration(rawText, source);
+      const adjacent = adjacentEstimate(rawText, source);
       if (adjacent != null) next = { ...next, estimateMins: adjacent };
     }
     if (next.estimateMins != null && source && !estimateSupported(rawText, source, next.estimateMins)) {

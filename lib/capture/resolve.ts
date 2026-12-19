@@ -177,8 +177,9 @@ function jobsMentionedIn(text: string, context: CaptureGraphContext): CaptureGra
 // before resolving its Job. Action boundaries are included because dictation
 // frequently omits punctuation between adjacent acts.
 function proposalLocalSource(source: string, summary: string): string {
+  const actionLead = '(?:call|email|send|message|text|photograph|inspect|invoice|order|buy|purchase|prepare|print|schedule|book|meet|remind|ping|follow\\s+up|pick\\s+up|pick|drop\\s+off|drop|collect|fetch|grab|deliver|ask|tell|pay|confirm|chase|reply|review|arrange|move|clean|check|head|drive|travel|visit|finish|complete|get|write|tomorrow|today|yesterday)';
   const clauses = source
-    .split(/(?<=[.!?;])\s+|\r?\n+|\s+(?=(?:call|email|send|message|text|photograph|inspect|invoice|order|buy|purchase|prepare|print|schedule|book|meet|remind|ping|follow\s+up|pick\s+up|pick|drop\s+off|drop|collect|fetch|grab|deliver|ask|tell|pay|confirm|chase|reply|review|arrange|move|clean|check|head|drive|travel|visit|tomorrow|today|yesterday)\b)/i)
+    .split(new RegExp(`(?<=[.!?;])\\s+|\\r?\\n+|\\s+(?=${actionLead}\\b)|,\\s*(?:and\\s+)?(?=${actionLead}\\b)`, 'i'))
     .map((part) => part.trim())
     .filter(Boolean);
   if (clauses.length < 2) return source;
@@ -247,7 +248,12 @@ function nearestScopedJob(
         if (
           explicitlyScoped &&
           gap.length <= 24 &&
-          !ACTION_BETWEEN_JOB_ANCHOR_RE.test(gap)
+          !ACTION_BETWEEN_JOB_ANCHOR_RE.test(gap) &&
+          // Sequential scope only carries inside the same clause; a comma or
+          // conjunction means the next act is a sibling, not a continuation.
+          // A bare clause-initial comma ("At Riverside Apartments, invoice...")
+          // is still the same clause.
+          (!/[,;]|\b(?:and|then|but)\b/i.test(gap) || /^\s*,\s*$/.test(gap))
         ) {
           matches.push({ id: job.id, index });
         }
@@ -490,7 +496,8 @@ function resolvePlace(
 const FILLER = new Set([
   'a', 'an', 'and', 'at', 'by', 'for', 'from', 'i', 'me', 'my', 'of', 'on',
   'please', 'remind', 'remember', 'the', 'to', 'tomorrow', 'today', 'tonight',
-  'this', 'next', 'about', 'with', 're', 'regarding',
+  'this', 'next', 'about', 'with', 're', 'regarding', 'actually', 'needs', 'need',
+  'happen', 'happens',
 ]);
 
 function taskTokens(value: string): Set<string> {
@@ -517,18 +524,36 @@ function resolveExistingTask(
 ): string | null {
   if (proposal.existingTaskId) return proposal.existingTaskId;
 
+  const localSource = proposal.sourceText?.trim() || proposal.summary;
+  const evidenceText = proposalLocalSource(localSource, proposal.summary);
   const candidates = context.tasks
     .filter((task) => !['done', 'completed', 'closed'].includes(task.status))
     .map((task) => {
-      const similarity = taskSimilarity(proposal.summary, task.text);
+      const texts = [proposal.summary, localSource, evidenceText];
+      const similarity = Math.max(...texts.map((text) => taskSimilarity(text, task.text)));
       const sameJob = !!jobId && !!task.jobId && jobId === task.jobId;
+      // When the act and the task are on the same Job, an act that names the
+      // same object in fewer words ("Albany materials order") is the same work
+      // as the fuller existing task ("Finish the materials order for the
+      // Albany job"). Require at least two shared meaningful words.
+      let contained = false;
+      if (sameJob) {
+        contained = texts.some((text) => {
+          const actTokens = taskTokens(text);
+          const existingTokens = taskTokens(task.text);
+          if (!actTokens.size || !existingTokens.size) return false;
+          const overlap = [...actTokens].filter((token) => existingTokens.has(token)).length;
+          return overlap >= 2 && (overlap === actTokens.size || overlap === existingTokens.size);
+        });
+      }
       return {
         task,
         similarity,
-        score: similarity + (sameJob && similarity >= 0.8 ? 0.1 : 0),
+        contained,
+        score: contained ? 0.9 : similarity + (sameJob && similarity >= 0.8 ? 0.1 : 0),
       };
     })
-    .filter((candidate) => candidate.similarity >= 0.8)
+    .filter((candidate) => candidate.similarity >= 0.8 || candidate.contained)
     .sort((left, right) => right.score - left.score);
 
   if (!candidates.length) return null;
@@ -584,6 +609,40 @@ export function resolveCaptureProposals(
     resolved.operation = (proposal.existingTaskId || existingTaskId)
       ? 'update'
       : proposal.operation === 'link' ? 'link' : 'create';
+
+    // Developer traceability from original words to resolved fields. Keep
+    // no-match creates byte-identical to their input; add trace only when
+    // resolution changed a field or the proposal already carries a trace.
+    const priorTrace = proposal.legacyFields?.trace && typeof proposal.legacyFields.trace === 'object'
+      ? proposal.legacyFields.trace as Record<string, unknown>
+      : {};
+    const resolvedTrace = {
+      jobId: resolved.jobId ?? null,
+      locationText: resolved.locationText ?? null,
+      existingTaskId: resolved.existingTaskId ?? null,
+      surfaceDate: resolved.surfaceDate ?? null,
+      dueDate: resolved.dueDate ?? null,
+      estimateMins: resolved.estimateMins ?? null,
+      timeRole: resolved.timeRole ?? null,
+    };
+    const changedByResolution =
+      (resolved.jobId ?? null) !== (proposal.jobId ?? null) ||
+      (resolved.locationText ?? null) !== (proposal.locationText ?? null) ||
+      (resolved.existingTaskId ?? null) !== (proposal.existingTaskId ?? null) ||
+      (resolved.surfaceDate ?? null) !== (proposal.surfaceDate ?? null) ||
+      (resolved.dueDate ?? null) !== (proposal.dueDate ?? null) ||
+      (resolved.estimateMins ?? null) !== (proposal.estimateMins ?? null) ||
+      (resolved.timeRole ?? null) !== (proposal.timeRole ?? null);
+    if (changedByResolution || Object.keys(priorTrace).length > 0) {
+      resolved.legacyFields = {
+        ...(resolved.legacyFields ?? {}),
+        trace: {
+          ...priorTrace,
+          sourceSpan: proposal.sourceText ?? null,
+          resolved: resolvedTrace,
+        },
+      };
+    }
 
     return resolved;
   });

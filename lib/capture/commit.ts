@@ -11,6 +11,8 @@ export type CaptureCommitOverrides = {
   triggerCondition: string | null;
   intendedTime: string | null;
   locationText: string | null;
+  requiresVisit?: boolean | null;
+  travelRequirement?: import('./travelRequirement').CaptureTravelRequirement | null;
   jobId: string | null;
   surfaceDate: string | null;
   dueDate: string | null;
@@ -36,8 +38,22 @@ export type CaptureMeetingCreate = {
   time: string | null;
   jobId: string | null;
   locationText: string | null;
+  estimateMins?: number | null;
   originalInput: string;
   idempotencyTaskId?: string;
+};
+
+export type CaptureWaitCreate = {
+  proposalId: string;
+  title: string;
+  kind: import('@/lib/intelligence/waitingOn').WaitKind;
+  waitingOn: string;
+  sourceType: 'task' | 'job' | null;
+  sourceId: string | null;
+  sinceDate: string | null;
+  followUpOn: string | null;
+  followUpDefault: 'task' | 'email' | 'message' | null;
+  note: string | null;
 };
 
 export type CaptureCommitResult = {
@@ -45,6 +61,7 @@ export type CaptureCommitResult = {
   status: 'created' | 'failed' | 'skipped';
   taskId?: string | null;
   meetingId?: string | null;
+  waitId?: string | null;
   idempotencyTaskId?: string;
   error?: string | null;
 };
@@ -55,6 +72,8 @@ export type CaptureCommitInput = {
   write: (overrides: CaptureCommitOverrides) => string | null | void | Promise<string | null | void>;
   /** Meeting proposals use the same meeting record API as the Meetings surface. */
   createMeeting?: (meeting: CaptureMeetingCreate) => Promise<string | null | void>;
+  /** Outstanding-information waits use the same waiting_items API as Waiting. */
+  createWait?: (wait: CaptureWaitCreate) => Promise<string | null | void>;
   context?: {
     surfaceDate?: string | null;
     jobId?: string | null;
@@ -145,6 +164,8 @@ function overridesFor(
     triggerCondition: taskRevision ? proposal.triggerCondition ?? null : conditional ? proposal.triggerCondition ?? null : null,
     intendedTime: taskRevision ? proposal.intendedTime ?? null : conditional ? null : proposal.intendedTime ?? null,
     locationText: proposal.locationText ?? context.locationText ?? null,
+    requiresVisit: proposal.requiresVisit ?? proposal.travelRequirement?.requiresVisit ?? null,
+    travelRequirement: proposal.travelRequirement ?? null,
     jobId: proposal.jobId ?? context.jobId ?? null,
     surfaceDate: taskRevision ? proposal.surfaceDate ?? null : conditional ? null : rebasedDate ?? proposal.surfaceDate ?? contextSchedule.surfaceDate,
     dueDate: taskRevision ? proposal.dueDate ?? null : conditional ? null : rebasedDate ?? proposal.dueDate ?? contextSchedule.dueDate,
@@ -213,6 +234,47 @@ export async function commitCaptureProposals(
     }
     // Without a resolved existingTaskId, an update-shaped interpretation is
     // a create proposal. C4 may later resolve and promote its target explicitly.
+    if (proposal.waiting && !input.createWait) {
+      // Surface has no wait writer. Keep the promised-information wait as an
+      // ordinary task instead of losing it; the quote task remains too.
+      const { waiting: _waiting, ...taskProposal } = proposal;
+      proposal = taskProposal;
+    }
+    if (proposal.waiting) {
+      const wait = proposal.waiting;
+      const blocksTaskId = wait.blocksProposalId
+        ? createdTaskIdByProposalId.get(wait.blocksProposalId) ?? null
+        : null;
+      try {
+        const waitId = await input.createWait!({
+          proposalId: proposal.proposalId,
+          title: wait.title,
+          kind: wait.kind,
+          waitingOn: wait.waitingOn,
+          sourceType: blocksTaskId ? 'task' : null,
+          sourceId: blocksTaskId,
+          sinceDate: wait.sinceDate ?? null,
+          followUpOn: wait.followUpOn ?? null,
+          followUpDefault: wait.followUpDefault ?? null,
+          note: wait.forInformation ? `Waiting for ${wait.forInformation}` : null,
+        });
+        if (!waitId) throw new Error('The wait was not confirmed. This proposal remains available to retry.');
+        proposal.status = 'created';
+        proposal.createdTaskId = null;
+        proposal.error = null;
+        proposal.legacyFields = {
+          ...(proposal.legacyFields ?? {}),
+          waitResult: { waitId: String(waitId), blocksTaskId },
+        };
+        results.push({ proposalId: proposal.proposalId, status: 'created', taskId: null, waitId: String(waitId) });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Could not save this wait.';
+        proposal.status = 'failed';
+        proposal.error = message;
+        results.push({ proposalId: proposal.proposalId, status: 'failed', error: message });
+      }
+      continue;
+    }
     if (proposal.meetingKind && !input.createMeeting) {
       // Surface has no meeting writer. Fall back to a normal task so a
       // captured call/remind item is never lost. Main app gates are unchanged.
@@ -235,6 +297,7 @@ export async function commitCaptureProposals(
           time: proposal.intendedTime?.trim() || null,
           jobId: proposal.jobId ?? input.context?.jobId ?? null,
           locationText: proposal.locationText ?? input.context?.locationText ?? null,
+          estimateMins: proposal.estimateMins ?? null,
           originalInput: input.rawText,
           idempotencyTaskId,
         });

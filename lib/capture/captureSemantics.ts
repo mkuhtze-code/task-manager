@@ -62,10 +62,18 @@ export function extractCapturePlaceCandidate(value: string): string | null {
   const address = value.match(/\b(?:at|from|near|outside|inside)\s+(\d{1,5}\s+\p{Lu}[\p{L}'’.-]*(?:\s+\p{Lu}[\p{L}'’.-]*){0,2}\s+(?:[Rr]oad|[Rr]d|[Ss]treet|[Ss]t|[Aa]venue|[Aa]ve|[Dd]rive|[Dd]r|[Ll]ane|[Ll]n|[Tt]errace|[Tt]ce|[Cc]rescent|[Cc]res|[Pp]lace|[Pp]l|[Ww]ay|[Hh]ighway|[Hh]wy)(?:,\s*\p{Lu}[\p{L}'’.-]*(?:\s+\p{Lu}[\p{L}'’.-]*){0,2})?)/u);
   if (address) return address[1].replace(/[.,;:]+$/, '').trim();
   const match = value.match(/\b(?:from|at|to|near|by|outside|inside)\s+((?:[A-Z][\p{L}\w'’&.-]*)(?:\s+(?:[A-Z][\p{L}\w'’&.-]*|entrance|place|Depot|Kitchen|Bistro|Warehouse|Yard|Gate|Centre|Center|Shop|Road|Street|Rd|St)){0,4})/u);
-  if (!match) return null;
-  const candidate = match[1].replace(/[.,;:]+$/, '').trim();
-  if (/^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Today|Tomorrow)$/i.test(candidate)) return null;
-  return candidate.length >= 3 ? candidate : null;
+  if (match) {
+    const candidate = match[1].replace(/[.,;:]+$/, '').trim();
+    if (!/^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Today|Tomorrow)$/i.test(candidate) && candidate.length >= 3) {
+      return candidate;
+    }
+  }
+  // Real trade places are often named in lower case ("from the supplier",
+  // "at the office", "to the job site"). Keep the preposition-bound noun as a
+  // concrete place candidate; this does not guess from bare common nouns.
+  const commonPlace = value.match(/\b(?:from|at|to|near|by|outside|inside)\s+(?:the\s+)?(supplier|job\s+site|site|office|warehouse|yard|depot|store|shop|merchant|client(?:'s)?\s+(?:place|office|site)?|workshop|factory)\b/i);
+  if (!commonPlace) return null;
+  return commonPlace[1].replace(/\s+/g, ' ').trim();
 }
 /** Require every meaningful job-name token; a shared generic word is not enough. */
 export function hasStrongJobNameMatch(summary: string, jobName: string): boolean {
