@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { authedGet, authedSend } from '@/lib/authedFetch';
 import { useTodayAuth } from '@/hooks/useTodayAuth';
-import { WAIT_ROUTE_LABELS, type FollowUpKind, type PersonRouteTiming, type PersonWaitTiming, type WaitKind, type WaitRoute, type WaitTiming, type WaitingOnResult, type WaitingItem } from '@/lib/intelligence/waitingOn';
+import { WAIT_ROUTE_LABELS, WAIT_WEEKDAY_NAMES, WAIT_WINDOW_LABELS, WAIT_WINDOW_RANGE_LABELS, WAIT_WINDOW_SLOTS, type FollowUpKind, type PersonRouteTiming, type PersonWaitTiming, type PersonWindowTiming, type WaitKind, type WaitRoute, type WaitTiming, type WaitWindowSlot, type WaitingOnResult, type WaitingItem } from '@/lib/intelligence/waitingOn';
 
 const KIND_LABELS: Record<WaitKind, string> = {
   quote: 'Quote',
@@ -84,6 +84,21 @@ function routePersonText(entry: PersonRouteTiming): string {
   return `Falls back to the kind route: ${label}. No clear route history for ${entry.name} yet.`;
 }
 
+function windowDayText(entry: Pick<PersonWindowTiming, 'weekday' | 'weekdaysOnly'>): string {
+  if (entry.weekday != null) return WAIT_WEEKDAY_NAMES[entry.weekday];
+  return entry.weekdaysOnly ? 'Weekdays' : 'Any day';
+}
+
+function windowPersonText(entry: PersonWindowTiming): string {
+  if (!entry.slot || entry.source === 'none') return `No clear reply window yet for ${entry.name}.`;
+  const window = `${windowDayText(entry)} ${WAIT_WINDOW_LABELS[entry.slot]} (${WAIT_WINDOW_RANGE_LABELS[entry.slot]} NZ time)`;
+  if (entry.source === 'override') return `Your window for ${entry.name}: ${window}.`;
+  if (entry.source === 'learned') {
+    return `Learned from ${entry.sampleCount} closed ${entry.sampleCount === 1 ? 'wait' : 'waits'}: ${window}.`;
+  }
+  return `Falls back to the kind window: ${window}. No clear personal window for ${entry.name} yet.`;
+}
+
 function timingSourceText(timing: WaitTiming): string {
   if (timing.source === 'override') {
     const learned = timing.sampleCount > 0
@@ -117,6 +132,9 @@ export default function WaitingPage() {
   const [timingBusy, setTimingBusy] = useState<string | null>(null);
   const [routeDrafts, setRouteDrafts] = useState<Record<string, string>>({});
   const [routeBusy, setRouteBusy] = useState<string | null>(null);
+  const [windowWeekdayDrafts, setWindowWeekdayDrafts] = useState<Record<string, string>>({});
+  const [windowSlotDrafts, setWindowSlotDrafts] = useState<Record<string, string>>({});
+  const [windowBusy, setWindowBusy] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const result = await authedGet<{ waitingOn?: WaitingOnResult; error?: string }>('/api/waits');
@@ -310,6 +328,40 @@ export default function WaitingPage() {
     await load();
   }
 
+  async function savePersonWindow(person: PersonWaitTiming, reset = false) {
+    setError(null);
+    setNotice(null);
+    const draftKey = `window|${person.kind}|${person.key}`;
+    const slotRaw = reset ? null : windowSlotDrafts[draftKey] ?? '';
+    const weekdayRaw = windowWeekdayDrafts[draftKey] ?? '';
+    if (!reset && !slotRaw) {
+      setError('Choose a time of day first.');
+      return;
+    }
+    if (slotRaw && !WAIT_WINDOW_SLOTS.includes(slotRaw as WaitWindowSlot)) {
+      setError('Choose morning, afternoon, evening or night.');
+      return;
+    }
+    const weekday = weekdayRaw === '' ? null : Number(weekdayRaw);
+    setWindowBusy(draftKey);
+    const result = await authedSend<{ error?: string }>('/api/waits/window', 'PATCH', {
+      kind: person.kind,
+      personKey: person.key,
+      personName: person.name,
+      weekday: reset ? null : weekday,
+      slot: reset ? null : slotRaw,
+    });
+    setWindowBusy(null);
+    if (!result.ok) {
+      setError(result.data.error || 'Could not save this window.');
+      return;
+    }
+    setWindowWeekdayDrafts((current) => ({ ...current, [draftKey]: '' }));
+    setWindowSlotDrafts((current) => ({ ...current, [draftKey]: '' }));
+    setNotice(reset ? `Window for ${person.name} reset to learned history.` : `Window for ${person.name} saved.`);
+    await load();
+  }
+
   async function copyDraft(item: WaitingItem) {
     if (!item.followUp) return;
     const text = item.followUp.kind === 'email'
@@ -335,6 +387,12 @@ export default function WaitingPage() {
   );
   const kindRouteByKind = new Map(
     (data?.routeTiming ?? []).map((entry) => [entry.kind, entry]),
+  );
+  const windowByPersonKind = new Map(
+    (data?.personWindowTiming ?? []).map((entry) => [`${entry.key}|${entry.kind}`, entry]),
+  );
+  const kindWindowByKind = new Map(
+    (data?.windowTiming ?? []).map((entry) => [entry.kind, entry]),
   );
 
   return (
@@ -461,6 +519,14 @@ export default function WaitingPage() {
                       ? `Route that closed waits like this: ${WAIT_ROUTE_LABELS[kindRouteByKind.get(timing.kind)!.route!]}.`
                       : 'No route history for this kind yet.'}
                   </p>
+                  <p style={{ margin: '0 0 8px', opacity: 0.8 }}>
+                    {(() => {
+                      const entry = kindWindowByKind.get(timing.kind);
+                      if (!entry?.slot) return 'No clear reply window for this kind yet.';
+                      const day = entry.weekday != null ? WAIT_WEEKDAY_NAMES[entry.weekday] : entry.weekdaysOnly ? 'Weekdays' : 'Any day';
+                      return `Reply window from ${entry.sampleCount} closed waits: ${day} ${WAIT_WINDOW_LABELS[entry.slot]} (${WAIT_WINDOW_RANGE_LABELS[entry.slot]} NZ time).`;
+                    })()}
+                  </p>
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                     <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                       Normal days
@@ -499,6 +565,8 @@ export default function WaitingPage() {
                     const draftKey = `person|${timing.kind}|${timing.key}`;
                     const routeDraftKey = `route|${timing.kind}|${timing.key}`;
                     const routeEntry = routeByPersonKind.get(`${timing.key}|${timing.kind}`);
+                    const windowDraftKey = `window|${timing.kind}|${timing.key}`;
+                    const windowEntry = windowByPersonKind.get(`${timing.key}|${timing.kind}`);
                     return (
                       <div key={draftKey} style={{ borderTop: '1px solid rgba(127,127,127,0.2)', paddingTop: 10 }}>
                         <p style={{ margin: '0 0 6px', fontWeight: 600 }}>{timing.name} · {timing.kindLabel}</p>
@@ -526,6 +594,45 @@ export default function WaitingPage() {
                           {routeEntry?.source === 'override' ? (
                             <button type="button" onClick={() => void savePersonRoute(timing, true)} disabled={routeBusy === routeDraftKey}>
                               Use learned route
+                            </button>
+                          ) : null}
+                        </div>
+                        <p style={{ margin: '0 0 8px', opacity: 0.8 }}>
+                          {windowEntry ? windowPersonText(windowEntry) : `No clear reply window yet for ${timing.name}.`}
+                        </p>
+                        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8 }}>
+                          <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                            Day
+                            <select
+                              aria-label={`Window day for ${timing.name} (${timing.kindLabel})`}
+                              value={windowWeekdayDrafts[windowDraftKey] ?? ''}
+                              onChange={(event) => setWindowWeekdayDrafts((current) => ({ ...current, [windowDraftKey]: event.target.value }))}
+                            >
+                              <option value="">Any day</option>
+                              {WAIT_WEEKDAY_NAMES.map((name, index) => (
+                                <option key={name} value={String(index)}>{name}</option>
+                              ))}
+                            </select>
+                          </label>
+                          <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                            Time
+                            <select
+                              aria-label={`Window time for ${timing.name} (${timing.kindLabel})`}
+                              value={windowSlotDrafts[windowDraftKey] ?? ''}
+                              onChange={(event) => setWindowSlotDrafts((current) => ({ ...current, [windowDraftKey]: event.target.value }))}
+                            >
+                              <option value="">Choose a time</option>
+                              {WAIT_WINDOW_SLOTS.map((slot) => (
+                                <option key={slot} value={slot}>{slot[0].toUpperCase() + slot.slice(1)} ({WAIT_WINDOW_RANGE_LABELS[slot]})</option>
+                              ))}
+                            </select>
+                          </label>
+                          <button type="button" onClick={() => void savePersonWindow(timing)} disabled={windowBusy === windowDraftKey}>
+                            {windowBusy === windowDraftKey ? 'Saving…' : 'Save window'}
+                          </button>
+                          {windowEntry?.source === 'override' ? (
+                            <button type="button" onClick={() => void savePersonWindow(timing, true)} disabled={windowBusy === windowDraftKey}>
+                              Use learned window
                             </button>
                           ) : null}
                         </div>

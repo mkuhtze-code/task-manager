@@ -113,6 +113,81 @@ export type WaitRouteSuggestion = {
   ownerConfirms: true;
 };
 
+export type WaitWindowSlot = 'morning' | 'afternoon' | 'evening' | 'night';
+export const WAIT_WINDOW_SLOTS: WaitWindowSlot[] = ['morning', 'afternoon', 'evening', 'night'];
+export const WAIT_WINDOW_LABELS: Record<WaitWindowSlot, string> = {
+  morning: 'morning',
+  afternoon: 'afternoon',
+  evening: 'evening',
+  night: 'night',
+};
+export const WAIT_WINDOW_RANGE_LABELS: Record<WaitWindowSlot, string> = {
+  morning: '07:00–12:00',
+  afternoon: '12:00–17:00',
+  evening: '17:00–20:00',
+  night: '20:00–07:00',
+};
+export const WAIT_WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+export type WaitWindowOverride = {
+  key: string;
+  name?: string | null;
+  kind: WaitKind;
+  weekday: number | null;
+  slot: WaitWindowSlot;
+};
+
+export type WaitWindowSample = {
+  kind: WaitKind;
+  weekday: number;
+  minute: number;
+  personKey?: string | null;
+  personName?: string | null;
+};
+
+export type WaitWindowTiming = {
+  kind: WaitKind;
+  label: string;
+  slot: WaitWindowSlot | null;
+  weekday: number | null;
+  weekdaysOnly: boolean;
+  source: 'learned' | 'none';
+  sampleCount: number;
+  slotCounts: Partial<Record<WaitWindowSlot, number>>;
+};
+
+export type PersonWindowTiming = {
+  key: string;
+  name: string;
+  kind: WaitKind;
+  kindLabel: string;
+  slot: WaitWindowSlot | null;
+  weekday: number | null;
+  weekdaysOnly: boolean;
+  source: 'override' | 'learned' | 'kind' | 'none';
+  sampleCount: number;
+  kindSlot: WaitWindowSlot | null;
+  kindWeekday: number | null;
+  kindWeekdaysOnly: boolean;
+  kindSource: 'learned' | 'none';
+  overrideWeekday: number | null;
+  overrideSlot: WaitWindowSlot | null;
+};
+
+export type WaitWindowSuggestion = {
+  weekday: number;
+  slot: WaitWindowSlot;
+  label: string;
+  reason: string;
+  source: 'person_override' | 'person_learned' | 'kind_learned';
+  sampleCount: number;
+  ownerConfirms: true;
+  /** Local YYYY-MM-DD of the next good window in NZ time. */
+  startDate: string;
+  startMinute: number;
+  endMinute: number;
+};
+
 export type WaitDurationSample = {
   kind: WaitKind;
   /** Whole calendar days between opening and closing a real wait. */
@@ -176,8 +251,11 @@ export type WaitTimingInput = {
   overrides?: Partial<Record<WaitKind, number>>;
   personOverrides?: WaitPersonOverride[];
   personRouteOverrides?: WaitRouteOverride[];
+  personWindowOverrides?: WaitWindowOverride[];
   /** Optional route history. When absent, routes come from real closed waits. */
   routeHistory?: WaitRouteSample[];
+  /** Optional reply-window history. When absent, it comes from real close times. */
+  windowHistory?: WaitWindowSample[];
   /** Local reading date, YYYY-MM-DD, used to age closed waits for recency. */
   today?: string;
 };
@@ -361,6 +439,8 @@ export type WaitingItem = {
   followUp: FollowUpSuggestion | null;
   /** Learned route on a late wait, with a plain reason. Quiet when history is weak. */
   routeSuggestion: WaitRouteSuggestion | null;
+  /** Learned or owner-set reply window on a late wait. Quiet when times are weak. */
+  windowSuggestion: WaitWindowSuggestion | null;
   note: string | null;
   /** Plain note when real evidence was weak and the wait stays open. */
   evidenceNote: string | null;
@@ -408,10 +488,16 @@ export type WaitingOnResult = {
   routeTiming: WaitRouteTiming[];
   /** Learned, corrected or kind-fallback route for each known person and kind. */
   personRouteTiming: PersonRouteTiming[];
+  /** Learned reply windows per kind. */
+  windowTiming: WaitWindowTiming[];
+  /** Learned, owner-set or kind-fallback reply windows per person and kind. */
+  personWindowTiming: PersonWindowTiming[];
 };
 
 export type BuildWaitingOnInput = {
   today: string;
+  /** Optional current UTC instant, used to skip today's window if it has passed. */
+  now?: string;
   records?: WaitingRecord[];
   offers?: InferredOffer[];
   assignments?: InferredAssignment[];
@@ -435,6 +521,52 @@ export function calendarDaysBetween(fromIso: string, toIso: string): number | nu
   const to = parseIsoParts(toIso);
   if (!from || !to) return null;
   return Math.round((Date.UTC(to.y, to.m - 1, to.d) - Date.UTC(from.y, from.m - 1, from.d)) / 86400000);
+}
+
+const NZ_TIME_ZONE = 'Pacific/Auckland';
+
+type NzClockParts = {
+  date: string;
+  weekday: number;
+  minute: number;
+};
+
+/** Convert a stored instant to NZ local date, weekday and minute of day. */
+function nzClockParts(iso: string): NzClockParts | null {
+  const instant = new Date(iso);
+  if (Number.isNaN(instant.getTime())) return null;
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: NZ_TIME_ZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(instant);
+  const fields = Object.fromEntries(parts.filter((part) => part.type !== 'literal').map((part) => [part.type, part.value]));
+  const year = Number(fields.year);
+  const month = Number(fields.month);
+  const day = Number(fields.day);
+  const hour = Number(fields.hour);
+  const minute = Number(fields.minute);
+  if (![year, month, day, hour, minute].every(Number.isFinite)) return null;
+  const date = `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+  return { date, weekday, minute: hour * 60 + minute };
+}
+
+function addCalendarDays(iso: string, days: number): string | null {
+  const parts = parseIsoParts(iso);
+  if (!parts) return null;
+  const date = new Date(Date.UTC(parts.y, parts.m - 1, parts.d + days));
+  return date.toISOString().slice(0, 10);
+}
+
+function weekdayOfIso(iso: string): number | null {
+  const parts = parseIsoParts(iso);
+  if (!parts) return null;
+  return new Date(Date.UTC(parts.y, parts.m - 1, parts.d)).getUTCDay();
 }
 
 function waitDayCount(days: number): string {
@@ -1017,6 +1149,253 @@ function routeReason(route: WaitRoute, basis: ResolvedWaitRoute['basis'], person
   return `${who} answers meetings.`;
 }
 
+const WINDOW_RANGES: Record<WaitWindowSlot, { start: number; end: number }> = {
+  morning: { start: 7 * 60, end: 12 * 60 },
+  afternoon: { start: 12 * 60, end: 17 * 60 },
+  evening: { start: 17 * 60, end: 20 * 60 },
+  night: { start: 20 * 60, end: 7 * 60 },
+};
+const MIN_WINDOW_SAMPLES = 3;
+
+type WindowSummary = {
+  slot: WaitWindowSlot | null;
+  weekday: number | null;
+  weekdaysOnly: boolean;
+  sampleCount: number;
+  slotCounts: Partial<Record<WaitWindowSlot, number>>;
+};
+
+function daytimeSlotForMinute(minute: number): WaitWindowSlot | null {
+  if (minute >= WINDOW_RANGES.morning.start && minute < WINDOW_RANGES.morning.end) return 'morning';
+  if (minute >= WINDOW_RANGES.afternoon.start && minute < WINDOW_RANGES.afternoon.end) return 'afternoon';
+  if (minute >= WINDOW_RANGES.evening.start && minute < WINDOW_RANGES.evening.end) return 'evening';
+  return null;
+}
+
+function summarizeWindowSamples(samples: WaitWindowSample[]): WindowSummary {
+  const valid = samples.filter((sample) => WAIT_KINDS.includes(sample.kind)
+    && Number.isInteger(sample.weekday) && sample.weekday >= 0 && sample.weekday <= 6
+    && Number.isFinite(sample.minute) && sample.minute >= 0 && sample.minute < 1440);
+  const slotCounts: Partial<Record<WaitWindowSlot, number>> = {};
+  const eligible = valid.filter((sample) => {
+    const slot = daytimeSlotForMinute(sample.minute);
+    if (!slot) return false;
+    slotCounts[slot] = (slotCounts[slot] ?? 0) + 1;
+    return true;
+  });
+  if (eligible.length < MIN_WINDOW_SAMPLES) {
+    return { slot: null, weekday: null, weekdaysOnly: false, sampleCount: valid.length, slotCounts };
+  }
+  let bestSlot: WaitWindowSlot | null = null;
+  let bestCount = 0;
+  for (const slot of ['morning', 'afternoon', 'evening'] as WaitWindowSlot[]) {
+    const count = slotCounts[slot] ?? 0;
+    if (count > bestCount) {
+      bestSlot = slot;
+      bestCount = count;
+    }
+  }
+  if (!bestSlot || bestCount < MIN_WINDOW_SAMPLES || bestCount * 3 < eligible.length * 2) {
+    return { slot: null, weekday: null, weekdaysOnly: false, sampleCount: valid.length, slotCounts };
+  }
+
+  const slotSamples = eligible.filter((sample) => daytimeSlotForMinute(sample.minute) === bestSlot);
+  const weekdayCounts = new Map<number, number>();
+  for (const sample of slotSamples) {
+    weekdayCounts.set(sample.weekday, (weekdayCounts.get(sample.weekday) ?? 0) + 1);
+  }
+  let bestWeekday: number | null = null;
+  let bestWeekdayCount = 0;
+  for (const [weekday, count] of weekdayCounts) {
+    if (count > bestWeekdayCount) {
+      bestWeekday = weekday;
+      bestWeekdayCount = count;
+    }
+  }
+  const weekday = bestWeekday != null && bestWeekdayCount >= MIN_WINDOW_SAMPLES
+    && bestWeekdayCount * 3 >= slotSamples.length * 2
+    ? bestWeekday
+    : null;
+  const weekdaysOnly = !eligible.some((sample) => sample.weekday === 0 || sample.weekday === 6);
+  return { slot: bestSlot, weekday, weekdaysOnly, sampleCount: valid.length, slotCounts };
+}
+
+/** Learn when replies usually arrive, per kind, from real NZ close times. */
+export function learnWaitWindowTiming(input: {
+  history?: WaitWindowSample[];
+} = {}): WaitWindowTiming[] {
+  const history = input.history ?? [];
+  return WAIT_KINDS.map((kind) => {
+    const summary = summarizeWindowSamples(history.filter((sample) => sample.kind === kind));
+    return {
+      kind,
+      label: WAIT_KIND_LABELS[kind],
+      slot: summary.slot,
+      weekday: summary.weekday,
+      weekdaysOnly: summary.weekdaysOnly,
+      source: summary.slot ? 'learned' as const : 'none' as const,
+      sampleCount: summary.sampleCount,
+      slotCounts: summary.slotCounts,
+    };
+  });
+}
+
+/** Learn the reply window for each person and kind, with owner overrides first. */
+export function learnPersonWindowTiming(input: {
+  history?: WaitWindowSample[];
+  overrides?: WaitWindowOverride[];
+  kindTiming?: WaitWindowTiming[];
+  people?: WaitPersonRef[];
+} = {}): PersonWindowTiming[] {
+  const history = input.history ?? [];
+  const kindTiming = input.kindTiming ?? learnWaitWindowTiming({ history });
+  const kindByKind = new Map(kindTiming.map((item) => [item.kind, item]));
+  const names = new Map<string, string>();
+  const pairs = new Map<string, { key: string; kind: WaitKind }>();
+
+  const addPerson = (key: string | null | undefined, name: string | null | undefined, kind: WaitKind) => {
+    const cleanKey = typeof key === 'string' ? key.trim() : '';
+    if (!cleanKey || !WAIT_KINDS.includes(kind)) return;
+    if (typeof name === 'string' && name.trim()) names.set(cleanKey, name.trim());
+    pairs.set(`${cleanKey}|${kind}`, { key: cleanKey, kind });
+  };
+
+  for (const sample of history) addPerson(sample.personKey, sample.personName, sample.kind);
+  for (const person of input.people ?? []) addPerson(person.key, person.name, person.kind);
+  for (const override of input.overrides ?? []) addPerson(override.key, override.name, override.kind);
+
+  return [...pairs.values()]
+    .map(({ key, kind }) => {
+      const kindInfo = kindByKind.get(kind)
+        ?? learnWaitWindowTiming({ history }).find((item) => item.kind === kind)!;
+      const summary = summarizeWindowSamples(history.filter((sample) => sample.personKey === key && sample.kind === kind));
+      const override = (input.overrides ?? []).find((item) => item.key === key && item.kind === kind
+        && WAIT_WINDOW_SLOTS.includes(item.slot)
+        && (item.weekday == null || (Number.isInteger(item.weekday) && item.weekday >= 0 && item.weekday <= 6)));
+      const name = names.get(key) ?? 'Person';
+      const base = {
+        key,
+        name,
+        kind,
+        kindLabel: WAIT_KIND_LABELS[kind],
+        sampleCount: summary.sampleCount,
+        kindSlot: kindInfo.slot,
+        kindWeekday: kindInfo.weekday,
+        kindWeekdaysOnly: kindInfo.weekdaysOnly,
+        kindSource: kindInfo.source,
+      };
+      if (override) {
+        return {
+          ...base,
+          slot: override.slot,
+          weekday: override.weekday,
+          weekdaysOnly: false,
+          source: 'override' as const,
+          overrideWeekday: override.weekday,
+          overrideSlot: override.slot,
+        };
+      }
+      if (summary.slot) {
+        return {
+          ...base,
+          slot: summary.slot,
+          weekday: summary.weekday,
+          weekdaysOnly: summary.weekdaysOnly,
+          source: 'learned' as const,
+          overrideWeekday: null,
+          overrideSlot: null,
+        };
+      }
+      return {
+        ...base,
+        slot: kindInfo.slot,
+        weekday: kindInfo.weekday,
+        weekdaysOnly: kindInfo.weekdaysOnly,
+        source: kindInfo.slot ? 'kind' as const : 'none' as const,
+        overrideWeekday: null,
+        overrideSlot: null,
+      };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name) || WAIT_KINDS.indexOf(a.kind) - WAIT_KINDS.indexOf(b.kind));
+}
+
+type ResolvedWaitWindow = {
+  slot: WaitWindowSlot;
+  weekday: number | null;
+  weekdaysOnly: boolean;
+  basis: 'person_override' | 'person_learned' | 'kind_learned';
+  sampleCount: number;
+};
+
+function resolveWaitWindow(
+  kind: WaitKind,
+  person: WaitPerson | null,
+  windowTiming: WaitWindowTiming[],
+  personWindowTiming: PersonWindowTiming[],
+): ResolvedWaitWindow | null {
+  const entry = person ? personWindowTiming.find((item) => item.key === person.key && item.kind === kind) : undefined;
+  const kindInfo = windowTiming.find((item) => item.kind === kind);
+  if (entry && entry.slot) {
+    if (entry.source === 'override') {
+      return {
+        slot: entry.slot,
+        weekday: entry.weekday,
+        weekdaysOnly: entry.weekdaysOnly,
+        basis: 'person_override',
+        sampleCount: entry.sampleCount,
+      };
+    }
+    if (entry.source === 'learned') {
+      return {
+        slot: entry.slot,
+        weekday: entry.weekday,
+        weekdaysOnly: entry.weekdaysOnly,
+        basis: 'person_learned',
+        sampleCount: entry.sampleCount,
+      };
+    }
+    if (entry.source === 'kind' && kindInfo?.source === 'learned') {
+      return {
+        slot: entry.slot,
+        weekday: entry.weekday,
+        weekdaysOnly: entry.weekdaysOnly,
+        basis: 'kind_learned',
+        sampleCount: kindInfo.sampleCount,
+      };
+    }
+  }
+  if (kindInfo?.source === 'learned' && kindInfo.slot) {
+    return {
+      slot: kindInfo.slot,
+      weekday: kindInfo.weekday,
+      weekdaysOnly: kindInfo.weekdaysOnly,
+      basis: 'kind_learned',
+      sampleCount: kindInfo.sampleCount,
+    };
+  }
+  return null;
+}
+
+function nextReplyWindow(
+  today: string,
+  currentMinute: number,
+  window: ResolvedWaitWindow,
+): { date: string; weekday: number; startMinute: number; endMinute: number } | null {
+  const range = WINDOW_RANGES[window.slot];
+  for (let offset = 0; offset <= 21; offset += 1) {
+    const date = addCalendarDays(today, offset);
+    if (!date) continue;
+    const weekday = weekdayOfIso(date);
+    if (weekday == null) continue;
+    if (window.weekday != null && weekday !== window.weekday) continue;
+    if (window.weekday == null && window.weekdaysOnly && (weekday === 0 || weekday === 6)) continue;
+    // A window that already started today is not suggested again.
+    if (offset === 0 && currentMinute >= range.start) continue;
+    return { date, weekday, startMinute: range.start, endMinute: range.end };
+  }
+  return null;
+}
+
 type ResolvedWaitTiming = {
   normalDays: number;
   basis: WaitingItem['timingBasis'];
@@ -1178,6 +1557,8 @@ function buildItem(params: {
   person: WaitPerson | null;
   timing: ResolvedWaitTiming;
   route: ResolvedWaitRoute | null;
+  window: ResolvedWaitWindow | null;
+  currentMinute: number;
   today: string;
 }): WaitingItem {
   const { today } = params;
@@ -1189,6 +1570,7 @@ function buildItem(params: {
   let nextStep = 'No follow-up date set.';
   let followUp: FollowUpSuggestion | null = null;
   let routeSuggestion: WaitRouteSuggestion | null = null;
+  let windowSuggestion: WaitWindowSuggestion | null = null;
   let lateLine: string | null = null;
 
   if (params.followUpOn) {
@@ -1241,12 +1623,35 @@ function buildItem(params: {
       };
     }
     const personName = params.person?.name?.trim() || null;
+    if (params.window) {
+      const next = nextReplyWindow(today, params.currentMinute, params.window);
+      if (next) {
+        const dayName = WAIT_WEEKDAY_NAMES[next.weekday];
+        const label = `${dayName} ${WAIT_WINDOW_LABELS[params.window.slot]}`;
+        const reason = params.window.basis === 'person_override'
+          ? `Your chosen window is ${label}.`
+          : `${label}, when ${personName ? `${personName} usually replies` : 'replies usually arrive'}.`;
+        windowSuggestion = {
+          weekday: next.weekday,
+          slot: params.window.slot,
+          label,
+          reason,
+          source: params.window.basis,
+          sampleCount: params.window.sampleCount,
+          ownerConfirms: true,
+          startDate: next.date,
+          startMinute: next.startMinute,
+          endMinute: next.endMinute,
+        };
+      }
+    }
     const withPerson = personName ? ` with ${personName}` : '';
     const normalPhrase = params.timing.basis === 'person_override' || params.timing.basis === 'person_learned'
       ? `Normal for ${personName ?? 'this person'} is ${waitDayCount(params.timing.normalDays)}.`
       : `Normal for this kind is ${waitDayCount(params.timing.normalDays)}.`;
     const routePhrase = routeSuggestion ? ` ${routeSuggestion.reason}` : '';
-    lateLine = `Open ${waitDayCount(openDays)}${withPerson}. ${normalPhrase}${routePhrase} Suggested next step: ${action}.`;
+    const windowPhrase = windowSuggestion ? ` ${windowSuggestion.reason}` : '';
+    lateLine = `Open ${waitDayCount(openDays)}${withPerson}. ${normalPhrase}${routePhrase}${windowPhrase} Suggested next step: ${action}.`;
   }
 
   const baseLine = lateLine
@@ -1275,6 +1680,7 @@ function buildItem(params: {
     line: evidenceNote ? `${baseLine} ${evidenceNote}` : baseLine,
     followUp,
     routeSuggestion,
+    windowSuggestion,
     note: params.note,
     evidenceNote,
   };
@@ -1876,12 +2282,33 @@ export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
       name: override.name?.trim() || 'Person',
       kind: override.kind,
     }));
+  // Reply windows come from real close instants in NZ time.
+  const windowHistory: WaitWindowSample[] = input.timing?.windowHistory ?? closed.flatMap((item) => {
+    const clock = nzClockParts(item.closedAt);
+    if (!clock) return [];
+    return [{
+      kind: item.kind,
+      weekday: clock.weekday,
+      minute: clock.minute,
+      personKey: item.person?.key ?? null,
+      personName: item.person?.name ?? null,
+    }];
+  });
+  const windowTiming = learnWaitWindowTiming({ history: windowHistory });
+  const windowOverridePeople: WaitPersonRef[] = (input.timing?.personWindowOverrides ?? [])
+    .filter((override) => override.key.trim() && WAIT_KINDS.includes(override.kind) && WAIT_WINDOW_SLOTS.includes(override.slot))
+    .map((override) => ({
+      key: override.key.trim(),
+      name: override.name?.trim() || 'Person',
+      kind: override.kind,
+    }));
   const people: WaitPersonRef[] = [
     ...closed.filter((item) => item.person).map((item) => ({ ...item.person!, kind: item.kind })),
     ...pendingRecords.filter((item) => item.record.person).map((item) => ({ ...item.record.person!, kind: item.record.kind })),
     ...openOffers.filter((offer) => offer.person).map((offer) => ({ ...offer.person!, kind: 'team_task' as WaitKind })),
     ...openAssignments.filter((assignment) => assignment.person).map((assignment) => ({ ...assignment.person!, kind: 'team_task' as WaitKind })),
     ...routeOverridePeople,
+    ...windowOverridePeople,
   ];
   const personTiming = learnPersonWaitTiming({
     history,
@@ -1897,6 +2324,19 @@ export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
     people,
     today,
   });
+  const personWindowTiming = learnPersonWindowTiming({
+    history: windowHistory,
+    overrides: input.timing?.personWindowOverrides,
+    kindTiming: windowTiming,
+    people,
+  });
+  const currentMinute = (() => {
+    if (!input.now) return 0;
+    const clock = nzClockParts(input.now);
+    if (!clock) return 0;
+    if (clock.date === today) return clock.minute;
+    return clock.date > today ? 1439 : 0;
+  })();
 
   for (const { record, evidenceNote } of pendingRecords) {
     const person = record.person ?? null;
@@ -1916,6 +2356,8 @@ export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
       evidenceNote,
       timing: resolveWaitTiming(record.kind, person, timingByKind[record.kind], personTiming),
       route: resolveWaitRoute(record.kind, person, routeTiming, personRouteTiming),
+      window: resolveWaitWindow(record.kind, person, windowTiming, personWindowTiming),
+      currentMinute,
       today,
     }));
   }
@@ -1944,6 +2386,8 @@ export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
       evidenceNote,
       timing: resolveWaitTiming('team_task', person, timingByKind.team_task, personTiming),
       route: resolveWaitRoute('team_task', person, routeTiming, personRouteTiming),
+      window: resolveWaitWindow('team_task', person, windowTiming, personWindowTiming),
+      currentMinute,
       today,
     }));
   }
@@ -1972,6 +2416,8 @@ export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
       evidenceNote,
       timing: resolveWaitTiming('team_task', person, timingByKind.team_task, personTiming),
       route: resolveWaitRoute('team_task', person, routeTiming, personRouteTiming),
+      window: resolveWaitWindow('team_task', person, windowTiming, personWindowTiming),
+      currentMinute,
       today,
     }));
   }
@@ -1987,6 +2433,8 @@ export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
       personTiming,
       routeTiming,
       personRouteTiming,
+      windowTiming,
+      personWindowTiming,
     };
   }
 
@@ -2000,5 +2448,7 @@ export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
     personTiming,
     routeTiming,
     personRouteTiming,
+    windowTiming,
+    personWindowTiming,
   };
 }
