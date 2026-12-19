@@ -5,6 +5,9 @@ on:
     paths:
       - 'supabase/**'
       - 'scripts/check-migrations.mjs'
+      - 'scripts/check-migration-drift.mjs'
+      - 'scripts/repair-migration-ledger.mjs'
+      - 'scripts/lib/migrationLedger.mjs'
       - '.github/workflows/migrations.yml'
       - 'package.json'
   push:
@@ -12,6 +15,9 @@ on:
     paths:
       - 'supabase/**'
       - 'scripts/check-migrations.mjs'
+      - 'scripts/check-migration-drift.mjs'
+      - 'scripts/repair-migration-ledger.mjs'
+      - 'scripts/lib/migrationLedger.mjs'
       - '.github/workflows/migrations.yml'
       - 'package.json'
 
