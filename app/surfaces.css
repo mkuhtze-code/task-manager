@@ -3262,12 +3262,6 @@
   min-width: 0;
 }
 
-.desk-product-nav--rail .desk-product-tab-placeholder {
-  min-height: 36px;
-  visibility: hidden;
-  pointer-events: none;
-}
-
 .desk-product-nav--rail .desk-product-pro-wrap {
   display: flex;
   flex-direction: column;

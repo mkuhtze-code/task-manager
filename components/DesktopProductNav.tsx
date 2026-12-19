@@ -203,7 +203,7 @@ export default function DesktopProductNav({
 
   const { entitlements } =
     useEntitlements();
-  const { hasTeam, managedTeams, ready } = useTeamsNav();
+  const { hasTeam, managedTeams } = useTeamsNav();
 
   const isPro = hasProAccess(entitlements);
 
@@ -434,15 +434,6 @@ export default function DesktopProductNav({
                 </Link>
               );
             })}
-
-            {/* Team membership resolves after first paint; hold its slot so
-                the groups below do not move when it lands. */}
-            {!ready && (
-              <span
-                className="desk-product-tab desk-product-tab-placeholder"
-                aria-hidden="true"
-              />
-            )}
 
             {!isPro && (
               <div className="desk-product-pro-wrap" ref={proRef}>

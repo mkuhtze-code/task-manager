@@ -519,13 +519,6 @@
   box-shadow: inset 0 -2px 0 var(--steel);
 }
 
-/* Invisible slots keep late team / plan state from shifting the rail. */
-.desk-product-tab-placeholder {
-  visibility: hidden;
-  pointer-events: none;
-}
-
-
 .desk-sidebar-brand,
 .desk-product-brand {
   display: flex;
