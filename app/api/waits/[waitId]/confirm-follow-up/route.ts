@@ -2,8 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/verifyUser';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { workspaceTimeZone } from '@/lib/operations/mcpExpansion';
-import { localDateInZone } from '@/lib/intelligence/waitingOnServer';
-import { buildWaitingOn, calendarDaysBetween, type FollowUpKind, type WaitKind } from '@/lib/intelligence/waitingOn';
+import { loadWaitingOn, localDateInZone } from '@/lib/intelligence/waitingOnServer';
 
 export const runtime = 'nodejs';
 
@@ -41,47 +40,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ wai
 
   const zone = await workspaceTimeZone(auth.userId);
   const today = localDateInZone(new Date(), zone.timeZone);
-  const record = {
-    id: String(row.id),
-    title: String(row.title),
-    kind: (row.kind as WaitKind) ?? 'other',
-    waitingOn: String(row.waiting_on),
-    sinceDate: row.since_date ? String(row.since_date).slice(0, 10) : null,
-    followUpOn: row.follow_up_on ? String(row.follow_up_on).slice(0, 10) : null,
-    followUpDefault: (row.follow_up_default as FollowUpKind | null) ?? null,
-    note: row.note ?? null,
-    sourceType: row.source_type ?? null,
-    sourceId: row.source_id ?? null,
-    followUpTaskId: null,
-    resolvedAt: null,
-    createdAt: String(row.created_at),
-  };
-  const { data: overrideRows } = await supabaseAdmin
-    .from('wait_timing_overrides')
-    .select('kind,normal_days')
-    .eq('user_id', auth.userId);
-  const overrides: Partial<Record<WaitKind, number>> = {};
-  for (const overrideRow of (overrideRows ?? []) as Array<{ kind: string; normal_days: number }>) {
-    if (overrideRow.kind === row.kind && Number.isFinite(overrideRow.normal_days)) {
-      overrides[overrideRow.kind as WaitKind] = overrideRow.normal_days;
-    }
-  }
-  const { data: closedRows } = await supabaseAdmin
-    .from('waiting_items')
-    .select('kind,since_date,created_at,closed_at,resolved_at')
-    .eq('user_id', auth.userId)
-    .not('closed_at', 'is', null);
-  const history = ((closedRows ?? []) as Array<Record<string, any>>).flatMap((closed) => {
-    if (closed.kind !== row.kind) return [];
-    const closedAt = closed.closed_at ?? closed.resolved_at;
-    if (!closedAt) return [];
-    const openedDate = closed.since_date
-      ? String(closed.since_date).slice(0, 10)
-      : localDateInZone(String(closed.created_at), zone.timeZone);
-    const days = calendarDaysBetween(openedDate, localDateInZone(String(closedAt), zone.timeZone));
-    return days != null && days >= 0 ? [{ kind: row.kind as WaitKind, days }] : [];
-  });
-  const item = buildWaitingOn({ today, records: [record], timing: { history, overrides } }).items[0];
+  // Use the same live wait result as Waiting, Today and MCP so kind timing,
+  // person timing and owner overrides all agree before a task is added.
+  const waiting = await loadWaitingOn(auth.userId, { today, timeZone: zone.timeZone });
+  const item = waiting.items.find((candidate) => candidate.id === waitId);
   if (!item || (item.followUpStatus !== 'due' && item.followUpStatus !== 'late') || !item.followUp) {
     return NextResponse.json({ error: 'No follow-up is due. Set a follow-up date first.' }, { status: 409 });
   }
