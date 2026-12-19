@@ -91,11 +91,11 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-1);
   min-height: 76px;
-  padding: var(--space-2) max(var(--space-3), env(safe-area-inset-right, 0px))
+  padding: var(--space-2) max(8px, env(safe-area-inset-right, 0px))
     calc(var(--space-2) + env(safe-area-inset-bottom, 0px))
-    max(var(--space-3), env(safe-area-inset-left, 0px));
+    max(8px, env(safe-area-inset-left, 0px));
   border-top: 1px solid var(--line);
   background: var(--paper);
 }
@@ -110,7 +110,7 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: stretch;
   min-width: 0;
-  gap: 2px;
+  gap: 0;
 }
 
 .ins-system-dock__tab,
@@ -130,8 +130,8 @@
 
 .ins-system-dock__tab {
   flex-direction: column;
-  padding: 4px 2px;
-  font-size: 11px;
+  padding: 4px 0;
+  font-size: 12px;
 }
 
 .ins-system-dock__tab.is-active {
@@ -688,7 +688,7 @@
 .ins-system-dock[data-has-incoming="true"]{grid-template-columns:minmax(0,1fr) auto}
 /* The mobile gear has one fixed home: the bottom-right corner. Pages with the
    dock put it in the last action slot; other pages use the same fixed slot. */
-.mobile-gear-slot{position:fixed;z-index:var(--z-nav);right:0;bottom:0;left:0;display:flex;min-height:80px;align-items:center;justify-content:flex-end;padding:var(--space-2) max(var(--space-3),env(safe-area-inset-right,0px)) calc(var(--space-2) + env(safe-area-inset-bottom,0px)) max(var(--space-3),env(safe-area-inset-left,0px));border-top:1px solid transparent;pointer-events:none}
+.mobile-gear-slot{position:fixed;z-index:var(--z-nav);right:0;bottom:0;left:0;display:flex;min-height:80px;align-items:center;justify-content:flex-end;padding:var(--space-2) max(8px,env(safe-area-inset-right,0px)) calc(var(--space-2) + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px));border-top:1px solid transparent;pointer-events:none}
 .mobile-gear-slot .gear-menu-wrap{pointer-events:auto}
 
 /* One capture control, one fixed point above the dock, on every surface. */
@@ -1370,7 +1370,7 @@ body[data-gear-open="true"] .surface-capture-fab {
 .desk-sidebar[data-collapsed="true"] .desk-quick-switcher__trigger{justify-content:center;padding:0}
 .desk-sidebar[data-collapsed="true"] .desk-quick-switcher__trigger span,
 .desk-sidebar[data-collapsed="true"] .desk-quick-switcher__trigger kbd{display:none}
-.desk-quick-switcher__backdrop{position:fixed;z-index:10000;inset:0;display:flex;align-items:flex-start;justify-content:center;padding: min(18vh,140px) 20px 24px;background:rgba(12,20,28,.42);backdrop-filter:blur(3px)}
+.desk-quick-switcher__backdrop{position:fixed;z-index:var(--z-quick-switcher);inset:0;display:flex;align-items:flex-start;justify-content:center;padding: min(18vh,140px) 20px 24px;background:rgba(12,20,28,.42);backdrop-filter:blur(3px)}
 .desk-quick-switcher__dialog{width:min(560px,100%);max-height:min(620px,72vh);display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--line);border-radius:12px;background:var(--paper);box-shadow:0 24px 80px rgba(0,0,0,.28)}
 .desk-quick-switcher__search{display:flex;align-items:center;gap:12px;padding:17px 18px;border-bottom:1px solid var(--line)}
 .desk-quick-switcher__search svg{width:18px;height:18px;flex:0 0 auto;color:var(--ink-muted)}
@@ -1797,7 +1797,7 @@ aside.desk-workspace__inspector:has(.desk-trip-inspector, .desk-travel-overview,
 /* ── Desktop Batch 3: context menus and shortcut guide ── */
 .desk-context-menu {
   position: fixed;
-  z-index: 10020;
+  z-index: var(--z-context-menu);
   display: flex;
   width: 220px;
   max-height: min(420px, 80vh);
@@ -1851,7 +1851,7 @@ aside.desk-workspace__inspector:has(.desk-trip-inspector, .desk-travel-overview,
 
 .desk-shortcut-sheet__backdrop {
   position: fixed;
-  z-index: 10010;
+  z-index: var(--z-shortcut);
   inset: 0;
   display: flex;
   align-items: flex-start;

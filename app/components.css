@@ -408,7 +408,7 @@ label,
 
 .dokkit-splash-backdrop {
   position: fixed;
-  z-index: 9999;
+  z-index: var(--z-splash);
   inset: 0;
   display: flex;
   align-items: center;

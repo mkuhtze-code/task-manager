@@ -47,9 +47,9 @@ describe('Day loop C1 contract', () => {
   });
 
   it('makes close-the-loop findable in the single Today More panel', () => {
-    expect(header).toContain('Close the loop');
+    expect(header).toContain('Close the day');
     expect(header).toContain('Planned vs what happened');
-    expect(header).toContain('Reconcile');
+    expect(header).not.toContain('Close the loop');
     expect(header).toContain('today-tools-panel');
     expect(today).toContain('hasOpenRealityWork');
   });

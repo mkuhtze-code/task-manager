@@ -930,6 +930,7 @@
 }
 
 .today-travel-regime a {
+  margin-left: 2px;
   color: var(--steel);
   font-weight: 740;
 }

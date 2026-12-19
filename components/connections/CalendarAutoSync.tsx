@@ -17,11 +17,14 @@ export default function CalendarAutoSync() {
         const { data } = await supabase.auth.getSession();
         const token = data.session?.access_token;
         if (!token || cancelled) return;
-        await fetch(apiUrl('/api/calendar/connections'), {
+        const res = await fetch(apiUrl('/api/calendar/connections'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
           body: JSON.stringify({ force: false }),
         });
+        if (!cancelled && res.ok) {
+          window.dispatchEvent(new CustomEvent('dokkit:calendar-synced'));
+        }
       } catch {
         // Background refresh is best effort. Connections shows any sync error.
       }

@@ -4144,7 +4144,7 @@ button.ins-detail-state--error {
   .today-day-object__stream { position: relative; }
   .today-email-drop-veil {
     position: fixed;
-    z-index: 12000;
+    z-index: var(--z-drop-veil);
     inset: 0;
     display: flex;
     min-height: 100vh;

@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabaseClient';
+import { apiUrl } from '@/lib/authedFetch';
 import AppHeader from '@/components/AppHeader';
 import './contact.css';
 
@@ -163,7 +164,7 @@ export default function ContactPage() {
         headers.Authorization = `Bearer ${session.access_token}`;
       }
 
-      const res = await fetch('/api/contact', {
+      const res = await fetch(apiUrl('/api/contact'), {
         method: 'POST',
         headers,
         body: JSON.stringify({
