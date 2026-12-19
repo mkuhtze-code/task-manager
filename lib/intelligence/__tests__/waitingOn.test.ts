@@ -1264,3 +1264,280 @@ describe('learning recent pace changes per person', () => {
     expect(future.items[0]).toMatchObject({ openDays: 6, late: true, normalDays: 4 });
   });
 });
+
+function dateBefore(iso: string, days: number): string {
+  const date = new Date(`${iso}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() - days);
+  return date.toISOString().slice(0, 10);
+}
+
+function closedWait(opts: {
+  id: string;
+  title?: string;
+  kind: WaitKind;
+  waitingOn?: string;
+  person?: { key: string; name: string } | null;
+  closedOn: string;
+  days: number;
+  closedReason: NonNullable<WaitingRecord['closedReason']>;
+  followUpDefault?: WaitingRecord['followUpDefault'];
+  note?: string | null;
+}): WaitingRecord {
+  const sinceDate = dateBefore(opts.closedOn, opts.days);
+  return record({
+    id: opts.id,
+    title: opts.title ?? 'Closed wait',
+    kind: opts.kind,
+    waitingOn: opts.waitingOn ?? 'Client',
+    person: opts.person ?? null,
+    sinceDate,
+    createdAt: `${sinceDate}T08:00:00.000Z`,
+    closedAt: `${opts.closedOn}T09:00:00.000Z`,
+    closedReason: opts.closedReason,
+    followUpDefault: opts.followUpDefault ?? null,
+    note: opts.note ?? null,
+  });
+}
+
+describe('learning follow-up routes from real closes', () => {
+  it('stays quiet when there is no route history', () => {
+    const result = buildWaitingOn({
+      today: TODAY,
+      records: [
+        closedWait({ id: 'closed-no-route', kind: 'email', person: MORGAN, closedOn: '2026-11-20', days: 4, closedReason: 'owner_closed' }),
+        record({
+          id: 'wait-no-route', title: 'Invoice query to Morgan', kind: 'email', waitingOn: 'Client',
+          person: MORGAN, sinceDate: '2026-12-10', createdAt: '2026-12-10T08:00:00.000Z',
+        }),
+      ],
+    });
+    expect(result.closed[0].route).toBeNull();
+    expect(result.routeTiming.find((item) => item.kind === 'email')).toMatchObject({
+      route: null, source: 'none', sampleCount: 0,
+    });
+    expect(result.items[0]).toMatchObject({
+      late: true, routeSuggestion: null, followUp: { kind: 'email' },
+      lateLine: 'Open 9 days with Morgan. Normal for this kind is 4 days. Suggested next step: send a follow-up email.',
+    });
+  });
+
+  it('learns email for a client who answers email only', () => {
+    const result = buildWaitingOn({
+      today: TODAY,
+      records: [
+        closedWait({ id: 'closed-morgan-email-1', kind: 'email', person: MORGAN, closedOn: '2026-11-10', days: 4, closedReason: 'reply_email' }),
+        closedWait({ id: 'closed-morgan-email-2', kind: 'email', person: MORGAN, closedOn: '2026-11-25', days: 4, closedReason: 'reply_email' }),
+        record({
+          id: 'wait-morgan-email-route', title: 'Invoice query to Morgan', kind: 'email', waitingOn: 'Client',
+          person: MORGAN, sinceDate: '2026-12-10', createdAt: '2026-12-10T08:00:00.000Z',
+        }),
+      ],
+    });
+    expect(result.routeTiming.find((item) => item.kind === 'email')).toMatchObject({
+      route: 'email', source: 'learned', sampleCount: 2,
+      routeCounts: { email: 2 },
+    });
+    expect(result.personRouteTiming).toEqual([
+      expect.objectContaining({
+        key: MORGAN.key, name: 'Morgan', kind: 'email', route: 'email', source: 'learned', sampleCount: 2, kindRoute: 'email',
+      }),
+    ]);
+    const item = result.items[0];
+    expect(item).toMatchObject({
+      late: true, followUp: { kind: 'email', label: 'Email draft', ownerConfirms: true },
+      routeSuggestion: {
+        route: 'email', label: 'Email', source: 'person_learned', sampleCount: 2, ownerConfirms: true,
+        reason: 'Morgan answers email, not tasks.', nextStep: 'send a follow-up email.',
+      },
+      lateLine: 'Open 9 days with Morgan. Normal for this kind is 4 days. Morgan answers email, not tasks. Suggested next step: send a follow-up email.',
+    });
+  });
+
+  it('learns tasks for a team member who answers tasks only', () => {
+    const SAM = { key: 'user:sam', name: 'Sam' };
+    const result = buildWaitingOn({
+      today: TODAY,
+      records: [
+        closedWait({ id: 'closed-sam-task-1', title: 'Fix tap one', kind: 'team_task', waitingOn: 'Sam', person: SAM, closedOn: '2026-11-10', days: 3, closedReason: 'team_task_accepted' }),
+        closedWait({ id: 'closed-sam-task-2', title: 'Fix tap two', kind: 'team_task', waitingOn: 'Sam', person: SAM, closedOn: '2026-11-25', days: 3, closedReason: 'team_task_completed' }),
+        record({
+          id: 'wait-sam-task-route', title: 'Fix tap three', kind: 'team_task', waitingOn: 'Sam',
+          person: SAM, sinceDate: '2026-12-13', createdAt: '2026-12-13T08:00:00.000Z',
+        }),
+      ],
+    });
+    expect(result.personRouteTiming).toEqual([
+      expect.objectContaining({
+        key: SAM.key, name: 'Sam', kind: 'team_task', route: 'task', source: 'learned', sampleCount: 2, kindRoute: 'task',
+      }),
+    ]);
+    expect(result.items[0]).toMatchObject({
+      openDays: 6, late: true,
+      followUp: { kind: 'task', label: 'Task suggestion', ownerConfirms: true },
+      routeSuggestion: {
+        route: 'task', label: 'Team task or message', source: 'person_learned', sampleCount: 2, ownerConfirms: true,
+        reason: 'Sam answers tasks, not email.', nextStep: 'add a follow-up task.',
+      },
+      lateLine: 'Open 6 days with Sam. Normal for this kind is 3 days. Sam answers tasks, not email. Suggested next step: add a follow-up task.',
+    });
+  });
+
+  it('stays quiet when the routes are mixed with no clear winner', () => {
+    const result = buildWaitingOn({
+      today: TODAY,
+      records: [
+        closedWait({ id: 'closed-mix-email-1', kind: 'email', person: MORGAN, closedOn: '2026-11-05', days: 4, closedReason: 'reply_email' }),
+        closedWait({ id: 'closed-mix-email-2', kind: 'email', person: MORGAN, closedOn: '2026-11-10', days: 4, closedReason: 'reply_email' }),
+        closedWait({ id: 'closed-mix-task-1', kind: 'email', person: MORGAN, closedOn: '2026-11-15', days: 4, closedReason: 'owner_closed', followUpDefault: 'task' }),
+        closedWait({ id: 'closed-mix-task-2', kind: 'email', person: MORGAN, closedOn: '2026-11-20', days: 4, closedReason: 'owner_closed', followUpDefault: 'message' }),
+        record({
+          id: 'wait-mix-route', title: 'Invoice query to Morgan', kind: 'email', waitingOn: 'Client',
+          person: MORGAN, sinceDate: '2026-12-10', createdAt: '2026-12-10T08:00:00.000Z',
+        }),
+      ],
+    });
+    expect(result.routeTiming.find((item) => item.kind === 'email')).toMatchObject({
+      route: null, source: 'none', sampleCount: 4, routeCounts: { email: 2, task: 2 },
+    });
+    expect(result.personRouteTiming).toEqual([
+      expect.objectContaining({ key: MORGAN.key, kind: 'email', route: null, source: 'none', sampleCount: 4 }),
+    ]);
+    expect(result.items[0]).toMatchObject({
+      late: true, routeSuggestion: null, followUp: { kind: 'email' },
+      lateLine: 'Open 9 days with Morgan. Normal for Morgan is 4 days. Suggested next step: send a follow-up email.',
+    });
+  });
+
+  it('moves to the route that still works when an old route stopped working recently', () => {
+    const result = buildWaitingOn({
+      today: TODAY,
+      records: [
+        closedWait({ id: 'closed-old-email-1', kind: 'email', person: MORGAN, closedOn: '2026-02-01', days: 4, closedReason: 'reply_email' }),
+        closedWait({ id: 'closed-old-email-2', kind: 'email', person: MORGAN, closedOn: '2026-03-01', days: 4, closedReason: 'reply_email' }),
+        closedWait({ id: 'closed-old-email-3', kind: 'email', person: MORGAN, closedOn: '2026-04-01', days: 4, closedReason: 'reply_email' }),
+        closedWait({ id: 'closed-new-task-1', kind: 'email', person: MORGAN, closedOn: '2026-11-20', days: 4, closedReason: 'owner_closed', followUpDefault: 'task' }),
+        closedWait({ id: 'closed-new-task-2', kind: 'email', person: MORGAN, closedOn: '2026-12-10', days: 4, closedReason: 'owner_closed', followUpDefault: 'task' }),
+        record({
+          id: 'wait-route-changed', title: 'Invoice query to Morgan', kind: 'email', waitingOn: 'Client',
+          person: MORGAN, sinceDate: '2026-12-10', createdAt: '2026-12-10T08:00:00.000Z',
+        }),
+      ],
+    });
+    expect(result.routeTiming.find((item) => item.kind === 'email')).toMatchObject({
+      route: 'task', source: 'learned', sampleCount: 5, routeCounts: { email: 3, task: 2 }, recentSampleCount: 2,
+    });
+    expect(result.personRouteTiming).toEqual([
+      expect.objectContaining({ key: MORGAN.key, kind: 'email', route: 'task', source: 'learned', sampleCount: 5, recentSampleCount: 2 }),
+    ]);
+    expect(result.items[0]).toMatchObject({
+      late: true, followUp: { kind: 'task' },
+      routeSuggestion: {
+        route: 'task', source: 'person_learned', reason: 'Morgan answers tasks, not email.', nextStep: 'add a follow-up task.',
+      },
+      lateLine: 'Open 9 days with Morgan. Normal for Morgan is 4 days. Morgan answers tasks, not email. Suggested next step: add a follow-up task.',
+    });
+  });
+
+  it('uses an owner correction for one person and resets back to learned history', () => {
+    const records = [
+      closedWait({ id: 'closed-call-email-1', kind: 'email', person: MORGAN, closedOn: '2026-11-10', days: 4, closedReason: 'reply_email' }),
+      closedWait({ id: 'closed-call-email-2', kind: 'email', person: MORGAN, closedOn: '2026-11-25', days: 4, closedReason: 'reply_email' }),
+      record({
+        id: 'wait-corrected-route', title: 'Invoice query to Morgan', kind: 'email', waitingOn: 'Client',
+        person: MORGAN, sinceDate: '2026-12-10', createdAt: '2026-12-10T08:00:00.000Z',
+      }),
+    ];
+    const corrected = buildWaitingOn({
+      today: TODAY,
+      records,
+      timing: { personRouteOverrides: [{ key: MORGAN.key, name: 'Morgan', kind: 'email', route: 'call' }] },
+    });
+    expect(corrected.personRouteTiming).toEqual([
+      expect.objectContaining({
+        key: MORGAN.key, kind: 'email', route: 'call', source: 'override', overrideRoute: 'call', sampleCount: 2, kindRoute: 'email',
+      }),
+    ]);
+    expect(corrected.items[0]).toMatchObject({
+      late: true, followUp: { kind: 'call', label: 'Call suggestion', callText: 'Call Morgan about Invoice query to Morgan.', ownerConfirms: true },
+      routeSuggestion: {
+        route: 'call', label: 'Phone call', source: 'person_override', sampleCount: 2, ownerConfirms: true,
+        reason: 'Morgan answers phone calls.', nextStep: 'call them.',
+      },
+      lateLine: 'Open 9 days with Morgan. Normal for this kind is 4 days. Morgan answers phone calls. Suggested next step: call them.',
+    });
+
+    const reset = buildWaitingOn({ today: TODAY, records });
+    expect(reset.personRouteTiming).toEqual([
+      expect.objectContaining({ key: MORGAN.key, kind: 'email', route: 'email', source: 'learned', overrideRoute: null }),
+    ]);
+    expect(reset.items[0]).toMatchObject({
+      routeSuggestion: { route: 'email', source: 'person_learned', reason: 'Morgan answers email, not tasks.' },
+    });
+  });
+
+  it('reads phone call notes and meeting closes as routes', () => {
+    const result = buildWaitingOn({
+      today: TODAY,
+      records: [
+        closedWait({ id: 'closed-call-note', kind: 'quote', person: MORGAN, closedOn: '2026-11-10', days: 4, closedReason: 'owner_closed', note: 'Called Morgan and got the answer.' }),
+        closedWait({ id: 'closed-meeting', title: 'Site measure', kind: 'meeting_ask', person: ALEX, waitingOn: 'Alex', closedOn: '2026-11-20', days: 4, closedReason: 'meeting_completed' }),
+      ],
+    });
+    expect(result.closed.map((item) => item.route)).toEqual(['meeting', 'call']);
+    expect(result.routeTiming.find((item) => item.kind === 'quote')).toMatchObject({
+      route: null, sampleCount: 1, source: 'none', routeCounts: { call: 1 },
+    });
+    expect(result.routeTiming.find((item) => item.kind === 'meeting_ask')).toMatchObject({
+      route: null, sampleCount: 1, source: 'none', routeCounts: { meeting: 1 },
+    });
+    const both = buildWaitingOn({
+      today: TODAY,
+      timing: {
+        routeHistory: [
+          { kind: 'quote', route: 'call', closedOn: '2026-11-10' },
+          { kind: 'quote', route: 'call', closedOn: '2026-11-20' },
+          { kind: 'meeting_ask', route: 'meeting', closedOn: '2026-11-10' },
+          { kind: 'meeting_ask', route: 'meeting', closedOn: '2026-11-20' },
+        ],
+      },
+    });
+    expect(both.routeTiming.find((item) => item.kind === 'quote')).toMatchObject({ route: 'call', source: 'learned' });
+    expect(both.routeTiming.find((item) => item.kind === 'meeting_ask')).toMatchObject({ route: 'meeting', source: 'learned' });
+  });
+
+  it('ages route history by calendar days across a year boundary and ignores future closes for recent evidence', () => {
+    const result = buildWaitingOn({
+      today: '2027-01-10',
+      records: [
+        closedWait({ id: 'closed-year-route-old-1', kind: 'email', person: MORGAN, closedOn: '2026-02-01', days: 4, closedReason: 'reply_email' }),
+        closedWait({ id: 'closed-year-route-old-2', kind: 'email', person: MORGAN, closedOn: '2026-03-01', days: 4, closedReason: 'reply_email' }),
+        closedWait({ id: 'closed-year-route-new-1', kind: 'email', person: MORGAN, closedOn: '2026-12-31', days: 4, closedReason: 'owner_closed', followUpDefault: 'task' }),
+        closedWait({ id: 'closed-year-route-new-2', kind: 'email', person: MORGAN, closedOn: '2027-01-05', days: 4, closedReason: 'owner_closed', followUpDefault: 'task' }),
+      ],
+    });
+    expect(result.routeTiming.find((item) => item.kind === 'email')).toMatchObject({
+      route: 'task', sampleCount: 4, routeCounts: { email: 2, task: 2 }, recentSampleCount: 2,
+    });
+
+    const future = buildWaitingOn({
+      today: '2026-12-19',
+      records: [
+        record({
+          id: 'wait-future-route', title: 'Invoice query to Morgan', kind: 'email', waitingOn: 'Client',
+          person: MORGAN, sinceDate: '2026-12-10', createdAt: '2026-12-10T08:00:00.000Z',
+        }),
+      ],
+      timing: {
+        history: closedHistory('email', [4, 4]),
+        routeHistory: [
+          { kind: 'email', route: 'email', closedOn: '2026-11-01', personKey: MORGAN.key, personName: MORGAN.name },
+          { kind: 'email', route: 'email', closedOn: '2026-11-10', personKey: MORGAN.key, personName: MORGAN.name },
+          { kind: 'email', route: 'task', closedOn: '2027-02-01', personKey: MORGAN.key, personName: MORGAN.name },
+        ],
+      },
+    });
+    const futureTiming = future.routeTiming.find((item) => item.kind === 'email');
+    expect(futureTiming).toMatchObject({ route: 'email', recentSampleCount: 2 });
+    expect(future.items[0].routeSuggestion).toMatchObject({ route: 'email', reason: 'Morgan answers email, not tasks.' });
+  });
+});
