@@ -688,7 +688,7 @@
 .ins-system-dock[data-has-incoming="true"]{grid-template-columns:minmax(0,1fr) auto}
 /* The mobile gear has one fixed home: the bottom-right corner. Pages with the
    dock put it in the last action slot; other pages use the same fixed slot. */
-.mobile-gear-slot{position:fixed;z-index:var(--z-nav);right:0;bottom:0;left:0;display:flex;min-height:80px;align-items:center;justify-content:flex-end;padding:var(--space-2) max(var(--space-3),env(safe-area-inset-right,0px)) calc(var(--space-2) + env(safe-area-inset-bottom,0px)) max(var(--space-3),env(safe-area-inset-left,0px));border-top:1px solid transparent;pointer-events:none}
+.mobile-gear-slot{position:fixed;z-index:var(--z-nav);right:0;bottom:0;left:0;display:flex;min-height:80px;align-items:center;justify-content:flex-end;padding:var(--space-2) max(8px,env(safe-area-inset-right,0px)) calc(var(--space-2) + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px));border-top:1px solid transparent;pointer-events:none}
 .mobile-gear-slot .gear-menu-wrap{pointer-events:auto}
 
 /* One capture control, one fixed point above the dock, on every surface. */
