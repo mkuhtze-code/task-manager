@@ -101,19 +101,21 @@ function mapRecord(row: Record<string, any>): WaitingRecord {
   };
 }
 
-async function readNames(userIds: string[]): Promise<Map<string, string>> {
-  const names = new Map<string, string>();
-  if (userIds.length === 0) return names;
+type ReadIdentity = { name: string; email: string | null };
+
+async function readIdentities(userIds: string[]): Promise<Map<string, ReadIdentity>> {
+  const identities = new Map<string, ReadIdentity>();
+  if (userIds.length === 0) return identities;
   await Promise.all([...new Set(userIds)].map(async (userId) => {
     try {
       const adminAuth = (supabaseAdmin as any).auth?.admin;
       if (!adminAuth?.getUserById) {
-        names.set(userId, 'Team member');
+        identities.set(userId, { name: 'Team member', email: null });
         return;
       }
       const { data, error } = await adminAuth.getUserById(userId);
       if (error || !data.user) {
-        names.set(userId, 'Team member');
+        identities.set(userId, { name: 'Team member', email: null });
         return;
       }
       const metadata = data.user.user_metadata as Record<string, unknown> | null;
@@ -123,12 +125,16 @@ async function readNames(userIds: string[]): Promise<Map<string, string>> {
           : typeof metadata?.name === 'string'
             ? metadata.name
             : null;
-      names.set(userId, rawName?.trim() || data.user.email || 'Team member');
+      const email = typeof data.user.email === 'string' ? data.user.email : null;
+      identities.set(userId, {
+        name: rawName?.trim() || email || 'Team member',
+        email,
+      });
     } catch {
-      names.set(userId, 'Team member');
+      identities.set(userId, { name: 'Team member', email: null });
     }
   }));
-  return names;
+  return identities;
 }
 
 function localWallDate(day: string, hour: number, minute = 0): Date {
@@ -342,8 +348,9 @@ export async function loadWaitingOn(
     ...offerRows.map((row) => String(row.target_user_id)),
     ...assignmentRows.map((row) => String(row.target_user_id)),
   ].filter(Boolean);
-  const names = await readNames(targetIds);
-  const nameOf = (id: string) => names.get(id) ?? 'Team member';
+  const identities = await readIdentities([...targetIds, userId]);
+  const nameOf = (id: string) => identities.get(id)?.name ?? 'Team member';
+  const ownerIdentity = identities.get(userId);
   const normalizePersonKey = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
   const personFromName = (raw: string | null | undefined) => {
     const name = typeof raw === 'string' ? raw.trim() : '';
@@ -601,6 +608,11 @@ export async function loadWaitingOn(
   const result = buildWaitingOn({
     today,
     now: new Date().toISOString(),
+    owner: {
+      id: userId,
+      name: ownerIdentity?.name ?? null,
+      email: ownerIdentity?.email ?? null,
+    },
     records,
     offers,
     assignments,
