@@ -553,7 +553,7 @@ for (const theme of ['light', 'dark'] as const) {
           await more.click();
           await page.waitForTimeout(250);
           await expectAuditRules(page, `${tag} tools`);
-          const assess = page.getByRole('button', { name: /Assess routes|Refresh routes/ }).first();
+          const assess = page.getByRole('button', { name: /Daily mobility/ }).first();
           if (await assess.isVisible().catch(() => false)) {
             await assess.click();
             await page.locator('.daily-mobility-mode').first().waitFor({ timeout: 5000 }).catch(() => {});
