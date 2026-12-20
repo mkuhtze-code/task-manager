@@ -376,7 +376,7 @@ function classifyClause(span: string, temporals: TemporalReference[], sourceSpan
       objectText = [promisedRecipient, cleanedObject.replace(/^(?:her|him|them)\s+/i, '')]
         .filter(Boolean)
         .join(' — ')
-        .slice(0, 80);
+        .slice(0, 500);
     }
   }
 

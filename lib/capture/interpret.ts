@@ -28,6 +28,7 @@ import {
 import { assembleDayPlanProposals } from './dayPlanAssembly';
 import { applyCaptureMeetingProposals } from './meetingIntent';
 import { applyTravelRequirements } from './travelRequirement';
+import { detectProhibitionProposals } from './prohibition';
 import { findFreeTextActions } from './freeTextParser';
 import { detectWaitingInformationRelationships } from './waitingRelationship';
 import { localDateStr } from '@/lib/timeFormat';
@@ -877,7 +878,7 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
   const datedActions = applyLeadingDumpDate(actionProposalsWithEstimates, dumpDate);
   // Promote fixed meetings (not call instructions) before assembly so their
   // own sentence duration joins the meeting row, never the action beside it.
-  const earlyMeetings = applyCaptureMeetingProposals(datedActions, rawText, input.todayIso)
+  const earlyMeetings = applyCaptureMeetingProposals(datedActions, rawText, input.todayIso, false)
     .map((proposal, index) => proposal.meetingKind && proposal.meetingKind !== 'call' ? proposal : datedActions[index]);
 
   // One row per planned act: join day/clock anchors to the work they describe,
@@ -899,11 +900,21 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
     resolveWaitingPersonAnaphora(assembledProposals),
     dumpDate,
   );
-  const proposals = applyCaptureMeetingProposals(
+  const meetinged = applyCaptureMeetingProposals(
     applyTravelRequirements(dropBareDateAnchorsBesideActions(anchoredProposals)),
     rawText,
     input.todayIso,
   );
+  // Explicit prohibitions are constraints, never dropped frames. Append only
+  // when no existing proposal already owns the same prohibition sentence.
+  const prohibitionProposals = detectProhibitionProposals(rawText).filter((candidate) =>
+    !meetinged.some((proposal) => {
+      const left = normalizeCaptureSourceSpan(proposal.sourceText ?? proposal.summary);
+      const right = normalizeCaptureSourceSpan(candidate.sourceText ?? candidate.summary);
+      return !!left && !!right && (left === right || left.includes(right) || right.includes(left));
+    }),
+  );
+  const proposals = [...meetinged, ...prohibitionProposals];
 
   // Construct the detailed trace only when a test explicitly requests it.
   // This seam observes recovery decisions without changing production output.
@@ -999,12 +1010,45 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
       )
     : undefined;
 
+  // Nothing silently lost: every raw sentence must end as a proposal or as an
+  // explicit ignored item with a reason. Sentenced coverage uses normalized
+  // source spans; a sentence already carried by a proposal is not ignored.
+  const ignored: Array<{ sourceText: string; reason: string }> = [];
+  const sentenceList = rawText
+    .split(/(?<=[.!?…])\s+|\r?\n+|\s*;\s*/)
+    .map((sentence) => sentence.trim())
+    .filter(Boolean);
+  const proposalSources = proposals
+    .map((proposal) => normalizeCaptureSourceSpan(proposal.sourceText ?? proposal.summary))
+    .filter(Boolean);
+  for (const sentence of sentenceList) {
+    const key = normalizeCaptureSourceSpan(sentence);
+    if (!key) continue;
+    const covered = proposalSources.some((source) =>
+      source === key || source.includes(key) || key.includes(source),
+    );
+    if (covered) continue;
+    const negated = /^(?:but\s+|and\s+|please\s+)*(?:don'?t|do\s+not|never|must\s+not|should\s+not)\b/i.test(sentence);
+    ignored.push({
+      sourceText: sentence,
+      reason: negated
+        ? 'Negated action was not made into a task; the words are kept as capture evidence.'
+        : 'No task or commitment was interpreted from this sentence; the words are kept as capture evidence.',
+    });
+  }
+
   if (proposals.length === 0 && interpretation.outcome === 'clarify') {
-    return { ...interpretation, rawText, semanticEnvelope };
+    return {
+      ...interpretation,
+      rawText,
+      semanticEnvelope,
+      ...(ignored.length ? { ignored } : {}),
+    };
   }
 
   return {
     ...createCaptureInterpretation(rawText, proposals, interpretation.message),
     semanticEnvelope,
+    ...(ignored.length ? { ignored } : {}),
   };
 }

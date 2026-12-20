@@ -213,13 +213,6 @@ export function buildWhatNext(input: BuildWhatNextInput): WhatNextSuggestion {
   const active = open.find((task) => task.status === 'active');
   if (open.length === 0) return empty('Nothing open right now.');
 
-  const onWorkDay = workDays.includes(now.getDay());
-  const outsideHours = nowMins >= workEnd || nowMins < workStart - 60 || !onWorkDay;
-  if (outsideHours && !active) {
-    if (nowMins >= workEnd || !onWorkDay) return empty('Nothing else planned for today.');
-    return empty('Work time has not started yet.');
-  }
-
   const todayCandidates = open.filter((task) => {
     const surface = task.surface_date ? task.surface_date.slice(0, 10) : null;
     const due = task.due_date ? task.due_date.slice(0, 10) : null;
@@ -229,6 +222,16 @@ export function buildWhatNext(input: BuildWhatNextInput): WhatNextSuggestion {
     return true;
   });
   if (todayCandidates.length === 0) return empty('Nothing is due today.');
+
+  const onWorkDay = workDays.includes(now.getDay());
+  const outsideHours = nowMins >= workEnd || nowMins < workStart - 60 || !onWorkDay;
+  if (outsideHours && !active) {
+    // Open work still exists today. Never say "nothing else planned" while a
+    // task for today is still open elsewhere on the day read.
+    if (!onWorkDay) return empty('Today is not a work day.');
+    if (nowMins >= workEnd) return empty('Work time is over for today.');
+    return empty('Work time has not started yet.');
+  }
 
   const projection = buildNextWorkProjection({
     tasks: todayCandidates.map(asTask),
@@ -348,6 +351,14 @@ export function buildWhatNext(input: BuildWhatNextInput): WhatNextSuggestion {
 
 export type RescheduleTargetKind = 'date' | 'next_week' | 'after_job' | 'before_deadline' | 'vague' | 'none';
 
+export type RescheduleWindow = {
+  /** Inclusive local start minute. */
+  startMins: number;
+  /** Inclusive local end minute. */
+  endMins: number;
+  label: 'morning' | 'midday' | 'afternoon' | 'evening' | 'exact';
+};
+
 export type RescheduleTarget = {
   kind: RescheduleTargetKind;
   raw: string | null;
@@ -356,7 +367,54 @@ export type RescheduleTarget = {
   /** True when the phrase is a deadline that the new slot must sit before. */
   before: boolean;
   confidence: 'high' | 'medium' | 'low';
+  /** Requested part of day or exact clock, when the phrase names one. */
+  preferredWindow: RescheduleWindow | null;
+  /** Exact requested HH:mm clock, when the phrase names one. */
+  preferredTime: string | null;
 };
+
+const WINDOW_BOUNDS: Record<Exclude<RescheduleWindow['label'], 'exact'>, { startMins: number; endMins: number }> = {
+  morning: { startMins: 6 * 60, endMins: 12 * 60 },
+  midday: { startMins: 12 * 60, endMins: 14 * 60 },
+  afternoon: { startMins: 12 * 60, endMins: 17 * 60 },
+  evening: { startMins: 17 * 60, endMins: 21 * 60 },
+};
+
+function parsePreferredWindow(text: string): { preferredWindow: RescheduleWindow | null; preferredTime: string | null } {
+  const clock12 = /\b(?:at\s+)?(\d{1,2})(?::([0-5]\d))?\s*(am|pm)\b/i.exec(text);
+  if (clock12) {
+    let hours = Number(clock12[1]);
+    const mins = clock12[2] ? Number(clock12[2]) : 0;
+    const meridiem = clock12[3].toLowerCase();
+    if (hours >= 1 && hours <= 12) {
+      if (meridiem === 'am') hours = hours === 12 ? 0 : hours;
+      else hours = hours === 12 ? 12 : hours + 12;
+      const time = `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
+      return {
+        preferredWindow: { startMins: hours * 60 + mins, endMins: hours * 60 + mins, label: 'exact' },
+        preferredTime: time,
+      };
+    }
+  }
+  const clock24 = /\b(?:at\s+)?([01]?\d|2[0-3]):([0-5]\d)\b/.exec(text);
+  if (clock24) {
+    const hours = Number(clock24[1]);
+    const mins = Number(clock24[2]);
+    const time = `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
+    return {
+      preferredWindow: { startMins: hours * 60 + mins, endMins: hours * 60 + mins, label: 'exact' },
+      preferredTime: time,
+    };
+  }
+  const part = /\b(morning|midday|noon|afternoon|arvo|evening|night)\b/i.exec(text)?.[1]?.toLowerCase();
+  if (!part) return { preferredWindow: null, preferredTime: null };
+  const label: Exclude<RescheduleWindow['label'], 'exact'> =
+    part === 'morning' ? 'morning'
+      : part === 'midday' || part === 'noon' ? 'midday'
+        : part === 'afternoon' || part === 'arvo' ? 'afternoon'
+          : 'evening';
+  return { preferredWindow: { ...WINDOW_BOUNDS[label], label }, preferredTime: null };
+}
 
 const MOVE_CUE = /\b(?:move|push|shift|put|reschedule|bring|carry|take)\b/i;
 
@@ -366,11 +424,12 @@ const MOVE_CUE = /\b(?:move|push|shift|put|reschedule|bring|carry|take)\b/i;
  */
 export function parseRescheduleTarget(text: string, todayIso: string): RescheduleTarget {
   const trimmed = text.trim();
-  if (!trimmed) return { kind: 'none', raw: null, date: null, before: false, confidence: 'low' };
+  const preferred = parsePreferredWindow(trimmed);
+  if (!trimmed) return { kind: 'none', raw: null, date: null, before: false, confidence: 'low', ...preferred };
 
   const afterJob = /\bafter\s+(?:this\s+|the\s+)?(?:job|visit|site)\b/i.exec(trimmed);
   if (afterJob) {
-    return { kind: 'after_job', raw: afterJob[0], date: null, before: false, confidence: 'medium' };
+    return { kind: 'after_job', raw: afterJob[0], date: null, before: false, confidence: 'medium', ...preferred };
   }
 
   const mentions = findNzDateTimes(trimmed, todayIso);
@@ -379,24 +438,24 @@ export function parseRescheduleTarget(text: string, todayIso: string): Reschedul
     mentions[0];
   if (!mention) {
     if (!MOVE_CUE.test(trimmed)) {
-      return { kind: 'none', raw: null, date: null, before: false, confidence: 'low' };
+      return { kind: 'none', raw: null, date: null, before: false, confidence: 'low', ...preferred };
     }
-    return { kind: 'vague', raw: trimmed, date: null, before: false, confidence: 'low' };
+    return { kind: 'vague', raw: trimmed, date: null, before: false, confidence: 'low', ...preferred };
   }
   if (mention.kind === 'vague' || !mention.date) {
     return {
-      kind: 'vague', raw: mention.raw, date: null, before: false, confidence: 'low',
+      kind: 'vague', raw: mention.raw, date: null, before: false, confidence: 'low', ...preferred,
     };
   }
   const before = mention.relation === 'before' || mention.relation === 'by' ||
     (mention.kind === 'deadline' && /\bbefore\b/i.test(mention.raw));
   if (before) {
-    return { kind: 'before_deadline', raw: mention.raw, date: mention.date, before: true, confidence: mention.confidence };
+    return { kind: 'before_deadline', raw: mention.raw, date: mention.date, before: true, confidence: mention.confidence, ...preferred };
   }
   if (mention.kind === 'relative_week' || /\bnext\s+week\b/i.test(mention.raw)) {
-    return { kind: 'next_week', raw: mention.raw, date: mention.date, before: false, confidence: mention.confidence };
+    return { kind: 'next_week', raw: mention.raw, date: mention.date, before: false, confidence: mention.confidence, ...preferred };
   }
-  return { kind: 'date', raw: mention.raw, date: mention.date, before: false, confidence: mention.confidence };
+  return { kind: 'date', raw: mention.raw, date: mention.date, before: false, confidence: mention.confidence, ...preferred };
 }
 
 export type RescheduleTask = Pick<Task, 'id' | 'text'> & {
@@ -654,9 +713,48 @@ export function suggestReschedule(input: SuggestRescheduleInput): RescheduleSugg
     fixedDayOnly = target.date;
   }
 
+  // An explicit requested clock is checked on its own day.
+  const exactDay = fixedDayOnly ?? (target.preferredTime ? searchStart : null);
+  if (exactDay && target.preferredTime && isWorkDay(exactDay, workDays)) {
+    const exactMins = clockMins(target.preferredTime);
+    if (exactMins != null) {
+      const endMins = exactMins + (durationMins ?? 0);
+      if (exactMins < workStart || exactMins >= workEnd || (durationMins != null && endMins > workEnd)) {
+        return {
+          ...base, ok: false, understood: true,
+          clash: true,
+          clashWith: busyLabel(targets, exactDay, now),
+          message: `Clash on ${shortDateLabel(exactDay)}: ${title} at ${clockLabel(exactMins)} is outside working hours.`,
+        };
+      }
+      const hits = durationMins == null
+        ? overlapsDaySlot(targets, exactDay, now, exactMins, exactMins + 1)
+        : overlapsDaySlot(targets, exactDay, now, exactMins, endMins);
+      if (hits.length > 0) {
+        const names = hits.map((item) => item.title?.trim() || 'Commitment');
+        return {
+          ...base, ok: false, understood: true,
+          proposedDate: exactDay,
+          proposedTime: target.preferredTime,
+          clash: true,
+          clashWith: names,
+          message: clashMessage(exactDay, names, `Clash on ${shortDateLabel(exactDay)}: ${title} needs ${clockLabel(exactMins)}, and ${names.join(', ')} is booked.`),
+          confident: false,
+        };
+      }
+      return {
+        ...base, ok: true, understood: true,
+        proposedDate: exactDay,
+        proposedTime: target.preferredTime,
+        message: `Move to ${shortDateLabel(exactDay)} at ${clockLabel(exactMins)}. No clash.`,
+      };
+    }
+  }
+
   // Fixed-time tasks keep their clock unless a deadline or "after job" says
-  // to place them anew. Check that exact slot and show a clash if it hits.
-  if (fixedDayOnly && existingClock != null) {
+  // to place them anew, or the owner names a new part of the day or clock.
+  // Check that exact slot and show a clash if it hits.
+  if (fixedDayOnly && existingClock != null && !target.preferredWindow) {
     const endMins = existingClock + (durationMins ?? 0);
     if (existingClock < workStart || existingClock >= workEnd || (durationMins != null && endMins > workEnd)) {
       return {
@@ -706,14 +804,31 @@ export function suggestReschedule(input: SuggestRescheduleInput): RescheduleSugg
     };
   }
 
-  const searchLimit = nzDateTimeHelpers.addDays(searchEnd, target.kind === 'before_deadline' ? 0 : 0);
+  // A requested part of the day narrows the same free-gap search.
+  let dayWorkStart = workStart;
+  let dayWorkEnd = workEnd;
+  if (target.preferredWindow && target.preferredWindow.label !== 'exact') {
+    const overlapStart = Math.max(workStart, target.preferredWindow.startMins);
+    const overlapEnd = Math.min(workEnd, target.preferredWindow.endMins);
+    if (overlapStart < overlapEnd) {
+      dayWorkStart = overlapStart;
+      dayWorkEnd = overlapEnd;
+    } else {
+      // The owner asked for a period outside normal work hours (for example
+      // evening). Honour the named period rather than silently dropping it.
+      dayWorkStart = target.preferredWindow.startMins;
+      dayWorkEnd = target.preferredWindow.endMins;
+    }
+  }
+
+  const searchLimit = nzDateTimeHelpers.addDays(searchEnd, 0);
   let cursor = searchStart;
   let sawWorkDay = false;
   for (let steps = 0; steps <= MAX_SEARCH_DAYS * 2 && cursor <= searchLimit; steps += 1) {
     if (isWorkDay(cursor, workDays)) {
       sawWorkDay = true;
-      const earliest = cursor === today ? Math.max(workStart, localMinutes(now)) : workStart;
-      const gaps = freeGapsOnDay(targets, cursor, now, workStart, workEnd, earliest);
+      const earliest = cursor === today ? Math.max(dayWorkStart, localMinutes(now)) : dayWorkStart;
+      const gaps = freeGapsOnDay(targets, cursor, now, dayWorkStart, dayWorkEnd, earliest);
       if (afterJobEarliest && cursor === afterJobEarliest.date) {
         const laterGaps = gaps.filter((gap) => gap.end >= afterJobEarliest!.mins);
         for (const gap of laterGaps) {

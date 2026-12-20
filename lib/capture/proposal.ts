@@ -56,6 +56,14 @@ export type CaptureProposalItem = {
   dependsOnProposalId?: string | null;
   estimateMins?: number | null;
   existingTaskId?: string | null;
+  /** A near match kept as a new task. Shown for review; never auto-merged. */
+  possibleMatch?: {
+    taskId: string;
+    text: string;
+    similarity: number;
+    jobId?: string | null;
+    reason: 'similar_text' | 'similar_text_different_job' | 'prefilled_mismatch';
+  } | null;
   /** Existing task this card adds a subtask to, when a list append matched. */
   subtaskParentTaskId?: string | null;
   /** Name of that task, so review can show where the subtask will attach. */
@@ -172,12 +180,19 @@ export function decideCaptureGeminiSuggestion(
   return next;
 }
 
+export type CaptureIgnoredItem = {
+  sourceText: string;
+  reason: string;
+};
+
 export type CaptureInterpretation = {
   rawText: string;
   /** Full, evidence-preserving meaning passed to the CPU as advisory context. */
   semanticEnvelope?: import('@/lib/semantic-contract/envelope').SemanticEnvelope;
   outcome: 'none' | 'single' | 'multiple' | 'clarify' | 'blocked';
   proposals: CaptureProposalItem[];
+  /** Sentences that produced no proposal, each with an explicit reason. */
+  ignored?: CaptureIgnoredItem[];
   message?: string | null;
 };
 
@@ -470,6 +485,11 @@ function canonicalTaskFields(input: {
     looseTimeImpliesToday(itemText);
   // A time the person already corrected wins over a fresh guess.
   const learnedTime = findLearnedTimePhrase(itemText, input.learnedTimePhrases);
+  // A vague day-part ("sometime tomorrow afternoon") gives the day only. It
+  // must never become a fixed clock like 15:00. An explicit clock still wins.
+  const vagueDayPart = /\bsome\s*time\b/i.test(itemText) &&
+    /\b(?:morning|afternoon|arvo|evening|night)\b/i.test(itemText) &&
+    !/\b(?:at\s+)?\d{1,2}(?::\d{2})?\s*(?:am|pm)\b/i.test(itemText);
   const ownTemporalDate = input.trustResolvedDate || sourceHasTemporalRaw || !temporalRaw
     ? input.temporalResolvedDate ?? null
     : null;
@@ -499,6 +519,7 @@ function canonicalTaskFields(input: {
     stripAppliedCaptureTemporalPhrase(titleWithoutEstimate || titleWithoutReminderLead, itemText, dateWasApplied)
       .replace(/\s+(?:for|on|at|by)$/i, '')
       .replace(dateWasApplied ? /\s+(?:next|this)$/i : /$^/, '')
+      .replace(dateWasApplied ? /\s+some\s*time$/i : /$^/, '')
       .trim(),
     triggerCondition ?? '',
   );
@@ -511,7 +532,7 @@ function canonicalTaskFields(input: {
     summary: preservedSummary,
     surfaceDate: conditional || bookingAsAct ? null : scheduling.surfaceDate,
     dueDate: conditional || bookingAsAct ? null : scheduling.dueDate,
-    intendedTime: conditional || bookingAsAct
+    intendedTime: conditional || bookingAsAct || vagueDayPart
       ? null
       : (learnedTime?.time ?? parsed.time?.label ?? inferredDayPartTime(itemText, input.schedule)),
     timeRole,

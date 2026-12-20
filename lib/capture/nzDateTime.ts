@@ -215,12 +215,14 @@ export function findNzDateTimes(text: string, todayIso: string): NzTemporalMenti
       confidence: 'high',
     });
   }
-  for (const match of text.matchAll(/\b(?:(by|before|until|no\s+later\s+than|on|for)\s+)?(tomorrow|today|tonight)(?:\s+(arvo|morning|afternoon|evening|night))?\b/gi)) {
-    const day = (group(match, 2) ?? '').toLowerCase();
-    const part = group(match, 3)?.toLowerCase();
+  for (const match of text.matchAll(/\b(?:(by|before|until|no\s+later\s+than|on|for)\s+)?(?:(some\s*time)\s+)?(tomorrow|today|tonight)(?:\s+(arvo|morning|afternoon|evening|night))?\b/gi)) {
+    const day = (group(match, 3) ?? '').toLowerCase();
+    const part = group(match, 4)?.toLowerCase();
+    const vague = !!group(match, 2);
     const date = day === 'tomorrow' ? addDays(today, 1) : today;
-    const relation = relationOf(group(match, 1));
-    const time = part ? DAY_PART_TIMES[part] : day === 'tonight' ? '18:00' : null;
+    const relation = vague ? 'sometime' : relationOf(group(match, 1));
+    // "sometime tomorrow afternoon" gives a day, not a fixed 15:00 clock.
+    const time = vague ? null : part ? DAY_PART_TIMES[part] : day === 'tonight' ? '18:00' : null;
     const kind: NzTemporalKind = relation === 'by' || relation === 'before'
       ? 'deadline'
       : day === 'tomorrow' ? 'tomorrow' : day === 'today' ? 'today' : 'time_of_day';

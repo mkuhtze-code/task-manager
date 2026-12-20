@@ -63,7 +63,7 @@ function decideAct(act: SemanticAct): ActDecision {
       action: 'noop',
       actionConfidence: 'high',
       reason: 'speculative_not_commitment',
-      proposedSummary: act.rawSpan.slice(0, 100),
+      proposedSummary: act.rawSpan.slice(0, 500),
       blocked: true,
     };
   }
@@ -72,7 +72,7 @@ function decideAct(act: SemanticAct): ActDecision {
     actKind: act.kind,
     proposedSummary: act.objectText
       ? `${act.actionVerb ?? act.kind} ${act.objectText}`.trim()
-      : act.rawSpan.slice(0, 100),
+      : act.rawSpan.slice(0, 500),
   };
 
   if (act.blocksTaskCreation || act.polarity === 'negated') {

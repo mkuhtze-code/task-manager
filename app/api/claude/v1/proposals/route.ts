@@ -6,6 +6,7 @@ import { resolveCaptureProposals } from '@/lib/capture/resolve';
 import { interpretServerCapture, loadServerCaptureContext } from '@/lib/capture/serverCapture';
 import { createAgentCaptureInterpretation } from '@/lib/capture/agentProposalBatch';
 import type { CaptureProposalItem } from '@/lib/capture/proposal';
+import { ensureCaptureKept } from '@/lib/capture/draftFallback';
 
 export const runtime = 'nodejs';
 
@@ -31,6 +32,7 @@ export async function POST(request: NextRequest) {
   let rawText = '';
   let proposals: CaptureProposalItem[] = [];
   let source: 'claude' | 'agent' = body.source === 'agent' ? 'agent' : 'claude';
+  let ignored: Array<{ sourceText: string; reason: string }> = [];
 
   if (typeof body.rawText === 'string' && body.rawText.trim()) {
     rawText = body.rawText.trim().slice(0, 20_000);
@@ -58,17 +60,14 @@ export async function POST(request: NextRequest) {
       userId: auth.userId,
       context,
     });
-    if (!interpretation.proposals.length) {
-      return NextResponse.json({
-        status: 'needs_input',
-        needsReview: true,
-        message: interpretation.message || 'Capture could not identify a task proposal. Nothing was saved.',
-        proposals: [],
-      }, { status: 422 });
-    }
+    ignored = interpretation.ignored ?? [];
+    // Capture never blocks and keeps everything. A dump with no clear task
+    // becomes a draft card for review; every uncovered sentence stays in the
+    // explicit ignored list with its reason.
+    const keptProposals = ensureCaptureKept({ rawText, proposals: interpretation.proposals });
     proposals = resolveCaptureProposals({
       rawText,
-      proposals: interpretation.proposals,
+      proposals: keptProposals,
       context: graph,
     });
   } else if (body.batch && typeof body.batch === 'object') {
@@ -126,6 +125,7 @@ export async function POST(request: NextRequest) {
         reviewRequired: existing.status !== 'committed',
         committed: existing.status === 'committed',
         message: existing.status === 'committed' ? 'This exact request was already committed.' : 'Resuming the existing task request; no duplicate batch was created.',
+        ignored,
         proposals: Array.isArray(existing.proposals) ? existing.proposals : [],
       }, { status: 200 });
     }
@@ -192,6 +192,7 @@ export async function POST(request: NextRequest) {
     committed: false,
     message: 'Nothing has been written. Present these proposals to the user and call the commit endpoint only after explicit approval.',
     warnings: [...new Set(safeProposals.map((proposal) => (proposal.legacyFields as Record<string, unknown> | undefined)?.listAppendUnavailable).filter((value): value is string => typeof value === 'string' && !!value).map((target) => `No existing list named "${target}" was found. The item was kept as a task.`))],
+    ignored,
     proposals: safeProposals.map((proposal) => ({
       proposalId: proposal.proposalId,
       operation: proposal.operation,
@@ -209,6 +210,9 @@ export async function POST(request: NextRequest) {
       needsReview: true,
       blocked: proposal.blocked ?? false,
       blockReason: proposal.blockReason ?? null,
+      possibleMatch: proposal.possibleMatch ?? null,
+      triggerCondition: proposal.triggerCondition ?? null,
+      meetingKind: proposal.meetingKind ?? null,
     })),
   }, { status: 201 });
 }

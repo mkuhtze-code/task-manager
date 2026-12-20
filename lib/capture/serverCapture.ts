@@ -270,5 +270,31 @@ export function interpretServerCapture(input: {
       legacyFields: { ...(proposal.legacyFields ?? {}), listAppendUnavailable: parseListAppendWording(input.text)?.target ?? null },
     }));
   }
-  return { ...interpretation, proposals };
+  // Recompute explicit ignored sentences after server filtering and recovery.
+  // A sentence whose proposal was filtered as narrative still ends as an
+  // explicit ignored item with a reason, never a silent drop.
+  const normalizeSentence = (value: string) => value.normalize('NFKC').toLocaleLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/\s+/g, ' ');
+  const proposalTexts = proposals
+    .flatMap((proposal) => [proposal.sourceText, proposal.summary])
+    .filter((value): value is string => !!value?.trim())
+    .map(normalizeSentence)
+    .filter(Boolean);
+  const previousReasons = new Map((interpretation.ignored ?? []).map((item) => [normalizeSentence(item.sourceText), item.reason]));
+  const ignored: Array<{ sourceText: string; reason: string }> = [];
+  for (const sentence of input.text.split(/(?<=[.!?…])\s+|\r?\n+|\s*;\s*/).map((value) => value.trim()).filter(Boolean)) {
+    const key = normalizeSentence(sentence);
+    if (!key) continue;
+    const covered = proposalTexts.some((text) => text === key || text.includes(key) || key.includes(text));
+    if (covered) continue;
+    ignored.push({
+      sourceText: sentence,
+      reason: previousReasons.get(key) ?? 'Not interpreted as a task or commitment; kept as capture evidence.',
+    });
+  }
+  return {
+    ...interpretation,
+    proposals,
+    ...(ignored.length ? { ignored } : { ignored: [] }),
+  };
 }
