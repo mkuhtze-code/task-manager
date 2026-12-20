@@ -222,16 +222,17 @@
 }
 
 .today-redesign-mobile__controls {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: flex;
   align-items: stretch;
+  justify-content: flex-end;
   gap: 8px;
   width: 100%;
 }
 
 .today-redesign-mobile .today-closeout-primary {
   display: flex;
-  width: 100%;
+  flex: 1 1 0;
+  width: auto;
   min-width: 0;
   min-height: 56px;
   align-items: center;

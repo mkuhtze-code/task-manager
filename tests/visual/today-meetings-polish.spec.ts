@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { preparePage } from './support/session';
+import { preparePage, TEST_USER_ID } from './support/session';
 import { stubBackend, gotoSurface, settle, settleChrome, REST_FIXTURES } from './support/app';
 
 /**
@@ -114,10 +114,11 @@ for (const theme of ['light', 'dark'] as const) {
       }
 
       if (viewport.width < 768) {
-        // Utility row: Close the day, Teams and More share one height and stay >= 44px.
+        // Utility row: Teams and More share one height and stay >= 44px.
+        // Close the day sits in More during the day, outside the main layout.
+        await expect(page.locator('.today-redesign-mobile .today-closeout-primary')).toHaveCount(0);
         const utility = await page.evaluate(() => {
           const selectors = [
-            '.today-redesign-mobile .today-closeout-primary',
             '.today-redesign-mobile .today-teams-link',
             '.today-redesign-mobile .today-more-btn',
           ];
@@ -128,7 +129,7 @@ for (const theme of ['light', 'dark'] as const) {
             return { selector, width: r.width, height: r.height };
           }).filter(Boolean) as Array<{ selector: string; width: number; height: number }>;
         });
-        expect(utility.length).toBe(3);
+        expect(utility.length).toBe(2);
         for (const item of utility) {
           expect(item.width, item.selector).toBeGreaterThanOrEqual(43.5);
           expect(item.height, item.selector).toBeGreaterThanOrEqual(43.5);
@@ -305,6 +306,96 @@ for (const theme of ['light', 'dark'] as const) {
       expect(end.bottom).toBeLessThanOrEqual(end.capTop - 8);
       expect(end.bottom).toBeLessThanOrEqual(end.dockTop - 8);
       await expect(page).toHaveScreenshot(`meetings-${theme}-${viewport.name}-bottom.png`);
+    });
+  }
+
+  for (const viewport of [{ name: 'phone', width: 360, height: 800 }, { name: 'desktop', width: 1440, height: 900 }] as const) {
+    test(`Close the day stays in More until the last 30 minutes of the workday (${theme}, ${viewport.name})`, async ({ page }) => {
+      test.setTimeout(90_000);
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await preparePage(page, theme);
+      const settings = {
+        user_id: TEST_USER_ID,
+        work_start: '08:00',
+        work_end: '09:20',
+        work_days: [1, 2, 3, 4, 5],
+        onboarded: true,
+      };
+      await installFixtures(page, { user_settings: [settings] });
+      await gotoSurface(page, '/app');
+      await page.locator('.today-period-board__task-row').first().waitFor({ timeout: 20_000 });
+      await settle(page);
+
+      // The frozen clock is 09:00 in Europe/London, 20 minutes before work_end.
+      await expect(page.locator('.today-closeout-primary:visible')).toHaveCount(1, { timeout: 10_000 });
+      await expect(page.locator('.today-closeout-primary:visible')).toContainText('Close the day');
+      await expect(page.locator('.today-closeout-primary:visible')).toContainText('Planned vs actual');
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
+      expect(overflow).toBe(true);
+      if (viewport.width < 768) {
+        const row = await page.evaluate(() => {
+          const selectors = [
+            '.today-redesign-mobile .today-closeout-primary',
+            '.today-redesign-mobile .today-teams-link',
+            '.today-redesign-mobile .today-more-btn',
+          ];
+          return selectors.map((selector) => {
+            const el = document.querySelector<HTMLElement>(selector);
+            if (!el) return null;
+            const rect = el.getBoundingClientRect();
+            return { selector, left: rect.left, right: rect.right, top: rect.top, width: rect.width, height: rect.height };
+          });
+        });
+        expect(row.every(Boolean)).toBe(true);
+        for (const item of row) {
+          expect(item!.selector).toBeTruthy();
+          expect(item!.width, item!.selector).toBeGreaterThanOrEqual(43.5);
+          expect(item!.height, item!.selector).toBeGreaterThanOrEqual(43.5);
+          expect(item!.right, item!.selector).toBeLessThanOrEqual(360.5);
+        }
+        const tops = row.map((item) => Math.round(item!.top));
+        expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(1);
+        const sorted = [...row].sort((a, b) => a!.left - b!.left);
+        expect(sorted[0]!.left).toBeGreaterThanOrEqual(-0.5);
+        expect(sorted[0]!.right).toBeLessThanOrEqual(sorted[1]!.left + 0.5);
+        expect(sorted[1]!.right).toBeLessThanOrEqual(sorted[2]!.left + 0.5);
+      }
+      // The More menu still offers Close the day at the same time.
+      await page.locator('.today-more-btn:visible').first().click();
+      await expect(page.locator('[data-testid="today-tools-panel"]').getByRole('button', { name: /Close the day/ })).toBeVisible();
+    });
+
+    test(`Close the day stays in More before the final 30 minutes and with no workday end (${theme}, ${viewport.name})`, async ({ page }) => {
+      test.setTimeout(90_000);
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await preparePage(page, theme);
+      const earlySettings = {
+        user_id: TEST_USER_ID,
+        work_start: '08:00',
+        work_end: '10:00',
+        work_days: [1, 2, 3, 4, 5],
+        onboarded: true,
+      };
+      await installFixtures(page, { user_settings: [earlySettings] });
+      await gotoSurface(page, '/app');
+      await page.locator('.today-period-board__task-row').first().waitFor({ timeout: 20_000 });
+      await settle(page);
+
+      // 09:00 is an hour before work_end, so the main Today layout has no prompt.
+      await expect(page.locator('.today-closeout-primary:visible')).toHaveCount(0);
+      await page.locator('.today-more-btn:visible').first().click();
+      await expect(page.locator('[data-testid="today-tools-panel"]').getByRole('button', { name: /Close the day/ })).toBeVisible();
+      await page.locator('.today-more-btn:visible').first().click();
+
+      // With no workday end stored, the prompt stays in More only.
+      await page.unroute('**/rest/v1/**');
+      await installFixtures(page);
+      await gotoSurface(page, '/app');
+      await page.locator('.today-period-board__task-row').first().waitFor({ timeout: 20_000 });
+      await settle(page);
+      await expect(page.locator('.today-closeout-primary:visible')).toHaveCount(0);
+      await page.locator('.today-more-btn:visible').first().click();
+      await expect(page.locator('[data-testid="today-tools-panel"]').getByRole('button', { name: /Close the day/ })).toBeVisible();
     });
   }
 

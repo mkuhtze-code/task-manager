@@ -631,7 +631,7 @@ for (const theme of ['light', 'dark'] as const) {
         if (await closeDay.count()) {
           await closeDay.click({ force: true, timeout: 3000 });
         } else {
-          const more2 = page.locator('.today-tools-btn:visible').first();
+          const more2 = page.locator('.today-more-btn:visible, .today-tools-btn:visible').first();
           if (await more2.count()) {
             await more2.click();
             await page.getByRole('button', { name: /Close the day/ }).click();
@@ -1077,7 +1077,7 @@ for (const theme of ['light', 'dark'] as const) {
         if (await closeDay.count()) {
           await closeDay.click({ force: true, timeout: 3000 });
         } else {
-          const tools = page.locator('.today-tools-btn:visible').first();
+          const tools = page.locator('.today-more-btn:visible, .today-tools-btn:visible').first();
           if (await tools.count()) {
             await tools.click();
             await page.getByRole('button', { name: /Close the day/ }).click();

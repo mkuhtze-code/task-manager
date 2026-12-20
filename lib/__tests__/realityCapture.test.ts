@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Task } from '@/lib/taskTypes';
-import { tasksForRealityCheck, buildRealityPrefillMaps, validateRealityUpdates, totalEstimateAfterPartial, historyObservationForUpdate } from '@/lib/realityCapture';
+import { tasksForRealityCheck, buildRealityPrefillMaps, validateRealityUpdates, totalEstimateAfterPartial, historyObservationForUpdate, shouldShowCloseDayOnToday } from '@/lib/realityCapture';
 
 function task(overrides: Partial<Task> = {}): Task {
   return {
@@ -66,6 +66,34 @@ describe('tasksForRealityCheck conditional work', () => {
   });
 });
 
+
+describe('shouldShowCloseDayOnToday', () => {
+  const base = {
+    isWorkDay: true,
+    hasWorkEnd: true,
+    nowMinutesOfDay: 9 * 60,
+    workEndMinutes: 16 * 60,
+  };
+
+  it('stays hidden during the day and appears in the last 30 minutes before the configured workday end', () => {
+    expect(shouldShowCloseDayOnToday(base)).toBe(false);
+    expect(shouldShowCloseDayOnToday({ ...base, nowMinutesOfDay: 15 * 60 + 29 })).toBe(false);
+    expect(shouldShowCloseDayOnToday({ ...base, nowMinutesOfDay: 15 * 60 + 30 })).toBe(true);
+    expect(shouldShowCloseDayOnToday({ ...base, nowMinutesOfDay: 15 * 60 + 45 })).toBe(true);
+    expect(shouldShowCloseDayOnToday({ ...base, nowMinutesOfDay: 16 * 60 + 5 })).toBe(true);
+  });
+
+  it('uses the configured workday end rather than a fixed clock', () => {
+    expect(shouldShowCloseDayOnToday({ ...base, workEndMinutes: 17 * 60 + 30, nowMinutesOfDay: 17 * 60 })).toBe(true);
+    expect(shouldShowCloseDayOnToday({ ...base, workEndMinutes: 17 * 60 + 30, nowMinutesOfDay: 16 * 60 + 59 })).toBe(false);
+  });
+
+  it('keeps the prompt in the menu only when no workday end is set or the day is not a work day', () => {
+    expect(shouldShowCloseDayOnToday({ ...base, hasWorkEnd: false, nowMinutesOfDay: 15 * 60 + 45 })).toBe(false);
+    expect(shouldShowCloseDayOnToday({ ...base, isWorkDay: false, nowMinutesOfDay: 15 * 60 + 45 })).toBe(false);
+    expect(shouldShowCloseDayOnToday({ ...base, workEndMinutes: Number.NaN, nowMinutesOfDay: 15 * 60 + 45 })).toBe(false);
+  });
+});
 
 describe('Reality Check evidence defaults and validation', () => {
   it('uses recorded time as a suggested Done outcome rather than silently defaulting to Carry', () => {
