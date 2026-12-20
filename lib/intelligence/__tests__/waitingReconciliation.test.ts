@@ -89,6 +89,7 @@ function offerEvidence(overrides: Partial<OfferEvidence> = {}): OfferEvidence {
 function workspaceContext(overrides: {
   waitingItems?: any[];
   taskOffers?: any[];
+  teamAssignments?: any[];
   tasks?: any[];
 } = {}): WorkspaceContext {
   const domains = {
@@ -133,18 +134,26 @@ function workspaceContext(overrides: {
       savedPlaces: [],
       waitingItems: overrides.waitingItems ?? [],
       taskOffers: overrides.taskOffers ?? [],
-      teamAssignments: [],
+      teamAssignments: overrides.teamAssignments ?? [],
       inboundMessages: [],
     },
   } as WorkspaceContext;
 }
 
+const USERS: Record<string, { name: string; email: string }> = {
+  'owner-1': { name: 'Owner Person', email: 'owner@example.com' },
+  'user-miles': { name: 'Miles Kuhtze', email: 'miles@example.com' },
+};
+
 beforeEach(() => {
   mockState.db = makeDb({});
-  mockState.getUser = vi.fn(async () => ({
-    data: { user: { id: 'user-miles', email: 'miles@example.com', user_metadata: { full_name: 'Miles Kuhtze' } } },
-    error: null,
-  }));
+  mockState.getUser = vi.fn(async (id: string) => {
+    const user = USERS[id] ?? { name: 'Team member', email: `${id}@example.com` };
+    return {
+      data: { user: { id, email: user.email, user_metadata: { full_name: user.name } } },
+      error: null,
+    };
+  });
 });
 
 describe('waiting reconciliation — one closure, one history sample, no contradiction', () => {
@@ -412,5 +421,205 @@ describe('waiting reconciliation — one closure, one history sample, no contrad
     expect(result.evidence?.nextOnToday).not.toMatch(/Sierra Street quote/i);
     const milesTiming = result.personTiming.find((entry) => entry.key === 'user:user-miles');
     expect(milesTiming).toMatchObject({ sampleCount: 1, learnedDays: null });
+  });
+
+  it('hides an open offer when a closed projection of the same task exists', () => {
+    const result = buildWaitingOn({
+      today: TODAY,
+      offers: [
+        { id: 'offer-open', title: 'chase up Sierra Street quote', waitingOn: 'Miles Kuhtze', sinceDate: '2026-12-10', offerState: 'pending', person: MILES },
+      ],
+      evidence: {
+        offers: [
+          { id: 'offer-open', title: 'chase up Sierra Street quote', waitingOn: 'Miles Kuhtze', status: 'pending', createdAt: '2026-12-10T00:00:00.000Z', person: MILES },
+          offerEvidence({
+            id: 'offer-done',
+            title: 'chase up Sierra Street quote',
+            createdAt: '2026-12-10T00:00:00.000Z',
+            resolvedAt: '2026-12-17T00:00:00.000Z',
+            taskCompletedAt: '2026-12-17T00:00:00.000Z',
+          }),
+        ],
+      },
+    });
+
+    expect(result.items.filter((item) => /Sierra Street quote/i.test(item.title))).toHaveLength(0);
+    const closed = result.closed.filter((item) => /Sierra Street quote/i.test(item.title));
+    expect(closed).toHaveLength(1);
+    expect(closed[0].closedReason).toBe('team_task_completed');
+    expect(result.line).toBe('Nothing is waiting on anyone.');
+  });
+
+  it('hides an open offer when a recorded wait for the same task is already closed', () => {
+    const result = buildWaitingOn({
+      today: TODAY,
+      records: [
+        record({
+          id: 'wait-sierra-closed',
+          title: 'chase up Sierra Street quote',
+          kind: 'team_task',
+          waitingOn: 'Miles Kuhtze',
+          sourceType: 'other',
+          sourceId: null,
+          closedAt: '2026-12-17T00:00:00.000Z',
+          closedReason: 'team_task_completed',
+          person: MILES,
+        }),
+      ],
+      offers: [
+        { id: 'offer-open', title: 'chase up Sierra Street quote', waitingOn: 'Miles Kuhtze', sinceDate: '2026-12-10', offerState: 'pending', person: MILES },
+      ],
+      evidence: {
+        offers: [
+          { id: 'offer-open', title: 'chase up Sierra Street quote', waitingOn: 'Miles Kuhtze', status: 'pending', createdAt: '2026-12-10T00:00:00.000Z', person: MILES },
+        ],
+      },
+    });
+
+    expect(result.items.filter((item) => /Sierra Street quote/i.test(item.title))).toHaveLength(0);
+    expect(result.closed.filter((item) => /Sierra Street quote/i.test(item.title))).toHaveLength(1);
+  });
+
+  it('collapses a recorded wait and a matching open offer for one task', () => {
+    const result = buildWaitingOn({
+      today: TODAY,
+      records: [
+        record({
+          id: 'wait-sierra-open',
+          title: 'chase up Sierra Street quote',
+          kind: 'quote',
+          waitingOn: 'Miles Kuhtze',
+          sinceDate: '2026-12-15',
+          sourceType: 'other',
+          sourceId: null,
+          followUpDefault: null,
+          person: MILES,
+        }),
+      ],
+      offers: [
+        { id: 'offer-sierra-open', title: 'chase up Sierra Street quote', waitingOn: 'Miles Kuhtze', sinceDate: '2026-12-15', offerState: 'pending', person: MILES },
+      ],
+      evidence: {
+        offers: [
+          { id: 'offer-sierra-open', title: 'chase up Sierra Street quote', waitingOn: 'Miles Kuhtze', status: 'pending', createdAt: '2026-12-15T00:00:00.000Z', person: MILES },
+        ],
+      },
+    });
+
+    const sierra = result.items.filter((item) => /Sierra Street quote/i.test(item.title));
+    expect(sierra).toHaveLength(1);
+    expect(sierra[0].id).toBe('wait-sierra-open');
+  });
+
+  it('never shows a chase or handover that waits on the owner', () => {
+    const result = buildWaitingOn({
+      today: TODAY,
+      owner: { id: 'user-miles', name: 'Miles Kuhtze', email: 'miles@example.com' },
+      records: [
+        record({
+          id: 'wait-self-handover',
+          title: 'Job handover: Maritime Terrace',
+          kind: 'other',
+          waitingOn: 'Miles Kuhtze',
+          sinceDate: '2026-12-15',
+          sourceType: 'job',
+          sourceId: null,
+          person: MILES,
+        }),
+        record({
+          id: 'wait-self-email',
+          title: 'Reply on Sierra Street quote',
+          kind: 'email',
+          waitingOn: 'miles@example.com',
+          sinceDate: '2026-12-15',
+          sourceType: 'other',
+          sourceId: null,
+        }),
+      ],
+      offers: [
+        { id: 'offer-self', title: 'chase up Sierra Street quote', waitingOn: 'Miles Kuhtze', sinceDate: '2026-12-15', offerState: 'pending', person: MILES },
+      ],
+      assignments: [
+        { id: 'assignment-self', kind: 'job', title: 'Maritime Terrace', waitingOn: 'Miles Kuhtze', sinceDate: '2026-12-15', person: MILES },
+      ],
+      evidence: {
+        offers: [
+          { id: 'offer-self', title: 'chase up Sierra Street quote', waitingOn: 'Miles Kuhtze', status: 'pending', createdAt: '2026-12-15T00:00:00.000Z', person: MILES },
+        ],
+        assignments: [
+          { id: 'assignment-self', kind: 'job', title: 'Maritime Terrace', waitingOn: 'Miles Kuhtze', status: 'open', createdAt: '2026-12-15T00:00:00.000Z', person: MILES },
+        ],
+      },
+    });
+
+    expect(result.items).toHaveLength(0);
+    expect(result.closed).toHaveLength(0);
+    expect(result.line).toBe('Nothing is waiting on anyone.');
+  });
+
+  it('drops owner-waiting handovers through the server loader too', async () => {
+    const workspace = workspaceContext({
+      waitingItems: [
+        {
+          id: 'wait-self-handover',
+          title: 'Job handover: Maritime Terrace',
+          kind: 'team_task',
+          waiting_on: 'Miles Kuhtze',
+          since_date: '2026-12-15',
+          follow_up_on: null,
+          follow_up_default: null,
+          note: null,
+          source_type: 'job',
+          source_id: null,
+          follow_up_task_id: null,
+          resolved_at: null,
+          created_at: '2026-12-15T00:00:00.000Z',
+          closed_at: null,
+          closed_reason: null,
+          closed_evidence: null,
+          outcome: null,
+          outcome_at: null,
+          ask_window_seen_at: null,
+          ask_window_confirmed_at: null,
+          updated_at: '2026-12-15T00:00:00.000Z',
+        },
+      ],
+      taskOffers: [
+        {
+          id: 'offer-self',
+          title: 'chase up Sierra Street quote',
+          status: 'pending',
+          target_user_id: 'user-miles',
+          created_by: 'user-miles',
+          job_id: null,
+          resulting_task_id: null,
+          source_task_id: null,
+          created_at: '2026-12-15T00:00:00.000Z',
+          resolved_at: null,
+        },
+      ],
+      teamAssignments: [
+        {
+          id: 'assignment-self',
+          team_id: 'team-1',
+          created_by: 'user-miles',
+          target_user_id: 'user-miles',
+          kind: 'job',
+          source_id: 'job-maritime',
+          title: 'Maritime Terrace',
+          status: 'open',
+          created_at: '2026-12-15T00:00:00.000Z',
+        },
+      ],
+    });
+
+    const result = await loadWaitingOn('user-miles', {
+      today: TODAY,
+      timeZone: 'Pacific/Auckland',
+      workspaceContext: workspace,
+    });
+
+    expect(result.items).toHaveLength(0);
+    expect(result.closed).toHaveLength(0);
   });
 });

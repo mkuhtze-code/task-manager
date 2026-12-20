@@ -526,10 +526,18 @@ export type WaitingOnResult = {
   evidence?: WaitingEvidence;
 };
 
+export type WaitOwner = {
+  id?: string | null;
+  name?: string | null;
+  email?: string | null;
+};
+
 export type BuildWaitingOnInput = {
   today: string;
   /** Optional current UTC instant, used to skip today's window if it has passed. */
   now?: string;
+  /** The signed-in owner, so a wait about the owner is never shown as open. */
+  owner?: WaitOwner | null;
   records?: WaitingRecord[];
   offers?: InferredOffer[];
   assignments?: InferredAssignment[];
@@ -1830,6 +1838,18 @@ function normalizeKey(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
+const INTERNAL_WAIT_TITLE_PREFIX = /^(?:task offer|pushed task|job handover|meeting handover):\s*/i;
+
+/** Strip internal labels from a wait title before the screen shows it. */
+export function waitDisplayTitle(title: string): string {
+  let clean = title.trim();
+  while (INTERNAL_WAIT_TITLE_PREFIX.test(clean)) {
+    clean = clean.replace(INTERNAL_WAIT_TITLE_PREFIX, '').trim();
+  }
+  if (!clean) return 'Wait';
+  return clean.charAt(0).toLocaleUpperCase() + clean.slice(1);
+}
+
 function senderMatchStrength(waitingOn: string, fromAddress: string): 'strong' | 'weak' | 'none' {
   const email = fromAddress.trim().toLowerCase();
   if (!email) return 'none';
@@ -2025,6 +2045,10 @@ function recordJobId(record: WaitingRecord, evidence: WaitingEvidence | undefine
   return null;
 }
 
+function offerTaskDone(event: OfferEvidence | undefined): boolean {
+  return event?.taskStatus != null && ['done', 'completed', 'closed'].includes(String(event.taskStatus).toLowerCase());
+}
+
 function inferClosedOffer(
   offer: InferredOffer,
   event: OfferEvidence | undefined,
@@ -2034,15 +2058,15 @@ function inferClosedOffer(
   if (!event) return null;
   let reason: WaitClosureReason | null = null;
   let closedAt: string | null = null;
-  if (event.status === 'accepted' && offer.offerState === 'pending' && event.resolvedAt) {
+  if (offerTaskDone(event)) {
+    closedAt = event.taskCompletedAt ?? event.resolvedAt ?? null;
+    if (closedAt) reason = 'team_task_completed';
+  } else if (event.status === 'accepted' && offer.offerState === 'pending' && event.resolvedAt) {
     reason = 'team_task_accepted';
     closedAt = event.resolvedAt;
   } else if ((event.status === 'declined' || event.status === 'cancelled') && event.resolvedAt) {
     reason = event.status === 'declined' ? 'team_task_declined' : 'team_task_cancelled';
     closedAt = event.resolvedAt;
-  } else if (offer.offerState === 'accepted' && event.taskStatus != null && ['done', 'completed', 'closed'].includes(event.taskStatus) && event.taskCompletedAt) {
-    reason = 'team_task_completed';
-    closedAt = event.taskCompletedAt;
   }
   if (!reason || !closedAt) return null;
   const prefix = offer.offerState === 'pending' ? 'Task offer' : 'Pushed task';
@@ -2070,14 +2094,16 @@ function inferClosedOfferEvent(
   evidence: WaitingEvidence | undefined,
   today: string,
 ): WaitingClosedItem | null {
-  if (openOfferIds.has(event.id) || event.status === 'pending') return null;
+  if (openOfferIds.has(event.id)) return null;
+  const taskDone = offerTaskDone(event);
+  if (event.status === 'pending' && !taskDone) return null;
   let reason: WaitClosureReason | null = null;
   let closedAt: string | null = null;
-  if (event.status === 'accepted') {
-    if (event.taskStatus != null && ['done', 'completed', 'closed'].includes(event.taskStatus) && event.taskCompletedAt) {
-      reason = 'team_task_completed';
-      closedAt = event.taskCompletedAt;
-    } else if (event.resolvedAt) {
+  if (taskDone) {
+    closedAt = event.taskCompletedAt ?? event.resolvedAt ?? null;
+    if (closedAt) reason = 'team_task_completed';
+  } else if (event.status === 'accepted') {
+    if (event.resolvedAt) {
       reason = 'team_task_accepted';
       closedAt = event.resolvedAt;
     }
@@ -2197,15 +2223,52 @@ export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
   const recordedSourceKeys = new Set<string>();
   const recordedOpenSemanticKeys = new Set<string>();
   const closedSemanticKeys = new Set<string>();
-  const normalizeTitleKey = (title: string) => title
-    .replace(/^(?:task offer|pushed task|job handover|meeting handover):\s*/i, '')
-    .trim().toLowerCase().replace(/\s+/g, ' ');
+  const normalizeTitleKey = (title: string) => waitDisplayTitle(title).toLowerCase().replace(/\s+/g, ' ');
   const semanticKey = (kind: WaitKind, title: string, waitingOn: string) =>
     `${kind}:${normalizeTitleKey(title)}:${waitingOn.trim().toLowerCase()}`;
+  const taskKeyOf = (title: string, waitingOn: string) =>
+    `${normalizeKey(waitDisplayTitle(title))}|${normalizeKey(waitingOn)}`;
   const sourceKeyOf = (sourceType: string | null | undefined, sourceId: string | null | undefined) =>
     sourceType && sourceId ? `${sourceType}:${sourceId}` : null;
 
+  const owner = input.owner ?? null;
+  const ownerNames = new Set<string>();
+  const ownerTokens = new Set<string>();
+  const addOwnerValue = (raw: string | null | undefined) => {
+    if (!raw || !raw.trim()) return;
+    const text = raw.trim();
+    const norm = normalizeKey(text);
+    if (norm) ownerNames.add(norm);
+    if (text.includes('@')) {
+      const local = normalizeKey(text.split('@')[0] ?? '');
+      if (local) ownerNames.add(local);
+      return;
+    }
+    const parts = text.split(/\s+/).map(normalizeKey).filter(Boolean);
+    if (parts.length > 1) {
+      for (const part of parts) if (part.length >= 3) ownerTokens.add(part);
+    }
+  };
+  addOwnerValue(owner?.name);
+  addOwnerValue(owner?.email);
+  const isSelfWait = (waitingOn: string, person?: WaitPerson | null): boolean => {
+    if (owner?.id && (person?.key === `user:${owner.id}` || person?.key === owner.id)) return true;
+    for (const raw of [waitingOn, person?.name ?? '']) {
+      const text = raw.trim();
+      if (!text) continue;
+      const norm = normalizeKey(text);
+      if (!norm) continue;
+      if (ownerNames.has(norm) || ownerTokens.has(norm)) return true;
+      if (text.includes('@')) {
+        const local = normalizeKey(text.split('@')[0] ?? '');
+        if (local && ownerNames.has(local)) return true;
+      }
+    }
+    return false;
+  };
+
   for (const record of input.records ?? []) {
+    if (isSelfWait(record.waitingOn, record.person)) continue;
     const sourceKey = sourceKeyOf(record.sourceType, record.sourceId);
     if (sourceKey) recordedSourceKeys.add(sourceKey);
     const storedClosedAt = record.closedAt ?? record.resolvedAt ?? null;
@@ -2266,6 +2329,7 @@ export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
   for (const offer of input.offers ?? []) {
     if (handledOfferIds.has(offer.id)) continue;
     handledOfferIds.add(offer.id);
+    if (isSelfWait(offer.waitingOn, offer.person)) continue;
     const sourceKey = sourceKeyOf('offer', offer.id);
     const semantic = semanticKey('team_task', offer.title, offer.waitingOn);
     if ((sourceKey && recordedSourceKeys.has(sourceKey)) || recordedOpenSemanticKeys.has(semantic)) continue;
@@ -2276,12 +2340,17 @@ export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
       closedSemanticKeys.add(semantic);
       continue;
     }
+    if (event && (event.status === 'declined' || event.status === 'cancelled' || offerTaskDone(event))) continue;
     if (openOfferSemanticKeys.has(semantic)) continue;
     openOfferSemanticKeys.add(semantic);
     openOffers.push(offer);
   }
   for (const event of evidence?.offers ?? []) {
     if (handledOfferIds.has(event.id)) continue;
+    if (isSelfWait(event.waitingOn, event.person)) {
+      handledOfferIds.add(event.id);
+      continue;
+    }
     const sourceKey = sourceKeyOf('offer', event.id);
     const semantic = semanticKey('team_task', event.title, event.waitingOn);
     if ((sourceKey && recordedSourceKeys.has(sourceKey)) || recordedOpenSemanticKeys.has(semantic) || closedSemanticKeys.has(semantic)) continue;
@@ -2299,6 +2368,7 @@ export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
   for (const assignment of input.assignments ?? []) {
     if (handledAssignmentIds.has(assignment.id)) continue;
     handledAssignmentIds.add(assignment.id);
+    if (isSelfWait(assignment.waitingOn, assignment.person)) continue;
     const sourceKey = sourceKeyOf('assignment', assignment.id);
     const semantic = semanticKey('team_task', assignment.title, assignment.waitingOn);
     if ((sourceKey && recordedSourceKeys.has(sourceKey)) || recordedOpenSemanticKeys.has(semantic)) continue;
@@ -2309,12 +2379,17 @@ export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
       closedSemanticKeys.add(semantic);
       continue;
     }
+    if (event && (event.status === 'cancelled' || event.doneAt)) continue;
     if (openAssignmentSemanticKeys.has(semantic)) continue;
     openAssignmentSemanticKeys.add(semantic);
     openAssignments.push(assignment);
   }
   for (const event of evidence?.assignments ?? []) {
     if (handledAssignmentIds.has(event.id)) continue;
+    if (isSelfWait(event.waitingOn, event.person)) {
+      handledAssignmentIds.add(event.id);
+      continue;
+    }
     const sourceKey = sourceKeyOf('assignment', event.id);
     const semantic = semanticKey('team_task', event.title, event.waitingOn);
     if ((sourceKey && recordedSourceKeys.has(sourceKey)) || recordedOpenSemanticKeys.has(semantic) || closedSemanticKeys.has(semantic)) continue;
@@ -2334,6 +2409,7 @@ export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
   const seenClosedRecordedSemantic = new Set<string>();
   const seenClosedInferredSemantic = new Set<string>();
   const dedupedClosed = closed.filter((item) => {
+    if (isSelfWait(item.waitingOn, item.person)) return false;
     const sourceKey = sourceKeyOf(item.sourceType, item.sourceId);
     if (sourceKey) {
       if (seenClosedSource.has(sourceKey)) return false;
@@ -2351,6 +2427,12 @@ export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
   });
   closed.length = 0;
   closed.push(...dedupedClosed);
+  const closedTaskKeys = new Set(dedupedClosed.map((item) => taskKeyOf(item.title, item.waitingOn)));
+  const closedSourceKeys = new Set<string>();
+  for (const item of dedupedClosed) {
+    const sourceKey = sourceKeyOf(item.sourceType, item.sourceId);
+    if (sourceKey) closedSourceKeys.add(sourceKey);
+  }
 
   // Learn from real opened-to-closed history. The loader passes local-zone
   // samples; pure callers derive them from closed records by calendar date.
@@ -2527,6 +2609,23 @@ export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
       today,
     }));
   }
+
+  // Hide open items already closed by real evidence or a completed task, and
+  // collapse duplicate open projections of the same task for the same person.
+  const seenOpenTaskKeys = new Set<string>();
+  const visibleItems: WaitingItem[] = [];
+  for (const item of items) {
+    if (isSelfWait(item.waitingOn, item.person)) continue;
+    const sourceKey = sourceKeyOf(item.sourceType, item.sourceId);
+    if (sourceKey && closedSourceKeys.has(sourceKey)) continue;
+    const taskKey = taskKeyOf(item.title, item.waitingOn);
+    if (!item.recorded && closedTaskKeys.has(taskKey)) continue;
+    if (seenOpenTaskKeys.has(taskKey)) continue;
+    seenOpenTaskKeys.add(taskKey);
+    visibleItems.push(item);
+  }
+  items.length = 0;
+  items.push(...visibleItems);
 
   // One quiet suggestion for a new ask that is ready to go out: an open
   // recorded wait with no start date yet. Same learned windows and owner
