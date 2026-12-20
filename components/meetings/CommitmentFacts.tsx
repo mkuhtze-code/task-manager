@@ -102,14 +102,16 @@ export default function CommitmentFacts({
   const travelLine = eventTravel ? formatEventTravelLabel(eventTravel) : null;
   const linkedTripId = meeting.trip_id ?? null;
   const linkedTripName = linkedTripId && trip?.id === linkedTripId ? trip.name : null;
-  const meetingEndAt = meeting.start_time && meeting.duration_mins > 0
-    ? new Date(new Date(meeting.start_time).getTime() + meeting.duration_mins * 60000).toISOString()
+  const meetingStartMs = meeting.start_time ? Date.parse(meeting.start_time) : Number.NaN;
+  const meetingStartAt = Number.isFinite(meetingStartMs) ? new Date(meetingStartMs).toISOString() : null;
+  const meetingEndAt = meetingStartAt && meeting.duration_mins > 0
+    ? new Date(meetingStartMs + meeting.duration_mins * 60000).toISOString()
     : null;
   const tripActions = onLinkTrip ? (
     <EventTripActions
       userId={userId}
       title={meeting.text || 'Event'}
-      startAt={meeting.start_time}
+      startAt={meetingStartAt}
       endAt={meetingEndAt}
       tripId={linkedTripId}
       tripName={linkedTripName}
