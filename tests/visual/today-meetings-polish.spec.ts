@@ -452,6 +452,179 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(row).toContainText('Daily mobility');
   });
 
+  test(`Today ${theme}: event travel shows leave-by and drive blocks before and after the event`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 360, height: 800 });
+    await preparePage(page, theme);
+    await installFixtures(page);
+    const meetingId = (MEETINGS[0] as Record<string, unknown>).id as string;
+    await page.route('**/api/mobility/event-travel**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          schemaVersion: 1,
+          date: '2026-03-02',
+          timeZone: 'Europe/London',
+          origin: { label: 'Office' },
+          returnTo: { label: 'Home' },
+          startPointMissing: false,
+          provider: 'google_routes_traffic_aware',
+          events: [{
+            id: `meeting:${meetingId}`,
+            source: 'meeting',
+            recordId: meetingId,
+            title: 'Survey with the Bramble builder',
+            startAt: '2026-03-02T09:30:00.000Z',
+            endAt: '2026-03-02T10:15:00.000Z',
+            driveMins: 18,
+            leaveByAt: '2026-03-02T09:12:00.000Z',
+            originLabel: 'Office',
+            startPointMissing: false,
+            routeUnavailable: false,
+            outbound: {
+              id: `event-travel-out:meeting:${meetingId}`,
+              title: 'Drive to Survey with the Bramble builder',
+              startAt: '2026-03-02T09:12:00.000Z',
+              endAt: '2026-03-02T09:30:00.000Z',
+              driveMins: 18,
+              detail: 'From Office',
+              scheduled: true,
+            },
+            returnTrip: {
+              id: `event-travel-back:meeting:${meetingId}`,
+              title: 'Drive back home',
+              startAt: '2026-03-02T10:15:00.000Z',
+              endAt: '2026-03-02T10:37:00.000Z',
+              driveMins: 22,
+              detail: 'To Home',
+              scheduled: true,
+            },
+          }],
+        }),
+      });
+    });
+
+    await gotoSurface(page, '/app');
+    await page.locator('.today-period-board__task-row').first().waitFor({ timeout: 20_000 });
+    await settle(page);
+
+    const eventRow = page.locator('.today-period-board__commitment[data-kind="meeting"]').filter({ hasText: 'Survey with the Bramble builder' });
+    await expect(eventRow).toContainText('18 min drive');
+    await expect(eventRow).toContainText('Leave by 09:12');
+    const driveOut = page.locator('.today-period-board__commitment[data-kind="travel"]').filter({ hasText: 'Drive to Survey with the Bramble builder' });
+    const driveBack = page.locator('.today-period-board__commitment[data-kind="travel"]').filter({ hasText: 'Drive back home' });
+    await expect(driveOut).toBeVisible();
+    await expect(driveBack).toBeVisible();
+    await expect(driveOut).toContainText('From Office');
+    await expect(driveBack).toContainText('22m');
+
+    const order = await page.evaluate(() => {
+      const nodes = Array.from(document.querySelectorAll<HTMLElement>('.today-period-board__commitment'));
+      const indexOf = (kind: string, needle: string) => nodes.findIndex(
+        (node) => node.dataset.kind === kind && (node.textContent ?? '').includes(needle)
+      );
+      return {
+        driveOut: indexOf('travel', 'Drive to Survey with the Bramble builder'),
+        event: indexOf('meeting', 'Survey with the Bramble builder'),
+        driveBack: indexOf('travel', 'Drive back home'),
+      };
+    });
+    expect(order.driveOut).toBeGreaterThanOrEqual(0);
+    expect(order.driveOut).toBeLessThan(order.event);
+    expect(order.event).toBeLessThan(order.driveBack);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+  });
+
+  test(`Today ${theme}: event detail shows drive time and offers add or make a trip`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 360, height: 800 });
+    await preparePage(page, theme);
+    await installFixtures(page);
+    const meetingId = (MEETINGS[0] as Record<string, unknown>).id as string;
+    const tripId = 'p1000000-0000-4000-8000-000000000001';
+    let linked = false;
+    const summary = {
+      id: `meeting:${meetingId}`,
+      source: 'meeting',
+      recordId: meetingId,
+      title: 'Survey with the Bramble builder',
+      startAt: '2026-03-02T09:30:00.000Z',
+      endAt: '2026-03-02T10:15:00.000Z',
+      driveMins: 18,
+      leaveByAt: '2026-03-02T09:12:00.000Z',
+      originLabel: 'Office',
+      startPointMissing: false,
+      routeUnavailable: false,
+      outbound: {
+        id: `event-travel-out:meeting:${meetingId}`,
+        title: 'Drive to Survey with the Bramble builder',
+        startAt: '2026-03-02T09:12:00.000Z',
+        endAt: '2026-03-02T09:30:00.000Z',
+        driveMins: 18,
+        detail: 'From Office',
+        scheduled: true,
+      },
+      returnTrip: null,
+    };
+    await page.route('**/api/mobility/event-travel**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          schemaVersion: 1,
+          date: '2026-03-02',
+          timeZone: 'Europe/London',
+          origin: { label: 'Office' },
+          returnTo: { label: 'Home' },
+          startPointMissing: false,
+          events: [summary, { ...summary, id: 'meeting:second-stop', recordId: 'second-stop', title: 'Second visit' }],
+        }),
+      });
+    });
+    await page.route('**/rest/v1/meetings**', async (route) => {
+      if (route.request().method() !== 'GET') return route.fallback();
+      const updated = { ...MEETINGS[0], trip_id: linked ? tripId : null };
+      const wantsObject = (route.request().headers()['accept'] ?? '').includes('vnd.pgrst.object');
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers: {
+          'content-range': '0-0/1',
+          'access-control-allow-origin': '*',
+          'access-control-expose-headers': 'content-range',
+        },
+        body: JSON.stringify(wantsObject ? updated : [updated]),
+      });
+    });
+    await page.route(`**/api/meetings/${meetingId}`, async (route) => {
+      if (route.request().method() !== 'PATCH') return route.fallback();
+      const body = route.request().postDataJSON() as { tripId?: string | null };
+      if (body.tripId !== tripId) {
+        await route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ error: 'bad trip' }) });
+        return;
+      }
+      linked = true;
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ verified: true, meeting: { ...MEETINGS[0], trip_id: tripId } }),
+      });
+    });
+
+    await gotoSurface(page, `/app/meetings/${meetingId}`);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Survey with the Bramble builder');
+    await expect(page.locator('body')).toContainText('18 min drive');
+    await expect(page.locator('body')).toContainText('Leave by 09:12');
+    const actions = page.locator('[data-testid="event-trip-actions"]');
+    await expect(actions).toBeVisible();
+    await expect(actions.getByRole('button', { name: 'Make a trip' })).toBeVisible();
+    await actions.getByRole('button', { name: 'Add to trip' }).click();
+    await actions.getByRole('button', { name: /Bristol site week/ }).click();
+    await expect(actions).toContainText('In trip:');
+    await expect(actions.getByRole('link', { name: 'Bristol site week' })).toHaveAttribute('href', `/app/travel/${tripId}`);
+  });
+
   test(`Meetings ${theme} empty states fit the phone`, async ({ page }) => {
     test.setTimeout(60_000);
     await installFixtures(page, { meetings: [], calendar_events: [] });

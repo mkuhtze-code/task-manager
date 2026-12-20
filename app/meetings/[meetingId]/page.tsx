@@ -66,6 +66,7 @@ import {
 import { readCommitmentDetails } from '@/lib/meetings/commitmentDetails';
 import { findTripMention, resolveTripPlace, type TripLinkInfo } from '@/lib/trips/matchTrip';
 import { localDateStr } from '@/lib/timeFormat';
+import { useEventTravel } from '@/lib/today/useEventTravel';
 
 type ConnectedTask = { id: string; text: string; status: string };
 
@@ -118,6 +119,14 @@ export default function MeetingDetail() {
   const draft = useObservationDrafting(meetingId);
   const capturingObservation = draft.state.phase === 'open';
   const details = useMemo(() => readCommitmentDetails(meeting?.details), [meeting?.details]);
+  const { data: eventTravelData } = useEventTravel({
+    meetingId: meeting?.id ?? null,
+    enabled: Boolean(meeting?.id && meeting?.start_time),
+  });
+  const eventTravel = meeting
+    ? eventTravelData?.events.find((item) => item.id === `meeting:${meeting.id}`) ?? null
+    : null;
+  const sameDayStopCount = eventTravelData?.events.length ?? 0;
 
   const plan = useMemo(
     () =>
@@ -404,6 +413,27 @@ export default function MeetingDetail() {
       return;
     }
     await persist();
+  }
+
+  async function linkMeetingTrip(tripId: string | null): Promise<boolean> {
+    if (!meeting) return false;
+    if (!meeting.updated_at) {
+      setError('Reload this commitment before linking a trip.');
+      return false;
+    }
+    try {
+      const result = await authedPatch(`/api/meetings/${meeting.id}`, {
+        expectedUpdatedAt: meeting.updated_at,
+        tripId,
+      });
+      if (!result.meeting || !result.verified) throw new Error(result.error || 'The trip link could not be verified.');
+      setMeeting(result.meeting as Meeting);
+      await load();
+      return true;
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't update the trip link");
+      return false;
+    }
   }
 
   async function linkJob(jobId: string | null) {
@@ -1143,6 +1173,9 @@ export default function MeetingDetail() {
             jobHref={jobName && meeting.job_id ? `/jobs/${meeting.job_id}` : null}
             userId={session.user.id}
             trip={linkedTrip}
+            eventTravel={eventTravel}
+            sameDayStopCount={sameDayStopCount}
+            onLinkTrip={linkMeetingTrip}
             onAction={handleAction}
             onEdit={() => setEditingCommitment(true)}
             onPhoto={addPhotoShortcut}

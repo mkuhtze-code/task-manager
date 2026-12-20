@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/verifyUser';
 import { checkRateLimit } from '@/lib/ratelimit';
+import { geocodeAddress } from '@/lib/mobility/geocodeAddress';
 
 export async function POST(req: NextRequest) {
   const auth = await verifyUser(req);
@@ -18,17 +19,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Address is required' }, { status: 400 });
   }
 
-  const url = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(
-    address
-  )}&key=${process.env.GOOGLE_MAPS_API_KEY}`;
-
-  const res = await fetch(url);
-  const data = await res.json();
-
-  if (data.status !== 'OK' || !data.results?.length) {
+  const point = await geocodeAddress(address, process.env.GOOGLE_MAPS_API_KEY || '');
+  if (!point) {
     return NextResponse.json({ error: 'Could not find that location' }, { status: 404 });
   }
-
-  const { lat, lng } = data.results[0].geometry.location;
-  return NextResponse.json({ lat, lng, formattedAddress: data.results[0].formatted_address });
+  return NextResponse.json({ lat: point.lat, lng: point.lng, formattedAddress: point.formattedAddress ?? address });
 }

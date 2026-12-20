@@ -24,6 +24,8 @@ type DeriveTodayCapacityInput = {
   workDays: number[];
   workStart: string;
   workEnd: string;
+  /** Travel blocks attached to events, counted as fixed commitments. */
+  extraCommitments?: Array<{ start: Date; end: Date }>;
   /** Flight-shaped trip windows must not count time before arrival as usable. */
   clampToWorkStart?: boolean;
 };
@@ -67,6 +69,7 @@ export function deriveTodayCapacity({
   workDays,
   workStart,
   workEnd,
+  extraCommitments = [],
   clampToWorkStart = false,
 }: DeriveTodayCapacityInput) {
   const todayStr = localDateStr(now);
@@ -103,10 +106,17 @@ export function deriveTodayCapacity({
     : now;
 
   // Timed meetings and calendar events share interval-aware capacity logic.
-  const dayCommitments = buildDayCommitments({
-    calendarEvents,
-    meetings: todayMeetings,
-  });
+  // Event travel blocks are fixed commitments too, so work is not placed over
+  // the drive.
+  const dayCommitments = [
+    ...buildDayCommitments({
+      calendarEvents,
+      meetings: todayMeetings,
+    }),
+    ...extraCommitments.filter((item) =>
+      Number.isFinite(item.start.getTime()) && Number.isFinite(item.end.getTime()) && item.end.getTime() > item.start.getTime()
+    ),
+  ];
   const availability = computeAvailability({
     now: availabilityNow,
     workStartMins: workStartMinutes,

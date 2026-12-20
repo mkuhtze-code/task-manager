@@ -20,6 +20,7 @@ import VirtualList from '@/components/VirtualList';
 import TeamActionSheet from '@/components/teams/TeamActionSheet';
 import { useTeamsNav } from '@/components/teams/TeamNavProvider';
 import { LONG_PRESS_MS, resolveSwipe } from '@/lib/gestures/swipe';
+import { formatEventTravelLabel, type EventTravelSummary } from '@/lib/mobility/eventTravel';
 
 type Props = {
   taskLoadError: string | null;
@@ -44,6 +45,7 @@ type Props = {
   };
   focusTaskId?: string | null;
   commitments?: DayObjectCommitment[];
+  eventTravel?: Record<string, EventTravelSummary>;
   liveDayPlan?: LiveDayPlan;
   nextWork?: NextWorkProjection | null;
   onNotThisOne?: (taskId: string) => Promise<NextOrderActionResult>;
@@ -85,13 +87,13 @@ const periodLoadLabel = (period: Period) => {
   return 'Busy';
 };
 const clockLabel = (value: string, timeLabel?: string) => {
-  if (timeLabel === 'Flexible' || timeLabel === 'All day' || timeLabel === 'Time unresolved' || timeLabel === 'No fixed time') return timeLabel;
+  if (timeLabel === 'Flexible' || timeLabel === 'All day' || timeLabel === 'Time unresolved' || timeLabel === 'No fixed time' || timeLabel === 'No time') return timeLabel;
   if (timeLabel && /^([01]\d|2[0-3]):[0-5]\d$/.test(timeLabel)) return fmtClock(timeLabel);
   const date = new Date(value);
   return fmtClock(`${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`);
 };
 
-export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWorkHours = false, isDesktop, rowProps, commitments = [], liveDayPlan, nextWork, onNotThisOne, onMoveTaskRank, onMoveTaskPeriod, onEditCommitment, onCapture, captureOpen = false, isLoading = false, onCarry, onDismissMetadata, focusTaskId = null }: Props) {
+export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWorkHours = false, isDesktop, rowProps, commitments = [], eventTravel = {}, liveDayPlan, nextWork, onNotThisOne, onMoveTaskRank, onMoveTaskPeriod, onEditCommitment, onCapture, captureOpen = false, isLoading = false, onCarry, onDismissMetadata, focusTaskId = null }: Props) {
   const viewedDate = localDateStr(new Date());
   const belongsOnViewedDay = (row: TodayTaskRowModel) => !row.task.surface_date || row.task.surface_date.slice(0, 10) <= viewedDate;
   const allDayWorkRows = useMemo(() => rowProps.rows.filter((row) => belongsOnViewedDay(row) && isDayAnchorWorkRow(row)), [rowProps.rows, viewedDate]);
@@ -501,13 +503,21 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                       const arrival = arrivalLabel(item.id, item.kind === 'travel' || Boolean(item.detail));
                       // The kind sets the row label; the job and place set the detail line.
                       const kindLabel = item.kind === 'meeting' ? commitmentKindLabel(item.commitmentType) : null;
-                      const content = <><span>{clockLabel(item.start_at, item.timeLabel)}</span><strong>{item.title}{kindLabel ? <span className="today-period-board__commitment-kind">{kindLabel}</span> : null}</strong><small>{item.status === 'done' ? 'Done' : fmtMins(commitmentDurationMins(item))}{item.jobLabel ? ` · ${item.jobLabel}` : ''}{item.detail ? ` · ${item.detail}` : ''}{arrival ? <span className="today-period-board__arrival" data-status={transitionByTarget.get(item.id)?.status}> · {arrival}</span> : null}</small></>;
+                      const travelRecordId = item.recordId ??
+                        (item.kind === 'calendar' && item.id.startsWith('event-') ? item.id.slice('event-'.length) : undefined);
+                      const travelSummary = (item.kind === 'meeting' || item.kind === 'calendar') && travelRecordId
+                        ? eventTravel[`${item.kind}:${travelRecordId}`]
+                        : undefined;
+                      const eventTravelLine = travelSummary ? formatEventTravelLabel(travelSummary) : null;
+                      const travelBlock = item.kind === 'travel';
+                      const durationLabel = travelBlock && item.scheduled === false ? '' : fmtMins(commitmentDurationMins(item));
+                      const content = <><span>{clockLabel(item.start_at, item.timeLabel)}</span><strong>{item.title}{kindLabel ? <span className="today-period-board__commitment-kind">{kindLabel}</span> : null}</strong><small>{item.status === 'done' ? 'Done' : durationLabel}{item.jobLabel ? ` · ${item.jobLabel}` : ''}{item.detail ? ` · ${item.detail}` : ''}{eventTravelLine ? <span className="today-period-board__event-travel"> · {eventTravelLine}</span> : null}{arrival ? <span className="today-period-board__arrival" data-status={transitionByTarget.get(item.id)?.status}> · {arrival}</span> : null}</small></>;
                       return (
                         <div key={entry.id} className="today-period-board__commitment-entry">
                           {item.href
                             ? <Link className="today-period-board__commitment" data-kind={item.kind ?? 'calendar'} href={item.href}>{content}</Link>
                             : <div className="today-period-board__commitment" data-kind={item.kind ?? 'calendar'}>{content}</div>}
-                          {item.recordId && onEditCommitment ? <button type="button" className="today-period-board__commitment-edit" onClick={() => onEditCommitment(item.recordId!)}>Edit</button> : null}
+                          {item.kind === 'meeting' && item.recordId && onEditCommitment ? <button type="button" className="today-period-board__commitment-edit" onClick={() => onEditCommitment(item.recordId!)}>Edit</button> : null}
                         </div>
                       );
                     }
@@ -685,7 +695,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
           {allDayCommitments.map(item => (
             <div key={item.id} className="today-period-board__all-day-entry">
               {item.href ? <Link className="today-period-board__all-day-item" href={item.href}>{item.title}</Link> : <span className="today-period-board__all-day-item">{item.title}</span>}
-              {item.recordId && onEditCommitment ? <button type="button" className="today-period-board__commitment-edit" onClick={() => onEditCommitment(item.recordId!)}>Edit</button> : null}
+              {item.kind === 'meeting' && item.recordId && onEditCommitment ? <button type="button" className="today-period-board__commitment-edit" onClick={() => onEditCommitment(item.recordId!)}>Edit</button> : null}
             </div>
           ))}
         </div>
@@ -856,7 +866,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                   {item.href
                     ? <Link className="today-period-board__commitment" href={item.href}><strong>{item.title}</strong></Link>
                     : <div className="today-period-board__commitment"><strong>{item.title}</strong></div>}
-                  {item.recordId && onEditCommitment ? <button type="button" className="today-period-board__commitment-edit" onClick={() => onEditCommitment(item.recordId!)}>Edit</button> : null}
+                  {item.kind === 'meeting' && item.recordId && onEditCommitment ? <button type="button" className="today-period-board__commitment-edit" onClick={() => onEditCommitment(item.recordId!)}>Edit</button> : null}
                 </div>
               </div>
             ))}

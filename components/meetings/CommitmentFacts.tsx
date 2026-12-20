@@ -15,6 +15,8 @@ import {
 } from '@/lib/meetings/commitmentDetails';
 import CommitmentActionButton from '@/components/meetings/CommitmentActionButton';
 import MeetingTripPill from '@/components/MeetingTripPill';
+import EventTripActions from '@/components/EventTripActions';
+import { formatEventTravelLabel, type EventTravelSummary } from '@/lib/mobility/eventTravel';
 import type { TripLinkInfo } from '@/lib/trips/matchTrip';
 
 function Fact({
@@ -67,6 +69,9 @@ export default function CommitmentFacts({
   jobHref,
   userId,
   trip,
+  eventTravel = null,
+  sameDayStopCount = 0,
+  onLinkTrip,
   onAction,
   onEdit,
   onPhoto,
@@ -79,6 +84,9 @@ export default function CommitmentFacts({
   jobHref: string | null;
   userId: string;
   trip?: TripLinkInfo | null;
+  eventTravel?: EventTravelSummary | null;
+  sameDayStopCount?: number;
+  onLinkTrip?: (tripId: string | null) => Promise<boolean>;
   onAction: (action: CommitmentAction) => void;
   onEdit: () => void;
   onPhoto: () => void;
@@ -91,6 +99,32 @@ export default function CommitmentFacts({
   const displayPlace = meeting.location_text?.trim() || tripPlace || '';
   const directions = directionsHref(displayPlace || meeting.location_text, meeting.lat, meeting.lng);
   const place = displayPlace;
+  const travelLine = eventTravel ? formatEventTravelLabel(eventTravel) : null;
+  const linkedTripId = meeting.trip_id ?? null;
+  const linkedTripName = linkedTripId && trip?.id === linkedTripId ? trip.name : null;
+  const meetingEndAt = meeting.start_time && meeting.duration_mins > 0
+    ? new Date(new Date(meeting.start_time).getTime() + meeting.duration_mins * 60000).toISOString()
+    : null;
+  const tripActions = onLinkTrip ? (
+    <EventTripActions
+      userId={userId}
+      title={meeting.text || 'Event'}
+      startAt={meeting.start_time}
+      endAt={meetingEndAt}
+      tripId={linkedTripId}
+      tripName={linkedTripName}
+      sameDayStopCount={sameDayStopCount}
+      onLinkTrip={onLinkTrip}
+    />
+  ) : null;
+  const travelFact = (
+    <Fact label="Travel">
+      {travelLine ? <p className="commitment-prose commitment-travel-line">{travelLine}</p> : null}
+      {!travelLine && place ? <span className="commitment-muted">Drive time is not available yet.</span> : null}
+      <MeetingTripPill userId={userId} meetingStartIso={meeting.start_time} />
+      {tripActions}
+    </Fact>
+  );
   const job = jobName ? (
     jobHref ? <Link className="commitment-link" href={jobHref}>{jobName}</Link> : <span>{jobName}</span>
   ) : (
@@ -173,7 +207,9 @@ export default function CommitmentFacts({
         </Fact>
         <Fact label="Travel">
           {details.travelNote?.trim() ? <p className="commitment-prose">{details.travelNote}</p> : <Missing onEdit={onEdit} action="Add travel note">No travel note yet.</Missing>}
+          {travelLine ? <p className="commitment-prose commitment-travel-line">{travelLine}</p> : null}
           <MeetingTripPill userId={userId} meetingStartIso={meeting.start_time} />
+          {tripActions}
         </Fact>
         <Fact label="Access">
           {details.accessNote?.trim() ? <p className="commitment-prose">{details.accessNote}</p> : <Missing onEdit={onEdit} action="Add access note">Not set.</Missing>}
@@ -224,12 +260,14 @@ export default function CommitmentFacts({
         <Fact label="Cost">
           {details.cost?.trim() || <Missing onEdit={onEdit} action="Add cost">Not set.</Missing>}
         </Fact>
+        {travelFact}
         {briefRow('Add brief')}
       </>
     );
   } else if (kind === 'meeting') {
     body = (
       <>
+        {place ? travelFact : null}
         {peopleRow}
         {briefRow('Add agenda')}
         <Fact label="Job">{job}</Fact>
@@ -249,6 +287,7 @@ export default function CommitmentFacts({
           {place ? <span>{place}</span> : <Missing onEdit={onEdit} action="Add place">No place yet.</Missing>}
         </Fact>
         {peopleRow}
+        {place ? travelFact : null}
         {briefRow('Add brief')}
         <Fact label="Job">{job}</Fact>
       </>
@@ -266,6 +305,7 @@ export default function CommitmentFacts({
         >
           {place ? <span>{place}</span> : <Missing onEdit={onEdit} action="Add location">No place added.</Missing>}
         </Fact>
+        {place ? travelFact : null}
         <Fact label="Job">{job}</Fact>
         {briefRow('Add brief')}
       </>

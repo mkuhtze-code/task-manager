@@ -168,6 +168,9 @@ import {
 import { useSurfaceReturnState } from '@/hooks/useSurfaceReturnState';
 import { clearCaptureDraft, loadCaptureDraft, saveCaptureDraft } from '@/lib/offline/captureDraft';
 import DailyMobilityPanel from '@/components/today/DailyMobilityPanel';
+import type { DayObjectCommitment } from '@/lib/today/dayObject';
+import type { EventTravelSummary } from '@/lib/mobility/eventTravel';
+import { useEventTravel } from '@/lib/today/useEventTravel';
 
 const CaptureSheet = dynamic(
   () => import('@/components/CaptureSheet').then((m) => ({ default: m.CaptureSheet })),
@@ -372,6 +375,63 @@ export function TodayPage() {
       location: string | null;
     }>
   >([]);
+  const todayEventTravelDate = localDateStr(now);
+  const eventTravelRefreshKey = useMemo(
+    () => [
+      ...meetings.map((m) => `${m.id}:${m.start_time ?? ''}:${m.location_text ?? ''}:${m.lat ?? ''}:${m.lng ?? ''}`),
+      ...calendarEvents.map((e) => `${e.id}:${e.start_at}:${e.end_at}:${e.location ?? ''}`),
+    ].join('|'),
+    [meetings, calendarEvents]
+  );
+  const { data: eventTravelData } = useEventTravel({
+    date: todayEventTravelDate,
+    enabled: Boolean(session?.user?.id),
+    refreshKey: eventTravelRefreshKey,
+  });
+  const eventTravelByKey = useMemo(() => {
+    const map: Record<string, EventTravelSummary> = {};
+    for (const item of eventTravelData?.events ?? []) map[item.id] = item;
+    return map;
+  }, [eventTravelData]);
+  const eventTravelCommitments = useMemo<DayObjectCommitment[]>(() => {
+    const list: DayObjectCommitment[] = [];
+    const minuteOf = (iso: string) => {
+      const date = new Date(iso);
+      return date.getHours() * 60 + date.getMinutes();
+    };
+    for (const summary of eventTravelData?.events ?? []) {
+      for (const block of [summary.outbound, summary.returnTrip]) {
+        if (!block) continue;
+        const scheduled = block.scheduled && Boolean(block.startAt);
+        const startAt = scheduled ? block.startAt! : summary.startAt;
+        const startMinute = scheduled ? minuteOf(block.startAt!) : minuteOf(summary.startAt);
+        const endMinute = scheduled ? minuteOf(block.endAt) : startMinute;
+        list.push({
+          id: block.id,
+          title: block.title,
+          start_at: startAt,
+          end_at: block.endAt,
+          all_day: false,
+          kind: 'travel',
+          status: 'scheduled',
+          detail: block.detail,
+          commitmentType: 'drive',
+          scheduled: block.scheduled,
+          calendarDate: todayEventTravelDate,
+          localStartMinute: startMinute,
+          localEndMinute: endMinute,
+          timeLabel: block.scheduled ? undefined : 'No time',
+        });
+      }
+    }
+    return list;
+  }, [eventTravelData, todayEventTravelDate]);
+  const eventTravelIntervals = useMemo(() => eventTravelCommitments
+    .filter((item) => item.scheduled === true)
+    .map((item) => ({ start: new Date(item.start_at), end: new Date(item.end_at) }))
+    .filter((item) =>
+      Number.isFinite(item.start.getTime()) && Number.isFinite(item.end.getTime()) && item.end.getTime() > item.start.getTime()),
+    [eventTravelCommitments]);
   const [futurePlanningDays, setFuturePlanningDays] = useState<MultiDayAllocationDayInput[]>([]);
   const [workStart, setWorkStart] = useState('08:00');
   const [workEnd, setWorkEnd] = useState('16:00');
@@ -2751,9 +2811,10 @@ export function TodayPage() {
         workDays,
         workStart: todayTravelWindow.startClock,
         workEnd: todayTravelWindow.endClock,
+        extraCommitments: eventTravelIntervals,
         clampToWorkStart: todayTravelWindow.flightShaped,
       }),
-    [tasks, meetings, calendarEvents, now, workDays, dayModelRevision, todayTravelWindow.startClock, todayTravelWindow.endClock, todayTravelWindow.flightShaped]
+    [tasks, meetings, calendarEvents, now, workDays, dayModelRevision, eventTravelIntervals, todayTravelWindow.startClock, todayTravelWindow.endClock, todayTravelWindow.flightShaped]
   );
 
   const {
@@ -2961,6 +3022,7 @@ export function TodayPage() {
       })),
     ]),
     ...travelDayCommitments.planning.map((item) => ({ start: item.start, end: item.end })),
+    ...eventTravelIntervals,
   ];
   const rankedNextWork = buildNextWorkProjection({
     tasks: schedulableVisibleTasks.filter((task) => task.status !== 'done'),
@@ -3156,6 +3218,7 @@ export function TodayPage() {
       };
     });
   const activeCommitments = [
+    ...eventTravelCommitments,
     ...deriveActiveCommitments({ calendarEvents, todayMeetings, jobs, now }),
     ...dayOnlyCommitments,
     ...travelDayCommitments.display,
@@ -3564,6 +3627,7 @@ export function TodayPage() {
       <TodayLiveShell
         waitingOn={waitingOn}
         commitments={activeCommitments}
+        eventTravel={eventTravelByKey}
         onEditCommitment={(meetingId) => {
           const record = meetings.find((item) => item.id === meetingId);
           if (record?.updated_at) setEditingCommitment(record);

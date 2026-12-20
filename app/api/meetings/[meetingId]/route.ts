@@ -17,6 +17,7 @@ type RevisionBody = {
   startTime?: string | null;
   plannedDate?: string | null;
   jobId?: string | null;
+  tripId?: string | null;
   locationText?: string | null;
   lat?: number | null;
   lng?: number | null;
@@ -104,6 +105,15 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ me
       if (!job) return NextResponse.json({ error: 'jobId does not belong to this workspace.' }, { status: 400 });
     }
     patch.job_id = body.jobId;
+  }
+  if (body.tripId !== undefined) {
+    if (body.tripId !== null && typeof body.tripId !== 'string') return NextResponse.json({ error: 'tripId must be a trip id or null.' }, { status: 400 });
+    if (body.tripId) {
+      const { data: trip, error } = await supabaseAdmin.from('trips').select('id').eq('id', body.tripId).eq('user_id', auth.userId).maybeSingle();
+      if (error) return NextResponse.json({ error: 'Could not verify the linked trip.' }, { status: 503 });
+      if (!trip) return NextResponse.json({ error: 'tripId does not belong to this workspace.' }, { status: 400 });
+    }
+    patch.trip_id = body.tripId;
   }
   if (body.locationText !== undefined) {
     if (body.locationText !== null && typeof body.locationText !== 'string') return NextResponse.json({ error: 'locationText must be text or null.' }, { status: 400 });
