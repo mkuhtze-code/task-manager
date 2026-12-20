@@ -399,6 +399,59 @@ for (const theme of ['light', 'dark'] as const) {
     });
   }
 
+  test(`Day tools shows Daily mobility as one quiet row on a narrow phone (${theme})`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 360, height: 800 });
+    await preparePage(page, theme);
+    await installFixtures(page);
+    await gotoSurface(page, '/app');
+    await page.locator('.today-period-board__task-row').first().waitFor({ timeout: 20_000 });
+    await settle(page);
+    await page.locator('.today-more-btn:visible').first().click();
+    const panel = page.locator('[data-testid="today-tools-panel"]');
+    const row = panel.getByRole('button', { name: /Daily mobility/ });
+    await expect(row).toBeVisible();
+    await expect(row).toHaveClass(/today-tool-card/);
+    await expect(panel.locator('.daily-mobility-panel-head')).toHaveCount(0);
+    await expect(panel.locator('.daily-mobility-eyebrow')).toHaveCount(0);
+    await expect(panel.getByRole('button', { name: /Assess routes|Refresh routes/ })).toHaveCount(0);
+    await expect(row).toContainText('Daily mobility');
+    await expect(row).toContainText('Compare Home and Office routes');
+    await expect(row).toContainText('Open');
+
+    const geometry = await row.evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+      const small = el.querySelector<HTMLElement>('.today-tool-card__copy small');
+      const action = el.querySelector<HTMLElement>('.today-tool-card__action');
+      const panelEl = el.closest<HTMLElement>('[data-testid="today-tools-panel"]')!;
+      const panelRect = panelEl.getBoundingClientRect();
+      const smallStyle = small ? getComputedStyle(small) : null;
+      return {
+        left: rect.left,
+        right: rect.right,
+        top: rect.top,
+        bottom: rect.bottom,
+        height: rect.height,
+        panelLeft: panelRect.left,
+        panelRight: panelRect.right,
+        smallHeight: small?.getBoundingClientRect().height ?? 0,
+        smallFontSize: smallStyle ? Number.parseFloat(smallStyle.fontSize) : 0,
+        smallScrollWidth: small?.scrollWidth ?? 0,
+        smallClientWidth: small?.clientWidth ?? 0,
+        actionText: action?.textContent ?? '',
+      };
+    });
+    expect(geometry.left).toBeGreaterThanOrEqual(geometry.panelLeft - 0.5);
+    expect(geometry.right).toBeLessThanOrEqual(Math.min(360.5, geometry.panelRight + 0.5));
+    expect(geometry.height).toBeGreaterThanOrEqual(43.5);
+    expect(geometry.smallHeight).toBeLessThanOrEqual(geometry.smallFontSize * 1.6);
+    expect(geometry.smallScrollWidth).toBeLessThanOrEqual(geometry.smallClientWidth + 1);
+    expect(geometry.actionText).toBe('Open');
+    // Other Day tools rows keep the same shape and rhythm.
+    await expect(panel.getByRole('button', { name: /Close the day/ })).toHaveClass(/today-tool-card/);
+    await expect(row).toContainText('Daily mobility');
+  });
+
   test(`Meetings ${theme} empty states fit the phone`, async ({ page }) => {
     test.setTimeout(60_000);
     await installFixtures(page, { meetings: [], calendar_events: [] });

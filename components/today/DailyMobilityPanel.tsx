@@ -41,7 +41,8 @@ function PlanSummary({ label, plan, timeZone, geometry, pinnedStopIds, onMove, s
   </div>;
 }
 
-export default function DailyMobilityPanel({ date }: { date: string }) {
+export default function DailyMobilityPanel({ date, variant = 'panel' }: { date: string; variant?: 'panel' | 'dayTool' }) {
+  const dayTool = variant === 'dayTool';
   const [payload, setPayload] = useState<Payload | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -84,12 +85,20 @@ export default function DailyMobilityPanel({ date }: { date: string }) {
     finally { setSavingLocation(false); }
   }
   const locationLabel = (value?: string | null) => value === 'home' ? 'Home' : value === 'office' ? 'Office' : 'No default';
-  return <section className="daily-mobility-panel" aria-label="Daily mobility">
-    <div className="daily-mobility-panel-head">
-      <div><span className="daily-mobility-eyebrow">MOVEMENT</span><h2>Daily mobility</h2></div>
-      <button type="button" onClick={assess} disabled={loading}>{loading ? 'Assessing…' : assessment ? 'Refresh routes' : 'Assess routes'}</button>
-    </div>
-    {!assessment && !error && <p>Compare Home and Office against today’s located visits and fixed commitments. Nothing is moved or rescheduled.</p>}
+  return <section className={`daily-mobility-panel${dayTool ? ' daily-mobility-panel--day-tool' : ''}`} aria-label="Daily mobility">
+    {dayTool ? (
+      <button type="button" className="today-tool-card daily-mobility-row" onClick={assess} disabled={loading}>
+        <span className="today-tool-card__icon" aria-hidden="true">⇄</span>
+        <span className="today-tool-card__copy"><strong>Daily mobility</strong><small>{loading ? 'Assessing routes…' : 'Compare Home and Office routes'}</small></span>
+        <span className="today-tool-card__action">{loading ? 'Working' : error ? 'Retry' : assessment ? 'Refresh' : 'Open'}</span>
+      </button>
+    ) : (
+      <div className="daily-mobility-panel-head">
+        <div><span className="daily-mobility-eyebrow">MOVEMENT</span><h2>Daily mobility</h2></div>
+        <button type="button" onClick={assess} disabled={loading}>{loading ? 'Assessing…' : assessment ? 'Refresh routes' : 'Assess routes'}</button>
+      </div>
+    )}
+    {!assessment && !error && !dayTool && <p>Compare Home and Office against today’s located visits and fixed commitments. Nothing is moved or rescheduled.</p>}
     {error && <p className="daily-mobility-error">{error}</p>}
     {assessment && <>
       {payload?.workLocation && <div className="daily-mobility-intention">

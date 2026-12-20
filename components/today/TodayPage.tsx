@@ -3500,7 +3500,7 @@ export function TodayPage() {
           else alert('Refresh Today before editing this commitment.');
         }}
         patternInsight={patternInsight}
-        moreContent={!selectedDateView ? <DailyMobilityPanel key={selectedDate} date={selectedDate} /> : null}
+        moreContent={!selectedDateView ? <DailyMobilityPanel key={selectedDate} date={selectedDate} variant="dayTool" /> : null}
       />
 
 
