@@ -60,6 +60,7 @@ export function TodayHeader(props: {
   commitments: DayObjectCommitment[];
   onRealityCheck?: () => void;
   showRealityCheck?: boolean;
+  showCloseDayOnToday?: boolean;
   realityCheckMessage?: string | null;
   isDesktop?: boolean;
   compactDayObject?: boolean;
@@ -118,6 +119,7 @@ export function TodayHeader(props: {
     commitments,
     onRealityCheck,
     showRealityCheck,
+    showCloseDayOnToday = false,
     realityCheckMessage,
     isDesktop = false,
     compactDayObject = true,
@@ -132,6 +134,8 @@ export function TodayHeader(props: {
   } = props;
 
   const [toolsOpen, setToolsOpen] = useState(false);
+  const closeDayMenuAvailable = Boolean(onRealityCheck) && !selectedDateView;
+  const closeDayPromptVisible = closeDayMenuAvailable && Boolean(showRealityCheck && showCloseDayOnToday);
   const [depthOpen, setDepthOpen] = useState(false);
   const [headerCollapsed, setHeaderCollapsed] = useState(false);
   const [timelineOpen, setTimelineOpen] = useState(false);
@@ -255,7 +259,7 @@ export function TodayHeader(props: {
           onEditCommitment={onEditCommitment}
           secondary={
             <div className={`today-redesign-mobile__controls${hasTeam ? ' has-teams' : ''}`} data-testid="today-header-utility-row">
-              {showRealityCheck && onRealityCheck ? (
+              {closeDayPromptVisible ? (
                 <button type="button" className="today-closeout-primary" onClick={onRealityCheck}>
                   <span className="today-closeout-primary__icon" aria-hidden="true">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
@@ -292,8 +296,8 @@ export function TodayHeader(props: {
                       <span className="today-tool-card__copy"><strong>Map</strong><small>{travel > 0 ? `About ${fmtMins(travel)} driving` : hasRoute ? 'Stops ordered by place' : 'View places and route'}</small></span>
                       <span className="today-tool-card__action">Open</span>
                     </button>
-                    {showRealityCheck && onRealityCheck ? (
-                      <button className="today-tool-card" type="button" onClick={() => { onRealityCheck(); setToolsOpen(false); }}>
+                    {closeDayMenuAvailable ? (
+                      <button className="today-tool-card" type="button" onClick={() => { onRealityCheck?.(); setToolsOpen(false); }}>
                         <span className="today-tool-card__icon" aria-hidden="true">✓</span>
                         <span className="today-tool-card__copy"><strong>Close the day</strong><small>{realityCheckMessage || 'Planned vs what happened'}</small></span>
                         <span className="today-tool-card__action">Open</span>
@@ -357,7 +361,7 @@ export function TodayHeader(props: {
           )}
         </div>
         <div className="today-day-object-header__controls" data-testid="today-header-utility-row">
-          {showRealityCheck && onRealityCheck ? <button type="button" className="today-closeout-primary today-closeout-primary--desktop" onClick={onRealityCheck}><strong>Close the day</strong><span>Planned vs actual</span></button> : null}
+          {closeDayPromptVisible ? <button type="button" className="today-closeout-primary today-closeout-primary--desktop" onClick={onRealityCheck}><strong>Close the day</strong><span>Planned vs actual</span></button> : null}
           <div className="today-day-object-header__actions">
             <button type="button" className="today-more-btn" aria-expanded={toolsOpen} aria-controls="today-desktop-overflow" aria-label="More" title={toolsOpen ? 'Close tools' : 'More tools'} onClick={() => setToolsOpen((value) => !value)}>
               <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.5" fill="currentColor" /><circle cx="12" cy="12" r="1.5" fill="currentColor" /><circle cx="19" cy="12" r="1.5" fill="currentColor" /></svg>
@@ -392,8 +396,8 @@ export function TodayHeader(props: {
               <span className="today-tool-card__copy"><strong>Map</strong><small>{travel > 0 ? `About ${fmtMins(travel)} driving` : hasRoute ? 'Stops ordered by place' : 'View places and route'}</small></span>
               <span className="today-tool-card__action">Open</span>
             </button>
-            {showRealityCheck && onRealityCheck ? (
-              <button className="today-tool-card" type="button" onClick={() => { onRealityCheck(); setToolsOpen(false); }}>
+            {closeDayMenuAvailable ? (
+              <button className="today-tool-card" type="button" onClick={() => { onRealityCheck?.(); setToolsOpen(false); }}>
                 <span className="today-tool-card__icon" aria-hidden="true">✓</span>
                 <span className="today-tool-card__copy"><strong>Close the day</strong><small>{realityCheckMessage || 'Planned vs what happened'}</small></span>
                 <span className="today-tool-card__action">Open</span>
@@ -457,8 +461,8 @@ export function TodayHeader(props: {
                   <button type="button" className="today-map-btn" aria-label="Open map" title="Open map" onClick={() => { onViewMap(); setToolsOpen(false); }}>
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3.5 6.5 5-2 7 2 5-2v13l-5 2-7-2-5 2z" /><path d="M8.5 4.5v13M15.5 6.5v13" /></svg>
                   </button>
-                  {showRealityCheck && onRealityCheck ? (
-                    <button type="button" className="today-reality-note-btn" aria-label="Close the day" title="Close the day" onClick={() => onRealityCheck()}>
+                  {closeDayPromptVisible ? (
+                    <button type="button" className="today-reality-note-btn" aria-label="Close the day" title="Close the day" onClick={() => onRealityCheck?.()}>
                       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h8l4 4V20a1.5 1.5 0 0 1-1.5 1.5h-10A1.5 1.5 0 0 1 6 20V5A1.5 1.5 0 0 1 7.5 3.5Z" /><path d="M14.5 3.8V8H19M9 13l2 2 4-4" /></svg>
                       <span>Close the day</span>
                     </button>
@@ -626,12 +630,12 @@ export function TodayHeader(props: {
 
       {toolsOpen ? (
         <div className="today-tools-panel" role="region" aria-label="Today tools">
-          {showRealityCheck && onRealityCheck ? (
+          {closeDayMenuAvailable ? (
             <button
               type="button"
               className="today-tools-item"
               onClick={() => {
-                onRealityCheck();
+                onRealityCheck?.();
                 setToolsOpen(false);
               }}
             >

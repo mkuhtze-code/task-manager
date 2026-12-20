@@ -85,7 +85,7 @@ describe('compact mobile Today composition', () => {
     expect(screen.queryByText('YOUR DAY, IN VIEW')).toBeNull();
   });
 
-  it('keeps close-out first-class beside More, below the mobile hero', () => {
+  it('keeps close-out in More during the day and reveals it below the mobile hero when due', () => {
     const props = {
       overloaded: false,
       weekdayLabel: 'Thursday',
@@ -114,9 +114,20 @@ describe('compact mobile Today composition', () => {
     };
     const view = render(<TodayHeader {...props} />);
     const utilityRow = screen.getByTestId('today-header-utility-row');
-    expect(utilityRow.querySelector('.today-closeout-primary')).toBeTruthy();
+    expect(utilityRow.querySelector('.today-closeout-primary')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Close the day/ })).toBeNull();
     expect(utilityRow.querySelector('[aria-controls="today-mobile-overflow"]')?.textContent).toBe('More');
     expect(view.container.querySelector('.ins-today-instrument__reference-header')?.contains(utilityRow)).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
+    const menuEntry = screen.getByRole('button', { name: /Close the day/ });
+    expect(menuEntry.closest('[data-testid="today-tools-panel"]')).toBeTruthy();
+    expect(menuEntry.textContent).toContain('Planned vs what happened');
+    cleanup();
+
+    render(<TodayHeader {...props} showCloseDayOnToday />);
+    const revealed = screen.getByTestId('today-header-utility-row').querySelector('.today-closeout-primary');
+    expect(revealed?.textContent).toContain('Close the day');
+    expect(revealed?.textContent).toContain('Planned vs actual');
   });
 
   it('shows Teams in the mobile header only when the caller owns or belongs to a team', () => {

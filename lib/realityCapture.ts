@@ -96,6 +96,26 @@ export function nextCalendarDate(from: Date = new Date()): string {
   return `${y}-${m}-${day}`;
 }
 
+/** How long before the configured workday end the main Close the day prompt returns. */
+export const CLOSE_DAY_PROMPT_LEAD_MINS = 30;
+
+/**
+ * The main Close the day prompt sits in More during the day and returns from
+ * 30 minutes before the owner's workday end. It stays visible after that time
+ * until the day is closed. Without a configured work_end it stays in the menu only.
+ */
+export function shouldShowCloseDayOnToday(input: {
+  isWorkDay: boolean;
+  hasWorkEnd: boolean;
+  nowMinutesOfDay: number;
+  workEndMinutes: number;
+}): boolean {
+  if (!input.isWorkDay || !input.hasWorkEnd) return false;
+  if (!Number.isFinite(input.nowMinutesOfDay) || !Number.isFinite(input.workEndMinutes)) return false;
+  if (input.workEndMinutes <= 0) return false;
+  return input.nowMinutesOfDay >= input.workEndMinutes - CLOSE_DAY_PROMPT_LEAD_MINS;
+}
+
 /**
  * Next valid work day after `from`, respecting workDays (0=Sun … 6=Sat).
  * Falls back to next calendar day if workDays is empty.

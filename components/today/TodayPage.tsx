@@ -123,6 +123,7 @@ import {
 import {
   nextWorkSurfaceDate,
   summarizeReshape,
+  shouldShowCloseDayOnToday,
   tasksForRealityCheck,
   historyObservationForUpdate,
   validateRealityUpdates,
@@ -374,6 +375,7 @@ export function TodayPage() {
   const [futurePlanningDays, setFuturePlanningDays] = useState<MultiDayAllocationDayInput[]>([]);
   const [workStart, setWorkStart] = useState('08:00');
   const [workEnd, setWorkEnd] = useState('16:00');
+  const [workEndConfigured, setWorkEndConfigured] = useState(false);
   const [workDays, setWorkDays] = useState<number[]>(DEFAULT_WORK_DAYS);
   const [sortMode, setSortMode] = useState<SortMode>('capacity_first');
   const [nextTaskRules, setNextTaskRules] = useState<NextTaskRule[]>([]);
@@ -404,11 +406,13 @@ export function TodayPage() {
       const nextStart = value.workStart ?? value.work_start;
       const nextEnd = value.workEnd ?? value.work_end;
       const nextDays = value.workDays ?? value.work_days;
-      if (typeof nextStart !== 'string' || typeof nextEnd !== 'string') return;
+      if (typeof nextStart !== 'string') return;
       if (!Array.isArray(nextDays) || !nextDays.every((day) => Number.isInteger(day))) return;
+      const configuredEnd = typeof nextEnd === 'string' && nextEnd.trim().length > 0 ? nextEnd : null;
 
       setWorkStart(nextStart);
-      setWorkEnd(nextEnd);
+      setWorkEnd(configuredEnd ?? '16:00');
+      setWorkEndConfigured(Boolean(configuredEnd));
       setWorkDays(nextDays as number[]);
       setDayModelRevision((revision) => revision + 1);
     };
@@ -1139,6 +1143,7 @@ export function TodayPage() {
     if (settings) {
       setWorkStart(settings.work_start || '08:00');
       setWorkEnd(settings.work_end || '16:00');
+      setWorkEndConfigured(typeof settings.work_end === 'string' && settings.work_end.trim().length > 0);
       setWorkDays(
         settings.work_days && settings.work_days.length > 0
           ? settings.work_days
@@ -1201,6 +1206,7 @@ export function TodayPage() {
         activeProfile = profileFromAnswers(pending.onboarding_answers);
         setWorkStart(pending.work_start || '08:00');
         setWorkEnd(pending.work_end || '16:00');
+        setWorkEndConfigured(typeof pending.work_end === 'string' && pending.work_end.trim().length > 0);
         setWorkDays(
           pending.work_days && pending.work_days.length > 0
             ? pending.work_days
@@ -1480,6 +1486,7 @@ export function TodayPage() {
     setFirstRunDismissed(false);
 
     // Leave the questionnaire before any reload.
+    setWorkEndConfigured(workEnd.trim().length > 0);
     setShowOnboarding(false);
 
     try {
@@ -2910,6 +2917,12 @@ export function TodayPage() {
   // The More-panel entry stays available as a secondary route.
   const hasOpenRealityWork = tasksForRealityCheck(dayVisibleTasks.filter((task) => !futureDueIds.has(task.id))).length > 0;
   const showRealityCheck = hasOpenRealityWork && selectedDate === todayStr;
+  const showCloseDayOnToday = selectedDate === todayStr && shouldShowCloseDayOnToday({
+    isWorkDay,
+    hasWorkEnd: workEndConfigured,
+    nowMinutesOfDay,
+    workEndMinutes,
+  });
 
   const geoAware = sortMode === 'geo_aware';
   const visitOpts = {
@@ -3466,6 +3479,7 @@ export function TodayPage() {
         commitments={activeCommitments}
         onRealityCheck={() => setRealityCheckOpen(true)}
         showRealityCheck={showRealityCheck}
+        showCloseDayOnToday={showCloseDayOnToday}
         realityCheckMessage={realityCheckMessage}
         isDesktop={isDesktop}
         compactDayObject

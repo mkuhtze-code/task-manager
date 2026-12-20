@@ -118,6 +118,9 @@ describe('Constructed day-loop acts', () => {
     expect(today).toContain('onRealityCheck={');
     expect(today).toContain('setRealityCheckOpen(true)');
     expect(today).toContain('showRealityCheck={showRealityCheck}');
+    expect(today).toContain('showCloseDayOnToday={showCloseDayOnToday}');
+    expect(today).toContain('shouldShowCloseDayOnToday({');
+    expect(today).toContain('hasWorkEnd: workEndConfigured');
     expect(today).toContain('addTaskWithOverrides={async (o) => await addTask(o)}');
     expect(today).toContain('refreshDayModel');
   });
